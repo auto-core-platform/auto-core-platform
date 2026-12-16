@@ -48306,6 +48306,10 @@
           "phone": {
             "type": "string",
             "nullable": true
+          },
+          "contact_email_ok": {
+            "type": "boolean",
+            "description": "AUT-2624: true when the email address is confirmed for order communication (the ready email needs it)."
           }
         },
         "required": [
@@ -48345,6 +48349,10 @@
           "phone": {
             "type": "string",
             "nullable": true
+          },
+          "contact_email_ok": {
+            "type": "boolean",
+            "description": "AUT-2624: true when the email address is confirmed for order communication (the ready email needs it)."
           },
           "block_level": {
             "type": "string",
@@ -49727,7 +49735,7 @@
           },
           "notifyCustomer": {
             "type": "boolean",
-            "description": "AUT-2026: false skips the automatic ready email when this update completes the order. Default true."
+            "description": "AUT-2624: true sends the ready email to the confirmed customer address when this update completes the order, and is refused with READY_EMAIL_BLOCKED without one. Default false: no email without this explicit choice."
           }
         }
       },

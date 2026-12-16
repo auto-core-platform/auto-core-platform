@@ -13,7 +13,11 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Checkbox } from '@/components/ui/checkbox'
 import { InfoHint } from '@/components/ui/info-hint'
+import { DisabledReason } from '@/components/ui/disabled-reason'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useFocusOnMount } from '@/hooks/use-focus-on-mount'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import type { WorkshopOrder } from '@/api/types'
 import { workshopOrderDetailQueryOptions } from '@/api/workshop'
 import { fetchWorkshopOrderEstimate, workshopEstimateKeys } from '@/api/workshop-estimates'
@@ -24,7 +28,10 @@ import { PartBlockerList } from './components/PartBlockerList'
 import { blockingPartLines, type PartBlockerLine } from './part-blockers'
 
 export interface FinishOrderDecision {
+  /** True only when the advisor ticked "Kunde benachrichtigen" (AUT-2624); never pre-selected. */
   notifyCustomer: boolean
+  /** The reason typed inline when the estimate (KVA) is not approved; the server accepts the finish with it. */
+  estimateOverrideReason?: string
 }
 
 export interface FinishOrderDialogProps {
@@ -50,10 +57,14 @@ function FinishBlockersSection({ orderId, taskId, blockers, onNavigate }: { orde
   )
 }
 
-function FinishConfirmButton({ blocked, onConfirm }: { blocked: boolean; onConfirm: () => void }) {
+function FinishConfirmButton({ disabledReasonId, onConfirm }: { disabledReasonId: string | null; onConfirm: () => void }) {
   const { t } = useTranslation('workshop')
   return (
-    <AlertDialogAction disabled={blocked} aria-describedby={blocked ? 'finish-order-blocked-reason' : undefined} onClick={onConfirm}>
+    <AlertDialogAction
+      disabled={disabledReasonId !== null}
+      aria-describedby={disabledReasonId ?? undefined}
+      onClick={onConfirm}
+    >
       {t('orderDetail.finishOrder.confirm')}
     </AlertDialogAction>
   )
@@ -68,16 +79,134 @@ function FinishBlockedReason() {
   )
 }
 
+/** The KVA reason, inline in the one finish dialog (AUT-2624). Takes the focus when it appears. */
+function FinishReasonField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const { t } = useTranslation('workshop')
+  const focusRef = useFocusOnMount<HTMLInputElement>()
+  return (
+    <div className='space-y-1'>
+      <Label htmlFor='finish-order-reason' className={REQUIRED_LABEL_CLASS}>
+        {t('estimateGate.reasonLabel')}
+      </Label>
+      <Input
+        id='finish-order-reason'
+        value={value}
+        maxLength={500}
+        ref={focusRef}
+        data-dialog-autofocus
+        aria-required='true'
+        placeholder={t('estimateGate.reasonPlaceholder')}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
+  )
+}
+
+/** "Kunde benachrichtigen": never pre-ticked, only possible with a confirmed address, which stays visible. */
+function NotifyCustomerRow({ order, checked, onChange }: { order: WorkshopOrder; checked: boolean; onChange: (checked: boolean) => void }) {
+  const { t } = useTranslation('workshop')
+  const email = order.customer?.email?.trim() ?? ''
+  const confirmed = email !== '' && order.customer?.contact_email_ok === true
+  return (
+    <div className='flex items-center gap-1'>
+      <Label className='flex min-h-11 min-w-0 cursor-pointer items-center gap-2'>
+        <Checkbox checked={confirmed && checked} disabled={!confirmed} onCheckedChange={(next) => onChange(next === true)} />
+        <span className='min-w-0'>
+          {t('orderDetail.finishOrder.notifyLabel')}
+          <span className='block truncate text-xs text-muted-foreground' data-testid='finish-order-notify-address'>
+            {confirmed
+              ? t('orderDetail.finishOrder.notifyAddress', { email })
+              : email === ''
+                ? t('orderDetail.finishOrder.notifyNoAddress')
+                : t('orderDetail.finishOrder.notifyUnconfirmed', { email })}
+          </span>
+        </span>
+      </Label>
+      <InfoHint label={t('orderDetail.finishOrder.notifyHintLabel')}>{t('orderDetail.finishOrder.notify')}</InfoHint>
+    </div>
+  )
+}
+
+/** No billable position at all: the advisor is told, finishing stays possible (warranty, goodwill). */
+function hasNoBillableItems(order: WorkshopOrder): boolean {
+  return !(order.tasks ?? []).some((task) =>
+    (task.lineItems ?? []).some((line) => (line.qty ?? 0) * (line.unitPrice ?? 0) > 0),
+  )
+}
+
+/** Why the confirm button is locked, as the id of the visible line under it; null when it is enabled. */
+function confirmDisabledReasonId(partsBlocked: boolean, reasonMissing: boolean): string | null {
+  if (partsBlocked) return 'finish-order-blocked-reason'
+  return reasonMissing ? 'finish-order-reason-required' : null
+}
+
 /** The order refreshes after an issue or cancel in the dialog, so the blockers shrink while it stays open. */
 function useLiveBlockers(order: WorkshopOrder, taskId: string) {
   const live = useQuery({ ...workshopOrderDetailQueryOptions(order.id), initialData: order })
   return blockingPartLines({ tasks: live.data?.tasks ?? order.tasks }, taskId)
 }
 
+function FinishTimeSection({ tasks }: { tasks: WorkshopOrder['tasks'] }) {
+  const { t } = useTranslation('workshop')
+  const hoursLabel = (hours: number) => t('orderDetail.finishOrder.hours', { value: formatNumber(hours, hoursFormat) })
+  const rows = (tasks ?? []).map((task) => ({ id: task.id, title: task.title, hours: calculateTaskRawTotals(task).laborActualHours }))
+  const total = rows.reduce((sum, row) => sum + row.hours, 0)
+  return (
+    <section>
+      <h3 className='font-medium'>{t('orderDetail.finishOrder.timeHeading')}</h3>
+      <ul className='mt-1 space-y-0.5'>
+        {rows.map((row) => (
+          <li key={row.id} className='flex justify-between gap-3'>
+            <span className='min-w-0 truncate'>{row.title}</span>
+            <span className='shrink-0 tabular-nums'>{hoursLabel(row.hours)}</span>
+          </li>
+        ))}
+        <li className='flex justify-between gap-3 border-t pt-0.5 font-medium'>
+          <span>{t('orderDetail.finishOrder.timeTotal')}</span>
+          <span className='tabular-nums'>{hoursLabel(total)}</span>
+        </li>
+      </ul>
+      {total === 0 && <p className='mt-1 text-warning'>{t('orderDetail.finishOrder.noTime')}</p>}
+    </section>
+  )
+}
+
+function FinishOpenItems({ items }: { items: string[] }) {
+  const { t } = useTranslation('workshop')
+  if (items.length === 0) return null
+  return (
+    <section>
+      <h3 className='font-medium'>{t('orderDetail.finishOrder.openHeading')}</h3>
+      <ul className='mt-1 list-disc space-y-0.5 pl-5' data-testid='finish-order-open-items'>
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** What is still open on the order (loaner, KVA, nothing billable) and whether the KVA asks for a reason. */
+function useFinishOpenItems(order: WorkshopOrder) {
+  const { t } = useTranslation('workshop')
+  const estimate = useQuery({
+    queryKey: workshopEstimateKeys.order(order.id),
+    queryFn: () => fetchWorkshopOrderEstimate(order.id),
+  })
+  const estimateOpen = unapprovedEstimate(estimate.data ?? null) !== null
+  const items = [
+    OPEN_LOANER_STATES.has(order.loanerBooking?.status ?? '') && t('orderDetail.finishOrder.openLoaner'),
+    estimateOpen && t('orderDetail.finishOrder.openEstimate', { number: estimate.data?.estimate_number ?? '' }),
+    hasNoBillableItems(order) && t('orderDetail.finishOrder.noBillable'),
+  ].filter((item): item is string => typeof item === 'string')
+  return { estimateOpen, items }
+}
+
 /** Announces that checking off the last open task finishes the whole order, before anything is sent. */
 export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDialogProps) {
   const { t } = useTranslation('workshop')
-  const [notifyCustomer, setNotifyCustomer] = useState(true)
+  const [notifyCustomer, setNotifyCustomer] = useState(false)
+  const [reason, setReason] = useState('')
   const decided = useRef(false)
   // Radix closes the dialog after a button click as well, so only the first answer counts.
   const decide = (decision: FinishOrderDecision | null) => {
@@ -86,20 +215,10 @@ export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDial
     onDecision(decision)
   }
   const blockers = useLiveBlockers(order, taskId)
-  const tasks = order.tasks ?? []
-  const lastTask = tasks.find((task) => task.id === taskId)
-  const estimate = useQuery({
-    queryKey: workshopEstimateKeys.order(order.id),
-    queryFn: () => fetchWorkshopOrderEstimate(order.id),
-  })
-  const hoursLabel = (hours: number) => t('orderDetail.finishOrder.hours', { value: formatNumber(hours, hoursFormat) })
-  const rows = tasks.map((task) => ({ id: task.id, title: task.title, hours: calculateTaskRawTotals(task).laborActualHours }))
-  const total = rows.reduce((sum, row) => sum + row.hours, 0)
-  const openItems = [
-    OPEN_LOANER_STATES.has(order.loanerBooking?.status ?? '') && t('orderDetail.finishOrder.openLoaner'),
-    unapprovedEstimate(estimate.data ?? null) &&
-      t('orderDetail.finishOrder.openEstimate', { number: estimate.data?.estimate_number ?? '' }),
-  ].filter((item): item is string => typeof item === 'string')
+  const lastTask = (order.tasks ?? []).find((task) => task.id === taskId)
+  const { estimateOpen, items } = useFinishOpenItems(order)
+  const reasonMissing = estimateOpen && reason.trim() === ''
+  const disabledReasonId = confirmDisabledReasonId(blockers.length > 0, reasonMissing)
 
   return (
     <AlertDialog open onOpenChange={(open) => !open && decide(null)}>
@@ -109,46 +228,29 @@ export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDial
           <AlertDialogDescription>{t('orderDetail.finishOrder.lastTask', { title: lastTask?.title ?? '' })}</AlertDialogDescription>
         </AlertDialogHeader>
         <div className='space-y-3 text-sm' data-testid='finish-order-summary'>
-          <section>
-            <h3 className='font-medium'>{t('orderDetail.finishOrder.timeHeading')}</h3>
-            <ul className='mt-1 space-y-0.5'>
-              {rows.map((row) => (
-                <li key={row.id} className='flex justify-between gap-3'>
-                  <span className='min-w-0 truncate'>{row.title}</span>
-                  <span className='shrink-0 tabular-nums'>{hoursLabel(row.hours)}</span>
-                </li>
-              ))}
-              <li className='flex justify-between gap-3 border-t pt-0.5 font-medium'>
-                <span>{t('orderDetail.finishOrder.timeTotal')}</span>
-                <span className='tabular-nums'>{hoursLabel(total)}</span>
-              </li>
-            </ul>
-            {total === 0 && <p className='mt-1 text-warning'>{t('orderDetail.finishOrder.noTime')}</p>}
-          </section>
+          <FinishTimeSection tasks={order.tasks} />
           <FinishBlockersSection orderId={order.id} taskId={taskId} blockers={blockers} onNavigate={() => decide(null)} />
-          {openItems.length > 0 ? (
-            <section>
-              <h3 className='font-medium'>{t('orderDetail.finishOrder.openHeading')}</h3>
-              <ul className='mt-1 list-disc space-y-0.5 pl-5' data-testid='finish-order-open-items'>
-                {openItems.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-          <div className='flex items-center gap-1'>
-            <Label className='flex min-h-11 cursor-pointer items-center gap-2'>
-              <Checkbox checked={notifyCustomer} onCheckedChange={(checked) => setNotifyCustomer(checked === true)} />
-              {t('orderDetail.finishOrder.notifyLabel')}
-            </Label>
-            <InfoHint label={t('orderDetail.finishOrder.notifyHintLabel')}>{t('orderDetail.finishOrder.notify')}</InfoHint>
-          </div>
+          <FinishOpenItems items={items} />
+          {estimateOpen ? <FinishReasonField value={reason} onChange={setReason} /> : null}
+          <NotifyCustomerRow order={order} checked={notifyCustomer} onChange={setNotifyCustomer} />
         </div>
         <AlertDialogFooter>
           <AlertDialogCancel onClick={() => decide(null)}>{t('orderDetail.cancel')}</AlertDialogCancel>
-          <FinishConfirmButton blocked={blockers.length > 0} onConfirm={() => decide({ notifyCustomer })} />
+          <FinishConfirmButton
+            disabledReasonId={disabledReasonId}
+            onConfirm={() =>
+              decide({ notifyCustomer, ...(estimateOpen ? { estimateOverrideReason: reason.trim() } : {}) })
+            }
+          />
         </AlertDialogFooter>
         {blockers.length > 0 ? <FinishBlockedReason /> : null}
+        {blockers.length === 0 ? (
+          <DisabledReason
+            id='finish-order-reason-required'
+            reason={reasonMissing ? t('orderDetail.finishOrder.reasonRequired') : null}
+            className='text-right'
+          />
+        ) : null}
       </AlertDialogContent>
     </AlertDialog>
   )
