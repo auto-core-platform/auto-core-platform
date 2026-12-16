@@ -13,7 +13,7 @@ import type {
   WorkshopTaskLineItem,
 } from '@/api/types'
 import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
-import { LINE_SUM_TOO_LARGE, type LineItemSaveFailure } from '@/components/workshop/task-line-item-limits'
+import { isSumTooLargeError, LINE_SUM_TOO_LARGE, type LineItemSaveFailure } from '@/components/workshop/task-line-item-limits'
 import { i18n } from '@/lib/i18n'
 
 export interface TaskLineItemInput {
@@ -190,7 +190,7 @@ export function useWorkshopTaskLineItems({
         if (lineItemSaveSeq.current[taskId] !== saveSeq) return undefined
 
         // Order total above the cap: keep what was typed and let the editor explain it at the field.
-        if (status === 422 && getErrorCode(error) === LINE_SUM_TOO_LARGE) {
+        if (isSumTooLargeError(status, getErrorCode(error))) {
           return LINE_SUM_TOO_LARGE
         }
 

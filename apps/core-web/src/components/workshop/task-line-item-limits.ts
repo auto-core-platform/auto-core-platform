@@ -15,3 +15,7 @@ export function exceedsLineItemLimit(field: LineItemLimitField, value: number): 
 /** A save the server refused because the order total would pass the document cap (422); the typed value stays. */
 export const LINE_SUM_TOO_LARGE = 'ESTIMATE_TOTAL_TOO_LARGE'
 export type LineItemSaveFailure = typeof LINE_SUM_TOO_LARGE
+
+export function isSumTooLargeError(status: number | null, code: string | undefined): boolean {
+  return status === 422 && code === LINE_SUM_TOO_LARGE
+}

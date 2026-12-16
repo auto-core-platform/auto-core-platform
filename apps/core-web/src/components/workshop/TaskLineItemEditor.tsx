@@ -17,7 +17,6 @@ import { LineNumberInput } from './LineNumberInput'
 import { ADD_REASON_ID, QuickEntryStatus } from './QuickEntryStatus'
 import { useQuickEntryQty } from './useQuickEntryQty'
 import { FreeTextLineOptions } from './FreeTextLineOptions'
-import { LINE_SUM_TOO_LARGE, type LineItemSaveFailure } from './task-line-item-limits'
 import { StagedLaborHint } from './StagedLaborHint'
 import { useStagedLabor } from './useStagedLaborResolution'
 import { useCatalogSearch } from '@/api/workshop'
@@ -76,7 +75,7 @@ export interface TaskLineItemEditorProps {
   taskId: string
   lineItems: TaskLineItem[]
   readOnly: boolean
-  onLineItemsChange: (items: TaskLineItem[]) => void | Promise<LineItemSaveFailure | undefined>
+  onLineItemsChange: (items: TaskLineItem[]) => void
 }
 
 interface StagedLineItemDraft {
@@ -163,7 +162,6 @@ export function TaskLineItemEditor({
     void ensureNamespaceLoaded('glossary')
     void ensureNamespaceLoaded('workshop')
   }, [])
-  const [sumTooLarge, setSumTooLarge] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('')
   const { setNewQty, error: newQtyError, resetQty, validateQty, inputProps: qtyInputProps } = useQuickEntryQty()
@@ -234,7 +232,7 @@ export function TaskLineItemEditor({
   function addOrMergeLineItem(next: TaskLineItem) {
     if (readOnly) return
     const { items, mergedId } = mergeLineItem(lineItems, next)
-    void saveItems(items)
+    onLineItemsChange(items)
     if (mergedId) triggerMergeFeedback(mergedId)
 
     resetQty()
@@ -339,18 +337,12 @@ export function TaskLineItemEditor({
     confirmStagedItem()
   }
 
-  /** Saves the lines; a refused order total (422) is shown at the table and the typed values stay. */
-  async function saveItems(items: TaskLineItem[]) {
-    const failure = await onLineItemsChange(items)
-    setSumTooLarge(failure === LINE_SUM_TOO_LARGE)
-  }
-
   function updateLineItemQuantity(lineItemId: string, nextQty: number) {
     if (readOnly || !Number.isFinite(nextQty) || nextQty <= 0) return
     const target = lineItems.find((lineItem) => lineItem.id === lineItemId)
     if (!target || target.qty === nextQty) return
 
-    void saveItems(patchLineItem(lineItems, lineItemId, { qty: nextQty }))
+    onLineItemsChange(patchLineItem(lineItems, lineItemId, { qty: nextQty }))
   }
 
   function updateLineItemUnitPrice(lineItemId: string, nextUnitPrice: number) {
@@ -358,7 +350,7 @@ export function TaskLineItemEditor({
     const target = lineItems.find((lineItem) => lineItem.id === lineItemId)
     if (!target || target.unitPrice === nextUnitPrice) return
 
-    void saveItems(patchLineItem(lineItems, lineItemId, { unitPrice: nextUnitPrice }))
+    onLineItemsChange(patchLineItem(lineItems, lineItemId, { unitPrice: nextUnitPrice }))
   }
 
   function updateLaborActualHours(lineItemId: string, nextActualHours: number | null) {
@@ -367,12 +359,12 @@ export function TaskLineItemEditor({
     if (!target || target.type !== 'LABOR') return
     if ((target.actualHours ?? null) === nextActualHours) return
 
-    void saveItems(patchLineItem(lineItems, lineItemId, { actualHours: nextActualHours }))
+    onLineItemsChange(patchLineItem(lineItems, lineItemId, { actualHours: nextActualHours }))
   }
 
   function removeLineItem(lineItemId: string) {
     if (readOnly) return
-    void saveItems(lineItems.filter((lineItem) => lineItem.id !== lineItemId))
+    onLineItemsChange(lineItems.filter((lineItem) => lineItem.id !== lineItemId))
   }
 
   const normalizedSearchQuery = searchQuery.trim()
@@ -672,12 +664,6 @@ export function TaskLineItemEditor({
           </Table>
         </div>
       </div>
-
-      {sumTooLarge && (
-        <p role='alert' className='text-xs text-destructive'>
-          {tw('taskLineEditor.sumTooLarge')}
-        </p>
-      )}
 
       <div className='grid grid-cols-2 gap-2 md:grid-cols-4'>
         <div className='rounded-xl border bg-muted/40 px-3 py-2'>

@@ -7,7 +7,7 @@ import { formatNumber } from '@/lib/format'
 import { deWorkshop } from '@/test/de-workshop'
 
 const tle = deWorkshop.taskLineEditor
-import { TaskLineItemEditor } from './TaskLineItemEditor'
+import { TaskLineItemEditorWithLimits as TaskLineItemEditor } from './TaskLineItemEditorWithLimits'
 
 vi.mock('@/api/workshop')
 vi.mock('@/api/labor')

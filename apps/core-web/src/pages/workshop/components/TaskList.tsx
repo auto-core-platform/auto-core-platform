@@ -17,7 +17,7 @@ import { formatNumber } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
-import { TaskLineItemEditor } from '@/components/workshop/TaskLineItemEditor'
+import { TaskLineItemEditorWithLimits } from '@/components/workshop/TaskLineItemEditorWithLimits'
 import type { TaskLineItem } from '@/components/workshop/TaskLineItemEditor'
 import { serviceDateOf, type LaborResolveContext } from '@/components/workshop/labor-resolution'
 import { TaskLineItemsFooter } from '@/components/workshop/TaskLineItemsFooter'
@@ -599,7 +599,7 @@ function TaskRowDetails({
         />
       ) : null}
 
-      <TaskLineItemEditor
+      <TaskLineItemEditorWithLimits
         workshopOrderId={workshopOrderId}
         laborContext={laborContext}
         taskId={task.id}
