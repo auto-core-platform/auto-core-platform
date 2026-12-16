@@ -48,7 +48,10 @@ export function assertAllBankInvoices(actual: number, expected: number) {
 }
 
 export function invalidBankAllocation(): BadRequestException {
-  return new BadRequestException();
+  return new BadRequestException({
+    code: 'BANK_ALLOCATION_INVALID',
+    message: 'BANK_ALLOCATION_INVALID',
+  });
 }
 
 export function bankStatementEmpty(): BadRequestException {

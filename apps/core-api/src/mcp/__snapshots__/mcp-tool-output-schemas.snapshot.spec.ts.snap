@@ -8401,6 +8401,11 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
       "meta": {
         "type": "object",
         "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "page_size": {
             "type": "integer",
             "minimum": 1,
@@ -8419,6 +8424,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
           }
         },
         "required": [
+          "total",
           "page_size",
           "next_cursor"
         ],
@@ -19707,6 +19713,11 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
       "meta": {
         "type": "object",
         "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "page_size": {
             "type": "integer",
             "minimum": 1,
@@ -19725,6 +19736,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
           }
         },
         "required": [
+          "total",
           "page_size",
           "next_cursor"
         ],

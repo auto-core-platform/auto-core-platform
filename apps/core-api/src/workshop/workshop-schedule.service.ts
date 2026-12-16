@@ -206,14 +206,24 @@ function parseBookingWindow(dto: CreateWorkshopOrderDto) {
 
   const start = new Date(dto.scheduledStartAt);
   const end = new Date(dto.scheduledEndAt);
-  if (
-    Number.isNaN(start.getTime()) ||
-    Number.isNaN(end.getTime()) ||
-    end <= start
-  ) {
-    throw new BadRequestException(
-      'scheduledEndAt must be after scheduledStartAt',
-    );
+  // An unparsable value is reported on its own field; only a real end <= start is an order error (AUT-2477).
+  for (const [field, value] of [
+    ['scheduledStartAt', start],
+    ['scheduledEndAt', end],
+  ] as const) {
+    if (Number.isNaN(value.getTime())) {
+      throw new BadRequestException({
+        code: 'VALIDATION_FAILED',
+        message: 'Validation failed',
+        field_issues: [{ field, code: 'invalid_date' }],
+      });
+    }
+  }
+  if (end <= start) {
+    throw new BadRequestException({
+      code: 'WORKSHOP_SCHEDULE_END_BEFORE_START',
+      message: 'WORKSHOP_SCHEDULE_END_BEFORE_START',
+    });
   }
 
   assertStartNotInPast(start, dto.allowPastStart);

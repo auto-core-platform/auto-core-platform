@@ -156,6 +156,10 @@
       "public": false,
       "params": []
     },
+    "BANK_ALLOCATION_INVALID": {
+      "public": true,
+      "params": []
+    },
     "BANK_BOOKING_DATE_IN_FUTURE": {
       "public": true,
       "params": []
@@ -2869,6 +2873,14 @@
         "pickable"
       ]
     },
+    "PLANNER_RANGE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PLANNER_RANGE_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
     "PLAN_STALE": {
       "public": true,
       "params": []
@@ -3830,6 +3842,42 @@
         "position"
       ]
     },
+    "TYRE_EVENT_BEFORE_LATEST": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_EVENT_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_EVENT_TYPE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_FEE_CHECK_IN_ONLY": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_FEE_NOT_CONFIGURED": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_FEE_ORDER_NOT_OPEN": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_FEE_ORDER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_IMPORT_STATUS_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_LOCATION_WRONG_SITE": {
+      "public": true,
+      "params": []
+    },
     "TYRE_MEASUREMENT_EVENT_INVALID": {
       "public": true,
       "params": []
@@ -3851,6 +3899,14 @@
       "params": []
     },
     "TYRE_MEASUREMENT_VEHICLE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_MOVE_DESTINATION_SAME": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_MOVE_NOT_IN_STORAGE": {
       "public": true,
       "params": []
     },
@@ -3894,6 +3950,10 @@
       "public": true,
       "params": []
     },
+    "TYRE_SET_LOCATION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "TYRE_SET_NOT_FOUND": {
       "public": true,
       "params": []
@@ -3903,6 +3963,10 @@
       "params": []
     },
     "TYRE_SET_SWAP_DATE_PAST": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_SET_VEHICLE_CUSTOMER_MISMATCH": {
       "public": true,
       "params": []
     },
@@ -3963,6 +4027,10 @@
       "params": []
     },
     "UPLOAD_ID_REUSED": {
+      "public": true,
+      "params": []
+    },
+    "VALIDATION_FAILED": {
       "public": true,
       "params": []
     },
@@ -4230,6 +4298,14 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_PRICE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_PRICE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER": {
       "public": true,
       "params": [
@@ -4431,6 +4507,14 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_BREAK_OUTSIDE_HOURS": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_CLOSE_BEFORE_OPEN": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_DATE_OUT_OF_RANGE": {
       "public": true,
       "params": []
@@ -4499,6 +4583,10 @@
       "params": []
     },
     "WORKSHOP_NOTICE_TASK_VEHICLE_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_OPENING_HOURS_INCOMPLETE": {
       "public": true,
       "params": []
     },
@@ -4634,7 +4722,15 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_SCHEDULE_END_BEFORE_START": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_SLOT_MINUTES_INVALID": {
       "public": true,
       "params": []
     },
@@ -4647,6 +4743,10 @@
       "params": [
         "parts"
       ]
+    },
+    "WORKSHOP_TIMEZONE_INVALID": {
+      "public": true,
+      "params": []
     },
     "ZERO_UNIT_PRICE": {
       "public": false,

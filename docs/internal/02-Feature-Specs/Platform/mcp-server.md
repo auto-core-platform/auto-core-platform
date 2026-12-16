@@ -66,7 +66,7 @@ One row per registered tool, checked against the registry by Jest (`mcp-docs-cov
 | `get_legal_entity` | AUTO | `legal_entity_id?` | `seller`, masked `bank`, tax rates, number ranges | AUT-457 |
 | `list_purchase_orders` | AUTO | `status?`, `vendor_id?`, `part_id?`, `from?`, `to?`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-458 |
 | `get_purchase_order` | AUTO | `id` | order, `lines`, `totals`, `receipts` | AUT-458 |
-| `list_vendors` | AUTO | `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-458 |
+| `list_vendors` | AUTO | `query?`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-458 |
 | `list_catalog_items` | AUTO | `query?`, `type?`, `active?`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-460 |
 | `get_catalog_item` | AUTO | `id` | item, `price_history` | AUT-460 |
 | `list_price_lists` | AUTO | `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-460 |

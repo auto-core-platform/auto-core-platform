@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsBoolean,
   IsEmail,
@@ -25,6 +25,9 @@ import {
 // Salutation text ends up in documents and emails, so line breaks and invisible characters are refused.
 const SINGLE_LINE_TEXT = /^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$/u;
 
+// Digits with the usual separators and an optional leading + or ( ; blank clears the field (AUT-2470).
+const PHONE_TEXT = /^(?:[+(]?\d[\d\s()./-]*)?$/;
+
 export class CreateCustomerDto {
   @ApiPropertyOptional({ enum: CustomerType, enumName: 'CustomerType' })
   @IsEnum(CustomerType)
@@ -37,15 +40,19 @@ export class CreateCustomerDto {
   @IsOptional()
   company_name?: string;
 
-  @ApiProperty({ maxLength: 120 })
+  // The name rule (CUSTOMER_NAME_REQUIRED) lives in the service, because it depends on the customer type. A missing
+  // name must reach it instead of failing here as a DTO error (AUT-2477).
+  @ApiPropertyOptional({ maxLength: 120 })
   @IsString()
   @MaxLength(120)
-  first_name!: string;
+  @IsOptional()
+  first_name?: string;
 
-  @ApiProperty({ maxLength: 120 })
+  @ApiPropertyOptional({ maxLength: 120 })
   @IsString()
   @MaxLength(120)
-  last_name!: string;
+  @IsOptional()
+  last_name?: string;
 
   // Email is stored lower-case (AUT-2370). A form sends an empty field as "". The address is optional, so blank text means no address (null clears it on a
   // PATCH, and is stored as no address on create); only real text is checked as an address.
@@ -68,6 +75,7 @@ export class CreateCustomerDto {
   @ApiPropertyOptional({ maxLength: 40 })
   @IsString()
   @MaxLength(40)
+  @Matches(PHONE_TEXT)
   @IsOptional()
   phone?: string;
 

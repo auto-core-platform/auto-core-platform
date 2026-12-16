@@ -188,6 +188,11 @@ function translateErrorCode(
   })
 }
 
+/** Text for a `field_issues` code: a domain code (`errors:codes`) or a generic issue code such as `required` (`errors:issues`, AUT-2477). */
+export function getFieldIssueMessage(code: string): string {
+  return i18n.t(`errors:codes.${code}`, { defaultValue: '' }) || i18n.t(`errors:issues.${code}`, { defaultValue: '' })
+}
+
 /** Client-side validation failure: carries an already translated text that getErrorMessage returns as is. */
 export class ClientValidationError extends Error {
   readonly userMessage: string
@@ -268,10 +273,12 @@ export async function fetchJsonWithAuth<T>(
 }
 
 /**
- * The fields a 400 names. The API validator reports each failed rule as "<field> <rule text>" in `message[]`;
- * the text is English and never shown, only the field name is used, so the form can mark the right field.
+ * The fields a 400 names. The API lists each failed field in `field_issues` (AUT-2477); the legacy validator
+ * `message[]` ("<field> <rule text>", English, never shown) is only a fallback for older answers.
  */
 export function getBadRequestFields(error: unknown): string[] {
+  const fromIssues = normalizeApiError(error)?.violations.map((violation) => violation.field) ?? []
+  if (fromIssues.length > 0) return [...new Set(fromIssues)]
   const body = getApiErrorBody(error)
   if (!body || !Array.isArray(body.message)) return []
   const fields = body.message
