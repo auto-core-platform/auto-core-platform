@@ -18,6 +18,7 @@ import {
   BOARD_HANDOVER_CONFIRMATION_CODE,
   type BoardHandoverMode,
   findStartedTaskTitles,
+  isScheduledBayRemoval,
 } from './workshop-board-handover'
 
 /** Order id → id of the column it is moving to. The move is server-confirmed, so these stay where they are until the server answers. */
@@ -107,6 +108,7 @@ export function useWorkshopBoardAssignment(
   const { mutateAsync } = useAssignBoard()
   const [pendingMoves, setPendingMoves] = React.useState<PendingBoardMoves>(new Map())
   const [pendingHandover, setPendingHandover] = React.useState<PendingHandover | null>(null)
+  const [pendingBayRemoval, setPendingBayRemoval] = React.useState<PendingHandover | null>(null)
   const inFlight = React.useRef(new Set<string>())
   const { orders, mechanicNameById, presenceByMechanicId } = context
 
@@ -212,6 +214,16 @@ export function useWorkshopBoardAssignment(
     (orderId: string, target: BoardAssignmentTarget | null, clearKind?: BoardAssignmentKind) => {
       const payload = buildBoardAssignPayload(orderId, target, viewMode, clearKind)
       const order = orders.find((candidate) => candidate.id === orderId)
+      if (isScheduledBayRemoval(order, payload) && !inFlight.current.has(orderId)) {
+        setPendingBayRemoval({
+          orderId,
+          target,
+          payload,
+          clearKind,
+          request: { fromName: null, toName: order?.orderNumber ?? '', taskTitles: [] },
+        })
+        return
+      }
       const taskTitles = findStartedTaskTitles(order, payload)
       if (taskTitles.length > 0 && !inFlight.current.has(orderId)) {
         setPendingHandover({
@@ -244,11 +256,22 @@ export function useWorkshopBoardAssignment(
 
   const cancelHandover = React.useCallback(() => setPendingHandover(null), [])
 
+  const confirmBayRemoval = React.useCallback(() => {
+    if (!pendingBayRemoval) return
+    setPendingBayRemoval(null)
+    execute(pendingBayRemoval.orderId, pendingBayRemoval.target, pendingBayRemoval.payload, pendingBayRemoval.clearKind)
+  }, [execute, pendingBayRemoval])
+
+  const cancelBayRemoval = React.useCallback(() => setPendingBayRemoval(null), [])
+
   return {
     assign,
     pendingMoves,
     handoverRequest: pendingHandover?.request ?? null,
     confirmHandover,
     cancelHandover,
+    bayRemovalOrderNumber: pendingBayRemoval?.request.toName ?? null,
+    confirmBayRemoval,
+    cancelBayRemoval,
   }
 }

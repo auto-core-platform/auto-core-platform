@@ -94,3 +94,34 @@ describe('useWorkshopBoardAssignment undo (AUT-1875)', () => {
     expect(mocks.success.mock.calls[0]).toHaveLength(1)
   })
 })
+
+describe('scheduled bay removal confirmation (AUT-2512)', () => {
+  const scheduled = { ...order, status: 'SCHEDULED', scheduledStartAt: '2026-12-16T09:00:00.000Z' } as unknown as BoardOrder
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.mutateAsync.mockResolvedValue({})
+  })
+
+  it('asks first, sends nothing on cancel, and PATCHes bayId null on confirm', async () => {
+    const { result } = setup('bay', [scheduled])
+    act(() => result.current.assign('o1', null, 'bay'))
+    expect(result.current.bayRemovalOrderNumber).toBe('WO-1')
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
+
+    act(() => result.current.cancelBayRemoval())
+    expect(result.current.bayRemovalOrderNumber).toBeNull()
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
+
+    act(() => result.current.assign('o1', null, 'bay'))
+    act(() => result.current.confirmBayRemoval())
+    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledWith({ orderId: 'o1', bayId: null }))
+  })
+
+  it('does not ask for an intake order', async () => {
+    const { result } = setup('bay', [{ ...order, status: 'INTAKE' } as unknown as BoardOrder])
+    act(() => result.current.assign('o1', null, 'bay'))
+    expect(result.current.bayRemovalOrderNumber).toBeNull()
+    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledWith({ orderId: 'o1', bayId: null }))
+  })
+})

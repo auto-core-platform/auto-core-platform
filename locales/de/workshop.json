@@ -236,6 +236,12 @@
       "droppedOutside": "{{order}} wurde außerhalb einer Spalte abgelegt und nicht verschoben.",
       "cancelled": "Ziehen abgebrochen. {{order}} wurde nicht verschoben."
     },
+    "bayRemoval": {
+      "title": "Arbeitsplatz entfernen?",
+      "body": "{{orderNumber}} bleibt terminiert, aber ohne Arbeitsplatz.",
+      "cancel": "Abbrechen",
+      "confirm": "Entfernen"
+    },
     "handover": {
       "title": "Auftrag in Arbeit übergeben?",
       "description": "{{from}} arbeitet an „{{tasks}}“. An {{to}} übergeben?",
