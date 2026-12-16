@@ -1,6 +1,8 @@
 import { orderItemsBySnapshot } from './helpers/invoice-item-snapshot-order.js';
 import { INVOICE_ITEM_LINE_ORDER } from './helpers/document-line-order.js';
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
+import { SiteContextService } from '../site/site-context.service.js';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
 import {
   cappedInvoiceListCount,
@@ -22,7 +24,18 @@ import {
 /** Cursor list and capped count of the invoice list (ADR-0035). The unpaged list stays in {@link SalesService}. */
 @Injectable()
 export class InvoiceListService {
-  constructor(private readonly scopeContext: ScopeContextSnapshotService) {}
+  constructor(
+    private readonly scopeContext: ScopeContextSnapshotService,
+    private readonly siteContext: SiteContextService,
+  ) {}
+
+  /** Invoices of the caller's authorized sites only (ADR-0022); never the whole tenant. */
+  private async withAuthorizedSites(
+    where: Prisma.InvoiceWhereInput,
+  ): Promise<Prisma.InvoiceWhereInput> {
+    const siteIds = await this.siteContext.listAuthorizedSiteIds();
+    return { AND: [where, { site_id: { in: siteIds } }] };
+  }
 
   findAllWithCursor(query: InvoiceListQuery, scopeContextHeader?: string) {
     return this.scopeContext.read(
@@ -32,6 +45,9 @@ export class InvoiceListService {
         const balanceIds = invoiceListNeedsBalance(query)
           ? await findInvoiceIdsWithBalance(tx, tenantId)
           : [];
+        const baseWhere = await this.withAuthorizedSites(
+          buildInvoiceListWhere(tenantId, query, new Date(), balanceIds),
+        );
         const { field, direction, config } = resolveInvoiceCursorSort(
           query.sortField,
           query.sortDirection,
@@ -48,12 +64,7 @@ export class InvoiceListService {
             sortConfig: config,
             cursor: query.cursor,
             limit: resolveInvoiceCursorLimit(query.limit),
-            baseWhere: buildInvoiceListWhere(
-              tenantId,
-              query,
-              new Date(),
-              balanceIds,
-            ),
+            baseWhere,
           },
           {
             findMany: (where, orderBy, take) => {
@@ -90,13 +101,15 @@ export class InvoiceListService {
       async ({ tx, tenantId }) =>
         cappedInvoiceListCount(
           tx,
-          buildInvoiceListWhere(
-            tenantId,
-            query,
-            new Date(),
-            invoiceListNeedsBalance(query)
-              ? await findInvoiceIdsWithBalance(tx, tenantId)
-              : [],
+          await this.withAuthorizedSites(
+            buildInvoiceListWhere(
+              tenantId,
+              query,
+              new Date(),
+              invoiceListNeedsBalance(query)
+                ? await findInvoiceIdsWithBalance(tx, tenantId)
+                : [],
+            ),
           ),
         ),
     );

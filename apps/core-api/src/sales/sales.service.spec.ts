@@ -67,6 +67,7 @@ describe('SalesService', () => {
   const mockPrisma = {
     invoice: {
       findFirst: jest.fn(),
+      findMany: jest.fn(),
     },
     customer: {
       findFirst: jest.fn(),
@@ -150,6 +151,36 @@ describe('SalesService', () => {
     service = module.get(SalesService);
     jest.clearAllMocks();
     tx.invoiceSequence.upsert.mockResolvedValue({ current: 1 });
+  });
+
+  it('AUT-2547: findOne reads only invoices of authorized sites, a foreign-site invoice is 404', async () => {
+    mockPrisma.invoice.findFirst.mockResolvedValue(null);
+
+    await expect(service.findOne('invoice-site-b')).rejects.toThrow(
+      'Invoice with ID invoice-site-b not found',
+    );
+
+    expect(mockPrisma.invoice.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: 'invoice-site-b',
+          tenant_id: 'tenant-1',
+          site_id: { in: ['site-1'] },
+        },
+      }),
+    );
+  });
+
+  it('AUT-2547: findAll lists only invoices of authorized sites', async () => {
+    mockPrisma.invoice.findMany.mockResolvedValue([]);
+
+    await service.findAll();
+
+    expect(mockPrisma.invoice.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenant_id: 'tenant-1', site_id: { in: ['site-1'] } },
+      }),
+    );
   });
 
   it('does not expose identity resolution state from invoice detail vehicles', async () => {

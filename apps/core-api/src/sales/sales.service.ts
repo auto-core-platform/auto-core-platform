@@ -176,9 +176,10 @@ export class SalesService {
 
   async findAll() {
     const tenantId = await this.tenantContext.getTenantId();
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     const { credit_notes, payments } = invoiceBalanceSelect(tenantId);
     const invoices = await this.prisma.invoice.findMany({
-      where: { tenant_id: tenantId },
+      where: { tenant_id: tenantId, site_id: { in: authorizedSiteIds } },
       include: {
         customer: true,
         items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
@@ -197,9 +198,10 @@ export class SalesService {
 
   async findOne(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     const { credit_notes, payments } = invoiceBalanceSelect(tenantId);
     const invoice = await this.prisma.invoice.findFirst({
-      where: { id, tenant_id: tenantId },
+      where: { id, tenant_id: tenantId, site_id: { in: authorizedSiteIds } },
       include: {
         customer: true,
         items: {
