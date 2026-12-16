@@ -10,8 +10,17 @@ export class CatalogLaborSearchItemDto {
   @ApiProperty()
   description!: string;
 
-  @ApiProperty()
+  @ApiProperty({
+    description:
+      'Time in AW for the order vehicle: the matching fitment time, else the operation standard time',
+  })
   standardAw!: number;
+
+  @ApiProperty({
+    enum: ['FITMENT', 'OPERATION'],
+    description: 'Where standardAw comes from (vehicle fitment or operation)',
+  })
+  timeSource!: 'FITMENT' | 'OPERATION';
 
   @ApiProperty({
     description:

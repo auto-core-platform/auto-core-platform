@@ -15,9 +15,16 @@ import {
   toUpdatePayload,
   type SiteFormState,
 } from '@/components/settings/site-form'
+import { getFieldIssueMessage, normalizeApiError } from '@/api/api-error'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 
 const SITE_CODE_TAKEN = 'SITE_CODE_TAKEN'
+
+/** Text for a rejected site code (`field_issues` of the 400), empty when the answer does not name the code. */
+function siteCodeIssueMessage(error: unknown): string {
+  const issue = normalizeApiError(error)?.violations.find((violation) => violation.field === 'code' && violation.code)
+  return issue?.code ? getFieldIssueMessage(issue.code) : ''
+}
 
 /** State and actions of the create/edit dialog and the (de)activation of a site. */
 export function useSiteEditor(onCreated: (site: AdminSiteRecord) => void) {
@@ -67,6 +74,11 @@ export function useSiteEditor(onCreated: (site: AdminSiteRecord) => void) {
     } catch (error) {
       if (getErrorCode(error) === SITE_CODE_TAKEN) {
         setCodeError(getErrorMessage(error, t('sites.toast.codeTaken')))
+        return
+      }
+      const codeIssue = siteCodeIssueMessage(error)
+      if (codeIssue) {
+        setCodeError(codeIssue)
         return
       }
       toast.error(getErrorMessage(error, t(mode === 'edit' ? 'sites.toast.updateFailed' : 'sites.toast.createFailed')))

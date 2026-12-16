@@ -94,7 +94,7 @@ describe('blank email on the customer DTOs (AUT-800)', () => {
     expect(
       await validate(plainToInstance(CreateCustomerDto, CREATE_BASE)),
     ).toEqual([]);
-    const update = plainToInstance(UpdateCustomerDto, { phone: '123' });
+    const update = plainToInstance(UpdateCustomerDto, { phone: '123456' });
     expect(await validate(update)).toEqual([]);
     expect(update.email).toBeUndefined();
   });

@@ -216,7 +216,7 @@ test('AUT-1417: WHEN the own booking is open THEN Cmd+K offers Bearbeiten and op
   await expect(page.getByTestId('leave-booking-edit-form')).toBeVisible()
 })
 
-for (const [width, height] of [[1280, 800], [375, 812]] as const) {
+for (const [width, height] of [[1280, 800], [768, 1024], [375, 812]] as const) {
   test(`AUT-1427: WHEN the team calendar pages on THEN "Mein Urlaub" and the badge keep their year; the own picker changes it (${width}px)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height })
     const state = { cancelled: false, cancelStatus: 200, from: '' }
@@ -246,7 +246,11 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     await testInfo.attach(`hr-leave-own-year-kept-after-team-paging-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
     const nextYear = page.getByRole('button', { name: 'Nächstes Jahr' })
-    expect((await nextYear.boundingBox())!.height).toBeGreaterThanOrEqual(width === 375 ? 44 : 32)
+    for (const name of ['Vorheriges Jahr', 'Nächstes Jahr']) {
+      const box = (await page.getByRole('button', { name }).boundingBox())!
+      expect(box.width).toBeGreaterThanOrEqual(44)
+      expect(box.height).toBeGreaterThanOrEqual(44)
+    }
     await nextYear.click()
     await expect(yearLabel).toHaveText(String(year + 1))
     await expect(page.getByRole('heading', { name: `Mein Urlaub ${year + 1}` })).toBeVisible()

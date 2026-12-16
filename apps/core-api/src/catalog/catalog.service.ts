@@ -15,7 +15,11 @@ import {
   loadTenantAwMinutes,
   resolveAwMinutes,
 } from '../labor/labor-aw-hours.js';
-import { buildMakeBrandWhere } from '../labor/labor-resolve.helpers.js';
+import {
+  buildMakeBrandWhere,
+  loadFitmentsByOperation,
+  pickFitmentStandardAw,
+} from '../labor/labor-resolve.helpers.js';
 
 const SEARCH_LIMIT = 20;
 
@@ -118,15 +122,35 @@ export class CatalogService {
       vehicle.id,
       await loadTenantAwMinutes(this.prisma, tenantId),
     );
-    const labor = laborOperations.map((operation) => ({
-      id: operation.id,
-      code: operation.code,
-      description: operation.description,
-      standardAw: Number(operation.standard_aw),
-      standardHours: awToHours(operation.standard_aw, awMinutes).toNumber(),
-      hourlyRate: Number(operation.hourly_rate),
-      categoryName: operation.category?.name ?? null,
-    }));
+    const fitmentsByOperation = await loadFitmentsByOperation(
+      this.prisma,
+      tenantId,
+      laborOperations.map((operation) => operation.id),
+    );
+    const labor = laborOperations
+      .map((operation) => {
+        const fitmentAw = pickFitmentStandardAw(
+          fitmentsByOperation.get(operation.id) ?? [],
+          vehicle,
+        );
+        const standardAw = fitmentAw ?? Number(operation.standard_aw);
+        return {
+          id: operation.id,
+          code: operation.code,
+          description: operation.description,
+          standardAw,
+          standardHours: awToHours(standardAw, awMinutes).toNumber(),
+          hourlyRate: Number(operation.hourly_rate),
+          categoryName: operation.category?.name ?? null,
+          timeSource:
+            fitmentAw !== null ? ('FITMENT' as const) : ('OPERATION' as const),
+        };
+      })
+      .sort(
+        (a, b) =>
+          Number(b.timeSource === 'FITMENT') -
+          Number(a.timeSource === 'FITMENT'),
+      );
 
     return {
       labor,

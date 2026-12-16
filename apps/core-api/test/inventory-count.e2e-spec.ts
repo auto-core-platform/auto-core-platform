@@ -45,7 +45,7 @@ type CountBody = {
     addedOnScanner: boolean;
     addedOnWeb: boolean;
     recountRequested: boolean;
-    entries: { quantity: string }[];
+    entries: { quantity: string; assumedZero: boolean }[];
   }[];
 };
 
@@ -1563,6 +1563,19 @@ describe('Inventory count (e2e)', () => {
     expect(await countAdjustments()).toHaveLength(0);
   });
 
+  it('AUT-2368: a real 0 entered through the entry endpoint is stored as not assumed', async () => {
+    const opened = await countWithOneUncountedLine();
+
+    const entered = await enter(opened.id, opened.lines[0].id, 0);
+
+    const line = entered.lines.find((l) => l.id === opened.lines[0].id);
+    expect(line?.countedQty).toBe('0');
+    expect(line?.entries.at(-1)).toMatchObject({
+      quantity: '0',
+      assumedZero: false,
+    });
+  });
+
   it('AUT-2114: uncountedAsZero records a 0 entry per uncounted line and posting books it', async () => {
     const opened = await countWithOneUncountedLine();
 
@@ -1581,6 +1594,8 @@ describe('Inventory count (e2e)', () => {
     expect(counted?.countedQty).toBe('10');
     expect(uncounted?.countedQty).toBe('0');
     expect(uncounted?.entries.map((entry) => entry.quantity)).toEqual(['0']);
+    expect(uncounted?.entries.map((entry) => entry.assumedZero)).toEqual([true]);
+    expect(counted?.entries.map((entry) => entry.assumedZero)).toEqual([false]);
 
     await act(opened.id, 'post', 200);
     const rows = await countAdjustments();

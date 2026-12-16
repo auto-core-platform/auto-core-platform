@@ -2,11 +2,11 @@ import { applyDecorators } from '@nestjs/common';
 import { Transform } from 'class-transformer';
 import { IsString, Matches, MaxLength } from 'class-validator';
 
-const PHONE_NUMBER_MAX_LENGTH = 30;
-/** Optional `+`, then digits with spaces, `/`, `-`, `.` and brackets; at least 5 digits overall. */
-const PHONE_NUMBER_PATTERN = /^\+?(?=(?:\D*\d){5})[\d\s/().-]+$/;
+export const PHONE_NUMBER_MAX_LENGTH = 40;
+/** Blank (clears the field), or an optional leading `+`, then digits with spaces, `/`, `-` and brackets; at least 6 digits. */
+export const PHONE_NUMBER_PATTERN = /^(?:\+?(?=(?:\D*\d){6})[\d\s/()-]+)?$/;
 
-/** Phone number: trimmed, at most 30 characters, digits and common separators only. */
+/** Phone number: trimmed, at most 40 characters, digits and common separators only. */
 export function PhoneNumber(): PropertyDecorator {
   return applyDecorators(
     Transform(({ value }: { value: unknown }) =>
@@ -17,5 +17,14 @@ export function PhoneNumber(): PropertyDecorator {
     Matches(PHONE_NUMBER_PATTERN, {
       message: '$property must be a valid phone number',
     }),
+  );
+}
+
+/** The same rule for code paths without a DTO: a blank value is valid, anything else is trimmed and checked. */
+export function isValidPhoneNumber(value: string): boolean {
+  const trimmed = value.trim();
+  return (
+    trimmed.length <= PHONE_NUMBER_MAX_LENGTH &&
+    PHONE_NUMBER_PATTERN.test(trimmed)
   );
 }

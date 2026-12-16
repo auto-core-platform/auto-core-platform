@@ -36646,20 +36646,24 @@
           },
           "code": {
             "type": "string",
-            "maxLength": 64
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9_-]+$"
           },
           "name": {
             "type": "string",
             "maxLength": 120
           },
           "addressStreet": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 200
           },
           "addressCity": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "addressZip": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 20
           },
           "addressCountry": {
             "type": "string"
@@ -36728,13 +36732,16 @@
             "maxLength": 120
           },
           "addressStreet": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 200
           },
           "addressCity": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "addressZip": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 20
           },
           "addressCountry": {
             "type": "string"
@@ -46519,7 +46526,8 @@
             "type": "string"
           },
           "phone": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 40
           },
           "confirmOwnerChange": {
             "type": "boolean"
@@ -59158,7 +59166,16 @@
             "type": "string"
           },
           "standardAw": {
-            "type": "number"
+            "type": "number",
+            "description": "Time in AW for the order vehicle: the matching fitment time, else the operation standard time"
+          },
+          "timeSource": {
+            "type": "string",
+            "enum": [
+              "FITMENT",
+              "OPERATION"
+            ],
+            "description": "Where standardAw comes from (vehicle fitment or operation)"
           },
           "standardHours": {
             "type": "number",
@@ -59177,6 +59194,7 @@
           "code",
           "description",
           "standardAw",
+          "timeSource",
           "standardHours",
           "hourlyRate",
           "categoryName"
@@ -64775,6 +64793,9 @@
             "type": "string",
             "nullable": true
           },
+          "assumedZero": {
+            "type": "boolean"
+          },
           "ledgerSeqAtCount": {
             "type": "string"
           }
@@ -64783,6 +64804,7 @@
           "id",
           "quantity",
           "countedAt",
+          "assumedZero",
           "ledgerSeqAtCount"
         ]
       },
@@ -73754,7 +73776,7 @@
           },
           "phone": {
             "type": "string",
-            "maxLength": 60
+            "maxLength": 40
           }
         },
         "required": [
