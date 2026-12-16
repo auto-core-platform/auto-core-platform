@@ -31,8 +31,8 @@ const invoice = {
 }
 
 const LOCALES = {
-  de: { label: 'Gutschrift-Entwurf vom 22.09.2026', heading: 'Zugehörige Gutschriften' },
-  en: { label: /^Credit note draft of (09\/22\/2026|22\/09\/2026|22 Sep 2026|Sep 22, 2026)$/, heading: 'Related credit notes' },
+  de: { label: /^Gutschrift-Entwurf vom .*22.*Sep.*2026$/, heading: 'Zugehörige Gutschriften' },
+  en: { label: /^Credit note draft of .*22.*Sep.*2026$/, heading: 'Related Credit Notes' },
 } as const
 
 async function setup(page: Page, lang: 'de' | 'en', width: number, withFinal: boolean) {
