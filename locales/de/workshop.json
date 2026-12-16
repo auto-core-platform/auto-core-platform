@@ -1470,6 +1470,7 @@
       "onFloor": "Bereits in der Halle",
       "noPlate": "Kein Kennzeichen",
       "overdueSince": "Überfällig seit {{date}}",
+      "onlineHold": "Online-Reservierung",
       "occupiedSince": "Belegt seit {{date}}",
       "hoursAppointment": "lt. Termin",
       "noLaborTime": "Keine Vorgabezeit",
