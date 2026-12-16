@@ -461,9 +461,28 @@ describe('Tyre storage receipt (e2e)', () => {
       try {
         const res = await generate(setId, eventId).expect(409);
         expect(res.body.code).toBe('TYRE_RECEIPT_LEGAL_TEXT_MISSING');
+        expect(res.body.message).toMatch(/Rechtstext/);
+        expect(JSON.stringify(res.body)).not.toMatch(
+          /TYRE_STORAGE_RECEIPT_LEGAL_VERSION|process\.env|\//,
+        );
+        const row = await tenantPrisma.tyreSetEvent.findFirstOrThrow({
+          where: { id: eventId },
+        });
+        expect(row.receipt_pdf_sha256).toBeNull();
       } finally {
         process.env[LEGAL_ENV] = 'tyre-storage-receipt-v1.0';
       }
+    }
+  });
+
+  it('answers 404, never 409, for an unknown event id while the legal bundle is unset', async () => {
+    const { setId } = await checkedInSet('Unknown event');
+    const unknown = '00000000-0000-4000-8000-000000000000';
+    delete process.env[LEGAL_ENV];
+    try {
+      await generate(setId, unknown).expect(404);
+    } finally {
+      process.env[LEGAL_ENV] = 'tyre-storage-receipt-v1.0';
     }
   });
 
