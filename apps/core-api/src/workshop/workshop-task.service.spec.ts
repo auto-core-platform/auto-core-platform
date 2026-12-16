@@ -142,7 +142,11 @@ describe('WorkshopTaskService', () => {
       await service.updateTask('wo-1', 't-1', {
         status: WorkshopTaskStatus.DONE,
       });
-      expect(mockPrisma.workshopOrder.updateMany).toHaveBeenCalled();
+      expect(mockPrisma.workshopOrder.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { status: WorkshopOrderStatus.COMPLETED },
+        }),
+      );
       expect(readyEmail.onOrderCompletedInTx).not.toHaveBeenCalled();
     });
 

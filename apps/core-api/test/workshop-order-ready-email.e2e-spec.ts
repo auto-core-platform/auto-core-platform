@@ -179,7 +179,7 @@ describe('Workshop order ready email (AUT-357 e2e)', () => {
     ).toBe(1);
   });
 
-  it('shows a blocked notice and writes no outbox row when contact_email_ok is false', async () => {
+  it('refuses an explicit choice with 422 and writes no outbox row when contact_email_ok is false', async () => {
     const blocked = await prisma.customer.create({
       data: {
         address_street: 'Teststraße 1',
@@ -242,7 +242,7 @@ describe('Workshop order ready email (AUT-357 e2e)', () => {
     ).toBe(0);
   });
 
-  it('sends no email and writes no audit row when the request has no explicit choice (AUT-2624)', async () => {
+  it('queues no email when the request has no explicit choice (AUT-2624)', async () => {
     const orderId = await completeCustomerOrder(customerId, 'omit');
     const detail = await api()
       .get(`/api/workshop/orders/${orderId}`)

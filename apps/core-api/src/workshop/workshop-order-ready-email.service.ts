@@ -129,7 +129,7 @@ export class WorkshopOrderReadyEmailService {
       siteId: string;
       orderId: string;
       occurredAt: Date;
-      /** AUT-2624: the advisor explicitly asked for the email; a blocked send then refuses the completion. */
+      /** AUT-2624: the user explicitly asked for the email; a blocked send then refuses the completion. */
       explicit?: boolean;
     },
   ): Promise<string | null> {
@@ -145,9 +145,7 @@ export class WorkshopOrderReadyEmailService {
     if (!order || order.purpose !== WorkshopOrderPurpose.CUSTOMER_REPAIR) {
       return null;
     }
-    const actorUserId = input.explicit
-      ? await this.findActorInTx(tx, input.tenantId)
-      : null;
+    const actorUserId = await this.findActorInTx(tx, input.tenantId);
     const occurrenceId = workshopOrderReadyCompletionOccurrenceId(
       input.orderId,
     );

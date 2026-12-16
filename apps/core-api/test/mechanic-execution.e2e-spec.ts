@@ -1254,6 +1254,40 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(res.body.taskStatus).toBe('DONE');
   });
 
+  it('POST /tasks/:taskId/complete on the last task queues no customer ready email (AUT-2624)', async () => {
+    const order = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId, tenant_id: tenantId },
+      select: { customer_id: true },
+    });
+    await prisma.customer.update({
+      where: { id: order.customer_id! },
+      data: { email: 'ready-mech@example.test', contact_email_ok: true },
+    });
+    await prisma.workshopTask.updateMany({
+      where: { workshop_order_id: orderId, id: { not: taskCId } },
+      data: { status: 'DONE' },
+    });
+    await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${taskCId}/start`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    const res = await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${taskCId}/complete`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    expect(res.body.taskStatus).toBe('DONE');
+    expect(
+      await prisma.notificationOutbox.count({
+        where: {
+          workshop_order_id: orderId,
+          event_type: 'WORKSHOP_ORDER_READY',
+        },
+      }),
+    ).toBe(0);
+  });
+
   // ─── Post-completion guards ───────────────────────────────────────────────
 
   it('POST /tasks/:taskId/parts rejects adding parts to a completed task with 422', async () => {

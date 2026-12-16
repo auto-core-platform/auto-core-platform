@@ -18,8 +18,6 @@ import {
 import type { AtpService } from '../inventory/atp.service.js';
 import type { SiteContextService } from '../common/services/site-context.service.js';
 import type { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
-import type { WorkshopOrderReadyEmailService } from '../workshop/workshop-order-ready-email.service.js';
-import type { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
 import type { PushNotifierService } from '../push/push-notifier.service.js';
 import { asFake } from '../invoices/invoice-fixtures.spec.support.js';
 import { MechanicExecutionService } from './mechanic-execution.service.js';
@@ -85,12 +83,6 @@ describe('MechanicExecutionService', () => {
       {
         getSiteId: jest.fn().mockResolvedValue('site-1'),
       } as unknown as SiteContextService,
-      asFake<WorkshopOrderReadyEmailService>({
-        onOrderCompletedInTx: jest.fn().mockResolvedValue(null),
-      }),
-      asFake<NotificationCloudTasksService>({
-        enqueueWakeUp: jest.fn().mockResolvedValue(undefined),
-      }),
       asFake<PushNotifierService>(pushNotifier),
       asFake<AtpService>(mockAtp),
       asFake<DomainEventStoreService>({
