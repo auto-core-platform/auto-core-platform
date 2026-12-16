@@ -188,6 +188,10 @@
       "public": true,
       "params": []
     },
+    "BAY_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "BLOCKED_SELLER_INCOMPLETE": {
       "public": false,
       "params": []
@@ -484,6 +488,10 @@
       "public": true,
       "params": []
     },
+    "CATALOG_ITEM_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "CATALOG_ITEM_SKU_BLANK": {
       "public": true,
       "params": []
@@ -679,6 +687,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_NO_CHANGES": {
       "public": true,
       "params": []
@@ -768,6 +780,10 @@
       "params": []
     },
     "DEFAULT_LOCATION_HOLDS_STOCK": {
+      "public": true,
+      "params": []
+    },
+    "DEMO_ACTION_FORBIDDEN": {
       "public": true,
       "params": []
     },
@@ -1130,6 +1146,10 @@
       "params": []
     },
     "FISCAL_REGISTER_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "FORBIDDEN_PERMISSION": {
       "public": true,
       "params": []
     },
@@ -2920,6 +2940,14 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_QTY_EXCEEDS_PENDING": {
+      "public": true,
+      "params": [
+        "sku",
+        "requested",
+        "pending"
+      ]
+    },
     "PURCHASE_INVOICE_QTY_TOO_LARGE": {
       "public": true,
       "params": [
@@ -2965,6 +2993,16 @@
     "PURCHASE_ORDER_EMAIL_NOT_DELIVERED": {
       "public": true,
       "params": []
+    },
+    "PURCHASE_ORDER_ITEM_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_NOT_RECEIVABLE": {
+      "public": true,
+      "params": [
+        "status"
+      ]
     },
     "PURCHASE_ORDER_NO_ITEMS": {
       "public": true,

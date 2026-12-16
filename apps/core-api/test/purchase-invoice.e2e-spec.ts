@@ -202,7 +202,10 @@ describe('PurchaseInvoice (e2e)', () => {
       .post('/purchase-invoices')
       .set('Authorization', `Bearer ${authToken}`)
       .send(createDto)
-      .expect(400);
+      .expect(422)
+      .expect((res) => {
+        expect(res.body.code).toBe('PURCHASE_INVOICE_QTY_EXCEEDS_PENDING');
+      });
   });
 
   it('/purchase-invoices (POST) - Rejects a huge quantity with 400 instead of 500 (AUT-1543)', async () => {

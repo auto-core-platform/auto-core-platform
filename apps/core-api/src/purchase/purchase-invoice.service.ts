@@ -146,6 +146,7 @@ export class PurchaseInvoiceService {
     const poItems = await tx.purchaseOrderItem.findMany({
       where: { tenant_id: tenantId, id: { in: poItemIds } },
       include: {
+        catalog_item: { select: { sku: true } },
         purchase_order: {
           select: {
             vendor_id: true,

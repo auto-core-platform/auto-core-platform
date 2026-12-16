@@ -127,7 +127,7 @@ describe('Margin rule permissions (AUT-2175 e2e)', () => {
     it('refuses list and threshold reads with 403 from the permission guard', async () => {
       for (const path of ['', '/threshold']) {
         const res = await get(path, role).expect(403);
-        expect(res.body.message).toBe('Missing permission for this operation.');
+        expect(res.body.code).toBe('FORBIDDEN_PERMISSION');
       }
     });
   });
@@ -135,7 +135,7 @@ describe('Margin rule permissions (AUT-2175 e2e)', () => {
   describe.each(['ACCOUNTING', 'TECH', 'SALES'] as const)('role %s', (role) => {
     it.each(writes)('refuses $label with 403', async ({ send }) => {
       const res = await send(bearers[role]).expect(403);
-      expect(res.body.message).toBe('Missing permission for this operation.');
+      expect(res.body.code).toBe('FORBIDDEN_PERMISSION');
     });
   });
 

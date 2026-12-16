@@ -2,7 +2,6 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
-  NotFoundException,
   Optional,
 } from '@nestjs/common';
 import {
@@ -37,6 +36,7 @@ import { assertDefaultBillToWrite } from './customer-bill-to.helpers.js';
 import { assertCustomerPriceGroupWrite } from './customer-price-group.helpers.js';
 import { withPhoneDigits } from './customer-phone.util.js';
 import { mapEmailTaken } from './customer-email-taken.js';
+import { customerNotFound } from './customer-not-found.js';
 import { buildCustomerUpdateData } from './customer-update-data.js';
 import {
   assertCanEditCustomerBlock,
@@ -365,7 +365,7 @@ export class CustomerService {
     ]);
 
     if (!customer) {
-      throw new NotFoundException(`Customer with ID ${id} not found`);
+      throw customerNotFound();
     }
 
     const [detail] = await attachLegacyIds(
@@ -389,7 +389,7 @@ export class CustomerService {
       where: { id, tenant_id: tenantId },
     });
     if (!existing) {
-      throw new NotFoundException(`Customer with ID ${id} not found`);
+      throw customerNotFound();
     }
 
     assertCustomerFullNameOnUpdate(existing, updateCustomerDto);
@@ -490,7 +490,7 @@ export class CustomerService {
         select: { id: true },
       });
       if (!existing) {
-        throw new NotFoundException(`Customer with ID ${id} not found`);
+        throw customerNotFound();
       }
       await liftCustomerLegacyRestrictionIfPresent(tx, {
         tenantId,
@@ -504,7 +504,7 @@ export class CustomerService {
       });
     });
     if (!updated) {
-      throw new NotFoundException(`Customer with ID ${id} not found`);
+      throw customerNotFound();
     }
     return this.maskCustomerCustomFields(updated);
   }
@@ -605,7 +605,7 @@ export class CustomerService {
     });
 
     if (deleteResult.count === 0) {
-      throw new NotFoundException(`Customer with ID ${id} not found`);
+      throw customerNotFound();
     }
 
     return { id };
@@ -618,7 +618,7 @@ export class CustomerService {
       select: { id: true },
     });
     if (!customer) {
-      throw new NotFoundException(`Customer with ID ${id} not found`);
+      throw customerNotFound();
     }
   }
 }

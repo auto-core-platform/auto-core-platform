@@ -439,15 +439,24 @@ describe('PurchaseReceiptService', () => {
       });
     });
 
-    it('throws NotFoundException if purchase order not found', async () => {
+    it('throws NotFoundException if purchase order not found (also for an order of another tenant)', async () => {
       mockPrismaService.purchaseOrder.findFirst.mockResolvedValue(null);
 
       await expect(
         service.receiveItems('order-1', [{ itemId: 'poi-1', quantity: 5 }]),
       ).rejects.toThrow(NotFoundException);
+      // Tenant isolation: the lookup is scoped to the caller's tenant, so a foreign order is "not found".
+      expect(mockPrismaService.purchaseOrder.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: 'order-1',
+            tenant_id: 'tenant-1',
+          }),
+        }),
+      );
     });
 
-    it('throws BadRequestException if PO status is not receivable', async () => {
+    it('throws 409 PURCHASE_ORDER_NOT_RECEIVABLE if PO status is not receivable', async () => {
       mockPrismaService.purchaseOrder.findFirst.mockResolvedValue({
         id: 'order-1',
         status: PurchaseOrderStatus.COMPLETED,
@@ -456,7 +465,10 @@ describe('PurchaseReceiptService', () => {
 
       await expect(
         service.receiveItems('order-1', [{ itemId: 'poi-1', quantity: 5 }]),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'PURCHASE_ORDER_NOT_RECEIVABLE' },
+      });
     });
 
     it('stores the receipt document with delivery note, date, note and user', async () => {
