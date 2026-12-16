@@ -188,6 +188,25 @@ describe('Dashboard realtime audience (AUT-2508 e2e)', () => {
       }),
     );
 
+    const routing = await runWithTenantContext(tenant.tenantId, () =>
+      tenant.prisma.workshopTask.findFirstOrThrow({
+        where: { id: task.id },
+        select: {
+          workshop_order: { select: { site_id: true } },
+          mechanic: { select: { user: { select: { firebaseUid: true } } } },
+        },
+      }),
+    );
+    expect(routing.workshop_order.site_id).toBe(siteId);
+    expect(routing.mechanic?.user?.firebaseUid).toBe(
+      `e2e-tech-${tenant.tenantId}`,
+    );
+
+    await waitFor(() =>
+      adminEvents.some(
+        (event) => event.type === 'WORKSHOP_TASK' && event.entityId === task.id,
+      ),
+    );
     await waitFor(() =>
       techEvents.some(
         (event) => event.type === 'WORKSHOP_TASK' && event.entityId === task.id,
