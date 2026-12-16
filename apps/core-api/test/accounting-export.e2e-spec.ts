@@ -27,6 +27,12 @@ import { teardownTestApp } from './test-lifecycle.js';
 import { decodeDatevCsv } from '../src/finance/accounting-export/datev-csv.util.js';
 import { DATEV_BUCHUNGSSTAPEL_COLUMN_COUNT } from '../src/finance/accounting-export/datev-format.constants.js';
 
+// AUT-2596: stock bookings need both accounts, otherwise the export blocks them.
+const STOCK_ACCOUNT_PARAMS = {
+  stockAdjustmentAccount: '3200',
+  stockAdjustmentStockAccount: '1100',
+};
+
 describe('Accounting export (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -178,9 +184,11 @@ describe('Accounting export (e2e)', () => {
 
     await seedDeAccountingExportProfile(prisma, tenantA.tenantId, deEntityId, {
       isEnabled: true,
+      serializerParams: STOCK_ACCOUNT_PARAMS,
     });
     await seedDeAccountingExportProfile(prisma, tenantA.tenantId, deEntity2Id, {
       isEnabled: true,
+      serializerParams: STOCK_ACCOUNT_PARAMS,
     });
     await seedReadySellerAndAccountingProfile(prisma, tenantA.tenantId);
 
