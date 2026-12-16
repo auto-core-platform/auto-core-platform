@@ -150,12 +150,12 @@ function mockOpenOrders(orders: unknown[], totalCount: number, pageCount = 1) {
   })
 }
 
-function renderComponent() {
+function renderComponent(url = '/vendors/vendor-1') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   return render(
-    <MemoryRouter initialEntries={['/vendors/vendor-1']}>
+    <MemoryRouter initialEntries={[url]}>
       <QueryClientProvider client={queryClient}>
         <Routes>
           <Route path="/vendors/:id" element={<VendorDetail />} />
@@ -268,6 +268,11 @@ describe('VendorDetail Price List & Articles integration', () => {
     expect(screen.getAllByRole('button', { name: /Speichern/ }).length).toBeGreaterThan(0)
     expect(screen.getByTestId('vendor-bank-form').querySelector('button[type="submit"]')).not.toBeNull()
     expect(screen.getByTestId('vendor-address-form').querySelector('button[type="submit"]')).not.toBeNull()
+  })
+
+  it('AUT-2583: WHEN opened with ?tab=brands THEN the Marken tab is active', () => {
+    renderComponent('/vendors/vendor-1?tab=brands')
+    expect(screen.getByRole('tab', { name: 'Marken' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('AUT-1827: a read-only role cannot change the supported brands', () => {

@@ -1117,7 +1117,12 @@ describe('BankReconciliationPage undo wording (AUT-1105)', () => {
     vi.restoreAllMocks()
   })
 
-  it('Scenario 1: undo refused with FISCAL_PERIOD_LOCKED toasts the fiscal-lock copy and keeps the row matched', async () => {
+  it.each([
+    ['FISCAL_PERIOD_LOCKED', 422],
+    ['BANK_PERIOD_LOCKED', 422],
+    ['BANK_UNDO_NOT_LATEST', 409],
+    ['BANK_UNDO_INVOICE_CHANGED', 409],
+  ] as const)('Scenario 1: undo refused with %s toasts the explaining copy and keeps the row matched', async (code, status) => {
     const errorSpy = vi.spyOn(toast, 'error')
     mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url.includes('status=MATCHED')) {
@@ -1126,11 +1131,11 @@ describe('BankReconciliationPage undo wording (AUT-1105)', () => {
       if (url === '/api/bank-reconciliation/transactions/tx-1/undo' && init?.method === 'POST') {
         return jsonResponse(
           {
-            statusCode: 422,
-            code: 'FISCAL_PERIOD_LOCKED',
+            statusCode: status,
+            code,
             message: 'Transaction date 2026-11-10 is in a locked fiscal period.',
           },
-          422,
+          status,
         )
       }
       return jsonResponse(EMPTY_PAGE)
@@ -1144,7 +1149,7 @@ describe('BankReconciliationPage undo wording (AUT-1105)', () => {
     fireEvent.click(await screen.findByRole('button', { name: deFinance.bankReconciliation.undoDialog.confirm }))
 
     await waitFor(() => {
-      expect(errorSpy).toHaveBeenCalledWith(deErrors.codes.FISCAL_PERIOD_LOCKED)
+      expect(errorSpy).toHaveBeenCalledWith(deErrors.codes[code])
     })
     expect(errorSpy).not.toHaveBeenCalledWith(deFinance.bankReconciliation.toast.undoFailed)
     expect(screen.getByRole('option', { name: /Max Mustermann/i })).toBeInTheDocument()

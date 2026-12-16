@@ -193,7 +193,8 @@
         "loadMore": "Weitere laden",
         "panelHeading": "Letzte Preisänderungen",
         "priceTransition": "{{basis}} → {{target}}",
-        "earlierOperations": "Frühere ({{count}})"
+        "earlierOperations": "Frühere ({{count}})",
+        "unknownPart": "Artikel unbekannt"
       }
     }
   },
@@ -446,6 +447,8 @@
       "viewPosting": "Buchung ansehen",
       "showTrail": "Zählverlauf ({{count}})",
       "trail": "Zählverlauf",
+      "assumedZeroBadge": "Als 0 angenommen",
+      "sourceAssumedZero": "Beim Abschließen als 0 angenommen",
       "sourceScanner": "Scanner",
       "sourceWeb": "Web",
       "counterLines_one": "{{count}} Position",

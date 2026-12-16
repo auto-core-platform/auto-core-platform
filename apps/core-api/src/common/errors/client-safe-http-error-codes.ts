@@ -10,10 +10,46 @@ import { IMPORT_ERROR_CODES } from '../../import/import.constants.js';
  * with WARRANTY_CLAIM_ERROR_CODES in warranty-claim.rules.ts.
  */
 export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
+  // AUT-2477: generic DTO validation answer; `field_issues` name each failed field with a language-neutral code.
+  'VALIDATION_FAILED',
+  'BANK_ALLOCATION_INVALID',
+  'VEHICLE_SALE_PRICE_REQUIRED',
+  'VEHICLE_SALE_PRICE_INVALID',
+  'TYRE_SET_LOCATION_REQUIRED',
+  'TYRE_SET_VEHICLE_CUSTOMER_MISMATCH',
+  'TYRE_FEE_CHECK_IN_ONLY',
+  'TYRE_EVENT_IN_FUTURE',
+  'TYRE_EVENT_BEFORE_LATEST',
+  'TYRE_LOCATION_WRONG_SITE',
+  'TYRE_MOVE_DESTINATION_SAME',
+  'TYRE_MOVE_NOT_IN_STORAGE',
+  'TYRE_IMPORT_STATUS_MISSING',
+  'TYRE_FEE_ORDER_REQUIRED',
+  'TYRE_FEE_NOT_CONFIGURED',
+  'TYRE_FEE_ORDER_NOT_OPEN',
+  'TYRE_EVENT_TYPE_UNSUPPORTED',
+  'PLANNER_RANGE_INVALID',
+  'PLANNER_RANGE_TOO_LARGE',
+  'WORKSHOP_SCHEDULE_END_BEFORE_START',
+  'WORKSHOP_DATE_OUT_OF_RANGE',
+  'WORKSHOP_DURATION_TOO_LONG',
+  'WORKSHOP_SCHEDULE_END_REQUIRED',
+  'WORKSHOP_SCHEDULE_START_REQUIRED',
+  'INVOICE_ORDER_NOT_COMPLETED',
+  'WORKSHOP_ORDER_PARTS_INCOMPLETE',
+  'WORKSHOP_TIMEZONE_INVALID',
+  'WORKSHOP_SLOT_MINUTES_INVALID',
+  'WORKSHOP_OPENING_HOURS_INCOMPLETE',
+  'WORKSHOP_CLOSE_BEFORE_OPEN',
+  'WORKSHOP_BREAK_OUTSIDE_HOURS',
   'PICKERL_ORDER_AT_OTHER_SITE',
   'RESCHEDULE_NOTICE_CONTACT_CONSENT_BLOCKED',
   'RESCHEDULE_NOTICE_EMAIL_BLOCKED',
   'RESCHEDULE_NOTICE_NOT_PENDING',
+  'DEMO_ACTION_FORBIDDEN',
+  'CUSTOMER_NOT_FOUND',
+  'BAY_NOT_FOUND',
+  'FORBIDDEN_PERMISSION',
   'LIST_CURSOR_INVALID',
   'PICKERL_CONSENT_BLOCKED',
   'LIST_CURSOR_SORT_UNSUPPORTED',
@@ -67,6 +103,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PLATFORM_TENANT_NAME_TOO_LONG',
   'PLATFORM_TENANT_SLUG_TOO_LONG',
   'TENANT_MEMBER_INVITE_NOT_PENDING',
+  // AUT-2384: identity provider unreachable while inviting.
+  'TENANT_MEMBER_IDP_UNAVAILABLE',
   'CONTEXT_REQUIRED',
   'CONTEXT_MISMATCH',
   'CAPABILITY_UNAVAILABLE',
@@ -158,6 +196,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_PAYMENT_EXCEEDS_OPEN_AMOUNT',
   'PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE',
   'PURCHASE_PAYMENT_NOT_FOUND',
+  'PURCHASE_PAYMENT_SKONTO_NOT_ALLOWED',
+  'PURCHASE_PAYMENT_SKONTO_NOTE_REQUIRED',
   'VENDOR_HAS_LINKED_RECORDS',
   'VENDOR_VAT_ID_INVALID',
   'VENDOR_COUNTRY_INVALID',
@@ -173,10 +213,19 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'REVENUE_GROUP_FIELD_BLANK',
   'REVENUE_GROUP_FIELD_TOO_LONG',
   'REVENUE_GROUP_NAME_TAKEN',
+  // AUT-2595: a default revenue group must be an active group of the tenant.
+  'DEFAULT_REVENUE_GROUP_INVALID',
   // AUT-2162: blank or over-long storage location name / code (field_issues of LOCATION_VALIDATION_FAILED).
   'LOCATION_VALIDATION_FAILED',
   'LOCATION_FIELD_BLANK',
   'LOCATION_FIELD_TOO_LONG',
+  // AUT-2601: blank or over-long workshop holiday name (field_issues of WORKSHOP_HOLIDAY_VALIDATION_FAILED).
+  'MASTER_DATA_VALIDATION_FAILED',
+  'MASTER_DATA_FIELD_BLANK',
+  'MASTER_DATA_FIELD_TOO_LONG',
+  'WORKSHOP_HOLIDAY_VALIDATION_FAILED',
+  'WORKSHOP_HOLIDAY_FIELD_BLANK',
+  'WORKSHOP_HOLIDAY_FIELD_TOO_LONG',
   // AUT-1946: blank or over-long quick-register vehicle/customer text (field_issues of WORKSHOP_REGISTER_VALIDATION_FAILED).
   'WORKSHOP_REGISTER_VALIDATION_FAILED',
   'WORKSHOP_REGISTER_FIELD_BLANK',
@@ -229,6 +278,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PRISMA_P2002',
   'PRISMA_P2003',
   'NUMERIC_VALUE_OUT_OF_RANGE',
+  'VALUE_OUT_OF_RANGE',
   'PRISMA_P2025',
   'INVOICE_BRANDING_WRITER_DISABLED',
   'INVOICE_PAYMENT_TERMS_MISSING',
@@ -269,14 +319,22 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_INVOICE_DUE_BEFORE_INVOICE_DATE',
   'PURCHASE_INVOICE_UNIT_PRICE_NEGATIVE',
   'PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE',
+  'PURCHASE_INVOICE_TOTAL_NOT_POSITIVE',
+  'PURCHASE_INVOICE_UNIT_PRICE_TOO_MANY_DECIMALS',
+  'PURCHASE_INVOICE_QUANTITY_TOO_MANY_DECIMALS',
   'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED',
   'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE',
   'PURCHASE_RECEIPT_EXCEEDS_REMAINING',
+  'PURCHASE_ORDER_ITEM_NOT_FOUND',
+  'CATALOG_ITEM_NOT_FOUND',
+  'PURCHASE_INVOICE_QTY_EXCEEDS_PENDING',
+  'PURCHASE_ORDER_NOT_RECEIVABLE',
   'WEBHOOK_ENDPOINT_REVOKED',
   'EMPLOYEE_USER_ALREADY_LINKED',
   'EMPLOYEE_NOT_FOUND',
   'EMPLOYEE_HAS_WORKSHOP_ORDERS',
   'EMPLOYEE_HAS_WORK_RECORDS',
+  'EMPLOYEE_CLOCKED_IN',
   'EMPLOYEE_HAS_HR_RECORDS',
   'EMPLOYEE_HAS_LINKED_RECORDS',
   'EMPLOYEE_USER_NOT_TENANT_MEMBER',
@@ -305,7 +363,6 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_BOARD_MECHANIC_WRONG_ROLE',
   'WORKSHOP_BOARD_BAY_NOT_FOUND',
   'WORKSHOP_BOARD_BAY_INACTIVE',
-  'WORKSHOP_DATE_OUT_OF_RANGE',
   'NOT_A_CATALOG_LINE',
   // ADR-0037 guarded parts price (AUT-929).
   'GUARDED_REQUEST_INVALID',
@@ -463,6 +520,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'TASK_LINE_NOT_FOUND',
   'PART_NOT_STAGED',
   'ATTENDANCE_NOTE_REQUIRED',
+  'ATTENDANCE_DAY_INVALID',
+  'ATTENDANCE_EMPLOYEE_NOT_FOUND',
   'ATTENDANCE_EVENT_NOT_FOUND',
   'ATTENDANCE_EVENT_ALREADY_CANCELLED',
   'ATTENDANCE_EVENT_ALREADY_CORRECTED',
@@ -542,8 +601,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'REGISTRATION_INTAKE_BYTES_REMAIN',
   'REGISTRATION_INTAKE_APPLIED',
   'ACTIVE_SITE_REQUIRED',
+  'BANK_BOOKING_DATE_IN_FUTURE',
   'BANK_EXPORT_NOTHING_NEW',
   'BANK_FOLLOW_UP_NOT_OPEN',
+  'BANK_PERIOD_LOCKED',
   'BANK_RECONCILIATION_CONFLICT',
   'BANK_STATEMENT_ACCOUNT_AMBIGUOUS',
   'BANK_STATEMENT_ACCOUNT_MISSING',
@@ -553,6 +614,12 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LABOR_PACKAGE_PART_NOT_FOUND',
   'BANK_STATEMENT_UNKNOWN_ACCOUNT',
   'BANK_STATEMENT_UNSUPPORTED_FORMAT',
+  'BANK_UNDO_INVOICE_CHANGED',
+  'BANK_UNDO_NOT_LATEST',
+  'API_KEY_EXPIRY_INVALID',
+  'API_KEY_EXPIRY_TOO_LONG',
+  'DATE_INVALID',
+  'DATE_RANGE_REVERSED',
   'FISCAL_PERIOD_LOCKED',
   'FISCAL_LOCK_DATE_CANNOT_REWIND',
   'FISCAL_LOCK_DATE_MUST_BE_PAST',
@@ -1062,6 +1129,20 @@ function sanitizeClientSafeFieldIssues(
   return issues.length > 0 ? issues : undefined;
 }
 
+const STABLE_FIELD_KEY = /^[a-z][a-z0-9_]{0,63}$/;
+
+/** Stable snake_case field keys only (e.g. `address_street`); anything else is dropped. */
+function sanitizeClientSafeFieldKeys(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const keys = value.filter(
+    (key): key is string =>
+      typeof key === 'string' && STABLE_FIELD_KEY.test(key),
+  );
+  return keys.length > 0 ? keys : undefined;
+}
+
 const CANDIDATE_STRING_KEYS = [
   'id',
   'firstName',
@@ -1121,6 +1202,16 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   ONLINE_BOOKING_CUSTOMER_CANDIDATES: ['candidates'],
   ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH: ['vehicle'],
   LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
+  VALIDATION_FAILED: ['field_issues'],
+  PLANNER_RANGE_INVALID: ['field_issues'],
+  VEHICLE_SALE_PRICE_REQUIRED: ['field_issues'],
+  VEHICLE_SALE_PRICE_INVALID: ['field_issues'],
+  WORKSHOP_TIMEZONE_INVALID: ['field_issues'],
+  WORKSHOP_SLOT_MINUTES_INVALID: ['field_issues'],
+  WORKSHOP_OPENING_HOURS_INCOMPLETE: ['field_issues'],
+  WORKSHOP_CLOSE_BEFORE_OPEN: ['field_issues'],
+  WORKSHOP_BREAK_OUTSIDE_HOURS: ['field_issues'],
+  VEHICLE_PRICE_TOO_LARGE: ['field_issues'],
   VENDOR_VALIDATION_FAILED: ['field_issues'],
   REVENUE_GROUP_VALIDATION_FAILED: ['field_issues'],
   PART_REQUEST_VALIDATION_FAILED: ['field_issues'],
@@ -1129,7 +1220,12 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   SALES_ORDER_ITEM_QUANTITY_INVALID: ['field_issues'],
   SALES_ORDER_ITEM_PRICE_NEGATIVE: ['field_issues'],
   LOCATION_VALIDATION_FAILED: ['field_issues'],
+  MASTER_DATA_VALIDATION_FAILED: ['field_issues'],
+  WORKSHOP_HOLIDAY_VALIDATION_FAILED: ['field_issues'],
   PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE: ['field_issues'],
+  // AUT-2461: the client names the missing customer fields and links to the customer.
+  CUSTOMER_IDENTITY_INCOMPLETE: ['missingFields'],
+  ESTIMATE_CUSTOMER_INCOMPLETE: ['missingFields'],
 };
 
 /**
@@ -1153,6 +1249,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // isActive lets the client offer "deactivate instead" from the server's current state.
   EMPLOYEE_HAS_WORKSHOP_ORDERS: ['employeeName', 'count', 'isActive'],
   EMPLOYEE_HAS_WORK_RECORDS: ['employeeName', 'count'],
+  EMPLOYEE_CLOCKED_IN: ['employeeName'],
   EMPLOYEE_HAS_HR_RECORDS: ['employeeName', 'count'],
   EMPLOYEE_HAS_LINKED_RECORDS: ['employeeName'],
   // Stale punch (AUT-1380): names the person and the state that is actually current.
@@ -1169,7 +1266,11 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'conflictingAt',
   ],
   ATTENDANCE_EVENT_ALREADY_CORRECTED: ['replacementEventId'],
+  // AUT-2589: the request field that makes the shift too long.
+  ATTENDANCE_SHIFT_TOO_LONG: ['field'],
   STAGING_TOTE_OCCUPIED: ['orderNumber'],
+  // AUT-2407: the status the order is in when an invoice draft is refused.
+  INVOICE_ORDER_NOT_COMPLETED: ['orderStatus'],
   // Finalize (AUT-2376): which invoice line (1-based) has no accounting mapping for its tax rate.
   ACCOUNTING_MAPPING_INCOMPLETE: ['lineNumber', 'taxRate'],
   // Brand master data (AUT-2149).
@@ -1255,6 +1356,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   STOCK_QUANTITY_TOO_LARGE: ['max'],
   PART_REQUEST_QTY_TOO_LARGE: ['max'],
+  VALUE_OUT_OF_RANGE: ['min', 'max'],
   STOCK_TRANSFER_QTY_TOO_LARGE: ['max'],
   // 1-based position of the invalid line and the comma-joined rates allowed for the legal entity.
   INVOICE_ITEM_TAX_RATE_NOT_ALLOWED: ['line', 'rates'],
@@ -1338,6 +1440,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Names the SKU and the item that already holds it, so the client can link to it.
   INVENTORY_ITEM_SKU_EXISTS: ['sku', 'itemId'],
   PURCHASE_RECEIPT_EXCEEDS_REMAINING: ['sku', 'remaining'],
+  PURCHASE_INVOICE_QTY_EXCEEDS_PENDING: ['sku', 'requested', 'pending'],
+  PURCHASE_ORDER_NOT_RECEIVABLE: ['status'],
   // AUT-1674: lineId marks the affected position in the transfer detail.
   STOCK_TRANSFER_INSUFFICIENT_STOCK: [
     'lineId',
@@ -1440,6 +1544,7 @@ const STRUCTURED_DETAIL_SANITIZERS: Record<
   ((value: unknown) => unknown) | undefined
 > = {
   field_issues: sanitizeClientSafeFieldIssues,
+  missingFields: sanitizeClientSafeFieldKeys,
   candidates: sanitizeClientSafeCustomerCandidates,
   vehicle: sanitizeClientSafeConflictVehicle,
 };

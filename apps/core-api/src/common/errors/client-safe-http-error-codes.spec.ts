@@ -173,6 +173,16 @@ describe('client-safe HTTP error codes', () => {
     expect(readLocaleErrorTexts('en')[code]).toMatch(/transfer/);
   });
 
+  it('exposes and translates the separate bank undo codes (AUT-2659)', () => {
+    const codes = ['BANK_UNDO_NOT_LATEST', 'BANK_UNDO_INVOICE_CHANGED', 'BANK_PERIOD_LOCKED'];
+    for (const code of codes) {
+      expect(CLIENT_SAFE_HTTP_ERROR_CODES.has(code)).toBe(true);
+      expect(readWebPublicErrorCodes().has(code)).toBe(true);
+    }
+    expect(readLocaleErrorTexts('de').BANK_UNDO_NOT_LATEST).toMatch(/^Zuerst die zuletzt zugeordnete Zahlung/);
+    expect(readLocaleErrorTexts('en').BANK_UNDO_NOT_LATEST).toMatch(/^Undo the most recently allocated payment/);
+  });
+
   it('lists workshop command error codes', () => {
     for (const code of ['AUDIO_EMPTY', 'AUDIO_TOO_LARGE', 'AUDIO_UNSUPPORTED_TYPE', 'COMMAND_ID_REUSED', 'CONTRACT_VERSION_UNSUPPORTED', 'DURATION_REQUIRED', 'HUMAN_ONLY_EXCLUDED', 'INTENT_INCOMPLETE', 'LOANER_NOT_PERMITTED', 'LOANER_VEHICLE_OVERDUE', 'LOCALE_UNSUPPORTED', 'PLAN_STALE', 'RESOURCE_AMBIGUOUS', 'RESOURCE_MISSING', 'SELECTION_NOT_OFFERED', 'SESSION_NOT_FOUND', 'SITE_MISMATCH', 'TEXT_TOO_LONG', 'TIME_CONTRADICTORY', 'TIME_IN_PAST', 'TRANSCRIPT_EMPTY', 'UNSUPPORTED_GRAMMAR', 'UNSUPPORTED_SERVICE']) {
       expect(CLIENT_SAFE_HTTP_ERROR_CODES.has(code)).toBe(true);
@@ -517,6 +527,19 @@ describe('client-safe HTTP error codes', () => {
       field_issues: [{ field: 'price_gross_eur', code: 'LISTING_PRICE_REQUIRED' }],
     });
   });
+
+  it.each(['CUSTOMER_IDENTITY_INCOMPLETE', 'ESTIMATE_CUSTOMER_INCOMPLETE'])(
+    'forwards only stable missingFields keys for %s (AUT-2461)',
+    (code) => {
+      expect(
+        pickClientSafeHttpErrorStructuredDetails({
+          code,
+          customerId: 'cust-1',
+          missingFields: ['address_street', 'address_zip', 'Bad Key', 7],
+        }),
+      ).toEqual({ missingFields: ['address_street', 'address_zip'] });
+    },
+  );
 
   it.each([
     ['SALES_ORDER_ITEM_QUANTITY_INVALID', 'quantity'],

@@ -10,10 +10,12 @@ import {
 } from '@prisma/client';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { SystemPrismaService } from '../src/prisma/system-prisma.service.js';
 import {
   cleanupTestTenantGraph,
   createTenantAwarePrisma,
   createTestAuthToken,
+  createMemberBearer,
   createTestTenant,
   resolveTestMainSiteId,
   seedTestEmployee,
@@ -78,6 +80,8 @@ type CapacityWeek = {
         orderNumber: string;
         plate: string | null;
         plannedLaborHours: number;
+        occupancyKind: string;
+        customerName: string | null;
         carriedOverFrom: string | null;
       }>;
     }>;
@@ -92,6 +96,9 @@ describe('Workshop capacity week (e2e)', () => {
   let basePrisma: PrismaService;
   let authToken: string;
   let tenantId: string;
+  let demoBearer: string | undefined;
+  let demoAccessRequestId: string | undefined;
+  let tenantResult: Awaited<ReturnType<typeof createTestTenant>>;
   let prisma: PrismaService;
   let siteId: string;
   let vehicleId: string;
@@ -107,6 +114,7 @@ describe('Workshop capacity week (e2e)', () => {
 
     basePrisma = app.get(PrismaService);
     const testTenant = await createTestTenant(basePrisma, 'workshop-capacity');
+    tenantResult = testTenant;
     tenantId = testTenant.tenantId;
     prisma = createTenantAwarePrisma(basePrisma, tenantId);
     siteId = await resolveTestMainSiteId(basePrisma, tenantId);
@@ -404,6 +412,15 @@ describe('Workshop capacity week (e2e)', () => {
   });
 
   afterAll(async () => {
+    if (demoAccessRequestId) {
+      const systemPrisma = app.get(SystemPrismaService);
+      await systemPrisma.landingDemoSignInGrant.deleteMany({
+        where: { access_request_id: demoAccessRequestId },
+      });
+      await systemPrisma.landingDemoAccessRequest.deleteMany({
+        where: { id: demoAccessRequestId },
+      });
+    }
     if (tenantId) {
       await cleanupTestTenantGraph(basePrisma, tenantId);
     }
@@ -664,6 +681,281 @@ describe('Workshop capacity week (e2e)', () => {
     expect(JSON.stringify(week)).not.toContain('Foreign Capacity Mechanic');
   });
 
+  describe('online booking holds (AUT-2515)', () => {
+    async function createHold(input: {
+      bayId: string;
+      start: string;
+      end: string;
+      expiresInMs: number;
+      status?: 'HELD' | 'REJECTED';
+    }) {
+      const type = await prisma.workshopAppointmentType.create({
+        data: {
+          tenant_id: tenantId,
+          name: `Hold type ${Date.now()}-${Math.random()}`,
+          default_duration_minutes: 60,
+        },
+      });
+      return prisma.workshopBookingRequest.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          status: input.status ?? 'HELD',
+          appointment_type_id: type.id,
+          customer_name: 'Hold Kunde',
+          email: 'hold@example.com',
+          email_normalized: 'hold@example.com',
+          plate: 'W-HOLD',
+          plate_normalized: 'WHOLD',
+          bay_id: input.bayId,
+          scheduled_start_at: new Date(input.start),
+          scheduled_end_at: new Date(input.end),
+          hold_expires_at: new Date(Date.now() + input.expiresInMs),
+          pending_expires_at: new Date(Date.now() + input.expiresInMs),
+        },
+      });
+    }
+
+    /** A Wednesday about five weeks ahead, so create/slot rules (no past starts) apply unchanged. */
+    function futureHoldDay() {
+      const day = new Date(Date.now() + 35 * 86_400_000);
+      day.setUTCDate(day.getUTCDate() + ((3 - day.getUTCDay() + 7) % 7));
+      const iso = day.toISOString().slice(0, 10);
+      return {
+        iso,
+        at: (hour: number) => `${iso}T${String(hour).padStart(2, '0')}:00:00.000Z`,
+      };
+    }
+
+    async function getWeekAs(bearer: string, weekStart: string) {
+      const res = await request(app.getHttpServer())
+        .get(`/api/workshop/capacity?weekStart=${weekStart}`)
+        .set('Authorization', bearer)
+        .expect(200);
+      return res.body as CapacityWeek;
+    }
+
+    it('keeps capacity, planner and slot search in line and never frees a bay whose create fails with the hold code', async () => {
+      const day = futureHoldDay();
+      // Retry-safe: a CI retry must not see the hold of the failed first attempt.
+      await prisma.workshopBookingRequest.deleteMany({
+        where: { bay_id: bayTwoId },
+      });
+      await createHold({
+        bayId: bayTwoId,
+        start: day.at(9),
+        end: day.at(11),
+        expiresInMs: 60 * 60_000,
+      });
+      const bearer = `Bearer ${authToken}`;
+
+      // Capacity: the held window is booked on that bay and day.
+      const week = await getWeekAs(bearer, day.iso);
+      const capCell = week.bays
+        .find((bay) => bay.name === 'Bay 2')
+        ?.days.find((item) => item.date === day.iso);
+      expect(capCell?.bookedHours).toBe(2);
+      expect(capCell?.orders.map((order) => order.occupancyKind)).toEqual([
+        'ONLINE_HOLD',
+      ]);
+
+      // Planner: same hold on the same bay and window.
+      const planner = await request(app.getHttpServer())
+        .get('/api/workshop/planner')
+        .query({ from: day.at(0), to: day.at(23) })
+        .set('Authorization', bearer)
+        .expect(200);
+      expect(planner.body.onlineRequests).toMatchObject([
+        { bayId: bayTwoId, start: day.at(9), end: day.at(11) },
+      ]);
+
+      // Slot search (behind MCP list_workshop_slots): no proposal overlaps the hold on that bay.
+      const slots = await request(app.getHttpServer())
+        .get('/api/workshop/planner/slots')
+        .query({
+          durationMinutes: 60,
+          fromDate: day.iso,
+          bayId: bayTwoId,
+          limit: 10,
+        })
+        .set('Authorization', bearer)
+        .expect(200);
+      const heldFrom = Date.parse(day.at(9));
+      const heldTo = Date.parse(day.at(11));
+      for (const slot of slots.body.slots as Array<{
+        startAt: string;
+        endAt: string;
+      }>) {
+        expect(
+          Date.parse(slot.startAt) < heldTo && Date.parse(slot.endAt) > heldFrom,
+        ).toBe(false);
+      }
+
+      // Anti-criterion: creating on that bay and window fails, and capacity does not call it free.
+      const customer = await prisma.customer.create({
+        data: {
+          tenant_id: tenantId,
+          first_name: 'Hold',
+          last_name: 'Check',
+          email: `hold-check-${Date.now()}@test.com`,
+          address_street: 'Teststraße 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
+          type: 'PRIVATE',
+        },
+      });
+      // A vehicle without an active order, so the hold conflict is the only possible 409.
+      const freeVehicle = await prisma.vehicle.create({
+        data: {
+          tenant_id: tenantId,
+          customer_id: customer.id,
+          make: 'VW',
+          model: 'Polo',
+          year: 2022,
+          plate: `W-H${Date.now() % 100000}`,
+          vin: `VIN-CAP-HOLD-${Date.now()}`,
+        },
+      });
+      const create = await request(app.getHttpServer())
+        .post('/api/workshop/orders')
+        .set('Authorization', bearer)
+        .send({
+          customerId: customer.id,
+          vehicleId: freeVehicle.id,
+          status: 'SCHEDULED',
+          bayId: bayTwoId,
+          scheduledStartAt: day.at(9),
+          scheduledEndAt: day.at(10),
+        })
+        .expect(409);
+      expect(create.body.code).toMatch(/^WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST/);
+      const after = await getWeekAs(bearer, day.iso);
+      const afterCell = after.bays
+        .find((bay) => bay.name === 'Bay 2')
+        ?.days.find((item) => item.date === day.iso);
+      expect(afterCell?.bookedHours).toBeGreaterThan(0);
+      expect(afterCell?.orders.map((order) => order.occupancyKind)).toContain(
+        'ONLINE_HOLD',
+      );
+    });
+
+    /** DEMO needs an active site, a site membership and a live landing-demo grant; created once (retry-safe). */
+    async function createDemoBearer(): Promise<string> {
+      if (demoBearer) {
+        return demoBearer;
+      }
+      const systemPrisma = app.get(SystemPrismaService);
+      const bearer = await createMemberBearer(
+        basePrisma,
+        app.get(AuthService),
+        tenantResult,
+        'DEMO',
+      );
+      const demoUser = await basePrisma.user.findFirstOrThrow({
+        where: { email: `demo-${tenantId}@example.com` },
+        select: { id: true },
+      });
+      await basePrisma.user.update({
+        where: { id: demoUser.id },
+        data: { active_site_id: siteId },
+      });
+      await prisma.siteMembership.create({
+        data: {
+          tenant_id: tenantId,
+          user_id: demoUser.id,
+          site_id: siteId,
+          is_active: true,
+        },
+      });
+      const accessRequest = await systemPrisma.landingDemoAccessRequest.create({
+        data: {
+          email: `demo-${tenantId}@example.com`,
+          name: 'Capacity Demo Viewer',
+          betrieb: 'E2E',
+          consent_recorded_at: new Date(),
+        },
+        select: { id: true },
+      });
+      demoAccessRequestId = accessRequest.id;
+      await systemPrisma.landingDemoSignInGrant.create({
+        data: {
+          access_request_id: accessRequest.id,
+          user_id: demoUser.id,
+          expires_at: new Date(Date.now() + 60 * 60 * 1000),
+        },
+      });
+      demoBearer = bearer;
+      return bearer;
+    }
+
+    it('counts the hold for every role but shows the requester name only with online_booking.request.read', async () => {
+      const day = futureHoldDay();
+      await createHold({
+        bayId: bayTwoId,
+        start: day.at(13),
+        end: day.at(14),
+        expiresInMs: 60 * 60_000,
+      });
+      const demoBearer = await createDemoBearer();
+
+      const holdOf = (week: Awaited<ReturnType<typeof getWeekAs>>) =>
+        week.bays
+          .find((bay) => bay.name === 'Bay 2')
+          ?.days.find((item) => item.date === day.iso)
+          ?.orders.find((order) => order.occupancyKind === 'ONLINE_HOLD');
+
+      const demo = await getWeekAs(demoBearer, day.iso);
+      expect(holdOf(demo)).toBeDefined();
+      expect(holdOf(demo)?.customerName).toBeNull();
+      expect(
+        demo.bays
+          .find((bay) => bay.name === 'Bay 2')
+          ?.days.find((item) => item.date === day.iso)?.bookedHours,
+      ).toBeGreaterThan(0);
+
+      const owner = await getWeekAs(`Bearer ${authToken}`, day.iso);
+      expect(holdOf(owner)?.customerName).toBe('Hold Kunde');
+    });
+
+    it('shows a held bay as booked, in the day totals, and drops it once the hold expires, is rejected or accepted', async () => {
+      const held = await createHold({
+        bayId: bayTwoId,
+        start: '2026-10-15T06:00:00.000Z',
+        end: '2026-10-15T08:00:00.000Z',
+        expiresInMs: 60 * 60_000,
+      });
+      const before = await getWeek(`?weekStart=${WEEK_START}`);
+      const heldCell = cell(before, 'Bay 2', '2026-10-15');
+      const day = before.days.find((item) => item.date === '2026-10-15');
+
+      expect(heldCell.bookedHours).toBe(2);
+      expect(heldCell.orders).toMatchObject([
+        { occupancyKind: 'ONLINE_HOLD', plannedLaborHours: 2 },
+      ]);
+      expect(day?.bookedHours).toBe(2);
+
+      for (const status of ['REJECTED', 'ACCEPTED'] as const) {
+        await prisma.workshopBookingRequest.update({
+          where: { id: held.id },
+          data: { status },
+        });
+        const after = await getWeek(`?weekStart=${WEEK_START}`);
+        expect(cell(after, 'Bay 2', '2026-10-15').orders).toEqual([]);
+      }
+
+      await prisma.workshopBookingRequest.update({
+        where: { id: held.id },
+        data: {
+          status: 'HELD',
+          hold_expires_at: new Date(Date.now() - 60_000),
+        },
+      });
+      const expired = await getWeek(`?weekStart=${WEEK_START}`);
+      expect(cell(expired, 'Bay 2', '2026-10-15').bookedHours).toBe(0);
+    });
+  });
+
   it('leaves out other sites, other tenants and finished orders', async () => {
     const week = await getWeek(`?weekStart=${WEEK_START}`);
     const serialized = JSON.stringify(week);
@@ -786,7 +1078,7 @@ describe('Workshop capacity week (e2e)', () => {
   describe('siteId view filter (AUT-1910)', () => {
     async function activeSiteOf(): Promise<string | null> {
       const user = await basePrisma.user.findFirstOrThrow({
-        where: { memberships: { some: { tenant_id: tenantId } } },
+        where: { firebaseUid: tenantResult.firebaseUid },
         select: { active_site_id: true },
       });
       return user.active_site_id;
@@ -818,8 +1110,9 @@ describe('Workshop capacity week (e2e)', () => {
     });
 
     it('shows the requested member site without changing the stored active site', async () => {
+      // The token's own user: other roles may exist in this tenant (DEMO user of the hold tests).
       const member = await prisma.tenantMember.findFirstOrThrow({
-        where: { tenant_id: tenantId },
+        where: { tenant_id: tenantId, user: { firebaseUid: tenantResult.firebaseUid } },
         select: { user_id: true },
       });
       const membership = await prisma.siteMembership.create({

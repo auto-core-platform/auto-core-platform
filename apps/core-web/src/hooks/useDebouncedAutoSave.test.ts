@@ -281,4 +281,105 @@ describe('useDebouncedAutoSave error toast', () => {
     const [, options] = vi.mocked(toast.error).mock.calls[0]
     expect(options?.description).toMatch(expected)
   })
+
+  describe('flush (AUT-2641)', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('saves a waiting change at once, without waiting for the debounce', async () => {
+      const save = vi.fn().mockResolvedValue(undefined)
+      const { result } = renderHook(() => useDebouncedAutoSave<Snapshot>({ enabled: true, save }))
+
+      act(() => {
+        void result.current.triggerAutoSave({ notes: 'typed' })
+      })
+      let ok = false
+      await act(async () => {
+        ok = await result.current.flush()
+      })
+
+      expect(ok).toBe(true)
+      expect(save).toHaveBeenCalledTimes(1)
+      expect(save.mock.calls[0][0]).toEqual({ notes: 'typed' })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(DOCUMENT_AUTOSAVE_DEBOUNCE_MS * 2)
+      })
+      expect(save).toHaveBeenCalledTimes(1)
+    })
+
+    it('waits for the running save instead of starting a second one', async () => {
+      let release: () => void = () => undefined
+      const save = vi.fn(() => new Promise<void>((resolve) => { release = resolve }))
+      const { result } = renderHook(() => useDebouncedAutoSave<Snapshot>({ enabled: true, save }))
+
+      act(() => {
+        void result.current.triggerAutoSave({ notes: 'a' })
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(DOCUMENT_AUTOSAVE_DEBOUNCE_MS)
+      })
+      let settled = false
+      let flushed: Promise<boolean> = Promise.resolve(false)
+      act(() => {
+        flushed = result.current.flush().then((ok) => { settled = true; return ok })
+      })
+      expect(settled).toBe(false)
+      await act(async () => {
+        release()
+        await flushed
+      })
+
+      expect(await flushed).toBe(true)
+      expect(save).toHaveBeenCalledTimes(1)
+    })
+
+    it('resolves false when the save fails', async () => {
+      const save = vi.fn().mockRejectedValue(new Error('boom'))
+      const onError = vi.fn()
+      const { result } = renderHook(() => useDebouncedAutoSave<Snapshot>({ enabled: true, save, onError }))
+
+      act(() => {
+        void result.current.triggerAutoSave({ notes: 'x' })
+      })
+      let ok = true
+      await act(async () => {
+        ok = await result.current.flush()
+      })
+
+      expect(ok).toBe(false)
+      expect(result.current.saveStatus).toBe('error')
+    })
+
+    it('resolves false for input that is not saveable', async () => {
+      const save = vi.fn().mockResolvedValue(undefined)
+      const { result } = renderHook(() =>
+        useDebouncedAutoSave<Snapshot>({ enabled: true, save, shouldSave: () => false }),
+      )
+
+      act(() => {
+        void result.current.triggerAutoSave({ notes: '' })
+      })
+      let ok = true
+      await act(async () => {
+        ok = await result.current.flush()
+      })
+
+      expect(ok).toBe(false)
+      expect(save).not.toHaveBeenCalled()
+    })
+
+    it('resolves true when nothing is waiting', async () => {
+      const save = vi.fn().mockResolvedValue(undefined)
+      const { result } = renderHook(() => useDebouncedAutoSave<Snapshot>({ enabled: true, save }))
+      let ok = false
+      await act(async () => {
+        ok = await result.current.flush()
+      })
+      expect(ok).toBe(true)
+    })
+  })
 })

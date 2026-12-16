@@ -7443,27 +7443,6 @@
         ]
       }
     },
-    "/api/finance/analytics/revenue-by-group": {
-      "get": {
-        "operationId": "FinanceController_getRevenueAnalytics",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RevenueAnalyticsResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
     "/api/finance/dunning/settings": {
       "get": {
         "operationId": "DunningSettingsController_getSettings",
@@ -32558,6 +32537,20 @@
           "sku": {
             "type": "string"
           },
+          "partName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Catalog item name; list responses only, null elsewhere"
+          },
+          "brand": {
+            "type": "string",
+            "nullable": true
+          },
+          "partNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "Human-readable part number (the SKU, or the first OEM number when the SKU is a generated workshop catalog key); list responses only, null elsewhere"
+          },
           "state": {
             "type": "string",
             "enum": [
@@ -32600,6 +32593,9 @@
           "key",
           "itemId",
           "sku",
+          "partName",
+          "brand",
+          "partNumber",
           "state",
           "kind",
           "expectedRevision",
@@ -35456,7 +35452,7 @@
           },
           "amount": {
             "type": "number",
-            "description": "Money paid. Defaults to the open amount.",
+            "description": "Money paid. Required (greater than 0) for a bill with a total above 0.",
             "example": 100
           },
           "discountAmount": {
@@ -36210,6 +36206,11 @@
             "nullable": true,
             "description": "Optional ledger account for Bestandsveränderung (valued stock corrections). Unmapped by default."
           },
+          "stockAdjustmentStockAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Second account for stock adjustments: the inventory account (AUT-2596). 1 to 9 digits."
+          },
           "purchaseExpenseAccount": {
             "type": "string",
             "nullable": true,
@@ -36608,7 +36609,8 @@
           "shopSuppliesCapNet": {
             "type": "number",
             "nullable": true,
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 100000
           },
           "shopSuppliesRevenueGroup": {
             "type": "string",
@@ -36661,20 +36663,24 @@
           },
           "code": {
             "type": "string",
-            "maxLength": 64
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9_-]+$"
           },
           "name": {
             "type": "string",
             "maxLength": 120
           },
           "addressStreet": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 200
           },
           "addressCity": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "addressZip": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 20
           },
           "addressCountry": {
             "type": "string"
@@ -36743,13 +36749,16 @@
             "maxLength": 120
           },
           "addressStreet": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 200
           },
           "addressCity": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "addressZip": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 20
           },
           "addressCountry": {
             "type": "string"
@@ -40496,11 +40505,7 @@
             "additionalProperties": true,
             "description": "Tenant-defined custom field values keyed by definition key."
           }
-        },
-        "required": [
-          "first_name",
-          "last_name"
-        ]
+        }
       },
       "CustomerActivityItemDto": {
         "type": "object",
@@ -41658,6 +41663,22 @@
           },
           "inventory_count_four_eyes": {
             "type": "boolean"
+          },
+          "default_revenue_group_labor_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "default_revenue_group_fee_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "default_revenue_group_vehicle_margin_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "default_revenue_group_manual_id": {
+            "type": "number",
+            "nullable": true
           }
         },
         "required": [
@@ -41678,7 +41699,11 @@
           "bank_reconciliation_enabled",
           "split_invoicing_enabled",
           "dunning_enabled",
-          "inventory_count_four_eyes"
+          "inventory_count_four_eyes",
+          "default_revenue_group_labor_id",
+          "default_revenue_group_fee_id",
+          "default_revenue_group_vehicle_margin_id",
+          "default_revenue_group_manual_id"
         ]
       },
       "UpdateFinanceSettingsDto": {
@@ -41710,6 +41735,26 @@
           "inventory_count_four_eyes": {
             "type": "boolean",
             "description": "Four-eyes rule (AUT-2122): the user who completed a stocktake may not post it."
+          },
+          "default_revenue_group_labor_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Default revenue group (AUT-2595) for labor lines; null clears it."
+          },
+          "default_revenue_group_fee_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Default revenue group (AUT-2595) for ancillary service lines; null clears it."
+          },
+          "default_revenue_group_vehicle_margin_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Default revenue group (AUT-2595) for vehicle margin sales; null clears it."
+          },
+          "default_revenue_group_manual_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Default revenue group (AUT-2595) for manual lines without a catalog group; null clears it."
           }
         }
       },
@@ -41954,47 +41999,6 @@
             "type": "boolean"
           }
         }
-      },
-      "RevenueAnalyticsSliceDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "value": {
-            "type": "number"
-          },
-          "color": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "value",
-          "color"
-        ]
-      },
-      "RevenueAnalyticsResponseDto": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RevenueAnalyticsSliceDto"
-            }
-          },
-          "total": {
-            "type": "number"
-          },
-          "period": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "data",
-          "total",
-          "period"
-        ]
       },
       "DunningLevelResponseDto": {
         "type": "object",
@@ -42872,6 +42876,16 @@
           "filename": {
             "type": "string"
           },
+          "dateFrom": {
+            "type": "string",
+            "example": "2026-01-01",
+            "description": "Period start as calculated and exported."
+          },
+          "dateTo": {
+            "type": "string",
+            "example": "2026-01-31",
+            "description": "Period end as calculated and exported."
+          },
           "sha256": {
             "type": "string"
           },
@@ -42888,6 +42902,8 @@
         "required": [
           "id",
           "filename",
+          "dateFrom",
+          "dateTo",
           "sha256",
           "documentCount",
           "rowCount",
@@ -45091,7 +45107,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "observedOn": {
             "type": "string",
@@ -45415,7 +45432,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "observedOn": {
             "type": "string",
@@ -46183,8 +46201,10 @@
             "type": "string",
             "enum": [
               "BOOKING",
-              "UNSCHEDULED_ON_FLOOR"
-            ]
+              "UNSCHEDULED_ON_FLOOR",
+              "ONLINE_HOLD"
+            ],
+            "description": "ONLINE_HOLD: a verified online request holds the bay (orderId is the request id, orderNumber empty)."
           },
           "plate": {
             "type": "string",
@@ -46523,7 +46543,8 @@
             "type": "string"
           },
           "phone": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 40
           },
           "confirmOwnerChange": {
             "type": "boolean"
@@ -59162,7 +59183,16 @@
             "type": "string"
           },
           "standardAw": {
-            "type": "number"
+            "type": "number",
+            "description": "Time in AW for the order vehicle: the matching fitment time, else the operation standard time"
+          },
+          "timeSource": {
+            "type": "string",
+            "enum": [
+              "FITMENT",
+              "OPERATION"
+            ],
+            "description": "Where standardAw comes from (vehicle fitment or operation)"
           },
           "standardHours": {
             "type": "number",
@@ -59181,6 +59211,7 @@
           "code",
           "description",
           "standardAw",
+          "timeSource",
           "standardHours",
           "hourlyRate",
           "categoryName"
@@ -64062,7 +64093,8 @@
           },
           "sortOrder": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 9999
           },
           "name": {
             "type": "string"
@@ -64089,7 +64121,8 @@
           },
           "sortOrder": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 9999
           },
           "name": {
             "type": "string"
@@ -64777,6 +64810,9 @@
             "type": "string",
             "nullable": true
           },
+          "assumedZero": {
+            "type": "boolean"
+          },
           "ledgerSeqAtCount": {
             "type": "string"
           }
@@ -64785,6 +64821,7 @@
           "id",
           "quantity",
           "countedAt",
+          "assumedZero",
           "ledgerSeqAtCount"
         ]
       },
@@ -66202,7 +66239,9 @@
             "type": "number",
             "description": "Minutes per AW for this concern. Null resets to the tenant default; omitted leaves it unchanged.",
             "nullable": true,
-            "example": 5
+            "example": 5,
+            "minimum": 1,
+            "maximum": 120
           }
         },
         "required": [
@@ -66236,8 +66275,10 @@
           },
           "awMinutes": {
             "type": "number",
-            "description": "Minutes per AW (Arbeitswert). Must be a positive integer.",
-            "example": 6
+            "description": "Minutes per AW (Arbeitswert), 1 to 120.",
+            "example": 6,
+            "minimum": 1,
+            "maximum": 120
           },
           "oemConcerns": {
             "description": "OEM concern member-make assignments to upsert.",
@@ -69931,7 +69972,9 @@
           "method": {
             "type": "string",
             "enum": [
-              "BANK_TRANSFER"
+              "BANK_TRANSFER",
+              "CASH",
+              "CARD"
             ]
           },
           "status": {
@@ -70006,7 +70049,7 @@
             ]
           },
           "bankPayments": {
-            "description": "Bank allocation history. Sum SETTLED entries for the active bank payment total.",
+            "description": "Payment history: all bank allocations plus reversed cash/card payments. Sum SETTLED entries for the active bank payment total.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BankPaymentHistoryItemDto"
@@ -72636,7 +72679,7 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time",
-            "description": "Optional expiry. Must be in the future."
+            "description": "Optional expiry (date or timestamp). In the future, within the maximum lifetime; defaults to the maximum."
           }
         },
         "required": [
@@ -73750,7 +73793,7 @@
           },
           "phone": {
             "type": "string",
-            "maxLength": 60
+            "maxLength": 40
           }
         },
         "required": [

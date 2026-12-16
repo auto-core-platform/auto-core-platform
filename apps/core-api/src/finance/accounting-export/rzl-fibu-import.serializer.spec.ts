@@ -56,7 +56,7 @@ function row(
     debtorAccount: '2000',
     revenueAccount: '8400',
     buKey: null,
-    bookingText: 'RE RE-2026-0001',
+    bookingText: 'Rechnung RE-2026-0001',
     ...overrides,
   };
 }
@@ -93,9 +93,9 @@ describe('rzl-fibu-import serializer', () => {
   });
 
   it('formats the creation timestamp as UTC YYYYMMDDHHMMSS', () => {
-    expect(
-      formatRzlTimestampUtc(new Date('2026-01-15T10:04:04.999Z')),
-    ).toBe('20260115100404');
+    expect(formatRzlTimestampUtc(new Date('2026-01-15T10:04:04.999Z'))).toBe(
+      '20260115100404',
+    );
   });
 
   it('resolves Steuercodes only for the standard rates', () => {
@@ -127,7 +127,9 @@ describe('rzl-fibu-import serializer', () => {
       .find((line) => line.startsWith('B;'));
 
     expect(bookingLine).toContain('"Rückgabe Ö"');
-    expect(bookingLine).toContain(Buffer.from('ü', 'latin1').toString('latin1'));
+    expect(bookingLine).toContain(
+      Buffer.from('ü', 'latin1').toString('latin1'),
+    );
   });
 
   it('is deterministic for identical frozen inputs', () => {
@@ -223,6 +225,29 @@ describe('rzl-fibu-import serializer', () => {
       'E',
       '',
     ]);
+  });
+
+  it('AUT-2596: writes a stock booking with KONTO and GEGENKONTO filled and a German reason', () => {
+    const result = serialize([
+      row({
+        documentKind: 'STOCK_ADJUSTMENT',
+        documentNumber: 'BV-62',
+        polarity: 'H',
+        gross: '18.50',
+        net: '18.50',
+        tax: '0.00',
+        taxRate: '0.00',
+        debtorAccount: '1100',
+        revenueAccount: '3200',
+        bookingText: 'Bestand OF-1007-MAH Bruch',
+      }),
+    ]);
+
+    const line = result.csvText.split('\r\n').find((l) => l.includes('BV-62'));
+    expect(line).toContain('"1100"');
+    expect(line).toContain('"3200"');
+    expect(line).toContain('"Bestand OF-1007-MAH Bruch"');
+    expect(line).not.toMatch(/BREAKAGE|[0-9a-f]{8}/);
   });
 
   it('builds the legacy-free RZL run filename from server identifiers', () => {

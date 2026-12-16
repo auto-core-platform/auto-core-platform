@@ -26,6 +26,9 @@ describe('CatalogService Search (Mocked)', () => {
     partFitment: {
       findMany: jest.fn().mockResolvedValue([]),
     },
+    laborFitment: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     catalogProviderSettings: {
       findFirst: jest.fn().mockResolvedValue({ aw_minutes: 6 }),
     },
@@ -65,6 +68,7 @@ describe('CatalogService Search (Mocked)', () => {
 
   afterEach(() => {
     jest.clearAllMocks();
+    mockPrisma.laborFitment.findMany.mockReset().mockResolvedValue([]);
   });
 
   it('should include universal items (no fitments) and specific items in the search query', async () => {
@@ -159,6 +163,72 @@ describe('CatalogService Search (Mocked)', () => {
     const where = mockPrisma.laborOperation.findMany.mock.calls[0][0].where;
     expect(where.tenant_id).toBe('test-tenant-id');
     expect(JSON.stringify(where)).not.toContain('fitments');
+  });
+
+  it.each([
+    {
+      name: 'Audi A4 B9 gets the fitment time first',
+      vehicle: { make: 'Audi', model: 'A4 B9', year: 2019, engine_code: null },
+      expected: [
+        ['BRK-001', 2.5, 'FITMENT'],
+        ['AAA-000', 1, 'OPERATION'],
+      ],
+      hours: 0.25,
+    },
+    {
+      name: 'Golf VII keeps the standard time',
+      vehicle: {
+        make: 'Volkswagen',
+        model: 'Golf VII',
+        year: 2018,
+        engine_code: null,
+      },
+      expected: [
+        ['AAA-000', 1, 'OPERATION'],
+        ['BRK-001', 1, 'OPERATION'],
+      ],
+      hours: 0.1,
+    },
+  ])('$name', async ({ vehicle, expected, hours }) => {
+    const op = {
+      id: 'op-1',
+      code: 'BRK-001',
+      description: 'Front Brake Pad Replacement',
+      standard_aw: 1,
+      hourly_rate: 100,
+      category: { name: 'Brakes' },
+    };
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({ vehicle });
+    mockPrisma.laborOperation.findMany.mockResolvedValue([
+      { ...op, id: 'op-0', code: 'AAA-000' },
+      op,
+    ]);
+    mockPrisma.masterPart.findMany.mockResolvedValue([]);
+    mockPrisma.catalogItem.findMany.mockResolvedValue([]);
+    mockPrisma.laborFitment.findMany.mockResolvedValueOnce([
+      {
+        id: 'f-1',
+        labor_operation_id: 'op-1',
+        make: 'Audi',
+        model: 'A4 B9',
+        year_from: null,
+        year_to: null,
+        engine_code: null,
+        standard_aw: 2.5,
+      },
+    ]);
+
+    const result = await service.search('BRK', 'mock-order-id');
+
+    expect(
+      result.labor.map((l) => [l.code, l.standardAw, l.timeSource]),
+    ).toEqual(expected);
+    expect(result.labor.find((l) => l.code === 'BRK-001')?.standardHours).toBe(
+      hours,
+    );
+    expect(mockPrisma.laborFitment.findMany.mock.calls[0][0].where).toEqual(
+      expect.objectContaining({ tenant_id: 'test-tenant-id' }),
+    );
   });
 
   it('matches part fitment makes with the same alias normalization as time resolution', async () => {

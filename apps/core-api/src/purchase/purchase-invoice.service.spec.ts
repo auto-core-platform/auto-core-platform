@@ -480,7 +480,10 @@ describe('PurchaseInvoiceService', () => {
       await service.create({
         ...valid,
         dueDate: valid.invoiceDate,
-        items: [{ description: 'Free sample', quantity: 1, unitPrice: 0 }],
+        items: [
+          { description: 'Free sample', quantity: 1, unitPrice: 0 },
+          { description: 'Oil', quantity: 1, unitPrice: 10 },
+        ],
       });
 
       expect(mockPrisma.purchaseInvoice.create).toHaveBeenCalledWith(
@@ -669,11 +672,39 @@ describe('PurchaseInvoiceService', () => {
         'user-1',
         'inv-1',
         { amount: 5 },
+        false,
       );
       // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
       expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
       expect(result.id).toBe('inv-1');
     });
+
+    it.each([
+      ['ADMIN', true],
+      ['OWNER', true],
+      ['ACCOUNTING', false],
+    ])(
+      'pay passes the Skonto override right of %s (%s)',
+      async (role, expected) => {
+        mockTenantContext.getAuthenticatedUser.mockReturnValue({
+          userId: 'user-1',
+          role,
+        });
+        jest
+          .spyOn(service, 'findOne')
+          .mockResolvedValue({ id: 'inv-1' } as any);
+
+        await service.pay('inv-1', { amount: 5, discountAmount: 1 });
+
+        expect(mockPayments.record).toHaveBeenCalledWith(
+          'tenant-1',
+          'user-1',
+          'inv-1',
+          { amount: 5, discountAmount: 1 },
+          expected,
+        );
+      },
+    );
 
     it('cancelPayment should delegate with reason and emit realtime', async () => {
       jest.spyOn(service, 'findOne').mockResolvedValue({

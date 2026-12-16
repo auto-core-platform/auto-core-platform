@@ -107,9 +107,16 @@ export function useWorkOrderDetailActionBinding({
         },
         issueInvoice: () => {
           setIsCheckoutOpen(true)
-          if (!isCustomerBlocked(customerBlockOf(order.customer).blockLevel)) {
-            void requestIssueInvoice()
+          const { blockLevel, blockReason } = customerBlockOf(order.customer)
+          if (isCustomerBlocked(blockLevel)) {
+            toast.error(
+              blockReason
+                ? t('checkout.toast.issueBlockedByCustomer', { reason: blockReason })
+                : t('checkout.toast.issueUnavailable'),
+            )
+            return
           }
+          void requestIssueInvoice()
         },
         regenerateDraftInvoice: () => {
           setIsCheckoutOpen(true)
@@ -128,6 +135,7 @@ export function useWorkOrderDetailActionBinding({
       },
     }),
     [
+      t,
       handleCreateDraftInCheckout,
       requestIssueInvoice,
       handleRegenerateDraft,

@@ -6,6 +6,8 @@ import { getBadRequestFields, getErrorMessage, normalizeApiError } from '@/api/a
 import { parseEmailTakenCustomer } from './customer-email-taken'
 
 const VAT_ID_INVALID_CODE = 'CUSTOMER_VAT_ID_INVALID'
+const NAME_REQUIRED_CODE = 'CUSTOMER_NAME_REQUIRED'
+const NAME_FIELDS: ReadonlySet<string> = new Set(['first_name', 'last_name', 'company_name'])
 
 function EmailTakenNotice({ error, customerId }: { error: unknown; customerId: string }) {
   const { t } = useTranslation('customers')
@@ -26,6 +28,7 @@ function ValidationText({ error, field }: { error: unknown; field: string }) {
   const { t } = useTranslation('customers')
   const normalized = normalizeApiError(error)
   if (normalized?.code === VAT_ID_INVALID_CODE) return <>{getErrorMessage(error)}</>
+  if (normalized?.code === NAME_REQUIRED_CODE) return <>{t(field === 'company_name' ? 'dialog.errors.companyNameRequired' : 'dialog.errors.namesRequired')}</>
   return <>{t(field === 'email' ? 'dialog.errors.email' : 'dialog.errors.invalid')}</>
 }
 
@@ -34,6 +37,7 @@ export function hasCustomerFieldError(error: unknown, field: string): boolean {
   if (parseEmailTakenCustomer(error)) return field === 'email'
   const normalized = normalizeApiError(error)
   if (normalized?.code === VAT_ID_INVALID_CODE) return field === 'vat_id'
+  if (normalized?.code === NAME_REQUIRED_CODE) return NAME_FIELDS.has(field)
   if (normalized?.status !== 400) return false
   return getBadRequestFields(error).includes(field) || normalized.violations.some((issue) => issue.field === field)
 }

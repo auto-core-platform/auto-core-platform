@@ -19,7 +19,11 @@ function PaymentRow({ item }: { item: BankPaymentHistoryItem }) {
       <span className={reversed ? 'font-medium text-muted-foreground line-through' : 'font-medium'}>
         {formatCurrency(Number(item.amount))}
       </span>
-      <span className="text-muted-foreground">{t('settlement.payments.sourceBank')}</span>
+      <span className="text-muted-foreground">{item.method === 'CASH'
+          ? t('settlement.methodCash')
+          : item.method === 'CARD'
+            ? t('settlement.methodCard')
+            : t('settlement.payments.sourceBank')}</span>
       <span className="min-w-0 break-all text-muted-foreground">{item.reference ?? '–'}</span>
       <StatusBadge
         status={item.status}

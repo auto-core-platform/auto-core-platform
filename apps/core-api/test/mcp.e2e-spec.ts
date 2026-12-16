@@ -964,14 +964,23 @@ describe('MCP server (e2e)', () => {
     await request(app.getHttpServer()).post('/api/mcp').send({}).expect(401);
   });
 
-  it('rejects TECH role like other back-office APIs', async () => {
-    await asRole('TECH', () =>
+  it('rejects TECH role with the same 403 code as a blocked REST route (AUT-2478)', async () => {
+    const mcp = await asRole('TECH', () =>
       request(app.getHttpServer())
         .post('/api/mcp')
         .set('Authorization', techHeaderA)
         .send({ jsonrpc: '2.0', method: 'initialize', id: 1, params: {} })
         .expect(403),
     );
+    const rest = await asRole('TECH', () =>
+      request(app.getHttpServer())
+        .get('/api/customers')
+        .set('Authorization', techHeaderA)
+        .expect(403),
+    );
+    expect(mcp.body.code).toBe('FORBIDDEN_PERMISSION');
+    expect(rest.body.code).toBe(mcp.body.code);
+    expect(JSON.stringify(mcp.body)).not.toMatch(/OWNER|ADMIN|ADVISOR|@/);
   });
 
   it('allows SALES (ADVISOR) to initialize', async () => {
@@ -2929,7 +2938,7 @@ describe('MCP server (e2e)', () => {
           );
           expect(result).toMatchObject({
             isError: true,
-            content: [{ text: 'Missing permission for this MCP tool.' }],
+            content: [{ text: 'Access denied.' }],
           });
         }
       });
@@ -3381,6 +3390,43 @@ describe('MCP server (e2e)', () => {
       expect(detail.isError).toBe(true);
       expect(listedInvoiceIds(list)).toEqual([]);
       expect(toolPayloadText(list)).not.toContain(fixtures.invoiceId);
+    });
+
+    it('AUT-2547: hides invoices of another site from get_invoice and list_invoices', async () => {
+      const mainSite = await prismaA.site.findFirstOrThrow({
+        where: { id: fixtures.siteId },
+        select: { legal_entity_id: true },
+      });
+      const otherSite = await prismaA.site.create({
+        data: {
+          tenant_id: tenantA,
+          legal_entity_id: mainSite.legal_entity_id,
+          code: `MCP-INV-SITE-${Date.now()}`,
+          name: 'MCP invoice other site',
+          timezone: 'Europe/Vienna',
+          slot_minutes: 30,
+          holiday_country_iso: 'AT',
+        },
+      });
+      const customer = await prismaA.customer.create({
+        data: { tenant_id: tenantA, first_name: 'Fremd', last_name: 'Standort' },
+      });
+      const foreign = await createDraftInvoice({
+        customerId: customer.id,
+        siteId: otherSite.id,
+        description: 'Fremder Standort',
+      });
+
+      const detail = await readInvoiceTool(adminHeaderA, 'get_invoice', {
+        invoice_id: foreign.id,
+      });
+      const list = await readInvoiceTool(adminHeaderA, 'list_invoices', {
+        customer_id: customer.id,
+      });
+
+      expect(detail.isError).toBe(true);
+      expect(listedInvoiceIds(list)).toEqual([]);
+      expect(toolPayloadText(list)).not.toContain(foreign.id);
     });
 
     it('lets SALES read invoices and rejects bad filters before any read', async () => {

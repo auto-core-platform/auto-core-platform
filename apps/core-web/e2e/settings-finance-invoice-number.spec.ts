@@ -36,7 +36,7 @@ async function expectInputsAligned(page: Page) {
 
 async function openFinanceSettings(page: Page, patchPayloads: unknown[]) {
   const settings = createMockFinanceSettings({ invoice_prefix: 'RE-{YYYY}-', next_invoice_number: 11 });
-  for (const path of ['/api/me/sites', '/api/saved-views']) {
+  for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/revenue-groups']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     );

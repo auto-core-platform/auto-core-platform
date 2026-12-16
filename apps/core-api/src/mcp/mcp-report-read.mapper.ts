@@ -167,6 +167,7 @@ function toMcpRevenueReportCore(
       ...formatRevenueAmounts(row),
     })),
     by_revenue_group: report.by_revenue_group.map((row) => ({
+      revenue_group_id: row.revenue_group_id,
       name: row.name,
       ...formatRevenueAmounts(row),
     })),

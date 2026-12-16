@@ -6,8 +6,12 @@ import { useTranslation } from "react-i18next"
 
 import { cn } from "@/lib/utils"
 import { motionDurationClass } from "@/lib/motion-tokens"
+import { FocusReturnRoot, useFocusReturnHandler } from "@/components/ui/focus-return"
 
-const Sheet = SheetPrimitive.Root
+const Sheet = (props: React.ComponentPropsWithoutRef<typeof SheetPrimitive.Root>) => (
+  <FocusReturnRoot props={props} render={(rootProps) => <SheetPrimitive.Root {...rootProps} />} />
+)
+Sheet.displayName = "Sheet"
 
 const SheetTrigger = SheetPrimitive.Trigger
 
@@ -56,7 +60,8 @@ interface SheetContentProps
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
->(({ side = "right", className, children, overlayClassName, ...props }, ref) => {
+>(({ side = "right", className, children, overlayClassName, onCloseAutoFocus, ...props }, ref) => {
+  const handleCloseAutoFocus = useFocusReturnHandler(onCloseAutoFocus)
   const { t } = useTranslation('common')
   return (
   <SheetPortal>
@@ -64,6 +69,7 @@ const SheetContent = React.forwardRef<
     <SheetPrimitive.Content
       ref={ref}
       className={cn(sheetVariants({ side }), className)}
+      onCloseAutoFocus={handleCloseAutoFocus}
       {...props}
     >
       <SheetPrimitive.Close className="absolute right-4 top-4 inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">

@@ -1,3 +1,4 @@
+import { INVOICE_ITEM_LINE_ORDER } from './helpers/document-line-order.js';
 import {
   BadRequestException,
   ConflictException,
@@ -18,6 +19,7 @@ import { FinanceService } from '../finance/finance.service.js';
 import { StockMoveService } from '../inventory/stock-move.service.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { InvoiceReadScopeService } from './invoice-read-scope.service.js';
 import { SalesService } from './sales.service.js';
 import { InventoryValuationService } from '../inventory/inventory-valuation.service.js';
 import { InvoiceFinalizationService } from './invoice-finalization.service.js';
@@ -66,6 +68,7 @@ describe('SalesService', () => {
   const mockPrisma = {
     invoice: {
       findFirst: jest.fn(),
+      findMany: jest.fn(),
     },
     customer: {
       findFirst: jest.fn(),
@@ -79,6 +82,8 @@ describe('SalesService', () => {
     catalogItem: {
       findMany: jest.fn(),
     },
+    financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
+    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
     workshopTaskLineItem: {
       findMany: jest.fn(),
     },
@@ -115,6 +120,14 @@ describe('SalesService', () => {
           provide: AuthorizedSiteContextService,
           useValue: {
             listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+          },
+        },
+        {
+          provide: InvoiceReadScopeService,
+          useValue: {
+            siteWhere: jest
+              .fn()
+              .mockResolvedValue({ site_id: { in: ['site-1'] } }),
           },
         },
         InvoiceFinalizationService,
@@ -183,7 +196,7 @@ describe('SalesService', () => {
       expect.objectContaining({
         include: expect.objectContaining({
           items: {
-            orderBy: [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+            orderBy: INVOICE_ITEM_LINE_ORDER,
             include: { catalog_item: { select: { sku: true } } },
           },
         }),

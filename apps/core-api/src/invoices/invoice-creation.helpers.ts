@@ -1,3 +1,4 @@
+import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
 import {
   BadRequestException,
   ConflictException,
@@ -10,6 +11,7 @@ import {
   Prisma,
   WorkshopPartLineExecutionStatus,
   WorkshopOrderStatus,
+  WorkshopLineItemType,
 } from '@prisma/client';
 import {
   isTaskBlockedByParts,
@@ -19,7 +21,10 @@ import { assertPersistedSiteId } from '../site/document-retarget.helpers.js';
 import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
 import { resolveDefaultVatRate } from '../config/default-vat-rate.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
-import { defaultRevenueGroupNameForWorkshopLineType } from '../workshop/workshop-line-item-type.helpers.js';
+import {
+  revenueGroupColumns,
+  type DefaultRevenueGroups,
+} from '../finance/default-revenue-groups.helpers.js';
 import { computeStandardInvoiceTotals } from './invoice-snapshot-v2.js';
 import {
   withShopSupplies,
@@ -144,10 +149,32 @@ export function buildInvoiceDueDate(
   return dueDate;
 }
 
+/** Labor and ancillary-service lines take the default group configured in the finance settings (AUT-2595). */
+function defaultGroupForLine(
+  item: { type?: string | null },
+  defaults: DefaultRevenueGroups | undefined,
+) {
+  if (item.type === WorkshopLineItemType.LABOR) return defaults?.labor;
+  if (item.type === WorkshopLineItemType.FEE) return defaults?.fee;
+  return undefined;
+}
+
+/** A line that only carries a group name (e.g. shop supplies) gets the id of the group with that name. */
+function namedGroupColumns(
+  name: string | null,
+  defaults: DefaultRevenueGroups | undefined,
+) {
+  const group = name ? defaults?.named?.get(name) : undefined;
+  return group
+    ? revenueGroupColumns(group)
+    : { revenue_group_id: null, revenue_group_name: name };
+}
+
 export function buildDraftInvoiceLineItem(
   item: DraftInvoiceLineItemInput,
   lineIndex?: number,
   tenantId?: string,
+  defaults?: DefaultRevenueGroups,
 ): Prisma.InvoiceItemUncheckedCreateWithoutInvoiceInput {
   const quantity = new Prisma.Decimal(item.quantity);
   const unitPrice = new Prisma.Decimal(item.unit_price ?? item.unitPrice ?? 0);
@@ -169,14 +196,13 @@ export function buildDraftInvoiceLineItem(
     );
   }
 
-  let revenueGroupName =
-    item.revenue_group_name ?? item.revenueGroupName ?? null;
-  if (!revenueGroupName) {
-    revenueGroupName = defaultRevenueGroupNameForWorkshopLineType(item.type);
-  }
+  // An explicit group name (e.g. shop supplies) wins; the source default only fills lines without a name.
+  const explicitName = item.revenue_group_name ?? item.revenueGroupName ?? null;
+  const group = explicitName ? undefined : defaultGroupForLine(item, defaults);
 
   return {
     tenant_id: tenantId ?? item.tenant_id ?? '',
+    ...(lineIndex !== undefined ? { position: lineIndex } : {}),
     workshop_task_line_item_id: item.id ?? null,
     catalog_item_id: item.catalog_item_id ?? item.catalogItemId ?? null,
     description: item.description,
@@ -189,7 +215,9 @@ export function buildDraftInvoiceLineItem(
     line_discount_type: discountType,
     line_discount_value: discountValue,
     line_total: net,
-    revenue_group_name: revenueGroupName,
+    ...(group
+      ? revenueGroupColumns(group)
+      : namedGroupColumns(explicitName, defaults)),
     is_shop_supplies: item.is_shop_supplies === true,
   };
 }
@@ -354,9 +382,11 @@ function assertOrderNotBlockedByParts(
     }),
   );
   if (isBlocked) {
-    throw new ConflictException(
-      'Workshop order cannot be invoiced while part work is incomplete.',
-    );
+    throw new ConflictException({
+      code: 'WORKSHOP_ORDER_PARTS_INCOMPLETE',
+      message:
+        'Workshop order cannot be invoiced while part work is incomplete.',
+    });
   }
 }
 
@@ -383,9 +413,11 @@ export function assertOrderInvoiceable(
   }
 
   if (order.status !== WorkshopOrderStatus.COMPLETED) {
-    throw new BadRequestException(
-      'Only COMPLETED workshop orders can create invoices',
-    );
+    throw new BadRequestException({
+      code: 'INVOICE_ORDER_NOT_COMPLETED',
+      message: 'Only COMPLETED workshop orders can create invoices',
+      orderStatus: order.status,
+    });
   }
 
   assertOrderNotBlockedByParts(order.tasks ?? []);
@@ -483,6 +515,7 @@ export function buildDraftInvoiceLinesFromOrder(
   },
   tenantId: string,
   shopSupplies: ShopSuppliesSettings | null = null,
+  defaults?: DefaultRevenueGroups,
 ): DraftInvoiceLinesResult {
   const taskLines = sortTasksForInvoice(order.tasks ?? []).flatMap(
     sortedBillableLinesOfTask,
@@ -499,7 +532,7 @@ export function buildDraftInvoiceLinesFromOrder(
   ) as DraftInvoiceLineItemInput[];
 
   const itemsData = lineItems.map((line, index) =>
-    buildDraftInvoiceLineItem(line, index, tenantId),
+    buildDraftInvoiceLineItem(line, index, tenantId, defaults),
   );
   const totals = calculateInvoiceTotals(lineItems);
   assertDiscountPair('Global', null, null);
@@ -596,7 +629,7 @@ export async function persistDraftInvoice(
         },
       },
       include: {
-        items: true,
+        items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
         customer: true,
         vehicle: true,
         workshop_order: true,

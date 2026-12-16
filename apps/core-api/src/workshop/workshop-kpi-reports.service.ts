@@ -14,7 +14,6 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { canReadBoardAttendance } from './workshop-board-presence.helpers.js';
-import { EFFECTIVE_ATTENDANCE_WHERE } from '../hr/hr-attendance-sequence.js';
 import {
   dateOnly,
   effectiveEndDate,
@@ -28,6 +27,7 @@ import {
 import {
   attendanceForDay,
   buildAttendanceIndex,
+  loadKpiAttendanceEvents,
   type KpiAttendanceEvent,
   type KpiAttendanceIndex,
 } from './workshop-kpi-attendance.js';
@@ -1007,7 +1007,12 @@ export class WorkshopKpiReportsService {
       data,
       availableDates,
       canReadAttendance
-        ? buildAttendanceIndex(data.attendanceEvents, site.timezone, new Date())
+        ? buildAttendanceIndex(
+            data.attendanceEvents,
+            site.timezone,
+            new Date(),
+            { from: query.from, to: query.to },
+          )
         : null,
       lastClockedDatesByEmployee(
         data.closedEntries,
@@ -1251,18 +1256,7 @@ export class WorkshopKpiReportsService {
         },
       }),
       canReadAttendance
-        ? this.prisma.attendanceEvent.findMany({
-            where: {
-              tenant_id: tenantId,
-              employee: {
-                is: { tenant_id: tenantId, role: EmployeeRole.MECHANIC },
-              },
-              occurred_at: { gte: rangeStart, lt: rangeEnd },
-              ...EFFECTIVE_ATTENDANCE_WHERE,
-            },
-            select: { employee_id: true, type: true, occurred_at: true },
-            orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
-          })
+        ? loadKpiAttendanceEvents(this.prisma, tenantId, rangeStart, rangeEnd)
         : Promise.resolve([] as KpiAttendanceEvent[]),
     ]);
     return {

@@ -30,6 +30,45 @@ describe('api-error decoder', () => {
     )
   })
 
+  it('AUT-2477: WHEN the API answers VALIDATION_FAILED THEN DE and EN text come from errors:codes and the fields are marked', async () => {
+    const error = {
+      response: {
+        status: 400,
+        data: {
+          code: 'VALIDATION_FAILED',
+          message: 'Validation failed',
+          field_issues: [
+            { field: 'email', code: 'invalid_email' },
+            { field: 'last_name', code: 'required' },
+          ],
+        },
+      },
+    }
+    expect(normalizeApiError(error)?.violations).toEqual([
+      { field: 'email', code: 'invalid_email' },
+      { field: 'last_name', code: 'required' },
+    ])
+    expect(translateApiError(error)).toBe('Einige Felder sind ungültig.')
+    await changeUiLanguage('en')
+    expect(translateApiError(error)).toBe('Some fields are invalid.')
+    await changeUiLanguage('de')
+  })
+
+  it.each([
+    ['DEMO_ACTION_FORBIDDEN', 403, 'Diese Aktion ist im Demo-Zugang nicht verfügbar.', 'This action is not available in the demo account.'],
+    ['FORBIDDEN_PERMISSION', 403, 'Dafür fehlt Ihnen die Berechtigung.', 'You do not have permission for this.'],
+    ['CUSTOMER_NOT_FOUND', 404, 'Kunde nicht gefunden.', 'Customer not found.'],
+    ['BAY_NOT_FOUND', 404, 'Arbeitsplatz nicht gefunden.', 'Bay not found.'],
+    ['PURCHASE_ORDER_ITEM_NOT_FOUND', 404, 'Bestellposition nicht gefunden.', 'Purchase order item not found.'],
+    ['CATALOG_ITEM_NOT_FOUND', 404, 'Katalogteil nicht gefunden.', 'Catalog item not found.'],
+    ['PURCHASE_ORDER_NOT_RECEIVABLE', 409, 'Auf diese Bestellung kann kein Wareneingang mehr gebucht werden.', 'This purchase order can no longer receive goods.'],
+  ])('shows DE and EN text for %s instead of the backend message', async (code, status, de, en) => {
+    const error = { response: { status, data: { code, message: 'Access denied.' } } }
+    expect(translateApiError(error)).toBe(de)
+    await changeUiLanguage('en')
+    expect(translateApiError(error)).toBe(en)
+  })
+
   it.each([
     [409, 'LOANER_BOOKING_OVERLAP', { bookedFrom: '07.12.2026 08:30', bookedTo: '07.12.2026 19:00' }, 'Der Wagen ist von 07.12.2026 08:30 bis 07.12.2026 19:00 bereits gebucht.'],
     [400, 'LOANER_ODOMETER_IN_INVALID', { minOdometer: '18450' }, 'Der Kilometerstand muss mindestens 18.450 sein (Stand bei Übergabe).'],

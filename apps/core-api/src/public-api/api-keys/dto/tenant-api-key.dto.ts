@@ -4,7 +4,7 @@ import {
   ArrayNotEmpty,
   ArrayUnique,
   IsArray,
-  IsDateString,
+  IsISO8601,
   IsIn,
   IsInt,
   IsOptional,
@@ -49,10 +49,11 @@ export class CreateTenantApiKeyDto {
 
   @ApiPropertyOptional({
     format: 'date-time',
-    description: 'Optional expiry. Must be in the future.',
+    description:
+      'Optional expiry (date or timestamp). In the future, within the maximum lifetime; defaults to the maximum.',
   })
   @IsOptional()
-  @IsDateString()
+  @IsISO8601({ strict: true, strictSeparator: true })
   expiresAt?: string;
 }
 
@@ -75,7 +76,7 @@ export class RenewTenantApiKeyDto {
     description: 'Optional expiry of the new key. Must be in the future.',
   })
   @IsOptional()
-  @IsDateString()
+  @IsISO8601({ strict: true, strictSeparator: true })
   expiresAt?: string;
 }
 

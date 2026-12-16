@@ -4,6 +4,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import {
   PartsReservationStatus,
@@ -541,6 +542,16 @@ export async function executeUpdatePurchaseOrderItem(
 
   assertPurchaseOrderIsNotCompleted(po.status);
   assertPurchaseOrderItemCanBeUpdated(poItem, updates);
+  if (updates.quantity !== undefined) {
+    const catalogItem = await tx.catalogItem.findFirst({
+      where: { id: poItem.catalog_item_id, tenant_id: tenantId },
+      select: { unit: true },
+    });
+    assertStockQuantityValid({
+      unit: catalogItem?.unit,
+      quantity: updates.quantity,
+    });
+  }
 
   const { where, data } = buildPurchaseOrderItemUpdatePayload(
     itemId,

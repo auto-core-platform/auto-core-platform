@@ -1,6 +1,5 @@
 import {
   Injectable,
-  BadRequestException,
   ConflictException,
   NotFoundException,
   UnprocessableEntityException,
@@ -59,7 +58,7 @@ const RECEIVABLE_STATUSES: ReadonlySet<PurchaseOrderStatus> = new Set([
 const RECEIPT_PO_INCLUDE = {
   items: {
     include: {
-      catalog_item: { select: { sku: true } },
+      catalog_item: { select: { sku: true, unit: true } },
       parts_reservation: {
         select: {
           id: true,
@@ -500,9 +499,11 @@ export class PurchaseReceiptService {
 
   private assertReceivable(order: ReceiptPurchaseOrder): void {
     if (!RECEIVABLE_STATUSES.has(order.status)) {
-      throw new BadRequestException(
-        'Only DRAFT, SENT, or PARTIAL purchase orders can receive items',
-      );
+      throw new ConflictException({
+        code: 'PURCHASE_ORDER_NOT_RECEIVABLE',
+        message: 'Purchase order cannot receive items in its current status.',
+        status: order.status,
+      });
     }
   }
 

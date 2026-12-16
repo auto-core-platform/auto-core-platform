@@ -29,7 +29,8 @@ function emailAtLength(length: number): string {
 }
 
 function valueAtLength(field: string, length: number): string {
-  return field === 'email' ? emailAtLength(length) : 'x'.repeat(length);
+  if (field === 'email') return emailAtLength(length);
+  return (field === 'phone' ? '1' : 'x').repeat(length);
 }
 
 async function failingProperties(
@@ -62,10 +63,22 @@ describe('max length on the customer DTOs (AUT-732)', () => {
     ).toContain(field);
   });
 
-  it('keeps the required names working on create', async () => {
+  it('leaves a missing name to the service rule CUSTOMER_NAME_REQUIRED (AUT-2477)', async () => {
     expect(await failingProperties(CreateCustomerDto, CREATE_BASE)).toEqual([]);
-    expect(await failingProperties(CreateCustomerDto, { first_name: 'Max' })).toEqual([
-      'last_name',
+    expect(await failingProperties(CreateCustomerDto, { first_name: 'Max' })).toEqual([]);
+    expect(await failingProperties(CreateCustomerDto, {})).toEqual([]);
+  });
+
+  it.each(['+43 664 1234567', '0664/1234567', '(0664) 123-45-67', ''])(
+    'accepts the phone %j',
+    async (phone) => {
+      expect(await failingProperties(CreateCustomerDto, { ...CREATE_BASE, phone })).toEqual([]);
+    },
+  );
+
+  it.each(['abc', '12ab34', '++43', '123 x'])('refuses the phone %j (AUT-2470)', async (phone) => {
+    expect(await failingProperties(CreateCustomerDto, { ...CREATE_BASE, phone })).toEqual([
+      'phone',
     ]);
   });
 

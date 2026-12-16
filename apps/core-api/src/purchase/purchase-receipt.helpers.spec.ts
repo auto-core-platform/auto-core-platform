@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import {
   PartsReservationStatus,
   PurchaseOrderStatus,
@@ -95,7 +95,8 @@ describe('purchase-receipt.helpers', () => {
       );
     });
 
-    it('throws BadRequestException if the purchase order item is not in the PO', () => {
+    it('throws 404 PURCHASE_ORDER_ITEM_NOT_FOUND without the ID list if the item is not in the PO', () => {
+      expect.assertions(3);
       const receivedItems = [{ itemId: 'unknown-item', quantity: 2 }];
 
       expect(() =>
@@ -104,11 +105,17 @@ describe('purchase-receipt.helpers', () => {
           poItems,
           currentItemsMap,
         ),
-      ).toThrow(
-        new BadRequestException(
-          'Item unknown-item not in this PO. Available: poi-1, poi-2',
-        ),
-      );
+      ).toThrow(NotFoundException);
+      try {
+        aggregateAndValidateReceiptItems(receivedItems, poItems, currentItemsMap);
+      } catch (e) {
+        const body = (e as NotFoundException).getResponse() as {
+          code: string;
+          message: string;
+        };
+        expect(body.code).toBe('PURCHASE_ORDER_ITEM_NOT_FOUND');
+        expect(body.message).not.toMatch(/unknown-item|poi-1|poi-2/);
+      }
     });
 
     it('throws BadRequestException if current item is not found in currentItemsMap', () => {

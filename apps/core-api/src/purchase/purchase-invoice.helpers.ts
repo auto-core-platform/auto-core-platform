@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { Prisma, PurchaseTaxCode } from '@prisma/client';
 
 import Decimal = Prisma.Decimal;
@@ -7,6 +11,7 @@ export type PoItemWithOrderVendor = {
   id: string;
   quantity_received: Prisma.Decimal | number;
   quantity_invoiced: Prisma.Decimal | number;
+  catalog_item?: { sku: string } | null;
   purchase_order: {
     vendor_id: string;
   };
@@ -32,14 +37,14 @@ export type CalculatedLineData = {
   unit_price: number;
   tax_rate: number;
   tax_code: PurchaseTaxCode;
-  line_total: number;
+  line_total: Prisma.Decimal;
 };
 
 type PurchaseInvoiceInput = {
   vendorInvoiceNumber: string;
   invoiceDate: string;
   dueDate: string;
-  items: Array<{ description: string; unitPrice: number }>;
+  items: Array<{ description: string; unitPrice: number; quantity: number }>;
 };
 
 /** Rejects bills no one can use: blank number or description, due date before bill date, negative unit price. */
@@ -66,6 +71,12 @@ export function assertPurchaseInvoiceInput(input: PurchaseInvoiceInput): void {
     throw new BadRequestException({
       code: 'PURCHASE_INVOICE_UNIT_PRICE_NEGATIVE',
       message: 'The unit price must not be negative.',
+    });
+  }
+  if (input.items.some((line) => line.quantity === 0)) {
+    throw new BadRequestException({
+      code: 'PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE',
+      message: 'Die Menge einer Zeile darf nicht 0 sein.',
     });
   }
 }
@@ -159,13 +170,59 @@ function resolveTaxRate(
   return 0;
 }
 
+const MAX_UNIT_PRICE_DECIMALS = 2;
+const MAX_QUANTITY_DECIMALS = 3;
+
+/** Price with more than 2 and quantity with more than 3 decimals are rejected, never rounded silently. */
+function assertDecimalPlaces(line: Pick<LineInput, 'quantity' | 'unitPrice'>) {
+  if (new Decimal(line.unitPrice).decimalPlaces() > MAX_UNIT_PRICE_DECIMALS) {
+    throw new BadRequestException({
+      code: 'PURCHASE_INVOICE_UNIT_PRICE_TOO_MANY_DECIMALS',
+      message: 'Der Preis darf höchstens 2 Nachkommastellen haben.',
+    });
+  }
+  if (new Decimal(line.quantity).decimalPlaces() > MAX_QUANTITY_DECIMALS) {
+    throw new BadRequestException({
+      code: 'PURCHASE_INVOICE_QUANTITY_TOO_MANY_DECIMALS',
+      message: 'Die Menge darf höchstens 3 Nachkommastellen haben.',
+    });
+  }
+}
+
+/** A bill must be worth paying: sum 0 or negative is rejected (a supplier credit note is a separate document later). */
+export function assertPurchaseInvoiceTotalPositive(
+  total: Prisma.Decimal.Value,
+): void {
+  if (new Decimal(total).lte(0)) {
+    throw new BadRequestException({
+      code: 'PURCHASE_INVOICE_TOTAL_NOT_POSITIVE',
+      message:
+        'Die Rechnungssumme muss größer als 0 sein. Eine Gutschrift des Lieferanten wird später als eigener Beleg erfasst.',
+    });
+  }
+}
+
+/** Sum of the stored (already rounded) line totals: the one way the header total is formed. */
+export function sumLineTotals(
+  lines: ReadonlyArray<{ line_total: Prisma.Decimal.Value }>,
+): Prisma.Decimal {
+  return lines.reduce((sum, line) => sum.plus(line.line_total), new Decimal(0));
+}
+
+const roundMoney = (value: Prisma.Decimal): Prisma.Decimal =>
+  value.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+
+/** Per line: net = round(qty x price), tax = round(net x rate), total = net + tax; the header is the sum of the lines. */
 export function calculateLineAmounts(
   items: LineInput[],
   tenantId: string,
-): { linesData: CalculatedLineData[]; totalAmount: number } {
-  let totalAmount = 0;
+): { linesData: CalculatedLineData[]; totalAmount: Prisma.Decimal } {
+  let totalAmount = new Decimal(0);
   const linesData = items.map((line, index) => {
-    const lineNet = line.quantity * line.unitPrice;
+    assertDecimalPlaces(line);
+    const lineNet = roundMoney(
+      new Decimal(line.quantity).mul(new Decimal(line.unitPrice)),
+    );
     const taxCode = line.taxCode ?? PurchaseTaxCode.DOMESTIC;
     const taxRate = resolveTaxRate(taxCode, line.taxRate, index);
     if (!ALLOWED_PURCHASE_TAX_RATES.includes(taxRate)) {
@@ -175,9 +232,14 @@ export function calculateLineAmounts(
       });
     }
     // Non-domestic codes always carry rate 0, so the payable is the net amount.
-    const lineTotal = lineNet + lineNet * (taxRate / 100);
-    totalAmount += lineTotal;
-    assertPurchaseInvoiceAmountsWithinLimits(line, lineTotal, totalAmount);
+    const lineTax = roundMoney(lineNet.mul(taxRate).div(100));
+    const lineTotal = lineNet.plus(lineTax);
+    totalAmount = totalAmount.plus(lineTotal);
+    assertPurchaseInvoiceAmountsWithinLimits(
+      line,
+      lineTotal.toNumber(),
+      totalAmount.toNumber(),
+    );
 
     return {
       tenant_id: tenantId,
@@ -190,8 +252,16 @@ export function calculateLineAmounts(
       line_total: lineTotal,
     };
   });
+  if (linesData.length > 0) assertPurchaseInvoiceTotalPositive(totalAmount);
 
   return { linesData, totalAmount };
+}
+
+function poItemNotFound(): NotFoundException {
+  return new NotFoundException({
+    code: 'PURCHASE_ORDER_ITEM_NOT_FOUND',
+    message: 'Purchase order item not found.',
+  });
 }
 
 export function validatePoItemsAvailability(
@@ -202,22 +272,24 @@ export function validatePoItemsAvailability(
   for (const [poItemId, requestedQuantity] of poItemTotals) {
     const poItem = poItemsById.get(poItemId);
     if (!poItem) {
-      throw new NotFoundException(`PO Item ${poItemId} not found`);
+      throw poItemNotFound();
     }
 
     if (poItem.purchase_order.vendor_id !== vendorId) {
-      throw new BadRequestException(
-        `PO Item ${poItemId} does not belong to vendor ${vendorId}`,
-      );
+      throw poItemNotFound();
     }
 
     const pending = new Decimal(poItem.quantity_received).sub(
       poItem.quantity_invoiced,
     );
     if (new Decimal(requestedQuantity).gt(pending)) {
-      throw new BadRequestException(
-        `Cannot invoice ${requestedQuantity} for PO Item ${poItemId}. Only ${pending.toString()} pending.`,
-      );
+      throw new UnprocessableEntityException({
+        code: 'PURCHASE_INVOICE_QTY_EXCEEDS_PENDING',
+        message: 'Invoiced quantity exceeds the pending receipt.',
+        sku: poItem.catalog_item?.sku ?? '',
+        requested: String(requestedQuantity),
+        pending: pending.toString(),
+      });
     }
   }
 }

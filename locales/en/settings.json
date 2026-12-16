@@ -190,6 +190,21 @@
       "toggle": "Four-eyes principle",
       "toggleHint": "Whoever completed a stocktake may not post it. A second person must post. Only the owner can change this.",
       "ownerOnly": "Owner only"
+    },
+    "defaultRevenueGroups": {
+      "title": "Default revenue groups",
+      "info": "Lines without a catalog revenue group get the group of their source. Without a choice they show as \"No revenue group\" in the revenue report.",
+      "none": "No group",
+      "option": "{{name}} ({{rate}}%)",
+      "loadFailed": "Could not load revenue groups",
+      "saved": "Default group saved",
+      "saveFailed": "Could not save default group",
+      "sources": {
+        "labor": "Labor",
+        "fee": "Ancillary service",
+        "vehicleMargin": "Vehicle sale (margin)",
+        "manual": "Manual lines"
+      }
     }
   },
   "revenueGroups": {
@@ -626,12 +641,10 @@
         "3": "3 months",
         "6": "6 months",
         "12": "12 months",
-        "custom": "Date",
-        "never": "No expiry"
+        "custom": "Date"
       },
       "customDate": "Expiry date",
-      "dateRequired": "Pick an expiry date.",
-      "neverNote": "Stays valid until you revoke it."
+      "dateRequired": "Pick an expiry date."
     },
     "renewDialog": {
       "title": "Renew API key",
@@ -1770,6 +1783,13 @@
         "formatVersion": "Format version",
         "system": "Accounting system"
       },
+      "stockAccounts": {
+        "title": "Stock booking accounts",
+        "infoAria": "Note on the stock booking accounts",
+        "info": "Digits only (1–9). Both accounts are needed: stock bookings in the period are blocked in the export without them.",
+        "stockLabel": "Inventory account",
+        "counterLabel": "Counter account for stock change"
+      },
       "purchaseExpenseAccount": {
         "infoAria": "Note on the expense account",
         "label": "Expense account for incoming bills",
@@ -1917,8 +1937,8 @@
     "filters": {
       "legalEntity": "Legal entity",
       "selectEntity": "Select entity",
-      "dateFrom": "Date from",
-      "dateTo": "Date to"
+      "dateFrom": "From",
+      "dateTo": "To"
     },
     "settingsLinks": {
       "finance": "Open Finance settings",
@@ -1999,6 +2019,16 @@
       "generated": "DATEV export generated",
       "generatedDescription": "{{documents}} documents · SHA-256 {{hash}}",
       "generateFailed": "Generate failed"
+    },
+    "period": {
+      "reversed": "To is before From.",
+      "notClosed": "Period not closed yet."
+    },
+    "generateReason": {
+      "period": "Fix the period first.",
+      "previewFirst": "Create the preview first.",
+      "profileSaving": "Profile is still saving.",
+      "blocked": "Preview has blockers."
     }
   },
   "dataImport": {

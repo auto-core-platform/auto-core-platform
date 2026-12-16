@@ -1324,6 +1324,9 @@
     "phoneSaveFailed": "Could not save the phone number"
   },
   "startService": {
+    "appointment": {
+      "label": "Appointment from (optional)"
+    },
     "pickup": {
       "label": "Pickup promised",
       "today": "Today 17:00",
@@ -1470,6 +1473,7 @@
       "onFloor": "Already on the floor",
       "noPlate": "No plate",
       "overdueSince": "Overdue since {{date}}",
+      "onlineHold": "Online hold",
       "occupiedSince": "Occupied since {{date}}",
       "hoursAppointment": "per appointment",
       "noLaborTime": "No labour time set",
@@ -2169,7 +2173,7 @@
     },
     "reportedIssueAria": "Workshop order reported issue",
     "repairTasks": "Repair tasks",
-    "newTaskPlaceholder": "New task title...",
+    "newTaskPlaceholder": "New task title *",
     "addTask": "Task",
     "noTasks": "No tasks yet. Add the first task to begin work.",
     "internalNotes": "Internal notes",
@@ -2196,7 +2200,8 @@
     "mechanicNotesAria": "Mechanic notes",
     "statusAria": "Task status",
     "costBearer": "Cost bearer",
-    "costBearerHint": "The customer sees only their share. Warranty and goodwill go to the set payer."
+    "costBearerHint": "The customer sees only their share. Warranty and goodwill go to the set payer.",
+    "addTaskNeedsTitle": "Enter a task title"
   },
   "taskLineEditor": {
     "searchPlaceholder": "Search labor or part number...",
@@ -2237,9 +2242,19 @@
     "actualHours": "Actual Hours",
     "actualHoursAria": "Actual Hours",
     "efficiency": "Efficiency {{ratio}}x",
-    "quantityAria": "Quantity {{itemNo}}",
-    "unitPriceAria": "Unit Price {{itemNo}}",
-    "deleteLineAria": "Delete line {{itemNo}}"
+    "quantityAria": "Quantity for item {{name}}",
+    "unitPriceAria": "Unit price for item {{name}}",
+    "deleteLineAria": "Remove item {{name}}",
+    "newQtyAria": "Quantity of the new item",
+    "notAddedYet": "Not added yet: click “+ Add”",
+    "addNeedsItem": "Pick an item first",
+    "error": {
+      "qtyPositive": "Quantity must be greater than 0",
+      "priceNegative": "Price must not be negative",
+      "hoursNegative": "Hours must not be negative",
+      "notANumber": "Enter a number, e.g. 2.5",
+      "tooManyDecimals": "Too many decimal places"
+    }
   },
   "estimateCard": {
     "title": "Estimate",
@@ -2341,6 +2356,8 @@
       "draftInvoiceFailed": "Failed to create draft invoice",
       "invoiceIssued": "Invoice issued ({{number}})",
       "invoiceIssueFailed": "Failed to issue invoice",
+      "issueBlockedByCustomer": "Customer blocked: {{reason}}",
+      "issueUnavailable": "Invoice cannot be issued right now",
       "draftRegenerated": "Draft regenerated",
       "draftDiscarded": "Draft discarded",
       "draftRegenerateFailed": "Failed to regenerate draft",
@@ -3188,7 +3205,10 @@
   },
   "issueConfirm": {
     "finalNote": "The invoice number is assigned permanently.",
-    "recipient": "Recipient"
+    "recipient": "Recipient",
+    "customerIncomplete": "Customer data incomplete: {{fields}}",
+    "addAddress": "Add address",
+    "openCustomer": "Open customer"
   },
   "dashboard": {
     "addWidget": "Add widget",
@@ -3214,6 +3234,7 @@
     "vehiclePick": "Select vehicle",
     "vehicleNeedsCustomer": "Select a customer first",
     "vehicleNone": "No vehicles",
+    "addVehicle": "Add vehicle",
     "submit": "Create order with estimate",
     "createsOrder": "Creates a workshop order (intake) with an estimate draft.",
     "submitting": "Creating…",

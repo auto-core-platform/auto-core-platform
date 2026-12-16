@@ -39,6 +39,11 @@ describe('LedgerService', () => {
       purchaseOrder: { findMany: jest.fn().mockResolvedValue([]) },
       inventoryCount: { findMany: jest.fn().mockResolvedValue([]) },
       invoice: { findMany: jest.fn().mockResolvedValue([]) },
+      catalogItem: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([{ id: 'item-uuid-1', unit: 'pcs' }]),
+      },
       inventoryTransaction: {
         createMany: jest.fn(),
         createManyAndReturn: jest.fn((_, ..._rest) => Promise.resolve([])),
@@ -595,6 +600,9 @@ describe('LedgerService', () => {
             ]),
           createMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
+        catalogItem: {
+          findMany: jest.fn().mockResolvedValue([{ id: ITEM_ID, unit: 'pcs' }]),
+        },
       };
 
       const params: RecordTransactionParams[] = [
@@ -1005,6 +1013,77 @@ describe('LedgerService', () => {
       const result = await service.verifyLedgerIntegrity(ITEM_ID, LOCATION_ID);
 
       expect(result).toBe(true);
+    });
+  });
+
+  describe('whole-unit check on the resulting stock (AUT-2553)', () => {
+    const book = (
+      unit: string,
+      onHandAfter: number,
+      extra: Partial<RecordTransactionParams> = {},
+    ) => {
+      mockPrisma.inventoryStock.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.catalogItem.findMany.mockResolvedValue([
+        { id: ITEM_ID, unit },
+      ]);
+      mockPrisma.storageLocation.findMany.mockResolvedValue([
+        {
+          id: LOCATION_ID,
+          site_id: SITE_ID,
+          type: LocationType.bin,
+          name: 'Bin 1',
+        },
+      ]);
+      mockPrisma.inventoryStock.findMany
+        .mockResolvedValueOnce([
+          { id: 'stock-1', catalog_item_id: ITEM_ID, location_id: LOCATION_ID },
+        ])
+        .mockResolvedValueOnce([
+          {
+            id: 'stock-1',
+            catalog_item_id: ITEM_ID,
+            location_id: LOCATION_ID,
+            quantity_on_hand: onHandAfter,
+          },
+        ]);
+      return service.recordTransactions([
+        {
+          itemId: ITEM_ID,
+          locationId: LOCATION_ID,
+          quantity: 0.5,
+          type: TransactionType.ADJUSTMENT,
+          ...extra,
+        },
+      ]);
+    };
+
+    it('rejects a fractional resulting stock of a piece item', async () => {
+      await expect(book('pcs', 2.5)).rejects.toMatchObject({
+        response: { code: 'STOCK_QUANTITY_NOT_WHOLE' },
+      });
+    });
+
+    it('rejects a fractional resulting stock of a set item', async () => {
+      await expect(book('set', 0.5)).rejects.toMatchObject({
+        response: { code: 'STOCK_QUANTITY_NOT_WHOLE' },
+      });
+    });
+
+    it.each(['l', 'kg', 'm'])(
+      'keeps %s items bookable in decimals',
+      async (unit) => {
+        await expect(book(unit, 2.5)).resolves.toHaveLength(1);
+      },
+    );
+
+    it('lets a whole result repair legacy fractional stock', async () => {
+      await expect(book('pcs', 3)).resolves.toHaveLength(1);
+    });
+
+    it('lets a reversal restore legacy fractional stock', async () => {
+      await expect(
+        book('pcs', 0.5, { reversalOfTransactionId: 'tx-old' }),
+      ).resolves.toHaveLength(1);
     });
   });
 });

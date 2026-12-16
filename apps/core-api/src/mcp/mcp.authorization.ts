@@ -1,10 +1,11 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import {
   isMcpToolAllowed,
   PermissionResolver,
 } from '../permissions/permission-resolver.js';
+import { forbiddenPermission } from '../permissions/forbidden-permission.js';
 
 /** Roles that may call the supervisor-only reads in MCP_SUPERVISOR_READ_TOOL_NAMES. */
 export const MCP_SUPERVISOR_ROLES: readonly string[] = ['OWNER', 'ADMIN'];
@@ -23,12 +24,10 @@ export class McpAuthorization {
   async assertTenantAccess(user: AuthenticatedUser): Promise<void> {
     const access = await this.permissions.resolveUser(user);
     if (!access) {
-      throw new ForbiddenException('MCP requires an active tenant membership');
+      throw forbiddenPermission();
     }
     if (!isMcpToolAllowed('whoami', access)) {
-      throw new ForbiddenException(
-        'MCP is available to OWNER, ADMIN, and ADVISOR (SALES) roles only',
-      );
+      throw forbiddenPermission();
     }
   }
 
@@ -43,7 +42,7 @@ export class McpAuthorization {
         ? await this.permissions.resolveUser(user)
         : null;
     if (!isMcpToolAllowed(tool, access)) {
-      throw new ForbiddenException('Missing permission for this MCP tool.');
+      throw forbiddenPermission();
     }
   }
 

@@ -14,7 +14,7 @@ const VIEWPORTS = [
 
 async function openDraft(page: Page) {
   const vendor = createMockVendor({ id: VENDOR_ID, name: 'Teile Beispiel GmbH' })
-  const bill = createMockPurchaseBill({ id: BILL_ID, vendor_invoice_number: 'RE-1547', vendor, status: 'DRAFT', lines: [] })
+  const bill = createMockPurchaseBill({ id: BILL_ID, vendor_invoice_number: 'RE-1547', vendor, status: 'DRAFT', lines: [], total_amount: '100.00' })
   const state = { posted: 0, saved: [] as number[] }
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}/post`), (route) => {

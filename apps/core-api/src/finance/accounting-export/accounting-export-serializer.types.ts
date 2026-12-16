@@ -23,6 +23,9 @@ export type AccountingExportFilenameInput = {
   dateFrom: string;
   dateTo: string;
   runId: string;
+  /** AUT-2596: set for new runs; runs without them keep the legacy file name. */
+  legalEntityName?: string;
+  sequence?: number;
 };
 
 export type AccountingExportSerializerLimits = {

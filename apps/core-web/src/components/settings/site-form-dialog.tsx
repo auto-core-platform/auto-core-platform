@@ -86,7 +86,7 @@ export function SiteFormDialog({
             <Input
               id="site-code"
               value={form.code}
-              maxLength={64}
+              maxLength={32}
               disabled={isEdit}
               aria-invalid={codeError ? true : undefined}
               aria-describedby={codeError ? 'site-code-error' : undefined}
@@ -106,17 +106,17 @@ export function SiteFormDialog({
 
           <div className="grid gap-2">
             <Label htmlFor="site-street">{t('sites.dialog.street')}</Label>
-            <Input id="site-street" value={form.addressStreet} onChange={(event) => set('addressStreet', event.target.value)} />
+            <Input id="site-street" maxLength={200} value={form.addressStreet} onChange={(event) => set('addressStreet', event.target.value)} />
           </div>
 
           <div className="grid grid-cols-[110px_1fr] gap-3">
             <div className="grid gap-2">
               <Label htmlFor="site-zip">{t('sites.dialog.zip')}</Label>
-              <Input id="site-zip" value={form.addressZip} onChange={(event) => set('addressZip', event.target.value)} />
+              <Input id="site-zip" maxLength={20} value={form.addressZip} onChange={(event) => set('addressZip', event.target.value)} />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="site-city">{t('sites.dialog.city')}</Label>
-              <Input id="site-city" value={form.addressCity} onChange={(event) => set('addressCity', event.target.value)} />
+              <Input id="site-city" maxLength={120} value={form.addressCity} onChange={(event) => set('addressCity', event.target.value)} />
             </div>
           </div>
 

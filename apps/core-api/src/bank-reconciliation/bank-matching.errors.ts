@@ -2,13 +2,39 @@ import {
   BadRequestException,
   ConflictException,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
+
+import { viennaToday } from '../finance/receivables/receivables-bucket.js';
 
 export function bankMatchConflict(): ConflictException {
   return new ConflictException({
     code: 'BANK_RECONCILIATION_CONFLICT',
     message:
       'The transfer or invoice changed, or the allocation exceeds the available balance. Refresh and review the amounts.',
+  });
+}
+
+export function bankUndoNotLatest(): ConflictException {
+  return new ConflictException({
+    code: 'BANK_UNDO_NOT_LATEST',
+    message: 'Undo the most recently allocated payment of this invoice first.',
+  });
+}
+
+export function bankUndoInvoiceChanged(): ConflictException {
+  return new ConflictException({
+    code: 'BANK_UNDO_INVOICE_CHANGED',
+    message:
+      'The invoice changed after this allocation. Open it and correct it there.',
+  });
+}
+
+export function bankPeriodLocked(): UnprocessableEntityException {
+  return new UnprocessableEntityException({
+    code: 'BANK_PERIOD_LOCKED',
+    message:
+      'The invoice is in a locked period. Book the correction in an open one.',
   });
 }
 
@@ -21,7 +47,10 @@ export function assertAllBankInvoices(actual: number, expected: number) {
 }
 
 export function invalidBankAllocation(): BadRequestException {
-  return new BadRequestException();
+  return new BadRequestException({
+    code: 'BANK_ALLOCATION_INVALID',
+    message: 'BANK_ALLOCATION_INVALID',
+  });
 }
 
 export function bankStatementEmpty(): BadRequestException {
@@ -87,4 +116,17 @@ export function bankFollowUpNotOpen(): ConflictException {
     message:
       'This transfer is no longer in follow-up. Refresh the list to see the current state.',
   });
+}
+
+/** A booking dated after today (Europe/Vienna) is not a settled payment yet, so it cannot be allocated to an invoice. */
+export function assertBankBookingNotFuture(
+  bookingDate: Date,
+  now: Date = new Date(),
+): void {
+  if (bookingDate.toISOString().slice(0, 10) > viennaToday(now)) {
+    throw new UnprocessableEntityException({
+      code: 'BANK_BOOKING_DATE_IN_FUTURE',
+      message: 'A booking dated in the future cannot be allocated yet.',
+    });
+  }
 }

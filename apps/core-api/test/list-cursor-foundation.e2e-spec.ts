@@ -1397,10 +1397,17 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
     let authToken: string;
     let listContext: Awaited<ReturnType<typeof mintListScopeContext>>;
     let customerId: string;
+    let siteId: string;
 
     beforeEach(async () => {
       ({ app, prisma, tenantId, authToken, otherTenantId } =
         await startTenantPair('list-cursor-inv-doc'));
+      // Invoices are listed per authorized site (AUT-2547): seed them on the caller's MAIN site.
+      siteId = (
+        await prisma.site.findFirstOrThrow({
+          where: { tenant_id: tenantId, code: 'MAIN' },
+        })
+      ).id;
       customerId = (
         await prisma.customer.create({
           data: { tenant_id: tenantId, first_name: 'Erika', last_name: 'Musterfrau' },
@@ -1423,10 +1430,12 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
         due_date: Date;
         customer_id: string;
         tenant_id: string;
+        site_id: string | null;
       }> = {},
     ) {
       return {
         tenant_id: tenantId,
+        site_id: siteId,
         customer_id: customerId,
         status: InvoiceStatus.FINALIZED,
         date: new Date('2026-01-01T10:00:00.000Z'),
@@ -1799,6 +1808,7 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       await otherPrisma.invoice.create({
         data: invoiceRow({
           tenant_id: otherTenantId,
+          site_id: null,
           customer_id: other.id,
           invoice_number: 'RE-2026-0001',
         }),
@@ -1923,6 +1933,7 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
         await otherPrisma.invoice.create({
           data: invoiceRow({
             tenant_id: otherTenantId,
+            site_id: null,
             customer_id: other.id,
             invoice_number: 'ST-OTHER-DRAFT',
             status: InvoiceStatus.DRAFT,

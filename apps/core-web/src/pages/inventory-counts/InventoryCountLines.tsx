@@ -4,6 +4,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishMountedRecordActions } from '@/features/actions/use-current-record-actions'
 import { createInventoryCountLineRecountAction, createInventoryCountLineRecountPaletteActions } from '@/features/actions/inventory-count-actions'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
 import { generatePath, Link } from 'react-router-dom'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -14,7 +15,7 @@ import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { filterLines, lineDifference, lineDifferenceValue, movedSinceOpen, pageOfLines, sortLines, valuationApplies, type LineFilter, type LineSort } from './inventory-count-logic'
+import { filterLines, isAssumedZero, lineDifference, lineDifferenceValue, movedSinceOpen, pageOfLines, sortLines, valuationApplies, type LineFilter, type LineSort } from './inventory-count-logic'
 import { InventoryCountDifferenceSummary } from './InventoryCountDifferenceSummary'
 import { RecountCheckbox, RecountSelectionBar, useRecountSelection, type RecountSelection } from './InventoryCountRecountSelection'
 
@@ -38,6 +39,11 @@ function Stat({ label, value, testId }: { label: string; value: string; testId?:
   )
 }
 
+function entrySource(entry: InventoryCountEntry, t: TFunction<'inventory'>): string {
+  if (entry.assumedZero) return t('inventoryCounts.detail.sourceAssumedZero')
+  return entry.installationId ? t('inventoryCounts.detail.sourceScanner') : t('inventoryCounts.detail.sourceWeb')
+}
+
 function EntryTrail({ entries }: { entries: InventoryCountEntry[] }) {
   const { t } = useTranslation('inventory')
   return (
@@ -47,8 +53,8 @@ function EntryTrail({ entries }: { entries: InventoryCountEntry[] }) {
           <span className="font-medium tabular-nums">{formatNumber(entry.quantity)}</span>
           <span>{entry.countedByUserName ?? t('inventoryCounts.detail.unknownCounter')}</span>
           <span className="text-muted-foreground">{formatDateTime(entry.countedAt)}</span>
-          <span className="text-muted-foreground">
-            {entry.installationId ? t('inventoryCounts.detail.sourceScanner') : t('inventoryCounts.detail.sourceWeb')}
+          <span className="text-muted-foreground" data-testid={entry.assumedZero ? 'inventory-count-entry-assumed-zero' : undefined}>
+            {entrySource(entry, t)}
           </span>
         </li>
       ))}
@@ -192,6 +198,17 @@ function AlreadyBookedMark({ line }: { line: InventoryCountLine }) {
   )
 }
 
+/** AUT-2368: the line's current 0 was assumed when completing, nobody counted it. */
+function AssumedZeroMark({ line }: { line: InventoryCountLine }) {
+  const { t } = useTranslation('inventory')
+  if (!isAssumedZero(line)) return null
+  return (
+    <p className="text-sm font-medium text-warning" data-testid="inventory-count-assumed-zero-badge">
+      {t('inventoryCounts.detail.assumedZeroBadge')}
+    </p>
+  )
+}
+
 /** Posted lines with a booked difference link to the item's stock ledger, where the posting is referenced by the count number. */
 function LedgerLink({ line, status }: { line: InventoryCountLine; status: InventoryCountStatus }) {
   const { t } = useTranslation('inventory')
@@ -270,6 +287,7 @@ function LineCard({ line, actions, valued, active, onEntered, selection }: { lin
       </div>
       <AddedMark line={line} />
       <AlreadyBookedMark line={line} />
+      <AssumedZeroMark line={line} />
       <LineStats line={line} valued={valued} />
       <LedgerLink line={line} status={actions.count.status} />
       {moved == null ? null : (

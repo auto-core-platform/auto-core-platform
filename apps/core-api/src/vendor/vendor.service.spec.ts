@@ -908,7 +908,7 @@ describe('VendorService', () => {
 
       await service.create({
         ...base,
-        phone: ' +43 1 234 ',
+        phone: ' +43 1 234567 ',
         contacts: [
           { name: ' Huber ', role: 'Außendienst', phone: '', email: 'h@b.at' },
         ],
@@ -916,7 +916,7 @@ describe('VendorService', () => {
 
       const arg = mockPrisma.vendor.create.mock.calls[0][0];
       expect(arg.data.tenant_id).toBe('tenant-1');
-      expect(arg.data.phone).toBe('+43 1 234');
+      expect(arg.data.phone).toBe('+43 1 234567');
       expect(arg.data.contacts).toEqual([
         { name: 'Huber', role: 'Außendienst', phone: null, email: 'h@b.at' },
       ]);
@@ -940,6 +940,58 @@ describe('VendorService', () => {
       const cleared = mockPrisma.vendor.update.mock.calls[1][0];
       expect(cleared.data.phone).toBeNull();
       expect(cleared.data.contacts).toEqual([]);
+    });
+  });
+
+  describe('phone rule (AUT-2602)', () => {
+    const stored = {
+      id: 'v-1',
+      payment_term_days: null,
+      skonto_days: null,
+      skonto_percent: null,
+      phone: '12345',
+      contacts: [{ name: 'Alt', phone: '01.234.567', email: null }],
+    };
+
+    it.each(['abc', '12345'])('refuses the phone %j on create', async (phone) => {
+      await expect(
+        service.create({ name: 'ZZ', accountNumber: 'ZZ-1', phone }),
+      ).rejects.toMatchObject({
+        response: { field_issues: [{ field: 'phone', code: 'invalid_format' }] },
+      });
+    });
+
+    it('refuses a new invalid contact phone with its position', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue(stored);
+      await expect(
+        service.update('v-1', {
+          contacts: [
+            { name: 'Alt', phone: '01.234.567' },
+            { name: 'Neu', phone: 'abc' },
+          ],
+        }),
+      ).rejects.toMatchObject({
+        response: {
+          field_issues: [{ field: 'contacts.1.phone', code: 'invalid_format' }],
+        },
+      });
+    });
+
+    it('lets a legacy vendor and contact phone come back unchanged while another contact changes', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue(stored);
+      mockPrisma.vendor.update.mockResolvedValue({ id: 'v-1' });
+
+      await service.update('v-1', {
+        phone: '12345',
+        contacts: [
+          { name: 'Alt', phone: '01.234.567', email: 'neu@b.at' },
+          { name: 'Neu', phone: '+43 1 234567' },
+        ],
+      });
+
+      const arg = mockPrisma.vendor.update.mock.calls[0][0];
+      expect(arg.data.phone).toBe('12345');
+      expect(arg.data.contacts).toHaveLength(2);
     });
   });
 

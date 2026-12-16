@@ -214,6 +214,21 @@ describe('Receivables API (e2e)', () => {
     });
   });
 
+  it('AUT-2542 lastPaymentDate ignores a newer REVERSED payment', async () => {
+    const invoice = await createInvoice({ gross: 1000, number: 'RE-RCV-LAST' });
+    await pay(invoice.id, 300, PaymentStatus.SETTLED, {
+      external_receipt_date: new Date(`${offsetDay(40)}T00:00:00.000Z`),
+    });
+    await pay(invoice.id, 200, PaymentStatus.REVERSED, {
+      external_receipt_date: new Date(`${offsetDay(10)}T00:00:00.000Z`),
+    });
+    const row = (await rows()).find((r) => r.invoiceNumber === 'RE-RCV-LAST');
+    expect(row).toMatchObject({
+      outstanding: '700.00',
+      lastPaymentDate: offsetDay(40),
+    });
+  });
+
   it('hides an invoice fully credited by a finalized credit note; a draft credit note does not count', async () => {
     const credited = await createInvoice({ gross: 1000, number: 'RE-RCV-CN' });
     await creditNote(credited.id, 1000, CreditNoteStatus.FINALIZED);
@@ -489,6 +504,37 @@ describe('Receivables API (e2e)', () => {
     expect(due.every((r) => r.daysOverdue === 12)).toBe(true);
     const single = await rows({ customerId: companyCustomerId });
     expect(single.every((r) => r.customerId === companyCustomerId)).toBe(true);
+  });
+
+  it('AUT-2594: rejects impossible days and a reversed due range, a real filter keeps list and sum equal', async () => {
+    const isoDay = (y: number, m: number, d: number) =>
+      [y, String(m).padStart(2, '0'), String(d).padStart(2, '0')].join('-');
+    for (const day of [
+      isoDay(2026, 2, 30),
+      isoDay(2026, 4, 31),
+      isoDay(2027, 2, 29),
+    ]) {
+      const invalid = await get('', { dueFrom: day }).expect(400);
+      expect(invalid.body.code).toBe('DATE_INVALID');
+      await get('/summary', { dueTo: day }).expect(400);
+    }
+    const reversed = await get('', {
+      dueFrom: offsetDay(0),
+      dueTo: offsetDay(30),
+    }).expect(400);
+    expect(reversed.body.code).toBe('DATE_RANGE_REVERSED');
+
+    const window = { dueFrom: offsetDay(30), dueTo: offsetDay(12) };
+    const filtered = await rows(window);
+    expect(filtered.length).toBeGreaterThan(0);
+    expect(
+      filtered.every((r) => r.daysOverdue >= 12 && r.daysOverdue <= 30),
+    ).toBe(true);
+    const summary = (await get('/summary', window).expect(200)).body;
+    const listed = filtered
+      .filter((r) => !r.overpayment)
+      .reduce((sum, r) => sum + Number(r.outstanding), 0);
+    expect(Number(summary.totalOutstanding)).toBeCloseTo(listed, 2);
   });
 
   it('keeps other currencies out of the sums and counts them apart', async () => {

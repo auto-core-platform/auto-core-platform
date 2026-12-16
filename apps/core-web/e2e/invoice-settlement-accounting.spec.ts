@@ -207,6 +207,24 @@ test.describe('Settled payment details (AUT-2381)', () => {
   }
 })
 
+test.describe('Receipt date prefilled with today (AUT-2382)', () => {
+  for (const width of [1280, 375]) {
+    test(`WHEN the external Kasse form opens at ${width}px THEN the receipt date shows today in TT.MM.JJJJ`, async ({ page }, testInfo) => {
+      const { errors } = await openInvoice(
+        page, 'ADMIN', rolePermissions.ADMIN as string[], width, 'REQUIRED_EXTERNAL_KASSE', null,
+        { status: 'ISSUED', outstanding: '120.00' },
+      )
+      const today = new Date()
+      const pad = (n: number) => String(n).padStart(2, '0')
+      const expected = `${pad(today.getDate())}.${pad(today.getMonth() + 1)}.${today.getFullYear()}`
+      await expect(page.getByLabel('Belegdatum')).toHaveValue(expected)
+      await page.waitForLoadState('networkidle')
+      expect(errors, 'console errors and failed API responses').toEqual([])
+      await testInfo.attach(`aut-2382-receipt-date-today-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+})
+
 const WIDTHS = [1280, 375]
 const NOT_RECORDABLE = 'Zahlung hier nicht erfassbar (Fiskalisierung aus)'
 const BANK_LINK = 'Über Bankabgleich verbuchen'
@@ -244,6 +262,29 @@ test.describe('Paid invoice shows no payment block (AUT-2633)', () => {
     await expect(page.getByTestId('invoice-payment-row')).toContainText('Storniert')
     await testInfo.attach('aut-2633-reversed-payment-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
+
+  for (const width of WIDTHS) {
+    test(`WHEN a bank payment and a cash payment were reversed at ${width}px THEN the open amount follows the valid payment and the card lists both Stornos (AUT-2542)`, async ({ page }, testInfo) => {
+      const valid = { ...settledCardPayment, id: 'pay-valid', method: 'BANK_TRANSFER', amount: '60.00', externalReceiptNumber: null, externalReceiptDate: null }
+      await openInvoice(page, 'ADMIN', rolePermissions.ADMIN as string[], width, 'REQUIRED_EXTERNAL_KASSE', valid, {
+        status: 'ISSUED', outstanding: '312.18', bankEnabled: true,
+        bankPayments: [
+          bankPayment('b1', '60.00', '2026-12-01', 'BNK-REF-060'),
+          bankPayment('b2', '312.18', '2026-12-02', 'BNK-REF-312', 'REVERSED'),
+          { id: 'c1', method: 'CASH', status: 'REVERSED', amount: '120.00', currency: 'EUR', bookingDate: null, reference: null },
+        ],
+      })
+      await expect(page.getByText('Offen: € 312,18')).toBeVisible()
+      const rows = page.getByTestId('invoice-payment-row')
+      await expect(rows).toHaveCount(3)
+      await expect(rows.nth(0)).toContainText('60,00')
+      await expect(rows.nth(0)).not.toContainText('Storniert')
+      await expect(rows.nth(1)).toContainText('Storniert')
+      await expect(rows.nth(2)).toContainText('Bar')
+      await expect(rows.nth(2)).toContainText('Storniert')
+      await testInfo.attach(`aut-2542-valid-payment-and-stornos-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    })
+  }
 
   test('WHEN an invoice has no bank payments THEN no empty card shows', async ({ page }, testInfo) => {
     await open(page, 'ADMIN', { status: 'PAID', outstanding: '0.00' })
