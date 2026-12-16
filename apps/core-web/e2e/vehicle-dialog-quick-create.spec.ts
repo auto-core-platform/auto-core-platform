@@ -91,6 +91,10 @@ test.describe('Vehicle create dialog, quick create (AUT-1764)', () => {
       body = route.request().postDataJSON() as Record<string, unknown>
       return route.fulfill({ status: 201, contentType: 'application/json', body: '{"id":"x"}' })
     })
+    // After a create the app opens the new vehicle; answer its detail requests so no network error is counted.
+    const created = { ...createMockVehicleListItem({ make: 'Skoda', model: 'Octavia', year: 2021 }), id: 'x', sales_orders: [], workshop_orders: [], invoices: [], customer: null }
+    await page.route(/\/api\/vehicles\/x\/.+/, ok([]))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/x'), ok(created))
     await dialog.getByLabel(DE_VEHICLES.dialog.plate).fill('W-1764')
     await dialog.getByLabel(DE_VEHICLES.dialog.make).fill('Skoda')
     await dialog.getByLabel(DE_VEHICLES.dialog.model).fill('Octavia')

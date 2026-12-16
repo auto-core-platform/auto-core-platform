@@ -17894,7 +17894,13 @@ export interface components {
             id: string;
             code: string;
             description: string;
+            /** @description Time in AW for the order vehicle: the matching fitment time, else the operation standard time */
             standardAw: number;
+            /**
+             * @description Where standardAw comes from (vehicle fitment or operation)
+             * @enum {string}
+             */
+            timeSource: "FITMENT" | "OPERATION";
             /** @description Standard time in hours: standardAw × minutes per AW / 60, the same conversion as catalog labor lines */
             standardHours: number;
             hourlyRate: number;
