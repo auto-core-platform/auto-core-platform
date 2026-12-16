@@ -453,14 +453,13 @@ export class HrAttendanceService {
       where: {
         id: employeeId,
         tenant_id: tenantId,
-        is_active: true,
       },
       select: { id: true },
     });
 
     if (!employee) {
       throw new NotFoundException(
-        `Active employee ${employeeId} not found in this tenant`,
+        `Employee ${employeeId} not found in this tenant`,
       );
     }
 
@@ -598,11 +597,16 @@ export class HrAttendanceService {
       where: {
         id: dto.employeeId,
         tenant_id: tenantId,
-        is_active: true,
       },
     });
 
     if (!employee) {
+      throw new NotFoundException(
+        `Employee ${dto.employeeId} not found in this tenant`,
+      );
+    }
+
+    if (!employee.is_active && dto.type === AttendanceEventType.CLOCK_IN) {
       throw new NotFoundException(
         `Active employee ${dto.employeeId} not found in this tenant`,
       );

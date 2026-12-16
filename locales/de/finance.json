@@ -615,6 +615,7 @@
       "summaryDifference": "Differenz",
       "postDifferenceDescription": "Die Summe weicht um {{difference}} vom Beleg ab. Trotzdem buchen?",
       "postAnyway": "Trotzdem buchen",
+      "postDisabledTotal": "Summe muss größer als 0 sein.",
       "postConfirmTitle": "Wirklich buchen?",
       "postConfirmDescription": "Nach dem Buchen ist die Rechnung für weitere Bearbeitung gesperrt. Fortfahren?",
       "vendorBillNumber": "Lieferanten-Rechnungsnr.",

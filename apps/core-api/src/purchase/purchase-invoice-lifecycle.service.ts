@@ -7,6 +7,10 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PurchaseInvoiceStatus } from '@prisma/client';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
+import {
+  assertPurchaseInvoiceTotalPositive,
+  sumLineTotals,
+} from './purchase-invoice.helpers.js';
 import { allocatePurchaseInvoiceNumber } from './purchase-invoice-number.util.js';
 
 export const PURCHASE_INVOICE_CANCEL_ERROR_CODES = {
@@ -60,6 +64,7 @@ export class PurchaseInvoiceLifecycleService {
       if (lineCount === 0) {
         throw new BadRequestException('Cannot post an invoice without lines');
       }
+      assertPurchaseInvoiceTotalPositive(invoice.total_amount);
 
       // 3. Atomic update with status check; internal number is allocated in the same transaction
       const invoiceNumber =
@@ -289,10 +294,7 @@ export class PurchaseInvoiceLifecycleService {
         where: { purchase_invoice_id: invoiceId },
       });
 
-      const newTotal = remainingLines.reduce(
-        (sum, l) => sum + Number(l.line_total),
-        0,
-      );
+      const newTotal = sumLineTotals(remainingLines);
 
       const updateTotalResult = await tx.purchaseInvoice.updateMany({
         where: {

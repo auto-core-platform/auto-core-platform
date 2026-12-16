@@ -1,4 +1,8 @@
 import { createHash } from 'node:crypto';
+import {
+  buildReadableExportFilename,
+  hasReadableFilenameInput,
+} from './accounting-export-filename.js';
 import iconv from 'iconv-lite';
 import { DEFAULT_RZL_FORMAT_VERSION } from '../accounting-profile/accounting-profile.codes.js';
 import {
@@ -237,6 +241,11 @@ export function buildRzlAccountingExportFilename(input: {
   dateFrom: string;
   dateTo: string;
   runId: string;
+  legalEntityName?: string;
+  sequence?: number;
 }): string {
+  if (hasReadableFilenameInput(input)) {
+    return buildReadableExportFilename('RZL', input);
+  }
   return `RZL_${input.legalEntityId}_${input.dateFrom}_${input.dateTo}_${input.runId}.csv`;
 }

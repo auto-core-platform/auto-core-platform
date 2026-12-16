@@ -169,6 +169,32 @@ describe('PurchaseBillForm Characterization', () => {
     expect(within(totalCard as HTMLElement).getByText(formattedCurrencyPattern(100))).toBeInTheDocument()
   })
 
+  it.each(['0.00', '-36.00'])('disables posting with the reason under the button when the total is %s (AUT-2571)', (total) => {
+    render(
+      <MemoryRouter initialEntries={['/purchase-bills/bill-1']}>
+        <QueryClientProvider client={queryClient}>
+          <PurchaseBillForm
+            initialData={{ ...mockInitialData, total_amount: total } as unknown as PurchaseInvoice}
+            onSuccess={vi.fn()}
+            onCancel={vi.fn()}
+          />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    )
+
+    const postButton = screen.getByRole('button', { name: deFinance.actions.postBill })
+    expect(postButton).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deFinance.purchaseBills.form.postDisabledTotal)
+    expect(postButton).toHaveAttribute('aria-describedby', 'post-bill-disabled-reason')
+  })
+
+  it('keeps posting enabled and shows no reason while the total is positive (AUT-2571)', () => {
+    renderComponent()
+
+    expect(screen.getByRole('button', { name: deFinance.actions.postBill })).toBeEnabled()
+    expect(screen.queryByTestId('disabled-reason')).not.toBeInTheDocument()
+  })
+
   it('adds no free line when Enter is pressed while the search is still debouncing', async () => {
     const updateMutation = vi.fn().mockResolvedValue({ id: 'bill-1' })
     asMock(purchaseApi.useUpdatePurchaseInvoice).mockReturnValue({ mutateAsync: updateMutation, isPending: false })

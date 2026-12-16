@@ -113,7 +113,7 @@ export class HrAttendanceShiftService {
     const tenantId = await this.tenantContext.getTenantId();
 
     const employee = await this.prisma.employee.findFirst({
-      where: { id: dto.employeeId, tenant_id: tenantId, is_active: true },
+      where: { id: dto.employeeId, tenant_id: tenantId },
       select: { id: true },
     });
     if (!employee) {
@@ -121,7 +121,7 @@ export class HrAttendanceShiftService {
         {
           statusCode: HttpStatus.NOT_FOUND,
           code: 'HTTP_404',
-          message: `Active employee ${dto.employeeId} not found in this tenant`,
+          message: `Employee ${dto.employeeId} not found in this tenant`,
         },
         HttpStatus.NOT_FOUND,
       );

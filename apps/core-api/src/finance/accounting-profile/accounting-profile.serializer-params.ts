@@ -40,6 +40,7 @@ export type AccountingProfileSerializerParams = {
   roundingAccount?: string;
   roundingSteuercode?: string;
   stockAdjustmentAccount?: string;
+  stockAdjustmentStockAccount?: string;
   purchaseExpenseAccount?: string;
 };
 
@@ -51,6 +52,7 @@ export type AccountingProfileSerializerParamsInput = {
   roundingAccount?: string | null;
   roundingSteuercode?: string | null;
   stockAdjustmentAccount?: string | null;
+  stockAdjustmentStockAccount?: string | null;
   purchaseExpenseAccount?: string | null;
 };
 
@@ -77,6 +79,7 @@ export function parseRoundingSerializerParams(
   | 'roundingAccount'
   | 'roundingSteuercode'
   | 'stockAdjustmentAccount'
+  | 'stockAdjustmentStockAccount'
   | 'purchaseExpenseAccount'
 > {
   if (!isPlainObject(value)) return {};
@@ -87,6 +90,10 @@ export function parseRoundingSerializerParams(
   const stockAdjustmentAccount = parseOptionalAccountDigitParam(
     value.stockAdjustmentAccount,
     'serializerParams.stockAdjustmentAccount',
+  );
+  const stockAdjustmentStockAccount = parseOptionalAccountDigitParam(
+    value.stockAdjustmentStockAccount,
+    'serializerParams.stockAdjustmentStockAccount',
   );
   const purchaseExpenseAccount = parseOptionalAccountDigitParam(
     value.purchaseExpenseAccount,
@@ -100,6 +107,7 @@ export function parseRoundingSerializerParams(
     ...(roundingAccount ? { roundingAccount } : {}),
     ...(steuercode === null ? {} : { roundingSteuercode: steuercode }),
     ...(stockAdjustmentAccount ? { stockAdjustmentAccount } : {}),
+    ...(stockAdjustmentStockAccount ? { stockAdjustmentStockAccount } : {}),
     ...(purchaseExpenseAccount ? { purchaseExpenseAccount } : {}),
   };
 }
@@ -334,6 +342,10 @@ export function mergeAccountingProfileSerializerParams(
       patch.stockAdjustmentAccount === undefined
         ? current.stockAdjustmentAccount
         : patch.stockAdjustmentAccount,
+    stockAdjustmentStockAccount:
+      patch.stockAdjustmentStockAccount === undefined
+        ? current.stockAdjustmentStockAccount
+        : patch.stockAdjustmentStockAccount,
     purchaseExpenseAccount:
       patch.purchaseExpenseAccount === undefined
         ? current.purchaseExpenseAccount
