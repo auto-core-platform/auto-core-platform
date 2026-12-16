@@ -1,4 +1,8 @@
 import { Type } from 'class-transformer';
+import {
+  MASTER_DATA_TEXT_ERROR_CODES,
+  TrimmedNonEmptyString,
+} from '../../common/decorators/trimmed-non-empty-string.decorator.js';
 import { MoneyAmount } from '../../common/decorators/money-amount.decorator.js';
 import {
   IsArray,
@@ -28,8 +32,7 @@ export type SupportedLegalEntityCountry =
 
 export class CreateLegalEntityDto {
   @ApiProperty({ maxLength: 120 })
-  @IsString()
-  @MaxLength(120)
+  @TrimmedNonEmptyString(120, MASTER_DATA_TEXT_ERROR_CODES)
   name!: string;
 
   @ApiProperty({ enum: SUPPORTED_LEGAL_ENTITY_COUNTRIES })
@@ -40,8 +43,7 @@ export class CreateLegalEntityDto {
 export class UpdateLegalEntityDto {
   @ApiPropertyOptional({ maxLength: 120 })
   @IsOptional()
-  @IsString()
-  @MaxLength(120)
+  @TrimmedNonEmptyString(120, MASTER_DATA_TEXT_ERROR_CODES)
   name?: string;
 
   @ApiPropertyOptional()
@@ -320,13 +322,11 @@ export class CreateSiteDto {
   legalEntityId!: string;
 
   @ApiProperty({ maxLength: 64 })
-  @IsString()
-  @MaxLength(64)
+  @TrimmedNonEmptyString(64, MASTER_DATA_TEXT_ERROR_CODES)
   code!: string;
 
   @ApiProperty({ maxLength: 120 })
-  @IsString()
-  @MaxLength(120)
+  @TrimmedNonEmptyString(120, MASTER_DATA_TEXT_ERROR_CODES)
   name!: string;
 
   @ApiPropertyOptional()
@@ -416,8 +416,7 @@ export class UpdateSiteFiscalRegisterDto {
 export class UpdateSiteDto {
   @ApiPropertyOptional({ maxLength: 120 })
   @IsOptional()
-  @IsString()
-  @MaxLength(120)
+  @TrimmedNonEmptyString(120, MASTER_DATA_TEXT_ERROR_CODES)
   name?: string;
 
   @ApiPropertyOptional()

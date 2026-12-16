@@ -2451,6 +2451,18 @@
       "public": false,
       "params": []
     },
+    "MASTER_DATA_FIELD_BLANK": {
+      "public": true,
+      "params": []
+    },
+    "MASTER_DATA_FIELD_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
+    "MASTER_DATA_VALIDATION_FAILED": {
+      "public": true,
+      "params": []
+    },
     "MAX_ATTEMPTS_EXCEEDED": {
       "public": false,
       "params": []
