@@ -30,6 +30,30 @@ describe('api-error decoder', () => {
     )
   })
 
+  it('AUT-2477: WHEN the API answers VALIDATION_FAILED THEN DE and EN text come from errors:codes and the fields are marked', async () => {
+    const error = {
+      response: {
+        status: 400,
+        data: {
+          code: 'VALIDATION_FAILED',
+          message: 'Validation failed',
+          field_issues: [
+            { field: 'email', code: 'invalid_email' },
+            { field: 'last_name', code: 'required' },
+          ],
+        },
+      },
+    }
+    expect(normalizeApiError(error)?.violations).toEqual([
+      { field: 'email', code: 'invalid_email' },
+      { field: 'last_name', code: 'required' },
+    ])
+    expect(translateApiError(error)).toBe('Einige Felder sind ungültig.')
+    await changeUiLanguage('en')
+    expect(translateApiError(error)).toBe('Some fields are invalid.')
+    await changeUiLanguage('de')
+  })
+
   it.each([
     ['DEMO_ACTION_FORBIDDEN', 403, 'Diese Aktion ist im Demo-Zugang nicht verfügbar.', 'This action is not available in the demo account.'],
     ['FORBIDDEN_PERMISSION', 403, 'Dafür fehlt Ihnen die Berechtigung.', 'You do not have permission for this.'],

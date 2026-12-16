@@ -9,6 +9,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsInt32 } from '../../common/decorators/is-int32.decorator.js';
 
 type FinanceSettingsContext = {
   lock_date?: string | null;
@@ -75,8 +76,7 @@ export class UpdateFinanceSettingsDto {
   @ValidateIf(
     (o: Record<string, unknown>) => o.default_revenue_group_labor_id !== null,
   )
-  @IsInt()
-  @Min(1)
+  @IsInt32(1)
   default_revenue_group_labor_id?: number | null;
 
   @ApiPropertyOptional({
@@ -89,8 +89,7 @@ export class UpdateFinanceSettingsDto {
   @ValidateIf(
     (o: Record<string, unknown>) => o.default_revenue_group_fee_id !== null,
   )
-  @IsInt()
-  @Min(1)
+  @IsInt32(1)
   default_revenue_group_fee_id?: number | null;
 
   @ApiPropertyOptional({
@@ -104,8 +103,7 @@ export class UpdateFinanceSettingsDto {
     (o: Record<string, unknown>) =>
       o.default_revenue_group_vehicle_margin_id !== null,
   )
-  @IsInt()
-  @Min(1)
+  @IsInt32(1)
   default_revenue_group_vehicle_margin_id?: number | null;
 
   @ApiPropertyOptional({
@@ -118,7 +116,6 @@ export class UpdateFinanceSettingsDto {
   @ValidateIf(
     (o: Record<string, unknown>) => o.default_revenue_group_manual_id !== null,
   )
-  @IsInt()
-  @Min(1)
+  @IsInt32(1)
   default_revenue_group_manual_id?: number | null;
 }
