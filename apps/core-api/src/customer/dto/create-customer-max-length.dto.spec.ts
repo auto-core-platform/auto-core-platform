@@ -69,7 +69,7 @@ describe('max length on the customer DTOs (AUT-732)', () => {
     expect(await failingProperties(CreateCustomerDto, {})).toEqual([]);
   });
 
-  it.each(['+43 664 1234567', '0664/1234567', '(0664) 123-45.67', ''])(
+  it.each(['+43 664 1234567', '0664/1234567', '(0664) 123-45-67', ''])(
     'accepts the phone %j',
     async (phone) => {
       expect(await failingProperties(CreateCustomerDto, { ...CREATE_BASE, phone })).toEqual([]);

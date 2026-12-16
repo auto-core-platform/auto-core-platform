@@ -3,6 +3,7 @@ import {
   MASTER_DATA_TEXT_ERROR_CODES,
   TrimmedNonEmptyString,
 } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
+import { PhoneNumber } from '../../common/decorators/phone-number.decorator.js';
 import { MoneyAmount } from '../../common/decorators/money-amount.decorator.js';
 import {
   IsArray,
@@ -114,8 +115,7 @@ export class UpdateLegalEntityDto {
 
   @ApiPropertyOptional({ maxLength: 40 })
   @IsOptional()
-  @IsString()
-  @MaxLength(40)
+  @PhoneNumber()
   phone?: string;
 
   @ApiPropertyOptional({ maxLength: 64 })
@@ -316,32 +316,40 @@ export class CreateSiteOpeningHourDto {
   closeTime!: string;
 }
 
+const SITE_CODE_MAX_LENGTH = 32;
+/** Letters, digits, "-" and "_"; checked on write only, existing codes stay valid. */
+const SITE_CODE_PATTERN = /^[A-Za-z0-9_-]+$/;
+
 export class CreateSiteDto {
   @ApiProperty()
   @IsString()
   legalEntityId!: string;
 
-  @ApiProperty({ maxLength: 64 })
-  @TrimmedNonEmptyString(64, MASTER_DATA_TEXT_ERROR_CODES)
+  @ApiProperty({ maxLength: 32, pattern: '^[A-Za-z0-9_-]+$' })
+  @TrimmedNonEmptyString(SITE_CODE_MAX_LENGTH, MASTER_DATA_TEXT_ERROR_CODES)
+  @Matches(SITE_CODE_PATTERN)
   code!: string;
 
   @ApiProperty({ maxLength: 120 })
   @TrimmedNonEmptyString(120, MASTER_DATA_TEXT_ERROR_CODES)
   name!: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ maxLength: 200 })
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   addressStreet?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ maxLength: 120 })
   @IsOptional()
   @IsString()
+  @MaxLength(120)
   addressCity?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ maxLength: 20 })
   @IsOptional()
   @IsString()
+  @MaxLength(20)
   addressZip?: string;
 
   @ApiPropertyOptional()
@@ -417,19 +425,22 @@ export class UpdateSiteDto {
   @TrimmedNonEmptyString(120, MASTER_DATA_TEXT_ERROR_CODES)
   name?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ maxLength: 200 })
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   addressStreet?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ maxLength: 120 })
   @IsOptional()
   @IsString()
+  @MaxLength(120)
   addressCity?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ maxLength: 20 })
   @IsOptional()
   @IsString()
+  @MaxLength(20)
   addressZip?: string;
 
   @ApiPropertyOptional()

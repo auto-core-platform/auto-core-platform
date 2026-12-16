@@ -60,7 +60,7 @@ describe('shared input decorators', () => {
     expect(await failing({ columnMax: 10000 })).toEqual(['columnMax']);
   });
 
-  it.each(['abc', '12', 'x'.repeat(31), '+43 <script>'])(
+  it.each(['abc', '12345', '1234.56789', '1'.repeat(41), '+43 <script>'])(
     'PhoneNumber rejects %s',
     async (phone) => {
       expect(await failing({ phone })).toEqual(['phone']);

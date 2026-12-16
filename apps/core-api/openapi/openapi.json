@@ -36646,20 +36646,24 @@
           },
           "code": {
             "type": "string",
-            "maxLength": 64
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9_-]+$"
           },
           "name": {
             "type": "string",
             "maxLength": 120
           },
           "addressStreet": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 200
           },
           "addressCity": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "addressZip": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 20
           },
           "addressCountry": {
             "type": "string"
@@ -36728,13 +36732,16 @@
             "maxLength": 120
           },
           "addressStreet": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 200
           },
           "addressCity": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "addressZip": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 20
           },
           "addressCountry": {
             "type": "string"
@@ -46519,7 +46526,8 @@
             "type": "string"
           },
           "phone": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 40
           },
           "confirmOwnerChange": {
             "type": "boolean"
@@ -73758,7 +73766,7 @@
           },
           "phone": {
             "type": "string",
-            "maxLength": 60
+            "maxLength": 40
           }
         },
         "required": [

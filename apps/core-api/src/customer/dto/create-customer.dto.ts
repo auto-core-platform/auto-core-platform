@@ -14,6 +14,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { PhoneNumber } from '../../common/decorators/phone-number.decorator.js';
 import { Transform } from 'class-transformer';
 import {
   CustomerBlockLevel,
@@ -24,9 +25,6 @@ import {
 
 // Salutation text ends up in documents and emails, so line breaks and invisible characters are refused.
 const SINGLE_LINE_TEXT = /^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$/u;
-
-// Digits with the usual separators and an optional leading + or ( ; blank clears the field (AUT-2470).
-const PHONE_TEXT = /^(?:[+(]?\d[\d\s()./-]*)?$/;
 
 export class CreateCustomerDto {
   @ApiPropertyOptional({ enum: CustomerType, enumName: 'CustomerType' })
@@ -73,9 +71,7 @@ export class CreateCustomerDto {
   contact_email_ok?: boolean;
 
   @ApiPropertyOptional({ maxLength: 40 })
-  @IsString()
-  @MaxLength(40)
-  @Matches(PHONE_TEXT)
+  @PhoneNumber()
   @IsOptional()
   phone?: string;
 

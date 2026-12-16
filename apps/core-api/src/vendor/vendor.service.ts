@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { assertVendorPhones } from './vendor-phone.validation.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Vendor, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -193,6 +194,7 @@ export class VendorService {
       }
     }
 
+    assertVendorPhones(data, {});
     assertValidPaymentTerms(data);
     const address = toAddressColumns(data);
     assertVendorTaxIdentity(
@@ -512,6 +514,7 @@ export class VendorService {
       existing,
       data.accountNumber,
     );
+    assertVendorPhones(data, existing);
     const bank = normalizeVendorBank(data);
 
     assertValidPaymentTerms({

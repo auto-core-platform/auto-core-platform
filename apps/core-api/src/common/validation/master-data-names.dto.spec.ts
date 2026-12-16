@@ -36,7 +36,7 @@ const ROWS: Row[] = [
     'create site code',
     CreateSiteDto,
     'code',
-    64,
+    32,
     { legalEntityId: 'le', name: 'Site' },
   ],
   ['update site', UpdateSiteDto, 'name', 120, {}],
@@ -79,9 +79,9 @@ describe.each(ROWS)(
     it('stores surrounding spaces trimmed, never rejected', async () => {
       const ok = (await run(dto, {
         ...rest,
-        [field]: '  Halle 1  ',
+        [field]: '  Halle-1  ',
       })) as Record<string, string>;
-      expect(ok[field]).toBe('Halle 1');
+      expect(ok[field]).toBe('Halle-1');
     });
   },
 );
