@@ -249,6 +249,8 @@ export const CANONICAL_EN_MESSAGES = {
   ATTENDANCE_PARTNER_MISMATCH:
     'The paired entry has changed. Reload the day and try again.',
   ATTENDANCE_NOTE_REQUIRED: 'Enter a note or reason for this manual entry.',
+  ATTENDANCE_DAY_INVALID: 'Invalid day. Enter a real date as YYYY-MM-DD.',
+  ATTENDANCE_EMPLOYEE_NOT_FOUND: 'Employee not found.',
   ATTENDANCE_EVENT_NOT_FOUND: 'Time entry not found.',
   ATTENDANCE_EVENT_ALREADY_CANCELLED: 'This time entry is already cancelled.',
   VEHICLE_VIN_DUPLICATE: 'This VIN belongs to {{existingVehicleLabel}}.',

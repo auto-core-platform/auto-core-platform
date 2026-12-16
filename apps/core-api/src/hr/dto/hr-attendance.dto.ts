@@ -43,11 +43,10 @@ export class QueryHrAttendanceSummaryDto {
   @IsUUID()
   employeeId!: string;
 
+  /** Format and calendar validity are checked in the service (`ATTENDANCE_DAY_INVALID`), not by a generic 400. */
   @ApiProperty({ type: String, format: 'date', example: '2026-08-01' })
-  @IsDateString()
-  @Matches(DATE_ONLY_RE, {
-    message: 'day must be a date string in YYYY-MM-DD format',
-  })
+  @IsOptional()
+  @IsString()
   day!: string;
 }
 
@@ -72,9 +71,10 @@ export class CreateHrAttendanceDto {
 }
 
 export class CancelHrAttendanceDto {
+  /** A missing or blank reason is rejected by the service with `ATTENDANCE_NOTE_REQUIRED`. */
   @ApiProperty({ type: String })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
   reason!: string;
 
   @ApiPropertyOptional({

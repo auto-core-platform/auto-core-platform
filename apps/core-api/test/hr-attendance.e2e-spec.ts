@@ -753,6 +753,35 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         });
     });
 
+    it('AUT-2401 requires a reason even when the field is missing', async () => {
+      await post(ownerAuthToken, `/api/hr/attendance/${clockInId}/cancel`, {})
+        .expect(400)
+        .expect((res) => {
+          expect(res.body.code).toBe('ATTENDANCE_NOTE_REQUIRED');
+        });
+    });
+
+    it('AUT-2401 summary answers 404 ATTENDANCE_EMPLOYEE_NOT_FOUND for an unknown employee and 400 ATTENDANCE_DAY_INVALID for a bad day', async () => {
+      await request(app.getHttpServer())
+        .get(
+          `/api/hr/attendance/summary?employeeId=00000000-0000-4000-8000-000000000000&day=${utcDateOnly(-30)}`,
+        )
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(404)
+        .expect((res) => {
+          expect(res.body.code).toBe('ATTENDANCE_EMPLOYEE_NOT_FOUND');
+        });
+      await request(app.getHttpServer())
+        .get(
+          `/api/hr/attendance/summary?employeeId=${otherEmployeeId}&day=2026-13-01`,
+        )
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(400)
+        .expect((res) => {
+          expect(res.body.code).toBe('ATTENDANCE_DAY_INVALID');
+        });
+    });
+
     it('AUT-2399 adds a whole shift into a gap before later entries, rejects an overlap with the blocking entry and cancels the shift with its partner', async () => {
       const at = (hour: number) => {
         const d = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000);
