@@ -128,6 +128,7 @@ export type PermissionId =
   | 'invoice.issue'
   | 'invoice.pdf.generate'
   | 'invoice.read'
+  | 'invoice.read.all_sites'
   | 'invoice.settlement.read'
   | 'invoice.settlement.reconcile'
   | 'invoice.settlement.record'

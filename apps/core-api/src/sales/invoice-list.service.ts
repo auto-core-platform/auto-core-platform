@@ -2,7 +2,7 @@ import { orderItemsBySnapshot } from './helpers/invoice-item-snapshot-order.js';
 import { INVOICE_ITEM_LINE_ORDER } from './helpers/document-line-order.js';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { SiteContextService } from '../site/site-context.service.js';
+import { InvoiceReadScopeService } from './invoice-read-scope.service.js';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
 import {
   cappedInvoiceListCount,
@@ -26,15 +26,14 @@ import {
 export class InvoiceListService {
   constructor(
     private readonly scopeContext: ScopeContextSnapshotService,
-    private readonly siteContext: SiteContextService,
+    private readonly readScope: InvoiceReadScopeService,
   ) {}
 
-  /** Invoices of the caller's authorized sites only (ADR-0022); never the whole tenant. */
+  /** Invoices of the caller's sites (ADR-0022); the whole tenant only with `invoice.read.all_sites`. */
   private async withAuthorizedSites(
     where: Prisma.InvoiceWhereInput,
   ): Promise<Prisma.InvoiceWhereInput> {
-    const siteIds = await this.siteContext.listAuthorizedSiteIds();
-    return { AND: [where, { site_id: { in: siteIds } }] };
+    return { AND: [where, await this.readScope.siteWhere()] };
   }
 
   findAllWithCursor(query: InvoiceListQuery, scopeContextHeader?: string) {

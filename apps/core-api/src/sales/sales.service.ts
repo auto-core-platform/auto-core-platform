@@ -9,6 +9,7 @@ import { FinanceService } from '../finance/finance.service.js';
 import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
 import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
 import { InvoiceStatus } from '@prisma/client';
+import { InvoiceReadScopeService } from './invoice-read-scope.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
@@ -39,6 +40,7 @@ export class SalesService {
     private readonly tenantContext: TenantContextService,
     private readonly invoiceFinalization: InvoiceFinalizationService,
     private readonly siteContext: SiteContextService,
+    private readonly invoiceReadScope: InvoiceReadScopeService,
   ) {}
 
   createDraft(createInvoiceDto: CreateInvoiceDto): never {
@@ -176,10 +178,10 @@ export class SalesService {
 
   async findAll() {
     const tenantId = await this.tenantContext.getTenantId();
-    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    const siteWhere = await this.invoiceReadScope.siteWhere();
     const { credit_notes, payments } = invoiceBalanceSelect(tenantId);
     const invoices = await this.prisma.invoice.findMany({
-      where: { tenant_id: tenantId, site_id: { in: authorizedSiteIds } },
+      where: { tenant_id: tenantId, ...siteWhere },
       include: {
         customer: true,
         items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
@@ -198,10 +200,10 @@ export class SalesService {
 
   async findOne(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
-    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    const siteWhere = await this.invoiceReadScope.siteWhere();
     const { credit_notes, payments } = invoiceBalanceSelect(tenantId);
     const invoice = await this.prisma.invoice.findFirst({
-      where: { id, tenant_id: tenantId, site_id: { in: authorizedSiteIds } },
+      where: { id, tenant_id: tenantId, ...siteWhere },
       include: {
         customer: true,
         items: {

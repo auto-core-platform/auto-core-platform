@@ -1,14 +1,20 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
+import { SCOPE_CONTEXT_HEADER } from '../src/auth/scope-context/scope-context.constants.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   createSalesInvoiceSuite,
   disposeSalesInvoiceSuite,
 } from './helpers/sales-invoice-suite.js';
+import { mintListScopeContext } from './helpers/list-scope-context.js';
 import { createMemberBearer } from './tenant-test-utils.js';
 
-/** AUT-2424: edit, finalize and issue of an invoice draft are scoped to the caller's locations. */
+/**
+ * AUT-2424: edit, finalize and issue of an invoice draft are scoped to the caller's locations.
+ * AUT-2547: list, count, detail and PDF read only the invoices of the caller's sites; the tenant-wide
+ * view is the permission `invoice.read.all_sites` (OWNER, ADMIN, ACCOUNTING), not a site membership.
+ */
 describe('Invoice draft location scope (AUT-2424, e2e)', () => {
   let app: INestApplication;
   let basePrisma: PrismaService;
@@ -19,6 +25,9 @@ describe('Invoice draft location scope (AUT-2424, e2e)', () => {
   let catalogItemId: string;
   let draftId: string;
   let otherSiteBearer: string;
+  let siteAId: string;
+  let siteBInvoiceId: string;
+  let salesSiteABearer: string;
 
   beforeAll(async () => {
     ({
@@ -56,6 +65,12 @@ describe('Invoice draft location scope (AUT-2424, e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .expect(201);
     draftId = draft.body.id;
+    siteAId = (
+      await prisma.invoice.findFirstOrThrow({
+        where: { id: draftId },
+        select: { site_id: true },
+      })
+    ).site_id!;
 
     // A second location B and a user who is a member of B only.
     const legalEntity = await prisma.legalEntity.findFirstOrThrow({
@@ -93,6 +108,48 @@ describe('Invoice draft location scope (AUT-2424, e2e)', () => {
         tenant_id: tenantId,
         user_id: user.id,
         site_id: siteB.id,
+        is_active: true,
+      },
+    });
+
+    // AUT-2547: an invoice of site B and a SALES user who is a member of site A only.
+    siteBInvoiceId = (
+      await prisma.invoice.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteB.id,
+          customer_id: customerId,
+          invoice_number: 'SCOPE-B-1',
+          status: 'FINALIZED',
+          date: new Date(),
+          due_date: new Date(),
+          total_net: 100,
+          total_tax: 20,
+          total_gross: 120,
+        },
+        select: { id: true },
+      })
+    ).id;
+    salesSiteABearer = await createMemberBearer(
+      prisma,
+      app.get(AuthService),
+      {
+        tenantId,
+        firebaseUid: 'unused',
+        email: 'unused@example.com',
+        role: 'SALES',
+      },
+      'SALES',
+    );
+    const salesUser = await prisma.user.findFirstOrThrow({
+      where: { firebaseUid: `e2e-sales-${tenantId}` },
+      select: { id: true },
+    });
+    await prisma.siteMembership.create({
+      data: {
+        tenant_id: tenantId,
+        user_id: salesUser.id,
+        site_id: siteAId,
         is_active: true,
       },
     });
@@ -163,6 +220,165 @@ describe('Invoice draft location scope (AUT-2424, e2e)', () => {
         .set('Authorization', otherSiteBearer)
         .send({})
         .expect(404),
+    );
+  });
+  describe('invoice reads by site (AUT-2547)', () => {
+    const asBearer = (token: string) =>
+      token.startsWith('Bearer ') ? token : `Bearer ${token}`;
+
+    function get(path: string, bearer: string, query: object = {}) {
+      return request(app.getHttpServer())
+        .get(path)
+        .query(query)
+        .set('Authorization', asBearer(bearer));
+    }
+
+    async function cursorList(bearer: string) {
+      const context = await mintListScopeContext(
+        app,
+        asBearer(bearer).replace('Bearer ', ''),
+      );
+      return get('/api/sales/invoices', bearer, {
+        pagination: 'cursor',
+        limit: '100',
+      })
+        .set(SCOPE_CONTEXT_HEADER, context.scopeContext)
+        .expect(200);
+    }
+
+    async function cappedCount(bearer: string) {
+      const context = await mintListScopeContext(
+        app,
+        asBearer(bearer).replace('Bearer ', ''),
+      );
+      return get('/api/sales/invoices/capped-count', bearer)
+        .set(SCOPE_CONTEXT_HEADER, context.scopeContext)
+        .expect(200);
+    }
+
+    it('lists only the invoices of site A for a user who is a member of site A only', async () => {
+      const plain = await get('/api/sales/invoices', salesSiteABearer).expect(
+        200,
+      );
+      const cursor = await cursorList(salesSiteABearer);
+      const count = await cappedCount(salesSiteABearer);
+
+      const plainIds = plain.body.map((row: { id: string }) => row.id);
+      const cursorIds = cursor.body.data.map((row: { id: string }) => row.id);
+      expect(plainIds).toContain(draftId);
+      expect(plainIds).not.toContain(siteBInvoiceId);
+      expect(cursorIds).toContain(draftId);
+      expect(cursorIds).not.toContain(siteBInvoiceId);
+      expect(count.body.count).toBe(
+        await prisma.invoice.count({
+          where: { tenant_id: tenantId, site_id: siteAId },
+        }),
+      );
+    });
+
+    it('returns 404 for the detail and the PDF of an invoice of another site', async () => {
+      await get(
+        `/api/sales/invoices/${siteBInvoiceId}`,
+        salesSiteABearer,
+      ).expect(404);
+      await get(`/api/invoices/${siteBInvoiceId}/pdf`, salesSiteABearer).expect(
+        404,
+      );
+      await get(`/api/sales/invoices/${draftId}`, salesSiteABearer).expect(200);
+    });
+
+    it('returns the same 404 for an unknown invoice id, so the existence stays hidden', async () => {
+      const unknown = await get(
+        '/api/sales/invoices/00000000-0000-4000-8000-000000000000',
+        salesSiteABearer,
+      ).expect(404);
+      const foreign = await get(
+        `/api/sales/invoices/${siteBInvoiceId}`,
+        salesSiteABearer,
+      ).expect(404);
+
+      expect(foreign.body.message.replace(siteBInvoiceId, '')).toBe(
+        unknown.body.message.replace(
+          '00000000-0000-4000-8000-000000000000',
+          '',
+        ),
+      );
+    });
+
+    it('keeps receivables export.csv of a site-B user free of site A invoices', async () => {
+      await prisma.invoice.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteAId,
+          customer_id: customerId,
+          invoice_number: 'SCOPE-A-1',
+          status: 'ISSUED',
+          date: new Date(),
+          due_date: new Date(),
+          total_net: 100,
+          total_tax: 20,
+          total_gross: 120,
+        },
+      });
+      await prisma.invoice.update({
+        where: { id: siteBInvoiceId },
+        data: { status: 'ISSUED' },
+      });
+
+      const csv = await get(
+        '/api/finance/receivables/export.csv',
+        otherSiteBearer,
+      ).expect(200);
+
+      expect(csv.text).toContain('SCOPE-B-1');
+      expect(csv.text).not.toContain('SCOPE-A-1');
+    });
+
+    it.each([
+      ['ADMIN', () => authToken],
+      ['ADMIN with a membership on site B only', () => otherSiteBearer],
+    ])(
+      'lets %s read the invoices of both sites in list, count and detail',
+      async (_label, bearer) => {
+        const token = bearer();
+        const plain = await get('/api/sales/invoices', token).expect(200);
+        const cursor = await cursorList(token);
+
+        const plainIds = plain.body.map((row: { id: string }) => row.id);
+        const cursorIds = cursor.body.data.map((row: { id: string }) => row.id);
+        expect(plainIds).toEqual(
+          expect.arrayContaining([draftId, siteBInvoiceId]),
+        );
+        expect(cursorIds).toEqual(
+          expect.arrayContaining([draftId, siteBInvoiceId]),
+        );
+        await get(`/api/sales/invoices/${siteBInvoiceId}`, token).expect(200);
+        await get(`/api/sales/invoices/${draftId}`, token).expect(200);
+      },
+    );
+
+    it.each(['OWNER', 'ACCOUNTING'] as const)(
+      'lets %s without any site membership read the invoices of both sites',
+      async (role) => {
+        const token = await createMemberBearer(
+          prisma,
+          app.get(AuthService),
+          {
+            tenantId,
+            firebaseUid: 'unused',
+            email: 'unused@example.com',
+            role,
+          },
+          role,
+        );
+
+        const plain = await get('/api/sales/invoices', token).expect(200);
+
+        expect(plain.body.map((row: { id: string }) => row.id)).toEqual(
+          expect.arrayContaining([draftId, siteBInvoiceId]),
+        );
+        await get(`/api/sales/invoices/${siteBInvoiceId}`, token).expect(200);
+      },
     );
   });
 });

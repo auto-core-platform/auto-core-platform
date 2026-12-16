@@ -23,6 +23,7 @@ const ALLOWED_ADDITIONS = [
   ...NEW_PERMISSIONS,
   'views.shared.manage',
   'purchase.invoice.skonto_override',
+  'invoice.read.all_sites',
 ];
 
 describe('scanner operation permissions (ADR-0044 section 2)', () => {
