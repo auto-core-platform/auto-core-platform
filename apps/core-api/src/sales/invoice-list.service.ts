@@ -1,3 +1,4 @@
+import { DOCUMENT_LINE_ORDER } from './helpers/document-line-order.js';
 import { Injectable } from '@nestjs/common';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
 import {
@@ -60,7 +61,7 @@ export class InvoiceListService {
                 where,
                 include: {
                   customer: true,
-                  items: true,
+                  items: { orderBy: [...DOCUMENT_LINE_ORDER] },
                   vehicle: true,
                   sales_order: { select: { order_number: true } },
                   workshop_order: { select: { order_number: true } },

@@ -174,7 +174,10 @@ export class InvoiceFinalizationService {
           span.setAttribute('step', 'reload_invoice');
           const updatedInvoice = await tx.invoice.findFirst({
             where: { id: invoice.id, tenant_id: tenantId },
-            include: { items: true, customer: true },
+            include: {
+              items: { orderBy: [...DOCUMENT_LINE_ORDER] },
+              customer: true,
+            },
           });
 
           if (!updatedInvoice) {

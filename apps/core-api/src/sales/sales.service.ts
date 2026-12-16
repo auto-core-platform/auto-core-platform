@@ -136,7 +136,7 @@ export class SalesService {
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     const invoice = await this.prisma.invoice.findFirst({
       where: { id, tenant_id: tenantId, site_id: { in: authorizedSiteIds } },
-      include: { items: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
+      include: { items: { orderBy: [...DOCUMENT_LINE_ORDER] } },
     });
 
     if (!invoice) {
@@ -176,7 +176,7 @@ export class SalesService {
       where: { tenant_id: tenantId },
       include: {
         customer: true,
-        items: true,
+        items: { orderBy: [...DOCUMENT_LINE_ORDER] },
         credit_notes,
         payments,
         vehicle: true,
