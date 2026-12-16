@@ -14706,6 +14706,8 @@ export interface components {
             last_name: string;
             email?: string | null;
             phone?: string | null;
+            /** @description AUT-2624: true when the email address is confirmed for order communication (the ready email needs it). */
+            contact_email_ok?: boolean;
         };
         WorkshopBillToCustomerDto: {
             id: string;
@@ -14716,6 +14718,8 @@ export interface components {
             last_name: string;
             email?: string | null;
             phone?: string | null;
+            /** @description AUT-2624: true when the email address is confirmed for order communication (the ready email needs it). */
+            contact_email_ok?: boolean;
             /** @enum {string} */
             block_level?: "NONE" | "INVOICING" | "ALL";
             block_reason?: string | null;
@@ -15115,7 +15119,7 @@ export interface components {
             warrantyClaimId?: string | null;
             /** @description AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer. */
             estimateOverrideReason?: string;
-            /** @description AUT-2026: false skips the automatic ready email when this update completes the order. Default true. */
+            /** @description AUT-2624: true sends the ready email to the confirmed customer address when this update completes the order, and is refused with READY_EMAIL_BLOCKED without one. Default false: no email without this explicit choice. */
             notifyCustomer?: boolean;
         };
         WorkshopInspectionItemResponseDto: {

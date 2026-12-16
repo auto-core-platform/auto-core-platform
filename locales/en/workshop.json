@@ -1211,10 +1211,15 @@
       "openEstimate": "Estimate {{number}} not approved.",
       "notifyHintLabel": "Customer notification hint",
       "notifyLabel": "Notify customer",
-      "notify": "The customer is notified by email if a confirmed address exists.",
+      "notify": "The customer only gets an email if you tick this and the address is confirmed.",
       "confirm": "Mark finished",
       "blockedHeading": "Open parts",
-      "blockedReason": "Issue the parts or cancel the request first."
+      "blockedReason": "Issue the parts or cancel the request first.",
+      "reasonRequired": "Reason required",
+      "noBillable": "No billable items (€ 0.00).",
+      "notifyAddress": "To {{email}}",
+      "notifyNoAddress": "No confirmed email address",
+      "notifyUnconfirmed": "{{email}} (not confirmed)"
     },
     "deleteTaskTitle": "Delete task?",
     "deleteTaskDescription": "Delete \"{{title}}\" from this workshop order? This also removes its parts and labor lines.",
@@ -3201,7 +3206,8 @@
       "SENT": "Sent – awaiting customer",
       "DECLINED": "Declined by the customer",
       "EXPIRED": "Expired"
-    }
+    },
+    "reasonRequired": "Reason required"
   },
   "issueConfirm": {
     "finalNote": "The invoice number is assigned permanently.",
