@@ -490,6 +490,21 @@ describe('CustomerDetail characterization', () => {
     })
   })
 
+  describe('header action variants (AUT-2482)', () => {
+    it('makes Werkstattauftrag primary and Kundenauftrag and Neuer Kostenvoranschlag secondary', () => {
+      renderDetail(baseCustomer())
+
+      const primary = screen.getByRole('button', { name: detail.startService })
+      expect(primary).toHaveClass('bg-primary')
+      expect(primary).not.toHaveClass('bg-secondary')
+      const salesOrder = screen.getByRole('link', { name: detail.newSalesOrder })
+      expect(salesOrder).toHaveClass('bg-secondary')
+      expect(salesOrder).not.toHaveClass('bg-primary')
+      const estimate = screen.queryByRole('button', { name: detail.newEstimate })
+      if (estimate) expect(estimate).toHaveClass('bg-secondary')
+    })
+  })
+
   describe('contact card inline edit', () => {
     it('shows the empty text for missing contact values', () => {
       renderDetail(baseCustomer({ email: null, phone: null, vat_id: null }))
