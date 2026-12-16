@@ -260,6 +260,7 @@
       "vatId": "Bitte eine gültige UID eingeben, z. B. ATU12345678.",
       "invalid": "Bitte diese Angabe prüfen.",
       "nameRequired": "Bitte Nachnamen eingeben.",
+      "namesRequired": "Bitte Vor- und Nachnamen eingeben.",
       "companyNameRequired": "Bitte Firmennamen eingeben.",
       "firstNameRequired": "Bitte Vornamen eingeben.",
       "required": "Pflichtfeld"
