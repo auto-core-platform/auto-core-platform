@@ -14,7 +14,8 @@ export const proposeEstimateSendInputSchema = z
   .object({
     workshop_order_id: uuidSchema,
     estimate_version_id: uuidSchema.optional(),
-    channel: z.literal('email'),
+    /** Case-insensitive: "EMAIL" is read as "email" (AUT-2537). */
+    channel: z.string().trim().toLowerCase().pipe(z.literal('email')),
     valid_until: z.iso.datetime().optional(),
     /** Set by the server during PROPOSE enrichment. */
     pinned_workshop_order_id: uuidSchema.optional(),
