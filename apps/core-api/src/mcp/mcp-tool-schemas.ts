@@ -524,6 +524,13 @@ export const getPurchaseOrderInputSchema = z.object({
 });
 
 export const listVendorsInputSchema = z.object({
+  query: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe('Matches the vendor name (case-insensitive, partial)'),
   pageSize: pageSizeCamelSchema,
   cursor: keysetCursorSchema.optional(),
 });
