@@ -50,9 +50,8 @@ export function useOptimisticFieldSave<TField extends string, TValue = string>({
       const request = save(field, value)
       const reportFailure = (error: unknown) => {
         if (isShownAtField?.(error, field)) return
-        failureToastIds.current.push(
-          toast.error(describeError(error, typeof failureMessage === 'function' ? failureMessage(field) : failureMessage)),
-        )
+        const id = toast.error(describeError(error, typeof failureMessage === 'function' ? failureMessage(field) : failureMessage))
+        if (id !== undefined) failureToastIds.current.push(id)
       }
       const reportSaved = (result: unknown) => {
         failureToastIds.current.splice(0).forEach((id) => toast.dismiss(id))
