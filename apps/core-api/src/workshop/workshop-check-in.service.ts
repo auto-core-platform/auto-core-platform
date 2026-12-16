@@ -78,7 +78,11 @@ export class WorkshopCheckInService {
     private readonly realtime: DashboardRealtimeService,
   ) {}
 
-  private readonly lastDraftEmitAt = new Map<string, number>();
+  /** Per `tenantId:orderId`: an open throttle window, `pending` when a save was suppressed inside it. */
+  private readonly draftEmitWindows = new Map<
+    string,
+    { timer: ReturnType<typeof setTimeout>; pending: boolean }
+  >();
 
   /** AUT-2718: type, id and site only; never any check-in content. Call after commit. */
   private emitOrderUpdated(
@@ -94,23 +98,30 @@ export class WorkshopCheckInService {
     });
   }
 
+  /** Leading emit, then at most one trailing emit when saves were suppressed inside the window. */
   private emitDraftUpdated(
     tenantId: string,
     siteId: string,
     orderId: string,
   ): void {
-    const now = Date.now();
-    for (const [key, at] of this.lastDraftEmitAt) {
-      if (now - at >= DRAFT_EMIT_THROTTLE_MS) {
-        this.lastDraftEmitAt.delete(key);
-      }
-    }
     const key = `${tenantId}:${orderId}`;
-    if (this.lastDraftEmitAt.has(key)) {
+    const open = this.draftEmitWindows.get(key);
+    if (open) {
+      open.pending = true;
       return;
     }
-    this.lastDraftEmitAt.set(key, now);
     this.emitOrderUpdated(tenantId, siteId, orderId);
+    const window = {
+      pending: false,
+      timer: setTimeout(() => {
+        this.draftEmitWindows.delete(key);
+        if (window.pending) {
+          this.emitOrderUpdated(tenantId, siteId, orderId);
+        }
+      }, DRAFT_EMIT_THROTTLE_MS),
+    };
+    window.timer.unref();
+    this.draftEmitWindows.set(key, window);
   }
 
   async create(

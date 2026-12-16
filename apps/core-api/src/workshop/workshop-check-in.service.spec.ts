@@ -10,6 +10,7 @@ import {
   WorkshopOrderStatus,
 } from '@prisma/client';
 import { CHECK_IN_ACKNOWLEDGEMENT_VERSION } from './workshop-check-in-acknowledgement.js';
+import { CHECK_IN_ERROR_CODES } from './workshop-check-in.rules.js';
 import { WorkshopCheckInService } from './workshop-check-in.service.js';
 import {
   mockPrisma,
@@ -822,7 +823,9 @@ describe('WorkshopCheckInService', () => {
       });
       await expect(
         service.create(ORDER_ID, { id: CHECK_IN_ID }),
-      ).rejects.toBeDefined();
+      ).rejects.toMatchObject({
+        response: { code: CHECK_IN_ERROR_CODES.CHECK_IN_ORDER_STATUS },
+      });
 
       expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
     });
@@ -851,12 +854,24 @@ describe('WorkshopCheckInService', () => {
         EXPECTED_PAYLOAD,
       );
 
-      jest.setSystemTime(new Date('2026-10-17T12:00:02.000Z'));
+      // The suppressed save is announced once at the end of the window.
+      jest.advanceTimersByTime(1000);
+      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledTimes(2);
+      expect(mockRealtime.emitEntityUpdated).toHaveBeenLastCalledWith(
+        TENANT_ID,
+        EXPECTED_PAYLOAD,
+      );
+      jest.advanceTimersByTime(5000);
+      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledTimes(2);
+
+      // A lone save after the window emits immediately and has no trailing emit.
       await service.updateDraft(ORDER_ID, {
         expected_revision: 1,
         items_left: 'umbrella 3',
       });
-      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledTimes(2);
+      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledTimes(3);
+      jest.advanceTimersByTime(5000);
+      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledTimes(3);
     });
 
     it('does not emit when the draft update fails', async () => {
