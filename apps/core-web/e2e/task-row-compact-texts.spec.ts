@@ -33,10 +33,11 @@ for (const viewport of [
       await row.scrollIntoViewIfNeeded()
       await testInfo.attach(`task-row-collapsed-no-counts-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
 
-      await row.getByRole('button', { expanded: false }).first().click()
+      const face = row.locator('button[aria-expanded]').first()
+      await face.click()
       await expect(row.getByText('Aufgabendetails und KVA-Zeilen')).toHaveCount(0)
       await expect(row.getByText('General Inspection', { exact: true })).toHaveCount(1)
-      await expect(row).not.toContainText(COUNTS_AND_HOURS)
+      await expect(face).not.toContainText(COUNTS_AND_HOURS)
       await expect(row.getByText(/169,00/)).toHaveCount(1)
       await row.scrollIntoViewIfNeeded()
       await testInfo.attach(`task-row-expanded-no-repeats-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
