@@ -729,10 +729,13 @@ describe('Bank reconciliation matching (e2e)', () => {
           });
         const before = await creditState(credit.id);
         await undo(transfer.id).expect(404);
-        expect(await invoiceState(invoice.id)).toEqual({
-          status: 'PAID',
-          payments: [{ status: 'SETTLED' }],
-        });
+        // The invoice moved out of the fixture's legal entity, so look it up by tenant only.
+        expect(
+          await prisma.invoice.findFirst({
+            where: { tenant_id, id: invoice.id },
+            select: { status: true, payments: { select: { status: true } } },
+          }),
+        ).toEqual({ status: 'PAID', payments: [{ status: 'SETTLED' }] });
         expect(await creditState(credit.id)).toEqual(before);
       },
     );
