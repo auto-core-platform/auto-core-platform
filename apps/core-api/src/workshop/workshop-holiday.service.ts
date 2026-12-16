@@ -11,6 +11,7 @@ import { WorkshopHoliday, WorkshopHolidaySource } from '@prisma/client';
 import { WorkshopHolidayChangeHooks } from './workshop-holiday-change-hooks.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
+import { isCalendarDateString } from '../common/validation/calendar-date.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   CreateWorkshopHolidayDto,
@@ -41,11 +42,13 @@ type HolidayCollisionRow = {
 };
 
 export function toUtcDateOnly(isoDate: string): Date {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
-  if (!match) {
-    throw new BadRequestException('observedOn must be YYYY-MM-DD');
+  if (!isCalendarDateString(isoDate)) {
+    throw new BadRequestException({
+      code: 'DATE_INVALID',
+      message: 'observedOn must be a valid calendar date (YYYY-MM-DD).',
+    });
   }
-  return new Date(`${match[1]}-${match[2]}-${match[3]}T00:00:00.000Z`);
+  return new Date(`${isoDate}T00:00:00.000Z`);
 }
 
 export function formatUtcDateOnly(value: Date): string {

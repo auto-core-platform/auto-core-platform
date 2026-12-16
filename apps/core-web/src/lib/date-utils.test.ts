@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   hasUtcDayChanged,
+  isCalendarDateInput,
   isAfterDateInput,
   isFutureDateInput,
   latestNotFutureDateInput,
@@ -80,5 +81,15 @@ describe('latestNotFutureDateInput', () => {
 
   it('is the known day when the browser day lags behind the site day', () => {
     expect(latestNotFutureDateInput('2026-12-10', now)).toBe('2026-12-10')
+  })
+})
+
+describe('isCalendarDateInput', () => {
+  it.each(['2026-02-30', '2026-04-31', '2027-02-29', '2026-13-01', '2026-2-3', ''])('rejects %s', (value) => {
+    expect(isCalendarDateInput(value)).toBe(false)
+  })
+
+  it.each(['2028-02-29', '2026-02-28', '2026-12-31'])('accepts %s', (value) => {
+    expect(isCalendarDateInput(value)).toBe(true)
   })
 })

@@ -2,7 +2,10 @@ import {
   BadRequestException,
   ConflictException,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
+
+import { viennaToday } from '../finance/receivables/receivables-bucket.js';
 
 export function bankMatchConflict(): ConflictException {
   return new ConflictException({
@@ -21,7 +24,10 @@ export function assertAllBankInvoices(actual: number, expected: number) {
 }
 
 export function invalidBankAllocation(): BadRequestException {
-  return new BadRequestException();
+  return new BadRequestException({
+    code: 'BANK_ALLOCATION_INVALID',
+    message: 'BANK_ALLOCATION_INVALID',
+  });
 }
 
 export function bankStatementEmpty(): BadRequestException {
@@ -87,4 +93,17 @@ export function bankFollowUpNotOpen(): ConflictException {
     message:
       'This transfer is no longer in follow-up. Refresh the list to see the current state.',
   });
+}
+
+/** A booking dated after today (Europe/Vienna) is not a settled payment yet, so it cannot be allocated to an invoice. */
+export function assertBankBookingNotFuture(
+  bookingDate: Date,
+  now: Date = new Date(),
+): void {
+  if (bookingDate.toISOString().slice(0, 10) > viennaToday(now)) {
+    throw new UnprocessableEntityException({
+      code: 'BANK_BOOKING_DATE_IN_FUTURE',
+      message: 'A booking dated in the future cannot be allocated yet.',
+    });
+  }
 }

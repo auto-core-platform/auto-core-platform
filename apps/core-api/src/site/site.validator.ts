@@ -1,4 +1,9 @@
 import {
+  openingHoursError,
+  WORKSHOP_CLOSE_BEFORE_OPEN,
+  WORKSHOP_OPENING_HOURS_INCOMPLETE,
+} from '../workshop/workshop-hours.errors.js';
+import {
   BadRequestException,
   ConflictException,
   UnprocessableEntityException,
@@ -68,14 +73,13 @@ export function validateSiteCreateInput(
     weekdays.length !== 7 ||
     weekdays.some((weekday, index) => weekday !== index + 1)
   ) {
-    throw new BadRequestException(
-      'openingHours must contain exactly one entry for each weekday 1 through 7',
-    );
+    throw openingHoursError(WORKSHOP_OPENING_HOURS_INCOMPLETE, 'openingHours');
   }
-  for (const hour of openingHours) {
+  for (const [index, hour] of openingHours.entries()) {
     if (!hour.isClosed && hour.closeTime <= hour.openTime) {
-      throw new BadRequestException(
-        `closeTime must be after openTime for weekday ${hour.weekday}`,
+      throw openingHoursError(
+        WORKSHOP_CLOSE_BEFORE_OPEN,
+        `openingHours.${index}.closeTime`,
       );
     }
   }

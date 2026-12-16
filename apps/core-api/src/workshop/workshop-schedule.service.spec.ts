@@ -89,6 +89,42 @@ describe('WorkshopScheduleService', () => {
     jest.useRealTimers();
   });
 
+  describe('booking window errors (AUT-2477)', () => {
+    const base = {
+      status: WorkshopOrderStatus.SCHEDULED,
+      vehicleId: 'v-1',
+      bayId: 'bay-1',
+    };
+
+    it('reports an unparsable start on scheduledStartAt only, never on the end', async () => {
+      const err = await service
+        .assertCanBook({
+          ...base,
+          scheduledStartAt: 'morgen',
+          scheduledEndAt: '2026-12-20T10:00:00.000Z',
+        })
+        .catch((e: unknown) => e);
+      expect((err as BadRequestException).getResponse()).toMatchObject({
+        code: 'VALIDATION_FAILED',
+        field_issues: [{ field: 'scheduledStartAt', code: 'invalid_date' }],
+      });
+    });
+
+    it('reports end <= start as WORKSHOP_SCHEDULE_END_BEFORE_START', async () => {
+      const start = new Date(NOW.getTime() + 3600_000).toISOString();
+      const err = await service
+        .assertCanBook({
+          ...base,
+          scheduledStartAt: start,
+          scheduledEndAt: start,
+        })
+        .catch((e: unknown) => e);
+      expect((err as BadRequestException).getResponse()).toMatchObject({
+        code: 'WORKSHOP_SCHEDULE_END_BEFORE_START',
+      });
+    });
+  });
+
   describe('start in the past (AUT-2062)', () => {
     const create = (
       start: string,

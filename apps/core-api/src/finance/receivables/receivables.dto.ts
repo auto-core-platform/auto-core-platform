@@ -11,13 +11,16 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import {
+  IsCalendarDate,
+  IsNotBeforeDate,
+} from '../../common/validation/calendar-date.js';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import {
   RECEIVABLE_BUCKETS,
   type ReceivableBucket,
 } from './receivables-bucket.js';
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const AMOUNT = /^\d{1,10}(\.\d{1,2})?$/;
 
 const toBoolean = ({ value }: { value: unknown }) =>
@@ -76,12 +79,13 @@ export class ReceivablesFilterQueryDto {
 
   @ApiPropertyOptional({ example: '2026-12-01' })
   @IsOptional()
-  @Matches(DAY)
+  @IsCalendarDate('DATE_INVALID')
   dueFrom?: string;
 
   @ApiPropertyOptional({ example: '2026-12-31' })
   @IsOptional()
-  @Matches(DAY)
+  @IsCalendarDate('DATE_INVALID')
+  @IsNotBeforeDate('dueFrom')
   dueTo?: string;
 
   @ApiPropertyOptional({ enum: ['PRIVATE', 'COMPANY'] })

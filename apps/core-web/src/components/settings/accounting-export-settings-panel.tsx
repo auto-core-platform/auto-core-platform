@@ -51,6 +51,14 @@ import {
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DateField } from '@/components/ui/date-field'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
+import {
+  exportPeriodIssue,
+  generateBlockReason,
+  type ExportPeriodIssue,
+  type GenerateBlockReason,
+} from './accounting-export-period-issue'
 import { useFinanceSettings } from '@/api/useFinance'
 import { PeriodQuickSelect } from '@/components/period-quick-select'
 import { Label } from '@/components/ui/label'
@@ -208,6 +216,68 @@ function ExportPeriodQuickSelect({
   )
 }
 
+const GENERATE_REASON_ID = 'export-generate-reason'
+
+function generateReasonLabel(t: TFunction<'settings'>, reason: GenerateBlockReason): string {
+  switch (reason) {
+    case 'period':
+      return t('accountingExport.generateReason.period')
+    case 'previewFirst':
+      return t('accountingExport.generateReason.previewFirst')
+    case 'profileSaving':
+      return t('accountingExport.generateReason.profileSaving')
+    default:
+      return t('accountingExport.generateReason.blocked')
+  }
+}
+const DATE_TO_ERROR_ID = 'export-date-to-error'
+
+/** From/To date fields with visible labels; a bad period is explained under "Bis" and blocks every request. */
+function ExportPeriodFields({
+  dateFrom,
+  dateTo,
+  issue,
+  onDateFromChange,
+  onDateToChange,
+}: {
+  dateFrom: string
+  dateTo: string
+  issue: ExportPeriodIssue | null
+  onDateFromChange: (value: string) => void
+  onDateToChange: (value: string) => void
+}) {
+  const { t } = useTranslation('settings')
+  return (
+    <>
+      <div className="grid gap-2">
+        <Label htmlFor="export-date-from" className={REQUIRED_LABEL_CLASS}>
+          {t('accountingExport.filters.dateFrom')}
+        </Label>
+        <DateField id="export-date-from" required value={dateFrom} onChange={onDateFromChange} />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="export-date-to" className={REQUIRED_LABEL_CLASS}>
+          {t('accountingExport.filters.dateTo')}
+        </Label>
+        <DateField
+          id="export-date-to"
+          required
+          value={dateTo}
+          minDate={dateFrom || undefined}
+          aria-invalid={issue ? true : undefined}
+          aria-describedby={issue ? DATE_TO_ERROR_ID : undefined}
+          onChange={onDateToChange}
+        />
+        {issue ? (
+          <p id={DATE_TO_ERROR_ID} role="alert" className="text-sm text-destructive">
+            {issue === 'reversed' ? t('accountingExport.period.reversed') : t('accountingExport.period.notClosed')}
+          </p>
+        ) : null}
+      </div>
+    </>
+  )
+}
+
 export function AccountingExportSettingsPanel({
   canManageExports,
   hideProfile,
@@ -320,9 +390,17 @@ export function AccountingExportSettingsPanel({
     [legalEntities],
   )
 
-  const periodReady = Boolean(legalEntityId && dateFrom && dateTo)
+  const periodIssue = exportPeriodIssue(dateFrom, dateTo)
+  const periodReady = Boolean(legalEntityId && dateFrom && dateTo && !periodIssue)
   const profileSaveBlocking =
     profileSaveStatus === 'saving' || profileSaveStatus === 'error'
+  const generateReason = generateBlockReason({
+    periodIssue,
+    hasPreview: Boolean(preview),
+    canGenerate: Boolean(preview?.canGenerate),
+    profileSaveBlocking,
+  })
+  const generateReasonText = generateReason ? generateReasonLabel(t, generateReason) : null
 
   const invalidatePreview = React.useCallback(() => {
     setPreview(null)
@@ -346,7 +424,7 @@ export function AccountingExportSettingsPanel({
 
   const handlePreview = async () => {
     if (!periodReady) {
-      toast.error(t('accountingExport.toast.selectPeriod'))
+      if (!periodIssue) toast.error(t('accountingExport.toast.selectPeriod'))
       return
     }
 
@@ -574,15 +652,17 @@ export function AccountingExportSettingsPanel({
             disabled={!periodReady}
             onClick={() => void handlePreview()}
           />
-          <SettingsIconActionButton
-            pending={generateMutation.isPending}
-            idleIcon={<Play className="mr-2 h-4 w-4" />}
-            label={t('accountingExport.actions.generate')}
-            disabled={
-              !preview?.canGenerate || profileSaveBlocking || previewMutation.isPending
-            }
-            onClick={() => void runGenerate(false)}
-          />
+          <div className="flex flex-col items-end gap-1">
+            <SettingsIconActionButton
+              pending={generateMutation.isPending}
+              idleIcon={<Play className="mr-2 h-4 w-4" />}
+              label={t('accountingExport.actions.generate')}
+              disabled={generateReason !== null || previewMutation.isPending}
+              aria-describedby={disabledReasonDescribedBy(GENERATE_REASON_ID, generateReasonText)}
+              onClick={() => void runGenerate(false)}
+            />
+            <DisabledReason id={GENERATE_REASON_ID} reason={generateReasonText} />
+          </div>
           <SettingsIconActionButton
             variant="secondary"
             pending={isDownloading}
@@ -597,7 +677,7 @@ export function AccountingExportSettingsPanel({
         </div>
       </div>
 
-      <div className="grid gap-4 rounded-lg border bg-card p-6 shadow-sm md:grid-cols-3">
+      <div className="grid items-start gap-4 rounded-lg border bg-card p-6 shadow-sm md:grid-cols-3">
         <div className="md:col-span-3">
           <ExportPeriodQuickSelect
             legalEntityId={legalEntityId}
@@ -625,24 +705,13 @@ export function AccountingExportSettingsPanel({
             </SelectContent>
           </Select>
         </div>
-        <div className="grid gap-2">
-          <Label htmlFor="export-date-from">{t('accountingExport.filters.dateFrom')}</Label>
-          <DateField
-            id="export-date-from"
-            aria-label={t('accountingExport.filters.dateFrom')}
-            value={dateFrom}
-            onChange={setDateFrom}
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="export-date-to">{t('accountingExport.filters.dateTo')}</Label>
-          <DateField
-            id="export-date-to"
-            aria-label={t('accountingExport.filters.dateTo')}
-            value={dateTo}
-            onChange={setDateTo}
-          />
-        </div>
+        <ExportPeriodFields
+          dateFrom={dateFrom}
+          dateTo={dateTo}
+          issue={periodIssue}
+          onDateFromChange={setDateFrom}
+          onDateToChange={setDateTo}
+        />
       </div>
 
       {selectedEntity ? (

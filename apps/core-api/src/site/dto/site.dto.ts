@@ -1,5 +1,10 @@
 import { Type } from 'class-transformer';
 import {
+  MASTER_DATA_TEXT_ERROR_CODES,
+  TrimmedNonEmptyString,
+} from '../../common/decorators/trimmed-non-empty-string.decorator.js';
+import { MoneyAmount } from '../../common/decorators/money-amount.decorator.js';
+import {
   IsArray,
   IsBoolean,
   IsEmail,
@@ -27,8 +32,7 @@ export type SupportedLegalEntityCountry =
 
 export class CreateLegalEntityDto {
   @ApiProperty({ maxLength: 120 })
-  @IsString()
-  @MaxLength(120)
+  @TrimmedNonEmptyString(120, MASTER_DATA_TEXT_ERROR_CODES)
   name!: string;
 
   @ApiProperty({ enum: SUPPORTED_LEGAL_ENTITY_COUNTRIES })
@@ -39,8 +43,7 @@ export class CreateLegalEntityDto {
 export class UpdateLegalEntityDto {
   @ApiPropertyOptional({ maxLength: 120 })
   @IsOptional()
-  @IsString()
-  @MaxLength(120)
+  @TrimmedNonEmptyString(120, MASTER_DATA_TEXT_ERROR_CODES)
   name?: string;
 
   @ApiPropertyOptional()
@@ -170,10 +173,14 @@ export class UpdateLegalEntityDto {
   @IsIn(SHOP_SUPPLIES_BASES)
   shopSuppliesBase?: ShopSuppliesBaseValue;
 
-  @ApiPropertyOptional({ type: Number, nullable: true, minimum: 0 })
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 0,
+    maximum: 100000,
+  })
   @ValidateIf((_, value) => value !== undefined && value !== null)
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
+  @MoneyAmount(10, 2, 100000)
   shopSuppliesCapNet?: number | null;
 
   @ApiPropertyOptional({ type: String, nullable: true, maxLength: 80 })
@@ -315,13 +322,11 @@ export class CreateSiteDto {
   legalEntityId!: string;
 
   @ApiProperty({ maxLength: 64 })
-  @IsString()
-  @MaxLength(64)
+  @TrimmedNonEmptyString(64, MASTER_DATA_TEXT_ERROR_CODES)
   code!: string;
 
   @ApiProperty({ maxLength: 120 })
-  @IsString()
-  @MaxLength(120)
+  @TrimmedNonEmptyString(120, MASTER_DATA_TEXT_ERROR_CODES)
   name!: string;
 
   @ApiPropertyOptional()
@@ -402,17 +407,14 @@ export class UpdateSiteFiscalRegisterDto {
   @IsOptional()
   @IsString()
   @MaxLength(256)
-  @Matches(/^[a-zA-Z0-9/._:-]+$/, {
-    message: 'credentialsSecretRef must be an opaque secret reference path.',
-  })
+  @Matches(/^[a-zA-Z0-9/._:-]+$/)
   credentialsSecretRef?: string | null;
 }
 
 export class UpdateSiteDto {
   @ApiPropertyOptional({ maxLength: 120 })
   @IsOptional()
-  @IsString()
-  @MaxLength(120)
+  @TrimmedNonEmptyString(120, MASTER_DATA_TEXT_ERROR_CODES)
   name?: string;
 
   @ApiPropertyOptional()

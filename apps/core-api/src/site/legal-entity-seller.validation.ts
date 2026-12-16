@@ -256,7 +256,7 @@ export function buildLegalEntitySellerUpdateData(
   if (issues.length > 0) {
     throw new BadRequestException({
       code: LEGAL_ENTITY_SELLER_ERROR_CODES.VALIDATION_FAILED,
-      message: 'The legal entity has invalid fields.',
+      message: LEGAL_ENTITY_SELLER_ERROR_CODES.VALIDATION_FAILED,
       field_issues: issues,
     });
   }

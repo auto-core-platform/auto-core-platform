@@ -55,7 +55,6 @@ import {
 import { localDateStartUtc } from '../workshop/workshop-kpi-reports.math.js';
 import {
   aggregateRevenueReport,
-  legacyAnalyticsByGroup,
   type RevenueCreditNoteRow,
   type RevenueInvoiceRow,
 } from './finance-revenue-report.aggregate.js';
@@ -63,9 +62,9 @@ import {
   addCalendarDays,
   assertIsoDate,
   inclusiveDayCount,
-  previousPeriodOfSameLength,
-  siteLocalMonthBounds,
+  previousComparisonPeriod,
 } from './finance-revenue-report.period.js';
+import { assertDefaultRevenueGroupsValid } from './default-revenue-groups.helpers.js';
 import type { RevenueReportResult } from './finance-revenue-report.types.js';
 
 const MAX_REPORT_DAYS = 366;
@@ -415,6 +414,12 @@ export class FinanceService {
       typeof rawLockDate === 'string' ? rawLockDate.slice(0, 10) : rawLockDate;
 
     await this.ensureTenantSettings(tenantId);
+    await assertDefaultRevenueGroupsValid(this.prisma, tenantId, {
+      labor: tenantWide.default_revenue_group_labor_id,
+      fee: tenantWide.default_revenue_group_fee_id,
+      vehicle_margin: tenantWide.default_revenue_group_vehicle_margin_id,
+      manual: tenantWide.default_revenue_group_manual_id,
+    });
     const activeSite = (await this.siteContext.tryGetSite?.()) ?? null;
     return this.prisma.$transaction(async (tx) => {
       await lockFinanceSettings(tx, tenantId);
@@ -627,32 +632,6 @@ export class FinanceService {
     }
   }
 
-  async getRevenueAnalytics() {
-    const tenantId = await this.tenantContext.getTenantId();
-    const { siteId, timezone } = await this.resolveReportSite(tenantId);
-    const { from, to, periodLabel } = siteLocalMonthBounds(
-      calendarDateInTimeZone(new Date(), timezone),
-    );
-    const range = this.siteLocalInvoiceRange(from, to, timezone);
-    const invoices = await this.loadRevenueInvoices({
-      tenantId,
-      siteId,
-      invoiceDate: { gte: range.start, lt: range.end },
-    });
-    const revenueByGroup = legacyAnalyticsByGroup(invoices);
-    const data = [...revenueByGroup.entries()].map(([name, value]) => ({
-      name,
-      value: Number(value),
-      color: this.getGroupColor(name),
-    }));
-    const total = data.reduce((sum, slice) => sum + slice.value, 0);
-    return {
-      data,
-      total,
-      period: periodLabel,
-    };
-  }
-
   async getRevenueReport(
     params: GetRevenueReportParams,
   ): Promise<RevenueReportResult> {
@@ -680,7 +659,7 @@ export class FinanceService {
     if (!params.compare_previous) {
       return core;
     }
-    const previous = previousPeriodOfSameLength(params.from, params.to);
+    const previous = previousComparisonPeriod(params.from, params.to);
     const previousScope = await this.resolveReportScope(
       tenantId,
       { ...params, from: previous.from, to: previous.to },
@@ -715,16 +694,9 @@ export class FinanceService {
     };
   }> {
     if (scope === 'tenant') {
-      const start = new Date(
-        Number(params.from.slice(0, 4)),
-        Number(params.from.slice(5, 7)) - 1,
-        Number(params.from.slice(8, 10)),
-      );
-      const end = new Date(
-        Number(params.to.slice(0, 4)),
-        Number(params.to.slice(5, 7)) - 1,
-        Number(params.to.slice(8, 10)) + 1,
-      );
+      // Tenant scope has no site time zone: calendar days are UTC days, independent of the server zone.
+      const start = new Date(`${params.from}T00:00:00.000Z`);
+      const end = new Date(`${addCalendarDays(params.to, 1)}T00:00:00.000Z`);
       const creditFrom = new Date(`${params.from}T00:00:00.000Z`);
       const creditTo = new Date(`${params.to}T00:00:00.000Z`);
       return {
@@ -834,11 +806,16 @@ export class FinanceService {
           })
         : Promise.resolve([]),
     ]);
+    const groups = await this.prisma.revenueGroup.findMany({
+      where: { tenant_id: input.tenantId },
+      select: { id: true, name: true },
+    });
     return aggregateRevenueReport({
       period: { from: input.from, to: input.to, timezone: input.timezone },
       site_id: input.siteId,
       invoices,
       creditNotes,
+      groupNames: new Map(groups.map((group) => [group.id, group.name])),
     });
   }
 
@@ -869,7 +846,7 @@ export class FinanceService {
           where: { tenant_id: input.tenantId },
           select: {
             id: true,
-            revenue_group_name: true,
+            revenue_group_id: true,
             quantity: true,
             unit_price: true,
             line_total: true,
@@ -916,18 +893,12 @@ export class FinanceService {
           select: {
             snapshot: true,
             original_invoice_item: {
-              select: { revenue_group_name: true },
+              select: { revenue_group_id: true },
             },
           },
         },
       },
       orderBy: { id: 'asc' },
     });
-  }
-
-  private getGroupColor(name: string) {
-    if (name.includes('Parts')) return '#3b82f6'; // Blue
-    if (name.includes('Labor') || name.includes('Services')) return '#22c55e'; // Green
-    return '#94a3b8'; // Slate
   }
 }

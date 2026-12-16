@@ -3,18 +3,19 @@ import {
   IsBoolean,
   IsEnum,
   IsInt,
-  IsNotEmpty,
   IsOptional,
-  IsString,
   Max,
   Min,
 } from 'class-validator';
+import {
+  MASTER_DATA_TEXT_ERROR_CODES,
+  TrimmedNonEmptyString,
+} from '../../common/decorators/trimmed-non-empty-string.decorator.js';
+import { IsInt32 } from '../../common/decorators/is-int32.decorator.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BayKind } from '@prisma/client';
 
-function trimIfString(value: unknown): unknown {
-  return typeof value === 'string' ? value.trim() : value;
-}
+const BAY_NAME_MAX_LENGTH = 60;
 
 function parseOptionalBoolean(value: unknown): unknown {
   if (value === true || value === 'true') return true;
@@ -41,27 +42,22 @@ class BayOptionsDto {
   @IsBoolean()
   isActive?: boolean;
 
-  @ApiPropertyOptional({ minimum: 0 })
+  @ApiPropertyOptional({ minimum: 0, maximum: 9999 })
   @IsOptional()
-  @IsInt()
-  @Min(0)
+  @IsInt32(0, 9999)
   sortOrder?: number;
 }
 
 export class CreateBayDto extends BayOptionsDto {
   @ApiProperty()
-  @Transform(({ value }) => trimIfString(value as unknown))
-  @IsString()
-  @IsNotEmpty()
+  @TrimmedNonEmptyString(BAY_NAME_MAX_LENGTH, MASTER_DATA_TEXT_ERROR_CODES)
   name!: string;
 }
 
 export class UpdateBayDto extends BayOptionsDto {
   @ApiPropertyOptional()
   @IsOptional()
-  @Transform(({ value }) => trimIfString(value as unknown))
-  @IsString()
-  @IsNotEmpty()
+  @TrimmedNonEmptyString(BAY_NAME_MAX_LENGTH, MASTER_DATA_TEXT_ERROR_CODES)
   name?: string;
 }
 
