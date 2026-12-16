@@ -270,6 +270,7 @@ describe('Public API keys (e2e, AUT-411)', () => {
       ['SALES', () => salesA],
     ])('answers %s with 403 on renew', async (_role, bearer) => {
       const key = await createKey(['stock:read'], 'Renew guarded');
+      const before = await tenantAPrisma.tenantApiKey.findFirstOrThrow({ where: { id: key.id } });
 
       await request(app.getHttpServer())
         .post(`/tenant-api-keys/${key.id}/renew`)
@@ -278,7 +279,7 @@ describe('Public API keys (e2e, AUT-411)', () => {
         .expect(403);
 
       const row = await tenantAPrisma.tenantApiKey.findFirstOrThrow({ where: { id: key.id } });
-      expect(row.expires_at).toBeNull();
+      expect(row.expires_at).toEqual(before.expires_at);
     });
 
     it('answers 404 when renewing a key of another tenant and 400 for an invalid grace period', async () => {

@@ -5,7 +5,7 @@ import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
 import { todayInputValue } from '@/lib/date-utils'
 
-import { EXPIRY_CHOICES, type ExpiryChoice } from './api-key-expiry'
+import { EXPIRY_CHOICES, maxExpiryInputValue, type ExpiryChoice } from './api-key-expiry'
 
 type ApiKeyExpiryPickerProps = {
   idPrefix: string
@@ -15,7 +15,7 @@ type ApiKeyExpiryPickerProps = {
   onCustomDateChange: (date: string) => void
 }
 
-/** Expiry of an API key: 3/6/12 months or a date; "unbefristet" is a deliberate extra choice. */
+/** Expiry of an API key: 3/6/12 months or a date up to one year ahead. */
 export function ApiKeyExpiryPicker({
   idPrefix,
   choice,
@@ -49,13 +49,11 @@ export function ApiKeyExpiryPicker({
           <DateField
             id={`${idPrefix}-expires`}
             minDate={todayInputValue()}
+            maxDate={maxExpiryInputValue()}
             value={customDate}
             onChange={onCustomDateChange}
           />
         </div>
-      ) : null}
-      {choice === 'never' ? (
-        <p className='text-xs text-muted-foreground'>{t('apiKeys.expiry.neverNote')}</p>
       ) : null}
     </fieldset>
   )

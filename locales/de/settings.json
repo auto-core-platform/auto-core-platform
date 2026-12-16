@@ -641,12 +641,10 @@
         "3": "3 Monate",
         "6": "6 Monate",
         "12": "12 Monate",
-        "custom": "Datum",
-        "never": "Unbefristet"
+        "custom": "Datum"
       },
       "customDate": "Ablaufdatum",
-      "dateRequired": "Wählen Sie ein Ablaufdatum.",
-      "neverNote": "Bleibt gültig, bis Sie ihn widerrufen."
+      "dateRequired": "Wählen Sie ein Ablaufdatum."
     },
     "renewDialog": {
       "title": "API-Schlüssel erneuern",
@@ -1939,8 +1937,8 @@
     "filters": {
       "legalEntity": "Rechtsträger",
       "selectEntity": "Rechtsträger auswählen",
-      "dateFrom": "Datum von",
-      "dateTo": "Datum bis"
+      "dateFrom": "Von",
+      "dateTo": "Bis"
     },
     "settingsLinks": {
       "finance": "Finanzeinstellungen öffnen",
@@ -2021,6 +2019,16 @@
       "generated": "DATEV-Export erstellt",
       "generatedDescription": "{{documents}} Belege · SHA-256 {{hash}}",
       "generateFailed": "Erstellung fehlgeschlagen"
+    },
+    "period": {
+      "reversed": "Bis liegt vor Von.",
+      "notClosed": "Zeitraum nicht abgeschlossen."
+    },
+    "generateReason": {
+      "period": "Zeitraum korrigieren.",
+      "previewFirst": "Zuerst die Vorschau erstellen.",
+      "profileSaving": "Profil wird noch gespeichert.",
+      "blocked": "Vorschau enthält Blocker."
     }
   },
   "dataImport": {

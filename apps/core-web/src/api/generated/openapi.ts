@@ -13083,6 +13083,16 @@ export interface components {
         AccountingExportCreatedResponseDto: {
             id: string;
             filename: string;
+            /**
+             * @description Period start as calculated and exported.
+             * @example 2026-01-01
+             */
+            dateFrom: string;
+            /**
+             * @description Period end as calculated and exported.
+             * @example 2026-01-31
+             */
+            dateTo: string;
             sha256: string;
             documentCount: number;
             rowCount: number;
@@ -22132,7 +22142,7 @@ export interface components {
             scopes: ("customers:read" | "vehicles:read" | "invoices:read" | "workshop-orders:read" | "stock:read" | "appointments:write")[];
             /**
              * Format: date-time
-             * @description Optional expiry. Must be in the future.
+             * @description Optional expiry (date or timestamp). In the future, within the maximum lifetime; defaults to the maximum.
              */
             expiresAt?: string;
         };

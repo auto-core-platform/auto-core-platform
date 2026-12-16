@@ -29,6 +29,7 @@ import {
   type ListTenantApiKeyRequestsQueryDto,
   type TenantApiKeyStatus,
 } from './dto/tenant-api-key.dto.js';
+import { parseApiKeyExpiry } from './api-key-expiry.js';
 import { resolveApiKeyPepper } from './api-key-pepper.js';
 import {
   API_KEY_HASH_VERSION,
@@ -144,7 +145,7 @@ export class TenantApiKeyService {
     );
 
     const pepper = requirePepper();
-    const expiresAt = parseExpiry(dto.expiresAt, now);
+    const expiresAt = parseApiKeyExpiry(dto.expiresAt, now);
     const credentials = createApiKeyCredentials();
     const secretHash = await hashApiKeySecret(
       credentials.keyId,
@@ -224,7 +225,7 @@ export class TenantApiKeyService {
     );
 
     const pepper = requirePepper();
-    const expiresAt = parseExpiry(dto.expiresAt, now);
+    const expiresAt = parseApiKeyExpiry(dto.expiresAt, now);
     const graceEnd = new Date(now.getTime() + dto.gracePeriodDays * DAY_MS);
     const oldExpiresAt =
       existing.expires_at && existing.expires_at < graceEnd
@@ -461,18 +462,6 @@ function requirePepper(): Buffer {
     });
   }
   return pepper;
-}
-
-function parseExpiry(value: string | undefined, now: Date): Date | null {
-  if (value === undefined) {
-    return null;
-  }
-
-  const expiresAt = new Date(value);
-  if (Number.isNaN(expiresAt.getTime()) || expiresAt <= now) {
-    throw new BadRequestException('expiresAt must be a date in the future.');
-  }
-  return expiresAt;
 }
 
 function readSummaryField(summary: unknown, field: string): unknown {

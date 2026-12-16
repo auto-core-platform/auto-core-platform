@@ -68,6 +68,14 @@
       "public": true,
       "params": []
     },
+    "API_KEY_EXPIRY_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "API_KEY_EXPIRY_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
     "API_KEY_NOT_RENEWABLE": {
       "public": true,
       "params": []
@@ -146,6 +154,10 @@
     },
     "AUTOMATIC_CLIMATE": {
       "public": false,
+      "params": []
+    },
+    "BANK_BOOKING_DATE_IN_FUTURE": {
+      "public": true,
       "params": []
     },
     "BANK_EXPORT_NOTHING_NEW": {
@@ -778,6 +790,14 @@
       "params": []
     },
     "DASHBOARD_WIDGET_LIMIT": {
+      "public": true,
+      "params": []
+    },
+    "DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "DATE_RANGE_REVERSED": {
       "public": true,
       "params": []
     },

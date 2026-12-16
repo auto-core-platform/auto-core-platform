@@ -42855,6 +42855,16 @@
           "filename": {
             "type": "string"
           },
+          "dateFrom": {
+            "type": "string",
+            "example": "2026-01-01",
+            "description": "Period start as calculated and exported."
+          },
+          "dateTo": {
+            "type": "string",
+            "example": "2026-01-31",
+            "description": "Period end as calculated and exported."
+          },
           "sha256": {
             "type": "string"
           },
@@ -42871,6 +42881,8 @@
         "required": [
           "id",
           "filename",
+          "dateFrom",
+          "dateTo",
           "sha256",
           "documentCount",
           "rowCount",
@@ -72623,7 +72635,7 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time",
-            "description": "Optional expiry. Must be in the future."
+            "description": "Optional expiry (date or timestamp). In the future, within the maximum lifetime; defaults to the maximum."
           }
         },
         "required": [
