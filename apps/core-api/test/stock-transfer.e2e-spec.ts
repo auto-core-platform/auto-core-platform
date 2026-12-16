@@ -393,7 +393,11 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
             expectedVersion: 1,
             idempotencyKey: 'aut1686-receive',
             lines: [
-              { id: randomUUID(), receiveQty: 100000000, destLocationId: grzBinId },
+              {
+                id: randomUUID(),
+                receiveQty: 100000000,
+                destLocationId: grzBinId,
+              },
             ],
           }),
       ],
@@ -683,10 +687,12 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
   // independent of the line count. AUT-1681: StockTransfer is audited so the history can
   // show approve/reject/cancel times; every guarded transfer update adds a constant
   // audit snapshot + insert (+3 statements; receive updates the transfer twice, +6).
+  // AUT-2508: every grouped InventoryStock updateMany reads its row ids and sites first so that each stock row
+  // emits one event with its id (+1 statement per quantity group, so +1 for equal quantities).
   const DISTINCT_QUANTITY_BOUND = {
     approve: { equalQuantityStatements: 21, groupsPerExtraQuantity: 1 },
-    ship: { equalQuantityStatements: 33, groupsPerExtraQuantity: 2 },
-    receive: { equalQuantityStatements: 36, groupsPerExtraQuantity: 2 },
+    ship: { equalQuantityStatements: 34, groupsPerExtraQuantity: 3 },
+    receive: { equalQuantityStatements: 37, groupsPerExtraQuantity: 3 },
   } as const;
 
   it.each(['approve', 'ship', 'receive'] as const)(

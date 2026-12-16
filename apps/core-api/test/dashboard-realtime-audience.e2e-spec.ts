@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { io, type Socket } from 'socket.io-client';
 import { AuthService } from '../src/auth/auth.service.js';
+import { DashboardGateway } from '../src/dashboard-realtime/dashboard.gateway.js';
 import {
   DASHBOARD_ENTITY_UPDATED_EVENT,
   type DashboardEntityUpdatedPayload,
@@ -163,6 +164,15 @@ describe('Dashboard realtime audience (AUT-2508 e2e)', () => {
   it('WHEN the office events have all arrived THEN the TECH socket has received none of them', () => {
     expect(adminEvents.length).toBeGreaterThanOrEqual(3);
     expect(techEvents).toEqual([]);
+  });
+
+  it('WHEN the TECH socket is connected THEN it sits in its TECH user room', async () => {
+    const rooms = await app
+      .get(DashboardGateway)
+      .server.in(`techuser_e2e-tech-${tenant.tenantId}`)
+      .fetchSockets();
+    expect(rooms).toHaveLength(1);
+    expect(rooms[0].rooms.has(`tech_${tenant.tenantId}`)).toBe(true);
   });
 
   it('WHEN a task of the TECH is created THEN the TECH socket gets exactly that event with entityId and siteId, and nothing from before', async () => {
