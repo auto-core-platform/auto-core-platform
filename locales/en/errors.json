@@ -1077,5 +1077,29 @@
     "WORKSHOP_TASK_PARTS_INCOMPLETE": "Cannot complete: parts not yet issued ({{parts}}). Pick and issue them first.",
     "WORKSHOP_TIMEZONE_INVALID": "The time zone is invalid.",
     "ZERO_UNIT_PRICE": "Zero unit price."
+  },
+  "issues": {
+    "required": "Required.",
+    "unknown_property": "This field is not allowed.",
+    "invalid_email": "Enter a valid e-mail address.",
+    "invalid_uuid": "Invalid selection.",
+    "invalid_date": "Enter a valid date.",
+    "invalid_number": "Enter a number.",
+    "too_small": "Value too small.",
+    "too_large": "Value too large.",
+    "too_short": "Entry too short.",
+    "too_long": "Entry too long.",
+    "invalid_length": "Invalid length.",
+    "invalid_boolean": "Choose yes or no.",
+    "invalid_text": "Enter text.",
+    "invalid_option": "Choose a valid option.",
+    "invalid_format": "Invalid format.",
+    "invalid_list": "Invalid list.",
+    "too_few_items": "Too few entries.",
+    "too_many_items": "Too many entries.",
+    "duplicate_items": "Entries must be unique.",
+    "invalid_object": "Invalid input.",
+    "invalid_phone": "Enter a valid phone number.",
+    "invalid": "Invalid input."
   }
 }

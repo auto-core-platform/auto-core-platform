@@ -1077,5 +1077,29 @@
     "WORKSHOP_TASK_PARTS_INCOMPLETE": "Abschließen nicht möglich: Teile noch nicht ausgegeben ({{parts}}). Erst kommissionieren und ausgeben.",
     "WORKSHOP_TIMEZONE_INVALID": "Die Zeitzone ist ungültig.",
     "ZERO_UNIT_PRICE": "Stückpreis null."
+  },
+  "issues": {
+    "required": "Pflichtfeld.",
+    "unknown_property": "Dieses Feld ist nicht erlaubt.",
+    "invalid_email": "Bitte eine gültige E-Mail-Adresse eingeben.",
+    "invalid_uuid": "Ungültige Auswahl.",
+    "invalid_date": "Bitte ein gültiges Datum eingeben.",
+    "invalid_number": "Bitte eine Zahl eingeben.",
+    "too_small": "Wert zu klein.",
+    "too_large": "Wert zu groß.",
+    "too_short": "Eingabe zu kurz.",
+    "too_long": "Eingabe zu lang.",
+    "invalid_length": "Länge ungültig.",
+    "invalid_boolean": "Bitte Ja oder Nein wählen.",
+    "invalid_text": "Bitte einen Text eingeben.",
+    "invalid_option": "Bitte eine gültige Option wählen.",
+    "invalid_format": "Format ungültig.",
+    "invalid_list": "Liste ungültig.",
+    "too_few_items": "Zu wenige Einträge.",
+    "too_many_items": "Zu viele Einträge.",
+    "duplicate_items": "Einträge dürfen nicht doppelt sein.",
+    "invalid_object": "Eingabe ungültig.",
+    "invalid_phone": "Bitte eine gültige Telefonnummer eingeben.",
+    "invalid": "Eingabe ungültig."
   }
 }

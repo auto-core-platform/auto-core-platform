@@ -96,6 +96,28 @@ for (const width of [375, 1280] as const) {
       await testInfo.attach(`revenue-group-tax-rate-invalid-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
+    test('generic API issues show one German hint per field and never raw validator text (AUT-2477)', async ({ page }, testInfo) => {
+      const { errors } = await open(page, () =>
+        json({
+          statusCode: 400,
+          code: 'VALIDATION_FAILED',
+          message: 'Validation failed',
+          field_issues: [
+            { field: 'name', code: 'required' },
+            { field: 'account_number', code: 'invalid_format' },
+          ],
+        }, 400),
+      )
+      await page.getByLabel(dlg.name).fill('Reifen')
+      await page.getByLabel(dlg.accountNumber).fill('4110')
+      await page.getByRole('button', { name: dlg.create, exact: true }).click()
+      await expect(page.getByRole('alert').filter({ hasText: deErrors.issues.required })).toHaveCount(1)
+      await expect(page.getByRole('alert').filter({ hasText: deErrors.issues.invalid_format })).toHaveCount(1)
+      await expect(page.getByText(/regular expression|must be/)).toHaveCount(0)
+      expect(errors).toEqual(['POST 400'])
+      await testInfo.attach(`revenue-group-generic-issues-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
     test('same account with another rate is created and shows a warning (AUT-2277)', async ({ page }, testInfo) => {
       const warning = { code: 'REVENUE_GROUP_ACCOUNT_SHARED_TAX_RATE', field: 'account_number', group_names: ['Teile'] }
       const { posted, errors } = await open(page, () => json({ ...createMockRevenueGroup({ id: 2 }), warnings: [warning] }, 201))

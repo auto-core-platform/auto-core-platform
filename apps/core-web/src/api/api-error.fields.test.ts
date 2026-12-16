@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getBadRequestFields } from './api-error'
+import { getBadRequestFields, getFieldIssueMessage } from './api-error'
 
 const badRequest = (message: unknown) => ({ status: 400, data: { statusCode: 400, message, code: 'HTTP_400' } })
 
@@ -30,5 +30,14 @@ describe('getBadRequestFields', () => {
       },
     }
     expect(getBadRequestFields(error)).toEqual(['wheels.0.treadDepth', 'name'])
+  })
+})
+
+describe('getFieldIssueMessage (AUT-2477)', () => {
+  it('translates generic issue codes and domain codes, empty for unknown', () => {
+    expect(getFieldIssueMessage('required')).not.toBe('')
+    expect(getFieldIssueMessage('required')).not.toContain('issues.')
+    expect(getFieldIssueMessage('REVENUE_GROUP_FIELD_BLANK')).not.toBe('')
+    expect(getFieldIssueMessage('no_such_code_xyz')).toBe('')
   })
 })
