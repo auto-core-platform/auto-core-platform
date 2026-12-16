@@ -269,6 +269,9 @@ export class CustomerService {
         this.prisma.customer.create({
           data: withPhoneDigits({
             ...restCreateDto,
+            // Both names are optional in the DTO; a company customer may have none, the column is NOT NULL.
+            first_name: createCustomerDto.first_name ?? '',
+            last_name: createCustomerDto.last_name ?? '',
             ...(createCustomerDto.vat_id !== undefined
               ? { vat_id: normalizedVatId }
               : {}),
