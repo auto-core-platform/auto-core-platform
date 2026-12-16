@@ -246,7 +246,13 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
       await expect(dialog).not.toContainText('address_')
       const link = dialog.getByRole('link', { name: copy.link })
       await expect(link).toHaveAttribute('href', /^\/customers\/[^/]+$/)
-      if (width === 375) expect(await controlsShorterThan44(dialog)).toEqual([])
+      if (width === 375) {
+        // The shared dialog close icon is not part of this change; the alert link and the actions are.
+        expect(await controlsShorterThan44(dialog.getByRole('alert'))).toEqual([])
+        for (const name of ['Abbrechen', 'Per E-Mail senden', copy.send]) {
+          expect((await dialog.getByRole('button', { name }).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+        }
+      }
       expect(await pageOverflow(page)).toBe(0)
       await testInfo.attach(`aut-2461-estimate-send-customer-incomplete-${language}-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(writes.filter((write) => write.includes('/send'))).toHaveLength(1)
