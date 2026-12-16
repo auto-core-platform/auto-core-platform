@@ -253,6 +253,10 @@ export function buildWorkshopCheckoutChrome(params: {
     Boolean(params.activeInvoiceId && params.fetchedInvoice),
     params.checkoutGrossTotal,
     params.orderGrandTotal,
+    // A draft can still change in checkout (unsaved discounts); only a non-draft invoice is fixed.
+    params.fetchedInvoice && params.fetchedInvoice.status !== 'DRAFT'
+      ? Number(params.fetchedInvoice.total_gross)
+      : null,
   )
   const checkoutFooterTotal = resolvedFooterTotal.amount
 

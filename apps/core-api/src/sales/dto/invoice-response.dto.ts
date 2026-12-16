@@ -51,6 +51,15 @@ export class InvoiceItemResponseDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   line_total?: string | null;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    example: '144.50',
+    description:
+      'Line net after line and global discount, rounded half-up. The lines add up to total_net.',
+  })
+  net_amount?: string;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   revenue_group_name?: string | null;
 }

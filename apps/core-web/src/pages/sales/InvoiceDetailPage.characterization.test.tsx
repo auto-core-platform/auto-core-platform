@@ -542,7 +542,7 @@ describe('InvoiceDetailPage characterization: totals', () => {
         global_discount_type: 'FLAT_AMOUNT',
         global_discount_value: '5',
         items: [
-          makeItem({ quantity: '1', unit_price: '100', line_discount_type: 'PERCENTAGE', line_discount_value: '10' }),
+          makeItem({ quantity: '1', unit_price: '100', net_amount: '85.00', line_discount_type: 'PERCENTAGE', line_discount_value: '10' }),
         ],
       }),
     )
@@ -557,7 +557,7 @@ describe('InvoiceDetailPage characterization: totals', () => {
       makeInvoice({
         global_discount_type: 'PERCENTAGE',
         global_discount_value: '50',
-        items: [makeItem({ quantity: '1', unit_price: '100', line_discount_type: 'FLAT_AMOUNT', line_discount_value: '20' })],
+        items: [makeItem({ quantity: '1', unit_price: '100', net_amount: '40.00', line_discount_type: 'FLAT_AMOUNT', line_discount_value: '20' })],
       }),
     )
     expect(totalsValue(detail.totals.totalSavings)?.textContent).toBe(`-${formatCurrency(60)}`)

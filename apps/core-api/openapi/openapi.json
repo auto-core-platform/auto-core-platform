@@ -39161,6 +39161,11 @@
             "type": "string",
             "nullable": true
           },
+          "net_amount": {
+            "type": "string",
+            "example": "144.50",
+            "description": "Line net after line and global discount, rounded half-up. The lines add up to total_net."
+          },
           "revenue_group_name": {
             "type": "string",
             "nullable": true

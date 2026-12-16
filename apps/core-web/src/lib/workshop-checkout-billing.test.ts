@@ -3,7 +3,6 @@ import type { InvoiceItem, WorkshopTask, WorkshopTaskLineItem } from '@/api/type
 import {
   buildBillableCheckoutLineRows,
   computeCheckoutInvoiceTaxTotal,
-  computeUnroundedLineTax,
   findInvoiceItemForWorkshopLine,
   resolveCheckoutFooterTotal,
   resolveCheckoutLineTaxRate,
@@ -47,7 +46,6 @@ describe('workshop-checkout-billing', () => {
     })
 
     it('computes 20% VAT for a single line', () => {
-      expect(computeUnroundedLineTax(90, 20)).toBe(18)
       expect(computeCheckoutInvoiceTaxTotal([{ lineNet: 90, taxRatePercent: 20 }])).toBe(18)
     })
   })
@@ -156,6 +154,13 @@ describe('workshop-checkout-billing', () => {
     it('returns gross kind with checkoutGrossTotal when checkout is open', () => {
       expect(resolveCheckoutFooterTotal(true, false, 180, 150)).toEqual({
         amount: 180,
+        kind: 'gross',
+      })
+    })
+
+    it('shows the server gross total of a fixed invoice, equal to the invoice (AUT-2632)', () => {
+      expect(resolveCheckoutFooterTotal(false, true, 223.02, 185.85, 223.03)).toEqual({
+        amount: 223.03,
         kind: 'gross',
       })
     })

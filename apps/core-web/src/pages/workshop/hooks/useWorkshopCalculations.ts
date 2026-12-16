@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { calculateDiscountAmount, parseDiscountValue } from '@/lib/discount'
+import { parseDiscountValue } from '@/lib/discount'
+import { lineGrossAmount, lineNetBeforeGlobalDiscount, roundMoney } from '@/lib/money'
 import type {
   DiscountType,
   WorkshopTask,
@@ -10,7 +11,6 @@ import { laborStandardHours as lineStandardHours } from '@/components/workshop/l
 import {
   buildBillableCheckoutLineRows,
   computeCheckoutInvoiceTaxTotal,
-  computeUnroundedLineTax,
   findInvoiceItemForWorkshopLine,
   resolveCheckoutLineTaxRate,
 } from '@/lib/workshop-checkout-billing'
@@ -151,22 +151,27 @@ export function createCheckoutLineSummary(
   fetchedInvoice?: Invoice | null,
 ): CheckoutLineSummary {
   const { rowKey, taskId, lineItem } = row
-  const baseAmount = lineItem.qty * lineItem.unitPrice
   const discount =
     lineDiscountOverrides[rowKey] ??
     discountSeedFromInvoice[rowKey] ??
     EMPTY_DISCOUNT_STATE
-  const discountAmount = calculateDiscountAmount(
-    baseAmount,
-    discount.type,
-    parseDiscountValue(discount.value),
-  )
-  const lineNet = Math.max(0, baseAmount - discountAmount)
   const invoiceItem = fetchedInvoice
     ? findInvoiceItemForWorkshopLine(fetchedInvoice.items, lineItem.id)
     : undefined
   const lineTaxRate = resolveCheckoutLineTaxRate(invoiceItem)
-  const taxAmount = computeUnroundedLineTax(lineNet, lineTaxRate)
+  const baseAmount = roundMoney(lineGrossAmount({ quantity: lineItem.qty, unitPrice: lineItem.unitPrice }))
+  const lineNet = roundMoney(
+    lineNetBeforeGlobalDiscount({
+      id: rowKey,
+      quantity: lineItem.qty,
+      unitPrice: lineItem.unitPrice,
+      taxRate: lineTaxRate,
+      discountType: discount.type,
+      discountValue: parseDiscountValue(discount.value),
+    }),
+  )
+  const discountAmount = roundMoney(baseAmount - lineNet)
+  const taxAmount = roundMoney((lineNet * lineTaxRate) / 100)
   return {
     rowKey,
     taskId,
@@ -213,16 +218,16 @@ export function aggregateCheckoutSummaries(checkoutLineSummaries: CheckoutLineSu
     .filter((l) => l.lineItem.type === 'LABOR')
     .reduce((sum, l) => sum + l.lineNet, 0)
 
-  const checkoutSubtotal = checkoutLineSummaries.reduce((sum, l) => sum + l.baseAmount, 0)
-  const checkoutDiscountTotal = checkoutLineSummaries.reduce((sum, l) => sum + l.discountAmount, 0)
-  const checkoutNetTotal = checkoutLineSummaries.reduce((sum, l) => sum + l.lineNet, 0)
+  const checkoutSubtotal = roundMoney(checkoutLineSummaries.reduce((sum, l) => sum + l.baseAmount, 0))
+  const checkoutDiscountTotal = roundMoney(checkoutLineSummaries.reduce((sum, l) => sum + l.discountAmount, 0))
+  const checkoutNetTotal = roundMoney(checkoutLineSummaries.reduce((sum, l) => sum + l.lineNet, 0))
   const checkoutTaxTotal = computeCheckoutInvoiceTaxTotal(
     checkoutLineSummaries.map((line) => ({
       lineNet: line.lineNet,
       taxRatePercent: line.lineTaxRate,
     })),
   )
-  const checkoutGrossTotal = checkoutNetTotal + checkoutTaxTotal
+  const checkoutGrossTotal = roundMoney(checkoutNetTotal + checkoutTaxTotal)
 
   return {
     checkoutPartsTotal,
