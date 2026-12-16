@@ -1,4 +1,5 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import * as React from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   AlertDialog,
@@ -10,7 +11,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from './alert-dialog'
-import { Dialog, DialogContent, DialogFooter, DialogTitle } from './dialog'
+import { Dialog, DialogContent, DialogFooter, DialogTitle, DialogTrigger } from './dialog'
+import { Sheet, SheetContent, SheetTitle } from './sheet'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select'
 import { InvoicePartSearchDialog } from '@/components/sales/InvoicePartSearchDialog'
 
@@ -163,5 +165,125 @@ describe('DialogContent initial focus (AUT-1163)', () => {
 
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
     expect(screen.getByRole('button', { name: 'Delete' })).not.toHaveFocus()
+  })
+})
+
+describe('Focus return on close (AUT-2614)', () => {
+  function StateDialog({ kind }: { kind: 'dialog' | 'sheet' | 'alert' }) {
+    const [open, setOpen] = React.useState(false)
+    return (
+      <>
+        <button onClick={() => setOpen(true)}>Opener</button>
+        {kind === 'dialog' && (
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogContent aria-describedby={undefined}>
+              <DialogTitle>Title</DialogTitle>
+              <input aria-label="First" />
+            </DialogContent>
+          </Dialog>
+        )}
+        {kind === 'sheet' && (
+          <Sheet open={open} onOpenChange={setOpen}>
+            <SheetContent aria-describedby={undefined}>
+              <SheetTitle>Title</SheetTitle>
+              <input aria-label="First" />
+            </SheetContent>
+          </Sheet>
+        )}
+        {kind === 'alert' && (
+          <AlertDialog open={open} onOpenChange={setOpen}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Title</AlertDialogTitle>
+                <AlertDialogDescription>Sure?</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction>OK</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
+      </>
+    )
+  }
+
+  it.each(['dialog', 'sheet', 'alert'] as const)('returns focus to the opener of a state-opened %s on Escape', async (kind) => {
+    render(<StateDialog kind={kind} />)
+    const opener = screen.getByText('Opener')
+    opener.focus()
+    fireEvent.click(opener)
+    await screen.findByRole(kind === 'alert' ? 'alertdialog' : 'dialog')
+
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+    await act(async () => {})
+
+    await waitFor(() => expect(opener).toHaveFocus())
+    expect(document.body).not.toHaveFocus()
+  })
+
+  it('keeps the trigger behaviour for a real DialogTrigger', async () => {
+    render(
+      <Dialog>
+        <DialogTrigger>Open</DialogTrigger>
+        <DialogContent aria-describedby={undefined}>
+          <DialogTitle>Title</DialogTitle>
+          <input aria-label="First" />
+        </DialogContent>
+      </Dialog>,
+    )
+    const trigger = screen.getByText('Open')
+    trigger.focus()
+    fireEvent.click(trigger)
+    expect(await screen.findByLabelText('First')).toHaveFocus()
+
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+    await act(async () => {})
+
+    await waitFor(() => expect(trigger).toHaveFocus())
+  })
+
+  it('does not throw or focus the void when the opener vanished', async () => {
+    function Vanishing() {
+      const [open, setOpen] = React.useState(false)
+      const [shown, setShown] = React.useState(true)
+      return (
+        <>
+          {shown && (
+            <button
+              onClick={() => {
+                setOpen(true)
+                setShown(false)
+              }}
+            >
+              Menu item
+            </button>
+          )}
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogContent aria-describedby={undefined}>
+              <DialogTitle>Title</DialogTitle>
+              <input aria-label="First" />
+            </DialogContent>
+          </Dialog>
+        </>
+      )
+    }
+    render(<Vanishing />)
+    const item = screen.getByText('Menu item')
+    item.focus()
+    fireEvent.click(item)
+    await screen.findByLabelText('First')
+
+    expect(() => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })).not.toThrow()
+    await act(async () => {})
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('leaves the initial focus on the first field', async () => {
+    render(<StateDialog kind="dialog" />)
+    const opener = screen.getByText('Opener')
+    opener.focus()
+    fireEvent.click(opener)
+    expect(await screen.findByLabelText('First')).toHaveFocus()
   })
 })

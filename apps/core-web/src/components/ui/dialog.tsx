@@ -5,8 +5,12 @@ import { useTranslation } from "react-i18next"
 
 import { cn } from "@/lib/utils"
 import { motionDurationClass } from "@/lib/motion-tokens"
+import { FocusReturnRoot, useFocusReturnHandler } from "@/components/ui/focus-return"
 
-const Dialog = DialogPrimitive.Root
+const Dialog = (props: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Root>) => (
+  <FocusReturnRoot props={props} render={(rootProps) => <DialogPrimitive.Root {...rootProps} />} />
+)
+Dialog.displayName = "Dialog"
 
 const DialogTrigger = DialogPrimitive.Trigger
 
@@ -155,7 +159,8 @@ function callerManagesDialogLayout(className: string) {
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { fullScreenOnPhone?: boolean }
->(({ className, children, fullScreenOnPhone, onOpenAutoFocus, ...props }, ref) => {
+>(({ className, children, fullScreenOnPhone, onOpenAutoFocus, onCloseAutoFocus, ...props }, ref) => {
+  const handleCloseAutoFocus = useFocusReturnHandler(onCloseAutoFocus)
   const { t } = useTranslation('common')
   const contentRef = React.useRef<React.ElementRef<typeof DialogPrimitive.Content> | null>(null)
   const setContentRef = React.useCallback(
@@ -194,6 +199,7 @@ const DialogContent = React.forwardRef<
       ref={setContentRef}
       className={contentClassName}
       onOpenAutoFocus={handleOpenAutoFocus}
+      onCloseAutoFocus={handleCloseAutoFocus}
       {...props}
     >
       {managedLayout || !layout ? children : renderManagedDialogLayout(layout)}
