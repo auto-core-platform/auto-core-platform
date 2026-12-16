@@ -538,4 +538,4 @@ All names and records below are fictional German examples.
 1. Read the workshop order with `get_workshop_order` (AUTO) and confirm it is `COMPLETED` with billable lines.
 2. To create an invoice draft, a tenant admin must enable `propose_invoice_draft_from_order`; when enabled it is PROPOSE, previews line items with net/VAT/gross totals and the invoice recipient, and creates only a DRAFT invoice when a person applies the pending action. Finalizing, sending, and recording payment stay human-only.
 
-- Every MCP tool input is strict (AUT-2646): an unknown argument is an error `Unbekanntes Argument 'x'; erlaubt: ...` and the tool does not run. Clients must not send extra fields. `list_vendors` takes `query` (name, case-insensitive, 1-100 characters).
+- Every MCP tool input is strict (AUT-2646): an unknown argument is an error that lists the allowed arguments, and the tool does not run. Clients must not send extra fields. `list_vendors` takes `query` (name, case-insensitive, 1-100 characters).
