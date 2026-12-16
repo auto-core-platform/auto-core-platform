@@ -346,7 +346,11 @@ describe('session maximum age (AUT-747)', () => {
               (authorizationHeader?: string) => Promise<TenantAuthenticatedUser>
             >(),
         }),
-        asFake<PermissionResolver>({}),
+        asFake<PermissionResolver>({
+          resolveMemberAccess: jest
+            .fn<PermissionResolver['resolveMemberAccess']>()
+            .mockResolvedValue({ role: 'ADMIN', permissions: new Set() }),
+        }),
         siteContext,
       );
       const server = asFake<Server>({
@@ -458,7 +462,7 @@ describe('extractBearerToken and formatAuthHeader', () => {
 });
 
 describe('reassignSocketSiteRoom', () => {
-  it('leaves existing site rooms and joins the new site room', () => {
+  it('joins the new site room and keeps the other authorized site rooms (AUT-2508)', () => {
     const mockSocket = {
       rooms: new Set(['tenant_t1', 'user_u1', 'site_old']),
       leave: jest.fn(),
@@ -468,12 +472,12 @@ describe('reassignSocketSiteRoom', () => {
 
     reassignSocketSiteRoom(mockSocket as any, 'new_site');
 
-    expect(mockSocket.leave).toHaveBeenCalledWith('site_old');
+    expect(mockSocket.leave).not.toHaveBeenCalled();
     expect(mockSocket.join).toHaveBeenCalledWith('site_new_site');
     expect(mockSocket.data.activeSiteId).toBe('new_site');
   });
 
-  it('leaves existing site room without joining when new site is null', () => {
+  it('only clears the active site when the new site is null', () => {
     const mockSocket = {
       rooms: new Set(['site_old']),
       leave: jest.fn(),
@@ -483,7 +487,7 @@ describe('reassignSocketSiteRoom', () => {
 
     reassignSocketSiteRoom(mockSocket as any, null);
 
-    expect(mockSocket.leave).toHaveBeenCalledWith('site_old');
+    expect(mockSocket.leave).not.toHaveBeenCalled();
     expect(mockSocket.join).not.toHaveBeenCalled();
     expect(mockSocket.data.activeSiteId).toBeNull();
   });
@@ -526,7 +530,12 @@ type RemoteSocketFake = Awaited<
 >[number];
 
 function createClient(token?: string): Socket {
+  const rooms = new Set<string>();
   return asFake<Socket>({
+    rooms,
+    leave: jest.fn<(room: string) => Promise<void>>(async (room: string) => {
+      rooms.delete(room);
+    }),
     id: 'socket-1',
     handshake: {
       headers: {},
@@ -539,12 +548,16 @@ function createClient(token?: string): Socket {
       query: {},
       auth: token ? { token } : {},
     },
-    join: jest
-      .fn<(room: string) => Promise<void>>()
-      .mockResolvedValue(undefined),
+    join: jest.fn<(room: string) => Promise<void>>(async (room: string) => {
+      rooms.add(room);
+    }),
     disconnect: jest.fn<(close?: boolean) => Socket>(),
     data: {},
   });
+}
+
+function memberRow(role: string) {
+  return { role, demo_access_expires_at: null };
 }
 
 describe('DashboardGateway', () => {
@@ -553,10 +566,13 @@ describe('DashboardGateway', () => {
       (authorizationHeader?: string) => Promise<TenantAuthenticatedUser>
     >;
   };
-  let siteContext: jest.Mocked<Pick<SiteContextService, 'resolveSiteId'>>;
+  let siteContext: jest.Mocked<
+    Pick<SiteContextService, 'resolveSiteId' | 'listAuthorizedSiteIds'>
+  >;
   const findMembers = jest.fn<() => Promise<object[]>>();
+  const findMember = jest.fn<() => Promise<object | null>>();
   const permissions = new PermissionResolver({
-    tenantMember: { findMany: findMembers },
+    tenantMember: { findMany: findMembers, findFirst: findMember },
   } as never);
   let gateway: InstanceType<typeof DashboardGateway>;
   const createGateway = () =>
@@ -569,6 +585,8 @@ describe('DashboardGateway', () => {
 
   beforeEach(() => {
     findMembers.mockReset();
+    findMember.mockReset();
+    findMember.mockResolvedValue(memberRow('ADMIN'));
     authService = {
       authenticateBearerToken:
         jest.fn<
@@ -579,6 +597,9 @@ describe('DashboardGateway', () => {
       resolveSiteId: jest
         .fn<SiteContextService['resolveSiteId']>()
         .mockResolvedValue(null),
+      listAuthorizedSiteIds: jest
+        .fn<SiteContextService['listAuthorizedSiteIds']>()
+        .mockResolvedValue([]),
     };
     gateway = createGateway();
 
@@ -735,9 +756,14 @@ describe('DashboardGateway', () => {
   it('emits realtime updates only to tenant-prefixed room without tenantId in payload', () => {
     const emit =
       jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
+    const except = jest
+      .fn<(room: string) => { emit: typeof emit }>()
+      .mockReturnValue({ emit });
     const to = jest
       .fn<Server['to']>()
-      .mockReturnValue(asFake<ReturnType<Server['to']>>({ emit }));
+      .mockReturnValue(
+        asFake<ReturnType<Server['to']>>({ emit, except: except as never }),
+      );
     gateway.server = asFake<Server>({ to });
 
     const payload: DashboardEntityUpdatedPayload = {
@@ -750,18 +776,18 @@ describe('DashboardGateway', () => {
     gateway.emitEntityUpdated('tenant-a', payload);
 
     expect(to).toHaveBeenCalledWith('tenant_tenant-a');
+    expect(except).toHaveBeenCalledWith('tech_tenant-a');
     expect(emit).toHaveBeenCalledWith(DASHBOARD_ENTITY_UPDATED_EVENT, payload);
     const emittedPayload = emit.mock.calls[0]?.[1];
     expect(emittedPayload.tenantId).toBeUndefined();
   });
 
+  type Delivered = Array<{ event: string; payload: unknown }>;
+
   function createRoomRoutingHarness() {
     const rooms = new Map<string, Set<Socket>>();
     const emittedRooms: string[] = [];
-    const deliveries = new Map<
-      Socket,
-      Array<{ event: string; payload: unknown }>
-    >();
+    const deliveries = new Map<Socket, Delivered>();
 
     const registerSocket = (
       id: string,
@@ -769,8 +795,7 @@ describe('DashboardGateway', () => {
       userId: string,
     ): Socket => {
       const client = createClient();
-      const events: Array<{ event: string; payload: unknown }> = [];
-      deliveries.set(client, events);
+      deliveries.set(client, []);
       Object.assign(client, {
         id,
         data: { tenantId, userId },
@@ -781,23 +806,41 @@ describe('DashboardGateway', () => {
             rooms.set(room, members);
           }
           members.add(client);
+          client.rooms.add(room);
         }),
+        leave: jest.fn<(room: string) => Promise<void>>(
+          async (room: string) => {
+            rooms.get(room)?.delete(client);
+            client.rooms.delete(room);
+          },
+        ),
       });
       return client;
     };
 
     const to = jest.fn<Server['to']>((room: string | string[]) => {
       const targetRooms = Array.isArray(room) ? room : [room];
-      return asFake<ReturnType<Server['to']>>({
-        emit: (event: string, payload: unknown) => {
-          for (const r of targetRooms) {
-            emittedRooms.push(r);
-            for (const member of rooms.get(r) ?? []) {
-              deliveries.get(member)?.push({ event, payload });
+      const send = (event: string, payload: unknown, except?: string) => {
+        const received = new Set<Socket>();
+        for (const r of targetRooms) {
+          emittedRooms.push(r);
+          for (const member of rooms.get(r) ?? []) {
+            if (!rooms.get(except ?? '')?.has(member)) {
+              received.add(member);
             }
           }
-          return true;
-        },
+        }
+        for (const member of received) {
+          deliveries.get(member)?.push({ event, payload });
+        }
+        return true;
+      };
+      return asFake<ReturnType<Server['to']>>({
+        emit: (event: string, payload: unknown) => send(event, payload),
+        except: ((except: string) => ({
+          emit: (event: string, payload: unknown) =>
+            send(event, payload, except),
+        })) as never,
       });
     });
 
@@ -889,6 +932,347 @@ describe('DashboardGateway', () => {
     expect(deliveries.get(socketSiteB)).toEqual([
       { event: DASHBOARD_ENTITY_UPDATED_EVENT, payload },
     ]);
+  });
+
+  describe('audience (AUT-2508)', () => {
+    type Member = {
+      userId: string;
+      role: string;
+      sites: string[];
+      activeSite?: string | null;
+    };
+
+    async function connectMembers(members: Member[]) {
+      const harness = createRoomRoutingHarness();
+      const sockets = new Map<string, Socket>();
+      for (const member of members) {
+        findMember.mockResolvedValueOnce(memberRow(member.role));
+        siteContext.listAuthorizedSiteIds.mockResolvedValueOnce(member.sites);
+        siteContext.resolveSiteId.mockResolvedValueOnce(
+          member.activeSite ?? null,
+        );
+        const socket = harness.registerSocket(
+          `socket-${member.userId}`,
+          'tenant-a',
+          member.userId,
+        );
+        await gateway.handleConnection(socket);
+        sockets.set(member.userId, socket);
+      }
+      const received = (userId: string) =>
+        harness.deliveries.get(sockets.get(userId) as Socket)?.length ?? 0;
+      return { ...harness, sockets, received };
+    }
+
+    function payload(
+      overrides: Partial<DashboardEntityUpdatedPayload>,
+    ): DashboardEntityUpdatedPayload {
+      return {
+        type: 'WORKSHOP_ORDER',
+        action: 'UPDATED',
+        entityId: 'row-1',
+        timestamp: new Date().toISOString(),
+        ...overrides,
+      } as DashboardEntityUpdatedPayload;
+    }
+
+    it('delivers a site event to a multi-site user and to a user without active site, but not to another site', async () => {
+      const { received } = await connectMembers([
+        {
+          userId: 'multi',
+          role: 'ADMIN',
+          sites: ['site-a', 'site-b'],
+          activeSite: 'site-b',
+        },
+        {
+          userId: 'no-active',
+          role: 'SALES',
+          sites: ['site-a'],
+          activeSite: null,
+        },
+        {
+          userId: 'other-site',
+          role: 'ADMIN',
+          sites: ['site-b'],
+          activeSite: 'site-b',
+        },
+      ]);
+
+      gateway.emitEntityUpdated(
+        'tenant-a',
+        payload({ type: 'WORKSHOP_ORDER', siteId: 'site-a' }),
+      );
+
+      expect(received('multi')).toBe(1);
+      expect(received('no-active')).toBe(1);
+      expect(received('other-site')).toBe(0);
+    });
+
+    it.each([
+      ['VEHICLE_SALE', 'site-a'],
+      ['VEHICLE_PURCHASE', 'site-a'],
+      ['PAYMENT', 'site-a'],
+      ['CUSTOMER', undefined],
+      ['INVOICE', 'site-a'],
+      ['INVOICE', undefined],
+      ['VEHICLE', 'site-a'],
+      ['WORKSHOP_BOOKING_REQUEST', 'site-a'],
+    ] as const)(
+      'does not deliver %s (site %s) to a TECH socket, but to office',
+      async (type, siteId) => {
+        const { received } = await connectMembers([
+          {
+            userId: 'tech-1',
+            role: 'TECH',
+            sites: ['site-a'],
+            activeSite: 'site-a',
+          },
+          {
+            userId: 'office',
+            role: 'ADMIN',
+            sites: ['site-a'],
+            activeSite: 'site-a',
+          },
+        ]);
+
+        gateway.emitEntityUpdated(
+          'tenant-a',
+          payload({ type, ...(siteId ? { siteId } : {}) }),
+          ['tech-1'],
+        );
+
+        expect(received('tech-1')).toBe(0);
+        expect(received('office')).toBe(1);
+      },
+    );
+
+    it.each([
+      ['WORKSHOP_TASK'],
+      ['WORKSHOP_TASK_LINE_ITEM'],
+      ['LABOR_ENTRY'],
+      ['PARTS_RESERVATION'],
+      ['WORKSHOP_ORDER'],
+    ] as const)(
+      'delivers %s to the assigned TECH and office once, not to another TECH',
+      async (type) => {
+        const { received } = await connectMembers([
+          {
+            userId: 'tech-1',
+            role: 'TECH',
+            sites: ['site-a'],
+            activeSite: 'site-a',
+          },
+          {
+            userId: 'tech-2',
+            role: 'TECH',
+            sites: ['site-a'],
+            activeSite: 'site-a',
+          },
+          {
+            userId: 'office',
+            role: 'ADMIN',
+            sites: ['site-a'],
+            activeSite: 'site-a',
+          },
+        ]);
+
+        gateway.emitEntityUpdated(
+          'tenant-a',
+          payload({ type, siteId: 'site-a' }),
+          ['tech-1'],
+        );
+
+        expect(received('tech-1')).toBe(1);
+        expect(received('tech-2')).toBe(0);
+        expect(received('office')).toBe(1);
+      },
+    );
+
+    it('does not deliver the event of a site to an assigned TECH without membership there', async () => {
+      const { received, emittedRooms } = await connectMembers([
+        {
+          userId: 'tech-1',
+          role: 'TECH',
+          sites: ['site-b'],
+          activeSite: 'site-b',
+        },
+        {
+          userId: 'office',
+          role: 'ADMIN',
+          sites: ['site-a'],
+          activeSite: 'site-a',
+        },
+      ]);
+
+      gateway.emitEntityUpdated(
+        'tenant-a',
+        payload({ type: 'WORKSHOP_ORDER', siteId: 'site-a' }),
+        ['tech-1'],
+      );
+
+      expect(received('tech-1')).toBe(0);
+      expect(received('office')).toBe(1);
+      expect(emittedRooms).toContain('techuser_site-a:tech-1');
+    });
+
+    it("delivers nothing to TECH when another mechanic's order is created (no recipient)", async () => {
+      const { received } = await connectMembers([
+        {
+          userId: 'tech-1',
+          role: 'TECH',
+          sites: ['site-a'],
+          activeSite: 'site-a',
+        },
+        {
+          userId: 'office',
+          role: 'ADMIN',
+          sites: ['site-a'],
+          activeSite: 'site-a',
+        },
+      ]);
+
+      gateway.emitEntityUpdated(
+        'tenant-a',
+        payload({
+          type: 'WORKSHOP_ORDER',
+          action: 'CREATED',
+          siteId: 'site-a',
+        }),
+        ['tech-2'],
+      );
+
+      expect(received('tech-1')).toBe(0);
+      expect(received('office')).toBe(1);
+    });
+
+    it.each(['ATTENDANCE_EVENT', 'LEAVE_REQUEST'] as const)(
+      'delivers %s to the HR room and the employee concerned only',
+      async (type) => {
+        const { received, emittedRooms } = await connectMembers([
+          {
+            userId: 'tech-1',
+            role: 'TECH',
+            sites: ['site-a'],
+            activeSite: 'site-a',
+          },
+          {
+            userId: 'tech-2',
+            role: 'TECH',
+            sites: ['site-a'],
+            activeSite: 'site-a',
+          },
+          {
+            userId: 'office',
+            role: 'ADMIN',
+            sites: ['site-a'],
+            activeSite: 'site-a',
+          },
+        ]);
+
+        gateway.emitEntityUpdated('tenant-a', payload({ type }), ['tech-1']);
+
+        expect(received('tech-1')).toBe(1);
+        expect(received('tech-2')).toBe(0);
+        expect(received('office')).toBe(1);
+        expect(emittedRooms).toEqual(['hr_tenant-a', 'techuser_tech-1']);
+      },
+    );
+
+    it('never sends EMPLOYEE_WORK_SCHEDULE to TECH, even to the employee concerned', async () => {
+      const { received } = await connectMembers([
+        {
+          userId: 'tech-1',
+          role: 'TECH',
+          sites: ['site-a'],
+          activeSite: 'site-a',
+        },
+        {
+          userId: 'office',
+          role: 'ADMIN',
+          sites: ['site-a'],
+          activeSite: 'site-a',
+        },
+      ]);
+
+      gateway.emitEntityUpdated(
+        'tenant-a',
+        payload({ type: 'EMPLOYEE_WORK_SCHEDULE' }),
+        ['tech-1'],
+      );
+
+      expect(received('tech-1')).toBe(0);
+      expect(received('office')).toBe(1);
+    });
+
+    it('never puts routing data (techRecipients) into the payload a client receives', async () => {
+      const { deliveries, sockets } = await connectMembers([
+        {
+          userId: 'tech-1',
+          role: 'TECH',
+          sites: ['site-a'],
+          activeSite: 'site-a',
+        },
+      ]);
+
+      gateway.emitEntityUpdated(
+        'tenant-a',
+        payload({ type: 'WORKSHOP_TASK', siteId: 'site-a' }),
+        ['tech-1'],
+      );
+
+      const [delivery] = deliveries.get(sockets.get('tech-1') as Socket) ?? [];
+      expect(Object.keys(delivery.payload as object).sort()).toEqual([
+        'action',
+        'entityId',
+        'siteId',
+        'timestamp',
+        'type',
+      ]);
+    });
+
+    it('re-syncs the rooms of a connected user when the role changes (TECH to ADMIN) and when a site is revoked', async () => {
+      const { sockets } = await connectMembers([
+        {
+          userId: 'user-1',
+          role: 'TECH',
+          sites: ['site-a', 'site-b'],
+          activeSite: 'site-a',
+        },
+      ]);
+      const client = sockets.get('user-1') as Socket;
+      expect([...client.rooms].sort()).toEqual([
+        'site_site-a',
+        'site_site-b',
+        'tech_tenant-a',
+        'techuser_site-a:user-1',
+        'techuser_site-b:user-1',
+        'techuser_user-1',
+        'tenant_tenant-a',
+        'user_user-1',
+      ]);
+      const emit = jest.fn();
+      gateway.server = asFake<Server>({
+        to: jest.fn().mockReturnValue({ emit }),
+        in: jest.fn().mockReturnValue({
+          fetchSockets: async () => [client],
+        }),
+      } as never);
+
+      findMember.mockResolvedValueOnce(memberRow('ADMIN'));
+      siteContext.listAuthorizedSiteIds.mockResolvedValueOnce(['site-a']);
+      gateway.emitClaimsUpdated('user-1', {
+        reason: 'membership-updated',
+        timestamp: new Date().toISOString(),
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect([...client.rooms].sort()).toEqual([
+        'hr_tenant-a',
+        'site_site-a',
+        'tenant_tenant-a',
+        'user_user-1',
+      ]);
+    });
   });
 
   it('emits claims refresh events only to the affected user room', () => {
@@ -1013,7 +1397,7 @@ describe('DashboardGateway', () => {
     ]);
   });
 
-  it('moves every user-room socket to the new site room then emits site context updated', async () => {
+  it('moves the active site of every user-room socket, keeps its other site rooms, then emits site context updated', async () => {
     const emit =
       jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
     const to = jest
@@ -1048,14 +1432,14 @@ describe('DashboardGateway', () => {
     await gateway.emitSiteContextUpdated('user-1', payload);
 
     expect(inRoom).toHaveBeenCalledWith('user_user-1');
-    expect(leave).toHaveBeenCalledWith('site_site-old');
+    expect(leave).not.toHaveBeenCalled();
     expect(join).toHaveBeenCalledWith('site_site-new');
     expect(socketData.activeSiteId).toBe('site-new');
     expect(to).toHaveBeenCalledWith('user_user-1');
     expect(emit).toHaveBeenCalledWith(SITE_CONTEXT_UPDATED_EVENT, payload);
   });
 
-  it('clears the site room when site context updates with null', async () => {
+  it('clears only the active site when site context updates with null', async () => {
     const emit =
       jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
     const to = jest
@@ -1088,12 +1472,12 @@ describe('DashboardGateway', () => {
 
     await gateway.emitSiteContextUpdated('user-1', payload);
 
-    expect(leave).toHaveBeenCalledWith('site_site-old');
+    expect(leave).not.toHaveBeenCalled();
     expect(join).not.toHaveBeenCalled();
     expect(socketData.activeSiteId).toBeNull();
   });
 
-  it('uses the remote socket room set when moving a socket repeatedly', async () => {
+  it('follows repeated site context changes without dropping rooms', async () => {
     const leave = jest.fn();
     const join = jest.fn();
     const emit =
@@ -1127,8 +1511,7 @@ describe('DashboardGateway', () => {
       timestamp: new Date().toISOString(),
     });
 
-    expect(leave).toHaveBeenNthCalledWith(1, 'site_site-old');
-    expect(leave).toHaveBeenNthCalledWith(2, 'site_site-new');
+    expect(leave).not.toHaveBeenCalled();
     expect(join).toHaveBeenNthCalledWith(1, 'site_site-new');
     expect(join).toHaveBeenNthCalledWith(2, 'site_site-third');
   });
