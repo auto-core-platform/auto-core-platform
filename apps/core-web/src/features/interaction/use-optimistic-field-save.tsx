@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { InteractionErrorMarker } from '@/components/data-table/data-table-states'
@@ -37,6 +37,8 @@ export function useOptimisticFieldSave<TField extends string, TValue = string>({
   isShownAtField,
 }: Options<TField, TValue>) {
   const [failures, setFailures] = useState<FieldFailure<TField, TValue>[]>([])
+  // A later successful save closes the failure toast of an earlier one (AUT-2372).
+  const failureToastIds = useRef<(string | number)[]>([])
 
   const clear = useCallback((field: TField) => {
     setFailures((current) => current.filter((failure) => failure.field !== field))
@@ -46,9 +48,17 @@ export function useOptimisticFieldSave<TField extends string, TValue = string>({
     async (field: TField, value: TValue) => {
       clear(field)
       const request = save(field, value)
-      const reportFailure = (error: unknown) => !isShownAtField?.(error, field) && toast.error(describeError(error, typeof failureMessage === 'function' ? failureMessage(field) : failureMessage))
-      const reportSaved = (result: unknown) =>
-        onSaved ? onSaved(result, field, value) : toast.success(successMessage)
+      const reportFailure = (error: unknown) => {
+        if (isShownAtField?.(error, field)) return
+        failureToastIds.current.push(
+          toast.error(describeError(error, typeof failureMessage === 'function' ? failureMessage(field) : failureMessage)),
+        )
+      }
+      const reportSaved = (result: unknown) => {
+        failureToastIds.current.splice(0).forEach((id) => toast.dismiss(id))
+        if (onSaved) onSaved(result, field, value)
+        else toast.success(successMessage)
+      }
       if (!isOptimistic(field, value)) {
         try {
           reportSaved(await request)

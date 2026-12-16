@@ -164,6 +164,14 @@ function useInlineEditSession({
   const skipBlurCommitRef = React.useRef(false)
   const savingRef = React.useRef(false)
   const failedDraftRef = React.useRef<string | null>(null)
+  const refocusAfterSaveRef = React.useRef(false)
+
+  // A refused save re-enables the input only after the failed render; focus it then (AUT-2372).
+  React.useEffect(() => {
+    if (isSaving || !refocusAfterSaveRef.current) return
+    refocusAfterSaveRef.current = false
+    activeEditorNode(mode, inputRef, textareaRef)?.focus()
+  }, [isSaving, mode])
 
   React.useEffect(() => {
     if (!isEditing) {
@@ -207,6 +215,7 @@ function useInlineEditSession({
     (error: unknown) => {
       failedDraftRef.current = draftValue
       setValidationError(describeSaveError?.(error) ?? null)
+      refocusAfterSaveRef.current = true
       focusActiveEditor(mode, inputRef, textareaRef)
     },
     [describeSaveError, draftValue, mode],
