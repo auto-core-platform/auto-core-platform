@@ -24,6 +24,9 @@ function priceOperation(sku: string): InventoryPriceOperationDto {
     key: sku,
     itemId: sku,
     sku,
+    partName: sku,
+    brand: null,
+    partNumber: null,
     state: 'APPLIED',
     kind: 'UPDATE',
     expectedRevision: 4,
@@ -847,6 +850,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
 
     const appliedOp: InventoryPriceOperationDto = {
       ...priceOperation(skuA),
+      partName: 'Filter A',
       key: 'op-applied',
       itemId: 'item-a',
       retail_price: '115.00',
@@ -862,6 +866,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           ...priceOperation(skuA),
+      partName: 'Filter A',
           key: 'op-unresolved',
           itemId: 'item-a',
           state: 'FENCED',
@@ -876,6 +881,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), async (route) => {
       const unresolvedOp: InventoryPriceOperationDto = {
         ...priceOperation(skuA),
+      partName: 'Filter A',
         key: 'op-unresolved',
         itemId: 'item-a',
         state: fenced ? 'FENCED' : 'ACCEPTED',
@@ -893,7 +899,8 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
 
     const panel = page.getByRole('region', { name: bulk.discovery.panelHeading });
     await expect(panel.getByText('1 Preisänderung zu prüfen')).toBeVisible();
-    await expect(panel.getByText(skuA)).toHaveCount(1);
+    await expect(panel.getByText('Filter A')).toHaveCount(1);
+    await expect(panel.getByText(skuA)).toHaveCount(0);
     await expect(panel.getByText(bulk.states.unresolved)).toBeVisible();
     const fenceBtn = panel.getByRole('button', { name: bulk.markNotApplied });
     await expect(fenceBtn).toBeVisible();

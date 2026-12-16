@@ -13,6 +13,24 @@ export class InventoryPriceOperationDto {
   @ApiProperty()
   sku!: string;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Catalog item name; null when the item cannot be resolved',
+  })
+  partName!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  brand!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Human-readable part number (manual SKU or first OEM number); null for imported catalog keys',
+  })
+  partNumber!: string | null;
+
   @ApiProperty({ enum: InventoryPriceOperationState })
   state!: InventoryPriceOperationState;
 

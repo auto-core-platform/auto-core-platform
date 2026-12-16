@@ -4,9 +4,17 @@ import { GUARDED_PRICE_DISCOVERY_PAGE_SIZE } from './guarded-price.constants.js'
 import type { PriceOperationDiscoveryCursor } from './guarded-price-discovery-cursor.js';
 import { discoveryRetentionWhere } from './guarded-price-discovery-query.js';
 
+export type GuardedPriceOperationPart = {
+  partName: string | null;
+  brand: string | null;
+  partNumber: string | null;
+};
+
 export type GuardedPriceDiscoveryPage = {
   /** Scanned rows whose catalog item still exists (may be shorter than a full page). */
   page: InventoryPriceOperation[];
+  /** Readable part data per catalog item id. */
+  parts: Map<string, GuardedPriceOperationPart>;
   hasNextPage: boolean;
   /** Last scanned row, visible or not: the next cursor must start after it. */
   scanTail: InventoryPriceOperation | null;
@@ -57,13 +65,43 @@ export async function fetchGuardedPriceDiscoveryPage(
           tenant_id: tenantId,
           id: { in: [...new Set(window.map((row) => row.item_id))] },
         },
-        select: { id: true },
+        select: {
+          id: true,
+          name: true,
+          source_system: true,
+          sku: true,
+          oem_numbers: true,
+          brand: { select: { name: true } },
+        },
       })
     : [];
-  const liveIds = new Set(liveItems.map((item) => item.id));
+  const parts = new Map(
+    liveItems.map((item) => [item.id, toOperationPart(item)] as const),
+  );
   return {
-    page: window.filter((row) => liveIds.has(row.item_id)),
+    page: window.filter((row) => parts.has(row.item_id)),
+    parts,
     hasNextPage: scanned.length > GUARDED_PRICE_DISCOVERY_PAGE_SIZE,
     scanTail: window.at(-1) ?? null,
+  };
+}
+
+/** Imported catalog parts carry a technical SKU key; only manual SKUs are shown as part number. */
+export function toOperationPart(item: {
+  name: string;
+  sku: string;
+  source_system: string | null;
+  oem_numbers: Prisma.JsonValue | null;
+  brand: { name: string } | null;
+}): GuardedPriceOperationPart {
+  const oem = Array.isArray(item.oem_numbers)
+    ? item.oem_numbers.find(
+        (value): value is string => typeof value === 'string' && value !== '',
+      )
+    : undefined;
+  return {
+    partName: item.name,
+    brand: item.brand?.name ?? null,
+    partNumber: item.source_system === null ? item.sku : (oem ?? null),
   };
 }

@@ -32537,6 +32537,20 @@
           "sku": {
             "type": "string"
           },
+          "partName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Catalog item name; null when the item cannot be resolved"
+          },
+          "brand": {
+            "type": "string",
+            "nullable": true
+          },
+          "partNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "Human-readable part number (manual SKU or first OEM number); null for imported catalog keys"
+          },
           "state": {
             "type": "string",
             "enum": [
@@ -32579,6 +32593,9 @@
           "key",
           "itemId",
           "sku",
+          "partName",
+          "brand",
+          "partNumber",
           "state",
           "kind",
           "expectedRevision",

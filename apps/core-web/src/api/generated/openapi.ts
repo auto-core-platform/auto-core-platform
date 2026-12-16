@@ -10031,6 +10031,11 @@ export interface components {
             /** Format: uuid */
             itemId: string;
             sku: string;
+            /** @description Catalog item name; null when the item cannot be resolved */
+            partName: string | null;
+            brand: string | null;
+            /** @description Human-readable part number (manual SKU or first OEM number); null for imported catalog keys */
+            partNumber: string | null;
             /** @enum {string} */
             state: "ACCEPTED" | "APPLIED" | "CONFLICT" | "FENCED";
             kind: string;
