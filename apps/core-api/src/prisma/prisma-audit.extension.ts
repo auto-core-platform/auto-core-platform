@@ -852,11 +852,20 @@ async function resolveAuditAfterRow(
     return afterRaw;
   }
   const delegate = prepared.modelDelegate;
-  const id = extractEntityId(afterRaw) ?? extractEntityId(prepared.beforeRaw);
-  if (typeof delegate?.findFirst !== 'function' || !id) {
+  // Raw id value (not the stringified entity id): Int-keyed models such as
+  // Brand and RevenueGroup reject a string in `where`.
+  const id = asRecord(afterRaw)?.id ?? asRecord(prepared.beforeRaw)?.id;
+  if (typeof delegate?.findFirst !== 'function' || id == null) {
     return afterRaw;
   }
-  return (await delegate.findFirst({ where: { id } })) ?? afterRaw;
+  try {
+    return (await delegate.findFirst({ where: { id } })) ?? afterRaw;
+  } catch (error) {
+    logger.debug(
+      `[AuditExtension] Failed to re-read after row: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return afterRaw;
+  }
 }
 
 async function prepareSingleOperation(

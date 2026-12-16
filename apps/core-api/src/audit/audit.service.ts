@@ -20,22 +20,10 @@ import {
   applyAuditFieldPolicy,
   applyAuditFieldPolicyToDiff,
 } from './audit-field-policy.js';
+import { findAuditNoiseRowIds } from './audit-noise.query.js';
 import { AuditQueryBuilder } from './audit-query.builder.js';
 
 const SEARCH_RESOLVE_LIMIT = 50;
-const NOISE_SCAN_CHUNK = 500;
-const NOISE_SCAN_LIMIT = 10_000;
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** True when the after side lacks a key of the before side (select-limited result vs full row). */
-function hasMissingAfterKeys(before: unknown, after: unknown): boolean {
-  if (!isPlainObject(before) || !isPlainObject(after)) return false;
-  return Object.keys(before).some((key) => !(key in after));
-}
-
 export type RecordTenantAuditParams = {
   entityType: string;
   entityId: string;
@@ -85,9 +73,14 @@ export class AuditService {
       matchedActorUserIds,
     );
     if (query.onlyRealChanges) {
-      const noiseIds = await this.findNoiseRowIds(where);
+      const noiseIds = await findAuditNoiseRowIds(this.prisma, tenantId, query);
       if (noiseIds.length > 0) {
-        where.AND = [{ NOT: { id: { in: noiseIds } } }];
+        const existing = where.AND
+          ? Array.isArray(where.AND)
+            ? where.AND
+            : [where.AND]
+          : [];
+        where.AND = [...existing, { NOT: { id: { in: noiseIds } } }];
       }
     }
     const orderBy = AuditQueryBuilder.buildOrderBy(query);
@@ -111,36 +104,6 @@ export class AuditService {
       deleted,
       actorNames,
     );
-  }
-
-  /**
-   * AUT-2647 legacy noise: UPDATE rows whose after side lacks keys of the before
-   * side (select-limited result compared with the full row). Read-only lookup.
-   */
-  private async findNoiseRowIds(
-    where: Prisma.AuditLogWhereInput,
-  ): Promise<string[]> {
-    const noiseIds: string[] = [];
-    let cursor: string | undefined;
-    for (
-      let scanned = 0;
-      scanned < NOISE_SCAN_LIMIT;
-      scanned += NOISE_SCAN_CHUNK
-    ) {
-      const rows = await this.prisma.auditLog.findMany({
-        where: { ...where, action: AuditLogAction.UPDATE },
-        select: { id: true, before: true, after: true },
-        orderBy: { id: 'asc' },
-        take: NOISE_SCAN_CHUNK,
-        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-      });
-      for (const row of rows) {
-        if (hasMissingAfterKeys(row.before, row.after)) noiseIds.push(row.id);
-      }
-      if (rows.length < NOISE_SCAN_CHUNK) break;
-      cursor = rows[rows.length - 1].id;
-    }
-    return noiseIds;
   }
 
   /** Members of this tenant whose name or email matches the term; the log stores only actor_user_id. */

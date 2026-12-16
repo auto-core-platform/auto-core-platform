@@ -185,6 +185,66 @@ describe('Prisma Audit Extension', () => {
         ]);
       });
 
+      it.each([
+        ['RevenueGroup', 'revenueGroup', 'update'],
+        ['Brand', 'brand', 'update'],
+      ])(
+        'queries Int-keyed %s with the raw id and keeps the write working',
+        async (model, delegateName) => {
+          const before = { id: 12, name: 'Old', code: 'x' };
+          const after = { id: 12, name: 'New', code: 'x' };
+          const findFirst = jest
+            .fn()
+            .mockResolvedValueOnce(before)
+            .mockResolvedValueOnce(after);
+          const ctx = { ...mockContext, [delegateName]: { findFirst } };
+          const queryFn = jest.fn().mockResolvedValue({ name: 'New' });
+          await runWithContext(undefined, undefined, () =>
+            applyAuditUpdate.call(
+              ctx,
+              ctx,
+              model,
+              {
+                where: { id: 12 },
+                data: { name: 'New' },
+                select: { name: true },
+              },
+              queryFn,
+            ),
+          );
+          expect(findFirst).toHaveBeenLastCalledWith({ where: { id: 12 } });
+          expect(diffOf(mockAuditLogCreate.mock.calls).changed_fields).toEqual([
+            'name',
+          ]);
+        },
+      );
+
+      it('falls back to the partial row when the re-read throws', async () => {
+        const findFirst = jest
+          .fn()
+          .mockResolvedValueOnce(fullBefore)
+          .mockRejectedValueOnce(new Error('validation'));
+        const ctx = { ...mockContext, financeSettings: { findFirst } };
+        const queryFn = jest
+          .fn()
+          .mockResolvedValue({ next_workshop_order_number: 6 });
+        const result = await runWithContext(undefined, undefined, () =>
+          applyAuditUpdate.call(
+            ctx,
+            ctx,
+            'FinanceSettings',
+            {
+              where: { tenant_id: TENANT_ID },
+              data: { next_workshop_order_number: { increment: 1 } },
+              select: { next_workshop_order_number: true },
+            },
+            queryFn,
+          ),
+        );
+        expect(result).toEqual({ next_workshop_order_number: 6 });
+        expect(mockAuditLogCreate).toHaveBeenCalledTimes(1);
+      });
+
       it('still logs a real lock_date change in full', async () => {
         const { written } = await runSelectUpdate(
           { ...fullBefore, lock_date: '2026-11-30T00:00:00.000Z' },
