@@ -330,7 +330,8 @@
       "costPrice": "Einkaufspreis (€)",
       "retailPrice": "Verkaufspreis (€)",
       "success": "Artikel aktualisiert",
-      "failed": "Artikel konnte nicht aktualisiert werden"
+      "failed": "Artikel konnte nicht aktualisiert werden",
+      "priceInvalid": "Preis von 0 oder mehr eingeben"
     }
   },
   "inventoryCounts": {
@@ -1222,5 +1223,15 @@
     "receiveText": "VK nach Regel neu: {{price}} (aktuell {{current}}) – mit dem Wareneingang anpassen",
     "receiveApplied": "Verkaufspreis angepasst",
     "receiveFailed": "Wareneingang gebucht, Verkaufspreis konnte nicht angepasst werden"
+  },
+  "quantityField": {
+    "required": "Menge eingeben",
+    "unreadable": "Zahl nicht lesbar",
+    "minOne": "Menge mindestens 1",
+    "notPositive": "Menge größer 0",
+    "negative": "Menge nicht negativ",
+    "zero": "Menge darf nicht 0 sein",
+    "notWhole": "Nur ganze Stück",
+    "tooManyDecimals": "Höchstens 3 Nachkommastellen"
   }
 }

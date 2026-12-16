@@ -4,14 +4,15 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
   useAdjustInventoryStock,
+  useInventoryItem,
   useInventoryStockByLocation,
   useAdjustmentValuation,
   type AdjustmentValuation,
   type StockAdjustmentReason,
 } from '@/api/inventory'
 import { useLocations } from '@/api/locations'
+import { QuantitySubmit, parseQuantityText, useQuantityReason } from './quantity-field'
 import { BinPicker } from './BinPicker'
-import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -171,7 +172,7 @@ function computeAdjustmentPreview(params: {
   const needsManualValue = valuation !== undefined && valuation.unitCost === null
   const isManualMode = Boolean(valuation?.canOverrideValue) && (needsManualValue || overrideEnabled)
   const effectiveUnitCost = resolveEffectiveUnitCost(valuation, isManualMode, manualUnitCost)
-  const parsedQuantity = Number(quantityText)
+  const parsedQuantity = parseQuantityText(quantityText) ?? Number.NaN
   const validPreview =
     !Number.isNaN(parsedQuantity) && parsedQuantity !== 0 && !Number.isNaN(effectiveUnitCost)
   const extendedPreview = validPreview ? Math.round(parsedQuantity * effectiveUnitCost * 100) / 100 : null
@@ -328,6 +329,7 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
   const [manualUnitCost, setManualUnitCost] = React.useState('')
   const [overrideReason, setOverrideReason] = React.useState('')
   const [quantityError, setQuantityError] = React.useState<string | null>(null)
+  const { data: item } = useInventoryItem(open ? itemId : '')
 
   const { data: valuation, refetch: refetchValuation } = useAdjustmentValuation(itemId, locationId, open)
   const { mode, countPreview, effectiveQuantityText, resetMode, changeMode, defaultModeForReason } =
@@ -360,6 +362,8 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
     overrideEnabled,
     manualUnitCost,
   })
+
+  const quantityReason = useQuantityReason()(quantityText, { unit: item?.unit, rule: mode === 'count' ? 'nonNegative' : 'nonZero' })
 
   const handleReasonChange = (value: string) => {
     setReason(value as StockAdjustmentReason)
@@ -409,7 +413,7 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[460px]">
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} noValidate>
           <DialogHeader>
             <DialogTitle>{t('dialogs.adjustStock.title')}</DialogTitle>
           </DialogHeader>
@@ -440,6 +444,7 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
                 setQuantityError(null)
               }}
               quantityError={quantityError}
+              reason={quantityReason}
               countPreview={countPreview}
             />
 
@@ -490,9 +495,10 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
             ) : null}
           </div>
           <DialogFooter>
-            <SubmitButtonPending
-              type="submit"
+            <QuantitySubmit
+              id="adjust-submit-reason"
               pending={adjustMutation.isPending}
+              reason={quantityReason}
               label={t('actions.applyAdjustment')}
               className="max-sm:min-h-11"
             />

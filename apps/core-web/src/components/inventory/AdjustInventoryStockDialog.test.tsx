@@ -55,6 +55,22 @@ afterEach(() => {
 })
 
 describe('AdjustInventoryStockDialog', () => {
+  it.each([
+    ['', deInventory.quantityField.required],
+    ['0', deInventory.quantityField.zero],
+    ['abc', deInventory.quantityField.unreadable],
+  ])('EMPTY: WHEN the correction quantity is %j THEN the button is disabled with the reason under it', async (typed, reason) => {
+    renderDialog()
+    const field = await screen.findByLabelText(deInventory.dialogs.adjustStock.signedQuantity)
+    if (typed) fireEvent.change(field, { target: { value: typed } })
+
+    const button = screen.getByRole('button', { name: deInventory.actions.applyAdjustment })
+    expect(button).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(reason)
+    expect(button).toHaveAccessibleDescription(reason)
+    expect(field.closest('form')).toHaveProperty('noValidate', true)
+  })
+
   it('shows automatic value preview and hides override when canOverrideValue is false', async () => {
     renderDialog()
 

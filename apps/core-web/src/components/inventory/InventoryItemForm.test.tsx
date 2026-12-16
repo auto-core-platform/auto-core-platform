@@ -177,6 +177,6 @@ describe('InventoryItemForm', () => {
     expect(screen.queryByTestId('retail-suggestion')).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText(deInventory.dialogs.editItem.costPrice), { target: { value: '8.4' } })
     fireEvent.click(await screen.findByRole('button', { name: deInventory.retailSuggestion.apply }))
-    expect(screen.getByLabelText(deInventory.dialogs.editItem.retailPrice)).toHaveValue(13.9)
+    expect(screen.getByLabelText(deInventory.dialogs.editItem.retailPrice)).toHaveValue('13.9')
   })
 })

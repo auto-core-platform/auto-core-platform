@@ -6,13 +6,16 @@ import { useAddInventoryCountLine } from '@/api/inventory-counts'
 import { useLocations } from '@/api/locations'
 import { BinPicker } from '@/components/inventory/BinPicker'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
+import { parseQuantityText, quantityInputProps, useQuantityReason } from '@/components/inventory/quantity-field'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
-import { COUNTABLE_LOCATION_TYPES, parseCountQuantity } from './inventory-count-logic'
+import { COUNTABLE_LOCATION_TYPES } from './inventory-count-logic'
 
-export type PickedItem = { id: string; sku: string; name: string }
+export type PickedItem = { id: string; sku: string; name: string; unit?: string }
 
 function ItemSearch({ picked, onPick }: { picked: PickedItem | null; onPick: (item: PickedItem | null) => void }) {
   const { t } = useTranslation('inventory')
@@ -47,7 +50,7 @@ function ItemSearch({ picked, onPick }: { picked: PickedItem | null; onPick: (it
               key={item.id}
               type="button"
               className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-muted/50"
-              onClick={() => onPick({ id: item.id, sku: item.sku, name: item.name })}
+              onClick={() => onPick({ id: item.id, sku: item.sku, name: item.name, unit: item.unit })}
             >
               <span className="font-medium">{item.sku}</span>
               <span className="truncate text-muted-foreground">{item.name}</span>
@@ -80,8 +83,9 @@ export function InventoryCountAddLineDialog({ countId, open, onOpenChange, initi
     onOpenChange(next)
   }
 
+  const quantityReason = useQuantityReason()(quantity, { unit: item?.unit, rule: 'nonNegative' })
   const submit = () => {
-    const parsed = parseCountQuantity(quantity)
+    const parsed = quantityReason ? null : parseQuantityText(quantity)
     if (!item) return void toast.error(t('inventory:inventoryCounts.addLine.pickItem'))
     if (!locationId) return void toast.error(t('inventory:inventoryCounts.addLine.pickBinFirst'))
     if (parsed == null) return void toast.error(t('inventory:inventoryCounts.addLine.invalidQuantity'))
@@ -117,16 +121,13 @@ export function InventoryCountAddLineDialog({ countId, open, onOpenChange, initi
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="inventory-count-add-quantity">{t('inventory:inventoryCounts.addLine.quantity')}</Label>
+            <Label htmlFor="inventory-count-add-quantity" className={REQUIRED_LABEL_CLASS}>{t('inventory:inventoryCounts.addLine.quantity')}</Label>
             <Input
               id="inventory-count-add-quantity"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.001"
               className="min-h-11"
               value={quantity}
               onChange={(event) => setQuantity(event.target.value)}
+              {...quantityInputProps({ text: quantity, reason: quantityReason, reasonId: 'inventory-count-add-reason' })}
             />
           </div>
         </div>
@@ -134,9 +135,17 @@ export function InventoryCountAddLineDialog({ countId, open, onOpenChange, initi
           <Button variant="outline" className="max-sm:min-h-11" onClick={() => handleOpenChange(false)}>
             {t('common:actions.cancel')}
           </Button>
-          <Button className="max-sm:min-h-11" disabled={add.isPending} onClick={submit}>
-            {t('inventory:inventoryCounts.addLine.submit')}
-          </Button>
+          <div className="flex flex-col gap-1 sm:items-end">
+            <Button
+              className="max-sm:min-h-11"
+              disabled={add.isPending || Boolean(quantityReason)}
+              aria-describedby={disabledReasonDescribedBy('inventory-count-add-reason', quantityReason)}
+              onClick={submit}
+            >
+              {t('inventory:inventoryCounts.addLine.submit')}
+            </Button>
+            <DisabledReason id="inventory-count-add-reason" reason={quantityReason} />
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
