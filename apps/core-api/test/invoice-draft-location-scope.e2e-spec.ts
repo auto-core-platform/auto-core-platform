@@ -281,9 +281,12 @@ describe('Invoice draft location scope (AUT-2424, e2e)', () => {
         `/api/sales/invoices/${siteBInvoiceId}`,
         salesSiteABearer,
       ).expect(404);
-      await get(`/api/invoices/${siteBInvoiceId}/pdf`, salesSiteABearer).expect(
-        404,
-      );
+      // Only the site filter answers "Invoice not found"; a missing PDF answers "not generated yet".
+      const pdf = await get(
+        `/api/invoices/${siteBInvoiceId}/pdf`,
+        salesSiteABearer,
+      ).expect(404);
+      expect(pdf.body.message).toBe('Invoice not found');
       await get(`/api/sales/invoices/${draftId}`, salesSiteABearer).expect(200);
     });
 
@@ -338,7 +341,7 @@ describe('Invoice draft location scope (AUT-2424, e2e)', () => {
       ['ADMIN', () => authToken],
       ['ADMIN with a membership on site B only', () => otherSiteBearer],
     ])(
-      'lets %s read the invoices of both sites in list, count and detail',
+      'lets %s read the invoices of both sites in list, cursor list and detail',
       async (_label, bearer) => {
         const token = bearer();
         const plain = await get('/api/sales/invoices', token).expect(200);
