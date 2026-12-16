@@ -2195,6 +2195,18 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
         "items": {
           "type": "object",
           "properties": {
+            "revenue_group_id": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "name": {
               "type": "string",
               "minLength": 1
@@ -2213,6 +2225,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             }
           },
           "required": [
+            "revenue_group_id",
             "name",
             "net",
             "vat",
@@ -2355,6 +2368,18 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             "items": {
               "type": "object",
               "properties": {
+                "revenue_group_id": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "name": {
                   "type": "string",
                   "minLength": 1
@@ -2373,6 +2398,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 }
               },
               "required": [
+                "revenue_group_id",
                 "name",
                 "net",
                 "vat",
@@ -8375,6 +8401,11 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
       "meta": {
         "type": "object",
         "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "page_size": {
             "type": "integer",
             "minimum": 1,
@@ -8393,6 +8424,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
           }
         },
         "required": [
+          "total",
           "page_size",
           "next_cursor"
         ],
@@ -12543,6 +12575,18 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
         "items": {
           "type": "object",
           "properties": {
+            "revenue_group_id": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "name": {
               "type": "string",
               "minLength": 1
@@ -12561,6 +12605,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             }
           },
           "required": [
+            "revenue_group_id",
             "name",
             "net",
             "vat",
@@ -12703,6 +12748,18 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "items": {
               "type": "object",
               "properties": {
+                "revenue_group_id": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "name": {
                   "type": "string",
                   "minLength": 1
@@ -12721,6 +12778,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 }
               },
               "required": [
+                "revenue_group_id",
                 "name",
                 "net",
                 "vat",
@@ -19655,6 +19713,11 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
       "meta": {
         "type": "object",
         "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "page_size": {
             "type": "integer",
             "minimum": 1,
@@ -19673,6 +19736,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
           }
         },
         "required": [
+          "total",
           "page_size",
           "next_cursor"
         ],

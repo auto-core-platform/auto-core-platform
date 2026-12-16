@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useBankTransactionSummary, type BankTransactionFilters } from '@/api/useBankReconciliation'
+import { isCalendarDateInput } from '@/lib/date-utils'
 
 const SEARCH_DEBOUNCE_MS = 300
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
-
-const readDate = (raw: string | null) => (raw && ISO_DATE.test(raw) ? raw : '')
+const readDate = (raw: string | null) => (raw && isCalendarDateInput(raw) ? raw : '')
 
 /** Search and booking date filters of the bank list, kept in the URL (`q`, `from`, `to`). */
 export function useBankTransactionFilters() {
@@ -52,8 +51,11 @@ export function useBankTransactionFilters() {
     patchParams({ q: '', from: '', to: '' })
   }, [patchParams])
 
+  const periodReversed = Boolean(dateFrom && dateTo && dateTo < dateFrom)
+
   return {
     filters,
+    periodReversed,
     searchDraft: draft,
     setSearchDraft: setDraft,
     setPeriod,
@@ -65,6 +67,6 @@ export function useBankTransactionFilters() {
 /** Filters plus the tab counts and open sum that follow them. */
 export function useBankFilteredSummary() {
   const filterState = useBankTransactionFilters()
-  const summaryQuery = useBankTransactionSummary(filterState.filters)
+  const summaryQuery = useBankTransactionSummary(filterState.filters, !filterState.periodReversed)
   return { filterState, summary: summaryQuery.data }
 }

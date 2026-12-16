@@ -553,6 +553,42 @@ test.describe('Reifenlager', () => {
     await testInfo.attach('aut-1130-re-einlagern-state-changed-stored-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
+  test('WHEN the API refuses a check-in with TYRE_SET_LOCATION_REQUIRED THEN the German text shows, never HTTP_422 or English (AUT-2477)', async ({ page }, testInfo) => {
+    const corePage = new AutoCorePage(page, 'Reifenlager')
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...mockTyreSet, status: 'RETURNED', locationId: null }) })
+        return
+      }
+      await route.continue()
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([{ id: 'loc-1', code: 'RACK-A', name: 'Rack A', type: 'customer_storage' }]),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1/check-in'), (route) =>
+      route.fulfill({
+        status: 422,
+        contentType: 'application/json',
+        body: JSON.stringify({ statusCode: 422, code: 'TYRE_SET_LOCATION_REQUIRED', message: 'TYRE_SET_LOCATION_REQUIRED' }),
+      }),
+    )
+    await corePage.navigate('/workshop/tyre-storage/tyre-set-1')
+    await waitForDeNamespace(page, 'inventory')
+    await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
+    const dialog = page.getByRole('dialog', { name: EINLAGERN.titleExisting })
+    await fillEinlagernTreads(page)
+    await page.getByRole('combobox', { name: EINLAGERN.rack }).click()
+    await page.getByRole('option', { name: /RACK-A/ }).click()
+    await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
+    await expect(page.getByText('Bitte ein Lagerfach wählen.').first()).toBeVisible()
+    await expect(page.getByText(/locationId is required|HTTP_422/)).toHaveCount(0)
+    await testInfo.attach('aut-2477-tyre-checkin-location-required-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('WHEN TS-000002 is opened THEN customer, plate, phone and order are links and the customer link opens the customer (AUT-2101)', async ({ page }, testInfo) => {
     test.setTimeout(90_000)
     const flowErrors = trackFlowErrors(page)

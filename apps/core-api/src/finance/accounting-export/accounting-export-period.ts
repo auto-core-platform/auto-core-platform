@@ -1,8 +1,10 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 
+import { isCalendarDateString } from '../../common/validation/calendar-date.js';
+
 export function parseIsoDateOnly(value: string): Date {
   const parsed = new Date(`${value}T00:00:00.000Z`);
-  if (Number.isNaN(parsed.getTime())) {
+  if (!isCalendarDateString(value)) {
     throw new UnprocessableEntityException({
       code: 'EXPORT_INVALID_RANGE',
       message: 'Invalid export date range.',

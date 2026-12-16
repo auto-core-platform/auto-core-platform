@@ -1,6 +1,9 @@
 import {
+  MASTER_DATA_TEXT_ERROR_CODES,
+  TrimmedNonEmptyString,
+} from '../../common/decorators/trimmed-non-empty-string.decorator.js';
+import {
   IsString,
-  IsNotEmpty,
   IsOptional,
   IsBoolean,
   IsInt,
@@ -94,8 +97,7 @@ export class LaborCategoriesResponseDto {
 
 export class CreateLaborCategoryDto {
   @ApiProperty({ description: 'Unique name for the labor category' })
-  @IsString()
-  @IsNotEmpty()
+  @TrimmedNonEmptyString(120, MASTER_DATA_TEXT_ERROR_CODES)
   name!: string;
 
   @ApiPropertyOptional({

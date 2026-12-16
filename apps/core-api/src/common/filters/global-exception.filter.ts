@@ -385,7 +385,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       status,
       message: isMasked
         ? this.serverErrorMessage(context.requestId)
-        : (body?.message as string | string[]) || exception.message,
+        : (body?.message as string | string[]) ||
+          // A coded answer without text carries its code, never the HTTP phrase ("Conflict Exception", AUT-2477).
+          (safeBody && responseCode) ||
+          exception.message,
       error: body?.error as string | undefined,
       code: (safeBody && responseCode) || resolveHttpStatusFallbackCode(status),
       ...pickClientSafeFields(safeBody),
@@ -428,7 +431,12 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       ...(context.tenantId ? { tenantId: context.tenantId } : {}),
       ...(context.actorId ? { actorId: context.actorId } : {}),
     };
-    this.logger.error(JSON.stringify(logPayload));
+    // A value outside the column range is a client input error, not a server fault.
+    if (exception.code === 'P2020') {
+      this.logger.warn(JSON.stringify(logPayload));
+    } else {
+      this.logger.error(JSON.stringify(logPayload));
+    }
 
     switch (exception.code) {
       case 'P2000':

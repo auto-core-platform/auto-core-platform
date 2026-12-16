@@ -10,6 +10,18 @@ import {
   zonedWallClockToUtc,
 } from './workshop-planner.time.js';
 
+export const PLANNER_RANGE_INVALID = 'PLANNER_RANGE_INVALID';
+export const PLANNER_RANGE_TOO_LARGE = 'PLANNER_RANGE_TOO_LARGE';
+
+/** Language-neutral range error; the client translates the code (no internal "planner" wording for customers). */
+function plannerRangeError(code: string, field?: string): BadRequestException {
+  return new BadRequestException({
+    code,
+    message: code,
+    ...(field ? { field_issues: [{ field, code: 'invalid_date' }] } : {}),
+  });
+}
+
 const MAX_RANGE_MS = 8 * 24 * 60 * 60 * 1000;
 
 export type PlannerRange = { from: Date; to: Date };
@@ -23,21 +35,21 @@ export function parsePlannerRange(query: {
   const from = parsePlannerInstant(query.from, 'from');
   const to = parsePlannerInstant(query.to, 'to');
   if (to.getTime() <= from.getTime()) {
-    throw new BadRequestException('to must be after from');
+    throw plannerRangeError(PLANNER_RANGE_INVALID);
   }
   if (to.getTime() - from.getTime() > MAX_RANGE_MS) {
-    throw new BadRequestException('Planner range cannot exceed 8 days');
+    throw plannerRangeError(PLANNER_RANGE_TOO_LARGE);
   }
   return { from, to };
 }
 
 function parsePlannerInstant(value: string | undefined, field: string): Date {
   if (!value) {
-    throw new BadRequestException(`${field} is required`);
+    throw plannerRangeError(PLANNER_RANGE_INVALID, field);
   }
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) {
-    throw new BadRequestException(`${field} must be an ISO instant`);
+    throw plannerRangeError(PLANNER_RANGE_INVALID, field);
   }
   if (
     !isWithinWorkshopDateRange(formatUtcDate(parsed), formatUtcDate(new Date()))

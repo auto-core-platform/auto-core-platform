@@ -184,11 +184,6 @@ const DEFINITIONS = [
   ],
   ['finance.receivables.read', 'Offene Posten ansehen', 'View receivables'],
   [
-    'finance.revenue_analytics.read',
-    'Erlösanalyse ansehen',
-    'View revenue analytics',
-  ],
-  [
     'finance.revenue_group.create',
     'Erlösgruppe anlegen',
     'Create revenue group',

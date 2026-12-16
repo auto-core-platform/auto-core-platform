@@ -1158,8 +1158,8 @@
     "filter": {
       "searchLabel": "Search transactions",
       "searchPlaceholder": "Name, reference, bank ref or amount",
-      "dateFrom": "Booking date from",
-      "dateTo": "Booking date to",
+      "dateFrom": "From",
+      "dateTo": "To",
       "clear": "Reset filters",
       "noResultsTitle": "No matches",
       "noResultsDescription": "Adjust the search or the period.",
@@ -1168,7 +1168,8 @@
         "previousMonth": "Last month",
         "quarter": "Quarter",
         "all": "All"
-      }
+      },
+      "toBeforeFrom": "To is before From."
     },
     "ignoreDialog": {
       "title": "Reason for ignoring",

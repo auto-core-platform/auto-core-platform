@@ -33,9 +33,9 @@ export function assertEventAllowed(
     });
   }
   if (eventType === 'MOVED' && currentStatus !== 'IN_STORAGE') {
-    throw new UnprocessableEntityException(
-      'Moves are only allowed while the set is in storage.',
-    );
+    throw new UnprocessableEntityException({
+      code: 'TYRE_MOVE_NOT_IN_STORAGE',
+    });
   }
   if (eventType === 'IMPORT_BASELINE' && currentStatus !== 'NEW') {
     throw new ConflictException({
@@ -69,9 +69,9 @@ function statusFromImportBaseline(
   if (IMPORT_BASELINE_STATUSES.has(status as TyreSetStatus)) {
     return status as TyreSetStatus;
   }
-  throw new UnprocessableEntityException(
-    'Import baseline is missing the imported status.',
-  );
+  throw new UnprocessableEntityException({
+    code: 'TYRE_IMPORT_STATUS_MISSING',
+  });
 }
 
 export function applyTyreSetEvent(
@@ -98,9 +98,9 @@ export function applyTyreSetEvent(
       };
     case 'MOVED':
       if (!toLocationId) {
-        throw new UnprocessableEntityException(
-          'Move requires a destination location.',
-        );
+        throw new UnprocessableEntityException({
+          code: 'TYRE_SET_LOCATION_REQUIRED',
+        });
       }
       return {
         status: 'IN_STORAGE',
@@ -126,7 +126,9 @@ export function applyTyreSetEvent(
         stored_since: set.stored_since,
       };
     default:
-      throw new UnprocessableEntityException('Unsupported tyre set event type');
+      throw new UnprocessableEntityException({
+        code: 'TYRE_EVENT_TYPE_UNSUPPORTED',
+      });
   }
 }
 

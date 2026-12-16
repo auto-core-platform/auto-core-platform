@@ -5,7 +5,12 @@ import {
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { SALES_ORDER_INVOICE_SELECT } from '../helpers/sales-order-query.helpers.js';
-import { DiscountType, InvoiceStatus, Prisma, SalesOrderStatus } from '@prisma/client';
+import {
+  DiscountType,
+  InvoiceStatus,
+  Prisma,
+  SalesOrderStatus,
+} from '@prisma/client';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import { FinanceService } from '../../finance/finance.service.js';
@@ -81,7 +86,10 @@ describe('SalesOrderService', () => {
     $queryRaw: jest.fn(),
     catalogItem: {
       count: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
     },
+    financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
+    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
     customer: {
       findFirst: jest.fn(),
     },
@@ -515,9 +523,9 @@ describe('SalesOrderService', () => {
   });
 
   it('refuses an invoice for an order without items with 422 and creates nothing (AUT-1630)', async () => {
-    jest.spyOn(service, 'findOne').mockResolvedValue(
-      foundSalesOrder({ items: [] }),
-    );
+    jest
+      .spyOn(service, 'findOne')
+      .mockResolvedValue(foundSalesOrder({ items: [] }));
 
     await expect(service.createInvoiceFromOrder('so-1')).rejects.toMatchObject({
       status: 422,
@@ -914,6 +922,79 @@ describe('SalesOrderService', () => {
         }),
       }),
     );
+  });
+
+  it('AUT-2595: invoice lines get the catalog group, else the manual default group (no "Sales")', async () => {
+    const line = (id: string, catalogItemId: string | null) => ({
+      id,
+      tenant_id: 'tenant-1',
+      sales_order_id: 'so-1',
+      catalog_item_id: catalogItemId,
+      catalog_item: null,
+      picked_quantity: '0',
+      description: id,
+      quantity: new Prisma.Decimal(1),
+      unit_price: new Prisma.Decimal(10),
+      tax_rate: new Prisma.Decimal(20),
+      line_discount_type: null,
+      line_discount_value: null,
+      total: new Prisma.Decimal(10),
+      position: 0,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    jest
+      .spyOn(service, 'findOne')
+      .mockResolvedValue(
+        foundSalesOrder({ items: [line('cat', 'cat-1'), line('free', null)] }),
+      );
+    mockPrisma.financeSettings.findFirst.mockResolvedValue({
+      default_revenue_group_manual_id: 9,
+    });
+    mockPrisma.revenueGroup.findMany.mockResolvedValue([
+      { id: 9, name: 'Sonstiges 20%', is_active: true },
+    ]);
+    mockPrisma.catalogItem.findMany.mockResolvedValue([
+      { id: 'cat-1', revenue_group: { id: 7, name: 'Teile 20%' } },
+    ]);
+    const invoiceTransaction = {
+      site: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
+      },
+      salesOrder: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      invoice: {
+        create: jest.fn().mockResolvedValue({ id: 'inv-1', status: 'DRAFT' }),
+      },
+    };
+    mockPrisma.$transaction.mockImplementation(async (callback: unknown) =>
+      (callback as (tx: typeof invoiceTransaction) => Promise<unknown>)(
+        invoiceTransaction,
+      ),
+    );
+
+    await service.createInvoiceFromOrder('so-1');
+
+    const created = invoiceTransaction.invoice.create.mock.calls[0][0].data
+      .items.create as Array<{
+      description: string;
+      revenue_group_id: number | null;
+      revenue_group_name: string | null;
+    }>;
+    expect(created.find((item) => item.description === 'cat')).toMatchObject({
+      revenue_group_id: 7,
+      revenue_group_name: 'Teile 20%',
+    });
+    expect(created.find((item) => item.description === 'free')).toMatchObject({
+      revenue_group_id: 9,
+      revenue_group_name: 'Sonstiges 20%',
+    });
   });
 
   it.each([

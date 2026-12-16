@@ -103,6 +103,26 @@ describe('WorkshopSettingsService', () => {
     );
   });
 
+  it.each(['', 'Mars/Olympus'])(
+    'rejects PUT with timezone %j as WORKSHOP_TIMEZONE_INVALID on the timezone field',
+    async (timezone) => {
+      await expect(
+        service.updateSettings({
+          timezone,
+          slotMinutes: 30,
+          holidayCountryIso: 'AT',
+          holidaySubdivisionCode: null,
+          openingHours: openingHoursPayload(),
+        }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'WORKSHOP_TIMEZONE_INVALID',
+          field_issues: [{ field: 'timezone', code: 'invalid' }],
+        },
+      });
+    },
+  );
+
   it('rejects PUT when a weekday is missing', async () => {
     await expect(
       service.updateSettings({
