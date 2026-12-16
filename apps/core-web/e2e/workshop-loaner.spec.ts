@@ -3255,7 +3255,9 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await page.keyboard.press('Control+k')
       const palette = page.getByRole('dialog', { name: 'Globale Suche' })
       await expect(palette.getByRole('option', { name: /^Ersatzfahrzeug zurücknehmen/ })).toBeVisible()
-      await expect(palette.getByRole('option', { name: /^Ersatzfahrzeug-Leihe verlängern/ })).toBeVisible()
+      await palette.getByRole('option', { name: /^Ersatzfahrzeug-Protokoll/ }).scrollIntoViewIfNeeded()
+      await expect(palette.getByRole('option', { name: /^Ersatzfahrzeug-Leihe verlängern/ })).toBeInViewport({ ratio: 1 })
+      await expect(palette.getByRole('option', { name: /^Ersatzfahrzeug zurücknehmen/ })).toBeInViewport({ ratio: 1 })
       await testInfo.attach('aut2714-palette-return-extend-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     })
 
@@ -3272,6 +3274,8 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await expect(cardRow(page)).toBeVisible()
       await expect(page.getByRole('button', { name: 'Rückgabe' })).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'Verlängern' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Aktionen für Ersatzfahrzeug Golf Ersatz' })).toHaveCount(0)
+      await page.locator('[data-table-row="true"]').filter({ hasText: 'Golf Ersatz' }).scrollIntoViewIfNeeded()
       await testInfo.attach('aut2714-read-only-no-return-extend-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     })
 
