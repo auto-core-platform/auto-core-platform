@@ -21,6 +21,8 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
 
   const postBlockedReason = totals && totals.grandTotal <= 0 ? t('purchaseBills.form.postDisabledTotal') : null
 
+  const postReasonRef = disabledReasonDescribedBy('post-bill-disabled-reason', postBlockedReason)
+
   return (
     <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
       <div className="flex items-center gap-4">
@@ -71,13 +73,7 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
 
               <PurchaseBillPostDialog form={form}>
                 <AlertDialogTrigger asChild>
-                  <Button
-                    variant="default"
-                    className="bg-info hover:bg-info/90 max-md:min-h-11"
-                    disabled={isPending || postBlockedReason !== null}
-                    aria-busy={isPosting}
-                    aria-describedby={disabledReasonDescribedBy('post-bill-disabled-reason', postBlockedReason)}
-                  >
+                  <Button variant="default" className="bg-info hover:bg-info/90 max-md:min-h-11" disabled={isPending || !!postBlockedReason} aria-busy={isPosting} aria-describedby={postReasonRef}>
                     {isPosting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
                     {t('actions.postBill')}
                   </Button>
