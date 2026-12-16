@@ -13,7 +13,7 @@ import { EMPTY_TRANSFER_CONTEXT, type TransferContextDraft } from './stock-trans
 /** Optional start values, e.g. from the item detail: source site and one part with its quantity. */
 export type StockTransferCreatePrefill = {
   fromSiteId: string
-  part: { id: string; sku: string; name: string }
+  part: { id: string; sku: string; name: string; unit?: string }
   quantity: string
 }
 
@@ -22,7 +22,7 @@ function initialDraft(prefill?: StockTransferCreatePrefill): { fromSiteId: strin
   const { part, quantity } = prefill
   return {
     fromSiteId: prefill.fromSiteId,
-    lines: [{ catalogItemId: part.id, sku: part.sku, name: part.name, requestedQty: quantity }],
+    lines: [{ catalogItemId: part.id, sku: part.sku, name: part.name, unit: part.unit, requestedQty: quantity }],
   }
 }
 
@@ -91,7 +91,7 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
     setContext(EMPTY_TRANSFER_CONTEXT)
   }
 
-  const addLine = (item: { id: string; sku: string; name: string }) => {
+  const addLine = (item: { id: string; sku: string; name: string; unit?: string }) => {
     if (lines.some((line) => line.catalogItemId === item.id)) {
       toast.error(t('inventory:stockTransfers.create.partAlreadyAdded'))
       setSearchQuery('')
@@ -99,7 +99,7 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
     }
     setLines((current) => [
       ...current,
-      { catalogItemId: item.id, sku: item.sku, name: item.name, requestedQty: '1' },
+      { catalogItemId: item.id, sku: item.sku, name: item.name, unit: item.unit, requestedQty: '1' },
     ])
     setSearchQuery('')
     setFocusLineId(item.id)

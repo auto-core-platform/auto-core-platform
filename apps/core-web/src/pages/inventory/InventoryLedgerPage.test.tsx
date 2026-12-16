@@ -123,7 +123,7 @@ describe('InventoryLedgerPage', () => {
   it('opens the receive dialog with the quantity prefilled from a credit-note link', () => {
     renderPage('?sku=DEMO-SKU&receive=1&quantity=2')
     expect(screen.getByRole('dialog')).toBeVisible()
-    expect(screen.getByLabelText(deInventory.dialogs.receiveStock.quantity)).toHaveValue(2)
+    expect(screen.getByLabelText(deInventory.dialogs.receiveStock.quantity)).toHaveValue('2')
   })
 
   it('removes the link params once the dialog is closed, so going back does not reopen it', async () => {
@@ -156,7 +156,7 @@ describe('InventoryLedgerPage', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'remount', hidden: true }))
     expect(screen.getByRole('dialog')).toBeVisible()
-    expect(screen.getByLabelText(deInventory.dialogs.receiveStock.quantity)).toHaveValue(2)
+    expect(screen.getByLabelText(deInventory.dialogs.receiveStock.quantity)).toHaveValue('2')
   })
 
   it.each([

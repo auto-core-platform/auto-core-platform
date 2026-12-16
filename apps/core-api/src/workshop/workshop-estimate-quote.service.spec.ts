@@ -24,7 +24,7 @@ function build(role: string | null = 'ADMIN') {
     createForOrder: jest.fn().mockResolvedValue({
       id: 'e1',
       estimate_number: 'KV-2026-0001',
-      versions: [{ version: 1 }],
+      versions: [{ id: 'v1', version: 1 }],
     }),
   };
   const service = new WorkshopEstimateQuoteService(
@@ -49,6 +49,7 @@ describe('WorkshopEstimateQuoteService', () => {
       orderNumber: 'WO-1',
       estimateId: 'e1',
       estimateNumber: 'KV-2026-0001',
+      versionId: 'v1',
       version: 1,
       reused: false,
       warnings: [],
@@ -103,6 +104,7 @@ describe('WorkshopEstimateQuoteService', () => {
     await expect(service.create(dto)).resolves.toMatchObject({
       orderId: 'o9',
       estimateId: 'e1',
+      versionId: 'v1',
       reused: true,
     });
     expect(intake.createForEstimate).not.toHaveBeenCalled();
@@ -122,7 +124,7 @@ describe('WorkshopEstimateQuoteService', () => {
         {
           id: 'e7',
           estimate_number: 'KV-2026-0007',
-          versions: [{ version: 3 }],
+          versions: [{ id: 'v3', version: 3 }],
         },
       ],
     });
@@ -130,6 +132,7 @@ describe('WorkshopEstimateQuoteService', () => {
     await expect(service.create(dto)).resolves.toMatchObject({
       estimateId: 'e7',
       estimateNumber: 'KV-2026-0007',
+      versionId: 'v3',
       version: 3,
       reused: true,
       warnings: [],

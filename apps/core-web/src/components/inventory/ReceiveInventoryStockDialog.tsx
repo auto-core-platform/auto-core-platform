@@ -6,7 +6,6 @@ import { Link } from 'react-router-dom'
 import { useAdjustmentValuation, useInventoryItem, useReceiveInventoryStock } from '@/api/inventory'
 import { useLocations } from '@/api/locations'
 import { BinPicker } from './BinPicker'
-import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import {
   Dialog,
   DialogContent,
@@ -16,6 +15,8 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
+import { parseQuantityText, QuantitySubmit, quantityInputProps, useQuantityReason } from './quantity-field'
 import { ReceiveRetailHint, useReceiveRetailAdjust } from './ReceiveRetailHint'
 import { InfoHint } from '@/components/ui/info-hint'
 import { isDefaultBin, presetReceiveBin } from './default-bin'
@@ -150,6 +151,7 @@ async function runAfterReceive(
 function useReceiveSubmit({
   itemId,
   locationId,
+  quantity,
   parsedUnitCost,
   onDone,
   onQuantityError,
@@ -157,6 +159,8 @@ function useReceiveSubmit({
 }: {
   itemId: string
   locationId: string
+  /** Parsed quantity; null while the field is invalid (the button is disabled then). */
+  quantity: number | null
   parsedUnitCost: number | null | undefined
   onDone: () => void
   onQuantityError: (message: string | null) => void
@@ -169,8 +173,7 @@ function useReceiveSubmit({
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
-    const quantity = Number(formData.get('quantity'))
-    if (!locationId || Number.isNaN(quantity) || quantity <= 0) {
+    if (!locationId || quantity === null) {
       toast.error(t('dialogs.receiveStock.validationRequired'))
       return
     }
@@ -215,7 +218,7 @@ function ReceiveBinField({
   const { t } = useTranslation('inventory')
   return (
     <div className="grid gap-2">
-      <Label>{t('dialogs.receiveStock.storageBin')}</Label>
+      <Label className={REQUIRED_LABEL_CLASS}>{t('dialogs.receiveStock.storageBin')}</Label>
       <BinPicker
         ariaLabel={t('dialogs.receiveStock.storageBin')}
         placeholder={t('dialogs.receiveStock.selectBin')}
@@ -252,6 +255,7 @@ function useReceiveFormState(itemId: string, open: boolean, defaultQuantity: str
   return {
     locations,
     defaultLocations: item?.default_locations,
+    unit: item?.unit,
     locationId,
     setPickedId,
     quantityText,
@@ -283,9 +287,12 @@ export function ReceiveInventoryStockDialog({
   const { locationId, parsedUnitCost, averageCost, valuation } = form
   const retail = useReceiveRetailAdjust(itemId, open, typeof parsedUnitCost === 'number' ? parsedUnitCost : null)
 
+  const quantity = parseQuantityText(form.quantityText)
+  const quantityReason = useQuantityReason()(form.quantityText, { unit: form.unit, rule: 'positive' })
   const handleSubmit = useReceiveSubmit({
     itemId,
     locationId,
+    quantity: quantityReason ? null : quantity,
     parsedUnitCost,
     onDone: () => onOpenChange(false),
     onQuantityError: setQuantityError,
@@ -295,7 +302,7 @@ export function ReceiveInventoryStockDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
-        <form onSubmit={handleSubmit.submit}>
+        <form onSubmit={handleSubmit.submit} noValidate>
           <DialogHeader>
             <DialogTitle>{t('dialogs.receiveStock.title')}</DialogTitle>
           </DialogHeader>
@@ -307,7 +314,9 @@ export function ReceiveInventoryStockDialog({
               defaultLocations={form.defaultLocations}
             />
             <div className="grid gap-2">
-              <Label htmlFor="receive-quantity">{t('dialogs.receiveStock.quantity')}</Label>
+              <Label htmlFor="receive-quantity" className={REQUIRED_LABEL_CLASS}>
+                {t('dialogs.receiveStock.quantity')}
+              </Label>
               <Input
                 id="receive-quantity"
                 name="quantity"
@@ -316,12 +325,8 @@ export function ReceiveInventoryStockDialog({
                   form.setQuantityText(event.target.value)
                   setQuantityError(null)
                 }}
-                type="number"
-                min="0.001"
-                step="0.001"
-                required
-                aria-invalid={quantityError ? true : undefined}
-                aria-describedby={quantityError ? 'receive-quantity-error' : undefined}
+                {...quantityInputProps({ text: form.quantityText, reason: quantityReason, reasonId: 'receive-submit-reason' })}
+                {...(quantityError ? { 'aria-invalid': true, 'aria-describedby': 'receive-quantity-error' } : {})}
               />
               {quantityError ? (
                 <p id="receive-quantity-error" role="alert" className="text-xs text-destructive">
@@ -342,7 +347,7 @@ export function ReceiveInventoryStockDialog({
                 averageCost={averageCost}
                 valueSource={valuation?.valueSource}
                 enteredCost={typeof parsedUnitCost === 'number' ? parsedUnitCost : undefined}
-                quantity={Number(form.quantityText) || 0}
+                quantity={quantity ?? 0}
               />
             ) : null}
             <div className="flex items-center gap-1 text-sm">
@@ -355,9 +360,10 @@ export function ReceiveInventoryStockDialog({
             </div>
           </div>
           <DialogFooter>
-            <SubmitButtonPending
-              type="submit"
+            <QuantitySubmit
+              id="receive-submit-reason"
               pending={handleSubmit.isPending}
+              reason={quantityReason}
               label={t('dialogs.receiveStock.submit')}
               className="max-sm:min-h-11"
             />

@@ -15411,6 +15411,11 @@ export interface components {
             /** @example KV-2026-0011 */
             estimateNumber: string;
             /**
+             * Format: uuid
+             * @description Id of the newest estimate version: the id that GET/preview/pdf/approve-advisor endpoints expect (AUT-2658).
+             */
+            versionId: string;
+            /**
              * @description Number of the newest estimate version (anchor target).
              * @example 1
              */
