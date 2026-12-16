@@ -1,3 +1,4 @@
+import { estimateQueryRoots } from '@/api/estimate-query-keys'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { i18n } from '@/lib/i18n'
 import { throwHttpError } from '@/lib/error-utils'
@@ -16,7 +17,7 @@ export type RecordFollowUpInput = components['schemas']['RecordFollowUpDto']
 export const FOLLOW_UP_OUTCOMES: readonly FollowUpOutcome[] = ['REACHED', 'NO_ANSWER', 'APPOINTMENT_BOOKED', 'DECLINED']
 
 export const followUpKeys = {
-  all: ['follow-up'] as const,
+  all: estimateQueryRoots.followUps,
   history: (subjectType: FollowUpSubjectType, subjectId: string) =>
     [...followUpKeys.all, 'history', subjectType, subjectId] as const,
 }

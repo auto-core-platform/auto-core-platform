@@ -295,6 +295,7 @@ describe('Workshop estimates (e2e)', () => {
         'CREATED',
         'UPDATED',
         'UPDATED',
+        'UPDATED',
       ]);
       for (const event of events) {
         expect(event.entityId).toBe(versionId);
