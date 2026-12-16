@@ -47,7 +47,7 @@ export function OrderProgress({ status }: { status: string }) {
             data-state={isCurrent ? 'current' : done ? 'done' : 'upcoming'}
             className={cn(
               'flex items-center gap-1',
-              isCurrent ? 'font-semibold text-foreground' : done ? 'text-muted-foreground' : 'text-muted-foreground/70',
+              isCurrent ? 'font-semibold text-foreground' : 'text-muted-foreground',
             )}
           >
             {done ? (
