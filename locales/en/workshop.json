@@ -2292,7 +2292,7 @@
     "sendDisabledTitle": "Customer send is not available right now",
     "sendToCustomer": "Send to customer",
     "pdfGenerating": "Generating PDF…",
-    "pdfGenerationFailed": "PDF could not be created (PDF_GENERATION_FAILED).",
+    "pdfGenerationFailed": "The PDF could not be created. Please try again.",
     "pdfRetry": "Try again",
     "pdfDownload": "Download PDF",
     "previewAction": "Preview",

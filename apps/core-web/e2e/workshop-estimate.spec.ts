@@ -247,7 +247,7 @@ test.describe('Workshop order: Kostenvoranschlag', () => {
     )
     await page.reload()
     const failedRow = page.getByTestId('estimate-version-2')
-    await expect(failedRow.getByRole('alert')).toContainText('PDF konnte nicht erstellt werden (PDF_GENERATION_FAILED).')
+    await expect(failedRow.getByRole('alert')).toContainText('Das PDF konnte nicht erstellt werden. Bitte erneut versuchen.')
     await expect(failedRow).not.toContainText('PDF generation failed')
     await failedRow.scrollIntoViewIfNeeded()
     await expect(failedRow.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible()

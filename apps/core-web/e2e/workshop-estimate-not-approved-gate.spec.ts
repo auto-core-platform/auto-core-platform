@@ -179,6 +179,11 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     await dialog.getByRole('button', { name: 'Freigabe erfassen' }).click()
 
     await expect(page.getByRole('dialog').getByRole('heading', { name: 'Bestätigung erfassen' })).toBeVisible()
+    await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Entscheidung' })).toBeFocused()
+    await testInfo.attach('aut-2533-record-decision-focus-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 
   test('proceeding without approval needs a reason and sends it with the repeat', { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
