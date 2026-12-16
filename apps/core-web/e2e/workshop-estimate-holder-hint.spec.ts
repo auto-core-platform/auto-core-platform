@@ -12,8 +12,9 @@ const LINK = `/workshop/estimates?action=estimate.create&quoteCustomerId=${CUSTO
 const HINT = { de: 'Kunde ist nicht Halter des Fahrzeugs', en: 'Customer is not the vehicle holder' }
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
-const attach = async (testInfo: TestInfo, name: string, page: Page) =>
-  testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+async function attach(testInfo: TestInfo, name: string, page: Page) {
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
 
 async function mockApis(page: Page, holderId: string) {
   const posted: unknown[] = []
@@ -66,10 +67,10 @@ async function mockApis(page: Page, holderId: string) {
 }
 
 test.describe('Kunde nicht Halter des Fahrzeugs (AUT-2531)', () => {
-  for (const { lang, width, shot } of [
-    { lang: 'de', width: 1280, shot: 'estimate-new-not-holder-hint-de-1280' },
-    { lang: 'de', width: 375, shot: 'estimate-new-not-holder-hint-de-375' },
-    { lang: 'en', width: 1280, shot: 'estimate-new-not-holder-hint-en-1280' },
+  for (const { lang, width } of [
+    { lang: 'de', width: 1280 },
+    { lang: 'de', width: 375 },
+    { lang: 'en', width: 1280 },
   ] as const) {
     test(`dialog shows the hint and still creates (${lang}, ${width}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: width === 375 ? 812 : 800 })
@@ -81,7 +82,7 @@ test.describe('Kunde nicht Halter des Fahrzeugs (AUT-2531)', () => {
       await expect(dialog.getByTestId('vehicle-holder-hint')).toHaveText(HINT[lang])
       const submit = dialog.getByRole('button', { name: lang === 'de' ? 'Auftrag mit KVA anlegen' : 'Create order with estimate' })
       await expect(submit).toBeEnabled()
-      await attach(testInfo, shot, page)
+      await attach(testInfo, `estimate-new-not-holder-hint-${lang}-${width}`, page)
 
       await submit.click()
       await expect.poll(() => posted).toEqual([{ customerId: CUSTOMER_ID, vehicleId: VEHICLE_ID }])
