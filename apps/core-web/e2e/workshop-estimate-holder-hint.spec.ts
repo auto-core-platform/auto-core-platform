@@ -66,10 +66,10 @@ async function mockApis(page: Page, holderId: string) {
 }
 
 test.describe('Kunde nicht Halter des Fahrzeugs (AUT-2531)', () => {
-  for (const { lang, width } of [
-    { lang: 'de', width: 1280 },
-    { lang: 'de', width: 375 },
-    { lang: 'en', width: 1280 },
+  for (const { lang, width, shot } of [
+    { lang: 'de', width: 1280, shot: 'estimate-new-not-holder-hint-de-1280' },
+    { lang: 'de', width: 375, shot: 'estimate-new-not-holder-hint-de-375' },
+    { lang: 'en', width: 1280, shot: 'estimate-new-not-holder-hint-en-1280' },
   ] as const) {
     test(`dialog shows the hint and still creates (${lang}, ${width}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: width === 375 ? 812 : 800 })
@@ -81,7 +81,7 @@ test.describe('Kunde nicht Halter des Fahrzeugs (AUT-2531)', () => {
       await expect(dialog.getByTestId('vehicle-holder-hint')).toHaveText(HINT[lang])
       const submit = dialog.getByRole('button', { name: lang === 'de' ? 'Auftrag mit KVA anlegen' : 'Create order with estimate' })
       await expect(submit).toBeEnabled()
-      await attach(testInfo, `estimate-new-not-holder-hint-${lang}-${width}`, page)
+      await attach(testInfo, shot, page)
 
       await submit.click()
       await expect.poll(() => posted).toEqual([{ customerId: CUSTOMER_ID, vehicleId: VEHICLE_ID }])
