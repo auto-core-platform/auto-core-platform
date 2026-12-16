@@ -1,7 +1,14 @@
 import { formatLocalDate } from '@/features/workshop/planner/planner-time'
 import { collectVisibleTourIds, waitForTourElement, type TourHighlighter } from './demo-agent-highlight'
 import { clickTourAnchor, fillTourAnchor } from './demo-agent-interact'
-import { clickControl, fillControl, listControlsText, readScreenText, selectOption } from './demo-agent-controls'
+import {
+  clickControl,
+  fillControl,
+  listControlsText,
+  readScreenText,
+  scrollPage,
+  selectOption,
+} from './demo-agent-controls'
 import { demoBookingUrl, DEMO_OTP_CODE } from './demo-agent-booking'
 import { DEMO_TOUR_STATIONS, opensInMechanicTab, resolveDemoRoute, type DemoIds } from './demo-agent-routes'
 
@@ -193,6 +200,9 @@ export function createDemoAgentClientTools({
     },
 
     readScreen: (): string => readScreenText(),
+
+    scrollPage: async (parameters: Record<string, unknown>): Promise<string> =>
+      scrollPage(readString(parameters, 'direction'), readString(parameters, 'target'), highlighter),
 
     showBookingQr: (): string => {
       const slug = getDemoIds()?.bookingSlug

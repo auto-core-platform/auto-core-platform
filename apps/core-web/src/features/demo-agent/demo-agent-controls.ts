@@ -365,3 +365,80 @@ export function readScreenText(): string {
   const prefix = dialogs.length ? 'Open dialog: ' : ''
   return text ? `${prefix}${text.slice(0, SCREEN_TEXT_MAX_CHARS)}` : 'The screen shows no text.'
 }
+
+const SCROLL_STEP_SHARE = 0.75
+const SCROLL_SETTLE_MS = 450
+
+function openDialog(): HTMLElement | null {
+  const dialogs = [...document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')].filter(
+    (element) => element.getClientRects().length > 0 && !element.closest(`[${DEMO_WIDGET_ATTRIBUTE}]`),
+  )
+  return dialogs.at(-1) ?? null
+}
+
+function canScroll(element: HTMLElement): boolean {
+  if (element.scrollHeight <= element.clientHeight + 20) return false
+  const overflow = window.getComputedStyle(element).overflowY
+  return overflow === 'auto' || overflow === 'scroll'
+}
+
+/** The area a viewer would scroll: the tallest scrollable box in the open dialog or main content, else the page. */
+function scrollArea(): HTMLElement {
+  const root = openDialog() ?? document.querySelector<HTMLElement>('main') ?? document.body
+  const boxes = [root, ...root.querySelectorAll<HTMLElement>('*')].filter(canScroll)
+  let parent = root.parentElement
+  while (parent) {
+    if (canScroll(parent)) boxes.push(parent)
+    parent = parent.parentElement
+  }
+  boxes.sort((a, b) => b.clientHeight - a.clientHeight)
+  return boxes[0] ?? (document.scrollingElement as HTMLElement | null) ?? document.documentElement
+}
+
+/** A heading, label or text block whose text matches, for "scroll to the tyre report". */
+function findTextBlock(query: string): HTMLElement | null {
+  const wanted = comparable(query)
+  const root = openDialog() ?? document.body
+  const blocks = [
+    ...root.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6, legend, label, [data-tour], th, dt, p'),
+  ]
+    .filter((element) => element.getClientRects().length > 0 && !element.closest(`[${DEMO_WIDGET_ATTRIBUTE}]`))
+    .map((element) => ({ element, text: comparable(element.innerText || element.getAttribute('data-tour') || '') }))
+  return (
+    blocks.find((entry) => entry.text === wanted)?.element ??
+    blocks.find((entry) => entry.text.startsWith(wanted))?.element ??
+    blocks.find((entry) => entry.text.includes(wanted))?.element ??
+    null
+  )
+}
+
+function position(area: HTMLElement): string {
+  const max = area.scrollHeight - area.clientHeight
+  if (max <= 0) return 'The area does not scroll; everything is visible.'
+  const percent = Math.round((area.scrollTop / max) * 100)
+  if (percent <= 1) return 'Now at the top.'
+  if (percent >= 99) return 'Now at the bottom.'
+  return `Now at ${percent}% of the way down.`
+}
+
+/** Scrolls up, down, to the top or bottom, or to a control, heading or text by its label. */
+export async function scrollPage(direction: string, target: string, highlighter: TourHighlighter): Promise<string> {
+  if (target.trim()) {
+    const element = findControl(target) ?? findTextBlock(target)
+    if (!element) return `Nothing visible matches "${target}". Call listControls or readScreen to see the page.`
+    element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    highlighter.highlight(element)
+    await wait(SCROLL_SETTLE_MS)
+    highlighter.clear()
+    return `Scrolled to "${normalize(element.innerText || controlLabel(element)).slice(0, MAX_LABEL_CHARS)}".`
+  }
+  const area = scrollArea()
+  const step = area.clientHeight * SCROLL_STEP_SHARE
+  const top = { up: area.scrollTop - step, down: area.scrollTop + step, top: 0, bottom: area.scrollHeight }[
+    direction.trim().toLowerCase()
+  ]
+  if (top === undefined) return 'Give direction up, down, top or bottom, or a target to scroll to.'
+  area.scrollTo({ top, behavior: 'smooth' })
+  await wait(SCROLL_SETTLE_MS)
+  return `Scrolled ${direction}${openDialog() ? ' in the open dialog' : ''}. ${position(area)}`
+}
