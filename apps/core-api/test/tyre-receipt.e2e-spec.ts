@@ -481,6 +481,7 @@ describe('Tyre storage receipt (e2e)', () => {
     delete process.env[LEGAL_ENV];
     try {
       await generate(setId, unknown).expect(404);
+      await postSignature(setId, unknown).expect(404);
     } finally {
       process.env[LEGAL_ENV] = 'tyre-storage-receipt-v1.0';
     }

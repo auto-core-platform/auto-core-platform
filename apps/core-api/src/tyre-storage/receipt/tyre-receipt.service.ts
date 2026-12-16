@@ -162,8 +162,8 @@ export class TyreReceiptService {
     const resolvedTenantId =
       tenantId ?? (await this.tenantContext.getTenantId());
     await this.assertReceiptsEnabled(resolvedTenantId);
-    this.assertLegalBundle();
     const event = await this.findCheckInEvent(resolvedTenantId, eventId);
+    this.assertLegalBundle();
     if (event.receipt_pdf_sha256) return toReceiptResponse(event);
 
     const bucket = resolvePdfStorageBucket();
@@ -345,7 +345,7 @@ export class TyreReceiptService {
       throw new ConflictException({
         code: 'TYRE_RECEIPT_LEGAL_TEXT_MISSING',
         message:
-          'Der Einlagerungsschein kann derzeit nicht erstellt werden: Der Rechtstext ist nicht hinterlegt.',
+          'Die Rechtstexte für den Einlagerungsschein sind nicht eingerichtet. Bitte wenden Sie sich an den Support.',
       });
     }
   }
