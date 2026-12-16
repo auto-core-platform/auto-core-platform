@@ -20,7 +20,7 @@ describe('work order loaner booking action (AUT-2015)', () => {
     expect(action.isEnabled(open)).toBe(true)
   })
 
-  // Anti-criterion: no second loaner on an order that already has one, none for invoiced, cancelled or customer-less orders.
+  // Anti-criterion: no second loaner on an order that already has one, none for completed, invoiced, cancelled or customer-less orders.
   it.each([
     ['an open loaner', { ...open, hasOpenLoaner: true }],
     ['a completed order', { ...open, status: 'COMPLETED' as const }],
