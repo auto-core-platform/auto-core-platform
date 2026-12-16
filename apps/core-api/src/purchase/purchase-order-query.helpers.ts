@@ -1,4 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
+import { purchaseOrderNotFound } from './purchase-order-not-found.js';
 import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import { PurchaseOrderStatus, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -111,9 +112,10 @@ export async function executeFindOnePurchaseOrder(
       },
     },
   });
-  return order
-    ? withJobReservations(mapNestedCatalogItemsForHttp(order))
-    : null;
+  if (!order) {
+    throw purchaseOrderNotFound();
+  }
+  return withJobReservations(mapNestedCatalogItemsForHttp(order));
 }
 
 export async function executeFindAllPurchaseOrders(

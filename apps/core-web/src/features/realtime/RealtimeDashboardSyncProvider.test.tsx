@@ -10,6 +10,7 @@ import { inventoryKeys } from "@/api/inventory";
 import { hrKeys } from "@/api/hr";
 import { mechanicQueueKeys } from "@/api/mechanic";
 import { purchaseInvoiceKeys } from "@/api/usePurchaseInvoices";
+import { invoiceKeys } from "@/api/sales";
 import { siteKeys } from "@/api/sites";
 import { stockTransferKeys } from "@/api/stock-transfers";
 import { vehicleStockKeys } from "@/api/vehicle-stock";
@@ -727,6 +728,46 @@ describe("RealtimeDashboardSyncProvider", () => {
         refetchType: "active",
       });
     });
+  });
+
+  it("reloads exactly the invoice of an INVOICE event and leaves other open invoice details alone (AUT-2508)", async () => {
+    const queryClient = createQueryClient();
+    const invalidateQueries = vi
+      .spyOn(queryClient, "invalidateQueries")
+      .mockResolvedValue(undefined);
+
+    render(<div />, { wrapper: createWrapper(queryClient) });
+
+    await waitFor(() => {
+      expect(mocks.socket.on).toHaveBeenCalledWith(
+        ENTITY_UPDATED_EVENT,
+        expect.any(Function),
+      );
+    });
+    const entityUpdatedHandler = mocks.socket.on.mock.calls.find(
+      ([eventName]) => eventName === ENTITY_UPDATED_EVENT,
+    )?.[1] as ((payload: unknown) => void) | undefined;
+
+    await act(async () => {
+      entityUpdatedHandler?.({
+        type: "INVOICE",
+        action: "UPDATED",
+        entityId: "inv-1",
+        timestamp: "2026-05-01T10:00:00.000Z",
+      });
+    });
+
+    await waitFor(() => {
+      expect(invalidateQueries).toHaveBeenCalledWith({
+        queryKey: invoiceKeys.detail("inv-1"),
+        refetchType: "active",
+      });
+    });
+    const invalidated = invalidateQueries.mock.calls.map(
+      ([filters]) => filters?.queryKey,
+    );
+    expect(invalidated).not.toContainEqual(invoiceKeys.all);
+    expect(invalidated).not.toContainEqual(invoiceKeys.detail("inv-2"));
   });
 
   it("refetches the open booking-request list and the counter summary when a WORKSHOP_BOOKING_REQUEST event arrives", async () => {

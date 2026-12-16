@@ -1,0 +1,11 @@
+/**
+ * Query-key prefixes the realtime sync invalidates (AUT-2508). They are literals instead of the key factories of the
+ * api modules, because importing those would pull whole api modules into the startup bundle. The test next to this
+ * file asserts they stay equal to the factories.
+ */
+export const EMPLOYEE_ROOT = ['employees'] as const
+export const LOANER_ROOT = ['loaner'] as const
+export const BANK_RECONCILIATION_ROOT = ['bank-reconciliation'] as const
+export const REVENUE_GROUPS_ROOT = ['finance', 'revenue-groups'] as const
+export const LOCATION_ROOT = ['locations'] as const
+export const INVENTORY_COUNT_ROOT = ['inventory-counts'] as const

@@ -3092,6 +3092,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_ORDER_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_ORDER_NOT_RECEIVABLE": {
       "public": true,
       "params": [

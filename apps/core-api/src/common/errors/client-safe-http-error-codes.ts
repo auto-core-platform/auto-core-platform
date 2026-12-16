@@ -326,6 +326,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE',
   'PURCHASE_RECEIPT_EXCEEDS_REMAINING',
   'PURCHASE_ORDER_ITEM_NOT_FOUND',
+  'PURCHASE_ORDER_NOT_FOUND',
   'CATALOG_ITEM_NOT_FOUND',
   'PURCHASE_INVOICE_QTY_EXCEEDS_PENDING',
   'PURCHASE_ORDER_NOT_RECEIVABLE',
@@ -1236,6 +1237,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_PURCHASE_YEAR_INVALID: ['maxYear'],
+  // AUT-2532: the customer to open when the estimate send is refused for an incomplete address.
+  ESTIMATE_CUSTOMER_INCOMPLETE: ['customerId'],
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
   ONLINE_BOOKING_REQUEST_ACCEPTED: ['orderId', 'orderNumber'],
   SCHEDULED_ORDER_DECISION_REQUIRED: [

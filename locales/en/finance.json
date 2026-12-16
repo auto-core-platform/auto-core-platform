@@ -413,6 +413,7 @@
     "detail": {
       "loadError": "Error loading order",
       "notFound": "Order not found",
+      "backToList": "To purchase orders",
       "purchaseOrder": "Purchase order",
       "orderNumber": "Order #",
       "created": "Created",

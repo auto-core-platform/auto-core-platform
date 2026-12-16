@@ -21,7 +21,10 @@ import { resolveCorsOrigins } from '../common/http/cors-origins.js';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
-import { PermissionResolver } from '../permissions/permission-resolver.js';
+import {
+  PermissionResolver,
+  isRestrictedRealtimeAccess,
+} from '../permissions/permission-resolver.js';
 import {
   AUTH_CLAIMS_UPDATED_EVENT,
   AuthClaimsUpdatedPayload,
@@ -36,18 +39,21 @@ import {
   type StockTransferUpdatedPayload,
 } from './dashboard-events.types.js';
 import {
+  USER_ROOM_PREFIX,
+  applySocketRooms,
+  desiredSocketRooms,
+  planEntityDelivery,
+} from './dashboard-realtime-audience.js';
+import {
   resolveRedisUrl,
   setupRedisAdapter,
   closeRedisClients,
   getRootSocketServer,
-  SITE_ROOM_PREFIX,
   reassignUserSocketsSiteRoom,
   redactTransferForSockets,
   type RedisAdapterClients,
+  type SocketRoomReassignable,
 } from './dashboard-redis.adapter.js';
-
-export const TENANT_ROOM_PREFIX = 'tenant_';
-export const USER_ROOM_PREFIX = 'user_';
 
 export function extractBearerToken(token?: unknown): string | null {
   if (typeof token !== 'string') {
@@ -78,13 +84,16 @@ export async function authenticateSocketConnection(
 export function createSocketAuthMiddleware(
   authService: AuthService,
   logger: Logger,
+  /** Runs after authentication and before the client counts as connected, so it never misses an early event. */
+  prepareSocket?: (socket: Socket) => Promise<void>,
 ) {
   return (socket: Socket, next: (err?: Error) => void) => {
     authenticateSocketConnection(socket, authService)
-      .then((user) => {
+      .then(async (user) => {
         const data = socket.data as { tenantId?: string; userId?: string };
         data.tenantId = user.tenantId;
         data.userId = user.userId;
+        await prepareSocket?.(socket);
         next();
       })
       .catch((error: unknown) => {
@@ -158,14 +167,17 @@ export function buildStockTransferPayload(
   };
 }
 
-export async function resolveSocketActiveSiteId(
-  client: Socket,
-  siteContext?: SiteContextService,
-): Promise<string | null> {
+type SocketIdentity = { data: unknown };
+
+/** Runs a site-context read as the socket's user: the handshake already verified the token. */
+function runInSocketTenantContext<T>(
+  client: SocketIdentity,
+  read: () => Promise<T>,
+): Promise<T> | null {
   const data = client.data as Record<string, string | undefined>;
   const tenantId = data.tenantId;
   const userId = data.userId;
-  if (!tenantId || !userId || !siteContext) {
+  if (!tenantId || !userId) {
     return null;
   }
 
@@ -176,8 +188,42 @@ export async function resolveSocketActiveSiteId(
       tenantId,
       role: 'member',
     });
-    return siteContext.resolveSiteId();
+    return read();
   });
+}
+
+function runAsSocketUser<T>(
+  client: SocketIdentity,
+  siteContext: SiteContextService | undefined,
+  read: (siteContext: SiteContextService) => Promise<T>,
+): Promise<T> | null {
+  if (!siteContext) {
+    return null;
+  }
+  return runInSocketTenantContext(client, () => read(siteContext));
+}
+
+export async function resolveSocketActiveSiteId(
+  client: Socket,
+  siteContext?: SiteContextService,
+): Promise<string | null> {
+  return (
+    (await runAsSocketUser(client, siteContext, (site) =>
+      site.resolveSiteId(),
+    )) ?? null
+  );
+}
+
+/** Every site the socket's user has an active membership in (ruling 12), not only the active one. */
+export async function resolveSocketAuthorizedSiteIds(
+  client: SocketIdentity,
+  siteContext?: SiteContextService,
+): Promise<string[]> {
+  return (
+    (await runAsSocketUser(client, siteContext, (site) =>
+      site.listAuthorizedSiteIds(),
+    )) ?? []
+  );
 }
 
 const allowedOrigins = resolveCorsOrigins();
@@ -290,7 +336,15 @@ export class DashboardGateway
 
   afterInit(server: Server, redisUrl = resolveRedisUrl()) {
     this.server = server;
-    server.use(createSocketAuthMiddleware(this.authService, this.logger));
+    server.use(
+      createSocketAuthMiddleware(
+        this.authService,
+        this.logger,
+        async (socket) => {
+          await this.joinRooms(socket);
+        },
+      ),
+    );
     attachEngineConnectionErrorLogging(server, this.logger);
     if (this.siteContext) {
       this.logger.debug('SiteContextService initialized in DashboardGateway');
@@ -315,27 +369,23 @@ export class DashboardGateway
     );
   }
 
-  async handleConnection(client: Socket) {
-    if (!this.authService || !this.isGatewayReady()) {
-      return;
-    }
-    const data = client.data as Record<string, string | undefined>;
-    const tenantRoom = `${TENANT_ROOM_PREFIX}${data.tenantId}`;
-    const userRoom = `${USER_ROOM_PREFIX}${data.userId}`;
-    await client.join(tenantRoom);
-    await client.join(userRoom);
-
-    // The max-age timer must exist before any DB-backed step can fail or hang.
-    this.scheduleSessionExpiry(client);
-
-    // Ruling 37: join `site:{siteId}` for the validated active site (if any).
-    let activeSiteId: string | null;
+  /**
+   * Ruling 37: the validated active site, plus a room for every authorized site, TECH and HR (AUT-2508). It runs in
+   * the handshake, so the socket is already in its rooms when the client sees `connect`.
+   */
+  private async joinRooms(client: Socket): Promise<string | null> {
+    const data = client.data as Record<string, string | boolean | undefined>;
     try {
-      activeSiteId = await resolveSocketActiveSiteId(client, this.siteContext);
+      const activeSiteId = await resolveSocketActiveSiteId(
+        client,
+        this.siteContext,
+      );
+      await this.syncSocketRooms(client, activeSiteId);
       if (activeSiteId) {
-        await client.join(`${SITE_ROOM_PREFIX}${activeSiteId}`);
         data.activeSiteId = activeSiteId;
       }
+      data.roomsReady = true;
+      return activeSiteId;
     } catch (error) {
       this.logger.warn(
         JSON.stringify({
@@ -346,9 +396,29 @@ export class DashboardGateway
           error: error instanceof Error ? error.message : String(error),
         }),
       );
-      // Reconnect so the site resolution runs again; otherwise site events would be missed silently.
-      client.disconnect(true);
+      throw error;
+    }
+  }
+
+  async handleConnection(client: Socket) {
+    if (!this.authService || !this.isGatewayReady()) {
       return;
+    }
+    const data = client.data as Record<string, string | boolean | undefined>;
+
+    // The max-age timer must exist before any DB-backed step can fail or hang.
+    this.scheduleSessionExpiry(client);
+
+    let activeSiteId: string | null =
+      typeof data.activeSiteId === 'string' ? data.activeSiteId : null;
+    if (!data.roomsReady) {
+      try {
+        activeSiteId = await this.joinRooms(client);
+      } catch {
+        // Already logged by joinRooms; reconnect so the room sync runs again.
+        client.disconnect(true);
+        return;
+      }
     }
 
     this.logger.debug(
@@ -360,6 +430,84 @@ export class DashboardGateway
         ...(activeSiteId ? { activeSiteId } : {}),
       }),
     );
+  }
+
+  /**
+   * Puts a socket into exactly the rooms its user qualifies for now: tenant and user room, one room per authorized
+   * site, the TECH rooms for TECH (or a member without a valid role, which fails closed) and the HR room for
+   * holders of hr.attendance.read. The role and the sites are read fresh from the database.
+   */
+  private async syncSocketRooms(
+    socket: SocketRoomReassignable & { data: unknown },
+    activeSiteId: string | null,
+    resolved?: { restricted: boolean; canReadHr: boolean; siteIds: string[] },
+  ): Promise<void> {
+    const data = socket.data as Record<string, string | undefined>;
+    const tenantId = data.tenantId ?? '';
+    const userId = data.userId ?? '';
+    const access =
+      resolved ?? (await this.resolveRoomAccess(socket, tenantId, userId));
+    const siteIds = new Set(access.siteIds);
+    if (activeSiteId) {
+      siteIds.add(activeSiteId);
+    }
+    await applySocketRooms(
+      socket,
+      desiredSocketRooms({
+        tenantId,
+        userId,
+        restricted: access.restricted,
+        canReadHr: access.canReadHr,
+        siteIds: [...siteIds],
+      }),
+    );
+  }
+
+  private async resolveRoomAccess(
+    socket: { data: unknown },
+    tenantId: string,
+    userId: string,
+  ) {
+    // The member read is tenant-scoped, so it runs in the socket's tenant context like the site reads.
+    const access = await runInSocketTenantContext(socket, () =>
+      this.permissions.resolveMemberAccess(tenantId, userId),
+    );
+    return {
+      restricted: isRestrictedRealtimeAccess(access),
+      canReadHr: access?.permissions.has('hr.attendance.read') ?? false,
+      siteIds: await resolveSocketAuthorizedSiteIds(socket, this.siteContext),
+    };
+  }
+
+  /** After a role or site-membership change: re-sync the rooms of every connected socket of that user. */
+  private async resyncUserRooms(firebaseUid: string): Promise<void> {
+    try {
+      const sockets = await this.server
+        .in(`${USER_ROOM_PREFIX}${firebaseUid}`)
+        .fetchSockets();
+      const byTenant = new Map<
+        string,
+        Awaited<ReturnType<DashboardGateway['resolveRoomAccess']>>
+      >();
+      for (const socket of sockets) {
+        const data = socket.data as Record<string, string | undefined>;
+        const tenantId = data.tenantId ?? '';
+        let access = byTenant.get(tenantId);
+        if (!access) {
+          access = await this.resolveRoomAccess(socket, tenantId, firebaseUid);
+          byTenant.set(tenantId, access);
+        }
+        await this.syncSocketRooms(socket, null, access);
+      }
+    } catch (error) {
+      this.logger.warn(
+        JSON.stringify({
+          type: 'ws_room_resync_failed',
+          userId: firebaseUid,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    }
   }
 
   /**
@@ -449,6 +597,7 @@ export class DashboardGateway
   emitEntityUpdated(
     tenantId: string,
     payload: DashboardEntityUpdatedPayload,
+    techRecipients?: readonly string[],
   ): void {
     SideEffectGuard.assertAllowed('NOTIFICATION');
     if (
@@ -459,21 +608,30 @@ export class DashboardGateway
     ) {
       return;
     }
-    const room = payload.siteId
-      ? `${SITE_ROOM_PREFIX}${payload.siteId}`
-      : `${TENANT_ROOM_PREFIX}${tenantId}`;
-    this.server.to(room).emit(DASHBOARD_ENTITY_UPDATED_EVENT, payload);
-    this.logger.debug(
-      JSON.stringify({
-        type: 'ws_emit',
-        event: DASHBOARD_ENTITY_UPDATED_EVENT,
-        room,
-        entityType: payload.type,
-        action: payload.action,
-        ...(payload.entityId ? { entityId: payload.entityId } : {}),
-        ...(payload.siteId ? { siteId: payload.siteId } : {}),
-      }),
-    );
+    // The audience is decided here, for every emit: a TECH socket only ever gets an event through its own user room.
+    for (const delivery of planEntityDelivery(
+      tenantId,
+      payload,
+      techRecipients,
+    )) {
+      const target = this.server.to(delivery.rooms);
+      (delivery.except ? target.except(delivery.except) : target).emit(
+        DASHBOARD_ENTITY_UPDATED_EVENT,
+        payload,
+      );
+      this.logger.debug(
+        JSON.stringify({
+          type: 'ws_emit',
+          event: DASHBOARD_ENTITY_UPDATED_EVENT,
+          room: delivery.rooms,
+          ...(delivery.except ? { except: delivery.except } : {}),
+          entityType: payload.type,
+          action: payload.action,
+          ...(payload.entityId ? { entityId: payload.entityId } : {}),
+          ...(payload.siteId ? { siteId: payload.siteId } : {}),
+        }),
+      );
+    }
   }
 
   emitClaimsUpdated(
@@ -487,6 +645,8 @@ export class DashboardGateway
     this.emitToUser(firebaseUid, AUTH_CLAIMS_UPDATED_EVENT, payload, {
       claimReason: payload.reason,
     });
+    // A role change moves the user's sockets in or out of the TECH and HR rooms.
+    void this.resyncUserRooms(firebaseUid);
   }
 
   async emitSiteContextUpdated(
@@ -521,6 +681,8 @@ export class DashboardGateway
       return;
     }
     this.emitToUser(firebaseUid, SITE_ACCESS_SCOPE_UPDATED_EVENT, payload);
+    // Joined and revoked site memberships change the site rooms.
+    void this.resyncUserRooms(firebaseUid);
   }
 
   async emitStockTransferUpdated(

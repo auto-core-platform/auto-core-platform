@@ -9,7 +9,7 @@ import { inventoryKeys } from '@/api/inventory'
 import { API_BASE_URL } from '@/api/client'
 import { useAuth } from '@/auth/AuthProvider'
 import { resetClientContextAndRescope } from '@/auth/context-switch-reset'
-import { getQueryKeysToInvalidateForEntityType, getRealtimeInvalidationWindowMs, isEntityUpdatedPayload } from '@/features/realtime/dashboard-entity-map'
+import { getQueryKeysToInvalidateForEntity, getRealtimeInvalidationWindowMs, isEntityUpdatedPayload } from '@/features/realtime/dashboard-entity-map'
 import { createEchoSafeInvalidator } from '@/features/realtime/echo-safe-invalidator'
 import { createRealtimeResync } from '@/features/realtime/realtime-resync'
 import { buildRealtimeSocketOptions, createHandshakeRetry } from '@/features/realtime/realtime-socket-options'
@@ -168,7 +168,7 @@ export function RealtimeDashboardSyncProvider({ children, activeSiteId = null }:
     const onEntityUpdated = (payload: unknown) => {
       if (!isEntityUpdatedPayload(payload)) return
 
-      for (const queryKey of getQueryKeysToInvalidateForEntityType(payload.type)) {
+      for (const queryKey of getQueryKeysToInvalidateForEntity(payload)) {
         echoSafeInvalidatorRef.current?.invalidate(queryKey)
       }
     }

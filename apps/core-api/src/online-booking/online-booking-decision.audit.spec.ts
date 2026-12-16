@@ -53,7 +53,6 @@ function setup(user: object | undefined) {
     {} as never,
     {} as never,
     notifications as never,
-    { emitEntityUpdated: jest.fn() } as never,
     audit as never,
   );
   const run = (decision: Decision) =>

@@ -541,6 +541,16 @@ describe('client-safe HTTP error codes', () => {
     },
   );
 
+  it('forwards the customer id of an incomplete estimate customer for the link (AUT-2532)', () => {
+    expect(
+      pickClientSafeHttpErrorParams({
+        code: 'ESTIMATE_CUSTOMER_INCOMPLETE',
+        customerId: 'cust-1',
+        missingFields: ['address_street'],
+      }),
+    ).toEqual({ customerId: 'cust-1' });
+  });
+
   it.each([
     ['SALES_ORDER_ITEM_QUANTITY_INVALID', 'quantity'],
     ['SALES_ORDER_ITEM_PRICE_NEGATIVE', 'unit_price'],
