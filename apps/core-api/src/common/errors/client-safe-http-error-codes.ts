@@ -287,6 +287,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'EMPLOYEE_NOT_FOUND',
   'EMPLOYEE_HAS_WORKSHOP_ORDERS',
   'EMPLOYEE_HAS_WORK_RECORDS',
+  'EMPLOYEE_CLOCKED_IN',
   'EMPLOYEE_HAS_HR_RECORDS',
   'EMPLOYEE_HAS_LINKED_RECORDS',
   'EMPLOYEE_USER_NOT_TENANT_MEMBER',
@@ -1180,6 +1181,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // isActive lets the client offer "deactivate instead" from the server's current state.
   EMPLOYEE_HAS_WORKSHOP_ORDERS: ['employeeName', 'count', 'isActive'],
   EMPLOYEE_HAS_WORK_RECORDS: ['employeeName', 'count'],
+  EMPLOYEE_CLOCKED_IN: ['employeeName'],
   EMPLOYEE_HAS_HR_RECORDS: ['employeeName', 'count'],
   EMPLOYEE_HAS_LINKED_RECORDS: ['employeeName'],
   // Stale punch (AUT-1380): names the person and the state that is actually current.
