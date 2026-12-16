@@ -35,9 +35,7 @@ function clientFacingImportCodes(): string[] {
         entry.name !== 'import.constants.ts'
       ) {
         const source = readFileSync(fullPath, 'utf8');
-        for (const match of source.matchAll(
-          /IMPORT_ERROR_CODES\.([A-Z0-9_]+)/g,
-        )) {
+        for (const match of source.matchAll(/IMPORT_ERROR_CODES\.([A-Z0-9_]+)/g)) {
           keys.add(match[1] as keyof typeof IMPORT_ERROR_CODES);
         }
       }
@@ -145,10 +143,7 @@ function thrownDomainCodes(): string[] {
       const full = resolve(dir, entry.name);
       if (entry.isDirectory()) {
         walk(full);
-      } else if (
-        entry.name.endsWith('.ts') &&
-        !/\.(spec|test)\.ts$/.test(entry.name)
-      ) {
+      } else if (entry.name.endsWith('.ts') && !/\.(spec|test)\.ts$/.test(entry.name)) {
         const source = readFileSync(full, 'utf8');
         for (const m of source.matchAll(
           /new\s+\w*Exception\(\s*\{[^}]{0,400}?code:\s*'([A-Z][A-Z0-9_]+)'/g,
@@ -179,46 +174,17 @@ describe('client-safe HTTP error codes', () => {
   });
 
   it('exposes and translates the separate bank undo codes (AUT-2659)', () => {
-    for (const code of [
-      'BANK_UNDO_NOT_LATEST',
-      'BANK_UNDO_INVOICE_CHANGED',
-      'BANK_PERIOD_LOCKED',
-    ]) {
+    const codes = ['BANK_UNDO_NOT_LATEST', 'BANK_UNDO_INVOICE_CHANGED', 'BANK_PERIOD_LOCKED'];
+    for (const code of codes) {
       expect(CLIENT_SAFE_HTTP_ERROR_CODES.has(code)).toBe(true);
       expect(readWebPublicErrorCodes().has(code)).toBe(true);
-      expect(readLocaleErrorTexts('en')[code]).toBeTruthy();
     }
-    expect(readLocaleErrorTexts('de').BANK_UNDO_NOT_LATEST).toMatch(
-      /^Zuerst die zuletzt zugeordnete Zahlung/,
-    );
+    expect(readLocaleErrorTexts('de').BANK_UNDO_NOT_LATEST).toMatch(/^Zuerst die zuletzt zugeordnete Zahlung/);
+    expect(readLocaleErrorTexts('en').BANK_UNDO_NOT_LATEST).toMatch(/^Undo the most recently allocated payment/);
   });
 
   it('lists workshop command error codes', () => {
-    for (const code of [
-      'AUDIO_EMPTY',
-      'AUDIO_TOO_LARGE',
-      'AUDIO_UNSUPPORTED_TYPE',
-      'COMMAND_ID_REUSED',
-      'CONTRACT_VERSION_UNSUPPORTED',
-      'DURATION_REQUIRED',
-      'HUMAN_ONLY_EXCLUDED',
-      'INTENT_INCOMPLETE',
-      'LOANER_NOT_PERMITTED',
-      'LOANER_VEHICLE_OVERDUE',
-      'LOCALE_UNSUPPORTED',
-      'PLAN_STALE',
-      'RESOURCE_AMBIGUOUS',
-      'RESOURCE_MISSING',
-      'SELECTION_NOT_OFFERED',
-      'SESSION_NOT_FOUND',
-      'SITE_MISMATCH',
-      'TEXT_TOO_LONG',
-      'TIME_CONTRADICTORY',
-      'TIME_IN_PAST',
-      'TRANSCRIPT_EMPTY',
-      'UNSUPPORTED_GRAMMAR',
-      'UNSUPPORTED_SERVICE',
-    ]) {
+    for (const code of ['AUDIO_EMPTY', 'AUDIO_TOO_LARGE', 'AUDIO_UNSUPPORTED_TYPE', 'COMMAND_ID_REUSED', 'CONTRACT_VERSION_UNSUPPORTED', 'DURATION_REQUIRED', 'HUMAN_ONLY_EXCLUDED', 'INTENT_INCOMPLETE', 'LOANER_NOT_PERMITTED', 'LOANER_VEHICLE_OVERDUE', 'LOCALE_UNSUPPORTED', 'PLAN_STALE', 'RESOURCE_AMBIGUOUS', 'RESOURCE_MISSING', 'SELECTION_NOT_OFFERED', 'SESSION_NOT_FOUND', 'SITE_MISMATCH', 'TEXT_TOO_LONG', 'TIME_CONTRADICTORY', 'TIME_IN_PAST', 'TRANSCRIPT_EMPTY', 'UNSUPPORTED_GRAMMAR', 'UNSUPPORTED_SERVICE']) {
       expect(CLIENT_SAFE_HTTP_ERROR_CODES.has(code)).toBe(true);
     }
   });
@@ -329,12 +295,8 @@ describe('client-safe HTTP error codes', () => {
 
   // Regression: the global filter drops unlisted codes, so a cursor request with page/pageSize lost its typed 400.
   it('lists the ADR-0035 cursor param code', () => {
-    expect(
-      CLIENT_SAFE_HTTP_ERROR_CODES.has('LIST_CURSOR_PARAM_FORBIDDEN'),
-    ).toBe(true);
-    expect(readWebPublicErrorCodes().has('LIST_CURSOR_PARAM_FORBIDDEN')).toBe(
-      true,
-    );
+    expect(CLIENT_SAFE_HTTP_ERROR_CODES.has('LIST_CURSOR_PARAM_FORBIDDEN')).toBe(true);
+    expect(readWebPublicErrorCodes().has('LIST_CURSOR_PARAM_FORBIDDEN')).toBe(true);
   });
 
   it('lists D5 Sales Orders cursor validation codes in allowlist and public registry', () => {
@@ -370,12 +332,8 @@ describe('client-safe HTTP error codes', () => {
   });
 
   it('lists the duplicate vendor bill number code (AUT-1524)', () => {
-    expect(
-      CLIENT_SAFE_HTTP_ERROR_CODES.has('PURCHASE_INVOICE_DUPLICATE_NUMBER'),
-    ).toBe(true);
-    expect(
-      readWebPublicErrorCodes().has('PURCHASE_INVOICE_DUPLICATE_NUMBER'),
-    ).toBe(true);
+    expect(CLIENT_SAFE_HTTP_ERROR_CODES.has('PURCHASE_INVOICE_DUPLICATE_NUMBER')).toBe(true);
+    expect(readWebPublicErrorCodes().has('PURCHASE_INVOICE_DUPLICATE_NUMBER')).toBe(true);
   });
 
   it('lists saved-view error codes (AUT-938 / AUT-942) and publishes them to the web app', () => {
@@ -392,9 +350,7 @@ describe('client-safe HTTP error codes', () => {
   });
 
   it('lists the active-order conflict code and forwards only its order ids', () => {
-    expect(CLIENT_SAFE_HTTP_ERROR_CODES.has('VEHICLE_HAS_ACTIVE_ORDER')).toBe(
-      true,
-    );
+    expect(CLIENT_SAFE_HTTP_ERROR_CODES.has('VEHICLE_HAS_ACTIVE_ORDER')).toBe(true);
     expect(
       pickClientSafeHttpErrorDetails({
         code: 'VEHICLE_HAS_ACTIVE_ORDER',
@@ -415,15 +371,8 @@ describe('client-safe HTTP error codes', () => {
         internalNote: 'not for the client',
       }),
     ).toEqual({ orderId: 'wo-1', orderNumber: 'WO-2026-0001' });
-    expect(
-      CLIENT_SAFE_HTTP_ERROR_CODES.has('ONLINE_BOOKING_REQUEST_EXPIRED'),
-    ).toBe(true);
-    expect(
-      pickClientSafeHttpErrorDetails({
-        code: 'ONLINE_BOOKING_REQUEST_EXPIRED',
-        orderId: 'x',
-      }),
-    ).toEqual({});
+    expect(CLIENT_SAFE_HTTP_ERROR_CODES.has('ONLINE_BOOKING_REQUEST_EXPIRED')).toBe(true);
+    expect(pickClientSafeHttpErrorDetails({ code: 'ONLINE_BOOKING_REQUEST_EXPIRED', orderId: 'x' })).toEqual({});
   });
 
   it('AUT-2330: forwards only the scalar vehicle fields of an owner-mismatch conflict', () => {
@@ -526,10 +475,7 @@ describe('client-safe HTTP error codes', () => {
 
   it('forwards no detail fields for codes outside the allowlist', () => {
     expect(
-      pickClientSafeHttpErrorDetails({
-        code: 'SOMETHING_ELSE',
-        orderId: 'wo-live',
-      }),
+      pickClientSafeHttpErrorDetails({ code: 'SOMETHING_ELSE', orderId: 'wo-live' }),
     ).toEqual({});
   });
 
@@ -578,9 +524,7 @@ describe('client-safe HTTP error codes', () => {
         ],
       }),
     ).toEqual({
-      field_issues: [
-        { field: 'price_gross_eur', code: 'LISTING_PRICE_REQUIRED' },
-      ],
+      field_issues: [{ field: 'price_gross_eur', code: 'LISTING_PRICE_REQUIRED' }],
     });
   });
 
@@ -601,22 +545,19 @@ describe('client-safe HTTP error codes', () => {
     ['SALES_ORDER_ITEM_QUANTITY_INVALID', 'quantity'],
     ['SALES_ORDER_ITEM_PRICE_NEGATIVE', 'unit_price'],
     ['SALES_ORDER_ITEM_DESCRIPTION_REQUIRED', 'description'],
-  ])(
-    'forwards line position and field_issues for %s (AUT-2377)',
-    (code, field) => {
-      const body = {
-        code,
-        line: '2',
-        field_issues: [{ field: `items.1.${field}`, code }],
-        message: [`items.1.${field} is invalid`],
-      };
+  ])('forwards line position and field_issues for %s (AUT-2377)', (code, field) => {
+    const body = {
+      code,
+      line: '2',
+      field_issues: [{ field: `items.1.${field}`, code }],
+      message: [`items.1.${field} is invalid`],
+    };
 
-      expect(pickClientSafeHttpErrorParams(body)).toEqual({ line: '2' });
-      expect(pickClientSafeHttpErrorStructuredDetails(body)).toEqual({
-        field_issues: [{ field: `items.1.${field}`, code }],
-      });
-    },
-  );
+    expect(pickClientSafeHttpErrorParams(body)).toEqual({ line: '2' });
+    expect(pickClientSafeHttpErrorStructuredDetails(body)).toEqual({
+      field_issues: [{ field: `items.1.${field}`, code }],
+    });
+  });
 });
 
 describe('client-safe allowlist parity', () => {

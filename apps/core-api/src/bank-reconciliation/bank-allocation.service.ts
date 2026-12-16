@@ -474,19 +474,20 @@ export class BankAllocationService {
 
     for (const payment of selected) {
       const invoice = invoicesById.get(payment.invoice_id)!;
-      if (!matchesStoredRevision(invoice, payment)) {
-        const later = await tx.payment.findFirst({
-          where: {
-            tenant_id: access.tenantId,
-            invoice_id: invoice.id,
-            id: { not: payment.id },
-            status: PaymentStatus.SETTLED,
-            createdAt: { gt: payment.createdAt },
-          },
-          select: { id: true },
-        });
-        throw later ? bankUndoNotLatest() : bankUndoInvoiceChanged();
-      }
+      const later = await tx.payment.findFirst({
+        where: {
+          tenant_id: access.tenantId,
+          invoice_id: invoice.id,
+          id: { not: payment.id },
+          status: PaymentStatus.SETTLED,
+          bank_transaction_id: { not: null },
+          createdAt: { gt: payment.createdAt },
+        },
+        select: { id: true },
+      });
+      if (later) throw bankUndoNotLatest();
+      if (!matchesStoredRevision(invoice, payment))
+        throw bankUndoInvoiceChanged();
       const updated = await updateInvoice(
         context,
         invoice,

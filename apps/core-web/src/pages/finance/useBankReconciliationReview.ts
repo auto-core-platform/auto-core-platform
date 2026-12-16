@@ -51,6 +51,13 @@ function allocationsOf(tx: BankTransactionItem | null): readonly BankTransaction
 }
 
 const UNDO_TOAST_DURATION_MS = 6000
+// Undo refusals whose server text names the reason and the next step.
+const UNDO_EXPLAINED_CODES: ReadonlySet<string> = new Set([
+  'FISCAL_PERIOD_LOCKED',
+  'BANK_PERIOD_LOCKED',
+  'BANK_UNDO_NOT_LATEST',
+  'BANK_UNDO_INVOICE_CHANGED',
+])
 
 function parseStatusFilter(raw: string | null): BankTransactionStatus {
   if (raw === 'MATCHED' || raw === 'IGNORED') return raw
@@ -242,7 +249,7 @@ function useBankReconciliationUndo(
           clearMatchingUndoEntry(target.transactionId)
         }
         toast.error(
-          getErrorCode(error) === 'FISCAL_PERIOD_LOCKED'
+          UNDO_EXPLAINED_CODES.has(getErrorCode(error) ?? '')
             ? getErrorMessage(error, t('bankReconciliation.toast.undoFailed'))
             : t('bankReconciliation.toast.undoFailed'),
         )

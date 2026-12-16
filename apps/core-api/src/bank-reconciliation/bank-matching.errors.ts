@@ -18,8 +18,7 @@ export function bankMatchConflict(): ConflictException {
 export function bankUndoNotLatest(): ConflictException {
   return new ConflictException({
     code: 'BANK_UNDO_NOT_LATEST',
-    message:
-      'A later payment exists on this invoice. Undo the most recently allocated payment first.',
+    message: 'Undo the most recently allocated payment of this invoice first.',
   });
 }
 
@@ -27,7 +26,7 @@ export function bankUndoInvoiceChanged(): ConflictException {
   return new ConflictException({
     code: 'BANK_UNDO_INVOICE_CHANGED',
     message:
-      'The invoice was changed after this allocation. Open the invoice, review the change and book the correction there.',
+      'The invoice changed after this allocation. Open it and correct it there.',
   });
 }
 
@@ -35,7 +34,7 @@ export function bankPeriodLocked(): UnprocessableEntityException {
   return new UnprocessableEntityException({
     code: 'BANK_PERIOD_LOCKED',
     message:
-      'The invoice is in a locked fiscal period, so the allocation cannot be undone. Ask your accountant to book the correction in an open period.',
+      'The invoice is in a locked period. Book the correction in an open one.',
   });
 }
 

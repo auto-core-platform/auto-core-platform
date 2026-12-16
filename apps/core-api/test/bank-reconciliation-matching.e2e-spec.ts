@@ -599,7 +599,13 @@ describe('Bank reconciliation matching (e2e)', () => {
       const first = await undo(latest.id).expect(200);
       expect(first.body).toMatchObject({ status: 'UNMATCHED' });
       expect((await invoiceState(invoice.id))?.status).toBe('ISSUED');
+      expect((await getSettlement(invoice.id).expect(200)).body.outstanding).toBe(
+        '68.00',
+      );
       await undo(older.id).expect(200);
+      expect((await getSettlement(invoice.id).expect(200)).body.outstanding).toBe(
+        '168.00',
+      );
       expect(await invoiceState(invoice.id)).toMatchObject({
         status: 'ISSUED',
         payments: [{ status: 'REVERSED' }, { status: 'REVERSED' }],
@@ -663,7 +669,75 @@ describe('Bank reconciliation matching (e2e)', () => {
       expect(result.body.code).toBe('BANK_UNDO_NOT_LATEST');
     });
 
-    it('keeps the credit note and refuses undo across a legal entity or tenant boundary', async () => {
+    it('refuses undoing the first of three allocations after the third was undone', async () => {
+      const invoice = await fixture.invoice('RE-CN-THREE', 300);
+      const transfers = [
+        await fixture.transfer('RE-CN-THREE', 100),
+        await fixture.transfer('RE-CN-THREE', 100),
+        await fixture.transfer('RE-CN-THREE', 100),
+      ];
+      for (const transfer of transfers)
+        await confirm(transfer.id, invoice.id).expect(200);
+      await undo(transfers[2].id).expect(200);
+      const result = await undo(transfers[0].id).expect(409);
+      expect(result.body.code).toBe('BANK_UNDO_NOT_LATEST');
+      await undo(transfers[1].id).expect(200);
+      await undo(transfers[0].id).expect(200);
+    });
+
+    it.each([
+      ['a site the user does not belong to', 'site'],
+      ['another legal entity of the same tenant', 'entity'],
+    ] as const)(
+      'refuses undo of an allocation in %s and changes nothing',
+      async (_label, kind) => {
+        const { tenant_id } = fixture.ownership;
+        const invoice = await fixture.invoice(`RE-CN-SCOPE-${kind}`, 120);
+        const credit = await finalizeCredit(invoice.id, 20);
+        const transfer = await fixture.transfer(`RE-CN-SCOPE-${kind}`, 100);
+        await confirm(transfer.id, invoice.id).expect(200);
+        const entity =
+          kind === 'entity'
+            ? await prisma.legalEntity.create({
+                data: { tenant_id, name: 'Undo Entity', country_iso: 'AT' },
+              })
+            : null;
+        const site = await prisma.site.create({
+          data: {
+            tenant_id,
+            legal_entity_id: entity?.id ?? fixture.ownership.legal_entity_id,
+            name: `Undo ${kind}`,
+            code: `UNDO-${kind.toUpperCase()}`,
+          },
+        });
+        if (entity) {
+          const member = await prisma.tenantMember.findFirstOrThrow({
+            where: { tenant_id, role: 'ADMIN', is_active: true },
+          });
+          await prisma.siteMembership.create({
+            data: { tenant_id, user_id: member.user_id, site_id: site.id },
+          });
+        }
+        await prisma.invoice.update({
+          where: { id: invoice.id },
+          data: { site_id: site.id, legal_entity_id: site.legal_entity_id },
+        });
+        if (kind === 'site')
+          await prisma.payment.updateMany({
+            where: { invoice_id: invoice.id },
+            data: { site_id: site.id },
+          });
+        const before = await creditState(credit.id);
+        await undo(transfer.id).expect(404);
+        expect(await invoiceState(invoice.id)).toEqual({
+          status: 'PAID',
+          payments: [{ status: 'SETTLED' }],
+        });
+        expect(await creditState(credit.id)).toEqual(before);
+      },
+    );
+
+    it('keeps the credit note and refuses undo from another tenant', async () => {
       const invoice = await fixture.invoice('RE-CN-FOREIGN', 120);
       const credit = await finalizeCredit(invoice.id, 20);
       const transfer = await fixture.transfer('RE-CN-FOREIGN', 100);
