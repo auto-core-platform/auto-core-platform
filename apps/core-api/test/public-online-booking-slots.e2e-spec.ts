@@ -198,10 +198,11 @@ describe('Public online booking slots (AUT-1150 e2e)', () => {
   });
 
   it('rejects a window wider than 8 days and a malformed query with 400', async () => {
-    await getSlots(a.slug, a.typeId, {
+    const tooWide = await getSlots(a.slug, a.typeId, {
       from,
       to: new Date(Date.now() + 10 * DAY_MS).toISOString(),
     }).expect(400);
+    expect(tooWide.body.code).toBe('PLANNER_RANGE_TOO_LARGE');
     await request(app.getHttpServer())
       .get(slotsUrl(a.slug))
       .query({ appointmentTypeId: 'not-a-uuid', from, to })

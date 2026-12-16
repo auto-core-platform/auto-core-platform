@@ -51,4 +51,23 @@ describe('markRefusedFields by code (AUT-2369)', () => {
     expect(markRefusedFields(error, names, setError, t)).toBe(1)
     expect(setError).toHaveBeenCalledWith('email', expect.objectContaining({ message: expect.stringContaining('Max Mustermann') }))
   })
+
+  it('AUT-2477: marks the fields named in field_issues of VALIDATION_FAILED', () => {
+    const setError = vi.fn()
+    const error = Object.assign(new Error('bad'), {
+      status: 400,
+      data: {
+        code: 'VALIDATION_FAILED',
+        message: 'Validation failed',
+        field_issues: [
+          { field: 'email', code: 'invalid_email' },
+          { field: 'phone', code: 'invalid_format' },
+          { field: 'foo', code: 'unknown_property' },
+        ],
+      },
+    })
+    expect(markRefusedFields(error, [...names, 'phone'], setError, t)).toBe(2)
+    expect(setError).toHaveBeenCalledWith('email', expect.objectContaining({ message: 'dialog.errors.email' }))
+    expect(setError).toHaveBeenCalledWith('phone', expect.objectContaining({ message: 'dialog.errors.invalid' }))
+  })
 })
