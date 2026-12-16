@@ -48,7 +48,7 @@ export class WorkshopController {
 
   @Get('search')
   @ApiOkResponse({ type: WorkshopSearchResponseDto })
-  search(@Query('q') q: string) {
+  search(@Query('q') q: string = '') {
     this.logAction('search');
     return this.intakeService.search(q);
   }
