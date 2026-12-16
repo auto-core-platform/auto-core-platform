@@ -348,7 +348,6 @@
     "remaining_one": "Remaining {{year}}: ≈ {{days}} day",
     "remaining_other": "Remaining {{year}}: ≈ {{days}} days",
     "remainingMinutes": "Remaining {{year}}: {{minutes}} min",
-    "requestLeave": "+ Request leave",
     "status": {
       "REQUESTED": "Requested"
     },

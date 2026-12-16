@@ -76,6 +76,7 @@ async function expectTouchTargets(page: Page) {
 for (const viewport of [
   { width: 768, height: 1024 },
   { width: 375, height: 812 },
+  { width: 1280, height: 800 },
 ]) {
   test.describe(`Mechanic leave ${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport })

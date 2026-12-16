@@ -107,9 +107,9 @@ function focusFirstField(event: Event) {
   first.focus()
 }
 
-function sheetContentProps(booking?: LeaveRequest | null) {
+function sheetContentProps(booking: LeaveRequest | null | undefined, isManager: boolean) {
   if (booking) return { 'data-table-row': 'true', 'data-row-id': booking.id }
-  return { onOpenAutoFocus: focusFirstField }
+  return isManager ? {} : { onOpenAutoFocus: focusFirstField }
 }
 
 /** Managers keep the submit button in the header; a self-booking has it in the footer. */
@@ -578,7 +578,7 @@ export function LeaveBookingSheet({
       <SheetContent
         side='right'
         className='w-full overflow-y-auto sm:max-w-xl'
-        {...sheetContentProps(booking)}
+        {...sheetContentProps(booking, isManager)}
       >
         {booking ? (
           <LeaveBookingView

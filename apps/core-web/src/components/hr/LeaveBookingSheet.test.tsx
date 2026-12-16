@@ -226,6 +226,15 @@ describe('LeaveBookingSheet', () => {
     expect(screen.getByText(deHr.leave.bookingSheet.bookDescription)).toBeInTheDocument()
     expect(screen.getByLabelText(deHr.leave.bookingSheet.employee)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: deHr.leave.bookLeave })).toBeInTheDocument()
+    expect(screen.getByLabelText(deHr.leave.bookingSheet.start)).not.toHaveFocus()
+  })
+
+  it('AUT-2396: self-booking with approval is labelled as a request', () => {
+    setupMutations()
+    session.role = 'SALES'
+    renderSheet({ requiresApproval: true })
+
+    expect(screen.getByRole('button', { name: deHr.leave.bookingSheet.submitOwnRequest })).toBeInTheDocument()
   })
 
   it('defaults the date range to the tenant-local date', () => {
