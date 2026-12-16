@@ -49850,8 +49850,9 @@
           "qty": {
             "type": "number",
             "example": 1.5,
-            "minimum": 0.001,
-            "multipleOf": 0.001
+            "minimum": 0,
+            "multipleOf": 0.001,
+            "description": "At least 0.001; 0 is accepted only for an already cancelled line, which is ignored."
           },
           "unitPrice": {
             "type": "number",

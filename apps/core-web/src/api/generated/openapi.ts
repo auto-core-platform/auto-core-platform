@@ -15170,7 +15170,10 @@ export interface components {
             type: "LABOR" | "PART" | "FEE";
             itemNo: string;
             description: string;
-            /** @example 1.5 */
+            /**
+             * @description At least 0.001; 0 is accepted only for an already cancelled line, which is ignored.
+             * @example 1.5
+             */
             qty: number;
             unitPrice: number;
             /** @description Gross unit price including VAT. Overrides unitPrice. Send null to switch to net pricing. */

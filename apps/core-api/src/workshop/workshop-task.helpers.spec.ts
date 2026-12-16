@@ -36,7 +36,11 @@ import {
   updateExistingTaskLineItems,
   validateCatalogItemIds,
 } from './workshop-task.helpers.js';
-import { createNewTaskLineItems } from './workshop-task-line-items.helpers.js';
+import {
+  assertSubmittedQuantitiesPositive,
+  createNewTaskLineItems,
+  withoutCancelledLineItems,
+} from './workshop-task-line-items.helpers.js';
 
 describe('workshop-task.helpers', () => {
   describe('assertTaskNotBlockedByParts', () => {
@@ -410,6 +414,60 @@ describe('workshop-task.helpers', () => {
         [{ ...partItem, catalogItemId: undefined }],
       );
       expect(count).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('cancelled line items in a replace (AUT-2706)', () => {
+    const line = (id: string, qty: number) => ({
+      id,
+      type: WorkshopLineItemType.PART,
+      itemNo: 'P',
+      description: 'd',
+      qty,
+      unitPrice: 1,
+    });
+    const existing = [
+      { id: 'live', part_execution_status: null },
+      {
+        id: 'gone',
+        part_execution_status: WorkshopPartLineExecutionStatus.CANCELLED,
+      },
+    ];
+
+    it('ignores a submitted cancelled line and never re-deletes it', () => {
+      const result = withoutCancelledLineItems(existing, {
+        items: [line('live', 2), line('gone', 0)],
+      } as never);
+      expect(result.dto.items.map((i) => i.id)).toEqual(['live']);
+      expect(result.submittedIds).toEqual(['live']);
+      expect(result.existingItems.map((i) => i.id)).toEqual(['live']);
+      expect(
+        classifyDeletedLineItems(result.existingItems, result.submittedIds)
+          .deletedIds,
+      ).toEqual([]);
+    });
+
+    it('keeps a cancelled line untouched when the client omits it', () => {
+      const result = withoutCancelledLineItems(existing, {
+        items: [line('live', 2)],
+      } as never);
+      expect(
+        classifyDeletedLineItems(result.existingItems, result.submittedIds)
+          .deletedIds,
+      ).toEqual([]);
+    });
+
+    it('still rejects quantity 0 on a live line', () => {
+      expect(() =>
+        assertSubmittedQuantitiesPositive({
+          items: [line('live', 0)],
+        } as never),
+      ).toThrow(BadRequestException);
+      expect(() =>
+        assertSubmittedQuantitiesPositive({
+          items: [line('live', 1)],
+        } as never),
+      ).not.toThrow();
     });
   });
 
