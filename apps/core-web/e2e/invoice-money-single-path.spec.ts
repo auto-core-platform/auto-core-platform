@@ -113,9 +113,12 @@ for (const width of [375, 1280] as const) {
       await expect(subtotalRow).not.toContainText(euro('185,85'))
       const netRow = page.locator('div.flex.justify-between', { hasText: /^Netto/ }).first()
       await expect(netRow).toContainText(euro('185,86'))
-      await subtotalRow.scrollIntoViewIfNeeded()
+      // The table scrolls sideways on a phone: bring the amount cell, and with it the right-aligned label, into view.
+      await subtotalRow.getByRole('cell').last().scrollIntoViewIfNeeded()
+      await expect(subtotalRow.getByText('Aufgabensumme')).toBeInViewport()
+      await expect(subtotalRow.getByText(euro('185,86'))).toBeInViewport()
       await testInfo.attach(`invoice-task-subtotal-185-86-de-${width}`, {
-        body: await page.screenshot({ fullPage: true }),
+        body: await page.screenshot(),
         contentType: 'image/png',
       })
     })
@@ -127,6 +130,10 @@ for (const width of [375, 1280] as const) {
       const footer = footerLabel.locator('xpath=..')
       await expect(footer).toContainText(euro('223,03'))
       await expect(footer).not.toContainText(euro('223,02'))
+      // The task card of the same order shows the rounded line sum, not 185,85.
+      const main = page.getByRole('main')
+      await expect(main).toContainText(euro('185,86'))
+      await expect(main).not.toContainText(euro('185,85'))
       await testInfo.attach(`order-footer-gross-223-03-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

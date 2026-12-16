@@ -88,9 +88,16 @@ export function calculateTaskRawTotals(task: WorkshopTask): TaskTotals {
   const feeLines = lineItems.filter((li) => li.type === 'FEE')
   const laborLines = lineItems.filter((li) => li.type === 'LABOR')
 
-  const parts = partsLines.reduce((sum, li) => sum + li.qty * li.unitPrice, 0)
-  const fees = feeLines.reduce((sum, li) => sum + li.qty * li.unitPrice, 0)
-  const labor = laborLines.reduce((sum, li) => sum + li.qty * li.unitPrice, 0)
+  const sumRounded = (lines: WorkshopTaskLineItem[]) =>
+    roundMoney(
+      lines.reduce(
+        (sum, li) => sum + roundMoney(lineGrossAmount({ quantity: li.qty, unitPrice: li.unitPrice })),
+        0,
+      ),
+    )
+  const parts = sumRounded(partsLines)
+  const fees = sumRounded(feeLines)
+  const labor = sumRounded(laborLines)
 
   const laborStandardHours = laborLines.reduce(
     (sum, li) => sum + (lineStandardHours(li) ?? 0),
@@ -113,7 +120,7 @@ export function calculateTaskRawTotals(task: WorkshopTask): TaskTotals {
     parts,
     fees,
     labor,
-    total: parts + fees + labor,
+    total: roundMoney(parts + fees + labor),
     laborStandardHours,
     laborActualHours,
     laborInternalCost,
@@ -275,9 +282,9 @@ export function useWorkshopCalculations({
   const baseOrderTotals = useMemo(() => {
     const values = Array.from(rawTaskTotals.values())
     return {
-      parts: values.reduce((sum, taskTotals) => sum + taskTotals.parts, 0),
-      fees: values.reduce((sum, taskTotals) => sum + taskTotals.fees, 0),
-      labor: values.reduce((sum, taskTotals) => sum + taskTotals.labor, 0),
+      parts: roundMoney(values.reduce((sum, taskTotals) => sum + taskTotals.parts, 0)),
+      fees: roundMoney(values.reduce((sum, taskTotals) => sum + taskTotals.fees, 0)),
+      labor: roundMoney(values.reduce((sum, taskTotals) => sum + taskTotals.labor, 0)),
       laborInternalCost: values.reduce(
         (sum, taskTotals) => sum + taskTotals.laborInternalCost,
         0,
@@ -347,7 +354,7 @@ export function useWorkshopCalculations({
   const orderPartsTotal = isCheckoutView ? checkoutPartsTotal : baseOrderTotals.parts
   const orderFeesTotal = isCheckoutView ? checkoutFeesTotal : baseOrderTotals.fees
   const orderLaborTotal = isCheckoutView ? checkoutLaborTotal : baseOrderTotals.labor
-  const orderGrandTotal = orderPartsTotal + orderFeesTotal + orderLaborTotal
+  const orderGrandTotal = roundMoney(orderPartsTotal + orderFeesTotal + orderLaborTotal)
   const orderLaborRevenue = orderLaborTotal
   const orderLaborInternalCostTotal = baseOrderTotals.laborInternalCost
   const orderLaborMarginPercent =
