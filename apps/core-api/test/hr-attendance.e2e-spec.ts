@@ -310,6 +310,8 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         doctorMinutes: 0,
         runningSince: null,
         breakMissing: false,
+        leaveDayPart: null,
+        leaveConflict: false,
       });
     });
 

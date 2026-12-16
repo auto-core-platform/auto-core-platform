@@ -62866,6 +62866,20 @@
           "breakMissing": {
             "type": "boolean",
             "description": "More than 6 h worked and no break recorded"
+          },
+          "leaveDayPart": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "MORNING",
+              "AFTERNOON"
+            ],
+            "nullable": true,
+            "description": "Booked vacation on this day (AUT-2685); only set by the day summary of a manager"
+          },
+          "leaveConflict": {
+            "type": "boolean",
+            "description": "Vacation and worked time on the same day (AUT-2685)"
           }
         },
         "required": [
@@ -62905,6 +62919,10 @@
           },
           "summary": {
             "$ref": "#/components/schemas/AttendanceDaySummaryDto"
+          },
+          "leaveBlocksClockIn": {
+            "type": "boolean",
+            "description": "Booked vacation blocks clocking in right now (ATTENDANCE_ON_LEAVE_DAY, AUT-2685)"
           }
         },
         "required": [
