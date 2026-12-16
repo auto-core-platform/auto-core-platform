@@ -38,6 +38,7 @@
     "searching": "Searching…",
     "noVehicle": "No vehicle",
     "locationCodeName": "{{code}} — {{name}}",
+    "transitLocationName": "In transit",
     "binPicker": {
       "search": "Search code or name…",
       "empty": "No bin found",
@@ -244,7 +245,7 @@
   "addItemDialog": {
     "trigger": "Item",
     "title": "Add inventory item",
-    "sku": "SKU / MPN",
+    "sku": "Item no. / Mfr. no.",
     "skuPlaceholder": "e.g., OF-1001",
     "brand": "Brand",
     "name": "Item name",

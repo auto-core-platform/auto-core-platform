@@ -294,6 +294,8 @@ test.describe('Inventory — brand picker copy (AUT-1458)', () => {
  * AUT-1459: a SKU that already exists is reported at the field with a link to the item, and the server answers a
  * racing duplicate with INVENTORY_ITEM_SKU_EXISTS instead of PRISMA_P2002. Demo data only, every API response is mocked.
  */
+const SKU_LABEL = /Artikelnr\.|Item no\./;
+
 test.describe('Inventory — duplicate SKU (AUT-1459)', () => {
   const COPY = {
     de: { addTrigger: DE_INVENTORY.addItemDialog.trigger, exists: 'OF-1007-MAH existiert bereits.', open: 'Artikel öffnen' },
@@ -351,8 +353,8 @@ test.describe('Inventory — duplicate SKU (AUT-1459)', () => {
       await page.setViewportSize(viewport);
       const problems = collectProblems(page);
       const dialog = await openAddDialog(page, language, { exists: true, itemId: 'item-0042' });
-      await dialog.getByLabel(/SKU/).fill('OF-1007-MAH');
-      await dialog.getByLabel(/SKU/).blur();
+      await dialog.getByLabel(SKU_LABEL).fill('OF-1007-MAH');
+      await dialog.getByLabel(SKU_LABEL).blur();
 
       const alert = dialog.getByRole('alert');
       await expect(alert).toContainText(COPY[language].exists);
@@ -371,9 +373,9 @@ test.describe('Inventory — duplicate SKU (AUT-1459)', () => {
   test('WHEN the SKU field is left with a free SKU THEN no duplicate hint shows', async ({ page }, testInfo) => {
     const problems = collectProblems(page);
     const dialog = await openAddDialog(page, 'de', { exists: false, itemId: null });
-    await dialog.getByLabel(/SKU/).fill('OF-1007-MAH');
-    await dialog.getByLabel(/SKU/).blur();
-    await expect(dialog.getByLabel(/SKU/)).toHaveValue('OF-1007-MAH');
+    await dialog.getByLabel(SKU_LABEL).fill('OF-1007-MAH');
+    await dialog.getByLabel(SKU_LABEL).blur();
+    await expect(dialog.getByLabel(SKU_LABEL)).toHaveValue('OF-1007-MAH');
     await expect(dialog.getByRole('alert')).toHaveCount(0);
     expect(problems).toEqual([]);
     await testInfo.attach('aut-1459-sku-free-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
@@ -396,7 +398,7 @@ test.describe('Inventory — duplicate SKU (AUT-1459)', () => {
         }),
       });
     });
-    await dialog.getByLabel(/SKU/).fill('OF-1007-MAH');
+    await dialog.getByLabel(SKU_LABEL).fill('OF-1007-MAH');
     await dialog.getByLabel(/Bezeichnung/).fill('Ölfilter Mahle Dublette');
     await dialog.getByLabel(/Einkaufspreis/).fill('10');
     await dialog.getByLabel(/Verkaufspreis/).fill('20');
