@@ -56,6 +56,7 @@ function rescue(tracked: Tracked): boolean {
 export function installFocusRescue(): () => void {
   let tracked: Tracked | null = null
   let scheduled = false
+  let retryTimer: ReturnType<typeof setTimeout> | undefined
 
   const onFocusIn = (event: FocusEvent) => {
     const target = event.target
@@ -90,7 +91,7 @@ export function installFocusRescue(): () => void {
     }
     if (attempt < RETRIES) {
       scheduled = true
-      setTimeout(() => check(attempt + 1), RETRY_MS)
+      retryTimer = setTimeout(() => check(attempt + 1), RETRY_MS)
     }
   }
 
@@ -105,6 +106,7 @@ export function installFocusRescue(): () => void {
   observer.observe(document.body, { childList: true, subtree: true })
   return () => {
     document.removeEventListener('focusin', onFocusIn)
+    clearTimeout(retryTimer)
     observer.disconnect()
   }
 }

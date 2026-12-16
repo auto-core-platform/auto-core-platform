@@ -9,6 +9,7 @@ const TASK_ID = '8229abb5-16d5-43a0-b5f5-9ce3a5fdc96b'
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 const header = deWorkshop.mechanic.taskDetail.header
 const pause = deWorkshop.mechanic.taskDetail.pause
+const requestPart = deWorkshop.mechanic.taskDetail.requestPart
 
 const base = {
   taskId: TASK_ID,
@@ -70,5 +71,33 @@ for (const width of [375, 1280]) {
     await expect(page.getByRole('button', { name: header.resume, exact: true })).toBeVisible()
     await expect.poll(onBody).toBe(false)
     await testInfo.attach(`aut-2614-mechanic-pause-focus-de-${width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+  })
+
+  test(`Teil anfordern returns focus to its button after sending (de, ${width})`, async ({ page }, testInfo) => {
+    const posts: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill(json({ data: [] })))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}`), (route) => route.fulfill(json(states.IN_PROGRESS)))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/part-suggestions`), (route) => route.fulfill(json([])))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/parts`), (route) => {
+      posts.push(route.request().postDataJSON())
+      return route.fulfill(json(states.IN_PROGRESS))
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+      route.fulfill(json({ state: 'CLOCKED_IN', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] })),
+    )
+    await page.setViewportSize({ width, height: 812 })
+    await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
+
+    const opener = page.getByRole('button', { name: requestPart.title, exact: true })
+    await opener.focus()
+    await opener.click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('combobox').fill('Bremsscheibe')
+    await dialog.getByRole('button', { name: requestPart.submit }).click()
+    await expect(dialog).toBeHidden()
+    expect(posts).toHaveLength(1)
+    await expect(opener).toBeFocused()
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false)
+    await testInfo.attach(`aut-2614-mechanic-request-part-focus-de-${width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
   })
 }
