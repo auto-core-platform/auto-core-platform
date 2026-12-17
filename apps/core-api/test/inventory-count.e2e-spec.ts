@@ -554,7 +554,10 @@ describe('Inventory count (e2e)', () => {
   });
 
   it('AUT-2561: an unnamed count gets "Inventur <Datum> – <Standort>"; list and detail never show an empty name', async () => {
-    const site = await prisma.site.findFirstOrThrow({ where: { id: siteId } });
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+    const site = await tenantPrisma.site.findFirstOrThrow({
+      where: { id: siteId },
+    });
     const day = isoDaysFromNow(0);
     const [y, m, d] = day.split('-');
     const created = await createCount({ effectiveDate: day });
@@ -578,7 +581,10 @@ describe('Inventory count (e2e)', () => {
   it('AUT-2561: a location-bound unnamed count is named after its root location', async () => {
     const day = isoDaysFromNow(0);
     const [y, m, d] = day.split('-');
-    const bin = await prisma.storageLocation.findFirstOrThrow({
+    const bin = await createTenantAwarePrisma(
+      prisma,
+      tenantId,
+    ).storageLocation.findFirstOrThrow({
       where: { id: binId },
     });
     const created = await createCount({
