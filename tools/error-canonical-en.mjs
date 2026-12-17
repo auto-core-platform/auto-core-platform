@@ -852,5 +852,6 @@ export const CANONICAL_EN_MESSAGES = {
   BANK_INVOICE_NOT_OPEN: "The invoice is not open (status: $t(enums:status.{{invoiceStatus}})).",
   BANK_INVOICE_NOT_FOUND: "The invoice was not found.",
   BANK_STATEMENT_INVALID_ENTRY: "Entry {{entry}}: $t(enums:bankStatementField.{{field}}) is missing or invalid. Check the file with your bank.",
+  CREDIT_QUANTITY_NOT_POSITIVE: "The credit quantity must be greater than 0.",
   BANK_ALLOCATION_INVALID: "The allocation is invalid: amounts above 0 and each invoice only once.",
 }

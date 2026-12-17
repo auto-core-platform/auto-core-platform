@@ -166,6 +166,7 @@
     "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": "Credit notes are only possible for issued invoices.",
     "CREDIT_NOTE_STALE": "The credit note was changed in the meantime. Reload it.",
     "CREDIT_QUANTITY_INVALID": "Credit quantity must be a decimal number with a dot and up to three decimal places.",
+    "CREDIT_QUANTITY_NOT_POSITIVE": "The credit quantity must be greater than 0.",
     "CRUISE_CONTROL": "Cruise control.",
     "CURRENCY_UNSUPPORTED": "Currency unsupported.",
     "CUSTOMER_BILL_TO_CHAIN": "The bill-to customer already has its own bill-to or is already a bill-to.",

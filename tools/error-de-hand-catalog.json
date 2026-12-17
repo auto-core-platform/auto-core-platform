@@ -1131,5 +1131,6 @@
   "BANK_SETTLEMENT_PENDING": "Für diese Rechnung läuft noch eine Abrechnung.",
   "BANK_FOREIGN_CURRENCY": "Fremdwährung nicht zuordenbar.",
   "BANK_INVOICE_NOT_OPEN": "Rechnung ist nicht offen (Status: $t(enums:status.{{invoiceStatus}})).",
-  "BANK_INVOICE_NOT_FOUND": "Die Rechnung wurde nicht gefunden."
+  "BANK_INVOICE_NOT_FOUND": "Die Rechnung wurde nicht gefunden.",
+  "CREDIT_QUANTITY_NOT_POSITIVE": "Die Gutschriftsmenge muss größer als 0 sein."
 }

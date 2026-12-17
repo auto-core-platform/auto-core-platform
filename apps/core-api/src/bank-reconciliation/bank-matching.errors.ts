@@ -157,6 +157,7 @@ export function bankStatementAccountMissing(): BadRequestException {
 export const BANK_STATEMENT_FIELDS = [
   'REFERENCE',
   'DATE',
+  'VALUE_DATE',
   'AMOUNT',
   'DIRECTION',
 ] as const;

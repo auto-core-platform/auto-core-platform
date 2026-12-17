@@ -240,7 +240,10 @@ describe('parseCamt053', () => {
       'rejects invalid ValDt %s with the entry number',
       (val) => {
         expect(() => parseCamt053(entryXml({ val }))).toThrow(
-          `Entry #1 has an invalid ValDt "${val}".`,
+          expect.objectContaining({
+            message: `Entry #1 has an invalid ValDt "${val}".`,
+            field: 'VALUE_DATE',
+          }),
         );
       },
     );

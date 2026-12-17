@@ -1031,7 +1031,7 @@ export class CreditNotesService {
   ): DraftLineInput {
     if (quantity.lte(0)) {
       throw new BadRequestException({
-        code: 'CREDIT_QUANTITY_INVALID',
+        code: 'CREDIT_QUANTITY_NOT_POSITIVE',
         message: 'Credit quantity must be greater than zero.',
       });
     }

@@ -706,6 +706,7 @@
   "bankStatementField": {
     "REFERENCE": "Reference",
     "DATE": "Booking date",
+    "VALUE_DATE": "Value date",
     "AMOUNT": "Amount",
     "DIRECTION": "Debit/credit"
   }

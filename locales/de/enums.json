@@ -706,6 +706,7 @@
   "bankStatementField": {
     "REFERENCE": "Referenz",
     "DATE": "Buchungsdatum",
+    "VALUE_DATE": "Wertstellungsdatum",
     "AMOUNT": "Betrag",
     "DIRECTION": "Soll/Haben"
   }

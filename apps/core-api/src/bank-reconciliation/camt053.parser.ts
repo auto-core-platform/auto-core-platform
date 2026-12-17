@@ -281,7 +281,7 @@ function parseIsoDateOnly(
     throw new Camt053ContentError(
       `Entry #${entryIndex + 1} has an invalid ${field} "${dt}".`,
       entryIndex + 1,
-      'DATE',
+      field === 'ValDt' ? 'VALUE_DATE' : 'DATE',
     );
   }
   return match[1];

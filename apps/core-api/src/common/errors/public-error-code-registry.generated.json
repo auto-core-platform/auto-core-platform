@@ -697,6 +697,10 @@
       "public": true,
       "params": []
     },
+    "CREDIT_QUANTITY_NOT_POSITIVE": {
+      "public": true,
+      "params": []
+    },
     "CRUISE_CONTROL": {
       "public": false,
       "params": []
