@@ -25,7 +25,7 @@ const record = (over: Partial<VehicleStockReportsActionRecord> = {}): VehicleSto
 
 describe('Vehicle stock reports registry actions (AUT-1167)', () => {
   it('leaves no grandfathered buttons for the reports page in the baseline', () => {
-    expect(baseline.filter((entry) => entry.startsWith('pages/vehicle-stock/VehicleStockReportsPage.tsx'))).toEqual([])
+    expect((baseline as string[]).filter((entry) => entry.startsWith('pages/vehicle-stock/VehicleStockReportsPage.tsx'))).toEqual([])
   })
 
   it('gives every action a unique id and ids keep the id pattern', () => {

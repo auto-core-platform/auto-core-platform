@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   Table,
@@ -24,6 +23,10 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getBillLineLimitError, getOverDelivery, isUnitCostRequired, lineNetAmount, parseNumber } from '../bill-utils'
 import { PurchaseBillPriceDeviation } from './PurchaseBillPriceDeviation'
 import type { PurchaseBillFormModel } from '../form-model'
+import { usePurchaseBillLineActions } from '../hooks/usePurchaseBillFormActions'
+import { RegistryActionButton, RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { lineRemoveChildId } from '@/features/actions/page-control-actions'
 
 export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormModel }) {
   const { t } = useTranslation('finance')
@@ -49,6 +52,7 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
       requestAnimationFrame(() => itemInputRef.current?.focus())
     }
   }
+  const lineActions = usePurchaseBillLineActions(form, addStaged)
 
   return (
     <div className="space-y-3">
@@ -104,21 +108,16 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
             className="h-8 text-xs text-right"
             disabled={!form.stagedItem}
           />
-          <Button
-            type="button"
+          <RegistryActionButton
+            action={lineActions.addLine}
+            record={lineActions.addRecord}
+            runContext={lineActions.addContext}
+            access={lineActions.access}
+            variant="default"
             size="sm"
+            showIcon={false}
             className="h-8 px-3 text-xs"
-            onClick={() => {
-              if (form.confirmAddItem()) {
-                requestAnimationFrame(() => {
-                  itemInputRef.current?.focus()
-                })
-              }
-            }}
-            disabled={!form.stagedItem}
-          >
-            {t('purchaseOrders.detail.addButton')}
-          </Button>
+          />
         </div>
         <PurchaseBillQuickCostButtons form={form} />
       </div>
@@ -232,16 +231,20 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                     )}
                   </TableCell>
                   <TableCell className="@max-3xl:col-start-3 @max-3xl:row-start-1 @max-3xl:justify-self-end @max-3xl:p-0">
-                    <Button
-                      type="button"
+                    <RegistryActionByIdButton
+                      definitions={lineActions.removeDefinitions}
+                      actionId={lineRemoveChildId(ENTITY_ACTION_IDS.purchaseBillRemoveLine, line.tempId)}
+                      record={lineActions.lineRecord}
+                      runContext={lineActions.removeContext}
+                      access={lineActions.access}
                       variant="ghost"
                       size="icon"
+                      label=""
+                      icon={Trash2}
+                      iconClassName="mr-0 text-destructive opacity-60 hover:opacity-100"
                       className="@max-3xl:size-11"
                       aria-label={t('purchaseInvoices.create.removeLineAria', { index: index + 1 })}
-                      onClick={() => void form.removeLine(line.tempId)}
-                    >
-                      <Trash2 className="h-4 w-4 text-destructive opacity-60 hover:opacity-100" />
-                    </Button>
+                    />
                   </TableCell>
                 </TableRow>
               )

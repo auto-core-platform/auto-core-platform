@@ -18,6 +18,7 @@ import {
 import { BatchSelectionBar } from './ApprovalsTab.groups'
 import { ApprovalsRows } from './ApprovalsTab.rows'
 import { useApproveProposal } from './use-approve-proposal'
+import { useProposalDecisionPalette } from '../use-proposal-decision-actions'
 import { useApprovalRows } from './use-batch-approval'
 import { ApprovalsEmptyState, ApprovalsHistoryFilters } from './ApprovalsTab.historyFilters'
 import { useApprovalHistoryFilters } from './use-approval-history-filters'
@@ -89,6 +90,7 @@ export function ApprovalsTab({
     () => proposalsData?.data ?? [],
     [proposalsData?.data],
   )
+  useProposalDecisionPalette(proposals, handleApprove, setRejectingProposal)
   const proposalById = useMemo(
     () => new Map(proposals.map((proposal) => [proposal.id, proposal])),
     [proposals],
@@ -152,6 +154,7 @@ export function ApprovalsTab({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           <Button
+            data-action-exempt="ui-state"
             type="button"
             variant={pendingOnly ? 'default' : 'outline'}
             size="sm"
@@ -161,6 +164,7 @@ export function ApprovalsTab({
             {t('approvals.pendingOnly')}
           </Button>
           <Button
+            data-action-exempt="ui-state"
             type="button"
             variant={!pendingOnly ? 'default' : 'outline'}
             size="sm"
@@ -172,6 +176,7 @@ export function ApprovalsTab({
         </div>
 
         <Button
+          data-action-exempt="ui-state"
           type="button"
           variant="ghost"
           size="sm"
@@ -201,6 +206,7 @@ export function ApprovalsTab({
               : t('common.error')}
           </p>
           <Button
+            data-action-exempt="ui-state"
             type="button"
             variant="outline"
             size="sm"
@@ -221,6 +227,7 @@ export function ApprovalsTab({
             {t('approvals.triagePageLoadError')}
           </p>
           <Button
+            data-action-exempt="ui-state"
             type="button"
             variant="outline"
             size="sm"
@@ -241,6 +248,7 @@ export function ApprovalsTab({
             {t('approvals.proposalsLoadError')}
           </p>
           <Button
+            data-action-exempt="ui-state"
             type="button"
             variant="outline"
             size="sm"

@@ -166,6 +166,7 @@ export function CheckInConditionStep({
           }}
         />
         <Button
+          data-action-exempt="ui-state"
           type="button"
           className="min-h-11"
           disabled={readOnly || isCapturing}
@@ -177,6 +178,7 @@ export function CheckInConditionStep({
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span>{t('checkIn.media.pendingUploads', { count: pendingUploadIds.length })}</span>
             <Button
+              data-action-exempt="ui-state"
               type="button"
               variant="outline"
               className="min-h-11"
@@ -275,6 +277,7 @@ export function CheckInConditionStep({
               onChange={(event) => setNote(event.target.value)}
             />
             <Button
+              data-action-exempt="ui-state"
               type="button"
               className="min-h-11"
               disabled={readOnly}

@@ -580,7 +580,7 @@ test.describe('Sales order editor save (AUT-1202)', () => {
       contentType: 'image/png',
     })
 
-    await page.getByRole('button', { name: deSales.shared.cancel }).click()
+    await page.getByRole('link', { name: deSales.shared.cancel }).click()
     await expect(page.getByRole('alertdialog')).toContainText(deSales.orders.create.leave.title)
     await testInfo.attach('sales-order-leave-confirm-de-375', {
       body: await page.screenshot(),
@@ -644,7 +644,7 @@ test.describe('Sales order draft without lines (AUT-1619)', () => {
         await testInfo.attach('sales-order-customer-picked-no-post-de-375', { body, contentType: 'image/png' })
       }
 
-      await page.getByRole('button', { name: deSales.shared.cancel }).click()
+      await page.getByRole('link', { name: deSales.shared.cancel }).click()
       await expect(page).toHaveURL(/\/sales-orders$/)
       expect(writes).toEqual([])
       expect(errors).toEqual([])
@@ -713,7 +713,7 @@ test.describe('Sales order emptied draft (AUT-1619)', () => {
     await emptied
     await testInfo.attach('sales-order-line-removed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
-    await page.getByRole('button', { name: deSales.shared.cancel }).click()
+    await page.getByRole('link', { name: deSales.shared.cancel }).click()
     await expect(page).toHaveURL(/\/sales-orders$/)
     expect(writes).toEqual(['POST', 'PATCH', 'DELETE'])
     // The list must be rendered (not a skeleton) and must not contain the deleted draft.

@@ -1,9 +1,12 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, CircleDollarSign, Loader2, Package, ReceiptText } from 'lucide-react'
+import { ArrowLeft, CircleDollarSign, Package, ReceiptText } from 'lucide-react'
 import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
 import { Button } from '@/components/ui/button'
-import { AlertDialogTrigger } from '@/components/ui/alert-dialog'
+import { Link } from 'react-router-dom'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { usePurchaseBillCreateDraftAction, usePurchaseBillPostAction } from '../hooks/usePurchaseBillFormActions'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { formatCurrency } from '@/lib/utils'
 import { PurchaseBillDraftMenu } from './PurchaseBillDraftMenu'
@@ -17,17 +20,25 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
     void ensureNamespaceLoaded('finance')
   }, [])
 
-  const { isEdit, initialData, onCancel, totals, totalDifference, saveStatus, isPostLocked, isCreating, isPosting } = form
+  const { isEdit, initialData, totals, totalDifference, saveStatus, isPostLocked, isCreating, isPosting } = form
 
   const postBlockedReason = totals && totals.grandTotal <= 0 ? t('purchaseBills.form.postDisabledTotal') : null
 
   const postReasonRef = disabledReasonDescribedBy('post-bill-disabled-reason', postBlockedReason)
+  const [postOpen, setPostOpen] = useState(false)
+  const canPost = !isPostLocked && !postBlockedReason
+  const createDraft = usePurchaseBillCreateDraftAction(form)
+  const post = usePurchaseBillPostAction(form, () => {
+    if (canPost) setPostOpen(true)
+  })
 
   return (
     <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
       <div className="flex items-center gap-4">
-        <Button variant="outline" size="icon" onClick={onCancel} aria-label={t('actions.back')}>
-          <ArrowLeft className="h-4 w-4" />
+        <Button variant="outline" size="icon" asChild>
+          <Link to={APP_ROUTE_PATHS.purchaseBills} aria-label={t('actions.back')}>
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
         </Button>
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">
@@ -71,30 +82,46 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <DocumentSaveIndicator status={saveStatus} />
 
-              <PurchaseBillPostDialog form={form}>
-                <AlertDialogTrigger asChild>
-                  <Button variant="default" className="bg-info hover:bg-info/90 max-md:min-h-11" disabled={isPostLocked || !!postBlockedReason} aria-busy={isPosting} aria-describedby={postReasonRef}>
-                    {isPosting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-                    {t('actions.postBill')}
-                  </Button>
-                </AlertDialogTrigger>
-              </PurchaseBillPostDialog>
+              <PurchaseBillPostDialog form={form} open={postOpen} onOpenChange={setPostOpen} />
+              <RegistryActionButton
+                action={post.postDraft}
+                record={post.record}
+                runContext={post.context}
+                access={post.access}
+                variant="default"
+                showIcon={false}
+                loading={isPosting}
+                className="bg-info hover:bg-info/90 max-md:min-h-11"
+                disabled={!canPost}
+                aria-busy={isPosting}
+                aria-describedby={postReasonRef}
+              />
               <PurchaseBillDraftMenu form={form} />
               <DisabledReason id="post-bill-disabled-reason" reason={postBlockedReason} className="w-full" />
             </div>
           ) : (
             <div className="flex gap-2">
-              <Button variant="outline" onClick={onCancel} disabled={isCreating}>
-                {t('actions.cancel')}
+              <Button variant="outline" disabled={isCreating} asChild>
+                <Link
+                  to={APP_ROUTE_PATHS.purchaseBills}
+                  aria-disabled={isCreating}
+                  tabIndex={isCreating ? -1 : undefined}
+                  className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+                >
+                  {t('actions.cancel')}
+                </Link>
               </Button>
-              <Button variant="secondary" className="max-md:min-h-11" onClick={() => void form.handleCreateDraft()} disabled={isCreating} aria-busy={isCreating}>
-                {isCreating ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Loader2 className="mr-2 h-4 w-4 hidden" />
-                )}
-                {t('actions.createDraft')}
-              </Button>
+              <RegistryActionButton
+                action={createDraft.createDraft}
+                record={createDraft.record}
+                runContext={createDraft.context}
+                access={createDraft.access}
+                variant="secondary"
+                showIcon={false}
+                loading={isCreating}
+                className="max-md:min-h-11"
+                aria-busy={isCreating}
+              />
             </div>
           )}
         </div>

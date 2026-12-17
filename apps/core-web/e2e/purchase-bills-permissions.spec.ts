@@ -47,21 +47,21 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
   test.describe(`Purchase bill permissions ${label}`, () => {
     test.use({ viewport: { width, height: 812 } })
 
-    test('ACCOUNTING sees the list without Rechnung button', async ({ page }, testInfo) => {
+    test('ACCOUNTING sees the list without the Rechnung link', async ({ page }, testInfo) => {
       await mockCursorList(page, { path: '/api/purchase-invoices', rows: [bill('POSTED')], unpaged: 'offset' })
       const result = await openAs(page, 'ACCOUNTING', '/purchase-bills')
       await expect(page.getByText('UIA-ER-POSTED').first()).toBeVisible()
-      await expect(page.getByRole('button', { name: /^Rechnung$/ })).toHaveCount(0)
+      await expect(page.getByRole('link', { name: /^Rechnung$/ })).toHaveCount(0)
       expect(result.consoleErrors).toEqual([])
       await expectNoPageScroll(page)
       await testInfo.attach(`purchase-bills-accounting-list-no-create-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('SALES sees the list with Rechnung button', async ({ page }, testInfo) => {
+    test('SALES sees the list with the Rechnung link', async ({ page }, testInfo) => {
       await mockCursorList(page, { path: '/api/purchase-invoices', rows: [bill('POSTED')], unpaged: 'offset' })
       const result = await openAs(page, 'SALES', '/purchase-bills')
       await expect(page.getByText('UIA-ER-POSTED').first()).toBeVisible()
-      await expect(page.getByRole('button', { name: /^Rechnung$/ })).toBeVisible()
+      await expect(page.getByRole('link', { name: /^Rechnung$/ })).toHaveAttribute('href', '/purchase-bills/new')
       expect(result.consoleErrors).toEqual([])
       await testInfo.attach(`purchase-bills-sales-list-create-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })

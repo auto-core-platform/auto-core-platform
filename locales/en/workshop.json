@@ -2766,7 +2766,8 @@
         "signature": "signature"
       },
       "pending": "Completing…",
-      "success": "Check-in completed"
+      "success": "Check-in completed",
+      "paletteAction": "Complete check-in"
     },
     "review": {
       "errors": {

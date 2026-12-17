@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
 import type { CheckInSignaturePadHandle } from './CheckInSignaturePad'
 import { Link, useNavigate } from 'react-router-dom'
+import { CheckInCompleteButton } from './CheckInCompleteButton'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -548,6 +549,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
           {describeWorkshopCheckInError(checkInQuery.error)}
         </p>
         <Button
+          data-action-exempt="ui-state"
           type="button"
           className="min-h-11"
           onClick={() => void checkInQuery.refetch()}
@@ -591,6 +593,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
         <div className="space-y-4" data-testid="check-in-create-error">
           <p className="text-sm text-destructive">{createError}</p>
           <Button
+            data-action-exempt="ui-state"
             type="button"
             className="min-h-11"
             onClick={() => {
@@ -721,6 +724,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       <nav aria-label={t('checkIn.stepNavAria')} className="flex flex-wrap gap-2">
         {STEPS.map((id) => (
           <Button
+            data-action-exempt="ui-state"
             key={id}
             type="button"
             variant={step === id ? 'default' : 'outline'}
@@ -817,18 +821,16 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
         message={t('tyreReport.unsavedCheckIn')}
       />
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          onClick={() => navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId))}
-        >
-          {t('checkIn.actions.exit')}
+        <Button variant="outline" className="min-h-11" asChild>
+          <Link to={APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId)}>
+            {t('checkIn.actions.exit')}
+          </Link>
         </Button>
         <div className="flex flex-col items-end gap-2">
           <div className="flex flex-wrap justify-end gap-2">
             {stepIndex > 0 && (
               <Button
+                data-action-exempt="ui-state"
                 type="button"
                 variant="outline"
                 className="min-h-11"
@@ -839,6 +841,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
             )}
             {stepIndex < STEPS.length - 1 && (
               <Button
+                data-action-exempt="ui-state"
                 type="button"
                 className="min-h-11"
                 data-testid="check-in-next"
@@ -850,16 +853,13 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
               </Button>
             )}
             {step === 'review' && !readOnly && (
-              <Button
-                type="button"
-                className="min-h-11"
-                data-testid="check-in-complete"
+              <CheckInCompleteButton
+                orderId={orderId}
+                onComplete={() => void handleComplete()}
                 disabled={completeCheckIn.isPending || tyreMeasurementPending || missingFields.length > 0}
-                aria-describedby={reason ? 'check-in-footer-reason' : undefined}
-                onClick={() => void handleComplete()}
-              >
-                {completeCheckIn.isPending ? t('checkIn.complete.pending') : t('checkIn.complete.action')}
-              </Button>
+                pending={completeCheckIn.isPending}
+                describedBy={reason ? 'check-in-footer-reason' : undefined}
+              />
             )}
           </div>
           <CheckInFooterReasonLine reason={reason} />

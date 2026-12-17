@@ -2766,7 +2766,8 @@
         "signature": "Unterschrift"
       },
       "pending": "Wird abgeschlossen…",
-      "success": "Annahme abgeschlossen"
+      "success": "Annahme abgeschlossen",
+      "paletteAction": "Annahme abschließen"
     },
     "review": {
       "errors": {

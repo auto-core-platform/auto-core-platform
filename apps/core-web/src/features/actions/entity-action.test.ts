@@ -126,6 +126,18 @@ import {
   createVehicleStockReservationActions,
   createVehicleStockListActions,
 } from './vehicle-stock-actions'
+import {
+  createAddCurrentListToDashboardAction,
+  createAgentProposalDecisionActions,
+  createCompleteCheckInAction,
+  createDashboardWidgetRemoveAction,
+  createPurchaseBillFormActions,
+  createPurchaseBillRemoveLineAction,
+  createSalesOrderFinishAction,
+  createSalesOrderRemoveLineAction,
+  createSaveCurrentViewAction,
+  createWorkOrderCreateAction,
+} from './page-control-actions'
 import { createPlannerNavActions } from './planner-nav-actions'
 import { listVehicleListingActions } from './vehicle-listing-actions'
 import { createWorkshopKpiExportActions } from './workshop-kpi-actions'
@@ -255,6 +267,16 @@ describe('entity action registry helpers', () => {
       ...createImportJobRowActions(passthroughT as TFunction<'settings'>),
       ...createWorkshopCommandActions(passthroughT as TFunction<'workshop'>),
       ...createPlannerNavActions(passthroughT as TFunction<'workshop'>),
+      createWorkOrderCreateAction(passthroughT as TFunction<'workshop'>),
+      createCompleteCheckInAction(passthroughT as TFunction<'workshop'>),
+      ...Object.values(createPurchaseBillFormActions(passthroughT as TFunction<'finance'>)),
+      createPurchaseBillRemoveLineAction(passthroughT as TFunction<'finance'>),
+      createSalesOrderFinishAction(passthroughT as TFunction<'sales'>),
+      createSalesOrderRemoveLineAction(passthroughT as TFunction<'sales'>),
+      ...Object.values(createAgentProposalDecisionActions(passthroughT as TFunction<'agent'>)),
+      createAddCurrentListToDashboardAction(passthroughT as TFunction<'common'>),
+      createDashboardWidgetRemoveAction(passthroughT as TFunction<'common'>),
+      createSaveCurrentViewAction(passthroughT as TFunction<'common'>),
       createWorkshopScanLabelAction(passthroughT as TFunction<'inventory'>),
       createCreditNotePrintAction(passthroughT as TFunction<'finance'>),
       ...Object.values(createCreditNoteDraftActions(passthroughT as TFunction<'finance'>)),

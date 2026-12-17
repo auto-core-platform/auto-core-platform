@@ -150,7 +150,9 @@
       "photosLoading": "Fotos werden geladen …",
       "photosUnavailable_one": "{{count}} Foto nicht abrufbar",
       "photosUnavailable_other": "{{count}} Fotos nicht abrufbar"
-    }
+    },
+    "approveProposalAction": "Vorschlag freigeben",
+    "rejectProposalAction": "Vorschlag ablehnen"
   },
   "rejectDialog": {
     "title": "Agenten-Vorschlag ablehnen",

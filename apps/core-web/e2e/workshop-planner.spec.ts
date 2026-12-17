@@ -1593,7 +1593,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     await corePage.navigate('/workshop/planner')
 
     await expect(page.getByText(P.page.noBaysTitle)).toBeVisible()
-    await expect(page.getByRole('button', { name: P.page.goToSettings })).toBeVisible()
+    await expect(page.getByRole('link', { name: P.page.goToSettings })).toBeVisible()
   })
 
   test('Create booking shows collision toast on 409', async ({ page }) => {
@@ -1880,7 +1880,7 @@ test.describe('Blueprint: Workshop Planner', () => {
 
     await corePage.navigate('/workshop/planner?date=2026-08-21')
     await expect(page.getByText(P.page.closedTitle)).toBeVisible()
-    await expect(page.getByRole('button', { name: P.page.goToSettings })).toBeVisible()
+    await expect(page.getByRole('link', { name: P.page.goToSettings })).toBeVisible()
   })
 
   test('Closed holiday empty state copy', async ({ page }) => {
@@ -1894,7 +1894,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     await expect(
       page.getByText(P.grid.closedWithHoliday.replace('{{name}}', 'Nationalfeiertag')),
     ).toBeVisible()
-    await expect(page.getByRole('button', { name: P.page.goToSettings })).toBeVisible()
+    await expect(page.getByRole('link', { name: P.page.goToSettings })).toBeVisible()
   })
 
   // AUT-1065: WHEN /workshop/planner renders at 390px THEN every bay row, including its chips, is fully visible.

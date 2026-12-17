@@ -222,7 +222,8 @@
       "year": "Baujahr",
       "vehicle": "Fahrzeug",
       "dueMonth": "Fälligkeitsmonat"
-    }
+    },
+    "removeWidgetAction": "Dashboard-Widget entfernen"
   },
   "savedViews": {
     "saveButton": "Als Seitenleisten-Ansicht speichern",
