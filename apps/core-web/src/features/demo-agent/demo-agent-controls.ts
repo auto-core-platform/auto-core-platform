@@ -212,6 +212,11 @@ export function findControl(query: string, candidates: HTMLElement[] = collectCo
 
 /** Pointer events first: Radix selects and menus open on pointerdown and pick an item on pointerup. */
 export function pressElement(element: HTMLElement): void {
+  // A link only needs its click; pointer events on a draggable card (workshop board) start a drag that swallows it.
+  if (element instanceof HTMLAnchorElement && element.hasAttribute('href')) {
+    element.click()
+    return
+  }
   // Real coordinates matter: a Radix select ignores a pointerup within 10px of the pointerdown that opened it.
   const rect = element.getBoundingClientRect()
   const init = {
