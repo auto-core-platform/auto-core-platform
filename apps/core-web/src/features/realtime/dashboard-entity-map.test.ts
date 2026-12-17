@@ -224,13 +224,19 @@ describe("targeted invalidation of one invoice (AUT-2508)", () => {
 });
 
 describe("targeted invalidation of one customer's notes (AUT-2675)", () => {
-  it("reloads only the notes of the customer an event names, type-wide without an id", () => {
+  it("reloads the detail family (notes and Verlauf timeline) of the customer an event names, type-wide without an id", () => {
     expect(
       getQueryKeysToInvalidateForEntity({
         type: "CUSTOMER_NOTE",
         entityId: "cust-1",
       }),
-    ).toEqual([customerKeys.notes("cust-1")]);
+    ).toEqual([customerKeys.detail("cust-1")]);
+    expect(customerKeys.notes("cust-1").slice(0, 3)).toEqual(
+      customerKeys.detail("cust-1"),
+    );
+    expect(customerKeys.activity("cust-1", ["NOTE"]).slice(0, 3)).toEqual(
+      customerKeys.detail("cust-1"),
+    );
     expect(
       getQueryKeysToInvalidateForEntity({ type: "CUSTOMER_NOTE" }),
     ).toEqual([customerKeys.all]);
