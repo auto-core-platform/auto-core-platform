@@ -627,6 +627,7 @@
     "MASTER_DATA_FIELD_TOO_LONG": "The value is too long (max. {{max}} characters).",
     "MASTER_DATA_VALIDATION_FAILED": "Some fields are invalid.",
     "MAX_ATTEMPTS_EXCEEDED": "Max attempts exceeded.",
+    "MCP_ARGUMENT_CONFLICT": "Part ID and SKU refer to different parts. Send only one or matching values.",
     "MCP_COMMAND_IDEMPOTENCY_CONFLICT": "This Idempotency-Key was already used with different data.",
     "MCP_COMMAND_IN_FLIGHT": "A request with this key is still being processed. Retry shortly with the same key.",
     "MEASUREMENT_CONFLICT": "Measurement conflict.",
