@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CustomerService } from '../customer/customer.service.js';
+import { projectLocationLink } from './mcp-output-projection.js';
 import { LocationService } from '../inventory/location.service.js';
 import { VehicleService } from '../vehicle/vehicle.service.js';
 import { WorkshopBoardService } from '../workshop/workshop-board.service.js';
@@ -63,7 +64,7 @@ export class McpRecordReadService {
         name: bin.name,
         code: bin.code,
         type: bin.type,
-        parent: bin.parent,
+        parent: projectLocationLink(bin.parent),
       })),
       meta: { total: bins.length, page, page_size: pageSize },
     };
