@@ -1,5 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
+  AUDIT_ENTITY_TYPE_ALIASES,
   auditEntityTypeSpellings,
+  canonicalAuditEntityType,
   canonicalAuditEntityTypes,
 } from './audit-entity-type.util.js';
 
@@ -26,4 +31,25 @@ describe('audit entity type spellings', () => {
       ]),
     ).toEqual(['CatalogItem', 'Customer', 'Invoice']);
   });
+});
+
+describe('audit type filter labels (AUT-2621)', () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
+  const labels = (lang: 'de' | 'en') =>
+    (
+      JSON.parse(
+        readFileSync(join(root, `locales/${lang}/settings.json`), 'utf8'),
+      ) as { auditLogs: { entityTypes: Record<string, string> } }
+    ).auditLogs.entityTypes;
+
+  it.each(['de', 'en'] as const)(
+    'every canonical type has a %s label, so the filter never shows a raw name',
+    (lang) => {
+      const canonical = new Set(
+        AUDIT_ENTITY_TYPE_ALIASES.map(canonicalAuditEntityType),
+      );
+      const missing = [...canonical].filter((type) => !labels(lang)[type]);
+      expect(missing).toEqual([]);
+    },
+  );
 });
