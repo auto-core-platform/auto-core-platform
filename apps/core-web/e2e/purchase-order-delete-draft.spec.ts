@@ -84,11 +84,14 @@ test.describe("AUT-1573 delete draft in the detail (375px)", () => {
     await testInfo.attach("delete-draft-error-de-375", { body: await page.screenshot(), contentType: "image/png" });
   });
 
-  test("WHEN the order is sent THEN no delete menu is offered (delete-draft-sent-de-375)", async ({ page }, testInfo) => {
+  test("WHEN the order is sent THEN the menu offers no delete (delete-draft-sent-de-375)", async ({ page }, testInfo) => {
     await mockPurchaseOrder(page, { status: "SENT" });
     await new AutoCorePage(page, list.create).navigate(`/purchase-orders/${PO_MOCK_ID}`);
     await expect(page.getByRole("heading", { name: "PO-2026-0004", exact: true })).toBeVisible();
-    await expect(page.getByTestId("po-more-menu")).toHaveCount(0);
+    // The menu stays for "PDF ansehen" (AUT-2586) but never offers the draft delete.
+    await page.getByTestId("po-more-menu").click();
+    await expect(page.getByRole("menuitem")).toHaveCount(1);
+    await expect(page.getByRole("menuitem", { name: /PDF/ })).toBeVisible();
     await testInfo.attach("delete-draft-sent-de-375", { body: await page.screenshot(), contentType: "image/png" });
   });
 });
