@@ -13436,6 +13436,15 @@ export interface components {
             data: components["schemas"]["BankExportBatchDto"][];
             meta: components["schemas"]["BankExportPageMetaDto"];
         };
+        BankImportWarningDto: {
+            /** @enum {string} */
+            code: "future_date";
+            /** @description 1-based position of the entry in the file. */
+            entry: number;
+            bankRef: string;
+            /** @example 2027-01-15 */
+            bookingDate: string;
+        };
         BankStatementImportResponseDto: {
             /** Format: uuid */
             importId: string;
@@ -13451,6 +13460,11 @@ export interface components {
             importedCreditCount: number;
             importedDebitCount: number;
             duplicateCount: number;
+            /** @description Entries of 0.00 EUR, skipped on import. */
+            skippedZeroCount: number;
+            /** @description Entries booked later than today + 1 day, skipped on import. */
+            rejectedFutureCount: number;
+            warnings: components["schemas"]["BankImportWarningDto"][];
             deduplicated: boolean;
         };
         BankTransactionSummaryDto: {
@@ -13537,6 +13551,9 @@ export interface components {
             uploaded_by: string | null;
             imported_count: number;
             duplicate_count: number;
+            skipped_zero_count: number;
+            rejected_future_count: number;
+            warnings: components["schemas"]["BankImportWarningDto"][];
             total_entries: number;
             /**
              * @description Earliest booking date of the import; null without entries.
