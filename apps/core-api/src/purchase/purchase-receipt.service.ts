@@ -21,6 +21,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { SiteContextService } from '../site/site-context.service.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
 import {
+  assertReceiptInput,
   createReceiptDocument,
   type ReceiptDocumentInput,
 } from './purchase-receipt-document.helpers.js';
@@ -408,6 +409,7 @@ export class PurchaseReceiptService {
     warehouseRootId?: string,
     document?: ReceiptDocumentInput,
   ): Promise<ReceiptResult> {
+    assertReceiptInput(receivedItems.length, document?.receivedOn);
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
 

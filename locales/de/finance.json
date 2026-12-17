@@ -341,7 +341,10 @@
       "title": "Zahlungen",
       "sourceBank": "Bankabgleich",
       "booked": "Verbucht",
-      "reversed": "Storniert"
+      "reversed": "Storniert",
+      "sourceTransfer": "Überweisung (manuell)",
+      "reverse": "Stornieren",
+      "reversalReason": "Grund: {{reason}}"
     },
     "fiscalOff": "Zahlung hier nicht erfassbar (Fiskalisierung aus)",
     "adminOnly": "Zahlung durch Kassa/Admin",
@@ -382,6 +385,30 @@
       "reconcileFinished": "Abgleich abgeschlossen — Zahlungsstatus prüfen.",
       "cancellationSubmitted": "Storno eingereicht — ggf. abgleichen.",
       "recorded": "Abrechnung erfasst"
+    },
+    "transfer": {
+      "record": "Überweisung erfassen",
+      "title": "Überweisung erfassen",
+      "date": "Datum",
+      "amount": "Betrag (EUR)",
+      "reference": "Referenz",
+      "referenceHint": "Kurz halten, keine personenbezogenen Daten eintragen (max. 140 Zeichen).",
+      "hintLabel": "Hinweis zur Referenz",
+      "outstanding": "Offen: {{amount}}",
+      "submit": "Erfassen",
+      "reverseTitle": "Überweisung stornieren",
+      "reason": "Grund",
+      "reverseSubmit": "Stornieren",
+      "recorded": "Überweisung erfasst.",
+      "reversed": "Überweisung storniert.",
+      "failed": "Die Überweisung konnte nicht erfasst werden.",
+      "reverseFailed": "Die Überweisung konnte nicht storniert werden.",
+      "disabled": {
+        "date": "Datum wählen (nicht in der Zukunft)",
+        "amount": "Betrag bis zum offenen Rest eingeben",
+        "reference": "Referenz eintragen",
+        "reason": "Grund eintragen"
+      }
     }
   },
   "purchaseOrders": {
@@ -468,6 +495,7 @@
       "quickAddLabel": "Position hinzufügen",
       "noItemsHint": "Erst Teile hinzufügen. Ohne Positionen kann die Bestellung weder gesendet noch gebucht werden.",
       "noItemsHintLabel": "Hinweis zu fehlenden Positionen",
+      "vendorInactiveReason": "Lieferant inaktiv. Senden nicht möglich.",
       "moreActions": "Weitere Aktionen",
       "deleteDraft": "Entwurf löschen",
       "createBill_one": "Eingangsrechnung anlegen ({{count}} Position)",
@@ -846,6 +874,7 @@
       "importPriceList": "+ Preisliste importieren",
       "purchaseOrder": "Bestellung anlegen",
       "purchaseBill": "Eingangsrechnung anlegen",
+      "inactiveReason": "Lieferant inaktiv. Zuerst aktivieren.",
       "contactInformation": "Kontaktdaten",
       "vendorName": "Lieferantenname",
       "vendorNamePlaceholder": "Lieferantenname",

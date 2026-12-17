@@ -66,6 +66,15 @@ describe('WorkshopPartRequestsPanel', () => {
     expect(screen.getByText(/WO-2026-0003 · Lukas Hofer/).textContent).toMatch(/^WO-2026-0003 · Lukas Hofer · .+/)
   })
 
+  it.each([null, undefined, '', '  '])('omits the mechanic segment when the name is %j (AUT-2567)', (mechanicName) => {
+    mocked(workshopApi.useWorkshopPartRequests).mockReturnValue({ data: [{ ...request, mechanicName }], isError: false })
+    renderPanel()
+    const line = screen.getByText(/^WO-2026-0003 · /)
+    expect(line.textContent).toMatch(/^WO-2026-0003 · \d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}$/)
+    expect(screen.queryByText(/Unbekannt/)).toBeNull()
+    expect(screen.queryByText(/Lukas Hofer/)).toBeNull()
+  })
+
   it('starts a request without a part number with the text, no leading separator (AUT-2309)', () => {
     mocked(workshopApi.useWorkshopPartRequests).mockReturnValue({
       data: [{ ...request, itemNo: '', description: 'Kennzeichenhalter vorne' }],

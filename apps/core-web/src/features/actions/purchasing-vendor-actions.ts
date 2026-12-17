@@ -27,6 +27,8 @@ export type PurchaseOrderDetailActionRecord = Pick<
   unbilledCount: number
   /** Legacy drafts that were already sent (sent_at set) can only be cancelled, never deleted. */
   sent_at?: string | null
+  /** Only the flag the actions read: an inactive vendor blocks sending (AUT-2574). */
+  vendor?: { is_active?: boolean }
 }
 
 export const isSentPurchaseOrder = (po: Pick<PurchaseOrderDetailActionRecord, 'status' | 'sent_at'>) =>
@@ -136,7 +138,7 @@ export function createPurchaseOrderDetailActions(
     label: t('actions.markAsSent'),
     icon: Send,
     isAllowed: canSendPurchaseOrder,
-    isEnabled: (po) => po.status === 'DRAFT' && po.items.length > 0,
+    isEnabled: (po) => po.status === 'DRAFT' && po.items.length > 0 && po.vendor?.is_active !== false,
     whenUnavailable: (po) => (po.status === 'DRAFT' ? 'disable' : 'hide'),
     run: (po, { onMarkAsSent }) => onMarkAsSent(po),
   }
@@ -147,7 +149,7 @@ export function createPurchaseOrderDetailActions(
     label: t('actions.send'),
     icon: Mail,
     isAllowed: canSendPurchaseOrder,
-    isEnabled: (po) => po.status === 'DRAFT' && po.items.length > 0,
+    isEnabled: (po) => po.status === 'DRAFT' && po.items.length > 0 && po.vendor?.is_active !== false,
     whenUnavailable: (po) => (po.status === 'DRAFT' ? 'disable' : 'hide'),
     run: (po, { onSend }) => onSend(po),
   }

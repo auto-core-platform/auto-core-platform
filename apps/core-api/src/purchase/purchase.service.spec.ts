@@ -177,6 +177,23 @@ describe('PurchaseService', () => {
       );
     });
 
+    it('AUT-2574: refuses a new order for an inactive vendor with 409', async () => {
+      mockPrismaService.vendor.findFirst.mockResolvedValue({
+        id: 'v1',
+        name: 'Gone Vendor',
+        is_active: false,
+        supportedBrands: [],
+      });
+      await expect(
+        service.createPurchaseOrder('v1', [
+          { catalogItemId: 'item1', quantity: 1, unitCost: 10 },
+        ]),
+      ).rejects.toMatchObject({
+        response: { code: 'PURCHASE_ORDER_VENDOR_INACTIVE' },
+        status: 409,
+      });
+    });
+
     it('should throw if brand not supported', async () => {
       mockPrismaService.vendor.findFirst.mockResolvedValue({
         id: 'v1',
@@ -463,6 +480,7 @@ describe('PurchaseService', () => {
               id: 'po-1',
               site_id: 'site-1',
               status: PurchaseOrderStatus.DRAFT,
+              vendor: { is_active: true },
               items: [{ id: 'item-1', parts_reservation: null }],
             };
           }
@@ -501,6 +519,7 @@ describe('PurchaseService', () => {
               id: 'po-1',
               site_id: 'site-1',
               status: PurchaseOrderStatus.DRAFT,
+              vendor: { is_active: true },
               items: [
                 {
                   parts_reservation: {
@@ -570,6 +589,7 @@ describe('PurchaseService', () => {
         id: 'po-1',
         site_id: 'site-1',
         status: PurchaseOrderStatus.DRAFT,
+        vendor: { is_active: true },
         items: [],
       });
 
@@ -590,6 +610,7 @@ describe('PurchaseService', () => {
         id: 'po-1',
         site_id: 'site-1',
         status: PurchaseOrderStatus.DRAFT,
+        vendor: { is_active: true },
         items: [{ id: 'item-1', parts_reservation: null }],
       });
       mockPrismaService.purchaseOrder.updateMany.mockResolvedValue({
@@ -1581,6 +1602,7 @@ describe('PurchaseService', () => {
         id: 'po-1',
         site_id: 'site-1',
         status: PurchaseOrderStatus.DRAFT,
+        vendor: { is_active: true },
         items: [],
       });
       mockPrismaService.user.findUnique.mockResolvedValue({ id: 'user-1' });
@@ -1636,6 +1658,7 @@ describe('PurchaseService', () => {
         id: 'po-1',
         site_id: 'site-1',
         status: PurchaseOrderStatus.DRAFT,
+        vendor: { is_active: true },
         items: [],
       });
       mockPrismaService.user.findUnique.mockResolvedValue({ id: 'user-1' });
@@ -1654,6 +1677,7 @@ describe('PurchaseService', () => {
         id: 'po-1',
         site_id: 'site-1',
         status: PurchaseOrderStatus.DRAFT,
+        vendor: { is_active: true },
         items: [],
       });
 

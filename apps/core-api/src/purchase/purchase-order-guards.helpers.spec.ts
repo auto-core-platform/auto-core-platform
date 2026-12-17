@@ -1,5 +1,28 @@
-import { NotFoundException } from '@nestjs/common';
-import { validateCatalogItemsForVendor } from './purchase-order-guards.helpers.js';
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  assertVendorActiveForOrdering,
+  validateCatalogItemsForVendor,
+} from './purchase-order-guards.helpers.js';
+
+describe('assertVendorActiveForOrdering (AUT-2574 A14)', () => {
+  it('lets an active vendor through', () => {
+    expect(() =>
+      assertVendorActiveForOrdering({ is_active: true }),
+    ).not.toThrow();
+  });
+
+  it('rejects an inactive vendor with 409 PURCHASE_ORDER_VENDOR_INACTIVE', () => {
+    expect.assertions(2);
+    try {
+      assertVendorActiveForOrdering({ is_active: false });
+    } catch (e) {
+      expect(e).toBeInstanceOf(ConflictException);
+      expect((e as ConflictException).getResponse()).toMatchObject({
+        code: 'PURCHASE_ORDER_VENDOR_INACTIVE',
+      });
+    }
+  });
+});
 
 describe('validateCatalogItemsForVendor', () => {
   it('throws 404 CATALOG_ITEM_NOT_FOUND without the requested ID', () => {

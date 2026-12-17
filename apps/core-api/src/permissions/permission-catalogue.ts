@@ -342,6 +342,12 @@ const DEFINITIONS = [
     'Rechnungen aller Standorte ansehen',
     'View invoices of all sites',
   ],
+  ['invoice.transfer.record', 'Überweisung erfassen', 'Record bank transfer'],
+  [
+    'invoice.transfer.reverse',
+    'Überweisung stornieren',
+    'Reverse bank transfer',
+  ],
   ['invoice.settlement.read', 'Zahlungsstand ansehen', 'View settlement'],
   [
     'invoice.settlement.reconcile',
