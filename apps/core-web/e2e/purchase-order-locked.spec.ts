@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { DE_FINANCE } from "./helpers/de-finance";
+import { DE_STATUS } from "./helpers/de-enums";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { expectNoPageScroll } from "./utils/phone-layout";
 import { trackErrors } from "./utils/track-errors";
@@ -26,12 +27,12 @@ for (const viewport of [{ name: "375", width: 375, height: 812 }] as const) {
       await new AutoCorePage(page, DE_FINANCE.purchaseOrders.list.create).navigate(`/purchase-orders/${PO_ID}`);
 
       await expect(page.getByRole("heading", { name: "PO-2026-0004", exact: true })).toBeVisible();
-      await expect(page.getByTestId("po-read-only-note")).toHaveText(detail.readOnlyCompleted);
+      await expect(page.getByText(DE_STATUS.COMPLETED, { exact: true }).first()).toBeVisible();
       await expect(page.getByPlaceholder(detail.searchPartsPlaceholder)).toHaveCount(0);
       await expect(page.getByRole("button", { name: "12", exact: true })).toHaveCount(0);
       await expect(page.getByRole("button", { name: detail.editOrder })).toHaveCount(0);
       expect(writes).toEqual([]);
-      await page.getByTestId("po-read-only-note").scrollIntoViewIfNeeded();
+      await page.getByTestId("po-line-card").first().scrollIntoViewIfNeeded();
       if (viewport.width < 768) await expectNoPageScroll(page);
       await testInfo.attach(`po-completed-read-only-de-${viewport.name}`, {
         body: await page.screenshot(),

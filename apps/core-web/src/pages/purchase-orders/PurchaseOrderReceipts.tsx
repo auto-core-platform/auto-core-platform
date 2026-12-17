@@ -16,7 +16,7 @@ function quantitiesLabel(receipt: PurchaseReceipt, po: PurchaseOrder): string {
 function ReceiptRow({ receipt, po }: { receipt: PurchaseReceipt; po: PurchaseOrder }) {
   const { t } = useTranslation("finance");
   return (
-    <li className="grid gap-1 py-3 text-sm sm:grid-cols-[7rem_1fr_1fr_10rem] sm:gap-4">
+    <li className="grid min-w-0 gap-1 break-words py-3 text-sm sm:grid-cols-[7rem_1fr_1fr_10rem] sm:gap-4">
       <span className="font-medium">{formatDate(receipt.received_on)}</span>
       <span>{receipt.delivery_note_number ?? t("purchaseOrders.detail.receipts.noDeliveryNote")}</span>
       <span>

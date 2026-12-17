@@ -81,6 +81,17 @@ export class PurchaseOrderItemResponseDto {
   job_reservation?: PurchaseOrderJobReservationDto | null;
 }
 
+export class PurchaseOrderInvoiceRefDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({
+    description:
+      'Internal ER number, or the vendor invoice number while the bill is a draft.',
+  })
+  number!: string;
+}
+
 export class PurchaseOrderResponseDto {
   @ApiProperty()
   id!: string;
@@ -116,6 +127,14 @@ export class PurchaseOrderResponseDto {
 
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   sent_at!: Date | null;
+
+  @ApiProperty({
+    type: [PurchaseOrderInvoiceRefDto],
+    required: false,
+    description:
+      'Purchase bills (not cancelled) billing lines of this order. Detail only.',
+  })
+  invoices?: PurchaseOrderInvoiceRefDto[];
 
   @ApiPropertyOptional({
     type: String,

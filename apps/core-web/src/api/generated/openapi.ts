@@ -10690,6 +10690,11 @@ export interface components {
             /** @description Workshop job this item is reserved for; null for plain stock orders. */
             job_reservation?: components["schemas"]["PurchaseOrderJobReservationDto"] | null;
         };
+        PurchaseOrderInvoiceRefDto: {
+            id: string;
+            /** @description Internal ER number, or the vendor invoice number while the bill is a draft. */
+            number: string;
+        };
         PurchaseOrderResponseDto: {
             id: string;
             vendor_id: string;
@@ -10706,6 +10711,8 @@ export interface components {
             expected_delivery_date: string | null;
             /** Format: date-time */
             sent_at: string | null;
+            /** @description Purchase bills (not cancelled) billing lines of this order. Detail only. */
+            invoices?: components["schemas"]["PurchaseOrderInvoiceRefDto"][];
             /**
              * Format: date-time
              * @description When the order was cancelled (status CANCELLED).
