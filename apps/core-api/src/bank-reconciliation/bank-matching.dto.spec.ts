@@ -78,5 +78,26 @@ describe.each(ACTIONS)(
         { field: 'expectedVersion', code: 'required' },
       ]);
     });
+
+    it('reports a null alias without expectedVersion as required', async () => {
+      const answer = await refusal(dto, {
+        ...rest,
+        transactionVersion: null,
+      });
+      expect(answer.field_issues).toEqual([
+        { field: 'expectedVersion', code: 'required' },
+      ]);
+    });
+
+    it('still validates expectedVersion next to a null alias', async () => {
+      const answer = await refusal(dto, {
+        ...rest,
+        expectedVersion: 'x',
+        transactionVersion: null,
+      });
+      expect(answer.field_issues).toEqual([
+        { field: 'expectedVersion', code: 'invalid_number' },
+      ]);
+    });
   },
 );

@@ -75,7 +75,10 @@ class BankTransactionVersionDto {
     maximum: MAX_VERSION,
     description: 'Version of the transaction the client saw.',
   })
-  @ValidateIf((o: VersionFields) => o.transactionVersion === undefined)
+  @ValidateIf(
+    (o: VersionFields) =>
+      o.expectedVersion !== undefined || o.transactionVersion == null,
+  )
   @IsInt()
   @Min(1)
   @Max(MAX_VERSION)
