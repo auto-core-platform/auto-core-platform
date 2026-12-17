@@ -102,5 +102,18 @@ describe('LineGroupTable', () => {
     render(<Harness detail={false} />)
     fireEvent.click(screen.getByRole('button', { name: 'Ölwechsel' }))
     expect(screen.getByRole('button', { name: 'Ölwechsel' })).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(screen.getByText('1,00 Std.'))
+    expect(screen.getByRole('button', { name: 'Ölwechsel' })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('toggles a row from a click anywhere on its summary, but not from a click in its detail', () => {
+    render(<Harness />)
+    const first = screen.getByRole('button', { name: 'Ölwechsel' })
+    fireEvent.click(screen.getByText('1,00 Std.'))
+    expect(first).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(screen.getByText('Details Ölwechsel'))
+    expect(first).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(screen.getByText('90,00 €'))
+    expect(first).toHaveAttribute('aria-expanded', 'false')
   })
 })

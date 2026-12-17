@@ -1,4 +1,4 @@
-import { useId, type HTMLAttributes, type ReactNode } from 'react'
+import { useId, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react'
 
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
@@ -42,6 +42,18 @@ export interface LineGroupTableProps<Row> {
   /** Shown instead of the table while there are no rows. */
   emptyState?: ReactNode
   className?: string
+}
+
+/** Controls inside a row keep their own click; only a click on plain row content toggles the row. */
+const ROW_CLICK_IGNORE = 'a, button, input, select, textarea, label, [role="button"], [role="checkbox"], [role="combobox"], [contenteditable="true"]'
+
+function toggleFromRowClick(event: MouseEvent<HTMLTableRowElement>, toggle: () => void) {
+  const target = event.target as Element | null
+  // Clicks from portals (select lists, menus, dialogs) bubble through React but are not inside the row.
+  if (!target || !event.currentTarget.contains(target)) return
+  if (target.closest(ROW_CLICK_IGNORE)) return
+  if (window.getSelection()?.toString()) return
+  toggle()
 }
 
 const AREA_CLASS: Record<LineGroupMobileArea, string> = {
@@ -115,7 +127,14 @@ export function LineGroupTable<Row>({
                 rowClass,
               )}
             >
-              <TableRow className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-0 px-3 py-2.5 hover:bg-transparent @min-[32rem]/lines:table-row @min-[32rem]/lines:p-0">
+              {/* A click anywhere on the summary row toggles it (large pointer target); the keyboard uses the toggle button in the cell. */}
+              <TableRow
+                onClick={expandable ? (event) => toggleFromRowClick(event, state.toggle) : undefined}
+                className={cn(
+                  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-0 px-3 py-2.5 hover:bg-transparent @min-[32rem]/lines:table-row @min-[32rem]/lines:p-0',
+                  expandable && 'cursor-pointer',
+                )}
+              >
                 {columns.map((column, index) => {
                   const area = column.mobileArea ?? (index === 0 ? 'title' : 'meta')
                   return (
