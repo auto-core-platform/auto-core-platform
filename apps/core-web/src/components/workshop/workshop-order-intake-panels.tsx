@@ -306,6 +306,23 @@ function IntakeNewCustomerFields({
   )
 }
 
+function IntakeFuelField({ t, fuelLevel, fuelError, onChange }: {
+  t: TFunction<'workshop'>
+  fuelLevel: string
+  /** The server refused the fuel level: shown at the field. */
+  fuelError?: string
+  onChange: (value: string) => void
+}) {
+  const shownError = fuelError ?? (isFuelLevelOutOfRange(fuelLevel) ? t('orderIntake.fuelRange') : undefined)
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor="order-intake-fuel" className={REQUIRED_LABEL_CLASS}>{t('orderIntake.fuelPlaceholder')}</Label>
+      <Input id="order-intake-fuel" aria-required aria-invalid={shownError ? true : undefined} aria-describedby={shownError ? 'order-intake-fuel-error' : undefined} type="number" inputMode="numeric" min={0} max={100} value={fuelLevel} onChange={(event) => onChange(event.target.value)} />
+      {shownError ? <span id="order-intake-fuel-error" role="alert" className="text-destructive text-xs">{shownError}</span> : null}
+    </div>
+  )
+}
+
 export function IntakeOrderFields({
   t,
   odometerField,
@@ -331,18 +348,12 @@ export function IntakeOrderFields({
   /** False for a §57a create from the list: km and fuel are recorded at the real intake. */
   showIntakeValues?: boolean
 }) {
-  const showRequired = showIntakeValues
-  const shownFuelError = fuelError ?? (isFuelLevelOutOfRange(fuelLevel) ? t('orderIntake.fuelRange') : undefined)
   return (
     <div className="border rounded-lg p-3 space-y-3">
       <div className="text-sm font-medium">{t('orderIntake.orderIntakeSection')}</div>
       {showIntakeValues ? <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {odometerField}
-        <div className="space-y-1.5">
-          <Label htmlFor="order-intake-fuel" className={showRequired ? REQUIRED_LABEL_CLASS : undefined}>{t('orderIntake.fuelPlaceholder')}</Label>
-          <Input id="order-intake-fuel" aria-required={showRequired} aria-invalid={shownFuelError ? true : undefined} aria-describedby={shownFuelError ? 'order-intake-fuel-error' : undefined} type="number" inputMode="numeric" min={0} max={100} value={fuelLevel} onChange={(event) => onFuelLevelChange(event.target.value)} />
-          {shownFuelError ? <span id="order-intake-fuel-error" role="alert" className="text-destructive text-xs">{shownFuelError}</span> : null}
-        </div>
+        <IntakeFuelField t={t} fuelLevel={fuelLevel} fuelError={fuelError} onChange={onFuelLevelChange} />
       </div> : null}
       <div className="space-y-1.5">
         <Label htmlFor="order-intake-notes">{t('orderIntake.notesLabel')}</Label>
