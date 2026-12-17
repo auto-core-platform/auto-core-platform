@@ -1,3 +1,4 @@
+import { formatLocalDate } from '../workshop/workshop-planner.time.js';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import {
@@ -932,8 +933,12 @@ describe('StockTransferService', () => {
     });
 
     // Relative to the real clock: the rule compares with today in the site zone.
+    // "Today" is the Vienna calendar day (mock sites carry no timezone), not the UTC day.
     const dayOffset = (days: number) =>
-      new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+      formatLocalDate(
+        new Date(Date.now() + days * 86_400_000),
+        'Europe/Vienna',
+      );
     const futureDay = dayOffset(3);
 
     it('rejects a needed-by date before today with a coded 400 (AUT-2687)', async () => {
@@ -1067,6 +1072,31 @@ describe('StockTransferService', () => {
           user: { firebaseUid: 'firebase-1' },
         },
       ]);
+    });
+
+    it('AUT-2687: a past neededBy never blocks approving', async () => {
+      const pastNeededBy = new Date('2020-01-01T00:00:00.000Z');
+      tx.stockTransfer.findFirst
+        .mockResolvedValueOnce(
+          buildTransfer({
+            status: StockTransferStatus.REQUESTED,
+            needed_by: pastNeededBy,
+          }),
+        )
+        .mockResolvedValueOnce(
+          buildTransfer({
+            status: StockTransferStatus.APPROVED,
+            version: 2,
+            needed_by: pastNeededBy,
+          }),
+        );
+
+      const result = await service.approve(transferId, { expectedVersion: 1 });
+
+      expect(result).toMatchObject({
+        status: StockTransferStatus.APPROVED,
+        neededBy: '2020-01-01',
+      });
     });
 
     it('expands omitted lines to approved_qty = requested_qty (ruling 27)', async () => {
@@ -2045,6 +2075,31 @@ describe('StockTransferService', () => {
   });
 
   describe('cancel', () => {
+    it('AUT-2687: a past neededBy never blocks cancelling', async () => {
+      const pastNeededBy = new Date('2020-01-01T00:00:00.000Z');
+      tx.stockTransfer.findFirst
+        .mockResolvedValueOnce(
+          buildTransfer({
+            status: StockTransferStatus.REQUESTED,
+            needed_by: pastNeededBy,
+          }),
+        )
+        .mockResolvedValueOnce(
+          buildTransfer({
+            status: StockTransferStatus.CANCELLED,
+            version: 2,
+            needed_by: pastNeededBy,
+          }),
+        );
+
+      const result = await service.cancel(transferId, { expectedVersion: 1 });
+
+      expect(result).toMatchObject({
+        status: StockTransferStatus.CANCELLED,
+        neededBy: '2020-01-01',
+      });
+    });
+
     it('the requester can cancel a REQUESTED transfer', async () => {
       tx.stockTransfer.findFirst
         .mockResolvedValueOnce(

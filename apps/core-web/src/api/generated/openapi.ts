@@ -19728,8 +19728,8 @@ export interface components {
             /** @description Why the part is requested. */
             note?: string;
             /**
-             * @description Date the parts are needed by (YYYY-MM-DD).
-             * @example 2026-12-15
+             * @description Date the parts are needed by (YYYY-MM-DD). Must not be before today in the receiving site time zone.
+             * @example 2030-01-15
              */
             neededBy?: string;
             /** @description Workshop order of the same tenant the parts are for. */
