@@ -42,8 +42,10 @@ function OtherStatusHint({ count, onReset }: { count: number; onReset: () => voi
     const { t } = useTranslation('finance')
     if (count <= 0) return null
     return (
-        <Button type="button" variant="link" className="h-auto min-h-11 justify-start px-0 text-left whitespace-normal" onClick={onReset} data-testid="po-other-status-hint">
-            {t('purchaseOrders.list.otherStatusHint', { count })}
+        <Button asChild variant="link" className="h-auto min-h-11 justify-start px-0 text-left whitespace-normal">
+            <button type="button" onClick={onReset} data-testid="po-other-status-hint">
+                {t('purchaseOrders.list.otherStatusHint', { count })}
+            </button>
         </Button>
     )
 }
