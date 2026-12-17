@@ -222,7 +222,7 @@ describe('derived payment block (AUT-2660)', () => {
     });
   });
 
-  it('does not count reversed, rejected or failed payments (AUT-2545)', () => {
+  it('does not count reversed, rejected or pending payments (AUT-2545)', () => {
     const row = toMcpInvoiceListRow({
       ...base,
       total_gross: new Prisma.Decimal('438.18'),
@@ -236,6 +236,10 @@ describe('derived payment block (AUT-2660)', () => {
         {
           status: PaymentStatus.REJECTED,
           amount: new Prisma.Decimal('10.00'),
+        },
+        {
+          status: PaymentStatus.PENDING,
+          amount: new Prisma.Decimal('5.00'),
         },
       ],
     });
@@ -614,6 +618,43 @@ describe('toMcpInvoiceDetail source labelling', () => {
     );
 
     expect(detail.workshop_order).toEqual({ id: orderId, order_number: null });
+  });
+});
+
+describe('get_invoice payment block (AUT-2545)', () => {
+  it('reports paid 80.00, credited 66.00 and open 292.18 of 438.18', () => {
+    const detail = toMcpInvoiceDetail(
+      {
+        ...draftWithItems([]),
+        status: InvoiceStatus.ISSUED,
+        total_gross: new Prisma.Decimal('438.18'),
+        credit_notes: [
+          {
+            id: '00000000-0000-4000-8000-0000000000c1',
+            credit_number: 'GS-2026-0001',
+            status: CreditNoteStatus.FINALIZED,
+            total_gross: new Prisma.Decimal('66.00'),
+            finalized_at: new Date('2026-09-21T00:00:00.000Z'),
+          },
+        ],
+        payments: [
+          {
+            status: PaymentStatus.SETTLED,
+            amount: new Prisma.Decimal('80.00'),
+          },
+        ],
+      },
+      new Map(),
+    );
+
+    expect(detail.status).toBe('ISSUED');
+    expect(detail.payment).toEqual({
+      payment_state: 'PARTIAL',
+      paid: '80.00',
+      credited: '66.00',
+      outstanding: '292.18',
+      customer_credit: '0.00',
+    });
   });
 });
 
