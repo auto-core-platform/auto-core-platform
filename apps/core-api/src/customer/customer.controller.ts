@@ -1,4 +1,8 @@
 import {
+  CustomerCreateIdempotencyService,
+  IDEMPOTENCY_KEY_HEADER,
+} from './customer-create-idempotency.service.js';
+import {
   Controller,
   Get,
   Post,
@@ -118,13 +122,25 @@ export class CustomerController {
     private readonly customerList: CustomerListService,
     private readonly customerActivityService: CustomerActivityService,
     private readonly customFieldsGdpr: CustomFieldsGdprService,
+    private readonly createIdempotency: CustomerCreateIdempotencyService,
   ) {}
 
   @Post()
   @DryRunSupported()
   @ApiCreatedResponse({ type: CustomerResponseDto })
-  create(@Body() createCustomerDto: CreateCustomerDto) {
-    return this.customerService.create(createCustomerDto);
+  @ApiHeader({
+    name: IDEMPOTENCY_KEY_HEADER,
+    required: false,
+    description:
+      'Optional. The same key with the same body returns the first response and creates no second customer.',
+  })
+  create(
+    @Body() createCustomerDto: CreateCustomerDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    return this.createIdempotency.run(idempotencyKey, createCustomerDto, () =>
+      this.customerService.create(createCustomerDto),
+    );
   }
 
   @Get('capped-count')

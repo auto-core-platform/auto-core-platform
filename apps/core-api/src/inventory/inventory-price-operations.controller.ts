@@ -7,8 +7,8 @@ import {
   Param,
   Post,
   Query,
-  ParseUUIDPipe,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiOkResponse,
   ApiOperation,
@@ -50,7 +50,7 @@ export class InventoryPriceOperationsController {
   @Get(':key')
   @ApiOperation({ summary: 'Read one own guarded price operation by key' })
   @ApiOkResponse({ type: InventoryPriceOperationDto })
-  async getOne(@Param('key', ParseUUIDPipe) key: string) {
+  async getOne(@Param('key', ResourceIdPipe) key: string) {
     return await this.discovery.getOperation(key);
   }
 
@@ -65,7 +65,7 @@ export class InventoryPriceOperationsController {
   @ApiResponse({ status: 410, type: GuardedPriceErrorDto })
   @ApiResponse({ status: 422, type: GuardedPriceErrorDto })
   async fence(
-    @Param('key', ParseUUIDPipe) key: string,
+    @Param('key', ResourceIdPipe) key: string,
     @Body() body: UserFenceInventoryPriceDto,
   ) {
     return await this.fenceService.fenceOperation(key, body);

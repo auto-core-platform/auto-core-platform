@@ -27,3 +27,22 @@ export const auditEntityTypeSpellings = (entityType: string): string[] => [
 /** Distinct canonical types, sorted. */
 export const canonicalAuditEntityTypes = (entityTypes: string[]): string[] =>
   [...new Set(entityTypes.map(canonicalAuditEntityType))].sort();
+
+/**
+ * Types that services write to the audit log by hand, next to the models the audit extension covers
+ * (`AUDITED_MODELS`). Together they are the "known" types of `get_entity_history` (AUT-2621).
+ */
+export const MANUALLY_AUDITED_ENTITY_TYPES: readonly string[] = [
+  'AttendanceEvent',
+  'CustomFieldDefinition',
+  'CustomerConsent',
+  'CustomerNote',
+  'DocumentBrandAsset',
+  'FollowUpEntry',
+  'ImportJob',
+  'InventoryCount',
+  'LegacyDocument',
+  'NotificationOutbox',
+  'WorkshopBookingRequest',
+  'WorkshopEstimateApproval',
+];

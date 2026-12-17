@@ -5,11 +5,11 @@ import {
   Get,
   HttpCode,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiCreatedResponse,
   ApiOkResponse,
@@ -89,7 +89,7 @@ export class WorkshopHolidayController {
   @ApiOperation({ operationId: 'WorkshopController_updateHoliday' })
   @ApiOkResponse({ type: WorkshopHolidayDto })
   updateHoliday(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: UpdateWorkshopHolidayDto,
   ) {
     return this.holidayService.updateHoliday(id, dto);
@@ -99,7 +99,7 @@ export class WorkshopHolidayController {
   @HttpCode(200)
   @ApiOperation({ operationId: 'WorkshopController_deleteHoliday' })
   @ApiOkResponse({ type: HolidayLeaveRecalcDto })
-  deleteHoliday(@Param('id', ParseUUIDPipe) id: string) {
+  deleteHoliday(@Param('id', ResourceIdPipe) id: string) {
     return this.holidayService.deleteHoliday(id);
   }
 }

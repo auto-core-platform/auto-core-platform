@@ -85,6 +85,7 @@ const REJECTED_INPUTS: Array<[string, { parse: (input: unknown) => unknown }, un
   ['list_agent_actions unknown status', listAgentActionsInputSchema, { status: 'DONE' }],
   ['get_agent_action without a trace ID', getAgentActionInputSchema, {}],
   ['get_entity_history without an entity ID', getEntityHistoryInputSchema, { entity_type: 'Customer' }],
+  ['get_entity_history unknown entity type (AUT-2621)', getEntityHistoryInputSchema, { entity_type: 'nope', entity_id: 'abc' }],
   ['get_entity_history page size of zero', getEntityHistoryInputSchema, { entity_type: 'Customer', entity_id: 'cust-1', pageSize: 0 }],
   ['get_capabilities cursor that is not a cursor', getCapabilitiesInputSchema, { cursor: 'bad cursor!' }],
   ['get_capabilities cursor of another encoding', getCapabilitiesInputSchema, { cursor: Buffer.from('abc').toString('base64url') }],
@@ -260,6 +261,23 @@ describe('MCP tool input schemas', () => {
         cursor,
       }),
     ).toMatchObject({ entity_type: 'Customer', pageSize: 25, cursor });
+  });
+
+  it('get_entity_history names the entity_type field for an unknown type and keeps known types (AUT-2621)', () => {
+    const result = getEntityHistoryInputSchema.safeParse({
+      entity_type: 'nope',
+      entity_id: 'abc',
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(['entity_type']);
+    for (const entityType of ['Customer', 'WorkshopOrder', 'AttendanceEvent']) {
+      expect(
+        getEntityHistoryInputSchema.parse({
+          entity_type: entityType,
+          entity_id: 'cust-1',
+        }),
+      ).toMatchObject({ entity_type: entityType });
+    }
   });
 
   it('drops a tenant_id supplied in read arguments instead of using it', () => {

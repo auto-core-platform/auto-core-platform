@@ -87,6 +87,7 @@ model Tenant {
   purchaseInvoiceSequences         PurchaseInvoiceSequence[]
   tyreSetSequence                  TyreSetSequence?
   customers                        Customer[]
+  httpIdempotencyKeys              HttpIdempotencyKey[]
   customerContactPoints            CustomerContactPoint[]
   customerConsents                 CustomerConsent[]
   customerCommunicationStates      CustomerCommunicationState[]
@@ -7787,6 +7788,23 @@ model WorkshopBookingRequest {
   @@index([tenant_id, site_id, status, plate_normalized])
   @@index([tenant_id, site_id, bay_id, status, scheduled_start_at])
   @@map("workshop_booking_requests")
+}
+
+/// AUT-2621: replay record for an `Idempotency-Key` sent on a tenant POST (customers). Same key and same body
+/// returns the stored response; the same key with another body is refused. `response_body` stays null while the
+/// first request is still running.
+model HttpIdempotencyKey {
+  id            String   @id @default(uuid())
+  tenant_id     String
+  tenant        Tenant   @relation(fields: [tenant_id], references: [id])
+  scope         String   @db.VarChar(40)
+  key           String   @db.VarChar(128)
+  request_hash  String   @db.VarChar(64)
+  response_body Json?
+  createdAt     DateTime @default(now())
+
+  @@unique([tenant_id, scope, key])
+  @@map("http_idempotency_keys")
 }
 
 /// AUT-1151: idempotency of the verify POST. Same key and same hash returns the first hold.

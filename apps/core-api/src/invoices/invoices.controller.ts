@@ -7,12 +7,12 @@ import {
   HttpException,
   Logger,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   StreamableFile,
   UseGuards,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiCreatedResponse,
   ApiOkResponse,
@@ -92,7 +92,7 @@ export class InvoicesController {
   @Patch(':id/discounts')
   @ApiOkResponse({ type: InvoiceResponseDto })
   updateDiscounts(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: UpdateInvoiceDiscountsDto,
   ) {
     return this.invoicesService.updateDiscounts(id, dto);
@@ -100,13 +100,13 @@ export class InvoicesController {
 
   @Patch(':id/regenerate')
   @ApiOkResponse({ type: InvoiceResponseDto })
-  regenerate(@Param('id', ParseUUIDPipe) id: string) {
+  regenerate(@Param('id', ResourceIdPipe) id: string) {
     return this.invoicesService.regenerateDraft(id);
   }
 
   @Delete(':id')
   @ApiOkResponse({ schema: { type: 'object' } })
-  discard(@Param('id', ParseUUIDPipe) id: string) {
+  discard(@Param('id', ResourceIdPipe) id: string) {
     return this.invoicesService.discardDraft(id);
   }
 
@@ -116,7 +116,7 @@ export class InvoicesController {
   )
   @ApiOkResponse({ type: InvoiceResponseDto })
   issue(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() body?: CustomerBlockOverrideDto,
   ) {
     return body
@@ -128,14 +128,14 @@ export class InvoicesController {
   @ApiCreatedResponse({
     schema: { type: 'object' },
   })
-  generatePdf(@Param('id', ParseUUIDPipe) id: string) {
+  generatePdf(@Param('id', ResourceIdPipe) id: string) {
     const targetBaseUrl = process.env.CLOUD_TASKS_TARGET_BASE_URL ?? '';
     return this.invoicePdfService.requestGeneration(id, { targetBaseUrl });
   }
 
   @Post(':id/pdf/worker')
   @PdfWorker('invoice')
-  async generatePdfWorker(@Param('id', ParseUUIDPipe) id: string) {
+  async generatePdfWorker(@Param('id', ResourceIdPipe) id: string) {
     try {
       await this.invoicePdfService.generateNow(id);
     } catch (error) {
@@ -153,7 +153,7 @@ export class InvoicesController {
       format: 'binary',
     },
   })
-  async getPdf(@Param('id', ParseUUIDPipe) id: string) {
+  async getPdf(@Param('id', ResourceIdPipe) id: string) {
     const pdf = await this.invoicePdfService.getPdf(id);
     return toPdfStreamableFile(pdf);
   }

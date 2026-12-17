@@ -1,12 +1,5 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  ParseUUIDPipe,
-  Patch,
-  Post,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiConflictResponse,
   ApiCreatedResponse,
@@ -33,7 +26,7 @@ export class VehiclePartyController {
   })
   @ApiOkResponse({ type: VehiclePartiesResponseDto })
   @ApiNotFoundResponse({ description: 'Vehicle was not found' })
-  list(@Param('vehicleId', ParseUUIDPipe) vehicleId: string) {
+  list(@Param('vehicleId', ResourceIdPipe) vehicleId: string) {
     return this.parties.list(vehicleId);
   }
 
@@ -43,7 +36,7 @@ export class VehiclePartyController {
   @ApiConflictResponse({ description: 'Overlaps an existing party interval' })
   @ApiUnprocessableEntityResponse({ description: 'Invalid interval or role' })
   add(
-    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
     @Body() dto: CreateVehiclePartyDto,
   ) {
     return this.parties.add(vehicleId, dto);
@@ -55,8 +48,8 @@ export class VehiclePartyController {
   @ApiConflictResponse({ description: 'The party already has an end date' })
   @ApiUnprocessableEntityResponse({ description: 'Invalid end date' })
   end(
-    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
-    @Param('partyId', ParseUUIDPipe) partyId: string,
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
+    @Param('partyId', ResourceIdPipe) partyId: string,
     @Body() dto: EndVehiclePartyDto,
   ) {
     return this.parties.end(vehicleId, partyId, dto);

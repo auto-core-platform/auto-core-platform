@@ -3,11 +3,11 @@ import {
   Get,
   Header,
   Param,
-  ParseUUIDPipe,
   Query,
   Res,
   StreamableFile,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
 import type { Response } from 'express';
 import {
   ApiOkResponse,
@@ -31,7 +31,7 @@ export class VehicleListingExportController {
       'Validate listing export readiness and serializer rules per portal channel',
   })
   @ApiOkResponse({ type: VehicleListingExportValidationResponseDto })
-  validate(@Param('vehicleId', ParseUUIDPipe) vehicleId: string) {
+  validate(@Param('vehicleId', ResourceIdPipe) vehicleId: string) {
     return this.listingExports.validateListingExport(vehicleId);
   }
 
@@ -50,7 +50,7 @@ export class VehicleListingExportController {
   @ApiProduces('application/zip')
   @Header('Cache-Control', 'no-store')
   async download(
-    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
     @Query('profile') profile: string,
     @Res({ passthrough: true }) res: Response,
   ) {

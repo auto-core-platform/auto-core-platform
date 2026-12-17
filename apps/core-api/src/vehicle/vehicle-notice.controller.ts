@@ -3,12 +3,12 @@ import {
   Controller,
   Get,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiConflictResponse,
   ApiCreatedResponse,
@@ -69,7 +69,7 @@ export class VehicleNoticeController {
   @ApiOkResponse({ type: VehicleNoticesResponseDto })
   @ApiNotFoundResponse({ description: 'Vehicle was not found' })
   list(
-    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
     @Query() query: ListVehicleNoticesQueryDto,
   ) {
     return this.notices.list(vehicleId, query.status);
@@ -80,7 +80,7 @@ export class VehicleNoticeController {
   @ApiCreatedResponse({ type: VehicleNoticeResponseDto })
   @ApiForbiddenResponse({ description: 'Role may not modify notices' })
   create(
-    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
     @Body() dto: CreateVehicleNoticeDto,
   ) {
     return this.notices.create(vehicleId, dto);
@@ -92,8 +92,8 @@ export class VehicleNoticeController {
   @ApiForbiddenResponse({ description: 'Role may not modify notices' })
   @ApiUnprocessableEntityResponse({ description: 'Notice is not editable' })
   update(
-    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
-    @Param('noticeId', ParseUUIDPipe) noticeId: string,
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
+    @Param('noticeId', ResourceIdPipe) noticeId: string,
     @Body() dto: UpdateVehicleNoticeDto,
   ) {
     return this.notices.update(vehicleId, noticeId, dto);
@@ -110,8 +110,8 @@ export class VehicleNoticeController {
     description: 'Order belongs to another vehicle',
   })
   async resolve(
-    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
-    @Param('noticeId', ParseUUIDPipe) noticeId: string,
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
+    @Param('noticeId', ResourceIdPipe) noticeId: string,
     @Body() dto: ResolveVehicleNoticeDto,
   ) {
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();

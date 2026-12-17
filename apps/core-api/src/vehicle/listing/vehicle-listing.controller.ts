@@ -5,12 +5,12 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Res,
   UseGuards,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
 import type { Response } from 'express';
 import {
   ApiCreatedResponse,
@@ -44,7 +44,7 @@ export class VehicleListingController {
       'The listing, or JSON null when the vehicle has no listing in the current stock cycle. 404 only for unknown vehicles.',
   })
   async get(
-    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<VehicleListingDto | null> {
     const listing = await this.listings.getListing(vehicleId);
@@ -62,7 +62,7 @@ export class VehicleListingController {
   })
   @ApiCreatedResponse({ type: VehicleListingDto })
   create(
-    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
     @Body() dto: CreateVehicleListingDto,
   ) {
     return this.listings.createListing(vehicleId, dto);
@@ -72,7 +72,7 @@ export class VehicleListingController {
   @ApiOperation({ summary: 'Update marketplace listing content' })
   @ApiOkResponse({ type: VehicleListingDto })
   patch(
-    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
     @Body() dto: PatchVehicleListingDto,
   ) {
     return this.listings.patchListing(vehicleId, dto);
@@ -82,7 +82,7 @@ export class VehicleListingController {
   @ApiOperation({ summary: 'Update per-portal listing channel desired state' })
   @ApiOkResponse({ type: VehicleListingDto })
   patchChannel(
-    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
     @Param('platform') platform: string,
     @Body() dto: PatchVehicleListingChannelDto,
   ) {
