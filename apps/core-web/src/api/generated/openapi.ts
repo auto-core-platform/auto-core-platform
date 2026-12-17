@@ -1658,7 +1658,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List invoices. Unpaged array by default; `pagination=cursor` returns a keyset page. */
+        /** List invoices. An array of at most `limit` rows (default 25, maximum 100, `page` from 1), never unbounded; `pagination=cursor` returns a keyset page. */
         get: operations["SalesController_findAll"];
         put?: never;
         post: operations["SalesController_createDraft"];
@@ -26064,8 +26064,10 @@ export interface operations {
             query?: {
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
-                /** @description Cursor mode only. Default 25, maximum 100. */
+                /** @description Default 25, maximum 100; anything else is 400 `LIST_LIMIT_INVALID`. */
                 limit?: number;
+                /** @description Offset mode only: page from 1 (default 1). */
+                page?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
                 search?: string;

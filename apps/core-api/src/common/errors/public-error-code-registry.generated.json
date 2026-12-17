@@ -2434,6 +2434,10 @@
       "public": true,
       "params": []
     },
+    "LIST_PAGE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "LIST_PARAMS_UNSUPPORTED": {
       "public": true,
       "params": []

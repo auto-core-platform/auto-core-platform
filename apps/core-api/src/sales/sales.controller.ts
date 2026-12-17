@@ -28,6 +28,7 @@ import {
 } from './dto/invoice-response.dto.js';
 import { parseSortDirection } from '../inventory/inventory-list-query.js';
 import { InvoiceListService } from './invoice-list.service.js';
+import { parseListPage } from '../common/list-cursor/index.js';
 import { resolveInvoiceCursorLimit } from './invoice-list-cursor.js';
 import { InvoiceBacklogService } from './invoice-backlog.service.js';
 import { BillableOrdersResponseDto } from './dto/billable-orders-response.dto.js';
@@ -109,7 +110,7 @@ export class SalesController {
   @Get('invoices')
   @ApiOperation({
     summary:
-      'List invoices. Unpaged array by default; `pagination=cursor` returns a keyset page.',
+      'List invoices. An array of at most `limit` rows (default 25, maximum 100, `page` from 1), never unbounded; `pagination=cursor` returns a keyset page.',
   })
   @ApiHeader({
     name: SCOPE_CONTEXT_HEADER,
@@ -120,7 +121,14 @@ export class SalesController {
   @ApiQuery({
     name: 'limit',
     required: false,
-    description: 'Cursor mode only. Default 25, maximum 100.',
+    description:
+      'Default 25, maximum 100; anything else is 400 `LIST_LIMIT_INVALID`.',
+    schema: { type: 'integer', minimum: 1, maximum: 100 },
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Offset mode only: page from 1 (default 1).',
     schema: { type: 'integer', minimum: 1 },
   })
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
@@ -149,6 +157,7 @@ export class SalesController {
     @Query('pagination') pagination?: string,
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: string,
+    @Query('page') page?: string,
     @Query('search') search?: string,
     @Query('status') status?: string,
     @Query('sortField') sortField?: string,
@@ -169,7 +178,8 @@ export class SalesController {
       );
     }
     return this.salesService.findAll(
-      limit === undefined ? undefined : resolveInvoiceCursorLimit(limit),
+      resolveInvoiceCursorLimit(limit),
+      parseListPage(page),
     );
   }
 

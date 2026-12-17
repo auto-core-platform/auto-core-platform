@@ -1159,5 +1159,6 @@
   "SENT_RANGE_INVALID": "Der Versandzeitraum ist ungültig: beide Tage als JJJJ-MM-TT, Beginn nicht nach dem Ende.",
   "ESTIMATE_PDF_NOT_GENERATED": "Für diesen Kostenvoranschlag gibt es noch kein PDF.",
   "WORKSHOP_PDF_NOT_GENERATED": "Für diesen Werkstattauftrag gibt es noch kein PDF.",
-  "ESTIMATE_VERSION_NOT_FOUND": "Die Kostenvoranschlagsversion wurde nicht gefunden."
+  "ESTIMATE_VERSION_NOT_FOUND": "Die Kostenvoranschlagsversion wurde nicht gefunden.",
+  "LIST_PAGE_INVALID": "Die Seitenzahl muss eine ganze Zahl ab 1 sein."
 }

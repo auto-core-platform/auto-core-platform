@@ -314,19 +314,15 @@ describe('SalesService', () => {
     });
   });
 
-  describe('findAll limit (AUT-2538)', () => {
-    it('WHEN limit=2 THEN the query takes 2 rows, WHEN none THEN it is not capped yet', async () => {
+  describe('findAll page (AUT-2538)', () => {
+    it('WHEN limit=2 on page 3 THEN the query takes 2 rows and skips 4, without line items', async () => {
       mockPrisma.invoice.findMany.mockResolvedValue([]);
 
-      await service.findAll(2);
-      expect(mockPrisma.invoice.findMany).toHaveBeenLastCalledWith(
-        expect.objectContaining({ take: 2 }),
-      );
+      await service.findAll(2, 3);
 
-      await service.findAll();
-      expect(mockPrisma.invoice.findMany).toHaveBeenLastCalledWith(
-        expect.not.objectContaining({ take: expect.anything() }),
-      );
+      const args = mockPrisma.invoice.findMany.mock.calls.at(-1)?.[0];
+      expect(args).toMatchObject({ take: 2, skip: 4 });
+      expect(args.include).not.toHaveProperty('items');
     });
   });
 

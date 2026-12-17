@@ -637,6 +637,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Page parameters are not allowed while this list loads in blocks.',
   LIST_PARAMS_UNSUPPORTED:
     'These filter or sort parameters are not supported while this list loads in blocks.',
+  LIST_PAGE_INVALID:
+    'The page number must be a whole number from 1.',
   LIST_LIMIT_INVALID:
     'The page size must be a whole number from 1 to 100.',
   SENT_RANGE_INVALID:

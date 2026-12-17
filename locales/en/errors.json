@@ -581,6 +581,7 @@
     "LIST_CURSOR_SORT_UNSUPPORTED": "Choose another sort or use page-based listing for this view.",
     "LIST_CURSOR_STOCK_FILTER_REQUIRED": "Choose a stock status filter before using cursor pagination on vehicle stock.",
     "LIST_LIMIT_INVALID": "The page size must be a whole number from 1 to 100.",
+    "LIST_PAGE_INVALID": "The page number must be a whole number from 1.",
     "LIST_PARAMS_UNSUPPORTED": "These filter or sort parameters are not supported while this list loads in blocks.",
     "LIST_STATUS_INVALID": "The selected status filter is not valid.",
     "LOANER_ALREADY_RETURNED": "This booking is already returned or closed.",

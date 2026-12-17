@@ -181,6 +181,10 @@ export function useFinalizeInvoice() {
     })
 }
 
+/** The API answers at most 100 invoices per request (AUT-2538); the browser-side list reads pages up to the 2,000-row cap of the cursor list. */
+const INVOICE_OFFSET_PAGE_SIZE = 100
+const INVOICE_OFFSET_MAX_PAGES = 20
+
 /** `scopeDigest`: the invoice list's scope gate (its own key, so a detail entry `[...all, id]` is never shadowed). */
 export function useInvoices(options?: { enabled?: boolean; scopeDigest?: string }) {
     const scopeDigest = options?.scopeDigest
@@ -188,9 +192,15 @@ export function useInvoices(options?: { enabled?: boolean; scopeDigest?: string 
         queryKey: scopeDigest === undefined ? invoiceKeys.all : scopedOffsetKey([...invoiceKeys.all, 'unpaged'], scopeDigest),
         enabled: options?.enabled ?? true,
         queryFn: () => readScopedOffset(scopeDigest, async () => {
-            const response = await fetchWithAuth('/api/sales/invoices', withScopeContextHeader())
-            if (!response.ok) throw new Error('Failed to fetch invoices')
-            return response.json() as Promise<Invoice[]>
+            const invoices: Invoice[] = []
+            for (let page = 1; page <= INVOICE_OFFSET_MAX_PAGES; page += 1) {
+                const response = await fetchWithAuth(`/api/sales/invoices?limit=${INVOICE_OFFSET_PAGE_SIZE}&page=${page}`, withScopeContextHeader())
+                if (!response.ok) throw new Error('Failed to fetch invoices')
+                const rows = (await response.json()) as Invoice[]
+                invoices.push(...rows)
+                if (rows.length < INVOICE_OFFSET_PAGE_SIZE) break
+            }
+            return invoices
         }),
     })
 }
