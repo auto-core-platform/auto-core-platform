@@ -3,8 +3,8 @@ import { Transform } from 'class-transformer';
 import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 
 /**
- * Error codes a master-data field reports. `summary` is the top-level `code` of the 400, `blank` and `tooLong` are
- * the per-field issue codes in `field_issues` (see `createGlobalValidationPipe`).
+ * Error codes a master-data field reports. `summary` is the top-level `code` of the 400 for a blank field, `blank` and `tooLong` are
+ * the per-field issue codes (a too-long value also answers with `tooLong` as the top-level code and its `max`) in `field_issues` (see `createGlobalValidationPipe`).
  */
 export type TrimmedTextErrorCodes = {
   summary: string;
@@ -38,7 +38,11 @@ export function TrimmedNonEmptyString(
     }),
     MaxLength(maxLength, {
       message: `$property must be at most ${maxLength} characters`,
-      context: codes && { summary: codes.summary, code: codes.tooLong },
+      context: codes && {
+        summary: codes.tooLong,
+        code: codes.tooLong,
+        params: { max: maxLength },
+      },
     }),
   );
 }

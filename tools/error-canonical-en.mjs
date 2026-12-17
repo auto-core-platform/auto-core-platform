@@ -274,7 +274,7 @@ export const CANONICAL_EN_MESSAGES = {
   LOCATION_FIELD_TOO_LONG: 'The value is too long.',
   MASTER_DATA_VALIDATION_FAILED: 'Some fields are invalid.',
   MASTER_DATA_FIELD_BLANK: 'The field must not be blank.',
-  MASTER_DATA_FIELD_TOO_LONG: 'The value is too long.',
+  MASTER_DATA_FIELD_TOO_LONG: 'The value is too long (max. {{max}} characters).',
   WORKSHOP_HOLIDAY_VALIDATION_FAILED: 'Some fields are invalid.',
   WORKSHOP_HOLIDAY_FIELD_BLANK: 'The field must not be blank.',
   WORKSHOP_HOLIDAY_FIELD_TOO_LONG: 'The value is too long.',

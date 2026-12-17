@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { changeUiLanguage, initI18n } from '@/lib/i18n'
 import { PUBLIC_API_ERROR_CODE_PARAMS } from '@/api/generated/public-error-codes'
 import deErrors from '../../../../locales/de/errors.json'
@@ -25,28 +25,33 @@ describe('AUT-2584: error params contract', () => {
     await initI18n({ language: 'de' })
   })
 
-  it('WHEN the API sends max as a number or boolean THEN the client keeps it as text', () => {
-    const normalized = normalizeApiError({
-      response: { status: 400, data: { code: 'STOCK_QUANTITY_TOO_LARGE', params: { max: 99999 } } },
-    })
-    expect(normalized?.params).toEqual({ max: '99999' })
-    const topLevel = normalizeApiError({
-      response: { status: 400, data: { code: 'STOCK_QUANTITY_TOO_LARGE', max: 0 } },
-    })
-    expect(topLevel?.params).toEqual({ max: '0' })
-    const flag = normalizeApiError({
-      response: { status: 409, data: { code: 'EMPLOYEE_HAS_WORKSHOP_ORDERS', params: { isActive: false } } },
-    })
-    expect(flag?.params).toEqual({ isActive: 'false' })
+  afterEach(async () => {
+    await changeUiLanguage('de')
   })
 
-  it('WHEN STOCK_QUANTITY_TOO_LARGE carries max: 99999 THEN DE and EN show 99999, no placeholder', async () => {
-    const error = { response: { status: 400, data: { code: 'STOCK_QUANTITY_TOO_LARGE', params: { max: 99999 } } } }
-    await changeUiLanguage('de')
-    expect(translateApiError(error)).toContain('99999')
-    await changeUiLanguage('en')
-    expect(translateApiError(error)).toContain('99999')
-    await changeUiLanguage('de')
+  it.each([
+    ['nested number', { code: 'STOCK_QUANTITY_TOO_LARGE', params: { max: 99999 } }, { max: '99999' }],
+    ['top-level zero', { code: 'STOCK_QUANTITY_TOO_LARGE', max: 0 }, { max: '0' }],
+    ['boolean', { code: 'EMPLOYEE_HAS_WORKSHOP_ORDERS', params: { isActive: false } }, { isActive: 'false' }],
+  ])('WHEN the API sends %s THEN the client keeps it as text', (_label, data, expected) => {
+    expect(normalizeApiError({ response: { status: 400, data } })?.params).toEqual(expected)
+  })
+
+  it.each([
+    ['de', 'STOCK_QUANTITY_TOO_LARGE', { params: { max: 99999 } }, 'Die Menge ist zu groß (max. 99999 pro Buchung).'],
+    ['en', 'STOCK_QUANTITY_TOO_LARGE', { params: { max: 99999 } }, 'Quantity too large (max. 99999 per booking).'],
+    ['de', 'VALUE_OUT_OF_RANGE', { min: 0, max: 9999 }, 'Wert außerhalb des Bereichs (0 bis 9999).'],
+    ['en', 'VALUE_OUT_OF_RANGE', { min: 0, max: 9999 }, 'Value out of range (0 to 9999).'],
+    ['de', 'MASTER_DATA_FIELD_TOO_LONG', { max: 60 }, 'Der Wert ist zu lang (max. 60 Zeichen).'],
+    ['en', 'MASTER_DATA_FIELD_TOO_LONG', { max: 60 }, 'The value is too long (max. 60 characters).'],
+    ['de', 'PURCHASE_ORDER_UNIT_COST_TOO_LARGE', { params: { max: 99999.99 } }, null],
+    ['en', 'PURCHASE_ORDER_UNIT_COST_TOO_LARGE', { params: { max: 99999.99 } }, null],
+  ] as const)('WHEN %s %s carries %j THEN the sentence shows the limit', async (lang, code, extra, expected) => {
+    await changeUiLanguage(lang)
+    const message = translateApiError({ response: { status: 400, data: { code, ...extra } } })
+    if (expected) expect(message).toBe(expected)
+    else expect(message).toContain(lang === 'de' ? '99.999,99' : '99,999.99')
+    expect(message).not.toContain('{{')
   })
 
   it('WHEN a text uses a placeholder THEN the registry forwards it (or the caller fills it)', () => {
@@ -73,7 +78,6 @@ describe('AUT-2584: error params contract', () => {
       if (message.includes('{{')) leaks.push(`${code}: ${message}`)
       if (used.length > 0 && !message.includes(String(SAMPLE))) leaks.push(`${code}: value missing in ${message}`)
     }
-    await changeUiLanguage('de')
     expect(leaks).toEqual([])
   })
 })

@@ -1,5 +1,5 @@
 import { i18n } from '@/lib/i18n'
-import { formatNumber } from '@/lib/format'
+import { formatNumber, formatQuantityLocalized } from '@/lib/format'
 import { wireCodeForHttpStatus } from './http-status-fallback-codes'
 import { fetchWithAuth } from "./client";
 import { isRequestTimeoutError } from './request-timeout'
@@ -105,10 +105,17 @@ function pickAllowedParams(
 /** Odometer limits arrive as plain digit strings; show them with the UI thousand separator. */
 const NUMBER_PARAMS = ['minOdometer']
 
+/** Numeric limits: whole numbers stay plain ("max. 99999"), decimals follow the UI language ("99.999,99" / "99,999.99"). */
+const LIMIT_PARAMS = ['min', 'max', 'maxMiB']
+
 function formatNumericParams(params: Record<string, string>): Record<string, string> {
   for (const key of NUMBER_PARAMS) {
     const value = params[key]
     if (value && /^\d+$/.test(value)) params[key] = formatNumber(Number(value))
+  }
+  for (const key of LIMIT_PARAMS) {
+    const value = params[key]
+    if (value && /^-?\d+\.\d+$/.test(value)) params[key] = formatQuantityLocalized(value, i18n.language)
   }
   return params
 }

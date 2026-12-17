@@ -1398,6 +1398,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'requested',
     'open',
   ],
+  MASTER_DATA_FIELD_TOO_LONG: ['max'],
   STOCK_QUANTITY_TOO_LARGE: ['max'],
   STOCK_QUANTITY_LIMIT_EXCEEDED: ['max'],
   PART_REQUEST_QTY_TOO_LARGE: ['max'],
