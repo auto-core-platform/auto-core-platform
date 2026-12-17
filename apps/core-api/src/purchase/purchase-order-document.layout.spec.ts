@@ -6,7 +6,6 @@ import {
   buildPurchaseOrderHtml,
   type PurchaseOrderDocumentData,
 } from './purchase-order-document.layout.js';
-import { germanUnitLabel } from '../common/i18n/inventory-unit-i18n.js';
 
 const data: PurchaseOrderDocumentData = {
   orderNumber: 'PO-2026-0006',
@@ -280,7 +279,19 @@ describe('purchase order document data (AUT-1568)', () => {
       ['kg', 'kg'],
       ['set', 'Satz'],
     ])('maps unit %s to %s', (unit, label) => {
-      expect(germanUnitLabel(unit)).toBe(label);
+      const built = buildPurchaseOrderDocumentData(
+        {
+          ...order,
+          items: [
+            {
+              ...order.items[0],
+              catalog_item: { sku: 'A', name: 'A', unit },
+            },
+          ],
+        },
+        new Map(),
+      );
+      expect(built.lines[0].unit).toBe(label);
     });
 
     it('rounds and sums in decimal, not float (3 x 1,005 becomes 3,02)', () => {
