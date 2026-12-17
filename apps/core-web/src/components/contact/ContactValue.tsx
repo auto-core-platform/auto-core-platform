@@ -106,6 +106,33 @@ function ContactEditor({
   )
 }
 
+function ContactDisplay({ kind, text }: { kind: ContactKind; text: string }) {
+  const { t } = useTranslation('common')
+  const label =
+    kind === 'email' ? (
+      <TruncatedValueTooltip value={text}>
+        <span className='truncate' title={text}>
+          {text}
+        </span>
+      </TruncatedValueTooltip>
+    ) : (
+      <span className='truncate'>{text}</span>
+    )
+  // A phone without a digit (legacy data) is plain text, never an empty tel: link (AUT-2470).
+  if (kind === 'phone' && !hasPhoneDigits(text)) {
+    return <span className='inline-flex min-h-6 min-w-0 items-center text-sm max-sm:min-h-11'>{label}</span>
+  }
+  return (
+    <a
+      href={contactHref(kind, text)}
+      aria-label={`${kind === 'phone' ? t('contactValue.callLabel') : t('contactValue.mailLabel')}: ${text}`}
+      className='inline-flex min-h-6 min-w-0 items-center text-sm text-primary hover:underline max-sm:min-h-11 pointer-coarse:min-h-11'
+    >
+      {label}
+    </a>
+  )
+}
+
 /** Phone or e-mail as a `tel:` / `mailto:` link; editing only starts from the separate pencil button. */
 export function ContactValue({
   kind,
@@ -153,34 +180,9 @@ export function ContactValue({
     )
   }
 
-  const linkable = kind === 'email' || hasPhoneDigits(text)
-  const label = (
-    <>
-      {kind === 'email' ? (
-        <TruncatedValueTooltip value={text}>
-          <span className='truncate' title={text}>
-            {text}
-          </span>
-        </TruncatedValueTooltip>
-      ) : (
-        <span className='truncate'>{text}</span>
-      )}
-    </>
-  )
-
   return (
     <div className='flex min-w-0 items-center gap-1'>
-      {linkable ? (
-        <a
-          href={contactHref(kind, text)}
-          aria-label={`${kind === 'phone' ? t('contactValue.callLabel') : t('contactValue.mailLabel')}: ${text}`}
-          className='inline-flex min-h-6 min-w-0 items-center text-sm text-primary hover:underline max-sm:min-h-11 pointer-coarse:min-h-11'
-        >
-          {label}
-        </a>
-      ) : (
-        <span className='inline-flex min-h-6 min-w-0 items-center text-sm max-sm:min-h-11'>{label}</span>
-      )}
+      <ContactDisplay kind={kind} text={text} />
       {!readOnly && (
         <button
           type='button'
