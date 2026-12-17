@@ -95,6 +95,10 @@ const entityInvalidationMap: Record<
     dashboardSourceKeys: ["customers"],
     domainQueryKeys: [customerKeys.all],
   },
+  CUSTOMER_NOTE: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [customerKeys.all],
+  },
   VENDOR: {
     dashboardSourceKeys: ["vendors"],
     domainQueryKeys: [vendorKeys.all],

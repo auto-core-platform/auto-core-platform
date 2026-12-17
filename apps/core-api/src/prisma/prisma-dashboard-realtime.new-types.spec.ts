@@ -93,6 +93,13 @@ const CASES: Case[] = [
     siteId: 'site-a',
     entityId: 'site-a',
   },
+  // The event names the customer (customer_id), never the note text (AUT-2675).
+  {
+    type: 'CUSTOMER_NOTE',
+    model: 'CustomerNote',
+    row: { id: 'note-1', customer_id: 'cust-1', body: 'Private remark' },
+    entityId: 'cust-1',
+  },
 ];
 
 async function bulkUpdate(model: string, rows: unknown[]) {

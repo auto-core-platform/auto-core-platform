@@ -235,6 +235,7 @@ describe("entity types added by AUT-2508", () => {
     ["INVENTORY_COUNT", [inventoryCountKeys.all]],
     ["BAY", [bayKeys.all, workshopKeys.all]],
     ["SITE", [siteKeys.all, workshopKeys.all]],
+    ["CUSTOMER_NOTE", [customerKeys.all]],
   ] as const)("maps %s to its list query keys", (type, keys) => {
     expect(getDomainQueryKeysForEntityType(type)).toEqual(keys);
   });
