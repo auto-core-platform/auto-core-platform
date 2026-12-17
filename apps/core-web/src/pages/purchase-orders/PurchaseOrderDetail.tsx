@@ -40,6 +40,7 @@ import { useActionParamDispatch } from "@/features/actions/use-action-dialog-par
 import {
   allRemaining,
   hasReceiveQuantity,
+  lineQuantityName,
   type ReceiveQuantities,
 } from "./receive-quantities";
 import { ListChecksIcon } from "lucide-react";
@@ -257,7 +258,7 @@ export default function PurchaseOrderDetail() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <PurchaseOrderSummaryCards po={po} unbilledCount={poUnbilledCount} />
 
-        <div className="lg:col-span-2">
+        <div className="max-lg:order-3 lg:col-span-2">
           <LineItemsCard
             po={po}
             quickAdd={quickAdd}
@@ -266,7 +267,7 @@ export default function PurchaseOrderDetail() {
             editAccess={editAccess}
           />
         </div>
-        <div className="lg:col-span-3">
+        <div className="max-lg:order-5 lg:col-span-3">
           <PurchaseOrderReceipts po={po} />
         </div>
       </div>
@@ -488,6 +489,9 @@ function ReceiveGoodsDialog({
                       <TableCell className="text-right">{remaining}</TableCell>
                       <TableCell>
                         <ReceiveQuantityInput
+                          label={t("purchaseOrders.detail.receiveDialog.quantityLabel", {
+                            item: lineQuantityName(item, t("shared.unknownItem")),
+                          })}
                           value={receiveQuantities[item.id]}
                           onChange={(qty) => handleQuantityChange(item.id, qty)}
                         />

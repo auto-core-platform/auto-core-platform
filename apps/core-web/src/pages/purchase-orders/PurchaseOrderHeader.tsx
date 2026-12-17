@@ -9,6 +9,7 @@ import type { DocumentSaveStatus } from "@/hooks/useDebouncedAutoSave";
 import { InfoHint } from "@/components/ui/info-hint";
 import { usePurchaseOrderDelete } from "./usePurchaseOrderDelete";
 import { PurchaseOrderMoreMenu } from "./PurchaseOrderMoreMenu";
+import { usePurchaseOrderPdfView } from "./purchase-order-pdf-view";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { RegistryActionButton } from "@/features/actions/RegistryActionButton";
 import {
@@ -34,6 +35,7 @@ export function PurchaseOrderHeader({
   onReceive: () => void;
 }) {
   const { t } = useTranslation("finance");
+  const onViewPdf = usePurchaseOrderPdfView();
   const navigate = useNavigate();
   const onDelete = usePurchaseOrderDelete(po.id);
   const access = useAccess();
@@ -45,12 +47,13 @@ export function PurchaseOrderHeader({
       onMarkAsSent,
       onSend,
       onReceive,
+      onViewPdf,
       onQuickAdd: () => {},
       onEdit: () => {},
       onDeleteOrder: onDelete,
       onDeleteItem: () => {},
     }),
-    [navigate, onMarkAsSent, onSend, onReceive, onDelete],
+    [navigate, onMarkAsSent, onSend, onReceive, onViewPdf, onDelete],
   );
 
   useEffect(() => {
@@ -116,7 +119,7 @@ export function PurchaseOrderHeader({
             showIcon={false}
           />
 
-          <PurchaseOrderMoreMenu action={actions.remove} record={record} runContext={runContext} access={access} />
+          <PurchaseOrderMoreMenu actions={actions} record={record} runContext={runContext} access={access} />
         </>
       }
     />

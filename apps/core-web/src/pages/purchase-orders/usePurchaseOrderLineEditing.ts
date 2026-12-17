@@ -58,6 +58,11 @@ export function usePurchaseOrderLineEditing(
     shouldSave: (snapshot) => Number.isFinite(snapshot.quantity) && snapshot.quantity > 0,
   })
 
+  const editingQtyInvalid =
+    editingItemId !== null &&
+    editingQty.trim() !== "" &&
+    !(Number.isFinite(Number(editingQty)) && Number(editingQty) > 0);
+
   const startEditing = (item: PurchaseOrderItem) => {
     setEditingItemId(item.id);
     setEditingQty(item.quantity.toString());
@@ -122,6 +127,7 @@ export function usePurchaseOrderLineEditing(
   return {
     editingItemId,
     editingQty,
+    editingQtyInvalid,
     editingQtyInputRef,
     saveStatus,
     startEditing,

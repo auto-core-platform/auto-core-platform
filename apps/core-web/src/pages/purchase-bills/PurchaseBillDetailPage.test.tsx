@@ -218,6 +218,19 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     expect(call.payload.paidAt).toMatch(/^\d{4}-\d{2}-\d{2}$/)
   })
 
+  it('WHEN the payment dialog opens THEN the action is "Zahlung erfassen" and the amount is a marked required field', () => {
+    mockQuery({ data: postedBill, isLoading: false, error: null })
+    renderPage()
+
+    expect(deFinance.actions.markAsPaid).toBe('Zahlung erfassen')
+    fireEvent.click(screen.getByRole('button', { name: 'Zahlung erfassen' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('heading', { name: deFinance.purchaseBills.payment.title })).toBeInTheDocument()
+    const amount = within(dialog).getByLabelText(deFinance.purchaseBills.payment.amount)
+    expect(amount).toHaveAttribute('aria-required', 'true')
+    expect(within(dialog).getByText(deFinance.purchaseBills.payment.amount).className).toMatch(/after:content/)
+  })
+
   it('WHEN the server rejects the payment THEN the translated error stays in the dialog', async () => {
     payMutate.mockRejectedValue(new Error('boom'))
     mockQuery({ data: postedBill, isLoading: false, error: null })

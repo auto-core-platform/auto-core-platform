@@ -34555,6 +34555,22 @@
           "unit_cost"
         ]
       },
+      "PurchaseOrderInvoiceRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "description": "Internal ER number, or the vendor invoice number while the bill is a draft."
+          }
+        },
+        "required": [
+          "id",
+          "number"
+        ]
+      },
       "PurchaseOrderResponseDto": {
         "type": "object",
         "properties": {
@@ -34597,6 +34613,13 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "invoices": {
+            "description": "Purchase bills (not cancelled) billing lines of this order. Detail only.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderInvoiceRefDto"
+            }
           }
         },
         "required": [

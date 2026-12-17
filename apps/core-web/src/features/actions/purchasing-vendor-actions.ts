@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Clock, FileUp, Mail, Power, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Send, Trash2 } from 'lucide-react'
+import { Clock, FileText, FileUp, Mail, Power, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Send, Trash2 } from 'lucide-react'
 
 import type { PurchaseOrder, Vendor } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -32,6 +32,7 @@ export type PurchaseOrderActionContext = {
   onMarkAsSent: (po: PurchaseOrderDetailActionRecord) => void | Promise<void>
   onSend: (po: PurchaseOrderDetailActionRecord) => void
   onReceive: (po: PurchaseOrderDetailActionRecord) => void
+  onViewPdf: (po: PurchaseOrderDetailActionRecord) => void | Promise<void>
   onQuickAdd: (po: PurchaseOrderDetailActionRecord) => void
   onEdit: (po: PurchaseOrderDetailActionRecord) => void
   onDeleteOrder: (orderId: string) => void | Promise<void>
@@ -142,6 +143,19 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     run: (po, { onSend }) => onSend(po),
   }
 
+  const viewPdf: EntityActionDefinition<
+    PurchaseOrderDetailActionRecord,
+    PurchaseOrderActionContext
+  > = {
+    id: ENTITY_ACTION_IDS.purchaseOrderViewPdf,
+    kind: 'run',
+    label: t('purchaseOrders.detail.viewPdf'),
+    icon: FileText,
+    isAllowed: canReadPurchaseOrder,
+    isEnabled: () => true,
+    run: (po, { onViewPdf }) => onViewPdf(po),
+  }
+
   const createBill: EntityActionDefinition<
     PurchaseOrderDetailActionRecord,
     PurchaseOrderActionContext
@@ -250,7 +264,7 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     run: (po, { onDeleteOrder }) => onDeleteOrder(po.id),
   }
 
-  return { markAsSent, send, createBill, receive, quickAdd, edit, deleteItem, remove }
+  return { markAsSent, send, viewPdf, createBill, receive, quickAdd, edit, deleteItem, remove }
 }
 
 export function createVendorListActions(t: TFunction<'finance'>) {

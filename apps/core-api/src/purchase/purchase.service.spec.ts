@@ -64,6 +64,9 @@ describe('PurchaseService', () => {
       deleteMany: jest.fn(),
       count: jest.fn(),
     },
+    purchaseInvoice: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     purchaseOrderSequence: {
       findFirst: jest.fn().mockResolvedValue({ id: 'seq-1', current: 0 }),
       create: jest.fn().mockResolvedValue({}),
@@ -293,6 +296,45 @@ describe('PurchaseService', () => {
       expect(createCallArgs.data.order_number).toMatch(/^PO-\d{4}-\d{4}$/);
 
       mathRandomSpy.mockRestore();
+    });
+  });
+
+  describe('findOne', () => {
+    it('lists the live bills of the order by ER number, draft bills by vendor number', async () => {
+      mockPrismaService.purchaseOrder.findFirst.mockResolvedValue({
+        id: 'po-1',
+        items: [],
+      });
+      mockPrismaService.purchaseInvoice.findMany.mockResolvedValue([
+        { id: 'b1', invoice_number: 'ER-2026-0001', vendor_invoice_number: 'V1' },
+        { id: 'b2', invoice_number: null, vendor_invoice_number: 'V2' },
+      ]);
+
+      const result = await service.findOne('po-1');
+
+      expect(result.invoices).toEqual([
+        { id: 'b1', number: 'ER-2026-0001' },
+        { id: 'b2', number: 'V2' },
+      ]);
+      expect(mockPrismaService.purchaseInvoice.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            status: { not: 'CANCELLED' },
+            lines: {
+              some: { purchase_order_item: { purchase_order_id: 'po-1' } },
+            },
+          }),
+        }),
+      );
+    });
+
+    it('returns no invoices for an order without bills', async () => {
+      mockPrismaService.purchaseOrder.findFirst.mockResolvedValue({
+        id: 'po-2',
+        items: [],
+      });
+      mockPrismaService.purchaseInvoice.findMany.mockResolvedValue([]);
+      expect((await service.findOne('po-2')).invoices).toEqual([]);
     });
   });
 

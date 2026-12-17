@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { PurchaseOrder } from "@/api/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,8 +20,8 @@ export function PurchaseOrderSummaryCards({
   const incomplete = t("purchaseOrders.detail.valueIncomplete", { count: missingCost });
 
   return (
-    <div className="space-y-6 lg:col-span-1">
-      <Card>
+    <div className="contents lg:col-span-1 lg:block lg:space-y-6">
+      <Card className="max-lg:order-1">
         <CardHeader>
           <CardTitle className="text-base font-semibold">
             {t("purchaseOrders.detail.purchaseOrder")}
@@ -54,15 +55,40 @@ export function PurchaseOrderSummaryCards({
             <div className="text-muted-foreground">{t("purchaseOrders.detail.unbilledReceipts")}</div>
             <div className="font-medium">{t("shared.itemsCount", { count: unbilledCount })}</div>
           </div>
+          {(po.invoices ?? []).length > 0 && (
+            <div>
+              <div className="text-muted-foreground">{t("purchaseOrders.detail.invoices")}</div>
+              <ul className="font-medium" data-testid="po-invoice-links">
+                {(po.invoices ?? []).map((invoice) => (
+                  <li key={invoice.id}>
+                    <Link
+                      to={`/purchase-bills/${invoice.id}`}
+                      className="inline-flex min-h-11 items-center underline-offset-4 hover:underline lg:min-h-0"
+                    >
+                      {invoice.number}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="max-lg:order-2">
         <CardHeader>
           <CardTitle className="text-base font-semibold">{t("purchaseOrders.detail.vendorCard")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
-          <div className="font-medium">{po.vendor?.name}</div>
+          <div className="font-medium">
+            <Link
+              to={`/vendors/${po.vendor_id}`}
+              className="inline-flex min-h-11 items-center underline-offset-4 hover:underline max-sm:min-w-11 lg:min-h-0"
+              data-testid="po-vendor-link"
+            >
+              {po.vendor?.name}
+            </Link>
+          </div>
           {po.vendor?.email && (
             <div className="text-muted-foreground">{po.vendor.email}</div>
           )}
@@ -74,7 +100,9 @@ export function PurchaseOrderSummaryCards({
         </CardContent>
       </Card>
 
-      <PurchaseOrderHistoryCard orderId={po.id} />
+      <div className="max-lg:order-4">
+        <PurchaseOrderHistoryCard orderId={po.id} />
+      </div>
     </div>
   );
 }

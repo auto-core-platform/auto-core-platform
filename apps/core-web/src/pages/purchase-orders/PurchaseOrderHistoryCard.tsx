@@ -93,7 +93,7 @@ function HistoryEntry({ event }: { event: PurchaseOrderHistoryEvent }) {
     ? t("purchaseOrders.detail.history.system")
     : (event.actor?.email ?? t("purchaseOrders.detail.history.unknownActor"));
   return (
-    <li className="space-y-0.5" data-testid="purchase-order-history-entry">
+    <li className="min-w-0 space-y-0.5 break-words" data-testid="purchase-order-history-entry">
       <div className="font-medium">
         <EventTitle type={event.type} />
       </div>
@@ -123,7 +123,11 @@ export function PurchaseOrderHistoryCard({ orderId }: { orderId: string }) {
     isFetchingNextPage,
     fetchNextPage,
   } = usePurchaseOrderHistory(orderId);
-  const events = data?.pages.flatMap((page) => page.data) ?? [];
+  // Goods receipts have their own card ("Wareneingänge"): the history does not list them twice.
+  const events =
+    data?.pages
+      .flatMap((page) => page.data)
+      .filter((event) => event.type !== "GOODS_RECEIVED") ?? [];
 
   return (
     <Card data-testid="purchase-order-history-card">

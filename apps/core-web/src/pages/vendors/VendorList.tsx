@@ -98,12 +98,14 @@ function useVendorColumns(
         },
         {
             id: 'openAmount',
+            meta: { mobile: 'additional' },
             header: t('columns.openAmount'),
             enableSorting: false,
             cell: ({ row }) => payablesCell(row.original, payables, 'open_amount'),
         },
         {
             id: 'overdueAmount',
+            meta: { mobile: 'additional' },
             header: t('columns.overdueAmount'),
             enableSorting: false,
             cell: ({ row }) => payablesCell(row.original, payables, 'overdue_amount'),
