@@ -32,7 +32,14 @@ import {
   assertAllBankInvoices,
   assertBankBookingNotFuture,
   assertBankVersion,
+  bankAllocationExceedsBalance,
+  bankAllocationExceedsTransfer,
+  bankAllocationInvalidAmount,
+  bankForeignCurrency,
+  bankInvoiceNotFound,
+  bankInvoiceNotOpen,
   bankMatchConflict,
+  bankSettlementPending,
   bankPeriodLocked,
   bankUndoInvoiceChanged,
   bankUndoNotLatest,
@@ -84,10 +91,12 @@ function confirmCommand(dto: ConfirmBankTransactionDto): ConfirmCommand {
         amount: new Prisma.Decimal(amount).toFixed(2),
       }));
   allocations.sort((a, b) => a.invoiceId.localeCompare(b.invoiceId));
+  if (allocations.some(({ amount }) => amount === '0.00')) {
+    throw bankAllocationInvalidAmount();
+  }
   if (
     new Set(allocations.map(({ invoiceId }) => invoiceId)).size !==
-      allocations.length ||
-    allocations.some(({ amount }) => amount === '0.00')
+    allocations.length
   ) {
     throw invalidBankAllocation();
   }
@@ -243,25 +252,23 @@ function buildAllocationPlan(
   );
   const plan = command.allocations.map((line) => {
     const invoice = invoicesById.get(line.invoiceId);
-    if (!invoice) throw new NotFoundException();
+    if (!invoice) throw bankInvoiceNotFound();
     const balance = outstanding(invoice);
     const amount =
       line.amount === null
         ? Prisma.Decimal.min(balance, available)
         : new Prisma.Decimal(line.amount);
-    if (
-      !BANK_OPEN_INVOICE_STATUSES.includes(invoice.status) ||
-      hasPendingSettlement(invoice) ||
-      !amount.gt(0) ||
-      amount.gt(balance)
-    ) {
-      throw bankMatchConflict();
+    if (!BANK_OPEN_INVOICE_STATUSES.includes(invoice.status)) {
+      throw bankInvoiceNotOpen(invoice.status);
     }
+    if (hasPendingSettlement(invoice)) throw bankSettlementPending();
+    if (!amount.gt(0)) throw bankAllocationInvalidAmount();
+    if (amount.gt(balance)) throw bankAllocationExceedsBalance();
     return { invoice, amount, balance };
   });
 
   if (unallocatedAmount(context.transfer, [...context.payments, ...plan]).lt(0))
-    throw bankMatchConflict();
+    throw bankAllocationExceedsTransfer();
   return plan;
 }
 
@@ -355,6 +362,7 @@ export class BankAllocationService {
     if (isMatchingRetry(context, command)) return actionResponse(context);
     assertBankVersion(transfer.version, command.version);
     assertBankBookingNotFuture(transfer.booking_date);
+    if (transfer.currency !== 'EUR') throw bankForeignCurrency();
     if (
       transfer.status === BankTransactionStatus.IGNORED ||
       !isAllocatableCredit(transfer)

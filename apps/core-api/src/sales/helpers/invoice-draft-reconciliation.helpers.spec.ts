@@ -167,7 +167,10 @@ describe('invoice-draft-reconciliation.helpers', () => {
         },
         formattedItems: [],
       }),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'INVOICE_NOT_DRAFT' },
+    });
   });
 
   it('throws when refreshed invoice is missing', async () => {

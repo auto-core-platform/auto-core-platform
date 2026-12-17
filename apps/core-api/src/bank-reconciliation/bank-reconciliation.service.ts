@@ -273,12 +273,17 @@ export class BankReconciliationService {
       return parseCamt053(buffer);
     } catch (error) {
       if (!(error instanceof BadRequestException)) throw error;
-      this.logger.warn(`camt.053 import rejected: ${error.message}`);
+      // Only the entry number and field are logged: never remitter, reference text, IBAN or amounts.
+      this.logger.warn(
+        error instanceof Camt053ContentError
+          ? `camt.053 import rejected: entry ${error.entry ?? '-'}, field ${error.field ?? '-'}`
+          : 'camt.053 import rejected',
+      );
       if (error instanceof Camt053EmptyError) throw bankStatementEmpty();
       if (error instanceof Camt053ContentError) {
-        throw error.entry === null
+        throw error.entry === null || error.field === null
           ? bankStatementAccountMissing()
-          : bankStatementInvalidEntry(error.entry);
+          : bankStatementInvalidEntry(error.entry, error.field);
       }
       throw bankStatementUnsupportedFormat();
     }

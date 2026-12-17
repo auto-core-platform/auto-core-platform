@@ -30,6 +30,7 @@ import {
   loadLockedOrderForDraft,
 } from './invoice-draft-staleness.helpers.js';
 import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
+import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
 
 export function assertInvoiceEligibleForIssue(invoice: {
   status: InvoiceStatus;
@@ -42,7 +43,7 @@ export function assertInvoiceEligibleForIssue(invoice: {
   }
 
   if (invoice.status !== InvoiceStatus.DRAFT) {
-    throw new BadRequestException('Only DRAFT invoices can be issued');
+    throw invoiceNotDraft();
   }
 
   assertInvoiceHasSourceDocument({

@@ -74,6 +74,7 @@ import type {
   UpdateCreditNoteDto,
   VoidCreditNoteDto,
 } from './dto/credit-note.dto.js';
+import { creditNoteStale } from '../common/errors/invoice-state-errors.js';
 
 type CreditNoteWithItems = CreditNote & { items: CreditNoteItem[] };
 
@@ -393,7 +394,7 @@ export class CreditNotesService {
       'Only draft credit notes can be updated.',
     );
     if (creditNote.version !== dto.expectedVersion) {
-      throw new ConflictException('Credit note version is stale.');
+      throw creditNoteStale();
     }
 
     const invoice = await this.loadOriginalInvoice(
@@ -461,7 +462,7 @@ export class CreditNotesService {
         },
       });
       if (result.count === 0) {
-        throw new ConflictException('Credit note version is stale.');
+        throw creditNoteStale();
       }
 
       if (payload) {
@@ -535,7 +536,7 @@ export class CreditNotesService {
     }
     requireCreditNoteReason(creditNote.reason);
     if (creditNote.version !== dto.expectedVersion) {
-      throw new ConflictException('Credit note version is stale.');
+      throw creditNoteStale();
     }
 
     const { finalized, timeZone } = await this.prisma.$transaction(
@@ -653,7 +654,7 @@ export class CreditNotesService {
           },
         });
         if (removed.count !== creditNote.items.length) {
-          throw new ConflictException('Credit note version is stale.');
+          throw creditNoteStale();
         }
         await tx.creditNoteItem.createMany({
           data: itemPayloads.map((item) => {
@@ -705,7 +706,7 @@ export class CreditNotesService {
       'Only draft credit notes can be voided.',
     );
     if (creditNote.version !== dto.expectedVersion) {
-      throw new ConflictException('Credit note version is stale.');
+      throw creditNoteStale();
     }
 
     const result = await this.prisma.creditNote.updateMany({
@@ -721,7 +722,7 @@ export class CreditNotesService {
       },
     });
     if (result.count === 0) {
-      throw new ConflictException('Credit note version is stale.');
+      throw creditNoteStale();
     }
 
     const [invoice, priorCredits, updated, timeZone] = await Promise.all([
@@ -1029,9 +1030,10 @@ export class CreditNotesService {
     quantity: Prisma.Decimal,
   ): DraftLineInput {
     if (quantity.lte(0)) {
-      throw new BadRequestException(
-        'Credit quantity must be greater than zero.',
-      );
+      throw new BadRequestException({
+        code: 'CREDIT_QUANTITY_NOT_POSITIVE',
+        message: 'Credit quantity must be greater than zero.',
+      });
     }
 
     const balance = remaining.get(originalItemId);
