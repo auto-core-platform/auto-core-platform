@@ -467,6 +467,22 @@ describe('PurchaseReceiptService', () => {
       });
     });
 
+    it('AUT-2574: still books a receipt on an open order of an inactive vendor', async () => {
+      mockReceiptOrder([buildPoItem(null)]);
+      const base =
+        mockPrismaService.purchaseOrder.findFirst.getMockImplementation();
+      mockPrismaService.purchaseOrder.findFirst.mockImplementation(
+        async (args: unknown) => {
+          const order = await base?.(args);
+          return order ? { ...order, vendor: { is_active: false } } : order;
+        },
+      );
+
+      await service.receiveItems('order-1', [{ itemId: 'poi-1', quantity: 4 }]);
+
+      expect(mockPrismaService.purchaseReceipt.create).toHaveBeenCalledTimes(1);
+    });
+
     it('stores the receipt document with delivery note, date, note and user', async () => {
       mockReceiptOrder([buildPoItem(null)]);
       mockTenantContextService.getAuthenticatedUser.mockReturnValue({

@@ -143,7 +143,11 @@ describe('Inventory count (e2e)', () => {
     await runWithTenantContext(tenantId, async () => {
       const { id } = await prisma.user.update({
         where: { firebaseUid: `e2e-${role.toLowerCase()}-${tenantId}` },
-        data: { active_site_id: null },
+        data: {
+          active_site_id: null,
+          firstName: 'Member',
+          lastName: role,
+        },
         select: { id: true },
       });
       await prisma.siteMembership.create({
@@ -190,6 +194,13 @@ describe('Inventory count (e2e)', () => {
     tenantId = testTenant.tenantId;
     adminToken = createTestAuthToken(app.get(AuthService), testTenant);
     siteId = await resolveTestMainSiteId(prisma, tenantId);
+    // AUT-2558: histories show names only, so the acting users need one.
+    await runWithTenantContext(tenantId, () =>
+      prisma.user.update({
+        where: { firebaseUid: `e2e-user-${tenantId}` },
+        data: { firstName: 'Count', lastName: 'Admin' },
+      }),
+    );
 
     const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
     itemId = (
@@ -508,7 +519,8 @@ describe('Inventory count (e2e)', () => {
     const completed = await countedAndCompleted(8);
     const posted = await act(completed.id, 'post', 200);
 
-    expect(posted.createdByName).toEqual(expect.any(String));
+    expect(posted.createdByName).toBe('Count Admin');
+    expect(JSON.stringify(posted)).not.toContain('@');
     expect(posted.openedByName).toBe(posted.createdByName);
     expect(posted.completedByName).toBe(posted.createdByName);
     expect(posted.postedByName).toBe(posted.createdByName);

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useVendors } from '@/api/vendors'
+import { useVendor, useVendors } from '@/api/vendors'
 import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
 import type { Vendor } from '@/api/types'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -46,6 +46,17 @@ function CreateButton({ vendorId, isPending, onCreate }: { vendorId: string; isP
     )
 }
 
+/**
+ * AUT-2585: a vendor from `?vendorId=` is fetched by id (it may sit beyond the first list page) and put into the picker
+ * list; an inactive one is not preselected. It never creates by itself.
+ */
+function useVendorsWithPreset(listed: Vendor[], vendorId: string) {
+    const { data: fetched, isLoading } = useVendor(vendorId)
+    const presetVendor = fetched?.is_active === false ? undefined : fetched
+    const missing = presetVendor && !listed.some((v) => v.id === presetVendor.id)
+    return { vendors: missing ? [presetVendor, ...listed] : listed, presetVendor, presetLoading: isLoading }
+}
+
 export default function PurchaseOrderCreate() {
     const { t } = useTranslation('finance')
     useEffect(() => {
@@ -54,13 +65,9 @@ export default function PurchaseOrderCreate() {
 
     const [searchParams] = useSearchParams()
     const { data: vendorsResponse, isLoading } = useVendors()
-    const vendors: Vendor[] = vendorsResponse?.data ?? []
-
-    const vendorIdFromParams = searchParams.get('vendorId') ?? ''
+    const { vendors, presetVendor, presetLoading } = useVendorsWithPreset(vendorsResponse?.data ?? [], searchParams.get('vendorId') ?? '')
     const [chosenVendorId, setSelectedVendorId] = useState<string>('')
-    // A vendor from `?vendorId=` is preselected once the vendors have loaded; it never creates by itself.
-    const presetVendorId = vendors.find((v) => v.id === vendorIdFromParams)?.id ?? ''
-    const selectedVendorId = chosenVendorId || presetVendorId
+    const selectedVendorId = chosenVendorId || presetVendor?.id || ''
 
     const selectedVendor = vendors.find((vendor) => vendor.id === selectedVendorId)
     const { saveStatus, triggerAutoSave, isPending } = usePurchaseOrderDraft()
@@ -78,7 +85,7 @@ export default function PurchaseOrderCreate() {
         <div className="space-y-6">
             <PageHeader title={t('purchaseOrders.create.title')} actions={<DocumentSaveIndicator status={saveStatus} />} />
 
-            {isLoading ? (
+            {isLoading || presetLoading ? (
                 <VendorsSkeleton />
             ) : (
                 <>

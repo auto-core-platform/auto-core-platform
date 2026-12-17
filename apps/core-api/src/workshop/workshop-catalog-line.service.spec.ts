@@ -110,7 +110,10 @@ describe('WorkshopCatalogLineService', () => {
       findFirst: jest.fn(),
     },
     partsReservation: { findMany: jest.fn(), create: jest.fn() },
-    inventoryStock: { findMany: jest.fn() },
+    inventoryStock: { findMany: jest.fn(), findFirst: jest.fn() },
+    inventoryTransaction: { findFirst: jest.fn() },
+    stockTransferLine: { findFirst: jest.fn() },
+    purchaseOrderItem: { findFirst: jest.fn() },
     catalogItemDefaultLocation: { findMany: jest.fn() },
   };
   const mockAtp = { reserveOnHand: jest.fn() };
@@ -416,6 +419,40 @@ describe('WorkshopCatalogLineService', () => {
     });
     expect(mockPrisma.catalogItem.update).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['a booked item', { id: 'tx-1' }, false],
+    ['a never-booked item', null, true],
+  ])(
+    'WHEN %s is re-added from a hit with unit "l" THEN the stored unit is kept only when booked (AUT-2554)',
+    async (_label, booking, unitWritten) => {
+      mockPrisma.brand.findFirst.mockResolvedValue({ id: BRAND_ID });
+      mockPrisma.catalogItem.findFirst.mockResolvedValue({
+        id: 'catalog-item-existing',
+        sku: 'SKU-EXISTING',
+      });
+      mockPrisma.inventoryTransaction.findFirst.mockResolvedValue(booking);
+      mockPrisma.catalogItem.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.workshopTaskLineItem.findFirst.mockResolvedValue(null);
+      mockPrisma.workshopTaskLineItem.create.mockResolvedValue({
+        id: 'line-existing-item',
+        type: 'PART',
+        item_no: 'SKU-EXISTING',
+        description: 'Brake pad',
+        quantity: new Prisma.Decimal(1),
+        unit_price: new Prisma.Decimal('79.99'),
+        catalog_item_id: 'catalog-item-existing',
+      });
+
+      await service.addLineFromCatalog(ORDER_ID, TASK_ID, {
+        hitToken: createPartToken({ unit: 'l' }),
+      });
+
+      const data = mockPrisma.catalogItem.updateMany.mock.calls[0]?.[0].data;
+      expect('unit' in data).toBe(unitWritten);
+      if (unitWritten) expect(data.unit).toBe('l');
+    },
+  );
 
   it('rejects when an existing catalog item update loses its tenant-scoped match', async () => {
     mockPrisma.brand.findFirst.mockResolvedValue({ id: BRAND_ID });

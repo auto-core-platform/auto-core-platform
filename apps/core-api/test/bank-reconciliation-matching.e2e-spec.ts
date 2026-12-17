@@ -446,8 +446,10 @@ describe('Bank reconciliation matching (e2e)', () => {
         'bookingDate',
         'currency',
         'id',
+        'manual',
         'method',
         'reference',
+        'reversalReason',
         'status',
       ].sort(),
     );

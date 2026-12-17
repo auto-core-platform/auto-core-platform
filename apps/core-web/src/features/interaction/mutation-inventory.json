@@ -1107,6 +1107,20 @@
       "sourceFile": "api/audit-integrity.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server chains pending audit entries and returns the verified chain result; the page shows it only after the response."
+    },
+    {
+      "operationId": "invoice.transfer.record",
+      "owningHook": "useRecordTransferPayment",
+      "sourceFile": "api/useTransferPayments.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A transfer changes the open amount and the invoice status. The server checks role, amount, date and period lock; the card shows the payment only after the server confirmed it."
+    },
+    {
+      "operationId": "invoice.transfer.reverse",
+      "owningHook": "useReverseTransferPayment",
+      "sourceFile": "api/useTransferPayments.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A reversal reopens the invoice and writes an audit entry. The server checks the reason and the period lock; the card marks it only after the server confirmed it."
     }
   ]
 }

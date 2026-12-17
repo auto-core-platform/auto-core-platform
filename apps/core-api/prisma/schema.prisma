@@ -773,6 +773,11 @@ model Payment {
   bank_reversed_at        DateTime?
   /// AUT-1331: batch that exported this bank allocation; NULL = not exported yet.
   bank_export_batch_id    String?
+  /// AUT-2640: manual bank transfer without camt (bank_transaction_id NULL): value date, short reference (max 140), reversal reason and time.
+  transfer_date           DateTime?        @db.Date
+  transfer_reference      String?          @db.VarChar(140)
+  reversal_reason         String?
+  reversed_at             DateTime?
   bank_export_batch       BankExportBatch? @relation("BankExportAllocation", fields: [tenant_id, bank_export_batch_id], references: [tenant_id, id], onDelete: Restrict)
   /// AUT-1331: batch that exported the reversal of this allocation; NULL = reversal not exported yet.
   bank_reversal_batch_id  String?
@@ -1685,7 +1690,8 @@ model StorageLocation {
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, id])
-  @@unique([tenant_id, site_id, code])
+  // Code uniqueness (AUT-2555): partial index storage_locations_tenant_id_site_id_code_active_key on (tenant_id, site_id, upper(code)) WHERE "deletedAt" IS NULL, see migration.
+  @@index([tenant_id, site_id, code])
   @@index([tenant_id])
   @@index([tenant_id, site_id])
   @@map("storage_locations")

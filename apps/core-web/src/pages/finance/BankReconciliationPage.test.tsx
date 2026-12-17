@@ -541,7 +541,7 @@ describe('BankReconciliationPage (AUT-1004)', () => {
       await waitFor(() => expect(confirmCalls()).toHaveLength(1))
       const body = JSON.parse(String((confirmCalls()[0][1] as RequestInit).body)) as Record<string, unknown>
       expect(body).toMatchObject({
-        transactionVersion: 1,
+        expectedVersion: 1,
         allocations: [
           { invoiceId: 'inv-6', amount: '204.00' },
           { invoiceId: 'inv-8', amount: '47.40' },
@@ -623,7 +623,7 @@ describe('BankReconciliationPage (AUT-1004)', () => {
       await waitFor(() => {
         const call = mockFetchWithAuth.mock.calls.find(([url]) => String(url).endsWith('/tx-1/confirm'))
         expect(JSON.parse((call?.[1] as RequestInit).body as string)).toEqual({
-          transactionVersion: 1,
+          expectedVersion: 1,
           allocations: [{ invoiceId: 'inv-9', amount: '300.00' }],
           source: 'MANUAL',
         })

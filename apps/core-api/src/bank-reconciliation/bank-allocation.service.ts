@@ -21,11 +21,12 @@ import {
 } from '../finance/fiscal-lock.helpers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
-import type {
-  BankTransactionActionDto,
-  ConfirmBankTransactionDto,
-  IgnoreBankTransactionDto,
-  UndoBankTransactionDto,
+import {
+  bankVersionOf,
+  type BankTransactionActionDto,
+  type ConfirmBankTransactionDto,
+  type IgnoreBankTransactionDto,
+  type UndoBankTransactionDto,
 } from './bank-matching.dto.js';
 import {
   assertAllBankInvoices,
@@ -102,7 +103,7 @@ function confirmCommand(dto: ConfirmBankTransactionDto): ConfirmCommand {
 
   const source = dto.source ?? 'MANUAL';
   return {
-    version: dto.transactionVersion,
+    version: bankVersionOf(dto),
     source,
     allocations,
     hash: fingerprint({ allocations, source }),
@@ -302,7 +303,7 @@ export class BankAllocationService {
     dto: UndoBankTransactionDto,
   ): Promise<BankTransactionActionDto> {
     return this.runAction(id, async (context) => {
-      assertBankVersion(context.transfer.version, dto.expectedVersion);
+      assertBankVersion(context.transfer.version, bankVersionOf(dto));
       if (
         context.transfer.status === BankTransactionStatus.IGNORED &&
         context.transfer.is_credit &&
@@ -321,7 +322,7 @@ export class BankAllocationService {
     dto: IgnoreBankTransactionDto,
   ): Promise<BankTransactionActionDto> {
     return this.runAction(id, (context) => {
-      assertBankVersion(context.transfer.version, dto.expectedVersion);
+      assertBankVersion(context.transfer.version, bankVersionOf(dto));
       if (
         !context.transfer.is_credit ||
         context.transfer.status !== BankTransactionStatus.UNMATCHED ||

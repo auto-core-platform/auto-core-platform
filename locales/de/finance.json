@@ -339,7 +339,10 @@
       "title": "Zahlungen",
       "sourceBank": "Bankabgleich",
       "booked": "Verbucht",
-      "reversed": "Storniert"
+      "reversed": "Storniert",
+      "sourceTransfer": "Überweisung (manuell)",
+      "reverse": "Stornieren",
+      "reversalReason": "Grund: {{reason}}"
     },
     "fiscalOff": "Zahlung hier nicht erfassbar (Fiskalisierung aus)",
     "adminOnly": "Zahlung durch Kassa/Admin",
@@ -380,6 +383,30 @@
       "reconcileFinished": "Abgleich abgeschlossen — Zahlungsstatus prüfen.",
       "cancellationSubmitted": "Storno eingereicht — ggf. abgleichen.",
       "recorded": "Abrechnung erfasst"
+    },
+    "transfer": {
+      "record": "Überweisung erfassen",
+      "title": "Überweisung erfassen",
+      "date": "Datum",
+      "amount": "Betrag (EUR)",
+      "reference": "Referenz",
+      "referenceHint": "Kurz halten, keine personenbezogenen Daten eintragen (max. 140 Zeichen).",
+      "hintLabel": "Hinweis zur Referenz",
+      "outstanding": "Offen: {{amount}}",
+      "submit": "Erfassen",
+      "reverseTitle": "Überweisung stornieren",
+      "reason": "Grund",
+      "reverseSubmit": "Stornieren",
+      "recorded": "Überweisung erfasst.",
+      "reversed": "Überweisung storniert.",
+      "failed": "Die Überweisung konnte nicht erfasst werden.",
+      "reverseFailed": "Die Überweisung konnte nicht storniert werden.",
+      "disabled": {
+        "date": "Datum wählen (nicht in der Zukunft)",
+        "amount": "Betrag bis zum offenen Rest eingeben",
+        "reference": "Referenz eintragen",
+        "reason": "Grund eintragen"
+      }
     }
   },
   "purchaseOrders": {
@@ -393,7 +420,9 @@
       "deleteConfirm": "Diese Bestellung wirklich löschen?",
       "deleted": "Bestellung gelöscht",
       "deleteFailed": "Bestellung konnte nicht gelöscht werden",
-      "shortages": "Fehlteile"
+      "shortages": "Fehlteile",
+      "otherStatusHint_one": "{{count}} Treffer in anderen Status – Filter zurücksetzen",
+      "otherStatusHint_other": "{{count}} Treffer in anderen Status – Filter zurücksetzen"
     },
     "create": {
       "title": "Bestellung anlegen",
@@ -423,7 +452,7 @@
         "empty": "Noch kein Verlauf",
         "loadError": "Verlauf konnte nicht geladen werden",
         "system": "System",
-        "unknownActor": "Unbekannt",
+        "unknownActor": "Benutzer entfernt",
         "change": "{{from}} → {{to}}",
         "added": "{{quantity}} × {{price}}",
         "received": "{{quantity}} Stk.",
@@ -461,6 +490,7 @@
       "quickAddLabel": "Position hinzufügen",
       "noItemsHint": "Erst Teile hinzufügen. Ohne Positionen kann die Bestellung weder gesendet noch gebucht werden.",
       "noItemsHintLabel": "Hinweis zu fehlenden Positionen",
+      "vendorInactiveReason": "Lieferant inaktiv. Senden nicht möglich.",
       "moreActions": "Weitere Aktionen",
       "deleteDraft": "Entwurf löschen",
       "createBill_one": "Eingangsrechnung anlegen ({{count}} Position)",
@@ -820,8 +850,9 @@
         "account": "Kreditorennr. {{number}}"
       },
       "importPriceList": "+ Preisliste importieren",
-      "purchaseOrder": "Bestellung",
-      "purchaseBill": "Eingangsrechnung",
+      "purchaseOrder": "Bestellung anlegen",
+      "purchaseBill": "Eingangsrechnung anlegen",
+      "inactiveReason": "Lieferant inaktiv. Zuerst aktivieren.",
       "contactInformation": "Kontaktdaten",
       "vendorName": "Lieferantenname",
       "vendorNamePlaceholder": "Lieferantenname",
@@ -1301,6 +1332,23 @@
       "overdueSummary": "{{count}}/{{total}} Raten überfällig: {{amount}}",
       "toggle": "Raten ({{count}})",
       "number": "Rate {{n}}"
+    }
+  },
+  "payables": {
+    "title": "Verbindlichkeiten",
+    "saveViewTitle": "Verbindlichkeiten",
+    "empty": "Keine offenen Eingangsrechnungen",
+    "columns": {
+      "vendor": "Lieferant",
+      "billNumber": "Rechnungsnr.",
+      "dueDate": "Fällig",
+      "openAmount": "Offen",
+      "skontoDeadline": "Skonto-Frist"
+    },
+    "filter": {
+      "label": "Fälligkeit",
+      "overdue": "Überfällig",
+      "skonto": "Skonto läuft ab"
     }
   },
   "receivables": {

@@ -371,6 +371,7 @@
     "saveChanges": "Save changes",
     "created": "Vehicle created",
     "updated": "Vehicle updated",
+    "firstRegistrationBeforeYear": "Note: the first registration is before the model year.",
     "saveFailed": "Failed to save vehicle",
     "moreDetails": "More details",
     "requiredNote": "* Required",

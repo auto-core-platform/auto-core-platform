@@ -36,6 +36,7 @@ import {
   TriangleAlert,
   UserRound,
   Users,
+  Wallet,
   Wrench,
 } from 'lucide-react'
 import { can, type Access, type PermissionId } from '@/access/access'
@@ -379,6 +380,14 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         icon: HandCoins,
         isVisible: (context) => hasPermission(context, 'finance.receivables.read'),
         isActive: prefixMatch('/finance/receivables'),
+      },
+      {
+        id: 'payables',
+        labelKey: 'modules.payables',
+        to: APP_ROUTE_PATHS.payables,
+        icon: Wallet,
+        isVisible: (context) => hasPermission(context, 'purchase.invoice.read'),
+        isActive: prefixMatch('/finance/payables'),
       },
       {
         id: 'legacy-open-items',

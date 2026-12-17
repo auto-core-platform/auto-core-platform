@@ -123,7 +123,7 @@ export function auditRowCatalogItemId(
 export function mapPurchaseOrderHistory(
   rows: readonly PurchaseOrderAuditRow[],
   lineLabels: ReadonlyMap<string, string>,
-  actorEmails: ReadonlyMap<string, string> = new Map(),
+  actorNames: ReadonlyMap<string, string> = new Map(),
 ): PurchaseOrderHistoryEventDto[] {
   return rows.flatMap((row) => {
     const drafts =
@@ -137,8 +137,8 @@ export function mapPurchaseOrderHistory(
         row.actor_user_id || isSystem
           ? {
               userId: row.actor_user_id,
-              email:
-                (row.actor_user_id && actorEmails.get(row.actor_user_id)) ||
+              name:
+                (row.actor_user_id && actorNames.get(row.actor_user_id)) ||
                 null,
               isSystem,
             }

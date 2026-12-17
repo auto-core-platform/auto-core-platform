@@ -104,6 +104,26 @@ describe('AttendanceEntryDialog', () => {
     expect(submit).toBeEnabled()
   })
 
+  it('AUT-2574 does not send a correction while the date text is not a real day', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-04T10:00:00.000Z'))
+    render(
+      <AttendanceEntryDialog
+        target={{ mode: 'correct', event: { ...event, occurredAt: '2026-12-04T05:00:00.000Z', source: 'SELF', needsReview: false } }}
+        timezone='Europe/Vienna'
+        onClose={vi.fn()}
+      />,
+    )
+
+    const date = screen.getByLabelText(deHr.clock.entry.date)
+    fireEvent.change(date, { target: { value: '99.99.2026' } })
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.reason), { target: { value: 'Tippfehler' } })
+    fireEvent.submit(screen.getByRole('button', { name: deHr.clock.entry.correct.submit }).closest('form') as HTMLFormElement)
+
+    expect(mocks.correct).not.toHaveBeenCalled()
+    expect((date as HTMLInputElement).validity.valid).toBe(false)
+  })
+
   it('AUT-2398 names the employee in the title and the success toast when adding an entry', () => {
     mocks.punch.mockImplementation((_payload: unknown, options: { onSuccess: () => void }) => options.onSuccess())
     render(

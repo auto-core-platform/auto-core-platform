@@ -25,12 +25,19 @@ const vendors = [
   { id: 'vendor-3', name: 'Birner', email: 'bi@example.com', account_number: 'K-3003', supportedBrands: [] },
 ]
 
+// Vendor beyond the first list page (AUT-2585): only reachable by id.
+const farVendor = { id: 'vendor-far', name: 'Zeta Teile', email: 'z@example.com', account_number: 'K-9999', supportedBrands: [] }
+
 describe('PurchaseOrderCreate vendor search', () => {
   beforeEach(() => {
     window.localStorage.clear()
     vi.clearAllMocks()
     takeQueuedPurchaseOrderCreate()
     asMock(vendorApi.useVendors).mockReturnValue({ data: { data: vendors }, isLoading: false })
+    asMock(vendorApi.useVendor).mockImplementation((id: string) => ({
+      data: [...vendors, farVendor].find((vendor) => vendor.id === id),
+      isLoading: false,
+    }))
   })
 
   const renderPage = (url = '/purchase-orders/new') =>
@@ -92,5 +99,18 @@ describe('PurchaseOrderCreate vendor search', () => {
 
     expect(screen.queryByText('order-list')).not.toBeInTheDocument()
     expect(takeQueuedPurchaseOrderCreate()).toBeNull()
+  })
+
+  it('preselects a vendor that is not on the first list page (AUT-2585)', async () => {
+    renderPage('/purchase-orders/new?vendorId=vendor-far')
+    expect(await screen.findByRole('button', { name: 'Bestellung anlegen' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Bestellung anlegen' }))
+    expect(await screen.findByText('order-list')).toBeInTheDocument()
+    expect(takeQueuedPurchaseOrderCreate()).toEqual({ vendorId: 'vendor-far', vendorName: 'Zeta Teile' })
+  })
+
+  it('an unknown vendorId preselects nothing (AUT-2585)', async () => {
+    renderPage('/purchase-orders/new?vendorId=foreign')
+    expect(await screen.findByRole('button', { name: 'Bestellung anlegen' })).toBeDisabled()
   })
 })

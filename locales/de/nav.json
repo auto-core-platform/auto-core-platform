@@ -86,6 +86,7 @@
     "accountingExportReadiness": "Exportbereitschaft",
     "bankReconciliation": "Bankabgleich",
     "receivables": "Offene Posten",
+    "payables": "Verbindlichkeiten",
     "purchaseBills": "Eingangsrechnungen",
     "finance": "Finanzeinstellungen",
     "settings": "Einstellungen",

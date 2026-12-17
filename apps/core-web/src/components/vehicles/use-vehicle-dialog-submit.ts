@@ -41,14 +41,24 @@ export function useVehicleDialogSubmit({ vehicleId, isOpen, onSaved, ownCreatedT
         if (!isOpen) setVinRefusal(null)
     }, [isOpen])
 
+    /** A non-blocking hint of the server, shown after the save went through. */
+    const showHints = (saved: unknown) => {
+        const warnings = (saved as { warnings?: string[] } | undefined)?.warnings
+        if (warnings?.includes('FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR')) {
+            toast.warning(t('dialog.firstRegistrationBeforeYear'))
+        }
+    }
+
     const save = async (payload: CreateVehicleDto) => {
         if (vehicleId) {
-            await updateMutation.mutateAsync({ id: vehicleId, data: payload })
+            const updated = await updateMutation.mutateAsync({ id: vehicleId, data: payload })
             toast.success(t('dialog.updated'))
+            showHints(updated)
             return
         }
         const created = await createMutation.mutateAsync(payload)
         if (!ownCreatedToast) toast.success(t('dialog.created'))
+        showHints(created)
         onSaved?.(created as Vehicle)
     }
 
