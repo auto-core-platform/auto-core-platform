@@ -57,6 +57,7 @@
     "BANK_STATEMENT_UNSUPPORTED_FORMAT": "Die Datei ist kein gültiger Kontoauszug. Bitte im Format camt.053 (XML) exportieren, nicht als CSV oder PDF.",
     "BANK_UNDO_INVOICE_CHANGED": "Rechnung wurde geändert. Rechnung öffnen und dort korrigieren.",
     "BANK_UNDO_NOT_LATEST": "Zuerst die zuletzt zugeordnete Zahlung dieser Rechnung rückgängig machen.",
+    "BANK_VERSION_MISMATCH": "expectedVersion und transactionVersion weichen ab. Nur expectedVersion senden.",
     "BAY_NAME_EXISTS": "Ein Arbeitsplatz mit diesem Namen existiert bereits.",
     "BAY_NOT_FOUND": "Arbeitsplatz nicht gefunden.",
     "BLOCKED_SELLER_INCOMPLETE": "Verkäuferdaten sind unvollständig (Sperre).",

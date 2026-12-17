@@ -275,7 +275,7 @@ test.describe('Bank reconciliation manual invoice search (AUT-1314)', () => {
     await amount.fill('120,50')
     await amount.press('Enter')
     expect((await confirmRequest).postDataJSON()).toEqual({
-      transactionVersion: 1,
+      expectedVersion: 1,
       allocations: [{ invoiceId: 'inv-0004', amount: '120.50' }],
       source: 'MANUAL',
     })

@@ -85,7 +85,7 @@ test.describe('Bank reconciliation split across invoices (AUT-1315)', () => {
     await expect(page.getByText(deFinance.bankReconciliation.emptyTitle)).toBeVisible()
     expect(confirmBodies).toEqual([
       {
-        transactionVersion: 1,
+        expectedVersion: 1,
         allocations: [
           { invoiceId: 'inv-6', amount: '204.00' },
           { invoiceId: 'inv-8', amount: '47.40' },

@@ -1122,5 +1122,6 @@
   "WORKSHOP_OPENING_HOURS_INCOMPLETE": "Für jeden Wochentag wird genau ein Eintrag benötigt.",
   "WORKSHOP_CLOSE_BEFORE_OPEN": "Die Schließzeit muss nach der Öffnungszeit liegen.",
   "WORKSHOP_BREAK_OUTSIDE_HOURS": "Die Pause muss innerhalb der Öffnungszeiten liegen.",
-  "BANK_ALLOCATION_INVALID": "Die Zuordnung ist ungültig: Beträge über 0 und jede Rechnung nur einmal."
+  "BANK_ALLOCATION_INVALID": "Die Zuordnung ist ungültig: Beträge über 0 und jede Rechnung nur einmal.",
+  "BANK_VERSION_MISMATCH": "expectedVersion und transactionVersion weichen ab. Nur expectedVersion senden."
 }
