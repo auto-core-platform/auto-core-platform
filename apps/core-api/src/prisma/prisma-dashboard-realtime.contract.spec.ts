@@ -49,6 +49,7 @@ const MODEL_BY_TYPE: Record<DashboardEntityType, string> = {
   INVENTORY_COUNT: 'InventoryCount',
   BAY: 'Bay',
   SITE: 'Site',
+  CUSTOMER_NOTE: 'CustomerNote',
 };
 
 const BULK_OPS = [
@@ -84,8 +85,18 @@ describe('entity_updated contract (AUT-2508)', () => {
         const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
         const siteRow = siteRowOf(type as DashboardEntityType);
         const delegate = delegateWith([
-          { id: 'row-1', catalog_item_id: 'row-1', ...siteRow },
-          { id: 'row-2', catalog_item_id: 'row-2', ...siteRow },
+          {
+            id: 'row-1',
+            catalog_item_id: 'row-1',
+            customer_id: 'row-1',
+            ...siteRow,
+          },
+          {
+            id: 'row-2',
+            catalog_item_id: 'row-2',
+            customer_id: 'row-2',
+            ...siteRow,
+          },
         ]);
         const key = model.charAt(0).toLowerCase() + model.slice(1);
         const query = jest.fn().mockResolvedValue({ count: 2 });

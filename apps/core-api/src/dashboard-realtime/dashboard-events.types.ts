@@ -40,7 +40,8 @@ export type DashboardEntityType =
   | 'STORAGE_LOCATION'
   | 'INVENTORY_COUNT'
   | 'BAY'
-  | 'SITE';
+  | 'SITE'
+  | 'CUSTOMER_NOTE';
 
 export type DashboardEntityAction = 'CREATED' | 'UPDATED' | 'DELETED';
 

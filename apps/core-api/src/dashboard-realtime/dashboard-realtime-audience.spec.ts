@@ -44,6 +44,7 @@ const EXPECTED_TECH_VISIBLE: Record<DashboardEntityType, boolean> = {
   INVENTORY_COUNT: false,
   BAY: false,
   SITE: false,
+  CUSTOMER_NOTE: false,
 };
 
 const HR_TYPES: DashboardEntityType[] = [
@@ -136,6 +137,19 @@ describe('entity audience (AUT-2508)', () => {
       'BAY',
       'SITE',
     ];
+
+    it('CUSTOMER_NOTE goes to the tenant room only, never to TECH (AUT-2675)', () => {
+      const [delivery, ...rest] = planEntityDelivery(
+        't1',
+        { type: 'CUSTOMER_NOTE' },
+        ['u1'],
+      );
+      expect(delivery).toEqual({
+        rooms: 'tenant_t1',
+        except: 'tech_t1',
+      });
+      expect(rest).toEqual([]);
+    });
 
     it.each(SITE_TYPES)(
       '%s goes to the site room only, never to the tenant room, and never to TECH',

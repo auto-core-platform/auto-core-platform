@@ -343,4 +343,52 @@ describe('Dashboard realtime audience (AUT-2508 e2e)', () => {
       expect(techEvents.map((event) => event.type)).toEqual(['WORKSHOP_TASK']);
     });
   });
+
+  describe('customer notes (AUT-2675)', () => {
+    const auth = () => ({ Authorization: `Bearer ${tenant.authToken}` });
+    const noteEvents = () =>
+      adminEvents.filter((event) => event.type === 'CUSTOMER_NOTE');
+
+    it('WHEN a note is created, changed and deleted THEN each write emits a CUSTOMER_NOTE event with ids only, never the note text', async () => {
+      const base = `/api/customers/${customerId}/notes`;
+      const before = noteEvents().length;
+      const created = await request(app.getHttpServer())
+        .post(base)
+        .set(auth())
+        .send({ body: 'Pilot customer secret remark' })
+        .expect(201);
+      const noteId = created.body.id as string;
+      await request(app.getHttpServer())
+        .patch(`${base}/${noteId}`)
+        .set(auth())
+        .send({ body: 'Pilot customer changed remark' })
+        .expect(200);
+      await request(app.getHttpServer())
+        .delete(`${base}/${noteId}`)
+        .set(auth())
+        .expect(200);
+
+      await waitFor(() => noteEvents().length >= before + 3);
+      const events = noteEvents().slice(before);
+      expect(events.map((event) => event.action)).toEqual([
+        'CREATED',
+        'UPDATED',
+        'UPDATED',
+      ]);
+      for (const event of events) {
+        expect(event.entityId).toBe(customerId);
+        expect(Object.keys(event).sort()).toEqual([
+          'action',
+          'entityId',
+          'timestamp',
+          'type',
+        ]);
+      }
+      expect(JSON.stringify(adminEvents)).not.toContain('Pilot customer');
+    });
+
+    it('WHEN the note events have all arrived THEN the TECH socket received none of them', () => {
+      expect(techEvents.map((event) => event.type)).toEqual(['WORKSHOP_TASK']);
+    });
+  });
 });
