@@ -19,10 +19,15 @@ const UNIQUE_UNIT_PRICE = 7777
  * Both lists are ADR-0035 infinite lists: a realtime event marks the open list outdated and offers "Liste aktualisieren"
  * (the rows stay locked until the user takes it). The offer appearing without a reload is the live update.
  */
-async function takeLiveRefresh(page: Page) {
+async function takeLiveRefresh(page: Page, assertion: () => Promise<void>) {
   const refresh = page.getByRole('button', { name: deCommon.dataTable.refreshList })
   await expect(refresh).toBeVisible({ timeout: 20_000 })
-  await refresh.click()
+  // One write emits several events and other sessions share the tenant: the offer can return after a click, so take it
+  // again until the list shows the new state.
+  await expect(async () => {
+    if (await refresh.isVisible()) await refresh.click()
+    await assertion()
+  }).toPass({ timeout: 20_000 })
 }
 
 /** The tenant name in the shell is hidden at 375 px, so readiness is the session response, then the page content. */
@@ -82,8 +87,7 @@ test.describe('Open items and bank reconciliation update live (AUT-2663)', () =>
 
         await finalizeFullCreditNote(request, fixture, invoice)
 
-        await takeLiveRefresh(pageA)
-        await expect(pageA.getByText(invoice.invoice_number)).toHaveCount(0, { timeout: 20_000 })
+        await takeLiveRefresh(pageA, () => expect(pageA.getByText(invoice.invoice_number)).toHaveCount(0, { timeout: 2_000 }))
         expect(await pageA.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true)
         await testInfo.attach(`receivables-credit-note-live-de-${viewport.name}`, {
           body: await pageA.screenshot(),
@@ -126,8 +130,7 @@ test.describe('Open items and bank reconciliation update live (AUT-2663)', () =>
         expect(confirm.ok(), await confirm.text()).toBeTruthy()
         const confirmed = (await confirm.json()) as { version: number }
 
-        await takeLiveRefresh(pageA)
-        await expect(row).toHaveCount(0)
+        await takeLiveRefresh(pageA, () => expect(row).toHaveCount(0, { timeout: 2_000 }))
         await testInfo.attach(`bank-reconciliation-matched-live-de-${viewport.name}`, {
           body: await pageA.screenshot(),
           contentType: 'image/png',
@@ -139,8 +142,7 @@ test.describe('Open items and bank reconciliation update live (AUT-2663)', () =>
         )
         expect(undo.ok(), await undo.text()).toBeTruthy()
 
-        await takeLiveRefresh(pageA)
-        await expect(row).toBeVisible()
+        await takeLiveRefresh(pageA, () => expect(row).toBeVisible({ timeout: 2_000 }))
         expect(await pageA.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true)
         await testInfo.attach(`bank-reconciliation-undone-live-de-${viewport.name}`, {
           body: await pageA.screenshot(),
