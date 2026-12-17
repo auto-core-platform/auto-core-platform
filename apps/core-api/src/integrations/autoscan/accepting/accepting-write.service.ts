@@ -37,7 +37,7 @@ export type AcceptActor = {
  * Write side of article accepting (ADR-0044 section 7). A negative `QuantityDifference` is a receipt reversal
  * (`ScannerReceiptReversalService`). One positive `QuantityDifference` receives that quantity
  * on the purchase order line through `PurchaseReceiptService`, in the article's default bin of the request's
- * site, else the General Bin of the order's site. A line reserved for a workshop order keeps the receipt's own
+ * site, else the Allgemeiner Lagerplatz of the order's site. A line reserved for a workshop order keeps the receipt's own
  * routing into the job tote. Each receipt is serialised per line, stored as a `ScannerWrite` (duplicate hint) and
  * as a `ScannerReceipt`, in the transaction of the receipt itself.
  */
@@ -207,7 +207,7 @@ export class ScannerAcceptingWriteService {
 
   /**
    * The bin free stock lands in: the site's receiving bin when it has one (put-away follows), else the article's
-   * default bin in the request's warehouse, the site-wide one, or the General Bin of the order's site. The
+   * default bin in the request's warehouse, the site-wide one, or the Allgemeiner Lagerplatz of the order's site. The
    * receipt ignores it for a line reserved for a workshop order.
    */
   private async receiptLocation(

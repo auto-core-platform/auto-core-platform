@@ -337,7 +337,7 @@ describe('Purchase Order Receipt Flow (e2e)', () => {
       }
     });
   });
-  describe('AUT-1180: free stock books into the receipt site General Bin', () => {
+  describe('AUT-1180: free stock books into the receipt site Allgemeiner Lagerplatz', () => {
     async function receiveOne(quantity: number) {
       const poResponse = await createPurchaseOrder([
         { catalogItemId, quantity, unitCost: 10 },
@@ -356,7 +356,7 @@ describe('Purchase Order Receipt Flow (e2e)', () => {
 
     async function generalBinStockQty(siteId: string): Promise<number> {
       const bins = await prisma.storageLocation.findMany({
-        where: { site_id: siteId, type: 'bin', name: 'General Bin' },
+        where: { site_id: siteId, type: 'bin', name: 'Allgemeiner Lagerplatz' },
       });
       const stocks = await prisma.inventoryStock.findMany({
         where: {
@@ -367,13 +367,13 @@ describe('Purchase Order Receipt Flow (e2e)', () => {
       return stocks.reduce((sum, row) => sum + Number(row.quantity_on_hand), 0);
     }
 
-    it('WHEN a PO of site B is received while A is the default site THEN stock lands on B General Bin (A unchanged) and B gets its own warehouse', async () => {
+    it('WHEN a PO of site B is received while A is the default site THEN stock lands on B Allgemeiner Lagerplatz (A unchanged) and B gets its own warehouse', async () => {
       const siteA = await resolveTestMainSiteId(basePrisma, tenantId);
       const user = await prisma.user.findFirstOrThrow({
         where: { active_tenant_id: tenantId },
       });
 
-      // Site A: receive once so A has its warehouse and General Bin.
+      // Site A: receive once so A has its warehouse and Allgemeiner Lagerplatz.
       await receiveOne(2);
       const aQtyBefore = await generalBinStockQty(siteA);
       expect(aQtyBefore).toBeGreaterThanOrEqual(2);
@@ -421,7 +421,7 @@ describe('Purchase Order Receipt Flow (e2e)', () => {
           where: { site_id: siteB.id, type: 'warehouse' },
         });
         const binsB = await prisma.storageLocation.findMany({
-          where: { site_id: siteB.id, type: 'bin', name: 'General Bin' },
+          where: { site_id: siteB.id, type: 'bin', name: 'Allgemeiner Lagerplatz' },
         });
         expect(warehousesB).toHaveLength(1);
         expect(binsB).toHaveLength(1);
@@ -471,11 +471,43 @@ describe('Purchase Order Receipt Flow (e2e)', () => {
       expect(await generalBinStockQty(siteA)).toBe(before);
     });
 
-    it('WHEN a PO is received in the default site THEN stock stays on that site General Bin', async () => {
+    it('WHEN a PO is received in the default site THEN stock stays on that site Allgemeiner Lagerplatz', async () => {
       const siteA = await resolveTestMainSiteId(basePrisma, tenantId);
       const before = await generalBinStockQty(siteA);
       await receiveOne(1);
       expect(await generalBinStockQty(siteA)).toBe(before + 1);
+    });
+
+    it('AUT-2638: WHEN a legacy "General Bin" already exists THEN receiving keeps its name and code and creates no second bin', async () => {
+      const siteA = await resolveTestMainSiteId(basePrisma, tenantId);
+      await receiveOne(1);
+      const bins = await prisma.storageLocation.findMany({
+        where: { site_id: siteA, type: 'bin', name: 'Allgemeiner Lagerplatz' },
+      });
+      expect(bins.length).toBeGreaterThan(0);
+      const legacy = bins[0];
+      await prisma.storageLocation.update({
+        where: { id: legacy.id },
+        data: { name: 'General Bin' },
+      });
+      try {
+        await receiveOne(1);
+        const after = await prisma.storageLocation.findUniqueOrThrow({
+          where: { id: legacy.id },
+        });
+        expect(after.name).toBe('General Bin');
+        expect(after.code).toBe(legacy.code);
+        expect(
+          await prisma.storageLocation.count({
+            where: { site_id: siteA, code: legacy.code },
+          }),
+        ).toBe(1);
+      } finally {
+        await prisma.storageLocation.update({
+          where: { id: legacy.id },
+          data: { name: 'Allgemeiner Lagerplatz' },
+        });
+      }
     });
   });
 });
