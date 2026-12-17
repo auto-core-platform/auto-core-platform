@@ -330,7 +330,10 @@ describe('Workshop estimates cursor list (AUT-959 e2e)', () => {
     it('WHEN sentFrom=morgen THEN the message appears once and names sentFrom', async () => {
       const response = await request(app.getHttpServer())
         .get(ESTIMATES)
-        .query({ sentFrom: 'morgen', sentTo: '2026-10-31' })
+        .query({
+          sentFrom: 'morgen',
+          sentTo: new Date().toISOString().slice(0, 10),
+        })
         .set('Authorization', bearer)
         .expect(400);
       expect(response.body.code).toBe('SENT_RANGE_INVALID');

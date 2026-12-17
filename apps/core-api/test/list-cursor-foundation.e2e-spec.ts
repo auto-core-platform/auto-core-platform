@@ -1741,8 +1741,14 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       });
     });
 
-    it('WHEN the requested limit exceeds the ceiling THEN meta.limit is clamped to 100', async () => {
-      const res = await listInvoiceCursor({ limit: '500' }).expect(200);
+    it('WHEN the requested limit exceeds the ceiling THEN 400 LIST_LIMIT_INVALID, not a clamp (AUT-2538)', async () => {
+      const res = await listInvoiceCursor({ limit: '500' }).expect(400);
+
+      expect(res.body.code).toBe('LIST_LIMIT_INVALID');
+    });
+
+    it('WHEN the requested limit is exactly the ceiling THEN meta.limit is 100', async () => {
+      const res = await listInvoiceCursor({ limit: '100' }).expect(200);
 
       expect(res.body.meta.limit).toBe(100);
     });
