@@ -418,6 +418,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_ADJUST_EXPECTED_QUANTITY_REQUIRED',
   // AUT-1466: unit outside the fixed list. The item dialogs show the message as a toast.
   'INVENTORY_UNIT_INVALID',
+  // AUT-2554: unit is locked after the first booking. The item edit dialog shows the reason under the unit field.
+  'CATALOG_ITEM_UNIT_LOCKED',
   // AUT-1467: piece-counted items accept whole quantities only. Dialogs show it at the quantity field.
   'STOCK_QUANTITY_NOT_WHOLE',
   'STOCK_QUANTITY_TOO_LARGE',
@@ -1011,6 +1013,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CREDIT_LIMIT_EXCEEDED',
   'CREDIT_LINE_KIND_INVALID',
   'CREDIT_NOTE_REASON_REQUIRED',
+  'CREDIT_NOTE_REQUIRES_ISSUED_INVOICE',
   'CREDIT_QUANTITY_INVALID',
   'CUSTOMER_IDENTITY_INCOMPLETE',
   'CUSTOMER_NO_CHANGES',

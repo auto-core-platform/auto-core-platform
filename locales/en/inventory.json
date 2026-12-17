@@ -1192,6 +1192,7 @@
     }
   },
   "unit": {
+    "locked": "Locked: stock or movements exist.",
     "label": "Unit",
     "quantity": "{{qty}} {{unit}}",
     "short": {
