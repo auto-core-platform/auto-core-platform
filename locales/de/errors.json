@@ -595,6 +595,7 @@
     "LOCATION_FIELD_TOO_LONG": "Der Wert ist zu lang.",
     "LOCATION_HAS_CHILDREN": "Lagerort hat noch Unterorte. Erst diese löschen oder verschieben.",
     "LOCATION_HAS_STOCK": "Lagerort hat noch Bestand ({{stockCount}} Positionen). Erst umlagern.",
+    "LOCATION_INACTIVE": "Lagerort ist deaktiviert oder gelöscht. Einbuchen nicht möglich.",
     "LOCATION_PARENT_TYPE_INVALID": "Dieser Typ ist unter dem gewählten Ort nicht erlaubt.",
     "LOCATION_VALIDATION_FAILED": "Einige Felder sind ungültig.",
     "MANUAL_EXPIRY_AMBIGUITY": "Am selben Tag mehrere manuelle Begutachtungen mit unterschiedlicher Plaketten-Gültigkeit.",

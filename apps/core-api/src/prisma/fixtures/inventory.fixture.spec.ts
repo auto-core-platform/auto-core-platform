@@ -3,10 +3,11 @@ import { seedInventory } from './inventory.fixture.js';
 describe('seedInventory', () => {
   const createMockPrisma = () => ({
     storageLocation: {
-      upsert: jest.fn().mockImplementation(async ({ create }) => ({
-        id: `loc-${create.code}`,
-        site_id: create.site_id,
-        ...create,
+      findFirst: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockImplementation(async ({ data }) => ({
+        id: `loc-${data.code}`,
+        site_id: data.site_id,
+        ...data,
       })),
       findMany: jest.fn().mockResolvedValue([]),
     },
@@ -94,8 +95,8 @@ describe('seedInventory', () => {
 
     const warehouseIds = new Set(result.locations.map((l) => l.id));
     const binIds = new Set(
-      mockPrisma.storageLocation.upsert.mock.calls
-        .map((call: any) => call[0].create)
+      mockPrisma.storageLocation.create.mock.calls
+        .map((call: any) => call[0].data)
         .filter((create: any) => create.type === 'bin')
         .map((create: any) => `loc-${create.code}`),
     );

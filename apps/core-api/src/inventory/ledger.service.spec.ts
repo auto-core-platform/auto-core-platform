@@ -174,6 +174,61 @@ describe('LedgerService', () => {
       });
     });
 
+    describe('inactive or deleted locations (AUT-2555)', () => {
+      const bookAt = (
+        location: Record<string, unknown>,
+        quantity: number,
+        type: TransactionType,
+      ) => {
+        mockPrisma.storageLocation.findMany.mockResolvedValue([
+          {
+            id: LOCATION_ID,
+            site_id: SITE_ID,
+            type: LocationType.bin,
+            name: 'Bin 1',
+            ...location,
+          },
+        ]);
+        return service.recordTransactions([
+          { itemId: ITEM_ID, locationId: LOCATION_ID, quantity, type },
+        ]);
+      };
+
+      it.each([
+        ['deactivated', { is_active: false, deletedAt: null }],
+        ['deleted', { is_active: true, deletedAt: new Date() }],
+      ])(
+        'answers 409 LOCATION_INACTIVE when booking in to a %s bin',
+        async (_name, state) => {
+          for (const type of [
+            TransactionType.PURCHASE_RECEIPT,
+            TransactionType.TRANSFER_IN,
+            TransactionType.ADJUSTMENT,
+          ]) {
+            await expect(bookAt(state, 5, type)).rejects.toMatchObject({
+              status: 409,
+              response: { code: 'LOCATION_INACTIVE' },
+            });
+          }
+          expect(
+            mockPrisma.inventoryTransaction.createMany,
+          ).not.toHaveBeenCalled();
+        },
+      );
+
+      it('never blocks taking stock out of a deactivated bin', async () => {
+        mockPrisma.inventoryStock.updateMany.mockResolvedValue({ count: 1 });
+        const result = await bookAt(
+          { is_active: false, deletedAt: null },
+          -2,
+          TransactionType.TRANSFER_OUT,
+        ).catch((e: unknown) => e);
+        expect(result).not.toMatchObject({
+          response: { code: 'LOCATION_INACTIVE' },
+        });
+      });
+    });
+
     it('should throw BadRequestException if location type cannot store stock', async () => {
       mockPrisma.storageLocation.findMany.mockResolvedValue([
         {

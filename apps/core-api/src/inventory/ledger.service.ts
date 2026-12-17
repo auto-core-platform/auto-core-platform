@@ -3,6 +3,7 @@ import {
   type LedgerReferenceRow,
 } from './ledger-reference.js';
 import { Injectable, BadRequestException, Inject } from '@nestjs/common';
+import { locationInactive } from './location-hierarchy.helpers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   TransactionType,
@@ -254,6 +255,17 @@ function assertStocksSettled(
   }
 }
 
+/** Locations that receive stock (positive quantity); only these must be active. */
+function receivingLocationIds(
+  paramsArray: readonly RecordTransactionParams[],
+): Set<string> {
+  return new Set(
+    paramsArray
+      .filter((p) => new Decimal(p.quantity).gt(0))
+      .map((p) => p.locationId),
+  );
+}
+
 @Injectable()
 export class LedgerService {
   constructor(
@@ -311,6 +323,7 @@ export class LedgerService {
       locationIds,
       authorizedSiteIds,
       options?.allowedLocationTypes,
+      receivingLocationIds(paramsArray),
     );
 
     const aggregatedDeltas = this.aggregateStockDeltas(paramsArray);
@@ -387,6 +400,7 @@ export class LedgerService {
     locationIds: string[],
     authorizedSiteIds: readonly string[],
     allowedTypes?: ReadonlySet<LocationType>,
+    receivingLocationIds: ReadonlySet<string> = new Set(),
   ): Promise<LocationSiteIds> {
     const enabledTypes = allowedTypes ?? STOCK_ENABLED_LOCATION_TYPES;
     const locations = await tx.storageLocation.findMany({
@@ -408,6 +422,13 @@ export class LedgerService {
           code: 'STOCK_LOCATION_NOT_STOCKABLE',
           message: 'Stock can only be stored in a storage bin.',
         });
+      }
+      // Only positive bookings are blocked: taking stock out of an inactive bin stays possible.
+      if (
+        receivingLocationIds.has(locationId) &&
+        (location.is_active === false || Boolean(location.deletedAt))
+      ) {
+        throw locationInactive();
       }
     }
 

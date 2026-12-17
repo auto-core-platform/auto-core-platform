@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { LocationType, TransactionType } from '@prisma/client';
+import { upsertLocationByCode } from '../../inventory/location-upsert.helpers.js';
 import { seedFixedStagingTotes } from '../seed-staging-totes.js';
 import type {
   BrandContext,
@@ -30,23 +31,18 @@ export async function seedInventory(
   const defaultRevenueGroup = finance.defaultRevenueGroup;
 
   const upsertWarehouse = (siteId: string, code: string, name: string) =>
-    prisma.storageLocation.upsert({
-      where: {
-        tenant_id_site_id_code: {
-          tenant_id: tenantId,
-          site_id: siteId,
-          code,
-        },
-      },
-      update: { name, type: LocationType.warehouse },
-      create: {
+    upsertLocationByCode(
+      prisma,
+      { tenant_id: tenantId, site_id: siteId, code },
+      {
         tenant_id: tenantId,
         site_id: siteId,
         name,
         code,
         type: LocationType.warehouse,
       },
-    });
+      { name, type: LocationType.warehouse },
+    );
 
   console.log('Seeding warehouses (per-site storage trees)...');
   const [showroom, tireHotel, storage] = await Promise.all([
@@ -60,16 +56,14 @@ export async function seedInventory(
   // Only bins and staging totes may hold stock, so each warehouse gets one default bin
   // and all demo stock is booked there (AUT-1286).
   const upsertDefaultBin = (warehouse: (typeof locations)[number]) =>
-    prisma.storageLocation.upsert({
-      where: {
-        tenant_id_site_id_code: {
-          tenant_id: tenantId,
-          site_id: warehouse.site_id,
-          code: `${warehouse.code}-BIN-01`,
-        },
+    upsertLocationByCode(
+      prisma,
+      {
+        tenant_id: tenantId,
+        site_id: warehouse.site_id,
+        code: `${warehouse.code}-BIN-01`,
       },
-      update: { name: 'Standardplatz', parent_id: warehouse.id },
-      create: {
+      {
         tenant_id: tenantId,
         site_id: warehouse.site_id,
         name: 'Standardplatz',
@@ -77,7 +71,8 @@ export async function seedInventory(
         type: LocationType.bin,
         parent_id: warehouse.id,
       },
-    });
+      { name: 'Standardplatz', parent_id: warehouse.id },
+    );
   const [showroomBin, tireHotelBin, storageBin] = await Promise.all(
     locations.map(upsertDefaultBin),
   );

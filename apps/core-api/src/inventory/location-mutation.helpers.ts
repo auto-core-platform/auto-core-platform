@@ -6,9 +6,11 @@ import {
 import { LocationType, Prisma, type StorageLocation } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
+  isAllowedParentType,
   type LocationScope,
   validateLocationHierarchy,
 } from './location-hierarchy.helpers.js';
+import { STOCK_ENABLED_LOCATION_TYPES } from './ledger.service.js';
 
 /** Codes are stored trimmed and upper-case so scanner and typed input hit the same location. */
 export function normalizeLocationCode(code: string): string {
@@ -175,7 +177,12 @@ async function assertCodeAvailable(
   code: string,
 ): Promise<void> {
   const existing = await prisma.storageLocation.findFirst({
-    where: { tenant_id: scope.tenantId, site_id: scope.siteId, code },
+    where: {
+      tenant_id: scope.tenantId,
+      site_id: scope.siteId,
+      code,
+      deletedAt: null,
+    },
   });
   if (existing) {
     throw locationCodeExists();
@@ -197,12 +204,55 @@ async function assertHierarchyUpdate(
   if (parentId === id) {
     throw new BadRequestException('Cannot set location as its own parent');
   }
-  await validateLocationHierarchy(
-    prisma,
-    data.type ?? location.type,
-    parentId,
-    scope,
-  );
+  const newType = data.type ?? location.type;
+  await validateLocationHierarchy(prisma, newType, parentId, scope);
+  if (typeChanged) {
+    await assertTypeChangeAllowed(prisma, scope, id, location.type, newType);
+  }
+}
+
+/** A type change keeps every child valid and never strands stock in a bin that can no longer hold it. */
+async function assertTypeChangeAllowed(
+  prisma: LocationDb,
+  scope: LocationScope,
+  id: string,
+  oldType: LocationType,
+  newType: LocationType,
+): Promise<void> {
+  const children = await prisma.storageLocation.findMany({
+    where: {
+      tenant_id: scope.tenantId,
+      site_id: scope.siteId,
+      parent_id: id,
+      deletedAt: null,
+    },
+    select: { type: true },
+  });
+  if (children.some((child) => !isAllowedParentType(child.type, newType))) {
+    throw new BadRequestException({
+      code: 'LOCATION_PARENT_TYPE_INVALID',
+      message: `Sub-locations cannot be children of ${newType}.`,
+    });
+  }
+  if (
+    STOCK_ENABLED_LOCATION_TYPES.has(oldType) &&
+    !STOCK_ENABLED_LOCATION_TYPES.has(newType)
+  ) {
+    const stockCount = await prisma.inventoryStock.count({
+      where: {
+        tenant_id: scope.tenantId,
+        location_id: id,
+        quantity_on_hand: { not: 0 },
+      },
+    });
+    if (stockCount > 0) {
+      throw new ConflictException({
+        code: 'LOCATION_HAS_STOCK',
+        message: 'Cannot change the type of a location containing stock.',
+        stockCount: String(stockCount),
+      });
+    }
+  }
 }
 
 async function validateLocationUpdatePayload(
