@@ -10,7 +10,7 @@ const VEHICLE = {
 }
 const PERMISSIONS = ['customer.read', 'workshop.order.read', 'workshop.order.register', 'workshop.order.create']
 
-async function openDialog(page: Page, viewport = { width: 1280, height: 900 }) {
+async function mockIntakeApi(page: Page, viewport: { width: number; height: number }) {
   await page.setViewportSize(viewport)
   await page.addInitScript((p) => window.localStorage.setItem('e2e-permissions-override', JSON.stringify(p)), PERMISSIONS)
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
@@ -28,6 +28,10 @@ async function openDialog(page: Page, viewport = { width: 1280, height: 900 }) {
       : route.fallback(),
   )
   await mockEmptyLastOdometer(page)
+}
+
+async function openDialog(page: Page, viewport = { width: 1280, height: 900 }) {
+  await mockIntakeApi(page, viewport)
   await page.goto('/workshop/intake')
   await page.getByPlaceholder('FIN, Kennzeichen, Kunde').fill('Skoda')
   await page.getByRole('button', { name: 'Annehmen', exact: true }).click()
@@ -38,9 +42,13 @@ test.describe('AUT-2464: Auftrag anlegen nennt den Grund', () => {
     test(`WHEN Tankfüllung is empty THEN the button is disabled with a visible reason (${viewport.width}px)`, async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       await openDialog(page, viewport)
-      const create = page.getByRole('dialog').getByRole('button', { name: 'Auftrag anlegen', exact: true })
+      const dialog = page.getByRole('dialog')
+      const create = dialog.getByRole('button', { name: 'Auftrag anlegen', exact: true })
+      await expect(dialog.getByText('Kunde: Anna Muster')).toBeVisible()
       await expect(create).toBeDisabled()
       await expect(page.getByTestId('disabled-reason')).toHaveText('Kilometerstand eingeben')
+      await create.scrollIntoViewIfNeeded()
+      await testInfo.attach(`intake-disabled-reason-km-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
       await page.getByLabel('Kilometerstand (km)', { exact: true }).fill('84500')
       await expect(page.getByTestId('disabled-reason')).toHaveText('Tankfüllung (%) eingeben')
       await expect(create).toBeDisabled()
@@ -49,6 +57,7 @@ test.describe('AUT-2464: Auftrag anlegen nennt den Grund', () => {
       await page.getByLabel('Tankfüllung (%)', { exact: true }).fill('50')
       await expect(create).toBeEnabled()
       await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
+      await testInfo.attach(`intake-enabled-no-reason-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
   }
@@ -63,14 +72,47 @@ test.describe('AUT-2464: Auftrag anlegen nennt den Grund', () => {
     await openDialog(page)
     const fuel = page.getByLabel('Tankfüllung (%)', { exact: true })
     const km = page.getByLabel('Kilometerstand (km)', { exact: true })
+    const create = page.getByRole('dialog').getByRole('button', { name: 'Auftrag anlegen', exact: true })
+    await fuel.fill('50')
     await km.fill('-5')
     await expect(page.getByText('Kilometerstand darf nicht negativ sein')).toBeVisible()
+    await expect(page.getByTestId('disabled-reason')).toHaveText('Kilometerstand prüfen')
+    await testInfo.attach('intake-odometer-negative-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     await km.fill('84500')
     await fuel.fill('999')
     await expect(page.getByText('Tankfüllung muss zwischen 0 und 100 % liegen')).toBeVisible()
+    await expect(page.getByTestId('disabled-reason')).toHaveText('Tankfüllung 0–100 %')
     await expect(fuel).toHaveValue('999')
-    await expect(page.getByRole('dialog').getByRole('button', { name: 'Auftrag anlegen', exact: true })).toBeDisabled()
+    await expect(create).toBeDisabled()
     await testInfo.attach('intake-fuel-out-of-range-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await create.click({ force: true })
+    await fuel.press('Enter')
     expect(sent).toBe(0)
+  })
+
+  test('WHEN the §57a create dialog opens from the list THEN km and fuel are not asked and the order can be created', async ({ page }, testInfo) => {
+    await mockIntakeApi(page, { width: 1280, height: 900 })
+    // The list needs the §57a rights; the default e2e access has them.
+    await page.addInitScript(() => window.localStorage.removeItem('e2e-permissions-override'))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), (route) =>
+      route.fulfill({
+        json: {
+          data: [{
+            id: 'veh-1', make: 'Skoda', model: 'Octavia', plate: 'W-2464',
+            customer: { first_name: 'Anna', last_name: 'Muster', type: 'PRIVATE' },
+            pickerl_due: { status: 'OVERDUE', due_month: '2025-01', warnings: [] },
+          }],
+          meta: { total: 1, page: 1, pageSize: 25, pageCount: 1 },
+        },
+      }),
+    )
+    await page.goto('/vehicles/pickerl-due')
+    await page.getByRole('button', { name: '§57a-Auftrag anlegen' }).first().click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('button', { name: '§57a-Auftrag anlegen' })).toBeEnabled()
+    await expect(dialog.getByLabel('Kilometerstand (km)', { exact: true })).toHaveCount(0)
+    await expect(dialog.getByLabel('Tankfüllung (%)', { exact: true })).toHaveCount(0)
+    await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
+    await testInfo.attach('intake-pickerl-no-km-fuel-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

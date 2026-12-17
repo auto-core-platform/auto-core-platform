@@ -119,7 +119,7 @@ export type CanSubmitInput = {
 }
 
 /** Key below `orderIntake.reason` of the first thing the user must still fix, or null when the order can be created. */
-export type IntakeSubmitReason = 'registration' | 'vehicle' | 'noCustomer' | 'vehicleData' | 'customer' | 'incomplete' | 'names' | 'address' | 'odometer' | 'fuel'
+export type IntakeSubmitReason = 'registration' | 'vehicle' | 'noCustomer' | 'vehicleData' | 'customer' | 'incomplete' | 'names' | 'address' | 'odometer' | 'odometerInvalid' | 'fuel' | 'fuelRange'
 
 function newVehicleProblem(newVehicle: NewVehicleForm): boolean {
   const complete = Boolean((newVehicle.vin.trim() || newVehicle.plate.trim()) && newVehicle.make.trim() && newVehicle.model.trim())
@@ -128,7 +128,10 @@ function newVehicleProblem(newVehicle: NewVehicleForm): boolean {
 
 function intakeValuesReason(input: CanSubmitInput): IntakeSubmitReason | null {
   if (input.pickerlMode) return null
-  if (parseOdometer(input.odometer).value === undefined) return 'odometer'
+  const odometer = parseOdometer(input.odometer)
+  if (!odometer.valid) return 'odometerInvalid'
+  if (odometer.value === undefined) return 'odometer'
+  if (isFuelLevelOutOfRange(input.fuelLevel)) return 'fuelRange'
   return isFuelLevelInRange(input.fuelLevel) ? null : 'fuel'
 }
 

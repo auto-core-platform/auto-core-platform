@@ -1339,7 +1339,8 @@
   },
   "startService": {
     "appointment": {
-      "label": "Appointment from (optional)"
+      "label": "Appointment from (optional)",
+      "timeLabel": "Appointment from: time"
     },
     "pickup": {
       "label": "Pickup promised",
@@ -2484,6 +2485,8 @@
       "noCustomer": "Customer missing",
       "names": "Enter first and last name",
       "odometer": "Enter the odometer",
+      "odometerInvalid": "Check odometer",
+      "fuelRange": "Fuel level 0–100 %",
       "fuel": "Enter the fuel level (%)",
       "override": "Customer block: enter a reason",
       "creating": "Creating…"

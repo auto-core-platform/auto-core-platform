@@ -219,6 +219,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     fireEvent.change(input, { target: { value: '-5' } })
     expect(input).toHaveAccessibleDescription(oi.odometerNegative)
     expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.odometerInvalid)
   })
 
   it('rejects a fuel level above 100 at the field and never sends it (AUT-2464)', () => {
@@ -231,6 +232,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     fireEvent.change(fuel, { target: { value: '999' } })
     expect(fuel.value).toBe('999')
     expect(fuel).toHaveAccessibleDescription(oi.fuelRange)
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.fuelRange)
     expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
     expect(createOrder).not.toHaveBeenCalled()
   })
@@ -293,7 +295,9 @@ describe('WorkshopOrderIntakeDialog', () => {
     render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
 
     fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
-    fireEvent.change(await screen.findByLabelText(ss.appointment.label), { target: { value: '2099-12-10T09:00' } })
+    expect(screen.getAllByText(/Kunde: /).length).toBeGreaterThan(0)
+    fireEvent.change(await screen.findByLabelText(ss.appointment.label), { target: { value: '10.12.2099' } })
+    fireEvent.change(screen.getByLabelText(ss.appointment.timeLabel), { target: { value: '09:00' } })
     fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
 

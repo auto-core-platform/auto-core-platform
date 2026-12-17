@@ -1339,7 +1339,8 @@
   },
   "startService": {
     "appointment": {
-      "label": "Termin ab (optional)"
+      "label": "Termin ab (optional)",
+      "timeLabel": "Termin ab: Uhrzeit"
     },
     "pickup": {
       "label": "Abholung zugesagt",
@@ -2484,6 +2485,8 @@
       "noCustomer": "Kunde fehlt",
       "names": "Vor- und Nachname ergänzen",
       "odometer": "Kilometerstand eingeben",
+      "odometerInvalid": "Kilometerstand prüfen",
+      "fuelRange": "Tankfüllung 0–100 %",
       "fuel": "Tankfüllung (%) eingeben",
       "override": "Kundensperre: Begründung eingeben",
       "creating": "Wird angelegt…"
