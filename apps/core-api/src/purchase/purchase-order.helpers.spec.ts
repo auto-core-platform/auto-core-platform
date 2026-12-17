@@ -38,6 +38,12 @@ import Decimal = Prisma.Decimal;
 
 describe('purchase-order.helpers', () => {
   describe('recomputePurchaseOrderStatus', () => {
+    it('WHEN a sent order has no lines left THEN it never falls back to DRAFT (AUT-2575)', () => {
+      expect(recomputePurchaseOrderStatus([], PurchaseOrderStatus.SENT)).toBe(
+        PurchaseOrderStatus.SENT,
+      );
+    });
+
     it('should return DRAFT for empty items', () => {
       expect(recomputePurchaseOrderStatus([])).toBe(PurchaseOrderStatus.DRAFT);
     });

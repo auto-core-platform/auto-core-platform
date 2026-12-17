@@ -23,6 +23,7 @@ export function PurchaseOrderHeader({
   isMarkingSent,
   onMarkAsSent,
   onSend,
+  onCancel,
   onReceive,
 }: {
   po: PurchaseOrder;
@@ -31,26 +32,29 @@ export function PurchaseOrderHeader({
   isMarkingSent: boolean;
   onMarkAsSent: () => void;
   onSend: () => void;
+  onCancel: () => void;
   onReceive: () => void;
 }) {
   const { t } = useTranslation("finance");
   const navigate = useNavigate();
   const onDelete = usePurchaseOrderDelete(po.id);
   const access = useAccess();
-  const actions = useMemo(() => createPurchaseOrderDetailActions(t, unbilledCount), [t, unbilledCount]);
+  const actions = useMemo(() => createPurchaseOrderDetailActions(t, unbilledCount, po.status),
+    [t, unbilledCount, po.status],);
   const record = useMemo(() => ({ ...po, unbilledCount }), [po, unbilledCount]);
   const runContext = useMemo(
     () => ({
       navigate,
       onMarkAsSent,
       onSend,
+      onCancel,
       onReceive,
       onQuickAdd: () => {},
       onEdit: () => {},
       onDeleteOrder: onDelete,
       onDeleteItem: () => {},
     }),
-    [navigate, onMarkAsSent, onSend, onReceive, onDelete],
+    [navigate, onMarkAsSent, onSend, onCancel, onReceive, onDelete],
   );
 
   useEffect(() => {
@@ -114,6 +118,17 @@ export function PurchaseOrderHeader({
             variant="default"
             className="max-sm:min-h-11"
             showIcon={false}
+          />
+
+          <RegistryActionButton
+            action={actions.cancel}
+            record={record}
+            runContext={runContext}
+            access={access}
+            variant="outline"
+            className="max-sm:min-h-11"
+            showIcon={false}
+            data-testid="po-cancel-order"
           />
 
           <PurchaseOrderMoreMenu action={actions.remove} record={record} runContext={runContext} access={access} />

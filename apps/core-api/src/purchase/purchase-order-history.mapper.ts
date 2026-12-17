@@ -19,7 +19,14 @@ export type PurchaseOrderAuditRow = {
 type Draft = Pick<
   PurchaseOrderHistoryEventDto,
   'type' | 'from' | 'to' | 'itemId'
->;
+> & { reason?: string | null };
+
+const LINE_CHANGE_TYPES: ReadonlySet<string> = new Set([
+  'ITEM_ADDED',
+  'ITEM_REMOVED',
+  'QUANTITY_CHANGED',
+  'PRICE_CHANGED',
+]);
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -50,7 +57,20 @@ function orderDrafts(row: PurchaseOrderAuditRow): Draft[] {
     return [{ type: 'ORDER_CREATED', from: null, to: null, itemId: null }];
   }
   if (row.action !== 'UPDATE') return [];
-  const status = asRecord(asRecord(row.diff).status);
+  const diff = asRecord(row.diff);
+  const status = asRecord(diff.status);
+  if (status.after === 'CANCELLED') {
+    const reason = asRecord(diff.cancel_reason).after;
+    return [
+      {
+        type: 'ORDER_CANCELLED',
+        from: null,
+        to: null,
+        itemId: null,
+        reason: typeof reason === 'string' ? reason : null,
+      },
+    ];
+  }
   return status.before === 'DRAFT' && status.after === 'SENT'
     ? [{ type: 'ORDER_SENT', from: null, to: null, itemId: null }]
     : [];
@@ -120,29 +140,48 @@ export function auditRowCatalogItemId(
  * events (quantity and price changed in one save). Only DRAFT to SENT counts as "sent": partial, complete and the
  * return to sent after a full reversal follow from the goods receipts shown.
  */
+/** True when a line change happened after the order was sent (the vendor already had the order). */
+function isChangedAfterSend(
+  type: string,
+  occurredAt: Date,
+  sentAt: Date | null,
+): boolean {
+  return (
+    sentAt !== null &&
+    LINE_CHANGE_TYPES.has(type) &&
+    occurredAt.getTime() > sentAt.getTime()
+  );
+}
+
+function toActor(
+  row: PurchaseOrderAuditRow,
+  actorEmails: ReadonlyMap<string, string>,
+): PurchaseOrderHistoryEventDto['actor'] {
+  const isSystem = row.actor_type !== 'USER';
+  if (!row.actor_user_id && !isSystem) return null;
+  return {
+    userId: row.actor_user_id,
+    email: (row.actor_user_id && actorEmails.get(row.actor_user_id)) || null,
+    isSystem,
+  };
+}
+
 export function mapPurchaseOrderHistory(
   rows: readonly PurchaseOrderAuditRow[],
   lineLabels: ReadonlyMap<string, string>,
   actorEmails: ReadonlyMap<string, string> = new Map(),
+  sentAt: Date | null = null,
 ): PurchaseOrderHistoryEventDto[] {
   return rows.flatMap((row) => {
     const drafts =
       row.entity_type === 'PurchaseOrder' ? orderDrafts(row) : itemDrafts(row);
-    const isSystem = row.actor_type !== 'USER';
-    return drafts.map((draft, index) => ({
+    return drafts.map(({ reason, ...draft }, index) => ({
       id: `${row.id}:${index}`,
       ...draft,
+      reason: reason ?? null,
+      afterSent: isChangedAfterSend(draft.type, row.occurred_at, sentAt),
       occurredAt: row.occurred_at.toISOString(),
-      actor:
-        row.actor_user_id || isSystem
-          ? {
-              userId: row.actor_user_id,
-              email:
-                (row.actor_user_id && actorEmails.get(row.actor_user_id)) ||
-                null,
-              isSystem,
-            }
-          : null,
+      actor: toActor(row, actorEmails),
       itemLabel: draft.itemId ? (lineLabels.get(draft.itemId) ?? null) : null,
     }));
   });

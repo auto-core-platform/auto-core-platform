@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Clock, FileUp, Mail, Power, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Send, Trash2 } from 'lucide-react'
+import { Ban, Clock, FileUp, Mail, Power, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Send, Trash2 } from 'lucide-react'
 
 import type { PurchaseOrder, Vendor } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -31,6 +31,7 @@ export type PurchaseOrderActionContext = {
   navigate: NavigateFunction
   onMarkAsSent: (po: PurchaseOrderDetailActionRecord) => void | Promise<void>
   onSend: (po: PurchaseOrderDetailActionRecord) => void
+  onCancel: (po: PurchaseOrderDetailActionRecord) => void
   onReceive: (po: PurchaseOrderDetailActionRecord) => void
   onQuickAdd: (po: PurchaseOrderDetailActionRecord) => void
   onEdit: (po: PurchaseOrderDetailActionRecord) => void
@@ -116,7 +117,11 @@ export function createPurchaseOrderListActions(t: TFunction<'finance'>) {
   return { create, remove, filterOverdue }
 }
 
-export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbilledCount = 0) {
+export function createPurchaseOrderDetailActions(
+  t: TFunction<'finance'>,
+  unbilledCount = 0,
+  status?: PurchaseOrder['status'],
+) {
   const markAsSent: EntityActionDefinition<
     PurchaseOrderDetailActionRecord,
     PurchaseOrderActionContext
@@ -140,6 +145,17 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     isEnabled: (po) => po.status === 'DRAFT' && po.items.length > 0,
     whenUnavailable: (po) => (po.status === 'DRAFT' ? 'disable' : 'hide'),
     run: (po, { onSend }) => onSend(po),
+  }
+
+  /** AUT-2575: a sent order is cancelled with a reason ("Rest stornieren" once goods arrived), never deleted. */
+  const cancel: EntityActionDefinition<PurchaseOrderDetailActionRecord, PurchaseOrderActionContext> = {
+    id: ENTITY_ACTION_IDS.purchaseOrderCancel,
+    kind: 'dialog',
+    label: status === 'PARTIAL' ? t('actions.cancelRest') : t('actions.cancelOrder'),
+    icon: Ban,
+    isAllowed: canUpdatePurchaseOrder,
+    isEnabled: (po) => po.status === 'SENT' || po.status === 'PARTIAL',
+    run: (po, { onCancel }) => onCancel(po),
   }
 
   const createBill: EntityActionDefinition<
@@ -167,8 +183,8 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     label: t('actions.receiveGoods'),
     icon: PackageCheck,
     isAllowed: canReceivePurchaseOrder,
-    isEnabled: (po) => po.status !== 'COMPLETED' && po.items.length > 0,
-    whenUnavailable: (po) => (po.status === 'COMPLETED' ? 'hide' : 'disable'),
+    isEnabled: (po) => po.status !== 'COMPLETED' && po.status !== 'CANCELLED' && po.items.length > 0,
+    whenUnavailable: (po) => (po.status === 'COMPLETED' || po.status === 'CANCELLED' ? 'hide' : 'disable'),
     run: (po, { onReceive }) => onReceive(po),
   }
 
@@ -250,7 +266,7 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     run: (po, { onDeleteOrder }) => onDeleteOrder(po.id),
   }
 
-  return { markAsSent, send, createBill, receive, quickAdd, edit, deleteItem, remove }
+  return { markAsSent, send, cancel, createBill, receive, quickAdd, edit, deleteItem, remove }
 }
 
 export function createVendorListActions(t: TFunction<'finance'>) {

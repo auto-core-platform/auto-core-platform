@@ -77,6 +77,8 @@ import {
   usePurchaseOrderQuickAdd,
 } from "./usePurchaseOrderQuickAdd";
 import { DetailSkeleton } from "@/components/ui/skeleton-presets";
+import { formatDate } from "@/lib/format";
+import { PurchaseOrderCancelDialog } from "./PurchaseOrderCancelDialog";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 
 function receiveBlockedReason(
@@ -97,6 +99,15 @@ function receiveBlockedReason(
     : null;
 }
 
+/** Palette handoff: opens a dialog once `ready`; a not-yet-ready action keeps its `?action=` param. */
+function openWhen(ready: boolean, open: (open: boolean) => void) {
+  return () => {
+    if (!ready) return false;
+    open(true);
+    return true;
+  };
+}
+
 function usePurchaseOrderActionParams(
   po: PurchaseOrder | undefined,
   setReceiveOpen: (open: boolean) => void,
@@ -104,34 +115,31 @@ function usePurchaseOrderActionParams(
   itemInputRef: React.RefObject<HTMLInputElement | null>,
 ) {
   const poLoaded = Boolean(po);
+  const [isCancelOpen, setCancelOpen] = useState(false);
   const editAccess = usePurchaseOrderEditAccess(po);
   const { canUnlock, setConfirmOpen } = editAccess;
   const dispatch = useCallback(
     (actionId: string) => {
-      if (actionId === ENTITY_ACTION_IDS.purchaseOrderReceive) {
-        setReceiveOpen(true);
-        return true;
-      }
-      if (actionId === ENTITY_ACTION_IDS.purchaseOrderSend) {
-        if (!poLoaded) return false;
-        setSendOpen(true);
-        return true;
-      }
-      if (actionId === ENTITY_ACTION_IDS.purchaseOrderEdit) {
-        if (!canUnlock) return false;
-        setConfirmOpen(true);
-        return true;
-      }
-      if (actionId !== ENTITY_ACTION_IDS.purchaseOrderQuickAdd) return false;
-      // The search input mounts only after the order leaves the skeleton.
-      if (!poLoaded || !itemInputRef.current) return false;
-      itemInputRef.current.focus();
-      return true;
+      const handlers: Record<string, () => boolean> = {
+        [ENTITY_ACTION_IDS.purchaseOrderReceive]: openWhen(true, setReceiveOpen),
+        [ENTITY_ACTION_IDS.purchaseOrderSend]: openWhen(poLoaded, setSendOpen),
+        [ENTITY_ACTION_IDS.purchaseOrderCancel]: openWhen(poLoaded, setCancelOpen),
+        [ENTITY_ACTION_IDS.purchaseOrderEdit]: openWhen(canUnlock, setConfirmOpen),
+        // The search input mounts only after the order leaves the skeleton.
+        [ENTITY_ACTION_IDS.purchaseOrderQuickAdd]: () => {
+          const input = itemInputRef.current;
+          if (!poLoaded || !input) return false;
+          input.focus();
+          return true;
+        },
+      };
+      return handlers[actionId]?.() ?? false;
     },
     [
       canUnlock,
       itemInputRef,
       poLoaded,
+      setCancelOpen,
       setConfirmOpen,
       setReceiveOpen,
       setSendOpen,
@@ -140,7 +148,8 @@ function usePurchaseOrderActionParams(
 
   useActionParamDispatch(dispatch);
   const openSend = useCallback(() => setSendOpen(true), [setSendOpen]);
-  return { ...editAccess, openSend };
+  const openCancel = useCallback(() => setCancelOpen(true), []);
+  return { ...editAccess, openSend, openCancel, isCancelOpen, setCancelOpen };
 }
 
 function usePurchaseOrderUnbilledCount(po: PurchaseOrder | undefined) {
@@ -200,6 +209,19 @@ async function markPurchaseOrderSent(
   });
 }
 
+function PurchaseOrderCancelledNote({ po }: { po: PurchaseOrder }) {
+  const { t } = useTranslation("finance");
+  if (po.status !== "CANCELLED") return null;
+  return (
+    <p className="text-sm text-muted-foreground" data-testid="po-cancelled-note">
+      {t("purchaseOrders.detail.cancelledNote", {
+        date: po.cancelled_at ? formatDate(po.cancelled_at) : "–",
+        reason: po.cancel_reason ?? "–",
+      })}
+    </p>
+  );
+}
+
 export default function PurchaseOrderDetail() {
   const { t } = useTranslation("finance");
   useEffect(() => {
@@ -249,8 +271,11 @@ export default function PurchaseOrderDetail() {
         isMarkingSent={markAsSent.isPending}
         onMarkAsSent={handleMarkAsSent}
         onSend={editAccess.openSend}
+        onCancel={editAccess.openCancel}
         onReceive={() => setIsReceiveDialogOpen(true)}
       />
+
+      <PurchaseOrderCancelledNote po={po} />
 
       <MissingCostNotice items={po.items} context="markSent" active={po.status === "DRAFT"} />
 
@@ -277,6 +302,12 @@ export default function PurchaseOrderDetail() {
         po={po}
         beforeSend={lineEditing.flushPendingEdit}
         onMarkOnly={handleMarkAsSent}
+      />
+
+      <PurchaseOrderCancelDialog
+        open={editAccess.isCancelOpen}
+        onOpenChange={editAccess.setCancelOpen}
+        po={po}
       />
 
       <ReceiveGoodsDialog

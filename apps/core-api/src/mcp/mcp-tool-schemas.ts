@@ -494,6 +494,7 @@ const purchaseOrderStatusSchema = z.enum([
   'SENT',
   'PARTIAL',
   'COMPLETED',
+  'CANCELLED',
 ]);
 
 export const listPurchaseOrdersBaseSchema = z.object({

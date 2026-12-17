@@ -60,7 +60,10 @@ export class PurchaseOrderHistoryService {
     ]);
     const order = await this.prisma.purchaseOrder.findFirst({
       where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-      select: { items: { select: { id: true, catalog_item_id: true } } },
+      select: {
+        sent_at: true,
+        items: { select: { id: true, catalog_item_id: true } },
+      },
     });
     if (!order) throw new NotFoundException('Purchase Order not found');
 
@@ -78,7 +81,12 @@ export class PurchaseOrderHistoryService {
       ],
     };
 
-    const page = await this.readPage(tenantId, scope, decodeCursor(cursor));
+    const page = await this.readPage(
+      tenantId,
+      scope,
+      decodeCursor(cursor),
+      order.sent_at,
+    );
     const lineLabels = await this.loadLineLabels(
       tenantId,
       page.rows,
@@ -111,6 +119,7 @@ export class PurchaseOrderHistoryService {
     tenantId: string,
     scope: Prisma.AuditLogWhereInput,
     after: Cursor | null,
+    sentAt: Date | null,
   ) {
     const rows: PurchaseOrderAuditRow[] = [];
     const events: PurchaseOrderHistoryEventDto[] = [];
@@ -123,7 +132,9 @@ export class PurchaseOrderHistoryService {
       })) as PurchaseOrderAuditRow[];
       rows.push(...fetched);
       const actorEmails = await this.resolveActorEmails(tenantId, fetched);
-      events.push(...mapPurchaseOrderHistory(fetched, new Map(), actorEmails));
+      events.push(
+        ...mapPurchaseOrderHistory(fetched, new Map(), actorEmails, sentAt),
+      );
       const last = fetched.at(-1);
       if (!last || fetched.length < BATCH_ROWS) {
         return { rows, events, nextCursor: null };
