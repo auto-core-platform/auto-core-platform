@@ -6,6 +6,7 @@ import {
   buildPurchaseOrderHtml,
   type PurchaseOrderDocumentData,
 } from './purchase-order-document.layout.js';
+import { germanUnitLabel } from '../common/i18n/inventory-unit-i18n.js';
 
 const data: PurchaseOrderDocumentData = {
   orderNumber: 'PO-2026-0006',
@@ -21,6 +22,10 @@ const data: PurchaseOrderDocumentData = {
     name: 'Mahle Parts',
     email: 'sales@mahle-parts.example',
     customerNumber: 'K-4711',
+    street: null,
+    zipCity: null,
+    country: null,
+    vatId: null,
   },
   lines: [
     {
@@ -129,7 +134,15 @@ describe('purchase order document layout (AUT-1568)', () => {
     const html = buildPurchaseOrderHtml(
       {
         ...data,
-        vendor: { name: 'Händler ums Eck', email: null, customerNumber: null },
+        vendor: {
+          name: 'Händler ums Eck',
+          email: null,
+          customerNumber: null,
+          street: null,
+          zipCity: null,
+          country: null,
+          vatId: null,
+        },
       },
       'de',
     );
@@ -217,5 +230,96 @@ describe('purchase order document data (AUT-1568)', () => {
       new Map(),
     );
     expect(none.buyer.name).toBe('');
+  });
+
+  describe('German units, numbers and vendor address (AUT-2580)', () => {
+    const order = {
+      order_number: 'PO-1',
+      createdAt: new Date('2026-03-02T10:00:00Z'),
+      expected_delivery_date: null,
+      vendor: {
+        name: 'V',
+        email: null,
+        own_customer_number: null,
+        address_street: 'Teststraße 5',
+        address_zip: '4020',
+        address_city: 'Linz',
+        address_country: 'AT',
+        vat_id: 'ATU12345678',
+      },
+      site: null,
+      items: [
+        {
+          catalog_item_id: 'c1',
+          quantity: '12',
+          unit_cost: '0.1',
+          catalog_item: { sku: 'A', name: 'A', unit: 'pcs' },
+        },
+        {
+          catalog_item_id: 'c2',
+          quantity: '20.5',
+          unit_cost: '0.2',
+          catalog_item: { sku: 'B', name: 'B', unit: 'l' },
+        },
+      ],
+    };
+
+    it('shows 12 Stk. and 20,5 l without English unit codes', () => {
+      const built = buildPurchaseOrderDocumentData(order, new Map());
+      const html = buildPurchaseOrderHtml(built, 'de');
+      expect(html).toContain('12 Stk.');
+      expect(html).toContain('20,5 l');
+      expect(html).not.toContain('pcs');
+      expect(html).not.toContain('20.5');
+    });
+
+    it('maps all units to the German table', () => {
+      expect(
+        ['pcs', 'l', 'm', 'kg', 'set'].map((unit) => germanUnitLabel(unit)),
+      ).toEqual(['Stk.', 'l', 'm', 'kg', 'Satz']);
+    });
+
+    it('sums in decimal without float drift', () => {
+      const built = buildPurchaseOrderDocumentData(
+        {
+          ...order,
+          items: [
+            { ...order.items[0], quantity: '3', unit_cost: '0.1' },
+            { ...order.items[0], quantity: '3', unit_cost: '0.2' },
+          ],
+        },
+        new Map(),
+      );
+      expect(built.total).toBe(
+        new Intl.NumberFormat('de-AT', {
+          style: 'currency',
+          currency: 'EUR',
+        }).format(0.9),
+      );
+    });
+
+    it('prints the vendor address and VAT ID in the vendor block', () => {
+      const html = buildPurchaseOrderHtml(
+        buildPurchaseOrderDocumentData(order, new Map()),
+        'de',
+      );
+      expect(html).toContain('<div>Teststraße 5</div>');
+      expect(html).toContain('<div>4020 Linz</div>');
+      expect(html).toContain('<div>AT</div>');
+      expect(html).toContain('<div>UID: ATU12345678</div>');
+    });
+
+    it('prints no empty line when the vendor has no address', () => {
+      const built = buildPurchaseOrderDocumentData(
+        {
+          ...order,
+          vendor: { name: 'V', email: null, own_customer_number: null },
+        },
+        new Map(),
+      );
+      const html = buildPurchaseOrderHtml(built, 'de');
+      expect(html).not.toContain('<div></div>');
+      expect(html).not.toContain('UID');
+    });
   });
 });
