@@ -3,13 +3,15 @@ import { Transform } from 'class-transformer';
 import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 
 /**
- * Error codes a master-data field reports. `summary` is the top-level `code` of the 400 for a blank field, `blank` and `tooLong` are
- * the per-field issue codes (a too-long value also answers with `tooLong` as the top-level code and its `max`) in `field_issues` (see `createGlobalValidationPipe`).
+ * Error codes a master-data field reports. `summary` is the top-level `code` of the 400, `blank` and `tooLong` are
+ * the per-field issue codes in `field_issues` (see `createGlobalValidationPipe`).
  */
 export type TrimmedTextErrorCodes = {
   summary: string;
   blank: string;
   tooLong: string;
+  /** When set, a too-long value answers with `tooLong` as top-level `code` plus `max` (AUT-2584). */
+  tooLongCarriesMax?: boolean;
 };
 
 /** Shared codes for master-data names and codes (legal entity, site, bay, labor category). */
@@ -17,6 +19,7 @@ export const MASTER_DATA_TEXT_ERROR_CODES: TrimmedTextErrorCodes = {
   summary: 'MASTER_DATA_VALIDATION_FAILED',
   blank: 'MASTER_DATA_FIELD_BLANK',
   tooLong: 'MASTER_DATA_FIELD_TOO_LONG',
+  tooLongCarriesMax: true,
 };
 
 /**
@@ -39,9 +42,9 @@ export function TrimmedNonEmptyString(
     MaxLength(maxLength, {
       message: `$property must be at most ${maxLength} characters`,
       context: codes && {
-        summary: codes.tooLong,
+        summary: codes.tooLongCarriesMax ? codes.tooLong : codes.summary,
         code: codes.tooLong,
-        params: { max: maxLength },
+        ...(codes.tooLongCarriesMax ? { params: { max: maxLength } } : {}),
       },
     }),
   );
