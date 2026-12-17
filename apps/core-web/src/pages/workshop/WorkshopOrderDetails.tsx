@@ -20,6 +20,7 @@ import {
   isWorkshopOrderLockedStatus,
 } from "@/features/actions/action-role-predicates";
 import { DocumentPageLayout } from "@/components/document/DocumentPageLayout";
+import { CatalogSourceBanners } from "./components/CatalogSourceBanners";
 import { OrderTopBar, OrderFactsBar, CustomerVehicleInfo } from "./components/OrderHeader";
 import { OrderAdvisorSidePanels, OrderEstimatePanel, OrderWaitingTasksPanel } from "./components/OrderAdvisorPanels";
 import { OrderMeasurementsGroup } from "./components/OrderMeasurementsGroup";
@@ -75,7 +76,7 @@ function orderCheckInHref(order: WorkshopOrder): string | null {
 
 /**
  * The footer offers "Fahrzeugannahme" only before work starts (Annahme). From "In Bearbeitung" on it offers billing,
- * and an open check-in stays reachable through "Check-in offen" in the header (AUT-2719).
+ * and an open check-in stays reachable through the next-step line and the "Fahrzeugannahme" row of the order info (AUT-2719, AUT-2721).
  */
 function footerCheckInHref(order: WorkshopOrder, checkInHref: string | null): string | null {
   return order.status === "INTAKE" ? checkInHref : null;
@@ -142,7 +143,6 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
             <OrderTopBar
               order={order}
               catalogSearchSession={fitment.catalogSearchSession}
-              oemConcernCode={fitment.oemConcernCode}
               checkInHref={checkInHref}
             />
           }
@@ -155,7 +155,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
             </>
           }
           asideLabel={t('orderDetail.contextLabel')}
-          aside={<OrderContextColumn order={order} isLocked={taskWriteBlocked} tech={tech} schedule={schedule} orderActions={orderActions} />}
+          aside={<OrderContextColumn order={order} checkInHref={checkInHref} isLocked={taskWriteBlocked} tech={tech} schedule={schedule} orderActions={orderActions} />}
           below={<OrderBelowSections order={order} isLocked={isLocked} />}
         >
           <WorkshopOrderSaveFailures order={order} actions={orderActions} />
@@ -181,6 +181,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
             onSavePriority={(value) => void orderActions.savePriority(value)}
             estimate={<OrderEstimatePanel order={order} isLocked={isLocked} />}
             afterTasks={<OrderWaitingTasksPanel order={order} />}
+            catalogBanners={<CatalogSourceBanners catalogSearchSession={fitment.catalogSearchSession} oemConcernCode={fitment.oemConcernCode} />}
             onOpenFitmentSearch={taskWriteBlocked ? undefined : fitment.openFitmentSearch}
             actionBinding={actionBinding}
             newTaskInputRef={newTaskInputRef}
@@ -204,12 +205,14 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
 /** Context column: order info, customer and vehicle, internal notes and the advisor panels. */
 function OrderContextColumn({
   order,
+  checkInHref,
   isLocked,
   tech,
   schedule,
   orderActions,
 }: {
   order: WorkshopOrder;
+  checkInHref: string | null;
   isLocked: boolean;
   tech: ReturnType<typeof useWorkshopTechAssignment>;
   schedule: ReturnType<typeof useWorkshopOrderSchedule>;
@@ -219,6 +222,7 @@ function OrderContextColumn({
     <>
       <CustomerVehicleInfo
         order={order}
+        checkInHref={checkInHref}
         assignedTechName={tech.assignedTechName}
         assignedTechId={tech.assignedTechId}
         mechanics={tech.activeMechanics}

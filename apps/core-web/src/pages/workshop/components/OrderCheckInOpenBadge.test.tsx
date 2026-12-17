@@ -15,13 +15,14 @@ describe('OrderCheckInOpenBadge (AUT-1952)', () => {
   it('shows the marker while the check-in is a draft and links to the check-in (AUT-2719)', () => {
     mockQuery({ isSuccess: true, data: { status: 'DRAFT' } })
     render(<MemoryRouter><OrderCheckInOpenBadge orderId="o1" checkInHref="/workshop/orders/o1/check-in" /></MemoryRouter>)
-    expect(screen.getByTestId('order-check-in-open')).toHaveTextContent('orderHeader.checkInOpen')
-    expect(screen.getByRole('link', { name: 'orderHeader.checkInOpen' })).toHaveAttribute('href', '/workshop/orders/o1/check-in')
+    expect(screen.getByTestId('order-check-in-open')).toHaveTextContent('orderHeader.checkIn.label')
+    expect(screen.getByTestId('order-check-in-open')).toHaveTextContent('orderHeader.checkIn.open')
+    expect(screen.getByRole('link', { name: 'orderHeader.checkIn.continue' })).toHaveAttribute('href', '/workshop/orders/o1/check-in')
   })
   it('shows the marker when no check-in exists yet', () => {
     mockQuery({ isSuccess: true, data: null })
     render(<MemoryRouter><OrderCheckInOpenBadge orderId="o1" checkInHref="/workshop/orders/o1/check-in" /></MemoryRouter>)
-    expect(screen.getByTestId('order-check-in-open')).toHaveTextContent('orderHeader.checkInOpen')
+    expect(screen.getByTestId('order-check-in-open')).toHaveTextContent('orderHeader.checkIn.open')
   })
   it('is hidden once completed or when disabled', () => {
     mockQuery({ isSuccess: true, data: { status: 'COMPLETED' } })

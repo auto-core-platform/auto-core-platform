@@ -456,7 +456,9 @@ test.describe('AUT-2719: work order layout', () => {
       await expect(page.getByTestId('workshop-order-check-in-link')).toHaveCount(1)
       await expect(footer.getByRole('button', { name: 'Abrechnung' })).toHaveCount(0)
       await expect(page.locator('header').filter({ hasText: 'WO-2026-0003' }).getByRole('link', { name: 'Fahrzeugannahme' })).toHaveCount(0)
-      await expect(page.getByTestId('document-facts')).toHaveCount(0)
+      // AUT-2721: the facts bar has only the loaner fact ("Keiner" with the booking), no arrival and no pickup.
+      await expect(page.getByTestId('document-facts')).toContainText('Keiner')
+      await expect(page.getByTestId('document-facts')).not.toContainText('Im Haus seit')
       expect(await fitsWidth(page), "elements past the screen edge").toBe(true)
       await testInfo.attach(`aut2719-layout-check-in-open-de-${viewport.name}`, { body: await fullPageShot(page), contentType: 'image/png' })
       expect(errors).toEqual([])

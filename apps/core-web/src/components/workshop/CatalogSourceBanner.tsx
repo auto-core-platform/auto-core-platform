@@ -31,7 +31,7 @@ export function CatalogSourceBanner({
     return (
       <Badge
         variant={getVariant(metadata)}
-        className='max-w-full truncate font-normal'
+        className='h-auto max-w-full whitespace-normal break-words text-left font-normal'
         data-testid={`catalog-source-banner-${metadata.concern.toLowerCase()}`}
         title={copy}
       >

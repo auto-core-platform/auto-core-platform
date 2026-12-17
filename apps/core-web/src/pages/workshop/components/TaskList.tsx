@@ -2,6 +2,7 @@ import { ChevronRight, Plus, Search, Trash2 } from 'lucide-react'
 import { NEW_TASK_INPUT_ID } from '@/features/workshop/task-capture-anchor'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
+import { REPAIR_TASKS_ANCHOR_ID } from './OrderHeaderHint'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
@@ -98,6 +99,8 @@ export interface TaskListProps {
   estimate?: React.ReactNode
   /** Main column content below the repair tasks (e.g. waiting tasks). */
   afterTasks?: React.ReactNode
+  /** Catalog source banners of the last part search, shown on top of the repair tasks. */
+  catalogBanners?: React.ReactNode
   onOpenFitmentSearch?: (taskId: string) => void
   actionBinding: WorkOrderDetailActionBinding
   /** The new-task field, focused when Cmd+K runs the add-task action. */
@@ -180,6 +183,7 @@ function RepairTasksCard({
   actions,
   actionBinding,
   newTaskInputRef,
+  catalogBanners,
 }: RepairTasksCardProps) {
   const { t } = useTranslation('workshop')
   const laborContext = {
@@ -241,7 +245,7 @@ function RepairTasksCard({
   ]
 
   return (
-    <Card>
+    <Card id={REPAIR_TASKS_ANCHOR_ID} className='scroll-mt-20'>
       <CardHeader className='pb-3'>
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <CardTitle className='text-base font-semibold'>{t('taskList.repairTasks')}</CardTitle>
@@ -257,6 +261,7 @@ function RepairTasksCard({
         </div>
       </CardHeader>
       <CardContent>
+        {catalogBanners}
         <LineGroupTable
           columns={columns}
           rows={tasks}

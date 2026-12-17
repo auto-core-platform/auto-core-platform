@@ -1137,7 +1137,17 @@
     }
   },
   "orderHeader": {
-    "checkInOpen": "Check-in open",
+    "checkIn": {
+      "label": "Vehicle check-in",
+      "open": "Open",
+      "continue": "Continue check-in"
+    },
+    "headerHint": {
+      "catalog": "Catalog search limited",
+      "catalogAction": "Go to tasks",
+      "onlineRequest": "Created from an online booking",
+      "onlineRequestAction": "Go to order info"
+    },
     "dealerStock": "Dealer stock",
     "noPlate": "N/A",
     "notSet": "Not set",
@@ -1193,6 +1203,7 @@
       "label": "Order key facts",
       "inHouseSince": "In the workshop since",
       "loaner": "Loaner car",
+      "loanerNone": "None",
       "loanerUntil": "until {{date}}"
     }
   },

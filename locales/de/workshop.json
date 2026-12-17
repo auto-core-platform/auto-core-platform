@@ -1137,7 +1137,17 @@
     }
   },
   "orderHeader": {
-    "checkInOpen": "Check-in offen",
+    "checkIn": {
+      "label": "Fahrzeugannahme",
+      "open": "Offen",
+      "continue": "Annahme fortsetzen"
+    },
+    "headerHint": {
+      "catalog": "Katalogsuche eingeschränkt",
+      "catalogAction": "Zu den Aufgaben",
+      "onlineRequest": "Über Online-Buchung angelegt",
+      "onlineRequestAction": "Zur Auftragsinfo"
+    },
     "dealerStock": "Händlerbestand",
     "noPlate": "k. A.",
     "notSet": "Nicht gesetzt",
@@ -1193,6 +1203,7 @@
       "label": "Eckdaten des Auftrags",
       "inHouseSince": "Im Haus seit",
       "loaner": "Ersatzwagen",
+      "loanerNone": "Keiner",
       "loanerUntil": "bis {{date}}"
     }
   },

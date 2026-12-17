@@ -76,7 +76,7 @@ for (const { width, height } of [
   test.describe(`AUT-1884: online request origin on the order (${width}px)`, () => {
     test.use({ viewport: { width, height } })
 
-    test('WHEN the order came from an online request THEN the header shows origin, date, type, message and vehicle (DE)', async ({ page }, testInfo) => {
+    test('WHEN the order came from an online request THEN the order info shows origin, date, type, message and vehicle (DE)', async ({ page }, testInfo) => {
       const problems = trackBrowserProblems(page)
       await openOrder(page, 'de', ONLINE_REQUEST)
       const badge = page.getByTestId('order-online-request')

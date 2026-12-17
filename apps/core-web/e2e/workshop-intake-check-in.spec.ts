@@ -109,8 +109,13 @@ test.describe('AUT-1952: Annahme führt in den Check-in', () => {
     await testInfo.attach('aut-1952-check-in-later-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await page.goto(`/workshop/orders/${ORDER_ID}`)
-    await expect(page.getByTestId('order-check-in-open')).toHaveText(DE_WORKSHOP.orderHeader.checkInOpen)
+    // AUT-2721: the open check-in is a row of the order info; the header's next-step line points there too.
+    const row = page.getByTestId('order-check-in-open')
+    await expect(row).toContainText(DE_WORKSHOP.orderHeader.checkIn.open)
+    await expect(row.getByRole('link', { name: DE_WORKSHOP.orderHeader.checkIn.continue })).toHaveAttribute('href', `/workshop/orders/${ORDER_ID}/check-in`)
+    expect((await row.getByRole('link').boundingBox())!.height).toBeGreaterThanOrEqual(44)
     expect(errors).toEqual([])
+    await row.scrollIntoViewIfNeeded()
     await testInfo.attach('aut-1952-order-check-in-open-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 

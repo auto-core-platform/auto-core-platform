@@ -537,13 +537,13 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(within(header).getByText(/ABC-123/)).toBeInTheDocument();
     });
 
-    it("WHEN a work order has no value set THEN header shows no Nicht gesetzt/Nicht zugewiesen labels and no facts bar", () => {
+    it("WHEN a work order has no value set THEN header shows no Nicht gesetzt/Nicht zugewiesen labels and the facts bar only has the loaner fact (AUT-2721)", () => {
       renderComponent();
 
       const header = screen.getByRole("banner");
 
       expect(within(header).getByRole("heading", { name: "WO-001" })).toBeInTheDocument();
-      expect(screen.queryByTestId("document-facts")).not.toBeInTheDocument();
+      expect(within(screen.getByTestId("document-facts")).getAllByRole("term").map((term) => term.textContent)).toEqual(["Ersatzwagen"]);
       expect(within(header).queryByText(/Nicht gesetzt/)).not.toBeInTheDocument();
       expect(within(header).queryByText(/Nicht zugewiesen/)).not.toBeInTheDocument();
       expect(screen.queryByText("Waiter")).not.toBeInTheDocument();
@@ -582,7 +582,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       );
     });
 
-    it("AUT-1884: WHEN the order came from an online request THEN the header shows origin, date, type, message and vehicle details", () => {
+    it("AUT-1884/AUT-2721: WHEN the order came from an online request THEN the order info shows origin, date, type, message and vehicle details and the header only points there", () => {
       setupDefaultMocks({
         ...baseOrder,
         onlineBookingRequest: {
@@ -594,9 +594,11 @@ describe("WorkshopOrderDetails Characterization", () => {
       });
       renderComponent();
 
-      const badge = within(screen.getByRole("banner")).getByTestId(
-        "order-online-request",
-      );
+      const header = within(screen.getByRole("banner"));
+      expect(header.queryByTestId("order-online-request")).toBeNull();
+      expect(header.getByTestId("order-header-hint")).toHaveAttribute("href", "#order-info");
+      const badge = screen.getByTestId("order-online-request");
+      expect(badge.closest("#order-info")).not.toBeNull();
       expect(badge).toHaveTextContent(/Online-Anfrage vom/);
       expect(badge).toHaveTextContent("Terminart: §57a-Begutachtung");
       expect(badge).toHaveTextContent("Kundennachricht: Bitte bis Freitag");
@@ -609,6 +611,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       renderComponent();
 
       expect(screen.queryByTestId("order-online-request")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("order-header-hint")).not.toBeInTheDocument();
     });
 
     it("puts Jobkarte drucken in the header and keeps invoice actions out of it", () => {
@@ -3290,7 +3293,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         );
       });
 
-      it("AUT-2719: offers Abrechnung in the footer while IN_PROGRESS and keeps the open check-in as a header link", () => {
+      it("AUT-2719: offers Abrechnung in the footer while IN_PROGRESS and keeps the open check-in as a row of the order info", () => {
         setupDefaultMocks({ ...baseOrder, status: "IN_PROGRESS" });
         queryClient.setQueryData(workshopCheckInKeys.record("order-1"), { id: "ci-1", workshop_order_id: "order-1", status: "DRAFT" });
         renderComponent();
@@ -3298,7 +3301,8 @@ describe("WorkshopOrderDetails Characterization", () => {
         const footer = within(document.getElementById("order-checkout")!);
         expect(footer.getByRole("button", { name: checkoutCopy.primaryAction })).toBeInTheDocument();
         expect(screen.queryByTestId("workshop-order-check-in-link")).not.toBeInTheDocument();
-        expect(within(screen.getByRole("banner")).getByTestId("order-check-in-open")).toHaveAttribute(
+        expect(within(screen.getByRole("banner")).queryByTestId("order-check-in-open")).toBeNull();
+        expect(within(screen.getByTestId("order-check-in-open")).getByRole("link")).toHaveAttribute(
           "href",
           "/workshop/orders/order-1/check-in",
         );

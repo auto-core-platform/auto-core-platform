@@ -17,8 +17,7 @@ import { Button } from '@/components/ui/button'
 import { InlineEditCommandPicker } from '@/components/inline-edit/InlineEditCommandPicker'
 import type { InlineEditPickerOption } from '@/components/inline-edit/InlineEditCommandPicker'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { CatalogSourceBanner } from '@/components/workshop/CatalogSourceBanner'
-import type { CatalogProviderOemConcern, WorkshopOrder } from '@/api/types'
+import type { WorkshopOrder } from '@/api/types'
 import { isWorkshopOrderLockedStatus, isWorkshopTechAssignableStatus } from '@/features/actions/action-role-predicates'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createWorkshopOrderJobCardPdfAction } from '@/features/actions/work-order-row-actions'
@@ -32,6 +31,8 @@ import { OrderCheckInOpenBadge } from './OrderCheckInOpenBadge'
 import { OrderProgress } from './OrderProgress'
 import { OrderNextStep } from './OrderNextStep'
 import { OrderLoanerActions } from './OrderLoanerActions'
+import { OrderHeaderHint, ORDER_INFO_ANCHOR_ID } from './OrderHeaderHint'
+import { isLoanerBookableOrderStatus } from '@/features/actions/work-order-loaner-actions'
 import { OrderBillToField, OrderingCustomerLabel } from './OrderParties'
 
 type WorkshopMechanicOption = {
@@ -53,37 +54,6 @@ function getCustomerName(order: WorkshopOrder, dealerStockLabel: string) {
 
 function getVehicleLabel(order: WorkshopOrder) {
   return formatVehicleLabel(order.vehicle)
-}
-
-function OrderTopBarCatalogBanners({
-  catalogSearchSession,
-  oemConcernCode,
-}: {
-  catalogSearchSession?: CatalogSearchSession
-  oemConcernCode?: CatalogProviderOemConcern['code'] | null
-}) {
-  const parts = catalogSearchSession?.parts
-  const labor = catalogSearchSession?.labor
-  if (!parts && !labor) return null
-
-  return (
-    <div className='flex flex-wrap gap-2 pt-1'>
-      {parts ? (
-        <CatalogSourceBanner
-          metadata={parts}
-          oemConcernCode={oemConcernCode}
-          compact
-        />
-      ) : null}
-      {labor ? (
-        <CatalogSourceBanner
-          metadata={labor}
-          oemConcernCode={oemConcernCode}
-          compact
-        />
-      ) : null}
-    </div>
-  )
 }
 
 function OrderJobCardPdfButton({ order }: { order: WorkshopOrder }) {
@@ -115,7 +85,6 @@ function OrderJobCardPdfButton({ order }: { order: WorkshopOrder }) {
 export interface OrderTopBarProps {
   order: WorkshopOrder
   catalogSearchSession?: CatalogSearchSession
-  oemConcernCode?: CatalogProviderOemConcern['code'] | null
   checkInHref?: string | null
 }
 
@@ -123,7 +92,7 @@ export interface OrderTopBarProps {
  * Header of the work order: number and status, "Kunde · Fahrzeug · Kennzeichen", the order progress and only secondary
  * actions. The main action (check-in, then billing) sits in the footer. The breadcrumb trail comes from the page shell.
  */
-export function OrderTopBar({ order, catalogSearchSession, oemConcernCode, checkInHref }: OrderTopBarProps) {
+export function OrderTopBar({ order, catalogSearchSession, checkInHref }: OrderTopBarProps) {
   const { t } = useTranslation('workshop')
   const customerName = getCustomerName(order, t('orderHeader.dealerStock'))
   const plate = order.vehicle.plate || t('orderHeader.noPlate')
@@ -136,12 +105,9 @@ export function OrderTopBar({ order, catalogSearchSession, oemConcernCode, check
       nextStep={<OrderNextStep order={order} checkInHref={checkInHref ?? null} />}
       progress={<OrderProgress status={order.status} />}
       meta={
+        // At most one hint (AUT-2721); the others live at their home place, see `deriveHeaderHint`.
         <div className='flex min-w-0 flex-col gap-2 empty:hidden'>
-          <OrderOnlineRequestBadge order={order} />
-          <OrderCheckInOpenBadge orderId={order.id} checkInHref={checkInHref ?? null} />
-          {/* A booked loaner and its actions sit in the facts bar; the header only offers the booking. */}
-          {order.loanerBooking ? null : <OrderLoanerActions order={order} customerName={customerName} />}
-          <OrderTopBarCatalogBanners catalogSearchSession={catalogSearchSession} oemConcernCode={oemConcernCode} />
+          <OrderHeaderHint catalogSearchSession={catalogSearchSession} hasOnlineRequest={Boolean(order.onlineBookingRequest)} />
         </div>
       }
       actions={
@@ -197,7 +163,12 @@ export function OrderFactsBar({ order }: { order: WorkshopOrder }) {
       testId: 'order-loaner-fact',
     })
   }
-  const loanerActions = loaner ? (
+  // Open orders always show the loaner fact: "Keiner" with the booking, or the booked loaner with its actions.
+  const offersLoaner = Boolean(loaner) || isLoanerBookableOrderStatus(order.status)
+  if (!loaner && offersLoaner) {
+    facts.push({ id: 'loaner', label: t('orderHeader.facts.loaner'), value: t('orderHeader.facts.loanerNone'), testId: 'order-loaner-fact' })
+  }
+  const loanerActions = offersLoaner ? (
     <OrderLoanerActions order={order} customerName={getCustomerName(order, t('orderHeader.dealerStock'))} />
   ) : undefined
   return <DocumentFactsBar facts={facts} action={loanerActions} label={t('orderHeader.facts.label')} />
@@ -317,6 +288,42 @@ function CallbackCommitments({ order }: { order: WorkshopOrder }) {
   )
 }
 
+/** Customer card of the context column: name, email, bill-to, phone and the call action. */
+function CustomerInfoCard({ order }: { order: WorkshopOrder }) {
+  const { t } = useTranslation('workshop')
+  const customerName = getCustomerName(order, t('orderHeader.dealerStock'))
+  const customerPhone = order.customer?.phone ?? ''
+  const na = t('orderHeader.noPlate')
+
+  return (
+  <Card>
+    <CardHeader className='pb-3'>
+      <CardTitle className='text-base font-semibold'>{t('orderHeader.customerInfo')}</CardTitle>
+    </CardHeader>
+    <CardContent className='space-y-3 text-sm'>
+      <div>
+        <OrderingCustomerLabel order={order} />
+        <div className='font-medium'>{customerName}</div>
+        <div className='text-muted-foreground'>{order.customer?.email}</div>
+      </div>
+      <OrderBillToField order={order} />
+      <div>
+        <div className='text-muted-foreground'>{t('orderHeader.phone')}</div>
+        <div className='font-medium'>{customerPhone || na}</div>
+      </div>
+      {customerPhone && (
+        <Button variant='outline' size='sm' className='h-8' asChild>
+          <a href={`tel:${normalizePhone(customerPhone)}`}>
+            <Phone className='h-3.5 w-3.5 mr-1.5' />
+            {t('orderHeader.callCustomer')}
+          </a>
+        </Button>
+      )}
+    </CardContent>
+  </Card>
+  )
+}
+
 export function CustomerVehicleInfo({
   order,
   assignedTechName,
@@ -327,8 +334,10 @@ export function CustomerVehicleInfo({
   isAssigningTech = false,
   onAssignedTechChange,
   schedule,
+  checkInHref,
 }: {
   order: WorkshopOrder
+  checkInHref: string | null
   assignedTechName?: string | null
   assignedTechId?: string | null
   mechanics?: WorkshopMechanicOption[]
@@ -340,8 +349,6 @@ export function CustomerVehicleInfo({
 }) {
   const { t } = useTranslation('workshop')
   const canAssign = canAssignTech && isWorkshopTechAssignableStatus(order.status)
-  const customerName = getCustomerName(order, t('orderHeader.dealerStock'))
-  const customerPhone = order.customer?.phone ?? ''
   const unassigned = t('orderHeader.unassigned')
   const notSet = t('orderHeader.notSet')
   const na = t('orderHeader.noPlate')
@@ -349,12 +356,14 @@ export function CustomerVehicleInfo({
 
   return (
     <>
-      <Card>
+      <Card id={ORDER_INFO_ANCHOR_ID} className='scroll-mt-20'>
         <CardHeader className='pb-3'>
           <CardTitle className='text-base font-semibold'>{t('orderHeader.orderInfo')}</CardTitle>
         </CardHeader>
         <CardContent className='space-y-4 text-sm'>
+          <OrderOnlineRequestBadge order={order} />
           <div className='grid grid-cols-1 gap-4'>
+            <OrderCheckInOpenBadge orderId={order.id} checkInHref={checkInHref} />
             <div>
               <div className='text-muted-foreground mb-1'>{t('orderHeader.assignedTech')}</div>
               <AssignedTechField
@@ -399,31 +408,7 @@ export function CustomerVehicleInfo({
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader className='pb-3'>
-          <CardTitle className='text-base font-semibold'>{t('orderHeader.customerInfo')}</CardTitle>
-        </CardHeader>
-        <CardContent className='space-y-3 text-sm'>
-          <div>
-            <OrderingCustomerLabel order={order} />
-            <div className='font-medium'>{customerName}</div>
-            <div className='text-muted-foreground'>{order.customer?.email}</div>
-          </div>
-          <OrderBillToField order={order} />
-          <div>
-            <div className='text-muted-foreground'>{t('orderHeader.phone')}</div>
-            <div className='font-medium'>{customerPhone || na}</div>
-          </div>
-          {customerPhone && (
-            <Button variant='outline' size='sm' className='h-8' asChild>
-              <a href={`tel:${normalizePhone(customerPhone)}`}>
-                <Phone className='h-3.5 w-3.5 mr-1.5' />
-                {t('orderHeader.callCustomer')}
-              </a>
-            </Button>
-          )}
-        </CardContent>
-      </Card>
+      <CustomerInfoCard order={order} />
 
       <Card className='@container'>
         <CardHeader className='pb-3'>
