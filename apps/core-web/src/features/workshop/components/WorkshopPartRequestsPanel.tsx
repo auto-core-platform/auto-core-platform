@@ -54,7 +54,7 @@ function PartRequestFilterToggle({ showCancelled, onChange }: { showCancelled: b
 
 /** Open part requests of mechanics without a catalog article; parts staff link them so they can be picked (AUT-2048). */
 export function WorkshopPartRequestsPanel() {
-  const { t } = useTranslation(['workshop', 'common'])
+  const { t } = useTranslation('workshop')
   const access = useAccess()
   const allowed = canManageWorkshopTasks(access)
   const [filter, setFilter] = useState<PartRequestFilter>('open')

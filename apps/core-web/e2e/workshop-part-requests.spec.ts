@@ -126,7 +126,7 @@ test.describe('Open part requests on the pick list (AUT-2048)', () => {
       await mockPickList(page, [{ ...REQUEST, mechanicName: null }])
 
       await page.goto('/workshop/pick-list')
-      const line = page.getByText(/^WO-2026-0003 · \d{2}\.\d{2}\.\d{4}/)
+      const line = page.getByText(/^WO-2026-0003 · \d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}$/)
       await expect(line).toBeVisible()
       await expect(page.getByText('Unbekannt')).toHaveCount(0)
       await expect(page.getByText('Lukas Hofer')).toHaveCount(0)
