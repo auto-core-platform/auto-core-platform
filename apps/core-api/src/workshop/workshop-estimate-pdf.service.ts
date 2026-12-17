@@ -394,7 +394,10 @@ export class WorkshopEstimatePdfService {
     const archive = readArchivePointer(row);
     const snapshotSha256 = row.snapshot_sha256;
     if (!archive || !snapshotSha256) {
-      throw new NotFoundException('Estimate PDF is not generated yet');
+      throw new NotFoundException({
+        code: 'ESTIMATE_PDF_NOT_GENERATED',
+        message: 'Estimate PDF is not generated yet',
+      });
     }
     const expectedKey = buildArchiveKey(scope.tenantId, row.id, snapshotSha256);
     if (archive.key !== expectedKey) {

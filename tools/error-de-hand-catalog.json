@@ -1160,5 +1160,11 @@
   "BANK_INVOICE_NOT_OPEN": "Rechnung ist nicht offen (Status: $t(enums:status.{{invoiceStatus}})).",
   "BANK_INVOICE_NOT_FOUND": "Die Rechnung wurde nicht gefunden.",
   "CREDIT_QUANTITY_NOT_POSITIVE": "Die Gutschriftsmenge muss größer als 0 sein.",
-  "BANK_VERSION_MISMATCH": "expectedVersion und transactionVersion weichen ab. Nur expectedVersion senden."
+  "BANK_VERSION_MISMATCH": "expectedVersion und transactionVersion weichen ab. Nur expectedVersion senden.",
+  "LIST_LIMIT_INVALID": "Die Seitengröße muss eine ganze Zahl von 1 bis 100 sein.",
+  "SENT_RANGE_INVALID": "Der Versandzeitraum ist ungültig: beide Tage als JJJJ-MM-TT, Beginn nicht nach dem Ende.",
+  "ESTIMATE_PDF_NOT_GENERATED": "Für diesen Kostenvoranschlag gibt es noch kein PDF.",
+  "WORKSHOP_PDF_NOT_GENERATED": "Für diesen Werkstattauftrag gibt es noch kein PDF.",
+  "ESTIMATE_VERSION_NOT_FOUND": "Die Kostenvoranschlagsversion wurde nicht gefunden.",
+  "LIST_PAGE_INVALID": "Die Seitenzahl muss eine ganze Zahl ab 1 sein."
 }

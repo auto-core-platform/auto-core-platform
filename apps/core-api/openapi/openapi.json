@@ -5129,7 +5129,18 @@
             "name": "limit",
             "required": false,
             "in": "query",
-            "description": "Cursor mode only. Default 25, maximum 100.",
+            "description": "Default 25, maximum 100; anything else is 400 `LIST_LIMIT_INVALID`.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Offset mode only: page from 1 (default 1).",
             "schema": {
               "type": "integer",
               "minimum": 1
@@ -5210,7 +5221,7 @@
                     {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/InvoiceResponseDto"
+                        "$ref": "#/components/schemas/InvoiceListEntryResponseDto"
                       }
                     },
                     {
@@ -5222,7 +5233,7 @@
             }
           }
         },
-        "summary": "List invoices. Unpaged array by default; `pagination=cursor` returns a keyset page.",
+        "summary": "List invoices. An array of at most `limit` rows (default 25, maximum 100, `page` from 1), never unbounded; `pagination=cursor` returns a keyset page.",
         "tags": [
           "Sales"
         ]
@@ -39756,6 +39767,237 @@
           "total",
           "sales_orders",
           "workshop_orders"
+        ]
+      },
+      "InvoiceListEntryResponseDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/CustomerResponseDto"
+          },
+          "vehicle_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicle": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleResponseDto"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "draft_number": {
+            "type": "string",
+            "example": "RE-D-1042"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceStatus"
+              }
+            ]
+          },
+          "allowed_tax_rates": {
+            "example": [
+              20,
+              13,
+              10,
+              0
+            ],
+            "description": "VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "sales_order_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "workshop_order_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicle_sale_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "sales_order": {
+            "nullable": true,
+            "description": "Origin sales order number, searchable in the list.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceOrderRefDto"
+              }
+            ]
+          },
+          "workshop_order": {
+            "nullable": true,
+            "description": "Origin workshop order number, searchable in the list.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceOrderRefDto"
+              }
+            ]
+          },
+          "cost_bearer": {
+            "description": "Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CostBearer"
+              }
+            ]
+          },
+          "warranty_claim_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Warranty claim shown on WARRANTY/GOODWILL invoices."
+          },
+          "date": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "supply_date_from": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30T00:00:00.000Z",
+            "description": "Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty."
+          },
+          "supply_date_to": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30T00:00:00.000Z",
+            "description": "End of the supply period (equals the start for one day)."
+          },
+          "total_net": {
+            "type": "string",
+            "example": "100.00"
+          },
+          "total_tax": {
+            "type": "string",
+            "example": "20.00"
+          },
+          "total_gross": {
+            "type": "string",
+            "example": "120.00"
+          },
+          "paid_amount": {
+            "type": "string",
+            "example": "50.00",
+            "description": "Settled payment total from the shared invoice balance calculation (omitted on drafts and cancelled invoices)."
+          },
+          "outstanding_amount": {
+            "type": "string",
+            "example": "70.00",
+            "description": "Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices)."
+          },
+          "credited_amount": {
+            "type": "string",
+            "example": "120.00",
+            "description": "Total of finalized credit notes (omitted on drafts and cancelled invoices). Equal to total_gross means fully credited."
+          },
+          "customer_credit_amount": {
+            "type": "string",
+            "example": "161.40",
+            "description": "Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices)."
+          },
+          "payment_state": {
+            "description": "Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoicePaymentState"
+              }
+            ]
+          },
+          "rounding_amount": {
+            "type": "string",
+            "example": "0.01",
+            "description": "Frozen rounding adjustment included in the issued gross total."
+          },
+          "tax_breakdown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceTaxBucketDto"
+            }
+          },
+          "payment_terms": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoicePaymentTermsDto"
+              }
+            ]
+          },
+          "tax_mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceTaxMode"
+              }
+            ]
+          },
+          "global_discount_type": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiscountType"
+              }
+            ]
+          },
+          "global_discount_value": {
+            "type": "string",
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "internal_notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "pdf_generated_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "pdf_generation_error": {
+            "type": "string",
+            "nullable": true
+          },
+          "margin_scheme_legal_note": {
+            "type": "string",
+            "nullable": true,
+            "description": "Country-specific margin-scheme legal notice for on-screen invoice display."
+          }
+        },
+        "required": [
+          "customer_id",
+          "customer",
+          "id",
+          "status",
+          "date",
+          "due_date",
+          "total_net",
+          "total_tax",
+          "total_gross"
         ]
       },
       "InvoiceCursorPageResponseDto": {

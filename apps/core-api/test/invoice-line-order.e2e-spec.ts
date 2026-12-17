@@ -201,11 +201,12 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
     expect(names((await detail(invoiceId)).items)).toEqual(EXPECTED);
     expect(isAscending(orderIn(await renderPdfText(snapshot)))).toBe(true);
     expect(await mcpLineDescriptions(invoiceId)).toEqual(EXPECTED);
+    // AUT-2538: the list carries no line items; the order is read in the detail view.
     const list = await auth(api().get('/api/sales/invoices')).expect(200);
-    const listed = (
-      list.body as Array<{ id: string; items: Array<{ description: string }> }>
-    ).find((row) => row.id === invoiceId);
-    expect(names(listed!.items)).toEqual(EXPECTED);
+    const listed = (list.body as Array<{ id: string }>).find(
+      (row) => row.id === invoiceId,
+    );
+    expect(listed).not.toHaveProperty('items');
   });
 
   it('scenario 2 and anti-criterion: position-0 lines read identically every time, not by id', async () => {
@@ -239,7 +240,7 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
     expect(res.body.message).toContain('Line item 3');
   });
 
-  it('legacy issued invoice: detail, list and MCP follow the frozen snapshot order before and after the backfill', async () => {
+  it('legacy issued invoice: detail and MCP follow the frozen snapshot order before and after the backfill', async () => {
     const invoiceId = await createDraft();
     await auth(api().patch(`/api/invoices/${invoiceId}/issue`)).expect(200);
     await makeLegacy(invoiceId, false);
@@ -247,16 +248,7 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
     await basePrisma.$executeRaw`UPDATE "invoices" SET "snapshot" = jsonb_set("snapshot", '{items}', (SELECT jsonb_agg(e ORDER BY ord DESC) FROM jsonb_array_elements("snapshot" -> 'items') WITH ORDINALITY AS t(e, ord))) WHERE "id" = ${invoiceId}`;
     const reversed = [...EXPECTED].reverse();
 
-    const listed = async () =>
-      (
-        (await auth(api().get('/api/sales/invoices')).expect(200)).body as Array<{
-          id: string;
-          items: Array<{ description: string }>;
-        }>
-      ).find((row) => row.id === invoiceId)!.items;
-
     expect(names((await detail(invoiceId)).items)).toEqual(reversed);
-    expect(names(await listed())).toEqual(reversed);
     expect(await mcpLineDescriptions(invoiceId)).toEqual(reversed);
 
     await backfillInvoiceItemPositions(prisma, {
@@ -265,7 +257,6 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
     });
 
     expect(names((await detail(invoiceId)).items)).toEqual(reversed);
-    expect(names(await listed())).toEqual(reversed);
   });
 
   it('anti-criterion: the backfill takes the snapshot order and changes nothing but position', async () => {
