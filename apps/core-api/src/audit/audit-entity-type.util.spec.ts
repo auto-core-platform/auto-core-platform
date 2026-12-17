@@ -7,6 +7,8 @@ describe('audit entity type spellings', () => {
   it.each([
     ['CatalogItem', ['CatalogItem', 'CATALOG_ITEM']],
     ['CATALOG_ITEM', ['CatalogItem', 'CATALOG_ITEM']],
+    ['TYRE_SET', ['TyreSet', 'TYRE_SET']],
+    ['VehicleParty', ['VehicleParty', 'VEHICLE_PARTY']],
     ['Customer', ['Customer', 'CUSTOMER']],
     ['VEHICLE', ['Vehicle', 'VEHICLE']],
     ['TenantApiKey', ['TenantApiKey']],
