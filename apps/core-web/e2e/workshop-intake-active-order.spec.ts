@@ -101,7 +101,7 @@ for (const viewport of [{ width: 375, height: 900 }, { width: 1280, height: 900 
       await page.getByRole('button', { name: 'Termin annehmen' }).first().click()
       const dialog = page.getByRole('dialog')
       await expect(dialog).toContainText('Golf 8')
-      await expect(dialog.getByPlaceholder('Kilometerstand (km)')).toBeVisible()
+      await expect(dialog.getByLabel('Kilometerstand (km)', { exact: true })).toBeVisible()
       expect(errors).toEqual([])
       await testInfo.attach(`aut-1954-accept-appointment-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })

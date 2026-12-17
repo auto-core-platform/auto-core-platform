@@ -135,8 +135,8 @@ test.describe('AUT-1944: Fahrzeug für bekannten Kunden anlegen', () => {
       await dialog.getByPlaceholder('Marke', { exact: true }).fill('VW')
       await dialog.getByPlaceholder('Modell', { exact: true }).fill('Golf')
       await dialog.getByPlaceholder('Baujahr', { exact: true }).fill('2022')
-      await dialog.getByPlaceholder('Kilometerstand (km)').fill('1000')
-      await dialog.getByPlaceholder('Tankfüllung (%)').fill('50')
+      await dialog.getByLabel('Kilometerstand (km)', { exact: true }).fill('1000')
+      await dialog.getByLabel('Tankfüllung (%)', { exact: true }).fill('50')
       await dialog.getByRole('button', { name: deWorkshop.orderIntake.createOrder, exact: true }).click()
 
       await expect.poll(() => body).not.toBeNull()

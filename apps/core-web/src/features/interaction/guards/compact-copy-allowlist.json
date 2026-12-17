@@ -62,7 +62,6 @@
     "components/workshop/RecordOverrunNoticeDialog.tsx::key:estimateDecision.overrun.description",
     "components/workshop/ResumeWaitingTasksPanel.tsx::key:resumeWaitingTasks.description",
     "components/workshop/WorkshopOrderIntakeDialog.tsx::dialog-description",
-    "components/workshop/WorkshopOrderIntakeDialog.tsx::key:orderIntake.description",
     "components/workshop/WorkshopOrderMeasurementsSection.tsx::dialog-description",
     "components/workshop/WorkshopTaskInspectionChecklistView.tsx::key:inspection.checklist.hint",
     "components/workshop/planner/PlannerCreateSheet.tsx::dialog-description",

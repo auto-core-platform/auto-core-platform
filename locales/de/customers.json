@@ -277,6 +277,7 @@
     "contactEmailOkLabel": "E-Mail-Adresse für Auftragskommunikation bestätigt",
     "contactEmailOkDescription": "Der Kunde hat die Nutzung dieser E-Mail für Auftragskommunikation bestätigt.",
     "contactEmailOkDescriptionEstimate": "Ohne diese Bestätigung kann der Kostenvoranschlag nicht per E-Mail gesendet werden.",
+    "contactEmailOkInfoAria": "Hinweis zur E-Mail-Bestätigung anzeigen",
     "addressSection": "Adresse",
     "saveChanges": "Änderungen speichern",
     "createCustomer": "Kunde anlegen",

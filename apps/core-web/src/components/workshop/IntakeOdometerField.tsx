@@ -33,7 +33,6 @@ export function IntakeOdometerField({ value, onChange, last, warning, confirmed 
       <Input
         id="order-intake-odometer"
         aria-required
-        placeholder={t('orderIntake.odometerPlaceholder')}
         type="text"
         inputMode="numeric"
         autoComplete="off"
