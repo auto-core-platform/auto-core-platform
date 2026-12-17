@@ -15,6 +15,7 @@ import { AddVehiclePartyDialog } from './AddVehiclePartyDialog'
 import { VehiclePartyTable } from './VehiclePartyTable'
 import {
   canManageVehicleParties,
+  isPartiesCardEmpty,
   omitOwnerSameAsCustomer,
   splitVehicleParties,
 } from './vehicle-party-model'
@@ -42,7 +43,13 @@ export function VehiclePartiesSection({ vehicleId, vehicleCustomer }: VehiclePar
   const shownActive = omitOwnerSameAsCustomer(active, vehicleCustomer)
 
   // Never an empty card: nothing to list, no error and no add action means nothing to show.
-  if (!canManage && !partiesQuery.isError && shownActive.length === 0 && history.length === 0) return null
+  const isEmpty = isPartiesCardEmpty({
+    canManage,
+    isError: partiesQuery.isError,
+    activeCount: shownActive.length,
+    historyCount: history.length,
+  })
+  if (isEmpty) return null
 
   return (
     <Card>
