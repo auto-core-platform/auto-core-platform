@@ -139,6 +139,9 @@ describe('purchase order cancel action (AUT-2575)', () => {
     expect(filterEntityActions([actions.cancel], admin, legacy).map((a) => a.id)).toEqual(['purchaseOrder.cancel'])
     expect(filterEntityActions([actions.remove], admin, legacy)).toEqual([])
     expect(filterEntityActions([actions.remove], admin, poRecord({ status: 'DRAFT' }))).toHaveLength(1)
+    const listRemove = createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).remove
+    expect(filterEntityActions([listRemove], admin, { id: 'po-1', status: 'DRAFT', sent_at: '2026-12-01T10:00:00.000Z' })).toEqual([])
+    expect(filterEntityActions([listRemove], admin, { id: 'po-1', status: 'DRAFT', sent_at: null })).toHaveLength(1)
   })
 
   it('offers cancel to back office roles only', () => {

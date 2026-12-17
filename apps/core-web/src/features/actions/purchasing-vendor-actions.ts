@@ -89,7 +89,7 @@ export function createPurchaseOrderListActions(t: TFunction<'finance'>) {
     },
   }
 
-  const remove: EntityActionDefinition<Pick<PurchaseOrder, 'id' | 'status'>, Pick<PurchaseOrderListActionContext, 'onDelete'>> = {
+  const remove: EntityActionDefinition<Pick<PurchaseOrder, 'id' | 'status'> & { sent_at?: string | null }, Pick<PurchaseOrderListActionContext, 'onDelete'>> = {
     id: ENTITY_ACTION_IDS.purchaseOrderDelete,
     kind: 'run',
     label: t('actions.delete'),
@@ -101,7 +101,7 @@ export function createPurchaseOrderListActions(t: TFunction<'finance'>) {
       confirmLabel: t('actions.delete'),
     },
     isAllowed: canDeletePurchaseOrder,
-    isEnabled: (order) => order.status === 'DRAFT',
+    isEnabled: (order) => order.status === 'DRAFT' && !order.sent_at,
     run: (order, { onDelete }) => {
       void onDelete(order.id)
     },
