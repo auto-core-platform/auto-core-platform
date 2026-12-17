@@ -11,6 +11,7 @@ import { SiteContextService } from '../site/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertStockQuantityValid } from './stock-quantity-unit.js';
+import { locationInactive } from './location-hierarchy.helpers.js';
 import { CatalogItemDefaultLocationService } from './catalog-item-default-location.service.js';
 import {
   LedgerService,
@@ -200,13 +201,21 @@ export class StockMoveService {
         tenant_id: tenantId,
         id: { in: [params.fromLocationId, params.toLocationId] },
         site_id: { in: [...authorizedSiteIds] },
-        deletedAt: null,
       },
-      select: { id: true, site_id: true, type: true },
+      select: {
+        id: true,
+        site_id: true,
+        type: true,
+        is_active: true,
+        deletedAt: true,
+      },
     });
     const from = locations.find((l) => l.id === params.fromLocationId);
     const to = locations.find((l) => l.id === params.toLocationId);
-    if (!from || !to) throw new NotFoundException('Location not found');
+    if (!from || !to || from.deletedAt) {
+      throw new NotFoundException('Location not found');
+    }
+    if (to.is_active === false || to.deletedAt) throw locationInactive();
     if (from.site_id !== to.site_id) {
       throw new UnprocessableEntityException({
         code: 'STOCK_MOVE_CROSS_SITE',

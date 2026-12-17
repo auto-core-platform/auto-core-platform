@@ -3,6 +3,7 @@ import {
   type LedgerReferenceRow,
 } from './ledger-reference.js';
 import { Injectable, BadRequestException, Inject } from '@nestjs/common';
+import { locationInactive } from './location-hierarchy.helpers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   TransactionType,
@@ -254,6 +255,18 @@ function assertStocksSettled(
   }
 }
 
+/**
+ * Locations whose stock grows per item (net of all lines of this call). A value-only
+ * correction (reversing line plus re-booking) nets to zero and is no receipt.
+ */
+function receivingLocationIds(
+  deltas: readonly AggregatedStockDelta[],
+): Set<string> {
+  return new Set(
+    deltas.filter((delta) => delta.quantity.gt(0)).map((d) => d.locationId),
+  );
+}
+
 @Injectable()
 export class LedgerService {
   constructor(
@@ -305,15 +318,15 @@ export class LedgerService {
       ? null
       : await this.resolvePrincipalUserId(tx);
     const locationIds = [...new Set(paramsArray.map((p) => p.locationId))];
+    const aggregatedDeltas = this.aggregateStockDeltas(paramsArray);
     const locationSiteIds = await this.validateLocations(
       tx,
       tenantId,
       locationIds,
       authorizedSiteIds,
       options?.allowedLocationTypes,
+      receivingLocationIds(aggregatedDeltas),
     );
-
-    const aggregatedDeltas = this.aggregateStockDeltas(paramsArray);
     const preparedValuation = await this.valuationService.prepareAndLockBatch(
       tx,
       tenantId,
@@ -387,6 +400,7 @@ export class LedgerService {
     locationIds: string[],
     authorizedSiteIds: readonly string[],
     allowedTypes?: ReadonlySet<LocationType>,
+    receivingLocationIds: ReadonlySet<string> = new Set(),
   ): Promise<LocationSiteIds> {
     const enabledTypes = allowedTypes ?? STOCK_ENABLED_LOCATION_TYPES;
     const locations = await tx.storageLocation.findMany({
@@ -408,6 +422,13 @@ export class LedgerService {
           code: 'STOCK_LOCATION_NOT_STOCKABLE',
           message: 'Stock can only be stored in a storage bin.',
         });
+      }
+      // Only positive bookings are blocked: taking stock out of an inactive bin stays possible.
+      if (
+        receivingLocationIds.has(locationId) &&
+        (location.is_active === false || Boolean(location.deletedAt))
+      ) {
+        throw locationInactive();
       }
     }
 
