@@ -1,5 +1,7 @@
 import {
   BANK_RECONCILIATION_ROOT,
+  BAY_ROOT,
+  SITE_ROOT,
   EMPLOYEE_ROOT,
   INVENTORY_COUNT_ROOT,
   LOANER_ROOT,
@@ -188,6 +190,15 @@ const entityInvalidationMap: Record<
   INVENTORY_COUNT: {
     dashboardSourceKeys: [],
     domainQueryKeys: [INVENTORY_COUNT_ROOT],
+  },
+  // Bays and site settings (opening hours, slot length) feed the bay list, the planner and the settings form.
+  BAY: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [BAY_ROOT, workshopKeys.all],
+  },
+  SITE: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [SITE_ROOT, workshopKeys.all],
   },
 };
 

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { bayKeys } from '@/api/bays'
+import { siteKeys } from '@/api/sites'
 import { employeeKeys } from '@/api/employees'
 import { inventoryCountKeys } from '@/api/inventory-counts'
 import { loanerKeys } from '@/api/loaner-vehicles'
@@ -7,6 +9,8 @@ import { bankReconciliationKeys } from '@/api/useBankReconciliation'
 import { financeKeys } from '@/api/useFinance'
 import {
   BANK_RECONCILIATION_ROOT,
+  BAY_ROOT,
+  SITE_ROOT,
   EMPLOYEE_ROOT,
   INVENTORY_COUNT_ROOT,
   LOANER_ROOT,
@@ -23,6 +27,8 @@ describe('realtime query roots', () => {
       REVENUE_GROUPS_ROOT,
       LOCATION_ROOT,
       INVENTORY_COUNT_ROOT,
+      BAY_ROOT,
+      SITE_ROOT,
     ]).toEqual([
       employeeKeys.all,
       loanerKeys.all,
@@ -30,6 +36,8 @@ describe('realtime query roots', () => {
       financeKeys.revenueGroups(),
       locationKeys.all,
       inventoryCountKeys.all,
+      bayKeys.all,
+      siteKeys.all,
     ])
   })
 })
