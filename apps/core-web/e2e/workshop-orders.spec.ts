@@ -53,8 +53,8 @@ test.describe('Workshop Orders list', () => {
     await page.waitForLoadState('networkidle')
     await expect(page.getByTestId('entity-peek-sheet')).not.toBeAttached()
     await expect(page.getByRole('heading', { name: order.order_number })).toBeVisible()
-    await expect(page.locator('.lg\\:order-none').first()).toHaveCSS('opacity', '1')
-    await expect(page.locator('.lg\\:order-none').last()).toHaveCSS('opacity', '1')
+    await expect(page.getByTestId('document-main')).toBeVisible()
+    await expect(page.getByTestId('document-main')).toHaveCSS('opacity', '1')
     await expectNoCriticalA11yViolations(page);
   })
 

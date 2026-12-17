@@ -21,7 +21,18 @@ export function PurchaseOrderEditGate({
   const { t } = useTranslation("finance");
 
   // A completed order says so in the header badge ("Abgeschlossen"): no second note here.
-  if (access.readOnly || !access.canUnlock) return null;
+  if (access.readOnly) {
+    if (!access.cancelled) return null;
+    return (
+      <p
+        className="px-1 text-sm text-muted-foreground"
+        data-testid="po-read-only-note"
+      >
+        {t("purchaseOrders.detail.readOnlyCancelled")}
+      </p>
+    );
+  }
+  if (!access.canUnlock) return null;
 
   return (
     <>

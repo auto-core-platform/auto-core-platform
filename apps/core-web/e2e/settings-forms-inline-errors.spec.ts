@@ -1,7 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_SETTINGS } from './helpers/de-settings'
-import { deErrorCode } from './helpers/de-errors'
 import { mockSettingsBootstrap } from './helpers/settings-bootstrap'
 import { waitForDeNamespace } from './helpers/wait-for-i18n'
 import { createMockAccountingProfile, createMockBay, createMockLegalEntity, createMockListResponse } from './utils/mock-factories'
@@ -173,7 +172,7 @@ for (const width of [1280, 375]) {
       await attach(page, testInfo, 'legal-entity-create-empty-name', width)
     })
 
-    test('WHEN the Lagerort form is submitted empty THEN name and code show inline errors and nothing is sent; a parent-less shelf says what is missing under the button', async ({ page }, testInfo) => {
+    test('WHEN the Lagerort form is empty THEN the button is disabled and names what is missing; a parent-less shelf says what is missing under the button', async ({ page }, testInfo) => {
       await page.addInitScript(() => localStorage.setItem('e2e-active-role', 'ADMIN'))
       await mockSettingsBootstrap(page)
       let writes = 0
@@ -187,14 +186,15 @@ for (const width of [1280, 375]) {
       await waitForDeNamespace(page, 'settings')
       const form = DE_SETTINGS.storageLocations.form
 
-      await page.getByRole('button', { name: form.submit }).click()
-      await expect(page.getByRole('alert').filter({ hasText: deErrorCode('LOCATION_FIELD_BLANK') })).toHaveCount(2)
+      // AUT-2565: an empty form cannot be submitted; the reason under the button names what is missing.
+      await expect(page.getByRole('button', { name: form.submit })).toBeDisabled()
+      await expect(page.getByTestId('disabled-reason')).toHaveText(ERRORS.missing.replace('{{fields}}', `${form.name}, Code`))
       expect(writes).toBe(0)
       expect(await nativeMessages(page.locator('form').first())).toEqual([])
       await attach(page, testInfo, 'location-empty-submit', width)
 
       await page.getByLabel(form.name).fill('Regal 1')
-      await expect(page.getByRole('alert').filter({ hasText: deErrorCode('LOCATION_FIELD_BLANK') })).toHaveCount(1)
+      await page.getByLabel(form.code, { exact: true }).fill('R-1')
 
       await page.getByRole('combobox', { name: form.type }).click()
       await page.getByRole('option', { name: DE_SETTINGS.storageLocations.types.shelf }).click()

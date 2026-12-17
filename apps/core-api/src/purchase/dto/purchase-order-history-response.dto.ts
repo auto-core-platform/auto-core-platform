@@ -3,6 +3,7 @@ import { ApiProperty } from '@nestjs/swagger';
 export const PURCHASE_ORDER_HISTORY_EVENT_TYPES = [
   'ORDER_CREATED',
   'ORDER_SENT',
+  'ORDER_CANCELLED',
   'ITEM_ADDED',
   'ITEM_REMOVED',
   'QUANTITY_CHANGED',
@@ -68,6 +69,19 @@ export class PurchaseOrderHistoryEventDto {
       'New quantity or unit cost, or the quantity received (negative when reversed).',
   })
   to!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Reason given when the order was cancelled.',
+  })
+  reason!: string | null;
+
+  @ApiProperty({
+    description:
+      'True when a line was added, removed or changed after the order was sent.',
+  })
+  afterSent!: boolean;
 }
 
 export class PurchaseOrderHistoryResponseDto {

@@ -531,7 +531,8 @@ test.describe('Mobile 44px targets outside primitives (AUT-1064)', () => {
     const pencilIcon = await box(pencil)
     expect(pencilIcon.width, 'visual pencil stays small').toBeLessThanOrEqual(16)
     await expect(page.getByText('Reifensätze werden geladen…')).toHaveCount(0)
-    await tabs.first().scrollIntoViewIfNeeded()
+    // The sticky top bar covers the very top, so bring the tabs to the middle of the screen.
+    await tabs.first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
     await assertFullyOnScreen(tabs.first())
     await shot(page, testInfo, 'workshop-order-detail-tabs-de-375')
     await frameCallAndPencil(page, call, pencil)

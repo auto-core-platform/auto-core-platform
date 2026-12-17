@@ -20,7 +20,9 @@
     "confirmReceipt": "Wareneingang bestätigen",
     "saveVendor": "Lieferant speichern",
     "saveAsDraft": "Als Entwurf speichern",
-    "send": "Per E-Mail senden"
+    "send": "Per E-Mail senden",
+    "cancelOrder": "Bestellung stornieren",
+    "cancelRest": "Rest stornieren"
   },
   "shared": {
     "draftLabel": "Entwurf vom {{date}}",
@@ -465,8 +467,11 @@
           "QUANTITY_CHANGED": "Menge geändert",
           "PRICE_CHANGED": "EK geändert",
           "GOODS_RECEIVED": "Wareneingang",
-          "GOODS_RECEIPT_REVERSED": "Wareneingang storniert"
-        }
+          "GOODS_RECEIPT_REVERSED": "Wareneingang storniert",
+          "ORDER_CANCELLED": "Bestellung storniert"
+        },
+        "afterSent": "Nach Versand geändert",
+        "reason": "Grund: {{reason}}"
       },
       "totalNet": "Summe netto",
       "openValue": "Offener Wert",
@@ -594,6 +599,23 @@
         "colQuantities": "Mengen",
         "colBy": "Wer",
         "colNote": "Notiz"
+      },
+      "readOnlyCancelled": "Storniert, nur lesbar",
+      "cancelledNote": "Storniert am {{date}}: {{reason}}",
+      "cancel": {
+        "title": "Bestellung {{orderNumber}} stornieren",
+        "titleRest": "Rest von {{orderNumber}} stornieren",
+        "effect": "Nummer und Verlauf bleiben erhalten. Offene Reservierungen werden freigegeben.",
+        "hintLabel": "Hinweis zum Stornieren",
+        "hintReceived": "Bereits gelieferte Menge ({{received}} Stk.) und Wareneingänge bleiben bestehen.",
+        "reasonLabel": "Grund",
+        "reasonPlaceholder": "z. B. Lieferant liefert nicht mehr",
+        "reasonRequired": "Grund eingeben, um zu stornieren",
+        "submit": "Stornieren",
+        "submitRest": "Rest stornieren",
+        "back": "Zurück",
+        "done": "Bestellung storniert",
+        "failed": "Stornieren fehlgeschlagen"
       }
     },
     "delivery": {

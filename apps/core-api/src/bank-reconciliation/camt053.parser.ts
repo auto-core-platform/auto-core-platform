@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import type { BankStatementField } from './bank-matching.errors.js';
 
 /** The XML is well-formed camt.053 but the file contains no statement text at all. */
 export class Camt053EmptyError extends BadRequestException {}
@@ -8,6 +9,8 @@ export class Camt053ContentError extends BadRequestException {
   constructor(
     message: string,
     readonly entry: number | null,
+    /** The entry field that is missing or invalid; null for statement-level errors (AUT-2546). */
+    readonly field: BankStatementField | null = null,
   ) {
     super(message);
   }
@@ -278,6 +281,7 @@ function parseIsoDateOnly(
     throw new Camt053ContentError(
       `Entry #${entryIndex + 1} has an invalid ${field} "${dt}".`,
       entryIndex + 1,
+      field === 'ValDt' ? 'VALUE_DATE' : 'DATE',
     );
   }
   return match[1];
@@ -307,8 +311,9 @@ function extractBankRef(
   if (ref) return ref;
   if (isCredit) {
     throw new Camt053ContentError(
-      `Credit entry #${entryIndex + 1} (${bookingDate}, ${amount} ${currency}) is missing a stable bank transaction reference (AcctSvcrRef, TxId, or NtryRef).`,
+      `Credit entry #${entryIndex + 1} is missing a stable bank transaction reference (AcctSvcrRef, TxId, or NtryRef).`,
       entryIndex + 1,
+      'REFERENCE',
     );
   }
   return `DBIT-${bookingDate}-${amount}-${currency}-${entryIndex}`;
@@ -364,6 +369,7 @@ function parseEntry(
     throw new Camt053ContentError(
       `Entry #${entryIndex + 1} has invalid or missing CdtDbtInd.`,
       entryIndex + 1,
+      'DIRECTION',
     );
   }
   const isCredit = cdtDbt === 'CRDT';
@@ -375,6 +381,7 @@ function parseEntry(
     throw new Camt053ContentError(
       `Entry #${entryIndex + 1} has invalid or missing Amt/Ccy.`,
       entryIndex + 1,
+      'AMOUNT',
     );
   }
   const amount = new Prisma.Decimal(rawAmt).toFixed(2);
@@ -388,6 +395,7 @@ function parseEntry(
     throw new Camt053ContentError(
       `Entry #${entryIndex + 1} is missing BookgDt.`,
       entryIndex + 1,
+      'DATE',
     );
   }
   const valueDate = parseIsoDateOnly(

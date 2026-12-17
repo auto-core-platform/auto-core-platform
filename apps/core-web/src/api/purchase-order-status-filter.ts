@@ -1,7 +1,7 @@
 import type { DataTableQueryParams, FilterParam } from '@/hooks/useDataTableQuery'
 
 /** Chips of the purchase order status quick filter, in display order. `OPEN` (sent + partially received) is the default; `OVERDUE` is the open orders past their delivery day. */
-export const PURCHASE_ORDER_STATUS_FILTERS = ['OPEN', 'OVERDUE', 'DRAFT', 'COMPLETED', 'ALL'] as const
+export const PURCHASE_ORDER_STATUS_FILTERS = ['OPEN', 'OVERDUE', 'DRAFT', 'COMPLETED', 'CANCELLED', 'ALL'] as const
 
 export type PurchaseOrderStatusFilter = (typeof PURCHASE_ORDER_STATUS_FILTERS)[number]
 
@@ -11,6 +11,7 @@ const API_STATUS: Record<PurchaseOrderStatusFilter, string | undefined> = {
   OVERDUE: 'OVERDUE',
   DRAFT: 'DRAFT',
   COMPLETED: 'COMPLETED',
+  CANCELLED: 'CANCELLED',
   ALL: undefined,
 }
 

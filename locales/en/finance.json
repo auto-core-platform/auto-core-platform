@@ -20,7 +20,9 @@
     "confirmReceipt": "Confirm receipt",
     "saveVendor": "Save vendor",
     "saveAsDraft": "Save as draft",
-    "send": "Send by e-mail"
+    "send": "Send by e-mail",
+    "cancelOrder": "Cancel order",
+    "cancelRest": "Cancel remainder"
   },
   "shared": {
     "draftLabel": "Draft of {{date}}",
@@ -465,8 +467,11 @@
           "QUANTITY_CHANGED": "Quantity changed",
           "PRICE_CHANGED": "Unit cost changed",
           "GOODS_RECEIVED": "Goods received",
-          "GOODS_RECEIPT_REVERSED": "Goods receipt reversed"
-        }
+          "GOODS_RECEIPT_REVERSED": "Goods receipt reversed",
+          "ORDER_CANCELLED": "Order cancelled"
+        },
+        "afterSent": "Changed after sending",
+        "reason": "Reason: {{reason}}"
       },
       "totalNet": "Total (net)",
       "openValue": "Open value",
@@ -594,6 +599,23 @@
         "colQuantities": "Quantities",
         "colBy": "By",
         "colNote": "Note"
+      },
+      "readOnlyCancelled": "Cancelled, read-only",
+      "cancelledNote": "Cancelled on {{date}}: {{reason}}",
+      "cancel": {
+        "title": "Cancel order {{orderNumber}}",
+        "titleRest": "Cancel remainder of {{orderNumber}}",
+        "effect": "Number and history are kept. Open reservations are released.",
+        "hintLabel": "Note on cancelling",
+        "hintReceived": "The quantity already delivered ({{received}} pcs) and goods receipts stay.",
+        "reasonLabel": "Reason",
+        "reasonPlaceholder": "e.g. vendor can no longer deliver",
+        "reasonRequired": "Enter a reason to cancel",
+        "submit": "Cancel order",
+        "submitRest": "Cancel remainder",
+        "back": "Back",
+        "done": "Order cancelled",
+        "failed": "Cancelling failed"
       }
     },
     "delivery": {

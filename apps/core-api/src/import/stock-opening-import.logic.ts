@@ -1,3 +1,4 @@
+import { LOCATION_CODE_PATTERN } from '../inventory/dto/create-location.dto.js';
 import { normalizeLocationCode } from '../inventory/location-mutation.helpers.js';
 import { ImportRowAction, LocationType } from '@prisma/client';
 import {
@@ -25,6 +26,7 @@ export const STOCK_OPENING_ISSUE_CODES = {
   BIN_CREATED: 'IMPORT_BIN_WILL_BE_CREATED',
   BIN_MAPPED_TO_DEFAULT: 'IMPORT_BIN_MAPPED_TO_DEFAULT',
   BIN_UNUSABLE: 'IMPORT_BIN_UNUSABLE',
+  BIN_CODE_INVALID: 'IMPORT_BIN_CODE_INVALID',
   COST_DIFFERS: 'IMPORT_OPENING_COST_DIFFERS',
   MOVEMENT_AFTER_OPENING: 'IMPORT_MOVEMENT_AFTER_OPENING',
   STOCK_OUT_OF_BOUNDS: 'IMPORT_STOCK_OUT_OF_BOUNDS',
@@ -219,6 +221,20 @@ function resolveMissingBin(
   options: ImportJobOptions,
 ): ResolvedLocation {
   if (options.missing_bin_mode !== 'default_location') {
+    if (!LOCATION_CODE_PATTERN.test(row.bin_code)) {
+      // AUT-2565: a bin that would be created must have a scannable code (A-Z, 0-9, "-").
+      return {
+        location: null,
+        code: row.bin_code,
+        create: false,
+        warnings: [],
+        issue: {
+          code: STOCK_OPENING_ISSUE_CODES.BIN_CODE_INVALID,
+          message: `Bin code "${row.bin_code}" may only contain A-Z, 0-9 and "-"; the bin is not created`,
+          field: 'bin_code',
+        },
+      };
+    }
     return {
       location: null,
       code: row.bin_code,

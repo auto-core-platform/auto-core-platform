@@ -1140,8 +1140,6 @@
     "checkInOpen": "Check-in offen",
     "dealerStock": "Händlerbestand",
     "noPlate": "k. A.",
-    "promisedMeta": "Zugesagter Termin: {{promised}} · Mechaniker: {{tech}} · Arbeitsplatz: {{bay}}",
-    "noScheduleOrAssignment": "Noch nicht terminiert / zugewiesen",
     "notSet": "Nicht gesetzt",
     "unassigned": "Nicht zugewiesen",
     "loanerOpenTitle": "Ersatzwagen noch nicht zurück",
@@ -1151,7 +1149,6 @@
     "loanerOpenReturn": "Rückgabe jetzt erfassen",
     "loanerOpenNoShow": "Nicht erschienen",
     "loanerOpenCancel": "Reservierung stornieren",
-    "loanerUntil": "Ersatzwagen: {{label}} bis {{date}}",
     "onlineRequest": "Online-Anfrage vom {{date}}",
     "onlineRequestType": "Terminart: {{type}}",
     "onlineRequestMessage": "Kundennachricht: {{message}}",
@@ -1173,7 +1170,6 @@
     "fuel": "Tankfüllung",
     "pickup": {
       "label": "Abholung zugesagt",
-      "meta": "Abholung zugesagt: {{when}}",
       "edit": "Ändern",
       "save": "Speichern",
       "clear": "Entfernen",
@@ -1193,10 +1189,11 @@
     "loanerHandOver": "Übergeben",
     "loanerExtend": "Verlängern",
     "loanerReturn": "Rückgabe",
-    "estimateBadge": {
-      "plain": "KVA v{{version}} · {{status}}",
-      "withValidity": "KVA v{{version}} · {{status}} · gültig bis {{validUntil}}",
-      "jump": "Zur Karte: {{number}} · {{label}}"
+    "facts": {
+      "label": "Eckdaten des Auftrags",
+      "inHouseSince": "Im Haus seit",
+      "loaner": "Ersatzwagen",
+      "loanerUntil": "bis {{date}}"
     }
   },
   "orderDetail": {
@@ -1273,7 +1270,8 @@
       "vehicleIdentityResolveFailed": "Fahrzeugidentität konnte nicht aktualisiert werden",
       "costBearerUpdateFailed": "Kostenträger konnte nicht geändert werden",
       "invoicesCreated": "{{count}} Rechnungen erstellt"
-    }
+    },
+    "contextLabel": "Auftragsumfeld"
   },
   "estimateSend": {
     "title": "Version {{version}} übergeben?",
@@ -2208,7 +2206,20 @@
     "statusAria": "Aufgabenstatus",
     "costBearer": "Kostenträger",
     "costBearerHint": "Der Kunde sieht nur seinen Anteil. Garantie und Kulanz gehen an den hinterlegten Empfänger.",
-    "addTaskNeedsTitle": "Titel der Aufgabe eingeben"
+    "addTaskNeedsTitle": "Titel der Aufgabe eingeben",
+    "columns": {
+      "task": "Aufgabe",
+      "hours": "Soll-Zeit",
+      "parts": "Teile",
+      "status": "Status",
+      "net": "Netto"
+    },
+    "tableLabel": "Reparaturaufgaben",
+    "noHours": "Keine Soll-Zeit",
+    "noParts": "Keine Teile",
+    "hoursValue": "{{hours}} Std.",
+    "partsOpen_one": "{{count}} offen",
+    "partsOpen_other": "{{count}} offen"
   },
   "taskLineEditor": {
     "searchPlaceholder": "Arbeit oder Teilenummer suchen…",
@@ -2319,7 +2330,7 @@
       "EXPIRED": "Abgelaufen",
       "SUPERSEDED": "Ersetzt"
     },
-    "overrunTotalLine": "Gesamtbetrag brutto {{current}} liegt über dem freigegebenen Betrag {{approved}}{{percentText}}. Grenzwert: {{threshold}}.",
+    "overrunTotalLine": "Mehr als {{threshold}} über dem freigegebenen Betrag.",
     "overrunNewLines_one": "{{count}} neue Position gegenüber dem freigegebenen Kostenvoranschlag.",
     "overrunNewLines_other": "{{count}} neue Positionen gegenüber dem freigegebenen Kostenvoranschlag.",
     "toast": {
@@ -2352,9 +2363,18 @@
     "notNotified": "Der Auftragsbetrag liegt bei {{current}} brutto, freigegeben waren {{approved}}. Der Kunde wurde noch nicht über die Abweichung informiert.",
     "canStillInvoice": "Die Rechnung kann trotzdem ausgestellt werden."
   },
+  "costFrame": {
+    "title": "Kostenrahmen (brutto)",
+    "approved": "Freigegeben (KVA)",
+    "current": "Aktuell",
+    "difference": "Differenz",
+    "noApproval": "Noch kein KVA freigegeben"
+  },
+  "orderProgress": {
+    "label": "Auftragsfortschritt"
+  },
   "checkout": {
-    "netTotal": "Summe netto",
-    "grossTotal": "Summe brutto",
+    "overApproval": "Über Freigabe: {{amount}} brutto",
     "title": "Abrechnung",
     "close": "Abrechnung schließen",
     "openInvoice": "Rechnung öffnen",
@@ -2370,6 +2390,13 @@
       "draftDiscarded": "Entwurf verworfen",
       "draftRegenerateFailed": "Entwurf konnte nicht neu erzeugt werden",
       "draftDiscardFailed": "Entwurf konnte nicht verworfen werden"
+    },
+    "totals": {
+      "label": "Summen des Auftrags",
+      "net": "Netto",
+      "vat": "MwSt.",
+      "vatRate": "MwSt. {{rate}} %",
+      "gross": "Gesamt"
     }
   },
   "orderIntake": {

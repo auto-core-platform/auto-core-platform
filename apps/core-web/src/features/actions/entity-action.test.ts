@@ -295,6 +295,7 @@ describe('entity action registry helpers', () => {
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).markAsSent,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).send,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).viewPdf,
+      createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).cancel,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).createBill,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).receive,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).quickAdd,

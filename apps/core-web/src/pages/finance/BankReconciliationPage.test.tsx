@@ -1431,7 +1431,7 @@ describe('BankReconciliationPage upload errors (AUT-1323)', () => {
   it('shows the entry number for BANK_STATEMENT_INVALID_ENTRY', async () => {
     mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url === '/api/bank-reconciliation/imports' && init?.method === 'POST') {
-        return jsonResponse({ statusCode: 400, code: 'BANK_STATEMENT_INVALID_ENTRY', entry: '3' }, 400)
+        return jsonResponse({ statusCode: 400, code: 'BANK_STATEMENT_INVALID_ENTRY', entry: '3', field: 'AMOUNT' }, 400)
       }
       return jsonResponse({ data: [], meta: { nextCursor: null, hasNextPage: false } })
     })
@@ -1441,7 +1441,7 @@ describe('BankReconciliationPage upload errors (AUT-1323)', () => {
     fireEvent.change(input, { target: { files: [new File(['x'], 'no-ref.xml')] } })
     await waitFor(() =>
       expect(errorSpy).toHaveBeenCalledWith(
-        deErrors.codes.BANK_STATEMENT_INVALID_ENTRY.replace('{{entry}}', '3'),
+        'Buchung 3: Betrag fehlt oder ist ungültig. Bitte die Datei bei der Bank prüfen.',
       ),
     )
   })

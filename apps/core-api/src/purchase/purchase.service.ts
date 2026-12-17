@@ -34,6 +34,7 @@ import {
 } from './purchase-receipt-document.helpers.js';
 import { UpdatePurchaseOrderDto } from './dto/update-purchase-order.dto.js';
 import * as helpers from './purchase-order.helpers.js';
+import { executeCancelPurchaseOrder } from './purchase-order-cancel.helpers.js';
 import {
   PurchaseProposeDraftService,
   type PurchaseProposeDraftResult,
@@ -254,6 +255,13 @@ export class PurchaseService {
         siteId,
         Boolean(orderAtRequestStart),
       ),
+    );
+  }
+
+  async cancel(id: string, reason: string) {
+    const [tenantId, siteId] = await this.getScope();
+    return this.prisma.$transaction((tx) =>
+      executeCancelPurchaseOrder(tx, id, tenantId, siteId, reason),
     );
   }
 

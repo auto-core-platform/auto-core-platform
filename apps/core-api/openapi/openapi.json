@@ -1796,6 +1796,7 @@
                 "SENT",
                 "PARTIAL",
                 "COMPLETED",
+                "CANCELLED",
                 "open",
                 "in_transit",
                 "all",
@@ -1935,6 +1936,47 @@
             }
           }
         },
+        "tags": [
+          "Purchase"
+        ]
+      }
+    },
+    "/api/purchase-orders/{id}/cancel": {
+      "post": {
+        "operationId": "PurchaseController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelPurchaseOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cancel a sent purchase order (with reason); never deleted",
         "tags": [
           "Purchase"
         ]
@@ -10819,7 +10861,7 @@
             "name": "customerId",
             "required": false,
             "in": "query",
-            "description": "When set, only orders for this customer are returned (open workshop statuses only).",
+            "description": "When set, only orders for this customer are returned (open workshop statuses unless statuses is set).",
             "schema": {
               "type": "string"
             }
@@ -10928,7 +10970,7 @@
             "name": "statuses",
             "required": false,
             "in": "query",
-            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED).",
+            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED). Explicit statuses always apply, also with customerId/vehicleId; without statuses those lists default to open statuses.",
             "schema": {
               "type": "string"
             }
@@ -10937,7 +10979,7 @@
             "name": "vehicleId",
             "required": false,
             "in": "query",
-            "description": "When set, only orders for this vehicle are returned (open workshop statuses only).",
+            "description": "When set, only orders for this vehicle are returned (open workshop statuses unless statuses is set).",
             "schema": {
               "type": "string"
             }
@@ -11011,7 +11053,7 @@
             "name": "customerId",
             "required": false,
             "in": "query",
-            "description": "Same customer restriction as the list (open workshop statuses only).",
+            "description": "Same customer restriction as the list (open workshop statuses unless statuses is set).",
             "schema": {
               "type": "string"
             }
@@ -11056,7 +11098,7 @@
             "name": "statuses",
             "required": false,
             "in": "query",
-            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED).",
+            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED). Explicit statuses always apply, also with customerId/vehicleId; without statuses those lists default to open statuses.",
             "schema": {
               "type": "string"
             }
@@ -11065,7 +11107,7 @@
             "name": "vehicleId",
             "required": false,
             "in": "query",
-            "description": "Same vehicle restriction as the list (open workshop statuses only).",
+            "description": "Same vehicle restriction as the list (open workshop statuses unless statuses is set).",
             "schema": {
               "type": "string"
             }
@@ -34541,7 +34583,8 @@
           "DRAFT",
           "SENT",
           "PARTIAL",
-          "COMPLETED"
+          "COMPLETED",
+          "CANCELLED"
         ]
       },
       "PartsReservationStatus": {
@@ -34719,6 +34762,17 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseOrderInvoiceRefDto"
             }
+          },
+          "cancelled_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the order was cancelled (status CANCELLED)."
+          },
+          "cancel_reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reason given when the order was cancelled."
           }
         },
         "required": [
@@ -34878,6 +34932,19 @@
           "lines"
         ]
       },
+      "CancelPurchaseOrderDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why the order is cancelled (mandatory). Shown in the order history with the user.",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "SendPurchaseOrderDto": {
         "type": "object",
         "properties": {
@@ -34936,6 +35003,7 @@
         "enum": [
           "ORDER_CREATED",
           "ORDER_SENT",
+          "ORDER_CANCELLED",
           "ITEM_ADDED",
           "ITEM_REMOVED",
           "QUANTITY_CHANGED",
@@ -35010,6 +35078,15 @@
             "type": "string",
             "nullable": true,
             "description": "New quantity or unit cost, or the quantity received (negative when reversed)."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reason given when the order was cancelled."
+          },
+          "afterSent": {
+            "type": "boolean",
+            "description": "True when a line was added, removed or changed after the order was sent."
           }
         },
         "required": [
@@ -35020,7 +35097,9 @@
           "itemId",
           "itemLabel",
           "from",
-          "to"
+          "to",
+          "reason",
+          "afterSent"
         ]
       },
       "PurchaseOrderHistoryResponseDto": {
@@ -51236,6 +51315,20 @@
           "overrun_threshold_pct": {
             "type": "string"
           },
+          "current_total_gross": {
+            "type": "string",
+            "nullable": true,
+            "description": "Gross total of the order now, priced like the approved version. Null while no version is approved."
+          },
+          "deviation_pct": {
+            "type": "string",
+            "nullable": true,
+            "description": "Deviation of the current gross total from the approved gross total in percent, one decimal. Null while no version is approved."
+          },
+          "deviates": {
+            "type": "boolean",
+            "description": "Same rule as the estimates list: above approved x (1 + threshold) and the customer was not told the current total."
+          },
           "customer_send_blockers": {
             "description": "Lines that block customer send until an advisor resolves zero price or claimed fitment.",
             "type": "array",
@@ -51254,6 +51347,9 @@
           "overrun_warning",
           "send_enabled",
           "overrun_threshold_pct",
+          "current_total_gross",
+          "deviation_pct",
+          "deviates",
           "customer_send_blockers"
         ]
       },

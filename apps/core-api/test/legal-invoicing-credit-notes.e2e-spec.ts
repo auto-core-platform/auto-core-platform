@@ -945,6 +945,7 @@ describe('Legal invoicing credit notes (e2e)', () => {
       lines: [{ originalItemId: invoice.items[0].id, quantity: '-1.000' }],
     }).expect(400);
 
+    expect(negativeQty.body.code).toBe('CREDIT_QUANTITY_NOT_POSITIVE');
     expect(negativeQty.body.message).toContain(
       'Credit quantity must be greater than zero.',
     );
@@ -956,6 +957,7 @@ describe('Legal invoicing credit notes (e2e)', () => {
       lines: [{ originalItemId: invoice.items[0].id, quantity: '0.000' }],
     }).expect(400);
 
+    expect(zeroQty.body.code).toBe('CREDIT_QUANTITY_NOT_POSITIVE');
     expect(zeroQty.body.message).toContain(
       'Credit quantity must be greater than zero.',
     );

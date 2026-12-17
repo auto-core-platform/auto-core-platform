@@ -27,7 +27,6 @@ import {
 
 const workshopOrderShape = {
   id: idString,
-  tenant_id: idString,
   site_id: nullableIdString,
   order_number: nonEmptyString,
   status: z.enum(WorkshopOrderStatus),

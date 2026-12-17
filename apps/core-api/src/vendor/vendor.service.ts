@@ -459,7 +459,7 @@ export class VendorService {
     const where: Prisma.PurchaseOrderWhereInput = {
       tenant_id: tenantId,
       vendor_id: id,
-      status: { not: 'COMPLETED' },
+      status: { notIn: ['COMPLETED', 'CANCELLED'] },
       // A requested site only narrows the authorized ones, never widens them.
       site_id: {
         in: options?.siteId
