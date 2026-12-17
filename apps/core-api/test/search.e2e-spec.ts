@@ -1303,6 +1303,50 @@ describe('Global search (e2e)', () => {
       }
     });
 
+    it('finds vehicles by the plate part after the district code, directly and not only as a suggestion (AUT-2491)', async () => {
+      const partA = `QA${SUFFIX}A`;
+      const partB = `QA${SUFFIX}B`;
+      await prismaA.vehicle.createMany({
+        data: [partA, partB].map((part, index) => ({
+          tenant_id: tenantA.tenantId,
+          make: 'Platepart',
+          model: `Probe${index}`,
+          year: 2020,
+          plate: `W-${part}`,
+          plate_normalized: `W${part}`,
+          customer_id: ids.customer,
+        })),
+      });
+      const rows = await prismaA.vehicle.findMany({
+        where: { tenant_id: tenantA.tenantId, make: 'Platepart' },
+        select: { id: true, plate: true },
+      });
+      const idOf = (plate: string) => rows.find((r) => r.plate === plate)!.id;
+      const idA = idOf(`W-${partA}`);
+      const idB = idOf(`W-${partB}`);
+
+      // Shared prefix of both plates: both appear.
+      const shared = await groupsFor(adminToken, `QA${SUFFIX}`, {
+        types: 'vehicle',
+      });
+      expect(shared[0].results.map((r) => r.id)).toEqual(
+        expect.arrayContaining([idA, idB]),
+      );
+      // Full part, any case or separator, and the full plate: the same vehicle.
+      for (const q of [
+        partB,
+        partB.toLowerCase(),
+        `W ${partB}`,
+        `W-${partB}`,
+      ]) {
+        const groups = await groupsFor(adminToken, q, { types: 'vehicle' });
+        const hit = groups[0].results.find((r) => r.id === idB);
+        expect(hit).toBeDefined();
+        // A direct hit, never a fuzzy "did you mean" suggestion.
+        expect(hit!.fuzzy).toBeUndefined();
+      }
+    });
+
     it('finds a part by its SKU however it is typed (AUT-1447)', async () => {
       await prismaA.catalogItem.createMany({
         data: [
