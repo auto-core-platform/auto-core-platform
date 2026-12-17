@@ -1,4 +1,4 @@
-import { expect, type Page, type TestInfo } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 
 const PLACEHOLDER = 'Teile, Kunden, Fahrzeuge, Aufträge…'
 
@@ -11,14 +11,13 @@ export async function openPalette(page: Page) {
 }
 
 /**
- * AUT-2724: opens Strg+K, asserts that every named action is offered (or, with `absent`, not offered), attaches the
- * screenshot and closes the palette again.
+ * AUT-2724: opens Strg+K, asserts that every named action is offered (or, with `absent`, not offered), runs `whileOpen` and closes the palette again.
  */
 export async function expectPaletteActions(
   page: Page,
-  testInfo: TestInfo,
-  attachName: string | null,
   names: Array<string | RegExp>,
+  /** Runs while the palette is open (the test attaches its screenshot here). */
+  whileOpen?: () => Promise<void>,
   options: { absent?: boolean } = {},
 ) {
   await openPalette(page)
@@ -28,9 +27,7 @@ export async function expectPaletteActions(
     if (options.absent) await expect(option).toHaveCount(0)
     else await expect(option.first()).toBeVisible()
   }
-  if (attachName) {
-    await testInfo.attach(attachName, { body: await page.screenshot(), contentType: 'image/png' })
-  }
+  await whileOpen?.()
   await page.keyboard.press('Escape')
   await expect(page.getByPlaceholder(PLACEHOLDER)).toHaveCount(0)
 }

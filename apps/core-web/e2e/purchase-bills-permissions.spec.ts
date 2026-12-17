@@ -109,10 +109,12 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) => route.fulfill(json([])))
       await openAs(page, 'ADMIN', '/purchase-bills/bill-DRAFT')
       await expect(page.getByRole('button', { name: deFinance.actions.postBill })).toBeEnabled()
-      await expectPaletteActions(page, testInfo, `registry-parity-bill-edit-palette-${label}`, [
+      await expectPaletteActions(page, [
         deFinance.actions.postBill,
         new RegExp(deFinance.purchaseBills.form.removeLineAction),
-      ])
+      ], async () => {
+      await testInfo.attach(`registry-parity-bill-edit-palette-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
     })
 
     test('WHEN the bill cannot be loaded THEN "back to bills" is a link to the list', async ({ page }, testInfo) => {

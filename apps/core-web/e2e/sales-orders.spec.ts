@@ -583,10 +583,12 @@ test.describe('Sales order editor save (AUT-1202)', () => {
 
     // AUT-2724: cancel is a real link; finish and remove-line are registry actions, also offered in Strg+K.
     await expect(page.getByRole('link', { name: deSales.shared.cancel })).toHaveAttribute('href', '/sales-orders')
-    await expectPaletteActions(page, testInfo, 'registry-parity-sales-order-new-palette-de-375', [
+    await expectPaletteActions(page, [
       deSales.orders.create.done,
       new RegExp(deSales.orders.create.removeLineAction),
-    ])
+    ], async () => {
+      await testInfo.attach('registry-parity-sales-order-new-palette-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    })
 
     await page.getByRole('link', { name: deSales.shared.cancel }).click()
     await expect(page.getByRole('alertdialog')).toContainText(deSales.orders.create.leave.title)

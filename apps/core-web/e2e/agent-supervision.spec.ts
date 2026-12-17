@@ -259,10 +259,12 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
       await new AutoCorePage(page, DE_AGENT.header.title).navigate('/agent/supervision')
       await waitForSupervisionShell(page)
       await expect(page.getByTestId('approve-btn-prop-1')).toBeVisible()
-      await expectPaletteActions(page, testInfo, `registry-parity-agent-approvals-palette-de-${width}`, [
+      await expectPaletteActions(page, [
         new RegExp(DE_AGENT.approvals.approveProposalAction),
         new RegExp(DE_AGENT.approvals.rejectProposalAction),
-      ])
+      ], async () => {
+      await testInfo.attach(`registry-parity-agent-approvals-palette-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
     })
   }
 

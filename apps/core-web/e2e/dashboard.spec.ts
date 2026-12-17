@@ -118,9 +118,11 @@ test.describe('Blueprint: Dashboard Page', () => {
       await expect(
         page.getByRole('button', { name: DE_COMMON.dashboard.removeWidgetAria.replace('{{name}}', 'Second Widget') }),
       ).toBeVisible();
-      await expectPaletteActions(page, testInfo, `registry-parity-dashboard-palette-de-${width}`, [
+      await expectPaletteActions(page, [
         new RegExp(DE_COMMON.dashboard.removeWidgetAction),
-      ]);
+      ], async () => {
+      await testInfo.attach(`registry-parity-dashboard-palette-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    });
     });
   }
 

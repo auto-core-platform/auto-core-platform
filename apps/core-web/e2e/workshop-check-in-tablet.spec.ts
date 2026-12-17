@@ -308,7 +308,9 @@ test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
     // AUT-2724: the exit is a real link and "complete" is one registry action, also offered in Strg+K.
     await expect(page.locator('#main-content').getByRole('link', { name: deWorkshop.checkIn.actions.exit })).toHaveAttribute('href', `/workshop/orders/${ORDER_ID}`)
-    await expectPaletteActions(page, testInfo, `registry-parity-check-in-review-palette-de-${width}`, [deWorkshop.checkIn.complete.paletteAction])
+    await expectPaletteActions(page, [deWorkshop.checkIn.complete.paletteAction], async () => {
+      await testInfo.attach(`registry-parity-check-in-review-palette-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
     await testInfo.attach(`check-in-complete-enabled-de-${width}`, {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
