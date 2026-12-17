@@ -18,7 +18,10 @@ async function viewPurchaseOrderPdf(
       triggerBlobDownload(blob, `${order.order_number}.pdf`);
       return;
     }
-    tab.location.href = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(blob);
+    tab.location.href = url;
+    // The tab has loaded the file by then; release the blob.
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
   } catch (error: unknown) {
     tab?.close();
     toast.error(getErrorMessage(error, failedMessage));

@@ -222,7 +222,6 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     mockQuery({ data: postedBill, isLoading: false, error: null })
     renderPage()
 
-    expect(deFinance.actions.markAsPaid).toBe('Zahlung erfassen')
     fireEvent.click(screen.getByRole('button', { name: 'Zahlung erfassen' }))
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByRole('heading', { name: deFinance.purchaseBills.payment.title })).toBeInTheDocument()

@@ -63,7 +63,7 @@ export function PurchaseOrderSummaryCards({
                   <li key={invoice.id}>
                     <Link
                       to={`/purchase-bills/${invoice.id}`}
-                      className="inline-flex min-h-11 items-center underline-offset-4 hover:underline lg:min-h-0"
+                      className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 lg:min-h-0"
                     >
                       {invoice.number}
                     </Link>
@@ -83,7 +83,7 @@ export function PurchaseOrderSummaryCards({
           <div className="font-medium">
             <Link
               to={`/vendors/${po.vendor_id}`}
-              className="inline-flex min-h-11 items-center underline-offset-4 hover:underline max-sm:min-w-11 lg:min-h-0"
+              className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 max-sm:min-w-11 lg:min-h-0"
               data-testid="po-vendor-link"
             >
               {po.vendor?.name}

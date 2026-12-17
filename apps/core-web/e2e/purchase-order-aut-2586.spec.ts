@@ -32,7 +32,7 @@ const HISTORY = [
     id: "h2:0",
     type: "GOODS_RECEIVED",
     occurredAt: "2026-12-08T07:15:00.000Z",
-    actor: { userId: "cora", email: "cora.lange.ersatzteile.einkauf.mitarbeiterin@example.test", isSystem: false },
+    actor: { userId: "cora", email: "cora@example.test", isSystem: false },
     itemId: LINE.id,
     itemLabel: "BP-2586 · Bremsbelag",
     from: null,
@@ -42,7 +42,7 @@ const HISTORY = [
     id: "h1:0",
     type: "ORDER_SENT",
     occurredAt: "2026-12-06T10:00:00.000Z",
-    actor: { userId: "anna", email: "anna@example.test", isSystem: false },
+    actor: { userId: "anna", email: "anna.lange.ersatzteile.einkauf.mitarbeiterin@example.test", isSystem: false },
     itemId: null,
     itemLabel: null,
     from: null,
@@ -166,12 +166,15 @@ test.describe("AUT-2586 PDF ansehen", () => {
     await openOrder(page, { status: "COMPLETED" });
 
     await page.getByTestId("po-more-menu").click();
-    const popup = context.waitForEvent("page");
+    await expect(page.getByRole("menuitem", { name: detail.viewPdf })).toBeVisible();
+    await testInfo.attach("purchase-order-view-pdf-menu-open-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+    const popupEvent = context.waitForEvent("page");
     await page.getByRole("menuitem", { name: detail.viewPdf }).click();
-    await popup;
+    const popup = await popupEvent;
     await expect.poll(() => pdfRequests.length).toBe(1);
     expect(pdfRequests[0]).toContain("language=de");
-    await testInfo.attach("purchase-order-view-pdf-menu-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+    await expect.poll(() => popup.url()).toMatch(/^blob:/);
+    await testInfo.attach("purchase-order-view-pdf-tab-de-1280", { body: await popup.screenshot(), contentType: "image/png" });
   });
 
   test("WHEN the PDF cannot be created THEN a message is shown", async ({ page }, testInfo) => {
