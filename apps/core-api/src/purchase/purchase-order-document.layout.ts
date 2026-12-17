@@ -197,6 +197,13 @@ const money = new Intl.NumberFormat('de-AT', {
   currency: 'EUR',
 });
 
+/** Rounds in Decimal (half up) before formatting, so no float error reaches the cent. */
+function formatMoney(value: Prisma.Decimal): string {
+  return money.format(
+    value.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP).toNumber(),
+  );
+}
+
 /** First vendor article number per catalog item (rows arrive oldest first). */
 export function firstVendorArticleNumbers(
   articles: { catalog_item_id: string; vendor_article_no: string }[],
@@ -288,8 +295,8 @@ export function buildPurchaseOrderDocumentData(
       name: item.catalog_item.name,
       quantity: quantityFormat.format(quantity.toNumber()),
       unit: germanUnitLabel(item.catalog_item.unit),
-      unitCost: unitCost === null ? '–' : money.format(unitCost.toNumber()),
-      lineTotal: lineTotal === null ? '–' : money.format(lineTotal.toNumber()),
+      unitCost: unitCost === null ? '–' : formatMoney(unitCost),
+      lineTotal: lineTotal === null ? '–' : formatMoney(lineTotal),
     };
   });
   return {
@@ -309,7 +316,7 @@ export function buildPurchaseOrderDocumentData(
       vatId: order.vendor.vat_id ?? null,
     },
     lines,
-    total: money.format(total.toNumber()),
+    total: formatMoney(total),
     deliveryDate: order.expected_delivery_date,
   };
 }

@@ -273,29 +273,26 @@ describe('purchase order document data (AUT-1568)', () => {
       expect(html).not.toContain('20.5');
     });
 
-    it('maps all units to the German table', () => {
-      expect(
-        ['pcs', 'l', 'm', 'kg', 'set'].map((unit) => germanUnitLabel(unit)),
-      ).toEqual(['Stk.', 'l', 'm', 'kg', 'Satz']);
+    it.each([
+      ['pcs', 'Stk.'],
+      ['l', 'l'],
+      ['m', 'm'],
+      ['kg', 'kg'],
+      ['set', 'Satz'],
+    ])('maps unit %s to %s', (unit, label) => {
+      expect(germanUnitLabel(unit)).toBe(label);
     });
 
-    it('sums in decimal without float drift', () => {
+    it('rounds and sums in decimal, not float (3 x 1,005 becomes 3,02)', () => {
       const built = buildPurchaseOrderDocumentData(
         {
           ...order,
-          items: [
-            { ...order.items[0], quantity: '3', unit_cost: '0.1' },
-            { ...order.items[0], quantity: '3', unit_cost: '0.2' },
-          ],
+          items: [{ ...order.items[0], quantity: '3', unit_cost: '1.005' }],
         },
         new Map(),
       );
-      expect(built.total).toBe(
-        new Intl.NumberFormat('de-AT', {
-          style: 'currency',
-          currency: 'EUR',
-        }).format(0.9),
-      );
+      expect(built.lines[0].lineTotal).toMatch(/^€\s3,02$/);
+      expect(built.total).toMatch(/^€\s3,02$/);
     });
 
     it('prints the vendor address and VAT ID in the vendor block', () => {
