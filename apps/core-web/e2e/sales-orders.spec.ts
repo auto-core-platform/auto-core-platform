@@ -4,6 +4,7 @@ import { createMockCustomer, createMockInventoryItem, createMockListResponse, cr
 import { mockCursorList } from './utils/cursor-list-mock'
 import { ensureDefaultScopeContextHandshake, mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { pageOverflow } from './utils/phone-layout'
+import { expectPaletteActions } from './utils/palette'
 import { draftTitlePattern } from './utils/invoice-draft'
 import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import enEnums from '../../../locales/en/enums.json' with { type: 'json' }
@@ -579,6 +580,13 @@ test.describe('Sales order editor save (AUT-1202)', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+
+    // AUT-2724: cancel is a real link; finish and remove-line are registry actions, also offered in Strg+K.
+    await expect(page.getByRole('link', { name: deSales.shared.cancel })).toHaveAttribute('href', '/sales-orders')
+    await expectPaletteActions(page, testInfo, 'registry-parity-sales-order-new-palette-de-375', [
+      deSales.orders.create.done,
+      new RegExp(deSales.orders.create.removeLineAction),
+    ])
 
     await page.getByRole('link', { name: deSales.shared.cancel }).click()
     await expect(page.getByRole('alertdialog')).toContainText(deSales.orders.create.leave.title)

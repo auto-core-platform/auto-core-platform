@@ -8,6 +8,9 @@ import {
   createCompleteCheckInAction,
   createPurchaseBillFormActions,
   createPurchaseBillRemoveLineAction,
+  createRetryCheckInCreateAction,
+  createRetryCheckInUploadsAction,
+  createSalesOrderRemoveLineAction,
   createSalesOrderFinishAction,
   createWorkOrderCreateAction,
   lineRemoveChildId,
@@ -94,5 +97,24 @@ describe('page control registry actions (AUT-2724)', () => {
     expect(complete.isEnabled({ id: 'o1', enabled: false })).toBe(false)
     expect(finish.isAllowed(accessForRole('ADMIN'))).toBe(true)
     expect(finish.isAllowed(accessForRole('ACCOUNTING'))).toBe(false)
+  })
+
+  it('gates the check-in retries by the create and media permissions', () => {
+    const retryCreate = createRetryCheckInCreateAction(t as never)
+    const retryUploads = createRetryCheckInUploadsAction(t as never)
+
+    expect(retryCreate.id).toBe(ENTITY_ACTION_IDS.workOrderRetryCheckInCreate)
+    expect(retryUploads.id).toBe(ENTITY_ACTION_IDS.workOrderRetryCheckInUploads)
+    expect(retryCreate.isAllowed(accessForRole('ADMIN'))).toBe(true)
+    expect(retryCreate.isAllowed(accessForRole('DEMO'))).toBe(false)
+    expect(retryUploads.isAllowed(accessForRole('ADMIN'))).toBe(true)
+    expect(retryUploads.isAllowed(accessForRole('DEMO'))).toBe(false)
+  })
+
+  it('lets either sales-order permission remove a line (the lines card also edits existing orders)', () => {
+    const remove = createSalesOrderRemoveLineAction(t as never)
+
+    expect(remove.isAllowed(accessForRole('ADMIN'))).toBe(true)
+    expect(remove.isAllowed(accessForRole('ACCOUNTING'))).toBe(false)
   })
 })

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { createRetryCheckInUploadsAction } from '@/features/actions/page-control-actions'
+import { CheckInRegistryButton } from './CheckInRegistryButton'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -42,7 +44,7 @@ type Props = {
 }
 
 export function CheckInConditionStep({
-  orderId: _orderId,
+  orderId,
   draft,
   readOnly,
   expectedRevision: _expectedRevision,
@@ -177,15 +179,15 @@ export function CheckInConditionStep({
         {pendingUploadIds.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span>{t('checkIn.media.pendingUploads', { count: pendingUploadIds.length })}</span>
-            <Button
-              data-action-exempt="ui-state"
-              type="button"
+            <CheckInRegistryButton
+              createAction={createRetryCheckInUploadsAction}
+              recordId={orderId}
+              enabled
+              onRun={onRetryUploads}
               variant="outline"
+              showIcon={false}
               className="min-h-11"
-              onClick={onRetryUploads}
-            >
-              {t('checkIn.actions.retry')}
-            </Button>
+            />
           </div>
         )}
         {allMedia.length > 0 && (

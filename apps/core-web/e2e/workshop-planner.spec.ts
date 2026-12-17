@@ -1587,13 +1587,26 @@ test.describe('Blueprint: Workshop Planner', () => {
     await testInfo.attach('aut-2076-demo-no-register-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('Shows no bays empty state', async ({ page }) => {
+  test('Shows no bays empty state', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
     const corePage = new AutoCorePage(page, P.page.title)
     await setupPlannerRoutes(page, { ...mockPlanner, bays: [] })
     await corePage.navigate('/workshop/planner')
 
     await expect(page.getByText(P.page.noBaysTitle)).toBeVisible()
-    await expect(page.getByRole('link', { name: P.page.goToSettings })).toBeVisible()
+    await expect(page.getByRole('link', { name: P.page.goToSettings })).toHaveAttribute('href', '/settings/bays')
+    // AUT-2724: the settings entry is a real link.
+    await testInfo.attach(`registry-parity-planner-settings-link-de-1280`, { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('Shows the bays settings link at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const corePage = new AutoCorePage(page, P.page.title)
+    await setupPlannerRoutes(page, { ...mockPlanner, bays: [] })
+    await corePage.navigate('/workshop/planner')
+
+    await expect(page.getByRole('link', { name: P.page.goToSettings })).toHaveAttribute('href', '/settings/bays')
+    await testInfo.attach('registry-parity-planner-settings-link-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('Create booking shows collision toast on 409', async ({ page }) => {

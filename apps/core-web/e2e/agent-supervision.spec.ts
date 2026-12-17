@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_AGENT } from './helpers/de-agent'
 import { expectNoCriticalA11yViolations } from './utils/a11y'
+import { expectPaletteActions } from './utils/palette'
 
 test.describe('Agent Supervision Screen (AUT-401)', () => {
   test.describe.configure({ mode: 'serial' })
@@ -249,6 +250,21 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
     // Axe a11y audit on Approvals view
     await expectNoCriticalA11yViolations(page)
   })
+
+  // AUT-2724: approve / reject are registry actions with one child per pending proposal, also offered in Strg+K.
+  for (const width of [375, 1280]) {
+    test(`WHEN the inbox lists pending proposals at ${width}px THEN approve and reject are in Strg+K`, async ({ page }, testInfo) => {
+      test.setTimeout(90_000)
+      await page.setViewportSize({ width, height: 812 })
+      await new AutoCorePage(page, DE_AGENT.header.title).navigate('/agent/supervision')
+      await waitForSupervisionShell(page)
+      await expect(page.getByTestId('approve-btn-prop-1')).toBeVisible()
+      await expectPaletteActions(page, testInfo, `registry-parity-agent-approvals-palette-de-${width}`, [
+        new RegExp(DE_AGENT.approvals.approveProposalAction),
+        new RegExp(DE_AGENT.approvals.rejectProposalAction),
+      ])
+    })
+  }
 
   test.describe('AUT-1245 touch targets', () => {
     test.use({ hasTouch: true })

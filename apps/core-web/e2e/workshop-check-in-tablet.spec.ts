@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
+import { expectPaletteActions } from './utils/palette'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 
@@ -305,6 +306,9 @@ test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
     await expect(page.getByTestId('check-in-complete')).toBeEnabled()
     await expect(page.getByTestId('check-in-footer-reason')).toHaveCount(0)
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
+    // AUT-2724: the exit is a real link and "complete" is one registry action, also offered in Strg+K.
+    await expect(page.locator('#main-content').getByRole('link', { name: deWorkshop.checkIn.actions.exit })).toHaveAttribute('href', `/workshop/orders/${ORDER_ID}`)
+    await expectPaletteActions(page, testInfo, `registry-parity-check-in-review-palette-de-${width}`, [deWorkshop.checkIn.complete.paletteAction])
     await testInfo.attach(`check-in-complete-enabled-de-${width}`, {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',

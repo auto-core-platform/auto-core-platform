@@ -5,6 +5,8 @@ import { InfoHint } from '@/components/ui/info-hint'
 import type { CheckInSignaturePadHandle } from './CheckInSignaturePad'
 import { Link, useNavigate } from 'react-router-dom'
 import { CheckInCompleteButton } from './CheckInCompleteButton'
+import { CheckInRegistryButton } from './CheckInRegistryButton'
+import { createRetryCheckInCreateAction } from '@/features/actions/page-control-actions'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -592,18 +594,19 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       return (
         <div className="space-y-4" data-testid="check-in-create-error">
           <p className="text-sm text-destructive">{createError}</p>
-          <Button
-            data-action-exempt="ui-state"
-            type="button"
+          <CheckInRegistryButton
+            createAction={createRetryCheckInCreateAction}
+            recordId={orderId}
+            enabled
+            variant="default"
+            showIcon={false}
             className="min-h-11"
-            onClick={() => {
+            onRun={() => {
               setCreateError(null)
               checkInIdRef.current = null
               void checkInQuery.refetch()
             }}
-          >
-            {t('checkIn.actions.retry')}
-          </Button>
+          />
         </div>
       )
     }

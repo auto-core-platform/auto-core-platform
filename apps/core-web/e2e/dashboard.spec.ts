@@ -2,6 +2,7 @@ import { expectNoCriticalA11yViolations } from "./utils/a11y";
 import { test, expect } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_COMMON } from './helpers/de-common';
+import { expectPaletteActions } from './utils/palette';
 import { DE_SHELL } from './helpers/de-shell';
 import { createMockInventoryItem, createMockSalesOrder, createMockListResponse } from './utils/mock-factories';
 
@@ -102,6 +103,26 @@ test.describe('Blueprint: Dashboard Page', () => {
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/inventory\/item-1\/ledger/);
   });
+
+  // AUT-2724: "remove widget" is a registry action with one child per widget on screen, also offered in Strg+K.
+  for (const width of [375, 1280]) {
+    test(`WHEN the dashboard shows widgets at ${width}px THEN "Dashboard-Widget entfernen" is in Strg+K`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      const first = createListWidget({ id: 'w-first', name: 'First Widget', createdAt: '2026-01-01T00:00:00Z' });
+      const second = createListWidget({ id: 'w-second', name: 'Second Widget', createdAt: '2026-01-02T00:00:00Z' });
+      await seedWidgetsForApp(page, [first, second]);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) });
+      });
+      await page.goto('/dashboard');
+      await expect(
+        page.getByRole('button', { name: DE_COMMON.dashboard.removeWidgetAria.replace('{{name}}', 'Second Widget') }),
+      ).toBeVisible();
+      await expectPaletteActions(page, testInfo, `registry-parity-dashboard-palette-de-${width}`, [
+        new RegExp(DE_COMMON.dashboard.removeWidgetAction),
+      ]);
+    });
+  }
 
   test('undo toast restores a removed widget at its old position (AUT-1257)', async ({ page }, testInfo) => {
     // Distinct createdAt values: the server list is createdAt-ordered, and undo restores the original createdAt.

@@ -2740,6 +2740,8 @@
       "exit": "Back to order",
       "backToOrder": "Go to order",
       "retry": "Try again",
+      "retryCreatePalette": "Retry creating check-in",
+      "retryUploadsPalette": "Retry photo upload",
       "addDamageMarker": "Add damage"
     },
     "media": {

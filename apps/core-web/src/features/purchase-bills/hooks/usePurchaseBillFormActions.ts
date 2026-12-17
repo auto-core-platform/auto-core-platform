@@ -57,12 +57,14 @@ export function usePurchaseBillCreateDraftAction(form: PurchaseBillFormModel) {
 }
 
 /** "Post" of an open draft as a registry action (page button and Cmd+K). */
-export function usePurchaseBillPostAction(form: PurchaseBillFormModel, openPostDialog: () => void) {
+export function usePurchaseBillPostAction(form: PurchaseBillFormModel, openPostDialog: () => void, canPost: boolean) {
   const { t } = useTranslation('finance')
   const access = useActionAccess()
   const postDraft = useMemo(() => createPurchaseInvoicePostActions(t).postDraft, [t])
   const { id = 'new', status = '' } = form.initialData ?? {}
-  const record = useMemo(() => ({ id, status }), [id, status])
+  // A blocked post (no total, locked) reads as not DRAFT, so the Cmd+K entry is not offered instead of doing nothing.
+  const effectiveStatus = canPost ? status : ''
+  const record = useMemo(() => ({ id, status: effectiveStatus }), [id, effectiveStatus])
   const run = useStableRun(openPostDialog)
   const context = useMemo(() => ({ run }), [run])
   const definitions = useMemo(() => (form.isEdit ? [postDraft] : NO_DEFINITIONS), [form.isEdit, postDraft])

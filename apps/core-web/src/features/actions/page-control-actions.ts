@@ -5,6 +5,7 @@ import {
   CircleCheck,
   FilePlus,
   Plus,
+  RotateCw,
   Star,
   Trash2,
   X,
@@ -53,6 +54,40 @@ export function createCompleteCheckInAction(
     paletteLabel: t('checkIn.complete.paletteAction'),
     icon: CircleCheck,
     isAllowed: (access) => can(access, 'workshop.check_in.complete'),
+    isEnabled: (record) => record.enabled,
+    whenUnavailable: 'disable',
+    run: (_record, { run }) => run(),
+  }
+}
+
+/** `workOrder.retryCheckInCreate`: sends the failed check-in creation again. */
+export function createRetryCheckInCreateAction(
+  t: TFunction<'workshop'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return {
+    id: ENTITY_ACTION_IDS.workOrderRetryCheckInCreate,
+    kind: 'run',
+    label: t('checkIn.actions.retry'),
+    paletteLabel: t('checkIn.actions.retryCreatePalette'),
+    icon: RotateCw,
+    isAllowed: (access) => can(access, 'workshop.check_in.create'),
+    isEnabled: (record) => record.enabled,
+    whenUnavailable: 'disable',
+    run: (_record, { run }) => run(),
+  }
+}
+
+/** `workOrder.retryCheckInUploads`: sends the queued check-in photos to the server again. */
+export function createRetryCheckInUploadsAction(
+  t: TFunction<'workshop'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return {
+    id: ENTITY_ACTION_IDS.workOrderRetryCheckInUploads,
+    kind: 'run',
+    label: t('checkIn.actions.retry'),
+    paletteLabel: t('checkIn.actions.retryUploadsPalette'),
+    icon: RotateCw,
+    isAllowed: (access) => can(access, 'workshop.check_in.media.upload'),
     isEnabled: (record) => record.enabled,
     whenUnavailable: 'disable',
     run: (_record, { run }) => run(),
@@ -185,7 +220,8 @@ export function createSalesOrderRemoveLineAction(t: TFunction<'sales'>) {
     ENTITY_ACTION_IDS.salesOrderRemoveLine,
     t('orders.create.removeLineAction'),
     (line, index) => t('orders.create.lineOption', { index: index + 1, label: line.label }),
-    (access) => can(access, 'sales.order.create'),
+    // The lines card also edits existing orders, so either permission may remove a line.
+    (access) => canAny(access, ['sales.order.create', 'sales.order.update']),
   )
 }
 

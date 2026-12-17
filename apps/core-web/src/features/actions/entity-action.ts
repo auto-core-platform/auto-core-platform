@@ -335,6 +335,8 @@ export const ENTITY_ACTION_IDS = {
   plannerNext: 'planner.next',
   workOrderCreate: 'workOrder.create',
   workOrderCompleteCheckIn: 'workOrder.completeCheckIn',
+  workOrderRetryCheckInCreate: 'workOrder.retryCheckInCreate',
+  workOrderRetryCheckInUploads: 'workOrder.retryCheckInUploads',
   purchaseBillCreateDraft: 'purchaseBill.createDraft',
   purchaseBillAddLine: 'purchaseBill.addLine',
   purchaseBillRemoveLine: 'purchaseBill.removeLine',

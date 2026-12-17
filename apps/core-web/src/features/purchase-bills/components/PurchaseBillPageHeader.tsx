@@ -28,9 +28,7 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
   const [postOpen, setPostOpen] = useState(false)
   const canPost = !isPostLocked && !postBlockedReason
   const createDraft = usePurchaseBillCreateDraftAction(form)
-  const post = usePurchaseBillPostAction(form, () => {
-    if (canPost) setPostOpen(true)
-  })
+  const post = usePurchaseBillPostAction(form, () => setPostOpen(true), canPost)
 
   return (
     <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
@@ -91,6 +89,7 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
                 variant="default"
                 showIcon={false}
                 loading={isPosting}
+                whenUnavailable="disable"
                 className="bg-info hover:bg-info/90 max-md:min-h-11"
                 disabled={!canPost}
                 aria-busy={isPosting}
