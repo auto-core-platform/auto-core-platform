@@ -744,7 +744,10 @@
         "lineRemoveFailed": "Failed to remove line"
       },
       "changeVendorTitle": "Change vendor",
-      "changeVendorAction": "Change"
+      "changeVendorAction": "Change",
+      "addLineAction": "Add line item",
+      "removeLineAction": "Remove line item",
+      "lineOption": "Line {{index}}: {{label}}"
     },
     "payment": {
       "title": "Record payment",

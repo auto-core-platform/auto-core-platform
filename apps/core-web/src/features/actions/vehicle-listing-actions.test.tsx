@@ -143,7 +143,7 @@ describe('Vehicle listing editor registry actions (AUT-1166)', () => {
   })
 
   it('has no grandfathered buttons left on the listing editor page', () => {
-    expect(baseline.filter((entry) => entry.startsWith('pages/vehicle-stock/VehicleListingEditorPage.tsx'))).toEqual([])
+    expect((baseline as string[]).filter((entry) => entry.startsWith('pages/vehicle-stock/VehicleListingEditorPage.tsx'))).toEqual([])
   })
 
   it('offers the editor actions in Cmd+K with the same enabled state as the page', () => {

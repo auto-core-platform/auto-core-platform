@@ -288,15 +288,15 @@ test.describe('Parts pick queue — Smoke Tests (seed-based)', () => {
 });
 
 test.describe('Parts pick queue — Entry From Workshop Orders (mocked)', () => {
-  test('should reach the parts pick queue from the orders header with the keyboard', async ({
+  test('should reach the parts pick queue from the orders header link with the keyboard', async ({
     page,
   }) => {
     await mockPickQueueBaseRoutes(page);
 
     await page.goto('/workshop/orders');
     await page.waitForLoadState('networkidle');
-    const pickQueueButton = page.getByRole('button', { name: PICK.queue.title, exact: true });
-    await pickQueueButton.focus();
+    const pickQueueLink = page.locator('#main-content').getByRole('link', { name: PICK.queue.title, exact: true });
+    await pickQueueLink.focus();
     await expect(page.getByRole('tooltip')).toHaveText(DE_WORKSHOP.orders.list.partsPickHint);
 
     await page.keyboard.press('Enter');

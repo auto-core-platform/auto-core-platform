@@ -162,6 +162,7 @@ export function DecisionShadowTab() {
           {hasNextPage && (
             <div className="flex justify-center border-t border-border p-3">
               <Button
+                data-action-exempt="ui-state"
                 type="button"
                 variant="outline"
                 size="sm"
