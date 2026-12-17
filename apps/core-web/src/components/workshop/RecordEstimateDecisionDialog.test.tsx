@@ -31,6 +31,11 @@ describe('RecordEstimateDecisionDialog counter confirmation (AUT-1931)', () => {
     Element.prototype.scrollIntoView = () => {}
   })
 
+  it('marks the decision select as the dialog autofocus target (AUT-2533)', () => {
+    renderDialog()
+    expect(screen.getByRole('combobox', { name: 'Entscheidung' }).hasAttribute('data-dialog-autofocus')).toBe(true)
+  })
+
   it('keeps the note required and shows no customer fields for a phone decision', async () => {
     renderDialog()
     await chooseChannel('Telefon')

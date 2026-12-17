@@ -21,7 +21,7 @@ import {
   nullableIsoDateTime,
   isoDateOnly,
   totalCursorMeta,
-  camelOffsetMeta,
+  vehicleSearchMeta,
   keysetPageShape,
   offsetPageShape,
   resultOf,
@@ -205,7 +205,7 @@ export const mcpCustomerVehicleOutputSchemas = {
   get_vehicle: resultOf(vehicleDetailShape, { loose: true }),
   search_vehicles: resultOf({
     data: z.array(vehicleListRow),
-    meta: camelOffsetMeta,
+    meta: vehicleSearchMeta,
   }),
   get_vehicle_history: resultOf({
     vehicle: z.object({

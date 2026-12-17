@@ -580,6 +580,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog
   // maps these codes too.
   'ESTIMATE_NOT_DRAFT',
+  'ESTIMATE_FOLLOW_UP_NOT_SENT',
   'ESTIMATE_PREVIEW_NOT_DRAFT',
   'ESTIMATE_NO_LINES',
   'ESTIMATE_CUSTOMER_REQUIRED',
@@ -1073,7 +1074,6 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'UNSUPPORTED_TAX_PROFILE',
   'VEHICLE_FIRST_REGISTRATION_DATE_FUTURE',
   'VEHICLE_FIRST_REGISTRATION_DATE_INVALID',
-  'VEHICLE_INVALID_VIN',
   'VEHICLE_MILEAGE_DECREASE_REQUIRES_REASON',
   'VEHICLE_NOVA_CLASS_INVALID',
   'VEHICLE_NO_CHANGES',
