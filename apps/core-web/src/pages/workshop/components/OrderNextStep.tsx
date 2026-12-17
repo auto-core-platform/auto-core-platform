@@ -34,46 +34,44 @@ function estimateAction(t: TFunction<'workshop'>, version: number | null): React
 }
 
 type Line = { text: string; since?: Date | null; action?: ReactNode }
+type Translate = TFunction<'workshop'>
+type StepOf<K extends NextStep['kind']> = Extract<NextStep, { kind: K }>
 
-/** Maps a derived step to its sentence and (secondary) action. The page footer keeps the primary action. */
-function lineOf(t: TFunction<'workshop'>, step: NextStep, checkInHref: string | null): Line {
-  switch (step.kind) {
-    case 'CHECK_IN_OPEN':
-      return {
-        text: t('nextStep.checkInOpen'),
-        action: checkInHref ? (
-          <SecondaryLink to={checkInHref} testId="next-step-action">
-            {t('nextStep.checkInOpenAction')}
-          </SecondaryLink>
-        ) : null,
-      }
-    case 'AWAITING_APPROVAL':
-      return { text: t('nextStep.awaitingApproval'), since: step.since, action: estimateAction(t, step.estimateVersion) }
-    case 'OVER_APPROVAL':
-      return {
-        text: t('nextStep.overApproval', { amount: formatCurrency(step.amount) }),
-        action: estimateAction(t, step.estimateVersion),
-      }
-    case 'PARTS_MISSING':
-      return { text: t('nextStep.partsMissing', { count: step.count }) }
-    case 'READY_FOR_BILLING':
-      return {
-        text: t('nextStep.readyForBilling'),
-        action: (
-          <Button variant="link" size="sm" className="h-auto px-0" onClick={focusCheckout} data-testid="next-step-action">
-            {t('nextStep.readyForBillingAction')}
-          </Button>
-        ),
-      }
-    case 'WORK_RUNNING':
-      return { text: t('nextStep.workRunning', { done: step.done, total: step.total }) }
-    case 'NO_TASKS':
-      return { text: t('nextStep.noTasks') }
-    case 'WAITING_FOR_ARRIVAL':
-      return { text: t('nextStep.waitingForArrival') }
-    case 'WAITING_TO_START':
-      return { text: t('nextStep.waitingToStart') }
-  }
+function checkInAction(t: Translate, checkInHref: string | null): ReactNode {
+  if (!checkInHref) return null
+  return (
+    <SecondaryLink to={checkInHref} testId="next-step-action">
+      {t('nextStep.checkInOpenAction')}
+    </SecondaryLink>
+  )
+}
+
+function billingAction(t: Translate): ReactNode {
+  return (
+    <Button variant="link" size="sm" className="h-auto px-0" onClick={focusCheckout} data-testid="next-step-action">
+      {t('nextStep.readyForBillingAction')}
+    </Button>
+  )
+}
+
+/** Sentence and (secondary) action per step kind. The page footer keeps the primary action. */
+const LINES: { [K in NextStep['kind']]: (t: Translate, step: StepOf<K>, checkInHref: string | null) => Line } = {
+  CHECK_IN_OPEN: (t, _step, href) => ({ text: t('nextStep.checkInOpen'), action: checkInAction(t, href) }),
+  AWAITING_APPROVAL: (t, step) => ({ text: t('nextStep.awaitingApproval'), since: step.since, action: estimateAction(t, step.estimateVersion) }),
+  OVER_APPROVAL: (t, step) => ({
+    text: t('nextStep.overApproval', { amount: formatCurrency(step.amount) }),
+    action: estimateAction(t, step.estimateVersion),
+  }),
+  PARTS_MISSING: (t, step) => ({ text: t('nextStep.partsMissing', { count: step.count }) }),
+  READY_FOR_BILLING: (t) => ({ text: t('nextStep.readyForBilling'), action: billingAction(t) }),
+  WORK_RUNNING: (t, step) => ({ text: t('nextStep.workRunning', { done: step.done, total: step.total }) }),
+  NO_TASKS: (t) => ({ text: t('nextStep.noTasks') }),
+  WAITING_FOR_ARRIVAL: (t) => ({ text: t('nextStep.waitingForArrival') }),
+  WAITING_TO_START: (t) => ({ text: t('nextStep.waitingToStart') }),
+}
+
+function lineOf(t: Translate, step: NextStep, checkInHref: string | null): Line {
+  return (LINES[step.kind] as (t: Translate, step: NextStep, href: string | null) => Line)(t, step, checkInHref)
 }
 
 function NextStepLine({
