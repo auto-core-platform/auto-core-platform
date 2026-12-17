@@ -71,8 +71,14 @@ export function emptyCustomerForm(): NewCustomerForm {
   return { firstName: '', lastName: '', email: '', phone: '', addressStreet: '', addressZip: '', addressCity: '' }
 }
 
-function isCapturedNumber(value: string): boolean {
-  return value.trim() !== '' && Number(value) >= 0
+/** A fuel level is a percentage: 0 to 100 (the API refuses anything else). */
+export function isFuelLevelInRange(value: string): boolean {
+  return value.trim() !== '' && Number(value) >= 0 && Number(value) <= 100
+}
+
+/** True when a fuel level was typed but is outside 0–100 (shown at the field, never changed or sent). */
+export function isFuelLevelOutOfRange(value: string): boolean {
+  return value.trim() !== '' && !isFuelLevelInRange(value)
 }
 
 /** Km and fuel as typed; an empty field stays absent (never 0) and a §57a create sends neither. */
@@ -85,7 +91,7 @@ export function buildIntakeValuesPayload(
   const parsedOdometer = parseOdometer(odometer).value
   return {
     ...(parsedOdometer !== undefined ? { odometer: parsedOdometer } : {}),
-    ...(fuelLevel.trim() !== '' ? { fuelLevel: Number(fuelLevel) } : {}),
+    ...(isFuelLevelInRange(fuelLevel) ? { fuelLevel: Number(fuelLevel) } : {}),
   }
 }
 
@@ -123,7 +129,7 @@ function newVehicleProblem(newVehicle: NewVehicleForm): boolean {
 function intakeValuesReason(input: CanSubmitInput): IntakeSubmitReason | null {
   if (input.pickerlMode) return null
   if (parseOdometer(input.odometer).value === undefined) return 'odometer'
-  return isCapturedNumber(input.fuelLevel) ? null : 'fuel'
+  return isFuelLevelInRange(input.fuelLevel) ? null : 'fuel'
 }
 
 function selectionReason(input: CanSubmitInput): IntakeSubmitReason | null {

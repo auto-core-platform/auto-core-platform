@@ -9,6 +9,7 @@ import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import type { TFunction } from 'i18next'
 import type { ReactNode } from 'react'
 import type { IntakeCustomerMode, NewCustomerForm, NewVehicleForm } from '@/features/workshop/intake-form'
+import { isFuelLevelOutOfRange } from '@/features/workshop/intake-form'
 import { Textarea } from '@/components/ui/textarea'
 import { RequiredField } from './IntakeRequiredField'
 
@@ -331,6 +332,7 @@ export function IntakeOrderFields({
   showIntakeValues?: boolean
 }) {
   const showRequired = showIntakeValues
+  const shownFuelError = fuelError ?? (isFuelLevelOutOfRange(fuelLevel) ? t('orderIntake.fuelRange') : undefined)
   return (
     <div className="border rounded-lg p-3 space-y-3">
       <div className="text-sm font-medium">{t('orderIntake.orderIntakeSection')}</div>
@@ -338,8 +340,8 @@ export function IntakeOrderFields({
         {odometerField}
         <div className="space-y-1.5">
           <Label htmlFor="order-intake-fuel" className={showRequired ? REQUIRED_LABEL_CLASS : undefined}>{t('orderIntake.fuelPlaceholder')}</Label>
-          <Input id="order-intake-fuel" aria-required={showRequired} aria-invalid={fuelError ? true : undefined} aria-describedby={fuelError ? 'order-intake-fuel-error' : undefined} type="number" value={fuelLevel} onChange={(event) => onFuelLevelChange(event.target.value)} />
-          {fuelError ? <span id="order-intake-fuel-error" role="alert" className="text-destructive text-xs">{fuelError}</span> : null}
+          <Input id="order-intake-fuel" aria-required={showRequired} aria-invalid={shownFuelError ? true : undefined} aria-describedby={shownFuelError ? 'order-intake-fuel-error' : undefined} type="number" inputMode="numeric" min={0} max={100} value={fuelLevel} onChange={(event) => onFuelLevelChange(event.target.value)} />
+          {shownFuelError ? <span id="order-intake-fuel-error" role="alert" className="text-destructive text-xs">{shownFuelError}</span> : null}
         </div>
       </div> : null}
       <div className="space-y-1.5">
