@@ -453,6 +453,14 @@ describe('MCP tool input schemas', () => {
     'AgentPolicyRule',
     'CustomerDunningBlock',
     'InvoiceDunningState',
+    'VehicleParty',
+    'LaborOperation',
+    'TyreSet',
+    'LaborPackageVersion',
+    'LaborPackageItem',
+    'VENDOR',
+    'PART',
+    'VEHICLE_PARTY',
   ])('get_entity_history accepts the written audit type %s', (entityType) => {
     expect(
       getEntityHistoryInputSchema.parse({

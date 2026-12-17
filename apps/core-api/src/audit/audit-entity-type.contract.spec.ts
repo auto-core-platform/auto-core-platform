@@ -27,12 +27,13 @@ function writtenAuditTypes(): Map<string, string> {
   const patterns = [
     /(?:entity_type|entityType|targetEntityType)\s*[:=]\s*'([A-Z][A-Za-z_]+)'/g,
     /\b[A-Z][A-Z_]*_ENTITY(?:_TYPE)?\s*=\s*'([A-Z][A-Za-z_]+)'/g,
+    /\bwriteEntityAudit\(\s*(?:[^,]+,\s*){4}'([A-Z][A-Za-z]+)'/g,
     /\brecord\(\s*\w+,\s*'([A-Z][A-Za-z]+)'/g,
   ];
   for (const file of sourceFiles(SRC)) {
     const text = readFileSync(file, 'utf8');
     if (
-      !/auditLog\.create|recordTenantMutation|[A-Z][A-Z_]*_ENTITY(?:_TYPE)?\s*=\s*'/.test(
+      !/auditLog\.create|recordTenantMutation|writeEntityAudit|[A-Z][A-Z_]*_ENTITY(?:_TYPE)?\s*=\s*'/.test(
         text,
       )
     ) {

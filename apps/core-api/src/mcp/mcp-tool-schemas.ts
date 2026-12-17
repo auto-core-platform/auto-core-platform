@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ImportEntityType } from '@prisma/client';
 import {
   AUDIT_ENTITY_TYPE_ALIASES,
   MANUALLY_AUDITED_ENTITY_TYPES,
@@ -298,6 +299,8 @@ const historyEntityTypeSchema = z.enum(
       ...AUDITED_MODELS,
       ...MANUALLY_AUDITED_ENTITY_TYPES,
       ...AUDIT_ENTITY_TYPE_ALIASES,
+      // Import undo records its DELETE rows under the job's import entity type.
+      ...Object.values(ImportEntityType),
     ]),
   ].sort() as [string, ...string[]],
 );

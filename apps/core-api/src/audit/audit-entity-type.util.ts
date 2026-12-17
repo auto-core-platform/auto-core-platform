@@ -3,9 +3,17 @@
  * (`CatalogItem`). For the type filter they are one type: canonical name -> every spelling found in audit_logs.
  */
 const ENTITY_TYPE_SPELLINGS: Readonly<Record<string, readonly string[]>> = {
+  // Import undo writes the job's import entity type (`VENDOR`, `TYRE_SET`, ...) as the stored type.
   CatalogItem: ['CatalogItem', 'CATALOG_ITEM'],
   Customer: ['Customer', 'CUSTOMER'],
   InventoryCount: ['InventoryCount', 'INVENTORY_COUNT'],
+  LaborOperation: ['LaborOperation', 'LABOR_OPERATION'],
+  LaborPackageVersion: ['LaborPackageVersion', 'LABOR_PACKAGE'],
+  LaborPriceGroup: ['LaborPriceGroup', 'LABOR_PRICE_GROUP'],
+  TyreSet: ['TyreSet', 'TYRE_SET'],
+  VehicleNotice: ['VehicleNotice', 'VEHICLE_NOTICE'],
+  VehicleParty: ['VehicleParty', 'VEHICLE_PARTY'],
+  Vendor: ['Vendor', 'VENDOR'],
   Vehicle: ['Vehicle', 'VEHICLE'],
 };
 
@@ -49,13 +57,18 @@ export const MANUALLY_AUDITED_ENTITY_TYPES: readonly string[] = [
   'InvoiceDunningState',
   'InventoryCount',
   'LaborFitment',
+  'LaborPackageItem',
+  'LaborPackageVersion',
   'LaborPriceGroup',
+  'LaborOperation',
   'LegacyDocument',
   'NotificationOutbox',
   'Payment',
   'ScannerIntegration',
   'TenantApiKey',
+  'TyreSet',
   'VehicleNotice',
+  'VehicleParty',
   'VehicleReservation',
   'WarrantyClaim',
   'WebhookEndpoint',
