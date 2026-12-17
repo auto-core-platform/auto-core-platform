@@ -20,6 +20,7 @@ import type {
   ReturnStockTransferDto,
   ShipStockTransferDto,
 } from './dto/stock-transfer.dto.js';
+import { assertNeededByNotPast } from './stock-transfer-needed-by.js';
 import { assertStockTransferQtysWithinLimit } from './stock-transfer-quantity.js';
 import type { CallerAccess } from './stock-transfer-access.types.js';
 import { StockTransferAccessService } from './stock-transfer-access.service.js';
@@ -96,6 +97,8 @@ export class StockTransferMutationService {
             'Stock transfers cannot cross legal entities (same-GmbH only).',
           );
         }
+
+        assertNeededByNotPast(dto.neededBy, toSite.timezone);
 
         if (dto.workshopOrderId) {
           const order = await tx.workshopOrder.findFirst({
