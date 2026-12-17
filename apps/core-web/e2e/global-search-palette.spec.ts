@@ -503,6 +503,42 @@ test.describe('AUT-663: global search palette', () => {
     });
   });
 
+  test.describe('AUT-2451: estimate result opens its estimate card', () => {
+    const orderId = 'f0000000-0000-4000-8000-000000000003';
+    const estimateGroup = {
+      type: 'estimate',
+      results: [
+        { type: 'estimate', id: 'a1000000-0000-4000-8000-000000000007', title: 'KV-2026-0018', subtitle: 'WO-2026-0042', href: `/workshop/orders/${orderId}#estimate-version-2`, score: 1, siteId: 'a0000000-0000-4000-8000-000000000009' },
+      ],
+    };
+
+    for (const width of [375, 1280]) {
+      for (const via of ['click', 'keyboard'] as const) {
+        test(`WHEN the estimate hit is chosen by ${via} THEN the work order opens at #estimate-version-2 at ${width}px`, async ({ page }, testInfo) => {
+          await mockSearch(page, [], async () => [estimateGroup]);
+          await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}`), (route) =>
+            route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockWorkshopOrder({ id: orderId, order_number: 'WO-2026-0042', status: 'INTAKE' })) }),
+          );
+          await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}/estimates`), (route) =>
+            route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"n/a"}' }),
+          );
+          await page.setViewportSize({ width, height: 812 });
+          await page.goto('/dashboard');
+
+          const input = await openPalette(page);
+          await input.fill('KV-2026-0018');
+          const option = page.getByRole('option', { name: /KV-2026-0018/ });
+          await expect(option).toHaveAttribute('aria-selected', 'true');
+          if (via === 'click') await option.click();
+          else await page.keyboard.press('Enter');
+
+          await expect(page).toHaveURL(new RegExp(`/workshop/orders/${orderId}#estimate-version-2$`));
+          await testInfo.attach(`palette-estimate-hit-${via}-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+        });
+      }
+    }
+  });
+
   test('AUT-1120: selects a tyre-set hit in Cmd+K and opens the detail route at 1280px and 375px', async ({ page }, testInfo) => {
     const tyreSetId = 'd0000000-0000-4000-8000-000000000005';
     await mockSearch(page, [], async () => [SEARCH_RESPONSE.groups[3]]);
