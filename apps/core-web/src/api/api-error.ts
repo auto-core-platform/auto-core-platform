@@ -200,8 +200,8 @@ function translateErrorCode(
 }
 
 /** Text for a `field_issues` code: a domain code (`errors:codes`) or a generic issue code such as `required` (`errors:issues`, AUT-2477). */
-export function getFieldIssueMessage(code: string): string {
-  return i18n.t(`errors:codes.${code}`, { defaultValue: '' }) || i18n.t(`errors:issues.${code}`, { defaultValue: '' })
+export function getFieldIssueMessage(code: string, params?: Record<string, string>): string {
+  return i18n.t(`errors:codes.${code}`, { defaultValue: '', ...params }) || i18n.t(`errors:issues.${code}`, { defaultValue: '' })
 }
 
 /** Client-side validation failure: carries an already translated text that getErrorMessage returns as is. */

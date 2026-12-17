@@ -3,7 +3,7 @@ import { changeUiLanguage, initI18n } from '@/lib/i18n'
 import { PUBLIC_API_ERROR_CODE_PARAMS } from '@/api/generated/public-error-codes'
 import deErrors from '../../../../locales/de/errors.json'
 import enErrors from '../../../../locales/en/errors.json'
-import { normalizeApiError, translateApiError } from './api-error'
+import { getFieldIssueMessage, normalizeApiError, translateApiError } from './api-error'
 
 /** Placeholders the calling screen fills itself (not forwarded by the API). */
 const CALLER_INTERPOLATED = new Set(['orderNumber'])
@@ -44,14 +44,17 @@ describe('AUT-2584: error params contract', () => {
     ['en', 'VALUE_OUT_OF_RANGE', { min: 0, max: 9999 }, 'Value out of range (0 to 9999).'],
     ['de', 'MASTER_DATA_FIELD_TOO_LONG', { max: 60 }, 'Der Wert ist zu lang (max. 60 Zeichen).'],
     ['en', 'MASTER_DATA_FIELD_TOO_LONG', { max: 60 }, 'The value is too long (max. 60 characters).'],
-    ['de', 'PURCHASE_ORDER_UNIT_COST_TOO_LARGE', { params: { max: 99999.99 } }, null],
-    ['en', 'PURCHASE_ORDER_UNIT_COST_TOO_LARGE', { params: { max: 99999.99 } }, null],
+    ['de', 'PURCHASE_ORDER_UNIT_COST_TOO_LARGE', { params: { max: 99999.99 } }, 'Preis zu hoch (max. 99.999,99).'],
+    ['en', 'PURCHASE_ORDER_UNIT_COST_TOO_LARGE', { params: { max: 99999.99 } }, 'Price too high (max. 99,999.99).'],
   ] as const)('WHEN %s %s carries %j THEN the sentence shows the limit', async (lang, code, extra, expected) => {
     await changeUiLanguage(lang)
     const message = translateApiError({ response: { status: 400, data: { code, ...extra } } })
-    if (expected) expect(message).toBe(expected)
-    else expect(message).toContain(lang === 'de' ? '99.999,99' : '99,999.99')
+    expect(message).toBe(expected)
     expect(message).not.toContain('{{')
+  })
+
+  it('WHEN a field issue code has a limit THEN the field text shows it', () => {
+    expect(getFieldIssueMessage('MASTER_DATA_FIELD_TOO_LONG', { max: '32' })).toBe('Der Wert ist zu lang (max. 32 Zeichen).')
   })
 
   it('WHEN a text uses a placeholder THEN the registry forwards it (or the caller fills it)', () => {
