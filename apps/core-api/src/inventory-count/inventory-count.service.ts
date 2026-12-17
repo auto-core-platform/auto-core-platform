@@ -38,6 +38,7 @@ import {
 } from './inventory-count-entry.js';
 import { loadLineProgress } from './inventory-count-line-progress.js';
 import { assertEffectiveDateInRange } from './inventory-count-effective-date.js';
+import { resolveInventoryCountName } from './inventory-count-default-name.js';
 import { allocateInventoryCountNumber } from './inventory-count-number.util.js';
 import { InventoryCountCostService } from './inventory-count-cost.service.js';
 import {
@@ -135,6 +136,11 @@ export class InventoryCountService {
     const userId = await this.resolveUserId();
     assertEffectiveDateInRange(dto.effectiveDate);
     await this.assertScopeInputs(access, dto);
+    const description = resolveInventoryCountName({
+      typed: dto.description,
+      effectiveDate: dto.effectiveDate,
+      areaName: await this.areaName(access, dto.rootLocationId),
+    });
     const id = await this.prisma.$transaction(async (tx) => {
       const countNumber = await allocateInventoryCountNumber(
         tx,
@@ -145,7 +151,7 @@ export class InventoryCountService {
           tenant_id: access.tenantId,
           site_id: access.siteId,
           count_number: countNumber,
-          description: dto.description?.trim() || null,
+          description,
           scope: dto.scope,
           root_location_id: dto.rootLocationId ?? null,
           item_ids: dto.itemIds ?? [],
@@ -602,6 +608,25 @@ export class InventoryCountService {
     if (dto.itemIds?.length) {
       await this.assertItemsExist(access, dto.itemIds);
     }
+  }
+
+  /** Root location name of a location-bound count, else the site name. */
+  private async areaName(
+    access: CountAccess,
+    rootLocationId: string | undefined,
+  ): Promise<string> {
+    if (rootLocationId) {
+      const root = await this.prisma.storageLocation.findFirstOrThrow({
+        where: { id: rootLocationId, tenant_id: access.tenantId },
+        select: { name: true },
+      });
+      return root.name;
+    }
+    const site = await this.prisma.site.findFirstOrThrow({
+      where: { id: access.siteId, tenant_id: access.tenantId },
+      select: { name: true },
+    });
+    return site.name;
   }
 
   private async assertRootLocation(

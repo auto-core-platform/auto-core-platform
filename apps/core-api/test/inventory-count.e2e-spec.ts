@@ -27,6 +27,7 @@ type CountBody = {
   status: string;
   blindCount: boolean;
   finishedCounterIds: string[];
+  description: string | null;
   createdByName: string | null;
   openedByName: string | null;
   completedByName: string | null;
@@ -550,6 +551,47 @@ describe('Inventory count (e2e)', () => {
     const posted = await act(completed.id, 'post', 200);
 
     expect(posted.status).toBe('POSTED');
+  });
+
+  it('AUT-2561: an unnamed count gets "Inventur <Datum> – <Standort>"; list and detail never show an empty name', async () => {
+    const site = await prisma.site.findFirstOrThrow({ where: { id: siteId } });
+    const day = isoDaysFromNow(0);
+    const [y, m, d] = day.split('-');
+    const created = await createCount({ effectiveDate: day });
+    expect(created.description).toBe(`Inventur ${d}.${m}.${y} – ${site.name}`);
+    const detail = await http()
+      .get(`/api/inventory-counts/${created.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect((detail.body as CountBody).description).toBe(created.description);
+    const blank = await createCount({ effectiveDate: day, description: '   ' });
+    expect(blank.description).toBe(created.description);
+    const list = await http()
+      .get('/api/inventory-counts')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    const rows = (list.body.data ?? list.body) as CountBody[];
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((row) => !!row.description?.trim())).toBe(true);
+  });
+
+  it('AUT-2561: a location-bound unnamed count is named after its root location', async () => {
+    const day = isoDaysFromNow(0);
+    const [y, m, d] = day.split('-');
+    const bin = await prisma.storageLocation.findFirstOrThrow({
+      where: { id: binId },
+    });
+    const created = await createCount({
+      scope: 'LOCATION_SUBTREE',
+      rootLocationId: binId,
+      effectiveDate: day,
+    });
+    expect(created.description).toBe(`Inventur ${d}.${m}.${y} – ${bin.name}`);
+  });
+
+  it('AUT-2561: a typed name stays unchanged', async () => {
+    const created = await createCount({ description: 'Jahresinventur' });
+    expect(created.description).toBe('Jahresinventur');
   });
 
   it('AUT-2121: SALES cannot cancel a COMPLETED count, can cancel before review; stock.adjust can cancel it', async () => {
