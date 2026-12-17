@@ -13,7 +13,7 @@ import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
-import { PayablesDueFilter } from './payables-filters'
+import { PayablesDueFilter } from '@/components/finance/payables-due-filter'
 import { usePayablesColumns } from './payables-columns'
 
 function withColumnFilter(previous: ColumnFiltersState, id: string, value: string | undefined): ColumnFiltersState {
