@@ -5,7 +5,7 @@ import { ArrowRight, Download, Plus } from 'lucide-react'
 import type { NavigateFunction } from 'react-router-dom'
 import { fetchInvoicePdfGenerationError } from '@/api/invoices'
 import { usePdfDownload, type UsePdfDownloadConfig } from '@/hooks/usePdfDownload'
-import type { Invoice } from '@/api/types'
+import type { Invoice, InvoiceListEntry } from '@/api/types'
 import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { can } from '@/access/access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -27,11 +27,11 @@ type InvoiceDetailActionRecord = Invoice & {
 }
 
 type InvoiceDetailRunContext = {
-  onDownloadPdf: (invoice: Invoice) => Promise<unknown>
+  onDownloadPdf: (invoice: InvoiceListEntry) => Promise<unknown>
   onCreateCreditNote: () => void
 }
 
-export function invoicePdfConfig(invoice: Invoice | undefined, t: TFunction<'sales'>): UsePdfDownloadConfig {
+export function invoicePdfConfig(invoice: InvoiceListEntry | undefined, t: TFunction<'sales'>): UsePdfDownloadConfig {
   const url = `/api/invoices/${invoice?.id}/pdf`
   return {
     postUrl: url,
@@ -50,7 +50,7 @@ export function useInvoicePdfActionContext() {
   const { t } = useTranslation('sales')
   const { download, isLoading } = usePdfDownload()
   const runContext = useMemo(
-    () => ({ onDownloadPdf: (invoice: Invoice) => download(invoicePdfConfig(invoice, t)) }),
+    () => ({ onDownloadPdf: (invoice: InvoiceListEntry) => download(invoicePdfConfig(invoice, t)) }),
     [download, t],
   )
   return { runContext, isLoading }
@@ -58,7 +58,7 @@ export function useInvoicePdfActionContext() {
 
 export function createInvoiceDownloadAction<TRunContext extends Pick<InvoiceDetailRunContext, 'onDownloadPdf'>>(
   t: TFunction<'sales'>,
-): EntityActionDefinition<Invoice, TRunContext> {
+): EntityActionDefinition<InvoiceListEntry, TRunContext> {
   return {
     id: ENTITY_ACTION_IDS.invoiceDownloadPdf,
     kind: 'run',
@@ -78,7 +78,7 @@ export function isWorkshopDraft(invoice: Pick<Invoice, 'status' | 'workshop_orde
 
 export function invoiceOpenWorkshopOrderAction(
   t: TFunction<'sales'>,
-): EntityActionDefinition<Invoice, { navigate: NavigateFunction }> {
+): EntityActionDefinition<InvoiceListEntry, { navigate: NavigateFunction }> {
   return {
     id: ENTITY_ACTION_IDS.invoiceOpenWorkshopOrder,
     kind: 'navigate',

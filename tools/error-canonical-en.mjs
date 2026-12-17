@@ -638,6 +638,18 @@ export const CANONICAL_EN_MESSAGES = {
     'Page parameters are not allowed while this list loads in blocks.',
   LIST_PARAMS_UNSUPPORTED:
     'These filter or sort parameters are not supported while this list loads in blocks.',
+  LIST_PAGE_INVALID:
+    'The page number must be a whole number from 1.',
+  LIST_LIMIT_INVALID:
+    'The page size must be a whole number from 1 to 100.',
+  SENT_RANGE_INVALID:
+    'Choose a valid sent period: both days as YYYY-MM-DD, start not after end.',
+  ESTIMATE_PDF_NOT_GENERATED:
+    'This estimate has no PDF yet.',
+  WORKSHOP_PDF_NOT_GENERATED:
+    'This work order has no PDF yet.',
+  ESTIMATE_VERSION_NOT_FOUND:
+    'The estimate version was not found.',
   LIST_STATUS_INVALID:
     'The selected status filter is not valid.',
   LIST_CURSOR_STOCK_FILTER_REQUIRED:

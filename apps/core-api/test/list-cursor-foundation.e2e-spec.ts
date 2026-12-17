@@ -1741,8 +1741,69 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       });
     });
 
-    it('WHEN the requested limit exceeds the ceiling THEN meta.limit is clamped to 100', async () => {
-      const res = await listInvoiceCursor({ limit: '500' }).expect(200);
+    it('WHEN the requested limit exceeds the ceiling THEN 400 LIST_LIMIT_INVALID, not a clamp (AUT-2538)', async () => {
+      const res = await listInvoiceCursor({ limit: '500' }).expect(400);
+
+      expect(res.body.code).toBe('LIST_LIMIT_INVALID');
+    });
+
+    function listInvoicesOffset(query: Record<string, string> = {}) {
+      return request(app.getHttpServer())
+        .get('/api/sales/invoices')
+        .query(query)
+        .set('Authorization', `Bearer ${authToken}`);
+    }
+
+    // AUT-2538 (R7): the list without pagination=cursor is bounded, never the whole tenant.
+    it('WHEN limit=2 without pagination=cursor THEN the list has 2 entries', async () => {
+      await prisma.invoice.createMany({
+        data: Array.from({ length: 5 }, () => invoiceRow()),
+      });
+
+      const res = await listInvoicesOffset({ limit: '2' }).expect(200);
+
+      expect(res.body).toHaveLength(2);
+    });
+
+    it('WHEN 200 invoices exist and no limit is sent THEN at most 25 come back, and page 2 continues', async () => {
+      await prisma.invoice.createMany({
+        data: Array.from({ length: 200 }, () => invoiceRow()),
+      });
+
+      const first = await listInvoicesOffset().expect(200);
+      const second = await listInvoicesOffset({ page: '2' }).expect(200);
+
+      expect(first.body).toHaveLength(25);
+      expect(second.body).toHaveLength(25);
+      const ids = [...first.body, ...second.body].map(
+        (row: { id: string }) => row.id,
+      );
+      expect(new Set(ids).size).toBe(50);
+    });
+
+    it('WHEN the list is read THEN entries carry no line items and 25 entries stay under 100 KB', async () => {
+      await prisma.invoice.createMany({
+        data: Array.from({ length: 30 }, () => invoiceRow()),
+      });
+
+      const res = await listInvoicesOffset().expect(200);
+
+      expect(res.body).toHaveLength(25);
+      expect(res.body[0]).not.toHaveProperty('items');
+      expect(JSON.stringify(res.body).length).toBeLessThan(100_000);
+    });
+
+    it.each(['0', '-1', 'abc', '999999999999'])(
+      'WHEN page=%s THEN 400 LIST_PAGE_INVALID',
+      async (page) => {
+        const res = await listInvoicesOffset({ page }).expect(400);
+
+        expect(res.body.code).toBe('LIST_PAGE_INVALID');
+      },
+    );
+
+    it('WHEN the requested limit is exactly the ceiling THEN meta.limit is 100', async () => {
+      const res = await listInvoiceCursor({ limit: '100' }).expect(200);
 
       expect(res.body.meta.limit).toBe(100);
     });

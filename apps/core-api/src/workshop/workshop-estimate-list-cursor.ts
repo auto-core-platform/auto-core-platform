@@ -4,6 +4,7 @@ import {
   LIST_CURSOR_ENDPOINT,
   listCursorParamForbiddenException,
   listCursorSortUnsupportedException,
+  parseListLimit,
   type KeysetSortDirection,
 } from '../common/list-cursor/index.js';
 import type { EstimateScope } from './workshop-estimate-scope.js';
@@ -70,12 +71,12 @@ export function resolveWorkshopEstimateCursorSort(
   };
 }
 
+/** No `limit` gives the default; a value that is not a whole number from 1 to the ceiling is 400 `LIST_LIMIT_INVALID` (AUT-2538). */
 export function resolveWorkshopEstimateCursorLimit(limit?: string): number {
-  const parsed = Number.parseInt(limit ?? '', 10);
-  const requested = Number.isFinite(parsed)
-    ? parsed
-    : WORKSHOP_ESTIMATE_CURSOR_DEFAULT_LIMIT;
-  return Math.min(Math.max(1, requested), GLOBAL_LIST_LIMIT_MAX);
+  return parseListLimit(limit, {
+    defaultLimit: WORKSHOP_ESTIMATE_CURSOR_DEFAULT_LIMIT,
+    max: GLOBAL_LIST_LIMIT_MAX,
+  });
 }
 
 /** Exactly the filters the resolver applies; any change resets the cursor chain. */
