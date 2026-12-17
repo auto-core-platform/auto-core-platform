@@ -121,6 +121,18 @@ describe('MCP outputs carry no internal keys (AUT-2568)', () => {
           }),
         },
         vehicleService: {
+          findAll: jest.fn().mockResolvedValue({
+            data: [
+              {
+                id: 'v1',
+                tenant_id: 't1',
+                make: 'VW',
+                site_id: 's1',
+                location: rawLocation,
+              },
+            ],
+            meta: { total: 1 },
+          }),
           findOne: jest.fn().mockResolvedValue({
             id: 'v1',
             tenant_id: 't1',
@@ -193,6 +205,7 @@ describe('MCP outputs carry no internal keys (AUT-2568)', () => {
 
     it.each([
       ['list_bins', {}],
+      ['search_vehicles', {}],
       ['get_vehicle', { vehicle_id: '00000000-0000-4000-8000-000000000001' }],
       ['search_customers', {}],
       [
@@ -239,6 +252,15 @@ describe('MCP outputs carry no internal keys (AUT-2568)', () => {
         'name',
         'type',
       ]);
+    });
+
+    it('search_vehicles location is a link without site_id or timestamps', async () => {
+      const answer = (await buildHandler().executeTool(
+        'search_vehicles',
+        {},
+        HANDLER_SPEC_CONTEXT,
+      )) as { data: Array<{ location: unknown }> };
+      expect(answer.data[0].location).toEqual(locationLink);
     });
 
     it('search_customers returns only the fields of the published customer schema', async () => {

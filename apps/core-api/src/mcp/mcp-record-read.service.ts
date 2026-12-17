@@ -12,6 +12,28 @@ import { McpWorkshopOrderReadService } from './mcp-workshop-order-read.service.j
 import type { listWorkshopOrdersInputSchema } from './mcp-tool-schemas.js';
 import type { z } from 'zod';
 
+const CUSTOMER_KEYS = Object.keys(customerSearchRow.shape);
+
+/** A vehicle row whose linked location and customers are explicit projections, not raw rows. */
+function projectVehicleLinks<
+  T extends {
+    location?: Parameters<typeof projectLocationLink>[0] | undefined;
+    customer?: unknown;
+    reserved_for_customer?: unknown;
+  },
+>(row: T) {
+  const customerLink = (value: unknown) =>
+    value ? pickFields(value as Record<string, unknown>, CUSTOMER_KEYS) : value;
+  return {
+    ...row,
+    location: projectLocationLink(row.location ?? null),
+    ...('customer' in row ? { customer: customerLink(row.customer) } : {}),
+    ...('reserved_for_customer' in row
+      ? { reserved_for_customer: customerLink(row.reserved_for_customer) }
+      : {}),
+  };
+}
+
 /** MCP reads of customers, vehicles, workshop orders, tasks, bays and bins. Tenant and site scope come from the delegated services. */
 @Injectable()
 export class McpRecordReadService {
@@ -96,10 +118,9 @@ export class McpRecordReadService {
       input.search,
     );
 
-    const customerKeys = Object.keys(customerSearchRow.shape);
     return {
       data: data.map((row) =>
-        pickFields(row as Record<string, unknown>, customerKeys),
+        pickFields(row as Record<string, unknown>, CUSTOMER_KEYS),
       ),
       meta: { total, page, page_size: pageSize },
     };
@@ -112,16 +133,20 @@ export class McpRecordReadService {
   }) {
     const page = clampMcpPage(input.page);
     const pageSize = clampMcpPageSize(input.pageSize);
-    return this.vehicleService.findAll({
+    const result = await this.vehicleService.findAll({
       search: input.search,
       page,
       pageSize,
     });
+    return {
+      ...result,
+      data: (result.data ?? []).map((row) => projectVehicleLinks(row)),
+    };
   }
 
   async getVehicle(input: { vehicle_id: string }) {
     const vehicle = await this.vehicleService.findOne(input.vehicle_id);
-    return { ...vehicle, location: projectLocationLink(vehicle.location) };
+    return projectVehicleLinks(vehicle);
   }
 
   async listWorkshopOrders(
