@@ -120,7 +120,7 @@ test.describe('Open items and bank reconciliation update live (AUT-2663)', () =>
       const pageA = await context.newPage()
       try {
         await gotoSession(pageA, '/finance/bank-reconciliation')
-        const row = pageA.getByRole('option', { name: new RegExp(scenario.invoiceNumber) })
+        const row = pageA.locator(`[role="option"][data-row-id="${scenario.transactionId}"]`)
         await expect(row).toBeVisible()
         await pageA.evaluate(() => {
           ;(window as unknown as { __noReload?: boolean }).__noReload = true
