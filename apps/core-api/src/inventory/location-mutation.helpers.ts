@@ -241,6 +241,7 @@ async function assertTypeChangeAllowed(
     const stockCount = await prisma.inventoryStock.count({
       where: {
         tenant_id: scope.tenantId,
+        site_id: scope.siteId,
         location_id: id,
         quantity_on_hand: { not: 0 },
       },

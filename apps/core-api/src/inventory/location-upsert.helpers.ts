@@ -17,7 +17,12 @@ export async function upsertLocationByCode<
 ) {
   const find = () =>
     db.storageLocation.findFirst({
-      where: { ...where, ...(options.matchDeleted ? {} : { deletedAt: null }) },
+      where: {
+        tenant_id: where.tenant_id,
+        site_id: where.site_id,
+        code: where.code,
+        ...(options.matchDeleted ? {} : { deletedAt: null }),
+      },
       orderBy: { deletedAt: { sort: 'asc', nulls: 'first' } },
     });
   const existing = await find();
