@@ -118,6 +118,14 @@ export class VehicleResponseDto extends DryRunMetaDto {
   })
   first_registration_date?: string | Date | null;
 
+  @ApiProperty({
+    type: [String],
+    required: false,
+    description:
+      'Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR.',
+  })
+  warnings?: string[];
+
   @ApiProperty({ type: Number, required: false, nullable: true })
   mileage?: number | null;
 

@@ -1,0 +1,129 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import * as purchaseListApi from '@/api/purchase-invoice-list'
+import type { PurchaseInvoice } from '@/api/types'
+import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
+import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
+import deFinance from '../../../../../locales/de/finance.json'
+import { registerGermanUiForTests } from '@/test/german-ui'
+import PayablesPage from './PayablesPage'
+
+registerGermanUiForTests()
+
+vi.mock('@/api/purchase-invoice-list')
+vi.mock('@/components/purchase-invoices/VendorCombobox', () => ({ VendorCombobox: () => <div data-testid='vendor-filter' /> }))
+
+const listState = vi.mocked(purchaseListApi.usePurchaseInvoiceListState)
+const vendor = { id: 'vendor-1', name: 'Teile GmbH' }
+
+function bill(overrides: Partial<PurchaseInvoice> = {}): PurchaseInvoice {
+  return {
+    id: 'bill-1',
+    vendor_id: vendor.id,
+    vendor,
+    vendor_invoice_number: 'ER-100',
+    status: 'POSTED',
+    invoice_date: '2026-12-01',
+    due_date: '2031-12-31',
+    skonto_deadline: '2031-12-20',
+    // The server's open amount differs from total - paid on purpose: the page must show the server value.
+    total_amount: '100.00',
+    paid_amount: '40.00',
+    open_amount: '55.55',
+    lines: [],
+    createdAt: '2026-12-01T00:00:00.000Z',
+    ...overrides,
+  } as PurchaseInvoice
+}
+
+function mockList(bills: PurchaseInvoice[]) {
+  listState.mockReturnValue({
+    bills,
+    tableProps: { pageCount: 1, isLoading: false },
+  } as unknown as ReturnType<typeof purchaseListApi.usePurchaseInvoiceListState>)
+}
+
+function Location() {
+  const location = useLocation()
+  return <div data-testid='location'>{location.pathname + location.search}</div>
+}
+
+function renderPage(initial = '/finance/payables') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <SavedViewsProvider userKey='test-user'>
+        <DashboardWidgetsProvider userKey='test-user'>
+          <MemoryRouter initialEntries={[initial]}>
+            <Routes>
+              <Route path='*' element={<><PayablesPage /><Location /></>} />
+            </Routes>
+          </MemoryRouter>
+        </DashboardWidgetsProvider>
+      </SavedViewsProvider>
+    </QueryClientProvider>,
+  )
+}
+
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+})
+
+describe('PayablesPage (AUT-2587)', () => {
+  it('WHEN bills are open THEN a row shows vendor link, number, due date, server open amount and Skonto deadline', () => {
+    mockList([bill()])
+    renderPage()
+    const row = screen.getAllByRole('row').find((r) => within(r).queryByText('ER-100'))!
+    expect(within(row).getByRole('link', { name: 'Teile GmbH' })).toHaveAttribute('href', '/vendors/vendor-1')
+    expect(within(row).getByTestId('payable-open-amount')).toHaveTextContent(/55,55/)
+    expect(within(row).getByText('31.12.2031')).toBeInTheDocument()
+    expect(within(row).getByText('20.12.2031')).toBeInTheDocument()
+  })
+
+  it('WHEN the list is requested THEN only posted bills are asked for, whatever the URL says', () => {
+    mockList([])
+    renderPage('/finance/payables?filter_status=DRAFT')
+    const query = listState.mock.calls[0][0]
+    expect(query.filters.filter((f) => f.field === 'status')).toEqual([{ field: 'status', value: 'POSTED' }])
+  })
+
+  it('WHEN a bill has no Skonto THEN the deadline cell shows a placeholder', () => {
+    mockList([bill({ skonto_deadline: null })])
+    renderPage()
+    expect(screen.queryByText('20.12.2031')).not.toBeInTheDocument()
+  })
+
+  it('WHEN the overdue chip is tapped THEN the due filter is set and tapping again clears it', async () => {
+    mockList([bill()])
+    renderPage()
+    const chip = screen.getByTestId('payables-filter-overdue')
+    fireEvent.click(chip)
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('filter_due=overdue'))
+    await waitFor(() => expect(screen.getByTestId('payables-filter-overdue')).toHaveAttribute('aria-pressed', 'true'))
+    fireEvent.click(screen.getByTestId('payables-filter-overdue'))
+    await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('filter_due'))
+  })
+
+  it('WHEN the Skonto chip is tapped THEN the due filter is skonto', async () => {
+    mockList([bill()])
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: deFinance.payables.filter.skonto }))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('filter_due=skonto'))
+  })
+
+  it('WHEN no bill is open THEN the empty state is shown', () => {
+    mockList([])
+    renderPage()
+    expect(screen.getByText(deFinance.payables.empty)).toBeInTheDocument()
+  })
+
+  it('WHEN a row is clicked THEN the bill opens', () => {
+    mockList([bill()])
+    renderPage()
+    fireEvent.click(screen.getByText('ER-100'))
+    expect(screen.getByTestId('location')).toHaveTextContent('/purchase-bills/bill-1')
+  })
+})

@@ -132,6 +132,8 @@ export type PermissionId =
   | 'invoice.settlement.read'
   | 'invoice.settlement.reconcile'
   | 'invoice.settlement.record'
+  | 'invoice.transfer.record'
+  | 'invoice.transfer.reverse'
   | 'labor.category.manage'
   | 'labor.operation.manage'
   | 'labor.price_group.manage'

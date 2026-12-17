@@ -37,11 +37,11 @@ describe('mapPurchaseOrderHistory', () => {
         }),
       ],
       labels,
-      new Map([['u1', 'lead@example.test']]),
+      new Map([['u1', 'Lea Lead']]),
     );
     expect(events.map((e) => e.type)).toEqual(['ORDER_CREATED', 'ORDER_SENT']);
     expect(events[1]).toMatchObject({
-      actor: { email: 'lead@example.test', isSystem: false },
+      actor: { name: 'Lea Lead', isSystem: false },
       occurredAt: '2026-12-06T08:00:00.000Z',
     });
   });
@@ -137,14 +137,14 @@ describe('mapPurchaseOrderHistory', () => {
     ]);
   });
 
-  it('shows no email for a known user id the tenant cannot resolve (the row stores none)', () => {
+  it('shows no name for a known user id the tenant cannot resolve (the row stores none)', () => {
     const [event] = mapPurchaseOrderHistory(
       [row({ diff: { quantity: { before: '1', after: '2' } } })],
       labels,
     );
     expect(event.actor).toEqual({
       userId: 'u1',
-      email: null,
+      name: null,
       isSystem: false,
     });
   });
@@ -165,7 +165,7 @@ describe('mapPurchaseOrderHistory', () => {
     expect(events).toHaveLength(1);
     expect(events[0].actor).toEqual({
       userId: null,
-      email: null,
+      name: null,
       isSystem: true,
     });
   });

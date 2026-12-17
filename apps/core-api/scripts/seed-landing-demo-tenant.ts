@@ -1,3 +1,4 @@
+import { upsertLocationByCode } from '../src/inventory/location-upsert.helpers.js';
 import 'dotenv/config';
 import { PrismaClient, TenantMemberRole } from '@prisma/client';
 import { Pool } from 'pg';
@@ -216,16 +217,10 @@ async function main() {
       is_system: false,
     },
   ]) {
-    await prisma.storageLocation.upsert({
-      where: {
-        tenant_id_site_id_code: {
-          tenant_id: tenant.id,
-          site_id: mainSite.id,
-          code: location.code,
-        },
-      },
-      update: { name: location.name },
-      create: {
+    await upsertLocationByCode(
+      prisma,
+      { tenant_id: tenant.id, site_id: mainSite.id, code: location.code },
+      {
         tenant_id: tenant.id,
         site_id: mainSite.id,
         code: location.code,
@@ -233,7 +228,8 @@ async function main() {
         type: location.type,
         is_system: location.is_system,
       },
-    });
+      { name: location.name },
+    );
   }
 
   const finance = await seedFinance(prisma, tenant.id);

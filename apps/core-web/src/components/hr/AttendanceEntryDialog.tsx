@@ -17,7 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { DateField } from '@/components/ui/date-field'
+import { DateField, guardDateSubmit } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { formatAttendanceEventType } from '@/lib/i18n/enum-labels'
 import { entryDialogTitle, entrySuccessMessage, originalEntryLine } from './attendance-entry-summary'
@@ -183,7 +183,7 @@ function EntryForm({ target, timezone, dayEvents, employeeName, onRetarget, onCl
   }
 
   return (
-    <form onSubmit={handleSubmit} className='space-y-4' noValidate>
+    <form onSubmit={guardDateSubmit(handleSubmit)} className='space-y-4' noValidate>
       <DialogHeader>
         <DialogTitle>{entryDialogTitle(t, target.mode, employeeName)}</DialogTitle>
         <OriginalEntry target={target} timezone={timezone} />

@@ -4,7 +4,8 @@ import {
   AttendanceEventType,
   EmployeeRole,
 } from '@prisma/client';
-import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
+import { HR_FIELD_TOO_LONG_CONTEXT } from './hr-field-limits.js';
 
 export const ATTENDANCE_STATES = [
   'CLOCKED_OUT',
@@ -23,6 +24,7 @@ export class PunchClockDto {
   @ApiPropertyOptional({ type: String })
   @IsOptional()
   @IsString()
+  @MaxLength(500, HR_FIELD_TOO_LONG_CONTEXT)
   note?: string;
 }
 

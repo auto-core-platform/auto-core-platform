@@ -8680,6 +8680,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/invoices/{id}/transfer-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a bank transfer without a statement on an open invoice (OWNER/ADMIN/ACCOUNTING) */
+        post: operations["SettlementController_recordTransferPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/transfer-payments/{paymentId}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reverse a manual transfer with a reason (OWNER/ADMIN/ACCOUNTING) */
+        post: operations["SettlementController_reverseTransferPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/{id}/settlement/reconcile": {
         parameters: {
             query?: never;
@@ -10317,6 +10351,8 @@ export interface components {
             superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
             /** @description End of the supersession chain with its available quantity */
             available_successor?: components["schemas"]["InventoryAvailableSuccessorDto"] | null;
+            /** @description True once stock, reservations, open orders or movements exist: the unit can no longer change (AUT-2554). */
+            unit_locked: boolean;
         };
         ReceiveInventoryStockDto: {
             /** Format: uuid */
@@ -10691,7 +10727,7 @@ export interface components {
         };
         PurchaseReceiptUserResponseDto: {
             id: string;
-            name: string;
+            name: string | null;
         };
         PurchaseReceiptLineResponseDto: {
             purchase_order_item_id: string;
@@ -10729,7 +10765,7 @@ export interface components {
         PurchaseOrderHistoryEventType: "ORDER_CREATED" | "ORDER_SENT" | "ITEM_ADDED" | "ITEM_REMOVED" | "QUANTITY_CHANGED" | "PRICE_CHANGED" | "GOODS_RECEIVED" | "GOODS_RECEIPT_REVERSED";
         PurchaseOrderHistoryActorDto: {
             userId: string | null;
-            email: string | null;
+            name: string | null;
             /** @description True when a job or script wrote the change, not a user. */
             isSystem: boolean;
         };
@@ -11939,6 +11975,8 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
+            warnings?: string[];
             mileage?: number | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
@@ -13362,7 +13400,13 @@ export interface components {
             amount: string;
         };
         ConfirmBankTransactionDto: {
-            transactionVersion: number;
+            /** @description Version of the transaction the client saw. */
+            expectedVersion: number;
+            /**
+             * @deprecated
+             * @description Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match.
+             */
+            transactionVersion?: number;
             /**
              * Format: uuid
              * @description Allocate the available amount up to the invoice balance. Supply either invoiceId or allocations.
@@ -13392,7 +13436,13 @@ export interface components {
             allocations: components["schemas"]["BankAllocationDto"][];
         };
         UndoBankTransactionDto: {
+            /** @description Version of the transaction the client saw. */
             expectedVersion: number;
+            /**
+             * @deprecated
+             * @description Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match.
+             */
+            transactionVersion?: number;
             /**
              * Format: uuid
              * @description Reverse this allocation. Without an ID, reverse the latest confirmation or restore an ignored transaction.
@@ -13400,7 +13450,13 @@ export interface components {
             allocationId?: string;
         };
         IgnoreBankTransactionDto: {
+            /** @description Version of the transaction the client saw. */
             expectedVersion: number;
+            /**
+             * @deprecated
+             * @description Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match.
+             */
+            transactionVersion?: number;
             reason: string;
         };
         HandleBankFollowUpDto: {
@@ -13436,6 +13492,15 @@ export interface components {
             data: components["schemas"]["BankExportBatchDto"][];
             meta: components["schemas"]["BankExportPageMetaDto"];
         };
+        BankImportWarningDto: {
+            /** @enum {string} */
+            code: "future_date";
+            /** @description 1-based position of the entry in the file. */
+            entry: number;
+            bankRef: string;
+            /** @example 2027-01-15 */
+            bookingDate: string;
+        };
         BankStatementImportResponseDto: {
             /** Format: uuid */
             importId: string;
@@ -13451,6 +13516,11 @@ export interface components {
             importedCreditCount: number;
             importedDebitCount: number;
             duplicateCount: number;
+            /** @description Entries of 0.00 EUR, skipped on import. */
+            skippedZeroCount: number;
+            /** @description Entries booked later than today + 1 day, skipped on import. */
+            rejectedFutureCount: number;
+            warnings: components["schemas"]["BankImportWarningDto"][];
             deduplicated: boolean;
         };
         BankTransactionSummaryDto: {
@@ -13537,6 +13607,9 @@ export interface components {
             uploaded_by: string | null;
             imported_count: number;
             duplicate_count: number;
+            skipped_zero_count: number;
+            rejected_future_count: number;
+            warnings: components["schemas"]["BankImportWarningDto"][];
             total_entries: number;
             /**
              * @description Earliest booking date of the import; null without entries.
@@ -14261,6 +14334,8 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
+            warnings?: string[];
             mileage?: number | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
@@ -14345,6 +14420,8 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
+            warnings?: string[];
             mileage?: number | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
@@ -14415,6 +14492,8 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
+            warnings?: string[];
             mileage?: number | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
@@ -21426,6 +21505,9 @@ export interface components {
             bookingDate: string | null;
             /** @description Internal bank reference of the transaction. Never the payment purpose, payer name or counter-account IBAN. */
             reference: string | null;
+            /** @description True for a transfer recorded by hand without a statement. */
+            manual: boolean;
+            reversalReason: string | null;
         };
         SettlementResponseDto: {
             invoiceId: string;
@@ -21449,6 +21531,26 @@ export interface components {
             externalReceiptNumber?: string;
             /** Format: date */
             externalReceiptDate?: string;
+        };
+        RecordTransferPaymentDto: {
+            /** Format: uuid */
+            idempotencyKey: string;
+            /**
+             * Format: date
+             * @example 2026-12-14
+             */
+            bookingDate: string;
+            /**
+             * @description EUR, up to the open amount.
+             * @example 60.00
+             */
+            amount: string;
+            /** @description Short reference. No personal data. */
+            reference: string;
+        };
+        ReverseTransferPaymentDto: {
+            /** @description Trimmed, not empty. */
+            reason: string;
         };
         ReconcileSettlementDto: {
             /** Format: uuid */
@@ -24342,25 +24444,25 @@ export interface operations {
     };
     PurchaseInvoiceController_findAll: {
         parameters: {
-            query: {
+            query?: {
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
                 due?: string;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: number;
-                order: string;
-                page: string;
-                pageSize: string;
+                order?: "asc" | "desc";
+                page?: string;
+                pageSize?: string;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
                 /** @description Contains match (case-insensitive) on bill number, internal number and vendor name. */
                 search?: string;
-                sortBy: string;
+                sortBy?: string;
                 sortDirection?: "asc" | "desc";
                 /** @description Cursor mode only: `due_date` (default), `invoice_date`, `createdAt` or `vendor_invoice_number`. */
                 sortField?: string;
-                status: string;
-                vendorId: string;
+                status?: components["schemas"]["PurchaseInvoiceStatus"];
+                vendorId?: string;
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -24437,7 +24539,7 @@ export interface operations {
             query?: {
                 due?: string;
                 search?: string;
-                status?: string;
+                status?: components["schemas"]["PurchaseInvoiceStatus"];
                 vendorId?: string;
             };
             header: {
@@ -39517,6 +39619,57 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RecordSettlementDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
+    SettlementController_recordTransferPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordTransferPaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
+    SettlementController_reverseTransferPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseTransferPaymentDto"];
             };
         };
         responses: {

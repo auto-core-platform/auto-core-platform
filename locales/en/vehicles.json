@@ -369,6 +369,7 @@
     "saveChanges": "Save changes",
     "created": "Vehicle created",
     "updated": "Vehicle updated",
+    "firstRegistrationBeforeYear": "Note: the first registration is before the model year.",
     "saveFailed": "Failed to save vehicle",
     "moreDetails": "More details",
     "requiredNote": "* Required",
@@ -397,7 +398,6 @@
     "orderCheckRetry": "Try again",
     "createOrder": "Create §57a order",
     "dueLabel": "Due:",
-    "unknownMonth": "Unknown",
     "noInspectionRecorded": "No inspection recorded — please record the last sticker.",
     "missingFirstRegistration": "First registration missing",
     "columns": {
@@ -406,7 +406,6 @@
     },
     "empty": "No inspection recorded yet.",
     "sourceEbv": "EBV imported",
-    "sourceManual": "Manual",
     "sourceLegacy": "Legacy import",
     "warningsInfoAria": "Show §57a calculation hints",
     "openOrderOtherSite": "{{orderNumber}} · {{site}}: a §57a order is already open."

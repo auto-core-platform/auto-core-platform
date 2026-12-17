@@ -15,7 +15,7 @@ import { PlannerSubmitButton } from '@/components/workshop/planner/PlannerSubmit
 import { PlannerSelectedVehicle } from '@/components/workshop/planner/PlannerSelectedVehicle'
 import { PlannerSearchResultList } from '@/components/workshop/planner/PlannerSearchResultList'
 import { PlannerQuickRegisterSlot } from '@/components/workshop/planner/PlannerQuickRegisterSlot'
-import { type PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
+import { plannerListedResults, type PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
 import { plannerSubmitReason, usePlannerSlotChecks } from '@/features/workshop/planner/usePlannerSlotChecks'
 import {
   isTimeLockedOrder,
@@ -150,6 +150,8 @@ export function PlannerCreateSheet({
   )
 
   const { searchResults, showResults, searchLoading } = usePlannerSearch(debouncedSearch, setSelectedVehicle)
+  // The chosen vehicle is shown in its card; listing it again would show it twice.
+  const listedResults = plannerListedResults(searchResults, selectedVehicle)
 
   const { selectedMechanicAway, bayCollision, mechanicOverlap, outsideHours } = usePlannerSlotChecks({
     bookings,
@@ -213,13 +215,11 @@ export function PlannerCreateSheet({
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-lg max-sm:flex max-sm:flex-col max-sm:gap-0 max-sm:pb-0 max-sm:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] max-sm:[&>.sheet-close]:top-[calc(1rem+env(safe-area-inset-top,0px))] max-sm:[&_button]:min-h-11 max-sm:[&_input]:min-h-11">
-        <SheetHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
+        <SheetHeader className="space-y-0 sm:min-h-28 sm:pr-52">
           <div>
             <SheetTitle>{labels.title}</SheetTitle>
             <SheetDescription>{labels.description}</SheetDescription>
           </div>
-          <PlannerSubmitButton id="planner-submit-reason" wrapperClassName="max-w-44 shrink-0 max-sm:hidden" label={labels.submit}
-            reason={submitReason} pending={submitPending} onClick={handleCreate} />
         </SheetHeader>
 
         <div className="mt-6 space-y-4">
@@ -237,7 +237,7 @@ export function PlannerCreateSheet({
             {searchLoading && <p className="text-xs text-muted-foreground">{t('planner.createSheet.searching')}</p>}
             {showResults && (
               <PlannerSearchResultList
-                results={searchResults}
+                results={listedResults}
                 selectedId={selectedVehicle?.id}
                 onSelect={setSelectedVehicle}
               />
@@ -334,6 +334,10 @@ export function PlannerCreateSheet({
             </Alert>
           )}
         </div>
+
+        {/* Last in tab order (after the fields), pinned to the header's top right on desktop. */}
+        <PlannerSubmitButton id="planner-submit-reason" wrapperClassName="absolute right-16 top-6 w-40 max-sm:hidden" label={labels.submit}
+          reason={submitReason} pending={submitPending} onClick={handleCreate} />
 
         {/* Phone: the primary action moves from the header to a pinned, safe-area aware footer. */}
         <SheetFooter className="sticky bottom-0 -mx-6 mt-auto border-t bg-background px-6 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-3 sm:hidden">

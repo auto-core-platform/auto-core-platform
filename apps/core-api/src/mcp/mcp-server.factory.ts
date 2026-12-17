@@ -5,12 +5,12 @@ import {
   type McpToolName,
 } from './mcp.constants.js';
 import type { McpToolHandlerService } from './mcp-tool-handler.service.js';
-import { toMcpJsonObject } from './mcp-output.util.js';
 import { MCP_TOOL_DESCRIPTIONS } from './mcp-tool-descriptions.js';
 import { mcpToolOutputSchemas } from './mcp-tool-output-schemas.js';
 import type { z } from 'zod';
 import * as schemas from './mcp-tool-schemas.js';
 import { toStrictMcpInputSchema } from './mcp-strict-input-schema.js';
+import { createMcpToolCallback } from './mcp-tool-callback.js';
 
 type McpRegisterToolInputSchema = z.ZodTypeAny | Record<string, z.ZodTypeAny>;
 
@@ -120,22 +120,9 @@ export function createMcpServer(
         ),
         outputSchema: mcpToolOutputSchemas[toolName],
       },
-      async (args: unknown) => {
-        await session.authorize(toolName);
-        const result = await toolHandler.executeTool(toolName, args, {
-          agentId: session.agentId,
-          onBehalfOfUserId: session.onBehalfOfUserId,
-        });
-        return {
-          content: [
-            {
-              type: 'text' as const,
-              text: JSON.stringify(result),
-            },
-          ],
-          structuredContent: toMcpJsonObject(result),
-        };
-      },
+      createMcpToolCallback(toolName, session, (name, args, context) =>
+        toolHandler.executeTool(name, args, context),
+      ),
     );
   }
 

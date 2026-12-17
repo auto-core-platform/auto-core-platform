@@ -187,11 +187,6 @@ export function EmployeeAccountCell({ employee, accountLabels }: { employee: Emp
           text
         )}
       </span>
-      {isMechanicWithoutAccount(employee) ? (
-        <div data-testid='employee-account-row-warning'>
-          <StatusBadge status='PAUSED' label={t('employees.account.mechanicShort')} className='whitespace-normal' />
-        </div>
-      ) : null}
     </div>
   )
 }

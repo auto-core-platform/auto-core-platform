@@ -7,13 +7,11 @@ import {
 
 const anna: HistoryUser = {
   id: 'u-anna',
-  email: 'anna@example.com',
   firstName: 'Anna',
   lastName: 'Huber',
 };
 const ben: HistoryUser = {
   id: 'u-ben',
-  email: 'ben@example.com',
   firstName: null,
   lastName: null,
 };
@@ -55,6 +53,7 @@ function ledger(
 describe('buildStockTransferHistory', () => {
   it('lists every step with name and time, partial receipts and returns one by one', () => {
     const events = buildStockTransferHistory({
+      tenantId: 'tenant-1',
       transfer,
       audit: [
         {
@@ -113,11 +112,11 @@ describe('buildStockTransferHistory', () => {
     expect(
       events.map((e) => [e.kind, e.actorName, e.occurredAt?.toISOString()]),
     ).toEqual([
-      ['REQUESTED', 'ben@example.com', '2026-12-01T08:00:00.000Z'],
+      ['REQUESTED', null, '2026-12-01T08:00:00.000Z'],
       ['APPROVED', 'Anna Huber', '2026-12-01T09:00:00.000Z'],
       ['SHIPPED', 'Anna Huber', '2026-12-01T10:00:00.000Z'],
-      ['RECEIVED', 'ben@example.com', '2026-12-02T10:00:00.000Z'],
-      ['RECEIVED', 'ben@example.com', '2026-12-03T10:00:00.000Z'],
+      ['RECEIVED', null, '2026-12-02T10:00:00.000Z'],
+      ['RECEIVED', null, '2026-12-03T10:00:00.000Z'],
       ['RETURNED', 'Anna Huber', '2026-12-04T10:00:00.000Z'],
     ]);
     expect(events[3].lines).toEqual([
@@ -128,6 +127,7 @@ describe('buildStockTransferHistory', () => {
 
   it('keeps legacy steps without time and shows reject reason', () => {
     const events = buildStockTransferHistory({
+      tenantId: 'tenant-1',
       transfer: {
         ...transfer,
         status: 'REJECTED',
@@ -141,7 +141,7 @@ describe('buildStockTransferHistory', () => {
     expect(
       events.map((e) => [e.kind, e.actorName, e.occurredAt, e.reason]),
     ).toEqual([
-      ['REQUESTED', 'ben@example.com', transfer.createdAt, null],
+      ['REQUESTED', null, transfer.createdAt, null],
       ['APPROVED', 'Anna Huber', null, null],
       ['REJECTED', null, null, 'Kein Bedarf'],
     ]);
@@ -149,6 +149,7 @@ describe('buildStockTransferHistory', () => {
 
   it('shows only the requested step for a fresh transfer', () => {
     const events = buildStockTransferHistory({
+      tenantId: 'tenant-1',
       transfer: {
         ...transfer,
         status: 'REQUESTED',
@@ -166,6 +167,7 @@ describe('buildStockTransferHistory', () => {
 describe('buildStockTransferHistory name fallbacks (AUT-1681)', () => {
   it('uses the stored user when a receipt row or an audit email has no match', () => {
     const events = buildStockTransferHistory({
+      tenantId: 'tenant-1',
       transfer: { ...transfer, received_by_user_id: 'u-ben' },
       audit: [
         {
@@ -194,8 +196,6 @@ describe('buildStockTransferHistory name fallbacks (AUT-1681)', () => {
     expect(events.find((e) => e.kind === 'APPROVED')?.actorName).toBe(
       'Anna Huber',
     );
-    expect(events.find((e) => e.kind === 'RECEIVED')?.actorName).toBe(
-      'ben@example.com',
-    );
+    expect(events.find((e) => e.kind === 'RECEIVED')?.actorName).toBe(null);
   });
 });

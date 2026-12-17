@@ -66,3 +66,27 @@ describe('LocationEditDialog (AUT-2163)', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
+
+describe('LocationEditDialog stock hint (AUT-2555)', () => {
+  const stocked: StorageLocation = { ...bin, _count: { children: 0, stocks: 2, countableStocks: 2 } }
+
+  it('WHEN a bin with stock is set inactive THEN the hint shows and saving still works', async () => {
+    mutateAsync.mockResolvedValue({})
+    const onClose = vi.fn()
+    render(<LocationEditDialog location={stocked} tree={tree} onClose={onClose} />)
+    expect(screen.queryByRole('status')).toBeNull()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: deSettings.storageLocations.edit.active }))
+    expect(screen.getByRole('status')).toHaveTextContent('Im Fach liegt noch Bestand (2 Positionen).')
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.storageLocations.edit.save }))
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    expect(mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ id: 'bin-1', isActive: false }))
+  })
+
+  it('WHEN an empty bin is set inactive THEN no hint shows', () => {
+    render(<LocationEditDialog location={bin} tree={tree} onClose={vi.fn()} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: deSettings.storageLocations.edit.active }))
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+})

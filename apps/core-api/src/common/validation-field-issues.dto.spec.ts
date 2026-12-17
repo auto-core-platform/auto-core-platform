@@ -24,7 +24,7 @@ async function refusal(metatype: new () => object, body: unknown) {
 describe('validator answers of bank, receivables, revenue group and site DTOs (AUT-2477)', () => {
   it('names the allocation amount "1.234" at its field without regex text', async () => {
     const answer = await refusal(ConfirmBankTransactionDto, {
-      transactionVersion: 1,
+      expectedVersion: 1,
       allocations: [
         { invoiceId: '0b6b3f1e-5c2a-4f6e-9c3a-6a1d3f8f2b11', amount: '1.234' },
       ],

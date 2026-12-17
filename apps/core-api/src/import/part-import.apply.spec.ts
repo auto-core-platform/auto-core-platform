@@ -27,6 +27,11 @@ function createTxMock() {
     importJobRow: {
       update: jest.fn(),
     },
+    inventoryStock: { findFirst: jest.fn().mockResolvedValue(null) },
+    inventoryTransaction: { findFirst: jest.fn().mockResolvedValue(null) },
+    stockTransferLine: { findFirst: jest.fn().mockResolvedValue(null) },
+    purchaseOrderItem: { findFirst: jest.fn().mockResolvedValue(null) },
+    workshopTaskLineItem: { findFirst: jest.fn().mockResolvedValue(null) },
   };
 }
 
@@ -234,5 +239,87 @@ describe('part-import.apply', () => {
     expect(updateCall.data.name).toBeUndefined();
     expect(updateCall.data.ean).toBe('4006381333931');
     expect(tx.externalIdMapping.upsert).toHaveBeenCalled();
+  });
+
+  it('rejects a unit change on a booked item with CATALOG_ITEM_UNIT_LOCKED (AUT-2554)', async () => {
+    const tx = createTxMock();
+    tx.catalogItem.findFirst.mockResolvedValue({
+      id: 'item-1',
+      sku: 'S-1',
+      name: 'Oil',
+      unit: 'pcs',
+      cost_price: 5,
+      retail_price: 12,
+      ean: null,
+      brand_id: 10,
+      revenue_group_id: 20,
+      specs: null,
+    });
+    tx.inventoryTransaction.findFirst.mockResolvedValue({ id: 'tx-1' });
+
+    await expect(
+      applyPartImportRow(tx as unknown as Prisma.TransactionClient, ctx, {
+        row_no: 1,
+        action: ImportRowAction.UPDATE,
+        entity_id: 'item-1',
+        external_id: 'P-001',
+        normalized_json: {
+          external_id: 'P-001',
+          sku: 'S-1',
+          name: 'Oil',
+          unit: 'kg',
+          retail_price: 12,
+        },
+      }),
+    ).rejects.toMatchObject({ response: { code: 'CATALOG_ITEM_UNIT_LOCKED' } });
+    expect(tx.catalogItem.update).not.toHaveBeenCalled();
+  });
+
+  it('keeps the unit of a booked item and updates the row when fill_empty_only skips the unit (AUT-2554)', async () => {
+    const tx = createTxMock();
+    const existing = {
+      id: 'item-1',
+      sku: 'S-1',
+      name: 'Oil',
+      unit: 'pcs',
+      cost_price: 5,
+      retail_price: 12,
+      ean: null,
+      brand_id: 10,
+      revenue_group_id: 20,
+      specs: null,
+    };
+    tx.catalogItem.findFirst.mockResolvedValue(existing);
+    tx.catalogItem.update.mockResolvedValue(existing);
+    tx.inventoryTransaction.findFirst.mockResolvedValue({ id: 'tx-1' });
+
+    await applyPartImportRow(
+      tx as unknown as Prisma.TransactionClient,
+      {
+        ...ctx,
+        job: {
+          ...ctx.job,
+          options_json: { update_existing: true, fill_empty_only: true },
+        },
+      },
+      {
+        row_no: 1,
+        action: ImportRowAction.UPDATE,
+        entity_id: 'item-1',
+        external_id: 'P-001',
+        normalized_json: {
+          external_id: 'P-001',
+          sku: 'S-1',
+          name: 'Oil',
+          unit: 'Stk',
+          retail_price: 12,
+          ean: '4006381333931',
+        },
+      },
+    );
+
+    const data = tx.catalogItem.update.mock.calls[0]?.[0].data;
+    expect(data.unit).toBeUndefined();
+    expect(data.ean).toBe('4006381333931');
   });
 });

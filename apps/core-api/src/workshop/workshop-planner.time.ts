@@ -1,3 +1,6 @@
+import { BadRequestException } from '@nestjs/common';
+import { isCalendarDateString } from '../common/validation/calendar-date.js';
+
 export function isoWeekdayFromUtcDate(
   year: number,
   month: number,
@@ -30,6 +33,13 @@ export function parseLocalDate(isoDate: string): {
   month: number;
   day: number;
 } {
+  if (!isCalendarDateString(isoDate)) {
+    // A day that does not exist is rejected instead of rolling into the next month (AUT-2574).
+    throw new BadRequestException({
+      code: 'DATE_INVALID',
+      message: 'The date is not a valid calendar day.',
+    });
+  }
   const [year, month, day] = isoDate.split('-').map(Number);
   return { year, month, day };
 }
@@ -103,11 +113,7 @@ export function formatUtcDate(value: Date): string {
 }
 
 export function isValidIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false;
-  }
-  const { year, month, day } = parseLocalDate(value);
-  return formatUtcDate(new Date(Date.UTC(year, month - 1, day))) === value;
+  return isCalendarDateString(value);
 }
 
 /** Accepted distance of a requested workshop date from today, in years (AUT-1914). */
