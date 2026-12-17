@@ -16,7 +16,10 @@ import {
 } from './vehicle-propose.schema.js';
 import { DryRunChangeCollector } from '../dry-run/dry-run-change-collector.js';
 import { DryRunStorage } from '../dry-run/dry-run.storage.js';
-import { VEHICLE_IDENTITY_RESET } from './vehicle-identity.util.js';
+import {
+  assertVehicleVin,
+  VEHICLE_IDENTITY_RESET,
+} from './vehicle-identity.util.js';
 
 const TENANT_ID = '00000000-0000-0000-0000-000000000001';
 const CUSTOMER_ID = '00000000-0000-4000-8000-000000000010';
@@ -169,7 +172,33 @@ describe('vehicle-propose (AUT-614)', () => {
             idempotency_key: 'k1',
           },
         ),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'VEHICLE_VIN_INVALID' }),
+      });
+    });
+
+    it('answers MCP and REST with the same VEHICLE_VIN_INVALID code for an invalid VIN (AUT-2673)', async () => {
+      const prisma = createMockPrisma();
+      const mcpError = await enrichVehicleCreateProposal(
+        { prisma: prisma as never, tenantId: TENANT_ID },
+        {
+          make: 'VW',
+          model: 'Golf',
+          year: 2022,
+          vin: 'SHORT',
+          idempotency_key: 'k1',
+        },
+      ).catch((e: BadRequestException) => e);
+      let restError: unknown;
+      try {
+        assertVehicleVin('SHORT');
+      } catch (e) {
+        restError = e;
+      }
+      const codeOf = (e: unknown) =>
+        (e as BadRequestException).getResponse() as { code: string };
+      expect(codeOf(mcpError).code).toBe('VEHICLE_VIN_INVALID');
+      expect(codeOf(restError).code).toBe('VEHICLE_VIN_INVALID');
     });
 
     it('rejects a VIN containing forbidden characters I, O, or Q', async () => {
