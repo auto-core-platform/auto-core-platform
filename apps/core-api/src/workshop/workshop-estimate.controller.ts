@@ -47,6 +47,7 @@ import {
   FollowUpHistoryResponseDto,
   RecordEstimateFollowUpDto,
 } from '../follow-up/follow-up.dto.js';
+import { resolveWorkshopEstimateCursorLimit } from './workshop-estimate-list-cursor.js';
 import { WorkshopEstimateListService } from './workshop-estimate-list.service.js';
 import { WorkshopEstimateSiteVersionListService } from './workshop-estimate-site-version-list.service.js';
 import { WorkshopOrderCommunicationsResponseDto } from './dto/workshop-order-communications.dto.js';
@@ -173,6 +174,9 @@ export class WorkshopEstimateController {
     if (query.pagination === 'cursor') {
       return this.estimateList.listWithCursor(query, scopeContext);
     }
+    if (query.limit !== undefined) {
+      resolveWorkshopEstimateCursorLimit(query.limit);
+    }
     const pageSize = query.pageSize ?? WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE;
     const { rows, nextCursor, deviations } =
       await this.siteVersionList.listPageWithDeviations({
@@ -221,7 +225,7 @@ export class WorkshopEstimateController {
   @ApiBody({ type: SendWorkshopEstimateVersionDto, required: false })
   @ApiOkResponse({ type: WorkshopEstimateVersionDetailDto })
   send(
-    @Param('versionId') versionId: string,
+    @Param('versionId', ParseUUIDPipe) versionId: string,
     @Body() body?: SendWorkshopEstimateVersionDto,
   ) {
     return this.estimates.sendVersion(versionId, {

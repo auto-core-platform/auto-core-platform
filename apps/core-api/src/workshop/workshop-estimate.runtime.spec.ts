@@ -125,6 +125,9 @@ describe('WorkshopEstimateService access and send gating', () => {
   it('keeps sending closed while the legal copy is unapproved (503, no transaction)', async () => {
     delete process.env[SEND_FLAG];
     const { service, prisma } = buildService('ADMIN');
+    prisma.workshopEstimateVersion.findFirst.mockResolvedValue({
+      id: 'version-1',
+    });
 
     const error = await service
       .sendVersion('version-1')
@@ -142,6 +145,9 @@ describe('WorkshopEstimateService access and send gating', () => {
     const previousBase = process.env.ESTIMATE_APPROVAL_BASE_URL;
     delete process.env.ESTIMATE_APPROVAL_BASE_URL;
     const { service, prisma } = buildService('ADMIN');
+    prisma.workshopEstimateVersion.findFirst.mockResolvedValue({
+      id: 'version-1',
+    });
 
     try {
       const error = await service
@@ -169,7 +175,23 @@ describe('WorkshopEstimateService access and send gating', () => {
     await expect(service.sendVersion('version-1')).rejects.toBeInstanceOf(
       NotFoundException,
     );
-    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('WHEN send targets an unknown id while sending is off THEN 404 ESTIMATE_VERSION_NOT_FOUND, never 503 (AUT-2538)', async () => {
+    delete process.env[SEND_FLAG];
+    const { service, prisma } = buildService('ADMIN');
+
+    const error = await service
+      .sendVersion('00000000-0000-4000-8000-000000000000')
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(NotFoundException);
+    expect(error).not.toBeInstanceOf(ServiceUnavailableException);
+    expect((error as NotFoundException).getResponse()).toMatchObject({
+      code: 'ESTIMATE_VERSION_NOT_FOUND',
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it('consumes no KV number when the order is not in the active site scope', async () => {

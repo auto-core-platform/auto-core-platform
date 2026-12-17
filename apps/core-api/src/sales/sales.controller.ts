@@ -28,6 +28,7 @@ import {
 } from './dto/invoice-response.dto.js';
 import { parseSortDirection } from '../inventory/inventory-list-query.js';
 import { InvoiceListService } from './invoice-list.service.js';
+import { resolveInvoiceCursorLimit } from './invoice-list-cursor.js';
 import { InvoiceBacklogService } from './invoice-backlog.service.js';
 import { BillableOrdersResponseDto } from './dto/billable-orders-response.dto.js';
 import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
@@ -166,6 +167,9 @@ export class SalesController {
         },
         scopeContext,
       );
+    }
+    if (limit !== undefined) {
+      resolveInvoiceCursorLimit(limit);
     }
     return this.salesService.findAll();
   }

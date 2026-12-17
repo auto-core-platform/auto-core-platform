@@ -55,6 +55,7 @@ describe('WorkshopEstimateService characterization', () => {
     function wireSendSuccess(harness: Harness) {
       const order = laborLineOrder();
       harness.tx.workshopEstimateVersion.findFirst
+        .mockResolvedValueOnce({ id: HARNESS_VERSION_ID })
         .mockResolvedValueOnce(draftVersionRow())
         .mockResolvedValueOnce({
           ...draftVersionRow(),

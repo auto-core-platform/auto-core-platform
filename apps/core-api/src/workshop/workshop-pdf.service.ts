@@ -203,7 +203,10 @@ export class WorkshopPdfService {
     }
 
     if (!order.pdf_storage_key) {
-      throw new NotFoundException('Workshop PDF is not generated yet');
+      throw new NotFoundException({
+        code: 'WORKSHOP_PDF_NOT_GENERATED',
+        message: 'Workshop PDF is not generated yet',
+      });
     }
 
     const pdf = await this.storage.getPdfStream({

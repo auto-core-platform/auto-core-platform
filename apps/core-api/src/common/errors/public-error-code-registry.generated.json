@@ -1084,6 +1084,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_PDF_NOT_GENERATED": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_PDF_NOT_SENT": {
       "public": true,
       "params": []
@@ -1133,6 +1137,10 @@
       "params": []
     },
     "ESTIMATE_VERSION_NOT_DECIDABLE": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_VERSION_NOT_FOUND": {
       "public": true,
       "params": []
     },
@@ -2422,6 +2430,10 @@
       "public": true,
       "params": []
     },
+    "LIST_LIMIT_INVALID": {
+      "public": true,
+      "params": []
+    },
     "LIST_PARAMS_UNSUPPORTED": {
       "public": true,
       "params": []
@@ -3660,6 +3672,10 @@
       "public": false,
       "params": []
     },
+    "SENT_RANGE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "SESSION_NOT_FOUND": {
       "public": true,
       "params": []
@@ -4814,6 +4830,10 @@
       "params": []
     },
     "WORKSHOP_PART_REQUEST_NOT_OPEN": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PDF_NOT_GENERATED": {
       "public": true,
       "params": []
     },
