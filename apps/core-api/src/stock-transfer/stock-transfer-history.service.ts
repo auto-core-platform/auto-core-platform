@@ -99,9 +99,12 @@ export class StockTransferHistoryService {
           select: {
             id: true,
             firebaseUid: true,
-            email: true,
             firstName: true,
             lastName: true,
+            employees: {
+              where: { tenant_id: access.tenantId },
+              select: { tenant_id: true, name: true },
+            },
           },
         },
       },
@@ -109,6 +112,7 @@ export class StockTransferHistoryService {
     const users = members.map((member) => member.user);
 
     return buildStockTransferHistory({
+      tenantId: access.tenantId,
       transfer,
       audit,
       ledger,

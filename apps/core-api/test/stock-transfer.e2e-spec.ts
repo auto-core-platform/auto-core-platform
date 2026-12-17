@@ -971,6 +971,7 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         expect.objectContaining({ quantity: '1' }),
       ]);
       expect(JSON.stringify(events)).not.toMatch(UUID);
+      expect(JSON.stringify(events)).not.toContain('@');
     });
 
     it('WHEN a requested transfer is rejected with a reason THEN the history shows the audit time and the reason', async () => {
@@ -1007,6 +1008,9 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         reason: 'Doppelt angefragt',
         occurredAt: expect.any(String),
       });
+      // AUT-2558: a user without a name never shows the e-mail, the actor stays empty for the UI fallback.
+      expect(history.body[1].actorName).toBeNull();
+      expect(JSON.stringify(history.body)).not.toContain('@');
     });
 
     it.each([
