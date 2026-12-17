@@ -68,6 +68,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LIST_CURSOR_STOCK_FILTER_REQUIRED',
   'LIST_CURSOR_PARAM_FORBIDDEN',
   'LIST_PARAMS_UNSUPPORTED',
+  'INVALID_PAGINATION',
   'LIST_STATUS_INVALID',
   'INVALID_INSPECTION_TIME',
   // Definition, value and import gates. Unlisted codes are replaced with HTTP_*.

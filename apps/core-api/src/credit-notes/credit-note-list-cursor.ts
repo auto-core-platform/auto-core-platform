@@ -1,5 +1,5 @@
 import {
-  GLOBAL_LIST_LIMIT_MAX,
+  resolveListLimit,
   LIST_CURSOR_ENDPOINT,
   listCursorParamForbiddenException,
   listCursorSortUnsupportedException,
@@ -12,7 +12,6 @@ import { customerNameWhere } from '../search/providers/customer-match.js';
 export const CREDIT_NOTE_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.creditNotes;
 
 /** Block size of the infinite list; the ceiling is the global list ceiling. */
-const CREDIT_NOTE_CURSOR_DEFAULT_LIMIT = 50;
 
 /**
  * Cursor-capable credit note sorts (ADR-0035 §3): `createdAt` (the offset default, newest first) and the
@@ -61,10 +60,7 @@ export function resolveCreditNoteCursorSort(
 }
 
 export function resolveCreditNoteCursorLimit(limit?: number): number {
-  const requested = Number.isFinite(limit)
-    ? (limit as number)
-    : CREDIT_NOTE_CURSOR_DEFAULT_LIMIT;
-  return Math.min(Math.max(1, requested), GLOBAL_LIST_LIMIT_MAX);
+  return resolveListLimit(limit);
 }
 
 /** Exactly the filters the resolver applies; any change resets the cursor chain. */

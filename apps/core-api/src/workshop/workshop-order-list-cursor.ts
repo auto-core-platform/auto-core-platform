@@ -1,5 +1,5 @@
 import {
-  GLOBAL_LIST_LIMIT_MAX,
+  resolveListLimit,
   LIST_CURSOR_ENDPOINT,
   listCursorParamForbiddenException,
   listCursorSortUnsupportedException,
@@ -10,7 +10,6 @@ export const WORKSHOP_ORDER_CURSOR_ENDPOINT =
   LIST_CURSOR_ENDPOINT.workshopOrders;
 
 /** Block size of the infinite list; the ceiling is the global list ceiling. */
-const WORKSHOP_ORDER_CURSOR_DEFAULT_LIMIT = 50;
 
 /**
  * Cursor-capable workshop order sorts (ADR-0035 §3). Only `createdAt` is shipped: `order_number` and `status`
@@ -66,11 +65,7 @@ export function resolveWorkshopOrderCursorSort(
 }
 
 export function resolveWorkshopOrderCursorLimit(limit?: string): number {
-  const parsed = Number.parseInt(limit ?? '', 10);
-  const requested = Number.isFinite(parsed)
-    ? parsed
-    : WORKSHOP_ORDER_CURSOR_DEFAULT_LIMIT;
-  return Math.min(Math.max(1, requested), GLOBAL_LIST_LIMIT_MAX);
+  return resolveListLimit(limit);
 }
 
 /** Exactly the filters the resolver applies; any change resets the cursor chain. */

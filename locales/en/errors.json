@@ -462,7 +462,7 @@
     "INVALID_INSPECTION_PAYLOAD": "Invalid inspection payload.",
     "INVALID_INSPECTION_TIME": "Invalid inspection time.",
     "INVALID_MEASUREMENT_PAYLOAD": "Invalid measurement payload.",
-    "INVALID_PAGINATION": "Invalid pagination.",
+    "INVALID_PAGINATION": "Page size or page number is invalid. Use whole numbers from 1.",
     "INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE": "Effective date must be between {{minDate}} and {{maxDate}}.",
     "INVENTORY_COUNT_FOUR_EYES_REQUIRED": "Cannot post: a second person must post a count completed by you.",
     "INVENTORY_COUNT_INVALID_STATE": "The current stocktake status does not allow this action.",

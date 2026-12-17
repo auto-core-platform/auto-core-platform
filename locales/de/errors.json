@@ -462,7 +462,7 @@
     "INVALID_INSPECTION_PAYLOAD": "Ungültige Inspektionsdaten.",
     "INVALID_INSPECTION_TIME": "Der Prüfzeitpunkt ist ungültig.",
     "INVALID_MEASUREMENT_PAYLOAD": "Ungültige Messdaten.",
-    "INVALID_PAGINATION": "Ungültige Paginierung.",
+    "INVALID_PAGINATION": "Seitengröße oder Seitenzahl ist ungültig. Ganze Zahlen ab 1 verwenden.",
     "INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE": "Der Stichtag muss zwischen {{minDate}} und {{maxDate}} liegen.",
     "INVENTORY_COUNT_FOUR_EYES_REQUIRED": "Buchen nicht möglich: Eine von Ihnen abgeschlossene Inventur muss eine zweite Person buchen.",
     "INVENTORY_COUNT_INVALID_STATE": "Der aktuelle Status der Inventur erlaubt diese Aktion nicht.",

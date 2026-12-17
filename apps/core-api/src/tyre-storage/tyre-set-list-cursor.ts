@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import {
-  GLOBAL_LIST_LIMIT_MAX,
+  resolveListLimit,
   LIST_CURSOR_ENDPOINT,
   listCursorParamForbiddenException,
   listCursorSortUnsupportedException,
@@ -16,7 +16,6 @@ import {
 export const TYRE_SET_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.tyreSets;
 
 /** Block size of the infinite list; the ceiling is the global list ceiling. */
-const TYRE_SET_CURSOR_DEFAULT_LIMIT = 50;
 
 /**
  * Cursor-capable tyre set sorts (ADR-0035 §3): scalar, never-null columns of the row. The offset list sorts by
@@ -76,11 +75,7 @@ export function resolveTyreSetCursorSort(
 }
 
 export function resolveTyreSetCursorLimit(limit?: string): number {
-  const parsed = Number.parseInt(limit ?? '', 10);
-  const requested = Number.isFinite(parsed)
-    ? parsed
-    : TYRE_SET_CURSOR_DEFAULT_LIMIT;
-  return Math.min(Math.max(1, requested), GLOBAL_LIST_LIMIT_MAX);
+  return resolveListLimit(limit);
 }
 
 /** Exactly the filters the resolver applies; any change resets the cursor chain. */

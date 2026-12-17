@@ -18,9 +18,7 @@ function build() {
     siteContext as never,
     {} as never,
   );
-  jest
-    .spyOn(service, 'serializeListRows')
-    .mockResolvedValue([] as never);
+  jest.spyOn(service, 'serializeListRows').mockResolvedValue([] as never);
   return { service, findMany };
 }
 
@@ -39,7 +37,7 @@ describe('CreditNotesService.list limit cap (AUT-1372)', () => {
     });
   });
 
-  it('keeps limit <= 100 and the default 25 unchanged', async () => {
+  it('keeps limit <= 100 and the default 50 unchanged', async () => {
     const { service, findMany } = build();
     await service.list({ limit: 100 });
     expect(findMany).toHaveBeenLastCalledWith(
@@ -47,9 +45,9 @@ describe('CreditNotesService.list limit cap (AUT-1372)', () => {
     );
     const result = await service.list({});
     expect(findMany).toHaveBeenLastCalledWith(
-      expect.objectContaining({ take: 25 }),
+      expect.objectContaining({ take: 50 }),
     );
-    expect(result.meta.pageSize).toBe(25);
-    expect(result.meta.pageCount).toBe(10);
+    expect(result.meta.pageSize).toBe(50);
+    expect(result.meta.pageCount).toBe(5);
   });
 });

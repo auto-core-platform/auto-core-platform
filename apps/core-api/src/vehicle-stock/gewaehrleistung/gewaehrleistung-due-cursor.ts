@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import {
-  GLOBAL_LIST_LIMIT_MAX,
+  resolveListLimit,
   LIST_CURSOR_ENDPOINT,
   listCursorParamForbiddenException,
   listCursorSortUnsupportedException,
@@ -19,7 +19,6 @@ export const GEWAEHRLEISTUNG_DUE_CURSOR_ENDPOINT =
   LIST_CURSOR_ENDPOINT.gewaehrleistungDue;
 
 /** Block size of the infinite list; the ceiling is the global list ceiling. */
-const GEWAEHRLEISTUNG_DUE_CURSOR_DEFAULT_LIMIT = 50;
 
 /**
  * Cursor-capable sorts (ADR-0035 §3): the one scalar, never-null column of the row the unpaged list already orders
@@ -77,11 +76,7 @@ export function resolveGewaehrleistungDueCursorSort(
 }
 
 export function resolveGewaehrleistungDueCursorLimit(limit?: string): number {
-  const parsed = Number.parseInt(limit ?? '', 10);
-  const requested = Number.isFinite(parsed)
-    ? parsed
-    : GEWAEHRLEISTUNG_DUE_CURSOR_DEFAULT_LIMIT;
-  return Math.min(Math.max(1, requested), GLOBAL_LIST_LIMIT_MAX);
+  return resolveListLimit(limit);
 }
 
 /**

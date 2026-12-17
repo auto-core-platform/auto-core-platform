@@ -24,7 +24,9 @@ import { buildInventoryOrderBy } from './inventory-list-query.js';
 import {
   cappedCatalogItemListCount,
   fetchKeysetListPage,
-  GLOBAL_LIST_LIMIT_MAX,
+  LIST_DEFAULT_LIMIT,
+  parsePositiveListInt,
+  resolveListLimit,
 } from '../common/list-cursor/index.js';
 import {
   INVENTORY_CURSOR_ENDPOINT,
@@ -243,20 +245,18 @@ function inventoryListFilterContext(
 }
 
 function parseInventoryCursorLimit(params: InventoryQueryParams): number {
-  const pageSize = params.pageSize ? Number(params.pageSize) : undefined;
-  const limit = params.limit ? Number(params.limit) : 10;
-  const raw = pageSize ?? limit;
-  return Math.min(Math.max(1, raw), GLOBAL_LIST_LIMIT_MAX);
+  return resolveListLimit(params.pageSize ?? params.limit);
 }
 
 function resolveInventoryPagination(params: InventoryQueryParams): {
   skip: number;
   pageSize: number;
 } {
-  const page = params.page ? Number(params.page) : 1;
-  const pageSize = params.pageSize ? Number(params.pageSize) : undefined;
-  const limit = params.limit ? Number(params.limit) : 10;
-  const effectivePageSize = pageSize ?? limit;
+  const page = parsePositiveListInt(params.page, 'page') ?? 1;
+  const effectivePageSize = resolveListLimit(
+    params.pageSize,
+    LIST_DEFAULT_LIMIT,
+  );
   const skip = (page - 1) * effectivePageSize;
   return { skip, pageSize: effectivePageSize };
 }

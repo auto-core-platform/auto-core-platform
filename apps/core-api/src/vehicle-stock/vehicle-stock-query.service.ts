@@ -28,6 +28,8 @@ import {
   cappedVehicleListCount,
   fetchKeysetListPage,
   listCursorStockFilterRequiredException,
+  LIST_DEFAULT_LIMIT,
+  resolveListLimit,
   VEHICLE_STOCK_LIST_LIMIT_MAX,
 } from '../common/list-cursor/index.js';
 import {
@@ -238,8 +240,11 @@ function parsePagination(params: { page?: number; limit?: number }) {
 }
 
 function parseVehicleStockCursorLimit(limit?: number): number {
-  const raw = limit && limit > 0 ? limit : 25;
-  return Math.min(Math.max(1, raw), VEHICLE_STOCK_LIST_LIMIT_MAX);
+  return resolveListLimit(
+    limit,
+    LIST_DEFAULT_LIMIT,
+    VEHICLE_STOCK_LIST_LIMIT_MAX,
+  );
 }
 
 function vehicleStockListFilterContext(params: {

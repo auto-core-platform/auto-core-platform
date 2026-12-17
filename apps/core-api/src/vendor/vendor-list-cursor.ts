@@ -1,7 +1,7 @@
 import { escapeLike } from '../common/utils/like-escape.util.js';
 import type { Prisma } from '@prisma/client';
 import {
-  GLOBAL_LIST_LIMIT_MAX,
+  resolveListLimit,
   LIST_CURSOR_ENDPOINT,
   listCursorParamForbiddenException,
   listCursorSortUnsupportedException,
@@ -12,7 +12,6 @@ import {
 export const VENDOR_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.vendors;
 
 /** Block size of the infinite list; the ceiling is the global list ceiling. */
-const VENDOR_CURSOR_DEFAULT_LIMIT = 50;
 
 /**
  * Cursor-capable supplier sorts (ADR-0035 §3): scalar, never-null columns of the row. `email` and
@@ -103,11 +102,7 @@ export function resolveVendorCursorSort(
 }
 
 export function resolveVendorCursorLimit(limit?: string): number {
-  const parsed = Number.parseInt(limit ?? '', 10);
-  const requested = Number.isFinite(parsed)
-    ? parsed
-    : VENDOR_CURSOR_DEFAULT_LIMIT;
-  return Math.min(Math.max(1, requested), GLOBAL_LIST_LIMIT_MAX);
+  return resolveListLimit(limit);
 }
 
 /** Exactly the filters the resolver applies; any change resets the cursor chain. */

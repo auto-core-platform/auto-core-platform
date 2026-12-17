@@ -36,7 +36,7 @@ describe('credit note list cursor helpers', () => {
 
   it('WHEN a limit is sent THEN it defaults to 50 and is clamped to 1..100', () => {
     expect(resolveCreditNoteCursorLimit(undefined)).toBe(50);
-    expect(resolveCreditNoteCursorLimit(0)).toBe(1);
+    expect(() => resolveCreditNoteCursorLimit(0)).toThrow();
     expect(resolveCreditNoteCursorLimit(500)).toBe(100);
   });
 
