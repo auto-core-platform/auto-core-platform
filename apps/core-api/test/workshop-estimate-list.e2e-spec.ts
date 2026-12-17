@@ -217,7 +217,7 @@ describe('Workshop estimates list (e2e)', () => {
       versionIds.C,
       versionIds.D,
     ]);
-    expect(response.body.meta).toEqual({ page_size: 25, next_cursor: null });
+    expect(response.body.meta).toEqual({ page_size: 50, next_cursor: null });
     expect(
       response.body.data.find(
         (row: { version_id: string }) => row.version_id === versionIds.A,
