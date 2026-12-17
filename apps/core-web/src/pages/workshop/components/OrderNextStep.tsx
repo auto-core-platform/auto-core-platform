@@ -11,13 +11,20 @@ import { DocumentNextStep } from '@/components/document/DocumentNextStep'
 import { CHECKOUT_FOOTER_ID, focusCheckout } from '@/components/workshop/EstimateNextSteps'
 import { Button } from '@/components/ui/button'
 import { deriveNextStep, type NextStep } from '@/features/workshop/next-step'
+import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
 import { formatCurrency } from '@/lib/format'
+
+/** A second click on a hash link whose hash is already set does not navigate; scroll to the target again instead. */
+function scrollIfSameHash(to: To) {
+  if (typeof to === 'string' || !to.hash || to.hash !== window.location.hash) return
+  document.getElementById(to.hash.slice(1))?.scrollIntoView({ block: 'start' })
+}
 
 function SecondaryLink({ to, children, testId }: { to: To; children: ReactNode; testId: string }) {
   return (
     <Button asChild variant="link" size="sm" className="h-auto px-0">
-      <Link to={to} data-testid={testId}>
+      <Link to={to} data-testid={testId} onClick={() => scrollIfSameHash(to)}>
         {children}
       </Link>
     </Button>
@@ -65,23 +72,28 @@ function billingAction(t: Translate): ReactNode {
 }
 
 /** Sentence and (secondary) action per step kind. The page footer keeps the primary action. */
-const LINES: { [K in NextStep['kind']]: (t: Translate, step: StepOf<K>, checkInHref: string | null) => Line } = {
-  CHECK_IN_OPEN: (t, _step, href) => ({ text: t('nextStep.checkInOpen'), action: checkInAction(t, href) }),
+/** What the line may link to for this member: the check-in path, and whether the footer offers checkout at all. */
+type LineContext = { checkInHref: string | null; canCheckout: boolean }
+
+const LINES: { [K in NextStep['kind']]: (t: Translate, step: StepOf<K>, context: LineContext) => Line } = {
+  CHECK_IN_OPEN: (t, _step, { checkInHref }) => ({ text: t('nextStep.checkInOpen'), action: checkInAction(t, checkInHref) }),
   AWAITING_APPROVAL: (t, step) => ({ text: t('nextStep.awaitingApproval'), since: step.since, action: estimateAction(t, step.estimateVersion) }),
+  // Links the latest version: that is where a supplement for the extra costs is prepared and sent.
   OVER_APPROVAL: (t, step) => ({
     text: t('nextStep.overApproval', { amount: formatCurrency(step.amount) }),
     action: estimateAction(t, step.estimateVersion),
   }),
   PARTS_MISSING: (t, step) => ({ text: t('nextStep.partsMissing', { count: step.count }) }),
-  READY_FOR_BILLING: (t) => ({ text: t('nextStep.readyForBilling'), action: billingAction(t) }),
+  // Without checkout in the footer (e.g. mechanics) the line has no jump, there is nothing to land on.
+  READY_FOR_BILLING: (t, _step, { canCheckout }) => ({ text: t('nextStep.readyForBilling'), action: canCheckout ? billingAction(t) : null }),
   WORK_RUNNING: (t, step) => ({ text: t('nextStep.workRunning', { done: step.done, total: step.total }) }),
   NO_TASKS: (t) => ({ text: t('nextStep.noTasks') }),
   WAITING_FOR_ARRIVAL: (t) => ({ text: t('nextStep.waitingForArrival') }),
   WAITING_TO_START: (t) => ({ text: t('nextStep.waitingToStart') }),
 }
 
-function lineOf(t: Translate, step: NextStep, checkInHref: string | null): Line {
-  return (LINES[step.kind] as (t: Translate, step: NextStep, href: string | null) => Line)(t, step, checkInHref)
+function lineOf(t: Translate, step: NextStep, context: LineContext): Line {
+  return (LINES[step.kind] as (t: Translate, step: NextStep, context: LineContext) => Line)(t, step, context)
 }
 
 function NextStepLine({
@@ -96,9 +108,10 @@ function NextStepLine({
   checkInHref: string | null
 }) {
   const { t } = useTranslation('workshop')
+  const access = useAccess()
   const step = deriveNextStep({ order, estimate, checkInOpen })
   if (!step) return null
-  const line = lineOf(t, step, checkInHref)
+  const line = lineOf(t, step, { checkInHref, canCheckout: canOpenBackOfficeDetail(access) })
   return <DocumentNextStep label={t('nextStep.label')} data-testid="order-next-step" {...line} />
 }
 

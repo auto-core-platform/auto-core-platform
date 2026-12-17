@@ -50,7 +50,7 @@ describe('OrderNextStep (AUT-2720)', () => {
     expect(screen.getByRole('link', { name: 'Zur Annahme' })).toHaveAttribute('href', CHECK_IN)
   })
 
-  it('renders nothing while the check-in loads, then once more only the line', () => {
+  it('renders nothing while the check-in loads', () => {
     setCheckIn({ isSuccess: false })
     renderLine(order('INTAKE'), CHECK_IN)
     expect(screen.queryByTestId('order-next-step')).toBeNull()
@@ -85,9 +85,31 @@ describe('OrderNextStep (AUT-2720)', () => {
     renderLine(order('IN_PROGRESS', [{ status: 'DONE' }]))
     expect(screen.getByTestId('order-next-step')).toHaveTextContent('Alle Aufgaben erledigt')
     fireEvent.click(screen.getByRole('link', { name: 'Zum Abrechnen' }))
-    expect(footer.scrollIntoView).toHaveBeenCalled()
+    expect(footer.scrollIntoView).toHaveBeenCalledWith({ block: 'end' })
     expect(document.activeElement).toHaveAttribute('data-action-id', 'workOrder.checkout')
     footer.remove()
+  })
+
+  it('shows the done line without a billing jump for mechanics, who have no checkout', () => {
+    authRole.role = 'TECH'
+    renderLine(order('IN_PROGRESS', [{ status: 'DONE' }]))
+    expect(screen.getByTestId('order-next-step')).toHaveTextContent('Alle Aufgaben erledigt')
+    expect(screen.queryByRole('link', { name: 'Zum Abrechnen' })).toBeNull()
+    expect(screen.queryByTestId('next-step-action')).toBeNull()
+  })
+
+  it('scrolls to the estimate version again when its link is clicked a second time', () => {
+    const sentAt = new Date(Date.now() - 2 * 3_600_000).toISOString()
+    setEstimate({ versions: [{ version: 2, status: 'SENT', sent_at: sentAt, total_gross: '100.00' }], current_total_gross: null, overrun_warning: null })
+    document.body.insertAdjacentHTML('beforeend', '<section id="estimate-version-2"></section>')
+    const target = document.getElementById('estimate-version-2') as HTMLElement
+    target.scrollIntoView = vi.fn()
+    window.history.replaceState(null, '', '#estimate-version-2')
+    renderLine(order('IN_PROGRESS', [{ status: 'IN_PROGRESS' }]))
+    fireEvent.click(screen.getByRole('link', { name: 'KVA öffnen' }))
+    expect(target.scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
+    target.remove()
+    window.history.replaceState(null, '', '#')
   })
 
   it('shows progress while work runs and has no action', () => {

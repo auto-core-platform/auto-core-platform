@@ -132,6 +132,11 @@ async function expectLineAboveProgress(page: Page) {
   await expect(line.locator('[data-action-id]')).toHaveCount(0)
   const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
   expect(fits, 'page scrolls horizontally').toBe(true)
+  // Phones and tablets below 768px: the line's action is a 44px touch target.
+  const action = line.getByTestId('next-step-action')
+  if ((page.viewportSize()?.width ?? 1440) < 768 && (await action.count()) > 0) {
+    expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  }
   return line
 }
 
