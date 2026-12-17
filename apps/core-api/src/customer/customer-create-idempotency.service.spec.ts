@@ -137,8 +137,10 @@ describe('CustomerCreateIdempotencyService (AUT-2621)', () => {
 
   it('answers 409 while the first request with the key is still running', async () => {
     const { service } = setup();
-    let release: (v: unknown) => void = () => undefined;
-    const slow = jest.fn(() => new Promise((resolve) => (release = resolve)));
+    let release: (v: { id: string }) => void = () => undefined;
+    const slow = jest.fn(
+      () => new Promise<{ id: string }>((resolve) => (release = resolve)),
+    );
     const first = service.run('key-1', { x: 1 }, slow);
     await new Promise((r) => setImmediate(r));
     await expect(
