@@ -42,6 +42,8 @@ const EXPECTED_TECH_VISIBLE: Record<DashboardEntityType, boolean> = {
   INVENTORY_STOCK: false,
   STORAGE_LOCATION: false,
   INVENTORY_COUNT: false,
+  BAY: false,
+  SITE: false,
 };
 
 const HR_TYPES: DashboardEntityType[] = [
@@ -125,6 +127,8 @@ describe('entity audience (AUT-2508)', () => {
       'INVENTORY_STOCK',
       'STORAGE_LOCATION',
       'INVENTORY_COUNT',
+      'BAY',
+      'SITE',
     ];
 
     it.each(SITE_TYPES)(

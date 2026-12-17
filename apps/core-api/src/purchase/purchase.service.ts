@@ -203,12 +203,28 @@ export class PurchaseService {
   async findOne(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
-    return helpers.executeFindOnePurchaseOrder(
+    const order = await helpers.executeFindOnePurchaseOrder(
       this.prisma,
       tenantId,
       authorizedSiteIds,
       id,
     );
+    const bills = await this.prisma.purchaseInvoice.findMany({
+      where: {
+        tenant_id: tenantId,
+        status: { not: 'CANCELLED' },
+        lines: { some: { purchase_order_item: { purchase_order_id: id } } },
+      },
+      select: { id: true, invoice_number: true, vendor_invoice_number: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    return {
+      ...order,
+      invoices: bills.map((bill) => ({
+        id: bill.id,
+        number: bill.invoice_number ?? bill.vendor_invoice_number,
+      })),
+    };
   }
 
   async updatePurchaseOrder(id: string, dto: UpdatePurchaseOrderDto) {

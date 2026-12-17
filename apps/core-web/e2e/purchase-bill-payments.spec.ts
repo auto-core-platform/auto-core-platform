@@ -121,8 +121,12 @@ test.describe('AUT-1526: Zahlung zu Eingangsrechnung erfassen und stornieren', (
     const dialog = page.getByRole('dialog', { name: PAYMENT.title })
 
     await test.step('Zahlungsdialog öffnet mit heutigem Datum und offenem Betrag', async () => {
+      await expect(page.getByRole('button', { name: 'Zahlung erfassen', exact: true })).toBeVisible()
+      await testInfo.attach('purchase-payment-button-de', { body: await page.screenshot(), contentType: 'image/png' })
       await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
       await expect(dialog.getByLabel(PAYMENT.amount)).toHaveValue('763,20')
+      await expect(dialog.getByLabel(PAYMENT.amount)).toHaveAttribute('aria-required', 'true')
+      await expect(dialog.getByText(PAYMENT.amount, { exact: true })).toHaveClass(/after:content/)
       await expect(dialog.getByRole('textbox', { name: PAYMENT.date })).toHaveValue(/^\d{2}\.\d{2}\.\d{4}$/)
       expect(requests).toHaveLength(0)
       await testInfo.attach('purchase-payment-dialog-de', { body: await page.screenshot(), contentType: 'image/png' })
@@ -238,6 +242,7 @@ test.describe('AUT-1526: Zahlung zu Eingangsrechnung erfassen und stornieren', (
         expect(await pageOverflow(page), 'bill page before the dialog').toBeLessThanOrEqual(0)
         await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
         const dialog = page.getByRole('dialog', { name: PAYMENT.title })
+        await expect(dialog.getByText(PAYMENT.amount, { exact: true })).toHaveClass(/after:content/)
         expect(await controlsShorterThan44(dialog), 'controls under 44px').toEqual([])
         expect(await contentClippedByAncestor(dialog), 'clipped content').toEqual([])
         expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0)

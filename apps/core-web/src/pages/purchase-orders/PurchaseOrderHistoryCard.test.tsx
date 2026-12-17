@@ -87,14 +87,14 @@ describe("PurchaseOrderHistoryCard", () => {
     render(<PurchaseOrderHistoryCard orderId="po-1" />);
 
     const entries = screen.getAllByTestId("purchase-order-history-entry");
-    expect(entries).toHaveLength(4);
+    // Goods receipts are listed in the "Wareneingänge" card, not twice here.
+    expect(entries).toHaveLength(3);
+    expect(screen.queryByText(history.event.GOODS_RECEIVED)).not.toBeInTheDocument();
     expect(entries[0]).toHaveTextContent(history.event.ORDER_CREATED);
     expect(entries[0]).toHaveTextContent("Anna Huber");
     expect(entries[1]).toHaveTextContent("8 → 53");
     expect(entries[1]).toHaveTextContent("OF-1 · Ölfilter");
     expect(entries[2]).toHaveTextContent(/€\s4,50 → €\s4,80/);
-    expect(entries[3]).toHaveTextContent(history.system);
-    expect(entries[3]).toHaveTextContent("5 Stk.");
   });
 
   it("shows a neutral text, never an address, for a user without a name (AUT-2558)", () => {

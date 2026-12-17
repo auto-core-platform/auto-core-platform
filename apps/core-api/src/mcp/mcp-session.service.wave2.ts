@@ -118,7 +118,12 @@ export class McpSessionServiceWave2 implements OnModuleInit, OnModuleDestroy {
       };
 
       const server = createMcpServerWithWave2Reads(this.toolHandler, context);
-      await connectWithCapabilityFilter(server, transport, this.capabilityGate);
+      await connectWithCapabilityFilter(
+        server,
+        transport,
+        this.capabilityGate,
+        () => this.authorization.hiddenToolNames(user.userId, tenantId),
+      );
       await transport.handleRequest(req, res, body);
       return;
     }

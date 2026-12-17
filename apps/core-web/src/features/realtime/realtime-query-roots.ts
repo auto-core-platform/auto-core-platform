@@ -9,3 +9,5 @@ export const BANK_RECONCILIATION_ROOT = ['bank-reconciliation'] as const
 export const REVENUE_GROUPS_ROOT = ['finance', 'revenue-groups'] as const
 export const LOCATION_ROOT = ['locations'] as const
 export const INVENTORY_COUNT_ROOT = ['inventory-counts'] as const
+export const BAY_ROOT = ['bays'] as const
+export const SITE_ROOT = ['sites'] as const
