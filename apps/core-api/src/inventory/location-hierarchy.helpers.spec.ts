@@ -8,13 +8,16 @@ describe('validateLocationHierarchy', () => {
   it('rejects a bin under a bin with LOCATION_PARENT_TYPE_INVALID', async () => {
     const prisma = {
       storageLocation: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ id: 'p1', type: 'bin', is_active: true }),
+        findFirst: jest.fn().mockResolvedValue({ id: 'p1', type: 'bin', is_active: true }),
       },
     };
     await expect(
-      validateLocationHierarchy(prisma as never, LocationType.bin, 'p1', scope),
+      validateLocationHierarchy(
+        prisma as never,
+        LocationType.bin,
+        'p1',
+        scope,
+      ),
     ).rejects.toMatchObject({
       response: expect.objectContaining({
         code: 'LOCATION_PARENT_TYPE_INVALID',
