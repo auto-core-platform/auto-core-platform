@@ -57,6 +57,7 @@
     "BANK_STATEMENT_UNSUPPORTED_FORMAT": "The file is not a valid bank statement. Export it in camt.053 (XML) format, not CSV or PDF.",
     "BANK_UNDO_INVOICE_CHANGED": "The invoice changed after this allocation. Open it and correct it there.",
     "BANK_UNDO_NOT_LATEST": "Undo the most recently allocated payment of this invoice first.",
+    "BANK_VERSION_MISMATCH": "expectedVersion and transactionVersion differ. Send only expectedVersion.",
     "BAY_NAME_EXISTS": "A bay with this name already exists.",
     "BAY_NOT_FOUND": "Bay not found.",
     "BLOCKED_SELLER_INCOMPLETE": "Blocked seller incomplete.",

@@ -13364,7 +13364,13 @@ export interface components {
             amount: string;
         };
         ConfirmBankTransactionDto: {
-            transactionVersion: number;
+            /** @description Version of the transaction the client saw. */
+            expectedVersion: number;
+            /**
+             * @deprecated
+             * @description Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match.
+             */
+            transactionVersion?: number;
             /**
              * Format: uuid
              * @description Allocate the available amount up to the invoice balance. Supply either invoiceId or allocations.
@@ -13394,7 +13400,13 @@ export interface components {
             allocations: components["schemas"]["BankAllocationDto"][];
         };
         UndoBankTransactionDto: {
+            /** @description Version of the transaction the client saw. */
             expectedVersion: number;
+            /**
+             * @deprecated
+             * @description Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match.
+             */
+            transactionVersion?: number;
             /**
              * Format: uuid
              * @description Reverse this allocation. Without an ID, reverse the latest confirmation or restore an ignored transaction.
@@ -13402,7 +13414,13 @@ export interface components {
             allocationId?: string;
         };
         IgnoreBankTransactionDto: {
+            /** @description Version of the transaction the client saw. */
             expectedVersion: number;
+            /**
+             * @deprecated
+             * @description Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match.
+             */
+            transactionVersion?: number;
             reason: string;
         };
         HandleBankFollowUpDto: {

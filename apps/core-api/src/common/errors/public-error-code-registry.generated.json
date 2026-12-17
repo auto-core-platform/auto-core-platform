@@ -230,6 +230,10 @@
       "public": true,
       "params": []
     },
+    "BANK_VERSION_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "BAY_NAME_EXISTS": {
       "public": true,
       "params": []
