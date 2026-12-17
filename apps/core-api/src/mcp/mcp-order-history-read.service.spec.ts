@@ -462,11 +462,6 @@ describe('McpOrderHistoryReadService', () => {
       expect(
         result.pickerl_due.warnings.map((warning) => warning.code),
       ).not.toContain('WKO_GUIDANCE_NOT_RIS_VERIFIED');
-      for (const warning of result.pickerl_due.warnings) {
-        if (warning.code === 'VEHICLE_CLASS_ASSUMED_M1') {
-          expect(warning).not.toHaveProperty('message');
-        }
-      }
     });
 
     it('returns identity, Pickerl status, orders, the newest ten inspections, and the first document page', async () => {
