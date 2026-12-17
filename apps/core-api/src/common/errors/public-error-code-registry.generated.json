@@ -1930,6 +1930,10 @@
       "public": true,
       "params": []
     },
+    "INVOICE_ALREADY_PAID": {
+      "public": false,
+      "params": []
+    },
     "INVOICE_BILL_TO_CHANGED": {
       "public": true,
       "params": []
@@ -1989,6 +1993,10 @@
     },
     "INVOICE_NOT_DRAFT": {
       "public": true,
+      "params": []
+    },
+    "INVOICE_NOT_ISSUED": {
+      "public": false,
       "params": []
     },
     "INVOICE_ORDER_NOT_COMPLETED": {
@@ -3856,6 +3864,26 @@
     },
     "TRANSCRIPT_EMPTY": {
       "public": true,
+      "params": []
+    },
+    "TRANSFER_AMOUNT_EXCEEDS_OUTSTANDING": {
+      "public": false,
+      "params": []
+    },
+    "TRANSFER_AMOUNT_INVALID": {
+      "public": false,
+      "params": []
+    },
+    "TRANSFER_DATE_IN_FUTURE": {
+      "public": false,
+      "params": []
+    },
+    "TRANSFER_PAYMENT_NOT_REVERSIBLE": {
+      "public": false,
+      "params": []
+    },
+    "TRANSFER_PAYMENT_PENDING": {
+      "public": false,
       "params": []
     },
     "TRANSITION_2027_TOLERANCE": {

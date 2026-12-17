@@ -773,6 +773,11 @@ model Payment {
   bank_reversed_at        DateTime?
   /// AUT-1331: batch that exported this bank allocation; NULL = not exported yet.
   bank_export_batch_id    String?
+  /// AUT-2640: manual bank transfer without camt (bank_transaction_id NULL): value date, short reference (max 140), reversal reason and time.
+  transfer_date           DateTime?        @db.Date
+  transfer_reference      String?          @db.VarChar(140)
+  reversal_reason         String?
+  reversed_at             DateTime?
   bank_export_batch       BankExportBatch? @relation("BankExportAllocation", fields: [tenant_id, bank_export_batch_id], references: [tenant_id, id], onDelete: Restrict)
   /// AUT-1331: batch that exported the reversal of this allocation; NULL = reversal not exported yet.
   bank_reversal_batch_id  String?

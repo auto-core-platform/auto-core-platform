@@ -103,6 +103,14 @@ class BankPaymentHistoryItemDto {
       'Internal bank reference of the transaction. Never the payment purpose, payer name or counter-account IBAN.',
   })
   reference!: string | null;
+
+  @ApiProperty({
+    description: 'True for a transfer recorded by hand without a statement.',
+  })
+  manual!: boolean;
+
+  @ApiProperty({ type: String, nullable: true })
+  reversalReason!: string | null;
 }
 
 export class SettlementResponseDto {

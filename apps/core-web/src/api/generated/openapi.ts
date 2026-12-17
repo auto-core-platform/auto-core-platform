@@ -8680,6 +8680,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/invoices/{id}/transfer-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a bank transfer without a statement on an open invoice (OWNER/ADMIN/ACCOUNTING) */
+        post: operations["SettlementController_recordTransferPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/transfer-payments/{paymentId}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reverse a manual transfer with a reason (OWNER/ADMIN/ACCOUNTING) */
+        post: operations["SettlementController_reverseTransferPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/{id}/settlement/reconcile": {
         parameters: {
             query?: never;
@@ -21443,6 +21477,9 @@ export interface components {
             bookingDate: string | null;
             /** @description Internal bank reference of the transaction. Never the payment purpose, payer name or counter-account IBAN. */
             reference: string | null;
+            /** @description True for a transfer recorded by hand without a statement. */
+            manual: boolean;
+            reversalReason: string | null;
         };
         SettlementResponseDto: {
             invoiceId: string;
@@ -21466,6 +21503,26 @@ export interface components {
             externalReceiptNumber?: string;
             /** Format: date */
             externalReceiptDate?: string;
+        };
+        RecordTransferPaymentDto: {
+            /** Format: uuid */
+            idempotencyKey: string;
+            /**
+             * Format: date
+             * @example 2026-12-14
+             */
+            bookingDate: string;
+            /**
+             * @description EUR, up to the open amount.
+             * @example 60.00
+             */
+            amount: string;
+            /** @description Short reference. No personal data. */
+            reference: string;
+        };
+        ReverseTransferPaymentDto: {
+            /** @description Trimmed, not empty. */
+            reason: string;
         };
         ReconcileSettlementDto: {
             /** Format: uuid */
@@ -39534,6 +39591,57 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RecordSettlementDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
+    SettlementController_recordTransferPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordTransferPaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
+    SettlementController_reverseTransferPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseTransferPaymentDto"];
             };
         };
         responses: {

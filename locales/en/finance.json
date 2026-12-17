@@ -339,7 +339,10 @@
       "title": "Payments",
       "sourceBank": "Bank reconciliation",
       "booked": "Booked",
-      "reversed": "Reversed"
+      "reversed": "Reversed",
+      "sourceTransfer": "Bank transfer (manual)",
+      "reverse": "Reverse",
+      "reversalReason": "Reason: {{reason}}"
     },
     "fiscalOff": "Payment can't be recorded (fiscal off)",
     "adminOnly": "Payment by cashier/admin",
@@ -380,6 +383,30 @@
       "reconcileFinished": "Reconcile finished — check payment status.",
       "cancellationSubmitted": "Cancellation submitted — reconcile if needed.",
       "recorded": "Settlement recorded"
+    },
+    "transfer": {
+      "record": "Record transfer",
+      "title": "Record transfer",
+      "date": "Date",
+      "amount": "Amount (EUR)",
+      "reference": "Reference",
+      "referenceHint": "Keep it short, no personal data (max. 140 characters).",
+      "hintLabel": "Reference hint",
+      "outstanding": "Open: {{amount}}",
+      "submit": "Record",
+      "reverseTitle": "Reverse transfer",
+      "reason": "Reason",
+      "reverseSubmit": "Reverse",
+      "recorded": "Transfer recorded.",
+      "reversed": "Transfer reversed.",
+      "failed": "The transfer could not be recorded.",
+      "reverseFailed": "The transfer could not be reversed.",
+      "disabled": {
+        "date": "Pick a date (not in the future)",
+        "amount": "Enter an amount up to the open amount",
+        "reference": "Enter a reference",
+        "reason": "Enter a reason"
+      }
     }
   },
   "purchaseOrders": {
