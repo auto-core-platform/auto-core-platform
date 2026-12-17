@@ -1,4 +1,5 @@
 import { MCP_TOOL_RESULT_MAX_BYTES } from './mcp.constants.js';
+import { stripInternalTenantKeys } from './mcp-output-projection.js';
 
 const TRUNCATED_MARKER = '__truncated__';
 const MCP_TOOL_RESULT_PREVIEW_CHARS = 1024;
@@ -15,7 +16,9 @@ export function toMcpJsonObject(value: unknown): Record<string, unknown> {
   return JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
 }
 
-export function capMcpToolPayload<T>(value: T): T | Record<string, unknown> {
+export function capMcpToolPayload<T>(raw: T): T | Record<string, unknown> {
+  // Every MCP answer passes here: internal tenant keys never leave the MCP boundary (AUT-2568).
+  const value = stripInternalTenantKeys(raw) as T;
   const serialized = JSON.stringify(value);
   if (serialized.length <= MCP_TOOL_RESULT_MAX_BYTES) {
     return value;
