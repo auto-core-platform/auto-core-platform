@@ -523,6 +523,28 @@ describe('redactTransferForSockets and buildStockTransferPayload', () => {
     const redacted = buildStockTransferPayload(input, false);
     expect((redacted.transfer as any).lines[0].sourceLocationId).toBeNull();
   });
+
+  it('sets requestedByMe only for the matching database user id', () => {
+    const input = {
+      fromSiteId: 'site-a',
+      toSiteId: 'site-b',
+      action: 'UPDATED' as const,
+      transfer: { id: 'tx-1', requestedByUserId: 'db-1' },
+      recipients: [],
+    };
+    const own = buildStockTransferPayload(input, true, undefined, 't', 'db-1');
+    const other = buildStockTransferPayload(
+      input,
+      true,
+      undefined,
+      't',
+      'db-2',
+    );
+    const none = buildStockTransferPayload(input, true);
+    expect(own.transfer.requestedByMe).toBe(true);
+    expect(other.transfer.requestedByMe).toBe(false);
+    expect(none.transfer.requestedByMe).toBe(false);
+  });
 });
 
 type RemoteSocketFake = Awaited<
