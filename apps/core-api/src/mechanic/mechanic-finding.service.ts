@@ -240,6 +240,7 @@ export class MechanicFindingService {
       argsFingerprint,
     });
 
+    let response: SubmitMechanicFindingResponseDto;
     try {
       const created = await this.agentProposals.persistPendingAction({
         action_type: MECHANIC_FINDING_ACTION_TYPE,
@@ -250,15 +251,7 @@ export class MechanicFindingService {
         created_by_agent: 'mechanic_tablet',
       });
 
-      // Payload is type/action/entityId/siteId only: no finding text, no proposal id (AUT-2645).
-      this.realtime.emitEntityUpdated(tenantId, {
-        type: 'WORKSHOP_TASK',
-        action: 'UPDATED',
-        entityId: taskId,
-        siteId,
-      });
-
-      return toResponse({
+      response = toResponse({
         id: created.id,
         trace_id: created.trace_id,
         action_type: MECHANIC_FINDING_ACTION_TYPE,
@@ -278,6 +271,16 @@ export class MechanicFindingService {
       }
       throw error;
     }
+
+    // Outside the try so an emit error is never mistaken for a persist/unique-constraint error.
+    // Payload is type/action/entityId/siteId only: no finding text, no proposal id, no TECH recipients (AUT-2645).
+    this.realtime.emitEntityUpdated(tenantId, {
+      type: 'WORKSHOP_TASK',
+      action: 'UPDATED',
+      entityId: taskId,
+      siteId,
+    });
+    return response;
   }
 
   private async findIdempotentProposal(

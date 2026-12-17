@@ -257,6 +257,9 @@ describe('MechanicFindingService', () => {
     await service.submitFinding(MECHANIC_ID, TASK_ID, {});
 
     expect(mockRealtimeService.emitEntityUpdated).toHaveBeenCalledTimes(1);
+    expect(
+      (mockRealtimeService.emitEntityUpdated as jest.Mock).mock.calls[0],
+    ).toHaveLength(2); // no techRecipients
     const [tenant, payload] = (
       mockRealtimeService.emitEntityUpdated as jest.Mock
     ).mock.calls[0] as [string, Record<string, unknown>];
