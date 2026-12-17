@@ -112,7 +112,7 @@ export async function updateStorageLocation(
   const code =
     data.code === undefined ? undefined : normalizeLocationCode(data.code);
   // Existing codes with other characters stay editable; only a changed code has to match.
-  if (code !== undefined && code !== location.code) {
+  if (code !== undefined && code !== normalizeLocationCode(location.code)) {
     assertLocationCodeFormat(code);
   }
   await validateLocationUpdatePayload(

@@ -275,7 +275,9 @@ describe('location code normalisation (AUT-2152)', () => {
       ).rejects.toMatchObject({
         response: {
           code: 'LOCATION_CODE_INVALID_CHARS',
-          field_issues: [{ field: 'code', code: 'LOCATION_CODE_INVALID_CHARS' }],
+          field_issues: [
+            { field: 'code', code: 'LOCATION_CODE_INVALID_CHARS' },
+          ],
         },
       });
       expect(prisma.storageLocation.create).not.toHaveBeenCalled();
@@ -287,7 +289,9 @@ describe('location code normalisation (AUT-2152)', () => {
       updateStorageLocation(buildPrisma(fixture()), scope, 'shelf-1', {
         code: 'a b!',
       }),
-    ).rejects.toMatchObject({ response: { code: 'LOCATION_CODE_INVALID_CHARS' } });
+    ).rejects.toMatchObject({
+      response: { code: 'LOCATION_CODE_INVALID_CHARS' },
+    });
   });
 
   it('keeps a legacy code with invalid characters editable when it is unchanged', async () => {
@@ -298,6 +302,18 @@ describe('location code normalisation (AUT-2152)', () => {
       scope,
       'shelf-1',
       { name: 'Neu', code: 'ALT CODE Ä' },
+    );
+    expect(updated.name).toBe('Neu');
+  });
+
+  it('keeps a legacy lower-case code with invalid characters editable', async () => {
+    const rows = fixture();
+    rows.find((r) => r.id === 'shelf-1')!.code = 'alt ä';
+    const updated = await updateStorageLocation(
+      buildPrisma(rows),
+      scope,
+      'shelf-1',
+      { name: 'Neu', code: 'ALT Ä' },
     );
     expect(updated.name).toBe('Neu');
   });
