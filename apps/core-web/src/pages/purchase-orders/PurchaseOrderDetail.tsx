@@ -36,6 +36,7 @@ import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
 import { ensureNamespaceLoaded } from "@/lib/i18n";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
+import { isSentPurchaseOrder } from "@/features/actions/purchasing-vendor-actions";
 import { useActionParamDispatch } from "@/features/actions/use-action-dialog-param";
 import {
   allRemaining,
@@ -123,7 +124,7 @@ function usePurchaseOrderActionParams(
       const handlers: Record<string, () => boolean> = {
         [ENTITY_ACTION_IDS.purchaseOrderReceive]: openWhen(true, setReceiveOpen),
         [ENTITY_ACTION_IDS.purchaseOrderSend]: openWhen(poLoaded, setSendOpen),
-        [ENTITY_ACTION_IDS.purchaseOrderCancel]: openWhen(poLoaded, setCancelOpen),
+        [ENTITY_ACTION_IDS.purchaseOrderCancel]: openWhen(po !== undefined && isSentPurchaseOrder(po), setCancelOpen),
         [ENTITY_ACTION_IDS.purchaseOrderEdit]: openWhen(canUnlock, setConfirmOpen),
         // The search input mounts only after the order leaves the skeleton.
         [ENTITY_ACTION_IDS.purchaseOrderQuickAdd]: () => {
@@ -138,6 +139,7 @@ function usePurchaseOrderActionParams(
     [
       canUnlock,
       itemInputRef,
+      po,
       poLoaded,
       setCancelOpen,
       setConfirmOpen,

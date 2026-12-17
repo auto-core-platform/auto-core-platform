@@ -132,6 +132,15 @@ describe('purchase order cancel action (AUT-2575)', () => {
     for (const status of ['DRAFT', 'COMPLETED', 'CANCELLED'] as const) expect(cancelIds(status)).toEqual([])
   })
 
+  it('WHEN a draft was already sent (sent_at set) THEN cancel is offered and delete is not', () => {
+    const actions = createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>, 0, 'DRAFT')
+    const legacy = poRecord({ status: 'DRAFT', sent_at: '2026-12-01T10:00:00.000Z' })
+    const admin = accessForRole('ADMIN')
+    expect(filterEntityActions([actions.cancel], admin, legacy).map((a) => a.id)).toEqual(['purchaseOrder.cancel'])
+    expect(filterEntityActions([actions.remove], admin, legacy)).toEqual([])
+    expect(filterEntityActions([actions.remove], admin, poRecord({ status: 'DRAFT' }))).toHaveLength(1)
+  })
+
   it('offers cancel to back office roles only', () => {
     expect(cancelIds('SENT', 'TECH')).toEqual([])
     expect(cancelIds('SENT', 'DEMO')).toEqual([])

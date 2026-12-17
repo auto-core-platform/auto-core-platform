@@ -25,7 +25,12 @@ export type PurchaseOrderDetailActionRecord = Pick<
   'id' | 'vendor_id' | 'order_number' | 'status' | 'createdAt' | 'items'
 > & {
   unbilledCount: number
+  /** Legacy drafts that were already sent (sent_at set) can only be cancelled, never deleted. */
+  sent_at?: string | null
 }
+
+export const isSentPurchaseOrder = (po: Pick<PurchaseOrderDetailActionRecord, 'status' | 'sent_at'>) =>
+  po.status === 'SENT' || po.status === 'PARTIAL' || (po.status === 'DRAFT' && Boolean(po.sent_at))
 
 export type PurchaseOrderActionContext = {
   navigate: NavigateFunction
@@ -154,7 +159,7 @@ export function createPurchaseOrderDetailActions(
     label: status === 'PARTIAL' ? t('actions.cancelRest') : t('actions.cancelOrder'),
     icon: Ban,
     isAllowed: canUpdatePurchaseOrder,
-    isEnabled: (po) => po.status === 'SENT' || po.status === 'PARTIAL',
+    isEnabled: isSentPurchaseOrder,
     run: (po, { onCancel }) => onCancel(po),
   }
 
@@ -262,7 +267,7 @@ export function createPurchaseOrderDetailActions(
       confirmLabel: t('actions.delete'),
     },
     isAllowed: canDeletePurchaseOrder,
-    isEnabled: (po) => po.status === 'DRAFT',
+    isEnabled: (po) => po.status === 'DRAFT' && !po.sent_at,
     run: (po, { onDeleteOrder }) => onDeleteOrder(po.id),
   }
 

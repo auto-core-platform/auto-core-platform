@@ -48,7 +48,7 @@ export function PurchaseOrderSummaryCards({
           </div>
           <div>
             <div className="text-muted-foreground">{t("purchaseOrders.detail.openValue")}</div>
-            <div className="font-medium" data-testid="po-open-value">{missingCost > 0 ? incomplete : formatCurrency(purchaseOrderOpenValue(po.items))}</div>
+            <div className="font-medium" data-testid="po-open-value">{po.status === "CANCELLED" ? formatCurrency(0) : missingCost > 0 ? incomplete : formatCurrency(purchaseOrderOpenValue(po.items))}</div>
           </div>
           <div>
             <div className="text-muted-foreground">{t("purchaseOrders.detail.unbilledReceipts")}</div>

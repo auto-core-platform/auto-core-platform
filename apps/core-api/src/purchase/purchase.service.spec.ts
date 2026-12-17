@@ -1381,7 +1381,17 @@ describe('PurchaseService', () => {
       expect(
         mockPrismaService.partsReservation.updateMany,
       ).not.toHaveBeenCalled();
-      expect(mockPrismaService.purchaseOrder.updateMany).toHaveBeenCalled();
+      expect(mockPrismaService.purchaseOrder.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            status: PurchaseOrderStatus.PARTIAL,
+          }),
+          data: expect.objectContaining({
+            status: PurchaseOrderStatus.CANCELLED,
+            cancel_reason: 'Rest entfällt',
+          }),
+        }),
+      );
     });
 
     it.each([
