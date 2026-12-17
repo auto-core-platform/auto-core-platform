@@ -2,6 +2,7 @@ import type { Type } from '@nestjs/common';
 import { WriteInventoryCountEntryDto } from '../../inventory-count/dto/inventory-count.dto.js';
 import { CreatePurchaseInvoiceDto } from '../../purchase/dto/create-purchase-invoice.dto.js';
 import { CreatePurchaseOrderDto } from '../../purchase/dto/create-purchase-order.dto.js';
+import { UpdatePurchaseOrderItemDto } from '../../purchase/dto/update-purchase-order-item.dto.js';
 import { ReceivePurchaseOrderDto } from '../../purchase/dto/receive-items.dto.js';
 import { dtoRejection, runDto } from './dto-pipe.spec.support.js';
 
@@ -39,6 +40,20 @@ const CASES: Case[] = [
       vendorId: ID,
       items: [{ catalogItemId: ID, quantity: 1, unitCost: v }],
     }),
+    valid: 12.5,
+  },
+  {
+    name: 'purchase order item update quantity',
+    dto: UpdatePurchaseOrderItemDto,
+    field: 'quantity',
+    body: (v) => ({ quantity: v }),
+    valid: 4,
+  },
+  {
+    name: 'purchase order item update unit cost',
+    dto: UpdatePurchaseOrderItemDto,
+    field: 'unitCost',
+    body: (v) => ({ unitCost: v }),
     valid: 12.5,
   },
   {
