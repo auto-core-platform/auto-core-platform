@@ -34,6 +34,16 @@ describe('useInvoices reads bounded pages (AUT-2538)', () => {
     ])
   })
 
+  it('WHEN a new invoice shifts a page THEN a row seen twice is listed once', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation(async (url) => {
+      const page = Number(new URL(String(url), 'http://localhost').searchParams.get('page'))
+      const body = page === 1 ? rows(0, 100) : rows(99, 3)
+      return { ok: true, json: async () => body } as Response
+    })
+    const { result } = renderHook(() => useInvoices(), { wrapper })
+    await waitFor(() => expect(result.current.data).toHaveLength(102))
+  })
+
   it('WHEN a page request fails THEN the list errors instead of showing a partial list', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue({ ok: false, status: 500 } as Response)
     const { result } = renderHook(() => useInvoices(), { wrapper })

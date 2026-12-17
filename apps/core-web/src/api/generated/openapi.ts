@@ -12217,6 +12217,96 @@ export interface components {
             /** @description Capped preview. */
             workshop_orders: components["schemas"]["BillableOrderDto"][];
         };
+        InvoiceListEntryResponseDto: {
+            customer_id: string;
+            customer: components["schemas"]["CustomerResponseDto"];
+            vehicle_id?: string | null;
+            vehicle?: components["schemas"]["VehicleResponseDto"] | null;
+            id: string;
+            invoice_number?: string | null;
+            /** @example RE-D-1042 */
+            draft_number?: string;
+            status: components["schemas"]["InvoiceStatus"];
+            /**
+             * @description VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.
+             * @example [
+             *       20,
+             *       13,
+             *       10,
+             *       0
+             *     ]
+             */
+            allowed_tax_rates?: number[];
+            sales_order_id?: string | null;
+            workshop_order_id?: string | null;
+            vehicle_sale_id?: string | null;
+            /** @description Origin sales order number, searchable in the list. */
+            sales_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
+            /** @description Origin workshop order number, searchable in the list. */
+            workshop_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
+            /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
+            cost_bearer?: components["schemas"]["CostBearer"];
+            /** @description Warranty claim shown on WARRANTY/GOODWILL invoices. */
+            warranty_claim_id?: string | null;
+            /** Format: date-time */
+            date: string;
+            /** Format: date-time */
+            due_date: string;
+            /**
+             * @description Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty.
+             * @example 2026-11-30T00:00:00.000Z
+             */
+            supply_date_from?: string | null;
+            /**
+             * @description End of the supply period (equals the start for one day).
+             * @example 2026-11-30T00:00:00.000Z
+             */
+            supply_date_to?: string | null;
+            /** @example 100.00 */
+            total_net: string;
+            /** @example 20.00 */
+            total_tax: string;
+            /** @example 120.00 */
+            total_gross: string;
+            /**
+             * @description Settled payment total from the shared invoice balance calculation (omitted on drafts and cancelled invoices).
+             * @example 50.00
+             */
+            paid_amount?: string;
+            /**
+             * @description Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices).
+             * @example 70.00
+             */
+            outstanding_amount?: string;
+            /**
+             * @description Total of finalized credit notes (omitted on drafts and cancelled invoices). Equal to total_gross means fully credited.
+             * @example 120.00
+             */
+            credited_amount?: string;
+            /**
+             * @description Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices).
+             * @example 161.40
+             */
+            customer_credit_amount?: string;
+            /** @description Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices). */
+            payment_state?: components["schemas"]["InvoicePaymentState"];
+            /**
+             * @description Frozen rounding adjustment included in the issued gross total.
+             * @example 0.01
+             */
+            rounding_amount?: string;
+            tax_breakdown?: components["schemas"]["InvoiceTaxBucketDto"][];
+            payment_terms?: components["schemas"]["InvoicePaymentTermsDto"] | null;
+            tax_mode?: components["schemas"]["InvoiceTaxMode"];
+            global_discount_type?: components["schemas"]["DiscountType"] | null;
+            global_discount_value?: string | null;
+            notes?: string | null;
+            internal_notes?: string | null;
+            pdf_generated_at?: string | null;
+            pdf_generation_error?: string | null;
+            /** @description Country-specific margin-scheme legal notice for on-screen invoice display. */
+            margin_scheme_legal_note?: string | null;
+        };
         InvoiceCursorPageResponseDto: {
             data: components["schemas"]["InvoiceResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
@@ -26091,7 +26181,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InvoiceResponseDto"][] | components["schemas"]["InvoiceCursorPageResponseDto"];
+                    "application/json": components["schemas"]["InvoiceListEntryResponseDto"][] | components["schemas"]["InvoiceCursorPageResponseDto"];
                 };
             };
         };

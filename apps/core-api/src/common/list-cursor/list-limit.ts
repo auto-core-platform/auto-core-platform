@@ -30,14 +30,21 @@ export function parseListLimit(
   return parsed;
 }
 
-/** Reads a 1-based `page` query value; no value is page 1, anything else but a whole number from 1 is 400 `LIST_PAGE_INVALID`. */
-export function parseListPage(raw: string | undefined): number {
+/** Deepest row an offset page may reach, so a huge `page` never becomes a huge `skip`. */
+const LIST_OFFSET_ROW_CEILING = 10_000;
+
+/** Reads a 1-based `page` query value; no value is page 1, anything else but a whole number from 1 within the row ceiling is 400 `LIST_PAGE_INVALID`. */
+export function parseListPage(raw: string | undefined, limit: number): number {
   if (raw === undefined) {
     return 1;
   }
   const text = raw.trim();
   const parsed = /^\d+$/.test(text) ? Number(text) : Number.NaN;
-  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+  if (
+    !Number.isSafeInteger(parsed) ||
+    parsed < 1 ||
+    parsed * limit > LIST_OFFSET_ROW_CEILING
+  ) {
     throw new BadRequestException({
       code: LIST_PAGE_INVALID_CODE,
       message: 'page must be a whole number from 1.',

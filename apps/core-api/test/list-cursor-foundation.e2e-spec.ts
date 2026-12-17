@@ -1793,7 +1793,7 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       expect(JSON.stringify(res.body).length).toBeLessThan(100_000);
     });
 
-    it.each(['0', '-1', 'abc'])(
+    it.each(['0', '-1', 'abc', '999999999999'])(
       'WHEN page=%s THEN 400 LIST_PAGE_INVALID',
       async (page) => {
         const res = await listInvoicesOffset({ page }).expect(400);

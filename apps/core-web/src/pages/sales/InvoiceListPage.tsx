@@ -6,7 +6,7 @@ import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { getInvoiceOverdueDays } from '@/lib/invoice-overdue'
 import { formatInvoiceCustomerName, splitInvoiceStatusFilter, useInvoiceListState } from '@/api/invoice-list'
 import { invoiceDetailQueryOptions } from '@/api/sales'
-import type { Invoice } from '@/api/types'
+import type { InvoiceListEntry } from '@/api/types'
 import { isDataTablePendingRow } from '@/components/data-table/data-table-states'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -89,7 +89,7 @@ export default function InvoiceListPage() {
     { key: 'paid', label: t('invoices.list.quickFilters.paid'), statuses: ['PAID'] },
   ]
 
-  const allColumns: ColumnDef<Invoice>[] = [
+  const allColumns: ColumnDef<InvoiceListEntry>[] = [
     {
       accessorKey: 'invoice_number',
       meta: { mobile: 'title' },

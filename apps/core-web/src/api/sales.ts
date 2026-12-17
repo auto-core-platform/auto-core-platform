@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { Invoice } from './types'
+import type { Invoice, InvoiceListEntry } from './types'
 import { fetchWithAuth } from './client'
 import { withScopeContextHeader } from '@/auth/scope-context-client'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
@@ -188,16 +188,17 @@ const INVOICE_OFFSET_MAX_PAGES = 20
 /** `scopeDigest`: the invoice list's scope gate (its own key, so a detail entry `[...all, id]` is never shadowed). */
 export function useInvoices(options?: { enabled?: boolean; scopeDigest?: string }) {
     const scopeDigest = options?.scopeDigest
-    return useQuery<Invoice[]>({
+    return useQuery<InvoiceListEntry[]>({
         queryKey: scopeDigest === undefined ? invoiceKeys.all : scopedOffsetKey([...invoiceKeys.all, 'unpaged'], scopeDigest),
         enabled: options?.enabled ?? true,
         queryFn: () => readScopedOffset(scopeDigest, async () => {
-            const invoices: Invoice[] = []
+            const invoices: InvoiceListEntry[] = []
             for (let page = 1; page <= INVOICE_OFFSET_MAX_PAGES; page += 1) {
                 const response = await fetchWithAuth(`/api/sales/invoices?limit=${INVOICE_OFFSET_PAGE_SIZE}&page=${page}`, withScopeContextHeader())
                 if (!response.ok) throw new Error('Failed to fetch invoices')
-                const rows = (await response.json()) as Invoice[]
-                invoices.push(...rows)
+                const rows = (await response.json()) as InvoiceListEntry[]
+                const known = new Set(invoices.map((invoice) => invoice.id))
+                invoices.push(...rows.filter((row) => !known.has(row.id)))
                 if (rows.length < INVOICE_OFFSET_PAGE_SIZE) break
             }
             return invoices

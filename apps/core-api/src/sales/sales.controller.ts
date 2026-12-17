@@ -24,6 +24,7 @@ import { SalesService } from './sales.service.js';
 import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
 import {
   InvoiceCursorPageResponseDto,
+  InvoiceListEntryResponseDto,
   InvoiceResponseDto,
 } from './dto/invoice-response.dto.js';
 import { parseSortDirection } from '../inventory/inventory-list-query.js';
@@ -144,11 +145,14 @@ export class SalesController {
     required: false,
     schema: { type: 'string', enum: ['asc', 'desc'] },
   })
-  @ApiExtraModels(InvoiceResponseDto, InvoiceCursorPageResponseDto)
+  @ApiExtraModels(InvoiceListEntryResponseDto, InvoiceCursorPageResponseDto)
   @ApiOkResponse({
     schema: {
       oneOf: [
-        { type: 'array', items: { $ref: getSchemaPath(InvoiceResponseDto) } },
+        {
+          type: 'array',
+          items: { $ref: getSchemaPath(InvoiceListEntryResponseDto) },
+        },
         { $ref: getSchemaPath(InvoiceCursorPageResponseDto) },
       ],
     },
@@ -177,10 +181,8 @@ export class SalesController {
         scopeContext,
       );
     }
-    return this.salesService.findAll(
-      resolveInvoiceCursorLimit(limit),
-      parseListPage(page),
-    );
+    const pageLimit = resolveInvoiceCursorLimit(limit);
+    return this.salesService.findAll(pageLimit, parseListPage(page, pageLimit));
   }
 
   @Get('invoices/:id')
