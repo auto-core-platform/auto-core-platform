@@ -786,6 +786,7 @@
     "PUSH_MESSAGE_REJECTED": "The push provider rejected the message as invalid",
     "PUSH_PROVIDER_UNAVAILABLE": "Push provider unavailable.",
     "PUSH_QUIET_HOURS_EQUAL": "Start and end of the quiet hours must differ. Choose different times.",
+    "RATE_LIMITED": "Too many requests. Please try again later.",
     "READY_EMAIL_BLOCKED": "The ready notice cannot be sent until customer contact details are complete.",
     "READY_EMAIL_CONTACT_CONSENT_BLOCKED": "The ready notice cannot be sent because customer contact permission is not granted or has been withdrawn.",
     "READY_EMAIL_INCOMPLETE": "The vehicle needs a make and a model for the ready notice.",

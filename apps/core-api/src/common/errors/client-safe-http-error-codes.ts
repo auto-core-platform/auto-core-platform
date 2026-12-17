@@ -195,6 +195,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PLATFORM_TENANT_SLUG_TAKEN',
   // AUT-1505: the login screen explains a deactivated tenant.
   'TENANT_INACTIVE',
+  // AUT-2620: global throttler answer (429) with Retry-After.
+  'RATE_LIMITED',
   'LOCALE_UNSUPPORTED',
   'PLAN_STALE',
   'STAGING_TOTE_OCCUPIED',
