@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
 import { io, type Socket } from 'socket.io-client';
 import { AuthService } from '../src/auth/auth.service.js';
 import { DashboardGateway } from '../src/dashboard-realtime/dashboard.gateway.js';
@@ -236,5 +237,118 @@ describe('Dashboard realtime audience (AUT-2508 e2e)', () => {
       expect.objectContaining({ entityId: task.id, siteId }),
     );
     expect(Object.keys(ownTaskEvent)).not.toContain('techRecipients');
+  });
+
+  describe('bays and site settings (AUT-2605)', () => {
+    const auth = () => ({ Authorization: `Bearer ${tenant.authToken}` });
+    const count = (type: string, entityId?: string) =>
+      adminEvents.filter(
+        (event) =>
+          event.type === type && (!entityId || event.entityId === entityId),
+      ).length;
+    const openingHours = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+      weekday,
+      isClosed: weekday === 7,
+      openTime: '07:30',
+      closeTime: '17:00',
+    }));
+    const putSettings = (slotMinutes: number) =>
+      request(app.getHttpServer())
+        .put('/api/workshop/settings')
+        .set(auth())
+        .send({
+          timezone: 'Europe/Vienna',
+          slotMinutes,
+          holidayCountryIso: 'AT',
+          holidaySubdivisionCode: null,
+          openingHours,
+        })
+        .expect(200);
+    let bayId = '';
+
+    it('WHEN a bay is created, renamed, deactivated and activated THEN each change emits exactly one BAY event with ids only', async () => {
+      const created = await request(app.getHttpServer())
+        .post('/api/bays')
+        .set(auth())
+        .send({ name: 'Pilot customer bay' })
+        .expect(201);
+      bayId = created.body.id as string;
+      for (const body of [
+        { name: 'Pilot customer bay renamed' },
+        { isActive: false },
+        { isActive: true },
+      ]) {
+        await request(app.getHttpServer())
+          .patch(`/api/bays/${bayId}`)
+          .set(auth())
+          .send(body)
+          .expect(200);
+      }
+      // The settings write is the barrier: events of one socket arrive in emit order.
+      const sitesBefore = count('SITE');
+      await putSettings(15);
+      await waitFor(() => count('SITE') > sitesBefore);
+
+      const bayEvents = adminEvents.filter(
+        (event) => event.type === 'BAY' && event.entityId === bayId,
+      );
+      expect(bayEvents.map((event) => event.action)).toEqual([
+        'CREATED',
+        'UPDATED',
+        'UPDATED',
+        'UPDATED',
+      ]);
+      for (const event of bayEvents) {
+        expect(Object.keys(event).sort()).toEqual(
+          ['action', 'entityId', 'siteId', 'timestamp', 'type'].sort(),
+        );
+        expect(event.siteId).toBe(siteId);
+      }
+      expect(JSON.stringify(adminEvents)).not.toContain('Pilot customer');
+    });
+
+    it('WHEN slotMinutes and opening hours change THEN one SITE event names the site, without settings content', async () => {
+      const before = count('SITE', siteId);
+      await putSettings(30);
+      await waitFor(() => count('SITE', siteId) > before);
+      const site = adminEvents.filter((event) => event.type === 'SITE').pop();
+      expect(Object.keys(site ?? {}).sort()).toEqual(
+        ['action', 'entityId', 'siteId', 'timestamp', 'type'].sort(),
+      );
+      expect(site).toEqual(
+        expect.objectContaining({
+          action: 'UPDATED',
+          entityId: siteId,
+          siteId,
+        }),
+      );
+      expect(count('SITE', siteId)).toBe(before + 1);
+    });
+
+    it('WHEN a scheduled order is booked on a bay THEN the row lock emits no BAY or SITE event', async () => {
+      const bays = count('BAY');
+      await request(app.getHttpServer())
+        .post('/api/workshop/orders')
+        .set(auth())
+        .send({
+          customerId,
+          vehicleId,
+          status: 'SCHEDULED',
+          bayId,
+          scheduledStartAt: '2026-09-01T08:00:00.000Z',
+          allowPastStart: true, // fixed fixture date, not compared with today
+          scheduledEndAt: '2026-09-01T09:00:00.000Z',
+        })
+        .expect(201);
+      const sites = count('SITE');
+      await putSettings(15);
+      await waitFor(() => count('SITE') > sites);
+      expect(count('SITE')).toBe(sites + 1);
+      expect(count('BAY')).toBe(bays);
+    });
+
+    it('WHEN bay and site events have all arrived THEN the TECH socket received only its own task event', () => {
+      expect(techEvents.map((event) => event.type)).toEqual(['WORKSHOP_TASK']);
+    });
   });
 });
