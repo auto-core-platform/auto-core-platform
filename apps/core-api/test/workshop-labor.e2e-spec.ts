@@ -256,9 +256,10 @@ describe('Workshop Labor Metadata (e2e)', () => {
       })
       .expect(400);
 
+    expect(invalidRes.body.code).toBe('VALIDATION_FAILED');
     expect(
-      (invalidRes.body.message as string[]).some((message) =>
-        message.includes('laborOperationId'),
+      (invalidRes.body.field_issues as { field: string }[]).some((issue) =>
+        issue.field.endsWith('laborOperationId'),
       ),
     ).toBe(true);
   });

@@ -352,6 +352,51 @@ test.describe('Public booking page /book/<slug>', () => {
     })
   }
 
+  for (const viewport of VIEWPORTS) {
+    test(`AUT-2516: the page shows exactly the slots the API lists, none outside the booking window, at ${viewport.label}px`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      await mockBookingApi(page)
+      const HOUR = 3_600_000
+      const listed: string[] = []
+      // Server behaviour of the fix: a pool with past, too-early and too-late starts is cut to the booking window
+      // [now + minLeadHours, now + maxDaysAhead] and to the requested range.
+      await page.route('**/api/public/online-booking/*/slots*', (route) => {
+        const url = new URL(route.request().url())
+        const now = Date.now()
+        const earliest = now + PROFILE.minLeadHours * HOUR
+        const horizon = now + PROFILE.maxDaysAhead * 24 * HOUR
+        const from = Date.parse(url.searchParams.get('from') ?? '')
+        const to = Date.parse(url.searchParams.get('to') ?? '')
+        const offsets = [-48, -1, 1, 12, 25, 26, 49, 50, PROFILE.maxDaysAhead * 24 + 5]
+        const slots = offsets
+          .map((offset) => now + offset * HOUR)
+          .filter((start) => start >= earliest && start <= horizon && start >= from && start <= to)
+          .map((start) => ({
+            startAt: new Date(start).toISOString(),
+            endAt: new Date(start + 1_800_000).toISOString(),
+          }))
+        listed.splice(0, listed.length, ...slots.map((slot) => slot.startAt))
+        return json(route, 200, { timezone: PROFILE.timezone, appointmentType: TYPES[0], slots })
+      })
+      await page.goto(`/book/${SLUG}`)
+      await page.getByRole('radio', { name: /Reifenwechsel/ }).check()
+      const buttons = page.locator('[data-testid="booking-slots"] button[aria-pressed]')
+      await expect(buttons.first()).toBeVisible()
+
+      expect(listed.length).toBe(4)
+      await expect(buttons).toHaveCount(listed.length)
+      const now = Date.now()
+      for (const startAt of listed) {
+        expect(Date.parse(startAt)).toBeGreaterThanOrEqual(now - 60_000 + PROFILE.minLeadHours * HOUR)
+        expect(Date.parse(startAt)).toBeLessThanOrEqual(now + PROFILE.maxDaysAhead * 24 * HOUR)
+      }
+      await expectNoHorizontalOverflow(page)
+      await attach(page, testInfo, `booking-slots-match-api-de-${viewport.label}`)
+    })
+  }
+
   test('no free slots shows the empty state', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     await mockBookingApi(page, { slotCount: 0 })

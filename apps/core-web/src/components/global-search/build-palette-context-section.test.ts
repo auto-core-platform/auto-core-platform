@@ -705,7 +705,7 @@ describe('work order page actions in the palette (AUT-703)', () => {
   // WHEN an advisor opens Cmd+K on an order without loaner THEN "book loaner" opens the order with its action id (AUT-2015).
   it('offers booking a loaner on an order without one and opens the order page dialog', () => {
     const navigate = vi.fn()
-    const order: WorkshopOrder = { ...completedOrder, customer_id: 'customer-1', loanerBooking: null }
+    const order: WorkshopOrder = { ...completedOrder, status: 'IN_PROGRESS', customer_id: 'customer-1', loanerBooking: null }
     const section = buildPaletteContextSection(
       { entity: 'workshop_order', id: order.id },
       accessForRole('SALES'),
@@ -724,6 +724,29 @@ describe('work order page actions in the palette (AUT-703)', () => {
     )
     section?.items.find((item) => item.id === ENTITY_ACTION_IDS.workOrderLoanerBook)?.onSelect()
     expect(navigate).toHaveBeenCalledWith('/workshop/orders/order-1?action=workOrder.loanerBook')
+  })
+
+  // WHEN the order is completed THEN Cmd+K does not offer "book loaner" (AUT-2653).
+  it('offers no loaner booking on a completed order', () => {
+    const navigate = vi.fn()
+    const order: WorkshopOrder = { ...completedOrder, status: 'COMPLETED', customer_id: 'customer-1', loanerBooking: null }
+    const section = buildPaletteContextSection(
+      { entity: 'workshop_order', id: order.id },
+      accessForRole('SALES'),
+      '',
+      { order },
+      translations,
+      {
+        workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
+        customer: { navigate, onDelete: vi.fn(), t: translations.customers },
+        vehicle: { navigate, t: translations.vehicles },
+        estimate: { navigate },
+        tyreSet: { navigate },
+        creditNote: { t: translations.finance, generateAndDownload: vi.fn() },
+        salesOrder: { navigate, onDelete: vi.fn(), t: translations.sales },
+      },
+    )
+    expect(section?.items.find((item) => item.id === ENTITY_ACTION_IDS.workOrderLoanerBook)).toBeUndefined()
   })
 
   it('cancels a reserved loaner booking from Cmd+K after a single confirmation when the workshop context provides the mutation', () => {
@@ -968,6 +991,9 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     send_enabled: true,
     customer_send_blockers: [],
     overrun_threshold_pct: '15.00',
+    current_total_gross: null,
+    deviation_pct: null,
+    deviates: false,
   }
 
   function buildOrderSection(

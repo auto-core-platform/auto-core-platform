@@ -261,7 +261,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       },
     )
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
-    await page.getByRole('button', { name: 'Rückgabe' }).click()
+    await page.getByRole('button', { name: 'Rückgabe', exact: true }).click()
     await page.getByLabel('Kilometerstand').fill('15100')
     await page.getByRole('radio', { name: '¼' }).click()
     await expect(page.getByTestId('loaner-cost-breakdown')).toBeVisible()
@@ -274,8 +274,9 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       returnBody = body
       return { status: 201, body: { ...mockBookings.data[0], status: 'RETURNED', feeOutcome: 'ATTACHED' } }
     })
-    await expect(page.getByLabel('Betrag (€)')).toHaveValue('117.00')
+    await expect(page.getByLabel('Betrag (€)')).toHaveValue('117,00')
     await expect(page.getByTestId('loaner-cost-breakdown')).toContainText('80 % → 25 %')
+    await page.getByLabel('Betrag (€)').scrollIntoViewIfNeeded()
     await testInfo.attach('loaner-return-cost-proposal-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -285,6 +286,49 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     expect(returnBody).toMatchObject({ costBearer: 'CUSTOMER', fuelIn: 25 })
     expect(returnBody).not.toHaveProperty('feeCents')
     expect(handedOver.id).toBe('booking-1')
+  })
+
+  test('AUT-2352: return amount 1.250 is sent as 1.250,00 EUR and a malformed amount is flagged at the field (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 0)
+    let returnBody: Record<string, unknown> | undefined
+    await setupReturnRoutes(page, costPreview, (body) => {
+      returnBody = body
+      return { status: 201, body: { ...mockBookings.data[0], status: 'RETURNED', feeOutcome: 'ATTACHED' } }
+    })
+    const amount = page.getByLabel('Betrag (€)')
+    await amount.fill('1.2.50')
+    await expect(page.getByRole('alert').filter({ hasText: 'Ungültiger Kostenbetrag' })).toBeVisible()
+    await page.locator('#return-cost-amount-error').scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-return-amount-invalid-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await amount.fill('1.250')
+    await page.getByLabel('Grund').fill('Pauschale')
+    await expect(page.getByRole('alert').filter({ hasText: 'Ungültiger Kostenbetrag' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    await expect.poll(() => returnBody?.feeCents).toBe(125000)
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2352: a return km below the hand-over reading shows 15.000 at the km field (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 400)
+    await setupReturnRoutes(page, costPreview, () => ({
+      status: 400,
+      body: { statusCode: 400, code: 'LOANER_ODOMETER_IN_INVALID', params: { minOdometer: '15000' } },
+    }))
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    const error = page.locator('#return-odometer-error')
+    await expect(error).toContainText('mindestens 15.000')
+    await expect(page.getByLabel('Kilometerstand')).toHaveAttribute('aria-invalid', 'true')
+    await error.scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-return-km-server-error-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
   })
 
   test('AUT-2018: return names the next reservation and the preparation step (de, 375px)', async ({ page }, testInfo) => {
@@ -500,7 +544,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [handedOver] }) })
     })
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
-    await page.getByRole('button', { name: 'Rückgabe' }).click()
+    await page.getByRole('button', { name: 'Rückgabe', exact: true }).click()
     await expect(page.getByRole('radio', { name: '¾' }).last()).toBeChecked()
     await page.getByRole('radiogroup', { name: 'Tankfüllung' }).scrollIntoViewIfNeeded()
     await testInfo.attach('loaner-return-fuel-prefilled-de-375', {
@@ -724,10 +768,22 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
   test('AUT-2009: SALES without loaner restriction sees the booking actions (de, desktop)', async ({ page }, testInfo) => {
     await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
     await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles'), async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: mockFleet.map((vehicle) => ({ ...vehicle, dailyRateCents: 3900 })) }),
+      })
+    })
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
     await expect(page.getByRole('button', { name: 'Buchung' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Ersatzfahrzeug', exact: true })).toBeVisible()
-    await expect(page.getByRole('textbox', { name: 'Tagessatz' })).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Tagessatz' })).toHaveValue('39,00')
+    await page.getByRole('textbox', { name: 'Tagessatz' }).scrollIntoViewIfNeeded()
     await testInfo.attach('loaner-sales-write-actions-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -1076,7 +1132,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       },
     )
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
-    await page.getByRole('button', { name: 'Rückgabe' }).click()
+    await page.getByRole('button', { name: 'Rückgabe', exact: true }).click()
     await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
     await expect(page.getByText('Kilometerstand fehlt')).toBeVisible()
     await expect(page.getByText('Tankfüllung fehlt')).toBeVisible()
@@ -1652,7 +1708,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByRole('radio', { name: '¾' }).click()
     await page.getByLabel('Führerschein geprüft').check()
     await page.getByRole('button', { name: 'Übergabe speichern' }).click()
-    const toast = await expectMountedToast(page, 'mindestens 18712 sein')
+    const toast = await expectMountedToast(page, 'mindestens 18.712 sein')
     await attachToastShots(page, testInfo, toast, 'loaner-handover-km-below-last-server-de')
     expect(problems).toEqual([])
   })
@@ -1696,13 +1752,18 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     )
 
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
-    await page.getByRole('button', { name: 'Rückgabe' }).click()
+    await page.getByRole('button', { name: 'Rückgabe', exact: true }).click()
     await page.getByLabel('Kilometerstand').fill('18000')
     await page.getByRole('radio', { name: '¾' }).click()
     await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
 
-    const toast = await expectMountedToast(page, 'mindestens 18450 sein')
-    await attachToastShots(page, testInfo, toast, 'loaner-return-odometer-minimum-de')
+    const error = page.locator('#return-odometer-error')
+    await expect(error).toContainText('mindestens 18.450 sein')
+    await error.scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-return-odometer-minimum-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
     expect(problems).toEqual([])
   })
 
@@ -1986,7 +2047,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       })
 
       await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
-      await page.getByRole('button', { name: 'Verlängern' }).click()
+      await page.getByRole('button', { name: 'Verlängern', exact: true }).click()
       await page.getByRole('button', { name: '+1 Tag' }).click()
       await testInfo.attach('extend-dialog-plus-one-day-de-desktop', {
         body: await page.screenshot(),
@@ -2472,6 +2533,40 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       expect(errors).toEqual([])
     })
 
+    test('AUT-2513: edit dialog shows the daily-rate limit at the field, keeps the dialog and input, no toast (de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      const problems = trackBrowserErrors(page, 400)
+      await mockManagedFleet(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/loaner-1'), async (route) => {
+        if (route.request().method() !== 'PATCH') {
+          await route.fallback()
+          return
+        }
+        await route.fulfill({
+          status: 400,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            statusCode: 400,
+            code: 'LOANER_DAILY_RATE_TOO_LARGE',
+            message: ['dailyRateCents is too large'],
+            field_issues: [{ field: 'dailyRateCents', code: 'LOANER_DAILY_RATE_TOO_LARGE' }],
+          }),
+        })
+      })
+      await page.goto('/workshop/loaner-vehicles')
+      await openRowMenu(page)
+      await page.getByRole('menuitem', { name: 'Bearbeiten' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Ersatzfahrzeug bearbeiten' })
+      await dialog.getByLabel('Tagessatz').fill('999999999')
+      await dialog.getByRole('button', { name: 'Speichern' }).click()
+      await expect(dialog.getByRole('alert').filter({ hasText: 'Tagessatz zu hoch (max. 1.000,00 €)' })).toBeVisible()
+      await expect(dialog.getByLabel('Tagessatz')).toHaveValue('999999999')
+      await expect(dialog.getByLabel('Tagessatz')).toHaveAttribute('aria-invalid', 'true')
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+      await testInfo.attach('aut2513-edit-dialog-rate-too-large-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
+
     test('AUT-2018: a vehicle in preparation shows its status and "Wieder verfügbar" sets it ready (de, desktop)', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       await page.setViewportSize({ width: 1280, height: 800 })
@@ -2729,6 +2824,19 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       return dialog
     }
 
+    for (const width of [375, 1280]) {
+    test(`AUT-2519: WHEN the add dialog opens THEN the search field has the focus, not Schließen (de, ${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 })
+      await setupLoanerRoutes(page)
+      await mockSearch(page, [])
+      const dialog = await openAddDialog(page)
+
+      await expect(dialog.getByLabel('Fahrzeug suchen')).toBeFocused()
+      await expect(dialog.getByRole('button', { name: 'Schließen' })).not.toBeFocused()
+      await testInfo.attach(`loaner-add-dialog-focus-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+    }
+
     test('customer vehicle is not selectable in the search (de, desktop)', async ({ page }, testInfo) => {
       const problems = trackErrors(page)
       await setupLoanerRoutes(page)
@@ -2824,6 +2932,41 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       expect(problems).toEqual([])
     })
 
+    for (const width of [375, 1280]) {
+    test(`AUT-2518: WHEN the vehicle is already in the fleet THEN the reason shows at the Fahrzeug field (de, ${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 })
+      await setupLoanerRoutes(page)
+      await mockSearch(page, [houseIbiza])
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles'), async (route) => {
+        if (route.request().method() !== 'POST') {
+          await route.fallback()
+          return
+        }
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            statusCode: 409,
+            code: 'LOANER_VEHICLE_ALREADY_IN_FLEET',
+            message: 'already',
+            displayName: 'Haus Ibiza',
+          }),
+        })
+      })
+      const dialog = await openAddDialog(page)
+
+      await dialog.getByLabel('Fahrzeug suchen').fill('W-')
+      await dialog.getByRole('button', { name: /Seat Ibiza/ }).click()
+      await dialog.getByRole('button', { name: 'Speichern' }).click()
+
+      const field = dialog.getByLabel('Fahrzeug suchen')
+      await expect(dialog.getByRole('alert')).toContainText('bereits in der Ersatzwagen-Flotte')
+      await expect(field).toHaveAttribute('aria-invalid', 'true')
+      await expect(dialog).toBeVisible()
+      await testInfo.attach(`loaner-add-already-in-fleet-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+    }
+
     test('server refusal for a customer vehicle shows the holder (error state, de, desktop)', async ({ page }, testInfo) => {
       await setupLoanerRoutes(page)
       await mockSearch(page, [houseIbiza])
@@ -2853,6 +2996,61 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await expect(dialog).toBeVisible()
       await attachToastShots(page, testInfo, toast, 'loaner-add-customer-owned-refused-de-desktop')
     })
+  })
+
+  test.describe('overdue text in table and panel (AUT-2523)', () => {
+    for (const viewport of [
+      { name: 'de-1280', width: 1280, height: 800 },
+      { name: 'de-375', width: 375, height: 812 },
+    ]) {
+      for (const [hours, text] of [
+        [21, 'überfällig seit 21 Std.'],
+        [25, 'überfällig seit 1 Tag'],
+      ] as const) {
+        test(`table and panel show the same overdue text for ${hours} h (${viewport.name})`, async ({ page }, testInfo) => {
+          await page.setViewportSize({ width: viewport.width, height: viewport.height })
+          const errors = trackErrors(page)
+          const overdueBooking = {
+            ...mockBookings.data[0],
+            id: 'b-overdue',
+            loanerVehicleId: 'loaner-1',
+            status: 'HANDED_OVER',
+            plannedFrom: new Date(Date.now() - 5 * 24 * 3_600_000).toISOString(),
+            plannedTo: new Date(Date.now() - hours * 3_600_000 - 60_000).toISOString(),
+          }
+          await setupLoanerRoutes(page)
+          await mockBookingsList(page, [overdueBooking])
+          await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/overdue'), async (route) => {
+            await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [overdueBooking] }) })
+          })
+
+          await page.goto('/workshop/loaner-vehicles')
+          const tableRow = viewport.width >= 768 ? page.locator('tbody tr').filter({ hasText: 'Golf' }) : page.locator('[data-table-row="true"]').filter({ hasText: 'Golf' })
+          const panelRow = page.getByTestId('loaner-overdue-row')
+          await expect(tableRow).toContainText(text)
+          await expect(panelRow).toContainText(text)
+          // Negative cross-check: exactly the table badge and the panel carry an overdue text, and it is the same one.
+          await expect(page.getByText(/überfällig seit/)).toHaveCount(2)
+          await expect(page.getByText(text)).toHaveCount(2)
+
+          await tableRow.scrollIntoViewIfNeeded()
+          await testInfo.attach(`loaner-overdue-table-row-${hours}h-${viewport.name}`, {
+            body: await tableRow.screenshot(),
+            contentType: 'image/png',
+          })
+          await panelRow.scrollIntoViewIfNeeded()
+          await testInfo.attach(`loaner-overdue-panel-row-${hours}h-${viewport.name}`, {
+            body: await panelRow.screenshot(),
+            contentType: 'image/png',
+          })
+          await testInfo.attach(`loaner-overdue-table-panel-${hours}h-${viewport.name}`, {
+            body: await page.screenshot({ fullPage: true }),
+            contentType: 'image/png',
+          })
+          expect(errors).toEqual([])
+        })
+      }
+    }
   })
 
   test.describe('fleet occupancy columns (AUT-2003)', () => {
@@ -3011,4 +3209,193 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       })
     })
   })
+  const tooLargeBody = (field: string, code: string) => ({
+    statusCode: 400,
+    code,
+    message: [`${field} is too large`],
+    field_issues: [{ field, code }],
+  })
+
+  test('AUT-2513: daily rate above the limit shows the field error, keeps the input, no toast (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 400)
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/loaner-1'), async (route) => {
+      if (route.request().method() !== 'PATCH') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify(tooLargeBody('dailyRateCents', 'LOANER_DAILY_RATE_TOO_LARGE')),
+      })
+    })
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    const rate = page.getByLabel('Tagessatz')
+    await rate.fill('999999999')
+    await page.getByRole('button', { name: 'Speichern' }).click()
+    const alert = page.getByRole('alert').filter({ hasText: 'Tagessatz zu hoch (max. 1.000,00 €)' })
+    await expect(alert).toBeVisible()
+    await expect(rate).toHaveValue('999999999')
+    await expect(rate).toHaveAttribute('aria-invalid', 'true')
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+    await testInfo.attach('aut2513-daily-rate-too-large-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2513: return amount above the limit shows the field error, keeps the input, no toast (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 400)
+    await setupReturnRoutes(page, costPreview, () => ({
+      status: 400,
+      body: tooLargeBody('feeCents', 'LOANER_FEE_TOO_LARGE'),
+    }))
+    await page.getByLabel('Betrag (€)').fill('999999999')
+    await page.getByLabel('Grund').fill('Synthetischer Test')
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    const alert = page.getByRole('alert').filter({ hasText: 'Betrag zu hoch (max. 100.000,00 €)' })
+    await expect(alert).toBeVisible()
+    await expect(page.getByLabel('Betrag (€)')).toHaveValue('999999999')
+    await expect(page.getByLabel('Betrag (€)')).toHaveAttribute('aria-invalid', 'true')
+    await expect(page.getByLabel('Kilometerstand')).toHaveValue('15100')
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+    await alert.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut2513-return-fee-too-large-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2513: return amount exactly on the limit is sent and saved (de, 1280px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    let returnBody: Record<string, unknown> | undefined
+    await setupReturnRoutes(page, costPreview, (body) => {
+      returnBody = body
+      return { status: 201, body: { ...mockBookings.data[0], status: 'RETURNED', feeOutcome: 'ATTACHED' } }
+    })
+    await page.getByLabel('Betrag (€)').fill('100000')
+    await page.getByLabel('Grund').fill('Synthetischer Test')
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    await expect.poll(() => returnBody?.feeCents).toBe(10_000_000)
+    await expect(page.getByRole('alert').filter({ hasText: 'zu hoch' })).toHaveCount(0)
+    await testInfo.attach('aut2513-return-fee-at-limit-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test.describe('AUT-2714: issued car keeps return and extend on the page', () => {
+    const DAY_MS = 86_400_000
+    const issued = () => ({
+      ...mockBookings.data[0],
+      status: 'HANDED_OVER',
+      plannedFrom: new Date(Date.now() - DAY_MS).toISOString(),
+      plannedTo: new Date(Date.now() + 2 * DAY_MS).toISOString(),
+      odometerOut: 15000,
+      fuelOut: 80,
+      driverLicenceChecked: true,
+      handedOverAt: new Date(Date.now() - DAY_MS).toISOString(),
+    })
+
+    async function setupIssued(page: Page, bookings: unknown[] = [issued()]) {
+      availabilityFree = false
+      await setupLoanerRoutes(page)
+      await mockBookingsList(page, bookings)
+    }
+
+    const cardRow = (page: Page) => page.getByTestId('availability-row-loaner-1')
+
+    test('AUT-2714: the card of a not overdue issued car offers Rückgabe and Verlängern (de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      await setupIssued(page)
+      await page.goto('/workshop/loaner-vehicles')
+      const returnButton = cardRow(page).getByRole('button', { name: 'Rückgabe' })
+      const extendButton = cardRow(page).getByRole('button', { name: 'Verlängern' })
+      await expect(returnButton).toBeVisible()
+      await expect(extendButton).toBeVisible()
+      for (const button of [returnButton, extendButton]) {
+        expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      }
+      await testInfo.attach('aut2714-card-return-extend-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      await returnButton.click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+    })
+
+    test('AUT-2714: the card Verlängern opens the extend dialog (en, 1280px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
+      await setupIssued(page)
+      await page.goto('/workshop/loaner-vehicles')
+      await expect(cardRow(page).getByRole('button', { name: 'Return' })).toBeVisible()
+      await cardRow(page).getByRole('button', { name: 'Extend' }).click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await testInfo.attach('aut2714-card-extend-dialog-en-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('AUT-2714: the table row menu offers Rückgabe and Verlängern for the issued car (de, 1280px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      await setupIssued(page)
+      await page.goto('/workshop/loaner-vehicles')
+      await page.getByRole('button', { name: 'Aktionen für Ersatzfahrzeug Golf Ersatz' }).click()
+      await expect(page.getByRole('menuitem', { name: 'Verlängern' })).toBeVisible()
+      await expect(page.getByRole('menuitem', { name: 'Rückgabe' })).toBeVisible()
+      await testInfo.attach('aut2714-row-menu-return-extend-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+      await page.getByRole('menuitem', { name: 'Rückgabe' }).click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+    })
+
+    test('AUT-2714: Cmd+K on the focused row offers Rückgabe and Verlängern (de, 1280px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      await setupIssued(page)
+      await page.goto('/workshop/loaner-vehicles')
+      // The palette acts on the focused fleet row.
+      await page.getByRole('cell', { name: 'Golf Ersatz', exact: true }).click()
+      await page.keyboard.press('Control+k')
+      const palette = page.getByRole('dialog', { name: 'Globale Suche' })
+      await expect(palette.getByRole('option', { name: /^Ersatzfahrzeug zurücknehmen/ })).toBeVisible()
+      await palette.getByRole('option', { name: /^Ersatzfahrzeug-Protokoll/ }).scrollIntoViewIfNeeded()
+      await expect(palette.getByRole('option', { name: /^Ersatzfahrzeug-Leihe verlängern/ })).toBeInViewport({ ratio: 1 })
+      await expect(palette.getByRole('option', { name: /^Ersatzfahrzeug zurücknehmen/ })).toBeInViewport({ ratio: 1 })
+      await testInfo.attach('aut2714-palette-return-extend-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('AUT-2714: a role without the permissions sees neither action on card nor row (de, 375px)', async ({ page }, testInfo) => {
+      await page.addInitScript(() =>
+        window.localStorage.setItem(
+          'e2e-permissions-override',
+          JSON.stringify(['loaner.vehicle.read', 'loaner.booking.read', 'loaner.vehicle.availability.read']),
+        ),
+      )
+      await page.setViewportSize({ width: 375, height: 812 })
+      await setupIssued(page)
+      await page.goto('/workshop/loaner-vehicles')
+      await expect(cardRow(page)).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Rückgabe' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Verlängern' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Aktionen für Ersatzfahrzeug Golf Ersatz' })).toHaveCount(0)
+      await page.locator('[data-table-row="true"]').filter({ hasText: 'Golf Ersatz' }).scrollIntoViewIfNeeded()
+      await testInfo.attach('aut2714-read-only-no-return-extend-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('AUT-2714: an issued car is never without a way to return it, a reserved one has none (anti-criterion, de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      await setupIssued(page)
+      await page.goto('/workshop/loaner-vehicles')
+      await expect(cardRow(page).getByRole('button', { name: 'Rückgabe' })).toBeVisible()
+      await testInfo.attach('aut2714-issued-has-return-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.unroute(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'))
+      await mockBookingsList(page, mockBookings.data)
+      await page.reload()
+      await expect(cardRow(page)).toBeVisible()
+      await expect(cardRow(page).getByRole('button', { name: 'Rückgabe' })).toHaveCount(0)
+      await testInfo.attach('aut2714-reserved-no-return-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  })
+
 })

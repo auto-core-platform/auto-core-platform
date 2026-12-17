@@ -15,7 +15,7 @@ type UsePurchaseBillAutosaveOptions = {
 }
 
 export function usePurchaseBillAutosave({ enabled, save }: UsePurchaseBillAutosaveOptions) {
-  const { saveStatus, triggerAutoSave, clearPendingSave, abortInFlightSave, markInvalid } =
+  const { saveStatus, triggerAutoSave, flush, clearPendingSave, abortInFlightSave, markInvalid } =
     useDebouncedAutoSave<Omit<PurchaseBillSnapshot, 'immediate'>>({
       enabled,
       initialStatus: 'saved',
@@ -43,6 +43,7 @@ export function usePurchaseBillAutosave({ enabled, save }: UsePurchaseBillAutosa
   return {
     saveStatus: saveStatus as PurchaseBillSaveStatus,
     triggerAutoSave: triggerPurchaseBillAutoSave,
+    flush,
     clearPendingSave,
     abortInFlightSave,
   }

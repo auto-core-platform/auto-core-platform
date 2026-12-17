@@ -1,11 +1,21 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
+  DEMO_ACTION_FORBIDDEN: "This action is not available in the demo account.",
+  FORBIDDEN_PERMISSION: "You do not have permission for this.",
+  CUSTOMER_NOT_FOUND: "Customer not found.",
+  BAY_NOT_FOUND: "Bay not found.",
+  PURCHASE_ORDER_ITEM_NOT_FOUND: "Purchase order item not found.",
+  PURCHASE_ORDER_NOT_FOUND: "Purchase order not found.",
+  CATALOG_ITEM_NOT_FOUND: "Catalog item not found.",
+  PURCHASE_INVOICE_QTY_EXCEEDS_PENDING: "{{sku}}: at most {{pending}} pcs open ({{requested}} requested).",
+  PURCHASE_ORDER_NOT_RECEIVABLE: "This purchase order can no longer receive goods.",
   ONLINE_BOOKING_REQUEST_ACCEPTED: "Already accepted by a colleague ({{orderNumber}}).",
   ONLINE_BOOKING_REQUEST_EXPIRED: "The reservation for this request has expired.",
   PURCHASE_INVOICE_CANCEL_REASON_REQUIRED: "Please enter a reason for the cancellation.",
   PURCHASE_INVOICE_HAS_PAYMENTS: "The bill has payments. Cancel the payments first.",
   PURCHASE_INVOICE_NOT_CANCELLABLE: "Only posted, unpaid bills can be cancelled.",
   PURCHASE_INVOICE_NOT_COPYABLE: "Only cancelled bills can be copied as a draft.",
+  VALIDATION_FAILED: 'Some fields are invalid.',
   LEGAL_ENTITY_VALIDATION_FAILED: "Some fields are invalid.",
   LEGAL_ENTITY_IBAN_INVALID: "Invalid IBAN (check digits).",
   LEGAL_ENTITY_BIC_INVALID: "Invalid BIC, e.g. BKAUATWW.",
@@ -77,6 +87,7 @@ export const CANONICAL_EN_MESSAGES = {
   TENANT_MEMBER_SELF_CHANGE_FORBIDDEN: "You cannot change your own role or deactivate yourself.",
   TENANT_MEMBER_OWNER_ONLY: "Only an owner can grant or revoke the owner role.",
   TENANT_MEMBER_LAST_ADMIN: "The last active admin cannot be changed or removed.",
+  TENANT_MEMBER_IDP_UNAVAILABLE: "The sign-in service is unreachable. Send the invitation again later.",
   TENANT_MEMBER_LAST_OWNER: "The last active owner cannot be changed or removed.",
   LOANER_BOOKING_OVERLAP: "The vehicle is already booked from {{bookedFrom}} to {{bookedTo}}.",
   LOANER_RETURN_BEFORE_HANDOVER: "Hand the vehicle over before returning it.",
@@ -89,6 +100,7 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_ALREADY_RETURNED: "This booking is already returned or closed.",
   LOANER_INVALID_HANDOVER_STATE: "Only reserved bookings can be handed over or changed.",
   LOANER_FORBIDDEN_WRITE: "Your role cannot change loaner vehicles or bookings.",
+  LOANER_VEHICLE_ALREADY_IN_FLEET: "This vehicle is already in the loaner fleet.",
   LOANER_VEHICLE_CUSTOMER_OWNED: "Vehicle belongs to {{ownerName}} – not allowed as loaner.",
   LOANER_VEHICLE_ON_LOAN: "The vehicle is still on loan on another booking.",
   LOANER_FLEET_DELETE_BLOCKED: "Vehicle has bookings. Deactivate instead of deleting.",
@@ -106,6 +118,7 @@ export const CANONICAL_EN_MESSAGES = {
   PLATFORM_TENANT_SLUG_TOO_LONG: "The short name may be at most 63 characters long.",
   PLATFORM_TENANT_SLUG_INVALID: "The slug may only contain lowercase letters, digits and hyphens, e.g. autohaus-gruber.",
   PLATFORM_TENANT_SLUG_TAKEN: "This short name is already taken (tenant \"{{existingTenantName}}\").",
+  RATE_LIMITED: 'Too many requests. Please try again later.',
   TENANT_INACTIVE: "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
   DURATION_REQUIRED: "A duration is required for this service.",
   CONTRACT_VERSION_UNSUPPORTED: "This command schema version is not supported.",
@@ -238,7 +251,11 @@ export const CANONICAL_EN_MESSAGES = {
   ATTENDANCE_SHIFT_TOO_LONG: 'A shift can last 24 hours at most.',
   ATTENDANCE_PARTNER_MISMATCH:
     'The paired entry has changed. Reload the day and try again.',
+  ATTENDANCE_ON_LEAVE_DAY: 'Leave is booked for this day. Clocking in is not possible.',
+  ATTENDANCE_ON_LEAVE_DAY_REASON_REQUIRED: 'Leave is booked for this day. Enter a reason for the entry.',
   ATTENDANCE_NOTE_REQUIRED: 'Enter a note or reason for this manual entry.',
+  ATTENDANCE_DAY_INVALID: 'Invalid day. Enter a real date as YYYY-MM-DD.',
+  ATTENDANCE_EMPLOYEE_NOT_FOUND: 'Employee not found.',
   ATTENDANCE_EVENT_NOT_FOUND: 'Time entry not found.',
   ATTENDANCE_EVENT_ALREADY_CANCELLED: 'This time entry is already cancelled.',
   VEHICLE_VIN_DUPLICATE: 'This VIN belongs to {{existingVehicleLabel}}.',
@@ -250,10 +267,18 @@ export const CANONICAL_EN_MESSAGES = {
   REVENUE_GROUP_VALIDATION_FAILED: 'Some fields are invalid.',
   REVENUE_GROUP_FIELD_BLANK: 'The field must not be blank.',
   REVENUE_GROUP_FIELD_TOO_LONG: 'The value is too long.',
+  VALUE_OUT_OF_RANGE: 'Value out of range ({{min}} to {{max}}).',
   REVENUE_GROUP_NAME_TAKEN: 'Name already taken.',
+  DEFAULT_REVENUE_GROUP_INVALID: 'The default group must be an active revenue group.',
   LOCATION_VALIDATION_FAILED: 'Some fields are invalid.',
   LOCATION_FIELD_BLANK: 'The field must not be blank.',
   LOCATION_FIELD_TOO_LONG: 'The value is too long.',
+  MASTER_DATA_VALIDATION_FAILED: 'Some fields are invalid.',
+  MASTER_DATA_FIELD_BLANK: 'The field must not be blank.',
+  MASTER_DATA_FIELD_TOO_LONG: 'The value is too long (max. {{max}} characters).',
+  WORKSHOP_HOLIDAY_VALIDATION_FAILED: 'Some fields are invalid.',
+  WORKSHOP_HOLIDAY_FIELD_BLANK: 'The field must not be blank.',
+  WORKSHOP_HOLIDAY_FIELD_TOO_LONG: 'The value is too long.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
     'The fiscal lock date cannot be cleared or moved to an earlier date.',
   FISCAL_LOCK_DATE_MUST_BE_PAST:
@@ -586,6 +611,8 @@ export const CANONICAL_EN_MESSAGES = {
     '{{employeeName}} has workshop orders ({{count}}) and cannot be deleted.',
   EMPLOYEE_HAS_WORK_RECORDS:
     '{{employeeName}} has work records ({{count}}) and cannot be deleted.',
+  EMPLOYEE_CLOCKED_IN:
+    '{{employeeName}} is clocked in, please clock out first.',
   EMPLOYEE_HAS_HR_RECORDS:
     '{{employeeName}} has time, leave or evidence records ({{count}}) and cannot be deleted.',
   EMPLOYEE_HAS_LINKED_RECORDS:
@@ -623,6 +650,7 @@ export const CANONICAL_EN_MESSAGES = {
     'The current stocktake status does not allow this action.',
   STOCK_ADJUST_INSUFFICIENT_ON_HAND:
     'Only {{available}} pcs at {{locationName}}.',
+  CATALOG_ITEM_UNIT_LOCKED: 'Unit locked: stock or movements exist.',
   INVENTORY_UNIT_INVALID: 'Choose a valid unit: pcs, l, m, kg or set.',
   STOCK_ADJUST_COUNT_CONFLICT:
     'Stock at {{locationName}} now {{available}} pcs. Count again.',
@@ -646,6 +674,11 @@ export const CANONICAL_EN_MESSAGES = {
     'Cannot post: {{sku}} in {{locationCode}} was already booked by another stocktake after it was counted.',
   INVENTORY_COUNT_POSTING_NO_VALUATION:
     'Cannot post: {{sku}} in {{locationCode}} has no average or last purchase cost. Book a receipt or enter a cost first.',
+  LABOR_ENTRY_ALREADY_OPEN: 'You are already working on a task.',
+  LABOR_ENTRY_NOT_FOUND: 'No running time entry for this task.',
+  TASK_ALREADY_COMPLETED: 'This task is already completed.',
+  TASK_LINE_NOT_FOUND: 'This part line was not found on the task.',
+  PART_NOT_STAGED: 'Nothing staged yet. Wait for the parts desk.',
   MECHANIC_ATTENDANCE_REQUIRED: 'You are not clocked in. Clock in first.',
   MECHANIC_TASK_PARTS_OPEN:
     'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',
@@ -657,8 +690,11 @@ export const CANONICAL_EN_MESSAGES = {
     'The selected stock article does not exist. Search for the part again.',
   WORKSHOP_PART_REQUEST_NOT_OPEN:
     'This part request is no longer open.',
+  WORKSHOP_PART_NOT_ISSUED: 'No issue to undo.',
   WORKSHOP_PART_NOT_STAGED:
     'Nothing staged for this part. Pick it first.',
+  CREDIT_NOTE_REQUIRES_ISSUED_INVOICE:
+    'Credit notes are only possible for issued invoices.',
   CREDIT_DATE_BEFORE_INVOICE:
     'The credit date cannot be before the invoice date.',
   PICKERL_CONTACT_IN_FUTURE: 'The contact time cannot be in the future.',
@@ -672,6 +708,8 @@ export const CANONICAL_EN_MESSAGES = {
     'This type is not allowed under the chosen location.',
   LOCATION_HAS_STOCK:
     'Location still holds stock ({{stockCount}} lines). Move it first.',
+  LOCATION_INACTIVE:
+    'Location is inactive or deleted. Booking in is not possible.',
   LOCATION_HAS_CHILDREN:
     'Location still has sub-locations. Delete or move them first.',
   BRAND_LOGO_TOO_LARGE:
@@ -727,8 +765,24 @@ export const CANONICAL_EN_MESSAGES = {
     'The code of the general bin is already used by another location. Please change the code of the other location or choose another warehouse.',
   RECEIPT_WAREHOUSE_REQUIRED:
     'This site has several warehouses. Please choose the target warehouse for the goods receipt.',
+  PURCHASE_ORDER_CANCELLED_READ_ONLY:
+    "This purchase order is cancelled and can no longer be changed. Create a new order instead.",
+  PURCHASE_ORDER_LAST_ITEM_USE_CANCEL:
+    "The last line of a sent purchase order cannot be deleted. Cancel the order instead.",
+  PURCHASE_ORDER_SENT_USE_CANCEL:
+    "A sent purchase order cannot be deleted. Cancel it with a reason instead.",
+  PURCHASE_ORDER_CANCEL_NOT_ALLOWED:
+    "Only sent purchase orders can be cancelled. Delete a draft instead.",
   PURCHASE_ORDER_COMPLETED_READ_ONLY:
     'This purchase order is completed and can no longer be changed. Create a new order for the vendor instead.',
+  PURCHASE_ORDER_VENDOR_INACTIVE: 'The vendor is inactive. Reactivate it to order.',
+  PURCHASE_RECEIPT_DATE_IN_FUTURE: 'The delivery date must not be in the future.',
+  PURCHASE_RECEIPT_ITEMS_REQUIRED: 'Add at least one item to the goods receipt.',
+  PURCHASE_ORDER_ITEMS_REQUIRED: 'Add at least one item.',
+  VEHICLE_FIELD_TOO_LONG: 'The text is too long.',
+  VEHICLE_PLATE_INVALID: 'The plate needs a letter or digit.',
+  HR_FIELD_TOO_LONG: 'The text is too long.',
+  PURCHASE_FIELD_TOO_LONG: 'The text is too long.',
   PURCHASE_ORDER_RECIPIENT_INVALID:
     'The recipient e-mail address is missing or invalid.',
   PURCHASE_ORDER_EMAIL_NOT_DELIVERED:
@@ -773,9 +827,51 @@ export const CANONICAL_EN_MESSAGES = {
   INVOICE_DISCOUNT_INVALID: 'The discount type or value is invalid.',
   VEHICLE_FIRST_REGISTRATION_DATE_FUTURE: 'The first registration date cannot be in the future.',
   VEHICLE_FIRST_REGISTRATION_DATE_INVALID: 'The first registration date is invalid.',
-  VEHICLE_INVALID_VIN: 'The VIN must have 17 valid characters (no I, O or Q).',
   VEHICLE_MILEAGE_DECREASE_REQUIRES_REASON: 'Lowering the mileage needs a reason.',
   VEHICLE_NOVA_CLASS_INVALID: 'The NoVA class is invalid.',
   VEHICLE_NO_CHANGES: 'No changes to save.',
   INVOICE_SOURCE_OWNERSHIP_CHANGED: 'The source changed while posting. Reload and try again.',
+  VEHICLE_SALE_PRICE_REQUIRED: "Sale price is missing.",
+  VEHICLE_SALE_PRICE_INVALID: "Sale price must be a number.",
+  TYRE_SET_LOCATION_REQUIRED: "Please choose a storage location.",
+  TYRE_SET_VEHICLE_CUSTOMER_MISMATCH: "The vehicle does not belong to the selected customer.",
+  TYRE_FEE_CHECK_IN_ONLY: "The storage fee can only be billed with a check-in.",
+  TYRE_EVENT_IN_FUTURE: "The time cannot be in the future.",
+  TYRE_EVENT_BEFORE_LATEST: "The time cannot be earlier than the latest entry.",
+  TYRE_LOCATION_WRONG_SITE: "The storage location does not belong to the active site.",
+  TYRE_MOVE_DESTINATION_SAME: "The destination must differ from the current location.",
+  TYRE_MOVE_NOT_IN_STORAGE: "Moving is only possible while the set is in storage.",
+  TYRE_IMPORT_STATUS_MISSING: "The import is missing the status.",
+  TYRE_FEE_ORDER_REQUIRED: "A workshop order is required to bill the storage fee.",
+  TYRE_FEE_NOT_CONFIGURED: "No storage fee is configured.",
+  TYRE_FEE_ORDER_NOT_OPEN: "The fee can only be added to an open workshop order.",
+  TYRE_EVENT_TYPE_UNSUPPORTED: "This event type is not supported.",
+  PLANNER_RANGE_INVALID: "The selected time range is invalid.",
+  PLANNER_RANGE_TOO_LARGE: "The selected time range is too long (max. 8 days).",
+  WORKSHOP_SCHEDULE_END_BEFORE_START: "The end must be after the start.",
+  WORKSHOP_DATE_OUT_OF_RANGE: "The date is outside the allowed period.",
+  WORKSHOP_DURATION_TOO_LONG: "An appointment can last 14 days at most.",
+  WORKSHOP_SCHEDULE_END_REQUIRED: "Please enter an end for the appointment.",
+  WORKSHOP_SCHEDULE_START_REQUIRED: "Please enter a start for the appointment.",
+  INVOICE_ORDER_NOT_COMPLETED: "An invoice needs a completed order (status: $t(enums:status.{{orderStatus}})).",
+  WORKSHOP_ORDER_PARTS_INCOMPLETE: "An invoice needs all part work to be finished.",
+  WORKSHOP_TIMEZONE_INVALID: "The time zone is invalid.",
+  WORKSHOP_SLOT_MINUTES_INVALID: "The slot length must be 15, 30 or 60 minutes.",
+  WORKSHOP_OPENING_HOURS_INCOMPLETE: "Each weekday needs exactly one entry.",
+  WORKSHOP_CLOSE_BEFORE_OPEN: "The closing time must be after the opening time.",
+  WORKSHOP_BREAK_OUTSIDE_HOURS: "The break must be inside the opening hours.",
+  WORKSHOP_ORDER_ALREADY_INVOICED: "The order is already invoiced.",
+  INVOICE_NOT_DRAFT: "Only draft invoices can be issued or changed.",
+  CREDIT_NOTE_STALE: "The credit note was changed in the meantime. Reload it.",
+  BANK_ALLOCATION_INVALID_AMOUNT: "The amount must be greater than 0.",
+  BANK_ALLOCATION_EXCEEDS_BALANCE: "The amount is higher than the open balance of the invoice.",
+  BANK_ALLOCATION_EXCEEDS_TRANSFER: "The amounts are higher than the unallocated part of the transfer.",
+  BANK_SETTLEMENT_PENDING: "A settlement of this invoice is still pending.",
+  BANK_FOREIGN_CURRENCY: "Foreign-currency bookings cannot be allocated.",
+  BANK_INVOICE_NOT_OPEN: "The invoice is not open (status: $t(enums:status.{{invoiceStatus}})).",
+  BANK_INVOICE_NOT_FOUND: "The invoice was not found.",
+  BANK_STATEMENT_INVALID_ENTRY: "Entry {{entry}}: $t(enums:bankStatementField.{{field}}) is missing or invalid. Check the file with your bank.",
+  CREDIT_QUANTITY_NOT_POSITIVE: "The credit quantity must be greater than 0.",
+  BANK_ALLOCATION_INVALID: "The allocation is invalid: amounts above 0 and each invoice only once.",
+  BANK_VERSION_MISMATCH: "expectedVersion and transactionVersion differ. Send only expectedVersion.",
 }

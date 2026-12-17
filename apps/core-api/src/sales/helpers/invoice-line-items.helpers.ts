@@ -7,6 +7,10 @@ import {
 } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { computeStandardInvoiceTotals } from '../../invoices/invoice-snapshot-v2.js';
+import {
+  revenueGroupColumns,
+  type RevenueGroupRef,
+} from '../../finance/default-revenue-groups.helpers.js';
 export const DEFAULT_INVOICE_DUE_DAYS = 14;
 
 export type InvoiceLineInput = {
@@ -39,6 +43,8 @@ export type BuildFormattedInvoiceItemsOptions = {
    * line may be referenced.
    */
   workshopOrderId?: string | null;
+  /** AUT-2595: default group for lines without a catalog group (finance settings, source "manual"). */
+  defaultRevenueGroup?: RevenueGroupRef | null;
 };
 
 export const INVOICE_LINE_ORDER_MISMATCH_CODE = 'INVOICE_LINE_ORDER_MISMATCH';
@@ -246,7 +252,8 @@ export async function buildFormattedInvoiceItems(
   const billedLines = items.map((item, index) => {
     // An explicitly sent rate (order or editor) is kept; the revenue group only names the line (AUT-2376).
     const taxRate = new Prisma.Decimal(item.taxRate);
-    let revenueGroupName: string | null = null;
+    let revenueGroup: RevenueGroupRef | null =
+      options?.defaultRevenueGroup ?? null;
 
     if (item.catalogItemId) {
       const catalogItem = catalogItemMap.get(item.catalogItemId);
@@ -256,7 +263,7 @@ export async function buildFormattedInvoiceItems(
         );
       }
       if (catalogItem.revenue_group) {
-        revenueGroupName = catalogItem.revenue_group.name;
+        revenueGroup = catalogItem.revenue_group;
       }
     }
 
@@ -276,7 +283,7 @@ export async function buildFormattedInvoiceItems(
       line_discount_type: lineDiscountType,
       line_discount_value: lineDiscountValue,
       line_total: quantity.mul(unitPrice),
-      revenue_group_name: revenueGroupName,
+      ...revenueGroupColumns(revenueGroup),
       is_shop_supplies: isShopSupplies,
       position: index,
     });

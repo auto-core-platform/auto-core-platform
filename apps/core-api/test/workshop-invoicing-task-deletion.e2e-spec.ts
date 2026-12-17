@@ -145,6 +145,13 @@ describe('Workshop Invoicing (e2e)', () => {
       .send({ workshopOrderId: orderId })
       .expect(201);
 
+    const again = await api
+      .post('/api/invoices/drafts')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ workshopOrderId: orderId })
+      .expect(409);
+    expect(again.body.code).toBe('WORKSHOP_ORDER_ALREADY_INVOICED');
+
     const deleteRes = await api
       .delete(`/api/workshop/orders/${orderId}/tasks/${taskId}`)
       .set('Authorization', `Bearer ${authToken}`)

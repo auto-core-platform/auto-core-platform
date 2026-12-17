@@ -140,6 +140,8 @@ export const MCP_TOOL_TABLE: McpToolTable = {
     'site',
   ),
   list_estimates: mcpTool('workshop.estimate.read', BACK_OFFICE, 'site'),
+  get_estimate: mcpTool('workshop.estimate.read', BACK_OFFICE, 'site'),
+  list_estimate_lines: mcpTool('workshop.estimate.read', BACK_OFFICE, 'site'),
   list_order_communications: mcpTool(
     'workshop.communication.read',
     BACK_OFFICE,

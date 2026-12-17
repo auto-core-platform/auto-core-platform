@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useCreateRevenueGroup, useRevenueGroupTaxRates, useRevenueGroups } from "@/api/useFinance"
-import { getErrorMessage } from "@/api/api-error"
+import { getErrorMessage, getFieldIssueMessage } from "@/api/api-error"
 import { RevenueGroupAccountField, RevenueGroupNameField } from "@/components/revenue-group-fields"
 import { accountNumberOwner, accountFormatError, blankFieldErrors, revenueGroupFieldErrorsFromApi, sharedAccountGroupNames, type RevenueGroupFieldErrors } from "@/components/revenue-group-form"
 import { sortedRateOptions } from "@/components/revenue-group-tax-rate"
@@ -34,7 +34,7 @@ export function AddRevenueGroupDialog({ assignPath }: { assignPath?: string | nu
     const [fieldErrors, setFieldErrors] = React.useState<RevenueGroupFieldErrors>({})
     const [accountNumber, setAccountNumber] = React.useState('')
     const accountOwner = accountNumberOwner(groups, accountNumber)
-    const fieldError = (code?: string) => (code ? getErrorMessage({ data: { code } }) : null)
+    const fieldError = (code?: string) => (code ? getFieldIssueMessage(code) || getErrorMessage({ data: { code } }) : null)
     const nameError = fieldError(fieldErrors.name)
     const accountError = fieldError(fieldErrors.account_number)
     const { data: allowedRates } = useRevenueGroupTaxRates({ enabled: open })

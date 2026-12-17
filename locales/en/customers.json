@@ -252,15 +252,15 @@
     "created": "Customer created",
     "saveFailed": "Failed to save customer",
     "openExisting": "Open customer",
-    "editEntries": "Edit",
-    "createUnconfirmed": "Customer not confirmed. Check the customer list before creating it again.",
-    "checkFields": "Please check the marked fields.",
     "moreDetails": "More details",
     "requiredHint": "* Required",
     "errors": {
       "email": "Please enter a valid e-mail address or leave the field empty.",
+      "phone": "Please enter a valid phone number (at least 6 digits).",
+      "vatId": "Please enter a valid VAT ID, e.g. ATU12345678.",
       "invalid": "Please check this entry.",
       "nameRequired": "Please enter a last name.",
+      "namesRequired": "Please enter first and last name.",
       "companyNameRequired": "Please enter a company name.",
       "firstNameRequired": "Please enter a first name.",
       "required": "Required"

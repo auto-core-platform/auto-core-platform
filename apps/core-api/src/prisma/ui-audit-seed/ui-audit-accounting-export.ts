@@ -36,6 +36,7 @@ export const UI_AUDIT_RZL_PROFILE = {
   is_enabled: true,
   serializer_params: {
     stockAdjustmentAccount: '3200',
+    stockAdjustmentStockAccount: '1100',
     rzl: {
       firmNumber: 'UIA-4711',
       costCenterLength: null,

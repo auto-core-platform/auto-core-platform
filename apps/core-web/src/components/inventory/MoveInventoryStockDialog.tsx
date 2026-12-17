@@ -1,11 +1,10 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useInventoryStockByLocation, useMoveInventoryStock } from '@/api/inventory'
+import { useInventoryItem, useInventoryStockByLocation, useMoveInventoryStock } from '@/api/inventory'
 import { useLocations, type StorageLocation } from '@/api/locations'
 import { BinPicker } from './BinPicker'
 import type { InventoryItem, InventoryStockByLocation } from '@/api/types'
-import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -17,6 +16,8 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
+import { parseQuantityText, QuantitySubmit, quantityInputProps, useQuantityReason } from './quantity-field'
 import { isDefaultBin, presetTargetBin } from './default-bin'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { formatNumber } from '@/lib/format'
@@ -65,7 +66,7 @@ function BinSelect({
 }) {
   return (
     <div className="grid gap-2">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} className={REQUIRED_LABEL_CLASS}>{label}</Label>
       <BinPicker
         id={id}
         ariaLabel={label}
@@ -103,6 +104,17 @@ function useMoveSources(itemId: string, open: boolean, initialFromId: string) {
   return { stockRows, sources, sourceIds, detailById, fromId, setFromId, freeAtSource: fromRow ? freeQuantity(fromRow) : null }
 }
 
+/** Reasons the move quantity cannot be posted: invalid for the unit, or above the free stock of the source bin. */
+function useMoveQuantity(itemId: string, open: boolean, quantity: string, freeAtSource: number | null) {
+  const { t } = useTranslation('inventory')
+  const { data: detail } = useInventoryItem(open ? itemId : '')
+  const quantityReason = useQuantityReason()(quantity, { unit: detail?.unit, rule: 'positive' })
+  const parsedAmount = parseQuantityText(quantity)
+  const exceedsFree = freeAtSource !== null && parsedAmount !== null && parsedAmount > freeAtSource
+  const exceedsText = exceedsFree ? t('moveStock.exceedsFree', { free: formatNumber(freeAtSource) }) : null
+  return { quantityReason, parsedAmount, exceedsFree, submitReason: quantityReason ?? exceedsText }
+}
+
 function MoveQuantityField({
   value,
   onChange,
@@ -110,6 +122,7 @@ function MoveQuantityField({
   exceedsFree,
   error,
   label,
+  reason,
 }: {
   value: string
   onChange: (value: string) => void
@@ -117,19 +130,20 @@ function MoveQuantityField({
   exceedsFree: boolean
   error: string | null
   label: string
+  reason: string | null
 }) {
   const { t } = useTranslation('inventory')
   return (
     <div className="grid gap-2">
-      <Label htmlFor="move-quantity">{label}</Label>
+      <Label htmlFor="move-quantity" className={REQUIRED_LABEL_CLASS}>{label}</Label>
       <Input
         id="move-quantity"
-        inputMode="decimal"
         className="min-h-11 sm:min-h-9"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        aria-invalid={exceedsFree || error ? true : undefined}
-        aria-describedby={error ? 'move-quantity-error' : exceedsFree ? 'move-quantity-hint' : undefined}
+        {...quantityInputProps({ text: value, reason, reasonId: 'move-submit-reason' })}
+        {...(exceedsFree || error ? { 'aria-invalid': true } : {})}
+        {...(error ? { 'aria-describedby': 'move-quantity-error' } : exceedsFree ? { 'aria-describedby': 'move-quantity-hint' } : {})}
       />
       {error ? (
         <p id="move-quantity-error" role="alert" className="text-xs text-destructive">
@@ -174,12 +188,11 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
     setQuantity(value)
     setQuantityError(null)
   }
-  const amountText = Number(quantity.replace(',', '.'))
-  const exceedsFree = freeAtSource !== null && Number.isFinite(amountText) && amountText > freeAtSource
+  const { quantityReason, parsedAmount, exceedsFree, submitReason } = useMoveQuantity(item.id, open, quantity, freeAtSource)
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const amount = Number(quantity.replace(',', '.'))
-    if (!isMoveFormValid(fromId, toId, amount)) {
+    const amount = parsedAmount ?? Number.NaN
+    if (quantityReason || !isMoveFormValid(fromId, toId, amount)) {
       setError(t('moveStock.validation'))
       return
     }
@@ -241,6 +254,7 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
               exceedsFree={exceedsFree}
               error={quantityError}
               label={t('moveStock.quantity')}
+              reason={quantityReason}
             />
             <label htmlFor="move-default" className="flex min-h-11 items-center gap-3 text-sm">
               <Checkbox
@@ -257,10 +271,10 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
             ) : null}
           </div>
           <DialogFooter>
-            <SubmitButtonPending
-              type="submit"
+            <QuantitySubmit
+              id="move-submit-reason"
               pending={moveMutation.isPending}
-              disabled={exceedsFree}
+              reason={submitReason}
               label={t('moveStock.submit')}
               className="min-h-11 sm:min-h-9"
             />

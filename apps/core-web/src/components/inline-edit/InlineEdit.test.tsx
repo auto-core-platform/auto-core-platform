@@ -42,6 +42,27 @@ describe('InlineEdit', () => {
     expect(onSave).not.toHaveBeenCalled()
   })
 
+  // AUT-2614 R25: the editor unmounts after saving; focus must land on the display, not on body.
+  it('returns focus to the display after a saved edit and after Escape', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    render(<InlineEdit value='Alt' ariaLabel='Note' onSave={onSave} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Alt' }))
+    const input = screen.getByRole('textbox', { name: 'Note' })
+    input.focus()
+    fireEvent.change(input, { target: { value: 'Neu' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull())
+    expect(document.activeElement).not.toBe(document.body)
+    expect(document.activeElement?.tagName).toBe('BUTTON')
+
+    fireEvent.click(screen.getByRole('button'))
+    screen.getByRole('textbox', { name: 'Note' }).focus()
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Note' }), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull())
+    expect(document.activeElement?.tagName).toBe('BUTTON')
+  })
+
   // AUT-1747: a refused save used to be sent twice, because disabling the focused input blurred it while the first save ran.
   it('sends one save per Enter, also when the input blurs while the save runs', async () => {
     let reject!: (error: Error) => void

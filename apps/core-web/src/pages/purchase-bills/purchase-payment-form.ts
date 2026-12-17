@@ -8,22 +8,71 @@ export type PaymentFormValues = {
     note: string
 }
 
-export type PaymentFormError = 'dateRequired' | 'amountInvalid' | 'exceedsOpen'
+export type PaymentFormError =
+    | 'dateRequired'
+    | 'dateBeforeInvoice'
+    | 'amountInvalid'
+    | 'amountForSkonto'
+    | 'exceedsOpen'
+    | 'skontoNotAllowed'
+    | 'noteRequired'
+
+/** Terms of the bill the dialog checks against; the server stays the authority (AUT-2573). */
+export type PaymentTerms = {
+    /** ISO day (yyyy-MM-dd) of the invoice date: payments before it are rejected. */
+    invoiceDate: string
+    total: number
+    skontoPercent: number | null
+    /** ISO day (yyyy-MM-dd): last day with Skonto. */
+    skontoDeadline: string | null
+    /** Holder of `purchase.invoice.skonto_override`: may deviate with a note. */
+    canOverrideSkonto: boolean
+}
 
 const toCents = (value: number) => Math.round(value * 100)
 
-/** Validates the payment dialog against the open amount and builds the API payload. */
-export function buildPaymentPayload(
+/** Skonto beyond rate (total x percent, 0.01 slack) or after the deadline. */
+export function skontoDeviates(values: PaymentFormValues, terms: PaymentTerms): boolean {
+    const discount = values.discount.trim() === '' ? 0 : parseDecimalInput(values.discount)
+    if (discount === null || discount <= 0) return false
+    if (terms.skontoPercent === null) return true
+    const allowed = Math.round(terms.total * terms.skontoPercent) / 100
+    const late = terms.skontoDeadline !== null && values.paidAt > terms.skontoDeadline
+    return late || toCents(discount) > toCents(allowed) + 1
+}
+
+/** First reason the dialog cannot be saved yet, or null. Drives the disabled button and its visible reason. */
+export function paymentBlocker(
     values: PaymentFormValues,
     openAmount: number,
-): { payload: RecordPurchaseInvoicePaymentDto } | { error: PaymentFormError } {
-    if (!values.paidAt) return { error: 'dateRequired' }
+    terms?: PaymentTerms,
+): PaymentFormError | null {
+    if (!values.paidAt) return 'dateRequired'
+    if (terms && values.paidAt < terms.invoiceDate) return 'dateBeforeInvoice'
     const amount = parseDecimalInput(values.amount)
     const discount = values.discount.trim() === '' ? 0 : parseDecimalInput(values.discount)
     if (amount === null || discount === null || amount < 0 || discount < 0 || toCents(amount) + toCents(discount) <= 0) {
-        return { error: 'amountInvalid' }
+        return 'amountInvalid'
     }
-    if (toCents(amount) + toCents(discount) > toCents(openAmount)) return { error: 'exceedsOpen' }
+    if (amount === 0) return 'amountForSkonto'
+    if (toCents(amount) + toCents(discount) > toCents(openAmount)) return 'exceedsOpen'
+    if (terms && skontoDeviates(values, terms)) {
+        if (!terms.canOverrideSkonto) return 'skontoNotAllowed'
+        if (values.note.trim() === '') return 'noteRequired'
+    }
+    return null
+}
+
+/** Validates the payment dialog against the open amount and the bill terms and builds the API payload. */
+export function buildPaymentPayload(
+    values: PaymentFormValues,
+    openAmount: number,
+    terms?: PaymentTerms,
+): { payload: RecordPurchaseInvoicePaymentDto } | { error: PaymentFormError } {
+    const error = paymentBlocker(values, openAmount, terms)
+    if (error) return { error }
+    const amount = parseDecimalInput(values.amount) ?? 0
+    const discount = values.discount.trim() === '' ? 0 : (parseDecimalInput(values.discount) ?? 0)
     const note = values.note.trim()
     return {
         payload: {

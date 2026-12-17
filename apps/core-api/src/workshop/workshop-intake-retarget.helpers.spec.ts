@@ -1,5 +1,6 @@
 import { PartsReservationStatus } from '@prisma/client';
 import {
+  assertOrderRetargetingPrerequisites,
   buildWorkshopOrderRetargetData,
   releaseActiveOrderReservations,
 } from './workshop-intake-retarget.helpers.js';
@@ -133,5 +134,45 @@ describe('buildWorkshopOrderRetargetData', () => {
         scheduled_end_at: existing.scheduled_end_at,
       }),
     );
+  });
+});
+
+describe('assertOrderRetargetingPrerequisites window (AUT-2514)', () => {
+  const existing = {
+    status: 'SCHEDULED',
+    scheduled_start_at: new Date('2026-12-21T07:00:00Z'),
+    scheduled_end_at: new Date('2026-12-21T09:00:00Z'),
+  };
+
+  function run(dto: Record<string, string>) {
+    return assertOrderRetargetingPrerequisites({
+      prisma: {} as any,
+      tenantContext: {} as any,
+      tenantId: 't-1',
+      existing: existing as any,
+      dto: { siteId: 'site-2', bayId: 'bay-2', ...dto },
+    });
+  }
+
+  it.each([
+    [
+      'year 9999',
+      { scheduledStartAt: '9999-12-21T08:00:00Z', scheduledEndAt: '9999-12-21T10:00:00Z' },
+      'WORKSHOP_DATE_OUT_OF_RANGE',
+    ],
+    [
+      'a window over 14 days',
+      { scheduledEndAt: '2027-02-01T09:00:00Z' },
+      'WORKSHOP_DURATION_TOO_LONG',
+    ],
+    [
+      'an end before the start',
+      { scheduledEndAt: '2026-12-21T06:00:00Z' },
+      'WORKSHOP_SCHEDULE_END_BEFORE_START',
+    ],
+  ])('rejects a site change with %s', async (_label, dto, code) => {
+    await expect(run(dto)).rejects.toMatchObject({
+      response: { code },
+    });
   });
 });

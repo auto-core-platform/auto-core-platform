@@ -1,0 +1,29 @@
+import { ConflictException } from '@nestjs/common';
+
+/** Kept as the exception message so stored agent-proposal failure texts still map to their reason code. */
+export const WORKSHOP_ORDER_ALREADY_INVOICED_MESSAGE =
+  'Workshop order is already invoiced';
+
+/** AUT-2546: one answer (409, own code) for every "this order already has its invoice" gate. */
+export function workshopOrderAlreadyInvoiced(): ConflictException {
+  return new ConflictException({
+    code: 'WORKSHOP_ORDER_ALREADY_INVOICED',
+    message: WORKSHOP_ORDER_ALREADY_INVOICED_MESSAGE,
+  });
+}
+
+/** AUT-2546: an invoice that is no longer a draft cannot be issued or changed (409, own code). */
+export function invoiceNotDraft(): ConflictException {
+  return new ConflictException({
+    code: 'INVOICE_NOT_DRAFT',
+    message: 'Only draft invoices can be issued or changed.',
+  });
+}
+
+/** AUT-2546: the credit note was changed by someone else since it was loaded (409, own code). */
+export function creditNoteStale(): ConflictException {
+  return new ConflictException({
+    code: 'CREDIT_NOTE_STALE',
+    message: 'Credit note version is stale.',
+  });
+}

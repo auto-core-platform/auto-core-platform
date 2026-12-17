@@ -14,6 +14,7 @@ const VEHICLE = '22222222-2222-4222-8222-222222222222'
 const api = vi.hoisted(() => ({
   createQuote: vi.fn(),
   createTask: vi.fn(),
+  holder: '' as string,
   vehicles: [] as Array<{ id: string; make: string; model: string; year: number; plate: string }>,
 }))
 
@@ -28,6 +29,12 @@ vi.mock('@/components/customers/use-customer-picker-search', () => ({
 }))
 vi.mock('@/api/vehicle-lookup', () => ({
   useCustomerVehicles: (customerId: string | null) => ({ vehicles: customerId ? api.vehicles : [], isError: false }),
+}))
+vi.mock('@/api/vehicles', () => ({
+  useVehicle: (id: string) => ({ data: id ? { id, make: 'VW', model: 'Golf', year: 2019, plate: 'W-12345AB', customer_id: api.holder || undefined } : undefined }),
+}))
+vi.mock('@/components/workshop/NewEstimateAddVehicle', () => ({
+  NewEstimateAddVehicle: ({ customerId }: { customerId: string }) => <button type="button">{`add-vehicle:${customerId}`}</button>,
 }))
 vi.mock('@/api/workshop-estimates', () => ({
   useCreateWorkshopEstimateQuote: () => ({ mutateAsync: api.createQuote, isPending: false }),
@@ -52,6 +59,7 @@ function open(prefill: { customerId?: string; vehicleId?: string }) {
 
 describe('NewEstimateDialog (AUT-1918)', () => {
   beforeEach(() => {
+    api.holder = CUSTOMER
     api.vehicles = [{ id: VEHICLE, make: 'VW', model: 'Golf', year: 2019, plate: 'W-12345AB' }]
     api.createQuote
       .mockReset()
@@ -110,6 +118,14 @@ describe('NewEstimateDialog (AUT-1918)', () => {
 
     expect(await screen.findByText(text.vehicleNone)).toBeTruthy()
     expect((screen.getByRole('button', { name: text.submit }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByRole('button', { name: `add-vehicle:${CUSTOMER}` })).toBeTruthy()
+  })
+
+  it('offers no add-vehicle action while the customer has vehicles', async () => {
+    open({ customerId: CUSTOMER, vehicleId: VEHICLE })
+
+    expect(await screen.findByText('Max Mustermann')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^add-vehicle:/ })).toBeNull()
   })
 
   it('asks for a customer first when opened without context', () => {
@@ -117,5 +133,21 @@ describe('NewEstimateDialog (AUT-1918)', () => {
 
     expect(screen.getByText(text.vehicleNeedsCustomer)).toBeTruthy()
     expect((screen.getByRole('button', { name: text.submit }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('AUT-2531: hints, but does not block, when the customer is not the holder', async () => {
+    api.holder = '33333333-3333-4333-8333-333333333333'
+    api.vehicles = []
+    open({ customerId: CUSTOMER, vehicleId: VEHICLE })
+
+    expect(await screen.findByTestId('vehicle-holder-hint')).toHaveProperty('textContent', text.notHolder)
+    expect((screen.getByRole('button', { name: text.submit }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('AUT-2531: shows no hint when the customer is the holder', async () => {
+    open({ customerId: CUSTOMER, vehicleId: VEHICLE })
+
+    expect(await screen.findByText('Max Mustermann')).toBeTruthy()
+    expect(screen.queryByTestId('vehicle-holder-hint')).toBeNull()
   })
 })

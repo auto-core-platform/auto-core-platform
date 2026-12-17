@@ -207,6 +207,32 @@ describe('planStockOpeningRow', () => {
     expect(row.warnings[0].code).toBe('IMPORT_BIN_MAPPED_TO_DEFAULT');
   });
 
+  it.each(['fach 3 ä!', 'A B', 'A_1'])(
+    'does not create a bin with the invalid code %j (AUT-2565)',
+    (binCode) => {
+      const row = plan(record({ bin_code: binCode }));
+      expect(row.action).toBe(ImportRowAction.ERROR);
+      expect(row.errors[0]).toMatchObject({
+        code: 'IMPORT_BIN_CODE_INVALID',
+        field: 'bin_code',
+      });
+      expect(row.normalized).toBeNull();
+    },
+  );
+
+  it('still resolves an existing legacy bin by lookup', () => {
+    const ctx = context();
+    ctx.locationsBySite.get('site-1')!.set('ALT Ä', {
+      id: 'loc-legacy',
+      type: LocationType.bin,
+      deleted: false,
+    });
+    expect(plan(record({ bin_code: 'alt ä' }), ctx).normalized).toMatchObject({
+      location_id: 'loc-legacy',
+      create_bin: false,
+    });
+  });
+
   it('errors when the default location is missing', () => {
     const ctx = context({
       options: {

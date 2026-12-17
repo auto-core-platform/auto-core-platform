@@ -4,6 +4,8 @@ import type { AttendanceState } from './dto/hr-clock.dto.js';
 
 export const ATTENDANCE_SEQUENCE_INVALID = 'ATTENDANCE_SEQUENCE_INVALID';
 export const ATTENDANCE_NOTE_REQUIRED = 'ATTENDANCE_NOTE_REQUIRED';
+export const ATTENDANCE_DAY_INVALID = 'ATTENDANCE_DAY_INVALID';
+export const ATTENDANCE_EMPLOYEE_NOT_FOUND = 'ATTENDANCE_EMPLOYEE_NOT_FOUND';
 export const ATTENDANCE_EVENT_NOT_FOUND = 'ATTENDANCE_EVENT_NOT_FOUND';
 export const ATTENDANCE_EVENT_ALREADY_CANCELLED =
   'ATTENDANCE_EVENT_ALREADY_CANCELLED';
@@ -13,6 +15,12 @@ export const ATTENDANCE_EVENT_ALREADY_CORRECTED =
 /** AUT-2399: cancelling would leave a later entry without its partner; names that entry. */
 export const ATTENDANCE_CANCEL_BREAKS_SEQUENCE =
   'ATTENDANCE_CANCEL_BREAKS_SEQUENCE';
+
+/** AUT-2589: a shift (Kommen to Gehen) longer than 24 hours is rejected with 400. */
+export const ATTENDANCE_SHIFT_TOO_LONG = 'ATTENDANCE_SHIFT_TOO_LONG';
+export const ATTENDANCE_SHIFT_MAX_MS = 24 * 60 * 60 * 1000;
+/** Shifts longer than this are flagged "Prüfen" (never blocked); env `ATTENDANCE_REVIEW_THRESHOLD_HOURS`. */
+export const ATTENDANCE_REVIEW_DEFAULT_HOURS = 12;
 
 /** Tolerance for clock skew between the client and the server. */
 export const ATTENDANCE_FUTURE_TOLERANCE_MS = 2 * 60 * 1000;
@@ -196,6 +204,35 @@ export function noteRequired(): HttpException {
   );
 }
 
+/** Strict `YYYY-MM-DD` that is a real calendar day; anything else is a coded 400. */
+export function requireValidDay(day: unknown): string {
+  if (typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)) {
+    const d = new Date(`${day}T00:00:00Z`);
+    if (!isNaN(d.getTime()) && d.toISOString().slice(0, 10) === day) {
+      return day;
+    }
+  }
+  throw new HttpException(
+    {
+      statusCode: HttpStatus.BAD_REQUEST,
+      code: ATTENDANCE_DAY_INVALID,
+      message: 'day must be a real date in YYYY-MM-DD format',
+    },
+    HttpStatus.BAD_REQUEST,
+  );
+}
+
+export function employeeNotFound(employeeId: string): HttpException {
+  return new HttpException(
+    {
+      statusCode: HttpStatus.NOT_FOUND,
+      code: ATTENDANCE_EMPLOYEE_NOT_FOUND,
+      message: `Employee ${employeeId} not found in this tenant`,
+    },
+    HttpStatus.NOT_FOUND,
+  );
+}
+
 export function requireNote(note: string | null | undefined): string {
   const trimmed = (note ?? '').trim();
   if (!trimmed) {
@@ -250,4 +287,143 @@ export async function loadSequenceWindow(
     occurredAt: r.occurred_at,
     createdAt: r.createdAt,
   }));
+}
+
+export function attendanceReviewThresholdMs(
+  raw: string | undefined = process.env.ATTENDANCE_REVIEW_THRESHOLD_HOURS,
+): number {
+  const hours = Number((raw ?? '').trim());
+  return (
+    (raw && Number.isFinite(hours) && hours > 0
+      ? hours
+      : ATTENDANCE_REVIEW_DEFAULT_HOURS) * 3_600_000
+  );
+}
+
+export type ShiftSpan = { start: SequenceEvent; end: SequenceEvent };
+
+/** Closed shifts of a run of events: first CLOCK_IN after being clocked out until the CLOCK_OUT that ends it. */
+export function findShiftSpans(events: readonly SequenceEvent[]): ShiftSpan[] {
+  const sorted = [...events].sort(
+    (a, b) => a.occurredAt.getTime() - b.occurredAt.getTime(),
+  );
+  const spans: ShiftSpan[] = [];
+  let start: SequenceEvent | null = null;
+  for (const event of sorted) {
+    if (event.type === AttendanceEventType.CLOCK_IN) {
+      start ??= event;
+    } else if (event.type === AttendanceEventType.CLOCK_OUT) {
+      if (start) spans.push({ start, end: event });
+      start = null;
+    }
+  }
+  return spans;
+}
+
+export function spanMs(span: ShiftSpan): number {
+  return span.end.occurredAt.getTime() - span.start.occurredAt.getTime();
+}
+
+/**
+ * 400 ATTENDANCE_SHIFT_TOO_LONG when a closed shift over 24 hours contains one of the `touchedAt` instants (the
+ * new or replaced entry, or an entry that was removed). Older long shifts stay untouched and do not block edits
+ * elsewhere in the run.
+ */
+export function assertShiftsNotTooLong(
+  events: readonly SequenceEvent[],
+  touchedAt: readonly Date[],
+): void {
+  const tooLong = findShiftSpans(events).some(
+    (span) =>
+      spanMs(span) > ATTENDANCE_SHIFT_MAX_MS &&
+      touchedAt.some(
+        (t) =>
+          t.getTime() >= span.start.occurredAt.getTime() &&
+          t.getTime() <= span.end.occurredAt.getTime(),
+      ),
+  );
+  if (tooLong) {
+    throw new HttpException(
+      {
+        statusCode: HttpStatus.BAD_REQUEST,
+        code: ATTENDANCE_SHIFT_TOO_LONG,
+        message: 'A shift must not exceed 24 hours',
+        field: 'occurredAt',
+      },
+      HttpStatus.BAD_REQUEST,
+    );
+  }
+}
+
+/** Ids of the entries of every shift over the review threshold (the flag never blocks saving). */
+export function reviewFlaggedIds(
+  events: readonly SequenceEvent[],
+  thresholdMs: number = attendanceReviewThresholdMs(),
+): Set<string> {
+  const ids = new Set<string>();
+  for (const span of findShiftSpans(events)) {
+    if (spanMs(span) > thresholdMs) {
+      ids.add(span.start.id ?? '');
+      ids.add(span.end.id ?? '');
+    }
+  }
+  return ids;
+}
+
+type SummaryClient = {
+  attendanceEvent: Pick<
+    Prisma.AttendanceEventDelegate,
+    'findFirst' | 'findMany'
+  >;
+};
+
+/**
+ * Effective events for the day summary of [dayStart, dayEnd): the last one before the day (carry-in), those inside
+ * and the first one after, so a shift over midnight is cut at the day borders instead of dropped.
+ */
+export async function loadSummaryEvents(
+  client: SummaryClient,
+  tenantId: string,
+  employeeId: string,
+  dayStart: Date,
+  dayEnd: Date,
+): Promise<{ type: AttendanceEventType; occurredAt: Date }[]> {
+  const base = { tenant_id: tenantId, employee_id: employeeId };
+  const order = [
+    { occurred_at: 'asc' as const },
+    { createdAt: 'asc' as const },
+  ];
+  const select = { type: true, occurred_at: true };
+  const [before, inside, after] = await Promise.all([
+    client.attendanceEvent.findFirst({
+      where: {
+        ...base,
+        occurred_at: { lt: dayStart },
+        ...EFFECTIVE_ATTENDANCE_WHERE,
+      },
+      orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
+      select,
+    }),
+    client.attendanceEvent.findMany({
+      where: {
+        ...base,
+        occurred_at: { gte: dayStart, lt: dayEnd },
+        ...EFFECTIVE_ATTENDANCE_WHERE,
+      },
+      orderBy: order,
+      select,
+    }),
+    client.attendanceEvent.findFirst({
+      where: {
+        ...base,
+        occurred_at: { gte: dayEnd },
+        ...EFFECTIVE_ATTENDANCE_WHERE,
+      },
+      orderBy: order,
+      select,
+    }),
+  ]);
+  return [before, ...inside, after].flatMap((e) =>
+    e ? [{ type: e.type, occurredAt: e.occurred_at }] : [],
+  );
 }

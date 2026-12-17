@@ -178,6 +178,29 @@ test.describe('Credit notes UI', () => {
     await testInfo.attach('credit-note-draft-title-detail-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
+  for (const width of [1280, 375]) {
+    test(`AUT-2533 WHEN the credit note dialog opens (${width}px) THEN focus is on the required reason`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      await mockShellApis(page);
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+        route.fulfill({ json: finalizedInvoice }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+        route.fulfill({ json: createMockInvoiceCreditContext() }),
+      );
+      await page.goto(`/sales/invoices/${INVOICE_ID}`);
+      await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByLabel(DE_FINANCE.creditNotes.createDialog.creditDate)).not.toHaveValue('');
+      await expect(dialog.getByLabel(DE_FINANCE.columns.reason)).toBeFocused();
+      await testInfo.attach(`aut-2533-credit-note-dialog-focus-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+
   test('AUT-1347 dialog: a partial quantity shows the expected gross credit before creating', async ({ page }, testInfo) => {
     await mockShellApis(page);
     const problems = watchForErrors(page);
@@ -646,6 +669,7 @@ test.describe('Credit notes UI', () => {
     ['1', '1'],
     ['0,5', '0.5'],
     ['0.5', '0.5'],
+    ['1,25', '1.25'],
   ]) {
     test(`partial create sends credited line quantities: ${typed} -> ${sent}`, { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
       await mockShellApis(page);
@@ -661,6 +685,15 @@ test.describe('Credit notes UI', () => {
             originalInvoiceItemId: INVOICE_ITEM_ID,
             quantity: sent,
             snapshot: null,
+          },
+        ],
+        remainingLines: [
+          {
+            originalItemId: INVOICE_ITEM_ID,
+            remainingQuantity: '2.000',
+            remainingNet: '100.00',
+            remainingTax: '20.00',
+            remainingGross: '120.00',
           },
         ],
       });
@@ -720,6 +753,8 @@ test.describe('Credit notes UI', () => {
       await expect(page).toHaveURL(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
       await expect(page.getByRole('dialog')).toBeHidden();
       await expect(page.getByRole('main').locator(`#credit-line-quantity-${INVOICE_ITEM_ID}`)).toHaveValue(sent.replace('.', ','));
+      await expect(page.getByRole('main').locator(`#credit-line-quantity-${INVOICE_ITEM_ID}`)).not.toHaveAttribute('aria-invalid', 'true');
+      await expect(page.getByText(/Restbestand/)).toHaveCount(0);
       expect(problems).toEqual([]);
       await testInfo.attach(`credit-note-partial-create-${typed.replace(/[,.]/g, (c) => (c === ',' ? 'comma' : 'dot'))}`, {
         body: await page.screenshot(),
@@ -1080,7 +1115,7 @@ test.describe('Credit notes UI', () => {
     await expect(printButton).toBeEnabled();
   });
 
-  test('autosave failure blocks finalize', { tag: ['@golden-invoice'] }, async ({ page }) => {
+  test('autosave failure keeps finalize clickable and reports the reason (AUT-2641)', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
     const staleDraft = createMockCreditNote({
       id: CREDIT_NOTE_ID,
       originalInvoiceId: INVOICE_ID,
@@ -1119,15 +1154,81 @@ test.describe('Credit notes UI', () => {
       },
     );
 
+    let finalizeRequests = 0;
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}/finalize`),
+      async (route) => {
+        finalizeRequests += 1;
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(staleDraft) });
+      },
+    );
+
     await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
     await page.getByLabel(DE_FINANCE.columns.reason).fill('Trigger autosave failure');
     await expect(
       page.locator('[data-sonner-toast]').filter({ hasText: DE_COMMON.documentSave.error }).first(),
     ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.finalize }),
-    ).toBeDisabled();
+    const finalizeButton = page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.finalize });
+    await expect(finalizeButton).toBeEnabled();
+    await finalizeButton.click();
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: DE_FINANCE.creditNotes.detail.finalizeDialog.confirm })
+      .click();
+    await expect(page.getByText(DE_FINANCE.creditNotes.detail.toast.resolveAutosave)).toBeVisible();
+    expect(finalizeRequests).toBe(0);
+    await testInfo.attach('credit-note-finalize-save-failed-toast-de-1280', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    });
   });
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2641 WHEN a field is changed and Finalize is clicked during the PATCH THEN the confirmation opens at the first click and a double-click confirm finalizes once (${width}px)`, { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      await mockShellApis(page);
+      const note = createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'DRAFT', version: 1 });
+      const patches: Array<{ reason: string; expectedVersion: number }> = [];
+      const finalizes: unknown[] = [];
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), async (route) => {
+        if (route.request().method() !== 'PATCH') return route.fulfill({ json: note });
+        const payload = route.request().postDataJSON() as { reason: string; expectedVersion: number };
+        patches.push(payload);
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        note.reason = payload.reason;
+        note.version = payload.expectedVersion + 1;
+        return route.fulfill({ json: note });
+      });
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}/finalize`), async (route) => {
+        finalizes.push(route.request().postDataJSON());
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        return route.fulfill({ json: { ...note, status: 'FINALIZED', creditNumber: 'CN-2026-0005' } });
+      });
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) => route.fulfill({ json: finalizedInvoice }));
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+        route.fulfill({ json: createMockInvoiceCreditContext({}) }),
+      );
+      await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+      const finalize = page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.finalize });
+
+      await page.locator('#credit-note-reason').fill('Falsche Menge berechnet');
+      await expect.poll(() => patches.length).toBe(1); // the autosave PATCH is running
+      // Checked at once, not auto-waited: a button that is only enabled after the save would hide the lost click.
+      expect(await finalize.isEnabled()).toBe(true);
+      await finalize.click({ timeout: 500 });
+
+      const dialog = page.getByRole('alertdialog');
+      await expect(dialog).toBeVisible({ timeout: 1000 });
+      await testInfo.attach(`credit-note-finalize-dialog-while-saving-de-${width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+
+      await dialog.getByRole('button', { name: DE_FINANCE.creditNotes.detail.finalizeDialog.confirm }).dblclick();
+      await expect(page.getByText(DE_FINANCE.creditNotes.detail.toast.finalized)).toBeVisible();
+      await expect.poll(() => finalizes.length).toBe(1);
+      expect(patches).toHaveLength(1); // the running save was waited for, neither repeated nor dropped
+      expect(patches[0].reason).toBe('Falsche Menge berechnet');
+      await testInfo.attach(`credit-note-double-click-finalized-once-de-${width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+    });
+  }
 
   test('non-admin users cannot create credit notes from invoice detail', async ({
     page,

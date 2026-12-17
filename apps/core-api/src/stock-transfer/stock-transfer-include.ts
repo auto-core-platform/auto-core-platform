@@ -7,6 +7,8 @@ export const TRANSFER_INCLUDE = {
     orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }],
     // AUT-1679: part number + name travel with the line (joined with the
     // already tenant-scoped line rows: no catalog reload, no N+1).
-    include: { catalog_item: { select: { sku: true, name: true } } },
+    include: {
+      catalog_item: { select: { sku: true, name: true, unit: true } },
+    },
   },
 } satisfies Prisma.StockTransferInclude;

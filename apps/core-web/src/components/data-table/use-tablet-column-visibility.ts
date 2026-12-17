@@ -4,7 +4,8 @@ import type { ColumnVisibilityState, OnChangeFn } from '@tanstack/react-table'
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy'
 import { getDataTableColumnMeta } from './data-table-column-meta'
 
-const TABLET_QUERY = '(min-width: 768px) and (max-width: 1023px)'
+// A landscape touch tablet (exactly 1024 px) counts as a tablet too, like the sidebar rule in sidebar-state.
+const TABLET_QUERY = '(min-width: 768px) and (max-width: 1023px), (width: 1024px) and (pointer: coarse)'
 
 function subscribeTablet(onChange: () => void) {
   const mql = window.matchMedia(TABLET_QUERY)
@@ -31,7 +32,7 @@ export function resolveTabletVisibility(base: ColumnVisibilityState, tabletIds: 
 }
 
 /**
- * Tablets (768 to 1023 px) start without the `hideOnTablet` columns so the main columns fit. The choice lives in local
+ * Tablets (768 to 1023 px, and 1024 px with touch) start without the `hideOnTablet` columns so the main columns fit. The choice lives in local
  * state and never reaches `?cols=`, so links and saved views keep their meaning on every width.
  */
 export function useTabletColumnVisibility<TData extends object>(

@@ -336,5 +336,37 @@ describe('bmd-ntcs-import golden files', () => {
       expect(minusFields[7]).toBe('');
       expect(minusFields[10]).toBe('');
     });
+
+    it('AUT-2596: writes Konto and Gegenkonto of a stock booking with a German text', () => {
+      const result = serializeBmdNtcsImport({
+        profile: bmdSampleProfile,
+        dateFrom: BMD_SAMPLE_DATE_FROM,
+        dateTo: BMD_SAMPLE_DATE_TO,
+        createdAt: BMD_SAMPLE_CREATED_AT,
+        rows: [
+          {
+            documentId: 'tx-1',
+            documentKind: 'STOCK_ADJUSTMENT',
+            documentNumber: 'BV-62',
+            documentDate: '2026-01-10',
+            lineId: 'tx-1',
+            polarity: 'H',
+            net: '18.50',
+            tax: '0.00',
+            taxRate: '0.00',
+            gross: '18.50',
+            debtorAccount: '1100',
+            revenueAccount: '3200',
+            buKey: null,
+            bookingText: 'Bestand OF-1007-MAH Bruch',
+          },
+        ],
+      });
+
+      const fields = result.csvText.trimEnd().split(';');
+      expect(fields[3]).toBe('"1100"');
+      expect(fields[4]).toBe('"3200"');
+      expect(result.csvText).toContain('"Bestand OF-1007-MAH Bruch"');
+    });
   });
 });

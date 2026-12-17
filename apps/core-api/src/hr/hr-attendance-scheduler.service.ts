@@ -7,6 +7,8 @@ import { EFFECTIVE_ATTENDANCE_WHERE } from './hr-attendance-sequence.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 
 const MAX_CLOSE_SHIFT_ATTEMPTS = 3;
+const INACTIVE_AUTO_CLOSE_NOTE =
+  'Auto-Close: Mitarbeiter inaktiv, Ende unbekannt – bitte prüfen';
 
 /**
  * Nightly scheduled job that force-closes open/orphaned attendance shifts.
@@ -128,7 +130,11 @@ export class HrAttendanceSchedulerService {
                 ...EFFECTIVE_ATTENDANCE_WHERE,
               },
               orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
-              select: { type: true, occurred_at: true },
+              select: {
+                type: true,
+                occurred_at: true,
+                employee: { select: { is_active: true } },
+              },
             });
 
             if (
@@ -139,13 +145,18 @@ export class HrAttendanceSchedulerService {
               return false;
             }
 
+            // AUT-2590: never book hours until 23:59 for an inactive employee. The
+            // shift is closed at its last known event (no booked time) and stays
+            // flagged needsReview (AUTO_SHIFT_CLOSE, not yet corrected).
+            const inactive = latest.employee?.is_active === false;
             await tx.attendanceEvent.create({
               data: {
                 tenant_id: tenantId,
                 employee_id: employeeId,
                 type: AttendanceEventType.CLOCK_OUT,
                 source: AttendanceEventSource.AUTO_SHIFT_CLOSE,
-                occurred_at: now,
+                occurred_at: inactive ? latest.occurred_at : now,
+                ...(inactive ? { note: INACTIVE_AUTO_CLOSE_NOTE } : {}),
               },
             });
             return true;

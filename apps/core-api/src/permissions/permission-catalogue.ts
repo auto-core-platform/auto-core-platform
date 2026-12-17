@@ -184,11 +184,6 @@ const DEFINITIONS = [
   ],
   ['finance.receivables.read', 'Offene Posten ansehen', 'View receivables'],
   [
-    'finance.revenue_analytics.read',
-    'Erlösanalyse ansehen',
-    'View revenue analytics',
-  ],
-  [
     'finance.revenue_group.create',
     'Erlösgruppe anlegen',
     'Create revenue group',
@@ -342,6 +337,17 @@ const DEFINITIONS = [
   ['invoice.issue', 'Rechnung ausstellen', 'Issue invoice'],
   ['invoice.pdf.generate', 'Rechnungs-PDF erzeugen', 'Generate invoice PDF'],
   ['invoice.read', 'Rechnungen ansehen', 'View invoices'],
+  [
+    'invoice.read.all_sites',
+    'Rechnungen aller Standorte ansehen',
+    'View invoices of all sites',
+  ],
+  ['invoice.transfer.record', 'Überweisung erfassen', 'Record bank transfer'],
+  [
+    'invoice.transfer.reverse',
+    'Überweisung stornieren',
+    'Reverse bank transfer',
+  ],
   ['invoice.settlement.read', 'Zahlungsstand ansehen', 'View settlement'],
   [
     'invoice.settlement.reconcile',
@@ -546,6 +552,11 @@ const DEFINITIONS = [
     'Delete purchase invoice',
   ],
   ['purchase.invoice.pay', 'Eingangsrechnung bezahlen', 'Pay purchase invoice'],
+  [
+    'purchase.invoice.skonto_override',
+    'Skonto über Satz oder Frist erfassen',
+    'Record Skonto beyond rate or deadline',
+  ],
   ['purchase.invoice.post', 'Eingangsrechnung buchen', 'Post purchase invoice'],
   [
     'purchase.invoice.read',

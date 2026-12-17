@@ -17,6 +17,24 @@ describe('CreateLocationDto (AUT-2162)', () => {
     ).resolves.toMatchObject({ name: 'Lager', code: 'L-1' });
   });
 
+  it('upper-cases the code (AUT-2565)', async () => {
+    await expect(
+      create({ ...valid, code: 'vie-bin-01' }),
+    ).resolves.toMatchObject({ code: 'VIE-BIN-01' });
+  });
+
+  it.each(['ä!', 'A B', 'qa24 r8 fach 3 ä!', 'A_1'])(
+    'rejects code %j with LOCATION_CODE_INVALID_CHARS (AUT-2565)',
+    async (code) => {
+      const error = await create({ ...valid, code }).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect((error as BadRequestException).getResponse()).toMatchObject({
+        code: 'LOCATION_VALIDATION_FAILED',
+        field_issues: [{ field: 'code', code: 'LOCATION_CODE_INVALID_CHARS' }],
+      });
+    },
+  );
+
   it.each(['name', 'code'])(
     'rejects a whitespace-only %s with LOCATION_FIELD_BLANK for that field only',
     async (field) => {

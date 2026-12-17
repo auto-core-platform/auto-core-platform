@@ -60,7 +60,7 @@
       "updateFailed": "Mandant konnte nicht gespeichert werden.",
       "invited": "Admin eingeladen",
       "inviteFailed": "Admin konnte nicht eingeladen werden.",
-      "createdInviteFailed": "Mandant angelegt, Einladung fehlgeschlagen.",
+      "createdInviteFailed": "Mandant angelegt. Einladung an {{email}} fehlgeschlagen – bitte im Detail erneut einladen.",
       "activated": "Mandant aktiviert",
       "deactivated": "Mandant deaktiviert",
       "featuresUpdated": "Funktionen aktualisiert"

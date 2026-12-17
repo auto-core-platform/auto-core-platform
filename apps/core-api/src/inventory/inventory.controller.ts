@@ -298,7 +298,6 @@ export class InventoryController {
       toLocationId: dto.toLocationId,
       quantity: dto.quantity,
       setAsDefault: dto.setAsDefault,
-      requireWholeUnits: true,
     });
   }
 

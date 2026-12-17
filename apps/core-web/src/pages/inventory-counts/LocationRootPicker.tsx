@@ -8,6 +8,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import { buildLocationRootOptions } from './location-root-options'
+import { formatLocationLabel } from '@/lib/location-label'
 
 type Props = {
   id: string
@@ -37,7 +38,7 @@ export function LocationRootPicker({ id, placeholder, value, onChange, locations
       <PopoverTrigger asChild>
         <Button id={id} type="button" variant="outline" role="combobox" aria-expanded={open} className="min-h-11 w-full min-w-0 justify-between font-normal sm:min-h-9">
           <span className={cn('truncate', !selected && 'text-muted-foreground')}>
-            {selected ? t('shared.locationCodeName', { code: selected.code, name: selected.name }) : placeholder}
+            {selected ? formatLocationLabel(selected.code, selected.name) : placeholder}
           </span>
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" aria-hidden />
         </Button>
@@ -61,7 +62,7 @@ export function LocationRootPicker({ id, placeholder, value, onChange, locations
                   }}
                 >
                   <Check className={cn('h-4 w-4 shrink-0', option.id === value ? 'opacity-100' : 'opacity-0')} aria-hidden />
-                  <span className="min-w-0 flex-1 truncate">{t('shared.locationCodeName', { code: option.code, name: option.name })}</span>
+                  <span className="min-w-0 flex-1 truncate">{formatLocationLabel(option.code, option.name)}</span>
                   {option.positions !== null ? (
                     <span className="shrink-0 text-xs text-muted-foreground">
                       {option.empty ? t('inventoryCounts.create.noStock') : t('inventoryCounts.create.positions', { count: option.positions })}

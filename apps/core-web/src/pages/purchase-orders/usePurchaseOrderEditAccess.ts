@@ -6,7 +6,7 @@ import { canUpdatePurchaseOrder } from "@/features/actions/action-role-predicate
 /**
  * Who may change the lines of a purchase order:
  * DRAFT is open, SENT/PARTIAL only after a deliberate unlock (the vendor already has the order),
- * COMPLETED is read-only. Without `purchase.order.update` nothing is editable and there is no unlock.
+ * COMPLETED and CANCELLED are read-only. Without `purchase.order.update` nothing is editable and there is no unlock.
  */
 export function usePurchaseOrderEditAccess(po: PurchaseOrder | undefined) {
   const mayUpdate = canUpdatePurchaseOrder(useAccess());
@@ -17,7 +17,7 @@ export function usePurchaseOrderEditAccess(po: PurchaseOrder | undefined) {
   }, [po]);
 
   const status = po?.status;
-  const readOnly = status === "COMPLETED";
+  const readOnly = status === "COMPLETED" || status === "CANCELLED";
   const needsUnlock = status === "SENT" || status === "PARTIAL";
   const editable =
     mayUpdate &&
@@ -26,6 +26,7 @@ export function usePurchaseOrderEditAccess(po: PurchaseOrder | undefined) {
   return {
     editable,
     readOnly,
+    cancelled: status === "CANCELLED",
     canUnlock: mayUpdate && needsUnlock && !editable,
     unlock,
     confirmOpen,

@@ -23,6 +23,7 @@ import {
   findWorkshopOrderForDraftInvoice,
   type WorkshopOrderForDraftInvoice,
 } from './invoice-creation.helpers.js';
+import { halfUpTax } from './invoice-snapshot-v2.js';
 import { hasNonCustomerCostBearer } from './invoice-split.helpers.js';
 import { InvoicesService } from './invoices.service.js';
 import {
@@ -72,13 +73,6 @@ export type InvoiceDraftProposeResult = InvoiceDraftProposePreview & {
   status: 'DRAFT';
   finalize_note: string;
 };
-
-function halfUpTax(net: Prisma.Decimal, rate: Prisma.Decimal): Prisma.Decimal {
-  return net
-    .mul(rate)
-    .div(100)
-    .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
-}
 
 function mapLinePreview(line: {
   description: string;

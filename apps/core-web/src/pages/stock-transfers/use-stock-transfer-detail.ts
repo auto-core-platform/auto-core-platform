@@ -29,6 +29,7 @@ import {
 } from './stock-transfer-detail-logic'
 import type { ReceiveLineIssues, TransferAccess } from './stock-transfer-detail-logic'
 import { buildMemberSiteIdSet, getLinesMissingShipSourceBins } from './stock-transfer-permissions'
+import { formatLocationLabel } from '@/lib/location-label'
 
 type QtyByLine = Record<string, string>
 
@@ -81,17 +82,11 @@ export function useTransferAccess(id: string, transfer: StockTransfer | undefine
 
 /** Display labels for storage locations (part labels come with each line). */
 export function useTransferLabels(locations: StorageLocation[]) {
-  const { t } = useTranslation(['inventory'])
-  const locationLabelById = useMemo(() => {
-    const map = new Map<string, string>()
-    for (const location of locations) {
-      map.set(
-        location.id,
-        t('inventory:shared.locationCodeName', { code: location.code, name: location.name }),
-      )
-    }
-    return map
-  }, [locations, t])
+  useTranslation(['inventory'])
+  const locationLabelById = new Map<string, string>()
+  for (const location of locations) {
+    locationLabelById.set(location.id, formatLocationLabel(location.code, location.name))
+  }
 
   return { locationLabelById }
 }

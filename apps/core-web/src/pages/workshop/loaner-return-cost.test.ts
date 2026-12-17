@@ -3,6 +3,7 @@ import type { LoanerReturnCostPreview } from '@/api/loaner-vehicles'
 import {
   buildReturnCostPayload,
   checkLoanerReturnCost,
+  centsToEuroInput,
   initialReturnCostForm,
   parseEuroToCents,
 } from './loaner-return-cost'
@@ -28,9 +29,26 @@ describe('loaner return cost', () => {
     expect(parseEuroToCents('abc')).toBeNull()
   })
 
+  it('reads thousand separators and never turns 1.250 into 1,25 EUR', () => {
+    expect(parseEuroToCents('1.250')).toBe(125000)
+    expect(parseEuroToCents('1.250,00')).toBe(125000)
+    expect(parseEuroToCents('1250')).toBe(125000)
+    expect(parseEuroToCents('25,5')).toBe(2550)
+    expect(parseEuroToCents('1.250,5')).toBe(125050)
+    expect(parseEuroToCents('1.25.0')).toBeNull()
+    expect(parseEuroToCents('1,2,3')).toBeNull()
+    expect(parseEuroToCents('12,345')).toBeNull()
+    expect(parseEuroToCents('1.2500')).toBeNull()
+  })
+
+  it('prefills amounts with a decimal comma', () => {
+    expect(centsToEuroInput(3900)).toBe('39,00')
+    expect(centsToEuroInput(125000)).toBe('1250,00')
+  })
+
   it('takes the proposal without a reason', () => {
     const form = initialReturnCostForm(preview)
-    expect(form.amount).toBe('117.00')
+    expect(form.amount).toBe('117,00')
     expect(checkLoanerReturnCost(form, preview)).toBe('ok')
     expect(buildReturnCostPayload(form, preview)).toEqual({
       costBearer: 'CUSTOMER',

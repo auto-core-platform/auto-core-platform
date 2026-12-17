@@ -187,6 +187,18 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  'SettlementController.recordTransferPayment': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'SettlementController.reverseTransferPayment': op(
+    'invoice.transfer.reverse',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
   'SettlementController.reconcileSettlement': op(
     'invoice.settlement.reconcile',
     ADMINS,
@@ -259,11 +271,6 @@ export const SALES_OPERATIONS: OperationTable = {
     'finance.revenue_group.update',
     BACK_OFFICE_ACCOUNTING,
     'tenant',
-  ),
-  'FinanceController.getRevenueAnalytics': op(
-    'finance.revenue_analytics.read',
-    BACK_OFFICE_DEMO_ACCOUNTING,
-    'site',
   ),
   'ReceivablesController.list': op(
     'finance.receivables.read',

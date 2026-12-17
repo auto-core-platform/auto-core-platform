@@ -144,7 +144,7 @@ function DecisionForm({
         <div className="space-y-2">
           <Label htmlFor="decision-kind">{t('estimateDecision.record.decision')}</Label>
           <Select value={decision} onValueChange={(value) => changeDecision(value as EstimateDecision)}>
-            <SelectTrigger id="decision-kind" aria-label={t('estimateDecision.record.decision')}>
+            <SelectTrigger id="decision-kind" data-dialog-autofocus aria-label={t('estimateDecision.record.decision')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

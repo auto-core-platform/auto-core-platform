@@ -464,6 +464,15 @@ export class PlatformAdminService {
   ): Promise<Error> {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2025'
+    ) {
+      return new NotFoundException({
+        code: PLATFORM_TENANT_NOT_FOUND_CODE,
+        message: 'Tenant not found.',
+      });
+    }
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === 'P2002' &&
       rawSlug !== undefined
     ) {

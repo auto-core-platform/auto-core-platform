@@ -181,7 +181,7 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
         bearers[role],
         await route.body?.(),
       ).expect(403);
-      expect(res.body).toMatchObject({ statusCode: 403, code: 'HTTP_403' });
+      expect(res.body).toMatchObject({ statusCode: 403, code: 'FORBIDDEN_PERMISSION' });
     });
   });
 
@@ -191,7 +191,7 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
       const res = await call(route.method, route.url(), bearers.SALES).expect(
         403,
       );
-      expect(res.body).toMatchObject({ statusCode: 403, code: 'HTTP_403' });
+      expect(res.body).toMatchObject({ statusCode: 403, code: 'FORBIDDEN_PERMISSION' });
     });
 
     it('serves detail, list and stock age without any cost or margin field', async () => {

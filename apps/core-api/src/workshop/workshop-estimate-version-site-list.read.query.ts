@@ -102,7 +102,7 @@ export async function querySiteEstimateVersionsPage(
   const take = request.pageSize + 1;
   const rows = await prisma.workshopEstimateVersion.findMany({
     where,
-    orderBy: [{ sent_at: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }],
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take,
     select: ESTIMATE_VERSION_SITE_LIST_SELECT,
   });
@@ -118,7 +118,7 @@ export async function querySiteEstimateVersionsPage(
     rows: mapped,
     nextCursor:
       hasMore && last
-        ? encodeEstimateKeysetCursor({ sent_at: last.sent_at, id: last.id })
+        ? encodeEstimateKeysetCursor({ createdAt: last.createdAt, id: last.id })
         : null,
   };
 }

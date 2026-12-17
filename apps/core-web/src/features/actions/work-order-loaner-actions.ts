@@ -5,7 +5,6 @@ import { CarFront } from 'lucide-react'
 import type { WorkshopOrder } from '@/api/types'
 import { can } from '@/access/access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { isWorkshopOrderLockedStatus } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 import { buildActionDialogHref } from './use-action-dialog-param'
 
@@ -25,6 +24,11 @@ export type WorkOrderLoanerActionContext = {
 }
 
 export type WorkOrderLoanerActionDefinition = EntityActionDefinition<WorkOrderLoanerRecord, WorkOrderLoanerActionContext>
+
+/** Mirrors the API (`LOANER_ORDER_NOT_OPEN`): a loaner is booked on scheduled, intake and in-progress orders only. */
+export function isLoanerBookableOrderStatus(status: WorkshopOrder['status']) {
+  return status === 'SCHEDULED' || status === 'INTAKE' || status === 'IN_PROGRESS'
+}
 
 /** An open loaner of the summary on the order: reserved or handed over. */
 export function hasOpenLoanerBooking(loaner: Pick<NonNullable<WorkshopOrder['loanerBooking']>, 'status'> | null | undefined) {
@@ -49,8 +53,7 @@ export function createWorkOrderLoanerBookAction(t: TFunction<'workshop'>): WorkO
     icon: CarFront,
     isAllowed: (access) => can(access, 'loaner.booking.create'),
     isEnabled: (record) =>
-      Boolean(record.customerId) && !record.hasOpenLoaner && !isWorkshopOrderLockedStatus(record.status) &&
-      record.status !== 'CANCELLED',
+      Boolean(record.customerId) && !record.hasOpenLoaner && isLoanerBookableOrderStatus(record.status),
     run: (record, context) => {
       if (context.page?.book) context.page.book()
       else {

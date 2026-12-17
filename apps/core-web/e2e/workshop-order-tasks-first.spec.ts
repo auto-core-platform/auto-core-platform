@@ -44,6 +44,8 @@ async function openOrder(page: Page, tyreSets: unknown[] = []) {
     route.fulfill(json({ mechanics: [], bays: [], resources: [] })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  // No check-in record yet: the footer decides its single primary action from it.
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '' }))
   for (const path of emptyPaths) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json({ data: [] })))
   }
@@ -83,8 +85,8 @@ test.describe('Workshop order: tasks before empty optional sections (AUT-2036)',
       if (viewport.name === 'desktop') {
         expect(tasksTop).toBeLessThan(viewport.height)
       } else {
-        // Single column: tasks come before the customer, order/vehicle and estimate cards.
-        for (const title of [customerCard(), orderCard(), deWorkshop.estimateCard.title]) {
+        // Single column: tasks come before the customer and order/vehicle cards (the estimate card sits above them in the main column).
+        for (const title of [customerCard(), orderCard()]) {
           const top = await documentTop(page.getByText(title, { exact: true }).first())
           expect(tasksTop, title).toBeLessThan(top)
         }

@@ -183,7 +183,7 @@ type TransferRow = {
   lines: Array<{
     id: string;
     catalog_item_id: string;
-    catalog_item?: { sku: string; name: string } | null;
+    catalog_item?: { sku: string; name: string; unit?: string | null } | null;
     source_location_id: string | null;
     source_location?: { code: string; name: string } | null;
     dest_location_id: string | null;

@@ -26,7 +26,7 @@ const NEWEST_FIRST = [
     id: "a5:0",
     type: "GOODS_RECEIVED",
     occurredAt: "2026-12-08T07:15:00.000Z",
-    actor: { userId: "cora", email: "cora@example.test", isSystem: false },
+    actor: { userId: "cora", name: "Cora Chefin", isSystem: false },
     itemId: "item-1",
     itemLabel: "OF-100 · Ölfilter",
     from: null,
@@ -36,7 +36,7 @@ const NEWEST_FIRST = [
     id: "a4:0",
     type: "ORDER_SENT",
     occurredAt: "2026-12-06T10:00:00.000Z",
-    actor: { userId: "anna", email: "anna@example.test", isSystem: false },
+    actor: { userId: "anna", name: "Anna Huber", isSystem: false },
     itemId: null,
     itemLabel: null,
     from: null,
@@ -46,7 +46,7 @@ const NEWEST_FIRST = [
     id: "a3:1",
     type: "PRICE_CHANGED",
     occurredAt: "2026-12-06T09:30:00.000Z",
-    actor: { userId: "ben", email: "ben@example.test", isSystem: false },
+    actor: { userId: "ben", name: "Ben Maier", isSystem: false },
     itemId: "item-1",
     itemLabel: "OF-100 · Ölfilter",
     from: "4.5",
@@ -59,7 +59,7 @@ const OLDER = [
     id: "a3:0",
     type: "QUANTITY_CHANGED",
     occurredAt: "2026-12-06T09:30:00.000Z",
-    actor: { userId: "ben", email: "ben@example.test", isSystem: false },
+    actor: { userId: "ben", name: "Ben Maier", isSystem: false },
     itemId: "item-1",
     itemLabel: "OF-100 · Ölfilter",
     from: "8",
@@ -69,7 +69,7 @@ const OLDER = [
     id: "a1:0",
     type: "ORDER_CREATED",
     occurredAt: "2026-12-06T08:00:00.000Z",
-    actor: { userId: "anna", email: "anna@example.test", isSystem: false },
+    actor: { userId: "anna", name: "Anna Huber", isSystem: false },
     itemId: null,
     itemLabel: null,
     from: null,
@@ -149,32 +149,32 @@ test.describe("AUT-1577: purchase order history", () => {
 
       const card = page.getByTestId("purchase-order-history-card");
       const entries = page.getByTestId("purchase-order-history-entry");
-      await expect(entries).toHaveCount(3);
-      await expect(entries.nth(0)).toContainText(history.event.GOODS_RECEIVED);
-      await expect(entries.nth(0)).toContainText("cora@example.test");
-      await expect(entries.nth(1)).toContainText(history.event.ORDER_SENT);
-      await expect(entries.nth(1)).toContainText("anna@example.test");
-      await expect(entries.nth(2)).toContainText(history.event.PRICE_CHANGED);
-      await expect(entries.nth(2)).toContainText(/€\s4,50 → €\s4,80/);
+      // The goods receipt (GOODS_RECEIVED) lives in the "Wareneingänge" card, not twice in the history (AUT-2586).
+      await expect(entries).toHaveCount(2);
+      await expect(card.getByText(history.event.GOODS_RECEIVED)).toHaveCount(0);
+      await expect(entries.nth(0)).toContainText(history.event.ORDER_SENT);
+      await expect(entries.nth(0)).toContainText("Anna Huber");
+      await expect(entries.nth(1)).toContainText(history.event.PRICE_CHANGED);
+      await expect(entries.nth(1)).toContainText(/€\s4,50 → €\s4,80/);
 
       await card
         .getByRole("button", { name: deCommon.dataTable.infinite.loadMore })
         .click();
-      await expect(entries).toHaveCount(5);
-      await expect(entries.nth(3)).toContainText(
+      await expect(entries).toHaveCount(4);
+      await expect(entries.nth(2)).toContainText(
         history.event.QUANTITY_CHANGED,
       );
-      await expect(entries.nth(3)).toContainText("OF-100 · Ölfilter");
-      await expect(entries.nth(3)).toContainText("8 → 53");
-      await expect(entries.nth(3)).toContainText("ben@example.test");
-      await expect(entries.nth(4)).toContainText(history.event.ORDER_CREATED);
+      await expect(entries.nth(2)).toContainText("OF-100 · Ölfilter");
+      await expect(entries.nth(2)).toContainText("8 → 53");
+      await expect(entries.nth(2)).toContainText("Ben Maier");
+      await expect(entries.nth(3)).toContainText(history.event.ORDER_CREATED);
       await expect(
         card.getByRole("button", {
           name: deCommon.dataTable.infinite.loadMore,
         }),
       ).toHaveCount(0);
 
-      await entries.nth(4).scrollIntoViewIfNeeded();
+      await entries.nth(3).scrollIntoViewIfNeeded();
       if (width < 768) await expectNoPageScroll(page);
       expect(consoleErrors).toEqual([]);
       await testInfo.attach(`purchase-order-history-entries-de-${width}`, {

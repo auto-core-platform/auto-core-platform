@@ -1,3 +1,4 @@
+import { PhoneNumber } from '../../common/decorators/phone-number.decorator.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsEmail,
@@ -41,8 +42,7 @@ export class SubmitBookingRequestDto {
 
   @ApiPropertyOptional({ maxLength: 40 })
   @IsOptional()
-  @IsString()
-  @MaxLength(40)
+  @PhoneNumber()
   phone?: string;
 
   @ApiPropertyOptional({ maxLength: 120 })

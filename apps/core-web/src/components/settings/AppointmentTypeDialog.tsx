@@ -11,7 +11,9 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { FieldError, fieldInvalidProps } from '@/components/ui/field-error'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import {
   customerDurationMinutes,
   isDurationValid,
@@ -50,6 +52,7 @@ export function AppointmentTypeDialog({ open, onOpenChange, editing, slotMinutes
   const [bookable, setBookable] = React.useState(false)
   const [bayKind, setBayKind] = React.useState<string>(ANY_BAY)
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
+  const [submitted, setSubmitted] = React.useState(false)
 
   React.useEffect(() => {
     if (!open) return
@@ -59,17 +62,20 @@ export function AppointmentTypeDialog({ open, onOpenChange, editing, slotMinutes
     setBookable(initial.bookable)
     setBayKind(initial.bayKind)
     setErrorMessage(null)
+    setSubmitted(false)
   }, [open, editing])
 
   const minutes = Number(duration)
   const durationValid = isDurationValid(duration)
-  const valid = name.trim().length > 0 && durationValid
+  const nameError = submitted && name.trim().length === 0 ? t('settings:formErrors.nameRequired') : null
   const customerMinutes = durationValid ? customerDurationMinutes(minutes, slotMinutes) : null
   const isPending = createMutation.isPending || updateMutation.isPending
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!valid) return
+    if (isPending) return
+    setSubmitted(true)
+    if (name.trim().length === 0 || !durationValid) return
     setErrorMessage(null)
     const data = {
       name: name.trim(),
@@ -98,19 +104,22 @@ export function AppointmentTypeDialog({ open, onOpenChange, editing, slotMinutes
             {editing ? t('settings:onlineBooking.types.editTitle') : t('settings:onlineBooking.types.createTitle')}
           </DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="appointment-type-name">{t('settings:onlineBooking.types.name')}</Label>
+            <Label htmlFor="appointment-type-name" className={REQUIRED_LABEL_CLASS}>{t('settings:onlineBooking.types.name')}</Label>
             <Input
               id="appointment-type-name"
               value={name}
               maxLength={MAX_NAME_LENGTH}
               className="max-sm:min-h-11"
+              aria-required
+              {...fieldInvalidProps('appointment-type-name-error', nameError)}
               onChange={(e) => setName(e.target.value)}
             />
+            <FieldError id="appointment-type-name-error" message={nameError} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="appointment-type-duration">{t('settings:onlineBooking.types.duration')}</Label>
+            <Label htmlFor="appointment-type-duration" className={REQUIRED_LABEL_CLASS}>{t('settings:onlineBooking.types.duration')}</Label>
             <Input
               id="appointment-type-duration"
               type="number"
@@ -118,6 +127,7 @@ export function AppointmentTypeDialog({ open, onOpenChange, editing, slotMinutes
               min={MIN_DURATION_MINUTES}
               max={MAX_DURATION_MINUTES}
               value={duration}
+              aria-required
               aria-invalid={!durationValid}
               aria-describedby="appointment-type-duration-hint"
               className="max-sm:min-h-11"
@@ -175,7 +185,7 @@ export function AppointmentTypeDialog({ open, onOpenChange, editing, slotMinutes
             <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={() => onOpenChange(false)}>
               {t('common:actions.cancel')}
             </Button>
-            <Button type="submit" className="max-sm:min-h-11" disabled={!valid || isPending}>
+            <Button type="submit" className="max-sm:min-h-11" disabled={isPending}>
               {t('common:actions.save')}
             </Button>
           </DialogFooter>

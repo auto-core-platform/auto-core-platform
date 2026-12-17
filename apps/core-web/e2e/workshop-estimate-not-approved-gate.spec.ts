@@ -59,6 +59,8 @@ async function mockOrder(
   page: Page,
   status: 'IN_PROGRESS' | 'COMPLETED' | 'INVOICED' = 'IN_PROGRESS',
   estimateStatus: 'DRAFT' | 'SENT' = 'DRAFT',
+  /** False: the order page does not know the estimate, so only the server refuses (backstop). */
+  estimateListed = true,
 ) {
   const customer = createMockCustomer()
   const order = createMockWorkshopOrder({
@@ -80,7 +82,7 @@ async function mockOrder(
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) })
   })
   await page.route(AutoCorePage.apiRouteMatcher(ESTIMATES), async (route) => {
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [estimateWith(estimateStatus)] }) })
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: estimateListed ? [estimateWith(estimateStatus)] : [] }) })
   })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${customer.id}`), async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(customer) })
@@ -132,89 +134,85 @@ async function openAndCompleteLastTask(page: Page) {
   const corePage = new AutoCorePage(page, 'Order')
   await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
   await page.getByRole('checkbox', { name: 'Aufgabe „Ölwechsel“ als erledigt markieren' }).click()
-  // The finish announcement of AUT-2026 comes first; the estimate question follows once it is confirmed.
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Fertigmelden' }).click()
+}
+
+/** The invoice draft asks through the shared warning; the draft request is refused until a reason is sent. */
+async function mockDraftInvoice(page: Page) {
+  const draftBodies: Array<Record<string, unknown>> = []
+  await page.route(DRAFT_INVOICE, async (route) => {
+    const body = route.request().postDataJSON() as Record<string, unknown>
+    draftBodies.push(body)
+    if (body.estimateOverrideReason) {
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'inv-1', invoice_number: 'RE-D-12', status: 'DRAFT' }) })
+      return
+    }
+    await route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify(NOT_APPROVED_REFUSAL) })
+  })
+  return draftBodies
+}
+
+async function openInvoiceDraftWarning(page: Page) {
+  const corePage = new AutoCorePage(page, 'Order')
+  await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
+  await page.getByRole('button', { name: 'Abrechnung', exact: true }).click()
+  await page.getByRole('button', { name: 'Rechnungsentwurf anlegen' }).click()
 }
 
 test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
-  test('completing the last task warns before anything is sent, with every option fully visible', async ({ page }, testInfo) => {
+  test('completing the last task shows exactly one dialog with the KVA hint and the reason inline', async ({ page }, testInfo) => {
     await mockOrder(page)
     const bodies = await mockTaskPatch(page)
     const problems = watchErrors(page)
 
     await openAndCompleteLastTask(page)
 
-    const dialog = page.getByRole('dialog')
-    await expect(dialog.getByRole('heading', { name: 'KVA KV-2026-0004 nicht freigegeben' })).toBeVisible()
-    await expect(dialog.getByTestId('estimate-gate-status')).toHaveText('Entwurf – noch nicht gesendet')
-    await expect(dialog.getByRole('button', { name: 'Ohne Freigabe fortfahren' })).toBeVisible()
-    await expect(dialog.getByRole('button', { name: 'Abbrechen' })).toBeVisible()
-    // A draft cannot be approved yet, so the option is not offered.
-    await expect(dialog.getByRole('button', { name: 'Freigabe erfassen' })).toHaveCount(0)
-    const box = (await dialog.boundingBox())!
-    for (const button of await dialog.getByRole('button').all()) {
-      const rect = (await button.boundingBox())!
-      expect(rect.x).toBeGreaterThanOrEqual(box.x)
-      expect(rect.x + rect.width).toBeLessThanOrEqual(box.x + box.width)
-    }
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog.getByTestId('finish-order-open-items')).toContainText('KVA KV-2026-0004 nicht freigegeben.')
+    await expect(dialog.getByRole('textbox', { name: /Grund/ })).toBeFocused()
+    await expect(dialog.getByRole('button', { name: 'Fertigmelden' })).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText('Grund erforderlich')
+    // Never a second dialog in a row: no estimate warning next to or after the finish dialog.
+    await expect(page.getByRole('dialog')).toHaveCount(0)
     expect(bodies).toHaveLength(0)
     expect(problems).toEqual([])
-    await testInfo.attach('aut-2023-estimate-gate-dialog-de-desktop', {
+    await testInfo.attach('aut-2624-single-finish-dialog-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
   })
 
-  test('a sent estimate offers "Freigabe erfassen", which opens "Bestätigung erfassen"', async ({ page }, testInfo) => {
-    await mockOrder(page, 'IN_PROGRESS', 'SENT')
-    await mockTaskPatch(page)
-
-    await openAndCompleteLastTask(page)
-    const dialog = page.getByRole('dialog')
-    await expect(dialog.getByTestId('estimate-gate-status')).toHaveText('Gesendet – Kunde ausstehend')
-    await testInfo.attach('aut-2023-estimate-gate-dialog-sent-de-desktop', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-    await dialog.getByRole('button', { name: 'Freigabe erfassen' }).click()
-
-    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Bestätigung erfassen' })).toBeVisible()
-  })
-
-  test('proceeding without approval needs a reason and sends it with the repeat', { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
+  test('proceeding without approval sends the reason with the one finish request', { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
     await mockOrder(page)
     const bodies = await mockTaskPatch(page)
     const problems = watchErrors(page)
 
     await openAndCompleteLastTask(page)
-    const dialog = page.getByRole('dialog')
-    await dialog.getByRole('button', { name: 'Ohne Freigabe fortfahren' }).click()
-    await expect(dialog.getByRole('button', { name: 'Fortfahren' })).toBeDisabled()
-    await dialog.getByLabel('Grund').fill('Kunde telefonisch einverstanden')
-    await testInfo.attach('aut-2023-estimate-gate-reason-de-desktop', {
+    await page.keyboard.type('Kunde telefonisch einverstanden')
+    await testInfo.attach('aut-2624-finish-reason-filled-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
-    await dialog.getByRole('button', { name: 'Fortfahren' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Fertigmelden' }).click()
 
-    await expect(dialog).toBeHidden()
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
     expect(bodies).toHaveLength(1)
     expect(bodies[0]).toMatchObject({ status: 'DONE', estimateOverrideReason: 'Kunde telefonisch einverstanden' })
     expect(problems).toEqual([])
   })
 
-  test('cancelling leaves the task open and sends nothing more', async ({ page }) => {
+  test('cancelling the finish dialog leaves the task open and sends nothing', async ({ page }) => {
     await mockOrder(page)
     const bodies = await mockTaskPatch(page)
 
     await openAndCompleteLastTask(page)
-    await page.getByRole('dialog').getByRole('button', { name: 'Abbrechen' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Abbrechen' }).click()
 
-    await expect(page.getByRole('dialog')).toBeHidden()
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
     expect(bodies).toHaveLength(0)
   })
 
-  test('the warning shows in English too', async ({ page }) => {
+  test('the finish dialog shows the reason in English too', async ({ page }) => {
     await page.addInitScript(
       ([key]) => window.localStorage.setItem(key, 'en'),
       [UI_LANGUAGE_STORAGE_KEY],
@@ -224,52 +222,113 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     const corePage = new AutoCorePage(page, 'Order')
     await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
     await page.getByRole('checkbox', { name: /Ölwechsel/ }).click()
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Mark finished' }).click()
 
-    const dialog = page.getByRole('dialog')
-    await expect(dialog.getByRole('heading', { name: 'Estimate KV-2026-0004 not approved' })).toBeVisible()
-    await expect(dialog.getByRole('button', { name: 'Continue without approval' })).toBeVisible()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog.getByTestId('finish-order-open-items')).toContainText('Estimate KV-2026-0004 not approved.')
+    await expect(dialog.getByRole('textbox', { name: /Reason/ })).toBeFocused()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText('Reason required')
+    await expect(dialog.getByRole('button', { name: 'Mark finished' })).toBeDisabled()
   })
 
-  test('the invoice draft asks the same and repeats with the reason', { tag: ['@golden-invoice', '@golden-workshop'] }, async ({ page }) => {
-    await mockOrder(page, 'COMPLETED')
-    const draftBodies: Array<Record<string, unknown>> = []
-    await page.route(DRAFT_INVOICE, async (route) => {
-      const body = route.request().postDataJSON() as Record<string, unknown>
-      draftBodies.push(body)
-      if (body.estimateOverrideReason) {
-        await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'inv-1', invoice_number: 'RE-D-12', status: 'DRAFT' }) })
-        return
-      }
-      await route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify(NOT_APPROVED_REFUSAL) })
-    })
-    const corePage = new AutoCorePage(page, 'Order')
-    await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
-    await page.getByRole('button', { name: 'Abrechnung', exact: true }).click()
-    await page.getByRole('button', { name: 'Rechnungsentwurf anlegen' }).click()
+  test('the server refusal stays a backstop: an unknown estimate opens the shared warning once', async ({ page }) => {
+    await mockOrder(page, 'IN_PROGRESS', 'DRAFT', false)
+    const bodies = await mockTaskPatch(page)
+
+    await openAndCompleteLastTask(page)
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Fertigmelden' }).click()
 
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByRole('heading', { name: 'KVA KV-2026-0004 nicht freigegeben' })).toBeVisible()
+    expect(bodies).toHaveLength(1)
+  })
+
+  test('the warning of the invoice draft shows the status and no "Freigabe erfassen" for a draft', async ({ page }, testInfo) => {
+    await mockOrder(page, 'COMPLETED')
+    await mockDraftInvoice(page)
+    await openInvoiceDraftWarning(page)
+
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('heading', { name: 'KVA KV-2026-0004 nicht freigegeben' })).toBeVisible()
+    await expect(dialog.getByTestId('estimate-gate-status')).toHaveText('Entwurf – noch nicht gesendet')
+    await expect(dialog.getByRole('button', { name: 'Freigabe erfassen' })).toHaveCount(0)
+    await testInfo.attach('aut-2023-estimate-gate-dialog-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('a sent estimate offers "Freigabe erfassen", which opens "Bestätigung erfassen"', async ({ page }, testInfo) => {
+    await mockOrder(page, 'COMPLETED', 'SENT')
+    await mockDraftInvoice(page)
+    await openInvoiceDraftWarning(page)
+
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByTestId('estimate-gate-status')).toHaveText('Gesendet – Kunde ausstehend')
+    await testInfo.attach('aut-2023-estimate-gate-dialog-sent-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await dialog.getByRole('button', { name: 'Freigabe erfassen' }).click()
+
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Bestätigung erfassen' })).toBeVisible()
+    await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Entscheidung' })).toBeFocused()
+    await testInfo.attach('aut-2533-record-decision-focus-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('the "Entscheidung" select has focus when "Bestätigung erfassen" opens at 375 px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await mockOrder(page, 'COMPLETED', 'SENT')
+    await mockDraftInvoice(page)
+    await openInvoiceDraftWarning(page)
+    await page.getByRole('dialog').getByRole('button', { name: 'Freigabe erfassen' }).click()
+
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Bestätigung erfassen' })).toBeVisible()
+    await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Entscheidung' })).toBeFocused()
+    await testInfo.attach('aut-2533-record-decision-focus-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('the invoice draft warning focuses the reason, Enter only submits with a reason, then it repeats', { tag: ['@golden-invoice', '@golden-workshop'] }, async ({ page }, testInfo) => {
+    await mockOrder(page, 'COMPLETED')
+    const draftBodies = await mockDraftInvoice(page)
+    await openInvoiceDraftWarning(page)
+
+    const dialog = page.getByRole('dialog')
     await dialog.getByRole('button', { name: 'Ohne Freigabe fortfahren' }).click()
-    await dialog.getByLabel('Grund').fill('Kunde mündlich einverstanden')
-    await dialog.getByRole('button', { name: 'Fortfahren' }).click()
+    const reason = dialog.getByRole('textbox', { name: /Grund/ })
+    await expect(reason).toBeFocused()
+    await expect(dialog.getByRole('button', { name: 'Fortfahren' })).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText('Grund erforderlich')
+    await testInfo.attach('aut-2624-gate-reason-focused-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    // An empty reason does not submit on Enter.
+    await page.keyboard.press('Enter')
+    await expect(dialog).toBeVisible()
+    expect(draftBodies).toHaveLength(0)
+
+    await page.keyboard.type('Kunde mündlich einverstanden')
+    await page.keyboard.press('Enter')
 
     await expect(dialog).toBeHidden()
     expect(draftBodies).toHaveLength(1)
     expect(draftBodies[0]).toMatchObject({ workshopOrderId: ORDER_ID, estimateOverrideReason: 'Kunde mündlich einverstanden' })
   })
 
-  test('the warning is usable at 375px with 44px targets', async ({ page }, testInfo) => {
+  test('the finish dialog is usable at 375px with 44px targets', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     await mockOrder(page)
     await mockTaskPatch(page)
 
     await openAndCompleteLastTask(page)
-    const dialog = page.getByRole('dialog')
-    await expect(dialog.getByRole('button', { name: 'Ohne Freigabe fortfahren' })).toBeVisible()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog.getByRole('textbox', { name: /Grund/ })).toBeFocused()
     await expectNoPageScroll(page)
     expect(await controlsShorterThan44(dialog)).toEqual([])
-    await testInfo.attach('aut-2023-estimate-gate-dialog-de-375', {
+    await testInfo.attach('aut-2624-finish-dialog-reason-de-375-gate', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })

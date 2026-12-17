@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { collectFlowErrors } from './helpers/flow-errors'
+import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
 
 const ORDER_ID = 'order-est-smoke'
@@ -247,8 +248,9 @@ test.describe('Workshop order: Kostenvoranschlag', () => {
     )
     await page.reload()
     const failedRow = page.getByTestId('estimate-version-2')
-    await expect(failedRow.getByRole('alert')).toContainText('PDF konnte nicht erstellt werden (PDF_GENERATION_FAILED).')
+    await expect(failedRow.getByRole('alert')).toContainText('Das PDF konnte nicht erstellt werden. Bitte erneut versuchen.')
     await expect(failedRow).not.toContainText('PDF generation failed')
+    await expect(page.locator('body')).not.toContainText('PDF_GENERATION_FAILED')
     await failedRow.scrollIntoViewIfNeeded()
     await expect(failedRow.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible()
     await testInfo.attach('estimate-pdf-error-retry-de', { body: await failedRow.screenshot(), contentType: 'image/png' })
@@ -256,6 +258,21 @@ test.describe('Workshop order: Kostenvoranschlag', () => {
     await failedRow.getByRole('button', { name: 'Erneut versuchen' }).click()
     expect((await retryDownload).suggestedFilename()).toBe('kostenvoranschlag_kv_2026_0001_v2.pdf')
     await expect(failedRow.getByRole('alert')).toHaveCount(0)
+
+    // 8. Same failure in English at phone width: English text, no raw code.
+    state.versions = state.versions.map((version) =>
+      version.id === 'v2'
+        ? { ...version, pdf_generated_at: null, pdf_generation_error: 'PDF generation failed. Please try again or contact support.' }
+        : version,
+    )
+    await page.evaluate(([key]) => window.localStorage.setItem(key, 'en'), [UI_LANGUAGE_STORAGE_KEY])
+    await page.setViewportSize({ width: 375, height: 800 })
+    await page.reload()
+    const failedRowEn = page.getByTestId('estimate-version-2')
+    await failedRowEn.scrollIntoViewIfNeeded()
+    await expect(failedRowEn.getByRole('alert')).toHaveText('The PDF could not be created. Please try again.')
+    await expect(page.locator('body')).not.toContainText('PDF_GENERATION_FAILED')
+    await testInfo.attach('estimate-pdf-error-retry-en-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     // No console, page or API errors in the whole flow.
     expect(flowErrors).toEqual([])

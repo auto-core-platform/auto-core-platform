@@ -190,6 +190,21 @@
       "toggle": "Vier-Augen-Prinzip",
       "toggleHint": "Wer eine Inventur abgeschlossen hat, darf sie nicht selbst buchen. Eine zweite Person muss buchen. Nur der Inhaber kann das ändern.",
       "ownerOnly": "Nur Inhaber"
+    },
+    "defaultRevenueGroups": {
+      "title": "Standard-Erlösgruppen",
+      "info": "Positionen ohne Katalog-Erlösgruppe bekommen die Gruppe ihrer Quelle. Ohne Auswahl erscheinen sie im Umsatzbericht unter „Ohne Erlösgruppe“.",
+      "none": "Keine Gruppe",
+      "option": "{{name}} ({{rate}} %)",
+      "loadFailed": "Erlösgruppen konnten nicht geladen werden",
+      "saved": "Standardgruppe gespeichert",
+      "saveFailed": "Standardgruppe konnte nicht gespeichert werden",
+      "sources": {
+        "labor": "Arbeit",
+        "fee": "Nebenleistung",
+        "vehicleMargin": "Fahrzeugverkauf (Marge)",
+        "manual": "Manuelle Positionen"
+      }
     }
   },
   "revenueGroups": {
@@ -259,7 +274,7 @@
       "typesLabel": "Markentypen",
       "vehicleMake": "Fahrzeugmarke (OEM)",
       "partManufacturer": "Teilehersteller (Aftermarket)",
-      "logoUrl": "Logo-URL (optional)",
+      "logoUrl": "Logo-URL",
       "saveChanges": "Änderungen speichern",
       "create": "Marke anlegen",
       "logoUrlPlaceholder": "https://…",
@@ -336,6 +351,8 @@
       "name": "Name",
       "namePlaceholder": "z. B. Hauptlager",
       "code": "Code (eindeutig)",
+      "codeShort": "Code",
+      "codeInvalidReason": "Code: nur A–Z, 0–9 und „-“",
       "codePlaceholder": "z. B. WH-001",
       "type": "Typ",
       "parent": "Übergeordneter Lagerort",
@@ -384,7 +401,8 @@
       "save": "Speichern",
       "active": "Aktiv",
       "activeHint": "Inaktive Orte erscheinen nicht in Auswahlen. Unterorte werden mit deaktiviert.",
-      "activeHintAria": "Hinweis zu Aktiv"
+      "activeHintAria": "Hinweis zu Aktiv",
+      "stockRemains": "Im Fach liegt noch Bestand ({{count}} Positionen)."
     },
     "editAria": "Lagerort {{name}} ({{code}}) bearbeiten",
     "inactive": "Inaktiv",
@@ -626,12 +644,10 @@
         "3": "3 Monate",
         "6": "6 Monate",
         "12": "12 Monate",
-        "custom": "Datum",
-        "never": "Unbefristet"
+        "custom": "Datum"
       },
       "customDate": "Ablaufdatum",
-      "dateRequired": "Wählen Sie ein Ablaufdatum.",
-      "neverNote": "Bleibt gültig, bis Sie ihn widerrufen."
+      "dateRequired": "Wählen Sie ein Ablaufdatum."
     },
     "renewDialog": {
       "title": "API-Schlüssel erneuern",
@@ -1713,9 +1729,9 @@
         "taxNumberDe": "Steuernummer",
         "vatIdAt": "UID",
         "vatIdDe": "USt-IdNr.",
-        "iban": "IBAN (optional)",
-        "bic": "BIC (optional)",
-        "bankName": "Bankname (optional)",
+        "iban": "IBAN",
+        "bic": "BIC",
+        "bankName": "Bankname",
         "email": "E-Mail",
         "phone": "Telefon",
         "registrationNumber": "Firmenbuchnummer",
@@ -1769,6 +1785,13 @@
         "profileCode": "Profilcode",
         "formatVersion": "Formatversion",
         "system": "Buchhaltungssystem"
+      },
+      "stockAccounts": {
+        "title": "Konten Bestandsbuchungen",
+        "infoAria": "Hinweis zu den Konten für Bestandsbuchungen",
+        "info": "Nur Ziffern (1–9). Beide Konten werden gebraucht: Bestandsbuchungen im Zeitraum sind sonst im Export blockiert.",
+        "stockLabel": "Bestandskonto",
+        "counterLabel": "Gegenkonto Bestandsveränderung"
       },
       "purchaseExpenseAccount": {
         "infoAria": "Hinweis zum Aufwandskonto",
@@ -1917,8 +1940,8 @@
     "filters": {
       "legalEntity": "Rechtsträger",
       "selectEntity": "Rechtsträger auswählen",
-      "dateFrom": "Datum von",
-      "dateTo": "Datum bis"
+      "dateFrom": "Von",
+      "dateTo": "Bis"
     },
     "settingsLinks": {
       "finance": "Finanzeinstellungen öffnen",
@@ -1999,6 +2022,16 @@
       "generated": "DATEV-Export erstellt",
       "generatedDescription": "{{documents}} Belege · SHA-256 {{hash}}",
       "generateFailed": "Erstellung fehlgeschlagen"
+    },
+    "period": {
+      "reversed": "Bis liegt vor Von.",
+      "notClosed": "Zeitraum nicht abgeschlossen."
+    },
+    "generateReason": {
+      "period": "Zeitraum korrigieren.",
+      "previewFirst": "Zuerst die Vorschau erstellen.",
+      "profileSaving": "Profil wird noch gespeichert.",
+      "blocked": "Vorschau enthält Blocker."
     }
   },
   "dataImport": {
@@ -2987,5 +3020,12 @@
     "body": "Die Eingaben sind nicht gespeichert oder wurden abgelehnt und gehen verloren.",
     "stay": "Hier bleiben",
     "discard": "Verlassen"
+  },
+  "formErrors": {
+    "required": "Pflichtfeld: bitte ausfüllen.",
+    "nameRequired": "Name eingeben.",
+    "emailRequired": "E-Mail eingeben.",
+    "emailInvalid": "Gültige E-Mail eingeben.",
+    "missing": "Fehlt: {{fields}}"
   }
 }

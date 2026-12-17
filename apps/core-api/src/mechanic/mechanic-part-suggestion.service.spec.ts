@@ -1,5 +1,6 @@
-import { ForbiddenException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { mockSiteAccess } from './mechanic.spec.support.js';
 import { MechanicPartSuggestionService } from './mechanic-part-suggestion.service.js';
 
 describe('MechanicPartSuggestionService', () => {
@@ -17,6 +18,7 @@ describe('MechanicPartSuggestionService', () => {
   const service = new MechanicPartSuggestionService(
     prisma as never,
     { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+    mockSiteAccess,
   );
 
   beforeEach(() => {
@@ -31,7 +33,7 @@ describe('MechanicPartSuggestionService', () => {
 
   it('rejects a task that is not assigned to the mechanic', async () => {
     await expect(service.search('other', 't1', 'oil')).rejects.toBeInstanceOf(
-      ForbiddenException,
+      NotFoundException,
     );
   });
 
@@ -62,10 +64,12 @@ describe('MechanicPartSuggestionService', () => {
     const where = prisma.catalogItem.findMany.mock.calls[0][0].where;
     expect(where.tenant_id).toBe('tenant-1');
     expect(where.AND).toHaveLength(2);
-    expect(prisma.inventoryStock.findMany.mock.calls[0][0].where).toMatchObject({
-      tenant_id: 'tenant-1',
-      site_id: 'site-1',
-    });
+    expect(prisma.inventoryStock.findMany.mock.calls[0][0].where).toMatchObject(
+      {
+        tenant_id: 'tenant-1',
+        site_id: 'site-1',
+      },
+    );
     expect(JSON.stringify(result)).not.toMatch(/price/i);
   });
 });

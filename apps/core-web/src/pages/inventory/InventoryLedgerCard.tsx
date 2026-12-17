@@ -16,6 +16,7 @@ import {
   formatInventoryTransactionType,
   formatStockAdjustmentReason,
 } from '@/lib/i18n/enum-labels'
+import { formatLocationLabel } from '@/lib/location-label'
 
 type InventoryLedgerCardProps = {
   itemId?: string
@@ -53,11 +54,10 @@ function formatExtendedValue(extendedValue: string | null | undefined, emDash: s
 
 function formatLedgerLocation(
   location: { code?: string; name: string } | null | undefined,
-  t: TFunction<'inventory'>,
   emDash: string,
 ): string {
   if (!location) return emDash
-  return location.code ? t('shared.locationCodeName', { code: location.code, name: location.name }) : location.name
+  return location.code ? formatLocationLabel(location.code, location.name) : location.name
 }
 
 function formatReasonCell(transaction: InventoryTransaction, emDash: string): string {
@@ -193,7 +193,7 @@ function InventoryLedgerMobileList({
               </span>
               <span>
                 {t('ledger.columns.location')}:{' '}
-                <span className="text-foreground">{formatLedgerLocation(transaction.location, t, emDash)}</span>
+                <span className="text-foreground">{formatLedgerLocation(transaction.location, emDash)}</span>
               </span>
             </div>
             {reversible ? (
@@ -283,7 +283,7 @@ function InventoryLedgerTable({
                     <LedgerReference reference={transaction.reference} emDash={emDash} />
                   </TableCell>
                   <TableCell className="max-w-32 whitespace-normal break-words">
-                    {formatLedgerLocation(transaction.location, t, emDash)}
+                    {formatLedgerLocation(transaction.location, emDash)}
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-right tabular-nums">
                     <div>

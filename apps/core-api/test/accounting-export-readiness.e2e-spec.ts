@@ -844,6 +844,24 @@ describe('Accounting export readiness (e2e)', () => {
     }).expect(422);
     expect(reversed.body.code).toBe('EXPORT_RANGE_REVERSED');
 
+    const isoDay = (y: number, m: number, d: number) =>
+      [y, String(m).padStart(2, '0'), String(d).padStart(2, '0')].join('-');
+    for (const impossible of [
+      isoDay(2026, 2, 30),
+      isoDay(2026, 4, 31),
+      isoDay(2027, 2, 29),
+    ]) {
+      const rolled = await readinessRequest({
+        dateFrom: impossible,
+        dateTo: isoDay(2027, 12, 31),
+      }).expect(400);
+      expect(rolled.body.code).toBe('EXPORT_INVALID_RANGE');
+    }
+    await readinessRequest({
+      dateFrom: isoDay(2028, 2, 29),
+      dateTo: isoDay(2028, 3, 1),
+    }).expect(200);
+
     await readinessRequest({ reason: 'NOT_A_REASON' }).expect(400);
     await readinessRequest({ limit: 500 }).expect(400);
     await readinessRequest({ sortField: 'reasons' }).expect(400);

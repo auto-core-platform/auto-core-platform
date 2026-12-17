@@ -2,12 +2,16 @@ import { useMemo, useState } from 'react'
 import { AuditHistoryLink } from '@/components/audit/AuditHistoryLink'
 import { OrderTimesEditor } from './OrderTimesEditor'
 import type { WorkshopOrderScheduleView } from '../hooks/useWorkshopOrderSchedule'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Phone, Clock, Key, MapPin, User } from 'lucide-react'
+import { DocumentFactsBar, type DocumentFact } from '@/components/document/DocumentFactsBar'
+import { DocumentHeader } from '@/components/document/DocumentHeader'
+import { useWorkshopCheckIn } from '@/api/workshop-check-in'
 import { useAccess } from '@/access/use-access'
 import { useGenerateWorkshopPdf } from '@/api/workshop'
-import { formatCurrency, formatDateTime, formatOdometerKm } from '@/lib/format'
+import { formatCurrency, formatDateShort, formatDateTime, formatOdometerKm } from '@/lib/format'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { InlineEditCommandPicker } from '@/components/inline-edit/InlineEditCommandPicker'
@@ -25,8 +29,7 @@ import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIn
 import { OrderOnlineRequestBadge } from './OrderOnlineRequestBadge'
 import { OrderPickupField } from './OrderPickupField'
 import { OrderCheckInOpenBadge } from './OrderCheckInOpenBadge'
-import { OrderMainAction } from './OrderMainAction'
-import { OrderEstimateHeadBadge } from './OrderEstimateHeadBadge'
+import { OrderProgress } from './OrderProgress'
 import { OrderLoanerActions } from './OrderLoanerActions'
 import { OrderBillToField, OrderingCustomerLabel } from './OrderParties'
 
@@ -110,78 +113,92 @@ function OrderJobCardPdfButton({ order }: { order: WorkshopOrder }) {
 
 export interface OrderTopBarProps {
   order: WorkshopOrder
-  assignedTechName?: string | null
-  bayName?: string | null
   catalogSearchSession?: CatalogSearchSession
   oemConcernCode?: CatalogProviderOemConcern['code'] | null
   checkInHref?: string | null
-  promisedLabel: string
 }
 
-export function OrderTopBar({
-  order,
-  assignedTechName,
-  bayName,
-  catalogSearchSession,
-  oemConcernCode,
-  checkInHref,
-  promisedLabel,
-}: OrderTopBarProps) {
+/**
+ * Header of the work order: number and status, "Kunde · Fahrzeug · Kennzeichen", the order progress and only secondary
+ * actions. The main action (check-in, then billing) sits in the footer. The breadcrumb trail comes from the page shell.
+ */
+export function OrderTopBar({ order, catalogSearchSession, oemConcernCode, checkInHref }: OrderTopBarProps) {
   const { t } = useTranslation('workshop')
   const customerName = getCustomerName(order, t('orderHeader.dealerStock'))
-  const vehicleLabel = getVehicleLabel(order)
   const plate = order.vehicle.plate || t('orderHeader.noPlate')
-  const notSet = t('orderHeader.notSet')
-  const isPromisedSet = Boolean(promisedLabel && promisedLabel !== notSet)
-  const hasAnyMeta = isPromisedSet || Boolean(assignedTechName) || Boolean(bayName)
 
   return (
-    <header>
-      <Card className='mb-8'>
-        <CardContent className='p-4 sm:p-5'>
-          <div className='flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start lg:justify-between'>
-            <div className='min-w-0 space-y-3'>
-              <div className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1'>
-                <h1 className='min-w-0 break-words text-2xl font-semibold tracking-tight'>{order.order_number ?? `#${order.id}`}</h1>
-                <StatusBadge className='shrink-0' status={order.status} />
-              </div>
-              <p className='min-w-0 break-words text-sm text-muted-foreground'>
-                {joinLabelParts([customerName, vehicleLabel, plate])}
-              </p>
-              <p className='min-w-0 break-words text-sm text-muted-foreground'>
-                {hasAnyMeta
-                  ? t('orderHeader.promisedMeta', {
-                      promised: isPromisedSet ? promisedLabel : '—',
-                      tech: assignedTechName ?? '—',
-                      bay: bayName ?? '—',
-                    })
-                  : t('orderHeader.noScheduleOrAssignment')}
-              </p>
-              {order.pickup_promised_at ? (
-                <p className='min-w-0 break-words text-sm font-medium' data-testid='order-pickup-meta'>
-                  {t('orderHeader.pickup.meta', { when: formatDateTime(String(order.pickup_promised_at)) })}
-                </p>
-              ) : null}
-              <OrderOnlineRequestBadge order={order} />
-              <OrderCheckInOpenBadge orderId={order.id} enabled={Boolean(checkInHref)} />
-              <OrderEstimateHeadBadge orderId={order.id} />
-              <OrderLoanerActions order={order} customerName={customerName} />
-              <OrderTopBarCatalogBanners
-                catalogSearchSession={catalogSearchSession}
-                oemConcernCode={oemConcernCode}
-              />
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {checkInHref ? <OrderMainAction orderId={order.id} checkInHref={checkInHref} /> : null}
-              <OrderJobCardPdfButton order={order} />
-              <AuditHistoryLink record="workshop_order" id={order.id} />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    </header>
+    <DocumentHeader
+      title={order.order_number ?? `#${order.id}`}
+      badge={<StatusBadge className='shrink-0' status={order.status} />}
+      subtitle={joinLabelParts([customerName, getVehicleLabel(order), plate])}
+      progress={<OrderProgress status={order.status} />}
+      meta={
+        <div className='flex min-w-0 flex-col gap-2 empty:hidden'>
+          <OrderOnlineRequestBadge order={order} />
+          <OrderCheckInOpenBadge orderId={order.id} checkInHref={checkInHref ?? null} />
+          {/* A booked loaner and its actions sit in the facts bar; the header only offers the booking. */}
+          {order.loanerBooking ? null : <OrderLoanerActions order={order} customerName={customerName} />}
+          <OrderTopBarCatalogBanners catalogSearchSession={catalogSearchSession} oemConcernCode={oemConcernCode} />
+        </div>
+      }
+      actions={
+        <>
+          <OrderJobCardPdfButton order={order} />
+          <AuditHistoryLink record='workshop_order' id={order.id} />
+        </>
+      }
+    />
   )
+}
+
+/** Statuses from which the vehicle may be in the workshop, so the check-in time is worth asking for. */
+const IN_HOUSE_STATUSES = ['INTAKE', 'IN_PROGRESS', 'COMPLETED', 'INVOICED']
+
+/** Facts bar under the header: in the workshop since, pickup promised, loaner car. Only the facts the order has. */
+export function OrderFactsBar({ order }: { order: WorkshopOrder }) {
+  const { t } = useTranslation('workshop')
+  const { data: checkIn } = useWorkshopCheckIn(order.id, IN_HOUSE_STATUSES.includes(order.status))
+  const arrivedAt = checkIn?.status === 'COMPLETED' ? checkIn.completed_at : null
+  const loaner = order.loanerBooking
+  const facts: DocumentFact[] = []
+  if (arrivedAt) {
+    facts.push({ id: 'in-house', label: t('orderHeader.facts.inHouseSince'), value: formatDateTime(arrivedAt), testId: 'order-in-house-since' })
+  }
+  if (order.pickup_promised_at) {
+    facts.push({
+      id: 'pickup',
+      label: t('orderHeader.pickup.label'),
+      value: formatDateTime(String(order.pickup_promised_at)),
+      testId: 'order-pickup-meta',
+    })
+  }
+  if (loaner) {
+    facts.push({
+      id: 'loaner',
+      label: t('orderHeader.facts.loaner'),
+      value: (
+        <span className='inline-flex flex-wrap items-center gap-2'>
+          <Link
+            to={`${APP_ROUTE_PATHS.workshopLoanerVehicles}?vehicle=${loaner.loanerVehicleId}`}
+            className='underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm'
+          >
+            {joinLabelParts([
+              loaner.displayName,
+              loaner.vehiclePlate,
+              t('orderHeader.facts.loanerUntil', { date: formatDateShort(loaner.plannedTo) }),
+            ])}
+          </Link>
+          <StatusBadge status={loaner.status} />
+        </span>
+      ),
+      testId: 'order-loaner-fact',
+    })
+  }
+  const loanerActions = loaner ? (
+    <OrderLoanerActions order={order} customerName={getCustomerName(order, t('orderHeader.dealerStock'))} />
+  ) : undefined
+  return <DocumentFactsBar facts={facts} action={loanerActions} label={t('orderHeader.facts.label')} />
 }
 
 function PromisedTimeValue({
@@ -406,14 +423,14 @@ export function CustomerVehicleInfo({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className='@container'>
         <CardHeader className='pb-3'>
           <CardTitle className='text-base font-semibold'>{t('orderHeader.vehicleInfo')}</CardTitle>
         </CardHeader>
         <CardContent className='space-y-3 text-sm'>
           <div className='font-medium'>{getVehicleLabel(order)}</div>
           <VehicleIncompleteNotice vehicle={order.vehicle} />
-          <div className='grid grid-cols-1 sm:grid-cols-2 gap-3'>
+          <div className='grid grid-cols-1 gap-3 @min-[22rem]:grid-cols-2'>
             <div>
               <div className='text-muted-foreground'>{t('orderHeader.vin')}</div>
               <div className='font-medium'>{order.vehicle.vin || na}</div>

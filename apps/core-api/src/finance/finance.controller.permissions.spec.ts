@@ -45,7 +45,6 @@ const all: [string, Handler][] = [
   ['listCostBearerPayers', proto.listCostBearerPayers],
   ['getRevenueGroups', proto.getRevenueGroups],
   ['getRevenueGroupTaxRates', proto.getRevenueGroupTaxRates],
-  ['getRevenueAnalytics', proto.getRevenueAnalytics],
 ];
 
 describe('FinanceController role matrix (AUT-2173)', () => {
@@ -74,19 +73,25 @@ describe('FinanceController role matrix (AUT-2173)', () => {
     },
   );
 
-  it.each(['TECH', 'DEMO'])('%s is denied editing revenue groups (AUT-2169)', async (role) => {
-    const { guard, context } = guardFor(role, proto.updateRevenueGroup);
-    await expect(guard.canActivate(context)).rejects.toThrow(
-      ForbiddenException,
-    );
-  });
+  it.each(['TECH', 'DEMO'])(
+    '%s is denied editing revenue groups (AUT-2169)',
+    async (role) => {
+      const { guard, context } = guardFor(role, proto.updateRevenueGroup);
+      await expect(guard.canActivate(context)).rejects.toThrow(
+        ForbiddenException,
+      );
+    },
+  );
 
-  it.each(['TECH', 'DEMO'])('%s is denied creating revenue groups', async (role) => {
-    const { guard, context } = guardFor(role, proto.createRevenueGroup);
-    await expect(guard.canActivate(context)).rejects.toThrow(
-      ForbiddenException,
-    );
-  });
+  it.each(['TECH', 'DEMO'])(
+    '%s is denied creating revenue groups',
+    async (role) => {
+      const { guard, context } = guardFor(role, proto.createRevenueGroup);
+      await expect(guard.canActivate(context)).rejects.toThrow(
+        ForbiddenException,
+      );
+    },
+  );
 
   it.each(['ACCOUNTING', 'SALES', 'ADMIN'])(
     '%s may read the allowed revenue group tax rates (AUT-2277)',

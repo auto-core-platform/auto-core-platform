@@ -143,11 +143,12 @@ async function parseJsonOrThrow<T>(response: Response, fallbackMessage: string):
   return (await response.json()) as T
 }
 
-export function useBankTransactionSummary(filters: BankTransactionFilters) {
+export function useBankTransactionSummary(filters: BankTransactionFilters, enabled = true) {
   const scopeDigest = useScopeContextDigest()
 
   return useQuery<BankTransactionSummary>({
     queryKey: bankReconciliationKeys.summary(scopeDigest, filters),
+    enabled,
     placeholderData: (previous) => previous,
     queryFn: async ({ signal }) => {
       const response = await fetchWithAuth(
@@ -338,7 +339,7 @@ export function useConfirmBankTransaction() {
     mutationKey: ['bank-reconciliation', 'confirm'],
     mutationFn: async (input: {
       transactionId: string
-      transactionVersion: number
+      expectedVersion: number
       invoiceId?: string
       /** Manual amount (EUR, 2 decimals); without it the API allocates the maximum possible amount. */
       amount?: string
@@ -351,7 +352,7 @@ export function useConfirmBankTransaction() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            transactionVersion: input.transactionVersion,
+            expectedVersion: input.expectedVersion,
             ...confirmSelection(input),
             source: 'MANUAL',
           }),

@@ -13,7 +13,7 @@ async function mockVendor(page: Page, putStatus?: number, message = "email must 
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), async (route) => {
     if (route.request().method() === "PUT") {
       puts.push(route.request().postData() ?? "");
-      return route.fulfill({ status: putStatus ?? 200, json: putStatus ? { statusCode: 400, message: [message] } : vendor });
+      return route.fulfill({ status: putStatus ?? 200, json: putStatus ? { statusCode: 400, code: 'VALIDATION_FAILED', message: 'Validation failed', field_issues: [{ field: message.split(' ')[0], code: 'invalid_email' }] } : vendor });
     }
     return route.fulfill({ json: { ...vendor, purchase_orders: [], purchase_invoices: [] } });
   });

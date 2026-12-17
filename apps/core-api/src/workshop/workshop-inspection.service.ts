@@ -46,16 +46,30 @@ export class WorkshopInspectionService {
   ) {}
 
   async getTaskChecklist(orderId: string, taskId: string) {
-    const [tenantId, siteId] = await Promise.all([
-      this.tenantContext.getTenantId(),
-      this.siteContext.getSiteId(),
-    ]);
+    const siteId = await this.siteContext.getSiteId();
+    return this.findTaskChecklist(orderId, taskId, siteId);
+  }
+
+  /**
+   * Mechanic read (AUT-2705): the caller has already passed the mechanic site guard (active membership at the order's
+   * site plus assignment), so the lookup is not tied to the session's active site.
+   */
+  getTaskChecklistForMechanic(orderId: string, taskId: string) {
+    return this.findTaskChecklist(orderId, taskId, null);
+  }
+
+  private async findTaskChecklist(
+    orderId: string,
+    taskId: string,
+    siteId: string | null,
+  ) {
+    const tenantId = await this.tenantContext.getTenantId();
     const inspection = await this.prisma.workshopInspection.findFirst({
       where: {
         tenant_id: tenantId,
         workshop_order_id: orderId,
         workshop_task_id: taskId,
-        workshop_order: { site_id: siteId },
+        ...(siteId ? { workshop_order: { site_id: siteId } } : {}),
       },
       include: taskInspectionInclude,
     });
@@ -74,7 +88,9 @@ export class WorkshopInspectionService {
     dto: UpdateWorkshopInspectionDto,
   ) {
     assertWorkshopTaskWriteRole(this.tenantContext, 'Updating task checklist');
-    return this.applyTaskChecklistUpdate(orderId, taskId, dto);
+    return this.applyTaskChecklistUpdate(orderId, taskId, dto, () =>
+      this.getTaskChecklist(orderId, taskId),
+    );
   }
 
   /** Mechanic execution path (`/api/mechanic/tasks/:taskId/checklist`): TECH is allowed here. */
@@ -87,22 +103,25 @@ export class WorkshopInspectionService {
       this.tenantContext,
       'Updating task checklist',
     );
-    return this.applyTaskChecklistUpdate(orderId, taskId, dto);
+    return this.applyTaskChecklistUpdate(orderId, taskId, dto, () =>
+      this.getTaskChecklistForMechanic(orderId, taskId),
+    );
   }
 
   private async applyTaskChecklistUpdate(
     orderId: string,
     taskId: string,
     dto: UpdateWorkshopInspectionDto,
+    load: () => ReturnType<WorkshopInspectionService['getTaskChecklist']>,
   ) {
-    const inspection = await this.getTaskChecklist(orderId, taskId);
+    const inspection = await load();
     await this.applyInspectionItemUpdates(
       orderId,
       inspection.tenant_id,
       inspection.id,
       dto,
     );
-    return this.getTaskChecklist(orderId, taskId);
+    return load();
   }
 
   async getOrderCheckInChecklist(

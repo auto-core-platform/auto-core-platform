@@ -103,6 +103,7 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
           </Label>
           <Input
             id="vendorInvoiceNumber"
+            maxLength={64}
             value={form.vendorInvoiceNumber}
             onChange={(event) => {
               form.setVendorInvoiceNumber(event.target.value)

@@ -46,6 +46,7 @@ import { PurchaseOrderHistoryQueryDto } from './dto/purchase-order-history-query
 import { PurchaseOrderHistoryResponseDto } from './dto/purchase-order-history-response.dto.js';
 import { PurchaseOrderListService } from './purchase-order-list.service.js';
 import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.js';
+import { CancelPurchaseOrderDto } from './dto/cancel-purchase-order.dto.js';
 import { SendPurchaseOrderDto } from './dto/send-purchase-order.dto.js';
 
 @Controller('purchase-orders')
@@ -97,6 +98,19 @@ export class PurchaseController {
   @ApiOkResponse({ type: PurchaseOrderResponseDto })
   markAsSent(@Param('id') id: string) {
     return this.purchaseService.markAsSent(id);
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Cancel a sent purchase order (with reason); never deleted',
+  })
+  @ApiOkResponse({ type: PurchaseOrderResponseDto })
+  cancel(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CancelPurchaseOrderDto,
+  ) {
+    return this.purchaseService.cancel(id, dto.reason);
   }
 
   @Post(':id/send')

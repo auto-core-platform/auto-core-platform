@@ -122,4 +122,42 @@ describe('summarizeAttendanceDay', () => {
       breakMissing: false,
     });
   });
+
+  it('counts the part of a carried-in shift after day start and a day that begins with CLOCK_OUT (AUT-2589)', () => {
+    const result = summarizeAttendanceDay(
+      [
+        { type: T.CLOCK_IN, occurredAt: new Date('2026-12-04T22:30:00Z') },
+        { type: T.CLOCK_OUT, occurredAt: at('01:00') },
+      ],
+      AFTER_DAY,
+      DAY_START,
+      DAY_END,
+    );
+    expect(result.workMinutes).toBe(120);
+  });
+
+  it('cuts a shift at the day end using the following event', () => {
+    const result = summarizeAttendanceDay(
+      [
+        { type: T.CLOCK_IN, occurredAt: at('22:30') },
+        { type: T.CLOCK_OUT, occurredAt: new Date('2026-12-06T01:00:00Z') },
+      ],
+      AFTER_DAY,
+      DAY_START,
+      DAY_END,
+    );
+    expect(result.workMinutes).toBe(30);
+  });
+
+  it('counts a running shift from the previous day from 00:00 and keeps its start', () => {
+    const now = new Date('2026-12-05T05:00:00Z');
+    const result = summarizeAttendanceDay(
+      [{ type: T.CLOCK_IN, occurredAt: new Date('2026-12-04T22:30:00Z') }],
+      now,
+      DAY_START,
+      DAY_END,
+    );
+    expect(result.workMinutes).toBe(6 * 60);
+    expect(result.runningSince).toEqual(new Date('2026-12-04T22:30:00Z'));
+  });
 });

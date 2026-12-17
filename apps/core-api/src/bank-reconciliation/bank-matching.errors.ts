@@ -2,7 +2,10 @@ import {
   BadRequestException,
   ConflictException,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
+
+import { viennaToday } from '../finance/receivables/receivables-bucket.js';
 
 export function bankMatchConflict(): ConflictException {
   return new ConflictException({
@@ -12,16 +15,103 @@ export function bankMatchConflict(): ConflictException {
   });
 }
 
+/** AUT-2546: one fixed code per refusal ground; none carries balances, amounts or ids of other documents. */
+export const BANK_ALLOCATION_REFUSAL_CODES = [
+  'BANK_INVOICE_NOT_OPEN',
+  'BANK_ALLOCATION_EXCEEDS_BALANCE',
+  'BANK_ALLOCATION_EXCEEDS_TRANSFER',
+  'BANK_ALLOCATION_INVALID_AMOUNT',
+  'BANK_SETTLEMENT_PENDING',
+  'BANK_FOREIGN_CURRENCY',
+] as const;
+
+export function bankInvoiceNotOpen(invoiceStatus: string): ConflictException {
+  return new ConflictException({
+    code: 'BANK_INVOICE_NOT_OPEN',
+    message: 'The invoice is not open for payments.',
+    invoiceStatus,
+  });
+}
+
+export function bankInvoiceNotFound(): NotFoundException {
+  return new NotFoundException({
+    code: 'BANK_INVOICE_NOT_FOUND',
+    message: 'The invoice was not found.',
+  });
+}
+
+export function bankAllocationExceedsBalance(): ConflictException {
+  return new ConflictException({
+    code: 'BANK_ALLOCATION_EXCEEDS_BALANCE',
+    message: 'The amount is higher than the open balance of the invoice.',
+  });
+}
+
+export function bankAllocationExceedsTransfer(): ConflictException {
+  return new ConflictException({
+    code: 'BANK_ALLOCATION_EXCEEDS_TRANSFER',
+    message:
+      'The amounts are higher than the unallocated part of the transfer.',
+  });
+}
+
+export function bankAllocationInvalidAmount(): BadRequestException {
+  return new BadRequestException({
+    code: 'BANK_ALLOCATION_INVALID_AMOUNT',
+    message: 'The amount must be greater than zero.',
+  });
+}
+
+export function bankSettlementPending(): ConflictException {
+  return new ConflictException({
+    code: 'BANK_SETTLEMENT_PENDING',
+    message: 'A settlement of this invoice is still pending.',
+  });
+}
+
+export function bankForeignCurrency(): ConflictException {
+  return new ConflictException({
+    code: 'BANK_FOREIGN_CURRENCY',
+    message: 'A foreign-currency booking cannot be allocated.',
+  });
+}
+
+export function bankUndoNotLatest(): ConflictException {
+  return new ConflictException({
+    code: 'BANK_UNDO_NOT_LATEST',
+    message: 'Undo the most recently allocated payment of this invoice first.',
+  });
+}
+
+export function bankUndoInvoiceChanged(): ConflictException {
+  return new ConflictException({
+    code: 'BANK_UNDO_INVOICE_CHANGED',
+    message:
+      'The invoice changed after this allocation. Open it and correct it there.',
+  });
+}
+
+export function bankPeriodLocked(): UnprocessableEntityException {
+  return new UnprocessableEntityException({
+    code: 'BANK_PERIOD_LOCKED',
+    message:
+      'The invoice is in a locked period. Book the correction in an open one.',
+  });
+}
+
 export function assertBankVersion(current: number, expected: number) {
   if (current !== expected) throw bankMatchConflict();
 }
 
 export function assertAllBankInvoices(actual: number, expected: number) {
-  if (actual !== expected) throw new NotFoundException();
+  if (actual !== expected) throw bankInvoiceNotFound();
 }
 
 export function invalidBankAllocation(): BadRequestException {
-  return new BadRequestException();
+  return new BadRequestException({
+    code: 'BANK_ALLOCATION_INVALID',
+    message: 'BANK_ALLOCATION_INVALID',
+  });
 }
 
 export function bankStatementEmpty(): BadRequestException {
@@ -64,12 +154,24 @@ export function bankStatementAccountMissing(): BadRequestException {
   });
 }
 
-export function bankStatementInvalidEntry(entry: number): BadRequestException {
+export const BANK_STATEMENT_FIELDS = [
+  'REFERENCE',
+  'DATE',
+  'VALUE_DATE',
+  'AMOUNT',
+  'DIRECTION',
+] as const;
+export type BankStatementField = (typeof BANK_STATEMENT_FIELDS)[number];
+
+export function bankStatementInvalidEntry(
+  entry: number,
+  field: BankStatementField,
+): BadRequestException {
   return new BadRequestException({
     code: 'BANK_STATEMENT_INVALID_ENTRY',
-    message:
-      'An entry in the bank statement is incomplete (reference, date or amount). Check the file with your bank.',
+    message: `Entry ${entry}: ${field.toLowerCase()} is missing or invalid.`,
     entry: String(entry),
+    field,
   });
 }
 
@@ -87,4 +189,17 @@ export function bankFollowUpNotOpen(): ConflictException {
     message:
       'This transfer is no longer in follow-up. Refresh the list to see the current state.',
   });
+}
+
+/** A booking dated after today (Europe/Vienna) is not a settled payment yet, so it cannot be allocated to an invoice. */
+export function assertBankBookingNotFuture(
+  bookingDate: Date,
+  now: Date = new Date(),
+): void {
+  if (bookingDate.toISOString().slice(0, 10) > viennaToday(now)) {
+    throw new UnprocessableEntityException({
+      code: 'BANK_BOOKING_DATE_IN_FUTURE',
+      message: 'A booking dated in the future cannot be allocated yet.',
+    });
+  }
 }

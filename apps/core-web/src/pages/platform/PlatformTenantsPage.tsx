@@ -244,9 +244,11 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
   const inviteFirstAdmin = async (tenantId: string, email: string) => {
     try {
       await inviteMutation.mutateAsync({ id: tenantId, data: { email, role: 'ADMIN' } })
+      toast.success(t('tenants.toast.created'))
       toast.success(t('tenants.toast.invited'))
-    } catch (inviteError: unknown) {
-      toast.error(getErrorMessage(inviteError, t('tenants.toast.createdInviteFailed')))
+    } catch {
+      // One toast names both facts: tenant exists, invitation failed (AUT-2384).
+      toast.error(t('tenants.toast.createdInviteFailed', { email }))
     }
   }
 
@@ -256,7 +258,6 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         name: createFormState.name.trim(),
         slug: createFormState.slug.trim().toLowerCase(),
       })
-      toast.success(t('tenants.toast.created'))
       const adminEmail = createFormState.adminEmail.trim()
       setCreateFormState(defaultTenantFormState)
       setCreateSlugTaken(null)
@@ -266,6 +267,8 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       setSheetOpen(true)
       if (adminEmail) {
         await inviteFirstAdmin(created.id, adminEmail)
+      } else {
+        toast.success(t('tenants.toast.created'))
       }
     } catch (createError: unknown) {
       const taken = parseSlugTaken(createError, t('tenants.toast.createFailed'))

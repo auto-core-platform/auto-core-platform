@@ -1,5 +1,6 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { InvoiceStatus, Prisma } from '@prisma/client';
+import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
 import { toRenderableInvoiceSnapshot } from '../invoices/invoice-snapshot-render.adapter.js';
 import type { SiteContextService } from '../common/services/site-context.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -493,6 +494,24 @@ describe('McpInvoiceReadService.getInvoice', () => {
     expect(prisma.invoice.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: INVOICE_ID, tenant_id: TENANT_A, site_id: SITE_A },
+      }),
+    );
+  });
+
+  it('AUT-2540: reads the lines in the shared invoice line order, not by id', async () => {
+    const { service, prisma } = build({
+      store: [{ ...detailRecord(), tenant_id: TENANT_A, site_id: SITE_A }],
+    });
+
+    await service.getInvoice({ invoice_id: INVOICE_ID });
+
+    expect(prisma.invoice.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          items: expect.objectContaining({
+            orderBy: INVOICE_ITEM_LINE_ORDER,
+          }),
+        }),
       }),
     );
   });

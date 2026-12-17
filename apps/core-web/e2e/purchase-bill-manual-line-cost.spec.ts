@@ -42,7 +42,7 @@ async function openDraft(page: Page, inventoryItem: Record<string, unknown>) {
     name: 'Mahle',
     supportedBrands: [{ id: 1, name: 'Mahle' }],
   });
-  const bill = createMockPurchaseBill({ id: BILL_ID, vendor, lines: [] });
+  const bill = createMockPurchaseBill({ id: BILL_ID, vendor, lines: [], total_amount: '100.00' });
   await json(page, `/api/purchase-invoices/${BILL_ID}`, bill);
   await json(page, `/api/vendors/${VENDOR_ID}`, vendor);
   await json(page, '/api/vendors', createMockListResponse([vendor]));

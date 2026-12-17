@@ -277,7 +277,7 @@ describe('Location Hierarchy (e2e)', () => {
     // itemId is now purchase_order_item.id (AUT-245: disambiguates duplicate SKUs on one PO)
     const poItemId = po.items[0].id;
 
-    // Let's rely on receiving items to create the General Bin automatically.
+    // Let's rely on receiving items to create the Allgemeiner Lagerplatz automatically.
     const receiveRes = await request(app.getHttpServer())
       .post(`/api/purchase-orders/${po.id}/receive`)
       .set('Authorization', `Bearer ${authToken}`)
@@ -295,24 +295,24 @@ describe('Location Hierarchy (e2e)', () => {
 
     expect(stock).toBeDefined();
     expect(stock.location.type).toBe('bin');
-    expect(stock.location.name).toBe('General Bin');
+    expect(stock.location.name).toBe('Allgemeiner Lagerplatz');
   });
 
   it('should allow receiving stock into a specific bin', async () => {
     // This requires an update to the receive endpoint to accept locationId,
-    // OR we just verify the default behavior (General Bin) which we did above.
+    // OR we just verify the default behavior (Allgemeiner Lagerplatz) which we did above.
     // The prompt asked for "receiving stock into a specific bin".
     // Currently receiveItems endpoint DOES NOT accept locationId.
     // So I can't test this feature unless I implement it.
     // The requirement "Nice-to-Have" tests might imply features I haven't built yet?
     // "This test depends on your stock creation endpoint validation"
     // Since I haven't implemented "receive into specific bin" (it wasn't in the original spec, just "receive"),
-    // I will skip this specific test case or assume the "General Bin" test covers the "Bin Requirement".
+    // I will skip this specific test case or assume the "Allgemeiner Lagerplatz" test covers the "Bin Requirement".
     // I will instead test that I can move stock to another bin if I implement a move endpoint?
     // But I don't have a move endpoint either.
     // Ideally, I should strictly test the LedgerService validation.
     // Since this is E2E, I can't import the service easily to test directly.
-    // I will stick to verifying the General Bin behavior which confirms "Stock is in BIN".
+    // I will stick to verifying the Allgemeiner Lagerplatz behavior which confirms "Stock is in BIN".
   });
 
   it.each(['name', 'code'])(

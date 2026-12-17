@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsBoolean,
   IsEmail,
@@ -14,6 +14,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { PhoneNumber } from '../../common/decorators/phone-number.decorator.js';
 import { Transform } from 'class-transformer';
 import {
   CustomerBlockLevel,
@@ -37,15 +38,19 @@ export class CreateCustomerDto {
   @IsOptional()
   company_name?: string;
 
-  @ApiProperty({ maxLength: 120 })
+  // The name rule (CUSTOMER_NAME_REQUIRED) lives in the service, because it depends on the customer type. A missing
+  // name must reach it instead of failing here as a DTO error (AUT-2477).
+  @ApiPropertyOptional({ maxLength: 120 })
   @IsString()
   @MaxLength(120)
-  first_name!: string;
+  @IsOptional()
+  first_name?: string;
 
-  @ApiProperty({ maxLength: 120 })
+  @ApiPropertyOptional({ maxLength: 120 })
   @IsString()
   @MaxLength(120)
-  last_name!: string;
+  @IsOptional()
+  last_name?: string;
 
   // Email is stored lower-case (AUT-2370). A form sends an empty field as "". The address is optional, so blank text means no address (null clears it on a
   // PATCH, and is stored as no address on create); only real text is checked as an address.
@@ -66,8 +71,7 @@ export class CreateCustomerDto {
   contact_email_ok?: boolean;
 
   @ApiPropertyOptional({ maxLength: 40 })
-  @IsString()
-  @MaxLength(40)
+  @PhoneNumber()
   @IsOptional()
   phone?: string;
 

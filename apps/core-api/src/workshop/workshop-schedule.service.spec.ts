@@ -89,6 +89,119 @@ describe('WorkshopScheduleService', () => {
     jest.useRealTimers();
   });
 
+  describe('booking window errors (AUT-2477)', () => {
+    const base = {
+      status: WorkshopOrderStatus.SCHEDULED,
+      vehicleId: 'v-1',
+      bayId: 'bay-1',
+    };
+
+    it('reports an unparsable start on scheduledStartAt only, never on the end', async () => {
+      const err = await service
+        .assertCanBook({
+          ...base,
+          scheduledStartAt: 'morgen',
+          scheduledEndAt: '2026-12-20T10:00:00.000Z',
+        })
+        .catch((e: unknown) => e);
+      expect((err as BadRequestException).getResponse()).toMatchObject({
+        code: 'VALIDATION_FAILED',
+        field_issues: [{ field: 'scheduledStartAt', code: 'invalid_date' }],
+      });
+    });
+
+    it('reports end <= start as WORKSHOP_SCHEDULE_END_BEFORE_START', async () => {
+      const start = new Date(NOW.getTime() + 3600_000).toISOString();
+      const err = await service
+        .assertCanBook({
+          ...base,
+          scheduledStartAt: start,
+          scheduledEndAt: start,
+        })
+        .catch((e: unknown) => e);
+      expect((err as BadRequestException).getResponse()).toMatchObject({
+        code: 'WORKSHOP_SCHEDULE_END_BEFORE_START',
+      });
+    });
+  });
+
+  const base = {
+    status: WorkshopOrderStatus.SCHEDULED,
+    vehicleId: 'v-1',
+    bayId: 'bay-1',
+  };
+
+  describe('plausible window (AUT-2514)', () => {
+    const day = 86_400_000;
+
+    it('rejects year 9999 with WORKSHOP_DATE_OUT_OF_RANGE', async () => {
+      const err = await service
+        .assertCanBook({
+          ...base,
+          scheduledStartAt: '9999-12-21T08:00:00.000Z',
+          scheduledEndAt: '9999-12-21T10:00:00.000Z',
+        })
+        .catch((e: unknown) => e);
+      expect((err as BadRequestException).getResponse()).toMatchObject({
+        code: 'WORKSHOP_DATE_OUT_OF_RANGE',
+      });
+    });
+
+    it('rejects a window of 400 days with WORKSHOP_DURATION_TOO_LONG', async () => {
+      const start = new Date(NOW.getTime() + day);
+      const err = await service
+        .assertCanBook({
+          ...base,
+          scheduledStartAt: start.toISOString(),
+          scheduledEndAt: new Date(start.getTime() + 400 * day).toISOString(),
+        })
+        .catch((e: unknown) => e);
+      expect((err as BadRequestException).getResponse()).toMatchObject({
+        code: 'WORKSHOP_DURATION_TOO_LONG',
+      });
+    });
+  });
+
+  describe('zone-less input (AUT-2514)', () => {
+
+    it('reads a plain date as midnight Vienna', async () => {
+      const booked = await service.assertCanBook({
+        ...base,
+        scheduledStartAt: '2026-12-21',
+        scheduledEndAt: '2026-12-22',
+      });
+      expect(booked.start.toISOString()).toBe('2026-12-20T23:00:00.000Z');
+      expect(booked.end.toISOString()).toBe('2026-12-21T23:00:00.000Z');
+    });
+
+    it('reads a date-time without zone as Vienna wall-clock time', async () => {
+      const booked = await service.assertCanBook({
+        ...base,
+        scheduledStartAt: '2026-12-21T08:00:00',
+        scheduledEndAt: '2026-12-21T10:00:00',
+      });
+      expect(booked.start.toISOString()).toBe('2026-12-21T07:00:00.000Z');
+    });
+    it('saves a booking on a closed Sunday', async () => {
+      const booked = await service.assertCanBook({
+        ...base,
+        scheduledStartAt: '2026-12-20T08:00:00',
+        scheduledEndAt: '2026-12-20T10:00:00',
+      });
+      expect(booked.start.toISOString()).toBe('2026-12-20T07:00:00.000Z');
+    });
+
+    it('saves a booking at 02:00–03:00 Vienna time', async () => {
+      const booked = await service.assertCanBook({
+        ...base,
+        scheduledStartAt: '2026-12-22T02:00:00',
+        scheduledEndAt: '2026-12-22T03:00:00',
+      });
+      expect(booked.start.toISOString()).toBe('2026-12-22T01:00:00.000Z');
+      expect(booked.end.toISOString()).toBe('2026-12-22T02:00:00.000Z');
+    });
+  });
+
   describe('start in the past (AUT-2062)', () => {
     const create = (
       start: string,

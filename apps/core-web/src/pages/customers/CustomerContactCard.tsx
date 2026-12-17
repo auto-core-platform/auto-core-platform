@@ -20,6 +20,12 @@ import { CustomerBillToField } from './CustomerBillToField'
 import type { CustomerDetailResponse } from './customer-detail-model'
 import { describeCustomerFieldError, hasCustomerFieldError } from './customer-field-error'
 
+const NAME_FIELDS: readonly CustomerField[] = ['first_name', 'last_name', 'company_name']
+
+/** Names are server-confirmed (AUT-2372): a refusal keeps the editor open with its reason, never a reload offer. */
+const isOptimisticField = (field: CustomerField) =>
+  !NAME_FIELDS.includes(field) && isCustomerUpdateOptimisticEligible({ data: { [field]: '' } })
+
 function useSaveCustomerField(customerId: string) {
   const { t } = useTranslation('customers')
   const updateCustomer = useUpdateCustomer()
@@ -27,19 +33,11 @@ function useSaveCustomerField(customerId: string) {
   // The refusal's code is translated (never the English API text); a reason shown at an open editor needs no toast.
   return useOptimisticFieldSave<CustomerField, string>({
     save: (field, value) => updateCustomer.mutateAsync({ id: customerId, data: { [field]: value } }),
-    isOptimistic: (field, value) => isCustomerUpdateOptimisticEligible({ data: { [field]: value } }),
+    isOptimistic: (field, value) => isOptimisticField(field) && isCustomerUpdateOptimisticEligible({ data: { [field]: value } }),
     successMessage: t('detail.updated'),
     failureMessage: t('detail.updateFailed'),
-    isShownAtField: (error, field) =>
-      !isCustomerUpdateOptimisticEligible({ data: { [field]: '' } }) && hasCustomerFieldError(error, field),
+    isShownAtField: (error, field) => !isOptimisticField(field) && hasCustomerFieldError(error, field),
   })
-}
-
-const NAME_FIELDS: readonly CustomerField[] = ['first_name', 'last_name', 'company_name']
-
-/** Text at the field for a refused name edit; other refusals keep the toast and the marker. */
-function describeNameError(error: unknown) {
-  return error instanceof ClientValidationError ? error.userMessage : null
 }
 
 /** Reason at a field: a name check of this card first, then the API's code (taken e-mail, invalid UID, 400). */
@@ -50,12 +48,12 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
   const { t } = useTranslation('customers')
   const updateCustomer = useUpdateCustomer()
   const { saveField, failures, retry, dismiss } = useSaveCustomerField(customer.id)
-  // The last name cannot be cleared: say so at the field before sending, as the create dialog does.
+  // A private customer's names cannot be cleared (both are required): say so at the field before sending, as the create dialog does.
   const handleSaveCustomerField = (field: CustomerField, value: string) => {
     const missing = NAME_FIELDS.includes(field) ? missingCustomerNameField({ ...customer, [field]: value }) : null
     if (missing) {
       throw new ClientValidationError(
-        t(missing === 'company_name' ? 'dialog.errors.companyNameRequired' : 'dialog.errors.nameRequired'),
+        missing === 'company_name' ? t('dialog.errors.companyNameRequired') : t('dialog.errors.namesRequired'),
         'name',
       )
     }
@@ -86,7 +84,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
               <InlineEdit
                 value={customer.company_name}
                 onSave={(nextValue) => handleSaveCustomerField('company_name', nextValue)}
-                describeSaveError={describeNameError}
+                describeSaveError={describeFieldError('company_name')}
                 maxLength={CUSTOMER_FIELD_MAX_LENGTH.company_name}
                 placeholder={t('detail.placeholders.companyName')}
                 emptyText={t('detail.empty.companyName')}
@@ -99,7 +97,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                 <InlineEdit
                   value={customer.first_name}
                   onSave={(nextValue) => handleSaveCustomerField('first_name', nextValue)}
-                  describeSaveError={describeNameError}
+                  describeSaveError={describeFieldError('first_name')}
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.first_name}
                   placeholder={t('detail.placeholders.firstName')}
                   emptyText={t('detail.empty.firstName')}
@@ -111,7 +109,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                 <InlineEdit
                   value={customer.last_name}
                   onSave={(nextValue) => handleSaveCustomerField('last_name', nextValue)}
-                  describeSaveError={describeNameError}
+                  describeSaveError={describeFieldError('last_name')}
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.last_name}
                   placeholder={t('detail.placeholders.lastName')}
                   emptyText={t('detail.empty.lastName')}
@@ -127,7 +125,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
               <InlineEdit
                 value={customer.first_name}
                 onSave={(nextValue) => handleSaveCustomerField('first_name', nextValue)}
-                describeSaveError={describeNameError}
+                describeSaveError={describeFieldError('first_name')}
                 maxLength={CUSTOMER_FIELD_MAX_LENGTH.first_name}
                 placeholder={t('detail.placeholders.firstName')}
                 emptyText={t('detail.empty.firstName')}
@@ -139,7 +137,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
               <InlineEdit
                 value={customer.last_name}
                 onSave={(nextValue) => handleSaveCustomerField('last_name', nextValue)}
-                describeSaveError={describeNameError}
+                describeSaveError={describeFieldError('last_name')}
                 maxLength={CUSTOMER_FIELD_MAX_LENGTH.last_name}
                 placeholder={t('detail.placeholders.lastName')}
                 emptyText={t('detail.empty.lastName')}

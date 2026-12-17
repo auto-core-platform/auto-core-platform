@@ -18,12 +18,12 @@ import type { HrLeaveSheetCancel } from '@/features/actions/hr-actions'
 import { LeaveStatusBadge } from '@/components/hr/LeaveStatusBadge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   Sheet,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
@@ -98,6 +98,34 @@ type LeaveFormState = {
   dayPart: LeaveDayPart
 }
 
+/** The booking dialog opens on its first field, not on "Close" or a header button. */
+function focusFirstField(event: Event) {
+  const form = document.getElementById('leave-booking-form')
+  const first = form?.querySelector<HTMLElement>('select, input:not([type=hidden]), textarea')
+  if (!first) return
+  event.preventDefault()
+  first.focus()
+}
+
+function sheetContentProps(booking: LeaveRequest | null | undefined, isManager: boolean) {
+  if (booking) return { 'data-table-row': 'true', 'data-row-id': booking.id }
+  return isManager ? {} : { onOpenAutoFocus: focusFirstField }
+}
+
+/** Managers keep the submit button in the header; a self-booking has it in the footer. */
+function LeaveBookHeader({ isManager, action, t }: { isManager: boolean; action: React.ReactNode; t: TFunction<'hr'> }) {
+  return (
+    <SheetHeader className='mb-6 flex-row items-start justify-between text-left'>
+      <LeaveSheetTitles scope={isManager ? 'book' : 'bookOwn'} t={t} />
+      {isManager ? action : null}
+    </SheetHeader>
+  )
+}
+
+function LeaveBookFooter({ isManager, action }: { isManager: boolean; action: React.ReactNode }) {
+  return isManager ? null : <SheetFooter className='mt-6'>{action}</SheetFooter>
+}
+
 function getToday(timezone: string): string {
   return formatLocalDateInZone(new Date(), timezone)
 }
@@ -150,7 +178,7 @@ function getBookingAverageWorkday(booking: LeaveRequest, employee: LeaveEmployee
   return owner?.averageWorkdayMinutes ?? 0
 }
 
-function LeaveSheetTitles({ scope, t }: { scope: 'view' | 'book' | 'edit'; t: TFunction<'hr'> }) {
+function LeaveSheetTitles({ scope, t }: { scope: 'view' | 'book' | 'bookOwn' | 'edit'; t: TFunction<'hr'> }) {
   return (
     <div className='space-y-2'>
       <SheetTitle>{t(`leave.bookingSheet.${scope === 'edit' ? 'view' : scope}Title`)}</SheetTitle>
@@ -159,11 +187,15 @@ function LeaveSheetTitles({ scope, t }: { scope: 'view' | 'book' | 'edit'; t: TF
   )
 }
 
+function leaveSubmitLabel(isManager: boolean, requiresApproval: boolean | undefined, t: TFunction<'hr'>): string {
+  if (isManager) return t('leave.bookLeave')
+  return requiresApproval ? t('leave.bookingSheet.submitOwnRequest') : t('leave.bookingSheet.submitOwn')
+}
+
 function LeaveSheetAction({ isPending, invalid, isManager, requiresApproval, t }: { isPending: boolean; invalid: boolean; isManager: boolean; requiresApproval?: boolean; t: TFunction<'hr'> }) {
-  const requests = requiresApproval && !isManager
   return (
     <Button type='submit' form='leave-booking-form' disabled={isPending || invalid} className='min-h-11'>
-      {isPending ? t('leave.bookingSheet.saving') : requests ? t('leave.requestLeave') : t('leave.bookLeave')}
+      {isPending ? t('leave.bookingSheet.saving') : leaveSubmitLabel(isManager, requiresApproval, t)}
     </Button>
   )
 }
@@ -388,7 +420,6 @@ function useLeaveSubmit({
 function LeaveBookingForm({
   formState,
   setFormState,
-  employee,
   employees,
   isManager,
   minStartOn,
@@ -401,7 +432,6 @@ function LeaveBookingForm({
 }: {
   formState: LeaveFormState
   setFormState: React.Dispatch<React.SetStateAction<LeaveFormState>>
-  employee: LeaveEmployee
   employees: LeaveEmployee[]
   isManager: boolean
   minStartOn?: string
@@ -414,9 +444,9 @@ function LeaveBookingForm({
 }) {
   return (
     <form id='leave-booking-form' onSubmit={handleSubmit} className='space-y-5'>
-      <div className='space-y-2'>
-        <Label htmlFor='leave-employee'>{t('leave.bookingSheet.employee')}</Label>
-        {isManager ? (
+      {isManager ? (
+        <div className='space-y-2'>
+          <Label htmlFor='leave-employee'>{t('leave.bookingSheet.employee')}</Label>
           <select
             id='leave-employee'
             className='flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm'
@@ -431,10 +461,8 @@ function LeaveBookingForm({
               </option>
             ))}
           </select>
-        ) : (
-          <Input id='leave-employee' value={employee.name} readOnly />
-        )}
-      </div>
+        </div>
+      ) : null}
 
       {isManager ? (
         <LeaveTypeField
@@ -541,12 +569,16 @@ export function LeaveBookingSheet({
     t,
   })
 
+  const action = (
+    <LeaveSheetAction isPending={isPending} invalid={endBeforeStart || previewState.blocked} isManager={isManager} requiresApproval={requiresApproval} t={t} />
+  )
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side='right'
         className='w-full overflow-y-auto sm:max-w-xl'
-        {...(booking ? { 'data-table-row': 'true', 'data-row-id': booking.id } : {})}
+        {...sheetContentProps(booking, isManager)}
       >
         {booking ? (
           <LeaveBookingView
@@ -559,17 +591,13 @@ export function LeaveBookingSheet({
             t={t}
           />
         ) : (
-          <SheetHeader className='mb-6 flex-row items-start justify-between text-left'>
-            <LeaveSheetTitles scope='book' t={t} />
-            <LeaveSheetAction isPending={isPending} invalid={endBeforeStart || previewState.blocked} isManager={isManager} requiresApproval={requiresApproval} t={t} />
-          </SheetHeader>
+          <LeaveBookHeader isManager={isManager} action={action} t={t} />
         )}
 
         {booking ? null : (
           <LeaveBookingForm
             formState={formState}
             setFormState={setFormState}
-            employee={employee}
             employees={employees}
             isManager={isManager}
             minStartOn={minStartOn}
@@ -581,6 +609,7 @@ export function LeaveBookingSheet({
             t={t}
           />
         )}
+        {booking ? null : <LeaveBookFooter isManager={isManager} action={action} />}
       </SheetContent>
     </Sheet>
   )

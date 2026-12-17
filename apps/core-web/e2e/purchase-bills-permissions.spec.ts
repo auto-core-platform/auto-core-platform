@@ -66,10 +66,10 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await testInfo.attach(`purchase-bills-sales-list-create-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('ACCOUNTING is offered Als bezahlt markieren on a posted bill', async ({ page }, testInfo) => {
+    test('ACCOUNTING is offered Zahlung erfassen on a posted bill', async ({ page }, testInfo) => {
       await mockDetail(page, 'POSTED')
       const result = await openAs(page, 'ACCOUNTING', '/purchase-bills/bill-POSTED')
-      await expect(page.getByRole('button', { name: 'Als bezahlt markieren' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Zahlung erfassen' })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Rechnung buchen' })).toHaveCount(0)
       expect(result.consoleErrors).toEqual([])
       await testInfo.attach(`purchase-bills-accounting-posted-detail-pay-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -96,7 +96,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await mockDetail(page, 'POSTED')
       const result = await openAs(page, 'DEMO', '/purchase-bills/bill-POSTED')
       await expect(page.getByText('UIA-ER-POSTED').first()).toBeVisible()
-      await expect(page.getByRole('button', { name: /Als bezahlt markieren|Rechnung buchen/ })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: /Zahlung erfassen|Rechnung buchen/ })).toHaveCount(0)
       expect(result.consoleErrors).toEqual([])
       await testInfo.attach(`purchase-bills-demo-posted-detail-no-actions-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
