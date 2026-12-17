@@ -63,16 +63,18 @@ export function VehiclePartiesSection({ vehicleId, vehicleCustomer }: VehiclePar
             access={access}
           />
         ) : null}
-        <Collapsible>
-          <CollapsibleTrigger asChild>
-            <Button variant='ghost' size='sm' className='px-0'>
-              {t('parties.historyToggle', { count: history.length })}
-            </Button>
-          </CollapsibleTrigger>
-          <CollapsibleContent className='pt-2'>
-            <VehiclePartyTable parties={history} emptyText={t('parties.historyEmpty')} access={access} />
-          </CollapsibleContent>
-        </Collapsible>
+        {history.length > 0 ? (
+          <Collapsible>
+            <CollapsibleTrigger asChild>
+              <Button variant='ghost' size='sm' className='px-0'>
+                {t('parties.historyToggle', { count: history.length })}
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className='pt-2'>
+              <VehiclePartyTable parties={history} emptyText={t('parties.historyEmpty')} access={access} />
+            </CollapsibleContent>
+          </Collapsible>
+        ) : null}
       </CardContent>
       {canManage ? (
         <AddVehiclePartyDialog vehicleId={vehicleId} open={addOpen} onOpenChange={setAddOpen} />

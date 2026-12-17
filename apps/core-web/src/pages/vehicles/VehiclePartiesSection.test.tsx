@@ -158,6 +158,14 @@ describe('VehiclePartiesSection', () => {
     expect(screen.getByRole('link', { name: 'Paula Vorher' })).toBeInTheDocument()
   })
 
+  // Regression guard (AUT-2488): no clickable "Verlauf (0)" that opens nothing.
+  it('shows no history toggle when there are no ended parties', () => {
+    mockParties([activeOwner])
+    renderSection()
+
+    expect(screen.queryByRole('button', { name: /^Verlauf/ })).not.toBeInTheDocument()
+  })
+
   it('hides add and end actions for roles without party write access', () => {
     mockParties([activeOwner, activeDriver])
     mockRole('TECH')
