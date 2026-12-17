@@ -30,6 +30,18 @@ async function takeLiveRefresh(page: Page, assertion: () => Promise<void>) {
   }).toPass({ timeout: 20_000 })
 }
 
+/** The open list as the page reads it (partial matches included): is the seeded transaction in it? */
+async function isListed(
+  request: APIRequestContext,
+  scenario: { apiBase: string; headers: { Authorization: string }; transactionId: string },
+) {
+  const res = await request.get(`${scenario.apiBase}/bank-reconciliation/transactions?status=UNMATCHED&includePartial=true&limit=50`, {
+    headers: scenario.headers,
+  })
+  const body = (await res.json()) as { data: Array<{ id: string }> }
+  return body.data.some((item) => item.id === scenario.transactionId)
+}
+
 /** The tenant name in the shell is hidden at 375 px, so readiness is the session response, then the page content. */
 async function gotoSession(page: Page, path: string) {
   const authMe = page.waitForResponse((response) => response.url().includes('/api/auth/me') && response.request().method() === 'GET')
@@ -130,6 +142,7 @@ test.describe('Open items and bank reconciliation update live (AUT-2663)', () =>
         expect(confirm.ok(), await confirm.text()).toBeTruthy()
         const confirmed = (await confirm.json()) as { version: number }
 
+        await expect.poll(() => isListed(request, scenario), { message: 'the matched transaction leaves the open list' }).toBe(false)
         await takeLiveRefresh(pageA, () => expect(row).toHaveCount(0, { timeout: 2_000 }))
         await testInfo.attach(`bank-reconciliation-matched-live-de-${viewport.name}`, {
           body: await pageA.screenshot(),
@@ -142,6 +155,7 @@ test.describe('Open items and bank reconciliation update live (AUT-2663)', () =>
         )
         expect(undo.ok(), await undo.text()).toBeTruthy()
 
+        await expect.poll(() => isListed(request, scenario), { message: 'the undone transaction is open again' }).toBe(true)
         await takeLiveRefresh(pageA, () => expect(row).toBeVisible({ timeout: 2_000 }))
         expect(await pageA.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true)
         await testInfo.attach(`bank-reconciliation-undone-live-de-${viewport.name}`, {
