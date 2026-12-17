@@ -6946,11 +6946,11 @@ describe('MCP server (e2e)', () => {
     });
 
     it('TECH proposes a finding for an assigned task and gets a 404 for an unassigned one (AUT-2510)', async () => {
-      const original = await prisma.employee.findUniqueOrThrow({
+      const original = await prismaA.employee.findFirstOrThrow({
         where: { id: advisorEmployeeId },
         select: { role: true },
       });
-      await prisma.employee.update({
+      await prismaA.employee.update({
         where: { id: advisorEmployeeId },
         data: { role: EmployeeRole.MECHANIC, is_active: true },
       });
@@ -7009,7 +7009,7 @@ describe('MCP server (e2e)', () => {
           expect(JSON.stringify(unassigned)).toMatch(/not found/i);
         });
       } finally {
-        await prisma.employee.update({
+        await prismaA.employee.update({
           where: { id: advisorEmployeeId },
           data: { role: original.role },
         });
