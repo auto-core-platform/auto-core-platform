@@ -84,9 +84,9 @@ export function TimeField({
       aria-invalid={invalid || draftInvalid ? true : undefined}
       className={cn('max-sm:min-h-11 aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive', className)}
       onChange={(event) => handleChange(event.target.value)}
-      // Inside a form an invalid text stays (red, and the browser blocks the submit); reverting it here would let a click on Submit save the old time unnoticed.
+      // Inside a form, or with a parent that guards the text itself, an invalid text stays (red, and the submit is blocked); reverting it here would let a click on Submit save the old time unnoticed.
       onBlur={(event) => {
-        if (!event.currentTarget.form) setDraft(value)
+        if (!event.currentTarget.form && !onInvalidChange) setDraft(value)
       }}
     />
   )

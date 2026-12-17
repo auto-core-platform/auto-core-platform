@@ -86,9 +86,12 @@ test.describe('Service starten: Abholung und Rückruf (AUT-1962)', () => {
     const created: unknown[] = []
     const dialog = await openDialog(page, customer, created)
     await dialog.getByRole('button', { name: ss.pickup.tomorrow }).click()
-    await dialog.getByLabel(ss.pickup.label, { exact: true }).fill('19.12.20')
+    const dateInput = dialog.getByLabel(ss.pickup.label, { exact: true })
+    await dateInput.fill('19.12.20')
+    await dateInput.blur()
     await dialog.getByRole('button', { name: oi.createOrder }).click()
     await expect(dialog.getByText(ss.pickup.invalid)).toBeVisible()
+    await expect(dateInput).toHaveValue('19.12.20')
     await dialog.getByText(ss.pickup.invalid).scrollIntoViewIfNeeded()
     await testInfo.attach('aut2639-intake-pickup-invalid-error-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     expect(created).toEqual([])

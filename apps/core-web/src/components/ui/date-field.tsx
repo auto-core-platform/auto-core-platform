@@ -244,9 +244,9 @@ export function DateField({
           className,
         )}
         onChange={(event) => handleChange(event.target.value)}
-        // Inside a form an invalid text stays (red, and the browser blocks the submit); reverting it here would let a click on Submit save the old date unnoticed.
+        // Inside a form, or with a parent that guards the text itself, an invalid text stays (red, and the submit is blocked); reverting it here would let a click on Submit save the old date unnoticed.
         onBlur={(event) => {
-          if (!event.currentTarget.form) setDraft(toDisplay(value))
+          if (!event.currentTarget.form && !onInvalidChange) setDraft(toDisplay(value))
         }}
       />
       <DateFieldCalendar
