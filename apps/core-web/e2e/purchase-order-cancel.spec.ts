@@ -191,13 +191,17 @@ for (const width of [375, 1280]) {
 
     test(`WHEN the cancel action is opened via the palette link THEN the reason dialog opens (${width})`, async ({
       page,
-    }) => {
+    }, testInfo) => {
       await mockOrder(page, { status: "SENT" });
       await new AutoCorePage(
         page,
         DE_FINANCE.purchaseOrders.list.create,
       ).navigate(`/purchase-orders/${PO_ID}?action=purchaseOrder.cancel`);
       await expect(page.getByTestId("po-cancel-dialog")).toBeVisible();
+      await testInfo.attach(`po-cancel-palette-dialog-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
     });
 
     test(`WHEN the order was cancelled THEN the history shows reason and "Nach Versand geändert" (${width})`, async ({
