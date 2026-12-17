@@ -9780,6 +9780,11 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             "minimum": 1,
             "maximum": 9007199254740991
           },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25
+          },
           "pageSize": {
             "type": "integer",
             "minimum": 1,
@@ -9794,6 +9799,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
         "required": [
           "total",
           "page",
+          "page_size",
           "pageSize",
           "pageCount"
         ],
@@ -21424,6 +21430,11 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "minimum": 1,
             "maximum": 9007199254740991
           },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25
+          },
           "pageSize": {
             "type": "integer",
             "minimum": 1,
@@ -21438,6 +21449,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
         "required": [
           "total",
           "page",
+          "page_size",
           "pageSize",
           "pageCount"
         ],

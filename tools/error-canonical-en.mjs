@@ -120,6 +120,7 @@ export const CANONICAL_EN_MESSAGES = {
   PLATFORM_TENANT_SLUG_TOO_LONG: "The short name may be at most 63 characters long.",
   PLATFORM_TENANT_SLUG_INVALID: "The slug may only contain lowercase letters, digits and hyphens, e.g. autohaus-gruber.",
   PLATFORM_TENANT_SLUG_TAKEN: "This short name is already taken (tenant \"{{existingTenantName}}\").",
+  RATE_LIMITED: 'Too many requests. Please try again later.',
   TENANT_INACTIVE: "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
   DURATION_REQUIRED: "A duration is required for this service.",
   CONTRACT_VERSION_UNSUPPORTED: "This command schema version is not supported.",
@@ -276,7 +277,7 @@ export const CANONICAL_EN_MESSAGES = {
   LOCATION_FIELD_TOO_LONG: 'The value is too long.',
   MASTER_DATA_VALIDATION_FAILED: 'Some fields are invalid.',
   MASTER_DATA_FIELD_BLANK: 'The field must not be blank.',
-  MASTER_DATA_FIELD_TOO_LONG: 'The value is too long.',
+  MASTER_DATA_FIELD_TOO_LONG: 'The value is too long (max. {{max}} characters).',
   WORKSHOP_HOLIDAY_VALIDATION_FAILED: 'Some fields are invalid.',
   WORKSHOP_HOLIDAY_FIELD_BLANK: 'The field must not be blank.',
   WORKSHOP_HOLIDAY_FIELD_TOO_LONG: 'The value is too long.',
@@ -639,6 +640,18 @@ export const CANONICAL_EN_MESSAGES = {
     'Page parameters are not allowed while this list loads in blocks.',
   LIST_PARAMS_UNSUPPORTED:
     'These filter or sort parameters are not supported while this list loads in blocks.',
+  LIST_PAGE_INVALID:
+    'The page number must be a whole number from 1.',
+  LIST_LIMIT_INVALID:
+    'The page size must be a whole number from 1 to 100.',
+  SENT_RANGE_INVALID:
+    'Choose a valid sent period: both days as YYYY-MM-DD, start not after end.',
+  ESTIMATE_PDF_NOT_GENERATED:
+    'This estimate has no PDF yet.',
+  WORKSHOP_PDF_NOT_GENERATED:
+    'This work order has no PDF yet.',
+  ESTIMATE_VERSION_NOT_FOUND:
+    'The estimate version was not found.',
   LIST_STATUS_INVALID:
     'The selected status filter is not valid.',
   LIST_CURSOR_STOCK_FILTER_REQUIRED:
@@ -828,7 +841,6 @@ export const CANONICAL_EN_MESSAGES = {
   INVOICE_DISCOUNT_INVALID: 'The discount type or value is invalid.',
   VEHICLE_FIRST_REGISTRATION_DATE_FUTURE: 'The first registration date cannot be in the future.',
   VEHICLE_FIRST_REGISTRATION_DATE_INVALID: 'The first registration date is invalid.',
-  VEHICLE_INVALID_VIN: 'The VIN must have 17 valid characters (no I, O or Q).',
   VEHICLE_MILEAGE_DECREASE_REQUIRES_REASON: 'Lowering the mileage needs a reason.',
   VEHICLE_NOVA_CLASS_INVALID: 'The NoVA class is invalid.',
   VEHICLE_NO_CHANGES: 'No changes to save.',

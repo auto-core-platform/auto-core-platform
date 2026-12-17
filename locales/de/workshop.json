@@ -1343,8 +1343,10 @@
     },
     "pickup": {
       "label": "Abholung zugesagt",
+      "timeLabel": "Abholung zugesagt: Uhrzeit",
       "today": "Heute 17:00",
       "tomorrow": "Morgen 17:00",
+      "invalid": "Datum oder Uhrzeit ist ungültig",
       "past": "Zeitpunkt liegt in der Vergangenheit"
     },
     "callbackPhone": "Rückruf unter",
@@ -2189,7 +2191,7 @@
     "repairTasks": "Reparaturaufgaben",
     "newTaskPlaceholder": "Neue Aufgabe *",
     "addTask": "Aufgabe",
-    "noTasks": "Noch keine Aufgaben. Fügen Sie die erste Aufgabe hinzu.",
+    "noTasks": "Noch keine Aufgaben.",
     "internalNotes": "Interne Notizen",
     "internalNotesPlaceholder": "Notizen für Serviceberater und Mechaniker…",
     "internalNotesEmpty": "Interne Notizen hinzufügen",
@@ -2308,7 +2310,7 @@
     "sendDisabledTitle": "Versand an Kunden derzeit nicht verfügbar",
     "sendToCustomer": "An Kunden senden",
     "pdfGenerating": "PDF wird erstellt…",
-    "pdfGenerationFailed": "PDF konnte nicht erstellt werden (PDF_GENERATION_FAILED).",
+    "pdfGenerationFailed": "Das PDF konnte nicht erstellt werden. Bitte erneut versuchen.",
     "pdfRetry": "Erneut versuchen",
     "pdfDownload": "PDF herunterladen",
     "previewAction": "Vorschau",
@@ -2373,6 +2375,22 @@
   "orderProgress": {
     "label": "Auftragsfortschritt"
   },
+  "nextStep": {
+    "label": "Nächster Schritt",
+    "checkInOpen": "Fahrzeugannahme abschließen",
+    "checkInOpenAction": "Zur Annahme",
+    "awaitingApproval": "Wartet auf Freigabe vom Kunden",
+    "overApproval": "Mehrkosten mit dem Kunden klären (+ {{amount}})",
+    "estimateAction": "KVA öffnen",
+    "partsMissing_one": "Wartet auf {{count}} Teil",
+    "partsMissing_other": "Wartet auf {{count}} Teile",
+    "readyForBilling": "Alle Aufgaben erledigt",
+    "readyForBillingAction": "Zum Abrechnen",
+    "workRunning": "In Arbeit: {{done}} von {{total}} Aufgaben erledigt",
+    "noTasks": "Noch keine Aufgaben angelegt",
+    "waitingForArrival": "Wartet auf das Fahrzeug",
+    "waitingToStart": "Wartet auf Arbeitsbeginn"
+  },
   "checkout": {
     "overApproval": "Über Freigabe: {{amount}} brutto",
     "title": "Abrechnung",
@@ -2413,12 +2431,12 @@
       "bookFailed": "Auftrag angelegt, Ersatzwagen nicht gebucht"
     },
     "title": "Werkstattauftrag anlegen",
-    "description": "Bestehendes Fahrzeug suchen oder neues Fahrzeug registrieren, dann den Auftrag anlegen.",
     "descriptionPickerl": "§57a-Werkstattauftrag für das gewählte Fahrzeug anlegen.",
     "tabExisting": "Bestand suchen",
     "tabNewVehicle": "Fahrzeug anlegen",
     "tabRegistration": "Zulassungsschein",
-    "searchPlaceholder": "FIN, Kennzeichen, Kundenname, Telefon…",
+    "searchLabel": "Fahrzeug suchen",
+    "searchPlaceholder": "Kennzeichen oder Kunde",
     "vehicles": "Fahrzeuge",
     "searching": "Suche…",
     "noVehicles": "Keine Fahrzeuge gefunden.",
@@ -2467,7 +2485,7 @@
       "override": "Kundensperre: Begründung eingeben",
       "creating": "Wird angelegt…"
     },
-    "notesPlaceholder": "Hinweise zum Problem…",
+    "notesLabel": "Beschreibung des Problems",
     "internalNote": "Interne Notiz (optional)",
     "internalNotePlaceholder": "Nur intern sichtbar",
     "openExistingOrder": "Bestehenden Auftrag öffnen",

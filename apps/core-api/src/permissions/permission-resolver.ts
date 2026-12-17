@@ -113,13 +113,33 @@ export function isOperationAllowed(
 const MCP_REQUEST: OperationRequest = { method: 'POST', path: '/api/mcp' };
 
 /**
+ * AUT-2510: the only MCP tools a TECH member may call, each with the permission the member must hold.
+ * Everything else stays closed for TECH. One propose tool (no commit) and the own-task read.
+ */
+export const MCP_TECH_TOOL_PERMISSIONS: Readonly<Record<string, PermissionId>> =
+  {
+    propose_mechanic_finding: 'mechanic.finding.submit',
+    list_workshop_tasks: 'mechanic.queue.read',
+  };
+
+/**
  * Whether a member may call an MCP tool through their agent. A tool that is not in the MCP table, or a
- * caller that is not a tenant member (an API key), is refused.
+ * caller that is not a tenant member (an API key), is refused. TECH follows `MCP_TECH_TOOL_PERMISSIONS` only.
  */
 export function isMcpToolAllowed(
   tool: string,
   access: EffectiveAccess | null,
 ): boolean {
+  if (access?.role === 'TECH') {
+    const required = Object.hasOwn(MCP_TECH_TOOL_PERMISSIONS, tool)
+      ? MCP_TECH_TOOL_PERMISSIONS[tool]
+      : undefined;
+    return (
+      required !== undefined &&
+      Object.hasOwn(MCP_TOOL_TABLE, tool) &&
+      access.permissions.has(required)
+    );
+  }
   const entry = Object.hasOwn(MCP_TOOL_TABLE, tool)
     ? MCP_TOOL_TABLE[tool]
     : undefined;

@@ -79,6 +79,20 @@ const CASES: Case[] = [
     siteId: 'site-a',
     entityId: 'count-1',
   },
+  {
+    type: 'BAY',
+    model: 'Bay',
+    row: { id: 'bay-1', site_id: 'site-a', name: 'Bay One', is_active: true },
+    siteId: 'site-a',
+    entityId: 'bay-1',
+  },
+  {
+    type: 'SITE',
+    model: 'Site',
+    row: { id: 'site-a', slot_minutes: 15, name: 'Main Site' },
+    siteId: 'site-a',
+    entityId: 'site-a',
+  },
 ];
 
 async function bulkUpdate(model: string, rows: unknown[]) {
@@ -143,6 +157,53 @@ describe('new realtime entity types (AUT-2508)', () => {
       expect(Object.keys(payload).sort()).toEqual(
         ['action', 'entityId', ...(siteId ? ['siteId'] : []), 'type'].sort(),
       );
+    });
+  });
+
+  describe('row-lock writes on bays and sites (AUT-2605)', () => {
+    const lockWrites = [
+      [
+        'Bay',
+        {
+          where: { id: 'b1', is_active: true },
+          data: { updatedAt: new Date() },
+        },
+      ],
+      [
+        'Site',
+        { where: { id: 's1', is_active: true }, data: { is_active: true } },
+      ],
+    ] as const;
+
+    it.each(lockWrites)('%s lock write emits nothing', async (model, args) => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const findMany = jest
+        .fn()
+        .mockResolvedValue([{ id: 'x', site_id: 's1' }]);
+      await runWithTenant(() =>
+        handlers.updateMany.call(
+          { [delegateKey(model)]: { findMany } },
+          { model, args, query: jest.fn().mockResolvedValue({ count: 1 }) },
+        ),
+      );
+      expect(emitEntityUpdated).not.toHaveBeenCalled();
+    });
+
+    it('a real bay change and a real site deactivation still emit', async () => {
+      const bay = await bulkUpdate('Bay', [{ id: 'b1', site_id: 's1' }]);
+      expect(bay).toHaveBeenCalledTimes(1);
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      await runWithTenant(() =>
+        handlers.updateMany.call(
+          { site: { findMany: jest.fn().mockResolvedValue([{ id: 's1' }]) } },
+          {
+            model: 'Site',
+            args: { where: { id: 's1' }, data: { is_active: false } },
+            query: jest.fn().mockResolvedValue({ count: 1 }),
+          },
+        ),
+      );
+      expect(emitEntityUpdated).toHaveBeenCalledTimes(1);
     });
   });
 

@@ -1068,6 +1068,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_FOLLOW_UP_NOT_SENT": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_NOTE_REQUIRED": {
       "public": true,
       "params": []
@@ -1081,6 +1085,10 @@
       "params": []
     },
     "ESTIMATE_NO_LINES": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_PDF_NOT_GENERATED": {
       "public": true,
       "params": []
     },
@@ -1133,6 +1141,10 @@
       "params": []
     },
     "ESTIMATE_VERSION_NOT_DECIDABLE": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_VERSION_NOT_FOUND": {
       "public": true,
       "params": []
     },
@@ -2422,6 +2434,14 @@
       "public": true,
       "params": []
     },
+    "LIST_LIMIT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "LIST_PAGE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "LIST_PARAMS_UNSUPPORTED": {
       "public": true,
       "params": []
@@ -2606,7 +2626,9 @@
     },
     "MASTER_DATA_FIELD_TOO_LONG": {
       "public": true,
-      "params": []
+      "params": [
+        "max"
+      ]
     },
     "MASTER_DATA_VALIDATION_FAILED": {
       "public": true,
@@ -3320,6 +3342,10 @@
       "public": true,
       "params": []
     },
+    "RATE_LIMITED": {
+      "public": true,
+      "params": []
+    },
     "READY_EMAIL_BLOCKED": {
       "public": false,
       "params": []
@@ -3662,6 +3688,10 @@
     },
     "SENDER_NOT_CONFIGURED": {
       "public": false,
+      "params": []
+    },
+    "SENT_RANGE_INVALID": {
+      "public": true,
       "params": []
     },
     "SESSION_NOT_FOUND": {
@@ -4264,11 +4294,11 @@
       "params": []
     },
     "VEHICLE_CO2_NEDC_OUT_OF_RANGE": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "VEHICLE_CO2_WLTP_OUT_OF_RANGE": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "VEHICLE_COST_ALREADY_REVERSED": {
@@ -4307,10 +4337,6 @@
       ]
     },
     "VEHICLE_IDENTITY_MISMATCH": {
-      "public": true,
-      "params": []
-    },
-    "VEHICLE_INVALID_VIN": {
       "public": true,
       "params": []
     },
@@ -4818,6 +4844,10 @@
       "params": []
     },
     "WORKSHOP_PART_REQUEST_NOT_OPEN": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PDF_NOT_GENERATED": {
       "public": true,
       "params": []
     },

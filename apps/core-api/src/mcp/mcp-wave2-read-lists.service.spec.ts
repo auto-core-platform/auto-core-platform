@@ -203,6 +203,21 @@ describe('McpWave2ReadFacade wave-2 lists', () => {
       expect(second.meta.next_cursor).toBeNull();
     });
 
+    it.each(['garbage', '###'])(
+      'WHEN cursor=%s THEN list_estimate_lines answers 400 LIST_CURSOR_INVALID, never page 1 (AUT-2538)',
+      async (cursor) => {
+        const facade = createFacade({
+          estimates: { getVersion: jest.fn().mockResolvedValue(draftVersion) },
+        });
+        await expect(
+          facade.listEstimateLines({ versionId: VERSION_ID, cursor }),
+        ).rejects.toMatchObject({
+          status: 400,
+          response: { code: 'LIST_CURSOR_INVALID' },
+        });
+      },
+    );
+
     it('reads the frozen lines of a sent version and an empty draft as empty page', async () => {
       const sent = {
         ...draftVersion,

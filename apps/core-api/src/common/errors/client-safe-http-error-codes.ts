@@ -69,6 +69,12 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LIST_CURSOR_PARAM_FORBIDDEN',
   'LIST_PARAMS_UNSUPPORTED',
   'LIST_STATUS_INVALID',
+  'LIST_LIMIT_INVALID',
+  'LIST_PAGE_INVALID',
+  'SENT_RANGE_INVALID',
+  'ESTIMATE_PDF_NOT_GENERATED',
+  'WORKSHOP_PDF_NOT_GENERATED',
+  'ESTIMATE_VERSION_NOT_FOUND',
   'INVALID_INSPECTION_TIME',
   // Definition, value and import gates. Unlisted codes are replaced with HTTP_*.
   'CUSTOM_FIELD_ART9_BLOCKED',
@@ -195,6 +201,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PLATFORM_TENANT_SLUG_TAKEN',
   // AUT-1505: the login screen explains a deactivated tenant.
   'TENANT_INACTIVE',
+  // AUT-2620: global throttler answer (429) with Retry-After.
+  'RATE_LIMITED',
   'LOCALE_UNSUPPORTED',
   'PLAN_STALE',
   'STAGING_TOTE_OCCUPIED',
@@ -578,6 +586,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog
   // maps these codes too.
   'ESTIMATE_NOT_DRAFT',
+  'ESTIMATE_FOLLOW_UP_NOT_SENT',
   'ESTIMATE_PREVIEW_NOT_DRAFT',
   'ESTIMATE_NO_LINES',
   'ESTIMATE_CUSTOMER_REQUIRED',
@@ -1070,9 +1079,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'SPLIT_INVOICING_DISABLED',
   'SPLIT_INVOICING_USE_APP',
   'UNSUPPORTED_TAX_PROFILE',
+  // AUT-2677: out-of-range CO2 (WLTP/NEDC) must reach the field instead of generic HTTP_400.
+  'VEHICLE_CO2_NEDC_OUT_OF_RANGE',
+  'VEHICLE_CO2_WLTP_OUT_OF_RANGE',
   'VEHICLE_FIRST_REGISTRATION_DATE_FUTURE',
   'VEHICLE_FIRST_REGISTRATION_DATE_INVALID',
-  'VEHICLE_INVALID_VIN',
   'VEHICLE_MILEAGE_DECREASE_REQUIRES_REASON',
   'VEHICLE_NOVA_CLASS_INVALID',
   'VEHICLE_NO_CHANGES',
@@ -1248,6 +1259,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH: ['vehicle'],
   LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
   VALIDATION_FAILED: ['field_issues'],
+  SENT_RANGE_INVALID: ['field_issues'],
   PLANNER_RANGE_INVALID: ['field_issues'],
   VEHICLE_SALE_PRICE_REQUIRED: ['field_issues'],
   VEHICLE_SALE_PRICE_INVALID: ['field_issues'],
@@ -1266,6 +1278,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   SALES_ORDER_ITEM_PRICE_NEGATIVE: ['field_issues'],
   LOCATION_VALIDATION_FAILED: ['field_issues'],
   MASTER_DATA_VALIDATION_FAILED: ['field_issues'],
+  MASTER_DATA_FIELD_TOO_LONG: ['field_issues'],
   WORKSHOP_HOLIDAY_VALIDATION_FAILED: ['field_issues'],
   PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE: ['field_issues'],
   // AUT-2461: the client names the missing customer fields and links to the customer.
@@ -1275,7 +1288,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
 
 /**
  * Body fields, beyond `code` and `message`, that the global filter forwards for a client-safe code. Only IDs, order
- * numbers, timestamps and stable reason keys belong here, and a field is forwarded only when its value is a string.
+ * numbers, timestamps, numeric limits and stable reason keys belong here, and a field is forwarded only when its value is a string or a finite number (sent as text).
  */
 export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
@@ -1401,6 +1414,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'requested',
     'open',
   ],
+  MASTER_DATA_FIELD_TOO_LONG: ['max'],
   STOCK_QUANTITY_TOO_LARGE: ['max'],
   STOCK_QUANTITY_LIMIT_EXCEEDED: ['max'],
   PART_REQUEST_QTY_TOO_LARGE: ['max'],
@@ -1581,7 +1595,11 @@ function allowsNullDetail(code: string, key: string): boolean {
   );
 }
 
+/** Strings pass; finite numbers (limits such as `max`) are forwarded as their text (AUT-2584). */
 function stringDetailValue(value: unknown): string | undefined {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return String(value);
+  }
   return typeof value === 'string' ? value : undefined;
 }
 

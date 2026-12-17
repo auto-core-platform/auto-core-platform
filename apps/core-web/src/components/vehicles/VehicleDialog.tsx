@@ -290,7 +290,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                     <FormItem>
                                         <FormLabel className={REQUIRED_LABEL_CLASS}>{t('vehicles:dialog.make')}</FormLabel>
                                         <FormControl>
-                                            <Input {...field} placeholder={t('vehicles:dialog.makePlaceholder')} aria-required />
+                                            <Input {...field} aria-required />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -304,7 +304,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                     <FormItem>
                                         <FormLabel className={REQUIRED_LABEL_CLASS}>{t('vehicles:dialog.model')}</FormLabel>
                                         <FormControl>
-                                            <Input {...field} placeholder={t('vehicles:dialog.modelPlaceholder')} aria-required />
+                                            <Input {...field} aria-required />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>

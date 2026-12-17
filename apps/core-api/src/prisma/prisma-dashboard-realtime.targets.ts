@@ -39,6 +39,9 @@ export const REALTIME_SITE_PATHS: Partial<
   INVENTORY_STOCK: ['site_id'],
   STORAGE_LOCATION: ['site_id'],
   INVENTORY_COUNT: ['site_id'],
+  BAY: ['site_id'],
+  // A site event names the site itself: its id is the entityId and the siteId.
+  SITE: ['id'],
 };
 
 /**

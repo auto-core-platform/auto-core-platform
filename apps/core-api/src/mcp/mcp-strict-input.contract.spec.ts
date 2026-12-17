@@ -85,7 +85,7 @@ describe.each([
 
     it.each([
       ['search_customers', { search: 'x', type: 'BUSINESS' }, "'type'"],
-      ['search_vehicles', { search: 'x', page_size: 5 }, "'page_size'"],
+      ['search_vehicles', { search: 'x', limit: 5 }, "'limit'"],
     ])(
       '%s rejects an unknown filter with the allowed arguments',
       async (name, args, key) => {
@@ -93,7 +93,7 @@ describe.each([
         const result = await client.callTool({ name, arguments: args });
         expect(result.isError).toBe(true);
         expect(textOf(result)).toContain(
-          `Unbekanntes Argument ${key}; erlaubt: search, page, pageSize`,
+          `Unbekanntes Argument ${key}; erlaubt: search, page, page_size, pageSize`,
         );
         expect(executeTool).not.toHaveBeenCalled();
         await client.close();

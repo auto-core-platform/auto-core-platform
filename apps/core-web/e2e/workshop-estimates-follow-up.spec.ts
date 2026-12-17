@@ -175,4 +175,19 @@ test.describe('Kostenvoranschläge "Gesendet": Nachfassen (AUT-1929)', () => {
     await expect(dialog).toBeVisible()
     await attach(testInfo, 'estimates-follow-up-error-de-375', page)
   })
+
+  for (const width of [1280, 375]) {
+    test(`offers no follow-up action on a draft (${width}px)`, async ({ page }, testInfo) => {
+      await mockEstimates(page, {
+        rows: [estimate(1, { status: 'DRAFT', sent_at: null, valid_until: null }), estimate(2), estimate(3, { status: 'EXPIRED' })],
+      })
+      await open(page, width)
+      const action = (n: number) => rowLocator(page, width).filter({ hasText: `KV-2026-010${n}` }).getByRole('button', { name: followUp.action })
+      await expect(action(2)).toBeVisible()
+      await expect(action(3)).toBeVisible()
+      await expect(action(1)).toHaveCount(0)
+      if (width < 768) await expectNoPageScroll(page)
+      await attach(testInfo, `estimates-draft-no-follow-up-de-${width}`, page)
+    })
+  }
 })

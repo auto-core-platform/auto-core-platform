@@ -30,7 +30,7 @@ import type { WorkshopEstimate, WorkshopEstimateVersionDetail } from '@/api/work
 import type { EstimateRowActionContext } from '@/features/actions/estimate-row-actions'
 import { createEstimateRowActions } from '@/features/actions/estimate-row-actions'
 import type { NavigateFunction } from 'react-router-dom'
-import type { Invoice, SalesOrder, Vendor, WarrantyClaim, WorkshopOrder } from '@/api/types'
+import type { Invoice, InvoiceListEntry, SalesOrder, Vendor, WarrantyClaim, WorkshopOrder } from '@/api/types'
 import type { CustomerRowActionContext } from '@/features/actions/customer-row-actions'
 import { createCustomerRowActions } from '@/features/actions/customer-row-actions'
 import type { SalesOrderRowActionContext } from '@/features/actions/sales-order-row-actions'
@@ -93,7 +93,7 @@ type PaletteContextRunContexts = {
   salesOrder: SalesOrderRowActionContext
   purchaseOrder?: PurchaseOrderActionContext
   vendor?: VendorDetailActionContext & VendorStatusActionContext
-  invoice?: { onDownloadPdf: (invoice: Invoice) => Promise<unknown>; navigate: NavigateFunction }
+  invoice?: { onDownloadPdf: (invoice: InvoiceListEntry) => Promise<unknown>; navigate: NavigateFunction }
   vehicleStock?: VehicleStockDetailActionContext & { openCostDialog: () => void }
 }
 
@@ -563,7 +563,7 @@ function purchaseOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     purchaseOrder.status,
   )
   return mapRegistryActionsToPalette(
-    [actions.markAsSent, actions.send, actions.cancel, actions.createBill, actions.receive, actions.quickAdd, actions.edit, actions.deleteItem, actions.remove],
+    [actions.markAsSent, actions.send, actions.cancel, actions.viewPdf, actions.createBill, actions.receive, actions.quickAdd, actions.edit, actions.deleteItem, actions.remove],
     input.access,
     purchaseOrder,
     runContext,

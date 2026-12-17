@@ -38,7 +38,9 @@ export type DashboardEntityType =
   | 'REVENUE_GROUP'
   | 'INVENTORY_STOCK'
   | 'STORAGE_LOCATION'
-  | 'INVENTORY_COUNT';
+  | 'INVENTORY_COUNT'
+  | 'BAY'
+  | 'SITE';
 
 export type DashboardEntityAction = 'CREATED' | 'UPDATED' | 'DELETED';
 

@@ -47,6 +47,8 @@ const MODEL_BY_TYPE: Record<DashboardEntityType, string> = {
   INVENTORY_STOCK: 'InventoryStock',
   STORAGE_LOCATION: 'StorageLocation',
   INVENTORY_COUNT: 'InventoryCount',
+  BAY: 'Bay',
+  SITE: 'Site',
 };
 
 const BULK_OPS = [
@@ -72,7 +74,8 @@ function delegateWith(rows: unknown[]) {
 describe('entity_updated contract (AUT-2508)', () => {
   describe.each(
     Object.entries(MODEL_BY_TYPE).filter(
-      ([type]) => type !== 'SAVED_VIEW' && type !== 'TYRE_SET',
+      ([type]) =>
+        type !== 'SAVED_VIEW' && type !== 'TYRE_SET' && type !== 'SITE',
     ),
   )('%s', (type, model) => {
     it.each(BULK_OPS)(
@@ -113,7 +116,9 @@ describe('entity_updated contract (AUT-2508)', () => {
   describe.each(
     Object.entries(MODEL_BY_TYPE).filter(
       ([type]) =>
-        REALTIME_SITE_PATHS[type as DashboardEntityType] && type !== 'TYRE_SET',
+        REALTIME_SITE_PATHS[type as DashboardEntityType] &&
+        type !== 'TYRE_SET' &&
+        type !== 'SITE',
     ),
   )('%s site routing', (type, model) => {
     it('emits siteId on bulk events', async () => {

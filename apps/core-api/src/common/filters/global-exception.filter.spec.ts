@@ -1406,12 +1406,12 @@ describe('GlobalExceptionFilter', () => {
         });
       });
 
-      it('omits params and detail keys when an allowlisted code carries no allowed fields', () => {
+      it('omits params and detail keys when an allowlisted code carries no allowed field values', () => {
         filter.catch(
           new ConflictException({
             code: 'VEHICLE_HAS_ACTIVE_ORDER',
             message: 'Active order',
-            orderId: 99,
+            orderId: { nested: true },
           }),
           mockHost,
         );

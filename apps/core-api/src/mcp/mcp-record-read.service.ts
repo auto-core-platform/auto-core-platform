@@ -3,6 +3,7 @@ import { CustomerService } from '../customer/customer.service.js';
 import { pickFields, projectLocationLink } from './mcp-output-projection.js';
 import { customerSearchRow } from './mcp-tool-output-schemas.customers-vehicles.js';
 import { LocationService } from '../inventory/location.service.js';
+import { MechanicTechMcpAccessService } from '../mechanic/mechanic-tech-mcp-access.service.js';
 import { VehicleService } from '../vehicle/vehicle.service.js';
 import { WorkshopBoardService } from '../workshop/workshop-board.service.js';
 import { WorkshopIntakeService } from '../workshop/workshop-intake.service.js';
@@ -44,6 +45,7 @@ export class McpRecordReadService {
   private readonly workshopBoardService: WorkshopBoardService;
   private readonly workshopTaskService: WorkshopTaskService;
   private readonly workshopOrderReads: McpWorkshopOrderReadService;
+  private readonly techAccess: MechanicTechMcpAccessService;
 
   // Fields are assigned in the body rather than declared as parameter properties: cohesion analysis
   // otherwise counts the constructor as a separate component and flags the whole class as low-cohesion.
@@ -55,6 +57,7 @@ export class McpRecordReadService {
     workshopBoardService: WorkshopBoardService,
     workshopTaskService: WorkshopTaskService,
     workshopOrderReads: McpWorkshopOrderReadService,
+    techAccess: MechanicTechMcpAccessService,
   ) {
     this.customerService = customerService;
     this.vehicleService = vehicleService;
@@ -63,6 +66,7 @@ export class McpRecordReadService {
     this.workshopBoardService = workshopBoardService;
     this.workshopTaskService = workshopTaskService;
     this.workshopOrderReads = workshopOrderReads;
+    this.techAccess = techAccess;
   }
 
   async listBays(input: { page?: number; pageSize?: number }) {
@@ -94,19 +98,24 @@ export class McpRecordReadService {
   }
 
   async listWorkshopTasks(input: { page?: number; pageSize?: number }) {
-    return this.workshopTaskService.listForMcp({
+    const paging = {
       page: clampMcpPage(input.page),
       pageSize: clampMcpPageSize(input.pageSize),
-    });
+    };
+    // AUT-2510: a TECH member only sees the own tasks, without prices.
+    return (await this.techAccess.isMechanicScoped())
+      ? this.techAccess.listOwnTasks(paging)
+      : this.workshopTaskService.listForMcp(paging);
   }
 
   async searchCustomers(input: {
     search?: string;
     page?: number;
+    page_size?: number;
     pageSize?: number;
   }) {
     const page = clampMcpPage(input.page);
-    const pageSize = clampMcpPageSize(input.pageSize);
+    const pageSize = clampMcpPageSize(input.page_size ?? input.pageSize);
     const skip = (page - 1) * pageSize;
 
     const { data, total } = await this.customerService.findAll(
@@ -129,18 +138,26 @@ export class McpRecordReadService {
   async searchVehicles(input: {
     search?: string;
     page?: number;
+    page_size?: number;
     pageSize?: number;
   }) {
     const page = clampMcpPage(input.page);
-    const pageSize = clampMcpPageSize(input.pageSize);
+    const pageSize = clampMcpPageSize(input.page_size ?? input.pageSize);
     const result = await this.vehicleService.findAll({
       search: input.search,
       page,
       pageSize,
     });
+    // AUT-2673: same meta fields as search_customers; camelCase pageSize and pageCount stay as deprecated aliases.
     return {
-      ...result,
       data: (result.data ?? []).map((row) => projectVehicleLinks(row)),
+      meta: {
+        total: result.meta.total,
+        page: result.meta.page,
+        page_size: result.meta.pageSize,
+        pageSize: result.meta.pageSize,
+        pageCount: result.meta.pageCount,
+      },
     };
   }
 

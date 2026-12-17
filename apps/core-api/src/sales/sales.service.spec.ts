@@ -314,6 +314,18 @@ describe('SalesService', () => {
     });
   });
 
+  describe('findAll page (AUT-2538)', () => {
+    it('WHEN limit=2 on page 3 THEN the query takes 2 rows and skips 4, without line items', async () => {
+      mockPrisma.invoice.findMany.mockResolvedValue([]);
+
+      await service.findAll(2, 3);
+
+      const args = mockPrisma.invoice.findMany.mock.calls.at(-1)?.[0];
+      expect(args).toMatchObject({ take: 2, skip: 4 });
+      expect(args.include).not.toHaveProperty('items');
+    });
+  });
+
   describe('invoice line validation (AUT-1583)', () => {
     const line = { quantity: 1, unitPrice: 50, taxRate: 20 };
     const expectCode = async (promise: Promise<unknown>, code: string) => {

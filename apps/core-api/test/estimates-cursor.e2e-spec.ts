@@ -294,4 +294,93 @@ describe('Workshop estimates cursor list (AUT-959 e2e)', () => {
       next_cursor: null,
     });
   });
+
+  // AUT-2538: wrong paging input is a coded 400, never a quiet 200.
+  describe('invalid input (AUT-2538)', () => {
+    it.each([
+      ['cursor mode', { pagination: 'cursor' }],
+      ['load-more mode', {}],
+    ])('WHEN cursor=garbage THEN 400 LIST_CURSOR_INVALID (%s)', async (_name, mode) => {
+      await seedEstimateVersions([new Date()]);
+      const response = await request(app.getHttpServer())
+        .get(ESTIMATES)
+        .query({ ...mode, cursor: 'garbage' })
+        .set('Authorization', bearer)
+        .set(SCOPE_CONTEXT_HEADER, scopeContext);
+      expect(response.status).toBe(400);
+      expect(response.body.code).toBe('LIST_CURSOR_INVALID');
+    });
+
+    it.each([
+      ['cursor mode', { pagination: 'cursor' }],
+      ['load-more mode', {}],
+    ])('WHEN limit is abc, 0, -5, 101 or 100000 THEN 400 LIST_LIMIT_INVALID (%s)', async (_name, mode) => {
+      await seedEstimateVersions([new Date()]);
+      for (const limit of ['abc', '0', '-5', '101', '100000']) {
+        const response = await request(app.getHttpServer())
+          .get(ESTIMATES)
+          .query({ ...mode, limit })
+          .set('Authorization', bearer)
+          .set(SCOPE_CONTEXT_HEADER, scopeContext);
+        expect(response.status).toBe(400);
+        expect(response.body.code).toBe('LIST_LIMIT_INVALID');
+      }
+    });
+
+    it('WHEN limit=2 in load-more mode THEN the page holds 2 entries', async () => {
+      await seedEstimateVersions([new Date(), new Date(), new Date()]);
+      const response = await request(app.getHttpServer())
+        .get(ESTIMATES)
+        .query({ limit: '2' })
+        .set('Authorization', bearer)
+        .expect(200);
+      expect(response.body.data).toHaveLength(2);
+      expect(response.body.meta.page_size).toBe(2);
+    });
+
+    it('WHEN sentFrom=morgen THEN the message appears once and names sentFrom', async () => {
+      const response = await request(app.getHttpServer())
+        .get(ESTIMATES)
+        .query({
+          sentFrom: 'morgen',
+          sentTo: new Date().toISOString().slice(0, 10),
+        })
+        .set('Authorization', bearer)
+        .expect(400);
+      expect(response.body.code).toBe('SENT_RANGE_INVALID');
+      expect(response.body.field_issues).toEqual([
+        { field: 'sentFrom', code: 'DATE_INVALID' },
+      ]);
+    });
+
+    it('WHEN send targets an unknown id while sending is off THEN 404, never 503', async () => {
+      const response = await request(app.getHttpServer())
+        .post(`${ESTIMATES}/00000000-0000-4000-8000-000000000000/send`)
+        .set('Authorization', bearer)
+        .send({});
+      expect(response.status).toBe(404);
+      expect(response.body.code).toBe('ESTIMATE_VERSION_NOT_FOUND');
+    });
+
+    it('WHEN send targets a non-UUID THEN 400, never 503', async () => {
+      const response = await request(app.getHttpServer())
+        .post(`${ESTIMATES}/not-a-uuid/send`)
+        .set('Authorization', bearer)
+        .send({});
+      expect(response.status).toBe(400);
+    });
+
+    it('WHEN /pdf is read before a PDF exists THEN 404 ESTIMATE_PDF_NOT_GENERATED', async () => {
+      await seedEstimateVersions([new Date()]);
+      const version = await prisma.workshopEstimateVersion.findFirstOrThrow({
+        where: { tenant_id: tenant.tenantId },
+        select: { id: true },
+      });
+      const response = await request(app.getHttpServer())
+        .get(`${ESTIMATES}/${version.id}/pdf`)
+        .set('Authorization', bearer);
+      expect(response.status).toBe(404);
+      expect(response.body.code).toBe('ESTIMATE_PDF_NOT_GENERATED');
+    });
+  });
 });
