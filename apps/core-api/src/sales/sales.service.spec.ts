@@ -314,6 +314,22 @@ describe('SalesService', () => {
     });
   });
 
+  describe('findAll limit (AUT-2538)', () => {
+    it('WHEN limit=2 THEN the query takes 2 rows, WHEN none THEN it is not capped yet', async () => {
+      mockPrisma.invoice.findMany.mockResolvedValue([]);
+
+      await service.findAll(2);
+      expect(mockPrisma.invoice.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({ take: 2 }),
+      );
+
+      await service.findAll();
+      expect(mockPrisma.invoice.findMany).toHaveBeenLastCalledWith(
+        expect.not.objectContaining({ take: expect.anything() }),
+      );
+    });
+  });
+
   describe('invoice line validation (AUT-1583)', () => {
     const line = { quantity: 1, unitPrice: 50, taxRate: 20 };
     const expectCode = async (promise: Promise<unknown>, code: string) => {

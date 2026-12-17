@@ -327,6 +327,17 @@ describe('Workshop estimates cursor list (AUT-959 e2e)', () => {
       }
     });
 
+    it('WHEN limit=2 in load-more mode THEN the page holds 2 entries', async () => {
+      await seedEstimateVersions([new Date(), new Date(), new Date()]);
+      const response = await request(app.getHttpServer())
+        .get(ESTIMATES)
+        .query({ limit: '2' })
+        .set('Authorization', bearer)
+        .expect(200);
+      expect(response.body.data).toHaveLength(2);
+      expect(response.body.meta.page_size).toBe(2);
+    });
+
     it('WHEN sentFrom=morgen THEN the message appears once and names sentFrom', async () => {
       const response = await request(app.getHttpServer())
         .get(ESTIMATES)

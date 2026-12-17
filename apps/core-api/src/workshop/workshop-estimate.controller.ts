@@ -174,10 +174,12 @@ export class WorkshopEstimateController {
     if (query.pagination === 'cursor') {
       return this.estimateList.listWithCursor(query, scopeContext);
     }
-    if (query.limit !== undefined) {
-      resolveWorkshopEstimateCursorLimit(query.limit);
-    }
-    const pageSize = query.pageSize ?? WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE;
+    const limit =
+      query.limit === undefined
+        ? undefined
+        : resolveWorkshopEstimateCursorLimit(query.limit);
+    const pageSize =
+      query.pageSize ?? limit ?? WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE;
     const { rows, nextCursor, deviations } =
       await this.siteVersionList.listPageWithDeviations({
         customerId: query.customerId,

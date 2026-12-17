@@ -177,7 +177,8 @@ export class SalesService {
     return omitInvoiceSnapshot(finalized);
   }
 
-  async findAll() {
+  /** `limit` (already validated, 1 to 100) bounds the answer; without it the list is not capped yet (AUT-2538 follow-up). */
+  async findAll(limit?: number) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteWhere = await this.invoiceReadScope.siteWhere();
     const { credit_notes, payments } = invoiceBalanceSelect(tenantId);
@@ -193,6 +194,7 @@ export class SalesService {
         workshop_order: { select: { order_number: true } },
       },
       orderBy: { createdAt: 'desc' },
+      ...(limit === undefined ? {} : { take: limit }),
     });
     return invoices.map((invoice) =>
       omitInvoiceSnapshot(orderItemsBySnapshot(invoice)),

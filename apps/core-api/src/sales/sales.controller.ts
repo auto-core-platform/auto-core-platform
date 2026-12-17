@@ -168,10 +168,9 @@ export class SalesController {
         scopeContext,
       );
     }
-    if (limit !== undefined) {
-      resolveInvoiceCursorLimit(limit);
-    }
-    return this.salesService.findAll();
+    return this.salesService.findAll(
+      limit === undefined ? undefined : resolveInvoiceCursorLimit(limit),
+    );
   }
 
   @Get('invoices/:id')
