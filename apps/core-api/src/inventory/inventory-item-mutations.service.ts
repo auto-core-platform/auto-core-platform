@@ -1,4 +1,5 @@
 import { assertInventoryUnit } from './inventory-unit.js';
+import { assertUnitChangeAllowed } from './catalog-item-unit-lock.js';
 import {
   BadRequestException,
   ConflictException,
@@ -478,6 +479,13 @@ export class InventoryItemMutationsService {
       dto.unit === undefined ? undefined : assertInventoryUnit(dto.unit);
     const tenantId = await this.tenantContext.getTenantId();
     const existing = await this.requireCatalogItem(tenantId, itemId);
+    await assertUnitChangeAllowed(
+      this.prisma,
+      tenantId,
+      itemId,
+      existing.unit,
+      unit,
+    );
 
     if (dto.brandId) {
       const brand = await this.prisma.brand.findFirst({
@@ -521,6 +529,7 @@ export class InventoryItemMutationsService {
       retail_price: existing.retail_price,
       brand_id: existing.brand_id,
       revenue_group_id: existing.revenue_group_id,
+      unit: existing.unit,
     };
 
     return await this.prisma
@@ -554,6 +563,7 @@ export class InventoryItemMutationsService {
               retail_price: updated.retail_price,
               brand_id: updated.brand_id,
               revenue_group_id: updated.revenue_group_id,
+              unit: updated.unit,
             },
           },
           tx,

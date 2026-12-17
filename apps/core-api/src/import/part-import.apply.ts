@@ -1,3 +1,4 @@
+import { assertUnitChangeAllowed } from '../inventory/catalog-item-unit-lock.js';
 import {
   AuditLogAction,
   ImportEntityType,
@@ -207,6 +208,16 @@ async function updatePart(
   });
   if (!existing) {
     throw new ApplyRowStaleError();
+  }
+
+  if (typeof payload.unit === 'string') {
+    await assertUnitChangeAllowed(
+      tx,
+      ctx.tenantId,
+      existing.id,
+      existing.unit,
+      payload.unit,
+    );
   }
 
   const beforeSnapshot = pickPartAuditSnapshot(existing);

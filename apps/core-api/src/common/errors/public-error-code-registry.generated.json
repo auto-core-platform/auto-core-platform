@@ -550,6 +550,10 @@
       "public": true,
       "params": []
     },
+    "CATALOG_ITEM_UNIT_LOCKED": {
+      "public": true,
+      "params": []
+    },
     "CATALOG_ITEM_VALIDATION_FAILED": {
       "public": true,
       "params": []

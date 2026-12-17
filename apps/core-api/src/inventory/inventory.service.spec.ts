@@ -41,12 +41,19 @@ describe('InventoryService', () => {
     },
     brand: { findFirst: jest.fn() },
     revenueGroup: { findFirst: jest.fn() },
-    inventoryStock: { findMany: jest.fn() },
+    inventoryStock: { findMany: jest.fn(), findFirst: jest.fn() },
     storageLocation: { findMany: jest.fn().mockResolvedValue([]) },
     siteMembership: { findMany: jest.fn() },
-    inventoryTransaction: { groupBy: jest.fn() },
-    purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
-    stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
+    inventoryTransaction: { groupBy: jest.fn(), findFirst: jest.fn() },
+    purchaseOrderItem: {
+      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: jest.fn(),
+    },
+    workshopTaskLineItem: { findFirst: jest.fn() },
+    stockTransferLine: {
+      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: jest.fn(),
+    },
   };
 
   beforeEach(async () => {
@@ -96,7 +103,12 @@ describe('InventoryService', () => {
   });
 
   describe('createItem revenue group (AUT-2170)', () => {
-    const base = { sku: 'RG-1', name: 'Reifen', cost_price: 10, retail_price: 20 };
+    const base = {
+      sku: 'RG-1',
+      name: 'Reifen',
+      cost_price: 10,
+      retail_price: 20,
+    };
 
     it('rejects a revenue group that is not in the tenant or is deactivated (AUT-2169)', async () => {
       mockPrismaService.revenueGroup.findFirst.mockResolvedValue(null);
@@ -630,7 +642,12 @@ describe('InventoryService', () => {
             {
               quantity_on_hand: 10,
               quantity_reserved: 2,
-              location: { code: 'L-1', name: 'Loc 1', site_id: 'site-1', type: 'bin' },
+              location: {
+                code: 'L-1',
+                name: 'Loc 1',
+                site_id: 'site-1',
+                type: 'bin',
+              },
             },
           ],
           superseded_by: null,
