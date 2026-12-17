@@ -9,6 +9,7 @@ const PURCHASE_ORDER_STATUSES = [
   'SENT',
   'PARTIAL',
   'COMPLETED',
+  'CANCELLED',
   'open',
   'in_transit',
   'all',

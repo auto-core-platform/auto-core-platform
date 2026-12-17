@@ -163,6 +163,13 @@
       "serverConfirmedReason": "Sending e-mails the order PDF to the vendor and then marks it sent. The mail cannot be undone and delivery can fail."
     },
     {
+      "operationId": "purchase-order.cancel",
+      "owningHook": "useCancelPurchaseOrder",
+      "sourceFile": "api/purchase-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling releases reservations and locks the order; the server decides whether the order may still be cancelled."
+    },
+    {
       "operationId": "purchase-order.mark-sent",
       "owningHook": "useMarkPOSent",
       "sourceFile": "api/purchase-orders.ts",

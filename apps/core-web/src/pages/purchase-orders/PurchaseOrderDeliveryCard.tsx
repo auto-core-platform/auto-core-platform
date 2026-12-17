@@ -24,7 +24,7 @@ export function PurchaseOrderDeliveryFields({ po }: { po: PurchaseOrder }) {
   const update = useUpdatePODeliveryDate()
   const [failedSaves, setFailedSaves] = useState(0)
   const day = deliveryDayOf(po)
-  const editable = canUpdatePurchaseOrder(access) && po.status !== 'COMPLETED'
+  const editable = canUpdatePurchaseOrder(access) && po.status !== 'COMPLETED' && po.status !== 'CANCELLED'
 
   // The field reports only complete dates (typed or picked) or an empty value; a cleared field is saved on blur.
   const [value, setValue] = useState(day)

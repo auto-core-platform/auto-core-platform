@@ -1796,6 +1796,7 @@
                 "SENT",
                 "PARTIAL",
                 "COMPLETED",
+                "CANCELLED",
                 "open",
                 "in_transit",
                 "all",
@@ -1935,6 +1936,47 @@
             }
           }
         },
+        "tags": [
+          "Purchase"
+        ]
+      }
+    },
+    "/api/purchase-orders/{id}/cancel": {
+      "post": {
+        "operationId": "PurchaseController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelPurchaseOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cancel a sent purchase order (with reason); never deleted",
         "tags": [
           "Purchase"
         ]
@@ -34541,7 +34583,8 @@
           "DRAFT",
           "SENT",
           "PARTIAL",
-          "COMPLETED"
+          "COMPLETED",
+          "CANCELLED"
         ]
       },
       "PartsReservationStatus": {
@@ -34696,6 +34739,17 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "cancelled_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the order was cancelled (status CANCELLED)."
+          },
+          "cancel_reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reason given when the order was cancelled."
           }
         },
         "required": [
@@ -34855,6 +34909,19 @@
           "lines"
         ]
       },
+      "CancelPurchaseOrderDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why the order is cancelled (mandatory). Shown in the order history with the user.",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "SendPurchaseOrderDto": {
         "type": "object",
         "properties": {
@@ -34913,6 +34980,7 @@
         "enum": [
           "ORDER_CREATED",
           "ORDER_SENT",
+          "ORDER_CANCELLED",
           "ITEM_ADDED",
           "ITEM_REMOVED",
           "QUANTITY_CHANGED",
@@ -34987,6 +35055,15 @@
             "type": "string",
             "nullable": true,
             "description": "New quantity or unit cost, or the quantity received (negative when reversed)."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reason given when the order was cancelled."
+          },
+          "afterSent": {
+            "type": "boolean",
+            "description": "True when a line was added, removed or changed after the order was sent."
           }
         },
         "required": [
@@ -34997,7 +35074,9 @@
           "itemId",
           "itemLabel",
           "from",
-          "to"
+          "to",
+          "reason",
+          "afterSent"
         ]
       },
       "PurchaseOrderHistoryResponseDto": {

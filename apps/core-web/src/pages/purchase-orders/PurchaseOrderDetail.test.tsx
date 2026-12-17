@@ -110,6 +110,10 @@ describe('PurchaseOrderDetail autosave', () => {
       mutateAsync: vi.fn().mockResolvedValue({}),
       isPending: false,
     })
+    asMock(purchaseOrderApi.useCancelPurchaseOrder).mockReturnValue({
+      mutateAsync: vi.fn().mockResolvedValue({}),
+      isPending: false,
+    })
     asMock(purchaseOrderApi.useAddPOItems).mockReturnValue({
       mutate: vi.fn(),
       isPending: false,
@@ -224,6 +228,7 @@ describe('PurchaseOrderDetail behavior', () => {
   let deleteOrderAsync: ReturnType<typeof vi.fn>
   let receiveMutate: ReturnType<typeof vi.fn>
   let markAsSentAsync: ReturnType<typeof vi.fn>
+  let cancelOrderAsync: ReturnType<typeof vi.fn>
 
   const setPo = (po: unknown) =>
     asMock(purchaseOrderApi.usePurchaseOrder).mockReturnValue({
@@ -269,6 +274,11 @@ describe('PurchaseOrderDetail behavior', () => {
     })
     asMock(purchaseOrderApi.useSendPurchaseOrder).mockReturnValue({
       mutateAsync: vi.fn().mockResolvedValue({}),
+      isPending: false,
+    })
+    cancelOrderAsync = vi.fn().mockResolvedValue({})
+    asMock(purchaseOrderApi.useCancelPurchaseOrder).mockReturnValue({
+      mutateAsync: cancelOrderAsync,
       isPending: false,
     })
     asMock(purchaseOrderApi.useAddPOItems).mockReturnValue({ mutate: addMutate, isPending: false })
@@ -1522,6 +1532,76 @@ describe('PurchaseOrderDetail behavior', () => {
     })
   })
 
+  describe('cancel order (AUT-2575)', () => {
+    const sentOrder = { ...draftPurchaseOrder, status: 'SENT' as const, sent_at: '2026-12-14T10:00:00.000Z' }
+    const cancelCopy = detail.cancel
+    const openCancelDialog = (name: string) => {
+      fireEvent.click(screen.getByRole('button', { name }))
+      return screen.getByTestId('po-cancel-dialog')
+    }
+
+    it('WHEN a sent order is cancelled THEN the reason is required, the disabled button says why, and the reason is sent', async () => {
+      setPo(sentOrder)
+      renderPage()
+
+      const dialog = openCancelDialog(deFinance.actions.cancelOrder)
+      const submit = within(dialog).getByRole('button', { name: new RegExp(`^${cancelCopy.submit}$`) })
+      expect(submit).toBeDisabled()
+      expect(within(dialog).getByTestId('disabled-reason')).toHaveTextContent(cancelCopy.reasonRequired)
+      expect(submit).toHaveAttribute('aria-describedby', within(dialog).getByTestId('disabled-reason').id)
+      expect(within(dialog).getByLabelText(new RegExp(cancelCopy.reasonLabel))).toHaveAttribute('aria-required', 'true')
+
+      fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: '  Lieferant liefert nicht mehr ' } })
+      expect(within(dialog).queryByTestId('disabled-reason')).not.toBeInTheDocument()
+      fireEvent.click(submit)
+
+      await vi.waitFor(() =>
+        expect(cancelOrderAsync).toHaveBeenCalledWith({ id: 'po-1', reason: 'Lieferant liefert nicht mehr' }),
+      )
+    })
+
+    it('WHEN the order is partly delivered THEN the action is "Rest stornieren" and the delivered quantity stays', () => {
+      setPo({
+        ...sentOrder,
+        status: 'PARTIAL',
+        items: [{ ...sentOrder.items[0], quantity: 5, quantity_received: 2 }],
+      })
+      renderPage()
+
+      const dialog = openCancelDialog(deFinance.actions.cancelRest)
+      expect(within(dialog).getByRole('button', { name: cancelCopy.submitRest })).toBeInTheDocument()
+      expect(within(dialog).getByRole('heading')).toHaveTextContent('Rest von PO-2026-0001 stornieren')
+    })
+
+    it('WHEN the order is a DRAFT or the role is read-only THEN there is no cancel action', () => {
+      setPo(draftPurchaseOrder)
+      const { unmount } = renderPage()
+      expect(screen.queryByRole('button', { name: deFinance.actions.cancelOrder })).not.toBeInTheDocument()
+      unmount()
+
+      setPo(sentOrder)
+      roleMock.role = 'DEMO'
+      renderPage()
+      expect(screen.queryByRole('button', { name: deFinance.actions.cancelOrder })).not.toBeInTheDocument()
+    })
+
+    it('WHEN the order is CANCELLED THEN it is read-only with the reason, and offers no cancel, receive or edit', () => {
+      setPo({
+        ...sentOrder,
+        status: 'CANCELLED',
+        cancelled_at: '2026-12-15T09:00:00.000Z',
+        cancel_reason: 'Fehlbestellung',
+      })
+      renderPage()
+
+      expect(screen.getByTestId('po-read-only-note')).toHaveTextContent(detail.readOnlyCancelled)
+      expect(screen.getByTestId('po-cancelled-note')).toHaveTextContent('Fehlbestellung')
+      expect(screen.queryByRole('button', { name: deFinance.actions.cancelOrder })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: deFinance.actions.receiveGoods })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: detail.editOrder })).not.toBeInTheDocument()
+    })
+  })
+
   describe('palette ?action= handoff (Scenario 4)', () => {
     const renderAt = (entry: string) =>
       render(
@@ -1540,6 +1620,12 @@ describe('PurchaseOrderDetail behavior', () => {
           name: detail.receiveDialog.title.replace('{{orderNumber}}', draftPurchaseOrder.order_number),
         }),
       ).toBeInTheDocument()
+    })
+
+    it('opens the cancel dialog when ?action=purchaseOrder.cancel is present (Cmd+K parity)', () => {
+      setPo({ ...draftPurchaseOrder, status: 'SENT' })
+      renderAt('/purchase-orders/po-1?action=purchaseOrder.cancel')
+      expect(screen.getByTestId('po-cancel-dialog')).toBeInTheDocument()
     })
 
     it('focuses the quick-add part search input when ?action=purchaseOrder.quickAdd is present', () => {

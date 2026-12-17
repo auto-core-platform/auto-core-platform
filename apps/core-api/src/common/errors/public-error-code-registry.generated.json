@@ -3167,6 +3167,14 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_ORDER_CANCELLED_READ_ONLY": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_CANCEL_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_ORDER_COMPLETED_READ_ONLY": {
       "public": true,
       "params": []
@@ -3180,6 +3188,10 @@
       "params": []
     },
     "PURCHASE_ORDER_ITEM_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_LAST_ITEM_USE_CANCEL": {
       "public": true,
       "params": []
     },
@@ -3208,6 +3220,10 @@
       ]
     },
     "PURCHASE_ORDER_RECIPIENT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_SENT_USE_CANCEL": {
       "public": true,
       "params": []
     },

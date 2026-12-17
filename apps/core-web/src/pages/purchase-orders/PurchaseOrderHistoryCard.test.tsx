@@ -24,6 +24,8 @@ function event(
     itemLabel: null,
     from: null,
     to: null,
+    reason: null,
+    afterSent: false,
     ...over,
   };
 }
@@ -44,6 +46,23 @@ function mockHistory(value: Record<string, unknown>) {
 
 describe("PurchaseOrderHistoryCard", () => {
   afterEach(() => cleanup());
+
+  it("shows a cancellation with its reason and a line change after sending marked", () => {
+    mockHistory({
+      data: pages([
+        event({ id: "c1:0", type: "ORDER_CANCELLED", reason: "Lieferant liefert nicht mehr" }),
+        event({ id: "q1:0", type: "QUANTITY_CHANGED", from: "8", to: "9", afterSent: true }),
+        event({ id: "q2:0", type: "QUANTITY_CHANGED", from: "5", to: "8", afterSent: false }),
+      ]),
+    });
+    render(<PurchaseOrderHistoryCard orderId="po-1" />);
+
+    const entries = screen.getAllByTestId("purchase-order-history-entry");
+    expect(entries[0]).toHaveTextContent(history.event.ORDER_CANCELLED);
+    expect(entries[0]).toHaveTextContent("Grund: Lieferant liefert nicht mehr");
+    expect(entries[1]).toHaveTextContent(history.afterSent);
+    expect(entries[2]).not.toHaveTextContent(history.afterSent);
+  });
 
   it("lists events with actor, old and new values", () => {
     mockHistory({

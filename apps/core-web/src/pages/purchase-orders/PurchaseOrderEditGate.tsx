@@ -26,7 +26,9 @@ export function PurchaseOrderEditGate({
         className="px-1 text-sm text-muted-foreground"
         data-testid="po-read-only-note"
       >
-        {t("purchaseOrders.detail.readOnlyCompleted")}
+        {access.cancelled
+          ? t("purchaseOrders.detail.readOnlyCancelled")
+          : t("purchaseOrders.detail.readOnlyCompleted")}
       </p>
     );
   }

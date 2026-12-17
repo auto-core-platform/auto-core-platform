@@ -117,6 +117,51 @@ describe('purchase order actions per role (AUT-1554)', () => {
   })
 })
 
+describe('purchase order cancel action (AUT-2575)', () => {
+  const cancelIds = (status: 'DRAFT' | 'SENT' | 'PARTIAL' | 'COMPLETED' | 'CANCELLED', role: 'ADMIN' | 'TECH' | 'DEMO' = 'ADMIN') =>
+    filterEntityActions(
+      [createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>, 0, status).cancel],
+      accessForRole(role),
+      poRecord({ status, unbilledCount: 0 }),
+    ).map((a) => a.id)
+
+  it('offers cancel only on sent or partly delivered orders, never on drafts, completed or cancelled ones', () => {
+    expect(isRegisteredEntityActionId('purchaseOrder.cancel')).toBe(true)
+    expect(cancelIds('SENT')).toEqual(['purchaseOrder.cancel'])
+    expect(cancelIds('PARTIAL')).toEqual(['purchaseOrder.cancel'])
+    for (const status of ['DRAFT', 'COMPLETED', 'CANCELLED'] as const) expect(cancelIds(status)).toEqual([])
+  })
+
+  it('WHEN a draft was already sent (sent_at set) THEN cancel is offered and delete is not', () => {
+    const actions = createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>, 0, 'DRAFT')
+    const legacy = poRecord({ status: 'DRAFT', sent_at: '2026-12-01T10:00:00.000Z' })
+    const admin = accessForRole('ADMIN')
+    expect(filterEntityActions([actions.cancel], admin, legacy).map((a) => a.id)).toEqual(['purchaseOrder.cancel'])
+    expect(filterEntityActions([actions.remove], admin, legacy)).toEqual([])
+    expect(filterEntityActions([actions.remove], admin, poRecord({ status: 'DRAFT' }))).toHaveLength(1)
+    const listRemove = createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).remove
+    expect(filterEntityActions([listRemove], admin, { id: 'po-1', status: 'DRAFT', sent_at: '2026-12-01T10:00:00.000Z' })).toEqual([])
+    expect(filterEntityActions([listRemove], admin, { id: 'po-1', status: 'DRAFT', sent_at: null })).toHaveLength(1)
+  })
+
+  it('offers cancel to back office roles only', () => {
+    expect(cancelIds('SENT', 'TECH')).toEqual([])
+    expect(cancelIds('SENT', 'DEMO')).toEqual([])
+  })
+
+  it('labels the action "Rest stornieren" once goods arrived', () => {
+    const labelOf = (status: 'SENT' | 'PARTIAL') =>
+      createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>, 0, status).cancel.label
+    expect(labelOf('SENT')).toBe('actions.cancelOrder')
+    expect(labelOf('PARTIAL')).toBe('actions.cancelRest')
+  })
+
+  it('does not offer goods receipt on a cancelled order', () => {
+    const receive = createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).receive
+    expect(filterEntityActions([receive], accessForRole('ADMIN'), poRecord({ status: 'CANCELLED', unbilledCount: 0 }))).toEqual([])
+  })
+})
+
 describe('purchase order lock actions (AUT-1555)', () => {
   const detail = createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>)
   const ids = (status: 'DRAFT' | 'SENT' | 'PARTIAL' | 'COMPLETED') =>
@@ -191,6 +236,7 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
         navigate: vi.fn(),
         onMarkAsSent: vi.fn(),
         onSend: vi.fn(),
+        onCancel: vi.fn(),
         onReceive: vi.fn(),
         onQuickAdd: vi.fn(),
         onEdit: vi.fn(),
@@ -290,6 +336,7 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
           navigate: vi.fn(),
           onMarkAsSent: vi.fn(),
         onSend: vi.fn(),
+        onCancel: vi.fn(),
           onReceive: vi.fn(),
           onQuickAdd: vi.fn(),
           onEdit: vi.fn(),

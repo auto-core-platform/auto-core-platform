@@ -764,6 +764,14 @@ export const CANONICAL_EN_MESSAGES = {
     'The code of the general bin is already used by another location. Please change the code of the other location or choose another warehouse.',
   RECEIPT_WAREHOUSE_REQUIRED:
     'This site has several warehouses. Please choose the target warehouse for the goods receipt.',
+  PURCHASE_ORDER_CANCELLED_READ_ONLY:
+    "This purchase order is cancelled and can no longer be changed. Create a new order instead.",
+  PURCHASE_ORDER_LAST_ITEM_USE_CANCEL:
+    "The last line of a sent purchase order cannot be deleted. Cancel the order instead.",
+  PURCHASE_ORDER_SENT_USE_CANCEL:
+    "A sent purchase order cannot be deleted. Cancel it with a reason instead.",
+  PURCHASE_ORDER_CANCEL_NOT_ALLOWED:
+    "Only sent purchase orders can be cancelled. Delete a draft instead.",
   PURCHASE_ORDER_COMPLETED_READ_ONLY:
     'This purchase order is completed and can no longer be changed. Create a new order for the vendor instead.',
   PURCHASE_ORDER_VENDOR_INACTIVE: 'The vendor is inactive. Reactivate it to order.',

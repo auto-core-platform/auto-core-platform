@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 import { PartsReservationStatus, PurchaseOrderStatus } from '@prisma/client';
@@ -116,6 +116,21 @@ export class PurchaseOrderResponseDto {
 
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   sent_at!: Date | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'When the order was cancelled (status CANCELLED).',
+  })
+  cancelled_at?: Date | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Reason given when the order was cancelled.',
+  })
+  cancel_reason?: string | null;
 }
 
 export class PurchaseOrderPaginatedResponseDto {

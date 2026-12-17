@@ -44,6 +44,8 @@ describe('PurchaseController', () => {
     order_number: 'PO-2026-0001',
     expected_delivery_date: null,
     sent_at: null,
+    cancelled_at: null,
+    cancel_reason: null,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     vendor: {

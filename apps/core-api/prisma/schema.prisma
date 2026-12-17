@@ -2480,6 +2480,8 @@ enum PurchaseOrderStatus {
   SENT
   PARTIAL
   COMPLETED
+  /// AUT-2575: a sent order is cancelled with a reason, never deleted.
+  CANCELLED
 }
 
 model PurchaseOrder {
@@ -2499,6 +2501,9 @@ model PurchaseOrder {
   expected_delivery_date DateTime? @db.Date
   /// Set once when the order is marked as sent.
   sent_at                DateTime?
+  /// Set when the order is cancelled (AUT-2575); the reason is mandatory and lands in the audit diff.
+  cancelled_at  DateTime?
+  cancel_reason String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

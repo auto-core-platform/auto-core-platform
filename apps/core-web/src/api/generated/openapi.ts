@@ -667,6 +667,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a sent purchase order (with reason); never deleted */
+        post: operations["PurchaseController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders/{id}/send": {
         parameters: {
             query?: never;
@@ -10637,7 +10654,7 @@ export interface components {
             updatedAt: string;
         };
         /** @enum {string} */
-        PurchaseOrderStatus: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED";
+        PurchaseOrderStatus: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "CANCELLED";
         /** @enum {string} */
         PartsReservationStatus: "OPEN" | "ORDERED" | "STAGED" | "FULFILLED" | "CANCELLED";
         PurchaseOrderJobReservationDto: {
@@ -10689,6 +10706,13 @@ export interface components {
             expected_delivery_date: string | null;
             /** Format: date-time */
             sent_at: string | null;
+            /**
+             * Format: date-time
+             * @description When the order was cancelled (status CANCELLED).
+             */
+            cancelled_at?: string | null;
+            /** @description Reason given when the order was cancelled. */
+            cancel_reason?: string | null;
         };
         ReceiveItemDto: {
             /**
@@ -10744,6 +10768,10 @@ export interface components {
             createdAt: string;
             lines: components["schemas"]["PurchaseReceiptLineResponseDto"][];
         };
+        CancelPurchaseOrderDto: {
+            /** @description Why the order is cancelled (mandatory). Shown in the order history with the user. */
+            reason: string;
+        };
         SendPurchaseOrderDto: {
             /** @description Recipient address. Defaults to the vendor e-mail on the purchase order. */
             recipientEmail?: string;
@@ -10762,7 +10790,7 @@ export interface components {
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
         /** @enum {string} */
-        PurchaseOrderHistoryEventType: "ORDER_CREATED" | "ORDER_SENT" | "ITEM_ADDED" | "ITEM_REMOVED" | "QUANTITY_CHANGED" | "PRICE_CHANGED" | "GOODS_RECEIVED" | "GOODS_RECEIPT_REVERSED";
+        PurchaseOrderHistoryEventType: "ORDER_CREATED" | "ORDER_SENT" | "ORDER_CANCELLED" | "ITEM_ADDED" | "ITEM_REMOVED" | "QUANTITY_CHANGED" | "PRICE_CHANGED" | "GOODS_RECEIVED" | "GOODS_RECEIPT_REVERSED";
         PurchaseOrderHistoryActorDto: {
             userId: string | null;
             name: string | null;
@@ -10782,6 +10810,10 @@ export interface components {
             from: string | null;
             /** @description New quantity or unit cost, or the quantity received (negative when reversed). */
             to: string | null;
+            /** @description Reason given when the order was cancelled. */
+            reason: string | null;
+            /** @description True when a line was added, removed or changed after the order was sent. */
+            afterSent: boolean;
         };
         PurchaseOrderHistoryResponseDto: {
             data: components["schemas"]["PurchaseOrderHistoryEventDto"][];
@@ -24047,7 +24079,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
-                status?: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "open" | "in_transit" | "all" | "OVERDUE";
+                status?: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "CANCELLED" | "open" | "in_transit" | "all" | "OVERDUE";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -24147,6 +24179,31 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelPurchaseOrderDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

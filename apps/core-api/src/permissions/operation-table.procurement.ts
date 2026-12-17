@@ -36,6 +36,12 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  'PurchaseController.cancel': op(
+    'purchase.order.update',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'PurchaseController.send': op('purchase.order.send', BACK_OFFICE, 'site', [
     'business_state',
   ]),
