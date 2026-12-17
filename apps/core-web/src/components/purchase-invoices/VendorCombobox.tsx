@@ -35,8 +35,9 @@ interface VendorComboboxProps {
 
 /** AUT-2585: a selected vendor beyond the first list page is shown by id lookup. */
 function useSelectedVendor(value: string | undefined, listed: Vendor[]): Vendor | undefined {
-  const { data: fetched } = useVendor(value ?? '')
-  return listed.find((v) => v.id === value) ?? (fetched?.id === value ? fetched : undefined)
+  const inList = listed.find((v) => v.id === value)
+  const { data: fetched } = useVendor(inList ? '' : (value ?? ''))
+  return inList ?? (fetched?.id === value ? fetched : undefined)
 }
 
 export function VendorCombobox({ value, onChange, clearLabel, onClear, triggerProps }: VendorComboboxProps) {
