@@ -93,6 +93,9 @@ test.describe('Open items and bank reconciliation update live (AUT-2663)', () =>
         const invoice = await issueInvoice(request, fixture)
         await gotoSession(pageA, '/finance/receivables?minOutstanding=9000')
         await expect(pageA.getByText(invoice.invoice_number).first()).toBeVisible()
+        const total = pageA.getByTestId('receivables-total-outstanding')
+        const totalBefore = (await total.textContent())?.trim() ?? ''
+        expect(totalBefore).not.toBe('')
         await pageA.evaluate(() => {
           ;(window as unknown as { __noReload?: boolean }).__noReload = true
         })
@@ -101,6 +104,10 @@ test.describe('Open items and bank reconciliation update live (AUT-2663)', () =>
 
         await takeLiveRefresh(pageA, () => expect(pageA.getByText(invoice.invoice_number)).toHaveCount(0, { timeout: 2_000 }))
         expect(await pageA.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true)
+        // The header figures reload with their own window: they must drop the credited invoice too, and the image must
+        // show the list (below the fold at 375 px), not only the header.
+        await expect(total).not.toHaveText(totalBefore, { timeout: 20_000 })
+        await pageA.getByText(/RE-\d{4}-\d{4}/).first().scrollIntoViewIfNeeded()
         await testInfo.attach(`receivables-credit-note-live-de-${viewport.name}`, {
           body: await pageA.screenshot(),
           contentType: 'image/png',
