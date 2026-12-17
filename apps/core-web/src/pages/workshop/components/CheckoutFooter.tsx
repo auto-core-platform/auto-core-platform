@@ -136,6 +136,7 @@ export function CheckoutFooter({
   return (
     <DocumentTotalsBar
       id="order-checkout"
+      tourId="order-checkout"
       label={t('checkout.totals.label')}
       expanded={isCheckoutOpen}
       net={totals.net}

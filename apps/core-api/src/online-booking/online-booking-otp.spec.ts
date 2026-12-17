@@ -4,6 +4,7 @@ import {
   normalizePlate,
 } from './online-booking-normalize.js';
 import {
+  isDemoOtpEnabled,
   generateOtpCode,
   hashOtpCode,
   otpMatches,
@@ -43,5 +44,23 @@ describe('online booking normalisation', () => {
     expect(hashVerifyPayload(base)).not.toBe(
       hashVerifyPayload({ ...base, code: '000000' }),
     );
+  });
+});
+
+describe('demo booking code', () => {
+  it('is accepted only with the flag outside production', () => {
+    expect(
+      isDemoOtpEnabled({
+        ONLINE_BOOKING_DEMO_OTP_ENABLED: 'true',
+        NODE_ENV: 'development',
+      }),
+    ).toBe(true);
+    expect(
+      isDemoOtpEnabled({
+        ONLINE_BOOKING_DEMO_OTP_ENABLED: 'true',
+        NODE_ENV: 'production',
+      }),
+    ).toBe(false);
+    expect(isDemoOtpEnabled({ NODE_ENV: 'development' })).toBe(false);
   });
 });

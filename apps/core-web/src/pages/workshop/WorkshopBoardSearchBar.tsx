@@ -33,7 +33,7 @@ export function WorkshopBoardSearchBar({
 }: WorkshopBoardSearchBarProps) {
   const { t } = useTranslation('workshop')
   return (
-    <div role="search" className="space-y-2" data-testid="board-search">
+    <div role="search" className="space-y-2" data-testid="board-search" data-tour="board-header">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative w-full sm:max-w-sm">
           <Search

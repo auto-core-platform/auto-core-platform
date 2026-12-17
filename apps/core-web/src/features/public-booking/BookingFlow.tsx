@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react'
+import { CalendarCheck, Check, CheckCircle2, Clock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { PublicBookingProfile } from '@/api/public-online-booking'
@@ -18,23 +19,122 @@ import { useBookingFlow } from './use-booking-flow'
 type BookingFlowProps = { slug: string; profile: PublicBookingProfile }
 type Flow = ReturnType<typeof useBookingFlow>
 
-/** The submit bar stays pinned to the bottom of the viewport, above the on-screen keyboard. */
-function PinnedAction({
+const STEPS = ['type', 'slot', 'contact', 'confirm'] as const
+
+/** Index of the step the customer is on; 4 once the booking is done (every step complete). */
+function currentStep(flow: Flow): number {
+  if (flow.stage === 'done') return STEPS.length
+  if (flow.stage === 'code') return 3
+  if (!flow.typeId) return 0
+  if (!flow.slotStart) return 1
+  return 2
+}
+
+/** Four labelled segments: Terminart, Termin, Kontakt, Bestätigen. Information only, not navigation. */
+function StepProgress({ current }: { current: number }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <ol aria-label={t('publicBooking.progress.aria')} className='grid grid-cols-4 gap-2' data-testid='booking-progress'>
+      {STEPS.map((step, index) => {
+        const done = index < current
+        const active = index === current
+        return (
+          <li key={step} aria-current={active ? 'step' : undefined} className='min-w-0 space-y-1.5'>
+            <span
+              aria-hidden='true'
+              className={cn('block h-1.5 rounded-full', done || active ? 'bg-primary' : 'bg-muted')}
+            />
+            <span
+              className={cn(
+                'flex items-center gap-1 truncate text-xs',
+                active ? 'font-semibold text-foreground' : 'text-muted-foreground',
+              )}
+            >
+              {done && <Check aria-hidden='true' className='h-3 w-3 shrink-0 text-primary' />}
+              {t(`publicBooking.step.${step}`)}
+              {done && <span className='sr-only'>{t('publicBooking.progress.done')}</span>}
+            </span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+/** A numbered step of the form, with its heading. */
+function StepSection({ index, title, children }: { index: number; title: string; children: ReactNode }) {
+  return (
+    <section className='space-y-3'>
+      <h2 className='flex items-center gap-2 text-base font-semibold'>
+        <span
+          aria-hidden='true'
+          className='flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary'
+        >
+          {index}
+        </span>
+        {title}
+      </h2>
+      {children}
+    </section>
+  )
+}
+
+/**
+ * The bottom bar stays pinned to the viewport, above the on-screen keyboard: what is chosen so far, and the primary
+ * action. At the end of the page it sits in its natural place below the privacy notice.
+ */
+function BottomBar({
   busy,
   label,
   busyLabel,
+  summary,
   onClick,
 }: {
   busy: boolean
   label: string
   busyLabel: string
+  summary: ReactNode
   onClick: () => void
 }) {
   return (
-    <div className='sticky bottom-0 -mx-4 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]'>
-      <button type='button' className={cn(buttonVariants(), 'w-full')} disabled={busy} onClick={onClick}>
-        {busy ? busyLabel : label}
-      </button>
+    <div className='sticky bottom-0 z-10 -mx-4 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:-mb-8 sm:rounded-b-2xl sm:bg-card sm:px-8 sm:pb-4'>
+      <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4'>
+        <div role='status' aria-live='polite' className='min-w-0 text-sm' data-testid='booking-summary'>
+          {summary}
+        </div>
+        <button
+          type='button'
+          className={cn(buttonVariants(), 'h-11 w-full text-base sm:w-auto sm:min-w-40 sm:px-6')}
+          disabled={busy}
+          onClick={onClick}
+        >
+          {busy ? busyLabel : label}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** Type and slot chosen so far, one line each; a short hint while nothing is chosen. */
+function SelectionSummary({ flow, profile }: { flow: Flow; profile: PublicBookingProfile }) {
+  const { t } = useTranslation('workshop')
+  const type = profile.appointmentTypes.find((candidate) => candidate.id === flow.typeId)
+  if (!type && !flow.slotStart) return <p className='text-muted-foreground'>{t('publicBooking.summary.empty')}</p>
+  return (
+    <div className='space-y-0.5'>
+      {type && (
+        <p className='truncate font-medium'>
+          {t('publicBooking.summary.type', {
+            type: type.name,
+            duration: t('publicBooking.duration', { minutes: type.durationMinutes }),
+          })}
+        </p>
+      )}
+      <p className={cn('truncate', flow.slotStart ? 'text-foreground' : 'text-muted-foreground')} data-testid='booking-slot-chosen'>
+        {flow.slotStart
+          ? t('publicBooking.chosen', { slot: formatSlotStart(flow.slotStart, profile.timezone) })
+          : t('publicBooking.summary.noSlot')}
+      </p>
     </div>
   )
 }
@@ -54,37 +154,44 @@ function DoneCard({ flow, profile }: { flow: Flow; profile: PublicBookingProfile
   const hold = flow.hold
   if (!hold) return null
   return (
-    <Card data-testid='booking-done'>
-      <CardHeader>
-        <CardTitle className='text-lg'>{t('publicBooking.done.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className='space-y-1 text-sm'>
-        <p className='font-medium'>
-          {t('publicBooking.done.slot', {
-            slot: formatSlotStart(hold.slotStartAt, profile.timezone),
-            type: type?.name ?? '',
-          })}
+    <section data-testid='booking-done' className='space-y-5 py-4 text-center'>
+      <span className='mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary'>
+        <CheckCircle2 aria-hidden='true' className='h-9 w-9' />
+      </span>
+      <div className='space-y-1'>
+        <h2 className='text-xl font-semibold'>{t('publicBooking.done.title')}</h2>
+        <p className='text-sm text-muted-foreground'>{t('publicBooking.done.pending')}</p>
+      </div>
+      <div className='space-y-2 rounded-xl border bg-card p-4 text-left text-sm'>
+        <p className='flex items-start gap-2 font-medium'>
+          <CalendarCheck aria-hidden='true' className='mt-0.5 h-4 w-4 shrink-0 text-primary' />
+          <span className='min-w-0 break-words'>
+            {t('publicBooking.done.slot', {
+              slot: formatSlotStart(hold.slotStartAt, profile.timezone),
+              type: type?.name ?? '',
+            })}
+          </span>
         </p>
-        <p>{t('publicBooking.done.pending')}</p>
-        <p className='text-muted-foreground'>
-          {t('publicBooking.done.holdUntil', {
-            date: formatDateTime(hold.holdExpiresAt, {
-              timeZone: profile.timezone,
-            }),
-          })}
+        <p className='flex items-start gap-2 text-muted-foreground'>
+          <Clock aria-hidden='true' className='mt-0.5 h-4 w-4 shrink-0' />
+          <span className='min-w-0'>
+            {t('publicBooking.done.holdUntil', {
+              date: formatDateTime(hold.holdExpiresAt, {
+                timeZone: profile.timezone,
+              }),
+            })}
+          </span>
         </p>
-      </CardContent>
-    </Card>
+      </div>
+      <p className='text-sm text-muted-foreground'>{t('publicBooking.done.thanks', { name: profile.workshopName })}</p>
+    </section>
   )
 }
 
-function SlotSection({ flow, profile }: { flow: Flow; profile: PublicBookingProfile }) {
+function SlotSection({ flow, profile, index }: { flow: Flow; profile: PublicBookingProfile; index: number }) {
   const { t } = useTranslation('workshop')
   return (
-    <section className='space-y-2'>
-      <h2 className='text-sm font-semibold'>
-        {flow.slotTaken ? t('publicBooking.nextSlots') : t('publicBooking.step.slot')}
-      </h2>
+    <StepSection index={index} title={flow.slotTaken ? t('publicBooking.nextSlots') : t('publicBooking.step.slot')}>
       {flow.slotTaken && (
         <Alert role='alert'>
           <AlertDescription>{t('publicBooking.slotTaken')}</AlertDescription>
@@ -92,13 +199,14 @@ function SlotSection({ flow, profile }: { flow: Flow; profile: PublicBookingProf
       )}
       <BookingSlotPicker
         state={flow.slots.state}
-        window={flow.slots.window}
+        range={flow.slots.range}
+        now={flow.slots.now}
         timezone={profile.timezone}
         selected={flow.slotStart}
         onSelect={flow.chooseSlot}
-        onPage={flow.changePage}
+        onRetry={flow.slots.retry}
       />
-    </section>
+    </StepSection>
   )
 }
 
@@ -121,12 +229,11 @@ function CodeStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile
   const { t } = useTranslation('workshop')
   return (
     <>
-      <section className='space-y-2'>
-        <h2 className='text-sm font-semibold'>{t('publicBooking.codeTitle')}</h2>
+      <StepSection index={4} title={t('publicBooking.codeTitle')}>
         <p className='text-sm text-muted-foreground'>
           {t('publicBooking.codeSent', { email: flow.contact.email.trim() })}
         </p>
-        <div className='space-y-1'>
+        <div className='space-y-1.5'>
           <Label htmlFor='booking-code'>{t('publicBooking.fields.code')}</Label>
           <Input
             id='booking-code'
@@ -135,6 +242,7 @@ function CodeStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile
             maxLength={6}
             value={flow.code}
             onChange={(event) => flow.setCode(event.target.value.replace(/\D/g, ''))}
+            className='h-14 max-w-56 bg-card text-center font-mono text-2xl tracking-[0.4em] md:text-2xl'
           />
         </div>
         <p className='text-sm text-muted-foreground'>{t('publicBooking.codeSpamHint')}</p>
@@ -144,20 +252,14 @@ function CodeStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile
           </p>
         )}
         <CodeActions flow={flow} />
-        {flow.slotStart && (
-          <p className='text-sm font-medium'>
-            {t('publicBooking.chosen', {
-              slot: formatSlotStart(flow.slotStart, profile.timezone),
-            })}
-          </p>
-        )}
-      </section>
-      {(flow.slotTaken || !flow.slotStart) && <SlotSection flow={flow} profile={profile} />}
+      </StepSection>
+      {(flow.slotTaken || !flow.slotStart) && <SlotSection flow={flow} profile={profile} index={2} />}
       <ErrorAlert message={flow.error} />
-      <PinnedAction
+      <BottomBar
         busy={flow.busy}
         label={t('publicBooking.verify')}
         busyLabel={t('publicBooking.verifying')}
+        summary={<SelectionSummary flow={flow} profile={profile} />}
         onClick={() => void flow.verify()}
       />
     </>
@@ -168,21 +270,20 @@ function FormStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile
   const { t } = useTranslation('workshop')
   return (
     <>
-      <section className='space-y-2'>
-        <h2 className='text-sm font-semibold'>{t('publicBooking.step.type')}</h2>
+      <StepSection index={1} title={t('publicBooking.step.type')}>
         <BookingTypePicker types={profile.appointmentTypes} value={flow.typeId} onChange={flow.chooseType} />
-      </section>
-      <SlotSection flow={flow} profile={profile} />
-      <section className='space-y-2'>
-        <h2 className='text-sm font-semibold'>{t('publicBooking.step.contact')}</h2>
+      </StepSection>
+      <SlotSection flow={flow} profile={profile} index={2} />
+      <StepSection index={3} title={t('publicBooking.step.contact')}>
         <BookingContactFields values={flow.contact} onChange={flow.setContact} />
-      </section>
+      </StepSection>
       <BookingPrivacyNotice profile={profile} />
       <ErrorAlert message={flow.error} />
-      <PinnedAction
+      <BottomBar
         busy={flow.busy}
         label={t('publicBooking.submit')}
         busyLabel={t('publicBooking.submitting')}
+        summary={<SelectionSummary flow={flow} profile={profile} />}
         onClick={() => void flow.submit()}
       />
     </>
@@ -209,14 +310,16 @@ function EmailUnavailableNotice({ phone }: { phone: string | null }) {
   )
 }
 
-/** The whole customer flow of /book/<slug>. */
+/** The whole customer flow of /book/<slug>: progress, the steps, the pinned summary bar, then the success screen. */
 export function BookingFlow({ slug, profile }: BookingFlowProps) {
   const flow = useBookingFlow(slug, profile)
   if (!profile.emailDeliveryAvailable) return <EmailUnavailableNotice phone={profile.phone} />
-  if (flow.stage === 'done') return <DoneCard flow={flow} profile={profile} />
   return (
-    <div className='space-y-5'>
-      {flow.stage === 'form' ? <FormStep flow={flow} profile={profile} /> : <CodeStep flow={flow} profile={profile} />}
+    <div className='space-y-6'>
+      <StepProgress current={currentStep(flow)} />
+      {flow.stage === 'done' && <DoneCard flow={flow} profile={profile} />}
+      {flow.stage === 'form' && <FormStep flow={flow} profile={profile} />}
+      {flow.stage === 'code' && <CodeStep flow={flow} profile={profile} />}
     </div>
   )
 }

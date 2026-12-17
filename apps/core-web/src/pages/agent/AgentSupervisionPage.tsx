@@ -56,13 +56,13 @@ export default function AgentSupervisionPage() {
         className="space-y-6"
       >
         <TabsList className="flex h-auto w-full max-w-lg flex-wrap justify-start gap-1 sm:h-9 sm:flex-nowrap pointer-coarse:sm:h-auto">
-          <TabsTrigger value="approvals" data-testid="tab-approvals" className={TAB_TRIGGER_CLASS}>
+          <TabsTrigger value="approvals" data-testid="tab-approvals" data-tour="agent-approvals" className={TAB_TRIGGER_CLASS}>
             {t('tabs.approvals')}
           </TabsTrigger>
-          <TabsTrigger value="activity" data-testid="tab-activity" className={TAB_TRIGGER_CLASS}>
+          <TabsTrigger value="activity" data-testid="tab-activity" data-tour="agent-activity" className={TAB_TRIGGER_CLASS}>
             {t('tabs.activity')}
           </TabsTrigger>
-          <TabsTrigger value="decision-shadow" data-testid="tab-decision-shadow" className={TAB_TRIGGER_CLASS}>
+          <TabsTrigger value="decision-shadow" data-testid="tab-decision-shadow" data-tour="agent-shadow" className={TAB_TRIGGER_CLASS}>
             {t('tabs.decisionShadow')}
           </TabsTrigger>
         </TabsList>

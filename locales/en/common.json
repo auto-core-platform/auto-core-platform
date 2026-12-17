@@ -728,5 +728,29 @@
     "overdueOne": "1 day ago",
     "overdue": "{{count}} days ago",
     "expired": "expired"
+  },
+  "demoAgent": {
+    "label": "Demo agent",
+    "startGuided": "Guided demo (5 min)",
+    "startQa": "Q&A only",
+    "connecting": "Connecting…",
+    "speaking": "Speaking…",
+    "listening": "Listening…",
+    "mute": "Mute microphone",
+    "unmute": "Unmute microphone",
+    "end": "End",
+    "dismissError": "Dismiss message",
+    "errors": {
+      "microphone": "No access to the microphone. Allow it in the browser and start the demo again.",
+      "notConfigured": "The demo agent is not set up on the server.",
+      "session": "The demo could not be started.",
+      "connection": "The connection to the demo agent was lost."
+    },
+    "bookingQr": {
+      "title": "Book an appointment",
+      "close": "Close QR code",
+      "alt": "QR code for online booking",
+      "code": "Confirmation code for the demo: {{code}}"
+    }
   }
 }

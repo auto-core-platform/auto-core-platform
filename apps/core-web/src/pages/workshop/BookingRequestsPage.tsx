@@ -95,9 +95,12 @@ function RequestCard({
   request,
   buttonProps,
   now,
+  tourId,
 }: {
   request: BookingRequestItem
   buttonProps: ButtonProps
+  /** Demo-agent anchor on the action row (its first button is Accept). */
+  tourId?: string
   now: number
 }) {
   const { t } = useTranslation('workshop')
@@ -141,7 +144,7 @@ function RequestCard({
         </dl>
         <OpenOrderNotice order={request.openOrder} />
         {expired ? null : (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2" data-tour={tourId}>
           <RegistryActionByIdButton
             {...shared}
             actionId={bookingRequestActionId(ENTITY_ACTION_IDS.bookingRequestAccept, request.id)}
@@ -224,9 +227,15 @@ function RequestList({
     )
   }
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-      {items.map((request) => (
-        <RequestCard key={request.id} request={request} buttonProps={buttonProps} now={now} />
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-tour="booking-requests-list">
+      {items.map((request, index) => (
+        <RequestCard
+          key={request.id}
+          request={request}
+          buttonProps={buttonProps}
+          now={now}
+          tourId={`booking-accept-${index + 1}`}
+        />
       ))}
     </div>
   )

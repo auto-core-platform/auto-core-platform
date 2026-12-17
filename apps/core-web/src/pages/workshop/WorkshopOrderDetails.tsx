@@ -135,7 +135,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-tour="order-details">
       <div className="w-full min-w-0 space-y-6">
         <DocumentPageLayout
           header={

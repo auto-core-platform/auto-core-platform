@@ -2,6 +2,7 @@ import {
   ADMINS,
   ADMINS_ACCOUNTING,
   BACK_OFFICE,
+  BACK_OFFICE_ACCOUNTING,
   BACK_OFFICE_DEMO,
   BACK_OFFICE_TECH,
   EVERY_ROLE,
@@ -16,6 +17,16 @@ const BACK_OFFICE_TECH_ACCOUNTING = [
 ] as const;
 
 export const ADMIN_OPERATIONS: OperationTable = {
+  'DemoAgentController.createSession': classified(
+    'session',
+    'Start an ElevenLabs demo agent session (short-lived token, ids of existing tenant records).',
+    BACK_OFFICE_ACCOUNTING,
+  ),
+  'DemoAgentController.getDemoIds': classified(
+    'session',
+    'Read ids of existing tenant records for the demo agent (refresh during a running demo).',
+    BACK_OFFICE_ACCOUNTING,
+  ),
   'SavedViewsController.list': classified(
     'session',
     'List personal and permitted tenant saved views.',

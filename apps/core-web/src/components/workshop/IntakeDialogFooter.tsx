@@ -28,7 +28,7 @@ export function IntakeDialogFooter({ offerCheckIn, pending, submitDisabled, subm
           {t('orderIntake.checkInLater')}
         </Button>
       ) : null}
-      <div className="flex flex-col gap-1 sm:items-end">
+      <div className="flex flex-col gap-1 sm:items-end" data-tour="intake-create-order">
         <SubmitButtonPending
           type="button"
           pending={pending}

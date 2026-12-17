@@ -11,7 +11,7 @@ export function PurchaseBillForm(props: PurchaseBillFormProps) {
   const form = usePurchaseBillForm(props)
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-tour="purchase-bill-form">
       <PurchaseBillPageHeader form={form} />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
         <div className="bg-card rounded-lg border p-6 space-y-6">

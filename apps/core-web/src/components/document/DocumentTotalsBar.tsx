@@ -18,6 +18,8 @@ export interface DocumentTotalLine {
 export interface DocumentTotalsBarProps {
   /** Id of the section, e.g. a skip target. */
   id?: string
+  /** Demo-tour anchor (data-tour). */
+  tourId?: string
   net: DocumentTotalLine
   /** One line per VAT rate, or a single line. */
   vat: readonly DocumentTotalLine[]
@@ -43,6 +45,7 @@ export interface DocumentTotalsBarProps {
  */
 export function DocumentTotalsBar({
   id,
+  tourId,
   net,
   vat,
   gross,
@@ -58,6 +61,7 @@ export function DocumentTotalsBar({
   return (
     <section
       id={id}
+      data-tour={tourId}
       aria-label={label}
       data-sticky-bottom-chrome=""
       data-testid="document-totals"

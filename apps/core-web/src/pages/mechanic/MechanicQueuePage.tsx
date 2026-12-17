@@ -68,7 +68,7 @@ export default function MechanicQueuePage() {
   })
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-2 p-3 sm:space-y-6 sm:p-6">
+    <div className="mx-auto w-full max-w-5xl space-y-2 p-3 sm:space-y-6 sm:p-6" data-tour="mechanic-queue">
       <div className="flex items-center justify-between gap-2 sm:flex-wrap sm:gap-x-3 sm:gap-y-2">
         <div className="min-w-0 flex-1 sm:basis-56">
           <h1 className="break-words text-base font-semibold tracking-tight sm:text-2xl">{t('mechanic.queue.title')}</h1>

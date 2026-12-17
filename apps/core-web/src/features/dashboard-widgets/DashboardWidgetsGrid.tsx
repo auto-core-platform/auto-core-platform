@@ -272,7 +272,7 @@ function EmptyWidgetsCard({ hiddenCount, onAdd }: { hiddenCount: number; onAdd: 
   const { t } = useTranslation('common')
   const { t: tw } = useTranslation('workshop')
   return (
-    <Card>
+    <Card data-tour="dashboard-widgets">
       <CardContent className="pt-6">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5">
@@ -339,7 +339,7 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
 
   return (
     <>
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 dashboard-widgets-grid">
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 dashboard-widgets-grid" data-tour="dashboard-widgets">
       {visibleWidgets.map((widget, index) => {
         const source = sourcesByKey[widget.sourceKey]
         const displayName = source ? resolveDashboardWidgetDisplayName(widget, source, t) : widget.name

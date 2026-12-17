@@ -23,6 +23,19 @@ export function otpMatches(
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
+/** Fixed code accepted in addition to the mailed one while ONLINE_BOOKING_DEMO_OTP_ENABLED is on (demos only). */
+export const DEMO_OTP_CODE = '000000';
+
+/** Never in production: env validation refuses the flag there, and this check refuses it again at runtime. */
+export function isDemoOtpEnabled(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  return (
+    env.ONLINE_BOOKING_DEMO_OTP_ENABLED === 'true' &&
+    env.NODE_ENV !== 'production'
+  );
+}
+
 export type OnlineBookingOtpMessage = {
   tenantId: string;
   siteId: string;

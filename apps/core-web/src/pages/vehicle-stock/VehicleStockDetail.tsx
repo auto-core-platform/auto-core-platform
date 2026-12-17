@@ -53,7 +53,7 @@ export default function VehicleStockDetail() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-tour="vehicle-stock-detail">
       <PageHeader
         className="mb-0"
         leading={

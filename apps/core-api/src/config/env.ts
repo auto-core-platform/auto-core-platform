@@ -82,6 +82,7 @@ export const DOCUMENTED_ENV_KEYS = [
   'GSM_MAPPING_PATH',
   'ELEVENLABS_API_KEY',
   'ELEVENLABS_DEMO_AGENT_ID',
+  'ONLINE_BOOKING_DEMO_OTP_ENABLED',
   'VOICE_NOTE_RATE_LIMIT_MAX',
   'VOICE_NOTE_RATE_LIMIT_TTL_SECONDS',
   'OBSERVE_APP_KEY',
@@ -222,6 +223,7 @@ const envSchema = z
     MCP_SERVER_ENABLED: optionalBooleanString.transform(
       (value) => value === 'true',
     ),
+    ONLINE_BOOKING_DEMO_OTP_ENABLED: optionalBooleanString,
   })
   .superRefine((env, ctx) => {
     // Optional everywhere (ADR-0026): unset disables tenant API keys (fail closed); a bad value must still fail boot.
@@ -262,6 +264,19 @@ const envSchema = z
     }
 
     addDefaultVatRateIssues(ctx, env.DEFAULT_VAT_RATE);
+
+    // The fixed demo booking code skips the mailed code, so production must never start with it.
+    if (
+      env.NODE_ENV === 'production' &&
+      env.ONLINE_BOOKING_DEMO_OTP_ENABLED === 'true'
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ONLINE_BOOKING_DEMO_OTP_ENABLED'],
+        message: 'not allowed in production',
+        continue: true,
+      });
+    }
 
     if (env.NODE_ENV === 'test') {
       return;

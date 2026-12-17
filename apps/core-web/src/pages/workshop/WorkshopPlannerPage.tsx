@@ -169,7 +169,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
   const highlighted = useMemo(() => new Set(matchIds), [matchIds])
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-tour="planner-board">
       <PageHeader
         className="mb-0"
         title={t('planner.page.title')}

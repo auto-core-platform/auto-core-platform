@@ -15,6 +15,8 @@ type HorizontalScrollAreaProps = {
    * `workshop-board`: stacks children vertically below `lg`, horizontal scroll with snap at `lg+`.
    */
   layout?: 'default' | 'workshop-board'
+  /** Anchor for the in-app demo agent (`[data-tour]`). */
+  dataTour?: string
 }
 
 export function HorizontalScrollArea({
@@ -24,6 +26,7 @@ export function HorizontalScrollArea({
   scrollStep = 320,
   ariaLabel,
   layout = 'default',
+  dataTour,
 }: HorizontalScrollAreaProps) {
   const { t } = useTranslation('common')
   const scrollRef = React.useRef<HTMLDivElement>(null)
@@ -69,7 +72,7 @@ export function HorizontalScrollArea({
   const workshopScrollControls = isWorkshopBoard && (canScrollLeft || canScrollRight)
 
   return (
-    <div className={cn('relative w-full min-w-0', className)} data-testid="horizontal-scroll-area">
+    <div className={cn('relative w-full min-w-0', className)} data-testid="horizontal-scroll-area" data-tour={dataTour}>
       {workshopScrollControls && (
         <div
           className="mb-2 hidden items-center justify-between gap-2 lg:flex"

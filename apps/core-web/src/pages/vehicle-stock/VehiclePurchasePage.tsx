@@ -234,7 +234,7 @@ export default function VehiclePurchasePage() {
   )
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-tour="vehicle-purchase-form">
       <PageHeader
         className="mb-0"
         leading={

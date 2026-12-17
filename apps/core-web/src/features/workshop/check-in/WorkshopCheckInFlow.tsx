@@ -687,7 +687,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 pb-10 pt-2">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 pb-10 pt-2" data-tour="checkin-flow">
       <PageHeader
         className="mb-0 gap-1"
         breadcrumbs={<p className="text-sm text-muted-foreground">{t('checkIn.flowLabel')}</p>}
@@ -724,10 +724,11 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       )}
 
       <nav aria-label={t('checkIn.stepNavAria')} className="flex flex-wrap gap-2">
-        {STEPS.map((id) => (
+        {STEPS.map((id, index) => (
           <Button
             key={id}
             type="button"
+            data-tour={`checkin-step-${index + 1}-tab`}
             variant={step === id ? 'default' : 'outline'}
             className="min-h-11"
             aria-current={step === id ? 'step' : undefined}
@@ -847,6 +848,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
                 type="button"
                 className="min-h-11"
                 data-testid="check-in-next"
+                data-tour="checkin-next-btn"
                 disabled={nextBlockedByChecklist}
                 aria-describedby={reason ? 'check-in-footer-reason' : undefined}
                 onClick={() => void goToStep(STEPS[stepIndex + 1])}

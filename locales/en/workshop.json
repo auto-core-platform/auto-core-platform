@@ -3033,10 +3033,16 @@
     "notFound": "This booking page does not exist.",
     "loadFailed": "Loading failed. Please try again later.",
     "retry": "Try again",
+    "subtitle": "Book your workshop visit in a few steps.",
     "step": {
-      "type": "1. Appointment type",
-      "slot": "2. Time",
-      "contact": "3. Your details"
+      "type": "Type",
+      "slot": "Time",
+      "contact": "Details",
+      "confirm": "Confirm"
+    },
+    "progress": {
+      "aria": "Booking progress",
+      "done": "done"
     },
     "typeGroup": "Appointment type",
     "duration": "{{minutes}} min",
@@ -3044,10 +3050,22 @@
     "slotsLoading": "Loading times …",
     "slotsFailed": "Times could not be loaded.",
     "noSlots": "No free times in this period.",
-    "earlier": "Earlier",
-    "later": "Later",
-    "slotsAria": "Free times on {{day}}",
+    "morning": "Morning",
+    "afternoon": "Afternoon",
+    "calendar": {
+      "monthSpan": "{{first}} – {{last}}",
+      "legend": "Free times",
+      "dayFree_one": "{{day}}, {{count}} free time",
+      "dayFree_other": "{{day}}, {{count}} free times",
+      "dayClosed": "{{day}}, no free times"
+    },
+    "timesFor": "Free times on {{day}}",
     "chosen": "Chosen: {{slot}}",
+    "summary": {
+      "empty": "Please choose a type and a time.",
+      "type": "{{type}} · {{duration}}",
+      "noSlot": "No time chosen yet"
+    },
     "fields": {
       "name": "Name",
       "email": "Email",
@@ -3104,7 +3122,8 @@
       "title": "Appointment reserved",
       "slot": "{{slot}} · {{type}}",
       "pending": "The workshop confirms by email.",
-      "holdUntil": "Held until {{date}}."
+      "holdUntil": "Held until {{date}}.",
+      "thanks": "Thank you for booking with {{name}}."
     }
   },
   "taskPackage": {

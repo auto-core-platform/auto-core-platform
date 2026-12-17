@@ -62,6 +62,7 @@ import { PlatformAdminModule } from './platform-admin/platform-admin.module.js';
 import { TenantMemberModule } from './tenant-member/tenant-member.module.js';
 import { TenantModule } from './tenant/tenant.module.js';
 import { VoiceTranslationModule } from './voice-translation/voice-translation.module.js';
+import { DemoAgentModule } from './demo-agent/demo-agent.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AgentActionLogModule } from './agent-action-log/agent-action-log.module.js';
@@ -153,6 +154,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     TenantMemberModule,
     TenantModule,
     VoiceTranslationModule,
+    DemoAgentModule,
     SettingsModule,
     AuditModule,
     AgentActionLogModule,
