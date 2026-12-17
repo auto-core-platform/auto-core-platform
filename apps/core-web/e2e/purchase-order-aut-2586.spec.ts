@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test, expect, type Page, type Route } from "@playwright/test";
 import deFinance from "../../../locales/de/finance.json" with { type: "json" };
 import { AutoCorePage } from "./pom/AutoCorePage";
@@ -171,10 +172,13 @@ test.describe("AUT-2586 PDF ansehen", () => {
     const popupEvent = context.waitForEvent("page");
     await page.getByRole("menuitem", { name: detail.viewPdf }).click();
     const popup = await popupEvent;
+    // Headless Chromium has no PDF viewer: the blob navigation of the new tab becomes a download.
+    const download = await popup.waitForEvent("download");
     await expect.poll(() => pdfRequests.length).toBe(1);
     expect(pdfRequests[0]).toContain("language=de");
-    // Headless Chromium has no PDF viewer and downloads the blob, so the tab URL is not asserted; the request and the tab are.
-    await testInfo.attach("purchase-order-view-pdf-tab-de-1280", { body: await popup.screenshot(), contentType: "image/png" });
+    expect(download.url()).toMatch(/^blob:/);
+    const file = await download.path();
+    expect((await readFile(file)).toString()).toMatch(/^%PDF/);
   });
 
   test("WHEN the PDF cannot be created THEN a message is shown", async ({ page }, testInfo) => {
