@@ -6,6 +6,9 @@ import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 export type LocationTextField = 'name' | 'code'
 /** Error code of an empty (or blank) name/code: the same one the API answers with, so client and server read alike. */
 const LOCATION_FIELD_REQUIRED = 'LOCATION_FIELD_BLANK'
+/** Error code of a code with characters outside A-Z, 0-9 and "-": the same one the API answers with. */
+const LOCATION_CODE_INVALID_CHARS = 'LOCATION_CODE_INVALID_CHARS'
+const LOCATION_CODE_PATTERN = /^[A-Z0-9-]+$/
 export type LocationFieldErrors = Partial<Record<LocationTextField, string>>
 
 /** Maps the `field_issues` of a rejected location save (400) to error codes per field; `{}` when not field-bound. */
@@ -45,10 +48,24 @@ export function LocationTextInput({ id, label, value, errorCode, placeholder, on
     )
 }
 
-/** Name and code are required: blank ones get the "may not be empty" code before anything is sent. */
-export function locationRequiredErrors(values: { name: string; code: string }): LocationFieldErrors {
+/** Codes are typed upper-case, as the API stores them (so scanner and typed input match). */
+export const upperCaseLocationCode = (value: string) => value.toUpperCase()
+
+/**
+ * Code error code for characters outside A-Z, 0-9 and "-". A legacy code the user leaves unchanged (`originalCode`)
+ * stays valid, so renaming a location never forces a code change.
+ */
+export function locationCodeCharsError(code: string, originalCode?: string): string | undefined {
+    const value = code.trim()
+    if (!value || value === originalCode) return undefined
+    return LOCATION_CODE_PATTERN.test(value.toUpperCase()) ? undefined : LOCATION_CODE_INVALID_CHARS
+}
+
+/** Name and code are required: blank ones get the "may not be empty" code, a bad code its character error. */
+export function locationRequiredErrors(values: { name: string; code: string }, originalCode?: string): LocationFieldErrors {
+    const codeError = values.code.trim() ? locationCodeCharsError(values.code, originalCode) : LOCATION_FIELD_REQUIRED
     return {
         ...(values.name.trim() ? {} : { name: LOCATION_FIELD_REQUIRED }),
-        ...(values.code.trim() ? {} : { code: LOCATION_FIELD_REQUIRED }),
+        ...(codeError ? { code: codeError } : {}),
     }
 }

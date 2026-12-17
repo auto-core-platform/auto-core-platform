@@ -2550,6 +2550,10 @@
       "public": true,
       "params": []
     },
+    "LOCATION_CODE_INVALID_CHARS": {
+      "public": true,
+      "params": []
+    },
     "LOCATION_FIELD_BLANK": {
       "public": true,
       "params": []

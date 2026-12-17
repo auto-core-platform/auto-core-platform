@@ -4,6 +4,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { LocationType, Prisma, type StorageLocation } from '@prisma/client';
+import {
+  LOCATION_CODE_INVALID_CHARS,
+  LOCATION_CODE_PATTERN,
+} from './dto/create-location.dto.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   isAllowedParentType,
@@ -15,6 +19,16 @@ import { STOCK_ENABLED_LOCATION_TYPES } from './ledger.service.js';
 /** Codes are stored trimmed and upper-case so scanner and typed input hit the same location. */
 export function normalizeLocationCode(code: string): string {
   return code.trim().toUpperCase();
+}
+
+/** Codes go on labels and scanners: only A-Z, 0-9 and "-" after normalisation (AUT-2565). */
+export function assertLocationCodeFormat(code: string): void {
+  if (code === '' || LOCATION_CODE_PATTERN.test(code)) return;
+  throw new BadRequestException({
+    code: LOCATION_CODE_INVALID_CHARS,
+    message: 'code may only contain A-Z, 0-9 and "-"',
+    field_issues: [{ field: 'code', code: LOCATION_CODE_INVALID_CHARS }],
+  });
 }
 
 function locationCodeExists(): ConflictException {
@@ -53,6 +67,7 @@ export async function createStorageLocation(
   await validateLocationHierarchy(prisma, data.type, data.parentId, scope);
 
   const code = normalizeLocationCode(data.code);
+  assertLocationCodeFormat(code);
   await assertCodeAvailable(prisma, scope, code);
 
   return mapCodeConflict(() =>
@@ -98,6 +113,10 @@ export async function updateStorageLocation(
 
   const code =
     data.code === undefined ? undefined : normalizeLocationCode(data.code);
+  // Existing codes with other characters stay editable; only a changed code has to match.
+  if (code !== undefined && code !== normalizeLocationCode(location.code)) {
+    assertLocationCodeFormat(code);
+  }
   await validateLocationUpdatePayload(
     prisma,
     scope,
