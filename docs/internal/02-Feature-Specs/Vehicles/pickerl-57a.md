@@ -56,8 +56,8 @@ Retrieval date for WKO URLs: **2026-10-02**. The rule engine implements these ta
 
 | Warning code | When |
 |--------------|------|
-| `VEHICLE_CLASS_ASSUMED_M1` | Always (until `vehicle_class` exists) |
-| `WKO_GUIDANCE_NOT_RIS_VERIFIED` | Always; interval/tolerance tables are WKO-sourced |
+| `VEHICLE_CLASS_ASSUMED_M1` | Always (until `vehicle_class` exists). Audit code only: the UI never shows it; MCP delivers it as a bare code without message |
+| `WKO_GUIDANCE_NOT_RIS_VERIFIED` | Always; interval/tolerance tables are WKO-sourced. Internal source hint: never shown in the UI, not part of the MCP output |
 | `NO_INSPECTION_RECORDS` | No records and `onDate` is past the first-interval tolerance window |
 | `TRANSITION_2027_TOLERANCE` | Due month is 2027-01 … 2027-10 (legacy tolerance with Nov 2027 cap; WKO-sourced) |
 | `AUSTAUSCHPLAKETTE_NOT_TRACKED` | `onDate` ≥ 2027-05-19; message includes computed Austausch month per WKO §4 |
