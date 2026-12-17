@@ -325,36 +325,13 @@ describe('Dashboard realtime audience (AUT-2508 e2e)', () => {
       expect(count('SITE', siteId)).toBe(before + 1);
     });
 
-    it('WHEN a scheduled order is booked on a bay THEN the row lock emits no BAY or SITE event', async () => {
+    it('WHEN an order is assigned to a bay on the board THEN the row lock emits no BAY or SITE event', async () => {
       const bays = count('BAY');
-      // A fresh vehicle (the shared one has an open order) and a Wednesday two weeks ahead, derived from the clock.
-      const day = new Date(Date.now() + 14 * 86_400_000);
-      day.setUTCDate(day.getUTCDate() + ((3 - day.getUTCDay() + 7) % 7));
-      const date = day.toISOString().slice(0, 10);
-      const freshVehicle = await runWithTenantContext(tenant.tenantId, () =>
-        tenant.prisma.vehicle.create({
-          data: {
-            tenant_id: tenant.tenantId,
-            make: 'Audi',
-            model: 'A3',
-            year: 2021,
-            vin: `VIN-LOCK-${Date.now()}`,
-            customer_id: customerId,
-          },
-        }),
-      );
       await request(app.getHttpServer())
-        .post('/api/workshop/orders')
+        .patch('/api/workshop/board/assign')
         .set(auth())
-        .send({
-          customerId,
-          vehicleId: freshVehicle.id,
-          status: 'SCHEDULED',
-          bayId,
-          scheduledStartAt: `${date}T08:00:00.000Z`,
-          scheduledEndAt: `${date}T09:00:00.000Z`,
-        })
-        .expect(201);
+        .send({ orderId, bayId })
+        .expect(200);
       const sites = count('SITE');
       await putSettings(15);
       await waitFor(() => count('SITE') > sites);
