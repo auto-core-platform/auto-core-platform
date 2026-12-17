@@ -17,18 +17,31 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-/** Type literals that services hand to the audit log: `entityType: 'X'`, `entity_type: 'X'` and `*_AUDIT_ENTITY* = 'X'`. */
+/**
+ * Type literals that services hand to the audit log: property forms (`entityType: 'X'`), `*ENTITY*` constants
+ * (`WARRANTY_CLAIM_ENTITY_TYPE = 'X'`) and a literal passed to a `record(tx, 'X', …)` helper. Files are
+ * scanned when they write audit rows or define such a constant.
+ */
 function writtenAuditTypes(): Map<string, string> {
   const found = new Map<string, string>();
+  const patterns = [
+    /(?:entity_type|entityType|targetEntityType)\s*[:=]\s*'([A-Z][A-Za-z_]+)'/g,
+    /\b[A-Z][A-Z_]*_ENTITY(?:_TYPE)?\s*=\s*'([A-Z][A-Za-z_]+)'/g,
+    /\brecord\(\s*\w+,\s*'([A-Z][A-Za-z]+)'/g,
+  ];
   for (const file of sourceFiles(SRC)) {
     const text = readFileSync(file, 'utf8');
-    if (!/auditLog\.create|recordTenantMutation|AUDIT_ENTITY/.test(text)) {
+    if (
+      !/auditLog\.create|recordTenantMutation|[A-Z][A-Z_]*_ENTITY(?:_TYPE)?\s*=\s*'/.test(
+        text,
+      )
+    ) {
       continue;
     }
-    for (const match of text.matchAll(
-      /(?:entity_type|entityType|targetEntityType|AUDIT_ENTITY[A-Z_]*)\s*[:=]\s*'([A-Z][A-Za-z_]+)'/g,
-    )) {
-      found.set(match[1], file.slice(SRC.length));
+    for (const pattern of patterns) {
+      for (const match of text.matchAll(pattern)) {
+        found.set(match[1], file.slice(SRC.length));
+      }
     }
   }
   return found;
