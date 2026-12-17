@@ -948,6 +948,8 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
       await expect(dialog.getByText(/Textversion|Text version|mkt-v1/)).toHaveCount(0);
       await expect(dialog.getByRole('textbox')).toHaveCount(1);
       await expect(dialog.locator('input')).toHaveCount(0);
+      await select.selectOption('PICKERL_REMINDER');
+      await expect(select).toHaveValue('PICKERL_REMINDER');
       await expectNoPageScroll(page);
       await testInfo.attach(`consent-dialog-purpose-labels-${language}-${width}`, {
         body: await page.screenshot(),
@@ -958,7 +960,7 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
       await dialog.getByLabel(copy.consent.textShown).fill('Ich stimme zu');
       await dialog.getByRole('button', { name: copy.consent.confirmGrant }).click();
       await expect.poll(() => recorded?.text_version).toBe('mkt-v1');
-      expect(recorded).toMatchObject({ purpose: 'NEWSLETTER', status: 'GRANTED' });
+      expect(recorded).toMatchObject({ purpose: 'PICKERL_REMINDER', status: 'GRANTED' });
     });
   }
 
