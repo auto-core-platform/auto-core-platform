@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Type } from '@nestjs/common';
+import { PurchaseInvoiceStatus } from '@prisma/client';
 import {
   dtoRejection as rejection,
   runDto as check,
@@ -42,13 +43,18 @@ describe('purchase list status filter (AUT-2574 A6)', () => {
     );
   });
 
-  it('accepts every real bill status and no status at all', async () => {
-    await expect(
-      check(FindPurchaseInvoicesQueryDto, { status: 'POSTED' }, 'query'),
-    ).resolves.toMatchObject({ status: 'POSTED' });
-    await expect(
-      check(FindPurchaseInvoicesQueryDto, {}, 'query'),
-    ).resolves.toMatchObject({});
+  it.each(Object.values(PurchaseInvoiceStatus))(
+    'accepts the real bill status %s',
+    async (status) => {
+      await expect(
+        check(FindPurchaseInvoicesQueryDto, { status }, 'query'),
+      ).resolves.toMatchObject({ status });
+    },
+  );
+
+  it('accepts no status at all', async () => {
+    const query = await check(FindPurchaseInvoicesQueryDto, {}, 'query');
+    expect((query as { status?: string }).status).toBeUndefined();
   });
 });
 

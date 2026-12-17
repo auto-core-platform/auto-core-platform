@@ -765,8 +765,15 @@ describe('VendorService', () => {
     expect(mockPrisma.vendor.update.mock.calls[0][0].data).toMatchObject({
       is_active: false,
     });
+    // The address card re-sends the unchanged VAT ID with a street fix.
     await expect(
-      service.update('v1', { vatId: 'CHE123456789' }),
+      service.update('v1', {
+        addressStreet: 'Neue Str. 2',
+        vatId: 'CHE123456789',
+      }),
+    ).resolves.toBeDefined();
+    await expect(
+      service.update('v1', { vatId: 'CHE987654321' }),
     ).rejects.toMatchObject({ response: { code: 'VENDOR_VAT_ID_INVALID' } });
   });
 
