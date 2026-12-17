@@ -6,6 +6,7 @@ import {
   INVENTORY_COUNT_ROOT,
   LOANER_ROOT,
   LOCATION_ROOT,
+  RECEIVABLES_ROOT,
   REVENUE_GROUPS_ROOT,
 } from "@/features/realtime/realtime-query-roots";
 import { hashKey, type QueryKey } from "@tanstack/react-query";
@@ -133,15 +134,20 @@ const entityInvalidationMap: Record<
   },
   INVOICE: {
     dashboardSourceKeys: ["invoices"],
-    domainQueryKeys: [invoiceKeys.all],
+    domainQueryKeys: [invoiceKeys.all, RECEIVABLES_ROOT, BANK_RECONCILIATION_ROOT],
   },
   CREDIT_NOTE: {
     dashboardSourceKeys: ["credit-notes"],
-    domainQueryKeys: [creditNoteKeys.all, invoiceKeys.all],
+    domainQueryKeys: [
+      creditNoteKeys.all,
+      invoiceKeys.all,
+      RECEIVABLES_ROOT,
+      BANK_RECONCILIATION_ROOT,
+    ],
   },
   PAYMENT: {
     dashboardSourceKeys: ["invoices"],
-    domainQueryKeys: [invoiceKeys.all],
+    domainQueryKeys: [invoiceKeys.all, RECEIVABLES_ROOT, BANK_RECONCILIATION_ROOT],
   },
   WORKSHOP_BOOKING_REQUEST: {
     dashboardSourceKeys: [],

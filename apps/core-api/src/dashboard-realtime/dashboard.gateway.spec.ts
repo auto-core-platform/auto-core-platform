@@ -1015,6 +1015,8 @@ describe('DashboardGateway', () => {
       ['CUSTOMER', undefined],
       ['INVOICE', 'site-a'],
       ['INVOICE', undefined],
+      ['CREDIT_NOTE', 'site-a'],
+      ['CREDIT_NOTE', undefined],
       ['VEHICLE', 'site-a'],
       ['WORKSHOP_BOOKING_REQUEST', 'site-a'],
     ] as const)(

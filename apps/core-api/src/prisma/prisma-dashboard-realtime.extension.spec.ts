@@ -224,4 +224,37 @@ describe('bulk write events (AUT-2508 regression)', () => {
       expect.objectContaining({ type: 'WORKSHOP_ORDER', entityId: 'wo-1' }),
     );
   });
+
+  it('CREDIT_NOTE updateMany event carries the credit note id and site, no amounts (AUT-2663)', async () => {
+    const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+    const findMany = jest
+      .fn()
+      .mockResolvedValue([{ id: 'cn-1', site_id: 'site-1' }]);
+
+    await runWithTenantFromSupport(() =>
+      handlers.updateMany.call(
+        { creditNote: { findMany } },
+        {
+          model: 'CreditNote',
+          args: { where: { id: 'cn-1' }, data: { total_gross: 120 } },
+          query: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+      ),
+    );
+
+    expect(emitEntityUpdated).toHaveBeenCalledTimes(1);
+    const payload = emitEntityUpdated.mock.calls[0][1] as Record<
+      string,
+      unknown
+    >;
+    expect(payload).toMatchObject({
+      type: 'CREDIT_NOTE',
+      action: 'UPDATED',
+      entityId: 'cn-1',
+      siteId: 'site-1',
+    });
+    expect(Object.keys(payload).sort()).toEqual(
+      ['action', 'entityId', 'siteId', 'type'].sort(),
+    );
+  });
 });

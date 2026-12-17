@@ -8,6 +8,7 @@ import { loanerKeys } from "@/api/loaner-vehicles";
 import { bayKeys } from "@/api/bays";
 import { siteKeys } from "@/api/sites";
 import { bankReconciliationKeys } from "@/api/useBankReconciliation";
+import { receivablesKeys } from "@/api/receivables";
 import { financeKeys } from "@/api/useFinance";
 import { locationKeys } from "@/api/locations";
 import { inventoryCountKeys } from "@/api/inventory-counts";
@@ -238,4 +239,15 @@ describe("entity types added by AUT-2508", () => {
   ] as const)("maps %s to its list query keys", (type, keys) => {
     expect(getDomainQueryKeysForEntityType(type)).toEqual(keys);
   });
+});
+
+describe("open items and bank reconciliation follow finance events (AUT-2663)", () => {
+  it.each(["INVOICE", "CREDIT_NOTE", "PAYMENT"] as const)(
+    "%s reloads receivables and bank reconciliation",
+    (type) => {
+      const keys = getDomainQueryKeysForEntityType(type);
+      expect(keys).toContainEqual(receivablesKeys.all);
+      expect(keys).toContainEqual(bankReconciliationKeys.all);
+    },
+  );
 });
