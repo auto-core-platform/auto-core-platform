@@ -26,6 +26,19 @@ describe('DocumentHeader', () => {
     expect(screen.getByRole('navigation', { name: 'Pfad' })).toBeInTheDocument()
   })
 
+  it('renders the next-step line above the progress', () => {
+    render(
+      <DocumentHeader
+        title="WO-1"
+        nextStep={<p data-testid="next">Nächster Schritt</p>}
+        progress={<ProgressSteps steps={[{ id: 'a', label: 'Geplant' }]} current={0} label="Fortschritt" />}
+      />,
+    )
+    const next = screen.getByTestId('next')
+    const progress = screen.getByRole('list', { name: 'Fortschritt' })
+    expect(next.compareDocumentPosition(progress) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('renders only the title when nothing else is given', () => {
     render(<DocumentHeader title="Nur Titel" />)
     expect(screen.getByRole('heading', { level: 1, name: 'Nur Titel' })).toBeInTheDocument()

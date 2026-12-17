@@ -2373,6 +2373,22 @@
   "orderProgress": {
     "label": "Auftragsfortschritt"
   },
+  "nextStep": {
+    "label": "Nächster Schritt",
+    "checkInOpen": "Fahrzeugannahme abschließen",
+    "checkInOpenAction": "Zur Annahme",
+    "awaitingApproval": "Wartet auf Freigabe vom Kunden",
+    "overApproval": "Mehrkosten mit dem Kunden klären (+ {{amount}})",
+    "estimateAction": "KVA öffnen",
+    "partsMissing_one": "Wartet auf {{count}} Teil",
+    "partsMissing_other": "Wartet auf {{count}} Teile",
+    "readyForBilling": "Alle Aufgaben erledigt",
+    "readyForBillingAction": "Zum Abrechnen",
+    "workRunning": "In Arbeit: {{done}} von {{total}} Aufgaben erledigt",
+    "noTasks": "Noch keine Aufgaben angelegt",
+    "waitingForArrival": "Wartet auf das Fahrzeug",
+    "waitingToStart": "Wartet auf Arbeitsbeginn"
+  },
   "checkout": {
     "overApproval": "Über Freigabe: {{amount}} brutto",
     "title": "Abrechnung",
