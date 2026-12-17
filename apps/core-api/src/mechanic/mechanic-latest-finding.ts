@@ -38,3 +38,35 @@ export async function findLatestMechanicFinding(
     text: readFindingText(row.payload_json),
   };
 }
+
+function readFindingMediaIds(payload: unknown): string[] {
+  const media = (payload as { finding?: { media?: unknown } } | null)?.finding
+    ?.media;
+  if (!Array.isArray(media)) {
+    return [];
+  }
+  return media.flatMap((entry) => {
+    const id = (entry as { id?: unknown } | null)?.id;
+    return typeof id === 'string' && id.length > 0 ? [id] : [];
+  });
+}
+
+/** Media ids already carried by a finding of this task (rejected ones excluded), tenant-scoped. */
+export async function findSentMechanicFindingMediaIds(
+  prisma: PrismaService,
+  tenantId: string,
+  taskId: string,
+): Promise<string[]> {
+  const rows = (await prisma.agentProposal.findMany({
+    where: {
+      tenant_id: tenantId,
+      action_type: MECHANIC_FINDING_ACTION_TYPE,
+      status: { not: 'REJECTED' },
+      payload_json: { path: ['workshop_task_id'], equals: taskId },
+    },
+    select: { payload_json: true },
+  })) as { payload_json: unknown }[];
+  return [
+    ...new Set(rows.flatMap((row) => readFindingMediaIds(row.payload_json))),
+  ];
+}

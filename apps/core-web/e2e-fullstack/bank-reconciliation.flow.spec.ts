@@ -336,7 +336,7 @@ test.describe('Bank reconciliation partial allocation hint (AUT-2302)', () => {
       {
         headers: scenario.headers,
         data: {
-          transactionVersion: 1,
+          expectedVersion: 1,
           allocations: [{ invoiceId: scenario.invoiceId, amount: scenario.invoiceTotalGross }],
         },
       },

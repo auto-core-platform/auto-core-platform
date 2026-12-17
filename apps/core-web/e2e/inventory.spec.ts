@@ -24,6 +24,9 @@ function priceOperation(sku: string): InventoryPriceOperationDto {
     key: sku,
     itemId: sku,
     sku,
+    partName: sku,
+    brand: null,
+    partNumber: null,
     state: 'APPLIED',
     kind: 'UPDATE',
     expectedRevision: 4,
@@ -291,6 +294,8 @@ test.describe('Inventory — brand picker copy (AUT-1458)', () => {
  * AUT-1459: a SKU that already exists is reported at the field with a link to the item, and the server answers a
  * racing duplicate with INVENTORY_ITEM_SKU_EXISTS instead of PRISMA_P2002. Demo data only, every API response is mocked.
  */
+const SKU_LABEL = /Artikelnr\.|Item no\./;
+
 test.describe('Inventory — duplicate SKU (AUT-1459)', () => {
   const COPY = {
     de: { addTrigger: DE_INVENTORY.addItemDialog.trigger, exists: 'OF-1007-MAH existiert bereits.', open: 'Artikel öffnen' },
@@ -348,8 +353,8 @@ test.describe('Inventory — duplicate SKU (AUT-1459)', () => {
       await page.setViewportSize(viewport);
       const problems = collectProblems(page);
       const dialog = await openAddDialog(page, language, { exists: true, itemId: 'item-0042' });
-      await dialog.getByLabel(/SKU/).fill('OF-1007-MAH');
-      await dialog.getByLabel(/SKU/).blur();
+      await dialog.getByLabel(SKU_LABEL).fill('OF-1007-MAH');
+      await dialog.getByLabel(SKU_LABEL).blur();
 
       const alert = dialog.getByRole('alert');
       await expect(alert).toContainText(COPY[language].exists);
@@ -368,9 +373,9 @@ test.describe('Inventory — duplicate SKU (AUT-1459)', () => {
   test('WHEN the SKU field is left with a free SKU THEN no duplicate hint shows', async ({ page }, testInfo) => {
     const problems = collectProblems(page);
     const dialog = await openAddDialog(page, 'de', { exists: false, itemId: null });
-    await dialog.getByLabel(/SKU/).fill('OF-1007-MAH');
-    await dialog.getByLabel(/SKU/).blur();
-    await expect(dialog.getByLabel(/SKU/)).toHaveValue('OF-1007-MAH');
+    await dialog.getByLabel(SKU_LABEL).fill('OF-1007-MAH');
+    await dialog.getByLabel(SKU_LABEL).blur();
+    await expect(dialog.getByLabel(SKU_LABEL)).toHaveValue('OF-1007-MAH');
     await expect(dialog.getByRole('alert')).toHaveCount(0);
     expect(problems).toEqual([]);
     await testInfo.attach('aut-1459-sku-free-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
@@ -393,7 +398,7 @@ test.describe('Inventory — duplicate SKU (AUT-1459)', () => {
         }),
       });
     });
-    await dialog.getByLabel(/SKU/).fill('OF-1007-MAH');
+    await dialog.getByLabel(SKU_LABEL).fill('OF-1007-MAH');
     await dialog.getByLabel(/Bezeichnung/).fill('Ölfilter Mahle Dublette');
     await dialog.getByLabel(/Einkaufspreis/).fill('10');
     await dialog.getByLabel(/Verkaufspreis/).fill('20');
@@ -847,6 +852,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
 
     const appliedOp: InventoryPriceOperationDto = {
       ...priceOperation(skuA),
+      partName: 'Filter A',
       key: 'op-applied',
       itemId: 'item-a',
       retail_price: '115.00',
@@ -862,6 +868,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           ...priceOperation(skuA),
+          partName: 'Filter A',
           key: 'op-unresolved',
           itemId: 'item-a',
           state: 'FENCED',
@@ -876,6 +883,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), async (route) => {
       const unresolvedOp: InventoryPriceOperationDto = {
         ...priceOperation(skuA),
+        partName: 'Filter A',
         key: 'op-unresolved',
         itemId: 'item-a',
         state: fenced ? 'FENCED' : 'ACCEPTED',
@@ -893,7 +901,8 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
 
     const panel = page.getByRole('region', { name: bulk.discovery.panelHeading });
     await expect(panel.getByText('1 Preisänderung zu prüfen')).toBeVisible();
-    await expect(panel.getByText(skuA)).toHaveCount(1);
+    await expect(panel.getByText('Filter A')).toHaveCount(1);
+    await expect(panel.getByText(skuA)).toHaveCount(0);
     await expect(panel.getByText(bulk.states.unresolved)).toBeVisible();
     const fenceBtn = panel.getByRole('button', { name: bulk.markNotApplied });
     await expect(fenceBtn).toBeVisible();

@@ -100,12 +100,27 @@ describe('McpToolHandlerService workshop order reads', () => {
     });
   });
 
+  it('accepts estimate_status DRAFT and passes it on (AUT-2537)', async () => {
+    await handler.executeTool(
+      'list_workshop_orders',
+      { estimate_status: 'DRAFT' },
+      context,
+    );
+
+    expect(recordReads.listWorkshopOrders).toHaveBeenCalledWith({
+      estimate_status: 'DRAFT',
+    });
+  });
+
   it.each([
     ['list_workshop_orders', { pageSize: 26 }],
     ['list_workshop_orders', { status: [] }],
-    ['list_workshop_orders', { estimate_status: 'DRAFT' }],
+    ['list_workshop_orders', { estimate_status: 'WITHDRAWN' }],
     ['list_workshop_orders', { sent_from: '2026-10-16' }],
-    ['list_workshop_orders', { sent_from: '2026-10-20', sent_to: '2026-10-01' }],
+    [
+      'list_workshop_orders',
+      { sent_from: '2026-10-20', sent_to: '2026-10-01' },
+    ],
     ['list_workshop_orders', { scheduled_from: '2026-10-31' }],
   ] as const)('rejects %s with %j before any read', async (toolName, args) => {
     await expect(handler.executeTool(toolName, args, context)).rejects.toThrow(

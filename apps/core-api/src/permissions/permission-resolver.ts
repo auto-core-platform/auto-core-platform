@@ -56,10 +56,21 @@ for (const entry of [
   }
 }
 
+// Tenant-wide invoice view (AUT-2547); every other role reads only the invoices of its sites.
+for (const role of ['OWNER', 'ADMIN', 'ACCOUNTING'] as const) {
+  PERMISSIONS_BY_ROLE[role].add('invoice.read.all_sites');
+}
 PERMISSIONS_BY_ROLE.OWNER.add('views.shared.manage');
 PERMISSIONS_BY_ROLE.ADMIN.add('views.shared.manage');
 PERMISSIONS_BY_ROLE.OWNER.add('purchase.invoice.skonto_override');
 PERMISSIONS_BY_ROLE.ADMIN.add('purchase.invoice.skonto_override');
+
+/** A TECH member, or a socket whose membership is no longer valid (fails closed): the audience of the TECH allowlist. */
+export function isRestrictedRealtimeAccess(
+  access: EffectiveAccess | null,
+): boolean {
+  return !access || access.role === 'TECH';
+}
 
 export function legacyAccess(role: LegacyRole | null): EffectiveAccess {
   // A role outside ADR-0013 holds nothing: the member has no domain role.
@@ -182,6 +193,14 @@ export class PermissionResolver {
       return Promise.resolve(null);
     }
     return this.resolve(user, { userId: user.userId, tenantId: user.tenantId });
+  }
+
+  /** The member's current role and permissions, read fresh from the database (a long-lived socket must not cache them). */
+  resolveMemberAccess(
+    tenantId: string,
+    userId: string,
+  ): Promise<EffectiveAccess | null> {
+    return this.load({ tenantId, userId });
   }
 
   /** Recheck a projection's recipients in one query, independently of socket age. */

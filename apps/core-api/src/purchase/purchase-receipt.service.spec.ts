@@ -29,6 +29,7 @@ describe('PurchaseReceiptService', () => {
     $queryRaw: jest.fn().mockResolvedValue([]),
     purchaseOrder: {
       findFirst: jest.fn(),
+      update: jest.fn().mockResolvedValue({ id: 'po-1' }),
       updateMany: jest.fn(),
     },
     purchaseOrderItem: {
@@ -466,6 +467,22 @@ describe('PurchaseReceiptService', () => {
       });
     });
 
+    it('AUT-2574: still books a receipt on an open order of an inactive vendor', async () => {
+      mockReceiptOrder([buildPoItem(null)]);
+      const base =
+        mockPrismaService.purchaseOrder.findFirst.getMockImplementation();
+      mockPrismaService.purchaseOrder.findFirst.mockImplementation(
+        async (args: unknown) => {
+          const order = await base?.(args);
+          return order ? { ...order, vendor: { is_active: false } } : order;
+        },
+      );
+
+      await service.receiveItems('order-1', [{ itemId: 'poi-1', quantity: 4 }]);
+
+      expect(mockPrismaService.purchaseReceipt.create).toHaveBeenCalledTimes(1);
+    });
+
     it('stores the receipt document with delivery note, date, note and user', async () => {
       mockReceiptOrder([buildPoItem(null)]);
       mockTenantContextService.getAuthenticatedUser.mockReturnValue({
@@ -639,6 +656,20 @@ describe('PurchaseReceiptService', () => {
       expect(mockPrismaService.workshopTask.updateMany).toHaveBeenCalledWith({
         where: { tenant_id: 'tenant-1', id: { in: ['task-1'] } },
         data: { line_items_version: { increment: 1 } },
+      });
+    });
+
+    it('touches the order header in each receipt, so every receipt raises updatedAt and emits one event (AUT-2508)', async () => {
+      mockPrismaService.purchaseOrder.update.mockClear();
+      mockReceiptOrder([buildPoItem(buildReservation({}))]);
+
+      await service.receiveItems('order-1', [{ itemId: 'poi-1', quantity: 1 }]);
+
+      expect(mockPrismaService.purchaseOrder.update).toHaveBeenCalledTimes(1);
+      expect(mockPrismaService.purchaseOrder.update).toHaveBeenCalledWith({
+        where: { id: 'order-1' },
+        data: { updatedAt: expect.any(Date) },
+        select: { id: true, site_id: true },
       });
     });
 

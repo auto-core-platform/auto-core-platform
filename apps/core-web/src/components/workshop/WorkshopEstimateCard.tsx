@@ -236,7 +236,7 @@ function EstimateHeader({
       <div className='min-w-0'>
         <CardTitle className='text-base font-semibold'>{t('estimateCard.title')}</CardTitle>
         {estimate && <p className='text-xs text-muted-foreground'>{estimate.estimate_number}</p>}
-        {latest && (
+        {latest && latest.status !== 'DRAFT' && (
           <span data-testid='estimate-derived-badge' className='mt-1 inline-block'>
             <StatusBadge status={estimateStatusTone(latest.status)} label={estimateBadgeLabel(latest.status)} />
           </span>
@@ -334,6 +334,32 @@ function OverrunNoticeLine({ overrun }: { overrun: WorkshopEstimateOverrunWarnin
   )
 }
 
+/**
+ * What the card shows for an overrun (AUT-2655): the warning follows the estimates list rule "Weicht ab" (over the
+ * threshold and the customer not told the current total); a declined notice keeps it. A notice for the current total
+ * leaves one quiet line; anything else shows nothing.
+ */
+function overrunDisplay(overrun: WorkshopEstimateOverrunWarning): 'banner' | 'settled' | 'none' {
+  if (overrun.customer_reaction === 'DECLINED') return 'banner'
+  if (overrun.requires_customer_notice) return overrun.total_over_threshold ? 'banner' : 'none'
+  return overrun.notified_at === null ? 'none' : 'settled'
+}
+
+/** The quiet line that replaces the warning once the customer agreed to the current total. */
+function OverrunSettledLine({ overrun }: { overrun: WorkshopEstimateOverrunWarning }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <p className='text-sm text-muted-foreground' data-testid='estimate-overrun-settled'>
+      {t('estimateCard.overrunSettledLine', {
+        amount: formatEstimateMoney(overrun.notified_amount_gross ?? overrun.current_total_gross),
+        channel: optionLabel(advisorChannelOptions(), overrun.notified_channel),
+        reaction: optionLabel(customerReactionOptions(), overrun.customer_reaction),
+        date: formatEstimateDateTime(overrun.notified_at),
+      })}
+    </p>
+  )
+}
+
 interface EstimateOverrunBannerProps {
   overrun: WorkshopEstimateOverrunWarning | null
   /** The sent version that already covers the current total, when the customer's answer is still open. */
@@ -359,6 +385,13 @@ function EstimateOverrunBanner({
   const lines = overrun ? describeEstimateOverrun(overrun) : []
   if (!overrun || lines.length === 0) {
     return null
+  }
+  const display = overrunDisplay(overrun)
+  if (display === 'none') {
+    return null
+  }
+  if (display === 'settled') {
+    return <OverrunSettledLine overrun={overrun} />
   }
   return (
     <Alert className='border-warning/40 bg-warning/10 text-warning [&>svg]:text-warning' data-testid='estimate-overrun-banner'>

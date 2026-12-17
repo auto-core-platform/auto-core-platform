@@ -3,7 +3,12 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { InventoryItem } from '@/api/types'
 import deInventory from '../../../../locales/de/inventory.json'
 import { formatNumber } from '@/lib/format'
-import { InventoryDefaultLocationCell, InventoryLocationCell, InventoryQuantityCell } from './inventory-list-cells'
+import {
+  InventoryDefaultLocationCell,
+  InventoryLocationCell,
+  InventoryPartCell,
+  InventoryQuantityCell,
+} from './inventory-list-cells'
 
 const item = (quantity_available: number): InventoryItem => ({
   id: 'item-1',
@@ -89,5 +94,14 @@ describe('Location cells (AUT-1470)', () => {
     const row = { ...item(6), warehouse_location: 'WH-VIE-01-A01 — Regal A', warehouse_location_quantity: 6, warehouse_location_more: 0 }
     const { container } = render(<InventoryLocationCell item={row} />)
     expect(container.textContent).not.toContain('+')
+  })
+})
+
+describe('InventoryPartCell brand (AUT-2563)', () => {
+  afterEach(cleanup)
+
+  it('WHEN the brand is missing THEN no empty brand line is rendered', () => {
+    const { container } = render(<InventoryPartCell item={{ ...item(1), brand: '' }} />)
+    expect(container.querySelectorAll('span')).toHaveLength(1)
   })
 })

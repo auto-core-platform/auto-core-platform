@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsIn,
   IsInt,
@@ -94,6 +95,21 @@ export class QueryAuditLogsDto {
   @IsISO8601({ strict: true }, { message: DATE_FILTER_MESSAGE })
   @Matches(DATE_FILTER_PATTERN, { message: DATE_FILTER_MESSAGE })
   endDate?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Hide legacy noise rows whose after side lacks fields of the before side (read filter only, rows stay unchanged)',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' || value === true
+      ? true
+      : value === 'false' || value === false
+        ? false
+        : value,
+  )
+  @IsBoolean()
+  onlyRealChanges?: boolean;
 
   @ApiPropertyOptional({
     enum: AUDIT_SORT_FIELDS,

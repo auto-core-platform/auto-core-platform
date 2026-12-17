@@ -19,6 +19,7 @@ import {
 } from './tenant-test-utils.js';
 import { REQUEST_PART_DESCRIPTION_MAX_LENGTH } from '../src/mechanic/dto/request-part.dto.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
 
 /**
  * E2E tests for mechanic execution engine endpoints (ADR-0014 §4–7).
@@ -293,13 +294,23 @@ describe('Mechanic Execution Engine (e2e)', () => {
       .expect(404);
   });
 
-  it('GET /queue rejects non-TECH token with 403', async () => {
-    const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
-    await request(app.getHttpServer())
-      .get('/api/mechanic/queue')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .expect(403);
-  });
+  it.each(['queue', 'task detail'])(
+    'GET %s rejects non-TECH token with 403',
+    async (endpoint) => {
+      const adminToken = createTestAuthToken(
+        app.get(AuthService),
+        fixtureTenant,
+      );
+      const path =
+        endpoint === 'queue'
+          ? '/api/mechanic/queue'
+          : `/api/mechanic/tasks/${taskId}`;
+      await request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(403);
+    },
+  );
 
   // ─── Execution: Start ─────────────────────────────────────────────────────
 
@@ -633,6 +644,16 @@ describe('Mechanic Execution Engine (e2e)', () => {
       }),
     );
     expect(legacyRow?.purpose).toBe(WorkshopMediaPurpose.GENERAL);
+
+    // AUT-2415: after the send, the detail lists the sent photos separately (real JSON-path query).
+    const detail = await request(app.getHttpServer())
+      .get(`/api/mechanic/tasks/${taskCId}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect((detail.body.sentMediaIds as string[]).sort()).toEqual(
+      [generalMediaId, legacyMediaId].sort(),
+    );
+    expect(detail.body.mediaIds).toEqual([]);
   });
 
   it('POST /tasks/:taskId/findings rejects submit without saved notes', async () => {
@@ -1044,6 +1065,56 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(complete.body.taskStatus).toBe('DONE');
   });
 
+  it('completing the last task of a fresh order queues no customer ready email (AUT-2624)', async () => {
+    // A confirmed customer address and a ready seller: before AUT-2624 this completion queued the email.
+    await seedReadySellerAndAccountingProfile(basePrisma, tenantId);
+    const { task, line } = await seedStagedPartLine(1);
+    await runWithTenantContext(tenantId, async () => {
+      const confirmed = await basePrisma.customer.create({
+        data: {
+          tenant_id: tenantId,
+          first_name: 'Max',
+          last_name: 'Muster',
+          email: `ready-mech-${Date.now()}@example.test`,
+          contact_email_ok: true,
+          address_street: 'Teststraße 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
+          type: 'PRIVATE',
+        },
+      });
+      await basePrisma.workshopOrder.updateMany({
+        where: { id: task.workshop_order_id, tenant_id: tenantId },
+        data: { customer_id: confirmed.id, purpose: 'CUSTOMER_REPAIR' },
+      });
+    });
+    await request(app.getHttpServer())
+      .post(receivePath(task.id, line.id))
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    const complete = await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${task.id}/complete`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    expect(complete.body.taskStatus).toBe('DONE');
+    const order = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: task.workshop_order_id, tenant_id: tenantId },
+      select: { status: true },
+    });
+    expect(order.status).toBe('COMPLETED');
+    expect(
+      await prisma.notificationOutbox.count({
+        where: {
+          workshop_order_id: task.workshop_order_id,
+          event_type: 'WORKSHOP_ORDER_READY',
+        },
+      }),
+    ).toBe(0);
+  });
+
   it('POST /tasks/:taskId/parts/:lineItemId/receive rejects non-TECH token with 403 and consumes nothing', async () => {
     const { task, line, reservation } = await seedStagedPartLine(1);
     const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
@@ -1066,6 +1137,118 @@ describe('Mechanic Execution Engine (e2e)', () => {
       },
     });
     expect(ledger).toBe(0);
+  });
+
+  describe('back-office issue undo (AUT-2708)', () => {
+    const issuePath = (task: string, line: string, suffix: string) =>
+      `/api/workshop/orders/${orderIdOf.get(task)}/tasks/${task}/line-items/${line}/${suffix}`;
+    const orderIdOf = new Map<string, string>();
+
+    async function seedIssued(qty: number) {
+      const seeded = await seedStagedPartLine(qty);
+      orderIdOf.set(seeded.task.id, seeded.task.workshop_order_id);
+      const adminToken = createTestAuthToken(
+        app.get(AuthService),
+        fixtureTenant,
+      );
+      await request(app.getHttpServer())
+        .post(issuePath(seeded.task.id, seeded.line.id, 'issue'))
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      return { ...seeded, adminToken };
+    }
+
+    it('undo-issue books the quantity back once, stages the line again and audits ids only; a second undo books nothing', async () => {
+      const { task, line, reservation, adminToken } = await seedIssued(2);
+      const undo = () =>
+        request(app.getHttpServer())
+          .post(issuePath(task.id, line.id, 'undo-issue'))
+          .set('Authorization', `Bearer ${adminToken}`);
+
+      await undo().expect(200);
+
+      const restored = await prisma.partsReservation.findFirstOrThrow({
+        where: { id: reservation.id, tenant_id: tenantId },
+      });
+      expect(restored.status).toBe('STAGED');
+      expect(restored.quantity_staged).toEqual(new Prisma.Decimal(2));
+      expect(restored.quantity_consumed).toEqual(new Prisma.Decimal(0));
+      const restoredLine = await prisma.workshopTaskLineItem.findFirstOrThrow({
+        where: { id: line.id, tenant_id: tenantId },
+      });
+      expect(restoredLine.part_execution_status).toBe('STAGED');
+      const stock = await prisma.inventoryStock.findFirstOrThrow({
+        where: { tenant_id: tenantId, catalog_item_id: line.catalog_item_id! },
+      });
+      expect(stock.quantity_on_hand).toEqual(new Prisma.Decimal(2));
+
+      await undo().expect(409);
+
+      const ledger = await prisma.inventoryTransaction.findMany({
+        where: {
+          tenant_id: tenantId,
+          parts_reservation_id: reservation.id,
+          type: 'WORKSHOP_CONSUMPTION',
+        },
+        orderBy: { seq: 'asc' },
+      });
+      expect(ledger.map((row) => row.quantity.toNumber())).toEqual([-2, 2]);
+      expect(ledger[1].reversal_of_transaction_id).toBe(ledger[0].id);
+
+      const audits = await prisma.auditLog.findMany({
+        where: {
+          tenant_id: tenantId,
+          entity_id: line.id,
+          source: 'workshop-part-issue-undo',
+        },
+      });
+      expect(audits).toHaveLength(1);
+      expect(audits[0].entity_label).toBe(line.id);
+      const payload = JSON.stringify([audits[0].before, audits[0].after]);
+      expect(payload).not.toContain('Brake pads');
+      expect(payload).not.toContain(line.description);
+    });
+
+    it('undo-issue on a completed or invoiced order answers 400 and books nothing', async () => {
+      for (const status of ['COMPLETED', 'INVOICED'] as const) {
+        const { task, line, reservation, adminToken } = await seedIssued(1);
+        await runWithTenantContext(tenantId, () =>
+          basePrisma.workshopOrder.update({
+            where: { id: task.workshop_order_id },
+            data: { status },
+          }),
+        );
+        await request(app.getHttpServer())
+          .post(issuePath(task.id, line.id, 'undo-issue'))
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(400);
+        const ledger = await prisma.inventoryTransaction.findMany({
+          where: { tenant_id: tenantId, parts_reservation_id: reservation.id },
+        });
+        expect(ledger.map((row) => row.quantity.toNumber())).toEqual([-1]);
+      }
+    });
+
+    it('undo-issue answers 409 when nothing was issued and 403 for TECH', async () => {
+      const { task, line, reservation } = await seedStagedPartLine(1);
+      orderIdOf.set(task.id, task.workshop_order_id);
+      const adminToken = createTestAuthToken(
+        app.get(AuthService),
+        fixtureTenant,
+      );
+      await request(app.getHttpServer())
+        .post(issuePath(task.id, line.id, 'undo-issue'))
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(409);
+      await request(app.getHttpServer())
+        .post(issuePath(task.id, line.id, 'undo-issue'))
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(403);
+      const ledger = await prisma.inventoryTransaction.count({
+        where: { tenant_id: tenantId, parts_reservation_id: reservation.id },
+      });
+      expect(ledger).toBe(0);
+    });
   });
 
   it('POST /tasks/:taskId/parts-receive-all (AUT-2308) books all staged lines of the task; non-TECH token gets 403 and consumes nothing', async () => {

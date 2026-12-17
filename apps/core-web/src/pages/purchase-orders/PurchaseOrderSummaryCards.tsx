@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrency, formatDate } from '@/lib/format';
 import { PurchaseOrderDeliveryFields } from './PurchaseOrderDeliveryCard';
 import { purchaseOrderOpenValue, purchaseOrderTotal } from './purchase-order-total';
+import { countMissingCost } from './MissingCostNotice';
 import { PurchaseOrderHistoryCard } from "./PurchaseOrderHistoryCard";
 
 export function PurchaseOrderSummaryCards({
@@ -14,6 +15,8 @@ export function PurchaseOrderSummaryCards({
   unbilledCount: number;
 }) {
   const { t } = useTranslation("finance");
+  const missingCost = countMissingCost(po.items);
+  const incomplete = t("purchaseOrders.detail.valueIncomplete", { count: missingCost });
 
   return (
     <div className="space-y-6 lg:col-span-1">
@@ -41,11 +44,11 @@ export function PurchaseOrderSummaryCards({
           </div>
           <div>
             <div className="text-muted-foreground">{t("purchaseOrders.detail.totalNet")}</div>
-            <div className="font-medium" data-testid="po-total-net">{formatCurrency(purchaseOrderTotal(po.items))}</div>
+            <div className="font-medium" data-testid="po-total-net">{missingCost > 0 ? incomplete : formatCurrency(purchaseOrderTotal(po.items))}</div>
           </div>
           <div>
             <div className="text-muted-foreground">{t("purchaseOrders.detail.openValue")}</div>
-            <div className="font-medium" data-testid="po-open-value">{formatCurrency(purchaseOrderOpenValue(po.items))}</div>
+            <div className="font-medium" data-testid="po-open-value">{missingCost > 0 ? incomplete : formatCurrency(purchaseOrderOpenValue(po.items))}</div>
           </div>
           <div>
             <div className="text-muted-foreground">{t("purchaseOrders.detail.unbilledReceipts")}</div>

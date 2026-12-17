@@ -842,15 +842,15 @@ describe('GlobalSearch context actions', () => {
       renderOnRoute('/vendors/vendor-1')
       expect(screen.getByText('Current record')).toBeInTheDocument()
       expect(screen.getByText('+ Import price list')).toBeInTheDocument()
-      expect(screen.getByText('Purchase order')).toBeInTheDocument()
-      expect(screen.getByText('Purchase bill')).toBeInTheDocument()
+      expect(screen.getByText('Create purchase order')).toBeInTheDocument()
+      expect(screen.getByText('Create purchase bill')).toBeInTheDocument()
 
       cleanup()
       authState.role = 'TECH'
       mockSession('TECH')
       renderOnRoute('/vendors/vendor-1')
       expect(screen.queryByText('+ Import price list')).toBeNull()
-      expect(screen.queryByText('Purchase order')).toBeNull()
+      expect(screen.queryByText('Create purchase order')).toBeNull()
     })
   })
 

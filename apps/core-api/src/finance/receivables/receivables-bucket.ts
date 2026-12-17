@@ -13,6 +13,15 @@ export const RECEIVABLE_BUCKETS = [
 
 export type ReceivableBucket = (typeof RECEIVABLE_BUCKETS)[number];
 
+/** German age labels for the CSV; same wording as `locales/de/finance.json` receivables.buckets. */
+export const RECEIVABLE_BUCKET_LABELS_DE: Record<ReceivableBucket, string> = {
+  NOT_DUE: 'Nicht fällig',
+  DAYS_1_30: '1–30 Tage',
+  DAYS_31_60: '31–60 Tage',
+  DAYS_61_90: '61–90 Tage',
+  DAYS_91_PLUS: 'Über 90 Tage',
+};
+
 export function viennaToday(now: Date = new Date()): string {
   return calendarDateInTimeZone(now, RECEIVABLES_TIME_ZONE);
 }

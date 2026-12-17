@@ -4,6 +4,7 @@ import { EstimateCustomerPicker } from '@/components/workshop/EstimateCustomerPi
 import { NewEstimateVehicleSelect } from '@/components/workshop/NewEstimateVehicleSelect'
 import { useNewEstimateForm } from '@/components/workshop/use-new-estimate-form'
 import { useSubmitNewEstimate } from '@/components/workshop/use-submit-new-estimate'
+import { VehicleHolderHint } from '@/components/workshop/VehicleHolderHint'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
@@ -44,11 +45,12 @@ function NewEstimateDialogBody({ onOpenChange, prefill }: Omit<NewEstimateDialog
           />
         </div>
         <NewEstimateVehicleSelect
-          hasCustomer={form.customerId !== ''}
+          customerId={form.customerId}
           vehicles={form.vehicles}
           value={form.vehicleId}
           onChange={form.pickVehicle}
         />
+        <VehicleHolderHint customerId={form.customerId} vehicleId={form.vehicleId} />
         <p className="text-sm text-muted-foreground">{t('estimateQuote.createsOrder')}</p>
         {error ? (
           <p role="alert" className="text-sm text-destructive">
@@ -57,7 +59,7 @@ function NewEstimateDialogBody({ onOpenChange, prefill }: Omit<NewEstimateDialog
         ) : null}
       </div>
       <DialogFooter className="gap-2 max-sm:flex-col-reverse">
-        <Button variant="outline" className="max-sm:min-h-11" onClick={() => onOpenChange(false)}>
+        <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={() => onOpenChange(false)}>
           {t('estimateQuote.cancel')}
         </Button>
         <Button

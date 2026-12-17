@@ -319,3 +319,21 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
     expect(navigate).toHaveBeenLastCalledWith('/purchase-orders/po-1?action=purchaseOrder.quickAdd', { replace: true })
   })
 })
+
+describe('purchase order send for an inactive vendor (AUT-2574)', () => {
+  const actions = createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>)
+
+  it.each(['send', 'markAsSent'] as const)('%s stays enabled for an active vendor', (name) => {
+    expect(actions[name].isEnabled(poRecord({ vendor: { is_active: true } }))).toBe(true)
+  })
+
+  it.each(['send', 'markAsSent'] as const)('%s is disabled (not hidden) for an inactive vendor', (name) => {
+    const record = poRecord({ vendor: { is_active: false } })
+    expect(actions[name].isEnabled(record)).toBe(false)
+    expect(actions[name].whenUnavailable).toBeTypeOf('function')
+  })
+
+  it('receiving goods of an open order stays possible for an inactive vendor', () => {
+    expect(actions.receive.isEnabled(poRecord({ status: 'SENT', vendor: { is_active: false } }))).toBe(true)
+  })
+})

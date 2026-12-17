@@ -12,6 +12,7 @@ import {
   BANK_USER_NAME_SELECT,
   userDisplayName,
 } from './bank-user-display-name.js';
+import { toImportWarnings } from './bank-import-screening.js';
 import { findBookingGaps, type BookingPeriod } from './bank-import-gaps.js';
 import type {
   BankImportAccountDto,
@@ -33,6 +34,9 @@ type ImportRow = {
   statement_id: string | null;
   imported_count: number;
   duplicate_count: number;
+  skipped_zero_count: number;
+  rejected_future_count: number;
+  warnings: unknown;
   total_entries: number;
   createdAt: Date;
   booking_from: Date | null;
@@ -52,6 +56,9 @@ const IMPORT_SELECT = {
   statement_id: true,
   imported_count: true,
   duplicate_count: true,
+  skipped_zero_count: true,
+  rejected_future_count: true,
+  warnings: true,
   total_entries: true,
   createdAt: true,
   booking_from: true,
@@ -73,6 +80,9 @@ function toImportDto(row: ImportRow): BankStatementImportItemDto {
     uploaded_by: userDisplayName(row.uploaded_by_user),
     imported_count: row.imported_count,
     duplicate_count: row.duplicate_count,
+    skipped_zero_count: row.skipped_zero_count,
+    rejected_future_count: row.rejected_future_count,
+    warnings: toImportWarnings(row.warnings),
     total_entries: row.total_entries,
     booking_from: row.booking_from ? isoDate(row.booking_from) : null,
     booking_to: row.booking_to ? isoDate(row.booking_to) : null,

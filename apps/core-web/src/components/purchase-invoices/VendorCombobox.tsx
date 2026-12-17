@@ -18,7 +18,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import { useVendors } from '@/api/vendors'
+import { useVendor, useVendors } from '@/api/vendors'
 import type { Vendor } from '@/api/types'
 import { selectableVendors } from '@/lib/selectable-vendors'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -31,6 +31,13 @@ interface VendorComboboxProps {
     onClear?: () => void
     /** Extra props for the trigger button (id, aria-invalid, aria-describedby ...). */
     triggerProps?: React.ComponentProps<typeof Button>
+}
+
+/** AUT-2585: a selected vendor beyond the first list page is shown by id lookup. */
+function useSelectedVendor(value: string | undefined, listed: Vendor[]): Vendor | undefined {
+  const inList = listed.find((v) => v.id === value)
+  const { data: fetched } = useVendor(inList ? '' : (value ?? ''))
+  return inList ?? (fetched?.id === value ? fetched : undefined)
 }
 
 export function VendorCombobox({ value, onChange, clearLabel, onClear, triggerProps }: VendorComboboxProps) {
@@ -48,7 +55,7 @@ export function VendorCombobox({ value, onChange, clearLabel, onClear, triggerPr
   // As a list filter (`onClear`) every vendor stays selectable, so the bills of an inactive vendor can still be found.
   const vendors = onClear ? allVendors : selectableVendors(allVendors, value)
 
-  const selectedVendor = allVendors.find((v) => v.id === value)
+  const selectedVendor = useSelectedVendor(value, allVendors)
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

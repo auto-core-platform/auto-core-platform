@@ -5,6 +5,7 @@ export const CANONICAL_EN_MESSAGES = {
   CUSTOMER_NOT_FOUND: "Customer not found.",
   BAY_NOT_FOUND: "Bay not found.",
   PURCHASE_ORDER_ITEM_NOT_FOUND: "Purchase order item not found.",
+  PURCHASE_ORDER_NOT_FOUND: "Purchase order not found.",
   CATALOG_ITEM_NOT_FOUND: "Catalog item not found.",
   PURCHASE_INVOICE_QTY_EXCEEDS_PENDING: "{{sku}}: at most {{pending}} pcs open ({{requested}} requested).",
   PURCHASE_ORDER_NOT_RECEIVABLE: "This purchase order can no longer receive goods.",
@@ -99,6 +100,7 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_ALREADY_RETURNED: "This booking is already returned or closed.",
   LOANER_INVALID_HANDOVER_STATE: "Only reserved bookings can be handed over or changed.",
   LOANER_FORBIDDEN_WRITE: "Your role cannot change loaner vehicles or bookings.",
+  LOANER_VEHICLE_ALREADY_IN_FLEET: "This vehicle is already in the loaner fleet.",
   LOANER_VEHICLE_CUSTOMER_OWNED: "Vehicle belongs to {{ownerName}} – not allowed as loaner.",
   LOANER_VEHICLE_ON_LOAN: "The vehicle is still on loan on another booking.",
   LOANER_FLEET_DELETE_BLOCKED: "Vehicle has bookings. Deactivate instead of deleting.",
@@ -248,6 +250,8 @@ export const CANONICAL_EN_MESSAGES = {
   ATTENDANCE_SHIFT_TOO_LONG: 'A shift can last 24 hours at most.',
   ATTENDANCE_PARTNER_MISMATCH:
     'The paired entry has changed. Reload the day and try again.',
+  ATTENDANCE_ON_LEAVE_DAY: 'Leave is booked for this day. Clocking in is not possible.',
+  ATTENDANCE_ON_LEAVE_DAY_REASON_REQUIRED: 'Leave is booked for this day. Enter a reason for the entry.',
   ATTENDANCE_NOTE_REQUIRED: 'Enter a note or reason for this manual entry.',
   ATTENDANCE_DAY_INVALID: 'Invalid day. Enter a real date as YYYY-MM-DD.',
   ATTENDANCE_EMPLOYEE_NOT_FOUND: 'Employee not found.',
@@ -645,6 +649,7 @@ export const CANONICAL_EN_MESSAGES = {
     'The current stocktake status does not allow this action.',
   STOCK_ADJUST_INSUFFICIENT_ON_HAND:
     'Only {{available}} pcs at {{locationName}}.',
+  CATALOG_ITEM_UNIT_LOCKED: 'Unit locked: stock or movements exist.',
   INVENTORY_UNIT_INVALID: 'Choose a valid unit: pcs, l, m, kg or set.',
   STOCK_ADJUST_COUNT_CONFLICT:
     'Stock at {{locationName}} now {{available}} pcs. Count again.',
@@ -684,8 +689,11 @@ export const CANONICAL_EN_MESSAGES = {
     'The selected stock article does not exist. Search for the part again.',
   WORKSHOP_PART_REQUEST_NOT_OPEN:
     'This part request is no longer open.',
+  WORKSHOP_PART_NOT_ISSUED: 'No issue to undo.',
   WORKSHOP_PART_NOT_STAGED:
     'Nothing staged for this part. Pick it first.',
+  CREDIT_NOTE_REQUIRES_ISSUED_INVOICE:
+    'Credit notes are only possible for issued invoices.',
   CREDIT_DATE_BEFORE_INVOICE:
     'The credit date cannot be before the invoice date.',
   PICKERL_CONTACT_IN_FUTURE: 'The contact time cannot be in the future.',
@@ -699,6 +707,8 @@ export const CANONICAL_EN_MESSAGES = {
     'This type is not allowed under the chosen location.',
   LOCATION_HAS_STOCK:
     'Location still holds stock ({{stockCount}} lines). Move it first.',
+  LOCATION_INACTIVE:
+    'Location is inactive or deleted. Booking in is not possible.',
   LOCATION_HAS_CHILDREN:
     'Location still has sub-locations. Delete or move them first.',
   BRAND_LOGO_TOO_LARGE:
@@ -756,6 +766,14 @@ export const CANONICAL_EN_MESSAGES = {
     'This site has several warehouses. Please choose the target warehouse for the goods receipt.',
   PURCHASE_ORDER_COMPLETED_READ_ONLY:
     'This purchase order is completed and can no longer be changed. Create a new order for the vendor instead.',
+  PURCHASE_ORDER_VENDOR_INACTIVE: 'The vendor is inactive. Reactivate it to order.',
+  PURCHASE_RECEIPT_DATE_IN_FUTURE: 'The delivery date must not be in the future.',
+  PURCHASE_RECEIPT_ITEMS_REQUIRED: 'Add at least one item to the goods receipt.',
+  PURCHASE_ORDER_ITEMS_REQUIRED: 'Add at least one item.',
+  VEHICLE_FIELD_TOO_LONG: 'The text is too long.',
+  VEHICLE_PLATE_INVALID: 'The plate needs a letter or digit.',
+  HR_FIELD_TOO_LONG: 'The text is too long.',
+  PURCHASE_FIELD_TOO_LONG: 'The text is too long.',
   PURCHASE_ORDER_RECIPIENT_INVALID:
     'The recipient e-mail address is missing or invalid.',
   PURCHASE_ORDER_EMAIL_NOT_DELIVERED:
@@ -823,6 +841,8 @@ export const CANONICAL_EN_MESSAGES = {
   PLANNER_RANGE_INVALID: "The selected time range is invalid.",
   PLANNER_RANGE_TOO_LARGE: "The selected time range is too long (max. 8 days).",
   WORKSHOP_SCHEDULE_END_BEFORE_START: "The end must be after the start.",
+  WORKSHOP_DATE_OUT_OF_RANGE: "The date is outside the allowed period.",
+  WORKSHOP_DURATION_TOO_LONG: "An appointment can last 14 days at most.",
   WORKSHOP_SCHEDULE_END_REQUIRED: "Please enter an end for the appointment.",
   WORKSHOP_SCHEDULE_START_REQUIRED: "Please enter a start for the appointment.",
   INVOICE_ORDER_NOT_COMPLETED: "An invoice needs a completed order (status: $t(enums:status.{{orderStatus}})).",
@@ -833,4 +853,5 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_CLOSE_BEFORE_OPEN: "The closing time must be after the opening time.",
   WORKSHOP_BREAK_OUTSIDE_HOURS: "The break must be inside the opening hours.",
   BANK_ALLOCATION_INVALID: "The allocation is invalid: amounts above 0 and each invoice only once.",
+  BANK_VERSION_MISMATCH: "expectedVersion and transactionVersion differ. Send only expectedVersion.",
 }

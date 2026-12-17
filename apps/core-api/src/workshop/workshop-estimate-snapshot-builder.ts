@@ -104,6 +104,7 @@ export async function buildEstimateSnapshotInTx(
     throw new UnprocessableEntityException({
       code: 'ESTIMATE_CUSTOMER_INCOMPLETE',
       message: 'Customer details are incomplete for the estimate.',
+      customerId: order.customer.id,
       missingFields: missingCustomer,
     });
   }

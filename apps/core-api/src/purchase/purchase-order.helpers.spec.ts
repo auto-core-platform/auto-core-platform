@@ -521,11 +521,29 @@ describe('purchase-order.helpers', () => {
         ).rejects.toThrow(BadRequestException);
       });
 
+      it('rejects marking an order of an inactive vendor as sent (409)', async () => {
+        mockTx.purchaseOrder.findFirst.mockResolvedValue({
+          id: 'po-1',
+          status: PurchaseOrderStatus.DRAFT,
+          site_id: 'site-1',
+          vendor: { is_active: false },
+          items: [{ id: 'item-1', parts_reservation: null }],
+        });
+        await expect(
+          executeMarkAsSent(mockTx, 'po-1', 'tenant-1', 'site-1', true),
+        ).rejects.toMatchObject({
+          status: 409,
+          response: { code: 'PURCHASE_ORDER_VENDOR_INACTIVE' },
+        });
+        expect(mockTx.purchaseOrder.updateMany).not.toHaveBeenCalled();
+      });
+
       it('successfully marks order as sent', async () => {
         const order = {
           id: 'po-1',
           status: PurchaseOrderStatus.DRAFT,
           site_id: 'site-1',
+          vendor: { is_active: true },
           items: [
             {
               id: 'item-1',
@@ -778,6 +796,20 @@ describe('purchase-order.helpers', () => {
       await expect(
         executeGetPurchaseOrderItem(mockPrisma, 'tenant-1', 'po-1', 'item-1'),
       ).rejects.toThrow(NotFoundException);
+    });
+
+    it('executeFindOnePurchaseOrder throws PURCHASE_ORDER_NOT_FOUND for an unknown order', async () => {
+      mockPrisma.purchaseOrder.findFirst.mockResolvedValue(null);
+      const call = executeFindOnePurchaseOrder(
+        mockPrisma,
+        'tenant-1',
+        ['site-1'],
+        'po-missing',
+      );
+      await expect(call).rejects.toThrow(NotFoundException);
+      await expect(call).rejects.toMatchObject({
+        response: { code: 'PURCHASE_ORDER_NOT_FOUND' },
+      });
     });
 
     it('executeFindOnePurchaseOrder queries with authorized site IDs', async () => {

@@ -146,7 +146,7 @@ test.describe("Estimates list deviation (AUT-1928)", () => {
     await expect(chip).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("estimate-deviation-cell")).toHaveCount(1);
     expect(requests.at(-1)!.searchParams.get("deviating")).toBe("true");
-    expect(requests.at(-1)!.searchParams.get("status")).toBeNull();
+    expect(requests.at(-1)!.searchParams.get("status")).toBe("APPROVED");
     await expectNoPageScroll(page);
     await chip.click();
     await expect(page.getByTestId("estimate-deviation-cell")).toHaveCount(3);

@@ -221,7 +221,7 @@ describe('VendorDetail Price List & Articles integration', () => {
     expect(mutateAsync).toHaveBeenCalledWith({ id: 'vendor-1', data: { isActive: false } })
   })
 
-  it('AUT-1835: shows an inactive vendor with a badge, reactivates it and offers no new purchase order', () => {
+  it('AUT-1835/AUT-2574: shows an inactive vendor with a badge, reactivates it and disables the new purchase order with its reason', () => {
     const mutateAsync = vi.fn().mockResolvedValue({})
     ;(vendorsApi.useUpdateVendor as ReturnType<typeof vi.fn>).mockReturnValue({ mutateAsync, isPending: false })
     ;(vendorsApi.useVendor as ReturnType<typeof vi.fn>).mockReturnValue({
@@ -230,7 +230,10 @@ describe('VendorDetail Price List & Articles integration', () => {
     })
     renderComponent()
     expect(screen.getByTestId('vendor-inactive-badge')).toBeInTheDocument()
-    expect(document.querySelector('[data-action-id="vendor.newPurchaseOrder"]')).toBeNull()
+    const newOrder = document.querySelector('[data-action-id="vendor.newPurchaseOrder"]')
+    expect(newOrder).toBeDisabled()
+    expect(newOrder).toHaveAttribute('aria-describedby', 'vendor-new-order-reason')
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent('Lieferant inaktiv. Zuerst aktivieren.')
     expect(document.querySelector('[data-action-id="vendor.newPurchaseBill"]')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Aktivieren' }))
     expect(mutateAsync).toHaveBeenCalledWith({ id: 'vendor-1', data: { isActive: true } })

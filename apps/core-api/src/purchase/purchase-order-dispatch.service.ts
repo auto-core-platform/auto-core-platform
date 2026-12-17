@@ -7,6 +7,7 @@ import {
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { assertVendorActiveForOrdering } from './purchase-order-guards.helpers.js';
 import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import { AuditLogAction, PurchaseOrderStatus } from '@prisma/client';
 import * as Sentry from '@sentry/node';
@@ -82,6 +83,7 @@ export class PurchaseOrderDispatchService {
         'Only DRAFT purchase orders can be marked as sent',
       );
     }
+    await this.assertVendorActive(id);
     const loaded = await this.loadDocumentData(id);
     if (loaded.lines.length === 0) {
       throw new UnprocessableEntityException({
@@ -177,6 +179,15 @@ export class PurchaseOrderDispatchService {
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
+  }
+
+  private async assertVendorActive(id: string): Promise<void> {
+    const [tenantId, siteId] = await this.scope();
+    const order = await this.prisma.purchaseOrder.findFirst({
+      where: { id, tenant_id: tenantId, site_id: siteId },
+      select: { vendor: { select: { is_active: true } } },
+    });
+    if (order) assertVendorActiveForOrdering(order.vendor);
   }
 
   private async loadDocumentData(

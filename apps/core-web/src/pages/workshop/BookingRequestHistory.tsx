@@ -74,7 +74,9 @@ function HistoryCard({ item }: { item: BookingRequestHistoryItem }) {
           </div>
           {item.slotStartAt ? (
             <div className="flex flex-wrap gap-x-2">
-              <dt className="text-muted-foreground">{t('bookingRequests.slot')}</dt>
+              <dt className="text-muted-foreground">
+                {t(item.attached ? 'bookingRequests.slotReleased' : 'bookingRequests.slot')}
+              </dt>
               <dd>{formatDateTime(item.slotStartAt)}</dd>
             </div>
           ) : null}

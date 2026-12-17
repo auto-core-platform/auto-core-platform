@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { LocationType, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 
@@ -35,6 +39,22 @@ const ALLOWED_PARENT_TYPES: Readonly<
   [LocationType.in_transit]: [],
 };
 
+/** Stock can only leave an inactive or deleted bin, never enter it. */
+export function locationInactive(): ConflictException {
+  return new ConflictException({
+    code: 'LOCATION_INACTIVE',
+    message: 'Lagerort ist deaktiviert oder gelöscht. Einbuchen nicht möglich.',
+  });
+}
+
+/** Whether a location of `childType` may sit directly under a `parentType` location. */
+export function isAllowedParentType(
+  childType: LocationType,
+  parentType: LocationType,
+): boolean {
+  return ALLOWED_PARENT_TYPES[childType].includes(parentType);
+}
+
 export async function validateLocationHierarchy(
   prisma: PrismaService | Prisma.TransactionClient,
   type: LocationType,
@@ -56,6 +76,7 @@ export async function validateLocationHierarchy(
       id: parentId,
       tenant_id: scope.tenantId,
       site_id: scope.siteId,
+      deletedAt: null,
     },
   });
   if (!parent) {
@@ -66,7 +87,7 @@ export async function validateLocationHierarchy(
     throw new BadRequestException('Parent location is inactive');
   }
 
-  if (!ALLOWED_PARENT_TYPES[type].includes(parent.type)) {
+  if (!isAllowedParentType(type, parent.type)) {
     throw new BadRequestException({
       code: 'LOCATION_PARENT_TYPE_INVALID',
       message: `Location of type ${type} cannot be child of ${parent.type}.`,

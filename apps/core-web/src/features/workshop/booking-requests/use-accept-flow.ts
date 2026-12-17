@@ -66,13 +66,16 @@ export function useAcceptFlow() {
       return
     }
     const { orderId, orderNumber } = result
+    // The "{{number}}" variant needs the number; without one the plain label applies (AUT-2520).
+    const openOrderLabel = (number?: string | null) =>
+      number ? t('bookingRequests.openOrder', { number }) : t('bookingRequests.openOrderAction')
     toast.success(
         t('bookingRequests.acceptedAt', {
           number: orderNumber ?? t('bookingRequests.order'),
           when: formatDateTime(slot?.startAt ?? reservedStartAt),
         }),
         orderId
-          ? { action: { label: t('bookingRequests.openOrder'), onClick: () => navigate(orderHref(orderId)) } }
+          ? { action: { label: openOrderLabel(orderNumber), onClick: () => navigate(orderHref(orderId)) } }
           : undefined,
     )
   }

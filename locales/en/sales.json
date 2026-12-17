@@ -6,7 +6,7 @@
     "cancel": "Cancel",
     "draftLabel": "Draft {{id}}",
     "invoiceDraftTitle": "Draft {{number}}",
-    "creditDraftLabel": "Draft {{id}}",
+    "creditDraftLabel": "Credit note draft of {{date}}",
     "breadcrumbInvoice": "Invoice",
     "breadcrumbSalesOrder": "Sales order"
   },

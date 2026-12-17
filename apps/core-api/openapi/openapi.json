@@ -1521,6 +1521,15 @@
             }
           },
           {
+            "name": "onlyRealChanges",
+            "required": false,
+            "in": "query",
+            "description": "Hide legacy noise rows whose after side lacks fields of the before side (read filter only, rows stay unchanged)",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -2507,15 +2516,19 @@
           },
           {
             "name": "order",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
             }
           },
           {
             "name": "page",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"
@@ -2523,7 +2536,7 @@
           },
           {
             "name": "pageSize",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"
@@ -2553,7 +2566,7 @@
           },
           {
             "name": "sortBy",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"
@@ -2582,15 +2595,15 @@
           },
           {
             "name": "status",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "$ref": "#/components/schemas/PurchaseInvoiceStatus"
             }
           },
           {
             "name": "vendorId",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"
@@ -2723,7 +2736,7 @@
             "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "$ref": "#/components/schemas/PurchaseInvoiceStatus"
             }
           },
           {
@@ -10600,7 +10613,7 @@
         "parameters": [
           {
             "name": "q",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"
@@ -11690,6 +11703,46 @@
         ]
       }
     },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/undo-issue": {
+      "post": {
+        "operationId": "WorkshopController_undoIssuePartLine",
+        "parameters": [
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The issued quantity is staged again."
+          }
+        },
+        "summary": "Undo the latest issue of a part line (counter-booking)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/pick-shortages": {
       "get": {
         "operationId": "WorkshopController_getPickShortages",
@@ -12584,8 +12637,12 @@
             "name": "status",
             "required": false,
             "in": "query",
+            "description": "One or more statuses (comma separated or repeated); an estimate matches when it has any of them.",
             "schema": {
-              "$ref": "#/components/schemas/WorkshopEstimateStatus"
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/WorkshopEstimateStatus"
+              }
             }
           },
           {
@@ -12804,8 +12861,12 @@
             "name": "status",
             "required": false,
             "in": "query",
+            "description": "One or more statuses (comma separated or repeated); an estimate matches when it has any of them.",
             "schema": {
-              "$ref": "#/components/schemas/WorkshopEstimateStatus"
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/WorkshopEstimateStatus"
+              }
             }
           },
           {
@@ -28654,6 +28715,96 @@
         ]
       }
     },
+    "/api/invoices/{id}/transfer-payments": {
+      "post": {
+        "operationId": "SettlementController_recordTransferPayment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordTransferPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record a bank transfer without a statement on an open invoice (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "Settlement"
+        ]
+      }
+    },
+    "/api/invoices/{id}/transfer-payments/{paymentId}/reverse": {
+      "post": {
+        "operationId": "SettlementController_reverseTransferPayment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseTransferPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reverse a manual transfer with a reason (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "Settlement"
+        ]
+      }
+    },
     "/api/invoices/{id}/settlement/reconcile": {
       "post": {
         "operationId": "SettlementController_reconcileSettlement",
@@ -32537,6 +32688,20 @@
           "sku": {
             "type": "string"
           },
+          "partName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Catalog item name; list responses only, null elsewhere"
+          },
+          "brand": {
+            "type": "string",
+            "nullable": true
+          },
+          "partNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "Human-readable part number (the SKU, or the first OEM number when the SKU is a generated workshop catalog key); list responses only, null elsewhere"
+          },
           "state": {
             "type": "string",
             "enum": [
@@ -32579,6 +32744,9 @@
           "key",
           "itemId",
           "sku",
+          "partName",
+          "brand",
+          "partNumber",
           "state",
           "kind",
           "expectedRevision",
@@ -33524,6 +33692,10 @@
                 "$ref": "#/components/schemas/InventoryAvailableSuccessorDto"
               }
             ]
+          },
+          "unit_locked": {
+            "type": "boolean",
+            "description": "True once stock, reservations, open orders or movements exist: the unit can no longer change (AUT-2554)."
           }
         },
         "required": [
@@ -33536,7 +33708,8 @@
           "quantity_available",
           "unit",
           "warehouse_location",
-          "revision"
+          "revision",
+          "unit_locked"
         ]
       },
       "ReceiveInventoryStockDto": {
@@ -34610,7 +34783,8 @@
             "type": "string"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -34754,7 +34928,7 @@
             "type": "string",
             "nullable": true
           },
-          "email": {
+          "name": {
             "type": "string",
             "nullable": true
           },
@@ -34765,7 +34939,7 @@
         },
         "required": [
           "userId",
-          "email",
+          "name",
           "isSystem"
         ]
       },
@@ -38851,6 +39025,13 @@
             "format": "date",
             "nullable": true
           },
+          "warnings": {
+            "description": "Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "mileage": {
             "type": "number",
             "nullable": true
@@ -39135,6 +39316,11 @@
           "line_total": {
             "type": "string",
             "nullable": true
+          },
+          "net_amount": {
+            "type": "string",
+            "example": "144.50",
+            "description": "Line net after line and global discount, rounded half-up. The lines add up to total_net."
           },
           "revenue_group_name": {
             "type": "string",
@@ -43798,10 +43984,18 @@
       "ConfirmBankTransactionDto": {
         "type": "object",
         "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483646,
+            "description": "Version of the transaction the client saw."
+          },
           "transactionVersion": {
             "type": "number",
             "minimum": 1,
-            "maximum": 2147483646
+            "maximum": 2147483646,
+            "deprecated": true,
+            "description": "Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match."
           },
           "invoiceId": {
             "type": "string",
@@ -43826,7 +44020,7 @@
           }
         },
         "required": [
-          "transactionVersion"
+          "expectedVersion"
         ]
       },
       "BankAllocationDto": {
@@ -43892,7 +44086,15 @@
           "expectedVersion": {
             "type": "number",
             "minimum": 1,
-            "maximum": 2147483646
+            "maximum": 2147483646,
+            "description": "Version of the transaction the client saw."
+          },
+          "transactionVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483646,
+            "deprecated": true,
+            "description": "Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match."
           },
           "allocationId": {
             "type": "string",
@@ -43910,7 +44112,15 @@
           "expectedVersion": {
             "type": "number",
             "minimum": 1,
-            "maximum": 2147483646
+            "maximum": 2147483646,
+            "description": "Version of the transaction the client saw."
+          },
+          "transactionVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483646,
+            "deprecated": true,
+            "description": "Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match."
           },
           "reason": {
             "type": "string",
@@ -44036,6 +44246,34 @@
           "meta"
         ]
       },
+      "BankImportWarningDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "future_date"
+            ]
+          },
+          "entry": {
+            "type": "number",
+            "description": "1-based position of the entry in the file."
+          },
+          "bankRef": {
+            "type": "string"
+          },
+          "bookingDate": {
+            "type": "string",
+            "example": "2027-01-15"
+          }
+        },
+        "required": [
+          "code",
+          "entry",
+          "bankRef",
+          "bookingDate"
+        ]
+      },
       "BankStatementImportResponseDto": {
         "type": "object",
         "properties": {
@@ -44078,6 +44316,20 @@
           "duplicateCount": {
             "type": "number"
           },
+          "skippedZeroCount": {
+            "type": "number",
+            "description": "Entries of 0.00 EUR, skipped on import."
+          },
+          "rejectedFutureCount": {
+            "type": "number",
+            "description": "Entries booked later than today + 1 day, skipped on import."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankImportWarningDto"
+            }
+          },
           "deduplicated": {
             "type": "boolean"
           }
@@ -44095,6 +44347,9 @@
           "importedCreditCount",
           "importedDebitCount",
           "duplicateCount",
+          "skippedZeroCount",
+          "rejectedFutureCount",
+          "warnings",
           "deduplicated"
         ]
       },
@@ -44363,6 +44618,18 @@
           "duplicate_count": {
             "type": "number"
           },
+          "skipped_zero_count": {
+            "type": "number"
+          },
+          "rejected_future_count": {
+            "type": "number"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankImportWarningDto"
+            }
+          },
           "total_entries": {
             "type": "number"
           },
@@ -44390,6 +44657,9 @@
           "uploaded_by",
           "imported_count",
           "duplicate_count",
+          "skipped_zero_count",
+          "rejected_future_count",
+          "warnings",
           "total_entries",
           "booking_from",
           "booking_to",
@@ -46637,6 +46907,13 @@
             "format": "date",
             "nullable": true
           },
+          "warnings": {
+            "description": "Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "mileage": {
             "type": "number",
             "nullable": true
@@ -46933,6 +47210,13 @@
             "format": "date",
             "nullable": true
           },
+          "warnings": {
+            "description": "Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "mileage": {
             "type": "number",
             "nullable": true
@@ -47187,6 +47471,13 @@
             "type": "string",
             "format": "date",
             "nullable": true
+          },
+          "warnings": {
+            "description": "Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "mileage": {
             "type": "number",
@@ -48227,6 +48518,10 @@
           "phone": {
             "type": "string",
             "nullable": true
+          },
+          "contact_email_ok": {
+            "type": "boolean",
+            "description": "AUT-2624: true when the email address is confirmed for order communication (the ready email needs it)."
           }
         },
         "required": [
@@ -48266,6 +48561,10 @@
           "phone": {
             "type": "string",
             "nullable": true
+          },
+          "contact_email_ok": {
+            "type": "boolean",
+            "description": "AUT-2624: true when the email address is confirmed for order communication (the ready email needs it)."
           },
           "block_level": {
             "type": "string",
@@ -49648,7 +49947,7 @@
           },
           "notifyCustomer": {
             "type": "boolean",
-            "description": "AUT-2026: false skips the automatic ready email when this update completes the order. Default true."
+            "description": "AUT-2624: true sends the ready email to the confirmed customer address when this update completes the order, and is refused with READY_EMAIL_BLOCKED without one. Default false: no email without this explicit choice."
           }
         }
       },
@@ -49771,8 +50070,9 @@
           "qty": {
             "type": "number",
             "example": 1.5,
-            "minimum": 0.001,
-            "multipleOf": 0.001
+            "minimum": 0,
+            "multipleOf": 0.001,
+            "description": "At least 0.001; 0 is accepted only for an already cancelled line, which is ignored."
           },
           "unitPrice": {
             "type": "number",
@@ -50560,6 +50860,11 @@
             "type": "string",
             "example": "KV-2026-0011"
           },
+          "versionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id of the newest estimate version: the id that GET/preview/pdf/approve-advisor endpoints expect (AUT-2658)."
+          },
           "version": {
             "type": "number",
             "description": "Number of the newest estimate version (anchor target).",
@@ -50568,6 +50873,17 @@
           "reused": {
             "type": "boolean",
             "description": "True when the vehicle already had an open order (and estimate) that was reused."
+          },
+          "warnings": {
+            "type": "array",
+            "description": "Non-blocking notes. CUSTOMER_NOT_VEHICLE_HOLDER: the customer is not the holder of the vehicle (AUT-2531).",
+            "example": [],
+            "items": {
+              "type": "string",
+              "enum": [
+                "CUSTOMER_NOT_VEHICLE_HOLDER"
+              ]
+            }
           }
         },
         "required": [
@@ -50575,8 +50891,10 @@
           "orderNumber",
           "estimateId",
           "estimateNumber",
+          "versionId",
           "version",
-          "reused"
+          "reused",
+          "warnings"
         ]
       },
       "WorkshopEstimateApprovalDto": {
@@ -56098,7 +56416,14 @@
             "description": "True while open part lines or reservations block completing the task (same gate as the complete endpoint)."
           },
           "mediaIds": {
-            "description": "Ids of the media this mechanic uploaded for the task; a finding without explicit media_ids carries all of them.",
+            "description": "Ids of the media this mechanic uploaded for the task that no finding carries yet.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sentMediaIds": {
+            "description": "Ids of the mechanic media that an earlier finding of this task already carries.",
             "type": "array",
             "items": {
               "type": "string"
@@ -62827,6 +63152,20 @@
           "breakMissing": {
             "type": "boolean",
             "description": "More than 6 h worked and no break recorded"
+          },
+          "leaveDayPart": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "MORNING",
+              "AFTERNOON"
+            ],
+            "nullable": true,
+            "description": "Booked vacation on this day (AUT-2685); only set by the day summary of a manager"
+          },
+          "leaveConflict": {
+            "type": "boolean",
+            "description": "Vacation and worked time on the same day (AUT-2685)"
           }
         },
         "required": [
@@ -62866,6 +63205,10 @@
           },
           "summary": {
             "$ref": "#/components/schemas/AttendanceDaySummaryDto"
+          },
+          "leaveBlocksClockIn": {
+            "type": "boolean",
+            "description": "Booked vacation blocks clocking in right now (ATTENDANCE_ON_LEAVE_DAY, AUT-2685)"
           }
         },
         "required": [
@@ -63491,6 +63834,21 @@
             "type": "number",
             "example": 0
           },
+          "remainingMinutes": {
+            "type": "number",
+            "example": 4300,
+            "description": "Entitled + carryover - booked; negative when overdrawn"
+          },
+          "warnings": {
+            "example": [
+              "LEAVE_BALANCE_NEGATIVE"
+            ],
+            "description": "Non-blocking warnings, e.g. LEAVE_BALANCE_NEGATIVE",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -63506,6 +63864,8 @@
           "year",
           "allowanceMinutes",
           "carryoverMinutes",
+          "remainingMinutes",
+          "warnings",
           "createdAt",
           "updatedAt"
         ]
@@ -69983,6 +70343,14 @@
             "type": "string",
             "nullable": true,
             "description": "Internal bank reference of the transaction. Never the payment purpose, payer name or counter-account IBAN."
+          },
+          "manual": {
+            "type": "boolean",
+            "description": "True for a transfer recorded by hand without a statement."
+          },
+          "reversalReason": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -69992,7 +70360,9 @@
           "amount",
           "currency",
           "bookingDate",
-          "reference"
+          "reference",
+          "manual",
+          "reversalReason"
         ]
       },
       "SettlementResponseDto": {
@@ -70070,6 +70440,49 @@
         "required": [
           "idempotencyKey",
           "method"
+        ]
+      },
+      "RecordTransferPaymentDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookingDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-14"
+          },
+          "amount": {
+            "type": "string",
+            "example": "60.00",
+            "description": "EUR, up to the open amount."
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 140,
+            "description": "Short reference. No personal data."
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "bookingDate",
+          "amount",
+          "reference"
+        ]
+      },
+      "ReverseTransferPaymentDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Trimmed, not empty."
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "ReconcileSettlementDto": {
@@ -71341,6 +71754,10 @@
             "type": "string",
             "nullable": true
           },
+          "attached": {
+            "type": "boolean",
+            "description": "AUT-2713: true when the request was added to an existing order; its slot was released."
+          },
           "decidedByName": {
             "type": "string",
             "nullable": true,
@@ -71360,6 +71777,7 @@
           "decidedAt",
           "orderId",
           "orderNumber",
+          "attached",
           "decidedByName"
         ]
       },

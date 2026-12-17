@@ -81,9 +81,9 @@ describe('serializeInventoryCount user labels (AUT-2131)', () => {
     ).toBe('Max Muster');
   });
 
-  it('falls back to the email when there is no name at all', () => {
+  it('never shows the email when there is no name at all (AUT-2558)', () => {
     expect(
       names({ firstName: null, lastName: null, employees: [] }).entry,
-    ).toBe('grok-bot@auto.core.at');
+    ).toBeNull();
   });
 });

@@ -274,7 +274,7 @@
       "typesLabel": "Markentypen",
       "vehicleMake": "Fahrzeugmarke (OEM)",
       "partManufacturer": "Teilehersteller (Aftermarket)",
-      "logoUrl": "Logo-URL (optional)",
+      "logoUrl": "Logo-URL",
       "saveChanges": "Änderungen speichern",
       "create": "Marke anlegen",
       "logoUrlPlaceholder": "https://…",
@@ -399,7 +399,8 @@
       "save": "Speichern",
       "active": "Aktiv",
       "activeHint": "Inaktive Orte erscheinen nicht in Auswahlen. Unterorte werden mit deaktiviert.",
-      "activeHintAria": "Hinweis zu Aktiv"
+      "activeHintAria": "Hinweis zu Aktiv",
+      "stockRemains": "Im Fach liegt noch Bestand ({{count}} Positionen)."
     },
     "editAria": "Lagerort {{name}} ({{code}}) bearbeiten",
     "inactive": "Inaktiv",
@@ -1726,9 +1727,9 @@
         "taxNumberDe": "Steuernummer",
         "vatIdAt": "UID",
         "vatIdDe": "USt-IdNr.",
-        "iban": "IBAN (optional)",
-        "bic": "BIC (optional)",
-        "bankName": "Bankname (optional)",
+        "iban": "IBAN",
+        "bic": "BIC",
+        "bankName": "Bankname",
         "email": "E-Mail",
         "phone": "Telefon",
         "registrationNumber": "Firmenbuchnummer",
@@ -3017,5 +3018,12 @@
     "body": "Die Eingaben sind nicht gespeichert oder wurden abgelehnt und gehen verloren.",
     "stay": "Hier bleiben",
     "discard": "Verlassen"
+  },
+  "formErrors": {
+    "required": "Pflichtfeld: bitte ausfüllen.",
+    "nameRequired": "Name eingeben.",
+    "emailRequired": "E-Mail eingeben.",
+    "emailInvalid": "Gültige E-Mail eingeben.",
+    "missing": "Fehlt: {{fields}}"
   }
 }

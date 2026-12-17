@@ -8,6 +8,7 @@ import type {
 } from './types'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
+import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
 import { fetchWithAuth } from './client'
 import type { CursorListQueryParams } from './cursor-list'
 import type { PurchaseInvoiceDueFilter } from './purchase-invoice-filters'
@@ -113,16 +114,21 @@ export function usePurchaseInvoices(
     })
 }
 
-export function usePurchaseInvoice(id: string) {
-    return useQuery<PurchaseInvoice>({
+export function purchaseInvoiceDetailQueryOptions(id: string) {
+    return {
         queryKey: purchaseInvoiceKeys.detail(id),
-        queryFn: async () => {
+        queryFn: async (): Promise<PurchaseInvoice> => {
             const response = await fetchWithAuth(`/api/purchase-invoices/${id}`)
             if (!response.ok) throw new Error('Failed to fetch purchase invoice')
             return response.json()
         },
-        enabled: !!id,
-    })
+        staleTime: DETAIL_PREFETCH_STALE_MS,
+        gcTime: DETAIL_PREFETCH_GC_MS,
+    }
+}
+
+export function usePurchaseInvoice(id: string) {
+    return useQuery<PurchaseInvoice>({ ...purchaseInvoiceDetailQueryOptions(id), enabled: !!id })
 }
 
 async function patchInvoiceJson(path: string, body: unknown, failedMessage: string) {

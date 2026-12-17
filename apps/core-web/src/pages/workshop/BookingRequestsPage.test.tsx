@@ -273,7 +273,7 @@ describe('BookingRequestsPage', () => {
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith(
         acceptedText('WO-2026-0010'),
-        { action: { label: copy.openOrder, onClick: expect.any(Function) } },
+        { action: { label: copy.openOrder.replace('{{number}}', 'WO-2026-0010'), onClick: expect.any(Function) } },
       ),
     )
   })
@@ -426,6 +426,12 @@ describe('BookingRequestsPage', () => {
     expect(dialog.textContent).toContain(copy.attachTitle)
     expect(within(dialog).queryByTestId('booking-request-candidates')).toBeNull()
     expect(accept).not.toHaveBeenCalled()
+    expect(within(dialog).getAllByTestId('booking-request-attach-release')).toHaveLength(1)
+    expect(within(dialog).getByTestId('booking-request-attach-release').textContent).toBe(
+      copy.attachReleased
+        .replace('{{orderSlot}}', formatDateTime(openOrder.scheduledStartAt))
+        .replace('{{wishSlot}}', formatDateTime(request.slotStartAt)),
+    )
     fireEvent.click(within(dialog).getByRole('button', { name: copy.attachConfirm }))
     await waitFor(() => expect(accept).toHaveBeenCalledWith({ id: 'req-1', data: { attachToOrderId: 'order-9' } }))
     await waitFor(() =>
@@ -555,6 +561,7 @@ describe('BookingRequestsPage done tab (AUT-1891)', () => {
     decidedAt: '2026-12-09T08:00:00.000Z',
     orderId: null,
     orderNumber: null,
+    attached: false,
     decidedByName: 'Anna Berger',
     ...patch,
   })
@@ -603,6 +610,22 @@ describe('BookingRequestsPage done tab (AUT-1891)', () => {
     expect(link.getAttribute('href')).toBe('/workshop/orders/order-9')
     expect(cards[2]?.textContent).toContain(copy.reasons.EXPIRED)
     expect(screen.getByTestId('booking-requests-expired-week').textContent).toContain('1')
+  })
+
+  it('AUT-2713: an attached request shows the released wish slot and the order link, an accepted one keeps "Termin"', () => {
+    mockHistory({
+      items: [
+        done({ id: 'h-2', status: 'ACCEPTED', reason: null, orderId: 'order-9', orderNumber: 'WO-9', attached: true }),
+        done({ id: 'h-4', status: 'ACCEPTED', reason: null, orderId: 'order-8', orderNumber: 'WO-8' }),
+      ],
+    })
+    renderPage('/workshop/booking-requests?tab=done')
+    const [attached, accepted] = screen.getAllByTestId('booking-request-history-card')
+    expect(within(attached as HTMLElement).getByText(copy.slotReleased)).toBeTruthy()
+    expect(within(attached as HTMLElement).queryByText(copy.slot)).toBeNull()
+    expect(within(attached as HTMLElement).getByRole('link').getAttribute('href')).toBe('/workshop/orders/order-9')
+    expect(within(accepted as HTMLElement).getByText(copy.slot)).toBeTruthy()
+    expect(within(accepted as HTMLElement).queryByText(copy.slotReleased)).toBeNull()
   })
 
   it('shows who decided, or only the time for a lapsed hold (AUT-1892)', () => {

@@ -123,6 +123,14 @@ describe('TyreLabelScannerSheet (AUT-1136)', () => {
     fetchSpy.mockRestore()
   })
 
+  it('focuses the labelled code field when the camera is denied, never "Close"', async () => {
+    mockCamera('denied')
+    renderSheet()
+    const field = await screen.findByLabelText('Code')
+    await waitFor(() => expect(field).toHaveFocus())
+    expect(screen.getByText('Code', { selector: 'label' })).toBeInTheDocument()
+  })
+
   it('shows the manual code field when camera permission is denied and opens the set from it', async () => {
     mockCamera('denied')
     mocks.resolve.mockResolvedValue({ id: SET_ID, siteId: 'site-a', siteName: 'Wien' })

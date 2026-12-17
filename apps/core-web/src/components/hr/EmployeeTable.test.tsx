@@ -300,7 +300,7 @@ describe('EmployeeTable', () => {
     expect(screen.getByTestId('employee-filter-role')).toBeInTheDocument()
   })
 
-  it('shows a visible hint for a mechanic without a linked account', () => {
+  it('AUT-2449: WHEN a mechanic has no linked account THEN no row badge is shown', () => {
     vi.mocked(useEmployees).mockReturnValue({
       data: {
         data: [{ ...employeeFixture, userId: null }],
@@ -312,7 +312,8 @@ describe('EmployeeTable', () => {
     renderEmployeeTable('OWNER')
 
     expect(screen.getByText(deHr.employees.notLinked)).toBeInTheDocument()
-    expect(screen.getByTestId('employee-account-row-warning')).toHaveTextContent(deHr.employees.account.mechanicShort)
+    expect(screen.queryByTestId('employee-account-row-warning')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Ohne Konto: keine Warteschlange/)).not.toBeInTheDocument()
   })
 
   it('does not load accounts for roles without employee.update and never shows a UUID', () => {
@@ -769,7 +770,7 @@ describe('EmployeeTable', () => {
     expect(screen.queryByRole('button', { name: deHr.employees.detailSheet.saveLeave })).not.toBeInTheDocument()
   })
 
-  it('AUT-1408: opens the detail of the new employee with the open setup steps after creating', async () => {
+  it('AUT-2449: opens the detail of the new employee after creating, without a "Nächste Schritte" box', async () => {
     const createEmployee = vi.fn().mockResolvedValue(employeeFixture)
     vi.mocked(useCreateEmployee).mockReturnValue({
       mutateAsync: createEmployee,
@@ -786,13 +787,24 @@ describe('EmployeeTable', () => {
     fireEvent.change(screen.getByLabelText(deHr.employees.createDialog.name), { target: { value: 'New Hire' } })
     fireEvent.click(screen.getByRole('button', { name: deHr.employees.createDialog.create }))
 
-    const checklist = await screen.findByTestId('employee-setup-checklist')
-    expect(checklist).toHaveTextContent(deHr.employees.detailSheet.setup.schedule)
-    expect(checklist).toHaveTextContent(deHr.employees.detailSheet.setup.site)
-    expect(checklist).toHaveTextContent(deHr.employees.detailSheet.setup.account)
+    expect(await screen.findByTestId('employee-detail-sheet')).toBeInTheDocument()
+    expect(screen.queryByText('Nächste Schritte')).not.toBeInTheDocument()
   })
 
-  it('AUT-1408: shows no setup steps when a row is opened from the list', async () => {
+  it('AUT-2449: WHEN "Mitarbeiter anlegen" is open THEN the dialog has a title and no explanatory subtitle', () => {
+    session.role = 'OWNER'
+    render(
+      <MemoryRouter>
+        <EmployeeTable canEditHr createOpen onCreateOpenChange={vi.fn()} />
+      </MemoryRouter>,
+    )
+
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('heading', { name: 'Mitarbeiter anlegen' })).toBeInTheDocument()
+    expect(within(dialog).queryByText('Teammitglied der Werkstatt hinzufügen.')).not.toBeInTheDocument()
+  })
+
+  it('AUT-2449: shows no setup box when a row is opened from the list', async () => {
     session.role = 'OWNER'
     render(
       <MemoryRouter>
@@ -801,7 +813,7 @@ describe('EmployeeTable', () => {
     )
     fireEvent.click(await screen.findByText(employeeFixture.name))
     expect(await screen.findByTestId('employee-detail-sheet')).toBeInTheDocument()
-    expect(screen.queryByTestId('employee-setup-checklist')).not.toBeInTheDocument()
+    expect(screen.queryByText('Nächste Schritte')).not.toBeInTheDocument()
   })
 
   it('omits annualLeaveMinutes on create when the field is left blank', async () => {

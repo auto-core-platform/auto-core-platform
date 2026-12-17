@@ -344,7 +344,7 @@ describe('lazy namespace first paint (AUT-945)', () => {
     )
 
     expect(document.body.textContent).not.toMatch(/tyreReport\./)
-    expect(await screen.findByText(deWorkshop.tyreReport.empty)).toBeInTheDocument()
+    expect(await screen.findByText(deInventory.tyreStorage.detail.recorded.source)).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: deWorkshop.tyreReport.record })).toBeInTheDocument()
   })
 

@@ -3,6 +3,7 @@ import {
   inventoryTermWhere,
 } from './inventory-search-where.js';
 import { assertInventoryUnit } from './inventory-unit.js';
+import { hasUnitLockingActivity } from './catalog-item-unit-lock.js';
 import { catalogCodeWhere } from './catalog-code-match.js';
 import { splitSearchTerms } from '../workshop/workshop-customer-name-search.helpers.js';
 import {
@@ -534,15 +535,23 @@ export class InventoryService {
       context.siteId,
       [item.id],
     );
-    return withOnOrder(
-      transformInventoryDetailItem(
-        item,
-        this.atpService,
-        context.siteId,
-        successor,
-      ),
-      onOrder,
+    const unitLocked = await hasUnitLockingActivity(
+      this.prisma,
+      context.tenantId,
+      item.id,
     );
+    return {
+      ...withOnOrder(
+        transformInventoryDetailItem(
+          item,
+          this.atpService,
+          context.siteId,
+          successor,
+        ),
+        onOrder,
+      ),
+      unit_locked: unitLocked,
+    };
   }
 
   /** Walks the supersession chain (tenant-scoped, one row per hop, cycle-safe) to its end. */

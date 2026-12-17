@@ -348,6 +348,18 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(screen.getByText(detail.loadError)).toBeInTheDocument()
     })
 
+    it('WHEN the API answers 404 THEN not found with a way back to the list is shown, not the load error', () => {
+      asMock(purchaseOrderApi.usePurchaseOrder).mockReturnValue({
+        data: undefined,
+        isLoading: false,
+        error: Object.assign(new Error('x'), { status: 404 }),
+      })
+      renderPage()
+      expect(screen.getByText(detail.notFound)).toBeInTheDocument()
+      expect(screen.queryByText(detail.loadError)).toBeNull()
+      expect(screen.getByRole('link', { name: detail.backToList })).toHaveAttribute('href', '/purchase-orders')
+    })
+
     it('shows the not-found text when there is no order', () => {
       setPo(undefined)
       renderPage()
@@ -371,6 +383,26 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(screen.getByText('0 Positionen')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: deFinance.actions.markAsSent })).toBeEnabled()
       expect(screen.getByRole('button', { name: deFinance.actions.receiveGoods })).toBeInTheDocument()
+    })
+
+    it('AUT-2574: an inactive vendor disables send and mark-as-sent and says why', () => {
+      setPo({
+        ...draftPurchaseOrder,
+        vendor: { ...draftPurchaseOrder.vendor, is_active: false },
+      })
+      renderPage()
+
+      const reason = screen.getByText(deFinance.purchaseOrders.detail.vendorInactiveReason)
+      for (const name of [deFinance.actions.send, deFinance.actions.markAsSent]) {
+        const button = screen.getByRole('button', { name })
+        expect(button).toBeDisabled()
+        expect(button).toHaveAttribute('aria-describedby', reason.id)
+      }
+    })
+
+    it('AUT-2574: an active vendor shows no inactive reason', () => {
+      renderPage()
+      expect(screen.queryByText(deFinance.purchaseOrders.detail.vendorInactiveReason)).not.toBeInTheDocument()
     })
 
     it('omits vendor email and account number when missing', () => {
@@ -1578,7 +1610,7 @@ describe('PurchaseOrderReceipts', () => {
           delivery_note_number: null,
           received_on: '2026-12-03',
           note: null,
-          received_by: null,
+          received_by: { id: 'u2', name: null },
           createdAt: '2026-12-03T09:00:00.000Z',
           lines: [{ purchase_order_item_id: 'item-1', quantity: 2 }],
         },
@@ -1593,6 +1625,9 @@ describe('PurchaseOrderReceipts', () => {
     expect(within(rows[0]).getByText('Karton beschädigt')).toBeInTheDocument()
     expect(within(rows[0]).getByText('Anna Teile')).toBeInTheDocument()
     expect(within(rows[1]).getByText(detail.receipts.noDeliveryNote)).toBeInTheDocument()
+    // AUT-2558: a user without a name shows a neutral text, never an address.
+    expect(within(rows[1]).getByText(detail.history.unknownActor)).toBeInTheDocument()
+    expect(rows[1].textContent).not.toContain('@')
   })
 
   it('shows the empty state without receipts', () => {

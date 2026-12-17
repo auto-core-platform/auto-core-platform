@@ -1,4 +1,8 @@
 import {
+  assertScheduleWindowPlausible,
+  parseScheduleInstant,
+} from './workshop-schedule-instant.js';
+import {
   BadRequestException,
   ConflictException,
   NotFoundException,
@@ -199,8 +203,8 @@ function resolveUnbookedWindow(
   if (!dto.scheduledEndAt) {
     throw scheduleWindowError('WORKSHOP_SCHEDULE_END_REQUIRED');
   }
-  const start = new Date(dto.scheduledStartAt);
-  const end = new Date(dto.scheduledEndAt);
+  const start = parseScheduleInstant(dto.scheduledStartAt);
+  const end = parseScheduleInstant(dto.scheduledEndAt);
   if (
     Number.isNaN(start.getTime()) ||
     Number.isNaN(end.getTime()) ||
@@ -208,6 +212,7 @@ function resolveUnbookedWindow(
   ) {
     throw scheduleWindowError('WORKSHOP_SCHEDULE_END_BEFORE_START');
   }
+  assertScheduleWindowPlausible(start, end);
   return { scheduled_start_at: start, scheduled_end_at: end };
 }
 

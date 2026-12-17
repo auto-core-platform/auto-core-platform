@@ -12,7 +12,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { InlineEditCommandPicker } from '@/components/inline-edit/InlineEditCommandPicker'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { formatNumber } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
@@ -33,11 +32,6 @@ import {
   WorkOrderDetailActionButton,
   type WorkOrderDetailActionBinding,
 } from './WorkOrderDetailActionButton'
-
-function taskFeesSegment(fees: number, segment: string) {
-  if (fees <= 0) return ''
-  return segment
-}
 
 function TaskStatusPicker({
   task,
@@ -418,7 +412,6 @@ interface TaskAccordionRowProps {
 function TaskRowFace({
   task,
   totalLabel,
-  summary,
   isExpanded,
   isLocked,
   onToggleExpanded,
@@ -426,7 +419,6 @@ function TaskRowFace({
 }: {
   task: WorkshopTask
   totalLabel: string
-  summary: string
   isExpanded: boolean
   isLocked: boolean
   onToggleExpanded: () => void
@@ -442,11 +434,10 @@ function TaskRowFace({
         onClick={onToggleExpanded}
       >
         <span className={`min-w-0 text-sm ${titleClass}`}>{task.title}</span>
-        <span className='text-sm font-semibold'>{totalLabel}</span>
+        {isExpanded ? null : <span className='text-sm font-semibold'>{totalLabel}</span>}
         <span className='invisible col-start-3 row-start-1' aria-hidden='true'>
           <StatusBadge status={task.status} />
         </span>
-        <span className='col-span-3 text-xs text-muted-foreground'>{summary}</span>
       </button>
       <div className='absolute right-0 top-0'>
         <TaskStatusPicker task={task} readOnly={isLocked} onChange={onTaskStatusChange} />
@@ -475,7 +466,7 @@ function TaskRowActions({
   const page = { openFitmentSearch: onOpenFitmentSearch, requestDeleteTask: onTaskDelete }
 
   return (
-    <div className='flex items-center gap-2'>
+    <div className='flex flex-wrap items-center gap-2'>
       {!isLocked && onOpenFitmentSearch && (
         <WorkOrderDetailActionButton
           binding={actionBinding}
@@ -483,7 +474,7 @@ function TaskRowActions({
           page={page}
           variant='outline'
           size='sm'
-          className='h-8'
+          className='h-11 md:h-8'
           data-testid='open-fitment-search-button'
           icon={Search}
           iconClassName='mr-1.5 h-3.5 w-3.5'
@@ -497,7 +488,7 @@ function TaskRowActions({
         whenUnavailable='disable'
         variant='ghost'
         size='sm'
-        className='h-8 text-destructive hover:text-destructive'
+        className='h-11 text-destructive hover:text-destructive md:h-8'
         disabled={!canDeleteTask || isDeletingTask}
         icon={Trash2}
         iconClassName='mr-1.5 h-3.5 w-3.5'
@@ -537,11 +528,6 @@ export function toTaskLineItems(task: TaskAccordionRowProps['task']): TaskLineIt
   }))
 }
 
-function countLineTypes(lineItems: TaskLineItem[]) {
-  const count = (type: TaskLineItem['type']) => lineItems.filter((item) => item.type === type).length
-  return { partsCount: count('PART'), feesCount: count('FEE'), laborCount: count('LABOR') }
-}
-
 type TaskRowDetailsProps = Pick<
   TaskAccordionRowProps,
   | 'task'
@@ -574,11 +560,7 @@ function TaskRowDetails({
   const { t } = useTranslation('workshop')
   return (
     <div className='space-y-4 border-t px-3 py-4'>
-      <div className='flex items-center justify-between gap-3'>
-        <div>
-          <div className='text-sm font-semibold'>{task.title}</div>
-          <div className='mt-1 text-xs text-muted-foreground'>{t('taskList.taskDetails')}</div>
-        </div>
+      <div className='flex flex-wrap items-center justify-end gap-3'>
         <TaskRowActions
           task={task}
           isLocked={isLocked}
@@ -647,32 +629,8 @@ function TaskAccordionRow({
 }: TaskAccordionRowProps) {
   const { t } = useTranslation('workshop')
   const lineItems = toTaskLineItems(task)
-  const { partsCount, feesCount, laborCount } = countLineTypes(lineItems)
   const taskTotals = totals ?? EMPTY_TASK_TOTALS
 
-  const partsLabel = t('taskList.parts', { count: partsCount })
-  const feesLabel = t('taskList.fees', { count: feesCount })
-  const laborLabel = t('taskList.labor', { count: laborCount })
-  const feesSegment = taskFeesSegment(
-    taskTotals.fees,
-    t('taskList.feesSegment', { amount: formatCurrency(taskTotals.fees) }),
-  )
-  const summary = t('taskList.taskSummary', {
-    parts: partsLabel,
-    fees: feesLabel,
-    labor: laborLabel,
-    partsTotal: formatCurrency(taskTotals.parts),
-    feesSegment,
-    laborTotal: formatCurrency(taskTotals.labor),
-    stdHours: formatNumber(taskTotals.laborStandardHours, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }),
-    actualHours: formatNumber(taskTotals.laborActualHours, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }),
-  })
 
   return (
     <div
@@ -699,7 +657,6 @@ function TaskAccordionRow({
         <TaskRowFace
           task={task}
           totalLabel={formatCurrency(taskTotals.total)}
-          summary={summary}
           isExpanded={isExpanded}
           isLocked={isLocked}
           onToggleExpanded={onToggleExpanded}

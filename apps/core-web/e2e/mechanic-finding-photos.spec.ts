@@ -44,12 +44,19 @@ const taskDetail = {
   updatedAt: '2026-08-27T10:00:00.000Z',
 };
 
-async function mockApis(page: Page, findingBodies: unknown[], uploadStatus = 200, existingMediaIds: string[] = []) {
+async function mockApis(
+  page: Page,
+  findingBodies: unknown[],
+  uploadStatus = 200,
+  existingMediaIds: string[] = [],
+  sentMediaIds: string[] = [],
+  latestFinding: unknown = null,
+) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill(json({ data: [] })));
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
     route.fulfill(json({ state: 'CLOCKED_IN', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] })),
   );
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}`), (route) => route.fulfill(json({ ...taskDetail, mediaIds: existingMediaIds })));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}`), (route) => route.fulfill(json({ ...taskDetail, mediaIds: existingMediaIds, sentMediaIds, latestFinding })));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/diagnostics`), (route) =>
     route.fulfill(json({ taskId: TASK_ID, mechanicNotes: taskDetail.mechanicNotes })),
   );
@@ -112,6 +119,35 @@ for (const viewport of [
     });
   });
 }
+
+test.describe('Finding photos after reload', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('already sent photo is marked, not preselected, and not sent again with the supplement', async ({ page }, testInfo) => {
+    const bodies: unknown[] = [];
+    const errors = trackErrors(page);
+    await mockApis(page, bodies, 200, [], [MEDIA_ID], {
+      proposalId: 'p0',
+      status: 'PENDING',
+      createdAt: '2026-08-27T10:30:00.000Z',
+      text: 'Bremsscheibe verschlissen',
+    });
+    await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`);
+
+    await expect(page.getByText('1 Datei bereits gesendet')).toBeVisible();
+    await expect(page.getByText('1 Datei wird mit dem Befund gesendet')).toHaveCount(0);
+    await testInfo.attach('mechanic-finding-photo-already-sent-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    });
+
+    await page.getByRole('textbox').first().fill('Bremsscheibe verschlissen, Belag ebenfalls');
+    await page.getByRole('button', { name: t.diagnostics.sendAddition }).click();
+    await expect(page.getByText(t.finding.toast.sentToAdvisor)).toBeVisible();
+    expect(bodies).toEqual([{ command_id: expect.any(String), media_ids: [] }]);
+    expect(errors).toEqual([]);
+  });
+});
 
 test.describe('Finding photos states', () => {
   test.use({ viewport: { width: 375, height: 812 } });

@@ -81,7 +81,6 @@
     "discardDescription": "Die ungespeicherten Eingaben dieser Reifenmessung werden verworfen. Bereits gespeicherte Messungen bleiben erhalten.",
     "confirmDiscard": "Verwerfen",
     "unsavedCheckIn": "Bitte speichern oder verwerfen Sie die Reifenmessung im Schritt Zustand, bevor Sie die Annahme abschließen.",
-    "empty": "Noch keine Reifenmessung vorhanden.",
     "ageLabel": "Reifenalter",
     "age": "{{count}} Monate",
     "minimumAge": "Mindestens {{count}} Monate",
@@ -236,6 +235,12 @@
       "droppedOutside": "{{order}} wurde außerhalb einer Spalte abgelegt und nicht verschoben.",
       "cancelled": "Ziehen abgebrochen. {{order}} wurde nicht verschoben."
     },
+    "bayRemoval": {
+      "title": "Arbeitsplatz entfernen?",
+      "body": "{{orderNumber}} bleibt terminiert, aber ohne Arbeitsplatz.",
+      "cancel": "Abbrechen",
+      "confirm": "Entfernen"
+    },
     "handover": {
       "title": "Auftrag in Arbeit übergeben?",
       "description": "{{from}} arbeitet an „{{tasks}}“. An {{to}} übergeben?",
@@ -313,6 +318,7 @@
         "overdueSince": "Überfällig seit {{date}}",
         "dateAt": "{{date}}, {{time}}",
         "readyByTime": "Fertig bis {{time}}",
+        "readyByTimeOverdue": "Fertig bis {{time}} – überfällig",
         "readyByDateTime": "Fertig bis {{date}}, {{time}}"
       },
       "scanLabel": "Etikett scannen",
@@ -427,6 +433,8 @@
         "acceptedTypes": "Erlaubt: JPEG, PNG, WebP, MP4, MOV",
         "attached_one": "{{count}} Datei wird mit dem Befund gesendet",
         "attached_other": "{{count}} Dateien werden mit dem Befund gesendet",
+        "alreadySent_one": "{{count}} Datei bereits gesendet",
+        "alreadySent_other": "{{count}} Dateien bereits gesendet",
         "attachedList": "Angehängte Dateien"
       },
       "requestPart": {
@@ -471,7 +479,8 @@
           "OTHER": "Sonstiges"
         },
         "noteLabel": "Grund für Sonstiges",
-        "notePlaceholder": "Kurz: Was ist los?"
+        "notePlaceholder": "Kurz: Was ist los?",
+        "confirmDisabledReason": "Bitte kurz den Grund eingeben."
       },
       "switch": {
         "title": "Zu dieser Aufgabe wechseln",
@@ -737,6 +746,8 @@
       "unassigned": "Nicht zugewiesen",
       "start": "Beginn",
       "end": "Ende",
+      "startTime": "Uhrzeit Beginn",
+      "endTime": "Uhrzeit Ende",
       "reportedIssue": "Gemeldetes Problem",
       "optional": "Optional",
       "outsideHoursTitle": "Außerhalb der Öffnungszeiten",
@@ -1211,10 +1222,15 @@
       "openEstimate": "KVA {{number}} nicht freigegeben.",
       "notifyHintLabel": "Hinweis zur Kundenbenachrichtigung",
       "notifyLabel": "Kunde benachrichtigen",
-      "notify": "Kunde wird per E-Mail benachrichtigt, sofern eine bestätigte Adresse vorliegt.",
+      "notify": "Der Kunde bekommt nur dann eine E-Mail, wenn Sie das hier ausdrücklich ankreuzen und seine Adresse bestätigt ist.",
       "confirm": "Fertigmelden",
       "blockedHeading": "Offene Teile",
-      "blockedReason": "Erst Teile entnehmen oder Anforderung stornieren."
+      "blockedReason": "Erst Teile entnehmen oder Anforderung stornieren.",
+      "reasonRequired": "Grund erforderlich",
+      "noBillable": "Keine abrechenbaren Positionen (€ 0,00).",
+      "notifyAddress": "An {{email}}",
+      "notifyNoAddress": "Keine bestätigte E-Mail-Adresse",
+      "notifyUnconfirmed": "{{email}} (nicht bestätigt)"
     },
     "deleteTaskTitle": "Aufgabe löschen?",
     "deleteTaskDescription": "„{{title}}“ aus diesem Werkstattauftrag löschen? Teile- und Arbeitszeilen werden ebenfalls entfernt.",
@@ -1909,8 +1925,6 @@
       "returnDue": "Zurück am",
       "nextReservation": "Nächste Reservierung"
     },
-    "overdueSince_one": "überfällig seit {{count}} Tag",
-    "overdueSince_other": "überfällig seit {{count}} Tagen",
     "nextReservationRange": "{{from}} – {{to}}",
     "bookingsTitle": "Buchungen · {{name}}",
     "booking": "Buchung",
@@ -2060,6 +2074,8 @@
       "maintenance": "In Wartung",
       "book": "Buchen",
       "bookAria": "{{name}} buchen",
+      "returnAria": "Rückgabe: {{name}}",
+      "extendAria": "Verlängern: {{name}}",
       "invalidRange": "Ende muss nach dem Beginn liegen.",
       "loadFailed": "Verfügbarkeit konnte nicht geladen werden.",
       "loading": "Lädt…",
@@ -2183,15 +2199,6 @@
     "internalNotesAria": "Interne Werkstattnotizen",
     "markComplete": "Aufgabe „{{title}}“ als erledigt markieren",
     "markIncomplete": "Aufgabe „{{title}}“ als offen markieren",
-    "taskSummary": "{{parts}} · {{fees}} · {{labor}} · Teile {{partsTotal}}{{feesSegment}} · Arbeit {{laborTotal}} · Soll {{stdHours}} Std. · Ist {{actualHours}} Std.",
-    "parts_one": "{{count}} Teil",
-    "parts_other": "{{count}} Teile",
-    "fees_one": "{{count}} Gebühr",
-    "fees_other": "{{count}} Gebühren",
-    "labor_one": "{{count}} Arbeitszeile",
-    "labor_other": "{{count}} Arbeitszeilen",
-    "feesSegment": " · Gebühren {{amount}}",
-    "taskDetails": "Aufgabendetails und KVA-Zeilen",
     "fitmentSearch": "Passende Teile suchen",
     "deleteTask": "Aufgabe löschen",
     "mechanicNotes": "Mechaniker-Notizen",
@@ -2270,12 +2277,13 @@
       "completed": "Auftrag abgeschlossen – kein neuer KVA möglich"
     },
     "overrunNoticeLine": "Kunde informiert am {{date}} · {{channel}} · Reaktion: {{reaction}}{{note}}",
+    "overrunSettledLine": "Mehrbetrag {{amount}} gemeldet · {{channel}} · {{reaction}} · {{date}}",
     "overrunNoticeNote": " · Notiz: {{note}}",
     "overrunPendingLine": "Version {{version}} ({{amount}}) gesendet am {{date}}, Antwort des Kunden ausstehend",
     "overrunBannerTitle": "Auftrag weicht vom Kostenvoranschlag ab",
     "notifyCustomer": "Kunden informiert",
     "reviseAndSend": "Überarbeiteten Kostenvoranschlag senden",
-    "versionDraftSubline": "Entwurf · noch nicht gesendet",
+    "versionDraftSubline": "Noch nicht gesendet",
     "versionSentSubline": "Gesendet {{sent}} · gültig bis {{validUntil}}",
     "versionSentSublineChannel": "Gesendet {{sent}} ({{channel}}) · gültig bis {{validUntil}}",
     "sentChannel": {
@@ -2865,7 +2873,7 @@
       "createdOn": "Angelegt {{date}}"
     },
     "filters": {
-      "statusAria": "Status",
+      "statusAria": "Status (Mehrfachauswahl)",
       "deviating": "Weicht ab",
       "all": "Alle",
       "customer": "Kunde",
@@ -2873,7 +2881,6 @@
       "customerSearch": "Kunde suchen",
       "customerEmpty": "Kein Kunde gefunden.",
       "customerLoading": "Wird geladen…",
-      "customerClear": "Kundenfilter entfernen",
       "sentFrom": "Gesendet von",
       "sentTo": "Gesendet bis",
       "showOlder": "Ältere Versionen anzeigen",
@@ -3137,6 +3144,9 @@
     "existingOrder": "Offener Auftrag {{orderNumber}}",
     "existingOrderOn": "Offener Auftrag {{orderNumber}} am {{date}}",
     "attach": "Zum Auftrag hinzufügen",
+    "attachReleased": "Auftrag behält Termin {{orderSlot}}, Wunschtermin {{wishSlot}} wird freigegeben.",
+    "attachReleasedNoSlot": "Wunschtermin {{wishSlot}} wird freigegeben.",
+    "slotReleased": "Wunschtermin (freigegeben)",
     "attachTitle": "Zum Auftrag hinzufügen?",
     "attachConfirm": "Hinzufügen",
     "attached": "Zu Auftrag {{orderNumber}} hinzugefügt",
@@ -3201,7 +3211,8 @@
       "SENT": "Gesendet – Kunde ausstehend",
       "DECLINED": "Vom Kunden abgelehnt",
       "EXPIRED": "Abgelaufen"
-    }
+    },
+    "reasonRequired": "Grund erforderlich"
   },
   "issueConfirm": {
     "finalNote": "Die Rechnungsnummer wird endgültig vergeben.",
@@ -3230,11 +3241,14 @@
     "title": "Neuer Kostenvoranschlag",
     "customer": "Kunde",
     "customerPick": "Kunde wählen",
+    "customerRemove": "Kunde entfernen",
     "vehicle": "Fahrzeug",
     "vehiclePick": "Fahrzeug wählen",
     "vehicleNeedsCustomer": "Zuerst Kunde wählen",
     "vehicleNone": "Keine Fahrzeuge",
+    "addVehicle": "Fahrzeug anlegen",
     "submit": "Auftrag mit KVA anlegen",
+    "notHolder": "Kunde ist nicht Halter des Fahrzeugs",
     "createsOrder": "Legt einen Werkstattauftrag (Annahme) mit KVA-Entwurf an.",
     "submitting": "Wird angelegt…",
     "cancel": "Abbrechen",
@@ -3267,6 +3281,9 @@
     "cancelAria": "Anforderung stornieren: {{label}}",
     "issued": "Teil entnommen.",
     "issueFailed": "Entnehmen fehlgeschlagen.",
+    "undo": "Rückgängig",
+    "undone": "Entnahme zurückgenommen.",
+    "undoFailed": "Rückgängig fehlgeschlagen.",
     "cancelled": "Anforderung storniert.",
     "cancelFailed": "Stornieren fehlgeschlagen.",
     "blockedTitle": "Aufgabe nicht abschließbar",

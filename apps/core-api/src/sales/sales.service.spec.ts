@@ -19,6 +19,7 @@ import { FinanceService } from '../finance/finance.service.js';
 import { StockMoveService } from '../inventory/stock-move.service.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { InvoiceReadScopeService } from './invoice-read-scope.service.js';
 import { SalesService } from './sales.service.js';
 import { InventoryValuationService } from '../inventory/inventory-valuation.service.js';
 import { InvoiceFinalizationService } from './invoice-finalization.service.js';
@@ -67,6 +68,7 @@ describe('SalesService', () => {
   const mockPrisma = {
     invoice: {
       findFirst: jest.fn(),
+      findMany: jest.fn(),
     },
     customer: {
       findFirst: jest.fn(),
@@ -120,6 +122,14 @@ describe('SalesService', () => {
             listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
           },
         },
+        {
+          provide: InvoiceReadScopeService,
+          useValue: {
+            siteWhere: jest
+              .fn()
+              .mockResolvedValue({ site_id: { in: ['site-1'] } }),
+          },
+        },
         InvoiceFinalizationService,
         { provide: StockMoveService, useValue: { moveWithinSite: jest.fn() } },
         {
@@ -169,10 +179,15 @@ describe('SalesService', () => {
     expect(result.vehicle).not.toHaveProperty('identity_resolution_token');
   });
 
+  const PRICED = { quantity: '1', unit_price: '10.00', tax_rate: '20' };
+
   it('AUT-1629: findOne loads invoice lines in document order and returns them unchanged', async () => {
     const lines = ['E', 'D', 'C', 'B', 'A'].map((id, position) => ({
       id,
       position,
+      quantity: '1',
+      unit_price: '10.00',
+      tax_rate: '20',
     }));
     mockPrisma.invoice.findFirst.mockResolvedValue({
       id: 'invoice-1',
@@ -206,16 +221,16 @@ describe('SalesService', () => {
       id: 'invoice-1',
       vehicle: null,
       items: [
-        { id: 'L1', catalog_item: { sku: 'OIL-1' } },
-        { id: 'L2', catalog_item: null },
+        { ...PRICED, id: 'L1', catalog_item: { sku: 'OIL-1' } },
+        { ...PRICED, id: 'L2', catalog_item: null },
       ],
     });
 
     const result = await service.findOne('invoice-1');
 
     expect(result.items).toEqual([
-      { id: 'L1', sku: 'OIL-1' },
-      { id: 'L2', sku: null },
+      { ...PRICED, id: 'L1', net_amount: '10.00', sku: 'OIL-1' },
+      { ...PRICED, id: 'L2', net_amount: '10.00', sku: null },
     ]);
   });
 

@@ -61,11 +61,14 @@ function PickerlOrderCheckingButton({ visible }: { visible: boolean }) {
   )
 }
 
+/** The unknown state names these two itself, so the info hint does not repeat them. */
+const INLINE_UNKNOWN_WARNINGS = new Set(['FIRST_REGISTRATION_MISSING', 'NO_INSPECTION_RECORDS'])
+
 function PickerlTitleRow({ pickerlDue }: { pickerlDue?: PickerlDue | null }) {
   const { t } = useTranslation('vehicles')
 
   /** The inline reason below already states a missing Erstzulassung; the info hint keeps the other warnings. */
-  const hintWarnings = pickerlDue?.warnings?.filter((warning) => warning.code !== 'FIRST_REGISTRATION_MISSING')
+  const hintWarnings = pickerlDue?.warnings?.filter((warning) => !INLINE_UNKNOWN_WARNINGS.has(warning.code))
 
   /** The server sends the warning in one language; the screen shows it in the UI language and keeps the server text for a code it does not know. */
   function formatWarning(warning: { code: string; message: string }) {
@@ -132,17 +135,26 @@ function PickerlUnknownReason({ pickerlDue }: { pickerlDue?: PickerlDue | null }
 
 function PickerlDueSummary({ pickerlDue }: { pickerlDue?: PickerlDue | null }) {
   const { t } = useTranslation('vehicles')
-  const dueMonth = formatDueMonth(pickerlDue?.due_month) ?? t('pickerlSection.unknownMonth')
+  const dueMonth = formatDueMonth(pickerlDue?.due_month)
+
+  if (!dueMonth) {
+    // Unknown: one badge plus the reason, no "Fällig: Unbekannt" on top.
+    return (
+      <>
+        <div className='flex flex-wrap items-center gap-2 text-sm' data-testid='pickerl-unknown'>
+          <PickerlStatusBadge status='UNKNOWN' />
+        </div>
+        <PickerlUnknownReason pickerlDue={pickerlDue} />
+      </>
+    )
+  }
 
   return (
-    <>
-      <div className='flex flex-wrap items-center gap-2 text-sm'>
-        <span className='text-muted-foreground'>{t('pickerlSection.dueLabel')}</span>
-        <span className='font-medium' data-testid='pickerl-due-month'>{dueMonth}</span>
-        {shouldShowPickerlStatus(pickerlDue?.status) ? <PickerlStatusBadge status={pickerlDue.status} /> : null}
-      </div>
-      <PickerlUnknownReason pickerlDue={pickerlDue} />
-    </>
+    <div className='flex flex-wrap items-center gap-2 text-sm'>
+      <span className='text-muted-foreground'>{t('pickerlSection.dueLabel')}</span>
+      <span className='font-medium' data-testid='pickerl-due-month'>{dueMonth}</span>
+      {shouldShowPickerlStatus(pickerlDue?.status) ? <PickerlStatusBadge status={pickerlDue.status} /> : null}
+    </div>
   )
 }
 
@@ -173,7 +185,6 @@ export function VehiclePickerlSection({
   pickerlDue,
 }: VehiclePickerlSectionProps) {
   const { t } = useTranslation('vehicles')
-  const emDash = t('shared.emDash')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
   const [intakeOpen, setIntakeOpen] = useState(false)
@@ -215,7 +226,7 @@ export function VehiclePickerlSection({
 
       <PickerlDueSummary pickerlDue={pickerlDue} />
 
-      <PickerlRecordsTable records={records} isLoading={isLoading} emDash={emDash} />
+      <PickerlRecordsTable records={records} isLoading={isLoading} dueMonth={formatDueMonth(pickerlDue?.due_month)} />
 
       <RecordPickerlDialog
         vehicleId={vehicleId}

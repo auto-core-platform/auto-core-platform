@@ -81,7 +81,6 @@
     "discardDescription": "Unsaved entries for this tyre measurement will be discarded. Previously saved measurements will remain unchanged.",
     "confirmDiscard": "Discard",
     "unsavedCheckIn": "Please save or discard the tyre measurement in the Condition step before completing check-in.",
-    "empty": "No tyre measurement recorded yet.",
     "ageLabel": "Tyre age",
     "age": "{{count}} months",
     "minimumAge": "At least {{count}} months",
@@ -236,6 +235,12 @@
       "droppedOutside": "{{order}} was dropped outside a column and not moved.",
       "cancelled": "Dragging was cancelled. {{order}} was not moved."
     },
+    "bayRemoval": {
+      "title": "Remove workplace?",
+      "body": "{{orderNumber}} stays scheduled, but without a workplace.",
+      "cancel": "Cancel",
+      "confirm": "Remove"
+    },
     "handover": {
       "title": "Hand over order in progress?",
       "description": "{{from}} is working on “{{tasks}}”. Hand over to {{to}}?",
@@ -313,6 +318,7 @@
         "overdueSince": "Overdue since {{date}}",
         "dateAt": "{{date}}, {{time}}",
         "readyByTime": "Ready by {{time}}",
+        "readyByTimeOverdue": "Ready by {{time}} – overdue",
         "readyByDateTime": "Ready by {{date}}, {{time}}"
       },
       "scanLabel": "Scan label",
@@ -427,6 +433,8 @@
         "acceptedTypes": "Accepted: JPEG, PNG, WebP, MP4, MOV",
         "attached_one": "{{count}} file is sent with the finding",
         "attached_other": "{{count}} files are sent with the finding",
+        "alreadySent_one": "{{count}} file already sent",
+        "alreadySent_other": "{{count}} files already sent",
         "attachedList": "Attached files"
       },
       "requestPart": {
@@ -471,7 +479,8 @@
           "OTHER": "Other"
         },
         "noteLabel": "Reason for other",
-        "notePlaceholder": "Short: what is going on?"
+        "notePlaceholder": "Short: what is going on?",
+        "confirmDisabledReason": "Please enter a short reason."
       },
       "switch": {
         "title": "Switch to This Task",
@@ -737,6 +746,8 @@
       "unassigned": "Unassigned",
       "start": "Start",
       "end": "End",
+      "startTime": "Start time",
+      "endTime": "End time",
       "reportedIssue": "Reported issue",
       "optional": "Optional",
       "outsideHoursTitle": "Outside workshop hours",
@@ -1211,10 +1222,15 @@
       "openEstimate": "Estimate {{number}} not approved.",
       "notifyHintLabel": "Customer notification hint",
       "notifyLabel": "Notify customer",
-      "notify": "The customer is notified by email if a confirmed address exists.",
+      "notify": "The customer only gets an email if you tick this and the address is confirmed.",
       "confirm": "Mark finished",
       "blockedHeading": "Open parts",
-      "blockedReason": "Issue the parts or cancel the request first."
+      "blockedReason": "Issue the parts or cancel the request first.",
+      "reasonRequired": "Reason required",
+      "noBillable": "No billable items (€ 0.00).",
+      "notifyAddress": "To {{email}}",
+      "notifyNoAddress": "No confirmed email address",
+      "notifyUnconfirmed": "{{email}} (not confirmed)"
     },
     "deleteTaskTitle": "Delete task?",
     "deleteTaskDescription": "Delete \"{{title}}\" from this workshop order? This also removes its parts and labor lines.",
@@ -1909,8 +1925,6 @@
       "returnDue": "Return due",
       "nextReservation": "Next reservation"
     },
-    "overdueSince_one": "overdue for {{count}} day",
-    "overdueSince_other": "overdue for {{count}} days",
     "nextReservationRange": "{{from}} – {{to}}",
     "bookingsTitle": "Bookings · {{name}}",
     "booking": "Booking",
@@ -2060,6 +2074,8 @@
       "maintenance": "In maintenance",
       "book": "Book",
       "bookAria": "Book {{name}}",
+      "returnAria": "Return: {{name}}",
+      "extendAria": "Extend: {{name}}",
       "invalidRange": "End must be after start.",
       "loadFailed": "Could not load availability.",
       "loading": "Loading…",
@@ -2183,15 +2199,6 @@
     "internalNotesAria": "Workshop internal notes",
     "markComplete": "Mark task \"{{title}}\" complete",
     "markIncomplete": "Mark task \"{{title}}\" incomplete",
-    "taskSummary": "{{parts}} · {{fees}} · {{labor}} · Parts {{partsTotal}}{{feesSegment}} · Labor {{laborTotal}} · Std {{stdHours}}h · Actual {{actualHours}}h",
-    "parts_one": "{{count}} part",
-    "parts_other": "{{count}} parts",
-    "fees_one": "{{count}} fee",
-    "fees_other": "{{count}} fees",
-    "labor_one": "{{count}} labor line",
-    "labor_other": "{{count}} labor lines",
-    "feesSegment": " · Fees {{amount}}",
-    "taskDetails": "Task details and estimate lines",
     "fitmentSearch": "Fitment search",
     "deleteTask": "Delete task",
     "mechanicNotes": "Mechanic notes",
@@ -2270,12 +2277,13 @@
       "completed": "Order completed – no new estimate possible"
     },
     "overrunNoticeLine": "Customer notified {{date}} · {{channel}} · Reaction: {{reaction}}{{note}}",
+    "overrunSettledLine": "Overrun {{amount}} reported · {{channel}} · {{reaction}} · {{date}}",
     "overrunNoticeNote": " · Note: {{note}}",
     "overrunPendingLine": "Version {{version}} ({{amount}}) sent on {{date}}, customer reply pending",
     "overrunBannerTitle": "Job exceeds approved estimate",
     "notifyCustomer": "Customer notified",
     "reviseAndSend": "Send revised estimate",
-    "versionDraftSubline": "Draft · not sent yet",
+    "versionDraftSubline": "Not sent yet",
     "versionSentSubline": "Sent {{sent}} · valid until {{validUntil}}",
     "versionSentSublineChannel": "Sent {{sent}} ({{channel}}) · valid until {{validUntil}}",
     "sentChannel": {
@@ -2865,7 +2873,7 @@
       "createdOn": "Created {{date}}"
     },
     "filters": {
-      "statusAria": "Status",
+      "statusAria": "Status (multiple choice)",
       "deviating": "Deviates",
       "all": "All",
       "customer": "Customer",
@@ -2873,7 +2881,6 @@
       "customerSearch": "Search customer",
       "customerEmpty": "No customer found.",
       "customerLoading": "Loading…",
-      "customerClear": "Clear customer filter",
       "sentFrom": "Sent from",
       "sentTo": "Sent to",
       "showOlder": "Show older versions",
@@ -3137,6 +3144,9 @@
     "existingOrder": "Open order {{orderNumber}}",
     "existingOrderOn": "Open order {{orderNumber}} on {{date}}",
     "attach": "Add to order",
+    "attachReleased": "Order keeps {{orderSlot}}, requested {{wishSlot}} is released.",
+    "attachReleasedNoSlot": "Requested {{wishSlot}} is released.",
+    "slotReleased": "Requested slot (released)",
     "attachTitle": "Add to order?",
     "attachConfirm": "Add",
     "attached": "Added to order {{orderNumber}}",
@@ -3201,7 +3211,8 @@
       "SENT": "Sent – awaiting customer",
       "DECLINED": "Declined by the customer",
       "EXPIRED": "Expired"
-    }
+    },
+    "reasonRequired": "Reason required"
   },
   "issueConfirm": {
     "finalNote": "The invoice number is assigned permanently.",
@@ -3230,11 +3241,14 @@
     "title": "New estimate",
     "customer": "Customer",
     "customerPick": "Select customer",
+    "customerRemove": "Remove customer",
     "vehicle": "Vehicle",
     "vehiclePick": "Select vehicle",
     "vehicleNeedsCustomer": "Select a customer first",
     "vehicleNone": "No vehicles",
+    "addVehicle": "Add vehicle",
     "submit": "Create order with estimate",
+    "notHolder": "Customer is not the vehicle holder",
     "createsOrder": "Creates a workshop order (intake) with an estimate draft.",
     "submitting": "Creating…",
     "cancel": "Cancel",
@@ -3267,6 +3281,9 @@
     "cancelAria": "Cancel request: {{label}}",
     "issued": "Part issued.",
     "issueFailed": "Issuing failed.",
+    "undo": "Undo",
+    "undone": "Issue undone.",
+    "undoFailed": "Undo failed.",
     "cancelled": "Request cancelled.",
     "cancelFailed": "Cancelling failed.",
     "blockedTitle": "Task cannot be completed",
