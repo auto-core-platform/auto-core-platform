@@ -194,12 +194,21 @@ test.describe('Workshop order undo toast above sticky chrome (AUT-919)', () => {
 
     const undoButton = page.getByRole('button', { name: undoAction }).last()
     await expect(undoButton).toBeVisible()
-    const undoBox = await undoButton.boundingBox()
     const footer = page.locator('[data-sticky-bottom-chrome]').first()
     await expect(footer).toBeVisible()
     const footerBox = await footer.boundingBox()
     const toast = page.locator('[data-sonner-toast]').last()
+    // Wait for the toast's enter animation to finish before measuring it against the footer.
+    await expect
+      .poll(async () => {
+        const first = await toast.boundingBox()
+        await page.waitForTimeout(250)
+        const second = await toast.boundingBox()
+        return first !== null && second !== null && Math.abs(first.y - second.y) < 0.5
+      })
+      .toBe(true)
     const toastBox = await toast.boundingBox()
+    const undoBox = await undoButton.boundingBox()
     expect(undoBox).not.toBeNull()
     expect(footerBox).not.toBeNull()
     expect(toastBox).not.toBeNull()

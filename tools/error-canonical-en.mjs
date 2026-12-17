@@ -118,6 +118,7 @@ export const CANONICAL_EN_MESSAGES = {
   PLATFORM_TENANT_SLUG_TOO_LONG: "The short name may be at most 63 characters long.",
   PLATFORM_TENANT_SLUG_INVALID: "The slug may only contain lowercase letters, digits and hyphens, e.g. autohaus-gruber.",
   PLATFORM_TENANT_SLUG_TAKEN: "This short name is already taken (tenant \"{{existingTenantName}}\").",
+  RATE_LIMITED: 'Too many requests. Please try again later.',
   TENANT_INACTIVE: "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
   DURATION_REQUIRED: "A duration is required for this service.",
   CONTRACT_VERSION_UNSUPPORTED: "This command schema version is not supported.",
@@ -274,7 +275,7 @@ export const CANONICAL_EN_MESSAGES = {
   LOCATION_FIELD_TOO_LONG: 'The value is too long.',
   MASTER_DATA_VALIDATION_FAILED: 'Some fields are invalid.',
   MASTER_DATA_FIELD_BLANK: 'The field must not be blank.',
-  MASTER_DATA_FIELD_TOO_LONG: 'The value is too long.',
+  MASTER_DATA_FIELD_TOO_LONG: 'The value is too long (max. {{max}} characters).',
   WORKSHOP_HOLIDAY_VALIDATION_FAILED: 'Some fields are invalid.',
   WORKSHOP_HOLIDAY_FIELD_BLANK: 'The field must not be blank.',
   WORKSHOP_HOLIDAY_FIELD_TOO_LONG: 'The value is too long.',
@@ -764,6 +765,14 @@ export const CANONICAL_EN_MESSAGES = {
     'The code of the general bin is already used by another location. Please change the code of the other location or choose another warehouse.',
   RECEIPT_WAREHOUSE_REQUIRED:
     'This site has several warehouses. Please choose the target warehouse for the goods receipt.',
+  PURCHASE_ORDER_CANCELLED_READ_ONLY:
+    "This purchase order is cancelled and can no longer be changed. Create a new order instead.",
+  PURCHASE_ORDER_LAST_ITEM_USE_CANCEL:
+    "The last line of a sent purchase order cannot be deleted. Cancel the order instead.",
+  PURCHASE_ORDER_SENT_USE_CANCEL:
+    "A sent purchase order cannot be deleted. Cancel it with a reason instead.",
+  PURCHASE_ORDER_CANCEL_NOT_ALLOWED:
+    "Only sent purchase orders can be cancelled. Delete a draft instead.",
   PURCHASE_ORDER_COMPLETED_READ_ONLY:
     'This purchase order is completed and can no longer be changed. Create a new order for the vendor instead.',
   PURCHASE_ORDER_VENDOR_INACTIVE: 'The vendor is inactive. Reactivate it to order.',
@@ -852,6 +861,18 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_OPENING_HOURS_INCOMPLETE: "Each weekday needs exactly one entry.",
   WORKSHOP_CLOSE_BEFORE_OPEN: "The closing time must be after the opening time.",
   WORKSHOP_BREAK_OUTSIDE_HOURS: "The break must be inside the opening hours.",
+  WORKSHOP_ORDER_ALREADY_INVOICED: "The order is already invoiced.",
+  INVOICE_NOT_DRAFT: "Only draft invoices can be issued or changed.",
+  CREDIT_NOTE_STALE: "The credit note was changed in the meantime. Reload it.",
+  BANK_ALLOCATION_INVALID_AMOUNT: "The amount must be greater than 0.",
+  BANK_ALLOCATION_EXCEEDS_BALANCE: "The amount is higher than the open balance of the invoice.",
+  BANK_ALLOCATION_EXCEEDS_TRANSFER: "The amounts are higher than the unallocated part of the transfer.",
+  BANK_SETTLEMENT_PENDING: "A settlement of this invoice is still pending.",
+  BANK_FOREIGN_CURRENCY: "Foreign-currency bookings cannot be allocated.",
+  BANK_INVOICE_NOT_OPEN: "The invoice is not open (status: $t(enums:status.{{invoiceStatus}})).",
+  BANK_INVOICE_NOT_FOUND: "The invoice was not found.",
+  BANK_STATEMENT_INVALID_ENTRY: "Entry {{entry}}: $t(enums:bankStatementField.{{field}}) is missing or invalid. Check the file with your bank.",
+  CREDIT_QUANTITY_NOT_POSITIVE: "The credit quantity must be greater than 0.",
   BANK_ALLOCATION_INVALID: "The allocation is invalid: amounts above 0 and each invoice only once.",
   BANK_VERSION_MISMATCH: "expectedVersion and transactionVersion differ. Send only expectedVersion.",
 }

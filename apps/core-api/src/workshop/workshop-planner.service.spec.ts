@@ -39,6 +39,10 @@ describe('WorkshopPlannerService', () => {
     getSettingsForSite: jest.fn(),
   };
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -71,6 +75,22 @@ describe('WorkshopPlannerService', () => {
     const explicitSite = '00000000-0000-0000-0000-0000000000bb';
     mockTenantContext.getTenantId.mockRejectedValue(new Error('implicit'));
     mockSiteContext.getSiteId.mockRejectedValue(new Error('implicit'));
+    // Past slots are filtered, so the clock must sit before the queried day.
+    jest.useFakeTimers({
+      now: new Date('2026-12-13T10:00:00.000Z'),
+      doNotFake: [
+        'setTimeout',
+        'setInterval',
+        'setImmediate',
+        'clearTimeout',
+        'clearInterval',
+        'clearImmediate',
+        'nextTick',
+        'queueMicrotask',
+        'performance',
+        'hrtime',
+      ],
+    });
 
     const result = await service.listAvailableSlots({
       tenantId: explicitTenant,

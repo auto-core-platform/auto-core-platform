@@ -76,27 +76,3 @@ export function resolveCheckoutLineTaxRate(
   }
   return WORKSHOP_CHECKOUT_DEFAULT_VAT_RATE
 }
-
-export type CheckoutFooterTotalKind = 'net' | 'gross'
-
-export interface CheckoutFooterTotalResolution {
-  amount: number
-  kind: CheckoutFooterTotalKind
-}
-
-export function resolveCheckoutFooterTotal(
-  isCheckoutOpen: boolean,
-  hasLoadedInvoice: boolean,
-  checkoutGrossTotal: number,
-  orderGrandTotal: number,
-  invoiceGrossTotal?: number | null,
-): CheckoutFooterTotalResolution {
-  // An invoice that can no longer change: show the server's own total, the same number as the invoice.
-  if (invoiceGrossTotal !== null && invoiceGrossTotal !== undefined && Number.isFinite(invoiceGrossTotal)) {
-    return { amount: invoiceGrossTotal, kind: 'gross' }
-  }
-  if (isCheckoutOpen || hasLoadedInvoice) {
-    return { amount: checkoutGrossTotal, kind: 'gross' }
-  }
-  return { amount: orderGrandTotal, kind: 'net' }
-}

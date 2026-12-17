@@ -159,6 +159,29 @@ export function useMarkPOSent() {
   });
 }
 
+/** Cancels a sent order with a mandatory reason (AUT-2575); the order stays in the list as CANCELLED. */
+export function useCancelPurchaseOrder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: [...purchaseOrderKeys.all, "cancel"],
+    mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
+      const res = await fetchWithAuth(`${PO_API}/${id}/cancel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
+      if (!res.ok) {
+        await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.cancelFailed"));
+      }
+      return res.json();
+    },
+    onSuccess: (_, { id }) => {
+      queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.detail(id) });
+      queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+    },
+  });
+}
+
 /** Sets or clears (`null`) the expected delivery day (`YYYY-MM-DD`) of an order. */
 export function useUpdatePODeliveryDate() {
   const queryClient = useQueryClient();

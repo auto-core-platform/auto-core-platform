@@ -552,7 +552,10 @@ describe('WorkshopTaskService', () => {
 
     await expect(
       service.updateTask('wo-1', 't-1', { status: WorkshopTaskStatus.DONE }),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'WORKSHOP_ORDER_ALREADY_INVOICED' },
+    });
 
     expect(mockPrisma.workshopTask.updateMany).not.toHaveBeenCalled();
   });

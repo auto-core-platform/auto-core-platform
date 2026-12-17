@@ -10,7 +10,7 @@
     "createExport": "Export erstellen",
     "createDraft": "Entwurf anlegen",
     "postBill": "Rechnung buchen",
-    "markAsPaid": "Als bezahlt markieren",
+    "markAsPaid": "Zahlung erfassen",
     "markAsSent": "Als gesendet markieren",
     "receiveGoods": "Wareneingang buchen",
     "recordSettlement": "Abrechnung erfassen",
@@ -20,7 +20,9 @@
     "confirmReceipt": "Wareneingang bestätigen",
     "saveVendor": "Lieferant speichern",
     "saveAsDraft": "Als Entwurf speichern",
-    "send": "Per E-Mail senden"
+    "send": "Per E-Mail senden",
+    "cancelOrder": "Bestellung stornieren",
+    "cancelRest": "Rest stornieren"
   },
   "shared": {
     "draftLabel": "Entwurf vom {{date}}",
@@ -465,8 +467,11 @@
           "QUANTITY_CHANGED": "Menge geändert",
           "PRICE_CHANGED": "EK geändert",
           "GOODS_RECEIVED": "Wareneingang",
-          "GOODS_RECEIPT_REVERSED": "Wareneingang storniert"
-        }
+          "GOODS_RECEIPT_REVERSED": "Wareneingang storniert",
+          "ORDER_CANCELLED": "Bestellung storniert"
+        },
+        "afterSent": "Nach Versand geändert",
+        "reason": "Grund: {{reason}}"
       },
       "totalNet": "Summe netto",
       "openValue": "Offener Wert",
@@ -495,13 +500,16 @@
       "deleteDraft": "Entwurf löschen",
       "createBill_one": "Eingangsrechnung anlegen ({{count}} Position)",
       "createBill_other": "Eingangsrechnung anlegen ({{count}} Positionen)",
-      "cannotDeleteReceived": "Empfangene Positionen können nicht gelöscht werden",
+      "viewPdf": "PDF ansehen",
+      "pdfFailed": "PDF konnte nicht geöffnet werden",
+      "quantityLabel": "Menge {{item}}",
+      "quantityInvalid": "Menge größer als 0 eingeben",
+      "invoices": "Eingangsrechnungen",
       "deleteItem": "Position löschen",
       "editCost": "Stückkosten ändern",
       "costLockedReceived": "Nach Wareneingang nicht mehr änderbar",
       "lineActionsHeader": "Aktionen für Position",
       "editOrder": "Bestellung ändern",
-      "readOnlyCompleted": "Nur lesbar",
       "editOrderConfirm": {
         "title": "Bestellung ändern?",
         "warning": "Der Lieferant hat diese Bestellung bereits erhalten. Änderungen müssen ihm mitgeteilt werden.",
@@ -541,6 +549,7 @@
         "toTote": "→ Auftragskiste {{code}}",
         "noTote": "Keine Auftragskiste – Wareneingang nicht möglich",
         "receiveAll": "Alles erhalten",
+        "quantityLabel": "Empfangsmenge {{item}}",
         "takeRest": "Rest übernehmen",
         "quantityRequired": "Menge eingeben",
         "overDelivery": {
@@ -590,6 +599,23 @@
         "colQuantities": "Mengen",
         "colBy": "Wer",
         "colNote": "Notiz"
+      },
+      "readOnlyCancelled": "Storniert, nur lesbar",
+      "cancelledNote": "Storniert am {{date}}: {{reason}}",
+      "cancel": {
+        "title": "Bestellung {{orderNumber}} stornieren",
+        "titleRest": "Rest von {{orderNumber}} stornieren",
+        "effect": "Nummer und Verlauf bleiben erhalten. Offene Reservierungen werden freigegeben.",
+        "hintLabel": "Hinweis zum Stornieren",
+        "hintReceived": "Bereits gelieferte Menge ({{received}} Stk.) und Wareneingänge bleiben bestehen.",
+        "reasonLabel": "Grund",
+        "reasonPlaceholder": "z. B. Lieferant liefert nicht mehr",
+        "reasonRequired": "Grund eingeben, um zu stornieren",
+        "submit": "Stornieren",
+        "submitRest": "Rest stornieren",
+        "back": "Zurück",
+        "done": "Bestellung storniert",
+        "failed": "Stornieren fehlgeschlagen"
       }
     },
     "delivery": {

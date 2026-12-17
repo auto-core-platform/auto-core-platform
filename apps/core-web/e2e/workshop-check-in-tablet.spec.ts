@@ -380,7 +380,7 @@ test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
     await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`), { timeout: 10_000 })
     expect(uploadPurpose).toBe('CHECK_IN_SIGNATURE')
 
-    const nextStep = page.getByTestId('workshop-order-next-step')
+    const nextStep = page.locator('#order-checkout').getByRole('button', { name: deWorkshop.checkout.primaryAction })
     await expect(nextStep).toBeVisible({ timeout: 10_000 })
     await expect(nextStep).not.toHaveText(deWorkshop.orderHeader.startCheckIn)
     await expect(page.getByTestId('workshop-order-check-in-link')).toHaveCount(0)

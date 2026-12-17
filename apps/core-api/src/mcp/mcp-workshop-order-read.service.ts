@@ -177,9 +177,11 @@ export class McpWorkshopOrderReadService {
     );
     if (input.customerId) {
       where.customer_id = input.customerId;
-      where.status = { in: LIVE_ORDER_STATUSES };
-    } else if (input.statuses?.length) {
+    }
+    if (input.statuses?.length) {
       where.status = { in: input.statuses };
+    } else if (input.customerId) {
+      where.status = { in: LIVE_ORDER_STATUSES };
     }
     if (input.scheduledRange) {
       where.scheduled_start_at = {

@@ -700,6 +700,7 @@ describe('Bank Reconciliation Import (e2e)', () => {
         .expect((res) => {
           expect(res.body.code).toBe('BANK_STATEMENT_INVALID_ENTRY');
           expect(res.body.entry).toBe('1');
+          expect(res.body.field).toBe('REFERENCE');
         });
     });
 

@@ -13,6 +13,17 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // AUT-2477: generic DTO validation answer; `field_issues` name each failed field with a language-neutral code.
   'VALIDATION_FAILED',
   'BANK_ALLOCATION_INVALID',
+  'CREDIT_QUANTITY_NOT_POSITIVE',
+  'WORKSHOP_ORDER_ALREADY_INVOICED',
+  'INVOICE_NOT_DRAFT',
+  'CREDIT_NOTE_STALE',
+  'BANK_ALLOCATION_INVALID_AMOUNT',
+  'BANK_ALLOCATION_EXCEEDS_BALANCE',
+  'BANK_ALLOCATION_EXCEEDS_TRANSFER',
+  'BANK_SETTLEMENT_PENDING',
+  'BANK_FOREIGN_CURRENCY',
+  'BANK_INVOICE_NOT_OPEN',
+  'BANK_INVOICE_NOT_FOUND',
   'BANK_VERSION_MISMATCH',
   'VEHICLE_SALE_PRICE_REQUIRED',
   'VEHICLE_SALE_PRICE_INVALID',
@@ -184,6 +195,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PLATFORM_TENANT_SLUG_TAKEN',
   // AUT-1505: the login screen explains a deactivated tenant.
   'TENANT_INACTIVE',
+  // AUT-2620: global throttler answer (429) with Retry-After.
+  'RATE_LIMITED',
   'LOCALE_UNSUPPORTED',
   'PLAN_STALE',
   'STAGING_TOTE_OCCUPIED',
@@ -221,6 +234,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOCATION_VALIDATION_FAILED',
   'LOCATION_FIELD_BLANK',
   'LOCATION_FIELD_TOO_LONG',
+  // AUT-2565: location code outside A-Z, 0-9 and "-".
+  'LOCATION_CODE_INVALID_CHARS',
   // AUT-2601: blank or over-long workshop holiday name (field_issues of WORKSHOP_HOLIDAY_VALIDATION_FAILED).
   'MASTER_DATA_VALIDATION_FAILED',
   'MASTER_DATA_FIELD_BLANK',
@@ -668,6 +683,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'RECEIPT_GENERAL_BIN_CONFLICT',
   'PURCHASE_RECEIPT_ACCEPT_RESERVED',
   'PURCHASE_ORDER_COMPLETED_READ_ONLY',
+  'PURCHASE_ORDER_CANCELLED_READ_ONLY',
+  'PURCHASE_ORDER_LAST_ITEM_USE_CANCEL',
+  'PURCHASE_ORDER_SENT_USE_CANCEL',
+  'PURCHASE_ORDER_CANCEL_NOT_ALLOWED',
   'PURCHASE_ORDER_RECIPIENT_INVALID',
   'PURCHASE_ORDER_EMAIL_NOT_DELIVERED',
   'PURCHASE_ORDER_PDF_UNAVAILABLE',
@@ -1248,6 +1267,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   SALES_ORDER_ITEM_PRICE_NEGATIVE: ['field_issues'],
   LOCATION_VALIDATION_FAILED: ['field_issues'],
   MASTER_DATA_VALIDATION_FAILED: ['field_issues'],
+  MASTER_DATA_FIELD_TOO_LONG: ['field_issues'],
   WORKSHOP_HOLIDAY_VALIDATION_FAILED: ['field_issues'],
   PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE: ['field_issues'],
   // AUT-2461: the client names the missing customer fields and links to the customer.
@@ -1257,7 +1277,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
 
 /**
  * Body fields, beyond `code` and `message`, that the global filter forwards for a client-safe code. Only IDs, order
- * numbers, timestamps and stable reason keys belong here, and a field is forwarded only when its value is a string.
+ * numbers, timestamps, numeric limits and stable reason keys belong here, and a field is forwarded only when its value is a string or a finite number (sent as text).
  */
 export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
@@ -1383,6 +1403,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'requested',
     'open',
   ],
+  MASTER_DATA_FIELD_TOO_LONG: ['max'],
   STOCK_QUANTITY_TOO_LARGE: ['max'],
   STOCK_QUANTITY_LIMIT_EXCEEDED: ['max'],
   PART_REQUEST_QTY_TOO_LARGE: ['max'],
@@ -1449,7 +1470,10 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Names the number of stock lines so the copy can say what blocks the action.
   LOCATION_HAS_STOCK: ['stockCount'],
   // Names the 1-based entry of the uploaded bank statement that lacks reference, date or amount.
-  BANK_STATEMENT_INVALID_ENTRY: ['entry'],
+  // AUT-2546: the entry field (REFERENCE|DATE|AMOUNT|DIRECTION) that is missing or invalid.
+  BANK_STATEMENT_INVALID_ENTRY: ['entry', 'field'],
+  // AUT-2546: the invoice status that blocks the allocation (a fixed enum value, never an id or amount).
+  BANK_INVOICE_NOT_OPEN: ['invoiceStatus'],
   // Names the 1-based package position and the code/SKU that matched nothing.
   LABOR_PACKAGE_OPERATION_NOT_FOUND: ['position', 'reference'],
   LABOR_PACKAGE_PART_NOT_FOUND: ['position', 'reference'],
@@ -1560,7 +1584,11 @@ function allowsNullDetail(code: string, key: string): boolean {
   );
 }
 
+/** Strings pass; finite numbers (limits such as `max`) are forwarded as their text (AUT-2584). */
 function stringDetailValue(value: unknown): string | undefined {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return String(value);
+  }
   return typeof value === 'string' ? value : undefined;
 }
 

@@ -31,6 +31,7 @@ import {
 import { InvoiceFinalizationService } from './invoice-finalization.service.js';
 import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
 import { invoiceBalanceSelect } from '../finance/receivables/invoice-balance.js';
+import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
 
 @Injectable()
 export class SalesService {
@@ -65,7 +66,7 @@ export class SalesService {
       throw new NotFoundException('Invoice not found');
     }
     if (existing.status !== InvoiceStatus.DRAFT) {
-      throw new BadRequestException('Only DRAFT invoices can be updated');
+      throw invoiceNotDraft();
     }
     if (existing.workshop_order_id) {
       throw new BadRequestException({
@@ -151,7 +152,7 @@ export class SalesService {
     }
 
     if (invoice.status !== InvoiceStatus.DRAFT) {
-      throw new BadRequestException('Only DRAFT invoices can be finalized');
+      throw invoiceNotDraft();
     }
 
     assertInvoiceItemsValid(

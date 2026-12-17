@@ -10,6 +10,7 @@ import { SiteContextService } from '../site/site-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertOrderEditable } from '../workshop/workshop-order.helpers.js';
 import { mechanicFindingMediaPurposeFilter } from '../workshop/workshop-media-purpose.helpers.js';
+import { MechanicTechMcpAccessService } from './mechanic-tech-mcp-access.service.js';
 import { MECHANIC_FINDING_ACTION_TYPE } from './mechanic-finding.constants.js';
 import {
   proposeMechanicFindingInputSchema,
@@ -52,6 +53,7 @@ export class MechanicFindingProposeService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
+    private readonly techAccess: MechanicTechMcpAccessService,
   ) {}
 
   async buildExecutionContext(): Promise<Record<string, unknown>> {
@@ -73,6 +75,7 @@ export class MechanicFindingProposeService {
     }
     const record = { ...(input as Record<string, unknown>) };
     const parsed = proposeMechanicFindingInputSchema.parse(record);
+    await this.techAccess.assertFindingTarget(parsed);
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     const plan = await this.planFinding(parsed, tenantId, siteId);

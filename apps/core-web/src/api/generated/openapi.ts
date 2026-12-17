@@ -667,6 +667,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a sent purchase order (with reason); never deleted */
+        post: operations["PurchaseController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders/{id}/send": {
         parameters: {
             query?: never;
@@ -10637,7 +10654,7 @@ export interface components {
             updatedAt: string;
         };
         /** @enum {string} */
-        PurchaseOrderStatus: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED";
+        PurchaseOrderStatus: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "CANCELLED";
         /** @enum {string} */
         PartsReservationStatus: "OPEN" | "ORDERED" | "STAGED" | "FULFILLED" | "CANCELLED";
         PurchaseOrderJobReservationDto: {
@@ -10673,6 +10690,11 @@ export interface components {
             /** @description Workshop job this item is reserved for; null for plain stock orders. */
             job_reservation?: components["schemas"]["PurchaseOrderJobReservationDto"] | null;
         };
+        PurchaseOrderInvoiceRefDto: {
+            id: string;
+            /** @description Internal ER number, or the vendor invoice number while the bill is a draft. */
+            number: string;
+        };
         PurchaseOrderResponseDto: {
             id: string;
             vendor_id: string;
@@ -10689,6 +10711,15 @@ export interface components {
             expected_delivery_date: string | null;
             /** Format: date-time */
             sent_at: string | null;
+            /** @description Purchase bills (not cancelled) billing lines of this order. Detail only. */
+            invoices?: components["schemas"]["PurchaseOrderInvoiceRefDto"][];
+            /**
+             * Format: date-time
+             * @description When the order was cancelled (status CANCELLED).
+             */
+            cancelled_at?: string | null;
+            /** @description Reason given when the order was cancelled. */
+            cancel_reason?: string | null;
         };
         ReceiveItemDto: {
             /**
@@ -10744,6 +10775,10 @@ export interface components {
             createdAt: string;
             lines: components["schemas"]["PurchaseReceiptLineResponseDto"][];
         };
+        CancelPurchaseOrderDto: {
+            /** @description Why the order is cancelled (mandatory). Shown in the order history with the user. */
+            reason: string;
+        };
         SendPurchaseOrderDto: {
             /** @description Recipient address. Defaults to the vendor e-mail on the purchase order. */
             recipientEmail?: string;
@@ -10762,7 +10797,7 @@ export interface components {
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
         /** @enum {string} */
-        PurchaseOrderHistoryEventType: "ORDER_CREATED" | "ORDER_SENT" | "ITEM_ADDED" | "ITEM_REMOVED" | "QUANTITY_CHANGED" | "PRICE_CHANGED" | "GOODS_RECEIVED" | "GOODS_RECEIPT_REVERSED";
+        PurchaseOrderHistoryEventType: "ORDER_CREATED" | "ORDER_SENT" | "ORDER_CANCELLED" | "ITEM_ADDED" | "ITEM_REMOVED" | "QUANTITY_CHANGED" | "PRICE_CHANGED" | "GOODS_RECEIVED" | "GOODS_RECEIPT_REVERSED";
         PurchaseOrderHistoryActorDto: {
             userId: string | null;
             name: string | null;
@@ -10782,6 +10817,10 @@ export interface components {
             from: string | null;
             /** @description New quantity or unit cost, or the quantity received (negative when reversed). */
             to: string | null;
+            /** @description Reason given when the order was cancelled. */
+            reason: string | null;
+            /** @description True when a line was added, removed or changed after the order was sent. */
+            afterSent: boolean;
         };
         PurchaseOrderHistoryResponseDto: {
             data: components["schemas"]["PurchaseOrderHistoryEventDto"][];
@@ -15585,6 +15624,12 @@ export interface components {
             /** @description False until CUSTOMER_ESTIMATE_SEND_ENABLED is on (legal copy approval pending). Sending is refused with 503 while false. */
             send_enabled: boolean;
             overrun_threshold_pct: string;
+            /** @description Gross total of the order now, priced like the approved version. Null while no version is approved. */
+            current_total_gross: string | null;
+            /** @description Deviation of the current gross total from the approved gross total in percent, one decimal. Null while no version is approved. */
+            deviation_pct: string | null;
+            /** @description Same rule as the estimates list: above approved x (1 + threshold) and the customer was not told the current total. */
+            deviates: boolean;
             /** @description Lines that block customer send until an advisor resolves zero price or claimed fitment. */
             customer_send_blockers: components["schemas"]["WorkshopEstimateCustomerSendBlockerDto"][];
         };
@@ -24047,7 +24092,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
-                status?: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "open" | "in_transit" | "all" | "OVERDUE";
+                status?: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "CANCELLED" | "open" | "in_transit" | "all" | "OVERDUE";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -24147,6 +24192,31 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelPurchaseOrderDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -29192,7 +29262,7 @@ export interface operations {
             query?: {
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page (implies cursor mode). */
                 cursor?: string;
-                /** @description When set, only orders for this customer are returned (open workshop statuses only). */
+                /** @description When set, only orders for this customer are returned (open workshop statuses unless statuses is set). */
                 customerId?: string;
                 /** @description Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them. */
                 estimateStates?: string;
@@ -29214,9 +29284,9 @@ export interface operations {
                 sortDirection?: "asc" | "desc";
                 /** @description Field name to sort by */
                 sortField?: string;
-                /** @description Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED). */
+                /** @description Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED). Explicit statuses always apply, also with customerId/vehicleId; without statuses those lists default to open statuses. */
                 statuses?: string;
-                /** @description When set, only orders for this vehicle are returned (open workshop statuses only). */
+                /** @description When set, only orders for this vehicle are returned (open workshop statuses unless statuses is set). */
                 vehicleId?: string;
                 /** @description AUT-2034: `true` returns only orders with a task waiting for parts or for the customer. */
                 waitingTasks?: "true";
@@ -29274,7 +29344,7 @@ export interface operations {
     WorkshopController_cappedCount: {
         parameters: {
             query?: {
-                /** @description Same customer restriction as the list (open workshop statuses only). */
+                /** @description Same customer restriction as the list (open workshop statuses unless statuses is set). */
                 customerId?: string;
                 /** @description Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them. */
                 estimateStates?: string;
@@ -29284,9 +29354,9 @@ export interface operations {
                 scheduledFrom?: string;
                 /** @description Same search as the workshop order list */
                 search?: string;
-                /** @description Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED). */
+                /** @description Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED). Explicit statuses always apply, also with customerId/vehicleId; without statuses those lists default to open statuses. */
                 statuses?: string;
-                /** @description Same vehicle restriction as the list (open workshop statuses only). */
+                /** @description Same vehicle restriction as the list (open workshop statuses unless statuses is set). */
                 vehicleId?: string;
                 /** @description AUT-2034: `true` returns only orders with a task waiting for parts or for the customer. */
                 waitingTasks?: "true";

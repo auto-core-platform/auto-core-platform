@@ -293,6 +293,10 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) })
     })
+    // Check-in done: the footer's single primary action is the billing button.
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'ci-1', workshop_order_id: ORDER_ID, status: 'COMPLETED', revision: 1, completed_at: new Date().toISOString() }) })
+    })
     await page.route(AutoCorePage.apiRouteMatcher(ESTIMATES), async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [estimateResponse(state)] }) })
     })

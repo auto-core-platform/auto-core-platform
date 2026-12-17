@@ -1140,8 +1140,6 @@
     "checkInOpen": "Check-in open",
     "dealerStock": "Dealer stock",
     "noPlate": "N/A",
-    "promisedMeta": "Promised time: {{promised}} · Tech: {{tech}} · Bay: {{bay}}",
-    "noScheduleOrAssignment": "Not scheduled / unassigned",
     "notSet": "Not set",
     "unassigned": "Unassigned",
     "loanerOpenTitle": "Loaner not returned yet",
@@ -1151,7 +1149,6 @@
     "loanerOpenReturn": "Record return now",
     "loanerOpenNoShow": "No-show",
     "loanerOpenCancel": "Cancel reservation",
-    "loanerUntil": "Loaner: {{label}} until {{date}}",
     "onlineRequest": "Online request from {{date}}",
     "onlineRequestType": "Appointment type: {{type}}",
     "onlineRequestMessage": "Customer message: {{message}}",
@@ -1173,7 +1170,6 @@
     "fuel": "Fuel",
     "pickup": {
       "label": "Pickup promised",
-      "meta": "Pickup promised: {{when}}",
       "edit": "Change",
       "save": "Save",
       "clear": "Remove",
@@ -1193,10 +1189,11 @@
     "loanerHandOver": "Hand over",
     "loanerExtend": "Extend",
     "loanerReturn": "Return",
-    "estimateBadge": {
-      "plain": "Estimate v{{version}} · {{status}}",
-      "withValidity": "Estimate v{{version}} · {{status}} · valid until {{validUntil}}",
-      "jump": "Go to card: {{number}} · {{label}}"
+    "facts": {
+      "label": "Order key facts",
+      "inHouseSince": "In the workshop since",
+      "loaner": "Loaner car",
+      "loanerUntil": "until {{date}}"
     }
   },
   "orderDetail": {
@@ -1273,7 +1270,8 @@
       "vehicleIdentityResolveFailed": "Failed to resolve vehicle identity",
       "costBearerUpdateFailed": "Could not change the cost bearer",
       "invoicesCreated": "{{count}} invoices created"
-    }
+    },
+    "contextLabel": "Order context"
   },
   "estimateSend": {
     "title": "Hand over version {{version}}?",
@@ -2209,7 +2207,20 @@
     "statusAria": "Task status",
     "costBearer": "Cost bearer",
     "costBearerHint": "The customer sees only their share. Warranty and goodwill go to the set payer.",
-    "addTaskNeedsTitle": "Enter a task title"
+    "addTaskNeedsTitle": "Enter a task title",
+    "columns": {
+      "task": "Task",
+      "hours": "Planned time",
+      "parts": "Parts",
+      "status": "Status",
+      "net": "Net"
+    },
+    "tableLabel": "Repair tasks",
+    "noHours": "No planned time",
+    "noParts": "No parts",
+    "hoursValue": "{{hours}} h",
+    "partsOpen_one": "{{count}} open",
+    "partsOpen_other": "{{count}} open"
   },
   "taskLineEditor": {
     "searchPlaceholder": "Search labor or part number...",
@@ -2320,7 +2331,7 @@
       "EXPIRED": "Expired",
       "SUPERSEDED": "Superseded"
     },
-    "overrunTotalLine": "Gross total {{current}} exceeds approved {{approved}}{{percentText}}. Threshold: {{threshold}}.",
+    "overrunTotalLine": "More than {{threshold}} above the approved amount.",
     "overrunNewLines_one": "{{count}} new line compared to the approved estimate.",
     "overrunNewLines_other": "{{count}} new lines compared to the approved estimate.",
     "toast": {
@@ -2353,9 +2364,18 @@
     "notNotified": "Job total is {{current}} gross; approved was {{approved}}. Customer has not been notified about the overrun.",
     "canStillInvoice": "You can still issue the invoice."
   },
+  "costFrame": {
+    "title": "Cost frame (gross)",
+    "approved": "Approved (estimate)",
+    "current": "Current",
+    "difference": "Difference",
+    "noApproval": "No estimate approved yet"
+  },
+  "orderProgress": {
+    "label": "Order progress"
+  },
   "checkout": {
-    "netTotal": "Net total",
-    "grossTotal": "Gross total",
+    "overApproval": "Over approval: {{amount}} gross",
     "title": "Checkout",
     "close": "Close Checkout",
     "openInvoice": "Open invoice",
@@ -2371,6 +2391,13 @@
       "draftDiscarded": "Draft discarded",
       "draftRegenerateFailed": "Failed to regenerate draft",
       "draftDiscardFailed": "Failed to discard draft"
+    },
+    "totals": {
+      "label": "Order totals",
+      "net": "Net",
+      "vat": "VAT",
+      "vatRate": "VAT {{rate}} %",
+      "gross": "Total"
     }
   },
   "orderIntake": {

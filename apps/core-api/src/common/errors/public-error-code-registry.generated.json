@@ -172,7 +172,19 @@
       "public": false,
       "params": []
     },
+    "BANK_ALLOCATION_EXCEEDS_BALANCE": {
+      "public": true,
+      "params": []
+    },
+    "BANK_ALLOCATION_EXCEEDS_TRANSFER": {
+      "public": true,
+      "params": []
+    },
     "BANK_ALLOCATION_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "BANK_ALLOCATION_INVALID_AMOUNT": {
       "public": true,
       "params": []
     },
@@ -188,11 +200,29 @@
       "public": true,
       "params": []
     },
+    "BANK_FOREIGN_CURRENCY": {
+      "public": true,
+      "params": []
+    },
+    "BANK_INVOICE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "BANK_INVOICE_NOT_OPEN": {
+      "public": true,
+      "params": [
+        "invoiceStatus"
+      ]
+    },
     "BANK_PERIOD_LOCKED": {
       "public": true,
       "params": []
     },
     "BANK_RECONCILIATION_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "BANK_SETTLEMENT_PENDING": {
       "public": true,
       "params": []
     },
@@ -211,7 +241,8 @@
     "BANK_STATEMENT_INVALID_ENTRY": {
       "public": true,
       "params": [
-        "entry"
+        "entry",
+        "field"
       ]
     },
     "BANK_STATEMENT_UNKNOWN_ACCOUNT": {
@@ -666,7 +697,15 @@
       "public": true,
       "params": []
     },
+    "CREDIT_NOTE_STALE": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_QUANTITY_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_QUANTITY_NOT_POSITIVE": {
       "public": true,
       "params": []
     },
@@ -2511,6 +2550,10 @@
       "public": true,
       "params": []
     },
+    "LOCATION_CODE_INVALID_CHARS": {
+      "public": true,
+      "params": []
+    },
     "LOCATION_FIELD_BLANK": {
       "public": true,
       "params": []
@@ -2563,7 +2606,9 @@
     },
     "MASTER_DATA_FIELD_TOO_LONG": {
       "public": true,
-      "params": []
+      "params": [
+        "max"
+      ]
     },
     "MASTER_DATA_VALIDATION_FAILED": {
       "public": true,
@@ -3128,6 +3173,14 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_ORDER_CANCELLED_READ_ONLY": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_CANCEL_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_ORDER_COMPLETED_READ_ONLY": {
       "public": true,
       "params": []
@@ -3141,6 +3194,10 @@
       "params": []
     },
     "PURCHASE_ORDER_ITEM_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_LAST_ITEM_USE_CANCEL": {
       "public": true,
       "params": []
     },
@@ -3169,6 +3226,10 @@
       ]
     },
     "PURCHASE_ORDER_RECIPIENT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_SENT_USE_CANCEL": {
       "public": true,
       "params": []
     },
@@ -3254,6 +3315,10 @@
       "params": []
     },
     "PUSH_QUIET_HOURS_EQUAL": {
+      "public": true,
+      "params": []
+    },
+    "RATE_LIMITED": {
       "public": true,
       "params": []
     },
@@ -4711,6 +4776,10 @@
       "params": []
     },
     "WORKSHOP_OPENING_HOURS_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_ALREADY_INVOICED": {
       "public": true,
       "params": []
     },

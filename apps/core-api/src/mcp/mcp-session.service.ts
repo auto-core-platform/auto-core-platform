@@ -119,7 +119,12 @@ export class McpSessionService implements OnModuleInit, OnModuleDestroy {
       };
 
       const server = createMcpServer(this.toolHandler, context);
-      await connectWithCapabilityFilter(server, transport, this.capabilityGate);
+      await connectWithCapabilityFilter(
+        server,
+        transport,
+        this.capabilityGate,
+        () => this.authorization.hiddenToolNames(user.userId, tenantId),
+      );
       await transport.handleRequest(req, res, body);
       return;
     }

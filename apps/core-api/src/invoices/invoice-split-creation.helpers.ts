@@ -2,7 +2,7 @@ import {
   assertEstimateApprovedOrAcknowledged,
   type EstimateGateActor,
 } from '../workshop/workshop-estimate-approval-gate.js';
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { CostBearer, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateDraftInvoiceDto } from './dto/create-draft-invoice.dto.js';
@@ -37,6 +37,7 @@ import {
   withShopSupplies,
   type ShopSuppliesSettings,
 } from './shop-supplies.helpers.js';
+import { workshopOrderAlreadyInvoiced } from '../common/errors/invoice-state-errors.js';
 
 type DraftInvoice = Awaited<ReturnType<typeof persistDraftInvoice>>;
 
@@ -207,7 +208,7 @@ export async function createSplitDraftInvoices(
     if (invoice) created.push(invoice);
   }
   if (created.length === 0) {
-    throw new ConflictException('Workshop order is already invoiced');
+    throw workshopOrderAlreadyInvoiced();
   }
   return {
     ...created[0],

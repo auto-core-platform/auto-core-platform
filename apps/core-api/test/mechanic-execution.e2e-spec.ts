@@ -1209,7 +1209,7 @@ describe('Mechanic Execution Engine (e2e)', () => {
       expect(payload).not.toContain(line.description);
     });
 
-    it('undo-issue on a completed or invoiced order answers 400 and books nothing', async () => {
+    it('undo-issue on a completed (400) or invoiced (409) order books nothing', async () => {
       for (const status of ['COMPLETED', 'INVOICED'] as const) {
         const { task, line, reservation, adminToken } = await seedIssued(1);
         await runWithTenantContext(tenantId, () =>
@@ -1221,7 +1221,7 @@ describe('Mechanic Execution Engine (e2e)', () => {
         await request(app.getHttpServer())
           .post(issuePath(task.id, line.id, 'undo-issue'))
           .set('Authorization', `Bearer ${adminToken}`)
-          .expect(400);
+          .expect(status === 'INVOICED' ? 409 : 400);
         const ledger = await prisma.inventoryTransaction.findMany({
           where: { tenant_id: tenantId, parts_reservation_id: reservation.id },
         });

@@ -228,7 +228,7 @@ describe('useWorkshopCheckout', () => {
         result.current.handleCheckoutAction()
       })
 
-      expect(result.current.checkoutFooterTotal).toBeCloseTo(108)
+      expect(result.current.checkoutGrossTotal).toBeCloseTo(108)
       expect(result.current.checkoutNetTotal).toBe(90)
     })
 

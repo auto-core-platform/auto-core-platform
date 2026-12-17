@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 import { PartsReservationStatus, PurchaseOrderStatus } from '@prisma/client';
@@ -81,6 +81,17 @@ export class PurchaseOrderItemResponseDto {
   job_reservation?: PurchaseOrderJobReservationDto | null;
 }
 
+export class PurchaseOrderInvoiceRefDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({
+    description:
+      'Internal ER number, or the vendor invoice number while the bill is a draft.',
+  })
+  number!: string;
+}
+
 export class PurchaseOrderResponseDto {
   @ApiProperty()
   id!: string;
@@ -116,6 +127,29 @@ export class PurchaseOrderResponseDto {
 
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   sent_at!: Date | null;
+
+  @ApiProperty({
+    type: [PurchaseOrderInvoiceRefDto],
+    required: false,
+    description:
+      'Purchase bills (not cancelled) billing lines of this order. Detail only.',
+  })
+  invoices?: PurchaseOrderInvoiceRefDto[];
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'When the order was cancelled (status CANCELLED).',
+  })
+  cancelled_at?: Date | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Reason given when the order was cancelled.',
+  })
+  cancel_reason?: string | null;
 }
 
 export class PurchaseOrderPaginatedResponseDto {
