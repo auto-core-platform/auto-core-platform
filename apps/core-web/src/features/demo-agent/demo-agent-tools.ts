@@ -49,6 +49,8 @@ type ToolDeps = {
   pickPartsInBackground: (orderId: string) => Promise<DemoBackgroundPick | null>
   /** Reloads the data the open page shows, after a change made outside its own forms. */
   refreshPageData: () => void
+  /** Whether the agent's voice is playing right now. */
+  isAgentSpeaking: () => boolean
 }
 
 function readString(parameters: Record<string, unknown>, key: string): string {
@@ -57,6 +59,19 @@ function readString(parameters: Record<string, unknown>, key: string): string {
 }
 
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
+
+// The tool call can arrive before the audio of the sentence in front of it starts, hence the short lead-in.
+const SPEECH_LEAD_IN_MS = 300
+const SPEECH_MAX_WAIT_MS = 12000
+const SPEECH_TAIL_MS = 250
+
+export async function waitForSpeechEnd(isSpeaking: () => boolean): Promise<void> {
+  await wait(SPEECH_LEAD_IN_MS)
+  if (!isSpeaking()) return
+  const started = Date.now()
+  while (isSpeaking() && Date.now() - started < SPEECH_MAX_WAIT_MS) await wait(100)
+  await wait(SPEECH_TAIL_MS)
+}
 
 const visibleTourIdsText = () => collectVisibleTourIds().join(', ') || 'none'
 
@@ -91,6 +106,7 @@ export function createDemoAgentClientTools({
   canOpenMechanicView,
   pickPartsInBackground,
   refreshPageData,
+  isAgentSpeaking,
 }: ToolDeps) {
   /** A booked appointment is SCHEDULED: check-in only works after "Termin annehmen" in the intake dialog. */
   const scheduledCheckInBlock = async (path: string): Promise<string | null> => {
@@ -102,7 +118,7 @@ export function createDemoAgentClientTools({
     return `Navigation refused: the order is still SCHEDULED, so check-in would fail. ${SCHEDULED_INTAKE_STEPS(ids.latestBookingPlate)}`
   }
 
-  return {
+  const tools = {
     navigateTo: async (parameters: Record<string, unknown>): Promise<string> => {
       const requested = readString(parameters, 'route')
       const resolved = resolveDemoRoute(requested, getDemoIds())
@@ -292,6 +308,28 @@ export function createDemoAgentClientTools({
         tourStations: DEMO_TOUR_STATIONS,
       }),
   }
+
+  // Visible actions wait until the agent has finished its sentence, so the screen never runs ahead of the voice.
+  const SPEECH_SYNCED: (keyof typeof tools)[] = [
+    'navigateTo',
+    'clickElement',
+    'fillField',
+    'clickControl',
+    'fillControl',
+    'selectOption',
+    'drawSignature',
+    'scrollPage',
+    'pickPartsInBackground',
+  ]
+  const synced = { ...tools }
+  for (const name of SPEECH_SYNCED) {
+    const run = tools[name] as (parameters: Record<string, unknown>) => Promise<string>
+    ;(synced as Record<string, unknown>)[name] = async (parameters: Record<string, unknown>) => {
+      await waitForSpeechEnd(isAgentSpeaking)
+      return run(parameters)
+    }
+  }
+  return synced
 }
 
 export type DemoAgentSessionBridge = {
@@ -299,13 +337,20 @@ export type DemoAgentSessionBridge = {
   setDemoIds: (ids: DemoIds | null) => void
   navigate: (path: string) => void
   setNavigate: (navigate: (path: string) => void) => void
+  isSpeaking: () => boolean
+  setSpeaking: (speaking: boolean) => void
 }
 
 /** Latest demo ids and router navigate for the client tools, which outlive a single render. */
 export function createDemoAgentSessionBridge(): DemoAgentSessionBridge {
   let demoIds: DemoIds | null = null
   let navigateTo: (path: string) => void = () => undefined
+  let speaking = false
   return {
+    isSpeaking: () => speaking,
+    setSpeaking: (next) => {
+      speaking = next
+    },
     getDemoIds: () => demoIds,
     setDemoIds: (ids) => {
       demoIds = ids

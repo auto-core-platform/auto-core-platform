@@ -68,6 +68,7 @@ function DemoAgentPanel() {
         },
         canOpenMechanicView: () => mechanicView,
         pickPartsInBackground: pickOrderPartsInBackground,
+        isAgentSpeaking: bridge.isSpeaking,
         refreshPageData: () => {
           void queryClient.invalidateQueries()
         },
@@ -135,6 +136,11 @@ function DemoAgentPanel() {
     conversation.endSession()
     setMicMuted(false)
   }
+
+  // The client tools read it to wait until the agent has finished its sentence.
+  React.useEffect(() => {
+    bridge.setSpeaking(conversation.isSpeaking)
+  }, [bridge, conversation.isSpeaking])
 
   const connected = conversation.status === 'connected'
   const busy = starting || conversation.status === 'connecting'
