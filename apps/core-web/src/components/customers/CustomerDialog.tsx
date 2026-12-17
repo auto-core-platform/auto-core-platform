@@ -15,12 +15,12 @@ import {
 import {
     Form,
     FormControl,
-    FormDescription,
     FormField,
     FormItem,
     FormLabel,
     FormMessage,
 } from '@/components/ui/form'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { CUSTOMER_FIELD_MAX_LENGTH } from '@/constants/field-limits'
@@ -256,20 +256,20 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                             name="contact_email_ok"
                             render={({ field }) => (
                                 <FormItem>
-                                    <div className="flex items-start gap-2">
+                                    <div className="flex items-start gap-2 pr-3.5 sm:pr-0">
                                         <FormControl>
                                             <Checkbox
                                                 checked={field.value === true}
                                                 onCheckedChange={(checked) => field.onChange(checked === true)}
                                             />
                                         </FormControl>
-                                        <FormLabel className="font-normal leading-snug">
+                                        <FormLabel className="min-w-0 flex-1 font-normal leading-snug">
                                             {t('dialog.contactEmailOkLabel')}
                                         </FormLabel>
+                                        <InfoHint label={t('dialog.contactEmailOkInfoAria')} data-testid="customer-contact-email-ok-hint">
+                                            {t('dialog.contactEmailOkDescriptionEstimate')}
+                                        </InfoHint>
                                     </div>
-                                    <FormDescription>
-                                        {t('dialog.contactEmailOkDescriptionEstimate')}
-                                    </FormDescription>
                                     <FormMessage />
                                 </FormItem>
                             )}

@@ -127,9 +127,9 @@ test.describe('Customer without a vehicle (AUT-1237)', () => {
     const dialog = page.getByRole('dialog', { name: workshopDe.orderIntake.title });
     await dialog.getByLabel(workshopDe.orderIntake.odometerPlaceholder).fill('12000');
     await dialog.getByLabel(workshopDe.orderIntake.fuelPlaceholder).fill('50');
-    await dialog.getByPlaceholder(workshopDe.orderIntake.notesPlaceholder).fill('Bremsen vorne quietschen, Kunde möchte KVA');
+    await dialog.getByLabel(workshopDe.orderIntake.notesLabel).fill('Bremsen vorne quietschen, Kunde möchte KVA');
     await dialog.getByLabel(workshopDe.orderIntake.internalNote).fill('Kunde wartet im Haus');
-    await expect(dialog.getByPlaceholder(workshopDe.orderIntake.notesPlaceholder)).toBeVisible();
+    await expect(dialog.getByLabel(workshopDe.orderIntake.notesLabel)).toBeVisible();
     await expect(dialog.getByLabel(workshopDe.orderIntake.internalNote)).toBeVisible();
     await testInfo.attach('aut1937-start-service-reported-issue-and-note-de-375', {
       body: await page.screenshot(),

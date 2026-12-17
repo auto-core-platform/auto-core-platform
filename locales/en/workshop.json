@@ -1343,8 +1343,10 @@
     },
     "pickup": {
       "label": "Pickup promised",
+      "timeLabel": "Pickup promised: time",
       "today": "Today 17:00",
       "tomorrow": "Tomorrow 17:00",
+      "invalid": "Date or time is invalid",
       "past": "Time is in the past"
     },
     "callbackPhone": "Call back at",
@@ -2189,7 +2191,7 @@
     "repairTasks": "Repair tasks",
     "newTaskPlaceholder": "New task title *",
     "addTask": "Task",
-    "noTasks": "No tasks yet. Add the first task to begin work.",
+    "noTasks": "No tasks yet.",
     "internalNotes": "Internal notes",
     "internalNotesPlaceholder": "Notes visible to service advisors and mechanics...",
     "internalNotesEmpty": "Add internal notes",
@@ -2429,12 +2431,12 @@
       "bookFailed": "Order created, loaner not booked"
     },
     "title": "Create Workshop Order",
-    "description": "Search for an existing vehicle or register a new vehicle before creating the workshop order.",
     "descriptionPickerl": "Create a §57a workshop order for the selected vehicle.",
     "tabExisting": "Search Existing",
     "tabNewVehicle": "Create Vehicle",
     "tabRegistration": "Zulassungsschein",
-    "searchPlaceholder": "Search VIN, plate, customer name, phone...",
+    "searchLabel": "Find vehicle",
+    "searchPlaceholder": "Plate or customer",
     "vehicles": "Vehicles",
     "searching": "Searching...",
     "noVehicles": "No vehicles found.",
@@ -2483,7 +2485,7 @@
       "override": "Customer block: enter a reason",
       "creating": "Creating…"
     },
-    "notesPlaceholder": "Issue notes...",
+    "notesLabel": "Problem description",
     "internalNote": "Internal note (optional)",
     "internalNotePlaceholder": "Internal only",
     "openExistingOrder": "Open existing order",

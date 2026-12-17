@@ -39,7 +39,7 @@ async function openCreateDialog(page: Page, answer: Answer, listed: unknown[] = 
   await new AutoCorePage(page, deWorkshop.orders.list.newOrder).navigate('/workshop/orders')
   await page.getByRole('button', { name: deWorkshop.orders.list.newOrder }).first().click()
   const dialog = page.getByRole('dialog', { name: oi.title })
-  await dialog.getByPlaceholder(deWorkshop.intakeDashboard.searchPlaceholder).first().fill('Skoda').catch(() => undefined)
+  await dialog.getByLabel(oi.searchLabel, { exact: true }).fill('Skoda')
   await dialog.getByRole('button', { name: /Skoda Octavia/ }).first().click()
   await dialog.getByLabel(oi.odometerPlaceholder).fill('12000')
   await dialog.getByLabel(oi.fuelPlaceholder).fill('150')

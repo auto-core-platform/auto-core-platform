@@ -132,7 +132,12 @@ export function OrderTopBar({ order, catalogSearchSession, oemConcernCode, check
     <DocumentHeader
       title={order.order_number ?? `#${order.id}`}
       badge={<StatusBadge className='shrink-0' status={order.status} />}
-      subtitle={joinLabelParts([customerName, getVehicleLabel(order), plate])}
+      subtitle={
+        <>
+          {joinLabelParts([customerName, getVehicleLabel(order)]) ? `${joinLabelParts([customerName, getVehicleLabel(order)])} · ` : null}
+          <span className='whitespace-nowrap' data-testid='order-header-plate'>{plate}</span>
+        </>
+      }
       nextStep={<OrderNextStep order={order} checkInHref={checkInHref ?? null} />}
       progress={<OrderProgress status={order.status} />}
       meta={
