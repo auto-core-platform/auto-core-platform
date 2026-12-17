@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { registerGermanUiForTests } from '@/test/german-ui'
-import { autoDotDate, DateField, parseDisplayDate } from './date-field'
+import { autoDotDate, DateField, parseDisplayDate, reportInvalidDateField } from './date-field'
 
 registerGermanUiForTests()
 afterEach(cleanup)
@@ -187,5 +187,46 @@ describe('parseDisplayDate', () => {
 
     expect(input).toHaveAttribute('aria-invalid', 'true')
     expect(input.checkValidity()).toBe(false)
+  })
+})
+
+describe('reportInvalidDateField (noValidate forms, AUT-2574)', () => {
+  function NoValidateForm({ onSend }: { onSend: () => void }) {
+    const [value, setValue] = useState('')
+    return (
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (reportInvalidDateField(event.currentTarget)) return
+          onSend()
+        }}
+      >
+        <DateField aria-label="Eintritt" value={value} onChange={setValue} />
+        <button type="submit">Speichern</button>
+      </form>
+    )
+  }
+
+  it('blocks the submit and shows the reason for a date like 99.99.2026', () => {
+    let sent = 0
+    render(<NoValidateForm onSend={() => (sent += 1)} />)
+    const input = screen.getByLabelText('Eintritt') as HTMLInputElement
+
+    fireEvent.change(input, { target: { value: '99.99.2026' } })
+    fireEvent.click(screen.getByText('Speichern'))
+
+    expect(sent).toBe(0)
+    expect(input.validationMessage).toMatch(/gültiges Datum/)
+  })
+
+  it('lets a real date and an empty field through', () => {
+    let sent = 0
+    render(<NoValidateForm onSend={() => (sent += 1)} />)
+    fireEvent.click(screen.getByText('Speichern'))
+    fireEvent.change(screen.getByLabelText('Eintritt'), { target: { value: '29.02.2028' } })
+    fireEvent.click(screen.getByText('Speichern'))
+
+    expect(sent).toBe(2)
   })
 })

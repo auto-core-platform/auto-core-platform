@@ -773,6 +773,11 @@ model Payment {
   bank_reversed_at        DateTime?
   /// AUT-1331: batch that exported this bank allocation; NULL = not exported yet.
   bank_export_batch_id    String?
+  /// AUT-2640: manual bank transfer without camt (bank_transaction_id NULL): value date, short reference (max 140), reversal reason and time.
+  transfer_date           DateTime?        @db.Date
+  transfer_reference      String?          @db.VarChar(140)
+  reversal_reason         String?
+  reversed_at             DateTime?
   bank_export_batch       BankExportBatch? @relation("BankExportAllocation", fields: [tenant_id, bank_export_batch_id], references: [tenant_id, id], onDelete: Restrict)
   /// AUT-1331: batch that exported the reversal of this allocation; NULL = reversal not exported yet.
   bank_reversal_batch_id  String?
@@ -838,6 +843,10 @@ model BankStatementImport {
   debit_entries       Int               @default(0)
   imported_count      Int               @default(0)
   duplicate_count     Int               @default(0)
+  /// AUT-2544 entries skipped on import: 0.00 EUR, and booking date later than today + 1 day (warnings per entry).
+  skipped_zero_count    Int             @default(0)
+  rejected_future_count Int             @default(0)
+  warnings              Json            @default("[]")
   /// AUT-1326 booking days the statement covers (FrToDt or min/max entry date); null for entry-less legacy rows.
   booking_from        DateTime?         @db.Date
   booking_to          DateTime?         @db.Date
@@ -1681,7 +1690,8 @@ model StorageLocation {
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, id])
-  @@unique([tenant_id, site_id, code])
+  // Code uniqueness (AUT-2555): partial index storage_locations_tenant_id_site_id_code_active_key on (tenant_id, site_id, upper(code)) WHERE "deletedAt" IS NULL, see migration.
+  @@index([tenant_id, site_id, code])
   @@index([tenant_id])
   @@index([tenant_id, site_id])
   @@map("storage_locations")
@@ -2470,6 +2480,8 @@ enum PurchaseOrderStatus {
   SENT
   PARTIAL
   COMPLETED
+  /// AUT-2575: a sent order is cancelled with a reason, never deleted.
+  CANCELLED
 }
 
 model PurchaseOrder {
@@ -2489,6 +2501,9 @@ model PurchaseOrder {
   expected_delivery_date DateTime? @db.Date
   /// Set once when the order is marked as sent.
   sent_at                DateTime?
+  /// Set when the order is cancelled (AUT-2575); the reason is mandatory and lands in the audit diff.
+  cancelled_at  DateTime?
+  cancel_reason String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

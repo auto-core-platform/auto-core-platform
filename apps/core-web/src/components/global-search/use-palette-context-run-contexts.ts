@@ -63,6 +63,9 @@ export function usePaletteContextRunContexts(
       onSend: (po: PurchaseOrderDetailActionRecord) => {
         openPurchaseOrderDialogParam(navigate, po.id, ENTITY_ACTION_IDS.purchaseOrderSend, location.pathname)
       },
+      onCancel: (po: PurchaseOrderDetailActionRecord) => {
+        openPurchaseOrderDialogParam(navigate, po.id, ENTITY_ACTION_IDS.purchaseOrderCancel, location.pathname)
+      },
       onReceive: (po: PurchaseOrderDetailActionRecord) => {
         openPurchaseOrderDialogParam(navigate, po.id, ENTITY_ACTION_IDS.purchaseOrderReceive, location.pathname)
       },

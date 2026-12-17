@@ -7,6 +7,7 @@ import { StatusBadge } from "@/components/status/StatusBadge";
 import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator";
 import type { DocumentSaveStatus } from "@/hooks/useDebouncedAutoSave";
 import { InfoHint } from "@/components/ui/info-hint";
+import { DisabledReason } from "@/components/ui/disabled-reason";
 import { usePurchaseOrderDelete } from "./usePurchaseOrderDelete";
 import { PurchaseOrderMoreMenu } from "./PurchaseOrderMoreMenu";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -16,6 +17,20 @@ import {
   setPurchaseOrderDetailMarkSent,
 } from "@/features/actions/purchasing-vendor-actions";
 
+const VENDOR_INACTIVE_REASON_ID = "po-vendor-inactive-reason";
+
+/** The id of the reason line while a draft of an inactive vendor cannot be sent (AUT-2574), else undefined. */
+function vendorInactiveReasonId(po: PurchaseOrder): string | undefined {
+  return po.status === "DRAFT" && po.vendor?.is_active === false ? VENDOR_INACTIVE_REASON_ID : undefined;
+}
+
+/** Why sending is disabled: a draft of an inactive vendor (AUT-2574). */
+function VendorInactiveReason({ po }: { po: PurchaseOrder }) {
+  const { t } = useTranslation("finance");
+  if (!vendorInactiveReasonId(po)) return null;
+  return <DisabledReason id={VENDOR_INACTIVE_REASON_ID} reason={t("purchaseOrders.detail.vendorInactiveReason")} />;
+}
+
 export function PurchaseOrderHeader({
   po,
   saveStatus,
@@ -23,6 +38,7 @@ export function PurchaseOrderHeader({
   isMarkingSent,
   onMarkAsSent,
   onSend,
+  onCancel,
   onReceive,
 }: {
   po: PurchaseOrder;
@@ -31,26 +47,30 @@ export function PurchaseOrderHeader({
   isMarkingSent: boolean;
   onMarkAsSent: () => void;
   onSend: () => void;
+  onCancel: () => void;
   onReceive: () => void;
 }) {
   const { t } = useTranslation("finance");
   const navigate = useNavigate();
   const onDelete = usePurchaseOrderDelete(po.id);
   const access = useAccess();
-  const actions = useMemo(() => createPurchaseOrderDetailActions(t, unbilledCount), [t, unbilledCount]);
+  const vendorInactiveDescribedBy = vendorInactiveReasonId(po);
+  const actions = useMemo(() => createPurchaseOrderDetailActions(t, unbilledCount, po.status),
+    [t, unbilledCount, po.status],);
   const record = useMemo(() => ({ ...po, unbilledCount }), [po, unbilledCount]);
   const runContext = useMemo(
     () => ({
       navigate,
       onMarkAsSent,
       onSend,
+      onCancel,
       onReceive,
       onQuickAdd: () => {},
       onEdit: () => {},
       onDeleteOrder: onDelete,
       onDeleteItem: () => {},
     }),
-    [navigate, onMarkAsSent, onSend, onReceive, onDelete],
+    [navigate, onMarkAsSent, onSend, onCancel, onReceive, onDelete],
   );
 
   useEffect(() => {
@@ -63,7 +83,8 @@ export function PurchaseOrderHeader({
       title={po.order_number}
       description={t("shared.vendorLabel", { name: po.vendor?.name ?? "" })}
       actions={
-        <>
+        <div className="flex flex-col items-end gap-1">
+          <div className="flex flex-wrap items-center justify-end gap-2">
           {po.status === "DRAFT" && <DocumentSaveIndicator status={saveStatus} />}
           <StatusBadge status={po.status} />
 
@@ -81,6 +102,7 @@ export function PurchaseOrderHeader({
             variant="default"
             className="max-sm:min-h-11"
             showIcon={false}
+            aria-describedby={vendorInactiveDescribedBy}
           />
 
           <RegistryActionButton
@@ -93,6 +115,7 @@ export function PurchaseOrderHeader({
             showIcon={false}
             loading={isMarkingSent}
             aria-busy={isMarkingSent}
+            aria-describedby={vendorInactiveDescribedBy}
           />
 
           <RegistryActionButton
@@ -116,8 +139,21 @@ export function PurchaseOrderHeader({
             showIcon={false}
           />
 
+          <RegistryActionButton
+            action={actions.cancel}
+            record={record}
+            runContext={runContext}
+            access={access}
+            variant="outline"
+            className="max-sm:min-h-11"
+            showIcon={false}
+            data-testid="po-cancel-order"
+          />
+
           <PurchaseOrderMoreMenu action={actions.remove} record={record} runContext={runContext} access={access} />
-        </>
+          </div>
+          <VendorInactiveReason po={po} />
+        </div>
       }
     />
   );

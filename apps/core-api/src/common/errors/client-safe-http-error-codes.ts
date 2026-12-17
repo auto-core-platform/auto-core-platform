@@ -13,6 +13,18 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // AUT-2477: generic DTO validation answer; `field_issues` name each failed field with a language-neutral code.
   'VALIDATION_FAILED',
   'BANK_ALLOCATION_INVALID',
+  'CREDIT_QUANTITY_NOT_POSITIVE',
+  'WORKSHOP_ORDER_ALREADY_INVOICED',
+  'INVOICE_NOT_DRAFT',
+  'CREDIT_NOTE_STALE',
+  'BANK_ALLOCATION_INVALID_AMOUNT',
+  'BANK_ALLOCATION_EXCEEDS_BALANCE',
+  'BANK_ALLOCATION_EXCEEDS_TRANSFER',
+  'BANK_SETTLEMENT_PENDING',
+  'BANK_FOREIGN_CURRENCY',
+  'BANK_INVOICE_NOT_OPEN',
+  'BANK_INVOICE_NOT_FOUND',
+  'BANK_VERSION_MISMATCH',
   'VEHICLE_SALE_PRICE_REQUIRED',
   'VEHICLE_SALE_PRICE_INVALID',
   'TYRE_SET_LOCATION_REQUIRED',
@@ -418,6 +430,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_ADJUST_EXPECTED_QUANTITY_REQUIRED',
   // AUT-1466: unit outside the fixed list. The item dialogs show the message as a toast.
   'INVENTORY_UNIT_INVALID',
+  // AUT-2554: unit is locked after the first booking. The item edit dialog shows the reason under the unit field.
+  'CATALOG_ITEM_UNIT_LOCKED',
   // AUT-1467: piece-counted items accept whole quantities only. Dialogs show it at the quantity field.
   'STOCK_QUANTITY_NOT_WHOLE',
   'STOCK_QUANTITY_TOO_LARGE',
@@ -459,6 +473,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Storage-location rejections: the locations settings tab shows the reason and the way out.
   'LOCATION_PARENT_TYPE_INVALID',
   'LOCATION_HAS_STOCK',
+  'LOCATION_INACTIVE',
   'LOCATION_HAS_CHILDREN',
   // Vehicle sale warranty 422s. The sale form shows the message inline on the Verkürzung checkbox.
   'GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED',
@@ -608,6 +623,14 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'REGISTRATION_INTAKE_APPLIED',
   'ACTIVE_SITE_REQUIRED',
   'BANK_BOOKING_DATE_IN_FUTURE',
+  // AUT-2640 manual bank transfer
+  'INVOICE_ALREADY_PAID',
+  'INVOICE_NOT_ISSUED',
+  'TRANSFER_AMOUNT_EXCEEDS_OUTSTANDING',
+  'TRANSFER_AMOUNT_INVALID',
+  'TRANSFER_DATE_IN_FUTURE',
+  'TRANSFER_PAYMENT_NOT_REVERSIBLE',
+  'TRANSFER_PAYMENT_PENDING',
   'BANK_EXPORT_NOTHING_NEW',
   'BANK_FOLLOW_UP_NOT_OPEN',
   'BANK_PERIOD_LOCKED',
@@ -656,10 +679,22 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'RECEIPT_GENERAL_BIN_CONFLICT',
   'PURCHASE_RECEIPT_ACCEPT_RESERVED',
   'PURCHASE_ORDER_COMPLETED_READ_ONLY',
+  'PURCHASE_ORDER_CANCELLED_READ_ONLY',
+  'PURCHASE_ORDER_LAST_ITEM_USE_CANCEL',
+  'PURCHASE_ORDER_SENT_USE_CANCEL',
+  'PURCHASE_ORDER_CANCEL_NOT_ALLOWED',
   'PURCHASE_ORDER_RECIPIENT_INVALID',
   'PURCHASE_ORDER_EMAIL_NOT_DELIVERED',
   'PURCHASE_ORDER_PDF_UNAVAILABLE',
   'PURCHASE_ORDER_NO_ITEMS',
+  'PURCHASE_ORDER_VENDOR_INACTIVE',
+  'PURCHASE_RECEIPT_DATE_IN_FUTURE',
+  'PURCHASE_RECEIPT_ITEMS_REQUIRED',
+  'PURCHASE_ORDER_ITEMS_REQUIRED',
+  'PURCHASE_FIELD_TOO_LONG',
+  'HR_FIELD_TOO_LONG',
+  'VEHICLE_FIELD_TOO_LONG',
+  'VEHICLE_PLATE_INVALID',
   'FISCAL_REGISTER_MISSING',
   'SETTLEMENT_NOT_IN_SLICE',
   'SETTLEMENT_NOTHING_OUTSTANDING',
@@ -1011,6 +1046,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CREDIT_LIMIT_EXCEEDED',
   'CREDIT_LINE_KIND_INVALID',
   'CREDIT_NOTE_REASON_REQUIRED',
+  'CREDIT_NOTE_REQUIRES_ISSUED_INVOICE',
   'CREDIT_QUANTITY_INVALID',
   'CUSTOMER_IDENTITY_INCOMPLETE',
   'CUSTOMER_NO_CHANGES',
@@ -1428,7 +1464,10 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Names the number of stock lines so the copy can say what blocks the action.
   LOCATION_HAS_STOCK: ['stockCount'],
   // Names the 1-based entry of the uploaded bank statement that lacks reference, date or amount.
-  BANK_STATEMENT_INVALID_ENTRY: ['entry'],
+  // AUT-2546: the entry field (REFERENCE|DATE|AMOUNT|DIRECTION) that is missing or invalid.
+  BANK_STATEMENT_INVALID_ENTRY: ['entry', 'field'],
+  // AUT-2546: the invoice status that blocks the allocation (a fixed enum value, never an id or amount).
+  BANK_INVOICE_NOT_OPEN: ['invoiceStatus'],
   // Names the 1-based package position and the code/SKU that matched nothing.
   LABOR_PACKAGE_OPERATION_NOT_FOUND: ['position', 'reference'],
   LABOR_PACKAGE_PART_NOT_FOUND: ['position', 'reference'],

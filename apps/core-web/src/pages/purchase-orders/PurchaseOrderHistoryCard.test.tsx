@@ -19,11 +19,13 @@ function event(
     id: "e1:0",
     type: "ORDER_CREATED",
     occurredAt: "2026-12-06T08:00:00.000Z",
-    actor: { userId: "u1", email: "anna@example.test", isSystem: false },
+    actor: { userId: "u1", name: "Anna Huber", isSystem: false },
     itemId: null,
     itemLabel: null,
     from: null,
     to: null,
+    reason: null,
+    afterSent: false,
     ...over,
   };
 }
@@ -45,6 +47,23 @@ function mockHistory(value: Record<string, unknown>) {
 describe("PurchaseOrderHistoryCard", () => {
   afterEach(() => cleanup());
 
+  it("shows a cancellation with its reason and a line change after sending marked", () => {
+    mockHistory({
+      data: pages([
+        event({ id: "c1:0", type: "ORDER_CANCELLED", reason: "Lieferant liefert nicht mehr" }),
+        event({ id: "q1:0", type: "QUANTITY_CHANGED", from: "8", to: "9", afterSent: true }),
+        event({ id: "q2:0", type: "QUANTITY_CHANGED", from: "5", to: "8", afterSent: false }),
+      ]),
+    });
+    render(<PurchaseOrderHistoryCard orderId="po-1" />);
+
+    const entries = screen.getAllByTestId("purchase-order-history-entry");
+    expect(entries[0]).toHaveTextContent(history.event.ORDER_CANCELLED);
+    expect(entries[0]).toHaveTextContent("Grund: Lieferant liefert nicht mehr");
+    expect(entries[1]).toHaveTextContent(history.afterSent);
+    expect(entries[2]).not.toHaveTextContent(history.afterSent);
+  });
+
   it("lists events with actor, old and new values", () => {
     mockHistory({
       data: pages([
@@ -61,7 +80,7 @@ describe("PurchaseOrderHistoryCard", () => {
           id: "e4:0",
           type: "GOODS_RECEIVED",
           to: "5",
-          actor: { userId: null, email: null, isSystem: true },
+          actor: { userId: null, name: null, isSystem: true },
         }),
       ]),
     });
@@ -70,12 +89,24 @@ describe("PurchaseOrderHistoryCard", () => {
     const entries = screen.getAllByTestId("purchase-order-history-entry");
     expect(entries).toHaveLength(4);
     expect(entries[0]).toHaveTextContent(history.event.ORDER_CREATED);
-    expect(entries[0]).toHaveTextContent("anna@example.test");
+    expect(entries[0]).toHaveTextContent("Anna Huber");
     expect(entries[1]).toHaveTextContent("8 → 53");
     expect(entries[1]).toHaveTextContent("OF-1 · Ölfilter");
     expect(entries[2]).toHaveTextContent(/€\s4,50 → €\s4,80/);
     expect(entries[3]).toHaveTextContent(history.system);
     expect(entries[3]).toHaveTextContent("5 Stk.");
+  });
+
+  it("shows a neutral text, never an address, for a user without a name (AUT-2558)", () => {
+    mockHistory({
+      data: pages([
+        event({ actor: { userId: "gone", name: null, isSystem: false } }),
+      ]),
+    });
+    render(<PurchaseOrderHistoryCard orderId="po-1" />);
+    const entry = screen.getByTestId("purchase-order-history-entry");
+    expect(entry).toHaveTextContent(history.unknownActor);
+    expect(entry.textContent).not.toContain("@");
   });
 
   it("offers the next page while older entries remain", () => {

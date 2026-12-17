@@ -14,7 +14,11 @@ const orderRow = {
   vendor_id: 'v1',
   createdAt: new Date('2026-03-02T10:00:00Z'),
   expected_delivery_date: new Date('2027-01-15T00:00:00Z'),
-  vendor: { name: 'Mahle', email: 'sales@mahle.example', own_customer_number: 'K1' },
+  vendor: {
+    name: 'Mahle',
+    email: 'sales@mahle.example',
+    own_customer_number: 'K1',
+  },
   site: {
     name: 'Site',
     legal_entity: {
@@ -208,6 +212,22 @@ describe('PurchaseOrderDispatchService (AUT-1568)', () => {
     expect(empty.send).not.toHaveBeenCalled();
     expect(empty.page.pdf).not.toHaveBeenCalled();
     expect(empty.purchase.markAsSent).not.toHaveBeenCalled();
+  });
+
+  it('rejects sending to an inactive vendor with 409 and sends nothing', async () => {
+    const inactive = build({
+      order: {
+        ...orderRow,
+        vendor: { ...orderRow.vendor, is_active: false },
+      },
+    });
+    await expect(inactive.service.send('po-1', {})).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'PURCHASE_ORDER_VENDOR_INACTIVE' },
+    });
+    expect(inactive.send).not.toHaveBeenCalled();
+    expect(inactive.page.pdf).not.toHaveBeenCalled();
+    expect(inactive.purchase.markAsSent).not.toHaveBeenCalled();
   });
 
   it('returns 404 for an order outside the tenant scope', async () => {

@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { upsertLocationByCode } from '../inventory/location-upsert.helpers.js';
 import type { LocationType, PrismaClient } from '@prisma/client';
 
 const FIXED_TOTE_COUNT = 50;
@@ -77,21 +78,10 @@ export async function seedFixedStagingTotes(
       unchanged += 1;
     }
 
-    return prisma.storageLocation.upsert({
-      where: {
-        tenant_id_site_id_code: {
-          tenant_id: tenantId,
-          site_id: siteId,
-          code: definition.code,
-        },
-      },
-      update: {
-        name: definition.name,
-        type: definition.type,
-        parent_id: definition.parent_id,
-        deletedAt: definition.deletedAt,
-      },
-      create: {
+    return upsertLocationByCode(
+      prisma,
+      { tenant_id: tenantId, site_id: siteId, code: definition.code },
+      {
         tenant_id: tenantId,
         site_id: siteId,
         code: definition.code,
@@ -100,7 +90,14 @@ export async function seedFixedStagingTotes(
         parent_id: definition.parent_id,
         deletedAt: definition.deletedAt,
       },
-    });
+      {
+        name: definition.name,
+        type: definition.type,
+        parent_id: definition.parent_id,
+        deletedAt: definition.deletedAt,
+      },
+      { matchDeleted: true },
+    );
   });
 
   await Promise.all(upsertOperations);

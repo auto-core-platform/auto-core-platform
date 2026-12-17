@@ -553,7 +553,8 @@
       "deleteFailed": "Failed to delete purchase order",
       "sendFailed": "Purchase order could not be e-mailed",
       "pdfFailed": "Purchase order PDF could not be loaded",
-      "updateDeliveryFailed": "Failed to save the delivery date"
+      "updateDeliveryFailed": "Failed to save the delivery date",
+      "cancelFailed": "Failed to cancel PO"
     },
     "sales": {
       "fetchInvoiceFailed": "Failed to fetch invoice",

@@ -23,6 +23,7 @@ import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.help
 import { loadShopSuppliesSettings } from './shop-supplies.helpers.js';
 import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
+import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
 
 const INVOICE_DRAFT_STALE_CODE = 'INVOICE_DRAFT_STALE';
 const INVOICE_DRAFT_COST_BEARER_MISSING_CODE =
@@ -245,7 +246,7 @@ async function findDraft(
     throw new BadRequestException('Invoice is not linked to a workshop order');
   }
   if (invoice.status !== InvoiceStatus.DRAFT) {
-    throw new BadRequestException('Only DRAFT invoices can be changed');
+    throw invoiceNotDraft();
   }
   return invoice;
 }

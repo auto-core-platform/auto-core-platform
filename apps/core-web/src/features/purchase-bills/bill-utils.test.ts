@@ -93,16 +93,14 @@ describe('calculateTotalDifference', () => {
 })
 
 describe('toLocalDateIsoString', () => {
-  it('converts a date-only string to a local midnight ISO timestamp', () => {
-    expect(toLocalDateIsoString('2026-03-29')).toBe(new Date(2026, 2, 29).toISOString())
+  it('passes a date-only string on unchanged (no time zone shift)', () => {
+    expect(toLocalDateIsoString('2026-03-29')).toBe('2026-03-29')
   })
 
-  it('falls back to now when the input is invalid', () => {
-    const before = Date.now()
-    const result = Date.parse(toLocalDateIsoString('not-a-date'))
-    const after = Date.now()
-    expect(result).toBeGreaterThanOrEqual(before)
-    expect(result).toBeLessThanOrEqual(after)
+  it('falls back to today as a date-only string when the input is invalid', () => {
+    const today = new Date()
+    const expected = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+    expect(toLocalDateIsoString('not-a-date')).toBe(expected)
   })
 })
 

@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString, Matches } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 
 export const TYRE_OUTBOUND_STATES = [
   'NONE',
@@ -21,8 +22,7 @@ export class TyreOutboundListQueryDto {
     description: 'Appointment day (site time zone). Defaults to today.',
   })
   @IsOptional()
-  @IsString()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsCalendarDate('DATE_INVALID')
   date?: string;
 }
 

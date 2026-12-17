@@ -33,7 +33,7 @@ export function InventoryCountHistory({ count }: { count: InventoryCount }) {
             <dt className="font-medium">{t(`inventoryCounts.detail.history.${row.step}`)}</dt>
             <dd className="text-muted-foreground">
               {[
-                row.name ? t('inventoryCounts.detail.history.by', { name: row.name }) : null,
+                t('inventoryCounts.detail.history.by', { name: row.name ?? t('ledger.systemUser') }),
                 t('inventoryCounts.detail.history.at', { date: formatDateTime(row.at) }),
               ]
                 .filter(Boolean)

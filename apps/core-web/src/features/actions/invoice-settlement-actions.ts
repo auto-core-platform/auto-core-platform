@@ -45,5 +45,13 @@ export function createInvoiceSettlementActions(t: TFunction<'finance'>) {
     isEnabled: () => true,
     run: (_record, context) => context.run(),
   }
-  return { record, reconcile, cancel }
+  const recordTransfer: EntityActionDefinition<SettlementRecord, SettlementRunContext> = {
+    id: ENTITY_ACTION_IDS.invoiceRecordTransfer,
+    kind: 'run',
+    label: t('settlement.transfer.record'),
+    isAllowed: (access) => can(access, 'invoice.transfer.record'),
+    isEnabled: () => true,
+    run: (_record, context) => context.run(),
+  }
+  return { record, reconcile, cancel, recordTransfer }
 }

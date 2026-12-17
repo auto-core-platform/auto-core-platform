@@ -8,11 +8,12 @@ import {
   IsOptional,
   IsUUID,
   IsIn,
-  IsISO8601,
-  Matches,
+  ArrayMinSize,
   MaxLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { IsCalendarDate } from '../../common/validation/calendar-date.js';
+import { itemsRequiredContext } from './purchase-dto-limits.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export const OVER_DELIVERY_DECISIONS = ['ACCEPT', 'REJECT'] as const;
@@ -60,6 +61,7 @@ export class ReceiveItemDto {
 export class ReceivePurchaseOrderDto {
   @ApiProperty({ type: () => [ReceiveItemDto] })
   @IsArray()
+  @ArrayMinSize(1, itemsRequiredContext('PURCHASE_RECEIPT_ITEMS_REQUIRED'))
   @ValidateNested({ each: true })
   @Type(() => ReceiveItemDto)
   items!: ReceiveItemDto[];
@@ -85,8 +87,7 @@ export class ReceivePurchaseOrderDto {
     example: '2026-12-09',
     description: 'Delivery date (YYYY-MM-DD); defaults to today.',
   })
-  @Matches(/^\d{4}-\d{2}-\d{2}$/)
-  @IsISO8601({ strict: true, strictSeparator: true })
+  @IsCalendarDate('DATE_INVALID')
   @IsOptional()
   receivedOn?: string;
 

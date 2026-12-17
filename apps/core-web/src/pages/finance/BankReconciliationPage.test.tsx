@@ -541,7 +541,7 @@ describe('BankReconciliationPage (AUT-1004)', () => {
       await waitFor(() => expect(confirmCalls()).toHaveLength(1))
       const body = JSON.parse(String((confirmCalls()[0][1] as RequestInit).body)) as Record<string, unknown>
       expect(body).toMatchObject({
-        transactionVersion: 1,
+        expectedVersion: 1,
         allocations: [
           { invoiceId: 'inv-6', amount: '204.00' },
           { invoiceId: 'inv-8', amount: '47.40' },
@@ -623,7 +623,7 @@ describe('BankReconciliationPage (AUT-1004)', () => {
       await waitFor(() => {
         const call = mockFetchWithAuth.mock.calls.find(([url]) => String(url).endsWith('/tx-1/confirm'))
         expect(JSON.parse((call?.[1] as RequestInit).body as string)).toEqual({
-          transactionVersion: 1,
+          expectedVersion: 1,
           allocations: [{ invoiceId: 'inv-9', amount: '300.00' }],
           source: 'MANUAL',
         })
@@ -1431,7 +1431,7 @@ describe('BankReconciliationPage upload errors (AUT-1323)', () => {
   it('shows the entry number for BANK_STATEMENT_INVALID_ENTRY', async () => {
     mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url === '/api/bank-reconciliation/imports' && init?.method === 'POST') {
-        return jsonResponse({ statusCode: 400, code: 'BANK_STATEMENT_INVALID_ENTRY', entry: '3' }, 400)
+        return jsonResponse({ statusCode: 400, code: 'BANK_STATEMENT_INVALID_ENTRY', entry: '3', field: 'AMOUNT' }, 400)
       }
       return jsonResponse({ data: [], meta: { nextCursor: null, hasNextPage: false } })
     })
@@ -1441,7 +1441,7 @@ describe('BankReconciliationPage upload errors (AUT-1323)', () => {
     fireEvent.change(input, { target: { files: [new File(['x'], 'no-ref.xml')] } })
     await waitFor(() =>
       expect(errorSpy).toHaveBeenCalledWith(
-        deErrors.codes.BANK_STATEMENT_INVALID_ENTRY.replace('{{entry}}', '3'),
+        'Buchung 3: Betrag fehlt oder ist ungültig. Bitte die Datei bei der Bank prüfen.',
       ),
     )
   })

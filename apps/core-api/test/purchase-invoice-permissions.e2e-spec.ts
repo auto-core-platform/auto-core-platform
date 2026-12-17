@@ -41,8 +41,8 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
     return {
       vendorId,
       vendorInvoiceNumber: `PERM-${n}`,
-      invoiceDate: now.toISOString(),
-      dueDate: now.toISOString(),
+      invoiceDate: now.toISOString().slice(0, 10),
+      dueDate: now.toISOString().slice(0, 10),
       items: [{ description: 'x', quantity: 1, unitPrice: 1 }],
     };
   };

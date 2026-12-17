@@ -18,6 +18,7 @@ const child = spawn(
     env: {
       ...process.env,
       VITE_E2E_TEST_TOKEN: fixture.authToken,
+      VITE_E2E_REALTIME_TOKEN: fixture.ownerAuthToken ?? '',
       VITE_APP_VERSION: 'v1.0.0-e2e-fullstack',
       VITE_API_PROXY_TARGET: `http://127.0.0.1:${apiPort}`,
     },

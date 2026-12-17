@@ -133,8 +133,8 @@ describe('PurchaseInvoice (e2e)', () => {
     const createDto = {
       vendorId: vendorId,
       vendorInvoiceNumber: 'INV-001',
-      invoiceDate: new Date().toISOString(),
-      dueDate: new Date().toISOString(),
+      invoiceDate: new Date().toISOString().slice(0, 10),
+      dueDate: new Date().toISOString().slice(0, 10),
       items: [
         {
           purchaseOrderItemId: purchaseOrderItemId,
@@ -186,8 +186,8 @@ describe('PurchaseInvoice (e2e)', () => {
     const createDto = {
       vendorId: vendorId,
       vendorInvoiceNumber: 'INV-002',
-      invoiceDate: new Date().toISOString(),
-      dueDate: new Date().toISOString(),
+      invoiceDate: new Date().toISOString().slice(0, 10),
+      dueDate: new Date().toISOString().slice(0, 10),
       items: [
         {
           purchaseOrderItemId: purchaseOrderItemId,
@@ -215,8 +215,8 @@ describe('PurchaseInvoice (e2e)', () => {
       .send({
         vendorId: vendorId,
         vendorInvoiceNumber: 'INV-HUGE-QTY',
-        invoiceDate: new Date().toISOString(),
-        dueDate: new Date().toISOString(),
+        invoiceDate: new Date().toISOString().slice(0, 10),
+        dueDate: new Date().toISOString().slice(0, 10),
         items: [{ description: 'Huge', quantity: 100000000, unitPrice: 1 }],
       })
       .expect(400);
@@ -235,8 +235,8 @@ describe('PurchaseInvoice (e2e)', () => {
       .send({
         vendorId: vendorId,
         vendorInvoiceNumber: 'INV-NEG',
-        invoiceDate: new Date().toISOString(),
-        dueDate: new Date().toISOString(),
+        invoiceDate: new Date().toISOString().slice(0, 10),
+        dueDate: new Date().toISOString().slice(0, 10),
         items: [
           {
             purchaseOrderItemId: purchaseOrderItemId,
@@ -259,8 +259,8 @@ describe('PurchaseInvoice (e2e)', () => {
   it('rejects a VAT rate outside 0/10/13/20 with 400 and stores the tax code (AUT-1536)', async () => {
     const base = {
       vendorId: vendorId,
-      invoiceDate: new Date().toISOString(),
-      dueDate: new Date().toISOString(),
+      invoiceDate: new Date().toISOString().slice(0, 10),
+      dueDate: new Date().toISOString().slice(0, 10),
     };
     const bad = await request(app.getHttpServer())
       .post('/purchase-invoices')
@@ -296,8 +296,8 @@ describe('PurchaseInvoice (e2e)', () => {
   it('rejects VAT on an intra-community line with 400 and a field, and pays the net at rate 0 (AUT-2570)', async () => {
     const base = {
       vendorId: vendorId,
-      invoiceDate: new Date().toISOString(),
-      dueDate: new Date().toISOString(),
+      invoiceDate: new Date().toISOString().slice(0, 10),
+      dueDate: new Date().toISOString().slice(0, 10),
     };
     const line = (taxRate: number) => ({
       description: 'EU',
@@ -345,8 +345,8 @@ describe('PurchaseInvoice (e2e)', () => {
     const createDto = {
       vendorId: vendorId,
       vendorInvoiceNumber: 'INV-003',
-      invoiceDate: new Date().toISOString(),
-      dueDate: new Date().toISOString(),
+      invoiceDate: new Date().toISOString().slice(0, 10),
+      dueDate: new Date().toISOString().slice(0, 10),
       items: [
         {
           purchaseOrderItemId: purchaseOrderItemId,
@@ -375,8 +375,8 @@ describe('PurchaseInvoice (e2e)', () => {
     const createDto = {
       vendorId: vendorId,
       vendorInvoiceNumber: 'INV-EMPTY',
-      invoiceDate: new Date().toISOString(),
-      dueDate: new Date().toISOString(),
+      invoiceDate: new Date().toISOString().slice(0, 10),
+      dueDate: new Date().toISOString().slice(0, 10),
       items: [],
     };
 
@@ -403,8 +403,8 @@ describe('PurchaseInvoice (e2e)', () => {
     const createDto = {
       vendorId: vendorId,
       vendorInvoiceNumber: 'INV-PAY-TEST',
-      invoiceDate: new Date().toISOString(),
-      dueDate: new Date().toISOString(),
+      invoiceDate: new Date().toISOString().slice(0, 10),
+      dueDate: new Date().toISOString().slice(0, 10),
       items: [
         {
           purchaseOrderItemId: purchaseOrderItemId,
@@ -452,8 +452,8 @@ describe('PurchaseInvoice (e2e)', () => {
     const createDto = {
       vendorId: vendorId,
       vendorInvoiceNumber: 'INV-DELETE-TEST',
-      invoiceDate: new Date().toISOString(),
-      dueDate: new Date().toISOString(),
+      invoiceDate: new Date().toISOString().slice(0, 10),
+      dueDate: new Date().toISOString().slice(0, 10),
       items: [
         {
           purchaseOrderItemId: purchaseOrderItemId,
@@ -497,8 +497,8 @@ describe('PurchaseInvoice (e2e)', () => {
     const createDto = {
       vendorId: vendorId,
       vendorInvoiceNumber: 'INV-DELETE-POSTED-TEST',
-      invoiceDate: new Date().toISOString(),
-      dueDate: new Date().toISOString(),
+      invoiceDate: new Date().toISOString().slice(0, 10),
+      dueDate: new Date().toISOString().slice(0, 10),
       items: [
         {
           purchaseOrderItemId: purchaseOrderItemId,
@@ -543,8 +543,8 @@ describe('PurchaseInvoice (e2e)', () => {
     const createDto = {
       vendorId: vendorId,
       vendorInvoiceNumber: 'INV-UPDATE-TEST',
-      invoiceDate: new Date().toISOString(),
-      dueDate: new Date().toISOString(),
+      invoiceDate: new Date().toISOString().slice(0, 10),
+      dueDate: new Date().toISOString().slice(0, 10),
       items: [
         {
           purchaseOrderItemId: purchaseOrderItemId,
@@ -606,8 +606,8 @@ describe('PurchaseInvoice (e2e)', () => {
     const createDto = {
       vendorId: vendorId,
       vendorInvoiceNumber: 'INV-LINE-DELETE-TEST',
-      invoiceDate: new Date().toISOString(),
-      dueDate: new Date().toISOString(),
+      invoiceDate: new Date().toISOString().slice(0, 10),
+      dueDate: new Date().toISOString().slice(0, 10),
       items: [
         {
           purchaseOrderItemId: purchaseOrderItemId,
@@ -668,8 +668,8 @@ describe('PurchaseInvoice (e2e)', () => {
     const dto = {
       vendorId,
       vendorInvoiceNumber: 'UIA-ER-03',
-      invoiceDate: new Date().toISOString(),
-      dueDate: new Date().toISOString(),
+      invoiceDate: new Date().toISOString().slice(0, 10),
+      dueDate: new Date().toISOString().slice(0, 10),
       items: [],
     };
     await request(app.getHttpServer())
@@ -703,8 +703,8 @@ describe('PurchaseInvoice (e2e)', () => {
     const dto = {
       vendorId,
       vendorInvoiceNumber: 'AUT-1542-OK',
-      invoiceDate: new Date().toISOString(),
-      dueDate: new Date().toISOString(),
+      invoiceDate: new Date().toISOString().slice(0, 10),
+      dueDate: new Date().toISOString().slice(0, 10),
       items: [{ description: 'Filter', quantity: 1, unitPrice: 1 }],
     };
     const created = await request(app.getHttpServer())
@@ -743,8 +743,8 @@ describe('PurchaseInvoice (e2e)', () => {
     const dto = {
       vendorId,
       vendorInvoiceNumber: 'AUT1534-DIFF',
-      invoiceDate: new Date().toISOString(),
-      dueDate: new Date().toISOString(),
+      invoiceDate: new Date().toISOString().slice(0, 10),
+      dueDate: new Date().toISOString().slice(0, 10),
       documentTotal: 140,
       items: [
         {
@@ -788,8 +788,8 @@ describe('PurchaseInvoice (e2e)', () => {
       .send({
         vendorId,
         vendorInvoiceNumber: 'AUT1534-MATCH',
-        invoiceDate: new Date().toISOString(),
-        dueDate: new Date().toISOString(),
+        invoiceDate: new Date().toISOString().slice(0, 10),
+        dueDate: new Date().toISOString().slice(0, 10),
         documentTotal: 133.2,
         items: [
           { description: 'Item', quantity: 1, unitPrice: 111, taxRate: 20 },
@@ -832,8 +832,8 @@ describe('PurchaseInvoice (e2e)', () => {
         .send({
           vendorId,
           vendorInvoiceNumber: `AUT2571-${suffix}`,
-          invoiceDate: new Date().toISOString(),
-          dueDate: new Date().toISOString(),
+          invoiceDate: new Date().toISOString().slice(0, 10),
+          dueDate: new Date().toISOString().slice(0, 10),
           items,
         });
     const line = (quantity: number, unitPrice: number, taxRate = 20) => ({

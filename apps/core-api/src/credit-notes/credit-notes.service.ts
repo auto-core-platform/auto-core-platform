@@ -74,6 +74,7 @@ import type {
   UpdateCreditNoteDto,
   VoidCreditNoteDto,
 } from './dto/credit-note.dto.js';
+import { creditNoteStale } from '../common/errors/invoice-state-errors.js';
 
 type CreditNoteWithItems = CreditNote & { items: CreditNoteItem[] };
 
@@ -142,6 +143,7 @@ export class CreditNotesService {
     const invoice = await this.loadOriginalInvoice(tenantId, invoiceId);
     await this.assertCreditWriteAccess(tenantId, invoice.site_id!);
 
+    this.assertInvoiceIssued(invoice);
     const originalSnapshot = this.requireV2Snapshot(invoice);
     this.assertEligibleOriginal(invoice, originalSnapshot);
     const priorCredits = await this.loadPriorCredits(tenantId, invoice.id);
@@ -392,7 +394,7 @@ export class CreditNotesService {
       'Only draft credit notes can be updated.',
     );
     if (creditNote.version !== dto.expectedVersion) {
-      throw new ConflictException('Credit note version is stale.');
+      throw creditNoteStale();
     }
 
     const invoice = await this.loadOriginalInvoice(
@@ -414,36 +416,20 @@ export class CreditNotesService {
       ? this.parseCreditDate(dto.date, timeZone)
       : creditNote.date;
 
-    const draftLines = dto.lines
-      ? this.resolveExplicitLines({
+    // Date/reason-only edits keep the stored lines: re-checking them against the
+    // remaining balance would block a pure date correction after a partial credit.
+    const payload = dto.lines
+      ? await this.buildExplicitLinePayload({
           lines: dto.lines,
           originalSnapshot,
           remaining,
           priorCredits,
           originalLines,
-          invoiceItemIds: new Set(invoice.items.map((item) => item.id)),
+          invoice,
+          creditNoteId: id,
+          tenantId,
         })
-      : creditNote.items.map(toDraftLine);
-
-    if (dto.lines && isMarginSchemeSnapshot(originalSnapshot)) {
-      this.assertFullCreditDraft(draftLines, remaining);
-    }
-
-    const priorCreditTaxBuckets = await this.loadPriorCreditTaxBuckets(
-      tenantId,
-      invoice.id,
-      this.prisma,
-      id,
-    );
-    const isFullCredit = this.isFullCreditDraft(draftLines, remaining);
-    const { totals, itemPayloads } = this.buildDraftItemPayloads({
-      draftLines,
-      originalSnapshot,
-      priorCredits,
-      originalLines,
-      isFullCredit,
-      priorCreditTaxBuckets,
-    });
+      : null;
 
     const updated = await this.prisma.$transaction(async (tx) => {
       await this.assertCreditDatesAllowed(
@@ -465,28 +451,34 @@ export class CreditNotesService {
         data: {
           date: nextDate,
           reason: nextReason ?? creditNote.reason,
-          total_net: totals.net,
-          total_tax: totals.tax,
-          total_gross: totals.gross,
+          ...(payload
+            ? {
+                total_net: payload.totals.net,
+                total_tax: payload.totals.tax,
+                total_gross: payload.totals.gross,
+              }
+            : {}),
           version: { increment: 1 },
         },
       });
       if (result.count === 0) {
-        throw new ConflictException('Credit note version is stale.');
+        throw creditNoteStale();
       }
 
-      await tx.creditNoteItem.deleteMany({
-        where: { credit_note_id: id, tenant_id: tenantId },
-      });
-      await tx.creditNoteItem.createMany({
-        data: itemPayloads.map((item) => ({
-          tenant_id: tenantId,
-          credit_note_id: id,
-          original_invoice_item_id: item.originalItemId,
-          quantity: item.quantity,
-          snapshot: item.snapshot as Prisma.InputJsonValue,
-        })),
-      });
+      if (payload) {
+        await tx.creditNoteItem.deleteMany({
+          where: { credit_note_id: id, tenant_id: tenantId },
+        });
+        await tx.creditNoteItem.createMany({
+          data: payload.itemPayloads.map((item) => ({
+            tenant_id: tenantId,
+            credit_note_id: id,
+            original_invoice_item_id: item.originalItemId,
+            quantity: item.quantity,
+            snapshot: item.snapshot as Prisma.InputJsonValue,
+          })),
+        });
+      }
 
       return tx.creditNote.findFirstOrThrow({
         where: { id, tenant_id: tenantId },
@@ -544,7 +536,7 @@ export class CreditNotesService {
     }
     requireCreditNoteReason(creditNote.reason);
     if (creditNote.version !== dto.expectedVersion) {
-      throw new ConflictException('Credit note version is stale.');
+      throw creditNoteStale();
     }
 
     const { finalized, timeZone } = await this.prisma.$transaction(
@@ -566,7 +558,6 @@ export class CreditNotesService {
           tenantId,
           creditNote.site_id,
         );
-        this.assertCreditDateNotInFuture(creditNote.date, siteTimeZone);
         await this.assertCreditDatesAllowed(
           tx,
           tenantId,
@@ -663,7 +654,7 @@ export class CreditNotesService {
           },
         });
         if (removed.count !== creditNote.items.length) {
-          throw new ConflictException('Credit note version is stale.');
+          throw creditNoteStale();
         }
         await tx.creditNoteItem.createMany({
           data: itemPayloads.map((item) => {
@@ -715,7 +706,7 @@ export class CreditNotesService {
       'Only draft credit notes can be voided.',
     );
     if (creditNote.version !== dto.expectedVersion) {
-      throw new ConflictException('Credit note version is stale.');
+      throw creditNoteStale();
     }
 
     const result = await this.prisma.creditNote.updateMany({
@@ -731,7 +722,7 @@ export class CreditNotesService {
       },
     });
     if (result.count === 0) {
-      throw new ConflictException('Credit note version is stale.');
+      throw creditNoteStale();
     }
 
     const [invoice, priorCredits, updated, timeZone] = await Promise.all([
@@ -784,6 +775,53 @@ export class CreditNotesService {
     );
   }
 
+  private async buildExplicitLinePayload(input: {
+    lines: NonNullable<UpdateCreditNoteDto['lines']>;
+    originalSnapshot: InvoiceSnapshotV2;
+    remaining: Map<string, LineBalance>;
+    priorCredits: PriorCreditLine[];
+    originalLines: OriginalLineSnapshot[];
+    invoice: Invoice & { items: { id: string }[] };
+    creditNoteId: string;
+    tenantId: string;
+  }) {
+    const { originalSnapshot, remaining, priorCredits, originalLines } = input;
+    const draftLines = this.resolveExplicitLines({
+      lines: input.lines,
+      originalSnapshot,
+      remaining,
+      priorCredits,
+      originalLines,
+      invoiceItemIds: new Set(input.invoice.items.map((item) => item.id)),
+    });
+    if (isMarginSchemeSnapshot(originalSnapshot)) {
+      this.assertFullCreditDraft(draftLines, remaining);
+    }
+    const priorCreditTaxBuckets = await this.loadPriorCreditTaxBuckets(
+      input.tenantId,
+      input.invoice.id,
+      this.prisma,
+      input.creditNoteId,
+    );
+    return this.buildDraftItemPayloads({
+      draftLines,
+      originalSnapshot,
+      priorCredits,
+      originalLines,
+      isFullCredit: this.isFullCreditDraft(draftLines, remaining),
+      priorCreditTaxBuckets,
+    });
+  }
+
+  private assertInvoiceIssued(invoice: Invoice) {
+    if (!ELIGIBLE_INVOICE_STATUSES.includes(invoice.status)) {
+      throw new ConflictException({
+        code: 'CREDIT_NOTE_REQUIRES_ISSUED_INVOICE',
+        message: 'Credit notes are only possible for issued invoices.',
+      });
+    }
+  }
+
   private requireV2Snapshot(invoice: Invoice): InvoiceSnapshotV2 {
     const snapshot = this.tryV2Snapshot(invoice);
     if (!snapshot) {
@@ -806,12 +844,6 @@ export class CreditNotesService {
     invoice: Invoice,
     originalSnapshot: InvoiceSnapshotV2,
   ) {
-    if (!ELIGIBLE_INVOICE_STATUSES.includes(invoice.status)) {
-      throw new UnprocessableEntityException({
-        code: 'LEGACY_DOCUMENT_UNSUPPORTED',
-        message: 'Only committed invoices can be credited.',
-      });
-    }
     if (
       !invoice.site_id ||
       !invoice.legal_entity_id ||
@@ -860,6 +892,7 @@ export class CreditNotesService {
   ): Promise<void> {
     const creditDay = calendarDateInTimeZone(creditDate, timeZone);
     this.assertCreditDateNotBeforeOriginal(creditDay, originalSnapshotDate);
+    this.assertCreditDateNotInFuture(creditDate, timeZone);
     await lockFinanceSettingsAndAssertOpen(
       tx,
       tenantId,
@@ -997,9 +1030,10 @@ export class CreditNotesService {
     quantity: Prisma.Decimal,
   ): DraftLineInput {
     if (quantity.lte(0)) {
-      throw new BadRequestException(
-        'Credit quantity must be greater than zero.',
-      );
+      throw new BadRequestException({
+        code: 'CREDIT_QUANTITY_NOT_POSITIVE',
+        message: 'Credit quantity must be greater than zero.',
+      });
     }
 
     const balance = remaining.get(originalItemId);

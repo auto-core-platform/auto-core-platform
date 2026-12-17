@@ -123,6 +123,42 @@ describe('Inventory item mutations (e2e)', () => {
     expect(JSON.stringify(history.body)).not.toContain('@');
   });
 
+  describe('who booked (AUT-2558)', () => {
+    const setUserNames = (firstName: string | null, lastName: string | null) =>
+      runWithTenantContext(tenantId, () =>
+        prisma.user.update({
+          where: { id: adminUserId },
+          data: { firstName, lastName },
+        }),
+      );
+    const receiveThree = () =>
+      request(app.getHttpServer())
+        .post(`/api/inventory/${catalogItemId}/receive`)
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .send({ locationId: binLocationId, quantity: 3 })
+        .expect(204);
+
+    it('WHEN a user with a name books THEN created_by_name is the display name and no @ appears', async () => {
+      await setUserNames('Anna', 'Huber');
+      await receiveThree();
+
+      const history = await readLedger();
+
+      expect(history.body.data[0].created_by_name).toBe('Anna Huber');
+      expect(JSON.stringify(history.body)).not.toContain('@');
+    });
+
+    it('WHEN the user has no name THEN created_by_name is null and the e-mail never appears', async () => {
+      await setUserNames(null, null);
+      await receiveThree();
+
+      const history = await readLedger();
+
+      expect(history.body.data[0].created_by_name).toBeNull();
+      expect(JSON.stringify(history.body)).not.toContain('@');
+    });
+  });
+
   it.each([
     ['receive', 99_999_999, { quantity: 99_999_999 }],
     ['receive', 100_000.001, { quantity: 100_000.001 }],

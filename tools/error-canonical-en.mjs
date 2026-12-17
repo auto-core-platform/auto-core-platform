@@ -649,6 +649,7 @@ export const CANONICAL_EN_MESSAGES = {
     'The current stocktake status does not allow this action.',
   STOCK_ADJUST_INSUFFICIENT_ON_HAND:
     'Only {{available}} pcs at {{locationName}}.',
+  CATALOG_ITEM_UNIT_LOCKED: 'Unit locked: stock or movements exist.',
   INVENTORY_UNIT_INVALID: 'Choose a valid unit: pcs, l, m, kg or set.',
   STOCK_ADJUST_COUNT_CONFLICT:
     'Stock at {{locationName}} now {{available}} pcs. Count again.',
@@ -691,6 +692,8 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_PART_NOT_ISSUED: 'No issue to undo.',
   WORKSHOP_PART_NOT_STAGED:
     'Nothing staged for this part. Pick it first.',
+  CREDIT_NOTE_REQUIRES_ISSUED_INVOICE:
+    'Credit notes are only possible for issued invoices.',
   CREDIT_DATE_BEFORE_INVOICE:
     'The credit date cannot be before the invoice date.',
   PICKERL_CONTACT_IN_FUTURE: 'The contact time cannot be in the future.',
@@ -704,6 +707,8 @@ export const CANONICAL_EN_MESSAGES = {
     'This type is not allowed under the chosen location.',
   LOCATION_HAS_STOCK:
     'Location still holds stock ({{stockCount}} lines). Move it first.',
+  LOCATION_INACTIVE:
+    'Location is inactive or deleted. Booking in is not possible.',
   LOCATION_HAS_CHILDREN:
     'Location still has sub-locations. Delete or move them first.',
   BRAND_LOGO_TOO_LARGE:
@@ -759,8 +764,24 @@ export const CANONICAL_EN_MESSAGES = {
     'The code of the general bin is already used by another location. Please change the code of the other location or choose another warehouse.',
   RECEIPT_WAREHOUSE_REQUIRED:
     'This site has several warehouses. Please choose the target warehouse for the goods receipt.',
+  PURCHASE_ORDER_CANCELLED_READ_ONLY:
+    "This purchase order is cancelled and can no longer be changed. Create a new order instead.",
+  PURCHASE_ORDER_LAST_ITEM_USE_CANCEL:
+    "The last line of a sent purchase order cannot be deleted. Cancel the order instead.",
+  PURCHASE_ORDER_SENT_USE_CANCEL:
+    "A sent purchase order cannot be deleted. Cancel it with a reason instead.",
+  PURCHASE_ORDER_CANCEL_NOT_ALLOWED:
+    "Only sent purchase orders can be cancelled. Delete a draft instead.",
   PURCHASE_ORDER_COMPLETED_READ_ONLY:
     'This purchase order is completed and can no longer be changed. Create a new order for the vendor instead.',
+  PURCHASE_ORDER_VENDOR_INACTIVE: 'The vendor is inactive. Reactivate it to order.',
+  PURCHASE_RECEIPT_DATE_IN_FUTURE: 'The delivery date must not be in the future.',
+  PURCHASE_RECEIPT_ITEMS_REQUIRED: 'Add at least one item to the goods receipt.',
+  PURCHASE_ORDER_ITEMS_REQUIRED: 'Add at least one item.',
+  VEHICLE_FIELD_TOO_LONG: 'The text is too long.',
+  VEHICLE_PLATE_INVALID: 'The plate needs a letter or digit.',
+  HR_FIELD_TOO_LONG: 'The text is too long.',
+  PURCHASE_FIELD_TOO_LONG: 'The text is too long.',
   PURCHASE_ORDER_RECIPIENT_INVALID:
     'The recipient e-mail address is missing or invalid.',
   PURCHASE_ORDER_EMAIL_NOT_DELIVERED:
@@ -839,5 +860,18 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_OPENING_HOURS_INCOMPLETE: "Each weekday needs exactly one entry.",
   WORKSHOP_CLOSE_BEFORE_OPEN: "The closing time must be after the opening time.",
   WORKSHOP_BREAK_OUTSIDE_HOURS: "The break must be inside the opening hours.",
+  WORKSHOP_ORDER_ALREADY_INVOICED: "The order is already invoiced.",
+  INVOICE_NOT_DRAFT: "Only draft invoices can be issued or changed.",
+  CREDIT_NOTE_STALE: "The credit note was changed in the meantime. Reload it.",
+  BANK_ALLOCATION_INVALID_AMOUNT: "The amount must be greater than 0.",
+  BANK_ALLOCATION_EXCEEDS_BALANCE: "The amount is higher than the open balance of the invoice.",
+  BANK_ALLOCATION_EXCEEDS_TRANSFER: "The amounts are higher than the unallocated part of the transfer.",
+  BANK_SETTLEMENT_PENDING: "A settlement of this invoice is still pending.",
+  BANK_FOREIGN_CURRENCY: "Foreign-currency bookings cannot be allocated.",
+  BANK_INVOICE_NOT_OPEN: "The invoice is not open (status: $t(enums:status.{{invoiceStatus}})).",
+  BANK_INVOICE_NOT_FOUND: "The invoice was not found.",
+  BANK_STATEMENT_INVALID_ENTRY: "Entry {{entry}}: $t(enums:bankStatementField.{{field}}) is missing or invalid. Check the file with your bank.",
+  CREDIT_QUANTITY_NOT_POSITIVE: "The credit quantity must be greater than 0.",
   BANK_ALLOCATION_INVALID: "The allocation is invalid: amounts above 0 and each invoice only once.",
+  BANK_VERSION_MISMATCH: "expectedVersion and transactionVersion differ. Send only expectedVersion.",
 }

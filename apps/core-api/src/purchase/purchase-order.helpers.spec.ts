@@ -38,6 +38,12 @@ import Decimal = Prisma.Decimal;
 
 describe('purchase-order.helpers', () => {
   describe('recomputePurchaseOrderStatus', () => {
+    it('WHEN a sent order has no lines left THEN it never falls back to DRAFT (AUT-2575)', () => {
+      expect(recomputePurchaseOrderStatus([], PurchaseOrderStatus.SENT)).toBe(
+        PurchaseOrderStatus.SENT,
+      );
+    });
+
     it('should return DRAFT for empty items', () => {
       expect(recomputePurchaseOrderStatus([])).toBe(PurchaseOrderStatus.DRAFT);
     });
@@ -521,11 +527,29 @@ describe('purchase-order.helpers', () => {
         ).rejects.toThrow(BadRequestException);
       });
 
+      it('rejects marking an order of an inactive vendor as sent (409)', async () => {
+        mockTx.purchaseOrder.findFirst.mockResolvedValue({
+          id: 'po-1',
+          status: PurchaseOrderStatus.DRAFT,
+          site_id: 'site-1',
+          vendor: { is_active: false },
+          items: [{ id: 'item-1', parts_reservation: null }],
+        });
+        await expect(
+          executeMarkAsSent(mockTx, 'po-1', 'tenant-1', 'site-1', true),
+        ).rejects.toMatchObject({
+          status: 409,
+          response: { code: 'PURCHASE_ORDER_VENDOR_INACTIVE' },
+        });
+        expect(mockTx.purchaseOrder.updateMany).not.toHaveBeenCalled();
+      });
+
       it('successfully marks order as sent', async () => {
         const order = {
           id: 'po-1',
           status: PurchaseOrderStatus.DRAFT,
           site_id: 'site-1',
+          vendor: { is_active: true },
           items: [
             {
               id: 'item-1',

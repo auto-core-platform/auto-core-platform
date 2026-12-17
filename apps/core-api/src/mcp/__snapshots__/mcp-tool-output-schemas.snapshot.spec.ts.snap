@@ -1950,7 +1950,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
           "DRAFT",
           "SENT",
           "PARTIAL",
-          "COMPLETED"
+          "COMPLETED",
+          "CANCELLED"
         ]
       },
       "currency": {
@@ -8206,7 +8207,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 "DRAFT",
                 "SENT",
                 "PARTIAL",
-                "COMPLETED"
+                "COMPLETED",
+                "CANCELLED"
               ]
             },
             "vendor": {
@@ -12500,7 +12502,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
           "DRAFT",
           "SENT",
           "PARTIAL",
-          "COMPLETED"
+          "COMPLETED",
+          "CANCELLED"
         ]
       },
       "currency": {
@@ -19593,7 +19596,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 "DRAFT",
                 "SENT",
                 "PARTIAL",
-                "COMPLETED"
+                "COMPLETED",
+                "CANCELLED"
               ]
             },
             "vendor": {

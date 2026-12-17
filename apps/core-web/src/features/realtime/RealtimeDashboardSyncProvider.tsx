@@ -26,7 +26,7 @@ import {
 } from '@/features/realtime/types'
 import { STOCK_TRANSFER_NOTICE_EVENT, showTransferNotice } from '@/features/stock-transfers/transfer-notice'
 import { firebaseAuth } from '@/lib/firebase'
-import { isE2EAuthBypassEnabled, isE2ETestTokenAuthEnabled } from '@/lib/runtime-flags'
+import { getE2ERealtimeToken, isE2EAuthBypassEnabled, isE2ETestTokenAuthEnabled } from '@/lib/runtime-flags'
 
 type RealtimeConnection = {
   url: string
@@ -92,8 +92,9 @@ export function RealtimeDashboardSyncProvider({ children, activeSiteId = null }:
   }, [])
   const { signOutUser, user } = useAuth()
   const [token, setToken] = React.useState<string | null>(null)
+  const e2eRealtimeToken = getE2ERealtimeToken()
   const shouldSkipRealtime =
-    isE2EAuthBypassEnabled() || isE2ETestTokenAuthEnabled()
+    !e2eRealtimeToken && (isE2EAuthBypassEnabled() || isE2ETestTokenAuthEnabled())
 
   // One filter per queryClient, not per socket: a token refresh must not flush echoes held for a pending drag.
   const echoSafeInvalidatorRef = React.useRef<ReturnType<typeof createEchoSafeInvalidator> | null>(null)
@@ -113,6 +114,11 @@ export function RealtimeDashboardSyncProvider({ children, activeSiteId = null }:
     }
 
     let active = true
+
+    if (e2eRealtimeToken) {
+      setToken(e2eRealtimeToken)
+      return
+    }
 
     if (!user) {
       setToken(null)
@@ -134,7 +140,7 @@ export function RealtimeDashboardSyncProvider({ children, activeSiteId = null }:
     return () => {
       active = false
     }
-  }, [shouldSkipRealtime, user])
+  }, [shouldSkipRealtime, e2eRealtimeToken, user])
 
   React.useEffect(() => {
     if (shouldSkipRealtime) return
@@ -147,7 +153,8 @@ export function RealtimeDashboardSyncProvider({ children, activeSiteId = null }:
       buildRealtimeSocketOptions({
         path: connection.path,
         direct: connection.direct,
-        getIdToken: async () => (await firebaseAuth?.currentUser?.getIdToken()) ?? null,
+        getIdToken: async () =>
+          e2eRealtimeToken ?? ((await firebaseAuth?.currentUser?.getIdToken()) ?? null),
       }),
     )
     const handshakeRetry = createHandshakeRetry(socket)
@@ -249,7 +256,7 @@ export function RealtimeDashboardSyncProvider({ children, activeSiteId = null }:
       handshakeRetry.dispose()
       socket.disconnect()
     }
-  }, [queryClient, shouldSkipRealtime, signOutUser, token])
+  }, [queryClient, e2eRealtimeToken, shouldSkipRealtime, signOutUser, token])
 
   return <>{children}</>
 }
