@@ -135,6 +135,10 @@ export class SettlementService {
           amount: true,
           currency: true,
           external_receipt_date: true,
+          bank_transaction_id: true,
+          transfer_date: true,
+          transfer_reference: true,
+          reversal_reason: true,
           // Internal references only: never remitter name, IBAN or reference text (third-party payers, AUT-2633).
           bank_transaction: { select: { booking_date: true, bank_ref: true } },
         },
@@ -151,15 +155,35 @@ export class SettlementService {
     return {
       ...settlement,
       bankPayments: bankPayments.map(
-        ({ bank_transaction, external_receipt_date, ...allocation }) => ({
-          ...allocation,
-          amount: allocation.amount.toFixed(2),
-          bookingDate:
-            (bank_transaction?.booking_date ?? external_receipt_date)
-              ?.toISOString()
-              .slice(0, 10) ?? null,
-          reference: bank_transaction?.bank_ref ?? null,
-        }),
+        ({
+          bank_transaction,
+          bank_transaction_id,
+          external_receipt_date,
+          transfer_date,
+          transfer_reference,
+          reversal_reason,
+          ...allocation
+        }) => {
+          // A bank transfer without a statement row was recorded by hand (AUT-2640).
+          const manual =
+            allocation.method === PaymentMethod.BANK_TRANSFER &&
+            bank_transaction_id === null;
+          return {
+            ...allocation,
+            amount: allocation.amount.toFixed(2),
+            manual,
+            bookingDate:
+              (
+                bank_transaction?.booking_date ??
+                transfer_date ??
+                external_receipt_date
+              )
+                ?.toISOString()
+                .slice(0, 10) ?? null,
+            reference: bank_transaction?.bank_ref ?? transfer_reference ?? null,
+            reversalReason: manual ? reversal_reason : null,
+          };
+        },
       ),
     };
   }

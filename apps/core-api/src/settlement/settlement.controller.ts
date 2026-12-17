@@ -8,11 +8,19 @@ import {
   ReconcileSettlementDto,
 } from './dto/record-settlement.dto.js';
 import { SettlementResponseDto } from './dto/settlement-response.dto.js';
+import {
+  RecordTransferPaymentDto,
+  ReverseTransferPaymentDto,
+} from './dto/transfer-payment.dto.js';
+import { TransferPaymentService } from './transfer-payment.service.js';
 
 @Controller('invoices')
 @UseGuards(PermissionGuard)
 export class SettlementController {
-  constructor(private readonly settlementService: SettlementService) {}
+  constructor(
+    private readonly settlementService: SettlementService,
+    private readonly transferPayments: TransferPaymentService,
+  ) {}
 
   @Get(':id/settlement')
   @ApiOperation({
@@ -30,6 +38,32 @@ export class SettlementController {
   @ApiOkResponse({ type: SettlementResponseDto })
   recordSettlement(@Param('id') id: string, @Body() dto: RecordSettlementDto) {
     return this.settlementService.recordSettlement(id, dto);
+  }
+
+  @Post(':id/transfer-payments')
+  @ApiOperation({
+    summary:
+      'Record a bank transfer without a statement on an open invoice (OWNER/ADMIN/ACCOUNTING)',
+  })
+  @ApiOkResponse({ type: SettlementResponseDto })
+  recordTransferPayment(
+    @Param('id') id: string,
+    @Body() dto: RecordTransferPaymentDto,
+  ) {
+    return this.transferPayments.record(id, dto);
+  }
+
+  @Post(':id/transfer-payments/:paymentId/reverse')
+  @ApiOperation({
+    summary: 'Reverse a manual transfer with a reason (OWNER/ADMIN/ACCOUNTING)',
+  })
+  @ApiOkResponse({ type: SettlementResponseDto })
+  reverseTransferPayment(
+    @Param('id') id: string,
+    @Param('paymentId') paymentId: string,
+    @Body() dto: ReverseTransferPaymentDto,
+  ) {
+    return this.transferPayments.reverse(id, paymentId, dto);
   }
 
   @Post(':id/settlement/reconcile')
