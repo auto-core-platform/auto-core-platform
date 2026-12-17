@@ -41,7 +41,9 @@ export function DataTableEmptyRow({ colSpan, fallbackMessage, emptyState, column
   const suggestions = useContext(DataTableSuggestionContext)
   const term = searchTermOf(suggestions?.searchColumn, columnFilters, globalFilter)
   const shownTerm = term.trim()
-  const message = shown?.message ?? (isFiltered && shownTerm ? t('dataTable.noMatches', { term: shownTerm }) : fallbackMessage)
+  // A page that sets its own `emptyStateMessage` (and reset) keeps its copy; only the default gets the term and reset button.
+  const isDefaultMessage = fallbackMessage === t('dataTable.noResults')
+  const message = shown?.message ?? (isFiltered && isDefaultMessage && shownTerm ? t('dataTable.noMatches', { term: shownTerm }) : fallbackMessage)
 
   return (
     <TableRow className="hover:bg-transparent">
@@ -54,7 +56,7 @@ export function DataTableEmptyRow({ colSpan, fallbackMessage, emptyState, column
             <EmptyTitle className="break-words">{message}</EmptyTitle>
           </EmptyHeader>
           {shown?.action ? <EmptyContent>{shown.action}</EmptyContent> : null}
-          {isFiltered && onReset ? (
+          {isFiltered && isDefaultMessage && onReset ? (
             <EmptyContent>
               <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" onClick={onReset}>
                 {t('dataTable.resetFilters')}
