@@ -105,6 +105,7 @@ test.describe('Open part requests on the pick list (AUT-2048)', () => {
     await page.goto('/workshop/pick-list')
     await expect(page.getByRole('heading', { name: R.title })).toBeVisible()
     await expect(page.getByText(/WO-2026-0003 · Lukas Hofer/)).toBeVisible()
+    await expect(page.getByText('Unbekannt')).toHaveCount(0)
     await testInfo.attach('part-requests-open-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
 
     await page.getByRole('button', { name: R.assign }).click()
@@ -118,6 +119,20 @@ test.describe('Open part requests on the pick list (AUT-2048)', () => {
     await testInfo.attach('part-requests-assigned-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
+
+  for (const viewport of [{ name: '375', width: 375, height: 800 }, { name: 'desktop', width: 1280, height: 800 }]) {
+    test(`WHEN no mechanic is assigned THEN the line shows only order number and time (AUT-2567, ${viewport.name})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      await mockPickList(page, [{ ...REQUEST, mechanicName: null }])
+
+      await page.goto('/workshop/pick-list')
+      const line = page.getByText(/^WO-2026-0003 · \d{2}\.\d{2}\.\d{4}/)
+      await expect(line).toBeVisible()
+      await expect(page.getByText('Unbekannt')).toHaveCount(0)
+      await expect(page.getByText('Lukas Hofer')).toHaveCount(0)
+      await testInfo.attach(`part-requests-no-mechanic-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
 
   test('lists the request at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })

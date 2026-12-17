@@ -22,6 +22,12 @@ import { formatDateTime } from '@/lib/format'
 import { partRequestLabel } from './part-request-label'
 import { PART_REQUESTS_SECTION_ID } from './PickQueueHeaderActions'
 
+/** Order number, mechanic (omitted when unassigned, AUT-2567) and request time. */
+function requestMetaSegments(request: { orderNumber: string; mechanicName?: string | null; requestedAt: string }): string[] {
+  const mechanic = request.mechanicName?.trim()
+  return [request.orderNumber, ...(mechanic ? [mechanic] : []), formatDateTime(request.requestedAt)]
+}
+
 const AssignDialog = lazy(() =>
   import('./WorkshopPartRequestAssignDialog').then((m) => ({ default: m.WorkshopPartRequestAssignDialog })),
 )
@@ -116,8 +122,7 @@ export function WorkshopPartRequestsPanel() {
                 {partRequestLabel(request.itemNo, request.description)} × {request.qty}
               </p>
               <p className='text-sm text-muted-foreground'>
-                {request.orderNumber} · {request.mechanicName ?? t('common:placeholders.unknown')} ·{' '}
-                {formatDateTime(request.requestedAt)}
+                {requestMetaSegments(request).join(' · ')}
                 {request.cancelledAt && ` · ${t('pick.requests.cancelledAt', { date: formatDateTime(request.cancelledAt) })}`}
               </p>
             </div>
