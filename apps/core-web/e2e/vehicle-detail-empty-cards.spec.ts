@@ -65,6 +65,10 @@ async function openVehicle(page: Page, language: string, width: number, options:
   await expect(page.getByTestId('vehicle-customer-link')).toBeVisible()
 }
 
+function historyLabel(copy: { parties: { historyToggle: string } }, count: number) {
+  return copy.parties.historyToggle.replace('{{count}}', String(count))
+}
+
 async function expectNoHorizontalScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true)
 }
@@ -77,7 +81,7 @@ test.describe('Vehicle detail shows only cards with content (AUT-2488)', () => {
       await expect(page.getByText(copy.pickerlSection.missingFirstRegistration, { exact: true })).toBeVisible()
       await expect(page.getByText(copy.openDueDates.title, { exact: true })).toHaveCount(0)
       await expect(page.getByRole('heading', { name: copy.gewaehrleistungSection.title })).toHaveCount(0)
-      await expect(page.getByRole('button', { name: /^(Verlauf|History) \(/ })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: historyLabel(copy, 0) })).toHaveCount(0)
       for (const text of nova) await expect(page.getByText(text)).toHaveCount(0)
       await expectNoHorizontalScroll(page)
       await testInfo.attach(`aut-2488-vehicle-no-empty-cards-${language}-${width}`, {
@@ -114,7 +118,7 @@ test.describe('Vehicle detail shows only cards with content (AUT-2488)', () => {
         }],
       })
 
-      const toggle = page.getByRole('button', { name: /^(Verlauf|History) \(1\)$/ })
+      const toggle = page.getByRole('button', { name: historyLabel(copy, 1), exact: true })
       await toggle.click()
       await expect(page.getByRole('link', { name: 'Paula Vorher' })).toBeVisible()
       await expectNoHorizontalScroll(page)
