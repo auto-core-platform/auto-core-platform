@@ -561,6 +561,25 @@ describe('InventoryService', () => {
       }
     });
 
+    it.each([
+      ['a ledger transaction', true],
+      ['no booking', false],
+    ])(
+      'WHEN the item has %s THEN detail unit_locked is %s (AUT-2554)',
+      async (_label, locked) => {
+        mockPrismaService.catalogItem.findFirst.mockResolvedValueOnce(
+          row('a', 'X', null, 0),
+        );
+        mockPrismaService.inventoryTransaction.findFirst.mockResolvedValueOnce(
+          locked ? { id: 'tx-1' } : null,
+        );
+
+        const result = await service.findOne('a');
+
+        expect(result.unit_locked).toBe(locked);
+      },
+    );
+
     it('WHEN the item is not superseded THEN no successor is returned and no extra query runs', async () => {
       mockPrismaService.catalogItem.findFirst.mockResolvedValueOnce(
         row('a', 'X', null, 3),

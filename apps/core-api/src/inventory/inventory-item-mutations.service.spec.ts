@@ -47,6 +47,10 @@ describe('InventoryItemMutationsService', () => {
     inventoryStock: {
       findFirst: jest.fn(),
     },
+    inventoryTransaction: { findFirst: jest.fn().mockResolvedValue(null) },
+    stockTransferLine: { findFirst: jest.fn().mockResolvedValue(null) },
+    purchaseOrderItem: { findFirst: jest.fn().mockResolvedValue(null) },
+    workshopTaskLineItem: { findFirst: jest.fn().mockResolvedValue(null) },
     inventoryValuation: {
       findFirst: jest.fn(),
     },
@@ -63,11 +67,6 @@ describe('InventoryItemMutationsService', () => {
     brand: { findFirst: jest.fn() },
     revenueGroup: { findFirst: jest.fn() },
     user: { findFirst: jest.fn() },
-    inventoryStock: { findFirst: jest.fn().mockResolvedValue(null) },
-    inventoryTransaction: { findFirst: jest.fn().mockResolvedValue(null) },
-    stockTransferLine: { findFirst: jest.fn().mockResolvedValue(null) },
-    purchaseOrderItem: { findFirst: jest.fn().mockResolvedValue(null) },
-    workshopTaskLineItem: { findFirst: jest.fn().mockResolvedValue(null) },
   };
 
   beforeEach(async () => {
@@ -713,12 +712,8 @@ describe('InventoryItemMutationsService', () => {
       unit: 'kg',
     };
 
-    afterEach(() => {
-      // Locked cases throw before the SKU lookup: drop its unused queued value.
-      prisma.catalogItem.findMany.mockReset();
-    });
-
     beforeEach(() => {
+      tx.inventoryStock.findFirst.mockResolvedValue(null);
       prisma.catalogItem.findFirst.mockResolvedValueOnce(existing);
       prisma.catalogItem.findMany.mockResolvedValueOnce([]);
       tx.catalogItem.update.mockResolvedValue({
@@ -729,11 +724,11 @@ describe('InventoryItemMutationsService', () => {
     });
 
     it.each([
-      ['stock on hand', () => prisma.inventoryStock.findFirst],
-      ['a ledger transaction', () => prisma.inventoryTransaction.findFirst],
-      ['a transfer line', () => prisma.stockTransferLine.findFirst],
-      ['an order line', () => prisma.purchaseOrderItem.findFirst],
-      ['a reservation', () => prisma.workshopTaskLineItem.findFirst],
+      ['stock on hand', () => tx.inventoryStock.findFirst],
+      ['a ledger transaction', () => tx.inventoryTransaction.findFirst],
+      ['a transfer line', () => tx.stockTransferLine.findFirst],
+      ['an order line', () => tx.purchaseOrderItem.findFirst],
+      ['a reservation', () => tx.workshopTaskLineItem.findFirst],
     ])(
       'WHEN the item has %s THEN a unit change is 409 CATALOG_ITEM_UNIT_LOCKED and nothing is written',
       async (_label, pick) => {
@@ -765,7 +760,7 @@ describe('InventoryItemMutationsService', () => {
     });
 
     it('WHEN the unit stays the same on a booked item THEN the edit passes', async () => {
-      prisma.inventoryTransaction.findFirst.mockResolvedValueOnce({ id: 'x' });
+      tx.inventoryTransaction.findFirst.mockResolvedValueOnce({ id: 'x' });
       tx.catalogItem.update.mockResolvedValue({
         ...existing,
         revision: BigInt(2),
@@ -773,7 +768,7 @@ describe('InventoryItemMutationsService', () => {
 
       await service.updateItem('item-1', { ...dto, unit: 'pcs' });
 
-      expect(prisma.inventoryTransaction.findFirst).not.toHaveBeenCalled();
+      expect(tx.inventoryTransaction.findFirst).not.toHaveBeenCalled();
       expect(tx.catalogItem.update).toHaveBeenCalledTimes(1);
     });
   });

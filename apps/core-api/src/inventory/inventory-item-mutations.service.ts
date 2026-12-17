@@ -479,13 +479,6 @@ export class InventoryItemMutationsService {
       dto.unit === undefined ? undefined : assertInventoryUnit(dto.unit);
     const tenantId = await this.tenantContext.getTenantId();
     const existing = await this.requireCatalogItem(tenantId, itemId);
-    await assertUnitChangeAllowed(
-      this.prisma,
-      tenantId,
-      itemId,
-      existing.unit,
-      unit,
-    );
 
     if (dto.brandId) {
       const brand = await this.prisma.brand.findFirst({
@@ -534,6 +527,13 @@ export class InventoryItemMutationsService {
 
     return await this.prisma
       .$transaction(async (tx) => {
+        await assertUnitChangeAllowed(
+          tx,
+          tenantId,
+          itemId,
+          existing.unit,
+          unit,
+        );
         const updated = await tx.catalogItem.update({
           where: { id: itemId, tenant_id: tenantId },
           data: {
