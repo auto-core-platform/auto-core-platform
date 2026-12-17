@@ -3,6 +3,7 @@ import type { WorkshopSearchResponse } from '@/api/types'
 import {
   buildPlannerSearchResults,
   isPlannerSearchEmpty,
+  plannerListedResults,
   pickAutoSelectVehicle,
 } from './planner-search-results'
 
@@ -38,5 +39,18 @@ describe('planner search results', () => {
   it('reports an empty result', () => {
     expect(isPlannerSearchEmpty(buildPlannerSearchResults(response([])))).toBe(true)
     expect(isPlannerSearchEmpty(buildPlannerSearchResults(undefined))).toBe(true)
+  })
+
+  it('hides the chosen vehicle from the list and drops a customer whose only hit it was', () => {
+    const results = buildPlannerSearchResults(
+      response([{ ...customer, vehicles: [golf, polo] }, { ...customer, id: 'c2', vehicles: [{ id: 'v3', plate: 'W-3' }] }], [{ id: 'v4', plate: 'W-4', customer }]),
+    )
+    const rest = plannerListedResults(results, { ...golf, customer } as never)!
+    expect(rest.customers.map((g) => g.vehicles.map((v) => v.id))).toEqual([['v2'], ['v3']])
+    const lone = plannerListedResults(results, { id: 'v3', plate: 'W-3' } as never)!
+    expect(lone.customers.map((g) => g.customer.id)).toEqual(['c1'])
+    expect(plannerListedResults(results, { id: 'v4' } as never)!.vehicles).toEqual([])
+    expect(plannerListedResults(results, null)).toBe(results)
+    expect(plannerListedResults(buildPlannerSearchResults(response([{ ...customer, vehicles: [golf] }])), { ...golf, customer } as never)).toBeNull()
   })
 })
