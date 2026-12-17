@@ -135,7 +135,7 @@ describe('Legal invoicing credit notes (e2e)', () => {
     await teardownTestApp(app, prisma);
   });
 
-  /** Fakes only the wall clock (Date) so finalize sees `instant` as "now"; timers stay real. */
+  /** Fakes only the wall clock (Date) so create, update and finalize see `instant` as "now"; timers stay real. */
   async function withClock<T>(
     instant: Date,
     run: () => Promise<T>,
@@ -747,30 +747,6 @@ describe('Legal invoicing credit notes (e2e)', () => {
     expect(res.body.code).toBe('CREDIT_NOTE_REQUIRES_ISSUED_INVOICE');
     expect(res.body.code).not.toMatch(/^HTTP_/);
     expect(res.body.message).not.toMatch(/snapshot/i);
-  });
-
-  it('AUT-2543: a date-only PATCH of a FULL draft works after a partial credit used up the balance', async () => {
-    const invoice = await finalizeSalesInvoice(2, 50, 1);
-    const full = await createDraftCredit(invoice.id, {
-      date: '2026-09-21',
-      reason: 'Full draft',
-      mode: 'FULL',
-    }).expect(201);
-    const partial = await createDraftCredit(invoice.id, {
-      date: '2026-09-21',
-      reason: 'Partial first',
-      mode: 'PARTIAL',
-      lines: [{ originalItemId: invoice.items[0].id, quantity: '1.000' }],
-    }).expect(201);
-    await finalizeCredit(partial.body.id, 'aut-2543-partial').expect(201);
-
-    const patched = await request(app.getHttpServer())
-      .patch(`/api/credit-notes/${full.body.id}`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({ expectedVersion: full.body.version, date: '2026-09-22' })
-      .expect(200);
-    expect(patched.body.version).toBe(full.body.version + 1);
-    expect(patched.body.date.slice(0, 10)).toBe('2026-09-22');
   });
 
   it('LI-09: rejects credit dates inside locked fiscal period', async () => {
@@ -1490,6 +1466,49 @@ describe('Legal invoicing credit notes (e2e)', () => {
         .set('Authorization', `Bearer ${authToken}`)
         .send(body);
     }
+
+    it('AUT-2543: a date-only PATCH of a FULL draft works after a partial credit used up the balance', async () => {
+      const invoice = await finalizeSalesInvoice(2, 50, 1);
+      const full = await createDraftCredit(invoice.id, {
+        date: '2026-09-21',
+        reason: 'Full draft',
+        mode: 'FULL',
+      }).expect(201);
+      const partial = await createDraftCredit(invoice.id, {
+        date: '2026-09-21',
+        reason: 'Partial first',
+        mode: 'PARTIAL',
+        lines: [{ originalItemId: invoice.items[0].id, quantity: '1.000' }],
+      }).expect(201);
+      await finalizeCredit(partial.body.id, 'aut-2543-partial').expect(201);
+
+      const patched = await patchCredit(full.body.id, {
+        expectedVersion: full.body.version,
+        date: '2026-09-22',
+      }).expect(200);
+      expect(patched.body.version).toBe(full.body.version + 1);
+      expect(patched.body.date.slice(0, 10)).toBe('2026-09-22');
+    });
+
+    it('AUT-2543: rejects a future date on PATCH and leaves the draft unchanged', async () => {
+      const invoice = await finalizeSalesInvoice(2, 50, 1);
+      const draft = await createDraftCredit(invoice.id, {
+        date: '2026-09-21',
+        reason: 'Draft',
+        mode: 'FULL',
+      }).expect(201);
+      const before = await storedDraft(draft.body.id);
+      const future = new Date(Date.now() + 400 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10);
+
+      const res = await patchCredit(draft.body.id, {
+        expectedVersion: draft.body.version,
+        date: future,
+      }).expect(422);
+      expect(res.body.code).toBe('CREDIT_DATE_IN_FUTURE');
+      expect(await storedDraft(draft.body.id)).toEqual(before);
+    });
 
     async function createPartialDraftOnFirstLine() {
       const invoice = await finalizeSalesInvoice(2, 50, 2);

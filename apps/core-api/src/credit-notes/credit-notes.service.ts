@@ -843,12 +843,6 @@ export class CreditNotesService {
     invoice: Invoice,
     originalSnapshot: InvoiceSnapshotV2,
   ) {
-    if (!ELIGIBLE_INVOICE_STATUSES.includes(invoice.status)) {
-      throw new UnprocessableEntityException({
-        code: 'LEGACY_DOCUMENT_UNSUPPORTED',
-        message: 'Only committed invoices can be credited.',
-      });
-    }
     if (
       !invoice.site_id ||
       !invoice.legal_entity_id ||
