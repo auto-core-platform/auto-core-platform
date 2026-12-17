@@ -586,6 +586,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Transfers only work within one legal entity.',
   STOCK_TRANSFER_NO_TRANSIT_LOCATION:
     'The sending site has no transit location.',
+  STOCK_TRANSFER_NEEDED_BY_IN_PAST:
+    'The needed-by date must not be before today.',
   STOCK_TRANSFER_REJECT_REASON_REQUIRED:
     'Please enter a reason for rejecting.',
   WEBHOOK_EVENT_TYPE_UNKNOWN: 'One or more event types are unknown.',

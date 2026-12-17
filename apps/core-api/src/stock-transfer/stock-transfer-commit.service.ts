@@ -80,12 +80,15 @@ export class StockTransferCommitService {
         site: { is_active: true },
         tenantMember: { is_active: true },
       },
-      select: { site_id: true, user: { select: { firebaseUid: true } } },
+      select: {
+        site_id: true,
+        user: { select: { id: true, firebaseUid: true } },
+      },
     });
 
     const byFirebaseUid = new Map<
       string,
-      { firebaseUid: string; includeSourceBin: boolean }
+      { firebaseUid: string; userId: string; includeSourceBin: boolean }
     >();
     for (const membership of memberships) {
       const siteId = membership.site_id;
@@ -102,7 +105,11 @@ export class StockTransferCommitService {
         existing.includeSourceBin =
           existing.includeSourceBin || includeSourceBin;
       } else {
-        byFirebaseUid.set(firebaseUid, { firebaseUid, includeSourceBin });
+        byFirebaseUid.set(firebaseUid, {
+          firebaseUid,
+          userId: membership.user.id,
+          includeSourceBin,
+        });
       }
     }
     return [...byFirebaseUid.values()];
