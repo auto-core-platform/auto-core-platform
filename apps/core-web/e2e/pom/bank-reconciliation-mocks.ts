@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { AutoCorePage } from './AutoCorePage'
+import { ensureDefaultScopeContextHandshake } from '../utils/scope-context-handshake'
 
 export function bankTransaction(overrides: Record<string, unknown>) {
   return {
@@ -64,6 +65,8 @@ export async function mockBankTransactionSummary(page: Page, unmatchedCount = 1,
 
 export async function mockBankReconciliationApis(page: Page, options: MockOptions) {
   const { transaction, suggestions, referencedInvoices = [], onConfirm, onUndo } = options
+  // A validated scope, as in production: without it the list offers "Liste aktualisieren" and shifts the rows.
+  await ensureDefaultScopeContextHandshake(page)
   const json = (body: unknown, status = 200) => ({
     status,
     contentType: 'application/json',
