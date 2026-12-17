@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next'
 import { PURCHASE_INVOICE_DUE_FILTERS, type PurchaseInvoiceDueFilter } from '@/api/purchase-invoice-filters'
 import { Button } from '@/components/ui/button'
 
-
 function useDueLabel() {
   const { t } = useTranslation('finance')
   return (due: PurchaseInvoiceDueFilter) => {

@@ -72,7 +72,7 @@ export function usePayablesColumns(): ColumnDef<PurchaseInvoice>[] {
         accessorKey: 'skonto_deadline',
         meta: { mobile: 'additional' },
         enableSorting: false,
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('payables.columns.skontoDeadline')} />,
+        header: t('payables.columns.skontoDeadline'),
         cell: ({ row }) => <DateCell value={row.original.skonto_deadline} />,
       },
     ],

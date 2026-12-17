@@ -75,7 +75,11 @@ for (const width of [375, 1280]) {
       await expect(overdue.getByTestId('payable-open-amount')).toContainText('55,55')
       await expect(rows.filter({ hasText: 'ER-SKONTO' })).toContainText('200,00')
       await expect(rows.filter({ hasText: 'ER-SKONTO' })).toContainText(viennaDay(3).split('-').reverse().join('.'))
-      if (width < 768) await expectNoPageScroll(page)
+      // On phone cards the Skonto deadline needs its own label to tell it from the due date.
+      if (width < 768) {
+        await expect(rows.filter({ hasText: 'ER-SKONTO' })).toContainText(t.columns.skontoDeadline)
+        await expectNoPageScroll(page)
+      }
       expect(errors).toEqual([])
       await attach(testInfo, `payables-list-de-${width}`, page)
     })
