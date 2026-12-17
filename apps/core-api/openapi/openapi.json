@@ -44115,6 +44115,34 @@
           "meta"
         ]
       },
+      "BankImportWarningDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "BOOKING_DATE_IN_FUTURE"
+            ]
+          },
+          "entry": {
+            "type": "number",
+            "description": "1-based position of the entry in the file."
+          },
+          "bankRef": {
+            "type": "string"
+          },
+          "bookingDate": {
+            "type": "string",
+            "example": "2027-01-15"
+          }
+        },
+        "required": [
+          "code",
+          "entry",
+          "bankRef",
+          "bookingDate"
+        ]
+      },
       "BankStatementImportResponseDto": {
         "type": "object",
         "properties": {
@@ -44157,6 +44185,20 @@
           "duplicateCount": {
             "type": "number"
           },
+          "skippedZeroCount": {
+            "type": "number",
+            "description": "Entries of 0.00 EUR, skipped on import."
+          },
+          "rejectedFutureCount": {
+            "type": "number",
+            "description": "Entries booked later than today + 1 day, skipped on import."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankImportWarningDto"
+            }
+          },
           "deduplicated": {
             "type": "boolean"
           }
@@ -44174,6 +44216,9 @@
           "importedCreditCount",
           "importedDebitCount",
           "duplicateCount",
+          "skippedZeroCount",
+          "rejectedFutureCount",
+          "warnings",
           "deduplicated"
         ]
       },
@@ -44442,6 +44487,18 @@
           "duplicate_count": {
             "type": "number"
           },
+          "skipped_zero_count": {
+            "type": "number"
+          },
+          "rejected_future_count": {
+            "type": "number"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankImportWarningDto"
+            }
+          },
           "total_entries": {
             "type": "number"
           },
@@ -44469,6 +44526,9 @@
           "uploaded_by",
           "imported_count",
           "duplicate_count",
+          "skipped_zero_count",
+          "rejected_future_count",
+          "warnings",
           "total_entries",
           "booking_from",
           "booking_to",

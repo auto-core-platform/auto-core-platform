@@ -19,6 +19,20 @@ import {
   IsNotBeforeDate,
 } from '../common/validation/calendar-date.js';
 
+export class BankImportWarningDto {
+  @ApiProperty({ enum: ['BOOKING_DATE_IN_FUTURE'] })
+  code!: 'BOOKING_DATE_IN_FUTURE';
+
+  @ApiProperty({ description: '1-based position of the entry in the file.' })
+  entry!: number;
+
+  @ApiProperty()
+  bankRef!: string;
+
+  @ApiProperty({ example: '2027-01-15' })
+  bookingDate!: string;
+}
+
 export class BankStatementImportResponseDto {
   @ApiProperty({ format: 'uuid' })
   importId!: string;
@@ -55,6 +69,17 @@ export class BankStatementImportResponseDto {
 
   @ApiProperty()
   duplicateCount!: number;
+
+  @ApiProperty({ description: 'Entries of 0.00 EUR, skipped on import.' })
+  skippedZeroCount!: number;
+
+  @ApiProperty({
+    description: 'Entries booked later than today + 1 day, skipped on import.',
+  })
+  rejectedFutureCount!: number;
+
+  @ApiProperty({ type: () => [BankImportWarningDto] })
+  warnings!: BankImportWarningDto[];
 
   @ApiProperty()
   deduplicated!: boolean;
@@ -331,6 +356,15 @@ export class BankStatementImportItemDto {
 
   @ApiProperty()
   duplicate_count!: number;
+
+  @ApiProperty()
+  skipped_zero_count!: number;
+
+  @ApiProperty()
+  rejected_future_count!: number;
+
+  @ApiProperty({ type: () => [BankImportWarningDto] })
+  warnings!: BankImportWarningDto[];
 
   @ApiProperty()
   total_entries!: number;
