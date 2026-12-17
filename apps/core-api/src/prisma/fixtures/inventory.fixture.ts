@@ -50,9 +50,9 @@ export async function seedInventory(
 
   console.log('Seeding warehouses (per-site storage trees)...');
   const [showroom, tireHotel, storage] = await Promise.all([
-    upsertWarehouse(mainSiteId, 'WH-VIE-01', 'Main Showroom (Vienna)'),
-    upsertWarehouse(mainSiteId, 'WH-TIRE-01', 'Tire Hotel (Basement)'),
-    upsertWarehouse(grzSiteId, 'WH-GRZ-01', 'Workshop Storage (Graz)'),
+    upsertWarehouse(mainSiteId, 'WH-VIE-01', 'Hauptlager (Wien)'),
+    upsertWarehouse(mainSiteId, 'WH-TIRE-01', 'Reifenhotel (Keller)'),
+    upsertWarehouse(grzSiteId, 'WH-GRZ-01', 'Werkstattlager (Graz)'),
   ]);
 
   const locations = [showroom, tireHotel, storage];
