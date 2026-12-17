@@ -1,29 +1,24 @@
 import { assertNoEmulatorHostsInProduction } from './assert-no-emulator-hosts.js';
 
 describe('assertNoEmulatorHostsInProduction', () => {
-  it('aborts in production when FIREBASE_AUTH_EMULATOR_HOST is set', () => {
+  it.each([
+    ['FIREBASE_AUTH_EMULATOR_HOST', 'localhost:9099'],
+    ['FIRESTORE_EMULATOR_HOST', 'localhost:8080'],
+    ['FIREBASE_AUTH_EMULATOR_HOST', '  '],
+  ])('aborts in production when %s is set to %j', (name, value) => {
     expect(() =>
       assertNoEmulatorHostsInProduction({
         NODE_ENV: 'production',
-        FIREBASE_AUTH_EMULATOR_HOST: 'localhost:9099',
+        [name]: value,
       }),
-    ).toThrow(/FIREBASE_AUTH_EMULATOR_HOST/);
-  });
-
-  it('aborts in production when another *_EMULATOR_HOST is set', () => {
-    expect(() =>
-      assertNoEmulatorHostsInProduction({
-        NODE_ENV: 'production',
-        FIRESTORE_EMULATOR_HOST: 'localhost:8080',
-      }),
-    ).toThrow(/FIRESTORE_EMULATOR_HOST/);
+    ).toThrow(new RegExp(name));
   });
 
   it('starts normally in production without an emulator host', () => {
     expect(() =>
       assertNoEmulatorHostsInProduction({
         NODE_ENV: 'production',
-        FIREBASE_AUTH_EMULATOR_HOST: '  ',
+        FIREBASE_AUTH_EMULATOR_HOST: '',
         GCP_CREDENTIALS: '{"private_key":"secret"}',
       }),
     ).not.toThrow();

@@ -2,11 +2,12 @@ const EMULATOR_HOST_PATTERN = /_EMULATOR_HOST$/;
 
 export function findEmulatorHostVariables(env: NodeJS.ProcessEnv): string[] {
   return Object.keys(env)
-    .filter((name) => EMULATOR_HOST_PATTERN.test(name) && env[name]?.trim())
+    .filter((name) => EMULATOR_HOST_PATTERN.test(name) && Boolean(env[name]))
     .sort();
 }
 
 /**
+ * Any non-empty raw value counts (no trimming), exactly like the Admin SDK.
  * Emulator hosts disable token signature checks in the Firebase Admin SDK.
  * Refuse to start in production when any `*_EMULATOR_HOST` is set. Only the
  * variable names are reported, never their values.
