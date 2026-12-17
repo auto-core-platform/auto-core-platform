@@ -60,6 +60,8 @@ export function BrandField({
     })
   }
 
+  if (!editable && !item.brand) return null
+
   return (
     <div className="space-y-1">
       <FieldLabel>{t('itemInfoCard.brand')}</FieldLabel>

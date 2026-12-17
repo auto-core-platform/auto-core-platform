@@ -3,10 +3,11 @@ import { seedInventory } from './inventory.fixture.js';
 describe('seedInventory', () => {
   const createMockPrisma = () => ({
     storageLocation: {
-      upsert: jest.fn().mockImplementation(async ({ create }) => ({
-        id: `loc-${create.code}`,
-        site_id: create.site_id,
-        ...create,
+      findFirst: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockImplementation(async ({ data }) => ({
+        id: `loc-${data.code}`,
+        site_id: data.site_id,
+        ...data,
       })),
       findMany: jest.fn().mockResolvedValue([]),
     },
@@ -82,6 +83,28 @@ describe('seedInventory', () => {
     expect(mockPrisma.inventoryStock.createMany).toHaveBeenCalledTimes(1);
   });
 
+  it('names the demo warehouses in German', async () => {
+    const mockPrisma: any = createMockPrisma();
+
+    const result = await seedInventory(
+      mockPrisma,
+      foundation,
+      finance,
+      brands as any,
+    );
+
+    expect(result.locations.map((l: any) => l.name)).toEqual([
+      'Hauptlager (Wien)',
+      'Reifenhotel (Keller)',
+      'Werkstattlager (Graz)',
+    ]);
+    expect(result.locations.map((l: any) => l.code)).toEqual([
+      'WH-VIE-01',
+      'WH-TIRE-01',
+      'WH-GRZ-01',
+    ]);
+  });
+
   it('books all demo stock on bins, never on warehouses', async () => {
     const mockPrisma: any = createMockPrisma();
 
@@ -94,8 +117,8 @@ describe('seedInventory', () => {
 
     const warehouseIds = new Set(result.locations.map((l) => l.id));
     const binIds = new Set(
-      mockPrisma.storageLocation.upsert.mock.calls
-        .map((call: any) => call[0].create)
+      mockPrisma.storageLocation.create.mock.calls
+        .map((call: any) => call[0].data)
         .filter((create: any) => create.type === 'bin')
         .map((create: any) => `loc-${create.code}`),
     );

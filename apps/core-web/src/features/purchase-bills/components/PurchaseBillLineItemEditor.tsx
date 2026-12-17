@@ -158,6 +158,7 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                       <Input
                         className="@max-3xl:min-h-11"
                         value={line.description}
+                        maxLength={500}
                         onChange={(event) =>
                           form.updateLine(line.tempId, { description: event.target.value })
                         }

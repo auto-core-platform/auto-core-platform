@@ -17,6 +17,7 @@ const HANDLERS = {
     method: 'GET',
     path: '/api/purchase-invoices/i1/document',
   },
+  findAll: { method: 'GET', path: '/api/purchase-invoices' },
 } as const;
 type HandlerName = keyof typeof HANDLERS;
 
@@ -75,4 +76,18 @@ describe('purchase bill document permissions (AUT-1538)', () => {
   it('lets DEMO read the document', async () => {
     await expect(canActivate('DEMO', 'downloadDocument')).resolves.toBe(true);
   });
+
+  // The payables page (AUT-2587) reads the bill list; its gate is purchase.invoice.read.
+  it('WHEN a role without bill rights lists open bills THEN the API answers 403', async () => {
+    await expect(canActivate('TECH', 'findAll')).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+
+  it.each(['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING', 'DEMO'])(
+    'WHEN %s lists open bills THEN access is granted',
+    async (role) => {
+      await expect(canActivate(role, 'findAll')).resolves.toBe(true);
+    },
+  );
 });

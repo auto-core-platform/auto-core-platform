@@ -85,6 +85,9 @@ export type BankPaymentHistoryItem = {
   currency: string
   bookingDate: string | null
   reference: string | null
+  /** Transfer recorded by hand without a bank statement (AUT-2640). */
+  manual?: boolean
+  reversalReason?: string | null
 }
 
 export type SettlementResponse = {

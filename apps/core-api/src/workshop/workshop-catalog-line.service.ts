@@ -1,3 +1,4 @@
+import { hasUnitLockingActivity } from '../inventory/catalog-item-unit-lock.js';
 import { resolveRevenueGroupId } from '../inventory/default-revenue-group.js';
 import {
   awToHours,
@@ -515,9 +516,17 @@ export class WorkshopCatalogLineService {
     });
 
     if (existing) {
+      // A booked part keeps its stored unit (AUT-2554); adding a line must not block on it.
+      const dataWithoutUnit: Partial<typeof mutableData> = { ...mutableData };
+      delete dataWithoutUnit.unit;
+      const unitLocked = await hasUnitLockingActivity(
+        tx,
+        tenantId,
+        existing.id,
+      );
       const updated = await tx.catalogItem.updateMany({
         where: { id: existing.id, tenant_id: tenantId },
-        data: mutableData,
+        data: unitLocked ? dataWithoutUnit : mutableData,
       });
       if (updated.count !== 1) {
         throw new ConflictException(

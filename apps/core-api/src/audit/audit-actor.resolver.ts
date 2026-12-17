@@ -1,3 +1,4 @@
+import { resolveActorLabel } from '../common/utils/actor-label.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 
 /** Upper bound for actors matched by a search term (same cap as the record-name search). */
@@ -34,14 +35,19 @@ export async function resolveAuditActors(
           email: true,
           firstName: true,
           lastName: true,
+          employees: {
+            where: { tenant_id: tenantId },
+            select: { tenant_id: true, name: true },
+          },
         },
       },
     },
   });
   for (const { user } of members) {
-    const name =
-      [user.firstName, user.lastName].filter(Boolean).join(' ') || null;
-    const actor = { name, email: user.email };
+    const actor = {
+      name: resolveActorLabel(user, tenantId),
+      email: user.email,
+    };
     actors.set(user.id, actor);
     if (user.firebaseUid) actors.set(user.firebaseUid, actor);
   }
@@ -74,7 +80,7 @@ export async function findAuditActorIdsByName(
   );
 }
 
-/** Display text of an actor: the name, else the email. */
+/** Display text of an actor: the name only, never the email (AUT-2558). */
 export function actorLabel(actor: AuditActor | undefined): string | null {
-  return actor ? (actor.name ?? actor.email) : null;
+  return actor?.name ?? null;
 }

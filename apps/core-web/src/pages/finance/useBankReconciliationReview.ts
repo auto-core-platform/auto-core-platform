@@ -508,7 +508,7 @@ function useBankReconciliationMutations(params: {
     try {
       const result = await confirmMutation.mutateAsync({
         transactionId: selectedTx.id,
-        transactionVersion: selectedTx.version,
+        expectedVersion: selectedTx.version,
         invoiceId: confirmTarget.invoiceId,
         amount: confirmTarget.amount ?? undefined,
         allocations: stripAllocationNumbers(confirmTarget),

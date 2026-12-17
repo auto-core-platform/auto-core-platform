@@ -38,6 +38,7 @@
     "searching": "Suche…",
     "noVehicle": "Kein Fahrzeug",
     "locationCodeName": "{{code}} — {{name}}",
+    "transitLocationName": "Unterwegs",
     "binPicker": {
       "search": "Code oder Name suchen…",
       "empty": "Kein Lagerplatz gefunden",
@@ -99,7 +100,7 @@
   },
   "itemInfoCard": {
     "title": "Artikelinfo",
-    "skuLockedHint": "Die SKU bleibt aus Nachverfolgbarkeitsgründen gesperrt.",
+    "skuLockedHint": "Die Artikelnr. bleibt aus Nachverfolgbarkeitsgründen gesperrt.",
     "brand": "Marke",
     "selectBrand": "Marke wählen",
     "noBrand": "Keine Marke",
@@ -244,7 +245,7 @@
   "addItemDialog": {
     "trigger": "Artikel",
     "title": "Lagerartikel anlegen",
-    "sku": "SKU / MPN",
+    "sku": "Artikelnr. / Herstellernr.",
     "skuPlaceholder": "z. B. OF-1001",
     "brand": "Marke",
     "name": "Bezeichnung",
@@ -324,7 +325,7 @@
     },
     "editItem": {
       "title": "Artikel bearbeiten",
-      "sku": "SKU",
+      "sku": "Artikelnr.",
       "brand": "Marke",
       "name": "Bezeichnung",
       "costPrice": "Einkaufspreis (€)",
@@ -421,7 +422,7 @@
       "blindHint": "Bei Blindzählung sind Sollmengen bis zum Abschluss verborgen.",
       "noCounters": "Noch keine Zähler.",
       "counterFinished": "Fertig",
-      "unknownCounter": "Unbekannt",
+      "unknownCounter": "System",
       "lines": "Positionen",
       "linesHintLabel": "Hinweis zur Zählung",
       "linesHint": "Eine Neuzählung ergänzt einen Eintrag; frühere Einträge bleiben erhalten.",
@@ -743,7 +744,7 @@
         "title": "Verlauf",
         "empty": "Noch keine Schritte",
         "timeUnknown": "Zeit nicht erfasst",
-        "actorUnknown": "Unbekannt",
+        "actorUnknown": "System",
         "steps": {
           "REQUESTED": "Angefragt",
           "APPROVED": "Freigegeben",
@@ -1191,6 +1192,7 @@
     }
   },
   "unit": {
+    "locked": "Einheit gesperrt: Bestand oder Buchungen vorhanden.",
     "label": "Einheit",
     "quantity": "{{qty}} {{unit}}",
     "short": {

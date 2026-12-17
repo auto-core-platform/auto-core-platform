@@ -156,6 +156,28 @@ describe('PurchaseInvoiceService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
+    it('AUT-2574: still books a bill for a vendor that is no longer active', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({
+        id: 'vendor-1',
+        is_active: false,
+      });
+      mockPrisma.purchaseInvoice.create.mockResolvedValue({
+        id: 'inv-inactive',
+        status: PurchaseInvoiceStatus.DRAFT,
+        lines: [],
+      });
+
+      await service.create({
+        vendorId: 'vendor-1',
+        vendorInvoiceNumber: 'INV-102',
+        invoiceDate: '2026-09-01',
+        dueDate: '2026-09-30',
+        items: [],
+      });
+
+      expect(mockPrisma.purchaseInvoice.create).toHaveBeenCalledTimes(1);
+    });
+
     it('stores the Skonto snapshot sent with the bill and clears it without one (AUT-1537)', async () => {
       mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
       mockPrisma.purchaseInvoice.create.mockResolvedValue({
@@ -730,12 +752,10 @@ describe('PurchaseInvoiceService', () => {
     });
 
     it('cancel should delegate with user and reason and emit realtime (AUT-1539)', async () => {
-      jest
-        .spyOn(service, 'findOne')
-        .mockResolvedValue({
-          id: 'inv-1',
-          status: PurchaseInvoiceStatus.CANCELLED,
-        } as any);
+      jest.spyOn(service, 'findOne').mockResolvedValue({
+        id: 'inv-1',
+        status: PurchaseInvoiceStatus.CANCELLED,
+      } as any);
 
       const result = await service.cancel('inv-1', 'Zahlendreher');
       expect(mockLifecycle.cancel).toHaveBeenCalledWith(

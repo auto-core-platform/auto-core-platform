@@ -154,9 +154,10 @@ describe('TyreSetDetailPage', () => {
     expect(screen.queryByRole('img', { name: /Reifenfoto/ })).not.toBeInTheDocument()
   })
 
-  it('renders localized empty measurement state', async () => {
+  it('AUT-2449: WHEN the set is unmeasured THEN one concise notice shows, not a second empty sentence', async () => {
     renderPage()
-    expect(await screen.findByText('Noch keine Reifenmessung vorhanden.')).toBeVisible()
+    expect(await screen.findByText(deInventory.tyreStorage.detail.recorded.source)).toBeVisible()
+    expect(screen.queryByText('Noch keine Reifenmessung vorhanden.')).not.toBeInTheDocument()
   })
 
   function evaluation(status: 'GOOD' | 'RECOMMENDED' | 'URGENT', reasonCodes: string[] = [], dot: { ageMonths: number | null; minimumAgeMonths?: number; productionWeek: number; productionYear: number | null } | null = null) {

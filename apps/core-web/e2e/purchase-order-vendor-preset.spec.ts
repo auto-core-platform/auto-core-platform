@@ -12,6 +12,12 @@ async function mockLists(page: Page, vendorDelayMs: number) {
   const brand = createMockBrand();
   const vendor = createMockVendor({ id: VENDOR_ID, name: "Bosch Parts Direct", supportedBrands: [brand] });
   await page.route(AutoCorePage.apiRouteMatcher("/api/brands"), (route) => route.fulfill({ json: { ...createMockListResponse([brand]), meta: { total: 1, page: 1, limit: 25, totalPages: 1 } } }));
+  // AUT-2585: the preset vendor is fetched by id; any other id is unknown.
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, vendorDelayMs));
+    await route.fulfill({ json: vendor });
+  });
+  await page.route(AutoCorePage.apiRouteMatcher("/api/vendors/foreign-vendor"), (route) => route.fulfill({ status: 404, json: { message: "Not Found" } }));
   await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), async (route) => {
     await new Promise((resolve) => setTimeout(resolve, vendorDelayMs));
     await route.fulfill({ json: createMockListResponse([vendor]) });
@@ -63,7 +69,8 @@ for (const viewport of viewports) {
         body: await page.screenshot(),
         contentType: "image/png",
       });
-      expect(errors).toEqual([]);
+      // The unknown id answers 404 on purpose; anything else is an error.
+      expect(errors.filter((entry) => !entry.includes("foreign-vendor") && !entry.includes("status of 404"))).toEqual([]);
     });
   });
 }

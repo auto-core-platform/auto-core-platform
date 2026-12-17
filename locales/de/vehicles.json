@@ -371,6 +371,7 @@
     "saveChanges": "Änderungen speichern",
     "created": "Fahrzeug angelegt",
     "updated": "Fahrzeug aktualisiert",
+    "firstRegistrationBeforeYear": "Hinweis: Die Erstzulassung liegt vor dem Baujahr.",
     "saveFailed": "Fahrzeug konnte nicht gespeichert werden",
     "moreDetails": "Weitere Angaben",
     "requiredNote": "* Pflichtfeld",
@@ -399,7 +400,6 @@
     "orderCheckRetry": "Erneut versuchen",
     "createOrder": "§57a-Auftrag anlegen",
     "dueLabel": "Fällig:",
-    "unknownMonth": "Unbekannt",
     "noInspectionRecorded": "Keine Begutachtung erfasst — bitte letzte Plakette erfassen.",
     "missingFirstRegistration": "Erstzulassung fehlt",
     "columns": {
@@ -408,7 +408,6 @@
     },
     "empty": "Noch keine Begutachtung erfasst.",
     "sourceEbv": "EBV importiert",
-    "sourceManual": "Manuell",
     "sourceLegacy": "Altdaten-Import",
     "warningsInfoAria": "Hinweise zur §57a-Berechnung anzeigen",
     "openOrderOtherSite": "{{orderNumber}} · {{site}}: bereits ein §57a-Auftrag offen."

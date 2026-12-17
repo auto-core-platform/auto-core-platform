@@ -1,3 +1,4 @@
+import { RECEIVABLE_BUCKET_LABELS_DE } from './receivables-bucket.js';
 import type { ReceivableRowDto } from './receivables.dto.js';
 
 const BOM = '﻿';
@@ -16,7 +17,7 @@ export const RECEIVABLES_CSV_HEADER = [
   'Bezahlt',
   'Offen',
   'Tage überfällig',
-  'Bucket',
+  'Alter',
   'Letzte Zahlung',
   'Zahlung in Prüfung',
   'Überzahlung',
@@ -61,7 +62,7 @@ export function receivablesCsv(rows: readonly ReceivableRowDto[]): string {
       formatAmount(row.paid),
       formatAmount(row.outstanding),
       String(row.daysOverdue),
-      row.bucket,
+      RECEIVABLE_BUCKET_LABELS_DE[row.bucket],
       formatDay(row.lastPaymentDate),
       row.paymentUnderReview ? 'ja' : 'nein',
       row.overpayment ? 'ja' : 'nein',

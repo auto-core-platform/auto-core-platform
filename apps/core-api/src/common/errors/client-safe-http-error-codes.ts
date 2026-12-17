@@ -13,6 +13,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // AUT-2477: generic DTO validation answer; `field_issues` name each failed field with a language-neutral code.
   'VALIDATION_FAILED',
   'BANK_ALLOCATION_INVALID',
+  'BANK_VERSION_MISMATCH',
   'VEHICLE_SALE_PRICE_REQUIRED',
   'VEHICLE_SALE_PRICE_INVALID',
   'TYRE_SET_LOCATION_REQUIRED',
@@ -418,6 +419,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_ADJUST_EXPECTED_QUANTITY_REQUIRED',
   // AUT-1466: unit outside the fixed list. The item dialogs show the message as a toast.
   'INVENTORY_UNIT_INVALID',
+  // AUT-2554: unit is locked after the first booking. The item edit dialog shows the reason under the unit field.
+  'CATALOG_ITEM_UNIT_LOCKED',
   // AUT-1467: piece-counted items accept whole quantities only. Dialogs show it at the quantity field.
   'STOCK_QUANTITY_NOT_WHOLE',
   'STOCK_QUANTITY_TOO_LARGE',
@@ -459,6 +462,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Storage-location rejections: the locations settings tab shows the reason and the way out.
   'LOCATION_PARENT_TYPE_INVALID',
   'LOCATION_HAS_STOCK',
+  'LOCATION_INACTIVE',
   'LOCATION_HAS_CHILDREN',
   // Vehicle sale warranty 422s. The sale form shows the message inline on the Verkürzung checkbox.
   'GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED',
@@ -608,6 +612,14 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'REGISTRATION_INTAKE_APPLIED',
   'ACTIVE_SITE_REQUIRED',
   'BANK_BOOKING_DATE_IN_FUTURE',
+  // AUT-2640 manual bank transfer
+  'INVOICE_ALREADY_PAID',
+  'INVOICE_NOT_ISSUED',
+  'TRANSFER_AMOUNT_EXCEEDS_OUTSTANDING',
+  'TRANSFER_AMOUNT_INVALID',
+  'TRANSFER_DATE_IN_FUTURE',
+  'TRANSFER_PAYMENT_NOT_REVERSIBLE',
+  'TRANSFER_PAYMENT_PENDING',
   'BANK_EXPORT_NOTHING_NEW',
   'BANK_FOLLOW_UP_NOT_OPEN',
   'BANK_PERIOD_LOCKED',
@@ -660,6 +672,14 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_ORDER_EMAIL_NOT_DELIVERED',
   'PURCHASE_ORDER_PDF_UNAVAILABLE',
   'PURCHASE_ORDER_NO_ITEMS',
+  'PURCHASE_ORDER_VENDOR_INACTIVE',
+  'PURCHASE_RECEIPT_DATE_IN_FUTURE',
+  'PURCHASE_RECEIPT_ITEMS_REQUIRED',
+  'PURCHASE_ORDER_ITEMS_REQUIRED',
+  'PURCHASE_FIELD_TOO_LONG',
+  'HR_FIELD_TOO_LONG',
+  'VEHICLE_FIELD_TOO_LONG',
+  'VEHICLE_PLATE_INVALID',
   'FISCAL_REGISTER_MISSING',
   'SETTLEMENT_NOT_IN_SLICE',
   'SETTLEMENT_NOTHING_OUTSTANDING',
@@ -1011,6 +1031,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CREDIT_LIMIT_EXCEEDED',
   'CREDIT_LINE_KIND_INVALID',
   'CREDIT_NOTE_REASON_REQUIRED',
+  'CREDIT_NOTE_REQUIRES_ISSUED_INVOICE',
   'CREDIT_QUANTITY_INVALID',
   'CUSTOMER_IDENTITY_INCOMPLETE',
   'CUSTOMER_NO_CHANGES',

@@ -9,6 +9,8 @@ const base: BankImportResult = {
   importedCreditCount: 7,
   importedDebitCount: 1,
   duplicateCount: 0,
+  skippedZeroCount: 0,
+  rejectedFutureCount: 0,
   deduplicated: false,
 }
 
@@ -56,6 +58,22 @@ const CASES: ReadonlyArray<{
     lng: 'de',
     result: { ...base, importedCount: 1, importedCreditCount: 0, importedDebitCount: 1, duplicateCount: 7 },
     expected: { kind: 'success', message: '1 Abbuchung übersprungen, 7 Duplikate übersprungen.', showOpen: false },
+  },
+  {
+    name: 'adds the 0 € and future-dated counts in one line (AUT-2544)',
+    lng: 'de',
+    result: { ...base, importedCount: 3, importedCreditCount: 3, importedDebitCount: 0, skippedZeroCount: 1, rejectedFutureCount: 2 },
+    expected: {
+      kind: 'success',
+      message: '3 Gutschriften zum Abgleich, 1 0-€-Buchung übersprungen, 2 Buchungen mit Zukunftsdatum abgelehnt.',
+      showOpen: true,
+    },
+  },
+  {
+    name: 'names skipped entries instead of "nothing new" when nothing was imported (AUT-2544)',
+    lng: 'en',
+    result: { ...base, importedCount: 0, importedCreditCount: 0, importedDebitCount: 0, rejectedFutureCount: 1 },
+    expected: { kind: 'info', message: '1 future-dated entry rejected.' },
   },
   {
     name: 'reports a re-upload of the same file as info',

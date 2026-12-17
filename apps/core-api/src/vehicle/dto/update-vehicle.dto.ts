@@ -7,15 +7,19 @@ import {
   Matches,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  TrimText,
-  TrimTextToNull,
-} from '../../common/validation/trimmed-text.js';
+import { TrimText } from '../../common/validation/trimmed-text.js';
 import {
   VEHICLE_MAKE_REQUIRED,
   VEHICLE_MODEL_REQUIRED,
   VehicleRequiredText,
 } from './vehicle-required-text.js';
+import {
+  VEHICLE_ENGINE_CODE_MAX_LENGTH,
+  VEHICLE_MAKE_MODEL_MAX_LENGTH,
+  NullableVehicleText,
+  VehicleMaxLength,
+  VehiclePlate,
+} from './vehicle-text-limits.js';
 import { VehicleRegulatoryFieldsDto } from './vehicle-regulatory-fields.dto.js';
 
 export class UpdateVehicleDto extends VehicleRegulatoryFieldsDto {
@@ -23,6 +27,7 @@ export class UpdateVehicleDto extends VehicleRegulatoryFieldsDto {
   @TrimText()
   @IsString()
   @VehicleRequiredText(VEHICLE_MAKE_REQUIRED)
+  @VehicleMaxLength(VEHICLE_MAKE_MODEL_MAX_LENGTH)
   @IsOptional()
   make?: string;
 
@@ -30,6 +35,7 @@ export class UpdateVehicleDto extends VehicleRegulatoryFieldsDto {
   @TrimText()
   @IsString()
   @VehicleRequiredText(VEHICLE_MODEL_REQUIRED)
+  @VehicleMaxLength(VEHICLE_MAKE_MODEL_MAX_LENGTH)
   @IsOptional()
   model?: string;
 
@@ -38,22 +44,13 @@ export class UpdateVehicleDto extends VehicleRegulatoryFieldsDto {
   @IsOptional()
   year?: number;
 
-  @ApiProperty({ type: String, required: false, nullable: true })
-  @TrimTextToNull()
-  @IsString()
-  @IsOptional()
+  @NullableVehicleText(VehicleMaxLength(VEHICLE_ENGINE_CODE_MAX_LENGTH))
   engine_code?: string | null;
 
-  @ApiProperty({ type: String, required: false, nullable: true })
-  @TrimTextToNull()
-  @IsString()
-  @IsOptional()
+  @NullableVehicleText()
   vin?: string | null;
 
-  @ApiProperty({ type: String, required: false, nullable: true })
-  @TrimTextToNull()
-  @IsString()
-  @IsOptional()
+  @NullableVehicleText(VehiclePlate())
   plate?: string | null;
 
   @ApiProperty({

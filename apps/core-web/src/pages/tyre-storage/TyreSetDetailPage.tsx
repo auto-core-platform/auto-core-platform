@@ -214,12 +214,7 @@ function LatestTyreReport({ tyreSet }: { tyreSet: TyreSet }) {
       {measurement ? (
         <TyreReport measurement={measurement} mediaUrls={mediaUrls} />
       ) : (
-        <div className="space-y-4">
-          <Card><CardContent className="p-6 text-sm text-muted-foreground">
-            {t('tyreReport.empty')}
-          </CardContent></Card>
-          <TyreSetRecordedData tyreSet={tyreSet} />
-        </div>
+        <TyreSetRecordedData tyreSet={tyreSet} />
       )}
     </section>
   )

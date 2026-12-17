@@ -201,6 +201,12 @@ export class InventoryItemDetailResponseDto extends InventoryItemResponseDto {
     description: 'End of the supersession chain with its available quantity',
   })
   available_successor?: InventoryAvailableSuccessorDto | null;
+
+  @ApiProperty({
+    description:
+      'True once stock, reservations, open orders or movements exist: the unit can no longer change (AUT-2554).',
+  })
+  unit_locked!: boolean;
 }
 
 export class InventoryTransactionItemDto {

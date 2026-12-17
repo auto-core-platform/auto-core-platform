@@ -35,17 +35,41 @@ describe('seedFixedStagingTotes', () => {
               }));
           },
         ),
-      upsert: jest.fn().mockImplementation(
+      findFirst: jest
+        .fn()
+        .mockImplementation(async (args: { where: { code: string } }) => {
+          return locationMap.get(args.where.code) ?? null;
+        }),
+      update: jest.fn().mockImplementation(
         async (args: {
-          where: { tenant_id_site_id_code: { tenant_id: string; site_id: string; code: string } };
-          update: {
+          where: { id: string };
+          data: {
             name: string;
             type: 'staging_tote';
             parent_id: string | null;
             deletedAt?: Date | null;
           };
-          create: {
-            tenant_id: string;
+        }) => {
+          const existing = [...locationMap.values()].find(
+            (location) => location.id === args.where.id,
+          ) as MockLocation;
+          const next = {
+            ...existing,
+            name: args.data.name,
+            type: args.data.type,
+            parent_id: args.data.parent_id,
+            deletedAt:
+              args.data.deletedAt === undefined
+                ? existing.deletedAt
+                : args.data.deletedAt,
+          };
+          locationMap.set(existing.code, next);
+          return next;
+        },
+      ),
+      create: jest.fn().mockImplementation(
+        async (args: {
+          data: {
             code: string;
             name: string;
             type: 'staging_tote';
@@ -53,29 +77,15 @@ describe('seedFixedStagingTotes', () => {
             deletedAt?: Date | null;
           };
         }) => {
-          const code = args.where.tenant_id_site_id_code.code;
-          const existing = locationMap.get(code);
-          const next = existing
-            ? {
-                ...existing,
-                name: args.update.name,
-                type: args.update.type,
-                parent_id: args.update.parent_id,
-                deletedAt:
-                  args.update.deletedAt === undefined
-                    ? existing.deletedAt
-                    : args.update.deletedAt,
-              }
-            : {
-                id: `id-${code}`,
-                code: args.create.code,
-                name: args.create.name,
-                type: args.create.type,
-                parent_id: args.create.parent_id,
-                deletedAt: args.create.deletedAt ?? null,
-              };
-
-          locationMap.set(code, next);
+          const next = {
+            id: `id-${args.data.code}`,
+            code: args.data.code,
+            name: args.data.name,
+            type: args.data.type,
+            parent_id: args.data.parent_id,
+            deletedAt: args.data.deletedAt ?? null,
+          };
+          locationMap.set(args.data.code, next);
           return next;
         },
       ),

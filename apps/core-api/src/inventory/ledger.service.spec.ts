@@ -174,6 +174,49 @@ describe('LedgerService', () => {
       });
     });
 
+    describe('inactive or deleted locations (AUT-2555)', () => {
+      const bookAt = (
+        location: Record<string, unknown>,
+        quantity: number,
+        type: TransactionType,
+      ) => {
+        mockPrisma.storageLocation.findMany.mockResolvedValue([
+          {
+            id: LOCATION_ID,
+            site_id: SITE_ID,
+            type: LocationType.bin,
+            name: 'Bin 1',
+            ...location,
+          },
+        ]);
+        return service.recordTransactions([
+          { itemId: ITEM_ID, locationId: LOCATION_ID, quantity, type },
+        ]);
+      };
+
+      it.each([
+        ['deactivated', { is_active: false, deletedAt: null }],
+        ['deleted', { is_active: true, deletedAt: new Date() }],
+      ])(
+        'answers 409 LOCATION_INACTIVE when booking in to a %s bin',
+        async (_name, state) => {
+          for (const type of [
+            TransactionType.PURCHASE_RECEIPT,
+            TransactionType.TRANSFER_IN,
+            TransactionType.ADJUSTMENT,
+          ]) {
+            await expect(bookAt(state, 5, type)).rejects.toMatchObject({
+              status: 409,
+              response: { code: 'LOCATION_INACTIVE' },
+            });
+          }
+          expect(
+            mockPrisma.inventoryTransaction.createMany,
+          ).not.toHaveBeenCalled();
+        },
+      );
+    });
+
     it('should throw BadRequestException if location type cannot store stock', async () => {
       mockPrisma.storageLocation.findMany.mockResolvedValue([
         {
@@ -1017,10 +1060,10 @@ describe('LedgerService', () => {
   });
 
   describe('whole-unit check on the resulting stock (AUT-2553)', () => {
-    const book = (
+    const arrange = (
       unit: string,
       onHandAfter: number,
-      extra: Partial<RecordTransactionParams> = {},
+      bin: Record<string, unknown> = {},
     ) => {
       mockPrisma.inventoryStock.updateMany.mockResolvedValue({ count: 1 });
       mockPrisma.catalogItem.findMany.mockResolvedValue([
@@ -1032,6 +1075,7 @@ describe('LedgerService', () => {
           site_id: SITE_ID,
           type: LocationType.bin,
           name: 'Bin 1',
+          ...bin,
         },
       ]);
       mockPrisma.inventoryStock.findMany
@@ -1046,6 +1090,14 @@ describe('LedgerService', () => {
             quantity_on_hand: onHandAfter,
           },
         ]);
+    };
+
+    const book = (
+      unit: string,
+      onHandAfter: number,
+      extra: Partial<RecordTransactionParams> = {},
+    ) => {
+      arrange(unit, onHandAfter);
       return service.recordTransactions([
         {
           itemId: ITEM_ID,
@@ -1084,6 +1136,46 @@ describe('LedgerService', () => {
       await expect(
         book('pcs', 0.5, { reversalOfTransactionId: 'tx-old' }),
       ).resolves.toHaveLength(1);
+    });
+
+    describe('inactive bins (AUT-2555)', () => {
+      const inactive = { is_active: false, deletedAt: null };
+      const line = (
+        quantity: number,
+        type: TransactionType,
+      ): RecordTransactionParams => ({
+        itemId: ITEM_ID,
+        locationId: LOCATION_ID,
+        quantity,
+        type,
+      });
+
+      it('lets stock leave a deactivated bin', async () => {
+        arrange('pcs', 3, inactive);
+        await expect(
+          service.recordTransactions([line(-2, TransactionType.TRANSFER_OUT)]),
+        ).resolves.toHaveLength(1);
+      });
+
+      it('lets a value-only revaluation pair (reversal plus re-booking, net zero) run on a deactivated bin', async () => {
+        arrange('pcs', 3, inactive);
+        await expect(
+          service.recordTransactions([
+            line(-2, TransactionType.ADJUSTMENT),
+            line(2, TransactionType.ADJUSTMENT),
+          ]),
+        ).resolves.toHaveLength(2);
+      });
+
+      it('still blocks a pair that nets to a receipt on a deactivated bin', async () => {
+        arrange('pcs', 3, inactive);
+        await expect(
+          service.recordTransactions([
+            line(-1, TransactionType.ADJUSTMENT),
+            line(3, TransactionType.ADJUSTMENT),
+          ]),
+        ).rejects.toMatchObject({ response: { code: 'LOCATION_INACTIVE' } });
+      });
     });
   });
 });
