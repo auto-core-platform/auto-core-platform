@@ -36,6 +36,10 @@ describe('Purchase order history (e2e, AUT-1577)', () => {
     basePrisma = app.get<PrismaService>(PrismaService);
     const testTenant = await createTestTenant(basePrisma);
     tenantId = testTenant.tenantId;
+    await basePrisma.user.update({
+      where: { firebaseUid: testTenant.firebaseUid },
+      data: { firstName: 'Anna', lastName: 'Huber' },
+    });
     const prisma = createTenantAwarePrisma(basePrisma, tenantId);
     authToken = createTestAuthToken(app.get(AuthService), testTenant);
     await purgeTestInventoryTransactions(basePrisma, tenantId);
@@ -74,6 +78,7 @@ describe('Purchase order history (e2e, AUT-1577)', () => {
 
   let events: HistoryEvent[] = [];
   let nextCursor: string | null = null;
+  let historyOrderId = '';
   const api = () => request(app.getHttpServer());
   const auth = { Authorization: '' };
 
@@ -91,6 +96,7 @@ describe('Purchase order history (e2e, AUT-1577)', () => {
       })
       .expect(201);
     const orderId: string = created.body.id;
+    historyOrderId = orderId;
     const lineOf = (catalogItemId: string): string =>
       (
         created.body.items as Array<{ id: string; catalog_item_id: string }>
@@ -170,6 +176,29 @@ describe('Purchase order history (e2e, AUT-1577)', () => {
     expect(events.filter((e) => e.type === 'ORDER_SENT')).toHaveLength(1);
     for (const event of events) {
       expect(event.actor?.userId).toEqual(expect.any(String));
+    }
+  });
+
+  it('AUT-2558: names the actor by display name and exposes no e-mail', () => {
+    for (const event of events) {
+      expect(event.actor?.name).toBe('Anna Huber');
+    }
+    expect(JSON.stringify(events)).not.toContain('@');
+    expect(events.every((e) => !('email' in (e.actor ?? {})))).toBe(true);
+  });
+
+  it('AUT-2558: the goods receipt list names who received, no e-mail', async () => {
+    const receipts = await api()
+      .get(`/api/purchase-orders/${historyOrderId}/receipts`)
+      .set({ Authorization: `Bearer ${authToken}` })
+      .expect(200);
+    expect(JSON.stringify(receipts.body)).not.toContain('@');
+    const list = receipts.body as {
+      received_by: { name: string | null } | null;
+    }[];
+    expect(list.length).toBeGreaterThan(0);
+    for (const receipt of list) {
+      expect(receipt.received_by?.name).toBe('Anna Huber');
     }
   });
 

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { DE_STATUS } from './helpers/de-enums'
 import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
+import deInventory from '../../../locales/de/inventory.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { e2eCappedCountBody, e2eCursorPageBody } from './utils/cursor-list-mock'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
@@ -211,16 +212,18 @@ test.describe('Inventory counts: who did each step (AUT-2122)', () => {
     await attach(page, testInfo, 'inventory-count-history-cancelled-de-1280')
   })
 
-  test('a count from before the history existed shows the date without a name', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 800 })
-    await mockCounts(page, countIn('POSTED', { createdByName: null, postedAt: '2026-12-07T10:15:00.000Z', postedByName: null }))
-    await page.goto(`/inventory-counts/${COUNT_ID}`)
+  for (const width of [375, 1280]) {
+    test(`${width}px: a count without a user name shows System, never an empty name or an e-mail (AUT-2558)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 })
+      await mockCounts(page, countIn('POSTED', { createdByName: null, postedAt: '2026-12-07T10:15:00.000Z', postedByName: null }))
+      await page.goto(`/inventory-counts/${COUNT_ID}`)
 
-    const posted = page.getByTestId('inventory-count-history-posted')
-    await expect(posted).toContainText('am 07.12.2026')
-    await expect(posted).not.toContainText('von')
-    await attach(page, testInfo, 'inventory-count-history-no-names-de-1280')
-  })
+      const posted = page.getByTestId('inventory-count-history-posted')
+      await expect(posted).toContainText('von System am 07.12.2026')
+      await expect(page.getByTestId('inventory-count-history')).not.toContainText('@')
+      await attach(page, testInfo, `inventory-count-history-no-names-de-${width}`)
+    })
+  }
 
   test('four-eyes: posting the count you completed is refused with the localized message and stays COMPLETED', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
@@ -240,6 +243,33 @@ test.describe('Inventory counts: who did each step (AUT-2122)', () => {
     await attach(page, testInfo, 'inventory-count-four-eyes-refused-de-1280')
     expect(errors.errors.filter((e) => !e.startsWith('409'))).toEqual([])
   })
+})
+
+test.describe('Stock history shows names only (AUT-2558)', () => {
+  for (const width of [375, 1280]) {
+    test(`${width}px: the stock history shows the display name or System, never an e-mail`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      const flow = collectFlowErrors(page)
+      await mockCounts(page, null)
+      const item = createMockInventoryItem({ id: 'catalog-1', sku: 'FILTER-01', name: 'Oil Filter' })
+      const base = { quantity: '1', type: 'ADJUSTMENT', reference_id: null, reference: null, cost_basis: '5', extended_value: '5', item: { sku: item.sku, name: item.name }, location: { name: 'BIN-A1' } }
+      const rows = [
+        { ...base, id: 't1', createdAt: '2026-12-07T10:15:00.000Z', created_by_name: 'Anna Huber' },
+        { ...base, id: 't2', createdAt: '2026-12-07T09:15:00.000Z', created_by_name: null },
+      ]
+      await page.route(/\/api\/inventory\/[^/]+\/history/, (route) => route.fulfill({ json: inventoryHistoryPage(rows) }))
+      await page.route(/\/api\/inventory\/[^/]+\/(stock-by-location|stock-other-sites)/, (route) => route.fulfill({ json: [] }))
+      await page.route(/\/api\/inventory\/catalog-1(\?.*)?$/, (route) => route.fulfill({ json: { ...item, cost_price: 5 } }))
+      await page.goto('/inventory/catalog-1/ledger')
+
+      await expect(page.getByText('Anna Huber').locator('visible=true').first()).toBeVisible()
+      await expect(page.getByText(deInventory.ledger.systemUser, { exact: true }).locator('visible=true').first()).toBeVisible()
+      expect(await page.locator('main').textContent()).not.toContain('@')
+      if (width < 600) expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0)
+      await attach(page, testInfo, `stock-history-names-de-${width}`)
+      expect(flow.errors).toEqual([])
+    })
+  }
 })
 
 test.describe('Inventory counts (AUT-1197): create, open, count, review, complete, post, cancel', () => {

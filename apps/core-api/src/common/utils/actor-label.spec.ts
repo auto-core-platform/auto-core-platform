@@ -34,6 +34,5 @@ describe('resolveActorLabel (AUT-2558)', () => {
     const label = resolveActorLabel(user, 't1');
     expect(label).toBeNull();
     expect(resolveActorLabel(null, 't1')).toBeNull();
-    expect(JSON.stringify([label])).not.toContain('@');
   });
 });
