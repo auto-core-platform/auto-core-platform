@@ -1192,6 +1192,7 @@
     }
   },
   "unit": {
+    "locked": "Einheit gesperrt: Bestand oder Buchungen vorhanden.",
     "label": "Einheit",
     "quantity": "{{qty}} {{unit}}",
     "short": {

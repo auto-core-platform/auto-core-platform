@@ -12,10 +12,13 @@ const allocation: BankExportLine = {
   reversesBatchId: null,
   bankReference: 'REF-1',
   invoiceNumber: 'RE-2026-0001',
-  amount: '204.00',
+  customerName: 'Muster GmbH',
+  referenceText: 'Rechnung 0001',
+  amount: '161.40',
   currency: 'EUR',
   transferRemainder: '47.40',
-  entryAt: new Date('2026-12-01T10:00:00.000Z'),
+  entryAt: new Date('2026-12-14T10:50:31.576Z'),
+  bookingDate: '2026-12-13',
 };
 
 describe('buildBankExportCsv', () => {
@@ -26,7 +29,7 @@ describe('buildBankExportCsv', () => {
       .split('\r\n');
     expect(header).toBe(BANK_EXPORT_COLUMNS.join(';'));
     expect(row).toBe(
-      'batch-1;ALLOCATION;pay-1;;;REF-1;RE-2026-0001;204.00;EUR;47.40;2026-12-01T10:00:00.000Z',
+      'Zuordnung;RE-2026-0001;Muster GmbH;161,40;EUR;Rechnung 0001;REF-1;47,40;14.12.2026 11:50;13.12.2026;batch-1;pay-1;;',
     );
   });
 
@@ -41,7 +44,7 @@ describe('buildBankExportCsv', () => {
       },
     ]);
     expect(csv).toContain(
-      'batch-2;REVERSAL;pay-1:R;pay-1;batch-1;REF-1;RE-2026-0001;204.00',
+      'Storno;RE-2026-0001;Muster GmbH;161,40;EUR;Rechnung 0001;REF-1;47,40;14.12.2026 11:50;13.12.2026;batch-2;pay-1:R;pay-1;batch-1',
     );
   });
 
@@ -49,7 +52,35 @@ describe('buildBankExportCsv', () => {
     const csv = buildBankExportCsv('b', [
       { ...allocation, bankReference: '=SUM(A1);x', invoiceNumber: 'a"b' },
     ]);
-    expect(csv).toContain(`"'=SUM(A1);x";"a""b"`);
+    expect(csv).toContain(';"a""b";');
+    expect(csv).toContain(`;"'=SUM(A1);x";`);
+  });
+
+  it('writes German columns only, with no raw enum values', () => {
+    expect(BANK_EXPORT_COLUMNS.slice(0, 3)).toEqual([
+      'Art',
+      'Rechnung',
+      'Kunde',
+    ]);
+    expect(BANK_EXPORT_COLUMNS.slice(-4)).toEqual([
+      'Batch-ID',
+      'Zuordnungs-ID',
+      'Storno zu Zuordnungs-ID',
+      'Storno zu Batch-ID',
+    ]);
+    expect(buildBankExportCsv('b', [allocation])).not.toMatch(
+      /ALLOCATION|REVERSAL/,
+    );
+  });
+
+  it.each([
+    ['winter (UTC+1)', '2026-12-14T10:50:31.576Z', '14.12.2026 11:50'],
+    ['summer (UTC+2)', '2026-07-01T22:30:00.000Z', '02.07.2026 00:30'],
+  ])('writes Vienna time in %s', (_season, instant, expected) => {
+    const csv = buildBankExportCsv('b', [
+      { ...allocation, entryAt: new Date(instant) },
+    ]);
+    expect(csv).toContain(`;${expected};`);
   });
 
   it('is deterministic so a re-download matches byte for byte', () => {
@@ -58,9 +89,13 @@ describe('buildBankExportCsv', () => {
     );
   });
 
-  it('names files per legal entity and sequence', () => {
-    expect(bankExportFileName('12345678-aaaa', 3)).toBe(
-      'bankabgleich_12345678_0003.csv',
-    );
+  it('names files by company, month (Vienna) and sequence, without a UUID', () => {
+    expect(
+      bankExportFileName(
+        'Autohaus Müller GmbH',
+        new Date('2026-12-31T23:30:00.000Z'),
+        3,
+      ),
+    ).toBe('Bankabgleich_Autohaus-Mueller-GmbH_2027-01_0003.csv');
   });
 });
