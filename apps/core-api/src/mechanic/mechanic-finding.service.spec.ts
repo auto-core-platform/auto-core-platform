@@ -11,6 +11,7 @@ import {
   TASK_ID,
   TENANT_ID,
   mockPrisma,
+  mockRealtimeService,
   mockTenantContext,
   mockSiteAccess,
 } from './mechanic.spec.support.js';
@@ -46,6 +47,7 @@ describe('MechanicFindingService', () => {
       mockTenantContext,
       mockSiteAccess,
       mockAgentProposals as never,
+      mockRealtimeService,
     );
   });
 
@@ -237,6 +239,70 @@ describe('MechanicFindingService', () => {
         }),
       }),
     );
+  });
+
+  it('emits WORKSHOP_TASK UPDATED with entityId and siteId only, no text or proposal id', async () => {
+    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      OPEN_TASK,
+    );
+    (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([]);
+    mockAgentProposals.persistPendingAction.mockResolvedValue({
+      id: 'proposal-1',
+      trace_id: 'trace-1',
+      action_type: MECHANIC_FINDING_ACTION_TYPE,
+      status: AgentProposalStatus.PENDING,
+      created_at: '2026-12-08T08:41:00.000Z',
+    });
+
+    await service.submitFinding(MECHANIC_ID, TASK_ID, {});
+
+    expect(mockRealtimeService.emitEntityUpdated).toHaveBeenCalledTimes(1);
+    const [tenant, payload] = (
+      mockRealtimeService.emitEntityUpdated as jest.Mock
+    ).mock.calls[0] as [string, Record<string, unknown>];
+    expect(tenant).toBe(TENANT_ID);
+    expect(payload).toEqual({
+      type: 'WORKSHOP_TASK',
+      action: 'UPDATED',
+      entityId: TASK_ID,
+      siteId: 'site-1',
+    });
+    const serialized = JSON.stringify(payload);
+    expect(serialized).not.toContain('Oil leak');
+    expect(serialized).not.toContain('proposal-1');
+  });
+
+  it('emits no event when persisting the finding fails', async () => {
+    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      OPEN_TASK,
+    );
+    (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([]);
+    mockAgentProposals.persistPendingAction.mockRejectedValue(
+      new Error('db down'),
+    );
+
+    await expect(
+      service.submitFinding(MECHANIC_ID, TASK_ID, {}),
+    ).rejects.toThrow('db down');
+    expect(mockRealtimeService.emitEntityUpdated).not.toHaveBeenCalled();
+  });
+
+  it('emits no event for an idempotent replay', async () => {
+    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      OPEN_TASK,
+    );
+    (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([]);
+    (mockPrisma.agentProposal.findFirst as jest.Mock).mockResolvedValue({
+      id: 'proposal-open',
+      trace_id: 'trace-x',
+      action_type: MECHANIC_FINDING_ACTION_TYPE,
+      status: AgentProposalStatus.PENDING,
+      createdAt: new Date('2026-12-08T08:41:00.000Z'),
+    });
+
+    await service.submitFinding(MECHANIC_ID, TASK_ID, {});
+
+    expect(mockRealtimeService.emitEntityUpdated).not.toHaveBeenCalled();
   });
 
   it('replays the same proposal for duplicate command_id', async () => {

@@ -10,6 +10,7 @@ import {
   WorkshopVoiceNoteDraftStatus,
 } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
+import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { AgentProposalService } from '../agent-proposal/agent-proposal.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
@@ -172,6 +173,7 @@ export class MechanicFindingService {
     private readonly tenantContext: TenantContextService,
     private readonly siteAccess: MechanicSiteAccessService,
     private readonly agentProposals: AgentProposalService,
+    private readonly realtime: DashboardRealtimeService,
   ) {}
 
   async submitFinding(
@@ -246,6 +248,14 @@ export class MechanicFindingService {
         tier: AgentPolicyTier.PROPOSE,
         trace_id: traceId,
         created_by_agent: 'mechanic_tablet',
+      });
+
+      // Payload is type/action/entityId/siteId only: no finding text, no proposal id (AUT-2645).
+      this.realtime.emitEntityUpdated(tenantId, {
+        type: 'WORKSHOP_TASK',
+        action: 'UPDATED',
+        entityId: taskId,
+        siteId,
       });
 
       return toResponse({

@@ -153,7 +153,13 @@ function buildController(scenario: Scenario) {
       updateTaskChecklistForMechanic: () =>
         Promise.resolve({ id: 'inspection-1' }),
     } as never,
-    new MechanicFindingService(prisma, tenantContext, siteAccess, deepFake()),
+    new MechanicFindingService(
+      prisma,
+      tenantContext,
+      siteAccess,
+      deepFake(),
+      deepFake(),
+    ),
     new MechanicPartHandoverService(
       prisma,
       tenantContext,
