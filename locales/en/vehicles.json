@@ -489,7 +489,6 @@
     "end": "End",
     "empty": "No active parties.",
     "historyToggle": "History ({{count}})",
-    "historyEmpty": "No ended parties.",
     "validOpen": "open",
     "loadFailed": "Parties could not be loaded.",
     "addFailed": "The party could not be added.",

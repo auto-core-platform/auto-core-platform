@@ -166,6 +166,14 @@ describe('VehiclePartiesSection', () => {
     expect(screen.queryByRole('button', { name: /^Verlauf/ })).not.toBeInTheDocument()
   })
 
+  it('renders no card for a role without write access when nothing is left to list', () => {
+    mockParties([party({ id: 'p-same', customer_id: 'cust-vehicle', customer: { ...owner, id: 'cust-vehicle' } })])
+    mockRole('TECH')
+    const { container } = renderSection()
+
+    expect(container).toBeEmptyDOMElement()
+  })
+
   it('hides add and end actions for roles without party write access', () => {
     mockParties([activeOwner, activeDriver])
     mockRole('TECH')

@@ -489,7 +489,6 @@
     "end": "Beenden",
     "empty": "Keine aktiven Beteiligten.",
     "historyToggle": "Verlauf ({{count}})",
-    "historyEmpty": "Keine beendeten Beteiligten.",
     "validOpen": "offen",
     "loadFailed": "Beteiligte konnten nicht geladen werden.",
     "addFailed": "Beteiligter konnte nicht hinzugefügt werden.",

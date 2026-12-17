@@ -41,6 +41,9 @@ export function VehiclePartiesSection({ vehicleId, vehicleCustomer }: VehiclePar
   const { active, history } = splitVehicleParties(parties)
   const shownActive = omitOwnerSameAsCustomer(active, vehicleCustomer)
 
+  // Never an empty card: nothing to list, no error and no add action means nothing to show.
+  if (!canManage && !partiesQuery.isError && shownActive.length === 0 && history.length === 0) return null
+
   return (
     <Card>
       <CardHeader className='flex-row items-start justify-between gap-2 space-y-0 max-sm:flex-col'>
@@ -71,7 +74,7 @@ export function VehiclePartiesSection({ vehicleId, vehicleCustomer }: VehiclePar
               </Button>
             </CollapsibleTrigger>
             <CollapsibleContent className='pt-2'>
-              <VehiclePartyTable parties={history} emptyText={t('parties.historyEmpty')} access={access} />
+              <VehiclePartyTable parties={history} access={access} />
             </CollapsibleContent>
           </Collapsible>
         ) : null}
