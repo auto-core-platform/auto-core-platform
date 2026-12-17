@@ -106,6 +106,8 @@ const SUPPORTED_ENTITY_TYPES: Record<DashboardEntityType, true> = {
   INVENTORY_STOCK: true,
   STORAGE_LOCATION: true,
   INVENTORY_COUNT: true,
+  BAY: true,
+  SITE: true,
 };
 
 function modelNameToEntityType(modelName: string): DashboardEntityType | null {

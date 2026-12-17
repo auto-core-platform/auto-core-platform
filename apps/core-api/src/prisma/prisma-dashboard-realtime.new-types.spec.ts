@@ -79,6 +79,20 @@ const CASES: Case[] = [
     siteId: 'site-a',
     entityId: 'count-1',
   },
+  {
+    type: 'BAY',
+    model: 'Bay',
+    row: { id: 'bay-1', site_id: 'site-a', name: 'Bay One', is_active: true },
+    siteId: 'site-a',
+    entityId: 'bay-1',
+  },
+  {
+    type: 'SITE',
+    model: 'Site',
+    row: { id: 'site-a', slot_minutes: 15, name: 'Main Site' },
+    siteId: 'site-a',
+    entityId: 'site-a',
+  },
 ];
 
 async function bulkUpdate(model: string, rows: unknown[]) {

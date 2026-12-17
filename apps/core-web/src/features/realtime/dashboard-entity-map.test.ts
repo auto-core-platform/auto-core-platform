@@ -5,6 +5,8 @@ import { customerKeys } from "@/api/customers";
 import { hrKeys } from "@/api/hr";
 import { employeeKeys } from "@/api/employees";
 import { loanerKeys } from "@/api/loaner-vehicles";
+import { bayKeys } from "@/api/bays";
+import { siteKeys } from "@/api/sites";
 import { bankReconciliationKeys } from "@/api/useBankReconciliation";
 import { financeKeys } from "@/api/useFinance";
 import { locationKeys } from "@/api/locations";
@@ -231,6 +233,8 @@ describe("entity types added by AUT-2508", () => {
     ["INVENTORY_STOCK", [inventoryKeys.all]],
     ["STORAGE_LOCATION", [locationKeys.all, inventoryKeys.all]],
     ["INVENTORY_COUNT", [inventoryCountKeys.all]],
+    ["BAY", [bayKeys.all, workshopKeys.all]],
+    ["SITE", [siteKeys.all, workshopKeys.all]],
   ] as const)("maps %s to its list query keys", (type, keys) => {
     expect(getDomainQueryKeysForEntityType(type)).toEqual(keys);
   });

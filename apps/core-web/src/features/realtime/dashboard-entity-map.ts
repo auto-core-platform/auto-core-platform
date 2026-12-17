@@ -25,6 +25,7 @@ import {
 import { vendorKeys } from "@/api/vendor-keys";
 import { bookingRequestKeys } from "@/api/online-booking";
 import { workshopKeys } from "@/api/workshop";
+import { bayKeys } from "@/api/bays";
 import { authSessionKeys } from "@/api/auth-session";
 import { tyrePrepareKeys } from "@/api/tyre-prepare";
 import { siteKeys } from "@/api/sites";
@@ -188,6 +189,15 @@ const entityInvalidationMap: Record<
   INVENTORY_COUNT: {
     dashboardSourceKeys: [],
     domainQueryKeys: [INVENTORY_COUNT_ROOT],
+  },
+  // Bays and site settings (opening hours, slot length) feed the bay list, the planner and the settings form.
+  BAY: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [bayKeys.all, workshopKeys.all],
+  },
+  SITE: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [siteKeys.all, workshopKeys.all],
   },
 };
 
