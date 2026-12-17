@@ -422,7 +422,7 @@
       "blindHint": "On a blind count, expected quantities stay hidden until completion.",
       "noCounters": "No counters yet.",
       "counterFinished": "Finished",
-      "unknownCounter": "Unknown",
+      "unknownCounter": "System",
       "lines": "Lines",
       "linesHintLabel": "Counting hint",
       "linesHint": "A recount adds an entry; earlier entries stay.",
@@ -744,7 +744,7 @@
         "title": "History",
         "empty": "No steps yet",
         "timeUnknown": "Time not recorded",
-        "actorUnknown": "Unknown",
+        "actorUnknown": "System",
         "steps": {
           "REQUESTED": "Requested",
           "APPROVED": "Approved",
@@ -1192,6 +1192,7 @@
     }
   },
   "unit": {
+    "locked": "Locked: stock or movements exist.",
     "label": "Unit",
     "quantity": "{{qty}} {{unit}}",
     "short": {

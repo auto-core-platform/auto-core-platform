@@ -165,8 +165,8 @@ export class PurchaseReceiptUserResponseDto {
   @ApiProperty()
   id!: string;
 
-  @ApiProperty()
-  name!: string;
+  @ApiProperty({ type: String, nullable: true })
+  name!: string | null;
 }
 
 export class PurchaseReceiptResponseDto {

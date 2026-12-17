@@ -1,10 +1,15 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
   assertCanDeleteLocationBasic,
   assertNoOutstandingStockTransfers,
   assertNoParkedDealerVehicles,
   hasOutstandingTransferQty,
+  softDeleteStorageLocation,
 } from './location-deletion.helpers.js';
 
 describe('location-deletion.helpers', () => {
@@ -225,6 +230,31 @@ describe('location-deletion.helpers', () => {
       await expect(
         assertNoOutstandingStockTransfers(tx, 'tenant-1', 'site-1', 'loc-1'),
       ).resolves.toBeUndefined();
+    });
+  });
+
+  describe('softDeleteStorageLocation (AUT-2555)', () => {
+    it('answers 404 for an already deleted location and keeps deletedAt', async () => {
+      const tx = {
+        storageLocation: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          updateMany: jest.fn(),
+        },
+      };
+      await expect(
+        softDeleteStorageLocation(
+          tx as never,
+          'loc-1',
+          { tenantId: 't-1', siteId: 's-1' },
+          {},
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(tx.storageLocation.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ deletedAt: null }),
+        }),
+      );
+      expect(tx.storageLocation.updateMany).not.toHaveBeenCalled();
     });
   });
 });

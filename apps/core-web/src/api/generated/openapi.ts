@@ -10317,6 +10317,8 @@ export interface components {
             superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
             /** @description End of the supersession chain with its available quantity */
             available_successor?: components["schemas"]["InventoryAvailableSuccessorDto"] | null;
+            /** @description True once stock, reservations, open orders or movements exist: the unit can no longer change (AUT-2554). */
+            unit_locked: boolean;
         };
         ReceiveInventoryStockDto: {
             /** Format: uuid */
@@ -10698,7 +10700,7 @@ export interface components {
         };
         PurchaseReceiptUserResponseDto: {
             id: string;
-            name: string;
+            name: string | null;
         };
         PurchaseReceiptLineResponseDto: {
             purchase_order_item_id: string;
@@ -10736,7 +10738,7 @@ export interface components {
         PurchaseOrderHistoryEventType: "ORDER_CREATED" | "ORDER_SENT" | "ITEM_ADDED" | "ITEM_REMOVED" | "QUANTITY_CHANGED" | "PRICE_CHANGED" | "GOODS_RECEIVED" | "GOODS_RECEIPT_REVERSED";
         PurchaseOrderHistoryActorDto: {
             userId: string | null;
-            email: string | null;
+            name: string | null;
             /** @description True when a job or script wrote the change, not a user. */
             isSystem: boolean;
         };
@@ -13443,6 +13445,15 @@ export interface components {
             data: components["schemas"]["BankExportBatchDto"][];
             meta: components["schemas"]["BankExportPageMetaDto"];
         };
+        BankImportWarningDto: {
+            /** @enum {string} */
+            code: "future_date";
+            /** @description 1-based position of the entry in the file. */
+            entry: number;
+            bankRef: string;
+            /** @example 2027-01-15 */
+            bookingDate: string;
+        };
         BankStatementImportResponseDto: {
             /** Format: uuid */
             importId: string;
@@ -13458,6 +13469,11 @@ export interface components {
             importedCreditCount: number;
             importedDebitCount: number;
             duplicateCount: number;
+            /** @description Entries of 0.00 EUR, skipped on import. */
+            skippedZeroCount: number;
+            /** @description Entries booked later than today + 1 day, skipped on import. */
+            rejectedFutureCount: number;
+            warnings: components["schemas"]["BankImportWarningDto"][];
             deduplicated: boolean;
         };
         BankTransactionSummaryDto: {
@@ -13544,6 +13560,9 @@ export interface components {
             uploaded_by: string | null;
             imported_count: number;
             duplicate_count: number;
+            skipped_zero_count: number;
+            rejected_future_count: number;
+            warnings: components["schemas"]["BankImportWarningDto"][];
             total_entries: number;
             /**
              * @description Earliest booking date of the import; null without entries.

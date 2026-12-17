@@ -1,3 +1,4 @@
+import { assertUnitChangeAllowed } from '../inventory/catalog-item-unit-lock.js';
 import {
   AuditLogAction,
   ImportEntityType,
@@ -240,6 +241,15 @@ async function updatePart(
       ['revenue_group_id', payload.revenue_group_id],
     ],
     options,
+  );
+
+  // Only a unit the import would really write counts (fill_empty_only keeps a filled unit).
+  await assertUnitChangeAllowed(
+    tx,
+    ctx.tenantId,
+    existing.id,
+    existing.unit,
+    typeof data.unit === 'string' ? data.unit : undefined,
   );
 
   const specs = buildCoreSpecs(

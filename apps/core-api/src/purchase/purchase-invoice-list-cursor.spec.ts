@@ -206,6 +206,19 @@ describe('purchase invoice due filter (AUT-1531)', () => {
     });
   });
 
+  it('WHEN due=skonto THEN the where spans the Skonto deadline from today to today + 7 days (AUT-2587)', () => {
+    const where = buildPurchaseInvoiceListWhere('t1', { due: 'skonto' }, now);
+    expect(where).toMatchObject({
+      status: 'POSTED',
+      skonto_deadline: {
+        gte: new Date('2026-12-14T00:00:00.000Z'),
+        lt: new Date('2026-12-22T00:00:00.000Z'),
+      },
+    });
+    expect(where).not.toHaveProperty('due_date');
+    expect(() => assertValidPurchaseInvoiceDue('skonto')).not.toThrow();
+  });
+
   it('WHEN the due value is unknown THEN it is rejected', () => {
     expect(() => assertValidPurchaseInvoiceDue('later')).toThrow(
       BadRequestException,

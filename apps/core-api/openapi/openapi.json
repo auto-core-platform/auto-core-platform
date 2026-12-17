@@ -33598,6 +33598,10 @@
                 "$ref": "#/components/schemas/InventoryAvailableSuccessorDto"
               }
             ]
+          },
+          "unit_locked": {
+            "type": "boolean",
+            "description": "True once stock, reservations, open orders or movements exist: the unit can no longer change (AUT-2554)."
           }
         },
         "required": [
@@ -33610,7 +33614,8 @@
           "quantity_available",
           "unit",
           "warehouse_location",
-          "revision"
+          "revision",
+          "unit_locked"
         ]
       },
       "ReceiveInventoryStockDto": {
@@ -34707,7 +34712,8 @@
             "type": "string"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -34851,7 +34857,7 @@
             "type": "string",
             "nullable": true
           },
-          "email": {
+          "name": {
             "type": "string",
             "nullable": true
           },
@@ -34862,7 +34868,7 @@
         },
         "required": [
           "userId",
-          "email",
+          "name",
           "isSystem"
         ]
       },
@@ -44138,6 +44144,34 @@
           "meta"
         ]
       },
+      "BankImportWarningDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "future_date"
+            ]
+          },
+          "entry": {
+            "type": "number",
+            "description": "1-based position of the entry in the file."
+          },
+          "bankRef": {
+            "type": "string"
+          },
+          "bookingDate": {
+            "type": "string",
+            "example": "2027-01-15"
+          }
+        },
+        "required": [
+          "code",
+          "entry",
+          "bankRef",
+          "bookingDate"
+        ]
+      },
       "BankStatementImportResponseDto": {
         "type": "object",
         "properties": {
@@ -44180,6 +44214,20 @@
           "duplicateCount": {
             "type": "number"
           },
+          "skippedZeroCount": {
+            "type": "number",
+            "description": "Entries of 0.00 EUR, skipped on import."
+          },
+          "rejectedFutureCount": {
+            "type": "number",
+            "description": "Entries booked later than today + 1 day, skipped on import."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankImportWarningDto"
+            }
+          },
           "deduplicated": {
             "type": "boolean"
           }
@@ -44197,6 +44245,9 @@
           "importedCreditCount",
           "importedDebitCount",
           "duplicateCount",
+          "skippedZeroCount",
+          "rejectedFutureCount",
+          "warnings",
           "deduplicated"
         ]
       },
@@ -44465,6 +44516,18 @@
           "duplicate_count": {
             "type": "number"
           },
+          "skipped_zero_count": {
+            "type": "number"
+          },
+          "rejected_future_count": {
+            "type": "number"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankImportWarningDto"
+            }
+          },
           "total_entries": {
             "type": "number"
           },
@@ -44492,6 +44555,9 @@
           "uploaded_by",
           "imported_count",
           "duplicate_count",
+          "skipped_zero_count",
+          "rejected_future_count",
+          "warnings",
           "total_entries",
           "booking_from",
           "booking_to",

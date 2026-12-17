@@ -210,7 +210,7 @@ function chunks<T>(values: readonly T[]): T[][] {
   return result;
 }
 
-function customerName(customer: {
+export function customerName(customer: {
   company_name: string | null;
   first_name: string;
   last_name: string;

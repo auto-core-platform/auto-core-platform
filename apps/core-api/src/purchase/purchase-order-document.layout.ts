@@ -1,4 +1,6 @@
+import { Prisma } from '@prisma/client';
 import type { DisplayLanguage } from '../common/i18n/display-language.js';
+import { germanUnitLabel } from '../common/i18n/inventory-unit-i18n.js';
 
 export interface PurchaseOrderDocumentData {
   orderNumber: string;
@@ -14,6 +16,10 @@ export interface PurchaseOrderDocumentData {
     name: string;
     email: string | null;
     customerNumber: string | null;
+    street: string | null;
+    zipCity: string | null;
+    country: string | null;
+    vatId: string | null;
   };
   lines: {
     position: number;
@@ -36,6 +42,7 @@ const LABELS = {
     date: 'Datum',
     vendor: 'Lieferant',
     account: 'Unsere Kundennummer',
+    vatId: 'UID',
     pos: 'Pos.',
     article: 'Artikel-Nr. Lieferant',
     sku: 'Unsere Nr.',
@@ -52,6 +59,7 @@ const LABELS = {
     date: 'Date',
     vendor: 'Vendor',
     account: 'Our customer no.',
+    vatId: 'VAT ID',
     pos: 'No.',
     article: 'Vendor article no.',
     sku: 'Our no.',
@@ -99,6 +107,15 @@ export function buildPurchaseOrderHtml(
     .filter((line): line is string => Boolean(line))
     .map((line) => `<div>${e(line)}</div>`)
     .join('');
+  const vendorAddressLines = [
+    data.vendor.street,
+    data.vendor.zipCity,
+    data.vendor.country,
+    data.vendor.vatId ? `${t.vatId}: ${data.vendor.vatId}` : null,
+  ]
+    .filter((line): line is string => Boolean(line))
+    .map((line) => `<div>${e(line)}</div>`)
+    .join('');
   const rows = data.lines
     .map(
       (line) => `<tr>
@@ -129,6 +146,7 @@ export function buildPurchaseOrderHtml(
       <div>${t.date}: ${e(formatDate(data.createdAt, language))}</div></div>
   </header>
   <div><strong>${t.vendor}</strong><div>${e(data.vendor.name)}</div>
+    ${vendorAddressLines}
     ${data.vendor.email ? `<div>${e(data.vendor.email)}</div>` : ''}
     ${data.vendor.customerNumber ? `<div>${t.account}: ${e(data.vendor.customerNumber)}</div>` : ''}</div>
   <table><thead><tr>
@@ -170,10 +188,21 @@ export function buildPurchaseOrderEmail(
   };
 }
 
+const quantityFormat = new Intl.NumberFormat('de-AT', {
+  maximumFractionDigits: 3,
+});
+
 const money = new Intl.NumberFormat('de-AT', {
   style: 'currency',
   currency: 'EUR',
 });
+
+/** Rounds in Decimal (half up) before formatting, so no float error reaches the cent. */
+function formatMoney(value: Prisma.Decimal): string {
+  return money.format(
+    value.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP).toNumber(),
+  );
+}
 
 /** First vendor article number per catalog item (rows arrive oldest first). */
 export function firstVendorArticleNumbers(
@@ -196,6 +225,11 @@ interface OrderInput {
     name: string;
     email: string | null;
     own_customer_number: string | null;
+    address_street?: string | null;
+    address_zip?: string | null;
+    address_city?: string | null;
+    address_country?: string | null;
+    vat_id?: string | null;
   };
   site: {
     name: string;
@@ -245,20 +279,24 @@ export function buildPurchaseOrderDocumentData(
   order: OrderInput,
   articleNoByItem: Map<string, string>,
 ): PurchaseOrderDocumentData {
-  let total = 0;
+  let total = new Prisma.Decimal(0);
   const lines = order.items.map((item, index) => {
-    const quantity = Number(item.quantity);
-    const unitCost = item.unit_cost === null ? null : Number(item.unit_cost);
-    if (unitCost !== null) total += quantity * unitCost;
+    const quantity = new Prisma.Decimal(item.quantity as Prisma.Decimal.Value);
+    const unitCost =
+      item.unit_cost === null
+        ? null
+        : new Prisma.Decimal(item.unit_cost as Prisma.Decimal.Value);
+    const lineTotal = unitCost === null ? null : quantity.mul(unitCost);
+    if (lineTotal !== null) total = total.plus(lineTotal);
     return {
       position: index + 1,
       vendorArticleNo: articleNoByItem.get(item.catalog_item_id) ?? null,
       sku: item.catalog_item.sku,
       name: item.catalog_item.name,
-      quantity: String(quantity),
-      unit: item.catalog_item.unit,
-      unitCost: unitCost === null ? '–' : money.format(unitCost),
-      lineTotal: unitCost === null ? '–' : money.format(quantity * unitCost),
+      quantity: quantityFormat.format(quantity.toNumber()),
+      unit: germanUnitLabel(item.catalog_item.unit),
+      unitCost: unitCost === null ? '–' : formatMoney(unitCost),
+      lineTotal: lineTotal === null ? '–' : formatMoney(lineTotal),
     };
   });
   return {
@@ -269,9 +307,16 @@ export function buildPurchaseOrderDocumentData(
       name: order.vendor.name,
       email: order.vendor.email,
       customerNumber: order.vendor.own_customer_number,
+      street: order.vendor.address_street ?? null,
+      zipCity:
+        [order.vendor.address_zip, order.vendor.address_city]
+          .filter(Boolean)
+          .join(' ') || null,
+      country: order.vendor.address_country ?? null,
+      vatId: order.vendor.vat_id ?? null,
     },
     lines,
-    total: money.format(total),
+    total: formatMoney(total),
     deliveryDate: order.expected_delivery_date,
   };
 }

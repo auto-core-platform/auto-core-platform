@@ -126,7 +126,7 @@ describe('autoscan article accepting on purchase orders (e2e, AUT-1192)', () => 
     ).toBe(true);
   });
 
-  it("2: an article without default bin lands in the General Bin of the order's site", async () => {
+  it("2: an article without default bin lands in the Allgemeiner Lagerplatz of the order's site", async () => {
     const part = await seedArticle(world);
     const order = await seedPurchaseOrder(world, [
       { itemId: part.id, quantity: 3 },
@@ -139,7 +139,7 @@ describe('autoscan article accepting on purchase orders (e2e, AUT-1192)', () => 
       where: { catalog_item_id: part.id },
       include: { location: true },
     });
-    expect(stock.location.name).toBe('General Bin');
+    expect(stock.location.name).toBe('Allgemeiner Lagerplatz');
     expect(stock.site_id).toBe(world.siteId);
     expect(stock.location.site_id).toBe(world.siteId);
     expect(Number(stock.quantity_on_hand)).toBe(1);
@@ -333,7 +333,7 @@ describe('autoscan article accepting on purchase orders (e2e, AUT-1192)', () => 
     expect(result['LineItem']['Id']).toBe(order.itemIds[0]);
     expect(result['LineItem']['ActualQuantity']).toBe('1.000');
     expect(await receivedOf(order.itemIds[0])).toBe(1);
-    // The ordered article is received (its own default bin, here none: the General Bin).
+    // The ordered article is received (its own default bin, here none: the Allgemeiner Lagerplatz).
     expect(
       (
         await world.tp().inventoryStock.findFirstOrThrow({

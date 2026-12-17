@@ -311,7 +311,7 @@ export class PurchaseReceiptService {
         {
           tenant_id: tenantId,
           site_id: warehouse.site_id,
-          name: 'General Bin',
+          name: 'Allgemeiner Lagerplatz',
           code,
           type: 'bin',
           parent_id: warehouse.id,

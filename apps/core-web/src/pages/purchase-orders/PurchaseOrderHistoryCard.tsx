@@ -91,7 +91,7 @@ function HistoryEntry({ event }: { event: PurchaseOrderHistoryEvent }) {
     event.type !== "ORDER_CREATED" && event.type !== "ORDER_SENT";
   const actor = event.actor?.isSystem
     ? t("purchaseOrders.detail.history.system")
-    : (event.actor?.email ?? t("purchaseOrders.detail.history.unknownActor"));
+    : (event.actor?.name ?? t("purchaseOrders.detail.history.unknownActor"));
   return (
     <li className="min-w-0 space-y-0.5 break-words" data-testid="purchase-order-history-entry">
       <div className="font-medium">

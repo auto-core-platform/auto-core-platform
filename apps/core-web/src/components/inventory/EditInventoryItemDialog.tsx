@@ -166,7 +166,7 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
                 </p>
               )}
             </div>
-            <InventoryUnitSelect id="edit-unit" value={unit} onChange={setUnit} />
+            <InventoryUnitSelect id="edit-unit" value={unit} onChange={setUnit} locked={item.unit_locked === true} />
             <RevenueGroupSelect id="edit-revenue-group" value={revenueGroup.value} onChange={revenueGroup.setChosen} groups={revenueGroup.groups} />
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
