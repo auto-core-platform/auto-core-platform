@@ -766,6 +766,14 @@ export const CANONICAL_EN_MESSAGES = {
     'This site has several warehouses. Please choose the target warehouse for the goods receipt.',
   PURCHASE_ORDER_COMPLETED_READ_ONLY:
     'This purchase order is completed and can no longer be changed. Create a new order for the vendor instead.',
+  PURCHASE_ORDER_VENDOR_INACTIVE: 'The vendor is inactive. Reactivate it to order.',
+  PURCHASE_RECEIPT_DATE_IN_FUTURE: 'The delivery date must not be in the future.',
+  PURCHASE_RECEIPT_ITEMS_REQUIRED: 'Add at least one item to the goods receipt.',
+  PURCHASE_ORDER_ITEMS_REQUIRED: 'Add at least one item.',
+  VEHICLE_FIELD_TOO_LONG: 'The text is too long.',
+  VEHICLE_PLATE_INVALID: 'The plate needs a letter or digit.',
+  HR_FIELD_TOO_LONG: 'The text is too long.',
+  PURCHASE_FIELD_TOO_LONG: 'The text is too long.',
   PURCHASE_ORDER_RECIPIENT_INVALID:
     'The recipient e-mail address is missing or invalid.',
   PURCHASE_ORDER_EMAIL_NOT_DELIVERED:

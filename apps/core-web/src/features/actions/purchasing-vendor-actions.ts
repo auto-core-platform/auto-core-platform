@@ -25,6 +25,8 @@ export type PurchaseOrderDetailActionRecord = Pick<
   'id' | 'vendor_id' | 'order_number' | 'status' | 'createdAt' | 'items'
 > & {
   unbilledCount: number
+  /** Only the flag the actions read: an inactive vendor blocks sending (AUT-2574). */
+  vendor?: { is_active?: boolean }
 }
 
 export type PurchaseOrderActionContext = {
@@ -127,7 +129,7 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     label: t('actions.markAsSent'),
     icon: Send,
     isAllowed: canSendPurchaseOrder,
-    isEnabled: (po) => po.status === 'DRAFT' && po.items.length > 0,
+    isEnabled: (po) => po.status === 'DRAFT' && po.items.length > 0 && po.vendor?.is_active !== false,
     whenUnavailable: (po) => (po.status === 'DRAFT' ? 'disable' : 'hide'),
     run: (po, { onMarkAsSent }) => onMarkAsSent(po),
   }
@@ -138,7 +140,7 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     label: t('actions.send'),
     icon: Mail,
     isAllowed: canSendPurchaseOrder,
-    isEnabled: (po) => po.status === 'DRAFT' && po.items.length > 0,
+    isEnabled: (po) => po.status === 'DRAFT' && po.items.length > 0 && po.vendor?.is_active !== false,
     whenUnavailable: (po) => (po.status === 'DRAFT' ? 'disable' : 'hide'),
     run: (po, { onSend }) => onSend(po),
   }

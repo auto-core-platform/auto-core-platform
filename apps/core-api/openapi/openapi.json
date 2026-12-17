@@ -2516,15 +2516,19 @@
           },
           {
             "name": "order",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
             }
           },
           {
             "name": "page",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"
@@ -2532,7 +2536,7 @@
           },
           {
             "name": "pageSize",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"
@@ -2562,7 +2566,7 @@
           },
           {
             "name": "sortBy",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"
@@ -2591,15 +2595,15 @@
           },
           {
             "name": "status",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "$ref": "#/components/schemas/PurchaseInvoiceStatus"
             }
           },
           {
             "name": "vendorId",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"
@@ -2732,7 +2736,7 @@
             "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "$ref": "#/components/schemas/PurchaseInvoiceStatus"
             }
           },
           {
@@ -39044,6 +39048,13 @@
             "format": "date",
             "nullable": true
           },
+          "warnings": {
+            "description": "Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "mileage": {
             "type": "number",
             "nullable": true
@@ -46919,6 +46930,13 @@
             "format": "date",
             "nullable": true
           },
+          "warnings": {
+            "description": "Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "mileage": {
             "type": "number",
             "nullable": true
@@ -47215,6 +47233,13 @@
             "format": "date",
             "nullable": true
           },
+          "warnings": {
+            "description": "Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "mileage": {
             "type": "number",
             "nullable": true
@@ -47469,6 +47494,13 @@
             "type": "string",
             "format": "date",
             "nullable": true
+          },
+          "warnings": {
+            "description": "Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "mileage": {
             "type": "number",

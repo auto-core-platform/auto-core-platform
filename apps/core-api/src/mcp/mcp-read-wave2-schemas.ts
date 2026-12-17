@@ -4,6 +4,7 @@ import {
   WorkshopEstimateStatus,
 } from '@prisma/client';
 import { z } from 'zod';
+import { isCalendarDateString } from '../common/validation/calendar-date.js';
 import { MCP_MAX_PAGE_SIZE } from './mcp.constants.js';
 import type { McpWave2ReadToolName } from './mcp-read-wave2-catalog.js';
 
@@ -24,9 +25,10 @@ const keysetCursorSchema = z
   .describe('Opaque cursor from meta.next_cursor');
 
 const isoInstantSchema = z.string().datetime();
+/** A real calendar day: 2026-02-30 is invalid instead of reading as 2 March (AUT-2574). */
 const isoDateSchema = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD');
+  .refine(isCalendarDateString, 'Expected a real date as YYYY-MM-DD');
 
 export const listLoanerBookingsInputSchema = z
   .object({

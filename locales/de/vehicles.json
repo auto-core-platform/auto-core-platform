@@ -371,6 +371,7 @@
     "saveChanges": "Änderungen speichern",
     "created": "Fahrzeug angelegt",
     "updated": "Fahrzeug aktualisiert",
+    "firstRegistrationBeforeYear": "Hinweis: Die Erstzulassung liegt vor dem Baujahr.",
     "saveFailed": "Fahrzeug konnte nicht gespeichert werden",
     "moreDetails": "Weitere Angaben",
     "requiredNote": "* Pflichtfeld",

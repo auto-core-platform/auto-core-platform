@@ -386,6 +386,26 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(screen.getByRole('button', { name: deFinance.actions.receiveGoods })).toBeInTheDocument()
     })
 
+    it('AUT-2574: an inactive vendor disables send and mark-as-sent and says why', () => {
+      setPo({
+        ...draftPurchaseOrder,
+        vendor: { ...draftPurchaseOrder.vendor, is_active: false },
+      })
+      renderPage()
+
+      const reason = screen.getByText(deFinance.purchaseOrders.detail.vendorInactiveReason)
+      for (const name of [deFinance.actions.send, deFinance.actions.markAsSent]) {
+        const button = screen.getByRole('button', { name })
+        expect(button).toBeDisabled()
+        expect(button).toHaveAttribute('aria-describedby', reason.id)
+      }
+    })
+
+    it('AUT-2574: an active vendor shows no inactive reason', () => {
+      renderPage()
+      expect(screen.queryByText(deFinance.purchaseOrders.detail.vendorInactiveReason)).not.toBeInTheDocument()
+    })
+
     it('omits vendor email and account number when missing', () => {
       renderPage()
       expect(screen.queryByText(/Konto:/)).not.toBeInTheDocument()
