@@ -17,10 +17,11 @@ for (const viewport of [
     const stamp = Date.now().toString().slice(-6)
     const oldName = `Pilot customer bay ${stamp}`
     const newName = `Pilot customer bay renamed ${stamp}`
+    let bayId = ''
     try {
       const created = await advisorA.post('/api/bays', { headers, data: { name: oldName } })
       expect(created.ok(), await created.text()).toBeTruthy()
-      const { id: bayId } = (await created.json()) as { id: string }
+      bayId = ((await created.json()) as { id: string }).id
 
       await pageB.goto('/settings/bays')
       await expect(pageB.getByText(oldName, { exact: true }).first()).toBeVisible()
@@ -40,6 +41,8 @@ for (const viewport of [
         contentType: 'image/png',
       })
     } finally {
+      // The fixture tenant is shared: a second active bay would make the Cmd+K command flow's bay ambiguous.
+      if (bayId) await advisorA.patch(`/api/bays/${bayId}`, { headers, data: { isActive: false } })
       await advisorA.dispose()
       await context.close()
     }
