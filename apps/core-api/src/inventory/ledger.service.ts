@@ -255,14 +255,15 @@ function assertStocksSettled(
   }
 }
 
-/** Locations that receive stock (positive quantity); only these must be active. */
+/**
+ * Locations whose stock grows per item (net of all lines of this call). A value-only
+ * correction (reversing line plus re-booking) nets to zero and is no receipt.
+ */
 function receivingLocationIds(
-  paramsArray: readonly RecordTransactionParams[],
+  deltas: readonly AggregatedStockDelta[],
 ): Set<string> {
   return new Set(
-    paramsArray
-      .filter((p) => new Decimal(p.quantity).gt(0))
-      .map((p) => p.locationId),
+    deltas.filter((delta) => delta.quantity.gt(0)).map((d) => d.locationId),
   );
 }
 
@@ -317,16 +318,15 @@ export class LedgerService {
       ? null
       : await this.resolvePrincipalUserId(tx);
     const locationIds = [...new Set(paramsArray.map((p) => p.locationId))];
+    const aggregatedDeltas = this.aggregateStockDeltas(paramsArray);
     const locationSiteIds = await this.validateLocations(
       tx,
       tenantId,
       locationIds,
       authorizedSiteIds,
       options?.allowedLocationTypes,
-      receivingLocationIds(paramsArray),
+      receivingLocationIds(aggregatedDeltas),
     );
-
-    const aggregatedDeltas = this.aggregateStockDeltas(paramsArray);
     const preparedValuation = await this.valuationService.prepareAndLockBatch(
       tx,
       tenantId,

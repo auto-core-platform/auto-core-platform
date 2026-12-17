@@ -85,24 +85,19 @@ describe('StockMoveService unit check (AUT-1467)', () => {
       return service.moveWithinSite({ ...params, quantity: 1 }, tx as never);
     };
 
-    it('answers 409 LOCATION_INACTIVE for a deactivated target bin', async () => {
-      await expect(
-        moveInto({ is_active: false, deletedAt: null }),
-      ).rejects.toMatchObject({
-        status: 409,
-        response: { code: 'LOCATION_INACTIVE' },
-      });
-      expect(ledger.recordTransactions).not.toHaveBeenCalled();
-    });
-
-    it('answers 409 LOCATION_INACTIVE for a deleted target bin', async () => {
-      await expect(
-        moveInto({ is_active: true, deletedAt: new Date() }),
-      ).rejects.toMatchObject({
-        status: 409,
-        response: { code: 'LOCATION_INACTIVE' },
-      });
-    });
+    it.each([
+      ['deactivated', { is_active: false, deletedAt: null }],
+      ['deleted', { is_active: true, deletedAt: new Date() }],
+    ])(
+      'answers 409 LOCATION_INACTIVE for a %s target bin and books nothing',
+      async (_name, target) => {
+        await expect(moveInto(target)).rejects.toMatchObject({
+          status: 409,
+          response: { code: 'LOCATION_INACTIVE' },
+        });
+        expect(ledger.recordTransactions).not.toHaveBeenCalled();
+      },
+    );
 
     it('still moves stock out of a deactivated source bin', async () => {
       tx.storageLocation.findMany.mockResolvedValueOnce([
@@ -127,9 +122,9 @@ describe('StockMoveService unit check (AUT-1467)', () => {
         [
           expect.objectContaining({
             locationId: 'bin-a',
-            quantity: expect.anything(),
+            type: 'TRANSFER_OUT',
           }),
-          expect.objectContaining({ locationId: 'bin-b' }),
+          expect.objectContaining({ locationId: 'bin-b', type: 'TRANSFER_IN' }),
         ],
         tx,
       );

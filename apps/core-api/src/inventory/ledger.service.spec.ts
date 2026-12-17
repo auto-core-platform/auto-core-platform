@@ -215,18 +215,6 @@ describe('LedgerService', () => {
           ).not.toHaveBeenCalled();
         },
       );
-
-      it('never blocks taking stock out of a deactivated bin', async () => {
-        mockPrisma.inventoryStock.updateMany.mockResolvedValue({ count: 1 });
-        const result = await bookAt(
-          { is_active: false, deletedAt: null },
-          -2,
-          TransactionType.TRANSFER_OUT,
-        ).catch((e: unknown) => e);
-        expect(result).not.toMatchObject({
-          response: { code: 'LOCATION_INACTIVE' },
-        });
-      });
     });
 
     it('should throw BadRequestException if location type cannot store stock', async () => {
@@ -1072,10 +1060,10 @@ describe('LedgerService', () => {
   });
 
   describe('whole-unit check on the resulting stock (AUT-2553)', () => {
-    const book = (
+    const arrange = (
       unit: string,
       onHandAfter: number,
-      extra: Partial<RecordTransactionParams> = {},
+      bin: Record<string, unknown> = {},
     ) => {
       mockPrisma.inventoryStock.updateMany.mockResolvedValue({ count: 1 });
       mockPrisma.catalogItem.findMany.mockResolvedValue([
@@ -1087,6 +1075,7 @@ describe('LedgerService', () => {
           site_id: SITE_ID,
           type: LocationType.bin,
           name: 'Bin 1',
+          ...bin,
         },
       ]);
       mockPrisma.inventoryStock.findMany
@@ -1101,6 +1090,14 @@ describe('LedgerService', () => {
             quantity_on_hand: onHandAfter,
           },
         ]);
+    };
+
+    const book = (
+      unit: string,
+      onHandAfter: number,
+      extra: Partial<RecordTransactionParams> = {},
+    ) => {
+      arrange(unit, onHandAfter);
       return service.recordTransactions([
         {
           itemId: ITEM_ID,
@@ -1139,6 +1136,46 @@ describe('LedgerService', () => {
       await expect(
         book('pcs', 0.5, { reversalOfTransactionId: 'tx-old' }),
       ).resolves.toHaveLength(1);
+    });
+
+    describe('inactive bins (AUT-2555)', () => {
+      const inactive = { is_active: false, deletedAt: null };
+      const line = (
+        quantity: number,
+        type: TransactionType,
+      ): RecordTransactionParams => ({
+        itemId: ITEM_ID,
+        locationId: LOCATION_ID,
+        quantity,
+        type,
+      });
+
+      it('lets stock leave a deactivated bin', async () => {
+        arrange('pcs', 3, inactive);
+        await expect(
+          service.recordTransactions([line(-2, TransactionType.TRANSFER_OUT)]),
+        ).resolves.toHaveLength(1);
+      });
+
+      it('lets a value-only revaluation pair (reversal plus re-booking, net zero) run on a deactivated bin', async () => {
+        arrange('pcs', 3, inactive);
+        await expect(
+          service.recordTransactions([
+            line(-2, TransactionType.ADJUSTMENT),
+            line(2, TransactionType.ADJUSTMENT),
+          ]),
+        ).resolves.toHaveLength(2);
+      });
+
+      it('still blocks a pair that nets to a receipt on a deactivated bin', async () => {
+        arrange('pcs', 3, inactive);
+        await expect(
+          service.recordTransactions([
+            line(-1, TransactionType.ADJUSTMENT),
+            line(3, TransactionType.ADJUSTMENT),
+          ]),
+        ).rejects.toMatchObject({ response: { code: 'LOCATION_INACTIVE' } });
+      });
     });
   });
 });

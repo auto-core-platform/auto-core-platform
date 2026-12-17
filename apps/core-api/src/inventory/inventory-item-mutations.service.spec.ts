@@ -862,4 +862,95 @@ describe('InventoryItemMutationsService', () => {
       expect.objectContaining({ where: { id: 7, tenant_id: 'tenant-1' } }),
     );
   });
+
+  describe('booking into an inactive or deleted bin (AUT-2555)', () => {
+    const inactiveBins = [
+      ['deactivated', { is_active: false, deletedAt: null }],
+      ['deleted', { is_active: true, deletedAt: new Date() }],
+    ] as const;
+    const createMany = jest.fn();
+    let real: InventoryItemMutationsService;
+
+    beforeEach(async () => {
+      const txWithLocations = tx as typeof tx & {
+        storageLocation: { findFirst: jest.Mock; findMany?: jest.Mock };
+      };
+      txWithLocations.storageLocation.findMany = jest.fn();
+      const ledger = new LedgerService(
+        prisma as never,
+        tenantContext as never,
+        siteContext as never,
+        valuationService as never,
+      );
+      (tx as Record<string, unknown>).inventoryTransaction = { createMany };
+      const module = await Test.createTestingModule({
+        providers: [
+          InventoryItemMutationsService,
+          { provide: PrismaService, useValue: prisma },
+          { provide: LedgerService, useValue: ledger },
+          { provide: AuditService, useValue: auditService },
+          { provide: TenantContextService, useValue: tenantContext },
+          { provide: SiteContextService, useValue: siteContext },
+          { provide: InventoryValuationService, useValue: valuationService },
+          { provide: InventoryService, useValue: inventoryService },
+        ],
+      }).compile();
+      real = module.get(InventoryItemMutationsService);
+      prisma.catalogItem.findFirst.mockResolvedValue({
+        id: 'item-1',
+        unit: 'pcs',
+      });
+    });
+
+    const mockBin = (state: Record<string, unknown>) =>
+      (
+        tx.storageLocation as unknown as { findMany: jest.Mock }
+      ).findMany.mockResolvedValue([
+        {
+          id: 'loc-1',
+          site_id: 'site-1',
+          type: LocationType.bin,
+          name: 'Bin 1',
+          ...state,
+        },
+      ]);
+
+    it.each(inactiveBins)(
+      'receive: answers 409 LOCATION_INACTIVE for a %s bin and books nothing',
+      async (_name, state) => {
+        mockBin(state);
+
+        await expect(
+          real.receiveStock('item-1', {
+            locationId: 'loc-1',
+            quantity: 2,
+            unitCost: 5,
+          }),
+        ).rejects.toMatchObject({
+          status: 409,
+          response: { code: 'LOCATION_INACTIVE' },
+        });
+        expect(createMany).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(inactiveBins)(
+      'positive correction: answers 409 LOCATION_INACTIVE for a %s bin and books nothing',
+      async (_name, state) => {
+        mockBin(state);
+
+        await expect(
+          real.adjustStock('item-1', {
+            locationId: 'loc-1',
+            quantity: 3,
+            reason: StockAdjustmentReason.FOUND,
+          }),
+        ).rejects.toMatchObject({
+          status: 409,
+          response: { code: 'LOCATION_INACTIVE' },
+        });
+        expect(createMany).not.toHaveBeenCalled();
+      },
+    );
+  });
 });
