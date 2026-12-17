@@ -2595,7 +2595,7 @@
           },
           {
             "name": "status",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/PurchaseInvoiceStatus"

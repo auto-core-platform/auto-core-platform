@@ -13,27 +13,20 @@ import { describeInvalidMcpInput } from '../../mcp/mcp-invalid-input.message.js'
 import { getStaffAvailabilityInputSchema } from '../../mcp/mcp-read-wave2-schemas.js';
 import { CreateVehicleDto } from '../../vehicle/dto/create-vehicle.dto.js';
 import { parseLocalDate } from '../../workshop/workshop-planner.time.js';
-import { CreateWorkshopHolidayDto } from '../../workshop/dto/workshop-holiday.dto.js';
-import { CreateTyreSetDto } from '../../tyre-storage/dto/tyre-set.dto.js';
+import {
+  CreateWorkshopHolidayDto,
+  UpdateWorkshopHolidayDto,
+} from '../../workshop/dto/workshop-holiday.dto.js';
+import {
+  CreateTyreSetDto,
+  UpdateTyreSetDto,
+} from '../../tyre-storage/dto/tyre-set.dto.js';
 import { TyreOutboundListQueryDto } from '../../tyre-storage/dto/tyre-outbound-assignment.dto.js';
 import { TyreSetListQueryDto } from '../../tyre-storage/dto/tyre-set-list-query.dto.js';
-import { createGlobalValidationPipe } from '../validation.pipe.js';
-
-const pipe = createGlobalValidationPipe();
-const run = (
-  metatype: Type<unknown>,
-  body: unknown,
-  type: 'body' | 'query' = 'body',
-) => pipe.transform(body, { type, metatype });
-async function rejection(
-  metatype: Type<unknown>,
-  body: unknown,
-  type: 'body' | 'query' = 'body',
-) {
-  const error = await run(metatype, body, type).catch((e: unknown) => e);
-  expect(error).toBeInstanceOf(BadRequestException);
-  return (error as BadRequestException).getResponse();
-}
+import {
+  dtoRejection as rejection,
+  runDto as run,
+} from './dto-pipe.spec.support.js';
 
 const UUID = '550e8400-e29b-41d4-a716-446655440000';
 const IMPOSSIBLE = ['2027-02-30', '2027-04-31', '2026-02-29'];
@@ -69,6 +62,18 @@ describe('impossible days are a 400 in every date-only DTO (AUT-2574)', () => {
     ).toMatchObject({
       code: 'DATE_INVALID',
     });
+  });
+
+  it.each(IMPOSSIBLE)('update holiday observedOn %s', async (day) => {
+    expect(
+      await rejection(UpdateWorkshopHolidayDto, { observedOn: day }),
+    ).toMatchObject({ code: 'DATE_INVALID' });
+  });
+
+  it.each(IMPOSSIBLE)('update tyre set plannedSwapOn %s', async (day) => {
+    expect(
+      JSON.stringify(await rejection(UpdateTyreSetDto, { plannedSwapOn: day })),
+    ).toContain('"plannedSwapOn"');
   });
 
   it('holiday observedOn with a time is refused', async () => {
@@ -117,7 +122,28 @@ describe('impossible days are a 400 in every date-only DTO (AUT-2574)', () => {
     ).resolves.toMatchObject({ hiredOn: '2028-02-29' });
     await expect(
       run(CreateWorkshopHolidayDto, { name: 'X', observedOn: '2028-02-29' }),
-    ).resolves.toBeDefined();
+    ).resolves.toMatchObject({ observedOn: '2028-02-29' });
+    await expect(
+      run(UpdateWorkshopHolidayDto, { observedOn: '2028-02-29' }),
+    ).resolves.toMatchObject({ observedOn: '2028-02-29' });
+    await expect(
+      run(CreateTyreSetDto, {
+        customerId: UUID,
+        vehicleId: UUID,
+        label: 'Sommer',
+        season: 'SUMMER',
+        plannedSwapOn: '2028-02-29',
+      }),
+    ).resolves.toMatchObject({ plannedSwapOn: '2028-02-29' });
+    await expect(
+      run(UpdateTyreSetDto, { plannedSwapOn: '2028-02-29' }),
+    ).resolves.toMatchObject({ plannedSwapOn: '2028-02-29' });
+    await expect(
+      run(TyreOutboundListQueryDto, { date: '2028-02-29' }, 'query'),
+    ).resolves.toMatchObject({ date: '2028-02-29' });
+    await expect(
+      run(TyreSetListQueryDto, { dueFrom: '2028-02-29' }, 'query'),
+    ).resolves.toMatchObject({ dueFrom: '2028-02-29' });
   });
 
   it('parseLocalDate throws instead of rolling over', () => {
@@ -192,7 +218,7 @@ describe('HR and vehicle text limits (AUT-2574)', () => {
   it('employee name: 120 pass, 121 are HR_FIELD_TOO_LONG', async () => {
     await expect(
       run(CreateEmployeeDto, { name: 'n'.repeat(120), role: 'MECHANIC' }),
-    ).resolves.toBeDefined();
+    ).resolves.toMatchObject({ name: 'n'.repeat(120) });
     expect(
       await rejection(CreateEmployeeDto, {
         name: 'n'.repeat(121),
@@ -252,7 +278,7 @@ describe('HR and vehicle text limits (AUT-2574)', () => {
     });
     await expect(
       run(CreateVehicleDto, { ...vehicle, plate: 'W-12345A' }),
-    ).resolves.toBeDefined();
+    ).resolves.toMatchObject({ plate: 'W-12345A' });
   });
 
   it('vehicle make/model: 101 characters are VEHICLE_FIELD_TOO_LONG', async () => {

@@ -70,6 +70,8 @@ function vatPrefixFor(country: string): string {
 export function assertVendorTaxIdentity(
   country: string | null,
   vatId: string | null,
+  /** False for a stored value the client did not send: old non-EU IDs stay editable (AUT-2574). */
+  requireEuPrefix = true,
 ): void {
   if (country && !COUNTRY_PATTERN.test(country)) {
     throw new BadRequestException({
@@ -84,7 +86,8 @@ export function assertVendorTaxIdentity(
   const pack = findCountryPack(vatId.slice(0, 2));
   const formatOk = pack
     ? pack.validateVatId(vatId)
-    : EU_VAT_ID_PREFIXES.has(vatId.slice(0, 2)) && VAT_ID_PATTERN.test(vatId);
+    : (!requireEuPrefix || EU_VAT_ID_PREFIXES.has(vatId.slice(0, 2))) &&
+      VAT_ID_PATTERN.test(vatId);
   const prefixOk = !country || vatId.startsWith(vatPrefixFor(country));
   if (!formatOk || !prefixOk) {
     throw new BadRequestException({
@@ -105,5 +108,6 @@ export function assertVendorTaxIdentityAfterUpdate(
       ? existing.address_country
       : sent.address_country,
     sent.vat_id === undefined ? existing.vat_id : sent.vat_id,
+    sent.vat_id !== undefined,
   );
 }

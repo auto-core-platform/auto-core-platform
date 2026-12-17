@@ -24342,7 +24342,7 @@ export interface operations {
     };
     PurchaseInvoiceController_findAll: {
         parameters: {
-            query: {
+            query?: {
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
                 due?: string;
@@ -24359,7 +24359,7 @@ export interface operations {
                 sortDirection?: "asc" | "desc";
                 /** @description Cursor mode only: `due_date` (default), `invoice_date`, `createdAt` or `vendor_invoice_number`. */
                 sortField?: string;
-                status: components["schemas"]["PurchaseInvoiceStatus"];
+                status?: components["schemas"]["PurchaseInvoiceStatus"];
                 vendorId?: string;
             };
             header?: {

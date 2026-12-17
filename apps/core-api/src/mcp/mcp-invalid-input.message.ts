@@ -8,11 +8,13 @@ function fieldOf(path: ReadonlyArray<PropertyKey>): string {
 
 /**
  * Short, generic text for an invalid tool input: field names only, never the entered values, no schema JSON or
- * paths of the server (AUT-2574). A range issue on `from` reads as an invalid period.
+ * paths of the server (AUT-2574). A range issue on `from` or `to` reads as an invalid period.
  */
 export function describeInvalidMcpInput(error: ZodError): string {
   const range = error.issues.find(
-    (issue) => issue.code === 'custom' && issue.path[0] === 'from',
+    (issue) =>
+      issue.code === 'custom' &&
+      (issue.path[0] === 'from' || issue.path[0] === 'to'),
   );
   if (range) {
     return 'Ungültiger Zeitraum: Feld „from“ liegt nach „to“ oder der Zeitraum ist zu lang';

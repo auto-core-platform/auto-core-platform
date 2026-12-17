@@ -17,11 +17,18 @@ import {
   setPurchaseOrderDetailMarkSent,
 } from "@/features/actions/purchasing-vendor-actions";
 
+const VENDOR_INACTIVE_REASON_ID = "po-vendor-inactive-reason";
+
+/** The id of the reason line while a draft of an inactive vendor cannot be sent (AUT-2574), else undefined. */
+function vendorInactiveReasonId(po: PurchaseOrder): string | undefined {
+  return po.status === "DRAFT" && po.vendor?.is_active === false ? VENDOR_INACTIVE_REASON_ID : undefined;
+}
+
 /** Why sending is disabled: a draft of an inactive vendor (AUT-2574). */
 function VendorInactiveReason({ po }: { po: PurchaseOrder }) {
   const { t } = useTranslation("finance");
-  if (po.status !== "DRAFT" || po.vendor?.is_active !== false) return null;
-  return <DisabledReason id="po-vendor-inactive-reason" reason={t("purchaseOrders.detail.vendorInactiveReason")} />;
+  if (!vendorInactiveReasonId(po)) return null;
+  return <DisabledReason id={VENDOR_INACTIVE_REASON_ID} reason={t("purchaseOrders.detail.vendorInactiveReason")} />;
 }
 
 export function PurchaseOrderHeader({
@@ -45,6 +52,7 @@ export function PurchaseOrderHeader({
   const navigate = useNavigate();
   const onDelete = usePurchaseOrderDelete(po.id);
   const access = useAccess();
+  const vendorInactiveDescribedBy = vendorInactiveReasonId(po);
   const actions = useMemo(() => createPurchaseOrderDetailActions(t, unbilledCount), [t, unbilledCount]);
   const record = useMemo(() => ({ ...po, unbilledCount }), [po, unbilledCount]);
   const runContext = useMemo(
@@ -90,6 +98,7 @@ export function PurchaseOrderHeader({
             variant="default"
             className="max-sm:min-h-11"
             showIcon={false}
+            aria-describedby={vendorInactiveDescribedBy}
           />
 
           <RegistryActionButton
@@ -102,6 +111,7 @@ export function PurchaseOrderHeader({
             showIcon={false}
             loading={isMarkingSent}
             aria-busy={isMarkingSent}
+            aria-describedby={vendorInactiveDescribedBy}
           />
 
           <RegistryActionButton

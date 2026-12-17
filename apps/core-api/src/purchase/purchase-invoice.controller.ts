@@ -174,7 +174,7 @@ export class PurchaseInvoiceController {
       ],
     },
   })
-  @ApiQuery({ name: 'status', required: true, schema: { type: 'string' } })
+  @ApiQuery({ name: 'status', required: false, schema: { type: 'string' } })
   @ApiQuery({ name: 'due', required: false, schema: { type: 'string' } })
   @ApiQuery({
     name: 'search',

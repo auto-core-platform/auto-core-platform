@@ -1,7 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BadRequestException, type Type } from '@nestjs/common';
-import { createGlobalValidationPipe } from '../../common/validation.pipe.js';
+import type { Type } from '@nestjs/common';
+import {
+  dtoRejection as rejection,
+  runDto as check,
+} from '../../common/validation/dto-pipe.spec.support.js';
 import { AddPurchaseOrderItemsDto } from './add-purchase-order-items.dto.js';
 import { CreatePurchaseInvoiceDto } from './create-purchase-invoice.dto.js';
 import { CreatePurchaseOrderDto } from './create-purchase-order.dto.js';
@@ -11,22 +14,6 @@ import {
 } from './find-purchase-invoices-query.dto.js';
 import { FindPurchaseOrdersQueryDto } from './find-purchase-orders-query.dto.js';
 import { ReceivePurchaseOrderDto } from './receive-items.dto.js';
-
-const pipe = createGlobalValidationPipe();
-const check = (
-  metatype: Type<unknown>,
-  body: unknown,
-  type: 'body' | 'query' = 'body',
-) => pipe.transform(body, { type, metatype });
-const rejection = async (
-  metatype: Type<unknown>,
-  body: unknown,
-  type: 'body' | 'query' = 'body',
-) => {
-  const error = await check(metatype, body, type).catch((e: unknown) => e);
-  expect(error).toBeInstanceOf(BadRequestException);
-  return (error as BadRequestException).getResponse();
-};
 
 const UUID = '550e8400-e29b-41d4-a716-446655440000';
 const line = { description: 'Bremsscheibe', quantity: 1, unitPrice: 10 };
@@ -61,7 +48,7 @@ describe('purchase list status filter (AUT-2574 A6)', () => {
     ).resolves.toMatchObject({ status: 'POSTED' });
     await expect(
       check(FindPurchaseInvoicesQueryDto, {}, 'query'),
-    ).resolves.toBeDefined();
+    ).resolves.toMatchObject({});
   });
 });
 
@@ -110,7 +97,7 @@ describe('purchase text lengths (AUT-2574 A18)', () => {
         ...invoice,
         vendorInvoiceNumber: 'x'.repeat(64),
       }),
-    ).resolves.toBeDefined();
+    ).resolves.toMatchObject({ vendorInvoiceNumber: 'x'.repeat(64) });
     const response = await rejection(CreatePurchaseInvoiceDto, {
       ...invoice,
       vendorInvoiceNumber: 'x'.repeat(65),
@@ -129,7 +116,9 @@ describe('purchase text lengths (AUT-2574 A18)', () => {
         ...invoice,
         items: [{ ...line, description: 'y'.repeat(500) }],
       }),
-    ).resolves.toBeDefined();
+    ).resolves.toMatchObject({
+      items: [{ description: 'y'.repeat(500) }],
+    });
     const response = await rejection(CreatePurchaseInvoiceDto, {
       ...invoice,
       items: [{ ...line, description: 'y'.repeat(501) }],

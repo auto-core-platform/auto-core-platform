@@ -751,6 +751,25 @@ describe('VendorService', () => {
     });
   });
 
+  it('AUT-2574: a stored non-EU VAT ID stays editable and the vendor can be deactivated', async () => {
+    mockPrisma.vendor.findFirst.mockResolvedValue({
+      id: 'v1',
+      address_country: 'CH',
+      vat_id: 'CHE123456789',
+      skonto_percent: null,
+    });
+    mockPrisma.vendor.update.mockResolvedValue({ id: 'v1' });
+    await expect(
+      service.update('v1', { isActive: false }),
+    ).resolves.toBeDefined();
+    expect(mockPrisma.vendor.update.mock.calls[0][0].data).toMatchObject({
+      is_active: false,
+    });
+    await expect(
+      service.update('v1', { vatId: 'CHE123456789' }),
+    ).rejects.toMatchObject({ response: { code: 'VENDOR_VAT_ID_INVALID' } });
+  });
+
   it('deletes vendor when unlinked', async () => {
     mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1' });
     mockPrisma.purchaseOrder.count.mockResolvedValue(0);

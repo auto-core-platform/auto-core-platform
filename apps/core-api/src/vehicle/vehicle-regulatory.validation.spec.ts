@@ -9,11 +9,7 @@ import {
   normalizeVehicleRegulatoryFields,
 } from './vehicle-regulatory.validation.js';
 
-function expectBadRequest(
-  fn: () => void,
-  code: string,
-  field: string,
-): void {
+function expectBadRequest(fn: () => void, code: string, field: string): void {
   try {
     fn();
     throw new Error('expected BadRequestException');
@@ -26,6 +22,23 @@ function expectBadRequest(
 }
 
 describe('vehicle-regulatory.validation', () => {
+  it('AUT-2574: rejects a first registration before 1900-01-01', () => {
+    expectBadRequest(
+      () =>
+        assertVehicleRegulatoryFields({
+          first_registration_date: '1899-12-31',
+        }),
+      VEHICLE_FIRST_REGISTRATION_DATE_INVALID_CODE,
+      'first_registration_date',
+    );
+  });
+
+  it('AUT-2574: accepts a first registration on 1900-01-01', () => {
+    expect(() =>
+      assertVehicleRegulatoryFields({ first_registration_date: '1900-01-01' }),
+    ).not.toThrow();
+  });
+
   it('rejects a future first registration date', () => {
     const future = new Date();
     future.setUTCFullYear(future.getUTCFullYear() + 1);
@@ -40,7 +53,10 @@ describe('vehicle-regulatory.validation', () => {
 
   it('rejects invalid date format with INVALID code', () => {
     expectBadRequest(
-      () => assertVehicleRegulatoryFields({ first_registration_date: 'not-a-date' }),
+      () =>
+        assertVehicleRegulatoryFields({
+          first_registration_date: 'not-a-date',
+        }),
       VEHICLE_FIRST_REGISTRATION_DATE_INVALID_CODE,
       'first_registration_date',
     );
@@ -70,7 +86,10 @@ describe('vehicle-regulatory.validation', () => {
 
   it('rejects impossible calendar dates with INVALID code', () => {
     expectBadRequest(
-      () => assertVehicleRegulatoryFields({ first_registration_date: '2024-02-30' }),
+      () =>
+        assertVehicleRegulatoryFields({
+          first_registration_date: '2024-02-30',
+        }),
       VEHICLE_FIRST_REGISTRATION_DATE_INVALID_CODE,
       'first_registration_date',
     );
