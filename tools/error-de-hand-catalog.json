@@ -583,6 +583,7 @@
   "MANUAL_EXPIRY_AMBIGUITY": "Am selben Tag mehrere manuelle Begutachtungen mit unterschiedlicher Plaketten-Gültigkeit.",
   "MARGIN_SCHEME_SELLER_COUNTRY_UNSUPPORTED": "Margenregelung: Verkäuferland wird nicht unterstützt.",
   "MAX_ATTEMPTS_EXCEEDED": "Maximale Versuchsanzahl überschritten.",
+  "MCP_ARGUMENT_CONFLICT": "Teile-ID und SKU gehören zu verschiedenen Teilen. Nur eines senden oder passende Werte.",
   "MCP_COMMAND_IN_FLIGHT": "Dieser Befehl wird noch ausgeführt. Bitte versuchen Sie es in Kürze erneut.",
   "MEASUREMENT_CONFLICT": "Messkonflikt.",
   "MESSAGE_INCOMPLETE": "Der Nachricht fehlen Absendername, Betreff oder Text.",

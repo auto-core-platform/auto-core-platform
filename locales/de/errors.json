@@ -622,6 +622,7 @@
     "MASTER_DATA_FIELD_TOO_LONG": "Der Wert ist zu lang.",
     "MASTER_DATA_VALIDATION_FAILED": "Einige Felder sind ungültig.",
     "MAX_ATTEMPTS_EXCEEDED": "Maximale Versuchsanzahl überschritten.",
+    "MCP_ARGUMENT_CONFLICT": "Teile-ID und SKU gehören zu verschiedenen Teilen. Nur eines senden oder passende Werte.",
     "MCP_COMMAND_IDEMPOTENCY_CONFLICT": "Dieser Wiederholschutz-Schlüssel wurde bereits mit anderen Daten verwendet.",
     "MCP_COMMAND_IN_FLIGHT": "Dieser Befehl wird noch ausgeführt. Bitte versuchen Sie es in Kürze erneut.",
     "MEASUREMENT_CONFLICT": "Messkonflikt.",

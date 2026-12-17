@@ -73,6 +73,8 @@ export const CANONICAL_EN_MESSAGES = {
     "The appointment request is invalid (time grid, opening hours, lead time or service duration).",
   PUBLIC_API_SITE_INVALID: "The site is missing or not active.",
   PUBLIC_API_SLOT_UNAVAILABLE: "No bay is free for the requested time.",
+  MCP_ARGUMENT_CONFLICT:
+    "Part ID and SKU refer to different parts. Send only one or matching values.",
   MCP_COMMAND_IDEMPOTENCY_CONFLICT:
     "This Idempotency-Key was already used with different data.",
   MCP_COMMAND_IN_FLIGHT:

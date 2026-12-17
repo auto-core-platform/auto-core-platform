@@ -2616,6 +2616,10 @@
       "public": false,
       "params": []
     },
+    "MCP_ARGUMENT_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "MCP_COMMAND_IDEMPOTENCY_CONFLICT": {
       "public": true,
       "params": []
