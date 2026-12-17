@@ -46,6 +46,7 @@ export function DocumentHeader({
       description={subtitle ? <p className="min-w-0 break-words">{subtitle}</p> : undefined}
       breadcrumbs={breadcrumbs}
       actions={actions}
+      actionsLastOnMobile={Boolean(nextStep)}
       className={cn('mb-0 gap-3', className)}
     >
       {hasRows ? (

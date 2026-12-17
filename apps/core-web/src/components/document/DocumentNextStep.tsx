@@ -37,7 +37,7 @@ function SinceLabel({ since, now }: { since: Date; now: Date }) {
   return (
     <>
       {', '}
-      <time dateTime={since.toISOString()} title={formatDateTime(since)} data-testid="next-step-since">
+      <time dateTime={since.toISOString()} title={formatDateTime(since)} className="whitespace-nowrap" data-testid="next-step-since">
         {t('nextStep.since', { duration: t(`nextStep.${unit}`, { count }) })}
       </time>
     </>

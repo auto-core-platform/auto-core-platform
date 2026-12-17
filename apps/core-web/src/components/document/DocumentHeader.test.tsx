@@ -48,5 +48,15 @@ describe('DocumentHeader', () => {
   it('lets the actions wrap on narrow screens', () => {
     render(<DocumentHeader title="T" actions={<button type="button">A</button>} />)
     expect(screen.getByRole('button', { name: 'A' }).parentElement).toHaveClass('flex-wrap')
+    expect(screen.getByRole('button', { name: 'A' }).parentElement).not.toHaveClass('max-sm:order-last')
+  })
+
+  it('puts the actions below the next-step line on phones', () => {
+    render(
+      <DocumentHeader title="T" nextStep={<p>Nächster Schritt</p>} actions={<button type="button">A</button>} />,
+    )
+    const actions = screen.getByRole('button', { name: 'A' }).parentElement!
+    expect(actions).toHaveClass('max-sm:order-last')
+    expect(actions.parentElement).toHaveClass('max-sm:contents')
   })
 })
