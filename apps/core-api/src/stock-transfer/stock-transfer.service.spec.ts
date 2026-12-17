@@ -1,3 +1,4 @@
+import { formatLocalDate } from '../workshop/workshop-planner.time.js';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import {
@@ -931,6 +932,42 @@ describe('StockTransferService', () => {
       );
     });
 
+    // Relative to the real clock: the rule compares with today in the site zone.
+    // "Today" is the Vienna calendar day (mock sites carry no timezone), not the UTC day.
+    const dayOffset = (days: number) =>
+      formatLocalDate(
+        new Date(Date.now() + days * 86_400_000),
+        'Europe/Vienna',
+      );
+    const futureDay = dayOffset(3);
+
+    it('rejects a needed-by date before today with a coded 400 (AUT-2687)', async () => {
+      tx.catalogItem.findMany.mockResolvedValue([{ id: itemId }]);
+
+      await expect(
+        service.create({ ...createDto, neededBy: dayOffset(-2) }),
+      ).rejects.toMatchObject({
+        status: 400,
+        response: expect.objectContaining({
+          code: 'STOCK_TRANSFER_NEEDED_BY_IN_PAST',
+        }),
+      });
+      expect(tx.stockTransfer.create).not.toHaveBeenCalled();
+    });
+
+    it('accepts a needed-by date of today (AUT-2687)', async () => {
+      tx.catalogItem.findMany.mockResolvedValue([{ id: itemId }]);
+      tx.stockTransfer.create.mockResolvedValue(buildTransfer({}));
+
+      const result = await service.create({
+        ...createDto,
+        neededBy: dayOffset(0),
+      });
+
+      expect(tx.stockTransfer.create).toHaveBeenCalledTimes(1);
+      expect(result.status).toBe('REQUESTED');
+    });
+
     it('stores note, needed-by date and workshop order of the same tenant (AUT-1670)', async () => {
       tx.catalogItem.findMany.mockResolvedValue([{ id: itemId }]);
       tx.workshopOrder.findFirst.mockResolvedValue({ id: 'order-1' });
@@ -950,7 +987,7 @@ describe('StockTransferService', () => {
       const result = await service.create({
         ...createDto,
         note: '  Kunde holt morgen ab  ',
-        neededBy: '2026-12-15',
+        neededBy: futureDay,
         workshopOrderId: 'order-1',
       });
 
@@ -966,14 +1003,14 @@ describe('StockTransferService', () => {
         expect.objectContaining({
           data: expect.objectContaining({
             note: 'Kunde holt morgen ab',
-            needed_by: new Date('2026-12-15T00:00:00.000Z'),
+            needed_by: new Date(`${futureDay}T00:00:00.000Z`),
             workshop_order_id: 'order-1',
           }),
         }),
       );
       expect(result).toMatchObject({
         note: 'Kunde holt morgen ab',
-        neededBy: '2026-12-15',
+        neededBy: futureDay,
         workshopOrderId: 'order-1',
         workshopOrderNumber: 'WO-1001',
       });
@@ -1035,6 +1072,31 @@ describe('StockTransferService', () => {
           user: { firebaseUid: 'firebase-1' },
         },
       ]);
+    });
+
+    it('AUT-2687: a past neededBy never blocks approving', async () => {
+      const pastNeededBy = new Date('2020-01-01T00:00:00.000Z');
+      tx.stockTransfer.findFirst
+        .mockResolvedValueOnce(
+          buildTransfer({
+            status: StockTransferStatus.REQUESTED,
+            needed_by: pastNeededBy,
+          }),
+        )
+        .mockResolvedValueOnce(
+          buildTransfer({
+            status: StockTransferStatus.APPROVED,
+            version: 2,
+            needed_by: pastNeededBy,
+          }),
+        );
+
+      const result = await service.approve(transferId, { expectedVersion: 1 });
+
+      expect(result).toMatchObject({
+        status: StockTransferStatus.APPROVED,
+        neededBy: '2020-01-01',
+      });
     });
 
     it('expands omitted lines to approved_qty = requested_qty (ruling 27)', async () => {
@@ -2013,6 +2075,31 @@ describe('StockTransferService', () => {
   });
 
   describe('cancel', () => {
+    it('AUT-2687: a past neededBy never blocks cancelling', async () => {
+      const pastNeededBy = new Date('2020-01-01T00:00:00.000Z');
+      tx.stockTransfer.findFirst
+        .mockResolvedValueOnce(
+          buildTransfer({
+            status: StockTransferStatus.REQUESTED,
+            needed_by: pastNeededBy,
+          }),
+        )
+        .mockResolvedValueOnce(
+          buildTransfer({
+            status: StockTransferStatus.CANCELLED,
+            version: 2,
+            needed_by: pastNeededBy,
+          }),
+        );
+
+      const result = await service.cancel(transferId, { expectedVersion: 1 });
+
+      expect(result).toMatchObject({
+        status: StockTransferStatus.CANCELLED,
+        neededBy: '2020-01-01',
+      });
+    });
+
     it('the requester can cancel a REQUESTED transfer', async () => {
       tx.stockTransfer.findFirst
         .mockResolvedValueOnce(

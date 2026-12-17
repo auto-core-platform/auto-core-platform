@@ -432,6 +432,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_TRANSFER_SITE_INACTIVE',
   'STOCK_TRANSFER_CROSS_LEGAL_ENTITY',
   'STOCK_TRANSFER_NO_TRANSIT_LOCATION',
+  'STOCK_TRANSFER_NEEDED_BY_IN_PAST',
   'STOCK_TRANSFER_REJECT_REASON_REQUIRED',
   'STOCK_ADJUST_ZERO_QUANTITY',
   // AUT-2291: exactly one of quantity / countedQuantity. The correction dialog shows both at the quantity field.

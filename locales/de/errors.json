@@ -912,6 +912,7 @@
     "STOCK_TRANSFER_DUPLICATE_LINE": "Eine Position kommt doppelt in der Anfrage vor.",
     "STOCK_TRANSFER_INSUFFICIENT_STOCK": "{{sku}}: auf {{locationCode}} nur {{available}} Stk. verfügbar ({{requested}} benötigt).",
     "STOCK_TRANSFER_LINE_NOT_IN_TRANSFER": "Diese Position gehört nicht zur Umlagerung.",
+    "STOCK_TRANSFER_NEEDED_BY_IN_PAST": "Der Bedarfstermin darf nicht vor heute liegen.",
     "STOCK_TRANSFER_NOTHING_SHIPPED": "{{sku}}: Es wurde noch nichts versendet.",
     "STOCK_TRANSFER_NO_TRANSIT_LOCATION": "Der Sendestandort hat keinen Transitplatz.",
     "STOCK_TRANSFER_QTY_TOO_LARGE": "Menge zu groß (max. {{max}}).",

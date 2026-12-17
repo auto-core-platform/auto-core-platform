@@ -3860,6 +3860,10 @@
         "lineId"
       ]
     },
+    "STOCK_TRANSFER_NEEDED_BY_IN_PAST": {
+      "public": true,
+      "params": []
+    },
     "STOCK_TRANSFER_NOTHING_SHIPPED": {
       "public": true,
       "params": [

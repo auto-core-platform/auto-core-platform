@@ -65279,8 +65279,8 @@
           },
           "neededBy": {
             "type": "string",
-            "example": "2026-12-15",
-            "description": "Date the parts are needed by (YYYY-MM-DD)."
+            "example": "2030-01-15",
+            "description": "Date the parts are needed by (YYYY-MM-DD). Must not be before today in the receiving site time zone."
           },
           "workshopOrderId": {
             "type": "string",
