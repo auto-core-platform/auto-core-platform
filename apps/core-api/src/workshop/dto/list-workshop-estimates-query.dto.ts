@@ -67,7 +67,7 @@ function DeviatingQueryParam(): PropertyDecorator {
   );
 }
 
-export const WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE = 25;
+export const WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE = 50;
 export const WORKSHOP_ESTIMATE_LIST_MAX_PAGE_SIZE = 100;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;

@@ -7,6 +7,8 @@ import {
   type PurchaseInvoiceDueFilter,
 } from './purchase-invoice-due.js';
 import {
+  LIST_DEFAULT_LIMIT,
+  parsePageModeParams,
   resolveListLimit,
   LIST_CURSOR_ENDPOINT,
   LIST_STATUS_INVALID_CODE,
@@ -75,12 +77,10 @@ export function resolvePurchaseInvoiceOffsetPaging(
   page?: string,
   pageSize?: string,
 ): { page: number; pageSize: number } {
-  const pageNum = page ? parseInt(page, 10) : 1;
-  const sizeNum = pageSize ? parseInt(pageSize, 10) : 25;
+  const parsed = parsePageModeParams(page, pageSize);
   return {
-    page: Number.isFinite(pageNum) && pageNum >= 1 ? pageNum : 1,
-    pageSize:
-      Number.isFinite(sizeNum) && sizeNum >= 1 ? Math.min(sizeNum, 100) : 25,
+    page: parsed.page ?? 1,
+    pageSize: Math.min(parsed.pageSize ?? LIST_DEFAULT_LIMIT, 100),
   };
 }
 

@@ -148,19 +148,16 @@ describe('purchase invoice list cursor helpers', () => {
     expect(parsePurchaseInvoiceSortDirection()).toBeUndefined();
   });
 
-  it('WHEN offset paging is sent THEN invalid values fall back and the page size is capped at 100', () => {
+  it('WHEN offset paging is sent THEN invalid values give 400 and the page size is capped at 100', () => {
     expect(resolvePurchaseInvoiceOffsetPaging()).toEqual({
       page: 1,
-      pageSize: 25,
+      pageSize: 50,
     });
     expect(resolvePurchaseInvoiceOffsetPaging('3', '40')).toEqual({
       page: 3,
       pageSize: 40,
     });
-    expect(resolvePurchaseInvoiceOffsetPaging('0', 'x')).toEqual({
-      page: 1,
-      pageSize: 25,
-    });
+    expect(() => resolvePurchaseInvoiceOffsetPaging('0', 'x')).toThrow();
     expect(resolvePurchaseInvoiceOffsetPaging('2', '500')).toEqual({
       page: 2,
       pageSize: 100,

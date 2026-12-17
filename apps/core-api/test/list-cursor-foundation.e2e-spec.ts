@@ -638,9 +638,9 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       expect(res.body.meta.limit).toBe(50);
     });
 
-    it('WHEN vehicle cursor omits limit THEN meta.limit defaults to 25', async () => {
+    it('WHEN vehicle cursor omits limit THEN meta.limit defaults to 50', async () => {
       const res = await listCursor({}).expect(200);
-      expect(res.body.meta.limit).toBe(25);
+      expect(res.body.meta.limit).toBe(50);
     });
 
     it('WHEN filters match no rows THEN cursor list returns an empty page', async () => {
@@ -1265,9 +1265,9 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       expect(res.body.meta.limit).toBe(100);
     });
 
-    it('WHEN inventory cursor omits limit THEN meta.limit defaults to 10', async () => {
+    it('WHEN inventory cursor omits limit THEN meta.limit defaults to 50', async () => {
       const res = await listInventoryCursor({}).expect(200);
-      expect(res.body.meta.limit).toBe(10);
+      expect(res.body.meta.limit).toBe(50);
     });
 
     it('WHEN inventory filters match no rows THEN cursor list returns an empty page', async () => {
@@ -1722,7 +1722,7 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       expect(new Set(desc.map((row) => row.id)).size).toBe(5);
     });
 
-    it('WHEN no sort is requested THEN the newest invoice comes first and meta.limit defaults to 25', async () => {
+    it('WHEN no sort is requested THEN the newest invoice comes first and meta.limit defaults to 50', async () => {
       await prisma.invoice.createMany({
         data: [
           invoiceRow({ date: new Date('2026-01-01T00:00:00.000Z'), invoice_number: 'OLD' }),
@@ -1736,7 +1736,7 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       expect(res.body.meta).toEqual({
         nextCursor: null,
         hasNextPage: false,
-        limit: 25,
+        limit: 50,
         scopeContextDigest: listContext.scopeContextDigest,
       });
     });
