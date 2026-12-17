@@ -697,28 +697,80 @@ describe('Legal invoicing credit notes (e2e)', () => {
     );
   });
 
-  it('AUT-1336: rejects finalizing a credit note dated after today without assigning a number', async () => {
+  it('AUT-2543: rejects a future credit date on create and stores no draft', async () => {
     const invoice = await finalizeSalesInvoice();
     const future = new Date(Date.now() + 400 * 24 * 60 * 60 * 1000)
       .toISOString()
       .slice(0, 10);
 
-    const draft = await createDraftCredit(invoice.id, {
+    const rejected = await createDraftCredit(invoice.id, {
       date: future,
       reason: 'Future date attempt',
       mode: 'FULL',
-    }).expect(201);
-
-    const rejected = await finalizeCredit(draft.body.id, 'future-date').expect(
-      422,
-    );
+    }).expect(422);
     expect(rejected.body.code).toBe('CREDIT_DATE_IN_FUTURE');
 
-    const stored = await tenantPrisma.creditNote.findFirstOrThrow({
-      where: { id: draft.body.id },
-    });
-    expect(stored.status).toBe('DRAFT');
-    expect(stored.credit_number).toBeNull();
+    expect(
+      await tenantPrisma.creditNote.count({
+        where: { original_invoice_id: invoice.id },
+      }),
+    ).toBe(0);
+  });
+
+  it('AUT-2543: refuses a credit note on an invoice draft with its own code', async () => {
+    const orderRes = await request(app.getHttpServer())
+      .post('/api/sales-orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        customer_id: customerId,
+        items: [
+          {
+            catalog_item_id: catalogItemId,
+            description: 'Oil Filter',
+            quantity: 1,
+            unit_price: 10,
+            tax_rate: 20,
+          },
+        ],
+      })
+      .expect(201);
+    const invoiceDraft = await request(app.getHttpServer())
+      .post(`/api/sales-orders/${orderRes.body.id}/create-invoice`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(201);
+
+    const res = await createDraftCredit(invoiceDraft.body.id, {
+      date: '2026-09-21',
+      reason: 'Draft invoice',
+      mode: 'FULL',
+    }).expect(409);
+    expect(res.body.code).toBe('CREDIT_NOTE_REQUIRES_ISSUED_INVOICE');
+    expect(res.body.code).not.toMatch(/^HTTP_/);
+    expect(res.body.message).not.toMatch(/snapshot/i);
+  });
+
+  it('AUT-2543: a date-only PATCH of a FULL draft works after a partial credit used up the balance', async () => {
+    const invoice = await finalizeSalesInvoice(2, 50, 1);
+    const full = await createDraftCredit(invoice.id, {
+      date: '2026-09-21',
+      reason: 'Full draft',
+      mode: 'FULL',
+    }).expect(201);
+    const partial = await createDraftCredit(invoice.id, {
+      date: '2026-09-21',
+      reason: 'Partial first',
+      mode: 'PARTIAL',
+      lines: [{ originalItemId: invoice.items[0].id, quantity: '1.000' }],
+    }).expect(201);
+    await finalizeCredit(partial.body.id, 'aut-2543-partial').expect(201);
+
+    const patched = await request(app.getHttpServer())
+      .patch(`/api/credit-notes/${full.body.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ expectedVersion: full.body.version, date: '2026-09-22' })
+      .expect(200);
+    expect(patched.body.version).toBe(full.body.version + 1);
+    expect(patched.body.date.slice(0, 10)).toBe('2026-09-22');
   });
 
   it('LI-09: rejects credit dates inside locked fiscal period', async () => {
@@ -833,7 +885,11 @@ describe('Legal invoicing credit notes (e2e)', () => {
       date: '2026-09-22',
       reason: 'Should fail',
       mode: 'FULL',
-    }).expect(422);
+    })
+      .expect(409)
+      .expect((res) => {
+        expect(res.body.code).toBe('CREDIT_NOTE_REQUIRES_ISSUED_INVOICE');
+      });
   });
 
   it('LI-10: allows credits against PAID originals', async () => {
@@ -1648,11 +1704,13 @@ describe('Legal invoicing credit notes (e2e)', () => {
         expect(res.body.code).toBe('CREDIT_DATE_BEFORE_INVOICE');
       });
 
-    const draft = await createDraftCredit(invoice.id, {
-      date: storedInvoiceDateSlice,
-      reason: 'Midnight Vienna return',
-      mode: 'FULL',
-    }).expect(201);
+    const draft = await withClock(viennaNewYearInstant, () =>
+      createDraftCredit(invoice.id, {
+        date: storedInvoiceDateSlice,
+        reason: 'Midnight Vienna return',
+        mode: 'FULL',
+      }).expect(201),
+    );
 
     expect(draft.body.date).toBe('2027-01-01');
 
@@ -1694,11 +1752,13 @@ describe('Legal invoicing credit notes (e2e)', () => {
         1,
         viennaNewYearInstant,
       );
-      const draft = await createDraftCredit(invoice.id, {
-        date: viennaNewYearInstant.toISOString(),
-        reason: `Parallel midnight credit ${index + 1}`,
-        mode: 'FULL',
-      }).expect(201);
+      const draft = await withClock(viennaNewYearInstant, () =>
+        createDraftCredit(invoice.id, {
+          date: viennaNewYearInstant.toISOString(),
+          reason: `Parallel midnight credit ${index + 1}`,
+          mode: 'FULL',
+        }).expect(201),
+      );
       drafts.push(draft.body.id as string);
     }
 
@@ -1879,14 +1939,15 @@ describe('Legal invoicing credit notes (e2e)', () => {
       mode: 'FULL',
     }).expect(400);
 
-    const creditOnSnapshotDay = await createDraftCredit(
-      preChangeCreditableInvoice.id,
-      {
-        date: '2026-12-31',
-        reason: 'Credit on stored UTC snapshot day',
-        mode: 'FULL',
-      },
-    ).expect(201);
+    const creditOnSnapshotDay = await withClock(
+      new Date('2026-12-31T12:00:00.000Z'),
+      () =>
+        createDraftCredit(preChangeCreditableInvoice.id, {
+          date: '2026-12-31',
+          reason: 'Credit on stored UTC snapshot day',
+          mode: 'FULL',
+        }).expect(201),
+    );
     expect(creditOnSnapshotDay.body.date).toBe('2026-12-31');
   });
 });

@@ -654,6 +654,10 @@
       "public": true,
       "params": []
     },
+    "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_QUANTITY_INVALID": {
       "public": true,
       "params": []
