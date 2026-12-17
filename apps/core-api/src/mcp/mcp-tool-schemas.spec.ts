@@ -121,8 +121,10 @@ describe('MCP tool input schemas', () => {
     ).toThrow();
   });
 
-  it('drops the retired page_size name on offset list tools', () => {
-    expect(searchCustomersInputSchema.parse({ page_size: 25 })).toEqual({});
+  it('accepts page_size on search_customers (AUT-2673)', () => {
+    expect(searchCustomersInputSchema.parse({ page_size: 25 })).toEqual({
+      page_size: 25,
+    });
   });
 
   it('validates get_customer uuid', () => {

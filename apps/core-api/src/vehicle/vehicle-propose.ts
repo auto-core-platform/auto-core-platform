@@ -24,7 +24,10 @@ import {
   normalizePlate,
   withPlateNormalized,
 } from './vehicle-plate.util.js';
-import { VEHICLE_IDENTITY_RESET } from './vehicle-identity.util.js';
+import {
+  VEHICLE_IDENTITY_RESET,
+  VEHICLE_VIN_INVALID_CODE,
+} from './vehicle-identity.util.js';
 import { hasVehicleIdentityChanged } from './vehicle-write.mapper.js';
 import {
   assertVehicleRegulatoryFields,
@@ -32,7 +35,6 @@ import {
 } from './vehicle-regulatory.validation.js';
 import {
   VEHICLE_DUPLICATE_CODE,
-  VEHICLE_INVALID_VIN_CODE,
   VEHICLE_MILEAGE_DECREASE_REQUIRES_REASON_CODE,
   VEHICLE_NO_CHANGES_CODE,
   VEHICLE_STALE_PROPOSAL_CODE,
@@ -79,8 +81,8 @@ function validateAndNormalizeVin(
   if (!vin) return null;
   if (!isValidVinFormat(vin)) {
     throw new BadRequestException({
-      code: VEHICLE_INVALID_VIN_CODE,
-      message: `${VEHICLE_INVALID_VIN_CODE}: vin must be 17 characters using ISO 3779 charset (no I, O, Q)`,
+      code: VEHICLE_VIN_INVALID_CODE,
+      message: `${VEHICLE_VIN_INVALID_CODE}: vin must be 17 characters using ISO 3779 charset (no I, O, Q)`,
       field: 'vin',
     });
   }
