@@ -36,7 +36,6 @@ export async function assertSourceBinsValid(
       code: true,
       site_id: true,
       type: true,
-      is_active: true,
       deletedAt: true,
     },
   });
@@ -47,7 +46,11 @@ export async function assertSourceBinsValid(
     );
   }
   for (const location of locations) {
-    if (location.site_id !== fromSiteId || location.type !== LocationType.bin) {
+    if (
+      location.site_id !== fromSiteId ||
+      location.type !== LocationType.bin ||
+      location.deletedAt
+    ) {
       throw transferError(
         'STOCK_TRANSFER_SOURCE_BIN_INVALID',
         'Location is not an active bin on the from-site.',
