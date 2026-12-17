@@ -4,6 +4,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { viennaToday } from '../src/finance/receivables/receivables-bucket.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import {
   createMemberBearer,
@@ -494,6 +495,100 @@ describe('Bank Reconciliation Import (e2e)', () => {
       }),
     );
     expect(countAfter).toBe(3);
+  });
+
+  it('skips future-dated and 0.00 EUR entries, imports the rest and logs counts (AUT-2544)', async () => {
+    await request(app.getHttpServer())
+      .patch('/api/finance/settings')
+      .set('Authorization', ownerHeaderA)
+      .send({ bank_reconciliation_enabled: true })
+      .expect(200);
+
+    const today = viennaToday();
+    const dayOffset = (days: number) =>
+      new Date(Date.parse(`${today}T00:00:00.000Z`) + days * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+    const credit = (bankRef: string, bookingDate: string, amount = '20.00') => ({
+      amount,
+      currency: 'EUR',
+      cdtDbtInd: 'CRDT' as const,
+      bookingDate,
+      bankRef,
+      referenceText: bankRef,
+    });
+    const fixture = buildCamt053Fixture({
+      receivingIban: receivingIbanA,
+      statementId: 'STMT-A-AUT2544',
+      entries: [
+        credit('AUT2544-YESTERDAY', dayOffset(-1)),
+        credit('AUT2544-TODAY', dayOffset(0)),
+        credit('AUT2544-TOMORROW', dayOffset(1)),
+        credit('AUT2544-FUTURE', dayOffset(2)),
+        credit('AUT2544-ZERO', dayOffset(0), '0.00'),
+      ],
+    });
+
+    const res = await request(app.getHttpServer())
+      .post('/api/bank-reconciliation/imports')
+      .set('Authorization', ownerHeaderA)
+      .attach('file', fixture, 'camt053-aut2544.xml')
+      .expect(200);
+
+    expect(res.body).toMatchObject({
+      totalEntries: 5,
+      importedCount: 3,
+      importedCreditCount: 3,
+      duplicateCount: 0,
+      skippedZeroCount: 1,
+      rejectedFutureCount: 1,
+      deduplicated: false,
+    });
+    expect(res.body.warnings).toEqual([
+      {
+        code: 'future_date',
+        entry: 4,
+        bankRef: 'AUT2544-FUTURE',
+        bookingDate: dayOffset(2),
+      },
+    ]);
+
+    const stored = await runWithTenantContext(tenantAId, () =>
+      prismaA.bankTransaction.findMany({
+        where: { tenant_id: tenantAId, import_id: res.body.importId },
+        select: { bank_ref: true, amount: true },
+      }),
+    );
+    expect(stored.map((t) => t.bank_ref).sort()).toEqual([
+      'AUT2544-TODAY',
+      'AUT2544-TOMORROW',
+      'AUT2544-YESTERDAY',
+    ]);
+    expect(stored.some((t) => Number(t.amount) === 0)).toBe(false);
+
+    const history = await request(app.getHttpServer())
+      .get('/api/bank-reconciliation/imports')
+      .set('Authorization', ownerHeaderA)
+      .expect(200);
+    expect(
+      history.body.data.find((i: { id: string }) => i.id === res.body.importId),
+    ).toMatchObject({
+      imported_count: 3,
+      skipped_zero_count: 1,
+      rejected_future_count: 1,
+      warnings: [{ code: 'future_date', bankRef: 'AUT2544-FUTURE' }],
+    });
+
+    const reupload = await request(app.getHttpServer())
+      .post('/api/bank-reconciliation/imports')
+      .set('Authorization', ownerHeaderA)
+      .attach('file', fixture, 'camt053-aut2544.xml')
+      .expect(200);
+    expect(reupload.body).toMatchObject({
+      deduplicated: true,
+      skippedZeroCount: 1,
+      rejectedFutureCount: 1,
+    });
   });
 
   it('rejects statements whose receiving IBAN does not match any active legal entity in the tenant', async () => {

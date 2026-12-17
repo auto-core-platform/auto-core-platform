@@ -42,6 +42,7 @@ function EditForm({ location, tree, onClose }: { location: StorageLocation; tree
     const [parentId, setParentId] = React.useState(location.parent_id ?? '')
     const [isActive, setIsActive] = React.useState(location.is_active !== false)
     const isRoot = location.type === 'warehouse'
+    const stockPositions = location._count?.countableStocks ?? 0
     const parents = selectableParents(location, tree)
     const currentParent = parents.some(loc => loc.id === location.parent_id)
         ? undefined
@@ -113,6 +114,11 @@ function EditForm({ location, tree, onClose }: { location: StorageLocation; tree
                 </label>
                 <InfoHint label={t('storageLocations.edit.activeHintAria')}>{t('storageLocations.edit.activeHint')}</InfoHint>
             </div>
+            {!isActive && location.is_active !== false && stockPositions > 0 && (
+                <p role="status" className="text-sm text-muted-foreground">
+                    {t('storageLocations.edit.stockRemains', { count: stockPositions })}
+                </p>
+            )}
             <DialogFooter className="max-sm:gap-2">
                 <Button type="button" variant="outline" className="max-md:min-h-11" onClick={onClose}>{t('storageLocations.cancel')}</Button>
                 <Button type="submit" className="max-md:min-h-11" disabled={updateMutation.isPending}>

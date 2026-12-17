@@ -838,6 +838,10 @@ model BankStatementImport {
   debit_entries       Int               @default(0)
   imported_count      Int               @default(0)
   duplicate_count     Int               @default(0)
+  /// AUT-2544 entries skipped on import: 0.00 EUR, and booking date later than today + 1 day (warnings per entry).
+  skipped_zero_count    Int             @default(0)
+  rejected_future_count Int             @default(0)
+  warnings              Json            @default("[]")
   /// AUT-1326 booking days the statement covers (FrToDt or min/max entry date); null for entry-less legacy rows.
   booking_from        DateTime?         @db.Date
   booking_to          DateTime?         @db.Date
@@ -1681,7 +1685,8 @@ model StorageLocation {
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, id])
-  @@unique([tenant_id, site_id, code])
+  // Code uniqueness (AUT-2555): partial index storage_locations_tenant_id_site_id_code_active_key on (tenant_id, site_id, upper(code)) WHERE "deletedAt" IS NULL, see migration.
+  @@index([tenant_id, site_id, code])
   @@index([tenant_id])
   @@index([tenant_id, site_id])
   @@map("storage_locations")

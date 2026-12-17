@@ -141,7 +141,12 @@ export async function softDeleteStorageLocation<
   include: TInclude,
 ): Promise<Prisma.StorageLocationGetPayload<{ include: TInclude }>> {
   const location = await tx.storageLocation.findFirst({
-    where: { id, tenant_id: scope.tenantId, site_id: scope.siteId },
+    where: {
+      id,
+      tenant_id: scope.tenantId,
+      site_id: scope.siteId,
+      deletedAt: null,
+    },
     include: { _count: { select: { children: true, stocks: true } } },
   });
   if (!location) {
@@ -153,7 +158,12 @@ export async function softDeleteStorageLocation<
   await assertNoOutstandingStockTransfers(tx, scope.tenantId, scope.siteId, id);
 
   await tx.storageLocation.updateMany({
-    where: { id, tenant_id: scope.tenantId, site_id: scope.siteId },
+    where: {
+      id,
+      tenant_id: scope.tenantId,
+      site_id: scope.siteId,
+      deletedAt: null,
+    },
     data: { deletedAt: new Date() },
   });
 

@@ -21,8 +21,14 @@ function toTree(rows: Loc[], includeInactive: boolean, parentId: string | null =
 }
 
 /** In-memory location store: PATCH/DELETE mutate it, the tree hides inactive rows unless asked. */
-async function mockLocations(page: Page, options: { patchError?: string } = {}) {
+async function mockLocations(page: Page, options: { patchError?: string; stockedBin?: boolean } = {}) {
   const rows = flat()
+  if (options.stockedBin) {
+    rows.push({
+      id: 'bin-1', name: 'Fach mit Ware', code: 'F-1', type: 'bin', parent_id: 'shelf-1', is_active: true,
+      _count: { children: 0, stocks: 3, countableStocks: 3 },
+    })
+  }
   const patches: Array<Record<string, unknown>> = []
   const deleted: string[] = []
   await mockSettingsBootstrap(page)
@@ -144,4 +150,25 @@ test.describe('AUT-2163: Lagerorte bearbeiten, deaktivieren, löschen', () => {
     await expect(dialog).toBeVisible()
     await testInfo.attach('aut-2163-edit-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
+
+  for (const [width, height] of [[375, 812], [1280, 800]] as const) {
+    test(`AUT-2555: WHEN a bin with stock is deactivated THEN the hint shows and saving works (de, ${width})`, async ({ page }, testInfo) => {
+      const flowErrors = trackFlowErrors(page)
+      await page.setViewportSize({ width, height })
+      const { patches } = await mockLocations(page, { stockedBin: true })
+      await page.goto('/settings/locations')
+
+      await page.getByRole('button', { name: /Fach mit Ware .* bearbeiten/ }).click()
+      const dialog = page.getByRole('dialog', { name: S.edit.title })
+      await expect(dialog.getByRole('status')).toHaveCount(0)
+      await dialog.getByRole('checkbox', { name: S.edit.active }).click()
+      await expect(dialog.getByRole('status')).toHaveText('Im Fach liegt noch Bestand (3 Positionen).')
+      await testInfo.attach(`aut-2555-deactivate-stock-hint-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await dialog.getByRole('button', { name: S.edit.save }).click()
+      await expect(page.getByText(S.toast.updated)).toBeVisible()
+      expect(patches[0]).toMatchObject({ isActive: false })
+      expect(flowErrors.consoleErrors).toEqual([])
+    })
+  }
 })

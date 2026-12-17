@@ -104,6 +104,41 @@ describe('InventoryItemForm', () => {
     expect(mutateAsync.mock.calls[0]?.[0]).not.toHaveProperty('unit')
   })
 
+  it.each([
+    [true, true],
+    [false, false],
+  ])('WHEN unit_locked is %s THEN the unit select disabled=%s and the reason line shows only while locked (AUT-2554)', (locked, shown) => {
+    render(
+      <EditInventoryItemDialog
+        open
+        onOpenChange={vi.fn()}
+        item={{
+          id: 'item-1',
+          sku: 'SKU-1',
+          name: 'Filter',
+          brand: 'OEM',
+          price: 12.5,
+          cost_price: 6,
+          status: 'IN_STOCK',
+          quantity_available: 2,
+          unit: 'pcs',
+          unit_locked: locked,
+          warehouse_location: 'Bin A',
+          revision: 42,
+        }}
+      />,
+    )
+
+    const select = screen.getByTestId('inventory-unit-select')
+    expect(select.hasAttribute('disabled')).toBe(shown)
+    if (shown) {
+      expect(screen.getByText(deInventory.unit.locked)).toBeInTheDocument()
+      expect(select).toHaveAttribute('aria-describedby', 'edit-unit-locked')
+    } else {
+      expect(screen.queryByText(deInventory.unit.locked)).not.toBeInTheDocument()
+    }
+  })
+
   it('shows field errors and sends no update for whitespace-only name and SKU', async () => {
     render(
       <EditInventoryItemDialog

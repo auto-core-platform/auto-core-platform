@@ -393,7 +393,9 @@
       "deleteConfirm": "Are you sure you want to delete this purchase order?",
       "deleted": "Purchase order deleted",
       "deleteFailed": "Failed to delete purchase order",
-      "shortages": "Missing parts"
+      "shortages": "Missing parts",
+      "otherStatusHint_one": "{{count}} match in other statuses – reset filter",
+      "otherStatusHint_other": "{{count}} matches in other statuses – reset filter"
     },
     "create": {
       "title": "Create purchase order",
@@ -821,8 +823,8 @@
         "account": "Account no. {{number}}"
       },
       "importPriceList": "+ Import price list",
-      "purchaseOrder": "Purchase order",
-      "purchaseBill": "Purchase bill",
+      "purchaseOrder": "Create purchase order",
+      "purchaseBill": "Create purchase bill",
       "inactiveReason": "Vendor inactive. Activate it first.",
       "contactInformation": "Contact information",
       "vendorName": "Vendor name",
@@ -1011,6 +1013,10 @@
     "uploadDebitsSkipped_other": "{{count}} debits skipped",
     "uploadDuplicatesSkipped_one": "{{count}} duplicate skipped",
     "uploadDuplicatesSkipped_other": "{{count}} duplicates skipped",
+    "uploadZeroSkipped_one": "{{count}} 0 € entry skipped",
+    "uploadZeroSkipped_other": "{{count}} 0 € entries skipped",
+    "uploadFutureRejected_one": "{{count}} future-dated entry rejected",
+    "uploadFutureRejected_other": "{{count}} future-dated entries rejected",
     "uploadAlreadyImported": "This statement was already uploaded. No new transactions.",
     "uploadNothingNew": "No new transactions (all already present).",
     "showFirstOpen": "Show first open transaction",
@@ -1201,6 +1207,8 @@
       "historyTitle": "Import history",
       "historyEmpty": "No imports yet.",
       "entries": "{{imported}} new, {{duplicates}} duplicates",
+      "skipped": "Skipped: {{zero}} with 0 €, {{future}} future-dated",
+      "warningFuture": "Entry {{entry}} ({{ref}}): date {{date}} is in the future",
       "gap": "Gap: {{from}} – {{to}}",
       "gapSingle": "Gap: {{date}}",
       "gapHint": "Booking days are missing between statements.",
@@ -1297,6 +1305,23 @@
       "overdueSummary": "{{count}}/{{total}} instalments overdue: {{amount}}",
       "toggle": "Instalments ({{count}})",
       "number": "Instalment {{n}}"
+    }
+  },
+  "payables": {
+    "title": "Payables",
+    "saveViewTitle": "Payables",
+    "empty": "No open incoming bills",
+    "columns": {
+      "vendor": "Vendor",
+      "billNumber": "Bill no.",
+      "dueDate": "Due",
+      "openAmount": "Open",
+      "skontoDeadline": "Discount deadline"
+    },
+    "filter": {
+      "label": "Due",
+      "overdue": "Overdue",
+      "skonto": "Discount expiring"
     }
   },
   "receivables": {

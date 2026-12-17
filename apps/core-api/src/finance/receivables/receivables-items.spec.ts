@@ -30,13 +30,21 @@ describe('dueDayBounds', () => {
   it('intersects dueFrom/dueTo, the bucket range and overdueOnly', () => {
     expect(
       dueDayBounds(
-        { dueFrom: '2026-10-01', dueTo: '2026-12-31', bucket: 'DAYS_1_30', overdueOnly: true },
+        {
+          dueFrom: '2026-10-01',
+          dueTo: '2026-12-31',
+          bucket: 'DAYS_1_30',
+          overdueOnly: true,
+        },
         today,
       ),
     ).toEqual({ from: '2026-11-06', to: '2026-12-05' });
   });
 
   it('ends overdueOnly the day before the reference day', () => {
-    expect(dueDayBounds({ overdueOnly: true }, today)).toEqual({ from: null, to: '2026-12-05' });
+    expect(dueDayBounds({ overdueOnly: true }, today)).toEqual({
+      from: null,
+      to: '2026-12-05',
+    });
   });
 });
