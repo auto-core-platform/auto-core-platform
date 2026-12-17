@@ -606,6 +606,7 @@
     "LOANER_VEHICLE_OVERDUE": "This loaner vehicle is overdue and not yet returned. It cannot be reserved until it is back.",
     "LOCALE_UNSUPPORTED": "This locale is not supported for workshop commands.",
     "LOCATION_CODE_EXISTS": "A storage location with this code already exists.",
+    "LOCATION_CODE_INVALID_CHARS": "Only A–Z, 0–9 and “-”.",
     "LOCATION_FIELD_BLANK": "The field must not be blank.",
     "LOCATION_FIELD_TOO_LONG": "The value is too long.",
     "LOCATION_HAS_CHILDREN": "Location still has sub-locations. Delete or move them first.",

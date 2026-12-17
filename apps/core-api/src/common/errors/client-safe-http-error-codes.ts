@@ -232,6 +232,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOCATION_VALIDATION_FAILED',
   'LOCATION_FIELD_BLANK',
   'LOCATION_FIELD_TOO_LONG',
+  // AUT-2565: location code outside A-Z, 0-9 and "-".
+  'LOCATION_CODE_INVALID_CHARS',
   // AUT-2601: blank or over-long workshop holiday name (field_issues of WORKSHOP_HOLIDAY_VALIDATION_FAILED).
   'MASTER_DATA_VALIDATION_FAILED',
   'MASTER_DATA_FIELD_BLANK',
