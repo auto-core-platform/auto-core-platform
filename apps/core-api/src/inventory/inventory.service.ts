@@ -18,7 +18,11 @@ import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { resolveRevenueGroupId } from './default-revenue-group.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { findSkuConflict, isUniqueViolation } from './catalog-item-sku.js';
+import {
+  findSkuConflict,
+  findSkuHolder,
+  isUniqueViolation,
+} from './catalog-item-sku.js';
 import { AtpService } from './atp.service.js';
 import { buildInventoryOrderBy } from './inventory-list-query.js';
 import {
@@ -287,7 +291,7 @@ export class InventoryService {
   ): Promise<AvailabilityCheckResult> {
     // Same normalisation as REST sku-lookup (trim, case-insensitive via skuKey)
     const match = sku.trim()
-      ? await findSkuConflict(this.prisma, context.tenantId, sku.trim())
+      ? await findSkuHolder(this.prisma, context.tenantId, sku.trim())
       : null;
     const item = match
       ? await this.prisma.catalogItem.findFirst({
@@ -746,9 +750,7 @@ export class InventoryService {
   async findBySku(sku: string): Promise<{ id: string } | null> {
     const tenantId = await this.tenantContext.getTenantId();
     const trimmed = sku.trim();
-    return trimmed
-      ? await findSkuConflict(this.prisma, tenantId, trimmed)
-      : null;
+    return trimmed ? await findSkuHolder(this.prisma, tenantId, trimmed) : null;
   }
 
   private async assertSkuFree(
