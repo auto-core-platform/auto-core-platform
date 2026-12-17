@@ -50,6 +50,87 @@ function nextBookableKey(key: string, eventKey: string, bookable: string[]): str
   }
 }
 
+type CalendarDayProps = {
+  dayKey: string
+  /** Free start times on this day; 0 means not bookable. */
+  count: number
+  inWindow: boolean
+  isActive: boolean
+  isToday: boolean
+  /** Show the short month above the number (first day of the window or of a month). */
+  showMonth: boolean
+  register: (key: string, element: HTMLButtonElement | null) => void
+  onPick: (key: string) => void
+  onKeyDown: (event: KeyboardEvent<HTMLButtonElement>, key: string) => void
+}
+
+/** Background and text of one calendar day: chosen, free, closed inside the window, or outside it. */
+function dayStateClass(count: number, inWindow: boolean, isActive: boolean): string {
+  if (isActive) return 'bg-primary font-semibold text-primary-foreground shadow-sm'
+  if (count > 0) return 'bg-primary/10 font-semibold text-foreground hover:bg-primary/20'
+  return inWindow ? 'text-muted-foreground/70' : 'text-muted-foreground/40'
+}
+
+/** The small dot under the number: only free days have one, inverted on the chosen day. */
+function dayDotClass(count: number, isActive: boolean): string {
+  if (count === 0) return 'bg-transparent'
+  return isActive ? 'bg-primary-foreground' : 'bg-primary'
+}
+
+/** Today gets a thin ring unless it is the chosen day, which is already filled. */
+function todayRingClass(isToday: boolean, isActive: boolean): string | false {
+  return isToday && !isActive && 'ring-1 ring-inset ring-foreground/40'
+}
+
+/** One cell of the calendar grid; closed days stay visible but disabled. */
+function CalendarDay({
+  dayKey,
+  count,
+  inWindow,
+  isActive,
+  isToday,
+  showMonth,
+  register,
+  onPick,
+  onKeyDown,
+}: CalendarDayProps) {
+  const { t, i18n } = useTranslation('workshop')
+  const locale = i18n.language
+  const free = count > 0
+  const day = formatDayLong(dayKey, locale)
+  const label = free
+    ? t('publicBooking.calendar.dayFree', { day, count })
+    : t('publicBooking.calendar.dayClosed', { day })
+  return (
+    <div role='gridcell' aria-selected={free ? isActive : undefined}>
+      <button
+        ref={(element) => register(dayKey, element)}
+        type='button'
+        disabled={!free}
+        tabIndex={free && isActive ? 0 : -1}
+        aria-current={isToday ? 'date' : undefined}
+        aria-label={label}
+        onClick={() => onPick(dayKey)}
+        onKeyDown={(event) => onKeyDown(event, dayKey)}
+        className={cn(
+          'flex h-11 w-full flex-col items-center justify-center rounded-lg text-sm leading-none tabular-nums transition-colors',
+          FOCUS_RING,
+          dayStateClass(count, inWindow, isActive),
+          todayRingClass(isToday, isActive),
+        )}
+      >
+        {inWindow && showMonth && (
+          <span aria-hidden='true' className='mb-0.5 text-xs font-medium'>
+            {formatMonthShort(dayKey, locale)}
+          </span>
+        )}
+        <span aria-hidden='true'>{Number(dayKey.slice(8))}</span>
+        <span aria-hidden='true' className={cn('mt-1 h-1 w-1 rounded-full', dayDotClass(count, isActive))} />
+      </button>
+    </div>
+  )
+}
+
 type CalendarProps = {
   days: SlotDay[]
   firstKey: string
@@ -70,6 +151,11 @@ function BookingCalendar({ days, firstKey, lastKey, todayKey, activeKey, onPick 
   const weeks = calendarWeeks(firstKey, lastKey)
   const months = calendarMonths(firstKey, lastKey, locale)
 
+  const register = (key: string, element: HTMLButtonElement | null) => {
+    if (element) buttons.current.set(key, element)
+    else buttons.current.delete(key)
+  }
+
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, key: string) => {
     const target = nextBookableKey(key, event.key, bookable)
     if (!target) return
@@ -82,7 +168,12 @@ function BookingCalendar({ days, firstKey, lastKey, todayKey, activeKey, onPick 
     <div className='space-y-2'>
       <div className='flex items-baseline justify-between gap-2'>
         <p id={captionId} className='text-sm font-semibold'>
-          {months.length === 1 ? months[0] : t('publicBooking.calendar.monthSpan', { first: months[0], last: months[1] })}
+          {months.length === 1
+            ? months[0]
+            : t('publicBooking.calendar.monthSpan', {
+                first: months[0],
+                last: months[1],
+              })}
         </p>
         <p className='flex items-center gap-1.5 text-xs text-muted-foreground'>
           <span aria-hidden='true' className='h-1.5 w-1.5 rounded-full bg-primary' />
@@ -104,57 +195,20 @@ function BookingCalendar({ days, firstKey, lastKey, todayKey, activeKey, onPick 
         </div>
         {weeks.map((week) => (
           <div key={week[0]} role='row' className='grid grid-cols-7 gap-1'>
-            {week.map((key) => {
-              const count = counts.get(key) ?? 0
-              const inWindow = key >= firstKey && key <= lastKey
-              const isActive = key === activeKey
-              const isToday = key === todayKey
-              const showMonth = inWindow && (key.endsWith('-01') || key === firstKey)
-              const dayLong = formatDayLong(key, locale)
-              return (
-                <div key={key} role='gridcell' aria-selected={count > 0 ? isActive : undefined}>
-                  <button
-                    ref={(element) => {
-                      if (element) buttons.current.set(key, element)
-                      else buttons.current.delete(key)
-                    }}
-                    type='button'
-                    disabled={count === 0}
-                    tabIndex={count > 0 && isActive ? 0 : -1}
-                    aria-current={isToday ? 'date' : undefined}
-                    aria-label={
-                      count > 0
-                        ? t('publicBooking.calendar.dayFree', { day: dayLong, count })
-                        : t('publicBooking.calendar.dayClosed', { day: dayLong })
-                    }
-                    onClick={() => onPick(key)}
-                    onKeyDown={(event) => onKeyDown(event, key)}
-                    className={cn(
-                      'flex h-11 w-full flex-col items-center justify-center rounded-lg text-sm leading-none tabular-nums transition-colors',
-                      FOCUS_RING,
-                      isActive && 'bg-primary font-semibold text-primary-foreground shadow-sm',
-                      !isActive && count > 0 && 'bg-primary/10 font-semibold text-foreground hover:bg-primary/20',
-                      count === 0 && (inWindow ? 'text-muted-foreground/70' : 'text-muted-foreground/40'),
-                      isToday && !isActive && 'ring-1 ring-inset ring-foreground/40',
-                    )}
-                  >
-                    {showMonth && (
-                      <span aria-hidden='true' className='mb-0.5 text-xs font-medium'>
-                        {formatMonthShort(key, locale)}
-                      </span>
-                    )}
-                    <span aria-hidden='true'>{Number(key.slice(8))}</span>
-                    <span
-                      aria-hidden='true'
-                      className={cn(
-                        'mt-1 h-1 w-1 rounded-full',
-                        count > 0 ? (isActive ? 'bg-primary-foreground' : 'bg-primary') : 'bg-transparent',
-                      )}
-                    />
-                  </button>
-                </div>
-              )
-            })}
+            {week.map((key) => (
+              <CalendarDay
+                key={key}
+                dayKey={key}
+                count={counts.get(key) ?? 0}
+                inWindow={key >= firstKey && key <= lastKey}
+                isActive={key === activeKey}
+                isToday={key === todayKey}
+                showMonth={key.endsWith('-01') || key === firstKey}
+                register={register}
+                onPick={onPick}
+                onKeyDown={onKeyDown}
+              />
+            ))}
           </div>
         ))}
       </div>
@@ -163,13 +217,23 @@ function BookingCalendar({ days, firstKey, lastKey, todayKey, activeKey, onPick 
 }
 
 /** Step 2: the free start times of the chosen day, split into morning and afternoon. */
-function TimeGrid({ day, selected, onSelect }: { day: SlotDay; selected: string | null; onSelect: (startAt: string) => void }) {
+function TimeGrid({
+  day,
+  selected,
+  onSelect,
+}: {
+  day: SlotDay
+  selected: string | null
+  onSelect: (startAt: string) => void
+}) {
   const { t, i18n } = useTranslation('workshop')
   const headingId = useId()
   return (
     <section aria-labelledby={headingId} className='space-y-3'>
       <h3 id={headingId} className='text-sm font-semibold'>
-        {t('publicBooking.timesFor', { day: formatDayLong(day.key, i18n.language) })}
+        {t('publicBooking.timesFor', {
+          day: formatDayLong(day.key, i18n.language),
+        })}
       </h3>
       {PERIODS.map((period) => {
         const slots = day.slots.filter((slot) => slot.period === period)
@@ -211,7 +275,15 @@ function TimeGrid({ day, selected, onSelect }: { day: SlotDay; selected: string 
  * Day calendar for the whole bookable window, then the free times of the chosen day. Only start times: no capacity
  * or customer data.
  */
-export function BookingSlotPicker({ state, range, now, timezone, selected, onSelect, onRetry }: BookingSlotPickerProps) {
+export function BookingSlotPicker({
+  state,
+  range,
+  now,
+  timezone,
+  selected,
+  onSelect,
+  onRetry,
+}: BookingSlotPickerProps) {
   const { t } = useTranslation('workshop')
   const [pickedDay, setPickedDay] = useState<string | null>(null)
   const slots = state.status === 'ready' ? state.slots : null
@@ -243,7 +315,9 @@ export function BookingSlotPicker({ state, range, now, timezone, selected, onSel
   const endKey = formatLocalDateInZone(new Date(Date.parse(range.to) - 1), timezone)
   const lastKey = endKey > todayKey ? endKey : todayKey
   // The day of the chosen slot wins over the first free day, so coming back to the form shows the chosen time.
-  const selectedDayKey = selected ? days.find((day) => day.slots.some((slot) => slot.startAt === selected))?.key : undefined
+  const selectedDayKey = selected
+    ? days.find((day) => day.slots.some((slot) => slot.startAt === selected))?.key
+    : undefined
   const activeDay =
     days.find((day) => day.key === pickedDay) ?? days.find((day) => day.key === selectedDayKey) ?? days[0]
 

@@ -32,9 +32,9 @@ export function BookingTypePicker({ types, value, onChange }: BookingTypePickerP
               checked={checked}
               onChange={() => onChange(type.id)}
             />
-            <span className='min-w-0 flex-1'>
-              <span className='block break-words font-semibold text-foreground'>{type.name}</span>
-              <span className='mt-0.5 flex items-center gap-1 text-xs text-muted-foreground'>
+            <span className='block min-w-0 flex-1 break-words font-semibold text-foreground'>
+              {type.name}
+              <span className='mt-0.5 flex items-center gap-1 text-xs font-normal text-muted-foreground'>
                 <Clock aria-hidden='true' className='h-3.5 w-3.5' />
                 {t('publicBooking.duration', { minutes: type.durationMinutes })}
               </span>

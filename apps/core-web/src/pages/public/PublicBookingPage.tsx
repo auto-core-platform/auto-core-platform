@@ -8,6 +8,7 @@ import { fetchBookingProfile, PublicBookingError } from '@/api/public-online-boo
 import type { PublicBookingProfile } from '@/api/public-online-booking'
 import { BookingPhoneLink } from '@/features/public-booking/BookingPhoneLink'
 import { BookingFlow } from '@/features/public-booking/BookingFlow'
+import { formatBookingAddress } from '@/features/public-booking/booking-address'
 import { ensureMeta } from './ensure-meta'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 
@@ -52,9 +53,7 @@ function useBookingProfile(slug: string, enabled: boolean, attempt: number): Pag
 /** Workshop identity first (initial, name, address, phone), then the page title. */
 function BookingHeader({ profile }: { profile: PublicBookingProfile }) {
   const { t } = useTranslation('workshop')
-  const address = [profile.addressStreet, [profile.addressZip, profile.addressCity].filter(Boolean).join(' ')]
-    .filter(Boolean)
-    .join(', ')
+  const address = formatBookingAddress(profile)
   return (
     <header className='space-y-4'>
       <div className='flex items-center gap-3'>
