@@ -113,6 +113,25 @@ export function guardDateSubmit(
   }
 }
 
+/**
+ * Lets the browser block a form submit while the text is not a real date, so Submit never saves the previous date
+ * unnoticed, and tells a parent without a form when the text turns invalid or valid again.
+ */
+function useDateTextValidity(
+  inputRef: React.RefObject<HTMLInputElement | null>,
+  state: DraftState,
+  onInvalidChange: ((invalid: boolean) => void) | undefined,
+) {
+  const { t } = useTranslation('common')
+  React.useEffect(() => {
+    inputRef.current?.setCustomValidity(state === 'ok' ? '' : t(state === 'invalid' ? 'dateField.invalid' : 'dateField.outOfRange'))
+  }, [inputRef, state, t])
+  const isInvalid = state !== 'ok'
+  React.useEffect(() => {
+    onInvalidChange?.(isInvalid)
+  }, [isInvalid, onInvalidChange])
+}
+
 export function DateField({
   value,
   onChange,
@@ -140,14 +159,7 @@ export function DateField({
   const state = draftState(draft, minDate, maxDate)
   const isInvalid = state !== 'ok'
 
-  React.useEffect(() => {
-    onInvalidChange?.(isInvalid)
-  }, [isInvalid, onInvalidChange])
-
-  // Lets the browser block a form submit while the text is not a real date, so Submit never saves the previous date unnoticed.
-  React.useEffect(() => {
-    inputRef.current?.setCustomValidity(state === 'ok' ? '' : t(state === 'invalid' ? 'dateField.invalid' : 'dateField.outOfRange'))
-  }, [state, t])
+  useDateTextValidity(inputRef, state, onInvalidChange)
 
   const handleChange = (rawText: string) => {
     const isIsoPaste = /^\d{4}-\d{2}-\d{2}$/.test(rawText)
