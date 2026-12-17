@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import { seedBankReconciliationScenario } from './bank-reconciliation.flow.support.ts'
 import { loadE2eFullstackFixture } from './fixture.ts'
-import { gotoWithReadySession } from './harness.ts'
 import { apiBase, authHeaders, createCompletedWorkshopOrder } from './workshop-checkout-invoice.flow.support.ts'
 
 /** AUT-2663: a second session changes finance data through the API; the open page of session A updates without a reload. */
@@ -14,6 +14,23 @@ const VIEWPORTS = [
 
 /** Unit price that only this journey's invoice reaches, so `minOutstanding` keeps the list short and the row on page 1. */
 const UNIQUE_UNIT_PRICE = 7777
+
+/**
+ * Both lists are ADR-0035 infinite lists: a realtime event marks the open list outdated and offers "Liste aktualisieren"
+ * (the rows stay locked until the user takes it). The offer appearing without a reload is the live update.
+ */
+async function takeLiveRefresh(page: Page) {
+  const refresh = page.getByRole('button', { name: deCommon.dataTable.refreshList })
+  await expect(refresh).toBeVisible({ timeout: 20_000 })
+  await refresh.click()
+}
+
+/** The tenant name in the shell is hidden at 375 px, so readiness is the session response, then the page content. */
+async function gotoSession(page: Page, path: string) {
+  const authMe = page.waitForResponse((response) => response.url().includes('/api/auth/me') && response.request().method() === 'GET')
+  await page.goto(path)
+  expect((await authMe).ok()).toBeTruthy()
+}
 
 async function issueInvoice(request: APIRequestContext, fixture: ReturnType<typeof loadE2eFullstackFixture>) {
   const headers = authHeaders(fixture)
@@ -57,7 +74,7 @@ test.describe('Open items and bank reconciliation update live (AUT-2663)', () =>
       const pageA = await context.newPage()
       try {
         const invoice = await issueInvoice(request, fixture)
-        await gotoWithReadySession(pageA, '/finance/receivables?minOutstanding=9000')
+        await gotoSession(pageA, '/finance/receivables?minOutstanding=9000')
         await expect(pageA.getByText(invoice.invoice_number).first()).toBeVisible()
         await pageA.evaluate(() => {
           ;(window as unknown as { __noReload?: boolean }).__noReload = true
@@ -65,6 +82,7 @@ test.describe('Open items and bank reconciliation update live (AUT-2663)', () =>
 
         await finalizeFullCreditNote(request, fixture, invoice)
 
+        await takeLiveRefresh(pageA)
         await expect(pageA.getByText(invoice.invoice_number)).toHaveCount(0, { timeout: 20_000 })
         expect(await pageA.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true)
         await testInfo.attach(`receivables-credit-note-live-de-${viewport.name}`, {
@@ -85,8 +103,8 @@ test.describe('Open items and bank reconciliation update live (AUT-2663)', () =>
       const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height } })
       const pageA = await context.newPage()
       try {
-        await gotoWithReadySession(pageA, '/finance/bank-reconciliation')
-        const row = pageA.getByRole('option', { name: /Max Muster/i })
+        await gotoSession(pageA, '/finance/bank-reconciliation')
+        const row = pageA.getByRole('option', { name: new RegExp(scenario.invoiceNumber) })
         await expect(row).toBeVisible()
         await pageA.evaluate(() => {
           ;(window as unknown as { __noReload?: boolean }).__noReload = true
@@ -108,7 +126,8 @@ test.describe('Open items and bank reconciliation update live (AUT-2663)', () =>
         expect(confirm.ok(), await confirm.text()).toBeTruthy()
         const confirmed = (await confirm.json()) as { version: number }
 
-        await expect(row).toHaveCount(0, { timeout: 20_000 })
+        await takeLiveRefresh(pageA)
+        await expect(row).toHaveCount(0)
         await testInfo.attach(`bank-reconciliation-matched-live-de-${viewport.name}`, {
           body: await pageA.screenshot(),
           contentType: 'image/png',
@@ -120,7 +139,8 @@ test.describe('Open items and bank reconciliation update live (AUT-2663)', () =>
         )
         expect(undo.ok(), await undo.text()).toBeTruthy()
 
-        await expect(row).toBeVisible({ timeout: 20_000 })
+        await takeLiveRefresh(pageA)
+        await expect(row).toBeVisible()
         expect(await pageA.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true)
         await testInfo.attach(`bank-reconciliation-undone-live-de-${viewport.name}`, {
           body: await pageA.screenshot(),
