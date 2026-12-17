@@ -204,6 +204,69 @@ describe('derived payment block (AUT-2660)', () => {
     });
   });
 
+  it('reports paid 80.00, credited 66.00 and open 292.18 of 438.18 for a partly paid and credited invoice (AUT-2545)', () => {
+    const row = toMcpInvoiceListRow({
+      ...base,
+      total_gross: new Prisma.Decimal('438.18'),
+      credit_notes: [finalized('66.00')],
+      payments: [settled('80.00')],
+    });
+
+    expect(row.status).toBe('ISSUED');
+    expect(row.payment).toEqual({
+      payment_state: 'PARTIAL',
+      paid: '80.00',
+      credited: '66.00',
+      outstanding: '292.18',
+      customer_credit: '0.00',
+    });
+  });
+
+  it('does not count reversed, rejected or failed payments (AUT-2545)', () => {
+    const row = toMcpInvoiceListRow({
+      ...base,
+      total_gross: new Prisma.Decimal('438.18'),
+      credit_notes: [],
+      payments: [
+        settled('60.00'),
+        {
+          status: PaymentStatus.REVERSED,
+          amount: new Prisma.Decimal('312.18'),
+        },
+        {
+          status: PaymentStatus.REJECTED,
+          amount: new Prisma.Decimal('10.00'),
+        },
+      ],
+    });
+
+    expect(row.payment).toMatchObject({
+      payment_state: 'PARTIAL',
+      paid: '60.00',
+      outstanding: '378.18',
+    });
+  });
+
+  it('adds no customer data beyond id and name to the list row (AUT-2545)', () => {
+    const row = toMcpInvoiceListRow({
+      ...base,
+      credit_notes: [],
+      payments: [],
+    });
+
+    expect(Object.keys(row.customer).sort()).toEqual(['id', 'name']);
+    expect(Object.keys(row).sort()).toEqual([
+      'currency',
+      'customer',
+      'id',
+      'issued_at',
+      'number',
+      'payment',
+      'status',
+      'total_gross',
+    ]);
+  });
+
   it('ignores a draft credit note and reports no payment block for a draft or cancelled invoice', () => {
     const open = toMcpInvoiceListRow({
       ...base,
