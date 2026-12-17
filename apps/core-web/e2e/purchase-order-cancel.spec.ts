@@ -217,7 +217,7 @@ for (const width of [375, 1280]) {
             occurredAt: "2026-12-15T09:00:00.000Z",
             actor: {
               userId: "anna",
-              email: "anna@example.test",
+              name: "Anna Huber",
               isSystem: false,
             },
             itemId: null,
@@ -233,7 +233,7 @@ for (const width of [375, 1280]) {
             occurredAt: "2026-12-14T12:00:00.000Z",
             actor: {
               userId: "ben",
-              email: "ben@example.test",
+              name: "Ben Maier",
               isSystem: false,
             },
             itemId: "item-1",
@@ -251,7 +251,7 @@ for (const width of [375, 1280]) {
       await expect(entries).toHaveCount(2);
       await expect(entries.nth(0)).toContainText(history.event.ORDER_CANCELLED);
       await expect(entries.nth(0)).toContainText(`Grund: ${REASON}`);
-      await expect(entries.nth(0)).toContainText("anna@example.test");
+      await expect(entries.nth(0)).toContainText("Anna Huber");
       await expect(entries.nth(1)).toContainText("10 → 12");
       await expect(
         entries.nth(1).getByTestId("po-history-after-sent"),

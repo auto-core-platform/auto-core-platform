@@ -20,7 +20,11 @@ interface HistoryEvent {
   reason: string | null;
   afterSent: boolean;
   to: string | null;
-  actor: { name: string | null } | null;
+  actor: {
+    userId: string | null;
+    isSystem: boolean;
+    name: string | null;
+  } | null;
 }
 
 describe('Purchase order cancel (e2e, AUT-2575)', () => {
@@ -127,7 +131,10 @@ describe('Purchase order cancel (e2e, AUT-2575)', () => {
       type: 'ORDER_CANCELLED',
       reason: 'Lieferant liefert nicht mehr',
     });
-    expect(events[0]?.actor?.name).toEqual(expect.any(String));
+    expect(events[0]?.actor).toMatchObject({
+      userId: expect.any(String),
+      isSystem: false,
+    });
 
     const list = await api()
       .get('/api/purchase-orders')
@@ -254,7 +261,11 @@ describe('Purchase order cancel (e2e, AUT-2575)', () => {
     await api()
       .patch(`/api/purchase-orders/${po.id}`)
       .set(auth)
-      .send({ expectedDeliveryDate: new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10) })
+      .send({
+        expectedDeliveryDate: new Date(Date.now() + 14 * 86_400_000)
+          .toISOString()
+          .slice(0, 10),
+      })
       .expect(409);
     await cancel(po.id, { reason: 'nochmal' }).expect(409);
   });
