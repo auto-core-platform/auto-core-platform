@@ -16,6 +16,7 @@ import { MechanicMediaStorage } from './mechanic-media.storage.js';
     MechanicFindingProposeService,
     WorkshopMediaUploadMcpService,
     MechanicSiteAccessService,
+    MechanicTechMcpAccessService,
   ],
   exports: [
     MechanicMediaStorage,
