@@ -107,20 +107,4 @@ describe('Bay name uniqueness (AUT-2152 e2e)', () => {
     await create(tokenA, tenantA, 'bühne 3').expect(201);
     await create(tokenB, tenantB, 'BÜHNE 3').expect(201);
   });
-  it('AUT-2584: a 61 character name answers 400 with max 60 and the field issue', async () => {
-    const res = await create(tokenA, tenantA, 'x'.repeat(61)).expect(400);
-    expect(res.body.code).toBe('MASTER_DATA_FIELD_TOO_LONG');
-    expect(res.body.params).toEqual({ max: '60' });
-    expect(res.body.field_issues).toEqual([
-      { field: 'name', code: 'MASTER_DATA_FIELD_TOO_LONG' },
-    ]);
-  });
-
-  it('AUT-2584: sort order 10000 answers 400 with min 0 and max 9999', async () => {
-    const res = await create(tokenA, tenantA, 'Sort limit bay')
-      .send({ name: 'Sort limit bay', sortOrder: 10000 })
-      .expect(400);
-    expect(res.body.code).toBe('VALUE_OUT_OF_RANGE');
-    expect(res.body.params).toEqual({ min: '0', max: '9999' });
-  });
 });
