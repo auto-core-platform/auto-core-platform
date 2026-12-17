@@ -82,6 +82,18 @@ test.describe('Service starten: Abholung und Rückruf (AUT-1962)', () => {
     expect(created).toEqual([])
   })
 
+  test('error: a half-typed pickup date is refused and the last valid pickup is not sent (AUT-2639)', async ({ page }, testInfo) => {
+    const created: unknown[] = []
+    const dialog = await openDialog(page, customer, created)
+    await dialog.getByRole('button', { name: ss.pickup.tomorrow }).click()
+    await dialog.getByLabel(ss.pickup.label, { exact: true }).fill('19.12.20')
+    await dialog.getByRole('button', { name: oi.createOrder }).click()
+    await expect(dialog.getByText(ss.pickup.invalid)).toBeVisible()
+    await dialog.getByText(ss.pickup.invalid).scrollIntoViewIfNeeded()
+    await testInfo.attach('aut2639-intake-pickup-invalid-error-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(created).toEqual([])
+  })
+
   test('empty: customer without phone leaves callback empty and sends no commitments', async ({ page }, testInfo) => {
     const created: Array<Record<string, unknown>> = []
     const dialog = await openDialog(page, { ...customer, phone: null }, created)

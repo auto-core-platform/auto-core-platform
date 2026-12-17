@@ -1346,6 +1346,7 @@
       "timeLabel": "Pickup promised: time",
       "today": "Today 17:00",
       "tomorrow": "Tomorrow 17:00",
+      "invalid": "Date or time is invalid",
       "past": "Time is in the past"
     },
     "callbackPhone": "Call back at",

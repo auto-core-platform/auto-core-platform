@@ -314,6 +314,26 @@ describe('WorkshopOrderIntakeDialog', () => {
     expect(createOrder).not.toHaveBeenCalled()
   })
 
+  it('refuses a half-typed pickup date or time instead of sending the last valid pickup (AUT-2639)', async () => {
+    const createOrder = vi.fn().mockResolvedValue({ id: 'o-1' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    fireEvent.click(screen.getByRole('button', { name: ss.pickup.tomorrow }))
+    fireEvent.change(screen.getByLabelText(ss.pickup.label), { target: { value: '19.12.20' } })
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+    expect(await screen.findByText(ss.pickup.invalid)).toBeInTheDocument()
+    expect(createOrder).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByLabelText(ss.pickup.label), { target: { value: '10.12.2099' } })
+    fireEvent.change(screen.getByLabelText(ss.pickup.timeLabel), { target: { value: '25:00' } })
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+    expect(await screen.findByText(ss.pickup.invalid)).toBeInTheDocument()
+    expect(createOrder).not.toHaveBeenCalled()
+  })
+
   it('fills the screen on a phone, stacks the tabs and keeps the actions in a pinned footer', () => {
     render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
 

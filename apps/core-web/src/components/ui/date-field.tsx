@@ -81,6 +81,8 @@ interface DateFieldProps {
   'aria-invalid'?: boolean
   'aria-describedby'?: string
   'data-testid'?: string
+  /** Called when the text turns invalid or valid again, for a parent that has no form to guard the submit. */
+  onInvalidChange?: (invalid: boolean) => void
 }
 
 /** Date input that always shows `TT.MM.JJJJ`, whatever the browser locale (native `type="date"` follows it). */
@@ -124,6 +126,7 @@ export function DateField({
   'aria-invalid': ariaInvalid,
   'aria-describedby': ariaDescribedBy,
   'data-testid': testId,
+  onInvalidChange,
 }: DateFieldProps) {
   const { t } = useTranslation('common')
   const [calendarOpen, setCalendarOpen] = React.useState(false)
@@ -136,6 +139,10 @@ export function DateField({
   const inputRef = React.useRef<HTMLInputElement>(null)
   const state = draftState(draft, minDate, maxDate)
   const isInvalid = state !== 'ok'
+
+  React.useEffect(() => {
+    onInvalidChange?.(isInvalid)
+  }, [isInvalid, onInvalidChange])
 
   // Lets the browser block a form submit while the text is not a real date, so Submit never saves the previous date unnoticed.
   React.useEffect(() => {

@@ -1346,6 +1346,7 @@
       "timeLabel": "Abholung zugesagt: Uhrzeit",
       "today": "Heute 17:00",
       "tomorrow": "Morgen 17:00",
+      "invalid": "Datum oder Uhrzeit ist ungültig",
       "past": "Zeitpunkt liegt in der Vergangenheit"
     },
     "callbackPhone": "Rückruf unter",
