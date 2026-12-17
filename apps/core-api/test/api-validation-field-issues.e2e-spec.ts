@@ -46,12 +46,13 @@ describe('API validation field issues (e2e)', () => {
       foo: 1,
       phone: 'abc',
     }).expect(400);
-    expect(response.body.code).toBe('VALIDATION_FAILED');
+    // AUT-2470: an invalid phone gives the response its own customer code.
+    expect(response.body.code).toBe('CUSTOMER_VALIDATION_FAILED');
     expect(response.body.field_issues).toEqual(
       expect.arrayContaining([
         { field: 'email', code: 'invalid_email' },
         { field: 'foo', code: 'unknown_property' },
-        { field: 'phone', code: 'invalid_format' },
+        { field: 'phone', code: 'invalid_phone' },
       ]),
     );
     expect(response.body.message).toBe('Validation failed');
