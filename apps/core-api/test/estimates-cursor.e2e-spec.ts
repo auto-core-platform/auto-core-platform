@@ -290,7 +290,7 @@ describe('Workshop estimates cursor list (AUT-959 e2e)', () => {
       .set('Authorization', bearer)
       .expect(200);
     expect(legacy.body.meta).toMatchObject({
-      page_size: 25,
+      page_size: 50,
       next_cursor: null,
     });
   });
