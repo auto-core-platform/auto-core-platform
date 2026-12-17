@@ -261,9 +261,9 @@ describe('CustomerConsentPanel grant and revoke (AUT-2447 regression)', () => {
   })
 
   it.each([
-    { name: 'grant', open: 'Marketing-Einwilligung erfassen', confirm: 'Bestätigen und speichern', status: 'GRANTED' },
-    { name: 'revoke', open: 'Marketing widerrufen', confirm: 'Widerruf bestätigen', status: 'REVOKED' },
-  ])('WHEN a user records a $name THEN the event is sent for channel, purpose and controller', async ({ open, confirm, status }) => {
+    { name: 'grant', open: 'Marketing-Einwilligung erfassen', confirm: 'Bestätigen und speichern', status: 'GRANTED', extra: { text_version: 'mkt-v1' } },
+    { name: 'revoke', open: 'Marketing widerrufen', confirm: 'Widerruf bestätigen', status: 'REVOKED', extra: {} },
+  ])('WHEN a user records a $name THEN the event is sent for channel, purpose and controller', async ({ open, confirm, status, extra }) => {
     mockQueries({ data: blocked, isLoading: false }, { data: [], isLoading: false })
     render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' contactEmail='a@example.com' /></MemoryRouter>)
 
@@ -281,9 +281,9 @@ describe('CustomerConsentPanel grant and revoke (AUT-2447 regression)', () => {
         channel: 'EMAIL',
         purpose: 'NEWSLETTER',
         status,
+        ...extra,
       }),
     )
-    if (status === 'GRANTED') expect(mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ text_version: 'mkt-v1' }))
   })
 
   it('WHEN the grant dialog opens THEN purposes show labels, no raw enum and no text version control', async () => {
