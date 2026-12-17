@@ -168,18 +168,21 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
     const file = await download(created.body.id).expect(200);
     expect(file.headers['content-type']).toContain('text/csv');
     const [line] = rows(file.body as Buffer);
-    expect(line.slice(0, 3)).toEqual([
-      created.body.id,
-      'ALLOCATION',
-      allocationId,
-    ]);
-    expect(line.slice(5, 10)).toEqual([
-      transfer.bank_ref,
+    expect(line.slice(0, 5)).toEqual([
+      'Zuordnung',
       'RE-EXP-1',
-      '80.00',
+      expect.any(String),
+      '80,00',
       'EUR',
-      '40.00',
     ]);
+    expect(line[6]).toBe(transfer.bank_ref);
+    expect(line[7]).toBe('40,00');
+    expect(line[8]).toMatch(/^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/);
+    expect(line[9]).toMatch(/^\d{2}\.\d{2}\.\d{4}$/);
+    expect(line.slice(10, 14)).toEqual([created.body.id, allocationId, '', '']);
+    expect(created.body.file_name).toMatch(
+      /^Bankabgleich_.+_\d{4}-\d{2}_\d{4}\.csv$/,
+    );
 
     const again = await download(created.body.id).expect(200);
     expect((again.body as Buffer).equals(file.body as Buffer)).toBe(true);
@@ -205,8 +208,8 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
     const file = await download(second.body.id).expect(200);
     const lines = rows(file.body as Buffer);
     expect(lines).toHaveLength(1);
-    expect(lines[0].slice(1, 5)).toEqual([
-      'REVERSAL',
+    expect(lines[0][0]).toBe('Storno');
+    expect(lines[0].slice(11, 14)).toEqual([
       `${allocationId}:R`,
       allocationId,
       first.body.id,
@@ -227,7 +230,7 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
     const file = await download(batch.body.id).expect(200);
     const lines = rows(file.body as Buffer);
     expect(lines).toHaveLength(1);
-    expect(lines[0][6]).toBe('RE-EXP-4');
+    expect(lines[0][1]).toBe('RE-EXP-4');
   });
 
   it('includes allocations of every site of the legal entity, whoever exports', async () => {

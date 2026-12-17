@@ -34,8 +34,22 @@ const PAYMENT_SELECT = {
   updatedAt: true,
   bank_export_batch_id: true,
   bank_transaction_id: true,
-  invoice: { select: { invoice_number: true } },
-  bank_transaction: { select: { bank_ref: true, amount: true } },
+  invoice: {
+    select: {
+      invoice_number: true,
+      customer: {
+        select: { company_name: true, first_name: true, last_name: true },
+      },
+    },
+  },
+  bank_transaction: {
+    select: {
+      bank_ref: true,
+      amount: true,
+      reference_text: true,
+      booking_date: true,
+    },
+  },
 } satisfies Prisma.PaymentSelect;
 
 type ExportPayment = Prisma.PaymentGetPayload<{
@@ -114,6 +128,15 @@ function remainders(
       .toFixed(2);
 }
 
+function exportCustomerName(customer: {
+  company_name: string | null;
+  first_name: string;
+  last_name: string;
+}): string {
+  const company = customer.company_name?.trim();
+  return company || `${customer.first_name} ${customer.last_name}`.trim();
+}
+
 function toLine(
   payment: ExportPayment,
   remainder: string,
@@ -127,10 +150,15 @@ function toLine(
     reversesBatchId: reversal ? (reversalOf.get(payment.id) ?? null) : null,
     bankReference: payment.bank_transaction!.bank_ref,
     invoiceNumber: payment.invoice.invoice_number ?? '',
+    customerName: exportCustomerName(payment.invoice.customer),
+    referenceText: payment.bank_transaction!.reference_text ?? '',
     amount: payment.amount.toFixed(2),
     currency: payment.currency,
     transferRemainder: remainder,
     entryAt: reversal ? reversedAt(payment) : payment.createdAt,
+    bookingDate: payment
+      .bank_transaction!.booking_date.toISOString()
+      .slice(0, 10),
   };
 }
 
@@ -227,7 +255,11 @@ export class BankExportService {
     return this.prisma.$transaction(async (tx) => {
       // The same lock confirm and undo take, so a retry or a parallel export cannot skip or duplicate an entry.
       await lockFinanceSettings(tx, tenantId);
-      const access = await this.assertExportAccess(tx, tenantId, legalEntityId);
+      const { access, entityName } = await this.assertExportAccess(
+        tx,
+        tenantId,
+        legalEntityId,
+      );
       const { allocations, reversals, lines } = await loadPendingLines(
         tx,
         tenantId,
@@ -247,7 +279,7 @@ export class BankExportService {
           tenant_id: tenantId,
           legal_entity_id: legalEntityId,
           sequence,
-          file_name: bankExportFileName(legalEntityId, sequence),
+          file_name: bankExportFileName(entityName, new Date(), sequence),
           content,
           content_sha256: createHash('sha256').update(content).digest('hex'),
           allocation_count: allocations.length,
@@ -281,10 +313,10 @@ export class BankExportService {
     const access = await loadBankAccess(tx, this.tenantContext, tenantId);
     const entity = await tx.legalEntity.findFirst({
       where: { tenant_id: tenantId, id: legalEntityId },
-      select: { id: true },
+      select: { name: true },
     });
     if (!entity) throw new NotFoundException();
-    return access;
+    return { access, entityName: entity.name };
   }
 
   private async audit(

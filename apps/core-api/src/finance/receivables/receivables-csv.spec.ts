@@ -35,7 +35,7 @@ describe('receivables CSV', () => {
   it('writes the golden file: BOM, semicolon, CRLF, decimal comma, de-AT dates', () => {
     expect(receivablesCsv([row])).toBe(
       `\ufeff${RECEIVABLES_CSV_HEADER.join(';')}\r\n` +
-        'RE-2026-0001;02.11.2026;02.12.2026;"Muster; ""Test"" GmbH";Autohaus GmbH;Hauptstandort;EUR;1000,00;0,00;300,00;700,00;3;DAYS_1_30;20.11.2026;nein;ja;82,00\r\n',
+        'RE-2026-0001;02.11.2026;02.12.2026;"Muster; ""Test"" GmbH";Autohaus GmbH;Hauptstandort;EUR;1000,00;0,00;300,00;700,00;3;1–30 Tage;20.11.2026;nein;ja;82,00\r\n',
     );
   });
 
@@ -48,6 +48,18 @@ describe('receivables CSV', () => {
     expect(header?.endsWith(';Überzahlung;Guthaben')).toBe(true);
     expect(first?.endsWith(';nein;ja;82,00')).toBe(true);
     expect(second?.endsWith(';nein;nein;0,00')).toBe(true);
+  });
+
+  it('writes readable age labels instead of enum values', () => {
+    const csv = receivablesCsv([
+      { ...row, bucket: 'NOT_DUE' },
+      { ...row, bucket: 'DAYS_91_PLUS' },
+    ]);
+    expect(RECEIVABLES_CSV_HEADER).toContain('Alter');
+    expect(RECEIVABLES_CSV_HEADER).not.toContain('Bucket');
+    expect(csv).toContain(';Nicht fällig;');
+    expect(csv).toContain(';Über 90 Tage;');
+    expect(csv).not.toMatch(/NOT_DUE|DAYS_/);
   });
 
   it('writes only the header for no rows', () => {
