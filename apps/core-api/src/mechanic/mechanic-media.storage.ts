@@ -329,6 +329,15 @@ export class MechanicMediaStorage {
     mimeType: string,
     ttlSeconds = UPLOAD_POLICY_TTL_SECONDS,
   ): Promise<string> {
+    // Local demos run against scripts/dev-fake-gcs.mjs, which serves objects directly and cannot verify signatures.
+    const emulatorHost = process.env.STORAGE_EMULATOR_HOST;
+    if (emulatorHost) {
+      const encodedKey = storageKey
+        .split('/')
+        .map(encodeURIComponent)
+        .join('/');
+      return `${emulatorHost.replace(/\/+$/, '')}/${encodeURIComponent(storageBucket)}/${encodedKey}`;
+    }
     const expiresAt = Date.now() + ttlSeconds * 1000;
     const file = this.storage.bucket(storageBucket).file(storageKey);
     try {

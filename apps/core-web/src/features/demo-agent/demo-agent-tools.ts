@@ -3,6 +3,7 @@ import { collectVisibleTourIds, waitForTourElement, type TourHighlighter } from 
 import { clickTourAnchor, fillTourAnchor } from './demo-agent-interact'
 import {
   clickControl,
+  drawSignature,
   fillControl,
   listControlsText,
   readScreenText,
@@ -200,6 +201,9 @@ export function createDemoAgentClientTools({
     },
 
     readScreen: (): string => readScreenText(),
+
+    drawSignature: (parameters: Record<string, unknown>): Promise<string> =>
+      drawSignature(readString(parameters, 'control'), highlighter),
 
     scrollPage: async (parameters: Record<string, unknown>): Promise<string> =>
       scrollPage(readString(parameters, 'direction'), readString(parameters, 'target'), highlighter),

@@ -442,3 +442,79 @@ export async function scrollPage(direction: string, target: string, highlighter:
   await wait(SCROLL_SETTLE_MS)
   return `Scrolled ${direction}${openDialog() ? ' in the open dialog' : ''}. ${position(area)}`
 }
+
+const SIGNATURE_POINT_MS = 6
+
+function signatureCanvas(query: string): HTMLCanvasElement | null {
+  const canvases = [...document.querySelectorAll<HTMLCanvasElement>('canvas')].filter(isVisible)
+  const wanted = comparable(query)
+  const label = (canvas: HTMLCanvasElement) => comparable(canvas.getAttribute('aria-label') ?? '')
+  return (
+    (wanted ? canvases.find((canvas) => label(canvas).includes(wanted)) : undefined) ??
+    canvases.find((canvas) => /unterschrift|signature/.test(label(canvas))) ??
+    canvases[0] ??
+    null
+  )
+}
+
+/** A handwriting-like path in 0..1 coordinates: a looping name stroke and an underline. */
+function signatureStrokes(): Array<Array<[number, number]>> {
+  const name: Array<[number, number]> = []
+  for (let step = 0; step <= 120; step += 1) {
+    const t = step / 120
+    const x = 0.1 + t * 0.62 + 0.035 * Math.sin(t * Math.PI * 14)
+    const y = 0.48 - 0.2 * Math.sin(t * Math.PI * 7) * (1 - t * 0.4) + 0.06 * Math.cos(t * Math.PI * 14)
+    name.push([x, y])
+  }
+  const underline: Array<[number, number]> = []
+  for (let step = 0; step <= 30; step += 1) {
+    const t = step / 30
+    underline.push([0.14 + t * 0.66, 0.78 - 0.04 * Math.sin(t * Math.PI)])
+  }
+  return [name, underline]
+}
+
+/** Draws a signature into the visible signature canvas with real pointer events, so the page records the ink. */
+export async function drawSignature(query: string, highlighter: TourHighlighter): Promise<string> {
+  const canvas = signatureCanvas(query)
+  if (!canvas) return 'No signature field is visible. Open the step with the signature first.'
+  canvas.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  highlighter.clear()
+  await wait(400)
+  // Synthetic pointers have no capture target; shadow the capture calls on this element while drawing.
+  const own = canvas as unknown as Record<string, unknown>
+  own.setPointerCapture = () => undefined
+  own.releasePointerCapture = () => undefined
+  own.hasPointerCapture = () => false
+  try {
+    for (const stroke of signatureStrokes()) {
+      const rect = canvas.getBoundingClientRect()
+      const event = (type: string, [x, y]: [number, number]) =>
+        canvas.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            pointerId: 1,
+            pointerType: 'pen',
+            isPrimary: true,
+            button: type === 'pointermove' ? -1 : 0,
+            buttons: type === 'pointerup' ? 0 : 1,
+            clientX: rect.left + x * rect.width,
+            clientY: rect.top + y * rect.height,
+          }),
+        )
+      event('pointerdown', stroke[0])
+      for (const point of stroke.slice(1)) {
+        event('pointermove', point)
+        await wait(SIGNATURE_POINT_MS)
+      }
+      event('pointerup', stroke[stroke.length - 1])
+    }
+  } finally {
+    delete own.setPointerCapture
+    delete own.releasePointerCapture
+    delete own.hasPointerCapture
+  }
+  return `Signed in "${canvas.getAttribute('aria-label') ?? 'signature field'}".`
+}
