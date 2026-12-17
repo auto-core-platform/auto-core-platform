@@ -578,6 +578,7 @@
   "LOANER_ORDER_NOT_OPEN": "Dieser Werkstattauftrag ist bereits abgeschlossen, abgerechnet oder storniert.",
   "PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN": "Ihr eigener Mandant kann nicht deaktiviert werden. Sie würden sich aussperren.",
   "PLATFORM_TENANT_SLUG_TAKEN": "Dieser Kurzname ist schon vergeben (Mandant „{{existingTenantName}}“).",
+  "RATE_LIMITED": "Zu viele Anfragen. Bitte versuchen Sie es später erneut.",
   "TENANT_INACTIVE": "Ihr Autohaus-Zugang ist derzeit deaktiviert. Bitte wenden Sie sich an Ihre Werkstattleitung oder den Support.",
   "LOCALE_UNSUPPORTED": "Diese Sprache wird für Werkstattbefehle nicht unterstützt.",
   "MANUAL_EXPIRY_AMBIGUITY": "Am selben Tag mehrere manuelle Begutachtungen mit unterschiedlicher Plaketten-Gültigkeit.",

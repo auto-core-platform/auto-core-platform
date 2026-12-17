@@ -1,5 +1,6 @@
 import type { ExecutionContext } from '@nestjs/common';
-import { ThrottlerGuard, type ThrottlerOptions } from '@nestjs/throttler';
+import type { ThrottlerOptions } from '@nestjs/throttler';
+import { AppThrottlerGuard } from '../common/throttling/app-throttler.guard.js';
 import type { Request } from 'express';
 
 export const TYRE_SET_RESOLVE_THROTTLER = 'tyre-set-resolve';
@@ -36,7 +37,7 @@ export const TYRE_SET_RESOLVE_THROTTLER_OPTIONS: ThrottlerOptions = {
 };
 
 /** Route-level guard (runs after JwtAuthGuard): counts per tenant and user instead of per IP. */
-export class TyreSetResolveThrottlerGuard extends ThrottlerGuard {
+export class TyreSetResolveThrottlerGuard extends AppThrottlerGuard {
   override canActivate(context: ExecutionContext): Promise<boolean> {
     // Only this guard counts the route: the global throttler would count it per IP as well.
     context

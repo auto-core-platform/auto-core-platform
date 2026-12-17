@@ -787,6 +787,7 @@
     "PUSH_MESSAGE_REJECTED": "Der Push-Dienst hat die Nachricht als ungültig abgelehnt.",
     "PUSH_PROVIDER_UNAVAILABLE": "Der Push-Dienst hat die Nachricht nicht angenommen. Sie wird erneut versucht.",
     "PUSH_QUIET_HOURS_EQUAL": "Beginn und Ende der Ruhezeiten müssen sich unterscheiden. Bitte unterschiedliche Zeiten wählen.",
+    "RATE_LIMITED": "Zu viele Anfragen. Bitte versuchen Sie es später erneut.",
     "READY_EMAIL_BLOCKED": "Die Abholbenachrichtigung kann erst gesendet werden, wenn die Kundenkontaktdaten vollständig sind.",
     "READY_EMAIL_CONTACT_CONSENT_BLOCKED": "Die Abholbenachrichtigung kann nicht gesendet werden, weil die Kontakterlaubnis fehlt oder widerrufen wurde.",
     "READY_EMAIL_INCOMPLETE": "Für die Abholbenachrichtigung benötigt das Fahrzeug Marke und Modell.",
