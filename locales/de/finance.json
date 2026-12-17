@@ -571,7 +571,7 @@
       "cancel": {
         "title": "Bestellung {{orderNumber}} stornieren",
         "titleRest": "Rest von {{orderNumber}} stornieren",
-        "hint": "Nummer und Verlauf bleiben erhalten. Offene Reservierungen werden freigegeben.",
+        "effect": "Nummer und Verlauf bleiben erhalten. Offene Reservierungen werden freigegeben.",
         "hintLabel": "Hinweis zum Stornieren",
         "hintReceived": "Bereits gelieferte Menge ({{received}} Stk.) und Wareneingänge bleiben bestehen.",
         "reasonLabel": "Grund",

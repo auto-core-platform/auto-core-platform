@@ -571,7 +571,7 @@
       "cancel": {
         "title": "Cancel order {{orderNumber}}",
         "titleRest": "Cancel remainder of {{orderNumber}}",
-        "hint": "Number and history are kept. Open reservations are released.",
+        "effect": "Number and history are kept. Open reservations are released.",
         "hintLabel": "Note on cancelling",
         "hintReceived": "The quantity already delivered ({{received}} pcs) and goods receipts stay.",
         "reasonLabel": "Reason",

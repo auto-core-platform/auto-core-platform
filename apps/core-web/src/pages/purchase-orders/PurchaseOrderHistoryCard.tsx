@@ -96,7 +96,7 @@ function HistoryEntry({ event }: { event: PurchaseOrderHistoryEvent }) {
         <EventTitle type={event.type} />
         {event.afterSent && (
           <span
-            className="ml-2 rounded bg-warning/15 px-1.5 py-0.5 text-xs font-normal text-warning"
+            className="ml-2 text-xs font-normal text-warning"
             data-testid="po-history-after-sent"
           >
             {t("purchaseOrders.detail.history.afterSent")}

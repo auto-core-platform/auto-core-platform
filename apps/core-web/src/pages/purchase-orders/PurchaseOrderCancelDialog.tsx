@@ -75,7 +75,7 @@ export function PurchaseOrderCancelDialog({
                   orderNumber: po.order_number,
                 })}
             <InfoHint label={t("purchaseOrders.detail.cancel.hintLabel")}>
-              {t("purchaseOrders.detail.cancel.hint")}
+              {t("purchaseOrders.detail.cancel.effect")}
               {received > 0 &&
                 ` ${t("purchaseOrders.detail.cancel.hintReceived", { received: formatQuantity(received) })}`}
             </InfoHint>

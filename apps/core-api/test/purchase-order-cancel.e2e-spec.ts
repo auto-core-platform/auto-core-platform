@@ -165,7 +165,7 @@ describe('Purchase order cancel (e2e, AUT-2575)', () => {
   it('WHEN the last line of a sent order is deleted THEN 409 PURCHASE_ORDER_LAST_ITEM_USE_CANCEL and the status stays SENT (no silent DRAFT)', async () => {
     const po = await createSent([{ catalogItemId: oilFilterId, quantity: 2 }]);
     const res = await api()
-      .delete(`/api/purchase-orders/${po.id}/items/${po.lines[0]!.id}`)
+      .delete(`/api/purchase-orders/${po.id}/items/${po.lines[0].id}`)
       .set(auth)
       .expect(409);
     expect(res.body.code).toBe('PURCHASE_ORDER_LAST_ITEM_USE_CANCEL');
@@ -230,7 +230,7 @@ describe('Purchase order cancel (e2e, AUT-2575)', () => {
       { catalogItemId: sparkPlugId, quantity: 3 },
     ]);
     await cancel(po.id, { reason: 'Fehlbestellung' }).expect(200);
-    const line = po.lines[0]!;
+    const line = po.lines[0];
 
     await api()
       .post(`/api/purchase-orders/${po.id}/receive`)
@@ -254,7 +254,7 @@ describe('Purchase order cancel (e2e, AUT-2575)', () => {
     await api()
       .patch(`/api/purchase-orders/${po.id}`)
       .set(auth)
-      .send({ expectedDeliveryDate: '2030-01-15' })
+      .send({ expectedDeliveryDate: new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10) })
       .expect(409);
     await cancel(po.id, { reason: 'nochmal' }).expect(409);
   });
@@ -279,7 +279,7 @@ describe('Purchase order cancel (e2e, AUT-2575)', () => {
       { catalogItemId: sparkPlugId, quantity: 5 },
     ]);
     await api()
-      .patch(`/api/purchase-orders/${po.id}/items/${po.lines[0]!.id}`)
+      .patch(`/api/purchase-orders/${po.id}/items/${po.lines[0].id}`)
       .set(auth)
       .send({ quantity: 6 })
       .expect(200);

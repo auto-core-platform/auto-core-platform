@@ -109,7 +109,7 @@ describe('VendorService', () => {
       expect(arg.where).toEqual({
         tenant_id: 'tenant-1',
         vendor_id: 'v-1',
-        status: { not: 'COMPLETED' },
+        status: { notIn: ['COMPLETED', 'CANCELLED'] },
         site_id: { in: ['site-1', 'site-2'] },
       });
       expect(arg.skip).toBe(20);
