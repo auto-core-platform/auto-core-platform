@@ -1305,6 +1305,23 @@
       "number": "Rate {{n}}"
     }
   },
+  "payables": {
+    "title": "Verbindlichkeiten",
+    "saveViewTitle": "Verbindlichkeiten",
+    "empty": "Keine offenen Eingangsrechnungen",
+    "columns": {
+      "vendor": "Lieferant",
+      "billNumber": "Rechnungsnr.",
+      "dueDate": "Fällig",
+      "openAmount": "Offen",
+      "skontoDeadline": "Skonto-Frist"
+    },
+    "filter": {
+      "label": "Fälligkeit",
+      "overdue": "Überfällig",
+      "skonto": "Skonto läuft ab"
+    }
+  },
   "receivables": {
     "title": "Offene Posten",
     "asOf": "Stand {{date}}",

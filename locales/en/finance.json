@@ -1305,6 +1305,23 @@
       "number": "Instalment {{n}}"
     }
   },
+  "payables": {
+    "title": "Payables",
+    "saveViewTitle": "Payables",
+    "empty": "No open incoming bills",
+    "columns": {
+      "vendor": "Vendor",
+      "billNumber": "Bill no.",
+      "dueDate": "Due",
+      "openAmount": "Open",
+      "skontoDeadline": "Discount deadline"
+    },
+    "filter": {
+      "label": "Due",
+      "overdue": "Overdue",
+      "skonto": "Discount expiring"
+    }
+  },
   "receivables": {
     "title": "Receivables",
     "asOf": "As of {{date}}",
