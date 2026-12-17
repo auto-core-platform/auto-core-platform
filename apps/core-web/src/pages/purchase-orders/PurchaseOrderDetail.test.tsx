@@ -1610,7 +1610,7 @@ describe('PurchaseOrderReceipts', () => {
           delivery_note_number: null,
           received_on: '2026-12-03',
           note: null,
-          received_by: null,
+          received_by: { id: 'u2', name: null },
           createdAt: '2026-12-03T09:00:00.000Z',
           lines: [{ purchase_order_item_id: 'item-1', quantity: 2 }],
         },
@@ -1625,6 +1625,9 @@ describe('PurchaseOrderReceipts', () => {
     expect(within(rows[0]).getByText('Karton beschädigt')).toBeInTheDocument()
     expect(within(rows[0]).getByText('Anna Teile')).toBeInTheDocument()
     expect(within(rows[1]).getByText(detail.receipts.noDeliveryNote)).toBeInTheDocument()
+    // AUT-2558: a user without a name shows a neutral text, never an address.
+    expect(within(rows[1]).getByText(detail.history.unknownActor)).toBeInTheDocument()
+    expect(rows[1].textContent).not.toContain('@')
   })
 
   it('shows the empty state without receipts', () => {

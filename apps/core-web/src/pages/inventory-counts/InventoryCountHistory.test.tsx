@@ -36,7 +36,7 @@ describe('InventoryCountHistory (AUT-2122)', () => {
     expect(rows.map((row) => row.step)).toEqual(['created', 'opened', 'completed'])
   })
 
-  it('shows who did each step and omits a missing name instead of printing null', () => {
+  it('shows who did each step and System instead of an empty name (AUT-2558)', () => {
     render(
       <InventoryCountHistory
         count={count({
@@ -52,7 +52,8 @@ describe('InventoryCountHistory (AUT-2122)', () => {
     expect(screen.getByTestId('inventory-count-history-created').textContent).toContain('von Anna Admin')
     expect(screen.getByTestId('inventory-count-history-completed').textContent).toContain('von Bob Buchhalter')
     expect(screen.getByTestId('inventory-count-history-posted').textContent).toContain('von Cora Chefin')
-    expect(screen.getByTestId('inventory-count-history-opened').textContent).not.toContain('von')
+    expect(screen.getByTestId('inventory-count-history-opened').textContent).toContain(`von ${deInventory.ledger.systemUser}`)
+    expect(screen.getByTestId('inventory-count-history-opened').textContent).not.toContain('null')
     expect(screen.queryByTestId('inventory-count-history-cancelled')).toBeNull()
   })
 
