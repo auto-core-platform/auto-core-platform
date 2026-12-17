@@ -227,7 +227,7 @@ export class WorkshopEstimateController {
   @ApiBody({ type: SendWorkshopEstimateVersionDto, required: false })
   @ApiOkResponse({ type: WorkshopEstimateVersionDetailDto })
   send(
-    @Param('versionId', ParseUUIDPipe) versionId: string,
+    @Param('versionId', ResourceIdPipe) versionId: string,
     @Body() body?: SendWorkshopEstimateVersionDto,
   ) {
     return this.estimates.sendVersion(versionId, {
