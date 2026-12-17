@@ -191,7 +191,7 @@ describe('Workshop invoice draft staleness (e2e, AUT-2422)', () => {
     const { invoiceId } = await createOrderWithDraft();
     await auth(api().patch(`/api/invoices/${invoiceId}/issue`)).expect(200);
 
-    await auth(api().delete(`/api/invoices/${invoiceId}`)).expect(400);
+    await auth(api().delete(`/api/invoices/${invoiceId}`)).expect(409);
 
     const invoice = await prisma.invoice.findFirstOrThrow({
       where: { id: invoiceId },
