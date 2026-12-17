@@ -514,6 +514,43 @@ describe('VehicleService', () => {
     });
   });
 
+  it('AUT-2574: create returns a hint when the first registration is before the production year', async () => {
+    prisma.vehicle.create.mockResolvedValue({
+      id: vehicleId,
+      year: 2024,
+      first_registration_date: new Date('2023-05-01T00:00:00.000Z'),
+    });
+
+    await expect(
+      service.create({
+        make: 'Peugeot',
+        model: '308',
+        year: 2024,
+        first_registration_date: '2023-05-01',
+      }),
+    ).resolves.toMatchObject({
+      id: vehicleId,
+      warnings: ['FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR'],
+    });
+  });
+
+  it('AUT-2574: create has no hint when the registration is in the production year', async () => {
+    prisma.vehicle.create.mockResolvedValue({
+      id: vehicleId,
+      year: 2024,
+      first_registration_date: new Date('2024-05-01T00:00:00.000Z'),
+    });
+
+    const saved = await service.create({
+      make: 'Peugeot',
+      model: '308',
+      year: 2024,
+      first_registration_date: '2024-05-01',
+    });
+
+    expect(saved).not.toHaveProperty('warnings');
+  });
+
   it('sets plate_normalized when creating a vehicle', async () => {
     prisma.vehicle.create.mockResolvedValue({ id: vehicleId });
 

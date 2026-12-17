@@ -202,3 +202,32 @@ export function normalizeVehicleRegulatoryFields<
       : {}),
   };
 }
+
+export const VEHICLE_FIRST_REGISTRATION_BEFORE_YEAR_WARNING =
+  'FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR';
+
+/** A hint, never an error: the first registration lies in a year before the vehicle's production year (AUT-2574). */
+export function vehicleRegistrationWarnings(vehicle: {
+  year?: number | null;
+  first_registration_date?: string | Date | null;
+}): string[] {
+  const { year, first_registration_date: date } = vehicle;
+  if (!year || !date) return [];
+  const registrationYear = Number(
+    (date instanceof Date ? date.toISOString() : date).slice(0, 4),
+  );
+  return registrationYear < year
+    ? [VEHICLE_FIRST_REGISTRATION_BEFORE_YEAR_WARNING]
+    : [];
+}
+
+/** The saved vehicle, plus `warnings` when there are hints to show. */
+export function withRegistrationWarnings<
+  T extends {
+    year?: number | null;
+    first_registration_date?: string | Date | null;
+  },
+>(vehicle: T): T & { warnings?: string[] } {
+  const warnings = vehicleRegistrationWarnings(vehicle);
+  return warnings.length > 0 ? { ...vehicle, warnings } : vehicle;
+}

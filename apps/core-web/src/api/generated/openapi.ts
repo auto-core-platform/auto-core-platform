@@ -11939,6 +11939,8 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
+            warnings?: string[];
             mileage?: number | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
@@ -14261,6 +14263,8 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
+            warnings?: string[];
             mileage?: number | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
@@ -14345,6 +14349,8 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
+            warnings?: string[];
             mileage?: number | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
@@ -14415,6 +14421,8 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
+            warnings?: string[];
             mileage?: number | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
