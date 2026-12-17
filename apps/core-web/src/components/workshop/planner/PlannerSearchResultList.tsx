@@ -7,7 +7,8 @@ import {
 } from '@/features/workshop/planner/planner-search-results'
 
 type PlannerSearchResultListProps = {
-  results: PlannerSearchResults
+  /** `null`: the chosen vehicle was the only hit, so nothing is left to list. */
+  results: PlannerSearchResults | null
   selectedId: string | undefined
   onSelect: (vehicle: PlannerSearchVehicle) => void
 }
@@ -54,6 +55,7 @@ export function PlannerSearchResultList({
   onSelect,
 }: PlannerSearchResultListProps) {
   const { t } = useTranslation('workshop')
+  if (!results) return null
   if (isPlannerSearchEmpty(results)) {
     return (
       <p className="text-sm text-muted-foreground" data-testid="planner-search-empty">
