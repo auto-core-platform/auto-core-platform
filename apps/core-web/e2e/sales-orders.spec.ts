@@ -590,6 +590,11 @@ test.describe('Sales order editor save (AUT-1202)', () => {
       await testInfo.attach('registry-parity-sales-order-new-palette-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     })
 
+    await page.getByRole('link', { name: deSales.shared.cancel }).scrollIntoViewIfNeeded()
+    await testInfo.attach('registry-parity-sales-order-cancel-link-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
     await page.getByRole('link', { name: deSales.shared.cancel }).click()
     await expect(page.getByRole('alertdialog')).toContainText(deSales.orders.create.leave.title)
     await testInfo.attach('sales-order-leave-confirm-de-375', {
