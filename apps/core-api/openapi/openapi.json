@@ -28711,6 +28711,96 @@
         ]
       }
     },
+    "/api/invoices/{id}/transfer-payments": {
+      "post": {
+        "operationId": "SettlementController_recordTransferPayment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordTransferPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record a bank transfer without a statement on an open invoice (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "Settlement"
+        ]
+      }
+    },
+    "/api/invoices/{id}/transfer-payments/{paymentId}/reverse": {
+      "post": {
+        "operationId": "SettlementController_reverseTransferPayment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseTransferPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reverse a manual transfer with a reason (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "Settlement"
+        ]
+      }
+    },
     "/api/invoices/{id}/settlement/reconcile": {
       "post": {
         "operationId": "SettlementController_reconcileSettlement",
@@ -70221,6 +70311,14 @@
             "type": "string",
             "nullable": true,
             "description": "Internal bank reference of the transaction. Never the payment purpose, payer name or counter-account IBAN."
+          },
+          "manual": {
+            "type": "boolean",
+            "description": "True for a transfer recorded by hand without a statement."
+          },
+          "reversalReason": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -70230,7 +70328,9 @@
           "amount",
           "currency",
           "bookingDate",
-          "reference"
+          "reference",
+          "manual",
+          "reversalReason"
         ]
       },
       "SettlementResponseDto": {
@@ -70308,6 +70408,49 @@
         "required": [
           "idempotencyKey",
           "method"
+        ]
+      },
+      "RecordTransferPaymentDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookingDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-14"
+          },
+          "amount": {
+            "type": "string",
+            "example": "60.00",
+            "description": "EUR, up to the open amount."
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 140,
+            "description": "Short reference. No personal data."
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "bookingDate",
+          "amount",
+          "reference"
+        ]
+      },
+      "ReverseTransferPaymentDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Trimmed, not empty."
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "ReconcileSettlementDto": {

@@ -1942,6 +1942,10 @@
       "public": true,
       "params": []
     },
+    "INVOICE_ALREADY_PAID": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_BILL_TO_CHANGED": {
       "public": true,
       "params": []
@@ -2000,6 +2004,10 @@
       ]
     },
     "INVOICE_NOT_DRAFT": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_NOT_ISSUED": {
       "public": true,
       "params": []
     },
@@ -3871,6 +3879,26 @@
       "params": []
     },
     "TRANSCRIPT_EMPTY": {
+      "public": true,
+      "params": []
+    },
+    "TRANSFER_AMOUNT_EXCEEDS_OUTSTANDING": {
+      "public": true,
+      "params": []
+    },
+    "TRANSFER_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "TRANSFER_DATE_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "TRANSFER_PAYMENT_NOT_REVERSIBLE": {
+      "public": true,
+      "params": []
+    },
+    "TRANSFER_PAYMENT_PENDING": {
       "public": true,
       "params": []
     },
