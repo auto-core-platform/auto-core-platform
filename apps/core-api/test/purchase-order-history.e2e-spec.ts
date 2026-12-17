@@ -18,7 +18,7 @@ interface HistoryEvent {
   from: string | null;
   to: string | null;
   itemLabel: string | null;
-  actor: { userId: string | null; email: string | null } | null;
+  actor: { userId: string | null; name: string | null } | null;
 }
 
 describe('Purchase order history (e2e, AUT-1577)', () => {
