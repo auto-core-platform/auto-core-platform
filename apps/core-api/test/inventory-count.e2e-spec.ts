@@ -520,7 +520,7 @@ describe('Inventory count (e2e)', () => {
     const posted = await act(completed.id, 'post', 200);
 
     expect(posted.createdByName).toBe('Count Admin');
-    expect(posted.postedByName).not.toContain('@');
+    expect(JSON.stringify(posted)).not.toContain('@');
     expect(posted.openedByName).toBe(posted.createdByName);
     expect(posted.completedByName).toBe(posted.createdByName);
     expect(posted.postedByName).toBe(posted.createdByName);

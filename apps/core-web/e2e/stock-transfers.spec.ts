@@ -1794,8 +1794,33 @@ test.describe('Stock Transfer detail history (AUT-1681)', () => {
       await expect(page.getByTestId('transfer-history-REQUESTED')).toContainText('Ben Maier')
       await expect(page.getByTestId('transfer-history-RETURNED')).toContainText('2 × OF-1043-VOL · Ölfilter')
       await expect(page.getByText(/[0-9a-f]{8}-[0-9a-f]{4}-/)).toHaveCount(0)
+      // AUT-2558: names only, never an e-mail address.
+      expect(await page.getByTestId('transfer-history-REQUESTED').locator('xpath=..').textContent()).not.toContain('@')
       await expectNoPageScroll(page)
       await testInfo.attach(`stock-transfer-history-steps-de-${size.label}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  for (const size of [
+    { width: 1280, height: 900, label: '1280' },
+    { width: 375, height: 800, label: '375' },
+  ]) {
+    test(`WHEN a step has no user name THEN the history shows System, never an e-mail (AUT-2558, ${size.label}px)`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize(size)
+      const nameless = events.map((event) => (event.id === 'approved' ? { ...event, actorName: null } : event))
+      await routeTransferDetail(page, shipped(), { activeSiteId: MAIN_SITE_ID, history: nameless })
+
+      const approved = page.getByTestId('transfer-history-APPROVED')
+      await approved.scrollIntoViewIfNeeded()
+      await expect(approved).toContainText(copy.actorUnknown)
+      expect(await approved.locator('xpath=..').textContent()).not.toContain('@')
+      await expectNoPageScroll(page)
+      await testInfo.attach(`stock-transfer-history-system-de-${size.label}`, {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       })
