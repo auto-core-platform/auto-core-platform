@@ -16,6 +16,7 @@ import { EstimatePreviewDialog } from '@/components/workshop/EstimatePreviewDial
 import { EstimateNextSteps } from '@/components/workshop/EstimateNextSteps'
 import { EstimateSendDialog } from '@/components/workshop/EstimateSendDialog'
 import { RecordEstimateDecisionDialog } from '@/components/workshop/RecordEstimateDecisionDialog'
+import { EstimateCostFrame } from '@/components/workshop/EstimateCostFrame'
 import { RecordOverrunNoticeDialog } from '@/components/workshop/RecordOverrunNoticeDialog'
 import type { EstimateSendChannel, EstimateSendCustomer } from '@/components/workshop/EstimateSendDialog'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -104,19 +105,9 @@ function optionLabel<T extends string>(
 export function describeEstimateOverrun(warning: DescribedOverrun): string[] {
   const t = i18n.getFixedT(i18n.language, 'workshop')
   const lines: string[] = []
+  // The amounts and the percentage stand in the Kostenrahmen right above; the banner says only what crossed the line.
   if (warning.total_over_threshold) {
-    const approved = Number(warning.approved_total_gross)
-    const current = Number(warning.current_total_gross)
-    const percent = approved > 0 ? ((current - approved) / approved) * 100 : null
-    const percentText = percent === null ? '' : ` (+${formatPercent(percent)})`
-    lines.push(
-      t('estimateCard.overrunTotalLine', {
-        current: formatEstimateMoney(warning.current_total_gross),
-        approved: formatEstimateMoney(warning.approved_total_gross),
-        percentText,
-        threshold: formatPercent(Number(warning.threshold_pct)),
-      }),
-    )
+    lines.push(t('estimateCard.overrunTotalLine', { threshold: formatPercent(Number(warning.threshold_pct)) }))
   }
   if (warning.new_work_lines) {
     lines.push(t('estimateCard.overrunNewLines', { count: warning.new_line_count }))
@@ -249,7 +240,7 @@ function EstimateHeader({
         runContext={runContext}
         access={access}
         size='sm'
-        variant='default'
+        variant='outline'
         className={estimatePhoneButton}
         disabled={busy || createDisabled}
       />
@@ -1298,6 +1289,8 @@ export function WorkshopEstimateCard({
           canEdit={canEdit}
           orderStatus={orderStatus}
         />
+
+        <EstimateCostFrame estimate={estimate} />
 
         <EstimateOverrunBanner
           overrun={overrun}

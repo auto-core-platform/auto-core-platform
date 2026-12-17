@@ -991,6 +991,9 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     send_enabled: true,
     customer_send_blockers: [],
     overrun_threshold_pct: '15.00',
+    current_total_gross: null,
+    deviation_pct: null,
+    deviates: false,
   }
 
   function buildOrderSection(

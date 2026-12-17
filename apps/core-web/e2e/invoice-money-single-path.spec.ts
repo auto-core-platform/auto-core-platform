@@ -125,11 +125,13 @@ for (const width of [375, 1280] as const) {
 
     test(`WHEN the order with an issued invoice opens THEN the footer shows the invoice gross 223,03 (${width})`, async ({ page }, testInfo) => {
       await page.goto(`/workshop/orders/${ORDER_ID}`)
-      const footerLabel = page.getByText('Summe brutto', { exact: true })
-      await expect(footerLabel).toBeVisible()
-      const footer = footerLabel.locator('xpath=..')
-      await expect(footer).toContainText(euro('223,03'))
-      await expect(footer).not.toContainText(euro('223,02'))
+      // The footer (DocumentTotalsBar, AUT-2719) shows the issued invoice's own net, VAT and gross.
+      const gross = page.getByTestId('checkout-gross')
+      await expect(gross).toBeVisible()
+      await expect(gross).toContainText(euro('223,03'))
+      await expect(gross).not.toContainText(euro('223,02'))
+      await expect(page.getByTestId('checkout-net')).toContainText(euro('185,86'))
+      await expect(page.getByTestId('checkout-vat-20')).toContainText(euro('37,17'))
       // The task card of the same order shows the rounded line sum, not 185,85.
       const main = page.getByRole('main')
       await expect(main).toContainText(euro('185,86'))

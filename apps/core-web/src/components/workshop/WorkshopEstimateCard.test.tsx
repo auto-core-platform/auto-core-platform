@@ -120,6 +120,9 @@ function estimate(versions: WorkshopEstimateVersionSummary[], extra: Partial<Wor
     overrun_warning: null,
     send_enabled: false,
     customer_send_blockers: [],
+    current_total_gross: null,
+    deviation_pct: null,
+    deviates: false,
     overrun_threshold_pct: '15.00',
     ...extra,
   }
@@ -441,8 +444,9 @@ describe('WorkshopEstimateCard', () => {
 
     const banner = screen.getByTestId('estimate-overrun-banner')
     expect(within(banner).getByText('Auftrag weicht vom Kostenvoranschlag ab')).toBeTruthy()
-    expect(within(banner).getByText(/€\s270,00/)).toBeTruthy()
-    expect(within(banner).getByText(/Grenzwert: 15 %/)).toBeTruthy()
+    // The amounts stand in the Kostenrahmen above the banner, not twice (AUT-2719).
+    expect(within(banner).queryByText(/€\s270,00/)).toBeNull()
+    expect(within(banner).getByText('Mehr als 15 % über dem freigegebenen Betrag.')).toBeTruthy()
     expect(within(banner).getByText('2 neue Positionen gegenüber dem freigegebenen Kostenvoranschlag.')).toBeTruthy()
   })
 
@@ -916,7 +920,7 @@ describe('describeEstimateOverrun', () => {
     ).toEqual(['1 neue Position gegenüber dem freigegebenen Kostenvoranschlag.'])
   })
 
-  it('omits the percentage when the approved total is zero', () => {
+  it('names only the threshold for the total, the amounts stand in the Kostenrahmen (AUT-2719)', () => {
     const [line] = describeEstimateOverrun({
       total_over_threshold: true,
       new_work_lines: false,
@@ -925,8 +929,8 @@ describe('describeEstimateOverrun', () => {
       threshold_pct: '15.00',
       new_line_count: 0,
     })
-    expect(line).not.toContain('%)')
-    expect(line).toContain('Grenzwert: 15 %')
+    expect(line).toBe('Mehr als 15 % über dem freigegebenen Betrag.')
+    expect(line).not.toContain('€')
   })
 })
 
