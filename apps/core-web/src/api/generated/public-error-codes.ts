@@ -1075,6 +1075,7 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
   LOANER_VEHICLE_ALREADY_IN_FLEET: ["displayName"],
   LOANER_VEHICLE_CUSTOMER_OWNED: ["ownerName"],
   LOCATION_HAS_STOCK: ["stockCount"],
+  MASTER_DATA_FIELD_TOO_LONG: ["max"],
   MECHANIC_TASK_PARTS_OPEN: ["parts"],
   ONLINE_BOOKING_REQUEST_ACCEPTED: ["orderId","orderNumber"],
   PART_REQUEST_QTY_TOO_LARGE: ["max"],

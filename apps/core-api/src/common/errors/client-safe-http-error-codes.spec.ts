@@ -807,3 +807,39 @@ describe('registry and allowlist consistency (AUT-2261)', () => {
     },
   );
 });
+
+describe('numeric limits reach the client as text (AUT-2584)', () => {
+  it.each([
+    ['PURCHASE_INVOICE_QTY_TOO_LARGE', { max: 99999 }, { max: '99999' }],
+    ['PURCHASE_ORDER_UNIT_COST_TOO_LARGE', { max: 99999.99 }, { max: '99999.99' }],
+    ['VALUE_OUT_OF_RANGE', { min: 0, max: 9999 }, { min: '0', max: '9999' }],
+    ['MASTER_DATA_FIELD_TOO_LONG', { max: 60 }, { max: '60' }],
+  ])('%s forwards %j', (code, body, expected) => {
+    expect(pickClientSafeHttpErrorParams({ code, ...body })).toEqual(expected);
+  });
+
+  it('forwards the limit from a nested params object too and drops non-finite numbers', () => {
+    expect(
+      pickClientSafeHttpErrorParams({
+        code: 'STOCK_QUANTITY_TOO_LARGE',
+        params: { max: 99999 },
+      }),
+    ).toEqual({ max: '99999' });
+    expect(
+      pickClientSafeHttpErrorParams({
+        code: 'STOCK_QUANTITY_TOO_LARGE',
+        max: Number.NaN,
+      }),
+    ).toEqual({});
+  });
+
+  it('keeps field_issues for a too-long master-data text', () => {
+    const issues = [{ field: 'name', code: 'MASTER_DATA_FIELD_TOO_LONG' }];
+    expect(
+      pickClientSafeHttpErrorStructuredDetails({
+        code: 'MASTER_DATA_FIELD_TOO_LONG',
+        field_issues: issues,
+      }),
+    ).toEqual({ field_issues: issues });
+  });
+});

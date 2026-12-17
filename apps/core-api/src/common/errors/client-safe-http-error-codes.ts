@@ -1267,6 +1267,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   SALES_ORDER_ITEM_PRICE_NEGATIVE: ['field_issues'],
   LOCATION_VALIDATION_FAILED: ['field_issues'],
   MASTER_DATA_VALIDATION_FAILED: ['field_issues'],
+  MASTER_DATA_FIELD_TOO_LONG: ['field_issues'],
   WORKSHOP_HOLIDAY_VALIDATION_FAILED: ['field_issues'],
   PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE: ['field_issues'],
   // AUT-2461: the client names the missing customer fields and links to the customer.
@@ -1276,7 +1277,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
 
 /**
  * Body fields, beyond `code` and `message`, that the global filter forwards for a client-safe code. Only IDs, order
- * numbers, timestamps and stable reason keys belong here, and a field is forwarded only when its value is a string.
+ * numbers, timestamps, numeric limits and stable reason keys belong here, and a field is forwarded only when its value is a string or a finite number (sent as text).
  */
 export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
@@ -1402,6 +1403,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'requested',
     'open',
   ],
+  MASTER_DATA_FIELD_TOO_LONG: ['max'],
   STOCK_QUANTITY_TOO_LARGE: ['max'],
   STOCK_QUANTITY_LIMIT_EXCEEDED: ['max'],
   PART_REQUEST_QTY_TOO_LARGE: ['max'],
@@ -1582,7 +1584,11 @@ function allowsNullDetail(code: string, key: string): boolean {
   );
 }
 
+/** Strings pass; finite numbers (limits such as `max`) are forwarded as their text (AUT-2584). */
 function stringDetailValue(value: unknown): string | undefined {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return String(value);
+  }
   return typeof value === 'string' ? value : undefined;
 }
 

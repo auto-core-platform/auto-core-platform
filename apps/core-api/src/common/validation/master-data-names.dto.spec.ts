@@ -65,7 +65,8 @@ describe.each(ROWS)(
     it('rejects limit + 1 with a code, accepts the limit', async () => {
       expect(await rejection('x'.repeat(limit + 1))).toEqual(
         expect.objectContaining({
-          code: 'MASTER_DATA_VALIDATION_FAILED',
+          code: 'MASTER_DATA_FIELD_TOO_LONG',
+          max: limit,
           field_issues: [{ field, code: 'MASTER_DATA_FIELD_TOO_LONG' }],
         }),
       );
