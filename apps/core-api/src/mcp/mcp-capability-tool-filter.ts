@@ -1,5 +1,6 @@
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import type { JSONRPCMessage } from '@modelcontextprotocol/sdk/types.js';
+import { MCP_TOOL_NAMES_WITH_WAVE2 } from './mcp-read-wave2-catalog.js';
 import {
   MCP_TOOL_CAPABILITY,
   type McpCapabilityGateService,
@@ -27,15 +28,22 @@ function withoutHidden(
   return { ...message, result: { ...message.result, tools: visible } };
 }
 
+/** Names a session may not see by role (AUT-2510: TECH sees the mechanic tools only). */
+export type HiddenByRole = () => Promise<ReadonlySet<string>>;
+
 /** Failing to read the capabilities hides every gated tool rather than showing them. */
 async function hiddenNames(
   gate: McpCapabilityGateService,
+  byRole: HiddenByRole | undefined,
 ): Promise<ReadonlySet<string>> {
-  try {
-    return await gate.hiddenToolNames();
-  } catch {
-    return new Set(Object.keys(MCP_TOOL_CAPABILITY));
-  }
+  const [capability, role] = await Promise.all([
+    gate
+      .hiddenToolNames()
+      .catch(() => new Set(Object.keys(MCP_TOOL_CAPABILITY))),
+    // A failed role lookup hides every tool: the list fails closed.
+    byRole?.().catch(() => new Set<string>(MCP_TOOL_NAMES_WITH_WAVE2)),
+  ]);
+  return new Set([...capability, ...(role ?? [])]);
 }
 
 /**
@@ -47,6 +55,7 @@ async function hiddenNames(
 export function installCapabilityToolFilter(
   transport: Transport,
   gate: McpCapabilityGateService,
+  byRole?: HiddenByRole,
 ): void {
   const deliver = transport.onmessage?.bind(transport);
   const send = transport.send.bind(transport);
@@ -55,7 +64,7 @@ export function installCapabilityToolFilter(
   transport.onmessage = (message, extra) => {
     const id = listRequestId(message);
     if (id === undefined) return deliver?.(message, extra);
-    void hiddenNames(gate).then((hidden) => {
+    void hiddenNames(gate, byRole).then((hidden) => {
       hiddenByRequest.set(id, hidden);
       deliver?.(message, extra);
     });
@@ -74,7 +83,8 @@ export async function connectWithCapabilityFilter(
   server: { connect(transport: Transport): Promise<void> },
   transport: Transport,
   gate: McpCapabilityGateService,
+  byRole?: HiddenByRole,
 ): Promise<void> {
   await server.connect(transport);
-  installCapabilityToolFilter(transport, gate);
+  installCapabilityToolFilter(transport, gate, byRole);
 }

@@ -964,23 +964,53 @@ describe('MCP server (e2e)', () => {
     await request(app.getHttpServer()).post('/api/mcp').send({}).expect(401);
   });
 
-  it('rejects TECH role with the same 403 code as a blocked REST route (AUT-2478)', async () => {
-    const mcp = await asRole('TECH', () =>
-      request(app.getHttpServer())
-        .post('/api/mcp')
-        .set('Authorization', techHeaderA)
-        .send({ jsonrpc: '2.0', method: 'initialize', id: 1, params: {} })
-        .expect(403),
-    );
+  it('refuses TECH every tool but the mechanic tools with the REST 403 code (AUT-2478, AUT-2510)', async () => {
     const rest = await asRole('TECH', () =>
       request(app.getHttpServer())
         .get('/api/customers')
         .set('Authorization', techHeaderA)
         .expect(403),
     );
-    expect(mcp.body.code).toBe('FORBIDDEN_PERMISSION');
-    expect(rest.body.code).toBe(mcp.body.code);
-    expect(JSON.stringify(mcp.body)).not.toMatch(/OWNER|ADMIN|ADVISOR|@/);
+    expect(rest.body.code).toBe('FORBIDDEN_PERMISSION');
+    const allowed = ['propose_mechanic_finding', 'list_workshop_tasks'];
+    await asRole('TECH', () =>
+      withMcpSession(techHeaderA, 'e2e-tech-denied', async ({ call }) => {
+        for (const name of MCP_TOOL_NAMES.filter((n) => !allowed.includes(n))) {
+          const result = await call(name, {});
+          expect(result).toMatchObject({
+            isError: true,
+            content: [{ text: 'Access denied.' }],
+          });
+          expect(JSON.stringify(result)).not.toMatch(
+            /OWNER|ADMIN|ADVISOR|@|phone|email|address/i,
+          );
+        }
+      }),
+    );
+  });
+
+  it('lists only the mechanic tools for TECH (AUT-2510)', async () => {
+    await asRole('TECH', () =>
+      withMcpSession(techHeaderA, 'e2e-tech-list', async ({ client }) => {
+        const names = (await client.listTools()).tools.map((t) => t.name);
+        expect(names.sort()).toEqual([
+          'list_workshop_tasks',
+          'propose_mechanic_finding',
+        ]);
+      }),
+    );
+  });
+
+  it('answers a TECH member without a mechanic profile with an error, not with tenant data (AUT-2510)', async () => {
+    await asRole('TECH', async () => {
+      const result = await callMcpTool(
+        caller(techHeaderA, 'e2e-tech-tasks'),
+        'list_workshop_tasks',
+        {},
+      );
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result)).not.toContain(fixtures.customerId);
+    });
   });
 
   it('allows SALES (ADVISOR) to initialize', async () => {
@@ -2351,17 +2381,27 @@ describe('MCP server (e2e)', () => {
       'Other site reserve task',
       otherSiteOrder.id,
     );
-    const catalogLine = await createPartLine(prismaA, tenantA, otherSiteTask.id, {
-      item_no: fixtures.sku,
-      description: 'Other site catalog line',
-      unit_price: 2,
-      catalog_item_id: fixtures.catalogItemId,
-    });
-    const freeTextLine = await createPartLine(prismaA, tenantA, otherSiteTask.id, {
-      item_no: 'OTHER-SITE-FREE-TEXT',
-      description: 'Other site free-text line',
-      unit_price: 2,
-    });
+    const catalogLine = await createPartLine(
+      prismaA,
+      tenantA,
+      otherSiteTask.id,
+      {
+        item_no: fixtures.sku,
+        description: 'Other site catalog line',
+        unit_price: 2,
+        catalog_item_id: fixtures.catalogItemId,
+      },
+    );
+    const freeTextLine = await createPartLine(
+      prismaA,
+      tenantA,
+      otherSiteTask.id,
+      {
+        item_no: 'OTHER-SITE-FREE-TEXT',
+        description: 'Other site free-text line',
+        unit_price: 2,
+      },
+    );
 
     const lines = [
       { line: catalogLine, traceId: '00000000-0000-4000-8000-000000000223' },
@@ -2562,19 +2602,15 @@ describe('MCP server (e2e)', () => {
           vehicle_id: fixtures.vehicleId,
         },
       });
-      await request(app.getHttpServer())
-        .post('/api/mcp')
-        .set('Authorization', techHeaderA)
-        .send({
-          jsonrpc: '2.0',
-          method: 'tools/call',
-          id: 1,
-          params: {
-            name: 'draft_workshop_order',
-            arguments: draftOrderArgs(fixtureVehicle),
-          },
-        })
-        .expect(403);
+      const result = await callMcpTool(
+        caller(techHeaderA, 'e2e-tech-write'),
+        'draft_workshop_order',
+        draftOrderArgs(fixtureVehicle),
+      );
+      expect(result).toMatchObject({
+        isError: true,
+        content: [{ text: 'Access denied.' }],
+      });
       const ordersAfter = await prismaA.workshopOrder.count({
         where: {
           customer_id: fixtures.customerId,
@@ -3409,7 +3445,11 @@ describe('MCP server (e2e)', () => {
         },
       });
       const customer = await prismaA.customer.create({
-        data: { tenant_id: tenantA, first_name: 'Fremd', last_name: 'Standort' },
+        data: {
+          tenant_id: tenantA,
+          first_name: 'Fremd',
+          last_name: 'Standort',
+        },
       });
       const foreign = await createDraftInvoice({
         customerId: customer.id,
@@ -4014,7 +4054,9 @@ describe('MCP server (e2e)', () => {
       );
       const openIds =
         vehicleContext.sections.open_workshop?.state === 'ok'
-          ? (vehicleContext.sections.open_workshop.data ?? []).map((row) => row.id)
+          ? (vehicleContext.sections.open_workshop.data ?? []).map(
+              (row) => row.id,
+            )
           : [];
       expect(openIds).not.toContain(historyOtherSiteOrderId);
       expect(vehicleContext.sections.open_workshop?.meta?.total ?? 0).toBe(
@@ -5236,12 +5278,17 @@ describe('MCP server (e2e)', () => {
           status: 'NOT_STARTED',
         },
       });
-      const dedicatedLine = await createPartLine(prismaA, tenantA, dedicatedTask.id, {
-        item_no: fixtures.sku,
-        description: fixtures.searchToken,
-        unit_price: 2,
-        catalog_item_id: fixtures.catalogItemId,
-      });
+      const dedicatedLine = await createPartLine(
+        prismaA,
+        tenantA,
+        dedicatedTask.id,
+        {
+          item_no: fixtures.sku,
+          description: fixtures.searchToken,
+          unit_price: 2,
+          catalog_item_id: fixtures.catalogItemId,
+        },
+      );
       const catalogBefore = await prismaA.catalogItem.findFirstOrThrow({
         where: { id: fixtures.catalogItemId, tenant_id: tenantA },
         select: { brand_id: true, cost_price: true, unit: true },
@@ -5306,12 +5353,17 @@ describe('MCP server (e2e)', () => {
             status: 'NOT_STARTED',
           },
         });
-        const secondLine = await createPartLine(prismaA, tenantA, secondTask.id, {
-          item_no: fixtures.sku,
-          description: fixtures.searchToken,
-          unit_price: 2,
-          catalog_item_id: fixtures.catalogItemId,
-        });
+        const secondLine = await createPartLine(
+          prismaA,
+          tenantA,
+          secondTask.id,
+          {
+            item_no: fixtures.sku,
+            description: fixtures.searchToken,
+            unit_price: 2,
+            catalog_item_id: fixtures.catalogItemId,
+          },
+        );
         requisitionItems.push({
           workshopTaskLineItemId: secondLine.id,
           quantity: 1,
@@ -5450,7 +5502,9 @@ describe('MCP server (e2e)', () => {
           'PurchaseOrder',
         );
         expect(
-          await prismaA.purchaseOrder.findFirst({ where: { id: previewPo.id } }),
+          await prismaA.purchaseOrder.findFirst({
+            where: { id: previewPo.id },
+          }),
         ).toBeNull();
         expect(await countVendorDraftPos()).toBe(poCountBefore);
 
@@ -5463,7 +5517,9 @@ describe('MCP server (e2e)', () => {
           stockBefore.quantity_on_hand,
         );
 
-        await applyProposal(proposed.pending_action_id, adminHeaderA).expect(200);
+        await applyProposal(proposed.pending_action_id, adminHeaderA).expect(
+          200,
+        );
 
         const committed = await prismaA.purchaseOrder.findFirst({
           where: {
@@ -5599,7 +5655,9 @@ describe('MCP server (e2e)', () => {
             '00000000-0000-4000-8000-000000000544',
           ),
         );
-        await applyProposal(proposed.pending_action_id, adminHeaderA).expect(200);
+        await applyProposal(proposed.pending_action_id, adminHeaderA).expect(
+          200,
+        );
         expect(await countVendorDraftPos()).toBe(before + 1);
 
         const stale = await callMcpTool(
@@ -5652,7 +5710,9 @@ describe('MCP server (e2e)', () => {
           where: { id: demand.vendorArticleId },
           data: { last_cost: 9.99 },
         });
-        await applyProposal(proposed.pending_action_id, adminHeaderA).expect(422);
+        await applyProposal(proposed.pending_action_id, adminHeaderA).expect(
+          422,
+        );
         expect(await countVendorDraftPos()).toBe(before);
       } finally {
         await demand.cleanup();
@@ -5698,7 +5758,9 @@ describe('MCP server (e2e)', () => {
           where: { id: tenantAUserId },
           data: { active_site_id: otherSite.id },
         });
-        await applyProposal(proposed.pending_action_id, adminHeaderA).expect(422);
+        await applyProposal(proposed.pending_action_id, adminHeaderA).expect(
+          422,
+        );
         await prismaA.user.update({
           where: { id: tenantAUserId },
           data: { active_site_id: fixtures.siteId },
@@ -5766,7 +5828,9 @@ describe('MCP server (e2e)', () => {
             '00000000-0000-4000-8000-000000000550',
           ),
         );
-        await applyProposal(proposed.pending_action_id, adminHeaderA).expect(500);
+        await applyProposal(proposed.pending_action_id, adminHeaderA).expect(
+          500,
+        );
         expect(await countVendorDraftPos()).toBe(before);
       } finally {
         recordSpy.mockRestore();
@@ -5945,10 +6009,14 @@ describe('MCP server (e2e)', () => {
       expect(taskAfter.status).toBe('DONE');
       expect(orderAfter.status).toBe('COMPLETED');
 
-      await expectActionLogRow(traceId, 'mcp.propose_workshop_order_completion', {
-        status: 'PROPOSED',
-        tier: 'PROPOSE',
-      });
+      await expectActionLogRow(
+        traceId,
+        'mcp.propose_workshop_order_completion',
+        {
+          status: 'PROPOSED',
+          tier: 'PROPOSE',
+        },
+      );
     });
 
     it('apply completes only tasks pinned at propose time', async () => {
@@ -6173,7 +6241,10 @@ describe('MCP server (e2e)', () => {
     }
 
     beforeEach(async () => {
-      await setPolicyTier('invoice.create_draft_from_workshop_order', 'PROPOSE');
+      await setPolicyTier(
+        'invoice.create_draft_from_workshop_order',
+        'PROPOSE',
+      );
       await seedReadySellerAndAccountingProfile(prismaA, tenantA);
     });
 
@@ -6229,9 +6300,11 @@ describe('MCP server (e2e)', () => {
       expect(
         await prismaA.invoice.findFirst({ where: { id: previewInvoiceId } }),
       ).toBeNull();
-      expect(await prismaA.invoiceSequence.findMany({
-        where: { tenant_id: tenantA },
-      })).toEqual(sequenceBeforePropose);
+      expect(
+        await prismaA.invoiceSequence.findMany({
+          where: { tenant_id: tenantA },
+        }),
+      ).toEqual(sequenceBeforePropose);
 
       const applied = await applyProposal(
         proposed.pending_action_id,
@@ -6259,14 +6332,20 @@ describe('MCP server (e2e)', () => {
       expect(
         await prismaA.invoice.findFirst({ where: { id: previewInvoiceId } }),
       ).toBeNull();
-      expect(await prismaA.invoiceSequence.findMany({
-        where: { tenant_id: tenantA },
-      })).toEqual(sequenceBeforePropose);
+      expect(
+        await prismaA.invoiceSequence.findMany({
+          where: { tenant_id: tenantA },
+        }),
+      ).toEqual(sequenceBeforePropose);
 
-      await expectActionLogRow(traceId, 'mcp.propose_invoice_draft_from_order', {
-        status: 'PROPOSED',
-        tier: 'PROPOSE',
-      });
+      await expectActionLogRow(
+        traceId,
+        'mcp.propose_invoice_draft_from_order',
+        {
+          status: 'PROPOSED',
+          tier: 'PROPOSE',
+        },
+      );
     });
 
     it('conflicts when the workshop order is already invoiced', async () => {
@@ -6295,7 +6374,10 @@ describe('MCP server (e2e)', () => {
           { workshop_order_id: order.id, command_id: commandId },
         ),
       );
-      const second = parsePayload<{ pending_action_id: string; replayed?: boolean }>(
+      const second = parsePayload<{
+        pending_action_id: string;
+        replayed?: boolean;
+      }>(
         await callMcpTool(
           caller(adminHeaderA, 'e2e-invoice-draft-replay'),
           'propose_invoice_draft_from_order',
@@ -6475,9 +6557,15 @@ describe('MCP server (e2e)', () => {
 
     it('reports PROPOSE tier in capabilities when the tenant rule is enabled', async () => {
       const caps = await readAllCapabilities((args) =>
-        callMcpTool(caller(adminHeaderA, 'e2e-estimate-cap'), 'get_capabilities', args),
+        callMcpTool(
+          caller(adminHeaderA, 'e2e-estimate-cap'),
+          'get_capabilities',
+          args,
+        ),
       );
-      const entry = caps.data.find((row) => row.tool === 'propose_estimate_send');
+      const entry = caps.data.find(
+        (row) => row.tool === 'propose_estimate_send',
+      );
       expect(entry).toMatchObject({ tier: 'PROPOSE', enabled: true });
       expect(caps.human_only_actions).not.toContain(
         'estimate.send_customer_message',
@@ -6623,14 +6711,25 @@ describe('MCP server (e2e)', () => {
         await callMcpTool(
           caller(adminHeaderA, 'e2e-estimate-send-replay'),
           'propose_estimate_send',
-          { workshop_order_id: order.id, channel: 'email', command_id: commandId },
+          {
+            workshop_order_id: order.id,
+            channel: 'email',
+            command_id: commandId,
+          },
         ),
       );
-      const second = parsePayload<{ pending_action_id: string; replayed?: boolean }>(
+      const second = parsePayload<{
+        pending_action_id: string;
+        replayed?: boolean;
+      }>(
         await callMcpTool(
           caller(adminHeaderA, 'e2e-estimate-send-replay'),
           'propose_estimate_send',
-          { workshop_order_id: order.id, channel: 'email', command_id: commandId },
+          {
+            workshop_order_id: order.id,
+            channel: 'email',
+            command_id: commandId,
+          },
         ),
       );
       expect(second.pending_action_id).toBe(first.pending_action_id);
@@ -6821,7 +6920,10 @@ describe('MCP server (e2e)', () => {
       expect(proposalRow.status).toBe('EXECUTED');
 
       const orderRead = parsePayload<{
-        mechanic_findings: Array<{ finding_text: string; media: Array<{ id: string }> }>;
+        mechanic_findings: Array<{
+          finding_text: string;
+          media: Array<{ id: string }>;
+        }>;
       }>(
         await callMcpTool(
           caller(adminHeaderA, 'e2e-finding-read-order'),

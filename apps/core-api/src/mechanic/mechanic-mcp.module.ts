@@ -3,6 +3,7 @@ import { CommonModule } from '../common/index.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { SiteModule } from '../site/site.module.js';
 import { MechanicFindingProposeService } from './mechanic-finding-propose.service.js';
+import { MechanicTechMcpAccessService } from './mechanic-tech-mcp-access.service.js';
 import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
 import { WorkshopMediaUploadMcpService } from './workshop-media-upload-mcp.service.js';
 import { MechanicMediaStorage } from './mechanic-media.storage.js';
@@ -19,6 +20,7 @@ import { MechanicMediaStorage } from './mechanic-media.storage.js';
   exports: [
     MechanicMediaStorage,
     MechanicSiteAccessService,
+    MechanicTechMcpAccessService,
     MechanicFindingProposeService,
     WorkshopMediaUploadMcpService,
   ],
