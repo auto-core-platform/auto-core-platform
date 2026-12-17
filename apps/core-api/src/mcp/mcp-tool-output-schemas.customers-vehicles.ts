@@ -65,7 +65,7 @@ const customerFields = {
 };
 
 /** A customer row from the search, which also carries the e-mail consent flag. */
-const customerSearchRow = z.object({
+export const customerSearchRow = z.object({
   ...customerFields,
   contact_email_ok: z.boolean(),
 });

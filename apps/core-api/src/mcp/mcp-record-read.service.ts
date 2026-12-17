@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { CustomerService } from '../customer/customer.service.js';
-import { projectLocationLink } from './mcp-output-projection.js';
+import { pickFields, projectLocationLink } from './mcp-output-projection.js';
+import { customerSearchRow } from './mcp-tool-output-schemas.customers-vehicles.js';
 import { LocationService } from '../inventory/location.service.js';
 import { VehicleService } from '../vehicle/vehicle.service.js';
 import { WorkshopBoardService } from '../workshop/workshop-board.service.js';
@@ -95,8 +96,11 @@ export class McpRecordReadService {
       input.search,
     );
 
+    const customerKeys = Object.keys(customerSearchRow.shape);
     return {
-      data,
+      data: data.map((row) =>
+        pickFields(row as Record<string, unknown>, customerKeys),
+      ),
       meta: { total, page, page_size: pageSize },
     };
   }
@@ -116,7 +120,8 @@ export class McpRecordReadService {
   }
 
   async getVehicle(input: { vehicle_id: string }) {
-    return this.vehicleService.findOne(input.vehicle_id);
+    const vehicle = await this.vehicleService.findOne(input.vehicle_id);
+    return { ...vehicle, location: projectLocationLink(vehicle.location) };
   }
 
   async listWorkshopOrders(

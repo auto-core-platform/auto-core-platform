@@ -3,10 +3,11 @@
  * database rows. Internal tenant keys never leave the MCP boundary.
  */
 
-/** Keys that identify the tenant; they are internal and never part of an MCP answer. */
+/** Keys that are internal and never part of an MCP answer: the tenant and the soft-delete stamp. */
 const INTERNAL_TENANT_KEYS: ReadonlySet<string> = new Set([
   'tenant_id',
   'tenantId',
+  'deletedAt',
 ]);
 
 /** A location as a link inside another record: identity, code, name and type only. */
@@ -24,7 +25,7 @@ export function projectLocationLink(
   };
 }
 
-/** Last line of defence: removes tenant keys from any nested object or array. */
+/** Last line of defence: removes internal keys from any nested object or array. */
 export function stripInternalTenantKeys(value: unknown): unknown {
   if (Array.isArray(value)) {
     return value.map(stripInternalTenantKeys);
@@ -40,4 +41,14 @@ export function stripInternalTenantKeys(value: unknown): unknown {
     .filter(([key]) => !INTERNAL_TENANT_KEYS.has(key))
     .map(([key, child]) => [key, stripInternalTenantKeys(child)] as const);
   return Object.fromEntries(entries);
+}
+
+/** Explicit field allowlist: a copy of the row with exactly the listed keys that it has. */
+export function pickFields(
+  row: Record<string, unknown>,
+  keys: readonly string[],
+): Record<string, unknown> {
+  return Object.fromEntries(
+    keys.filter((key) => key in row).map((key) => [key, row[key]]),
+  );
 }
