@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { CatalogService } from '../catalog/catalog.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -183,6 +184,81 @@ describe('McpStockReadService AUT-428 stock ids', () => {
           quantity_available: 3,
         },
       ],
+    });
+  });
+
+  describe('get_stock_level id+sku (AUT-2559)', () => {
+    const OTHER_ITEM = '99999999-9999-4999-8999-999999999999';
+    const build = (skuMatchId: string | null) => {
+      const inventoryService = {
+        findBySku: jest
+          .fn()
+          .mockResolvedValue(skuMatchId ? { id: skuMatchId } : null),
+        checkAvailability: jest.fn().mockResolvedValue({
+          sku: 'FILTER-DEMO-01',
+          name: 'Oil filter',
+          brand: 'Demo',
+          quantity_on_hand: 3,
+          quantity_reserved: 0,
+          quantity_available: 3,
+          is_superseded: false,
+        }),
+      };
+      const prisma = {
+        catalogItem: {
+          findFirst: jest.fn().mockResolvedValue({ id: CATALOG_ITEM }),
+        },
+        inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+      };
+      const service = new McpStockReadService(
+        {} as CatalogService,
+        inventoryService as unknown as InventoryService,
+        prisma as unknown as PrismaService,
+        {
+          getSiteId: jest.fn().mockResolvedValue(SITE_ACTIVE),
+        } as unknown as SiteContextService,
+        {
+          getTenantId: jest.fn().mockResolvedValue(TENANT_A),
+        } as unknown as TenantContextService,
+        {} as VehicleStockReportsService,
+      );
+      return { service, inventoryService };
+    };
+
+    it('rejects a contradicting id and sku with MCP_ARGUMENT_CONFLICT', async () => {
+      const { service, inventoryService } = build(OTHER_ITEM);
+
+      const call = service.getStockLevel({
+        catalog_item_id: CATALOG_ITEM,
+        sku: 'FILTER-DEMO-01',
+      });
+
+      await expect(call).rejects.toBeInstanceOf(BadRequestException);
+      await expect(call).rejects.toMatchObject({
+        response: { code: 'MCP_ARGUMENT_CONFLICT' },
+      });
+      expect(inventoryService.checkAvailability).not.toHaveBeenCalled();
+    });
+
+    it('rejects id with an unknown sku instead of picking one', async () => {
+      const { service } = build(null);
+
+      await expect(
+        service.getStockLevel({ catalog_item_id: CATALOG_ITEM, sku: 'NOPE' }),
+      ).rejects.toMatchObject({
+        response: { code: 'MCP_ARGUMENT_CONFLICT' },
+      });
+    });
+
+    it('succeeds when id and sku mean the same part', async () => {
+      const { service } = build(CATALOG_ITEM);
+
+      await expect(
+        service.getStockLevel({
+          catalog_item_id: CATALOG_ITEM,
+          sku: ' filter-demo-01 ',
+        }),
+      ).resolves.toMatchObject({ catalog_item_id: CATALOG_ITEM });
     });
   });
 

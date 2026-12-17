@@ -416,6 +416,35 @@ describe('InventoryService', () => {
   });
 
   describe('checkAvailability', () => {
+    beforeEach(() => {
+      // candidate prefilter echoes the normalised key as stored SKU
+      mockPrismaService.catalogItem.findMany.mockImplementation(
+        async ({ where }: { where: { sku: { contains: string } } }) => [
+          { id: 'item-1', sku: where.sku.contains },
+        ],
+      );
+    });
+
+    it('finds the part by trimmed, case-insensitive SKU like REST (AUT-2559)', async () => {
+      mockPrismaService.catalogItem.findMany.mockResolvedValue([
+        { id: 'item-r8', sku: 'QA24-R8-002' },
+      ]);
+      mockPrismaService.catalogItem.findFirst.mockResolvedValue({
+        sku: 'QA24-R8-002',
+        name: 'Part',
+        brand: null,
+        stocks: [],
+        superseded_by: null,
+      });
+
+      const result = await service.checkAvailability(' qa24-r8-002 ');
+
+      expect(result.sku).toBe('QA24-R8-002');
+      expect(
+        mockPrismaService.catalogItem.findFirst.mock.calls.at(-1)?.[0].where,
+      ).toEqual({ tenant_id: 'tenant-1', id: 'item-r8' });
+    });
+
     it('should return stock for a part that is not superseded', async () => {
       mockPrismaService.catalogItem.findFirst.mockResolvedValue({
         sku: 'PART-A',
@@ -483,6 +512,7 @@ describe('InventoryService', () => {
     });
 
     it('should throw NotFoundException if SKU does not exist', async () => {
+      mockPrismaService.catalogItem.findMany.mockResolvedValue([]);
       mockPrismaService.catalogItem.findFirst.mockResolvedValue(null);
 
       await expect(service.checkAvailability('UNKNOWN')).rejects.toThrow(

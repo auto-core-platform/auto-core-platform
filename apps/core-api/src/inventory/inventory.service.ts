@@ -285,10 +285,16 @@ export class InventoryService {
     sku: string,
     context: InventoryContext,
   ): Promise<AvailabilityCheckResult> {
-    const item = await this.prisma.catalogItem.findFirst({
-      where: { tenant_id: context.tenantId, sku },
-      include: buildCatalogItemInclude(context.tenantId, context.siteId),
-    });
+    // Same normalisation as REST sku-lookup (trim, case-insensitive via skuKey)
+    const match = sku.trim()
+      ? await findSkuConflict(this.prisma, context.tenantId, sku.trim())
+      : null;
+    const item = match
+      ? await this.prisma.catalogItem.findFirst({
+          where: { tenant_id: context.tenantId, id: match.id },
+          include: buildCatalogItemInclude(context.tenantId, context.siteId),
+        })
+      : null;
 
     if (!item) {
       throw new NotFoundException(`Catalog item with SKU ${sku} not found`);

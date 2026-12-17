@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Inject,
   Injectable,
   NotFoundException,
@@ -98,6 +99,16 @@ export class McpStockReadService {
 
   async getStockLevel(input: { catalog_item_id?: string; sku?: string }) {
     const tenantId = await this.tenantContext.getTenantId();
+
+    if (input.sku && input.catalog_item_id) {
+      const bySku = await this.inventoryService.findBySku(input.sku);
+      if (bySku?.id !== input.catalog_item_id) {
+        throw new BadRequestException({
+          code: 'MCP_ARGUMENT_CONFLICT',
+          message: 'catalog_item_id and sku refer to different parts',
+        });
+      }
+    }
 
     if (input.sku) {
       const availability = await this.inventoryService.checkAvailability(

@@ -197,7 +197,7 @@ export const searchPartsInputSchema = z.object({
 
 export const getStockLevelBaseSchema = z.object({
   catalog_item_id: uuidSchema.optional(),
-  sku: z.string().min(1).optional(),
+  sku: z.string().trim().min(1).optional(),
 });
 
 export const getStockLevelInputSchema = getStockLevelBaseSchema.refine(
