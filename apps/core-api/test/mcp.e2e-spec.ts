@@ -972,10 +972,17 @@ describe('MCP server (e2e)', () => {
         .expect(403),
     );
     expect(rest.body.code).toBe('FORBIDDEN_PERMISSION');
-    const allowed = ['propose_mechanic_finding', 'list_workshop_tasks'];
     await asRole('TECH', () =>
       withMcpSession(techHeaderA, 'e2e-tech-denied', async ({ call }) => {
-        for (const name of MCP_TOOL_NAMES.filter((n) => !allowed.includes(n))) {
+        // The SDK validates arguments before the call is authorized, so only tools without required
+        // arguments can show the 403 text here; the unit spec covers every tool.
+        for (const name of [
+          'whoami',
+          'get_capabilities',
+          'list_workshop_orders',
+          'list_invoices',
+          'list_audit_events',
+        ]) {
           const result = await call(name, {});
           expect(result).toMatchObject({
             isError: true,
