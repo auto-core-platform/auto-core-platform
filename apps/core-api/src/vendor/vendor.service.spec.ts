@@ -698,6 +698,16 @@ describe('VendorService', () => {
       expect(mockPrisma.vendor.create).not.toHaveBeenCalled();
     });
 
+    it.each(['garbage-uid', 'GA123456789', 'CH123456789', 'U12345678'])(
+      'AUT-2574: rejects "%s" without an EU country prefix',
+      async (vatId) => {
+        await expect(service.create({ ...base, vatId })).rejects.toMatchObject({
+          response: { code: 'VENDOR_VAT_ID_INVALID', field: 'vatId' },
+        });
+        expect(mockPrisma.vendor.create).not.toHaveBeenCalled();
+      },
+    );
+
     it('accepts an EU VAT ID of another country and maps GR to the EL prefix', async () => {
       mockPrisma.vendor.create.mockResolvedValue({ id: 'v1' });
       await service.create({
@@ -953,13 +963,18 @@ describe('VendorService', () => {
       contacts: [{ name: 'Alt', phone: '01.234.567', email: null }],
     };
 
-    it.each(['abc', '12345'])('refuses the phone %j on create', async (phone) => {
-      await expect(
-        service.create({ name: 'ZZ', accountNumber: 'ZZ-1', phone }),
-      ).rejects.toMatchObject({
-        response: { field_issues: [{ field: 'phone', code: 'invalid_format' }] },
-      });
-    });
+    it.each(['abc', '12345'])(
+      'refuses the phone %j on create',
+      async (phone) => {
+        await expect(
+          service.create({ name: 'ZZ', accountNumber: 'ZZ-1', phone }),
+        ).rejects.toMatchObject({
+          response: {
+            field_issues: [{ field: 'phone', code: 'invalid_format' }],
+          },
+        });
+      },
+    );
 
     it('refuses a new invalid contact phone with its position', async () => {
       mockPrisma.vendor.findFirst.mockResolvedValue(stored);

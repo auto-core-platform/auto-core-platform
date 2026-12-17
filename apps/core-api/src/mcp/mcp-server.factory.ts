@@ -11,6 +11,7 @@ import { mcpToolOutputSchemas } from './mcp-tool-output-schemas.js';
 import type { z } from 'zod';
 import * as schemas from './mcp-tool-schemas.js';
 import { toStrictMcpInputSchema } from './mcp-strict-input-schema.js';
+import { withShortInvalidInputMessage } from './mcp-invalid-input.message.js';
 
 type McpRegisterToolInputSchema = z.ZodTypeAny | Record<string, z.ZodTypeAny>;
 
@@ -122,10 +123,12 @@ export function createMcpServer(
       },
       async (args: unknown) => {
         await session.authorize(toolName);
-        const result = await toolHandler.executeTool(toolName, args, {
-          agentId: session.agentId,
-          onBehalfOfUserId: session.onBehalfOfUserId,
-        });
+        const result = await withShortInvalidInputMessage(() =>
+          toolHandler.executeTool(toolName, args, {
+            agentId: session.agentId,
+            onBehalfOfUserId: session.onBehalfOfUserId,
+          }),
+        );
         return {
           content: [
             {

@@ -7,6 +7,7 @@ import { StatusBadge } from "@/components/status/StatusBadge";
 import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator";
 import type { DocumentSaveStatus } from "@/hooks/useDebouncedAutoSave";
 import { InfoHint } from "@/components/ui/info-hint";
+import { DisabledReason } from "@/components/ui/disabled-reason";
 import { usePurchaseOrderDelete } from "./usePurchaseOrderDelete";
 import { PurchaseOrderMoreMenu } from "./PurchaseOrderMoreMenu";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -58,12 +59,14 @@ export function PurchaseOrderHeader({
     return () => setPurchaseOrderDetailMarkSent(null);
   }, [po.id, onMarkAsSent]);
 
+  const vendorInactive = po.status === "DRAFT" && po.vendor?.is_active === false;
   return (
     <PageHeader
       title={po.order_number}
       description={t("shared.vendorLabel", { name: po.vendor?.name ?? "" })}
       actions={
-        <>
+        <div className="flex flex-col items-end gap-1">
+          <div className="flex flex-wrap items-center justify-end gap-2">
           {po.status === "DRAFT" && <DocumentSaveIndicator status={saveStatus} />}
           <StatusBadge status={po.status} />
 
@@ -117,7 +120,11 @@ export function PurchaseOrderHeader({
           />
 
           <PurchaseOrderMoreMenu action={actions.remove} record={record} runContext={runContext} access={access} />
-        </>
+          </div>
+          {vendorInactive && (
+            <DisabledReason id="po-vendor-inactive-reason" reason={t("purchaseOrders.detail.vendorInactiveReason")} />
+          )}
+        </div>
       }
     />
   );

@@ -526,6 +526,7 @@ describe('purchase-order.helpers', () => {
           id: 'po-1',
           status: PurchaseOrderStatus.DRAFT,
           site_id: 'site-1',
+          vendor: { is_active: true },
           items: [
             {
               id: 'item-1',

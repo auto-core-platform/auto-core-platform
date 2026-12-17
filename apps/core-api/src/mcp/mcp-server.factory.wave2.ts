@@ -16,6 +16,7 @@ import * as complianceSchemas from './mcp-tool-schemas.compliance-reads.js';
 import * as wave2Schemas from './mcp-read-wave2-schemas.js';
 import type { z } from 'zod';
 import { toStrictMcpInputSchema } from './mcp-strict-input-schema.js';
+import { withShortInvalidInputMessage } from './mcp-invalid-input.message.js';
 
 type McpRegisterToolInputSchema = z.ZodTypeAny | Record<string, z.ZodTypeAny>;
 
@@ -76,10 +77,12 @@ export function createMcpServerWithWave2Reads(
       },
       async (args: unknown) => {
         await session.authorize(toolName);
-        const result = await toolHandler.executeTool(toolName, args, {
-          agentId: session.agentId,
-          onBehalfOfUserId: session.onBehalfOfUserId,
-        });
+        const result = await withShortInvalidInputMessage(() =>
+          toolHandler.executeTool(toolName, args, {
+            agentId: session.agentId,
+            onBehalfOfUserId: session.onBehalfOfUserId,
+          }),
+        );
         return {
           content: [
             {

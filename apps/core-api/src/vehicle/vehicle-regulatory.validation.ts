@@ -19,6 +19,8 @@ export const VEHICLE_CO2_NEDC_OUT_OF_RANGE_CODE =
   'VEHICLE_CO2_NEDC_OUT_OF_RANGE';
 export const VEHICLE_NOVA_CLASS_INVALID_CODE = 'VEHICLE_NOVA_CLASS_INVALID';
 
+/** Earliest plausible first registration (the production year starts at 1900 as well). */
+const VEHICLE_FIRST_REGISTRATION_MIN_DATE = '1900-01-01';
 const CO2_MIN = 0;
 const CO2_MAX = 600;
 const VIENNA_TIME_ZONE = 'Europe/Vienna';
@@ -133,6 +135,13 @@ export function assertVehicleRegulatoryFields(
     } else {
       const parsed = parseDateOnlyUtc(input.first_registration_date);
       const parsedYmd = parsed.toISOString().slice(0, 10);
+      if (parsedYmd < VEHICLE_FIRST_REGISTRATION_MIN_DATE) {
+        throw new BadRequestException({
+          code: VEHICLE_FIRST_REGISTRATION_DATE_INVALID_CODE,
+          message: 'first_registration_date must not be before 1900',
+          field: 'first_registration_date',
+        });
+      }
       if (parsedYmd > todayInViennaYmd()) {
         throw new BadRequestException({
           code: VEHICLE_FIRST_REGISTRATION_DATE_FUTURE_CODE,

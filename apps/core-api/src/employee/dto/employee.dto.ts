@@ -3,7 +3,6 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
-  IsDateString,
   IsEnum,
   IsInt,
   IsNumber,
@@ -13,8 +12,11 @@ import {
   IsUUID,
   Matches,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
+import { IsCalendarDate } from '../../common/validation/calendar-date.js';
+import { HR_FIELD_TOO_LONG_CONTEXT } from '../../hr/dto/hr-field-limits.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { EmployeeRole } from '@prisma/client';
 
@@ -36,13 +38,13 @@ function parseOptionalNumber(value: unknown): unknown {
 }
 
 const LANGUAGE_CODE_RE = /^[a-z]{2,3}(-[a-zA-Z0-9]{2,8})*$/;
-const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export class CreateEmployeeDto {
   @ApiProperty()
   @Transform(({ value }) => trimIfString(value as unknown))
   @IsString()
   @IsNotEmpty()
+  @MaxLength(120, HR_FIELD_TOO_LONG_CONTEXT)
   name!: string;
 
   @ApiProperty({ enum: EmployeeRole, enumName: 'EmployeeRole' })
@@ -88,8 +90,7 @@ export class CreateEmployeeDto {
 
   @ApiPropertyOptional({ type: String, format: 'date', nullable: true })
   @IsOptional()
-  @IsDateString()
-  @Matches(DATE_ONLY_RE)
+  @IsCalendarDate('DATE_INVALID')
   hiredOn?: string | null;
 
   @ApiPropertyOptional({ minimum: 0 })
@@ -116,6 +117,7 @@ export class UpdateEmployeeDto {
   @Transform(({ value }) => trimIfString(value as unknown))
   @IsString()
   @IsNotEmpty()
+  @MaxLength(120, HR_FIELD_TOO_LONG_CONTEXT)
   name?: string;
 
   @ApiPropertyOptional({ enum: EmployeeRole, enumName: 'EmployeeRole' })
@@ -199,8 +201,7 @@ export class UpdateEmployeeDto {
 
   @ApiPropertyOptional({ type: String, format: 'date', nullable: true })
   @IsOptional()
-  @IsDateString()
-  @Matches(DATE_ONLY_RE)
+  @IsCalendarDate('DATE_INVALID')
   hiredOn?: string | null;
 
   @ApiPropertyOptional({ minimum: 0 })

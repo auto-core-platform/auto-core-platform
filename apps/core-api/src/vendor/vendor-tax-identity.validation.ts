@@ -5,6 +5,38 @@ export const VENDOR_VAT_ID_INVALID_CODE = 'VENDOR_VAT_ID_INVALID';
 export const VENDOR_COUNTRY_INVALID_CODE = 'VENDOR_COUNTRY_INVALID';
 
 const COUNTRY_PATTERN = /^[A-Z]{2}$/;
+/** VAT ID prefixes of the EU member states (Greece is EL) and Northern Ireland (XI). */
+export const EU_VAT_ID_PREFIXES: ReadonlySet<string> = new Set([
+  'AT',
+  'BE',
+  'BG',
+  'CY',
+  'CZ',
+  'DE',
+  'DK',
+  'EE',
+  'EL',
+  'ES',
+  'FI',
+  'FR',
+  'HR',
+  'HU',
+  'IE',
+  'IT',
+  'LT',
+  'LU',
+  'LV',
+  'MT',
+  'NL',
+  'PL',
+  'PT',
+  'RO',
+  'SE',
+  'SI',
+  'SK',
+  'XI',
+]);
+
 const VAT_ID_PATTERN = /^[A-Z]{2}[A-Z0-9]{2,12}$/;
 
 /** Blank means "not set". Otherwise trimmed. */
@@ -52,7 +84,7 @@ export function assertVendorTaxIdentity(
   const pack = findCountryPack(vatId.slice(0, 2));
   const formatOk = pack
     ? pack.validateVatId(vatId)
-    : VAT_ID_PATTERN.test(vatId);
+    : EU_VAT_ID_PREFIXES.has(vatId.slice(0, 2)) && VAT_ID_PATTERN.test(vatId);
   const prefixOk = !country || vatId.startsWith(vatPrefixFor(country));
   if (!formatOk || !prefixOk) {
     throw new BadRequestException({

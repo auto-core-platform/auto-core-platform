@@ -10,6 +10,7 @@ import {
 } from '@prisma/client';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { recordPurchaseCreateAudit } from '../purchase/purchase-order-audit.helpers.js';
+import { assertVendorActiveForOrdering } from '../purchase/purchase-order-guards.helpers.js';
 import { createPurchaseOrderWithAllocatedNumber } from '../purchase/purchase-order-number.util.js';
 import type { PurchaseOrderWithRelations } from '../purchase/purchase.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
@@ -176,6 +177,7 @@ export async function executeCreatePurchaseOrderForRequisition(
   if (!vendor) {
     throw new NotFoundException('Vendor not found');
   }
+  assertVendorActiveForOrdering(vendor);
 
   await validateRequisitionPoItems(
     tx,

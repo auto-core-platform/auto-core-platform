@@ -57,8 +57,10 @@ import {
   CancelPurchaseInvoicePaymentDto,
   RecordPurchaseInvoicePaymentDto,
 } from './dto/purchase-invoice-payment.dto.js';
-import { PurchaseInvoiceStatus } from '@prisma/client';
-import type { PurchaseInvoiceDueFilter } from './purchase-invoice-due.js';
+import {
+  FindPurchaseInvoicesQueryDto,
+  PurchaseInvoiceCountQueryDto,
+} from './dto/find-purchase-invoices-query.dto.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 
 @UseGuards(PermissionGuard)
@@ -129,14 +131,16 @@ export class PurchaseInvoiceController {
   @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
   @ApiOkResponse({ type: CappedListCountResponseDto })
   cappedCount(
-    @Query('vendorId') vendorId?: string,
-    @Query('status') status?: PurchaseInvoiceStatus,
-    @Query('search') search?: string,
-    @Query('due') due?: PurchaseInvoiceDueFilter,
+    @Query() query: PurchaseInvoiceCountQueryDto,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
     return this.list.cappedListCount(
-      { vendorId, status, search, due },
+      {
+        vendorId: query.vendorId,
+        status: query.status,
+        search: query.search,
+        due: query.due,
+      },
       scopeContext,
     );
   }
@@ -204,46 +208,37 @@ export class PurchaseInvoiceController {
     description: 'Required in cursor mode (ADR-0038).',
   })
   findAll(
-    @Query('vendorId') vendorId?: string,
-    @Query('status') status?: PurchaseInvoiceStatus,
-    @Query('page') page?: string,
-    @Query('pageSize') pageSize?: string,
-    @Query('sortBy') sortBy: string = 'due_date',
-    @Query('order') order: 'asc' | 'desc' = 'asc',
-    @Query('pagination') pagination?: string,
-    @Query('cursor') cursor?: string,
-    @Query('limit') limit?: string,
-    @Query('sortField') sortField?: string,
-    @Query('sortDirection') sortDirection?: string,
-    @Query('search') search?: string,
-    @Query('due') due?: PurchaseInvoiceDueFilter,
+    @Query() query: FindPurchaseInvoicesQueryDto,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
-    if (pagination === 'cursor' || cursor) {
+    if (query.pagination === 'cursor' || query.cursor) {
       return this.list.findAllWithCursor(
         {
-          vendorId,
-          status,
-          search,
-          due,
-          sortField,
-          sortDirection: parsePurchaseInvoiceSortDirection(sortDirection),
-          limit,
-          cursor,
+          vendorId: query.vendorId,
+          status: query.status,
+          search: query.search,
+          due: query.due,
+          sortField: query.sortField,
+          sortDirection: parsePurchaseInvoiceSortDirection(query.sortDirection),
+          limit: query.limit,
+          cursor: query.cursor,
         },
         scopeContext,
       );
     }
-    const paging = resolvePurchaseInvoiceOffsetPaging(page, pageSize);
+    const paging = resolvePurchaseInvoiceOffsetPaging(
+      query.page,
+      query.pageSize,
+    );
     return this.service.findAll(
-      vendorId,
-      status,
+      query.vendorId,
+      query.status,
       paging.page,
       paging.pageSize,
-      sortBy,
-      order,
-      search,
-      due,
+      query.sortBy ?? 'due_date',
+      query.order === 'desc' ? 'desc' : 'asc',
+      query.search,
+      query.due,
     );
   }
 

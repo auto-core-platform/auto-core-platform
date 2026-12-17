@@ -8,6 +8,7 @@ import { Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
 import { assertBackOfficeAccess } from '../parts-requisition/parts-requisition-lifecycle.helpers.js';
+import { assertVendorActiveForOrdering } from './purchase-order-guards.helpers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { requireActiveCurrentUser } from '../site/site.authorization.js';
@@ -188,6 +189,7 @@ export class PurchaseProposeDraftService {
     if (!vendor) {
       throw new NotFoundException('Vendor not found');
     }
+    assertVendorActiveForOrdering(vendor);
     if (!requisition) {
       throw new NotFoundException('Parts requisition not found');
     }

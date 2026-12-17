@@ -84,6 +84,23 @@ interface DateFieldProps {
 }
 
 /** Date input that always shows `TT.MM.JJJJ`, whatever the browser locale (native `type="date"` follows it). */
+/** Marker of the text input of a {@link DateField}; forms with `noValidate` look for it on submit. */
+const DATE_FIELD_ATTRIBUTE = 'data-date-field'
+
+/**
+ * Submit guard for forms with `noValidate`: when a date text in the form is not a real date (or out of range) it shows
+ * the reason at that field and returns true, so the caller must not send anything. An invalid text is never dropped
+ * silently (AUT-2574).
+ */
+export function reportInvalidDateField(form: HTMLFormElement | null | undefined): boolean {
+  const fields = form?.querySelectorAll<HTMLInputElement>(`input[${DATE_FIELD_ATTRIBUTE}]`) ?? []
+  const invalid = Array.from(fields).find((field) => !field.validity.valid)
+  if (!invalid) return false
+  invalid.focus()
+  invalid.reportValidity()
+  return true
+}
+
 export function DateField({
   value,
   onChange,
@@ -134,6 +151,7 @@ export function DateField({
     <div className="relative flex w-full min-w-[10.5rem] items-center gap-1">
       <Input
         ref={inputRef}
+        {...{ [DATE_FIELD_ATTRIBUTE]: '' }}
         id={id}
         type="text"
         inputMode="numeric"

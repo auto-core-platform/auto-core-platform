@@ -8,6 +8,18 @@ import { PurchaseOrderStatus, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
 
+/** A deactivated vendor takes no new orders and no dispatch; open orders stay serviceable (AUT-2574). */
+export function assertVendorActiveForOrdering(vendor: {
+  is_active?: boolean;
+}): void {
+  if (vendor.is_active === false) {
+    throw new ConflictException({
+      code: PURCHASE_ERROR_CODES.PURCHASE_ORDER_VENDOR_INACTIVE,
+      message: 'The vendor is inactive.',
+    });
+  }
+}
+
 import Decimal = Prisma.Decimal;
 
 export function recomputePurchaseOrderStatus(

@@ -17,7 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { DateField } from '@/components/ui/date-field'
+import { DateField, reportInvalidDateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { formatAttendanceEventType } from '@/lib/i18n/enum-labels'
 import { entryDialogTitle, entrySuccessMessage, originalEntryLine } from './attendance-entry-summary'
@@ -166,8 +166,9 @@ function EntryForm({ target, timezone, dayEvents, employeeName, onRetarget, onCl
   const timeInFuture = withTime && !dateInFuture && isOccurredAtInFuture(timezone, draft.date, draft.time)
   const patch = (next: Partial<AttendanceEntryDraft>) => setDraft((current) => ({ ...current, ...next }))
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (reportInvalidDateField(event.currentTarget)) return
     const occurredAt = withTime ? (toOccurredAt(timezone, draft.date, draft.time) ?? undefined) : undefined
     if (!isDraftComplete(draft, withTime) || (withTime && !occurredAt) || timeInFuture || dateInFuture) return
     const options = {

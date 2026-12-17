@@ -35,6 +35,7 @@ import {
   assertPurchaseOrderCanBeDeleted,
   assertPurchaseOrderItemCanBeDeleted,
   assertPurchaseOrderIsNotCompleted,
+  assertVendorActiveForOrdering,
   assertPurchaseOrderItemCanBeUpdated,
   buildPurchaseOrderItemUpdatePayload,
   extractRequisitionIdsFromReservations,
@@ -189,6 +190,7 @@ export async function executeCreatePurchaseOrder(
     include: { supportedBrands: true },
   });
   if (!vendor) throw new NotFoundException('Vendor not found');
+  assertVendorActiveForOrdering(vendor);
 
   await fetchAndValidateCatalogItems(prisma, tenantId, items, vendor);
 
@@ -239,6 +241,7 @@ export async function executeAddItemsToPurchaseOrder(
   });
   if (!po) throw new NotFoundException('Purchase Order not found');
   assertPurchaseOrderIsNotCompleted(po.status);
+  assertVendorActiveForOrdering(po.vendor);
 
   await fetchAndValidateCatalogItems(
     prisma,
@@ -285,6 +288,7 @@ async function loadAndAssertOrderForMarkAsSent(
   const order = await tx.purchaseOrder.findFirst({
     where: { id, tenant_id: tenantId, site_id: siteId },
     include: {
+      vendor: { select: { is_active: true } },
       items: {
         select: {
           id: true,
@@ -320,6 +324,8 @@ async function loadAndAssertOrderForMarkAsSent(
       message: 'Add at least one item before marking the order as sent.',
     });
   }
+
+  assertVendorActiveForOrdering(order.vendor);
 
   const persistedSiteId = assertPersistedSiteId(
     order.site_id,
