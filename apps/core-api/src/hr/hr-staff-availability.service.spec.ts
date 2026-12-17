@@ -1,5 +1,6 @@
 import { ForbiddenException } from '@nestjs/common';
 import { HrStaffAvailabilityService } from './hr-staff-availability.service.js';
+import { HrWorkdayService } from './hr-workday.service.js';
 
 const TENANT_ID = '00000000-0000-4000-8000-0000000000a1';
 const SITE_ID = '00000000-0000-4000-8000-0000000000b1';
@@ -71,7 +72,7 @@ function createService(role: string) {
     workSchedule as never,
     workshopSettings as never,
   );
-  return { service, prisma };
+  return { service, prisma, siteContext, workshopSettings };
 }
 
 describe('HrStaffAvailabilityService', () => {
@@ -239,62 +240,120 @@ describe('HrStaffAvailabilityService', () => {
   });
 
   describe('holidays of the requested site', () => {
-    const holiday = (is_closed: boolean) => ({
+    const OTHER_SITE_ID = '00000000-0000-4000-8000-0000000000b2';
+    const holidayRow = (siteId: string, isClosed: boolean) => ({
+      site_id: siteId,
       observed_on: new Date(`${AVAILABILITY_DATE}T00:00:00.000Z`),
       repeats_annually: false,
-      is_closed,
+      is_closed: isClosed,
     });
 
-    async function hoursWith(holidays: unknown[]) {
-      const { service, prisma } = createService('ADMIN');
-      prisma.employeeWorkSchedule.findMany.mockResolvedValue([
+    // Behaves like the database: applies the site_id filter of the where clause
+    // (equality, `in`, or none), so an unscoped query returns every row.
+    function holidayDb(rows: ReturnType<typeof holidayRow>[]) {
+      return jest.fn(
+        ({ where }: { where: { site_id?: string | { in: string[] } } }) => {
+          const filter = where.site_id;
+          return Promise.resolve(
+            rows.filter((row) =>
+              filter === undefined
+                ? true
+                : typeof filter === 'string'
+                  ? row.site_id === filter
+                  : filter.in.includes(row.site_id),
+            ),
+          );
+        },
+      );
+    }
+
+    function setup(rows: ReturnType<typeof holidayRow>[]) {
+      const ctx = createService('ADMIN');
+      ctx.prisma.employeeWorkSchedule.findMany.mockResolvedValue([
         scheduleRow(EMPLOYEE_ID, '2026-01-01', '08:00'),
       ]);
-      prisma.workshopHoliday.findMany.mockResolvedValue(holidays);
+      ctx.prisma.workshopHoliday.findMany = holidayDb(rows);
+      return ctx;
+    }
+
+    it.each([
+      ['closed holiday of the requested site', [holidayRow(SITE_ID, true)], '0.00'],
+      ['half holiday of the requested site', [holidayRow(SITE_ID, false)], '8.00'],
+      ['normal working day', [], '8.00'],
+      [
+        'closed holiday of another site only',
+        [holidayRow(OTHER_SITE_ID, true)],
+        '8.00',
+      ],
+    ])('%s -> scheduled_hours %s', async (_name, rows, expected) => {
+      const { service, prisma } = setup(rows);
+
       const result = await service.getStaffAvailability({
         date: AVAILABILITY_DATE,
       });
-      return { result, prisma };
-    }
 
-    it('returns 0.00 on a closed holiday of the requested site', async () => {
-      const { result, prisma } = await hoursWith([holiday(true)]);
-
-      expect(result.employees[0].scheduled_hours).toBe('0.00');
-      // loaded for the requested site only, not all authorized sites
+      expect(result.employees[0].scheduled_hours).toBe(expected);
+      // scoped to the requested site, not tenant-wide or all authorized sites
       expect(prisma.workshopHoliday.findMany).toHaveBeenCalledWith({
         where: { tenant_id: TENANT_ID, site_id: SITE_ID },
       });
     });
 
-    it('keeps the scheduled hours on a half holiday', async () => {
-      const { result } = await hoursWith([holiday(false)]);
-
-      expect(result.employees[0].scheduled_hours).toBe('8.00');
-    });
-
-    it('keeps the scheduled hours on a normal working day', async () => {
-      const { result } = await hoursWith([]);
-
-      expect(result.employees[0].scheduled_hours).toBe('8.00');
-    });
-
-    it('ignores a closed holiday of another site (query is site-scoped)', async () => {
-      const { service, prisma } = createService('ADMIN');
-      prisma.employeeWorkSchedule.findMany.mockResolvedValue([
-        scheduleRow(EMPLOYEE_ID, '2026-01-01', '08:00'),
-      ]);
-      const otherSite = '00000000-0000-4000-8000-0000000000b2';
-      prisma.workshopHoliday.findMany.mockImplementation(
-        ({ where }: { where: { site_id: string } }) =>
-          Promise.resolve(where.site_id === otherSite ? [holiday(true)] : []),
-      );
+    it('returns 0.00 on a weekday the site has closed', async () => {
+      const { service, workshopSettings } = setup([]);
+      workshopSettings.getSettingsForSite.mockResolvedValue({
+        timezone: 'Europe/Vienna',
+        openingHours: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+          weekday,
+          is_closed: weekday === 2,
+        })),
+      });
 
       const result = await service.getStaffAvailability({
         date: AVAILABILITY_DATE,
       });
 
-      expect(result.employees[0].scheduled_hours).toBe('8.00');
+      expect(result.employees[0].scheduled_hours).toBe('0.00');
+    });
+
+    describe('parity with the leave preview (HrWorkdayService)', () => {
+      it.each([
+        ['closed holiday of the requested site', [holidayRow(SITE_ID, true)]],
+        ['half holiday of the requested site', [holidayRow(SITE_ID, false)]],
+        ['normal working day', []],
+        [
+          'closed holiday of another site only',
+          [holidayRow(OTHER_SITE_ID, true)],
+        ],
+      ])('%s: MCP hours equal preview hours', async (_name, rows) => {
+        const { service, prisma, siteContext, workshopSettings } = setup(rows);
+        const workday = new HrWorkdayService(
+          prisma as never,
+          {
+            getOrCreateSettings: jest
+              .fn()
+              .mockResolvedValue(
+                await workshopSettings.getSettingsForSite(TENANT_ID, SITE_ID),
+              ),
+          } as never,
+          {} as never,
+          siteContext as never,
+        );
+
+        const mcp = await service.getStaffAvailability({
+          date: AVAILABILITY_DATE,
+        });
+        const preview = await workday.countChargeableMinutesForTenant(
+          TENANT_ID,
+          EMPLOYEE_ID,
+          AVAILABILITY_DATE,
+          AVAILABILITY_DATE,
+        );
+
+        expect(mcp.employees[0].scheduled_hours).toBe(
+          (preview.minutesCharged / 60).toFixed(2),
+        );
+      });
     });
   });
 });
