@@ -744,7 +744,7 @@
         "title": "History",
         "empty": "No steps yet",
         "timeUnknown": "Time not recorded",
-        "actorUnknown": "Unknown",
+        "actorUnknown": "User removed",
         "steps": {
           "REQUESTED": "Requested",
           "APPROVED": "Approved",

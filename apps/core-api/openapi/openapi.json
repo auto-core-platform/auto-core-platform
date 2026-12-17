@@ -34684,7 +34684,8 @@
             "type": "string"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -34828,7 +34829,7 @@
             "type": "string",
             "nullable": true
           },
-          "email": {
+          "name": {
             "type": "string",
             "nullable": true
           },
@@ -34839,7 +34840,7 @@
         },
         "required": [
           "userId",
-          "email",
+          "name",
           "isSystem"
         ]
       },

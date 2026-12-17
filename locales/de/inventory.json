@@ -744,7 +744,7 @@
         "title": "Verlauf",
         "empty": "Noch keine Schritte",
         "timeUnknown": "Zeit nicht erfasst",
-        "actorUnknown": "Unbekannt",
+        "actorUnknown": "Benutzer entfernt",
         "steps": {
           "REQUESTED": "Angefragt",
           "APPROVED": "Freigegeben",

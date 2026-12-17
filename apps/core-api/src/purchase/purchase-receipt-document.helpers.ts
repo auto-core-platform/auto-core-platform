@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { NotFoundException } from '@nestjs/common';
+import { resolveActorLabel } from '../common/utils/actor-label.js';
 
 /** The paper delivery a goods receipt belongs to; all fields optional (date defaults to today, UTC). */
 export interface ReceiptDocumentInput {
@@ -85,7 +86,12 @@ export async function listReceiptDocuments(
         orderBy: { id: 'asc' },
       },
       received_by_user: {
-        select: { id: true, firstName: true, lastName: true, email: true },
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          employees: { select: { tenant_id: true, name: true } },
+        },
       },
     },
   });
@@ -97,13 +103,7 @@ export async function listReceiptDocuments(
     received_by: receipt.received_by_user
       ? {
           id: receipt.received_by_user.id,
-          name:
-            [
-              receipt.received_by_user.firstName,
-              receipt.received_by_user.lastName,
-            ]
-              .filter(Boolean)
-              .join(' ') || receipt.received_by_user.email,
+          name: resolveActorLabel(receipt.received_by_user, tenantId),
         }
       : null,
     createdAt: receipt.createdAt,

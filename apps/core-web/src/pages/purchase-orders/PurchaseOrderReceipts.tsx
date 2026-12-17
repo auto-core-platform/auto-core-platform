@@ -25,7 +25,7 @@ function ReceiptRow({ receipt, po }: { receipt: PurchaseReceipt; po: PurchaseOrd
           <span className="block text-muted-foreground">{receipt.note}</span>
         ) : null}
       </span>
-      <span className="text-muted-foreground">{receipt.received_by?.name ?? ""}</span>
+      <span className="text-muted-foreground">{receipt.received_by ? (receipt.received_by.name ?? t("purchaseOrders.detail.history.unknownActor")) : ""}</span>
     </li>
   );
 }
