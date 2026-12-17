@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   vehicleSets: { data: [] as unknown[] },
   fee: { cents: null as number | null },
   orders: [] as unknown[],
+  fetching: { current: false },
   occupancy: { occupants: [] as Array<{ id: string; number: string; customerName: string }>, suggestedBinLabel: 'R-02' },
   locations: [] as Array<{ id: string; code: string; name?: string; type: string }>,
   customer: {
@@ -37,7 +38,7 @@ vi.mock('@/api/tyre-storage', () => ({
   useCreateTyreSet: () => ({ mutateAsync: mocks.create, isPending: false }),
   useTyreSetAction: () => ({ mutateAsync: mocks.action, isPending: false }),
   useTyreSetsByVehicle: () => ({ data: mocks.vehicleSets }),
-  useTyreBinOccupancy: () => ({ data: mocks.occupancy }),
+  useTyreBinOccupancy: () => ({ data: mocks.occupancy, isFetching: mocks.fetching.current }),
   useTyreStorageSettings: () => ({
     data: { winterSwapMonth: 10, winterSwapDay: 15, summerSwapMonth: 4, summerSwapDay: 15, storageFeeCents: mocks.fee.cents, storageFeeCurrentPeriod: '2026-W' },
   }),
@@ -113,6 +114,7 @@ beforeEach(() => {
   mocks.fee.cents = null
   mocks.orders = []
   mocks.occupancy = { occupants: [], suggestedBinLabel: 'R-02' }
+  mocks.fetching.current = false
   mocks.locations = [
     { id: 'rack-1', code: 'R1', name: 'Halle A/B & "x"', type: 'customer_storage' },
     { id: 'rack-2', code: 'R2', type: 'customer_storage' },
@@ -567,7 +569,20 @@ describe('TyreSetEinlagernFlow', () => {
       const done = screen.getByRole('button', { name: e.submit })
       fireEvent.click(done)
       fireEvent.click(done)
-      await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+      await waitFor(() => expect(mocks.create).toHaveBeenCalled())
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(e.success))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(mocks.create).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps naming the check while the occupancy response is still on its way', async () => {
+      mocks.fetching.current = true
+      renderFlow({ customerId: 'cust-1' })
+      await fillStorage('R-01')
+      await new Promise((resolve) => setTimeout(resolve, 400))
+      expect(screen.getByRole('button', { name: e.submit })).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(e.reason.binPending)
+      expect(mocks.create).not.toHaveBeenCalled()
     })
 
     it('names the occupied bin under the button and stores nothing until it is confirmed', async () => {
@@ -576,8 +591,13 @@ describe('TyreSetEinlagernFlow', () => {
       await fillStorage('R-01')
       await screen.findByRole('checkbox', { name: occ.confirm })
       await waitFor(() => expect(screen.getByTestId('disabled-reason')).toHaveTextContent(e.reason.binOccupied))
+      expect(screen.getByRole('button', { name: e.submit })).toBeDisabled()
       fireEvent.click(screen.getByRole('button', { name: e.submit }))
       expect(mocks.create).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('checkbox', { name: occ.confirm }))
+      await waitFor(() => expect(screen.getByRole('button', { name: e.submit })).toBeEnabled())
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
     })
 
     it('asks again when the bin changes after the confirmation', async () => {

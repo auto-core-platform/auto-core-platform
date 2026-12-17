@@ -375,6 +375,31 @@ describe('TyreSetActionDialog', () => {
       await waitFor(() => expect(screen.getByRole('button', { name: 'Bestätigen' })).toBeEnabled())
     })
 
+    it('names the occupied bin under Bestätigen until it is confirmed', async () => {
+      occupancy.current = { occupants: [{ id: 'set-4', number: 'TS-000004', customerName: 'Max Mustermann' }], suggestedBinLabel: 'R-02' }
+      await moveTo('R-01')
+      await screen.findByRole('checkbox', { name: occ.confirm })
+      await waitFor(() => expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deInventory.tyreStorage.einlagern.reason.binOccupied))
+      fireEvent.click(screen.getByRole('checkbox', { name: occ.confirm }))
+      await waitFor(() => expect(screen.queryByTestId('disabled-reason')).toBeNull())
+    })
+
+    it('names the running and the occupied bin check under the measurement save button too', async () => {
+      occupancy.current = { occupants: [{ id: 'set-4', number: 'TS-000004', customerName: 'Max Mustermann' }], suggestedBinLabel: 'R-02' }
+      render(<TyreSetActionDialog open onOpenChange={vi.fn()} tyreSetId="set-1" action="check-in" vehicleId="vehicle-1" />)
+      fireEvent.click(await screen.findByRole('combobox', { name: location }))
+      fireEvent.click(await screen.findByRole('option', { name: 'Rack 1' }))
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Reifenmessung erfassen' }))
+      fireEvent.change(screen.getByLabelText(binLabel), { target: { value: 'R-01' } })
+      const save = screen.getByRole('button', { name: 'Messung speichern' })
+      expect(save).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deInventory.tyreStorage.einlagern.reason.binPending)
+      expect(save).toHaveAccessibleDescription(deInventory.tyreStorage.einlagern.reason.binPending)
+      await screen.findByRole('checkbox', { name: occ.confirm })
+      await waitFor(() => expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deInventory.tyreStorage.einlagern.reason.binOccupied))
+      expect(mutateAsync).not.toHaveBeenCalled()
+    })
+
     it('fills the suggested free bin and needs no confirmation for it', async () => {
       await moveTo('R-01')
       fireEvent.click(await screen.findByRole('button', { name: occ.suggest.replace('{{bin}}', 'R-02') }))
