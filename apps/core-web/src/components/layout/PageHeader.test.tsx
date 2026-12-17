@@ -38,4 +38,10 @@ describe('PageHeader', () => {
 
     expect(screen.getByRole('button', { name: 'Aktion' }).parentElement).toHaveClass('flex-wrap')
   })
+
+  it('renders a badge next to the title inside the same row', () => {
+    render(<PageHeader title="WO-1" badge={<span>In Bearbeitung</span>} />)
+    const heading = screen.getByRole('heading', { level: 1, name: 'WO-1' })
+    expect(heading.nextElementSibling).toHaveTextContent('In Bearbeitung')
+  })
 })

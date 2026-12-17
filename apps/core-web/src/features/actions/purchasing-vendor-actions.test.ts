@@ -238,6 +238,7 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
         onSend: vi.fn(),
         onCancel: vi.fn(),
         onReceive: vi.fn(),
+        onViewPdf: vi.fn(),
         onQuickAdd: vi.fn(),
         onEdit: vi.fn(),
         onDeleteOrder: vi.fn(),
@@ -305,6 +306,18 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
     ).toEqual([])
   })
 
+  it('offers "PDF ansehen" for every status to roles that may read orders, and runs onViewPdf', () => {
+    const detail = createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>)
+    const completed = poRecord({ status: 'COMPLETED' })
+    expect(filterEntityActions([detail.viewPdf], accessForRole('ADMIN'), completed).map((a) => a.id)).toEqual([
+      'purchaseOrder.viewPdf',
+    ])
+    expect(filterEntityActions([detail.viewPdf], accessForRole('TECH'), completed)).toEqual([])
+    const onViewPdf = vi.fn()
+    detail.viewPdf.run(completed, { onViewPdf } as never)
+    expect(onViewPdf).toHaveBeenCalledWith(completed)
+  })
+
   it('exposes deletable line items only when quantity_received is 0', () => {
     const detail = createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>)
     const po = poRecord({
@@ -338,6 +351,7 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
         onSend: vi.fn(),
         onCancel: vi.fn(),
           onReceive: vi.fn(),
+          onViewPdf: vi.fn(),
           onQuickAdd: vi.fn(),
           onEdit: vi.fn(),
           onDeleteOrder: vi.fn(),

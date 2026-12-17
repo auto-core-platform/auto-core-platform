@@ -17,6 +17,8 @@ export type DataTableMobileSlots = Partial<Record<Exclude<DataTableMobileRole, '
 export type DataTableCsvPart = { id: string; header: string }
 
 type DataTableColumnMeta = {
+  /** Plain-text column name (Columns menu, CSV header, label of a phone-card field). */
+  label?: string
   defaultHidden?: boolean
   /** Stays in the CSV export while the user has hidden the column in the table. */
   alwaysExport?: boolean

@@ -10690,6 +10690,11 @@ export interface components {
             /** @description Workshop job this item is reserved for; null for plain stock orders. */
             job_reservation?: components["schemas"]["PurchaseOrderJobReservationDto"] | null;
         };
+        PurchaseOrderInvoiceRefDto: {
+            id: string;
+            /** @description Internal ER number, or the vendor invoice number while the bill is a draft. */
+            number: string;
+        };
         PurchaseOrderResponseDto: {
             id: string;
             vendor_id: string;
@@ -10706,6 +10711,8 @@ export interface components {
             expected_delivery_date: string | null;
             /** Format: date-time */
             sent_at: string | null;
+            /** @description Purchase bills (not cancelled) billing lines of this order. Detail only. */
+            invoices?: components["schemas"]["PurchaseOrderInvoiceRefDto"][];
             /**
              * Format: date-time
              * @description When the order was cancelled (status CANCELLED).
@@ -15617,6 +15624,12 @@ export interface components {
             /** @description False until CUSTOMER_ESTIMATE_SEND_ENABLED is on (legal copy approval pending). Sending is refused with 503 while false. */
             send_enabled: boolean;
             overrun_threshold_pct: string;
+            /** @description Gross total of the order now, priced like the approved version. Null while no version is approved. */
+            current_total_gross: string | null;
+            /** @description Deviation of the current gross total from the approved gross total in percent, one decimal. Null while no version is approved. */
+            deviation_pct: string | null;
+            /** @description Same rule as the estimates list: above approved x (1 + threshold) and the customer was not told the current total. */
+            deviates: boolean;
             /** @description Lines that block customer send until an advisor resolves zero price or claimed fitment. */
             customer_send_blockers: components["schemas"]["WorkshopEstimateCustomerSendBlockerDto"][];
         };

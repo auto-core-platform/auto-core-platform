@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import deCommon from '../../../../../locales/de/common.json'
 import deFinance from '../../../../../locales/de/finance.json'
+import deEnums from '../../../../../locales/de/enums.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { changeUiLanguage } from '@/lib/i18n'
 import { toast } from 'sonner'
@@ -488,17 +489,55 @@ describe('PurchaseOrderDetail behavior', () => {
         expect(navigateMock).not.toHaveBeenCalledWith('/purchase-orders')
       })
 
-      it.each(['SENT', 'PARTIAL', 'COMPLETED'] as const)('does not offer the menu for a %s order', (status) => {
+      it.each(['SENT', 'PARTIAL', 'COMPLETED'] as const)('offers a %s order the PDF but no delete', async (status) => {
         setPo({ ...draftPurchaseOrder, status })
         renderPage()
-        expect(screen.queryByTestId('po-more-menu')).not.toBeInTheDocument()
+        fireEvent.pointerDown(screen.getByTestId('po-more-menu'), { button: 0, ctrlKey: false })
+        expect(await screen.findByRole('menuitem', { name: detail.viewPdf })).toBeInTheDocument()
+        expect(screen.queryByRole('menuitem', { name: detail.deleteDraft })).not.toBeInTheDocument()
       })
 
-      it('does not offer the menu to a read-only role', () => {
+      it('offers a read-only role the PDF but no delete', async () => {
         roleMock.role = 'DEMO'
         renderPage()
-        expect(screen.queryByTestId('po-more-menu')).not.toBeInTheDocument()
+        fireEvent.pointerDown(screen.getByTestId('po-more-menu'), { button: 0, ctrlKey: false })
+        expect(await screen.findByRole('menuitem', { name: detail.viewPdf })).toBeInTheDocument()
+        expect(screen.queryByRole('menuitem', { name: detail.deleteDraft })).not.toBeInTheDocument()
       })
+
+      it('WHEN "PDF ansehen" is chosen THEN the order PDF is fetched in the UI language', async () => {
+        const blob = new Blob(['%PDF'])
+        asMock(purchaseOrderApi.fetchPurchaseOrderPdf).mockResolvedValue(blob)
+        const tab = { location: { href: '' }, close: vi.fn() }
+        vi.spyOn(window, 'open').mockReturnValue(tab as never)
+        URL.createObjectURL = vi.fn(() => 'blob:po-pdf')
+        renderPage()
+        fireEvent.pointerDown(screen.getByTestId('po-more-menu'), { button: 0, ctrlKey: false })
+        fireEvent.click(await screen.findByRole('menuitem', { name: detail.viewPdf }))
+        await vi.waitFor(() => expect(tab.location.href).toBe('blob:po-pdf'))
+        expect(purchaseOrderApi.fetchPurchaseOrderPdf).toHaveBeenCalledWith('po-1', 'de')
+      })
+    })
+
+    it('WHEN the order has bills THEN the vendor and every bill number are links', () => {
+      setPo({
+        ...draftPurchaseOrder,
+        status: 'COMPLETED',
+        invoices: [
+          { id: 'bill-1', number: 'ER-2026-0001' },
+          { id: 'bill-2', number: 'V-77' },
+        ],
+      })
+      renderPage()
+      expect(screen.getByRole('link', { name: 'Bosch Automotive' })).toHaveAttribute('href', '/vendors/vendor-1')
+      expect(screen.getByRole('link', { name: 'ER-2026-0001' })).toHaveAttribute('href', '/purchase-bills/bill-1')
+      expect(screen.getByRole('link', { name: 'V-77' })).toHaveAttribute('href', '/purchase-bills/bill-2')
+    })
+
+    it('WHEN the order has no bill THEN there is no bill section', () => {
+      renderPage()
+      expect(screen.queryByTestId('po-invoice-links')).not.toBeInTheDocument()
+      expect(screen.queryByText(detail.invoices)).not.toBeInTheDocument()
     })
 
     it('disables the bill button without unbilled receipts of this order', () => {
@@ -616,16 +655,14 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(screen.queryByTestId('over-delivery-note-item-1')).not.toBeInTheDocument()
     })
 
-    it('disables deleting a received line and explains why', () => {
+    it('shows no delete icon on a received line', () => {
       setPo({
         ...draftPurchaseOrder,
         items: [{ ...draftPurchaseOrder.items[0], quantity: 3, quantity_received: 1 }],
       })
       renderPage()
 
-      const button = within(rowFor('BRK-001')).getByRole('button', { name: /Position löschen/ })
-      expect(button).toBeDisabled()
-      expect(button).toHaveAttribute('title', detail.cannotDeleteReceived)
+      expect(within(rowFor('BRK-001')).queryByRole('button', { name: /Position löschen/ })).not.toBeInTheDocument()
     })
 
     it('does not delete when the confirm dialog is declined', () => {
@@ -704,6 +741,21 @@ describe('PurchaseOrderDetail behavior', () => {
       fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '01' } })
       await advance(1000)
       expect(updateMutateAsync).not.toHaveBeenCalled()
+    })
+
+    it.each(['0', '-1'])('WHEN the quantity %s is typed THEN the field shows a message and nothing is saved', async (value) => {
+      renderPage()
+      openEditor()
+      const input = screen.getByRole('spinbutton', { name: 'Menge BRK-001' })
+      fireEvent.change(input, { target: { value } })
+      expect(screen.getByRole('alert')).toHaveTextContent(detail.quantityInvalid)
+      const invalid = screen.getByRole('spinbutton', { name: 'Menge BRK-001' })
+      expect(invalid).toHaveAttribute('aria-invalid', 'true')
+      expect(invalid).toHaveAccessibleDescription(detail.quantityInvalid)
+      fireEvent.change(invalid, { target: { value: '3' } })
+      expect(screen.queryByText(detail.quantityInvalid)).not.toBeInTheDocument()
+      await advance(10)
+      expect(updateMutateAsync).not.toHaveBeenCalledWith(expect.objectContaining({ updates: { quantity: Number(value) } }))
     })
 
     it('saves immediately on blur with a changed value and closes the editor', async () => {
@@ -888,20 +940,21 @@ describe('PurchaseOrderDetail behavior', () => {
       })
       renderPage()
 
-      expect(screen.getByTestId('po-read-only-note')).toHaveTextContent(detail.readOnlyCompleted)
+      expect(screen.getAllByText(deEnums.status.COMPLETED, { exact: true })).toHaveLength(1)
+      expect(screen.queryByTestId('po-read-only-note')).not.toBeInTheDocument()
       expect(screen.queryByPlaceholderText(detail.searchPartsPlaceholder)).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: detail.editOrder })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: '12' })).not.toBeInTheDocument()
       expect(within(rowFor('BRK-001')).getByText('12', { selector: 'span' })).toBeInTheDocument()
     })
 
-    it('WHEN a sent order is locked THEN the delete button of a line is disabled', () => {
+    it('WHEN a sent order is locked THEN its lines show no delete icon', () => {
       setPo({ ...draftPurchaseOrder, status: 'SENT' })
       renderPage()
 
       expect(
-        within(rowFor('BRK-001')).getByRole('button', { name: new RegExp(detail.deleteItem) }),
-      ).toBeDisabled()
+        within(rowFor('BRK-001')).queryByRole('button', { name: new RegExp(detail.deleteItem) }),
+      ).not.toBeInTheDocument()
     })
   })
 

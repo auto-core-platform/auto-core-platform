@@ -2550,6 +2550,10 @@
       "public": true,
       "params": []
     },
+    "LOCATION_CODE_INVALID_CHARS": {
+      "public": true,
+      "params": []
+    },
     "LOCATION_FIELD_BLANK": {
       "public": true,
       "params": []
@@ -2602,7 +2606,9 @@
     },
     "MASTER_DATA_FIELD_TOO_LONG": {
       "public": true,
-      "params": []
+      "params": [
+        "max"
+      ]
     },
     "MASTER_DATA_VALIDATION_FAILED": {
       "public": true,
@@ -3309,6 +3315,10 @@
       "params": []
     },
     "PUSH_QUIET_HOURS_EQUAL": {
+      "public": true,
+      "params": []
+    },
+    "RATE_LIMITED": {
       "public": true,
       "params": []
     },

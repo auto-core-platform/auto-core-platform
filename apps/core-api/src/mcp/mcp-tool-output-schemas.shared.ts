@@ -137,18 +137,12 @@ export function resultOf<S extends Shape>(
   });
 }
 
+/** A location as a link inside another record: no tenant, site or timestamps. */
 export const locationRow = z.object({
   id: idString,
-  tenant_id: idString,
-  site_id: idString,
   code: z.string(),
   name: z.string(),
   type: z.enum(LocationType),
-  is_system: z.boolean(),
-  parent_id: nullableIdString,
-  createdAt: isoDateTime,
-  updatedAt: isoDateTime,
-  deletedAt: nullableIsoDateTime,
 });
 
 /** A vehicle as a link inside another record: identity, model, and plate. */

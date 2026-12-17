@@ -78,6 +78,9 @@ function makeEstimate(
     overrun_warning: null,
     send_enabled: true,
     customer_send_blockers: [],
+    current_total_gross: null,
+    deviation_pct: null,
+    deviates: false,
     overrun_threshold_pct: '15.00',
     ...overrides,
   }

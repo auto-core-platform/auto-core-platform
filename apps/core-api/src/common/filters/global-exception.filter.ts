@@ -31,6 +31,28 @@ import {
 } from '../errors/http-status-error-codes.js';
 import { sanitizeInboundRequestId } from '../utils/request-id.util.js';
 
+/** Wait time sent when a 429 carries no `Retry-After` of its own (AUT-2620). */
+const DEFAULT_RETRY_AFTER_SECONDS = 60;
+
+/** Every 429 carries the standard `Retry-After`: an existing header wins, then the body's `retryAfterSeconds`, then the default. */
+function ensureRetryAfterHeader(
+  response: Response,
+  exception: unknown,
+  status: number,
+): void {
+  if (status !== 429 || response.getHeader('Retry-After')) {
+    return;
+  }
+  const body =
+    exception instanceof HttpException ? exception.getResponse() : undefined;
+  const fromBody = isRecord(body) ? Number(body.retryAfterSeconds) : NaN;
+  const seconds =
+    Number.isFinite(fromBody) && fromBody >= 1
+      ? Math.ceil(fromBody)
+      : DEFAULT_RETRY_AFTER_SECONDS;
+  response.setHeader('Retry-After', String(seconds));
+}
+
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null;
 }
@@ -305,6 +327,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     const writeBody = () => {
       ensureRequestIdHeader(response, context.requestId);
+      ensureRetryAfterHeader(response, exception, resolved.status);
       response.status(resolved.status).json({
         statusCode: resolved.status,
         message: resolved.message,

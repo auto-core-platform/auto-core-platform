@@ -656,7 +656,7 @@ test.describe('AUT-1063: Kompakte Texte third leftover set (1280px and 375px)', 
       await page.goto('/workshop/orders/wo-empty')
       await page.waitForLoadState('networkidle')
       const woHeader = page.locator('header').filter({ hasText: 'WO-2026-0099' })
-      await expect(woHeader.getByText(deWorkshop.orderHeader.noScheduleOrAssignment)).toBeVisible()
+      await expect(woHeader.getByRole('heading', { name: 'WO-2026-0099' })).toBeVisible()
       await expect(woHeader.getByText(/Nicht gesetzt/)).toHaveCount(0)
       await expect(woHeader.getByText(/Nicht zugewiesen/)).toHaveCount(0)
       await testInfo.attach(`aut-1063-work-order-header-de-${viewport.name}`, {

@@ -92,7 +92,7 @@ export default function PurchaseBillsPage() {
         },
         {
             accessorKey: 'vendor_invoice_number',
-            meta: { mobile: 'additional' },
+            meta: { mobile: 'additional', label: t('columns.billNumber') },
             header: ({ column }) => (
                 <DataTableColumnHeader column={column} title={t('columns.billNumber')} />
             ),
@@ -112,7 +112,7 @@ export default function PurchaseBillsPage() {
         },
         {
             accessorKey: 'invoice_date',
-            meta: { mobile: 'additional' },
+            meta: { mobile: 'additional', label: t('columns.issueDate') },
             header: ({ column }) => (
                 <DataTableColumnHeader column={column} title={t('columns.issueDate')} />
             ),
@@ -124,7 +124,7 @@ export default function PurchaseBillsPage() {
         },
         {
             accessorKey: 'due_date',
-            meta: { mobile: 'details' },
+            meta: { mobile: 'additional', label: t('columns.dueDate') },
             header: ({ column }) => (
                 <DataTableColumnHeader column={column} title={t('columns.dueDate')} />
             ),

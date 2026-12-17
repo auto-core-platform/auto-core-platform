@@ -204,7 +204,7 @@ test.describe('Dialog forms on a phone (AUT-738)', () => {
     await new AutoCorePage(page, '').navigate(`/workshop/orders/${order.id}`);
 
     const footerSection = page.locator('section[data-sticky-bottom-chrome]');
-    const netLabel = footerSection.getByText(DE_WORKSHOP.checkout.netTotal, { exact: true });
+    const netLabel = footerSection.getByText(DE_WORKSHOP.checkout.totals.net, { exact: true });
     await expect(netLabel).toBeVisible();
     const netLabelBox = await netLabel.boundingBox();
     expect(netLabelBox!.height).toBeLessThanOrEqual(24);
@@ -217,7 +217,7 @@ test.describe('Dialog forms on a phone (AUT-738)', () => {
 
     // The open checkout never outgrows the screen, so the total, the primary action and "close" stay reachable.
     const footer = page.locator('section.sticky').filter({ has: page.getByRole('heading', { name: DE_WORKSHOP.checkout.title }) });
-    const grossLabel = footer.getByText(DE_WORKSHOP.checkout.grossTotal, { exact: true });
+    const grossLabel = footer.getByTestId('checkout-gross').getByText(DE_WORKSHOP.checkout.totals.gross, { exact: true });
     await expect(grossLabel).toBeVisible();
     const grossLabelBox = await grossLabel.boundingBox();
     expect(grossLabelBox!.height).toBeLessThanOrEqual(24);
