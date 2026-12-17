@@ -1,14 +1,17 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { useQueryClient } from '@tanstack/react-query'
 import type { ColumnFiltersState } from '@tanstack/react-table'
 import { usePurchaseInvoiceListState } from '@/api/purchase-invoice-list'
+import { purchaseInvoiceDetailQueryOptions } from '@/api/usePurchaseInvoices'
 import { purchaseInvoiceDueFilter, purchaseInvoiceVendorFilter } from '@/api/purchase-invoice-filters'
 import type { PurchaseInvoice } from '@/api/types'
 import { DataTable } from '@/components/data-table/DataTable'
 import { VendorCombobox } from '@/components/purchase-invoices/VendorCombobox'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { PayablesDueFilter } from './payables-filters'
 import { usePayablesColumns } from './payables-columns'
@@ -25,6 +28,7 @@ export default function PayablesPage() {
     void ensureNamespaceLoaded('finance')
   }, [])
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const columns = usePayablesColumns()
   const { queryParams, ...tableState } = useDataTableQuery({
     defaultPageSize: 10,
@@ -59,7 +63,10 @@ export default function PayablesPage() {
             />
           </div>
         }
-        rowBehaviour={{ onRowClick: (bill: PurchaseInvoice) => navigate(`/purchase-bills/${bill.id}`) }}
+        rowBehaviour={{
+          onRowClick: (bill: PurchaseInvoice) => navigate(`/purchase-bills/${bill.id}`),
+          onRowPrefetch: (bill: PurchaseInvoice) => scheduleDetailPrefetch(queryClient, purchaseInvoiceDetailQueryOptions(bill.id)),
+        }}
         {...tableState}
       />
     </>
