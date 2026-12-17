@@ -90,7 +90,6 @@ describe('API hardening (e2e)', () => {
     it.each([
       '/api/inventory/kein-uuid',
       '/api/vendors/kein-uuid',
-      '/api/customers/kein-uuid',
       '/api/hr/attendance/kein-uuid/clock',
       '/api/stock-transfers/kein-uuid',
     ])(

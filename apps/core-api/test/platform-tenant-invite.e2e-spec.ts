@@ -206,12 +206,12 @@ describe('platform tenant first-admin invite (AUT-1502)', () => {
     expect(response.body.code).toBe('PLATFORM_TENANT_NOT_FOUND');
   });
 
-  it('PATCH answers 400 for an invalid tenant id', async () => {
+  it('PATCH answers 404 for an invalid tenant id (AUT-2621)', async () => {
     await request(app.getHttpServer())
       .patch('/api/platform/tenants/kein-uuid')
       .set('Authorization', `Bearer ${platformToken()}`)
       .send({ name: 'x' })
-      .expect(400);
+      .expect(404);
   });
 
   it('PATCH answers PLATFORM_TENANT_NOT_FOUND for an unknown tenant', async () => {

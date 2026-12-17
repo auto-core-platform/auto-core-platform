@@ -5,9 +5,8 @@ type Row = { request_hash: string; response_body: unknown };
 
 function setup() {
   const rows = new Map<string, Row>();
-  const keyOf = (w: {
-    tenant_id_scope_key: { tenant_id: string; scope: string; key: string };
-  }) => Object.values(w.tenant_id_scope_key).join('|');
+  const keyOf = (w: { tenant_id: string; scope: string; key: string }) =>
+    [w.tenant_id, w.scope, w.key].join('|');
   const prisma = {
     httpIdempotencyKey: {
       create: jest.fn(
@@ -35,16 +34,34 @@ function setup() {
           return Promise.resolve();
         },
       ),
-      update: jest.fn(({ where, data }: { where: never; data: Row }) => {
-        rows.get(keyOf(where))!.response_body = data.response_body;
-        return Promise.resolve();
-      }),
-      delete: jest.fn(({ where }: { where: never }) => {
-        rows.delete(keyOf(where));
-        return Promise.resolve();
-      }),
-      findUnique: jest.fn(({ where }: { where: never }) =>
-        Promise.resolve(rows.get(keyOf(where)) ?? null),
+      updateMany: jest.fn(
+        ({
+          where,
+          data,
+        }: {
+          where: { tenant_id: string; scope: string; key: string };
+          data: Row;
+        }) => {
+          rows.get(keyOf(where))!.response_body = data.response_body;
+          return Promise.resolve();
+        },
+      ),
+      deleteMany: jest.fn(
+        ({
+          where,
+        }: {
+          where: { tenant_id: string; scope: string; key: string };
+        }) => {
+          rows.delete(keyOf(where));
+          return Promise.resolve();
+        },
+      ),
+      findFirst: jest.fn(
+        ({
+          where,
+        }: {
+          where: { tenant_id: string; scope: string; key: string };
+        }) => Promise.resolve(rows.get(keyOf(where)) ?? null),
       ),
     },
   };

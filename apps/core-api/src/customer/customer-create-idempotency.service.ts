@@ -79,9 +79,7 @@ export class CustomerCreateIdempotencyService {
     }
     const tenantId = await this.tenantContext.getTenantId();
     const requestHash = hashBody(body);
-    const where = {
-      tenant_id_scope_key: { tenant_id: tenantId, scope: SCOPE, key },
-    };
+    const where = { tenant_id: tenantId, scope: SCOPE, key };
 
     const claimed = await this.claim(tenantId, key, requestHash);
     if (!claimed) {
@@ -89,13 +87,13 @@ export class CustomerCreateIdempotencyService {
     }
     try {
       const result = await create();
-      await this.prisma.httpIdempotencyKey.update({
+      await this.prisma.httpIdempotencyKey.updateMany({
         where,
         data: { response_body: result as Prisma.InputJsonValue },
       });
       return result;
     } catch (error) {
-      await this.prisma.httpIdempotencyKey.delete({ where }).catch(() => {
+      await this.prisma.httpIdempotencyKey.deleteMany({ where }).catch(() => {
         // The claim is already gone; a retry can run.
       });
       throw error;
@@ -129,12 +127,10 @@ export class CustomerCreateIdempotencyService {
   }
 
   private async replay<T>(
-    where: {
-      tenant_id_scope_key: { tenant_id: string; scope: string; key: string };
-    },
+    where: { tenant_id: string; scope: string; key: string },
     requestHash: string,
   ): Promise<T> {
-    const stored = await this.prisma.httpIdempotencyKey.findUnique({ where });
+    const stored = await this.prisma.httpIdempotencyKey.findFirst({ where });
     if (!stored) {
       fail(
         ConflictException,
