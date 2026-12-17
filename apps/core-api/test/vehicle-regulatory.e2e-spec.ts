@@ -3,6 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import {
+  VEHICLE_CO2_NEDC_OUT_OF_RANGE_CODE,
   VEHICLE_CO2_WLTP_OUT_OF_RANGE_CODE,
   VEHICLE_FIRST_REGISTRATION_DATE_FUTURE_CODE,
   VEHICLE_FIRST_REGISTRATION_DATE_INVALID_CODE,
@@ -31,7 +32,8 @@ describe('Vehicle regulatory fields (e2e)', () => {
   let lotId: string;
 
   beforeAll(async () => {
-    app = await createE2eApp();
+    // AUT-2677: the production filter turns non-allowlisted codes into HTTP_400, so the CO2 codes are asserted as clients see them.
+    app = await createE2eApp(undefined, { productionErrorFilter: true });
 
     basePrisma = app.get(PrismaService);
     const testTenant = await createTestTenant(basePrisma, 'vehicle-regulatory');
@@ -229,6 +231,41 @@ describe('Vehicle regulatory fields (e2e)', () => {
         expect(body.code).toBe(VEHICLE_NOVA_CLASS_INVALID_CODE);
       });
   });
+
+  it.each([
+    ['co2_wltp_g_km', VEHICLE_CO2_WLTP_OUT_OF_RANGE_CODE],
+    ['co2_nedc_g_km', VEHICLE_CO2_NEDC_OUT_OF_RANGE_CODE],
+  ])(
+    'AUT-2677: returns the public code for an out-of-range %s on create and change',
+    async (field, code) => {
+      await request(app.getHttpServer())
+        .post('/api/vehicles')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ make: 'Audi', model: 'A4', year: 2025, [field]: 900 })
+        .expect(400)
+        .expect(({ body }) => {
+          expect(body.code).toBe(code);
+        });
+
+      await request(app.getHttpServer())
+        .patch(`/api/vehicles/${vehicleId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ [field]: 900 })
+        .expect(400)
+        .expect(({ body }) => {
+          expect(body.code).toBe(code);
+        });
+
+      await request(app.getHttpServer())
+        .patch(`/api/vehicle-stock/${stockVehicleId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ [field]: 999 })
+        .expect(400)
+        .expect(({ body }) => {
+          expect(body.code).toBe(code);
+        });
+    },
+  );
 
   it('isolates vehicles by tenant on read and patch', async () => {
     await request(app.getHttpServer())

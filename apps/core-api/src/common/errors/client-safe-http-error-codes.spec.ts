@@ -157,6 +157,17 @@ function thrownDomainCodes(): string[] {
   return [...codes];
 }
 
+/** Reviewed internal gap: codes thrown but deliberately not client-safe (AUT-1995 baseline plus masked upstream failures). */
+function readReviewedInternalBaseline(): Set<string> {
+  const codes = (
+    JSON.parse(
+      readFileSync(resolve(REPO_ROOT, 'tools/error-codes-unlisted-baseline.json'), 'utf8'),
+    ) as { codes: string[] }
+  ).codes;
+  // PROVIDER_READ_FAILED is an upstream failure code that is masked on purpose.
+  return new Set([...codes, 'PROVIDER_READ_FAILED']);
+}
+
 function readLocaleErrorTexts(language: 'de' | 'en'): Record<string, string> {
   const bundle = JSON.parse(
     readFileSync(resolve(REPO_ROOT, `locales/${language}/errors.json`), 'utf8'),
@@ -767,24 +778,13 @@ describe('registry and allowlist consistency (AUT-2261)', () => {
   // Independent of the registry (the generator derives it from the allowlist): every domain code that a
   // service throws through an HTTP exception must be allowlisted, unless it is a known internal gap.
   it('allowlists every thrown domain code except the reviewed internal baseline', () => {
-    const baseline = new Set<string>(
-      (
-        JSON.parse(
-          readFileSync(
-            resolve(REPO_ROOT, 'tools/error-codes-unlisted-baseline.json'),
-            'utf8',
-          ),
-        ) as { codes: string[] }
-      ).codes,
-    );
     const unlisted = [
       ...thrownDomainCodes().filter(
         (code) => !CLIENT_SAFE_HTTP_ERROR_CODES.has(code),
       ),
     ].sort();
 
-    // PROVIDER_READ_FAILED is an upstream failure code that is masked on purpose.
-    const reviewedInternal = new Set([...baseline, 'PROVIDER_READ_FAILED']);
+    const reviewedInternal = readReviewedInternalBaseline();
 
     expect(unlisted.filter((code) => !reviewedInternal.has(code))).toEqual([]);
   });
@@ -820,15 +820,7 @@ describe('registry and allowlist consistency (AUT-2261)', () => {
         thrown.add(value);
       }
     }
-    const baseline = new Set<string>(
-      (
-        JSON.parse(
-          readFileSync(resolve(REPO_ROOT, 'tools/error-codes-unlisted-baseline.json'), 'utf8'),
-        ) as { codes: string[] }
-      ).codes,
-    );
-    // PROVIDER_READ_FAILED is an upstream failure code that is masked on purpose.
-    baseline.add('PROVIDER_READ_FAILED');
+    const baseline = readReviewedInternalBaseline();
     const translated = readLocaleErrorTexts('de');
     const hidden = [...thrown]
       .filter((code) => translated[code] !== undefined)
