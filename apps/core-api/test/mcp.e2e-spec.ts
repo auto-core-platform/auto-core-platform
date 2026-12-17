@@ -6944,6 +6944,77 @@ describe('MCP server (e2e)', () => {
       );
       expect(orderRead.mechanic_findings[0]?.media[0]?.id).toBe(mediaId);
     });
+
+    it('TECH proposes a finding for an assigned task and gets a 404 for an unassigned one (AUT-2510)', async () => {
+      const original = await prisma.employee.findUniqueOrThrow({
+        where: { id: advisorEmployeeId },
+        select: { role: true },
+      });
+      await prisma.employee.update({
+        where: { id: advisorEmployeeId },
+        data: { role: EmployeeRole.MECHANIC, is_active: true },
+      });
+      const assigned = await prismaA.workshopTask.create({
+        data: {
+          tenant_id: tenantA,
+          workshop_order_id: findingOrderId,
+          title: 'TECH assigned task',
+          status: 'IN_PROGRESS',
+          mechanic_id: advisorEmployeeId,
+        },
+      });
+      try {
+        await asRole('TECH', async () => {
+          const proposed = parsePayload<{
+            status: string;
+            pending_action_id: string;
+            proposal: { provisional: boolean };
+          }>(
+            await callMcpTool(
+              caller(techHeaderA, 'e2e-tech-finding'),
+              'propose_mechanic_finding',
+              {
+                workshop_order_id: findingOrderId,
+                workshop_task_id: assigned.id,
+                description: 'tyre wear on the inner edge',
+              },
+            ),
+          );
+          expect(proposed.status).toBe('needs_approval');
+          expect(proposed.proposal.provisional).toBe(true);
+          const proposalRow = await prismaA.agentProposal.findFirstOrThrow({
+            where: { id: proposed.pending_action_id },
+          });
+          expect(proposalRow.status).toBe('PENDING');
+          expect(
+            await prismaA.agentActionLog.findFirst({
+              where: {
+                action_type: 'mcp.propose_mechanic_finding',
+                agent_id: { contains: 'e2e-tech-finding' },
+                tier: 'PROPOSE',
+              },
+            }),
+          ).toBeTruthy();
+
+          const unassigned = await callMcpTool(
+            caller(techHeaderA, 'e2e-tech-finding-foreign'),
+            'propose_mechanic_finding',
+            {
+              workshop_order_id: findingOrderId,
+              workshop_task_id: findingTaskId,
+              description: 'not my task',
+            },
+          );
+          expect(unassigned.isError).toBe(true);
+          expect(JSON.stringify(unassigned)).toMatch(/not found/i);
+        });
+      } finally {
+        await prisma.employee.update({
+          where: { id: advisorEmployeeId },
+          data: { role: original.role },
+        });
+      }
+    });
   });
 
   // Note: MCP_SERVER_ENABLED=false → 404 is already tested above

@@ -51,7 +51,9 @@ export class McpAuthorization {
       user?.userId === userId && user.tenantId === tenantId
         ? await this.permissions.resolveUser(user)
         : null;
-    if (access?.role !== 'TECH') return new Set();
+    // No access (stale membership, context mismatch): show nothing.
+    if (!access) return new Set(MCP_TOOL_NAMES_WITH_WAVE2);
+    if (access.role !== 'TECH') return new Set();
     return new Set(
       MCP_TOOL_NAMES_WITH_WAVE2.filter((t) => !isMcpToolAllowed(t, access)),
     );

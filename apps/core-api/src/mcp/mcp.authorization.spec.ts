@@ -49,6 +49,12 @@ describe('MCP delegated permissions', () => {
     expect((await authorization.hiddenToolNames('u1', 't1')).size).toBe(0);
   });
 
+  it('hides every tool when the member has no current access', async () => {
+    findFirst.mockResolvedValue(null);
+    const hidden = await authorization.hiddenToolNames('u1', 't1');
+    expect(hidden.size).toBe(MCP_TOOL_NAMES_WITH_WAVE2.length);
+  });
+
   it('checks the current permission on every call in the same MCP session', async () => {
     findFirst.mockResolvedValueOnce({
       role: 'ADMIN',
