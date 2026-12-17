@@ -8,7 +8,7 @@ import { useWorkshopOrderEstimate } from '@/api/workshop-estimates'
 import type { WorkshopEstimate } from '@/api/workshop-estimates'
 import type { WorkshopOrder } from '@/api/types'
 import { DocumentNextStep } from '@/components/document/DocumentNextStep'
-import { focusCheckout } from '@/components/workshop/EstimateNextSteps'
+import { CHECKOUT_FOOTER_ID, focusCheckout } from '@/components/workshop/EstimateNextSteps'
 import { Button } from '@/components/ui/button'
 import { deriveNextStep, type NextStep } from '@/features/workshop/next-step'
 import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
@@ -46,10 +46,20 @@ function checkInAction(t: Translate, checkInHref: string | null): ReactNode {
   )
 }
 
+/** An in-page jump, not an action: a link to the footer that also focuses its primary button. */
 function billingAction(t: Translate): ReactNode {
   return (
-    <Button variant="link" size="sm" className="h-auto px-0" onClick={focusCheckout} data-testid="next-step-action">
-      {t('nextStep.readyForBillingAction')}
+    <Button asChild variant="link" size="sm" className="h-auto px-0">
+      <a
+        href={`#${CHECKOUT_FOOTER_ID}`}
+        data-testid="next-step-action"
+        onClick={(event) => {
+          event.preventDefault()
+          focusCheckout()
+        }}
+      >
+        {t('nextStep.readyForBillingAction')}
+      </a>
     </Button>
   )
 }

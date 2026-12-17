@@ -34,9 +34,11 @@ describe('DocumentHeader', () => {
         progress={<ProgressSteps steps={[{ id: 'a', label: 'Geplant' }]} current={0} label="Fortschritt" />}
       />,
     )
-    const next = screen.getByTestId('next')
-    const progress = screen.getByRole('list', { name: 'Fortschritt' })
-    expect(next.compareDocumentPosition(progress) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const rows = screen.getByTestId('document-header-rows')
+    expect([...rows.children].map((el) => el.getAttribute('data-testid') ?? el.getAttribute('aria-label'))).toEqual([
+      'next',
+      'Fortschritt',
+    ])
   })
 
   it('renders only the title when nothing else is given', () => {

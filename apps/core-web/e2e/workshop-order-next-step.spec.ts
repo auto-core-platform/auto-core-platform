@@ -174,7 +174,7 @@ test.describe('AUT-2720: next step line in the work order header', () => {
 
       const line = await expectLineAboveProgress(page)
       await expect(line).toContainText('Alle Aufgaben erledigt')
-      await line.getByRole('button', { name: 'Zum Abrechnen' }).click()
+      await line.getByRole('link', { name: 'Zum Abrechnen' }).click()
       await expect(page.locator('[data-action-id="workOrder.checkout"]')).toBeFocused()
       await expect(page.locator('#order-checkout')).toBeInViewport()
       await expect(page.locator('[data-action-id="workOrder.checkout"]')).toHaveCount(1)

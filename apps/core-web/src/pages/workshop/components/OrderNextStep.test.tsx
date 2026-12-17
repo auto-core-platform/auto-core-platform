@@ -84,7 +84,7 @@ describe('OrderNextStep (AUT-2720)', () => {
     footer.scrollIntoView = vi.fn()
     renderLine(order('IN_PROGRESS', [{ status: 'DONE' }]))
     expect(screen.getByTestId('order-next-step')).toHaveTextContent('Alle Aufgaben erledigt')
-    fireEvent.click(screen.getByRole('button', { name: 'Zum Abrechnen' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Zum Abrechnen' }))
     expect(footer.scrollIntoView).toHaveBeenCalled()
     expect(document.activeElement).toHaveAttribute('data-action-id', 'workOrder.checkout')
     footer.remove()
