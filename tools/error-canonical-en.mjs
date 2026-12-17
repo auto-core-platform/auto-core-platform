@@ -691,6 +691,8 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_PART_NOT_ISSUED: 'No issue to undo.',
   WORKSHOP_PART_NOT_STAGED:
     'Nothing staged for this part. Pick it first.',
+  CREDIT_NOTE_REQUIRES_ISSUED_INVOICE:
+    'Credit notes are only possible for issued invoices.',
   CREDIT_DATE_BEFORE_INVOICE:
     'The credit date cannot be before the invoice date.',
   PICKERL_CONTACT_IN_FUTURE: 'The contact time cannot be in the future.',
