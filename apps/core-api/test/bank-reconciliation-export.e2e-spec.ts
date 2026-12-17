@@ -266,7 +266,7 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
 
     const a = await exportOk();
     const fileA = await download(a.body.id).expect(200);
-    expect(rows(fileA.body as Buffer).map((line) => line[6])).toEqual([
+    expect(rows(fileA.body as Buffer).map((line) => line[1])).toEqual([
       'RE-EXP-ENTITY-A',
     ]);
 
@@ -275,7 +275,7 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
     );
     expect(b.body).toMatchObject({ sequence: 1, allocation_count: 1 });
     const fileB = await download(b.body.id).expect(200);
-    expect(rows(fileB.body as Buffer).map((line) => line[6])).toEqual([
+    expect(rows(fileB.body as Buffer).map((line) => line[1])).toEqual([
       'RE-EXP-ENTITY-B',
     ]);
 
