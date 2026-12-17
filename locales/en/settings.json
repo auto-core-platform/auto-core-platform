@@ -399,7 +399,8 @@
       "save": "Save",
       "active": "Active",
       "activeHint": "Inactive locations are hidden from pickers. Sub-locations are deactivated too.",
-      "activeHintAria": "About active"
+      "activeHintAria": "About active",
+      "stockRemains": "The location still holds stock ({{count}} lines)."
     },
     "editAria": "Edit storage location {{name}} ({{code}})",
     "inactive": "Inactive",

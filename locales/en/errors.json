@@ -597,6 +597,7 @@
     "LOCATION_FIELD_TOO_LONG": "The value is too long.",
     "LOCATION_HAS_CHILDREN": "Location still has sub-locations. Delete or move them first.",
     "LOCATION_HAS_STOCK": "Location still holds stock ({{stockCount}} lines). Move it first.",
+    "LOCATION_INACTIVE": "Location is inactive or deleted. Booking in is not possible.",
     "LOCATION_PARENT_TYPE_INVALID": "This type is not allowed under the chosen location.",
     "LOCATION_VALIDATION_FAILED": "Some fields are invalid.",
     "MANUAL_EXPIRY_AMBIGUITY": "Mehrere manuelle Begutachtungen am selben Tag mit unterschiedlicher Plaketten-Gültigkeit.",

@@ -1,4 +1,5 @@
 import { LocationType, Prisma } from '@prisma/client';
+import { locationInactive } from '../inventory/location-hierarchy.helpers.js';
 
 import { loadLocationCodes, transferError } from './stock-transfer-errors.js';
 
@@ -75,6 +76,7 @@ export async function assertDestBinsValid(
       code: true,
       site_id: true,
       type: true,
+      is_active: true,
       deletedAt: true,
     },
   });
@@ -85,15 +87,14 @@ export async function assertDestBinsValid(
     );
   }
   for (const location of locations) {
-    if (
-      location.site_id !== toSiteId ||
-      location.type !== LocationType.bin ||
-      location.deletedAt
-    ) {
+    if (location.site_id !== toSiteId || location.type !== LocationType.bin) {
       throw transferError(
         'STOCK_TRANSFER_DEST_BIN_INVALID',
-        'Location is not an active bin on the to-site.',
+        'Location is not a bin on the to-site.',
       );
+    }
+    if (location.deletedAt || location.is_active === false) {
+      throw locationInactive();
     }
   }
 }

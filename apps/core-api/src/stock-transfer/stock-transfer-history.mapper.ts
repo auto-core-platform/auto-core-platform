@@ -1,4 +1,5 @@
 import type { StockTransferStatus } from '@prisma/client';
+import { resolveActorLabel } from '../common/utils/actor-label.js';
 
 export type StockTransferHistoryKind =
   | 'REQUESTED'
@@ -59,20 +60,12 @@ export interface HistoryLedgerRow {
 
 export interface HistoryUser {
   id: string;
-  email: string;
   firstName: string | null;
   lastName: string | null;
+  employees?: readonly { tenant_id: string; name: string }[];
 }
 
 const IN_TRANSIT = 'in_transit';
-
-export function userDisplayName(user: HistoryUser): string {
-  const full = [user.firstName, user.lastName]
-    .filter((part): part is string => Boolean(part?.trim()))
-    .join(' ')
-    .trim();
-  return full || user.email;
-}
 
 function statusOf(value: unknown): string | null {
   if (value && typeof value === 'object') {
@@ -160,6 +153,7 @@ export interface BuildHistoryInput {
   audit: readonly HistoryAuditRow[];
   ledger: readonly HistoryLedgerRow[];
   usersById: ReadonlyMap<string, HistoryUser>;
+  tenantId: string;
 }
 
 /**
@@ -171,10 +165,10 @@ export interface BuildHistoryInput {
 export function buildStockTransferHistory(
   input: BuildHistoryInput,
 ): StockTransferHistoryEvent[] {
-  const { transfer, audit, ledger, usersById } = input;
+  const { transfer, audit, ledger, usersById, tenantId } = input;
   const nameById = (id: string | null) => {
     const user = id ? usersById.get(id) : undefined;
-    return user ? userDisplayName(user) : null;
+    return resolveActorLabel(user, tenantId);
   };
 
   const events: StockTransferHistoryEvent[] = [

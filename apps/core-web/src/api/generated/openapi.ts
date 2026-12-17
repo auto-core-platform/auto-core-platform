@@ -10717,7 +10717,7 @@ export interface components {
         };
         PurchaseReceiptUserResponseDto: {
             id: string;
-            name: string;
+            name: string | null;
         };
         PurchaseReceiptLineResponseDto: {
             purchase_order_item_id: string;
@@ -10759,7 +10759,7 @@ export interface components {
         PurchaseOrderHistoryEventType: "ORDER_CREATED" | "ORDER_SENT" | "ORDER_CANCELLED" | "ITEM_ADDED" | "ITEM_REMOVED" | "QUANTITY_CHANGED" | "PRICE_CHANGED" | "GOODS_RECEIVED" | "GOODS_RECEIPT_REVERSED";
         PurchaseOrderHistoryActorDto: {
             userId: string | null;
-            email: string | null;
+            name: string | null;
             /** @description True when a job or script wrote the change, not a user. */
             isSystem: boolean;
         };

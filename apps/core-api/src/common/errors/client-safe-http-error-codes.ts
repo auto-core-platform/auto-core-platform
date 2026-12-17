@@ -461,6 +461,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Storage-location rejections: the locations settings tab shows the reason and the way out.
   'LOCATION_PARENT_TYPE_INVALID',
   'LOCATION_HAS_STOCK',
+  'LOCATION_INACTIVE',
   'LOCATION_HAS_CHILDREN',
   // Vehicle sale warranty 422s. The sale form shows the message inline on the Verkürzung checkbox.
   'GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED',

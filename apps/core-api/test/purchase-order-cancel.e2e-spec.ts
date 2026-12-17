@@ -20,7 +20,7 @@ interface HistoryEvent {
   reason: string | null;
   afterSent: boolean;
   to: string | null;
-  actor: { email: string | null } | null;
+  actor: { name: string | null } | null;
 }
 
 describe('Purchase order cancel (e2e, AUT-2575)', () => {
@@ -127,7 +127,7 @@ describe('Purchase order cancel (e2e, AUT-2575)', () => {
       type: 'ORDER_CANCELLED',
       reason: 'Lieferant liefert nicht mehr',
     });
-    expect(events[0]?.actor?.email).toEqual(expect.any(String));
+    expect(events[0]?.actor?.name).toEqual(expect.any(String));
 
     const list = await api()
       .get('/api/purchase-orders')

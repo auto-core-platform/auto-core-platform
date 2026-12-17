@@ -2513,6 +2513,10 @@
         "stockCount"
       ]
     },
+    "LOCATION_INACTIVE": {
+      "public": true,
+      "params": []
+    },
     "LOCATION_PARENT_TYPE_INVALID": {
       "public": true,
       "params": []

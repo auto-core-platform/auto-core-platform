@@ -20,7 +20,7 @@ export class PurchaseOrderHistoryActorDto {
   userId!: string | null;
 
   @ApiProperty({ type: String, nullable: true })
-  email!: string | null;
+  name!: string | null;
 
   @ApiProperty({
     description: 'True when a job or script wrote the change, not a user.',

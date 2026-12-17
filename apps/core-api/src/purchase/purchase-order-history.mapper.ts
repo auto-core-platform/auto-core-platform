@@ -155,13 +155,13 @@ function isChangedAfterSend(
 
 function toActor(
   row: PurchaseOrderAuditRow,
-  actorEmails: ReadonlyMap<string, string>,
+  actorNames: ReadonlyMap<string, string>,
 ): PurchaseOrderHistoryEventDto['actor'] {
   const isSystem = row.actor_type !== 'USER';
   if (!row.actor_user_id && !isSystem) return null;
   return {
     userId: row.actor_user_id,
-    email: (row.actor_user_id && actorEmails.get(row.actor_user_id)) || null,
+    name: (row.actor_user_id && actorNames.get(row.actor_user_id)) || null,
     isSystem,
   };
 }
@@ -169,7 +169,7 @@ function toActor(
 export function mapPurchaseOrderHistory(
   rows: readonly PurchaseOrderAuditRow[],
   lineLabels: ReadonlyMap<string, string>,
-  actorEmails: ReadonlyMap<string, string> = new Map(),
+  actorNames: ReadonlyMap<string, string> = new Map(),
   sentAt: Date | null = null,
 ): PurchaseOrderHistoryEventDto[] {
   return rows.flatMap((row) => {
@@ -181,7 +181,7 @@ export function mapPurchaseOrderHistory(
       reason: reason ?? null,
       afterSent: isChangedAfterSend(draft.type, row.occurred_at, sentAt),
       occurredAt: row.occurred_at.toISOString(),
-      actor: toActor(row, actorEmails),
+      actor: toActor(row, actorNames),
       itemLabel: draft.itemId ? (lineLabels.get(draft.itemId) ?? null) : null,
     }));
   });
