@@ -36,6 +36,7 @@ function createService(role: string) {
     },
     employeeWorkSchedule: { findMany: jest.fn().mockResolvedValue([]) },
     leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
+    workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
     attendanceEvent: {
       groupBy: jest.fn().mockResolvedValue([]),
       findMany: jest.fn().mockResolvedValue([]),
@@ -55,7 +56,13 @@ function createService(role: string) {
   const workshopSettings = {
     getSettingsForSite: jest
       .fn()
-      .mockResolvedValue({ timezone: 'Europe/Vienna' }),
+      .mockResolvedValue({
+        timezone: 'Europe/Vienna',
+        openingHours: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+          weekday,
+          is_closed: false,
+        })),
+      }),
   };
   const service = new HrStaffAvailabilityService(
     prisma as never,
@@ -229,5 +236,65 @@ describe('HrStaffAvailabilityService', () => {
     });
     expect(args.orderBy).toEqual({ effective_from: 'desc' });
     expect(result.employees[0].scheduled_hours).toBe('6.00');
+  });
+
+  describe('holidays of the requested site', () => {
+    const holiday = (is_closed: boolean) => ({
+      observed_on: new Date(`${AVAILABILITY_DATE}T00:00:00.000Z`),
+      repeats_annually: false,
+      is_closed,
+    });
+
+    async function hoursWith(holidays: unknown[]) {
+      const { service, prisma } = createService('ADMIN');
+      prisma.employeeWorkSchedule.findMany.mockResolvedValue([
+        scheduleRow(EMPLOYEE_ID, '2026-01-01', '08:00'),
+      ]);
+      prisma.workshopHoliday.findMany.mockResolvedValue(holidays);
+      const result = await service.getStaffAvailability({
+        date: AVAILABILITY_DATE,
+      });
+      return { result, prisma };
+    }
+
+    it('returns 0.00 on a closed holiday of the requested site', async () => {
+      const { result, prisma } = await hoursWith([holiday(true)]);
+
+      expect(result.employees[0].scheduled_hours).toBe('0.00');
+      // loaded for the requested site only, not all authorized sites
+      expect(prisma.workshopHoliday.findMany).toHaveBeenCalledWith({
+        where: { tenant_id: TENANT_ID, site_id: SITE_ID },
+      });
+    });
+
+    it('keeps the scheduled hours on a half holiday', async () => {
+      const { result } = await hoursWith([holiday(false)]);
+
+      expect(result.employees[0].scheduled_hours).toBe('8.00');
+    });
+
+    it('keeps the scheduled hours on a normal working day', async () => {
+      const { result } = await hoursWith([]);
+
+      expect(result.employees[0].scheduled_hours).toBe('8.00');
+    });
+
+    it('ignores a closed holiday of another site (query is site-scoped)', async () => {
+      const { service, prisma } = createService('ADMIN');
+      prisma.employeeWorkSchedule.findMany.mockResolvedValue([
+        scheduleRow(EMPLOYEE_ID, '2026-01-01', '08:00'),
+      ]);
+      const otherSite = '00000000-0000-4000-8000-0000000000b2';
+      prisma.workshopHoliday.findMany.mockImplementation(
+        ({ where }: { where: { site_id: string } }) =>
+          Promise.resolve(where.site_id === otherSite ? [holiday(true)] : []),
+      );
+
+      const result = await service.getStaffAvailability({
+        date: AVAILABILITY_DATE,
+      });
+
+      expect(result.employees[0].scheduled_hours).toBe('8.00');
+    });
   });
 });
