@@ -127,7 +127,9 @@ describe('transformInventoryListItem unit (AUT-1466)', () => {
 
 describe('transformInventoryListItem warehouse location (AUT-1470)', () => {
   it('returns null instead of a display text when the item has no stock location', () => {
-    expect(transformInventoryListItem(row(), atp, 's1').warehouse_location).toBeNull();
+    expect(
+      transformInventoryListItem(row(), atp, 's1').warehouse_location,
+    ).toBeNull();
   });
 });
 

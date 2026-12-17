@@ -56,14 +56,18 @@ export async function findSkuHolder(
   tenantId: string,
   sku: string,
 ): Promise<{ id: string } | null> {
-  const exact = await db.catalogItem.findFirst({
+  const key = skuKey(sku);
+  // `equals` + insensitive is an ILIKE on PostgreSQL: escape wildcards and re-check the row.
+  const row = await db.catalogItem.findFirst({
     where: {
       tenant_id: tenantId,
-      sku: { equals: skuKey(sku), mode: 'insensitive' },
+      sku: { equals: escapeLike(key), mode: 'insensitive' },
     },
-    select: { id: true },
+    select: { id: true, sku: true },
   });
-  return exact ?? (await findSkuConflict(db, tenantId, sku));
+  return row && skuKey(row.sku) === key
+    ? { id: row.id }
+    : await findSkuConflict(db, tenantId, sku);
 }
 
 export function isUniqueViolation(error: unknown): boolean {

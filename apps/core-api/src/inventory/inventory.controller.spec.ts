@@ -225,14 +225,22 @@ describe('InventoryController', () => {
     it('uses the plain create path without opening stock', async () => {
       mockInventoryService.createItem.mockResolvedValue({ id: 'i1' });
       await expect(controller.createItem(base)).resolves.toEqual({ id: 'i1' });
-      expect(mockMutationsService.createItemWithInitialStock).not.toHaveBeenCalled();
+      expect(
+        mockMutationsService.createItemWithInitialStock,
+      ).not.toHaveBeenCalled();
     });
 
     it('books opening stock through the mutations service in one step', async () => {
       const initial_stock = { locationId: 'loc-1', quantity: 2 };
-      mockMutationsService.createItemWithInitialStock.mockResolvedValue({ id: 'i2' });
-      await expect(controller.createItem({ ...base, initial_stock })).resolves.toEqual({ id: 'i2' });
-      expect(mockMutationsService.createItemWithInitialStock).toHaveBeenCalledWith({ ...base, initial_stock });
+      mockMutationsService.createItemWithInitialStock.mockResolvedValue({
+        id: 'i2',
+      });
+      await expect(
+        controller.createItem({ ...base, initial_stock }),
+      ).resolves.toEqual({ id: 'i2' });
+      expect(
+        mockMutationsService.createItemWithInitialStock,
+      ).toHaveBeenCalledWith({ ...base, initial_stock });
     });
   });
 });

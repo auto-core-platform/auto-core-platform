@@ -427,7 +427,7 @@ describe('InventoryService', () => {
 
     it('finds the part by trimmed, case-insensitive SKU like REST (AUT-2559)', async () => {
       mockPrismaService.catalogItem.findFirst
-        .mockResolvedValueOnce({ id: 'item-r8' })
+        .mockResolvedValueOnce({ id: 'item-r8', sku: 'QA24-R8-002' })
         .mockResolvedValueOnce({
           sku: 'QA24-R8-002',
           name: 'Part',
@@ -458,7 +458,7 @@ describe('InventoryService', () => {
         })),
       );
       mockPrismaService.catalogItem.findFirst
-        .mockResolvedValueOnce({ id: 'item-100' })
+        .mockResolvedValueOnce({ id: 'item-100', sku: '100' })
         .mockResolvedValueOnce({
           sku: '100',
           name: 'Part',
@@ -521,9 +521,9 @@ describe('InventoryService', () => {
       };
 
       mockPrismaService.catalogItem.findFirst
-        .mockResolvedValueOnce({ id: 'a' })
+        .mockResolvedValueOnce({ id: 'a', sku: 'PART-A' })
         .mockResolvedValueOnce(partA)
-        .mockResolvedValueOnce({ id: 'b' })
+        .mockResolvedValueOnce({ id: 'b', sku: 'PART-B' })
         .mockResolvedValueOnce(partB);
 
       const result = await service.checkAvailability('PART-A');
@@ -1049,6 +1049,7 @@ describe('InventoryService', () => {
     it('returns the holder of the part number (trimmed, case-insensitive), or null', async () => {
       mockPrismaService.catalogItem.findFirst.mockResolvedValueOnce({
         id: 'item-42',
+        sku: 'OF-1007-MAH',
       });
       await expect(service.findBySku(' of-1007-mah ')).resolves.toEqual({
         id: 'item-42',
@@ -1061,6 +1062,19 @@ describe('InventoryService', () => {
           },
         }),
       );
+      // wildcards are escaped and a wildcard-matched row is rejected
+      mockPrismaService.catalogItem.findFirst.mockResolvedValueOnce({
+        id: 'item-x',
+        sku: 'OFX1007',
+      });
+      mockPrismaService.catalogItem.findMany.mockResolvedValueOnce([]);
+      await expect(service.findBySku('of_1007')).resolves.toBeNull();
+      expect(
+        mockPrismaService.catalogItem.findFirst.mock.calls.at(-1)?.[0].where,
+      ).toEqual({
+        tenant_id: 'tenant-1',
+        sku: { equals: 'OF\\_1007', mode: 'insensitive' },
+      });
       // legacy row with edge whitespace: falls back to the prefilter
       mockPrismaService.catalogItem.findFirst.mockResolvedValueOnce(null);
       mockPrismaService.catalogItem.findMany.mockResolvedValueOnce([
