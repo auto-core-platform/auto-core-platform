@@ -20,8 +20,8 @@ import {
 } from '../common/validation/calendar-date.js';
 
 export class BankImportWarningDto {
-  @ApiProperty({ enum: ['BOOKING_DATE_IN_FUTURE'] })
-  code!: 'BOOKING_DATE_IN_FUTURE';
+  @ApiProperty({ enum: ['future_date'] })
+  code!: 'future_date';
 
   @ApiProperty({ description: '1-based position of the entry in the file.' })
   entry!: number;

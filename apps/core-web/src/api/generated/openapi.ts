@@ -13438,7 +13438,7 @@ export interface components {
         };
         BankImportWarningDto: {
             /** @enum {string} */
-            code: "BOOKING_DATE_IN_FUTURE";
+            code: "future_date";
             /** @description 1-based position of the entry in the file. */
             entry: number;
             bankRef: string;

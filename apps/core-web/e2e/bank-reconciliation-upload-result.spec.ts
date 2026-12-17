@@ -146,7 +146,7 @@ test.describe("Bank statement upload result (AUT-1325)", () => {
               skippedZeroCount: 1,
               rejectedFutureCount: 1,
               warnings: [
-                { code: "BOOKING_DATE_IN_FUTURE", entry: 4, bankRef: "REF-FUTURE", bookingDate: "2027-01-15" },
+                { code: "future_date", entry: 4, bankRef: "REF-FUTURE", bookingDate: "2027-01-15" },
               ],
               deduplicated: false,
             }),

@@ -1,7 +1,7 @@
 import { viennaToday } from '../finance/receivables/receivables-bucket.js';
 import type { ParsedCamt053Entry } from './camt053.parser.js';
 
-export type BankImportWarningCode = 'BOOKING_DATE_IN_FUTURE';
+export type BankImportWarningCode = 'future_date';
 
 export type BankImportWarning = {
   code: BankImportWarningCode;
@@ -49,7 +49,7 @@ export function screenBankEntries(
       skippedZeroCount += 1;
     } else if (entry.bookingDate > latest) {
       warnings.push({
-        code: 'BOOKING_DATE_IN_FUTURE',
+        code: 'future_date',
         entry: index + 1,
         bankRef: entry.bankRef,
         bookingDate: entry.bookingDate,
@@ -73,7 +73,7 @@ export function toImportWarnings(value: unknown): BankImportWarning[] {
     (item): item is BankImportWarning =>
       typeof item === 'object' &&
       item !== null &&
-      (item as BankImportWarning).code === 'BOOKING_DATE_IN_FUTURE' &&
+      (item as BankImportWarning).code === 'future_date' &&
       typeof (item as BankImportWarning).entry === 'number' &&
       typeof (item as BankImportWarning).bankRef === 'string' &&
       typeof (item as BankImportWarning).bookingDate === 'string',

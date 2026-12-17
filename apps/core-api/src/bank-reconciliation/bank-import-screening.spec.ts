@@ -50,7 +50,7 @@ describe('screenBankEntries (AUT-2544)', () => {
     expect(result.rejectedFutureCount).toBe(1);
     expect(result.warnings).toEqual([
       {
-        code: 'BOOKING_DATE_IN_FUTURE',
+        code: 'future_date',
         entry: 2,
         bankRef: 'FUTURE',
         bookingDate: '2026-12-16',

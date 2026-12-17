@@ -44121,7 +44121,7 @@
           "code": {
             "type": "string",
             "enum": [
-              "BOOKING_DATE_IN_FUTURE"
+              "future_date"
             ]
           },
           "entry": {

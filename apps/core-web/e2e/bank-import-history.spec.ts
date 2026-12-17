@@ -18,7 +18,7 @@ const lastImport = (id: string, from: string, to: string) => ({
   rejected_future_count: id === "imp-2" ? 1 : 0,
   warnings:
     id === "imp-2"
-      ? [{ code: "BOOKING_DATE_IN_FUTURE", entry: 4, bankRef: "REF-FUTURE", bookingDate: "2027-01-15" }]
+      ? [{ code: "future_date", entry: 4, bankRef: "REF-FUTURE", bookingDate: "2027-01-15" }]
       : [],
   total_entries: 4,
   booking_from: from,

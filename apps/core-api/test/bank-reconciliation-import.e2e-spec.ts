@@ -546,7 +546,7 @@ describe('Bank Reconciliation Import (e2e)', () => {
     });
     expect(res.body.warnings).toEqual([
       {
-        code: 'BOOKING_DATE_IN_FUTURE',
+        code: 'future_date',
         entry: 4,
         bankRef: 'AUT2544-FUTURE',
         bookingDate: dayOffset(2),
@@ -576,7 +576,7 @@ describe('Bank Reconciliation Import (e2e)', () => {
       imported_count: 3,
       skipped_zero_count: 1,
       rejected_future_count: 1,
-      warnings: [{ code: 'BOOKING_DATE_IN_FUTURE', bankRef: 'AUT2544-FUTURE' }],
+      warnings: [{ code: 'future_date', bankRef: 'AUT2544-FUTURE' }],
     });
 
     const reupload = await request(app.getHttpServer())
