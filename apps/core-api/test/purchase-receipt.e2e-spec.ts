@@ -492,7 +492,7 @@ describe('Purchase Order Receipt Flow (e2e)', () => {
       });
       try {
         await receiveOne(1);
-        const after = await prisma.storageLocation.findUniqueOrThrow({
+        const after = await prisma.storageLocation.findFirstOrThrow({
           where: { id: legacy.id },
         });
         expect(after.name).toBe('General Bin');
