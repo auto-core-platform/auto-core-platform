@@ -185,11 +185,13 @@ test.describe('AUT-2720: next step line in the work order header', () => {
     })
   }
 
-  test('WHEN the order is invoiced THEN there is no next-step line', async ({ page }) => {
+  test('WHEN the order is invoiced THEN there is no next-step line', async ({ page }, testInfo) => {
     const { errors, open } = await openOrder(page, VIEWPORTS[1])
     await mockOrder(page, { status: 'INVOICED', taskStatus: 'DONE', checkInCompleted: true })
     await open()
     await expect(page.getByTestId('order-next-step')).toHaveCount(0)
+    await expect(page.getByTestId('order-progress')).toBeVisible()
+    await testInfo.attach('aut2720-next-step-invoiced-none-de-1280', { body: await headerShot(page), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
 })
