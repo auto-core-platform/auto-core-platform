@@ -1,3 +1,4 @@
+import { applyDecorators } from '@nestjs/common';
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -39,6 +40,34 @@ function parseOptionalNumber(value: unknown): unknown {
 
 const LANGUAGE_CODE_RE = /^[a-z]{2,3}(-[a-zA-Z0-9]{2,8})*$/;
 
+/** Voice-note language of an employee (BCP-47), blank becomes null. */
+function MotherLanguageCodeField(): PropertyDecorator {
+  return applyDecorators(
+    ApiPropertyOptional({
+      description:
+        'Preferred source language for this employee voice notes (BCP-47).',
+      nullable: true,
+      example: 'pl-PL',
+      type: String,
+    }),
+    IsOptional(),
+    Transform(({ value }: { value: unknown }) =>
+      typeof value === 'string' ? value.trim() || null : value,
+    ),
+    IsString(),
+    Matches(LANGUAGE_CODE_RE),
+  );
+}
+
+/** Hire day: a real calendar day or null. */
+function HiredOnField(): PropertyDecorator {
+  return applyDecorators(
+    ApiPropertyOptional({ type: String, format: 'date', nullable: true }),
+    IsOptional(),
+    IsCalendarDate('DATE_INVALID'),
+  );
+}
+
 export class CreateEmployeeDto {
   @ApiProperty()
   @Transform(({ value }) => trimIfString(value as unknown))
@@ -73,24 +102,10 @@ export class CreateEmployeeDto {
   @IsUUID()
   userId?: string;
 
-  @ApiPropertyOptional({
-    description:
-      'Preferred source language for this employee voice notes (BCP-47).',
-    nullable: true,
-    example: 'pl-PL',
-    type: String,
-  })
-  @IsOptional()
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() || null : value,
-  )
-  @IsString()
-  @Matches(LANGUAGE_CODE_RE)
+  @MotherLanguageCodeField()
   motherLanguageCode?: string | null;
 
-  @ApiPropertyOptional({ type: String, format: 'date', nullable: true })
-  @IsOptional()
-  @IsCalendarDate('DATE_INVALID')
+  @HiredOnField()
   hiredOn?: string | null;
 
   @ApiPropertyOptional({ minimum: 0 })
@@ -184,24 +199,10 @@ export class UpdateEmployeeDto {
   @IsUUID()
   userId?: string | null;
 
-  @ApiPropertyOptional({
-    description:
-      'Preferred source language for this employee voice notes (BCP-47).',
-    nullable: true,
-    example: 'pl-PL',
-    type: String,
-  })
-  @IsOptional()
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() || null : value,
-  )
-  @IsString()
-  @Matches(LANGUAGE_CODE_RE)
+  @MotherLanguageCodeField()
   motherLanguageCode?: string | null;
 
-  @ApiPropertyOptional({ type: String, format: 'date', nullable: true })
-  @IsOptional()
-  @IsCalendarDate('DATE_INVALID')
+  @HiredOnField()
   hiredOn?: string | null;
 
   @ApiPropertyOptional({ minimum: 0 })

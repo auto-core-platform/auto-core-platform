@@ -101,6 +101,16 @@ export function reportInvalidDateField(form: HTMLFormElement | null | undefined)
   return true
 }
 
+/** Wraps a form submit handler: it prevents the default, and does not run while a date text in the form is invalid. */
+export function guardDateSubmit(
+  handler: (event: React.FormEvent<HTMLFormElement>) => void,
+): (event: React.FormEvent<HTMLFormElement>) => void {
+  return (event) => {
+    event.preventDefault()
+    if (!reportInvalidDateField(event.currentTarget)) handler(event)
+  }
+}
+
 export function DateField({
   value,
   onChange,

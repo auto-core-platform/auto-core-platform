@@ -25,13 +25,14 @@ for (const width of [375, 1280]) {
       await testInfo.attach(`vendor-inactive-new-order-disabled-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('WHEN the vendor is active THEN "Bestellung" is a link without a reason line', async ({ page }) => {
+    test('WHEN the vendor is active THEN "Bestellung" is a link without a reason line', async ({ page }, testInfo) => {
       const rows = [{ ...createMockVendor({ id: 'vendor-live', name: 'Aktiv Teile GmbH', account_number: 'A-1' }), is_active: true }]
       await mockVendorDetailApi(page, rows, { deleteMode: 'remove' })
       await new AutoCorePage(page, detail.deactivate).navigate('/vendors/vendor-live')
 
       await expect(page.locator('a[data-action-id="vendor.newPurchaseOrder"]')).toBeVisible()
       await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
+      await testInfo.attach(`vendor-active-new-order-link-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
 }

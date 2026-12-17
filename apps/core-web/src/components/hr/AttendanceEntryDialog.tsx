@@ -17,7 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { DateField, reportInvalidDateField } from '@/components/ui/date-field'
+import { DateField, guardDateSubmit } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { formatAttendanceEventType } from '@/lib/i18n/enum-labels'
 import { entryDialogTitle, entrySuccessMessage, originalEntryLine } from './attendance-entry-summary'
@@ -166,9 +166,8 @@ function EntryForm({ target, timezone, dayEvents, employeeName, onRetarget, onCl
   const timeInFuture = withTime && !dateInFuture && isOccurredAtInFuture(timezone, draft.date, draft.time)
   const patch = (next: Partial<AttendanceEntryDraft>) => setDraft((current) => ({ ...current, ...next }))
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault()
-    if (reportInvalidDateField(event.currentTarget)) return
     const occurredAt = withTime ? (toOccurredAt(timezone, draft.date, draft.time) ?? undefined) : undefined
     if (!isDraftComplete(draft, withTime) || (withTime && !occurredAt) || timeInFuture || dateInFuture) return
     const options = {
@@ -184,7 +183,7 @@ function EntryForm({ target, timezone, dayEvents, employeeName, onRetarget, onCl
   }
 
   return (
-    <form onSubmit={handleSubmit} className='space-y-4' noValidate>
+    <form onSubmit={guardDateSubmit(handleSubmit)} className='space-y-4' noValidate>
       <DialogHeader>
         <DialogTitle>{entryDialogTitle(t, target.mode, employeeName)}</DialogTitle>
         <OriginalEntry target={target} timezone={timezone} />

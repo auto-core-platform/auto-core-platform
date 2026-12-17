@@ -1,5 +1,7 @@
 import { applyDecorators } from '@nestjs/common';
-import { Matches, MaxLength } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+import { IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { TrimTextToNull } from '../../common/validation/trimmed-text.js';
 
 export const VEHICLE_FIELD_TOO_LONG = 'VEHICLE_FIELD_TOO_LONG';
 export const VEHICLE_PLATE_INVALID = 'VEHICLE_PLATE_INVALID';
@@ -24,5 +26,18 @@ export function VehiclePlate(): PropertyDecorator {
       message: '$property must contain a letter or digit',
       context: { summary: VEHICLE_PLATE_INVALID, code: VEHICLE_PLATE_INVALID },
     }),
+  );
+}
+
+/** Optional text column that is trimmed and stored as null when blank; `limit` adds its length or format rule. */
+export function NullableVehicleText(
+  limit?: PropertyDecorator,
+): PropertyDecorator {
+  return applyDecorators(
+    ApiProperty({ type: String, required: false, nullable: true }),
+    TrimTextToNull(),
+    IsString(),
+    IsOptional(),
+    ...(limit ? [limit] : []),
   );
 }

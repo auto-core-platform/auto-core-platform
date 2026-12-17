@@ -36,6 +36,7 @@ import {
   assertPurchaseOrderItemCanBeDeleted,
   assertPurchaseOrderIsNotCompleted,
   assertVendorActiveForOrdering,
+  assertVendorOrderable,
   assertPurchaseOrderItemCanBeUpdated,
   buildPurchaseOrderItemUpdatePayload,
   extractRequisitionIdsFromReservations,
@@ -189,8 +190,7 @@ export async function executeCreatePurchaseOrder(
     where: { id: vendorId, tenant_id: tenantId },
     include: { supportedBrands: true },
   });
-  if (!vendor) throw new NotFoundException('Vendor not found');
-  assertVendorActiveForOrdering(vendor);
+  assertVendorOrderable(vendor);
 
   await fetchAndValidateCatalogItems(prisma, tenantId, items, vendor);
 

@@ -17,6 +17,13 @@ import {
   setPurchaseOrderDetailMarkSent,
 } from "@/features/actions/purchasing-vendor-actions";
 
+/** Why sending is disabled: a draft of an inactive vendor (AUT-2574). */
+function VendorInactiveReason({ po }: { po: PurchaseOrder }) {
+  const { t } = useTranslation("finance");
+  if (po.status !== "DRAFT" || po.vendor?.is_active !== false) return null;
+  return <DisabledReason id="po-vendor-inactive-reason" reason={t("purchaseOrders.detail.vendorInactiveReason")} />;
+}
+
 export function PurchaseOrderHeader({
   po,
   saveStatus,
@@ -59,7 +66,6 @@ export function PurchaseOrderHeader({
     return () => setPurchaseOrderDetailMarkSent(null);
   }, [po.id, onMarkAsSent]);
 
-  const vendorInactive = po.status === "DRAFT" && po.vendor?.is_active === false;
   return (
     <PageHeader
       title={po.order_number}
@@ -121,9 +127,7 @@ export function PurchaseOrderHeader({
 
           <PurchaseOrderMoreMenu action={actions.remove} record={record} runContext={runContext} access={access} />
           </div>
-          {vendorInactive && (
-            <DisabledReason id="po-vendor-inactive-reason" reason={t("purchaseOrders.detail.vendorInactiveReason")} />
-          )}
+          <VendorInactiveReason po={po} />
         </div>
       }
     />
