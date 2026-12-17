@@ -1,5 +1,7 @@
 import {
   BANK_RECONCILIATION_ROOT,
+  BAY_ROOT,
+  SITE_ROOT,
   EMPLOYEE_ROOT,
   INVENTORY_COUNT_ROOT,
   LOANER_ROOT,
@@ -25,7 +27,6 @@ import {
 import { vendorKeys } from "@/api/vendor-keys";
 import { bookingRequestKeys } from "@/api/online-booking";
 import { workshopKeys } from "@/api/workshop";
-import { bayKeys } from "@/api/bays";
 import { authSessionKeys } from "@/api/auth-session";
 import { tyrePrepareKeys } from "@/api/tyre-prepare";
 import { siteKeys } from "@/api/sites";
@@ -193,11 +194,11 @@ const entityInvalidationMap: Record<
   // Bays and site settings (opening hours, slot length) feed the bay list, the planner and the settings form.
   BAY: {
     dashboardSourceKeys: [],
-    domainQueryKeys: [bayKeys.all, workshopKeys.all],
+    domainQueryKeys: [BAY_ROOT, workshopKeys.all],
   },
   SITE: {
     dashboardSourceKeys: [],
-    domainQueryKeys: [siteKeys.all, workshopKeys.all],
+    domainQueryKeys: [SITE_ROOT, workshopKeys.all],
   },
 };
 
