@@ -130,6 +130,7 @@
     "CATALOG_ITEM_SKU_BLANK": "The part number is required.",
     "CATALOG_ITEM_SKU_TAKEN": "This part number is already in use.",
     "CATALOG_ITEM_SKU_TOO_LONG": "The part number is too long (max. 64 characters).",
+    "CATALOG_ITEM_UNIT_LOCKED": "Unit locked: stock or movements exist.",
     "CATALOG_ITEM_VALIDATION_FAILED": "Some fields are invalid.",
     "CHECK_IN_CHECKLIST_INCOMPLETE": "Mark every check as OK or Issue before completing.",
     "CHECK_IN_COMPLETED": "This check-in is already completed.",
