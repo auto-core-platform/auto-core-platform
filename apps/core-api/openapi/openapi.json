@@ -10819,7 +10819,7 @@
             "name": "customerId",
             "required": false,
             "in": "query",
-            "description": "When set, only orders for this customer are returned (open workshop statuses only).",
+            "description": "When set, only orders for this customer are returned (open workshop statuses unless statuses is set).",
             "schema": {
               "type": "string"
             }
@@ -10928,7 +10928,7 @@
             "name": "statuses",
             "required": false,
             "in": "query",
-            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED).",
+            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED). Explicit statuses always apply, also with customerId/vehicleId; without statuses those lists default to open statuses.",
             "schema": {
               "type": "string"
             }
@@ -10937,7 +10937,7 @@
             "name": "vehicleId",
             "required": false,
             "in": "query",
-            "description": "When set, only orders for this vehicle are returned (open workshop statuses only).",
+            "description": "When set, only orders for this vehicle are returned (open workshop statuses unless statuses is set).",
             "schema": {
               "type": "string"
             }
@@ -11011,7 +11011,7 @@
             "name": "customerId",
             "required": false,
             "in": "query",
-            "description": "Same customer restriction as the list (open workshop statuses only).",
+            "description": "Same customer restriction as the list (open workshop statuses unless statuses is set).",
             "schema": {
               "type": "string"
             }
@@ -11056,7 +11056,7 @@
             "name": "statuses",
             "required": false,
             "in": "query",
-            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED).",
+            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED). Explicit statuses always apply, also with customerId/vehicleId; without statuses those lists default to open statuses.",
             "schema": {
               "type": "string"
             }
@@ -11065,7 +11065,7 @@
             "name": "vehicleId",
             "required": false,
             "in": "query",
-            "description": "Same vehicle restriction as the list (open workshop statuses only).",
+            "description": "Same vehicle restriction as the list (open workshop statuses unless statuses is set).",
             "schema": {
               "type": "string"
             }

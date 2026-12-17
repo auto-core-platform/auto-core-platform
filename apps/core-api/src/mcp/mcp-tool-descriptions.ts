@@ -11,7 +11,7 @@ export const MCP_TOOL_DESCRIPTIONS: Record<McpToolName, string> = {
   get_vehicle_listing_status:
     'Per-portal marketplace listing status for a vehicle at the active site (desired, export, and remote state) | DE: Inseratsstatus je Portal für ein Fahrzeug am aktiven Standort (gewünscht, Export und Remote-Status)',
   list_workshop_orders:
-    'List workshop orders for the active site by order status, current estimate status, scheduled date, or estimate sent date (site-local YYYY-MM-DD), with optional search and customer_id (paged, pageSize max 25) | DE: Werkstattaufträge des aktiven Standorts nach Auftragsstatus, aktuellem KVA-Status, Termin oder KVA-Versanddatum (Standort-Datum JJJJ-MM-TT), mit optionaler Suche und customer_id (paginiert, pageSize max. 25)',
+    'List workshop orders for the active site by order status, current estimate status, scheduled date, or estimate sent date (site-local YYYY-MM-DD), with optional search and customer_id (explicit status always applies; customer_id alone lists open orders only) (paged, pageSize max 25) | DE: Werkstattaufträge des aktiven Standorts nach Auftragsstatus, aktuellem KVA-Status, Termin oder KVA-Versanddatum (Standort-Datum JJJJ-MM-TT), mit optionaler Suche und customer_id (ein Status gilt immer; customer_id allein nur offene Aufträge) (paginiert, pageSize max. 25)',
   get_workshop_order:
     'Get a workshop order by id (active site) with its labor margin and efficiency | DE: Werkstattauftrag per ID (aktiver Standort) mit Lohnmarge und Effizienz',
   search_parts:

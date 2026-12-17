@@ -42,12 +42,22 @@ describe('buildWorkshopOrderListWhere status and schedule filters', () => {
     });
   });
 
-  it('keeps the live restriction of customer lists when statuses are given', () => {
+  it('explicit statuses win over the live default of customer lists (AUT-2504)', () => {
     const where = buildWorkshopOrderListWhere(base.tenantId, base.siteId, {
       customerId: 'c1',
-      statuses: 'COMPLETED,IN_PROGRESS',
+      statuses: 'COMPLETED,INVOICED',
     });
-    expect(where.status).toEqual({ in: ['IN_PROGRESS'] });
+    expect(where.customer_id).toBe('c1');
+    expect(where.status).toEqual({ in: ['COMPLETED', 'INVOICED'] });
+  });
+
+  it('defaults customer and vehicle lists to live statuses without statuses', () => {
+    const where = buildWorkshopOrderListWhere(base.tenantId, base.siteId, {
+      customerId: 'c1',
+    });
+    expect(where.status).toEqual({
+      in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'],
+    });
   });
 
   it('resets the cursor chain when a new filter changes', () => {

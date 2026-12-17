@@ -1,0 +1,38 @@
+import {
+  dtoRejection as rejection,
+  runDto as check,
+} from '../../common/validation/dto-pipe.spec.support.js';
+import {
+  FindAllWorkshopOrdersQueryDto,
+  WorkshopOrdersCappedCountQueryDto,
+} from './find-all-workshop-orders-query.dto.js';
+
+describe('workshop order list statuses filter (AUT-2504)', () => {
+  it.each([
+    ['list', FindAllWorkshopOrdersQueryDto],
+    ['capped count', WorkshopOrdersCappedCountQueryDto],
+  ])('%s: unknown status is LIST_STATUS_INVALID', async (_name, dto) => {
+    const response = await rejection(
+      dto,
+      { statuses: 'COMPLETED,FOO' },
+      'query',
+    );
+    expect(response).toMatchObject({
+      code: 'LIST_STATUS_INVALID',
+      field_issues: [{ field: 'statuses', code: 'LIST_STATUS_INVALID' }],
+    });
+  });
+
+  it('accepts known statuses with customerId', async () => {
+    const customerId = '550e8400-e29b-41d4-a716-446655440000';
+    const parsed = await check(
+      FindAllWorkshopOrdersQueryDto,
+      { statuses: 'COMPLETED,INVOICED', customerId },
+      'query',
+    );
+    expect(parsed).toMatchObject({
+      statuses: 'COMPLETED,INVOICED',
+      customerId,
+    });
+  });
+});

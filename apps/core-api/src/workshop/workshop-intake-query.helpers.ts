@@ -346,11 +346,7 @@ export function buildWorkshopOrderListWhere(
     : {};
   const hasLiveFilter = Boolean(params.customerId || params.vehicleId);
   const requested = parseStatuses(params.statuses);
-  const statuses = hasLiveFilter
-    ? requested.length > 0
-      ? requested.filter((status) => LIVE_ORDER_STATUSES.includes(status))
-      : LIVE_ORDER_STATUSES
-    : requested;
+  const statuses = requested.length > 0 ? requested : LIVE_ORDER_STATUSES;
   return {
     ...buildWorkshopOrderFindAllWhere(tenantId, siteId, params.search),
     site_id: siteId,
