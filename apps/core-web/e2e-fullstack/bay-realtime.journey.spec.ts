@@ -87,6 +87,8 @@ for (const viewport of [
       await expect(board.getByText(newName).first()).toBeVisible({ timeout: 20_000 })
       await expect(board.getByText(oldName)).toHaveCount(0)
       await expect(planner.getByText(newName).first()).toBeVisible({ timeout: 20_000 })
+      // At 375 px the renamed lane sits below the fold; the screenshot must show it.
+      await board.getByText(newName).first().scrollIntoViewIfNeeded()
       await testInfo.attach(`board-bay-renamed-without-reload-de-${viewport.name}`, {
         body: await board.screenshot(),
         contentType: 'image/png',
@@ -117,7 +119,10 @@ for (const viewport of [
         expect(await page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true)
       }
     } finally {
-      if (original) await advisorA.put('/api/workshop/settings', { headers, data: original })
+      if (original) {
+        const restored = await advisorA.put('/api/workshop/settings', { headers, data: original })
+        if (!restored.ok()) console.error(`Restoring workshop settings failed: ${restored.status()}`)
+      }
       // A second active bay would make the Cmd+K command flow's bay ambiguous.
       if (bayId) await advisorA.patch(`/api/bays/${bayId}`, { headers, data: { isActive: false } })
       await advisorA.dispose()
