@@ -126,7 +126,7 @@ test.describe('Workshop order list create entry (AUT-2406)', () => {
   test('WHEN ACCOUNTING opens the order list THEN there is no Auftrag button (DE)', async ({ page }, testInfo) => {
     await openList(page, 'ACCOUNTING')
 
-    await expect(page.getByRole('button', { name: deWorkshop.orders.list.partsPickQueue })).toBeVisible()
+    await expect(page.locator('#main-content').getByRole('link', { name: deWorkshop.orders.list.partsPickQueue })).toBeVisible()
     await expect(page.getByRole('button', { name: deWorkshop.orders.list.newOrder, exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: deWorkshop.orders.list.emptyAction })).toHaveCount(0)
     await testInfo.attach('workshop-order-list-accounting-no-new-de-1280', {
