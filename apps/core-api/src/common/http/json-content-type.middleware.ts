@@ -6,8 +6,11 @@ const UNSUPPORTED_MEDIA_TYPE_CODE = 'UNSUPPORTED_MEDIA_TYPE';
 
 const BODY_METHODS = new Set(['POST', 'PATCH', 'PUT']);
 
-/** Routes that read their own raw body (SOAP scanner endpoint). */
-const RAW_BODY_PATH = /^\/api\/integrations\/autoscan\/soap(?:\/|$)/;
+/**
+ * Routes that read their own body: the SOAP scanner endpoint, and the MCP transport, which answers non-JSON
+ * with its own JSON-RPC error envelope (the SDK codes stay as they are, AUT-2621).
+ */
+const RAW_BODY_PATH = /^\/api\/(?:integrations\/autoscan\/soap|mcp)(?:\/|$)/;
 
 function hasBody(req: Request): boolean {
   if (req.headers['transfer-encoding'] !== undefined) {

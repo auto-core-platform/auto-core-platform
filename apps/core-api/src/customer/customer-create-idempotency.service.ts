@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { DryRunStorage } from '../dry-run/dry-run.storage.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 export const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key';
@@ -14,7 +15,9 @@ const IDEMPOTENCY_KEY_INVALID_CODE = 'IDEMPOTENCY_KEY_INVALID';
 const IDEMPOTENCY_KEY_REUSED_CODE = 'IDEMPOTENCY_KEY_REUSED';
 const IDEMPOTENCY_KEY_IN_PROGRESS_CODE = 'IDEMPOTENCY_KEY_IN_PROGRESS';
 
-const SCOPE = 'customers.create';
+export const CUSTOMER_CREATE_IDEMPOTENCY_SCOPE = 'customers.create';
+const SCOPE = CUSTOMER_CREATE_IDEMPOTENCY_SCOPE;
+const TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_KEY_LENGTH = 128;
 const KEY_PATTERN = /^[\x21-\x7e]+$/;
 
@@ -57,12 +60,18 @@ export class CustomerCreateIdempotencyService {
     private readonly tenantContext: TenantContextService,
   ) {}
 
+  /**
+   * `create` makes the customer, `idOf` reads its id, `load` re-reads the customer for a replay (a deleted customer
+   * answers 404 there). Only the id is stored. A dry run never touches the store.
+   */
   async run<T>(
     rawKey: string | undefined,
     body: unknown,
     create: () => Promise<T>,
+    idOf: (result: T) => string,
+    load: (id: string) => Promise<T>,
   ): Promise<T> {
-    if (rawKey === undefined) {
+    if (rawKey === undefined || DryRunStorage.isDryRun()) {
       return create();
     }
     const key = rawKey.trim();
@@ -81,23 +90,34 @@ export class CustomerCreateIdempotencyService {
     const requestHash = hashBody(body);
     const where = { tenant_id: tenantId, scope: SCOPE, key };
 
+    await this.purgeExpired(tenantId);
     const claimed = await this.claim(tenantId, key, requestHash);
     if (!claimed) {
-      return this.replay<T>(where, requestHash);
+      return this.replay<T>(where, requestHash, load);
     }
+    let result: T;
     try {
-      const result = await create();
-      await this.prisma.httpIdempotencyKey.updateMany({
-        where,
-        data: { response_body: result as Prisma.InputJsonValue },
-      });
-      return result;
+      result = await create();
     } catch (error) {
       await this.prisma.httpIdempotencyKey.deleteMany({ where }).catch(() => {
         // The claim is already gone; a retry can run.
       });
       throw error;
     }
+    // The customer exists now: a failure here keeps the claim (a retry answers 409 until it expires) instead of
+    // freeing the key for a second customer.
+    await this.prisma.httpIdempotencyKey.updateMany({
+      where,
+      data: { resource_id: idOf(result) },
+    });
+    return result;
+  }
+
+  /** Rows live one day; expired rows of the tenant are removed on the next keyed request. */
+  private async purgeExpired(tenantId: string): Promise<void> {
+    await this.prisma.httpIdempotencyKey.deleteMany({
+      where: { tenant_id: tenantId, expires_at: { lt: new Date() } },
+    });
   }
 
   private async claim(
@@ -112,6 +132,7 @@ export class CustomerCreateIdempotencyService {
           scope: SCOPE,
           key,
           request_hash: requestHash,
+          expires_at: new Date(Date.now() + TTL_MS),
         },
       });
       return true;
@@ -129,6 +150,7 @@ export class CustomerCreateIdempotencyService {
   private async replay<T>(
     where: { tenant_id: string; scope: string; key: string },
     requestHash: string,
+    load: (id: string) => Promise<T>,
   ): Promise<T> {
     const stored = await this.prisma.httpIdempotencyKey.findFirst({ where });
     if (!stored) {
@@ -145,13 +167,13 @@ export class CustomerCreateIdempotencyService {
         IDEMPOTENCY_KEY_REUSED_CODE,
       );
     }
-    if (stored.response_body === null) {
+    if (stored.resource_id === null) {
       fail(
         ConflictException,
         'The request with this Idempotency-Key is still being processed.',
         IDEMPOTENCY_KEY_IN_PROGRESS_CODE,
       );
     }
-    return stored.response_body as T;
+    return load(stored.resource_id);
   }
 }

@@ -5,6 +5,7 @@
 const ENTITY_TYPE_SPELLINGS: Readonly<Record<string, readonly string[]>> = {
   CatalogItem: ['CatalogItem', 'CATALOG_ITEM'],
   Customer: ['Customer', 'CUSTOMER'],
+  InventoryCount: ['InventoryCount', 'INVENTORY_COUNT'],
   Vehicle: ['Vehicle', 'VEHICLE'],
 };
 
@@ -33,7 +34,10 @@ export const canonicalAuditEntityTypes = (entityTypes: string[]): string[] =>
  * (`AUDITED_MODELS`). Together they are the "known" types of `get_entity_history` (AUT-2621).
  */
 export const MANUALLY_AUDITED_ENTITY_TYPES: readonly string[] = [
+  'AccountingExport',
   'AttendanceEvent',
+  'BankExportBatch',
+  'BankTransaction',
   'CustomFieldDefinition',
   'CustomerConsent',
   'CustomerNote',
@@ -41,8 +45,21 @@ export const MANUALLY_AUDITED_ENTITY_TYPES: readonly string[] = [
   'FollowUpEntry',
   'ImportJob',
   'InventoryCount',
+  'LaborFitment',
+  'LaborPriceGroup',
   'LegacyDocument',
   'NotificationOutbox',
+  'Payment',
+  'ScannerIntegration',
+  'TenantApiKey',
+  'VehicleNotice',
+  'VehicleReservation',
+  'WebhookEndpoint',
   'WorkshopBookingRequest',
   'WorkshopEstimateApproval',
 ];
+
+/** Every stored spelling (canonical and UPPER_SNAKE) is accepted as `entity_type`; the query matches them all. */
+export const AUDIT_ENTITY_TYPE_ALIASES: readonly string[] = Object.values(
+  ENTITY_TYPE_SPELLINGS,
+).flat();

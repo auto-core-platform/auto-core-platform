@@ -7791,8 +7791,8 @@ model WorkshopBookingRequest {
 }
 
 /// AUT-2621: replay record for an `Idempotency-Key` sent on a tenant POST (customers). Same key and same body
-/// returns the stored response; the same key with another body is refused. `response_body` stays null while the
-/// first request is still running.
+/// replays the created resource (re-read by `resource_id`, so no personal data is copied here); the same key with
+/// another body is refused. `resource_id` stays null while the first request is still running. Rows expire.
 model HttpIdempotencyKey {
   id            String   @id @default(uuid())
   tenant_id     String
@@ -7800,10 +7800,13 @@ model HttpIdempotencyKey {
   scope         String   @db.VarChar(40)
   key           String   @db.VarChar(128)
   request_hash  String   @db.VarChar(64)
-  response_body Json?
+  resource_id   String?
+  expires_at    DateTime
   createdAt     DateTime @default(now())
 
   @@unique([tenant_id, scope, key])
+  @@index([expires_at])
+  @@index([tenant_id, scope, resource_id])
   @@map("http_idempotency_keys")
 }
 

@@ -1,0 +1,56 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { getEntityHistoryInputSchema } from '../mcp/mcp-tool-schemas.js';
+
+const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) {
+      return name === 'prisma' ? [] : sourceFiles(path);
+    }
+    return /\.ts$/.test(name) && !/\.(spec|e2e-spec)\.ts$/.test(name)
+      ? [path]
+      : [];
+  });
+}
+
+/** Type literals that services hand to the audit log: `entityType: 'X'`, `entity_type: 'X'` and `*_AUDIT_ENTITY* = 'X'`. */
+function writtenAuditTypes(): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const file of sourceFiles(SRC)) {
+    const text = readFileSync(file, 'utf8');
+    if (!/auditLog\.create|recordTenantMutation|AUDIT_ENTITY/.test(text)) {
+      continue;
+    }
+    for (const match of text.matchAll(
+      /(?:entity_type|entityType|targetEntityType|AUDIT_ENTITY[A-Z_]*)\s*[:=]\s*'([A-Z][A-Za-z_]+)'/g,
+    )) {
+      found.set(match[1], file.slice(SRC.length));
+    }
+  }
+  return found;
+}
+
+// Import-job entity types and the platform-wide tenant audit are not tenant entity history.
+const NOT_ENTITY_HISTORY = new Set(['Tenant', 'SUPPLIER_PRICE_LIST']);
+
+describe('audit entity types known to get_entity_history (AUT-2621)', () => {
+  it('accepts every entity type that a service writes to the audit log', () => {
+    const written = writtenAuditTypes();
+    expect(written.size).toBeGreaterThan(10);
+    const rejected = [...written]
+      .filter(([type]) => !NOT_ENTITY_HISTORY.has(type))
+      .filter(
+        ([type]) =>
+          !getEntityHistoryInputSchema.safeParse({
+            entity_type: type,
+            entity_id: 'id-1',
+          }).success,
+      )
+      .map(([type, file]) => `${type} (${file})`);
+    expect(rejected).toEqual([]);
+  });
+});

@@ -138,8 +138,12 @@ export class CustomerController {
     @Body() createCustomerDto: CreateCustomerDto,
     @Headers('idempotency-key') idempotencyKey?: string,
   ) {
-    return this.createIdempotency.run(idempotencyKey, createCustomerDto, () =>
-      this.customerService.create(createCustomerDto),
+    return this.createIdempotency.run(
+      idempotencyKey,
+      createCustomerDto,
+      () => this.customerService.create(createCustomerDto),
+      (customer) => customer.id,
+      (id) => this.customerService.findCreated(id),
     );
   }
 

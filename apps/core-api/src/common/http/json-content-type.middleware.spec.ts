@@ -19,6 +19,11 @@ class EchoController {
     return { ok: true };
   }
 
+  @Post('mcp')
+  mcp(@Body() body: unknown) {
+    return { transport: 'own', body: body ?? null };
+  }
+
   @Get('ping')
   ping() {
     return { ok: true };
@@ -82,6 +87,20 @@ describe('configureJsonContentTypeGuard (AUT-2621)', () => {
         .set('Content-Type', 'text/plain')
         .send('x')
         .expect(415);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('leaves /api/mcp to the MCP transport, which answers non-JSON with its own envelope', async () => {
+    const app = await createApp();
+    try {
+      const res = await request(app.getHttpServer())
+        .post('/api/mcp')
+        .set('Content-Type', 'text/plain')
+        .send('hello')
+        .expect(201);
+      expect(res.body.transport).toBe('own');
     } finally {
       await app.close();
     }

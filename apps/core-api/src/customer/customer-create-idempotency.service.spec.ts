@@ -1,7 +1,9 @@
 import { Prisma } from '@prisma/client';
+import { NotFoundException } from '@nestjs/common';
+import { DryRunStorage } from '../dry-run/dry-run.storage.js';
 import { CustomerCreateIdempotencyService } from './customer-create-idempotency.service.js';
 
-type Row = { request_hash: string; response_body: unknown };
+type Row = { request_hash: string; resource_id: string | null };
 
 function setup() {
   const rows = new Map<string, Row>();
@@ -18,6 +20,7 @@ function setup() {
             scope: string;
             key: string;
             request_hash: string;
+            expires_at: Date;
           };
         }) => {
           const id = [data.tenant_id, data.scope, data.key].join('|');
@@ -29,7 +32,7 @@ function setup() {
           }
           rows.set(id, {
             request_hash: data.request_hash,
-            response_body: null,
+            resource_id: null,
           });
           return Promise.resolve();
         },
@@ -42,7 +45,7 @@ function setup() {
           where: { tenant_id: string; scope: string; key: string };
           data: Row;
         }) => {
-          rows.get(keyOf(where))!.response_body = data.response_body;
+          rows.get(keyOf(where))!.resource_id = data.resource_id;
           return Promise.resolve();
         },
       ),
@@ -50,9 +53,11 @@ function setup() {
         ({
           where,
         }: {
-          where: { tenant_id: string; scope: string; key: string };
+          where: { tenant_id: string; scope: string; key?: string };
         }) => {
-          rows.delete(keyOf(where));
+          if (where.key !== undefined) {
+            rows.delete(keyOf(where as never));
+          }
           return Promise.resolve();
         },
       ),
@@ -70,7 +75,31 @@ function setup() {
     prisma as never,
     tenantContext as never,
   );
-  return { service, prisma, rows };
+  const idOf = (r: { id: string }) => r.id;
+  const store = new Map<string, { id: string }>();
+  const load = jest.fn((id: string) => {
+    const found = store.get(id);
+    return found
+      ? Promise.resolve(found)
+      : Promise.reject(new NotFoundException());
+  });
+  const run = (
+    key: string | undefined,
+    body: unknown,
+    create: () => Promise<{ id: string }>,
+  ) =>
+    service.run(
+      key,
+      body,
+      async () => {
+        const created = await create();
+        store.set(created.id, created);
+        return created;
+      },
+      idOf,
+      load,
+    );
+  return { service: { run }, prisma, rows, store, load };
 }
 
 describe('CustomerCreateIdempotencyService (AUT-2621)', () => {
@@ -132,6 +161,30 @@ describe('CustomerCreateIdempotencyService (AUT-2621)', () => {
     await expect(service.run('key-1', { x: 1 }, create)).resolves.toEqual({
       id: 'c-2',
     });
+  });
+
+  it('answers 404 when the customer was deleted after the first request (no stored personal data)', async () => {
+    const { service, store, rows } = setup();
+    const create = jest.fn().mockResolvedValue({ id: 'c-1' });
+    await service.run('key-1', { x: 1 }, create);
+    expect([...rows.values()][0]).toEqual(
+      expect.not.objectContaining({ response_body: expect.anything() }),
+    );
+    store.delete('c-1');
+    await expect(service.run('key-1', { x: 1 }, create)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips the store during a dry run', async () => {
+    const { service, prisma } = setup();
+    const create = jest.fn().mockResolvedValue({ id: 'c-1' });
+    await DryRunStorage.run({ isDryRun: true }, () =>
+      service.run('key-1', { x: 1 }, create),
+    );
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(prisma.httpIdempotencyKey.create).not.toHaveBeenCalled();
   });
 
   it.each(['', '   ', 'a'.repeat(129), 'has space', 'ümlaut'])(

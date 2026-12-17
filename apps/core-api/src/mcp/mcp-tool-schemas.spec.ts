@@ -282,6 +282,26 @@ describe('MCP tool input schemas', () => {
     }
   });
 
+  it.each([
+    'INVENTORY_COUNT',
+    'InventoryCount',
+    'CUSTOMER',
+    'CATALOG_ITEM',
+    'VEHICLE',
+    'VehicleNotice',
+    'Payment',
+    'BankTransaction',
+    'BankExportBatch',
+    'AccountingExport',
+  ])('get_entity_history accepts the written audit type %s', (entityType) => {
+    expect(
+      getEntityHistoryInputSchema.parse({
+        entity_type: entityType,
+        entity_id: 'id-1',
+      }),
+    ).toMatchObject({ entity_type: entityType });
+  });
+
   it('drops a tenant_id supplied in read arguments instead of using it', () => {
     expect(
       listAuditEventsInputSchema.parse({ tenant_id: 'tenant-b' }),

@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { MANUALLY_AUDITED_ENTITY_TYPES } from '../audit/audit-entity-type.util.js';
+import {
+  AUDIT_ENTITY_TYPE_ALIASES,
+  MANUALLY_AUDITED_ENTITY_TYPES,
+} from '../audit/audit-entity-type.util.js';
 import { AUDITED_MODELS } from '../prisma/prisma-audit.extension.js';
 import {
   AGENT_ACTION_STATUSES,
@@ -291,7 +294,11 @@ const auditEntityTypeSchema = z
 /** Known audit types only: an unknown type is an input error, not an empty history (AUT-2621). */
 const historyEntityTypeSchema = z.enum(
   [
-    ...new Set([...AUDITED_MODELS, ...MANUALLY_AUDITED_ENTITY_TYPES]),
+    ...new Set([
+      ...AUDITED_MODELS,
+      ...MANUALLY_AUDITED_ENTITY_TYPES,
+      ...AUDIT_ENTITY_TYPE_ALIASES,
+    ]),
   ].sort() as [string, ...string[]],
 );
 
