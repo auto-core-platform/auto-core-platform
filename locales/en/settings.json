@@ -351,6 +351,8 @@
       "name": "Name",
       "namePlaceholder": "e.g. Main Warehouse",
       "code": "Code (Unique)",
+      "codeShort": "Code",
+      "codeInvalidReason": "Code: only A–Z, 0–9 and “-”",
       "codePlaceholder": "e.g. WH-001",
       "type": "Type",
       "parent": "Parent Location",

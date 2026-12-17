@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { getErrorMessage } from '@/lib/error-utils'
 import { InfoHint } from '@/components/ui/info-hint'
 import { flattenLocations } from './use-location-create-form'
-import { LocationTextInput, locationFieldErrorsFromApi, locationRequiredErrors, type LocationFieldErrors } from './location-text-field'
+import { LocationTextInput, locationFieldErrorsFromApi, locationRequiredErrors, upperCaseLocationCode, type LocationFieldErrors } from './location-text-field'
 
 // Mirrors the hierarchy rules of the API (location-hierarchy.helpers.ts).
 const ALLOWED_PARENT_TYPES: Partial<Record<LocationType, readonly LocationType[]>> = {
@@ -50,7 +50,7 @@ function EditForm({ location, tree, onClose }: { location: StorageLocation; tree
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault()
         if (updateMutation.isPending) return
-        const missing = locationRequiredErrors({ name, code })
+        const missing = locationRequiredErrors({ name, code }, location.code)
         setFieldErrors(missing)
         if (Object.keys(missing).length > 0) return
         try {
@@ -84,7 +84,7 @@ function EditForm({ location, tree, onClose }: { location: StorageLocation; tree
                 label={t('storageLocations.form.code')}
                 value={code}
                 errorCode={fieldErrors.code}
-                onChange={value => { setCode(value); setFieldErrors(prev => ({ ...prev, code: undefined })) }}
+                onChange={value => { setCode(upperCaseLocationCode(value)); setFieldErrors(prev => ({ ...prev, code: undefined })) }}
             />
             <div className="space-y-2">
                 <label htmlFor="location-edit-parent" className="text-sm font-medium">{t('storageLocations.form.parent')}</label>
