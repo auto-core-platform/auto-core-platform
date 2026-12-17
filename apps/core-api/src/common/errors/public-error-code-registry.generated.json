@@ -1931,7 +1931,7 @@
       "params": []
     },
     "INVOICE_ALREADY_PAID": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "INVOICE_BILL_TO_CHANGED": {
@@ -1996,7 +1996,7 @@
       "params": []
     },
     "INVOICE_NOT_ISSUED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "INVOICE_ORDER_NOT_COMPLETED": {
@@ -3867,23 +3867,23 @@
       "params": []
     },
     "TRANSFER_AMOUNT_EXCEEDS_OUTSTANDING": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "TRANSFER_AMOUNT_INVALID": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "TRANSFER_DATE_IN_FUTURE": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "TRANSFER_PAYMENT_NOT_REVERSIBLE": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "TRANSFER_PAYMENT_PENDING": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "TRANSITION_2027_TOLERANCE": {

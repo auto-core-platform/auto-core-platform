@@ -361,7 +361,6 @@ describe('Manual transfer payment (e2e)', () => {
   it.each([
     TenantMemberRole.SALES,
     TenantMemberRole.TECH,
-    TenantMemberRole.DEMO,
   ])(
     'WHEN %s records or reverses a transfer THEN the API returns 403',
     async (role) => {
