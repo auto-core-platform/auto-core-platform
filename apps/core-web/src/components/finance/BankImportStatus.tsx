@@ -121,6 +121,23 @@ function ImportHistorySheet({ iban, onClose }: { iban: string | null; onClose: (
                     duplicates: item.duplicate_count,
                   })}
                 </p>
+                {item.skipped_zero_count + item.rejected_future_count > 0 ? (
+                  <p className="text-muted-foreground">
+                    {t('bankReconciliation.imports.skipped', {
+                      zero: item.skipped_zero_count,
+                      future: item.rejected_future_count,
+                    })}
+                  </p>
+                ) : null}
+                {item.warnings.map((warning) => (
+                  <p key={`${warning.entry}-${warning.bankRef}`} className="text-xs text-warning">
+                    {t('bankReconciliation.imports.warningFuture', {
+                      entry: warning.entry,
+                      ref: warning.bankRef,
+                      date: formatIsoDateOnly(warning.bookingDate),
+                    })}
+                  </p>
+                ))}
                 <p className="text-muted-foreground">
                   {t('bankReconciliation.imports.uploadedBy', {
                     user: item.uploaded_by ?? t('bankReconciliation.imports.unknownUser'),

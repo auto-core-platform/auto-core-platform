@@ -550,6 +550,10 @@
       "public": true,
       "params": []
     },
+    "CATALOG_ITEM_UNIT_LOCKED": {
+      "public": true,
+      "params": []
+    },
     "CATALOG_ITEM_VALIDATION_FAILED": {
       "public": true,
       "params": []
@@ -651,6 +655,10 @@
       "params": []
     },
     "CREDIT_NOTE_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": {
       "public": true,
       "params": []
     },

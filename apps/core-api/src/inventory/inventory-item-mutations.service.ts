@@ -1,4 +1,5 @@
 import { assertInventoryUnit } from './inventory-unit.js';
+import { assertUnitChangeAllowed } from './catalog-item-unit-lock.js';
 import {
   BadRequestException,
   ConflictException,
@@ -521,10 +522,18 @@ export class InventoryItemMutationsService {
       retail_price: existing.retail_price,
       brand_id: existing.brand_id,
       revenue_group_id: existing.revenue_group_id,
+      unit: existing.unit,
     };
 
     return await this.prisma
       .$transaction(async (tx) => {
+        await assertUnitChangeAllowed(
+          tx,
+          tenantId,
+          itemId,
+          existing.unit,
+          unit,
+        );
         const updated = await tx.catalogItem.update({
           where: { id: itemId, tenant_id: tenantId },
           data: {
@@ -554,6 +563,7 @@ export class InventoryItemMutationsService {
               retail_price: updated.retail_price,
               brand_id: updated.brand_id,
               revenue_group_id: updated.revenue_group_id,
+              unit: updated.unit,
             },
           },
           tx,
