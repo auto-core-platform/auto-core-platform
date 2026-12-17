@@ -135,16 +135,18 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   });
 
   return (
-    <div className="space-y-6" data-tour="order-details">
+    <div className="space-y-6">
       <div className="w-full min-w-0 space-y-6">
         <DocumentPageLayout
           header={
-            <OrderTopBar
-              order={order}
-              catalogSearchSession={fitment.catalogSearchSession}
-              oemConcernCode={fitment.oemConcernCode}
-              checkInHref={checkInHref}
-            />
+            <div data-tour="order-details">
+              <OrderTopBar
+                order={order}
+                catalogSearchSession={fitment.catalogSearchSession}
+                oemConcernCode={fitment.oemConcernCode}
+                checkInHref={checkInHref}
+              />
+            </div>
           }
           facts={<OrderFactsBar order={order} />}
           notices={

@@ -19,6 +19,15 @@ const PLANNER_DEMO_TIMEZONE = 'Europe/Vienna'
 const CLICK_SETTLE_MS = 300
 const FILL_SETTLE_MS = 400
 const INTERACTION_WAIT_MS = 3000
+// A highlight stays up before the tool returns, so the agent cannot jump to the next step while the audience still reads it.
+const HIGHLIGHT_MIN_DWELL_MS = 3500
+const HIGHLIGHT_MAX_DWELL_MS = 8000
+const HIGHLIGHT_MS_PER_CHAR = 45
+
+export function highlightDwellMs(title: string | undefined, description: string | undefined): number {
+  const chars = (title?.length ?? 0) + (description?.length ?? 0)
+  return Math.min(HIGHLIGHT_MAX_DWELL_MS, Math.max(HIGHLIGHT_MIN_DWELL_MS, chars * HIGHLIGHT_MS_PER_CHAR))
+}
 // The booking request list needs about 350 characters per request; this reads about a dozen of them.
 const READ_TEXT_MAX_CHARS = 4500
 
@@ -124,7 +133,8 @@ export function createDemoAgentClientTools({
       }
       element.scrollIntoView({ behavior: 'smooth', block: 'center' })
       highlighter.highlight(element, { title, description })
-      return `Highlighted ${tourId} on route ${currentRoute()}.`
+      await wait(highlightDwellMs(title, description))
+      return `Highlighted ${tourId} on route ${currentRoute()}. It stays visible; explain it now before the next step.`
     },
 
     // Only elements we marked with data-tour can be clicked or filled, never arbitrary selectors.
