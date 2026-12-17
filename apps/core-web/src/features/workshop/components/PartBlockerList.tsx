@@ -1,3 +1,4 @@
+import { Boxes } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
@@ -8,6 +9,7 @@ import {
 import { useWorkshopOrder } from '@/api/workshop'
 import { useWorkshopStagingTotes } from '@/api/workshop-staging-totes'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { runPartLineAction } from '../run-part-line-action'
@@ -46,54 +48,63 @@ export function PartBlockerList({ orderId, taskId, lines, onNavigate }: PartBloc
             className='flex flex-wrap items-center justify-between gap-2'
             data-testid={`part-blocker-${line.id}`}
           >
-            <span className='min-w-0'>
-              {action === 'ISSUE' && toteCode
-                ? t('partBlockers.state.ISSUE_IN_TOTE', { label, tote: toteCode })
-                : t(`partBlockers.state.${action}`, { label })}
-            </span>
-            {action === 'PICK' ? (
-              <Button asChild variant='outline' className='min-h-11'>
-                <Link to={APP_ROUTE_PATHS.workshopPickList} onClick={onNavigate}>
-                  {t('partBlockers.pick')}
-                </Link>
-              </Button>
-            ) : (
-              <Button
-                variant='outline'
-                className='min-h-11'
-                disabled={busy}
-                data-action-id={
-                  action === 'ISSUE'
-                    ? ENTITY_ACTION_IDS.workshopPartLineIssue
-                    : ENTITY_ACTION_IDS.workshopPartRequestCancel
-                }
-                aria-label={t(action === 'ISSUE' ? 'partBlockers.issueAria' : 'partBlockers.cancelAria', { label })}
-                onClick={() =>
-                  void runPartLineAction(
+            <span className='min-w-0'>{t(`partBlockers.state.${action}`, { label })}</span>
+            <div className='flex items-center gap-2'>
+              {action === 'ISSUE' && toteCode ? (
+                <Badge
+                  variant='outline'
+                  className='min-h-11 shrink-0 gap-1 whitespace-nowrap px-2 font-mono'
+                  data-testid='part-blocker-tote'
+                >
+                  <Boxes aria-hidden='true' className='h-4 w-4 text-muted-foreground' />
+                  <span className='sr-only'>{t('partBlockers.tote')}</span>
+                  {toteCode}
+                </Badge>
+              ) : null}
+              {action === 'PICK' ? (
+                <Button asChild variant='outline' className='min-h-11'>
+                  <Link to={APP_ROUTE_PATHS.workshopPickList} onClick={onNavigate}>
+                    {t('partBlockers.pick')}
+                  </Link>
+                </Button>
+              ) : (
+                <Button
+                  variant='outline'
+                  className='min-h-11'
+                  disabled={busy}
+                  data-action-id={
                     action === 'ISSUE'
-                      ? () =>
-                          issue.mutateAsync({
-                            orderId,
-                            taskId,
-                            lineItemId: line.id,
-                          })
-                      : () => cancel.mutateAsync({ lineItemId: line.id }),
-                    t(action === 'ISSUE' ? 'partBlockers.issued' : 'partBlockers.cancelled'),
-                    t(action === 'ISSUE' ? 'partBlockers.issueFailed' : 'partBlockers.cancelFailed'),
-                    action === 'ISSUE'
-                      ? {
-                          label: t('partBlockers.undo'),
-                          run: () => undoIssue.mutateAsync({ orderId, taskId, lineItemId: line.id }),
-                          done: t('partBlockers.undone'),
-                          failed: t('partBlockers.undoFailed'),
-                        }
-                      : undefined,
-                  )
-                }
-              >
-                {t(action === 'ISSUE' ? 'partBlockers.issue' : 'partBlockers.cancel')}
-              </Button>
-            )}
+                      ? ENTITY_ACTION_IDS.workshopPartLineIssue
+                      : ENTITY_ACTION_IDS.workshopPartRequestCancel
+                  }
+                  aria-label={t(action === 'ISSUE' ? 'partBlockers.issueAria' : 'partBlockers.cancelAria', { label })}
+                  onClick={() =>
+                    void runPartLineAction(
+                      action === 'ISSUE'
+                        ? () =>
+                            issue.mutateAsync({
+                              orderId,
+                              taskId,
+                              lineItemId: line.id,
+                            })
+                        : () => cancel.mutateAsync({ lineItemId: line.id }),
+                      t(action === 'ISSUE' ? 'partBlockers.issued' : 'partBlockers.cancelled'),
+                      t(action === 'ISSUE' ? 'partBlockers.issueFailed' : 'partBlockers.cancelFailed'),
+                      action === 'ISSUE'
+                        ? {
+                            label: t('partBlockers.undo'),
+                            run: () => undoIssue.mutateAsync({ orderId, taskId, lineItemId: line.id }),
+                            done: t('partBlockers.undone'),
+                            failed: t('partBlockers.undoFailed'),
+                          }
+                        : undefined,
+                    )
+                  }
+                >
+                  {t(action === 'ISSUE' ? 'partBlockers.issue' : 'partBlockers.cancel')}
+                </Button>
+              )}
+            </div>
           </li>
         )
       })}
