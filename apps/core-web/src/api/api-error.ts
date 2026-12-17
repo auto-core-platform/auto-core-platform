@@ -70,6 +70,14 @@ export function getApiErrorBody(error: unknown): ApiErrorBody | undefined {
   return carrier.response?.data ?? carrier.data
 }
 
+/** Strings pass through; numbers and booleans are sent by the API as JSON values (AUT-2584). */
+function paramText(value: unknown): string | undefined {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
+  if (typeof value === 'boolean') return String(value)
+  return undefined
+}
+
 function pickAllowedParams(
   code: string,
   body: ApiErrorBody,
@@ -80,19 +88,15 @@ function pickAllowedParams(
 
   if (isRecord(body.params)) {
     for (const key of allowed) {
-      const value = body.params[key]
-      if (typeof value === 'string') {
-        params[key] = value
-      }
+      const value = paramText(body.params[key])
+      if (value !== undefined) params[key] = value
     }
   }
 
   for (const key of allowed) {
-    if (params[key]) continue
-    const topLevel = body[key as keyof ApiErrorBody]
-    if (typeof topLevel === 'string') {
-      params[key] = topLevel
-    }
+    if (params[key] !== undefined) continue
+    const topLevel = paramText(body[key as keyof ApiErrorBody])
+    if (topLevel !== undefined) params[key] = topLevel
   }
 
   return formatNumericParams(params)
