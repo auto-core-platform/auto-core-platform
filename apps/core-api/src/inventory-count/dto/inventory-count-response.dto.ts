@@ -16,6 +16,7 @@ export class InventoryCountEntryResponseDto {
     string | null;
   @ApiPropertyOptional({ type: String, nullable: true }) installationId!:
     string | null;
+  @ApiProperty() assumedZero!: boolean;
   @ApiProperty() ledgerSeqAtCount!: string;
 }
 

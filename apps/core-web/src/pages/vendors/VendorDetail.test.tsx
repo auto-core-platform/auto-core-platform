@@ -150,12 +150,12 @@ function mockOpenOrders(orders: unknown[], totalCount: number, pageCount = 1) {
   })
 }
 
-function renderComponent() {
+function renderComponent(url = '/vendors/vendor-1') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   return render(
-    <MemoryRouter initialEntries={['/vendors/vendor-1']}>
+    <MemoryRouter initialEntries={[url]}>
       <QueryClientProvider client={queryClient}>
         <Routes>
           <Route path="/vendors/:id" element={<VendorDetail />} />
@@ -221,7 +221,7 @@ describe('VendorDetail Price List & Articles integration', () => {
     expect(mutateAsync).toHaveBeenCalledWith({ id: 'vendor-1', data: { isActive: false } })
   })
 
-  it('AUT-1835: shows an inactive vendor with a badge, reactivates it and offers no new purchase order', () => {
+  it('AUT-1835/AUT-2574: shows an inactive vendor with a badge, reactivates it and disables the new purchase order with its reason', () => {
     const mutateAsync = vi.fn().mockResolvedValue({})
     ;(vendorsApi.useUpdateVendor as ReturnType<typeof vi.fn>).mockReturnValue({ mutateAsync, isPending: false })
     ;(vendorsApi.useVendor as ReturnType<typeof vi.fn>).mockReturnValue({
@@ -230,7 +230,10 @@ describe('VendorDetail Price List & Articles integration', () => {
     })
     renderComponent()
     expect(screen.getByTestId('vendor-inactive-badge')).toBeInTheDocument()
-    expect(document.querySelector('[data-action-id="vendor.newPurchaseOrder"]')).toBeNull()
+    const newOrder = document.querySelector('[data-action-id="vendor.newPurchaseOrder"]')
+    expect(newOrder).toBeDisabled()
+    expect(newOrder).toHaveAttribute('aria-describedby', 'vendor-new-order-reason')
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent('Lieferant inaktiv. Zuerst aktivieren.')
     expect(document.querySelector('[data-action-id="vendor.newPurchaseBill"]')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Aktivieren' }))
     expect(mutateAsync).toHaveBeenCalledWith({ id: 'vendor-1', data: { isActive: true } })
@@ -268,6 +271,11 @@ describe('VendorDetail Price List & Articles integration', () => {
     expect(screen.getAllByRole('button', { name: /Speichern/ }).length).toBeGreaterThan(0)
     expect(screen.getByTestId('vendor-bank-form').querySelector('button[type="submit"]')).not.toBeNull()
     expect(screen.getByTestId('vendor-address-form').querySelector('button[type="submit"]')).not.toBeNull()
+  })
+
+  it('AUT-2583: WHEN opened with ?tab=brands THEN the Marken tab is active', () => {
+    renderComponent('/vendors/vendor-1?tab=brands')
+    expect(screen.getByRole('tab', { name: 'Marken' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('AUT-1827: a read-only role cannot change the supported brands', () => {

@@ -21,7 +21,7 @@ import {
   nullableIsoDateTime,
   isoDateOnly,
   totalCursorMeta,
-  camelOffsetMeta,
+  vehicleSearchMeta,
   keysetPageShape,
   offsetPageShape,
   resultOf,
@@ -40,7 +40,6 @@ const legacyIdRow = z.object({
 const customerFields = {
   legacy_ids: z.array(legacyIdRow).optional(),
   id: idString,
-  tenant_id: idString,
   type: z.enum(CustomerType),
   company_name: nullableString,
   first_name: z.string(),
@@ -66,7 +65,7 @@ const customerFields = {
 };
 
 /** A customer row from the search, which also carries the e-mail consent flag. */
-const customerSearchRow = z.object({
+export const customerSearchRow = z.object({
   ...customerFields,
   contact_email_ok: z.boolean(),
 });
@@ -134,7 +133,6 @@ const vehicleContextWarrantyPeriodRow = z.object({
 const vehicleListRow = z.looseObject({
   legacy_ids: z.array(legacyIdRow),
   id: idString,
-  tenant_id: idString,
   make: z.string(),
   model: z.string(),
   year: z.number().int(),
@@ -207,7 +205,7 @@ export const mcpCustomerVehicleOutputSchemas = {
   get_vehicle: resultOf(vehicleDetailShape, { loose: true }),
   search_vehicles: resultOf({
     data: z.array(vehicleListRow),
-    meta: camelOffsetMeta,
+    meta: vehicleSearchMeta,
   }),
   get_vehicle_history: resultOf({
     vehicle: z.object({

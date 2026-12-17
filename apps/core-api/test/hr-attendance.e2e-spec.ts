@@ -310,6 +310,8 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         doctorMinutes: 0,
         runningSince: null,
         breakMissing: false,
+        leaveDayPart: null,
+        leaveConflict: false,
       });
     });
 
@@ -427,6 +429,133 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         .expect(400);
     });
   });
+  describe('Shifts over midnight and shift length (AUT-2589)', () => {
+    // Past fixture days derived from today; shifts are cut at Vienna midnight, so the split is derived from its UTC offset.
+    const D1 = utcDateOnly(-40);
+    const D2 = utcDateOnly(-39);
+    const viennaOffsetMinutes = (day: string) => {
+      const part = new Intl.DateTimeFormat('en', {
+        timeZone: 'Europe/Vienna',
+        timeZoneName: 'longOffset',
+      })
+        .formatToParts(new Date(`${day}T12:00:00Z`))
+        .find((p) => p.type === 'timeZoneName')?.value;
+      return part === 'GMT+02:00' ? 120 : 60;
+    };
+    const post = (body: object) =>
+      request(app.getHttpServer())
+        .post('/api/hr/attendance')
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send(body);
+    const summary = (employeeId: string, day: string) =>
+      request(app.getHttpServer())
+        .get(`/api/hr/attendance/summary?employeeId=${employeeId}&day=${day}`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+    const newEmployee = (name: string) =>
+      runWithTenantContext(tenantId, async () => {
+        const employee = await seedTestEmployee(basePrisma, {
+          tenantId,
+          name,
+          role: 'MECHANIC',
+        });
+        return employee.id;
+      });
+    const clockIn = (employeeId: string, occurredAt: string) =>
+      post({
+        employeeId,
+        type: 'CLOCK_IN',
+        occurredAt,
+        note: 'Nachtrag',
+      }).expect(201);
+    const clockOut = (employeeId: string, occurredAt: string) =>
+      post({ employeeId, type: 'CLOCK_OUT', occurredAt, note: 'Nachtrag' });
+
+    it('splits a shift over Vienna midnight into the part before and after it', async () => {
+      const employeeId = await newEmployee('Night Split');
+      // Kommen 150 min before the second Vienna midnight ends the first day; Gehen 02:00 Vienna.
+      const offset = viennaOffsetMinutes(D2);
+      const midnight = Date.parse(`${D2}T00:00:00Z`) - offset * 60_000;
+      await clockIn(employeeId, new Date(midnight - 30 * 60_000).toISOString());
+      await clockOut(
+        employeeId,
+        new Date(midnight + 120 * 60_000).toISOString(),
+      ).expect(201);
+
+      expect((await summary(employeeId, D1)).body.workMinutes).toBe(30);
+      expect((await summary(employeeId, D2)).body.workMinutes).toBe(120);
+    });
+
+    it.each([
+      ['27 h', `${D2}T09:00:00.000Z`],
+      ['24 h + 1 min', `${D2}T06:01:00.000Z`],
+    ])(
+      'rejects a %s shift with ATTENDANCE_SHIFT_TOO_LONG and saves nothing',
+      async (_label, out) => {
+        const employeeId = await newEmployee(`Too Long ${_label}`);
+        await clockIn(employeeId, `${D1}T06:00:00.000Z`);
+
+        const res = await clockOut(employeeId, out).expect(400);
+
+        expect(res.body.code).toBe('ATTENDANCE_SHIFT_TOO_LONG');
+        expect(res.body.field).toBe('occurredAt');
+        const stored = await runWithTenantContext(tenantId, () =>
+          basePrisma.attendanceEvent.count({
+            where: { tenant_id: tenantId, employee_id: employeeId },
+          }),
+        );
+        expect(stored).toBe(1);
+      },
+    );
+
+    it('still saves an earlier entry next to an already stored 27 h shift', async () => {
+      const employeeId = await newEmployee('Old Long Shift');
+      await runWithTenantContext(tenantId, () =>
+        basePrisma.attendanceEvent.createMany({
+          data: [
+            ['CLOCK_IN', `${utcDateOnly(-50)}T06:00:00.000Z`],
+            ['CLOCK_IN', `${utcDateOnly(-45)}T06:00:00.000Z`],
+            ['CLOCK_OUT', `${utcDateOnly(-44)}T09:00:00.000Z`],
+          ].map(([type, at]) => ({
+            tenant_id: tenantId,
+            employee_id: employeeId,
+            type: type as 'CLOCK_IN' | 'CLOCK_OUT',
+            source: 'MANAGER' as const,
+            occurred_at: new Date(at),
+          })),
+        }),
+      );
+
+      // The missing Gehen of an earlier day, next to the stored 27 h shift.
+      await clockOut(employeeId, `${utcDateOnly(-50)}T14:00:00.000Z`).expect(201);
+    });
+
+    it.each([
+      ['12 h + 1 min', `${D1}T18:01:00.000Z`, true],
+      ['24 h', `${D2}T06:00:00.000Z`, true],
+      ['10 h', `${D1}T16:00:00.000Z`, false],
+    ])(
+      'saves a %s shift with 201 and needsReview %s',
+      async (_label, out, flagged) => {
+        const employeeId = await newEmployee(`Review ${_label}`);
+        await clockIn(employeeId, `${D1}T06:00:00.000Z`);
+
+        const res = await clockOut(employeeId, out).expect(201);
+
+        expect(res.body.event.needsReview).toBe(flagged);
+        const list = await request(app.getHttpServer())
+          .get(
+            `/api/hr/attendance?from=${D1}&to=${D2}&employeeId=${employeeId}`,
+          )
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .expect(200);
+        expect(
+          list.body.map((e: { needsReview: boolean }) => e.needsReview),
+        ).toEqual([flagged, flagged]);
+      },
+    );
+  });
+
   describe('Attendance corrections (AUT-1377)', () => {
     const day = (offset: number, hhmm: string) => {
       const d = new Date();
@@ -624,6 +753,37 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         .expect((res) => {
           expect(res.body.code).toBe('ATTENDANCE_NOTE_REQUIRED');
         });
+    });
+
+    it('AUT-2401 requires a reason even when the field is missing', async () => {
+      await post(ownerAuthToken, `/api/hr/attendance/${clockInId}/cancel`, {})
+        .expect(400)
+        .expect((res) => {
+          expect(res.body.code).toBe('ATTENDANCE_NOTE_REQUIRED');
+        });
+    });
+
+    it('AUT-2401 summary answers 404 ATTENDANCE_EMPLOYEE_NOT_FOUND for an unknown employee and 400 ATTENDANCE_DAY_INVALID for a bad day', async () => {
+      await request(app.getHttpServer())
+        .get(
+          `/api/hr/attendance/summary?employeeId=00000000-0000-4000-8000-000000000000&day=${utcDateOnly(-30)}`,
+        )
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(404)
+        .expect((res) => {
+          expect(res.body.code).toBe('ATTENDANCE_EMPLOYEE_NOT_FOUND');
+        });
+      for (const badDay of ['not-a-day', new Date(0).toISOString()]) {
+        await request(app.getHttpServer())
+          .get(
+            `/api/hr/attendance/summary?employeeId=${otherEmployeeId}&day=${encodeURIComponent(badDay)}`,
+          )
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .expect(400)
+          .expect((res) => {
+            expect(res.body.code).toBe('ATTENDANCE_DAY_INVALID');
+          });
+      }
     });
 
     it('AUT-2399 adds a whole shift into a gap before later entries, rejects an overlap with the blocking entry and cancels the shift with its partner', async () => {

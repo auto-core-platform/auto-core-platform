@@ -9,7 +9,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { EntityPeekSheet } from './EntityPeekSheet'
 import { buildPeekMenuActions } from './peek-menu-actions'
 import type { PeekListControl } from './peek-list-control'
-import { WorkshopOrderPeekContent, workshopOrderToListRow } from './WorkshopOrderPeekContent'
+import { WorkshopOrderPeekContent, workshopOrderPeekDescription, workshopOrderToListRow } from './WorkshopOrderPeekContent'
 
 type WorkshopOrderPeekSheetProps = Pick<PeekListControl, 'peekId' | 'isPeekOpen' | 'closePeek'> & {
   t: TFunction<'workshop'>
@@ -39,7 +39,7 @@ export function WorkshopOrderPeekSheet({
         if (!open) closePeek()
       }}
       title={listRow?.orderNo ?? t('orders.peek.titleFallback')}
-      description={listRow ? `${listRow.customer} · ${listRow.vehicle}` : undefined}
+      description={listRow ? workshopOrderPeekDescription(listRow) : undefined}
       openInFullHref={openInFullHref}
       isLoading={Boolean(peekId) && isLoading}
       isNotFound={Boolean(peekId) && !isLoading && !order}

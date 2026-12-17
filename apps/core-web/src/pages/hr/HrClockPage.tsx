@@ -604,6 +604,7 @@ function ManagerPunchControls({ t, selection, punch }: ManagerPunchControlsProps
       <AttendancePunchBar
         state={selection.state ?? 'CLOCKED_OUT'}
         statusLabel={selection.state ? undefined : t('clock.unavailable')}
+        clockInBlockedByLeave={selection.response?.leaveBlocksClockIn === true}
         disabled={selection.unavailable}
         pending={punch.isManagerPunchPending}
         onPunch={punch.handleManagerPunch}
@@ -629,6 +630,7 @@ function ClockHeaderActions({ t, view, canManageAttendance, ownClock, selection,
     <div className='max-lg:w-full max-lg:[&_button]:min-h-11 pointer-coarse:[&_button]:min-h-11'>
       <AttendancePunchBar
         state={ownClock.state}
+        clockInBlockedByLeave={ownClock.leaveBlocksClockIn === true}
         pending={punch.isSelfPunchPending}
         onPunch={punch.handleSelfPunch}
       />

@@ -31,6 +31,7 @@ import { DEFAULT_TIME_ZONE } from "@/lib/i18n/constants";
 import { workshopScheduleDateOptions } from "./workshop-schedule-date";
 import errorsDe from "../../../../../locales/de/errors.json" with { type: "json" };
 import { fetchWithAuth } from "@/api/client";
+import { workshopCheckInKeys } from "@/api/workshop-check-in";
 import { BoardHandoverHost } from "@/features/actions/BoardHandoverHost";
 import { changeUiLanguage } from "@/lib/i18n";
 import { registerGermanUiForTests } from "@/test/german-ui";
@@ -407,6 +408,11 @@ describe("WorkshopOrderDetails Characterization", () => {
     });
   });
 
+  /** The vehicle check-in is done, so the footer offers Abrechnung and not Fahrzeugannahme. */
+  const completeCheckIn = () => {
+    queryClient.setQueryData(workshopCheckInKeys.record("order-1"), { id: "ci-1", workshop_order_id: "order-1", status: "COMPLETED" });
+  };
+
   const renderComponent = () => {
     asMock(estimateApi.fetchWorkshopOrderEstimate).mockResolvedValue(null);
     return render(
@@ -531,14 +537,13 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(within(header).getByText(/ABC-123/)).toBeInTheDocument();
     });
 
-    it("WHEN a work order has no value set THEN header shows a single compact empty state, not three Nicht gesetzt/Nicht zugewiesen labels", () => {
+    it("WHEN a work order has no value set THEN header shows no Nicht gesetzt/Nicht zugewiesen labels and no facts bar", () => {
       renderComponent();
 
       const header = screen.getByRole("banner");
 
-      expect(
-        within(header).getByText("Noch nicht terminiert / zugewiesen"),
-      ).toBeInTheDocument();
+      expect(within(header).getByRole("heading", { name: "WO-001" })).toBeInTheDocument();
+      expect(screen.queryByTestId("document-facts")).not.toBeInTheDocument();
       expect(within(header).queryByText(/Nicht gesetzt/)).not.toBeInTheDocument();
       expect(within(header).queryByText(/Nicht zugewiesen/)).not.toBeInTheDocument();
       expect(screen.queryByText("Waiter")).not.toBeInTheDocument();
@@ -548,7 +553,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(screen.queryByText("Est. Margin")).not.toBeInTheDocument();
     });
 
-    it("shows loaner booking chip when order has loaner summary", () => {
+    it("shows the booked loaner once, in the facts bar with its link, not in the header", () => {
       setupDefaultMocks({
         ...baseOrder,
         loanerBooking: {
@@ -565,10 +570,11 @@ describe("WorkshopOrderDetails Characterization", () => {
       });
       renderComponent();
 
-      const header = screen.getByRole("banner");
+      const facts = screen.getByTestId("document-facts");
+      expect(within(screen.getByRole("banner")).queryByText(/W-LOAN 1/)).toBeNull();
       expect(
-        within(header).getByRole("link", {
-          name: /Ersatzwagen: W-LOAN 1 bis/i,
+        within(facts).getByRole("link", {
+          name: /Golf Ersatz · W-LOAN 1 · bis/i,
         }),
       ).toHaveAttribute(
         "href",
@@ -1080,11 +1086,11 @@ describe("WorkshopOrderDetails Characterization", () => {
       fireEvent.change(screen.getByLabelText("Ende"), { target: { value: "07:00" } });
       expect(screen.getByTestId("order-times-save")).toBeDisabled();
       // AUT-2480: the blocked save says why as a visible line under the button, and both times are required.
-      expect(screen.getByTestId("disabled-reason")).toHaveTextContent("Ende muss nach dem Start liegen");
-      expect(screen.getByTestId("order-times-save")).toHaveAttribute("aria-describedby", screen.getByTestId("disabled-reason").id);
+      const saveReasonId = screen.getByTestId("order-times-save").getAttribute("aria-describedby") ?? "";
+      expect(document.getElementById(saveReasonId)).toHaveTextContent("Ende muss nach dem Start liegen");
       expect(screen.getByLabelText("Ende")).toHaveAttribute("aria-required", "true");
       fireEvent.change(screen.getByLabelText("Ende"), { target: { value: "11:00" } });
-      expect(screen.queryByTestId("disabled-reason")).not.toBeInTheDocument();
+      expect(screen.getByTestId("order-times-save")).not.toHaveAttribute("aria-describedby");
       fireEvent.click(screen.getByTestId("order-times-save"));
 
       await waitFor(() => {
@@ -1205,12 +1211,53 @@ describe("WorkshopOrderDetails Characterization", () => {
     });
 
     it("calculates and displays totals correctly", () => {
-      // Parts: 1 * 15 = €15.00 | Labor: 0.5 * 80 = €40.00 | Grand: €55.00
+      // Parts: 1 * 15 = €15.00 | Labor: 0.5 * 80 = €40.00 | Grand: €55.00 (task row and footer), the split in the details
+      renderComponent();
+      fireEvent.click(screen.getByText("Oil Change"));
+
+      expect(screen.getAllByText(formattedCurrencyPattern(55))[0]).toBeInTheDocument();
+    });
+
+    it("renders the repair tasks as a table with the columns Aufgabe, Soll-Zeit, Teile, Status and Netto", () => {
       renderComponent();
 
-      expect(screen.getAllByText(formattedCurrencyPattern(15))[0]).toBeInTheDocument();
-      expect(screen.getAllByText(formattedCurrencyPattern(40))[0]).toBeInTheDocument();
-      expect(screen.getAllByText(formattedCurrencyPattern(55))[0]).toBeInTheDocument();
+      const table = screen.getByRole("table", { name: taskListCopy.tableLabel });
+      expect(within(table).getAllByRole("columnheader").map((header) => header.textContent)).toEqual([
+        taskListCopy.columns.task,
+        taskListCopy.columns.hours,
+        taskListCopy.columns.parts,
+        taskListCopy.columns.status,
+        taskListCopy.columns.net,
+      ]);
+      const row = within(table).getByRole("button", { name: "Oil Change" }).closest("tbody")!;
+      expect(row).toHaveAttribute("data-workshop-task-id", "task-1");
+      expect(within(row).getByTestId("task-net-task-1")).toHaveTextContent(formattedCurrencyPattern(55));
+      expect(within(row).getByRole("button", { name: "Oil Change" })).toHaveAttribute("aria-expanded", "false");
+      fireEvent.click(within(row).getByRole("button", { name: "Oil Change" }));
+      expect(within(row).getByRole("button", { name: "Oil Change" })).toHaveAttribute("aria-expanded", "true");
+      expect(within(row).getByTestId("task-details-task-1")).toBeInTheDocument();
+    });
+
+    it("places the context column (Auftragsinfo, Kundeninfo, Interne Notizen) next to the main column's task table", () => {
+      renderComponent();
+
+      const main = screen.getByTestId("document-main");
+      const aside = screen.getByRole("complementary", { name: deWorkshop.orderDetail.contextLabel });
+      expect(within(main).getByRole("table", { name: taskListCopy.tableLabel })).toBeInTheDocument();
+      expect(within(main).getByText(taskListCopy.reportedIssue)).toBeInTheDocument();
+      expect(within(aside).getByText(orderHeaderCopy.orderInfo)).toBeInTheDocument();
+      expect(within(aside).getByText(orderHeaderCopy.customerInfo)).toBeInTheDocument();
+      expect(within(aside).getByText(taskListCopy.internalNotes)).toBeInTheDocument();
+      expect(within(main).queryByText(taskListCopy.internalNotes)).not.toBeInTheDocument();
+    });
+
+    it("AUT-2449: the open task repeats neither its title nor a counts and sums line", () => {
+      renderComponent();
+
+      fireEvent.click(screen.getByRole("button", { name: "Oil Change" }));
+      const details = screen.getByTestId("task-details-task-1");
+      expect(within(details).queryByText("Oil Change")).not.toBeInTheDocument();
+      expect(details).not.toHaveTextContent(/Aufgabendetails|\d+ (Teile?|Gebühr(en)?|Arbeitszeilen?) ·|Soll .*Std\. · Ist/);
     });
 
     it("renders task list with title, total, and status", () => {
@@ -1325,7 +1372,10 @@ describe("WorkshopOrderDetails Characterization", () => {
       renderComponent();
 
       const inputs = screen.getAllByPlaceholderText(taskListCopy.newTaskPlaceholder);
-      inputs.forEach((input) => expect(input).toBeEnabled());
+      inputs.forEach((input) => {
+        expect(input).toBeEnabled();
+        fireEvent.change(input, { target: { value: "Brake check" } });
+      });
       const addButtons = screen.getAllByRole("button", { name: taskListCopy.addTask });
       addButtons.forEach((button) => expect(button).toBeEnabled());
       screen.getAllByRole("checkbox").forEach((cb) => expect(cb).toBeEnabled());
@@ -1517,9 +1567,12 @@ describe("WorkshopOrderDetails Characterization", () => {
       // Resolve in-flight request
       resolveMutation({ id: "task-brake" });
 
+      // The title is cleared after success, so the next add waits for a new title and says so.
       await waitFor(() => {
-        expect(screen.getByRole("button", { name: taskListCopy.addTask })).toBeEnabled();
+        expect(screen.getByPlaceholderText(taskListCopy.newTaskPlaceholder)).toHaveValue("");
+        expect(screen.getByRole("button", { name: taskListCopy.addTask })).toBeDisabled();
       });
+      expect(screen.getByText(taskListCopy.addTaskNeedsTitle)).toBeVisible();
 
       expect(mockMutateAsync).toHaveBeenCalledTimes(1);
       expect(mockMutateAsync).toHaveBeenCalledWith({
@@ -1565,9 +1618,12 @@ describe("WorkshopOrderDetails Characterization", () => {
       // Resolve the in-flight request
       resolveMutation({ id: "task-oil" });
 
+      // The title is cleared after success, so the next add waits for a new title and says so.
       await waitFor(() => {
-        expect(screen.getByRole("button", { name: taskListCopy.addTask })).toBeEnabled();
+        expect(screen.getByPlaceholderText(taskListCopy.newTaskPlaceholder)).toHaveValue("");
+        expect(screen.getByRole("button", { name: taskListCopy.addTask })).toBeDisabled();
       });
+      expect(screen.getByText(taskListCopy.addTaskNeedsTitle)).toBeVisible();
 
       expect(mockMutateAsync).toHaveBeenCalledTimes(1);
       expect(mockMutateAsync).toHaveBeenCalledWith({
@@ -1651,7 +1707,9 @@ describe("WorkshopOrderDetails Characterization", () => {
       const dialog = await screen.findByRole("alertdialog");
       expect(within(dialog).getByText(/WO-001/)).toBeInTheDocument();
       expect(within(dialog).getByText(deWorkshop.orderDetail.finishOrder.timeHeading)).toBeInTheDocument();
-      expect(within(dialog).getByRole("checkbox", { name: deWorkshop.orderDetail.finishOrder.notifyLabel })).toBeChecked();
+      expect(
+        within(dialog).getByRole("checkbox", { name: new RegExp(deWorkshop.orderDetail.finishOrder.notifyLabel) }),
+      ).not.toBeChecked();
       expect(mockMutateAsync).not.toHaveBeenCalled();
 
       fireEvent.click(within(dialog).getByRole("button", { name: deWorkshop.orderDetail.cancel }));
@@ -1868,27 +1926,40 @@ describe("WorkshopOrderDetails Characterization", () => {
   });
 
   describe("checkout view", () => {
-    it("shows net total labelled Summe netto and Checkout in the footer while order is IN_PROGRESS", () => {
+    it("shows net, VAT and gross in the footer and the one primary action: Abrechnung once the check-in is completed", () => {
+      completeCheckIn();
       renderComponent();
 
-      expect(screen.getByText("Summe netto")).toBeInTheDocument();
-      expect(screen.getAllByText(formattedCurrencyPattern(55)).length).toBeGreaterThan(0);
-      expect(
-        screen.getByRole("button", { name: checkoutCopy.primaryAction }),
-      ).toBeInTheDocument();
+      const footer = within(document.getElementById("order-checkout")!);
+      expect(footer.getByText(checkoutCopy.totals.net)).toBeInTheDocument();
+      expect(footer.getByTestId("checkout-net")).toHaveTextContent(formattedCurrencyPattern(55));
+      expect(footer.getByTestId("checkout-vat-20")).toHaveTextContent(formattedCurrencyPattern(11));
+      expect(footer.getByTestId("checkout-gross")).toHaveTextContent(formattedCurrencyPattern(66));
+      expect(footer.getByRole("button", { name: checkoutCopy.primaryAction })).toBeInTheDocument();
+      expect(screen.queryByTestId("workshop-order-check-in-link")).not.toBeInTheDocument();
     });
 
-    it("switches footer label to Summe brutto with gross total when checkout is opened", () => {
+    it("shows Fahrzeugannahme instead of Abrechnung as the footer's primary action while the order is in Annahme", () => {
+      setupDefaultMocks({ ...baseOrder, status: "INTAKE" });
+      renderComponent();
+
+      const footer = within(document.getElementById("order-checkout")!);
+      expect(footer.getByTestId("workshop-order-check-in-link")).toHaveTextContent("Fahrzeugannahme");
+      expect(footer.queryByRole("button", { name: checkoutCopy.primaryAction })).not.toBeInTheDocument();
+      expect(within(screen.getByRole("banner")).queryByTestId("workshop-order-check-in-link")).not.toBeInTheDocument();
+    });
+
+    it("keeps the footer totals when checkout is opened", () => {
       setupDefaultMocks(completedOrder);
       renderComponent();
 
-      expect(screen.getByText("Summe netto")).toBeInTheDocument();
-      expect(screen.getAllByText(formattedCurrencyPattern(55)).length).toBeGreaterThan(0);
+      const footer = within(document.getElementById("order-checkout")!);
+      expect(footer.getByTestId("checkout-gross")).toHaveTextContent(formattedCurrencyPattern(66));
 
-      fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
+      fireEvent.click(footer.getByRole("button", { name: checkoutCopy.primaryAction }));
 
-      expect(screen.getByText("Summe brutto")).toBeInTheDocument();
-      expect(screen.getAllByText(formattedCurrencyPattern(66)).length).toBeGreaterThan(0);
+      expect(footer.getByTestId("checkout-net")).toHaveTextContent(formattedCurrencyPattern(55));
+      expect(footer.getByTestId("checkout-gross")).toHaveTextContent(formattedCurrencyPattern(66));
     });
 
     it("keeps the task list mounted when checkout expands", () => {
@@ -1932,6 +2003,7 @@ describe("WorkshopOrderDetails Characterization", () => {
     });
 
     it("disables Create Draft Invoice until the order is COMPLETED", () => {
+      completeCheckIn();
       renderComponent();
 
       fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
@@ -2117,8 +2189,33 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       renderComponent();
 
-      expect(screen.getByText("Summe brutto")).toBeInTheDocument();
-      expect(screen.getByText(formattedCurrencyPattern(58.15))).toBeInTheDocument();
+      const footer = within(document.getElementById("order-checkout")!);
+      expect(footer.getByText(checkoutCopy.totals.gross)).toBeInTheDocument();
+      expect(footer.getByTestId("checkout-gross")).toHaveTextContent(formattedCurrencyPattern(58.15));
+    });
+
+    it("AUT-2632: shows the issued invoice's own net, VAT and gross from the server in the footer", () => {
+      setupDefaultMocks(invoicedOrder);
+      asMock(salesApi.useInvoice).mockReturnValue({
+        data: {
+          id: "inv-1",
+          status: "ISSUED",
+          invoice_number: "RE-2026-0001",
+          total_net: "185.86",
+          total_tax: "37.17",
+          total_gross: "223.03",
+          tax_breakdown: [{ rate: "20.00", net: "185.86", tax: "37.17", gross: "223.03" }],
+          items: [{ id: "line-1", unit_price: 15, qty: 1, tax_rate: 21 }],
+        },
+        isLoading: false,
+      });
+
+      renderComponent();
+
+      const footer = within(document.getElementById("order-checkout")!);
+      expect(footer.getByTestId("checkout-net")).toHaveTextContent(formattedCurrencyPattern(185.86));
+      expect(footer.getByTestId("checkout-vat-20")).toHaveTextContent(formattedCurrencyPattern(37.17));
+      expect(footer.getByTestId("checkout-gross")).toHaveTextContent(formattedCurrencyPattern(223.03));
     });
 
     it("shows Issue Invoice button when draft invoice is linked", () => {
@@ -3183,11 +3280,25 @@ describe("WorkshopOrderDetails Characterization", () => {
     });
 
     describe("check-in link", () => {
-      it.each(["INTAKE", "IN_PROGRESS"] as const)("links to the check-in page while %s", (status) => {
-        setupDefaultMocks({ ...baseOrder, status });
+      it("links to the check-in page from the footer while INTAKE", () => {
+        setupDefaultMocks({ ...baseOrder, status: "INTAKE" });
         renderComponent();
 
         expect(screen.getByTestId("workshop-order-check-in-link")).toHaveAttribute(
+          "href",
+          "/workshop/orders/order-1/check-in",
+        );
+      });
+
+      it("AUT-2719: offers Abrechnung in the footer while IN_PROGRESS and keeps the open check-in as a header link", () => {
+        setupDefaultMocks({ ...baseOrder, status: "IN_PROGRESS" });
+        queryClient.setQueryData(workshopCheckInKeys.record("order-1"), { id: "ci-1", workshop_order_id: "order-1", status: "DRAFT" });
+        renderComponent();
+
+        const footer = within(document.getElementById("order-checkout")!);
+        expect(footer.getByRole("button", { name: checkoutCopy.primaryAction })).toBeInTheDocument();
+        expect(screen.queryByTestId("workshop-order-check-in-link")).not.toBeInTheDocument();
+        expect(within(screen.getByRole("banner")).getByTestId("order-check-in-open")).toHaveAttribute(
           "href",
           "/workshop/orders/order-1/check-in",
         );

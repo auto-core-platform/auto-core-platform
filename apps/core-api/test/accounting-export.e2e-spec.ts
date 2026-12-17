@@ -27,6 +27,12 @@ import { teardownTestApp } from './test-lifecycle.js';
 import { decodeDatevCsv } from '../src/finance/accounting-export/datev-csv.util.js';
 import { DATEV_BUCHUNGSSTAPEL_COLUMN_COUNT } from '../src/finance/accounting-export/datev-format.constants.js';
 
+// AUT-2596: stock bookings need both accounts, otherwise the export blocks them.
+const STOCK_ACCOUNT_PARAMS = {
+  stockAdjustmentAccount: '3200',
+  stockAdjustmentStockAccount: '1100',
+};
+
 describe('Accounting export (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -178,9 +184,11 @@ describe('Accounting export (e2e)', () => {
 
     await seedDeAccountingExportProfile(prisma, tenantA.tenantId, deEntityId, {
       isEnabled: true,
+      serializerParams: STOCK_ACCOUNT_PARAMS,
     });
     await seedDeAccountingExportProfile(prisma, tenantA.tenantId, deEntity2Id, {
       isEnabled: true,
+      serializerParams: STOCK_ACCOUNT_PARAMS,
     });
     await seedReadySellerAndAccountingProfile(prisma, tenantA.tenantId);
 
@@ -352,6 +360,11 @@ describe('Accounting export (e2e)', () => {
         createdAt: new Date(input.createdAt),
       },
     });
+  }
+
+  // AUT-2596: booking texts carry no ids, so lines are found by their document number.
+  function bvNumber(tx: { seq: bigint }) {
+    return `"BV-${tx.seq}"`;
   }
 
   async function createDraftCredit(invoiceId: string, creditDate: string) {
@@ -1003,14 +1016,14 @@ describe('Accounting export (e2e)', () => {
     expect(lines1).toHaveLength(3);
 
     // Plus adjustment: 2,47, S, empty BU-Schlüssel
-    const plusLine = lines1.find((l) => l.includes(plusTx.id.slice(0, 8)));
+    const plusLine = lines1.find((l) => l.includes(bvNumber(plusTx)));
     expect(plusLine).toBeDefined();
     expect(plusLine!.split(';')[0]).toBe('2,47');
     expect(plusLine!.split(';')[1]).toBe('"S"');
     expect(plusLine!.split(';')[8]).toBe('');
 
     // Minus adjustment: 10,00, H, empty BU-Schlüssel
-    const minusLine = lines1.find((l) => l.includes(minusTx.id.slice(0, 8)));
+    const minusLine = lines1.find((l) => l.includes(bvNumber(minusTx)));
     expect(minusLine).toBeDefined();
     expect(minusLine!.split(';')[0]).toBe('10,00');
     expect(minusLine!.split(';')[1]).toBe('"H"');
@@ -1018,13 +1031,13 @@ describe('Accounting export (e2e)', () => {
 
     const invoiceLine1 = lines1.find(
       (l) =>
-        !l.includes(plusTx.id.slice(0, 8)) &&
-        !l.includes(minusTx.id.slice(0, 8)),
+        !l.includes(bvNumber(plusTx)) &&
+        !l.includes(bvNumber(minusTx)),
     );
     expect(invoiceLine1).toBeDefined();
 
     // Unvalued adjustment must never appear
-    expect(csv1).not.toContain(unvaluedTx.id.slice(0, 8));
+    expect(csv1).not.toContain(bvNumber(unvaluedTx));
 
     const preview2 = await previewExport({
       legalEntityId: deEntityId,
@@ -1049,24 +1062,24 @@ describe('Accounting export (e2e)', () => {
     expect(lines2).toHaveLength(3);
 
     const plusLine2 = lines2.find((line) =>
-      line.includes(plusTx.id.slice(0, 8)),
+      line.includes(bvNumber(plusTx)),
     );
     expect(plusLine2).toBe(plusLine);
     expect(plusLine2!.split(';')[8]).toBe('');
 
     const minusLine2 = lines2.find((line) =>
-      line.includes(minusTx.id.slice(0, 8)),
+      line.includes(bvNumber(minusTx)),
     );
     expect(minusLine2).toBe(minusLine);
     expect(minusLine2!.split(';')[8]).toBe('');
 
     const invoiceLine2 = lines2.find(
       (line) =>
-        !line.includes(plusTx.id.slice(0, 8)) &&
-        !line.includes(minusTx.id.slice(0, 8)),
+        !line.includes(bvNumber(plusTx)) &&
+        !line.includes(bvNumber(minusTx)),
     );
     expect(invoiceLine2).toBe(invoiceLine1);
-    expect(csv2).not.toContain(unvaluedTx.id.slice(0, 8));
+    expect(csv2).not.toContain(bvNumber(unvaluedTx));
   });
 
   it('AUT-1102 scenario 1: overlapping preview counts include already-exported adjustments and lists the prior run', async () => {
@@ -1197,7 +1210,7 @@ describe('Accounting export (e2e)', () => {
       .trimEnd()
       .split('\r\n')
       .slice(2)
-      .find((line) => !line.includes(original.id.slice(0, 8)));
+      .find((line) => !line.includes(bvNumber(original)));
 
     const added = await bookValuedAdjustment({
       quantity: '4.000',
@@ -1229,18 +1242,18 @@ describe('Accounting export (e2e)', () => {
     );
     const lines2 = csv2.trimEnd().split('\r\n').slice(2);
     expect(lines2).toHaveLength(3);
-    expect(csv2).toContain(original.id.slice(0, 8));
-    expect(csv2).toContain(added.id.slice(0, 8));
+    expect(csv2).toContain(bvNumber(original));
+    expect(csv2).toContain(bvNumber(added));
     const addedLine = lines2.find((line) =>
-      line.includes(added.id.slice(0, 8)),
+      line.includes(bvNumber(added)),
     );
     expect(addedLine!.split(';')[0]).toBe('10,00');
     expect(addedLine!.split(';')[8]).toBe('');
     expect(
       lines2.find(
         (line) =>
-          !line.includes(original.id.slice(0, 8)) &&
-          !line.includes(added.id.slice(0, 8)),
+          !line.includes(bvNumber(original)) &&
+          !line.includes(bvNumber(added)),
       ),
     ).toBe(firstInvoiceLine);
   });

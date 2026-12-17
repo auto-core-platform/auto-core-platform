@@ -33,6 +33,23 @@ export function useIssueWorkshopPartLine() {
   })
 }
 
+/** Takes back the latest issue: a counter-booking on the server, never a second one (AUT-2708). */
+export function useUndoIssueWorkshopPartLine() {
+  const refresh = useRefreshAfterPartLineChange()
+  return useMutation<unknown, Error, PartLineTarget>({
+    mutationKey: ['workshop', 'part-line', 'undo-issue'],
+    mutationFn: async ({ orderId, taskId, lineItemId }) => {
+      const response = await fetchWithAuth(
+        `/api/workshop/orders/${encodeURIComponent(orderId)}/tasks/${encodeURIComponent(taskId)}/line-items/${encodeURIComponent(lineItemId)}/undo-issue`,
+        { method: 'POST' },
+      )
+      if (!response.ok) throw await parseHttpError(response, i18n.t('workshop:partBlockers.undoFailed'))
+      return response.json()
+    },
+    onSuccess: refresh,
+  })
+}
+
 /** Back-office cancel of an open free-text part request (AUT-2506). */
 export function useCancelWorkshopPartRequest() {
   const refresh = useRefreshAfterPartLineChange()

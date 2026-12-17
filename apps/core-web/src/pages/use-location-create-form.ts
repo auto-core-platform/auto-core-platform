@@ -6,7 +6,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { parentRequired, selectableParents } from '@/lib/location-parent-rules'
 import { buildLocationSeries, locationSeriesPreview, MAX_LOCATION_SERIES } from '@/lib/location-series'
 import type { SeriesRange } from './location-series-fields'
-import { locationFieldErrorsFromApi, type LocationFieldErrors, type LocationTextField } from './location-text-field'
+import { locationFieldErrorsFromApi, locationCodeCharsError, locationRequiredErrors, type LocationFieldErrors, type LocationTextField } from './location-text-field'
 
 const EMPTY_ITEM = { name: '', code: '', type: 'warehouse' as LocationType, parentId: '' }
 const DEFAULT_RANGE: SeriesRange = { from: '1', to: '50' }
@@ -37,6 +37,18 @@ export function useLocationCreateForm({ tree, createMutation, refetch, initialTy
     const [fieldErrors, setFieldErrors] = React.useState<LocationFieldErrors>({})
     const clearFieldError = (field: LocationTextField) => setFieldErrors(prev => ({ ...prev, [field]: undefined }))
     const isTote = newItem.type === 'staging_tote'
+
+    const codeError = locationCodeCharsError(newItem.code)
+    const needsParent = parentRequired(newItem.type) && !newItem.parentId
+    const missingFields = [
+        newItem.name === '' && t('storageLocations.form.name'),
+        newItem.code === '' && t('storageLocations.form.codeShort'),
+        needsParent && t('storageLocations.form.parent'),
+    ].filter(Boolean).join(', ')
+    // Why the primary action is disabled (shown under the button); null while the form can be submitted.
+    const submitReason = missingFields
+        ? t('formErrors.missing', { fields: missingFields })
+        : codeError ? t('storageLocations.form.codeInvalidReason') : null
 
     const flatLocations = tree ? flattenLocations(tree) : []
     const warehouses = flatLocations.filter(loc => loc.type === 'warehouse')
@@ -117,6 +129,10 @@ export function useLocationCreateForm({ tree, createMutation, refetch, initialTy
 
     const handleCreate = async (e: React.FormEvent) => {
         e.preventDefault()
+        if (createMutation.isPending) return
+        const missing = locationRequiredErrors(newItem)
+        setFieldErrors(missing)
+        if (Object.keys(missing).length > 0) return
         await (isTote && seriesEnabled ? createSeries() : createSingle())
     }
 
@@ -131,7 +147,9 @@ export function useLocationCreateForm({ tree, createMutation, refetch, initialTy
         setSeriesRange,
         flatLocations,
         changeType,
-        needsParent: parentRequired(newItem.type) && !newItem.parentId,
+        codeError,
+        submitReason,
+        needsParent,
         fieldErrors,
         clearFieldError,
         handleCreate,

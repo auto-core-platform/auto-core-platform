@@ -1,3 +1,4 @@
+import { orderItemsBySnapshot } from './helpers/invoice-item-snapshot-order.js';
 import {
   Injectable,
   NotFoundException,
@@ -5,8 +6,10 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { FinanceService } from '../finance/finance.service.js';
+import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
 import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
 import { InvoiceStatus } from '@prisma/client';
+import { InvoiceReadScopeService } from './invoice-read-scope.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
@@ -14,7 +17,7 @@ import {
   assertCustomerBelongsToTenant,
   assertVehicleBelongsToTenant,
 } from './helpers/sales-tenant-validation.helpers.js';
-import { DOCUMENT_LINE_ORDER } from './helpers/document-line-order.js';
+import { INVOICE_ITEM_LINE_ORDER } from './helpers/document-line-order.js';
 import { buildFormattedInvoiceItems } from './helpers/invoice-line-items.helpers.js';
 import { resolveDueDateUpdate } from './helpers/invoice-due-date.helpers.js';
 import { resolveSupplyDatesUpdate } from './helpers/invoice-supply-dates.helpers.js';
@@ -28,6 +31,7 @@ import {
 import { InvoiceFinalizationService } from './invoice-finalization.service.js';
 import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
 import { invoiceBalanceSelect } from '../finance/receivables/invoice-balance.js';
+import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
 
 @Injectable()
 export class SalesService {
@@ -37,6 +41,7 @@ export class SalesService {
     private readonly tenantContext: TenantContextService,
     private readonly invoiceFinalization: InvoiceFinalizationService,
     private readonly siteContext: SiteContextService,
+    private readonly invoiceReadScope: InvoiceReadScopeService,
   ) {}
 
   createDraft(createInvoiceDto: CreateInvoiceDto): never {
@@ -54,14 +59,14 @@ export class SalesService {
     const existing = await this.prisma.invoice.findFirst({
       where: { id, tenant_id: tenantId, site_id: { in: authorizedSiteIds } },
       include: {
-        items: { orderBy: [...DOCUMENT_LINE_ORDER] },
+        items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
       },
     });
     if (!existing) {
       throw new NotFoundException('Invoice not found');
     }
     if (existing.status !== InvoiceStatus.DRAFT) {
-      throw new BadRequestException('Only DRAFT invoices can be updated');
+      throw invoiceNotDraft();
     }
     if (existing.workshop_order_id) {
       throw new BadRequestException({
@@ -101,6 +106,9 @@ export class SalesService {
         globalDiscountType: existing.global_discount_type,
         globalDiscountValue: existing.global_discount_value,
         workshopOrderId: existing.workshop_order_id,
+        defaultRevenueGroup: (
+          await loadDefaultRevenueGroups(this.prisma, tenantId)
+        ).manual,
       });
     assertInvoiceTotalNotNegative(totalGross);
 
@@ -136,7 +144,7 @@ export class SalesService {
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     const invoice = await this.prisma.invoice.findFirst({
       where: { id, tenant_id: tenantId, site_id: { in: authorizedSiteIds } },
-      include: { items: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
+      include: { items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] } },
     });
 
     if (!invoice) {
@@ -144,7 +152,7 @@ export class SalesService {
     }
 
     if (invoice.status !== InvoiceStatus.DRAFT) {
-      throw new BadRequestException('Only DRAFT invoices can be finalized');
+      throw invoiceNotDraft();
     }
 
     assertInvoiceItemsValid(
@@ -171,12 +179,13 @@ export class SalesService {
 
   async findAll() {
     const tenantId = await this.tenantContext.getTenantId();
+    const siteWhere = await this.invoiceReadScope.siteWhere();
     const { credit_notes, payments } = invoiceBalanceSelect(tenantId);
     const invoices = await this.prisma.invoice.findMany({
-      where: { tenant_id: tenantId },
+      where: { tenant_id: tenantId, ...siteWhere },
       include: {
         customer: true,
-        items: true,
+        items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
         credit_notes,
         payments,
         vehicle: true,
@@ -185,18 +194,21 @@ export class SalesService {
       },
       orderBy: { createdAt: 'desc' },
     });
-    return invoices.map(omitInvoiceSnapshot);
+    return invoices.map((invoice) =>
+      omitInvoiceSnapshot(orderItemsBySnapshot(invoice)),
+    );
   }
 
   async findOne(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
+    const siteWhere = await this.invoiceReadScope.siteWhere();
     const { credit_notes, payments } = invoiceBalanceSelect(tenantId);
     const invoice = await this.prisma.invoice.findFirst({
-      where: { id, tenant_id: tenantId },
+      where: { id, tenant_id: tenantId, ...siteWhere },
       include: {
         customer: true,
         items: {
-          orderBy: [...DOCUMENT_LINE_ORDER],
+          orderBy: [...INVOICE_ITEM_LINE_ORDER],
           include: { catalog_item: { select: { sku: true } } },
         },
         vehicle: true,
@@ -216,12 +228,14 @@ export class SalesService {
       throw new NotFoundException(`Invoice with ID ${id} not found`);
     }
     return omitInvoiceSnapshot({
-      ...invoice,
+      ...orderItemsBySnapshot(invoice),
       // Part number of the catalog item, shown once next to the name-only description (AUT-1636).
-      items: invoice.items.map(({ catalog_item, ...item }) => ({
-        ...item,
-        sku: catalog_item?.sku ?? null,
-      })),
+      items: orderItemsBySnapshot(invoice).items.map(
+        ({ catalog_item, ...item }) => ({
+          ...item,
+          sku: catalog_item?.sku ?? null,
+        }),
+      ),
       allowed_tax_rates: [
         ...allowedInvoiceTaxRates(
           await resolveInvoiceTaxCountry(this.prisma, tenantId, invoice),

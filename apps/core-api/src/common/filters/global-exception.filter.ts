@@ -31,6 +31,28 @@ import {
 } from '../errors/http-status-error-codes.js';
 import { sanitizeInboundRequestId } from '../utils/request-id.util.js';
 
+/** Wait time sent when a 429 carries no `Retry-After` of its own (AUT-2620). */
+const DEFAULT_RETRY_AFTER_SECONDS = 60;
+
+/** Every 429 carries the standard `Retry-After`: an existing header wins, then the body's `retryAfterSeconds`, then the default. */
+function ensureRetryAfterHeader(
+  response: Response,
+  exception: unknown,
+  status: number,
+): void {
+  if (status !== 429 || response.getHeader('Retry-After')) {
+    return;
+  }
+  const body =
+    exception instanceof HttpException ? exception.getResponse() : undefined;
+  const fromBody = isRecord(body) ? Number(body.retryAfterSeconds) : NaN;
+  const seconds =
+    Number.isFinite(fromBody) && fromBody >= 1
+      ? Math.ceil(fromBody)
+      : DEFAULT_RETRY_AFTER_SECONDS;
+  response.setHeader('Retry-After', String(seconds));
+}
+
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null;
 }
@@ -305,6 +327,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     const writeBody = () => {
       ensureRequestIdHeader(response, context.requestId);
+      ensureRetryAfterHeader(response, exception, resolved.status);
       response.status(resolved.status).json({
         statusCode: resolved.status,
         message: resolved.message,
@@ -385,7 +408,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       status,
       message: isMasked
         ? this.serverErrorMessage(context.requestId)
-        : (body?.message as string | string[]) || exception.message,
+        : (body?.message as string | string[]) ||
+          // A coded answer without text carries its code, never the HTTP phrase ("Conflict Exception", AUT-2477).
+          (safeBody && responseCode) ||
+          exception.message,
       error: body?.error as string | undefined,
       code: (safeBody && responseCode) || resolveHttpStatusFallbackCode(status),
       ...pickClientSafeFields(safeBody),
@@ -428,7 +454,12 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       ...(context.tenantId ? { tenantId: context.tenantId } : {}),
       ...(context.actorId ? { actorId: context.actorId } : {}),
     };
-    this.logger.error(JSON.stringify(logPayload));
+    // A value outside the column range is a client input error, not a server fault.
+    if (exception.code === 'P2020') {
+      this.logger.warn(JSON.stringify(logPayload));
+    } else {
+      this.logger.error(JSON.stringify(logPayload));
+    }
 
     switch (exception.code) {
       case 'P2000':
@@ -449,6 +480,12 @@ export class GlobalExceptionFilter implements ExceptionFilter {
           message:
             'This operation cannot be completed because of a related record.',
           code: PRISMA_REQUEST_ERROR_CODES.P2003,
+        };
+      case 'P2020':
+        return {
+          status: HttpStatus.BAD_REQUEST,
+          message: 'A number is outside the allowed range.',
+          code: PRISMA_REQUEST_ERROR_CODES.P2020,
         };
       case 'P2025':
         return {

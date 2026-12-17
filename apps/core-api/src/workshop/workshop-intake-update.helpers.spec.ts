@@ -165,7 +165,10 @@ describe('executeUpdateOrder', () => {
 
     await expect(
       executeUpdateOrder(services, 'wo-1', { notes: 'x' }),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'WORKSHOP_ORDER_ALREADY_INVOICED' },
+    });
   });
 
   it('applies a notes-only change through the basic update path', async () => {
@@ -340,7 +343,10 @@ describe('executeUpdateOrder', () => {
 
       await expect(
         executeUpdateOrder(services, 'wo-1', { billToCustomerId: BILL_TO_ID }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'WORKSHOP_ORDER_ALREADY_INVOICED' },
+      });
       expect(prisma.workshopOrder.updateMany).not.toHaveBeenCalled();
     });
 

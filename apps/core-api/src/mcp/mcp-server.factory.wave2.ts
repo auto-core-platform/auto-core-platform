@@ -3,7 +3,6 @@ import { MCP_SERVER_IMPLEMENTATION } from './mcp.constants.js';
 import { MCP_TOOL_NAMES_WITH_WAVE2 } from './mcp-read-wave2-catalog.js';
 import type { McpToolNameWithWave2 } from './mcp-read-wave2-catalog.js';
 import type { McpToolHandlerWave2Wrapper } from './mcp-tool-handler.wave2-wrapper.js';
-import { toMcpJsonObject } from './mcp-output.util.js';
 import { MCP_TOOL_DESCRIPTIONS_WITH_WAVE2 } from './mcp-tool-descriptions.merged.wave2.js';
 import { mcpToolOutputSchemasWithWave2 as mcpToolOutputSchemas } from './mcp-tool-output-schemas.merged.wave2.js';
 import {
@@ -15,6 +14,8 @@ import type { McpWave2ReadToolName } from './mcp-read-wave2-catalog.js';
 import * as complianceSchemas from './mcp-tool-schemas.compliance-reads.js';
 import * as wave2Schemas from './mcp-read-wave2-schemas.js';
 import type { z } from 'zod';
+import { toStrictMcpInputSchema } from './mcp-strict-input-schema.js';
+import { createMcpToolCallback } from './mcp-tool-callback.js';
 
 type McpRegisterToolInputSchema = z.ZodTypeAny | Record<string, z.ZodTypeAny>;
 
@@ -36,6 +37,8 @@ const WAVE2_REGISTERED_INPUT_SCHEMAS: Record<
 > = {
   list_loaner_bookings: wave2Schemas.listLoanerBookingsInputSchema.shape,
   list_estimates: wave2Schemas.listEstimatesInputSchema.shape,
+  get_estimate: wave2Schemas.getEstimateInputSchema.shape,
+  list_estimate_lines: wave2Schemas.listEstimateLinesInputSchema.shape,
   list_order_communications:
     wave2Schemas.listOrderCommunicationsInputSchema.shape,
   get_check_in: wave2Schemas.getCheckInInputSchema.shape,
@@ -66,25 +69,14 @@ export function createMcpServerWithWave2Reads(
       toolName,
       {
         description: MCP_TOOL_DESCRIPTIONS_WITH_WAVE2[toolName],
-        inputSchema: REGISTERED_TOOL_INPUT_SCHEMAS[toolName],
+        inputSchema: toStrictMcpInputSchema(
+          REGISTERED_TOOL_INPUT_SCHEMAS[toolName],
+        ),
         outputSchema: mcpToolOutputSchemas[toolName],
       },
-      async (args: unknown) => {
-        await session.authorize(toolName);
-        const result = await toolHandler.executeTool(toolName, args, {
-          agentId: session.agentId,
-          onBehalfOfUserId: session.onBehalfOfUserId,
-        });
-        return {
-          content: [
-            {
-              type: 'text' as const,
-              text: JSON.stringify(result),
-            },
-          ],
-          structuredContent: toMcpJsonObject(result),
-        };
-      },
+      createMcpToolCallback(toolName, session, (name, args, context) =>
+        toolHandler.executeTool(name, args, context),
+      ),
     );
   }
 

@@ -6,16 +6,15 @@ import type { UseFormSetError } from 'react-hook-form'
 
 import { useCreateCustomer, useUpdateCustomer } from '@/api/customers'
 import type { Customer } from '@/api/types'
-import { useSubmitOnce } from '@/features/interaction/use-submit-once'
 import { toastSuccessWithOpen } from '@/lib/toast-actions'
 import { parseEmailTakenCustomer, type ExistingCustomerRef } from '@/pages/customers/customer-email-taken'
+import { getErrorMessage } from '@/api/api-error'
 import { buildCustomerPayload, markRefusedFields } from './customer-submit'
 
 type Options = {
     customer?: Customer
-    isOpen: boolean
-    /** List create: hands the payload over (once per opening) and the caller shows a pending row. */
-    onCreate?: (payload: Partial<Customer>) => void
+    /** List create: "Anlegen und öffnen" is the Enter default next to "Anlegen". */
+    withOpen?: boolean
     fieldNames: readonly string[]
     setError: UseFormSetError<Partial<Customer>>
     /** Closes the dialog and clears the form. */
@@ -25,14 +24,14 @@ type Options = {
 /** `open`: wait for the server, then land on the new customer; on a refusal the dialog stays with all input. */
 export type CustomerSubmitMode = 'create' | 'open'
 
-/** Submit flow of the customer dialog: edit and create wait for the server, list create goes behind a pending row. */
-export function useCustomerDialogSubmit({ customer, isOpen, onCreate, fieldNames, setError, finish }: Options) {
+/** Submit flow of the customer dialog: edit and both create buttons wait for the server; a refusal keeps the dialog and all input. */
+export function useCustomerDialogSubmit({ customer, withOpen, fieldNames, setError, finish }: Options) {
     const { t } = useTranslation('customers')
     const navigate = useNavigate()
     const createMutation = useCreateCustomer()
     const updateMutation = useUpdateCustomer()
-    const claimSubmit = useSubmitOnce(isOpen)
-    const openInFlight = useRef(false)
+    const inFlight = useRef(false)
+    const [failure, setFailure] = useState<string | null>(null)
     const [existingCustomer, setExistingCustomer] = useState<ExistingCustomerRef | null>(null)
 
     const save = async (payload: Partial<Customer>, openAfter: boolean) => {
@@ -51,39 +50,44 @@ export function useCustomerDialogSubmit({ customer, isOpen, onCreate, fieldNames
 
     const saveAndFinish = async (payload: Partial<Customer>, mode: CustomerSubmitMode) => {
         setExistingCustomer(null)
+        setFailure(null)
         try {
             const openId = await save(payload, mode === 'open')
             finish()
             // After finish: closing the dialog rewrites the URL, so the navigation has to come last.
             if (openId) navigate(`/customers/${openId}`)
         } catch (error) {
-            // A refused field is marked on the field itself; the toast then only points at it.
+            // A refused field is marked on the field itself; any other refusal shows one short message in the dialog.
             setExistingCustomer(parseEmailTakenCustomer(error))
             const marked = markRefusedFields(error, fieldNames, setError, t)
-            toast.error(t(marked > 0 ? 'dialog.checkFields' : 'dialog.saveFailed'))
+            if (marked === 0) setFailure(getErrorMessage(error, t('dialog.saveFailed')))
         }
     }
 
     const submitWith = (mode: CustomerSubmitMode) => async (formData: Partial<Customer>) => {
         const payload = buildCustomerPayload(formData, customer)
-        if (!customer && onCreate && mode === 'create') {
-            if (claimSubmit()) {
-                onCreate(payload)
-                finish()
-            }
-            return
+        // A held Enter or a double click must not send a second create before isPending has disabled the buttons.
+        if (inFlight.current) return
+        inFlight.current = true
+        try {
+            await saveAndFinish(payload, mode)
+        } finally {
+            inFlight.current = false
         }
-        // A held Enter must not send a second create before isPending has disabled the buttons.
-        if (mode === 'open' && openInFlight.current) return
-        openInFlight.current = mode === 'open'
-        await saveAndFinish(payload, mode)
-        openInFlight.current = false
+    }
+
+    /** Forgets the last refusal, so a reopened dialog starts clean. */
+    const reset = () => {
+        setFailure(null)
+        setExistingCustomer(null)
     }
 
     return {
+        reset,
         onSubmit: submitWith('create'),
-        onSubmitDefault: onCreate && !customer ? submitWith('open') : submitWith('create'),
+        onSubmitDefault: withOpen && !customer ? submitWith('open') : submitWith('create'),
         existingCustomer,
+        failure,
         isPending: createMutation.isPending || updateMutation.isPending,
     }
 }

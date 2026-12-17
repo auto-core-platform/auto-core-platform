@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from 'react'
+import { useFocusIssueAfterDraft } from './use-focus-issue-after-draft'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight } from 'lucide-react'
@@ -126,6 +127,74 @@ function DraftMaintenanceButtons({
   )
 }
 
+type PrimaryButtonProps = {
+  activeInvoiceId: CheckoutInvoiceActionsProps['activeInvoiceId']
+  fetchedInvoice: CheckoutInvoiceActionsProps['fetchedInvoice']
+  binding: CheckoutInvoiceActionsProps['actionBinding']
+  page: { createDraftInvoice: () => void; issueInvoice: () => void }
+  createDisabled: boolean
+  issueDisabled: boolean
+  createPending: boolean
+  issuePending: boolean
+}
+
+/** "Rechnungsentwurf anlegen" until an invoice exists, then "Rechnung ausstellen" for a draft. */
+function CheckoutPrimaryInvoiceButton({
+  activeInvoiceId,
+  fetchedInvoice,
+  binding,
+  page,
+  createDisabled,
+  issueDisabled,
+  createPending,
+  issuePending,
+}: PrimaryButtonProps) {
+  const creating = !activeInvoiceId
+  if (!creating && fetchedInvoice?.status !== 'DRAFT') return null
+  const pending = creating ? createPending : issuePending
+  return (
+    <WorkOrderDetailActionButton
+      binding={binding}
+      actionId={creating ? ENTITY_ACTION_IDS.workOrderCreateDraftInvoice : ENTITY_ACTION_IDS.workOrderIssueInvoice}
+      page={page}
+      whenUnavailable='disable'
+      variant='default'
+      size='sm'
+      showIcon={false}
+      className='max-md:min-h-11'
+      disabled={creating ? createDisabled : issueDisabled}
+      aria-busy={pending}
+      loading={pending}
+    />
+  )
+}
+
+function CheckoutInvoiceNote({
+  activeInvoiceId,
+  isInvoiceLoading,
+}: Pick<CheckoutInvoiceActionsProps, 'activeInvoiceId' | 'isInvoiceLoading'>) {
+  const { t } = useTranslation('workshop')
+  if (!activeInvoiceId) return null
+  return (
+    <>
+      {isInvoiceLoading && <span className='text-xs text-muted-foreground'>{t('checkoutSummary.loadingInvoice')}</span>}
+    </>
+  )
+}
+
+function CheckoutInvoiceLabel({
+  activeInvoiceId,
+  fetchedInvoice,
+}: Pick<CheckoutInvoiceActionsProps, 'activeInvoiceId' | 'fetchedInvoice'>) {
+  const { t } = useTranslation('workshop')
+  if (!activeInvoiceId) return null
+  return (
+    <span className='text-xs text-muted-foreground'>
+      {t('checkoutSummary.invoiceLabel', { number: formatInvoiceNumber(fetchedInvoice) })}
+    </span>
+  )
+}
+
 function CheckoutInvoiceActions({
   activeInvoiceId,
   fetchedInvoice,
@@ -139,58 +208,34 @@ function CheckoutInvoiceActions({
   actionBinding,
   issueBlocked = false,
 }: CheckoutInvoiceActionsProps) {
-  const { t } = useTranslation('workshop')
   const page = { createDraftInvoice: onCreateDraftInvoice, issueInvoice: onIssueInvoice }
+  const containerRef = useFocusIssueAfterDraft({
+    issueVisible: Boolean(activeInvoiceId) && fetchedInvoice?.status === 'DRAFT',
+    createDraftPending,
+    retryKey: `${issuePending}${canIssueInvoiceInCheckout}`,
+  })
 
   return (
-    <div className='flex flex-wrap items-center gap-2'>
+    <div ref={containerRef} className='flex flex-wrap items-center gap-2'>
       <CheckoutInvoiceProgress creatingDraft={createDraftPending} issuing={issuePending} />
-      {activeInvoiceId && (
-        <span className='text-xs text-muted-foreground'>
-          {t('checkoutSummary.invoiceLabel', {
-            number: formatInvoiceNumber(fetchedInvoice),
-          })}
-        </span>
-      )}
-      {!activeInvoiceId && (
-        <WorkOrderDetailActionButton
-          binding={actionBinding}
-          actionId={ENTITY_ACTION_IDS.workOrderCreateDraftInvoice}
-          page={page}
-          whenUnavailable='disable'
-          variant='default'
-          size='sm'
-          showIcon={false}
-          className='max-md:min-h-11'
-          disabled={!canCreateDraftInCheckout || createDraftPending}
-          aria-busy={createDraftPending}
-          loading={createDraftPending}
-        />
-      )}
-      {activeInvoiceId && fetchedInvoice?.status === 'DRAFT' && (
-        <WorkOrderDetailActionButton
-          binding={actionBinding}
-          actionId={ENTITY_ACTION_IDS.workOrderIssueInvoice}
-          page={page}
-          whenUnavailable='disable'
-          variant='default'
-          size='sm'
-          showIcon={false}
-          className='max-md:min-h-11'
-          disabled={!canIssueInvoiceInCheckout || issuePending || issueBlocked}
-          aria-busy={issuePending}
-          loading={issuePending}
-        />
-      )}
+      <CheckoutInvoiceLabel activeInvoiceId={activeInvoiceId} fetchedInvoice={fetchedInvoice} />
+      <CheckoutPrimaryInvoiceButton
+        activeInvoiceId={activeInvoiceId}
+        fetchedInvoice={fetchedInvoice}
+        binding={actionBinding}
+        page={page}
+        createDisabled={!canCreateDraftInCheckout || createDraftPending}
+        issueDisabled={!canIssueInvoiceInCheckout || issuePending || issueBlocked}
+        createPending={createDraftPending}
+        issuePending={issuePending}
+      />
       <DraftMaintenanceButtons
         actionBinding={actionBinding}
         activeInvoiceId={activeInvoiceId}
         fetchedInvoice={fetchedInvoice}
         canChange={canIssueInvoiceInCheckout}
       />
-      {activeInvoiceId && isInvoiceLoading && (
-        <span className='text-xs text-muted-foreground'>{t('checkoutSummary.loadingInvoice')}</span>
-      )}
+      <CheckoutInvoiceNote activeInvoiceId={activeInvoiceId} isInvoiceLoading={isInvoiceLoading} />
     </div>
   )
 }

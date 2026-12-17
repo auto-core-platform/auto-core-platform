@@ -7,18 +7,22 @@ import {
   IsUUID,
   Matches,
 } from 'class-validator';
+import { LIST_STATUS_INVALID_CONTEXT } from '../../common/validation/list-status-invalid.js';
 import {
   ESTIMATE_STATES_PATTERN,
   WORKSHOP_ORDER_ESTIMATE_STATES,
 } from '../workshop-order-estimate-state.js';
 
+const WORKSHOP_ORDER_STATUSES_PATTERN =
+  /^(SCHEDULED|INTAKE|IN_PROGRESS|COMPLETED|INVOICED|CANCELLED)(,(SCHEDULED|INTAKE|IN_PROGRESS|COMPLETED|INVOICED|CANCELLED))*$/;
+
 export class WorkshopOrderStatusScheduleFilterDto {
   @ApiPropertyOptional({
     description:
-      'Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED).',
+      'Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED). Explicit statuses always apply, also with customerId/vehicleId; without statuses those lists default to open statuses.',
   })
   @IsOptional()
-  @Matches(/^[A-Z_]+(,[A-Z_]+)*$/)
+  @Matches(WORKSHOP_ORDER_STATUSES_PATTERN, LIST_STATUS_INVALID_CONTEXT)
   statuses?: string;
 
   @ApiPropertyOptional({
@@ -86,7 +90,7 @@ export class FindAllWorkshopOrdersQueryDto extends WorkshopOrderStatusScheduleFi
 
   @ApiPropertyOptional({
     description:
-      'When set, only orders for this customer are returned (open workshop statuses only).',
+      'When set, only orders for this customer are returned (open workshop statuses unless statuses is set).',
   })
   @IsOptional()
   @IsUUID()
@@ -94,7 +98,7 @@ export class FindAllWorkshopOrdersQueryDto extends WorkshopOrderStatusScheduleFi
 
   @ApiPropertyOptional({
     description:
-      'When set, only orders for this vehicle are returned (open workshop statuses only).',
+      'When set, only orders for this vehicle are returned (open workshop statuses unless statuses is set).',
   })
   @IsOptional()
   @IsUUID()
@@ -136,7 +140,7 @@ export class WorkshopOrdersCappedCountQueryDto extends WorkshopOrderStatusSchedu
 
   @ApiPropertyOptional({
     description:
-      'Same customer restriction as the list (open workshop statuses only).',
+      'Same customer restriction as the list (open workshop statuses unless statuses is set).',
   })
   @IsOptional()
   @IsUUID()
@@ -144,7 +148,7 @@ export class WorkshopOrdersCappedCountQueryDto extends WorkshopOrderStatusSchedu
 
   @ApiPropertyOptional({
     description:
-      'Same vehicle restriction as the list (open workshop statuses only).',
+      'Same vehicle restriction as the list (open workshop statuses unless statuses is set).',
   })
   @IsOptional()
   @IsUUID()

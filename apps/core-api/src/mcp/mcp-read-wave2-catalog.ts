@@ -5,6 +5,8 @@ import { MCP_READ_TOOL_NAMES_WITH_COMPLIANCE } from './mcp-read-tool-catalog.aut
 export const MCP_WAVE2_READ_TOOL_NAMES = [
   'list_loaner_bookings',
   'list_estimates',
+  'get_estimate',
+  'list_estimate_lines',
   'list_order_communications',
   'get_check_in',
   'get_staff_availability',

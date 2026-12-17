@@ -60,7 +60,7 @@
       "updateFailed": "Failed to update tenant.",
       "invited": "Admin invited",
       "inviteFailed": "Could not invite admin.",
-      "createdInviteFailed": "Tenant created, invitation failed.",
+      "createdInviteFailed": "Tenant created. Invitation to {{email}} failed – invite again in the detail view.",
       "activated": "Tenant activated",
       "deactivated": "Tenant deactivated",
       "featuresUpdated": "Features updated"

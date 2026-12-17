@@ -87,3 +87,49 @@ test.describe('AUT-1495: mechanic search', () => {
     expect(problems).toEqual([])
   })
 })
+
+test.describe('AUT-2609: mechanic type-ahead', () => {
+  const ROUTES = [
+    { name: 'queue', path: '/mechanic/queue' },
+    { name: 'task', path: `/mechanic/tasks/${TASK_ID}` },
+  ]
+
+  for (const width of [1024, 390]) {
+    test(`WHEN Ctrl+K is pressed and "Bremse" typed at once on the mechanic queue and task at ${width}px THEN the field holds it`, async ({ page }, testInfo) => {
+      test.setTimeout(60_000)
+      const problems = watchForErrors(page)
+      const queries: string[] = []
+      await mockApis(page, [taskHit])
+      await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) => {
+        queries.push((route.request().postDataJSON() as { q: string }).q)
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/x-ndjson',
+          body: `${JSON.stringify({ type: 'mechanic_task', results: [taskHit] })}\n`,
+        })
+      })
+      await page.setViewportSize({ width, height: 812 })
+      // Hold the lazy chunk back so keystrokes arrive before the palette input exists.
+      await page.route(/GlobalSearch/, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500))
+        await route.continue()
+      })
+      const mechanic = new AutoCorePage(page, 'Mechanic')
+
+      for (const { name, path } of ROUTES) {
+        await test.step(`type-ahead on ${name}`, async () => {
+          await mechanic.navigate(path)
+          await page.keyboard.press('ControlOrMeta+k')
+          await page.keyboard.type('Bremse')
+          const input = page.getByPlaceholder('Teile, Kunden, Fahrzeuge, Aufträge…')
+          await expect(input).toBeVisible({ timeout: 15_000 })
+          await expect(input).toHaveValue('Bremse')
+          await expect(input).toBeFocused()
+          await testInfo.attach(`mechanic-type-ahead-${name}-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+        })
+      }
+      expect(queries).toContain('Bremse')
+      expect(problems).toEqual([])
+    })
+  }
+})

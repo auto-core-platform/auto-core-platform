@@ -154,14 +154,23 @@ describe('insertWorkshopOrder', () => {
   });
 
   it.each([
-    ['start only', { scheduledStartAt: '2026-10-20T08:00:00.000Z' }],
-    ['end only', { scheduledEndAt: '2026-10-20T10:00:00.000Z' }],
+    [
+      'start only',
+      { scheduledStartAt: '2026-10-20T08:00:00.000Z' },
+      'WORKSHOP_SCHEDULE_END_REQUIRED',
+    ],
+    [
+      'end only',
+      { scheduledEndAt: '2026-10-20T10:00:00.000Z' },
+      'WORKSHOP_SCHEDULE_START_REQUIRED',
+    ],
     [
       'end equals start',
       {
         scheduledStartAt: '2026-10-20T08:00:00.000Z',
         scheduledEndAt: '2026-10-20T08:00:00.000Z',
       },
+      'WORKSHOP_SCHEDULE_END_BEFORE_START',
     ],
     [
       'end before start',
@@ -169,6 +178,7 @@ describe('insertWorkshopOrder', () => {
         scheduledStartAt: '2026-10-20T10:00:00.000Z',
         scheduledEndAt: '2026-10-20T08:00:00.000Z',
       },
+      'WORKSHOP_SCHEDULE_END_BEFORE_START',
     ],
     [
       'unparsable start',
@@ -176,6 +186,7 @@ describe('insertWorkshopOrder', () => {
         scheduledStartAt: 'not-a-date',
         scheduledEndAt: '2026-10-20T10:00:00.000Z',
       },
+      'WORKSHOP_SCHEDULE_END_BEFORE_START',
     ],
     [
       'unparsable end',
@@ -183,8 +194,9 @@ describe('insertWorkshopOrder', () => {
         scheduledStartAt: '2026-10-20T08:00:00.000Z',
         scheduledEndAt: 'not-a-date',
       },
+      'WORKSHOP_SCHEDULE_END_BEFORE_START',
     ],
-  ])('rejects an unbooked order with %s', async (_label, window) => {
+  ])('rejects an unbooked order with %s', async (_label, window, code) => {
     const tx = buildCreateTx();
 
     await expect(
@@ -197,7 +209,7 @@ describe('insertWorkshopOrder', () => {
         booked: null,
         orderNumber: 'WO-1',
       }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toMatchObject({ response: { code } });
     expect(tx.workshopOrder.create).not.toHaveBeenCalled();
   });
 

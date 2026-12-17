@@ -142,3 +142,30 @@ describe('customer proposal schemas (AUT-613)', () => {
     expect(jsonSchema).toMatchObject({ additionalProperties: false });
   });
 });
+
+describe('customer proposal phone rule (AUT-2602)', () => {
+  it.each(['abc', '12345', '+43 <1>'])(
+    'refuses the phone %j on create and update',
+    (phone) => {
+      expect(
+        proposeCustomerCreateInputSchema.safeParse({ ...VALID_CREATE, phone })
+          .success,
+      ).toBe(false);
+      expect(
+        proposeCustomerUpdateInputSchema.safeParse({
+          ...VALID_UPDATE,
+          changes: { phone },
+        }).success,
+      ).toBe(false);
+    },
+  );
+
+  it('accepts a valid phone on update', () => {
+    expect(
+      proposeCustomerUpdateInputSchema.safeParse({
+        ...VALID_UPDATE,
+        changes: { phone: '+43 1 234567' },
+      }).success,
+    ).toBe(true);
+  });
+});

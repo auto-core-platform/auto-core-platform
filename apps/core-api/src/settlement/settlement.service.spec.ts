@@ -72,6 +72,86 @@ describe('SettlementService', () => {
     };
   }
 
+  describe('getSettlement main payment (AUT-2542)', () => {
+    const row = (
+      id: string,
+      status: PaymentStatus,
+      amount: string,
+      at: string,
+    ) => ({
+      id,
+      status,
+      method: 'CASH',
+      amount: { toFixed: () => amount },
+      currency: 'EUR',
+      idempotency_key: id,
+      external_receipt_number: null,
+      external_receipt_date: null,
+      createdAt: new Date(at),
+      fiscal_receipts: [],
+    });
+
+    function settlementWith(payments: ReturnType<typeof row>[]) {
+      const prisma = {
+        payment: {
+          findFirst: jest.fn(
+            ({ where }: { where: { status?: { not: PaymentStatus } } }) =>
+              Promise.resolve(
+                payments
+                  .filter((p) => p.status !== where.status?.not)
+                  .sort(
+                    (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
+                  )[0] ?? null,
+              ),
+          ),
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        legalEntity: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ rksv_mode: RksvMode.REQUIRED_ACP_RKSV }),
+        },
+        site: {
+          findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+        },
+      } as unknown as PrismaService;
+      const { service } = createService(prisma);
+      Object.assign(service, {
+        assertSettlementAccess: jest.fn().mockResolvedValue(undefined),
+        loadInvoiceForSite: jest.fn().mockResolvedValue({
+          ...issuedWorkshopInvoice(),
+          status: 'ISSUED',
+          total_gross: '372.18',
+          payments: payments.map(({ id, status, amount }) => ({
+            id,
+            status,
+            amount,
+          })),
+          credit_notes: [],
+        }),
+      });
+      return service.getSettlement(invoiceId);
+    }
+
+    it('shows the valid 60.00 payment, not the newer reversed 312.18, and 312.18 open', async () => {
+      const result = await settlementWith([
+        row('valid', PaymentStatus.SETTLED, '60.00', '2026-12-14T10:00:00Z'),
+        row('undone', PaymentStatus.REVERSED, '312.18', '2026-12-14T11:00:00Z'),
+      ]);
+      expect(result.payment?.id).toBe('valid');
+      expect(result.payment?.amount).toBe('60.00');
+      expect(result.outstanding).toBe('312.18');
+    });
+
+    it('has no main payment and the full amount open when all payments are reversed', async () => {
+      const result = await settlementWith([
+        row('undone', PaymentStatus.REVERSED, '312.18', '2026-12-14T11:00:00Z'),
+      ]);
+      expect(result.payment).toBeNull();
+      expect(result.outstanding).toBe('372.18');
+    });
+  });
+
   it('loads the invoice before reconcile touches the provider', async () => {
     const openReceipt = {
       id: 'receipt-1',

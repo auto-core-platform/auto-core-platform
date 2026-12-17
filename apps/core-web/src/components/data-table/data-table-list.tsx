@@ -126,11 +126,10 @@ function ListRowAdditionalFields({ row }: { row: DataTableBodyRowModel<object> }
     <dl className="grid w-full grid-cols-2 gap-x-2 gap-y-1 px-3 pb-2 text-sm">
       {additionalCells.map((cell) => {
         const { columnDef, id } = cell.column
+        const label = getDataTableColumnMeta(columnDef).label ?? (typeof columnDef.header === 'string' ? columnDef.header : undefined)
         return (
           <div key={id} className="min-w-0 wrap-anywhere">
-            {typeof columnDef.header === 'string' ? (
-              <dt className="text-muted-foreground">{columnDef.header}</dt>
-            ) : null}
+            {label ? <dt className="text-muted-foreground">{label}</dt> : null}
             <dd>{flexRender(columnDef.cell as never, cell.getContext() as never)}</dd>
           </div>
         )

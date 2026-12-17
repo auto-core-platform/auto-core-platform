@@ -45,7 +45,7 @@ type CountBody = {
     addedOnScanner: boolean;
     addedOnWeb: boolean;
     recountRequested: boolean;
-    entries: { quantity: string }[];
+    entries: { quantity: string; assumedZero: boolean }[];
   }[];
 };
 
@@ -143,7 +143,11 @@ describe('Inventory count (e2e)', () => {
     await runWithTenantContext(tenantId, async () => {
       const { id } = await prisma.user.update({
         where: { firebaseUid: `e2e-${role.toLowerCase()}-${tenantId}` },
-        data: { active_site_id: null },
+        data: {
+          active_site_id: null,
+          firstName: 'Member',
+          lastName: role,
+        },
         select: { id: true },
       });
       await prisma.siteMembership.create({
@@ -190,6 +194,13 @@ describe('Inventory count (e2e)', () => {
     tenantId = testTenant.tenantId;
     adminToken = createTestAuthToken(app.get(AuthService), testTenant);
     siteId = await resolveTestMainSiteId(prisma, tenantId);
+    // AUT-2558: histories show names only, so the acting users need one.
+    await runWithTenantContext(tenantId, () =>
+      prisma.user.update({
+        where: { firebaseUid: `e2e-user-${tenantId}` },
+        data: { firstName: 'Count', lastName: 'Admin' },
+      }),
+    );
 
     const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
     itemId = (
@@ -508,7 +519,8 @@ describe('Inventory count (e2e)', () => {
     const completed = await countedAndCompleted(8);
     const posted = await act(completed.id, 'post', 200);
 
-    expect(posted.createdByName).toEqual(expect.any(String));
+    expect(posted.createdByName).toBe('Count Admin');
+    expect(JSON.stringify(posted)).not.toContain('@');
     expect(posted.openedByName).toBe(posted.createdByName);
     expect(posted.completedByName).toBe(posted.createdByName);
     expect(posted.postedByName).toBe(posted.createdByName);
@@ -1005,6 +1017,40 @@ describe('Inventory count (e2e)', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
     expect(detail.body.effectiveDate).toBe(pastDay);
+  });
+
+  it('AUT-2553: a fractional count of a piece part is refused with 400 and writes no entry', async () => {
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    const lineId = opened.lines[0].id;
+
+    const res = await http()
+      .post(`/api/inventory-counts/${created.id}/lines/${lineId}/entries`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ quantity: 2.5 })
+      .expect(400);
+
+    expect(res.body).toMatchObject({ code: 'STOCK_QUANTITY_NOT_WHOLE' });
+    const entries = await createTenantAwarePrisma(
+      prisma,
+      tenantId,
+    ).inventoryCountEntry.count({ where: { line_id: lineId } });
+    expect(entries).toBe(0);
+  });
+
+  it('AUT-2553: a fractional count of a litre part is accepted', async () => {
+    await createTenantAwarePrisma(prisma, tenantId).catalogItem.update({
+      where: { id: itemId },
+      data: { unit: 'l' },
+    });
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+
+    const counted = await enter(created.id, opened.lines[0].id, 2.5);
+
+    expect(counted.lines[0].countedQty).toBe('2.5');
   });
 
   it('anti-criterion: count entries are never updated or deleted, negative quantities are refused', async () => {
@@ -1529,6 +1575,19 @@ describe('Inventory count (e2e)', () => {
     expect(await countAdjustments()).toHaveLength(0);
   });
 
+  it('AUT-2368: a real 0 entered through the entry endpoint is stored as not assumed', async () => {
+    const opened = await countWithOneUncountedLine();
+
+    const entered = await enter(opened.id, opened.lines[0].id, 0);
+
+    const line = entered.lines.find((l) => l.id === opened.lines[0].id);
+    expect(line?.countedQty).toBe('0');
+    expect(line?.entries.at(-1)).toMatchObject({
+      quantity: '0',
+      assumedZero: false,
+    });
+  });
+
   it('AUT-2114: uncountedAsZero records a 0 entry per uncounted line and posting books it', async () => {
     const opened = await countWithOneUncountedLine();
 
@@ -1547,6 +1606,8 @@ describe('Inventory count (e2e)', () => {
     expect(counted?.countedQty).toBe('10');
     expect(uncounted?.countedQty).toBe('0');
     expect(uncounted?.entries.map((entry) => entry.quantity)).toEqual(['0']);
+    expect(uncounted?.entries.map((entry) => entry.assumedZero)).toEqual([true]);
+    expect(counted?.entries.map((entry) => entry.assumedZero)).toEqual([false]);
 
     await act(opened.id, 'post', 200);
     const rows = await countAdjustments();

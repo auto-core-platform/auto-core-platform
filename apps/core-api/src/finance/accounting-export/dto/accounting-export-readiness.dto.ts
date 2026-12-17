@@ -1,7 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
-  IsDateString,
   IsIn,
   IsInt,
   IsOptional,
@@ -11,6 +10,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { IsCalendarDate } from '../../../common/validation/calendar-date.js';
 import {
   ACCOUNTING_PROFILE_GAP_CODES,
   type AccountingProfileGapCode,
@@ -36,11 +36,11 @@ export class AccountingExportReadinessQueryDto {
   legalEntityId!: string;
 
   @ApiProperty({ example: '2026-01-01' })
-  @IsDateString()
+  @IsCalendarDate('EXPORT_INVALID_RANGE')
   dateFrom!: string;
 
   @ApiProperty({ example: '2026-01-31' })
-  @IsDateString()
+  @IsCalendarDate('EXPORT_INVALID_RANGE')
   dateTo!: string;
 
   @ApiPropertyOptional({ enum: ACCOUNTING_EXPORT_BLOCKER_CODES })

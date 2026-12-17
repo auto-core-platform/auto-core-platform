@@ -1,3 +1,5 @@
+import { PrismaTransactionContext } from './prisma-transaction-context.js';
+import { DashboardRealtimeSiteStorage } from '../dashboard-realtime/dashboard-realtime-site.storage.js';
 import { DryRunChangeCollector } from '../dry-run/dry-run-change-collector.js';
 import { DryRunStorage } from '../dry-run/dry-run.storage.js';
 import {
@@ -143,6 +145,231 @@ describe('createDashboardRealtimeExtension handlers', () => {
         entityId: 'fr-1',
         siteId: 'site-9',
         status: 'SIGNED',
+      });
+    });
+  });
+
+  describe('WORKSHOP_ORDER enrichment (AUT-2705)', () => {
+    it('scopes a workshop order write to the site room of the order', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const query = jest
+        .fn()
+        .mockResolvedValue({ id: 'order-1', site_id: 'site-A' });
+
+      await runWithTenant(() =>
+        handlers.update.call(undefined, {
+          model: 'WorkshopOrder',
+          args: { where: { id: 'order-1' }, data: { status: 'IN_PROGRESS' } },
+          query,
+        }),
+      );
+
+      expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+        type: 'WORKSHOP_ORDER',
+        action: 'UPDATED',
+        entityId: 'order-1',
+        siteId: 'site-A',
+      });
+    });
+  });
+
+  describe('site of the order for workshop rows (AUT-2705)', () => {
+    const delegateKey = (model: string) =>
+      model.charAt(0).toLowerCase() + model.slice(1);
+    const rowWithSite = (id: string, path: string[], site: string) => ({
+      id,
+      ...(path.reduceRight<unknown>(
+        (inner, key) => ({ [key]: inner }),
+        site,
+      ) as object),
+    });
+    const TASK_PATH = ['workshop_order', 'site_id'];
+
+    it.each([
+      ['WorkshopTask', 'WORKSHOP_TASK', TASK_PATH],
+      ['WorkshopMedia', 'WORKSHOP_MEDIA', TASK_PATH],
+      [
+        'WorkshopTaskLineItem',
+        'WORKSHOP_TASK_LINE_ITEM',
+        ['workshop_task', 'workshop_order', 'site_id'],
+      ],
+      [
+        'LaborEntry',
+        'LABOR_ENTRY',
+        ['workshop_task', 'workshop_order', 'site_id'],
+      ],
+    ])(
+      'sends a back-office %s write without request scope to the site room of its order',
+      async (model, type, path) => {
+        const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+        const findFirst = jest
+          .fn()
+          .mockResolvedValue(rowWithSite('r1', path, 'site-B'));
+
+        await runWithTenant(() =>
+          handlers.update.call(
+            { [delegateKey(model)]: { findFirst } },
+            {
+              model,
+              args: { where: { id: 'r1' }, data: {} },
+              query: jest.fn().mockResolvedValue({ id: 'r1' }),
+            },
+          ),
+        );
+
+        expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+          type,
+          action: 'UPDATED',
+          entityId: 'r1',
+          siteId: 'site-B',
+        });
+      },
+    );
+
+    it('drops the event instead of sending it tenant-wide when the order site cannot be read', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+
+      await runWithTenant(() =>
+        handlers.update.call(
+          { workshopTask: { findFirst: jest.fn().mockResolvedValue(null) } },
+          {
+            model: 'WorkshopTask',
+            args: { where: { id: 'r1' }, data: {} },
+            query: jest.fn().mockResolvedValue({ id: 'r1' }),
+          },
+        ),
+      );
+
+      expect(emitEntityUpdated).not.toHaveBeenCalled();
+    });
+
+    it('emits one event per task id and site for a bulk write', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const findMany = jest
+        .fn()
+        .mockResolvedValue([
+          rowWithSite('t1', TASK_PATH, 'site-B'),
+          rowWithSite('t2', TASK_PATH, 'site-C'),
+          rowWithSite('t3', TASK_PATH, 'site-B'),
+        ]);
+
+      await runWithTenant(() =>
+        handlers.updateMany.call(
+          { workshopTask: { findMany } },
+          {
+            model: 'WorkshopTask',
+            args: {
+              where: { id: { in: ['t1', 't2', 't3'] } },
+              data: { status: 'PAUSED' },
+            },
+            query: jest.fn().mockResolvedValue({ count: 3 }),
+          },
+        ),
+      );
+
+      expect(
+        emitEntityUpdated.mock.calls.map((c) => [c[1].entityId, c[1].siteId]),
+      ).toEqual([
+        ['t1', 'site-B'],
+        ['t2', 'site-C'],
+        ['t3', 'site-B'],
+      ]);
+    });
+
+    it('sends a task deleteMany to the site room of the task read before the delete', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const findMany = jest
+        .fn()
+        .mockResolvedValue([rowWithSite('t1', TASK_PATH, 'site-B')]);
+
+      await runWithTenant(() =>
+        handlers.deleteMany.call(
+          { workshopTask: { findMany } },
+          {
+            model: 'WorkshopTask',
+            args: { where: { id: 't1', workshop_order_id: 'o1' } },
+            query: jest.fn().mockResolvedValue({ count: 1 }),
+          },
+        ),
+      );
+
+      expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+        type: 'WORKSHOP_TASK',
+        action: 'DELETED',
+        entityId: 't1',
+        siteId: 'site-B',
+      });
+    });
+
+    it('drops a bulk write that matches no row', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+
+      await runWithTenant(() =>
+        handlers.updateMany.call(
+          { workshopTask: { findMany: jest.fn().mockResolvedValue([]) } },
+          {
+            model: 'WorkshopTask',
+            args: { where: { status: 'OPEN' }, data: {} },
+            query: jest.fn().mockResolvedValue({ count: 0 }),
+          },
+        ),
+      );
+
+      expect(emitEntityUpdated).not.toHaveBeenCalled();
+    });
+
+    it('resolves the site of a task created in the same open transaction through the transaction client', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const txFindFirst = jest
+        .fn()
+        .mockResolvedValue(rowWithSite('r1', TASK_PATH, 'site-TX'));
+      // The pool client cannot see the uncommitted rows.
+      const poolFindFirst = jest.fn().mockResolvedValue(null);
+
+      await runWithTenant(() =>
+        PrismaTransactionContext.run(
+          { workshopTask: { findFirst: txFindFirst } } as never,
+          () =>
+            handlers.create.call(
+              { workshopTask: { findFirst: poolFindFirst } },
+              {
+                model: 'WorkshopTask',
+                args: { data: {} },
+                query: jest.fn().mockResolvedValue({ id: 'r1' }),
+              },
+            ),
+        ),
+      );
+
+      expect(poolFindFirst).not.toHaveBeenCalled();
+      expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+        type: 'WORKSHOP_TASK',
+        action: 'CREATED',
+        entityId: 'r1',
+        siteId: 'site-TX',
+      });
+    });
+  });
+
+  describe('request site scope (AUT-2705)', () => {
+    it('sends a task write of a guarded mechanic request to the site room of the order', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const query = jest.fn().mockResolvedValue({ id: 'task-1' });
+
+      await runWithTenant(() => {
+        DashboardRealtimeSiteStorage.enter('site-A');
+        return handlers.update.call(undefined, {
+          model: 'WorkshopTask',
+          args: { where: { id: 'task-1' }, data: { status: 'DONE' } },
+          query,
+        });
+      });
+
+      expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+        type: 'WORKSHOP_TASK',
+        action: 'UPDATED',
+        entityId: 'task-1',
+        siteId: 'site-A',
       });
     });
   });
@@ -343,20 +570,20 @@ describe('createDashboardRealtimeExtension handlers', () => {
     it('looks up the delegate by raw model name when no camelCase delegate exists', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
       const findFirst = jest.fn().mockResolvedValue(null);
-      const query = jest.fn().mockResolvedValue({ id: 'wo-1' });
+      const query = jest.fn().mockResolvedValue({ id: 'veh-1' });
 
       await runWithTenant(() =>
         handlers.upsert.call(
-          { WorkshopOrder: { findFirst } },
-          { model: 'WorkshopOrder', args: { where: {} }, query },
+          { Vehicle: { findFirst } },
+          { model: 'Vehicle', args: { where: {} }, query },
         ),
       );
 
       expect(findFirst).toHaveBeenCalledTimes(1);
       expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
-        type: 'WORKSHOP_ORDER',
+        type: 'VEHICLE',
         action: 'CREATED',
-        entityId: 'wo-1',
+        entityId: 'veh-1',
       });
     });
 

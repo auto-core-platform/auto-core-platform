@@ -31,7 +31,7 @@ const taskDetail = {
   createdAt: '2026-08-27T10:00:00.000Z',
 }
 
-async function setup(page: Page) {
+async function setup(page: Page, width = 375) {
   const payloads: unknown[] = []
   let paused = false
   await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill(json({ data: [queueItem] })))
@@ -43,7 +43,7 @@ async function setup(page: Page) {
     paused = true
     return route.fulfill(json({ ...taskDetail, taskStatus: 'PAUSED', hasOpenLaborEntry: false }))
   })
-  await page.setViewportSize({ width: 375, height: 812 })
+  await page.setViewportSize({ width, height: width === 375 ? 812 : 800 })
   await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
   await page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.header.pause }).click()
   return payloads
@@ -70,8 +70,15 @@ test.describe('Mechanic pause reason (AUT-1501)', () => {
     const confirm = dialog.getByRole('button', { name: pause.confirm })
     await expect(confirm).toBeDisabled()
     expect(payloads).toEqual([])
+    const note = dialog.getByLabel(pause.noteLabel)
+    await expect(note).toBeFocused()
+    await expect(dialog.getByText(pause.noteLabel, { exact: false }).first()).toBeVisible()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(pause.confirmDisabledReason)
+    await expect(dialog.getByText(pause.description)).toHaveCount(0)
+    await testInfo.attach('aut-2710-pause-dialog-other-locked-reason-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await dialog.getByTestId('pause-note-input').fill('Bühne belegt')
     await expect(confirm).toBeEnabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
     await testInfo.attach('aut-1501-pause-dialog-other-note-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await confirm.click()
     await expect(dialog).toBeHidden()
@@ -79,5 +86,20 @@ test.describe('Mechanic pause reason (AUT-1501)', () => {
     await expect(page.getByRole('heading', { name: 'Demo task' }).locator('..').getByText('Pausiert')).toBeVisible()
     await expect(page.getByText('In Bearbeitung')).toHaveCount(0)
     await testInfo.attach('aut-1501-task-paused-after-other-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('"Sonstiges" at 1280 px: focus in the labelled field, a locked confirm always shows its reason', async ({ page }, testInfo) => {
+    await setup(page, 1280)
+    const dialog = page.getByRole('alertdialog')
+    await dialog.getByRole('button', { name: pause.reasons.OTHER }).click()
+    const confirm = dialog.getByRole('button', { name: pause.confirm })
+    const note = dialog.getByTestId('pause-note-input')
+    await expect(note).toBeFocused()
+    await expect(confirm).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(pause.confirmDisabledReason)
+    await note.fill('   ')
+    await expect(confirm).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toBeVisible()
+    await testInfo.attach('aut-2710-pause-dialog-other-locked-reason-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

@@ -13,14 +13,21 @@ const viewports = [
   { name: '1280', width: 1280, height: 900 },
 ];
 
+// Suggestion time (search) equals the adopted time (resolved): Audi A4 B9 has a fitment time, Golf VII keeps the standard time.
+const timeScenarios = [
+  { key: 'fitment', vehicle: { make: 'Audi', model: 'A4 B9' }, aw: 15, hours: 1.5, source: 'FITMENT', option: '1,50 Std.', qty: '1.5', soll: /Soll 1,50 Std\./ },
+  { key: 'standard', vehicle: { make: 'Volkswagen', model: 'Golf VII' }, aw: 10, hours: 1, source: 'OPERATION', option: '1,00 Std.', qty: '1', soll: /Soll 1,00 Std\./ },
+] as const;
+
 for (const viewport of viewports) {
-  test.describe(`Labor line: resolved time and rate (${viewport.name}px)`, () => {
+  for (const scenario of timeScenarios) {
+  test.describe(`Labor line: resolved time and rate, ${scenario.key} (${viewport.name}px)`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-    test(`adds a labor line with the fitment time and price group rate at ${viewport.name}px`, { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
+    test(`suggestion shows the adopted ${scenario.key} time at ${viewport.name}px`, { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
       const errors = trackErrors(page);
       const workshop = new WorkshopPOM(page);
-      const vehicle = { make: 'Skoda', model: 'Octavia' };
+      const { vehicle } = scenario;
       const savedLineItems: unknown[] = [];
       await workshop.mockOrderDetails(WORKSHOP_ORDER_ID, vehicle, savedLineItems);
       let patchedItems: Array<Record<string, unknown>> = [];
@@ -59,7 +66,8 @@ for (const viewport of viewports) {
                 id: LABOR_ID,
                 code: 'BRK-001',
                 description: 'Brake pad replacement',
-                standardAw: 10, standardHours: 1, hourlyRate: 100,
+                standardAw: scenario.aw, standardHours: scenario.hours, hourlyRate: 100,
+                timeSource: scenario.source,
                 categoryName: null,
               },
             ],
@@ -77,8 +85,8 @@ for (const viewport of viewports) {
             status: 200,
             contentType: 'application/json',
             body: JSON.stringify({
-              standardAw: 15, standardHours: 1.5, hourlyRate: 80,
-              timeSource: 'FITMENT',
+              standardAw: scenario.aw, standardHours: scenario.hours, hourlyRate: 80,
+              timeSource: scenario.source,
               rateSource: 'PRICE_GROUP',
             }),
           });
@@ -87,11 +95,7 @@ for (const viewport of viewports) {
       await page.route(
         AutoCorePage.apiRouteMatcher(`/api/labor/operations/${LABOR_ID}`),
         async (route) => {
-          await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({ id: LABOR_ID, internalCost: 40 }),
-          });
+          await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: LABOR_ID, internalCost: 40 }) });
         },
       );
 
@@ -99,38 +103,34 @@ for (const viewport of viewports) {
       await workshop.openTask('General Inspection');
       await workshop.searchCatalog('brake');
       const laborOption = page.getByRole('option', { name: /BRK-001/ });
-      await expect(laborOption).toContainText('1,00 Std.');
+      await expect(laborOption).toContainText(scenario.option);
       await expect(laborOption).not.toContainText(/\bAW\b/);
       await page.getByPlaceholder(tle.searchPlaceholder).evaluate((el) => {
         document.body.style.paddingBottom = '800px'; el.scrollIntoView({ block: 'start' });
-      });
-      await testInfo.attach(`labor-line-search-de-${viewport.name}`, {
+      });      await testInfo.attach(`labor-line-search-${scenario.key}-de-${viewport.name}`, {
         body: await page.getByRole('listbox').filter({ has: laborOption }).first().screenshot(),
         contentType: 'image/png',
       });
       await laborOption.click();
-      await expect(page.getByText(tle.resolvedHint.both)).toBeVisible();
-      await expect(page.getByPlaceholder(tle.qtyPlaceholder)).toHaveValue('1.5');
-      await testInfo.attach(`labor-line-resolved-hint-de-${viewport.name}`, {
+      await expect(page.getByPlaceholder(tle.qtyPlaceholder)).toHaveValue(scenario.qty);
+      await testInfo.attach(`labor-line-resolved-hint-${scenario.key}-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
       const addButton = page.getByRole('button', { name: tle.add });
       await expect(addButton).toBeEnabled();
       await addButton.click();
-
       await expect(page.getByText('BRK-001').first()).toBeVisible();
       expect(patchedItems).toEqual([
         expect.objectContaining({
           type: 'LABOR',
-          qty: 1.5,
+          qty: scenario.hours,
           unitPrice: 80,
-          standardAw: 1.5,
+          standardAw: scenario.hours,
         }),
       ]);
-      await expect(page.getByText(tle.resolvedHint.both)).toHaveCount(0);
-      await expect(page.getByText(/Soll 1,50 Std\./).first()).toBeVisible();
-      // No backend in smoke: unmocked page-load endpoints answer 502; every other console, page and flow network error counts.
+      await expect(page.getByText(scenario.soll).first()).toBeVisible();
+      // Unmocked page-load endpoints answer 502 (no backend); every other console, page and flow network error counts.
       expect(
         errors.filter((entry) =>
           entry.startsWith('console:')
@@ -138,10 +138,11 @@ for (const viewport of viewports) {
             : entry.startsWith('pageerror') || /catalog\/search|\/api\/labor\/|line-items/.test(entry),
         ),
       ).toEqual([]);
-      await testInfo.attach(`labor-line-resolved-added-de-${viewport.name}`, {
+      await testInfo.attach(`labor-line-resolved-added-${scenario.key}-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
     });
   });
+  }
 }

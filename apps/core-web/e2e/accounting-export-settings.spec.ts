@@ -399,6 +399,39 @@ test.describe('Accounting export settings', () => {
     });
   }
 
+  for (const width of [375, 1280] as const) {
+    test(`AUT-2596: WHEN the profile opens at ${width}px THEN both stock booking accounts are shown, fit the width and are touch-sized on phones`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 844 });
+      await ensureDefaultScopeContextHandshake(page);
+      await installAccountingExportMocks(page, { profileCode: 'ACP-RZL-AT-EUR-1' });
+      for (const path of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+        );
+      }
+      await page.goto('/settings/finance?subtab=accounting-export');
+
+      const accounts = DE_SETTINGS.legalEntities.profile.stockAccounts;
+      const stock = page.getByLabel(accounts.stockLabel);
+      const counter = page.getByLabel(accounts.counterLabel);
+      await stock.scrollIntoViewIfNeeded();
+      await expect(stock).toBeVisible();
+      await expect(counter).toBeVisible();
+      for (const field of [stock, counter]) {
+        const box = (await field.boundingBox())!;
+        expect(box.x + box.width, `field extends past ${width}px`).toBeLessThanOrEqual(width);
+        if (width < 640) {
+          expect(box.height, `field below 44px at ${width}px`).toBeGreaterThanOrEqual(44);
+        }
+      }
+      await expectNoPageScroll(page);
+      await testInfo.attach(`aut-2596-stock-booking-accounts-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+
   test('403 preview shows scope message without leaking totals', async ({ page }) => {
     await installAccountingExportMocks(page, { previewStatus: 403 });
     await openAccountingExportTab(page);
@@ -511,5 +544,70 @@ test.describe('Accounting export settings', () => {
     await expect(
       page.getByRole('tab', { name: DE_SETTINGS.finance.subTabs.accountingExport }),
     ).toHaveCount(0);
+  });
+});
+
+test.describe('AUT-2594: export period is checked at the field', () => {
+  for (const viewport of [
+    { width: 375, height: 812 },
+    { width: 1280, height: 800 },
+  ]) {
+    test(`reversed period: hint under "Bis", no request, reason under "Erstellen" (${viewport.width})`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport);
+      const previewRequests: string[] = [];
+      page.on('request', (request) => {
+        if (request.url().includes('/api/finance/accounting-exports/preview')) previewRequests.push(request.url());
+      });
+      await installAccountingExportMocks(page);
+      const corePage = new AutoCorePage(page, DE_SETTINGS.page.title);
+      await corePage.navigate('/settings/finance');
+      await page.getByRole('tab', { name: DE_SETTINGS.finance.subTabs.accountingExport }).click();
+      await page.locator('#export-date-from').fill('31.01.2026');
+      await page.locator('#export-date-to').fill('01.01.2026');
+
+      await expect(page.getByLabel(DE_SETTINGS.accountingExport.filters.dateFrom)).toBeVisible();
+      const hint = page.locator('#export-date-to-error');
+      await expect(hint).toHaveText(DE_SETTINGS.accountingExport.period.reversed);
+      await expect(page.locator('#export-date-to')).toHaveAttribute('aria-describedby', 'export-date-to-error');
+      await expect(page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.preview })).toBeDisabled();
+      await expect(page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.generate })).toBeDisabled();
+      await expect(page.getByTestId('disabled-reason')).toHaveText(DE_SETTINGS.accountingExport.generateReason.period);
+      expect(previewRequests).toEqual([]);
+      await hint.scrollIntoViewIfNeeded();
+      await testInfo.attach(`aut-2594-export-reversed-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+
+  test('future period: "Zeitraum nicht abgeschlossen" inline, no request', async ({ page }, testInfo) => {
+    const previewRequests: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api/finance/accounting-exports/preview')) previewRequests.push(request.url());
+    });
+    await installAccountingExportMocks(page);
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title);
+    await corePage.navigate('/settings/finance');
+    await page.getByRole('tab', { name: DE_SETTINGS.finance.subTabs.accountingExport }).click();
+    await page.locator('#export-date-from').fill('01.01.2026');
+    await page.locator('#export-date-to').fill('31.12.2099');
+
+    await expect(page.locator('#export-date-to-error')).toHaveText(DE_SETTINGS.accountingExport.period.notClosed);
+    await expect(page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.preview })).toBeDisabled();
+    expect(previewRequests).toEqual([]);
+    await testInfo.attach('aut-2594-export-future-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('a valid closed period still previews (no hint, no reason line)', async ({ page }) => {
+    await installAccountingExportMocks(page);
+    await openAccountingExportTab(page);
+    await expect(page.locator('#export-date-to-error')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.preview })).toBeEnabled();
+    await page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.preview }).click();
+    await expect(page.getByText(DE_SETTINGS.accountingExport.preview.title)).toBeVisible();
   });
 });

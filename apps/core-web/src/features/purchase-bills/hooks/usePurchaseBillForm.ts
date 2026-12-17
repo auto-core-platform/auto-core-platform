@@ -412,8 +412,8 @@ export async function executePostPurchaseBill(params: {
   postMutation: {
     mutateAsync: (args: { id: string; acknowledgeTotalDifference: boolean }) => Promise<PurchaseInvoice>
   }
-  clearPendingSave: () => void
-  abortInFlightSave: () => void
+  /** Saves a waiting or running autosave first; the post below then sends the final state. */
+  flush: () => Promise<boolean>
   onSuccess: (invoice: PurchaseInvoice) => void
   setIsPosting: (val: boolean) => void
   onInvalid?: () => void
@@ -422,8 +422,7 @@ export async function executePostPurchaseBill(params: {
 
   try {
     params.setIsPosting(true)
-    params.clearPendingSave()
-    params.abortInFlightSave()
+    await params.flush()
     await params.updateMutation.mutateAsync({
       id: params.initialId,
       payload: buildPurchaseInvoiceMutationPayload(
@@ -705,7 +704,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const postMutation = usePostPurchaseInvoice()
   const deleteLineMutation = useDeletePurchaseInvoiceLine()
 
-  const { saveStatus, triggerAutoSave, clearPendingSave, abortInFlightSave } =
+  const { saveStatus, triggerAutoSave, flush, clearPendingSave, abortInFlightSave } =
     usePurchaseBillAutosave({
       enabled: isEdit,
       save: async (snapshot) => {
@@ -827,8 +826,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
       vendorTerms: vendorData.selectedVendor,
       updateMutation,
       postMutation,
-      clearPendingSave,
-      abortInFlightSave,
+      flush,
       onSuccess,
       setIsPosting,
       onInvalid: required.handleInvalid,
@@ -843,6 +841,8 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     isPosting,
     isCreating,
   ].some(Boolean)
+  /** The main action stays clickable while autosave runs (AUT-2641): only posting itself locks it. */
+  const isPostLocked = [isPosting, postMutation.isPending, isCreating].some(Boolean)
 
   return {
     isEdit,
@@ -889,6 +889,8 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     isCreating,
     isPosting,
     isPending,
+    isPostLocked,
+    flush,
     applyVendorChange,
     clearPendingSave,
     abortInFlightSave,

@@ -7,7 +7,8 @@ import {
 } from '@/features/workshop/planner/planner-search-results'
 
 type PlannerSearchResultListProps = {
-  results: PlannerSearchResults
+  /** `null`: the chosen vehicle was the only hit, so nothing is left to list. */
+  results: PlannerSearchResults | null
   selectedId: string | undefined
   onSelect: (vehicle: PlannerSearchVehicle) => void
 }
@@ -33,7 +34,12 @@ function VehicleButton({
       className={rowClass(selected)}
       onClick={() => onSelect(vehicle)}>
       <span className="font-medium">{formatVehicleLabel(vehicle)}</span>
-      {vehicle.plate && <span className="text-muted-foreground"> · {vehicle.plate}</span>}
+      {vehicle.plate && (
+        <span className="text-muted-foreground">
+          {formatVehicleLabel(vehicle) ? ' · ' : ''}
+          {vehicle.plate}
+        </span>
+      )}
       {showOwner && vehicle.customer && (
         <span className="block text-xs text-muted-foreground">
           {vehicle.customer.first_name} {vehicle.customer.last_name}
@@ -49,6 +55,7 @@ export function PlannerSearchResultList({
   onSelect,
 }: PlannerSearchResultListProps) {
   const { t } = useTranslation('workshop')
+  if (!results) return null
   if (isPlannerSearchEmpty(results)) {
     return (
       <p className="text-sm text-muted-foreground" data-testid="planner-search-empty">

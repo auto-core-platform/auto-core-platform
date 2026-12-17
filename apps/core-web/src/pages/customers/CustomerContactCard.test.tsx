@@ -15,6 +15,7 @@ vi.mock('sonner', () => ({
   toast: {
     success: vi.fn(),
     error: vi.fn(),
+    dismiss: vi.fn(),
   },
 }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
@@ -137,13 +138,13 @@ describe('CustomerContactCard', () => {
     fireEvent.change(input, { target: { value: ' ' } })
     fireEvent.keyDown(input, { key: 'Enter' })
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(deCustomers.dialog.errors.nameRequired)
+    expect(await screen.findByRole('alert')).toHaveTextContent(deCustomers.dialog.errors.namesRequired)
     expect(mutateAsync).not.toHaveBeenCalled()
     expect(toast.error).not.toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: /Erneut/ })).not.toBeInTheDocument()
   })
 
-  it('still lets the first name be cleared while a last name remains', async () => {
+  it('refuses to clear the first name of a private customer at the field, without a request', async () => {
     const mutateAsync = vi.fn().mockResolvedValue({ id: 'cust-1' })
     mockUpdate({ mutateAsync })
     render(<CustomerContactCard customer={{ ...CUSTOMER, type: 'PRIVATE', first_name: 'Klaus', last_name: 'Kombi' } as never} />)
@@ -153,7 +154,9 @@ describe('CustomerContactCard', () => {
     fireEvent.change(input, { target: { value: '' } })
     fireEvent.keyDown(input, { key: 'Enter' })
 
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { first_name: '' } }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(deCustomers.dialog.errors.namesRequired)
+    expect(mutateAsync).not.toHaveBeenCalled()
+    expect(toast.error).not.toHaveBeenCalled()
   })
 
   it('requires the company name for a company', async () => {

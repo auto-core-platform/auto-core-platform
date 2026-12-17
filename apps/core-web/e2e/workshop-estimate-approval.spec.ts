@@ -293,6 +293,10 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) })
     })
+    // Check-in done: the footer's single primary action is the billing button.
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'ci-1', workshop_order_id: ORDER_ID, status: 'COMPLETED', revision: 1, completed_at: new Date().toISOString() }) })
+    })
     await page.route(AutoCorePage.apiRouteMatcher(ESTIMATES), async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [estimateResponse(state)] }) })
     })
@@ -473,7 +477,9 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     await dialog.getByLabel('Notiz (Pflicht)').fill('Zusatzarbeit am Bremssystem, Kunde stimmt zu.')
     await dialog.getByRole('button', { name: 'Mitteilung speichern' }).click()
 
-    await expect(page.getByTestId('estimate-overrun-notice')).toContainText('Kunde informiert am')
+    // AUT-2655: the customer agreed to the current total, so the warning gives way to one neutral line.
+    await expect(page.getByTestId('estimate-overrun-settled')).toContainText('Zugestimmt')
+    await expect(page.getByTestId('estimate-overrun-banner')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Kunden informiert' })).toHaveCount(0)
     await expect(
       page.getByText('Der Kunde wurde über den Mehrbedarf gegenüber dem Kostenvoranschlag (Version 1) informiert (Telefon)'),

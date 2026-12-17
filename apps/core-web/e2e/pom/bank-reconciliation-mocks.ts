@@ -47,6 +47,8 @@ type MockOptions = {
   transactionsFor?: (status: string) => unknown[]
   onUndo?: (body: unknown) => void
   undoResponse?: unknown
+  /** Status code for the undo call; defaults to 200. */
+  undoStatus?: number
 }
 
 /** Tab counts and open sum; every bank page load requests them next to the list. */
@@ -100,7 +102,7 @@ export async function mockBankReconciliationApis(page: Page, options: MockOption
     AutoCorePage.apiRouteMatcher(`/api/bank-reconciliation/transactions/${transaction.id}/undo`),
     (route) => {
       onUndo?.(route.request().postDataJSON())
-      return route.fulfill(json(options.undoResponse ?? { id: transaction.id, status: 'UNMATCHED', version: 3, unallocatedAmount: '0.00', allocations: [] }))
+      return route.fulfill(json(options.undoResponse ?? { id: transaction.id, status: 'UNMATCHED', version: 3, unallocatedAmount: '0.00', allocations: [] }, options.undoStatus))
     },
   )
 }

@@ -115,6 +115,48 @@ test.describe('AUT-663: global search palette', () => {
     });
   }
 
+  test.describe('AUT-2615: controlled pre-selection', () => {
+    const cases = [
+      { query: 'muster', slug: 'muster', title: /Erika Musterfrau/, groups: [0, 1], url: /\/customers\/c0000000-0000-4000-8000-000000000001$/ },
+      { query: 'Max', slug: 'max', title: /Erika Musterfrau/, groups: [0], url: /\/customers\/c0000000-0000-4000-8000-000000000001$/ },
+      { query: 'WO-2026', slug: 'wo-2026', title: /WO-2026-0042/, groups: [4], url: /\/workshop\/orders\/f0000000-0000-4000-8000-000000000003$/ },
+    ];
+    for (const { query, slug, title, groups, url } of cases) {
+      for (const width of [375, 1280]) {
+        test(`WHEN "${query}" is searched and Enter is pressed without navigation THEN the highlighted first hit opens at ${width}px`, async ({ page }, testInfo) => {
+          await mockSearch(page, [], async () => groups.map((index) => SEARCH_RESPONSE.groups[index]));
+          await page.setViewportSize({ width, height: 812 });
+          await page.goto('/dashboard');
+
+          const input = await openPalette(page);
+          await input.fill(query);
+          await expect(page.getByRole('option', { name: title })).toHaveAttribute('aria-selected', 'true');
+          await expect(page.locator('[cmdk-item][aria-selected="true"]')).toHaveCount(1);
+          await testInfo.attach(`palette-preselect-first-${slug}-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+          await input.press('Enter');
+
+          await expect(page).toHaveURL(url);
+        });
+      }
+    }
+
+    test('WHEN the user pressed ArrowDown THEN Enter opens the highlighted row, not another one', async ({ page }, testInfo) => {
+      await mockSearch(page);
+      await page.goto('/dashboard');
+
+      const input = await openPalette(page);
+      await input.fill('muster');
+      await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toHaveAttribute('aria-selected', 'true');
+      await input.press('ArrowDown');
+      const second = page.getByRole('option', { name: /W-MUS1/ });
+      await expect(second).toHaveAttribute('aria-selected', 'true');
+      await testInfo.attach('palette-preselect-arrow-down-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+      await input.press('Enter');
+
+      await expect(page).toHaveURL(/\/vehicles\/e0000000-0000-4000-8000-000000000002$/);
+    });
+  });
+
   test('WHEN +43 664 1234567 is typed THEN the request keeps the plus and the customer is shown without errors', { tag: ['@smoke'] }, async ({ page }, testInfo) => {
     const requests: SearchRequest[] = [];
     const errors: string[] = [];
@@ -167,7 +209,22 @@ test.describe('AUT-663: global search palette', () => {
       { name: 'dashboard', path: '/dashboard' },
       { name: 'customers', path: '/customers' },
       { name: 'work order', path: `/workshop/orders/${orderId}` },
+      { name: 'intake', path: '/workshop/intake' },
     ];
+    const INTAKE_FIELD = 'FIN, Kennzeichen, Kunde';
+
+    /** AUT-2652: the intake page focuses its own search field on load. */
+    async function mockIntake(page: Page) {
+      const empty = { timezone: 'Europe/Vienna', slotMinutes: 30, range: { from: '', to: '' }, bays: [], openings: [], holidays: [], employeesAway: [], bookings: [], onlineRequests: [] };
+      const json = (path: string, body: unknown) =>
+        page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: body }));
+      await json('/api/saved-views', { data: [] });
+      await json('/api/auth/scope-context', {});
+      await json('/api/workshop/settings', { timezone: 'Europe/Vienna' });
+      await json('/api/workshop/planner', empty);
+      await json('/api/workshop/resources', { data: [] });
+      await json('/api/workshop/search', { data: { vehicles: [], customers: [] } });
+    }
 
     async function slowSearchChunk(page: Page) {
       // Hold the lazy chunk back so keystrokes arrive before the palette input exists.
@@ -186,6 +243,7 @@ test.describe('AUT-663: global search palette', () => {
         await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}`), (route) =>
           route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockWorkshopOrder({ id: orderId })) }),
         );
+        await mockIntake(page);
         await page.setViewportSize({ width, height: 812 });
         await slowSearchChunk(page);
 
@@ -204,11 +262,48 @@ test.describe('AUT-663: global search palette', () => {
             await expect(input).toBeFocused();
             await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
             expect(requests.map((request) => request.q)).toContain('qa');
+            if (name === 'intake') await expect(page.getByPlaceholder(INTAKE_FIELD)).toHaveValue('');
             await testInfo.attach(`search-type-ahead-${name.replace(' ', '-')}-${width}`, {
               body: await page.screenshot(), contentType: 'image/png',
             });
           });
         }
+      });
+    }
+
+    for (const width of [1280, 375]) {
+      test(`AUT-2652: closing the palette on the intake returns focus to the page field at ${width}px`, async ({ page }, testInfo) => {
+        const errors = collectErrors(page);
+        await mockSearch(page);
+        await mockIntake(page);
+        await page.setViewportSize({ width, height: 812 });
+        await page.goto('/workshop/intake');
+        const field = page.getByPlaceholder(INTAKE_FIELD);
+        await expect(field).toBeFocused();
+        await page.keyboard.press('ControlOrMeta+k');
+        await page.keyboard.type('ab');
+        await expect(page.getByPlaceholder(PLACEHOLDER)).toHaveValue('ab');
+        await page.keyboard.press('Escape');
+        await expect(page.getByPlaceholder(PLACEHOLDER)).toHaveCount(0);
+        await expect(field).toBeFocused();
+        await page.keyboard.type('W-1');
+        await expect(field).toHaveValue('W-1');
+        expect(errors).toEqual([]);
+        await testInfo.attach(`aut-2652-intake-focus-restored-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+      });
+
+      test(`AUT-2652: typing into the intake field without Ctrl+K keeps the text there at ${width}px`, async ({ page }, testInfo) => {
+        const errors = collectErrors(page);
+        await mockSearch(page);
+        await mockIntake(page);
+        await page.setViewportSize({ width, height: 812 });
+        await page.goto('/workshop/intake');
+        await expect(page.getByPlaceholder(INTAKE_FIELD)).toBeFocused();
+        await page.keyboard.type('QA24-R18');
+        await expect(page.getByPlaceholder(INTAKE_FIELD)).toHaveValue('QA24-R18');
+        await expect(page.getByPlaceholder(PLACEHOLDER)).toHaveCount(0);
+        expect(errors).toEqual([]);
+        await testInfo.attach(`aut-2652-intake-field-typing-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
       });
     }
 

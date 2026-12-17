@@ -5,6 +5,9 @@ import { IsOptional, IsUUID, Matches } from 'class-validator';
 export type WorkshopCapacityOrderStatus =
   'SCHEDULED' | 'INTAKE' | 'IN_PROGRESS';
 
+export type WorkshopCapacityOccupancyKind =
+  'BOOKING' | 'UNSCHEDULED_ON_FLOOR' | 'ONLINE_HOLD';
+
 export type WorkshopCapacityHoursSource = 'POSITIONS' | 'APPOINTMENT';
 const WORKSHOP_CAPACITY_HOURS_SOURCES = ['POSITIONS', 'APPOINTMENT'];
 
@@ -41,8 +44,12 @@ export class WorkshopCapacityOrderDto {
   @ApiProperty({ enum: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] })
   status!: WorkshopCapacityOrderStatus;
 
-  @ApiProperty({ enum: ['BOOKING', 'UNSCHEDULED_ON_FLOOR'] })
-  occupancyKind!: 'BOOKING' | 'UNSCHEDULED_ON_FLOOR';
+  @ApiProperty({
+    enum: ['BOOKING', 'UNSCHEDULED_ON_FLOOR', 'ONLINE_HOLD'],
+    description:
+      'ONLINE_HOLD: a verified online request holds the bay (orderId is the request id, orderNumber empty).',
+  })
+  occupancyKind!: WorkshopCapacityOccupancyKind;
 
   @ApiPropertyOptional({ type: String, nullable: true })
   plate!: string | null;

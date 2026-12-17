@@ -2,16 +2,16 @@ import type { McpToolName } from './mcp.constants.js';
 
 export const MCP_TOOL_DESCRIPTIONS: Record<McpToolName, string> = {
   search_customers:
-    'Search customers (tenant-scoped, paged) | DE: Kunden suchen (mandantenbezogen, paginiert)',
+    'Search customers (tenant-scoped, paged: page, page_size max 25; pageSize is deprecated) | DE: Kunden suchen (mandantenbezogen, paginiert: page, page_size max. 25; pageSize veraltet)',
   get_customer:
     'Get a customer by id: contact data, vehicles, and a compact order history (orders newest first, max 25 per page, paged with orders_cursor; invoices via list_invoices) | DE: Kunde per ID: Kontaktdaten, Fahrzeuge und kompakter Auftragsverlauf (neueste zuerst, max. 25 pro Seite, mit orders_cursor; Rechnungen über list_invoices)',
   search_vehicles:
-    'Search vehicles (tenant-scoped, paged) | DE: Fahrzeuge suchen (mandantenbezogen, paginiert)',
+    'Search vehicles (tenant-scoped, paged: page, page_size max 25; pageSize is deprecated) | DE: Fahrzeuge suchen (mandantenbezogen, paginiert: page, page_size max. 25; pageSize veraltet)',
   get_vehicle: 'Get a vehicle by id | DE: Fahrzeug per ID',
   get_vehicle_listing_status:
     'Per-portal marketplace listing status for a vehicle at the active site (desired, export, and remote state) | DE: Inseratsstatus je Portal für ein Fahrzeug am aktiven Standort (gewünscht, Export und Remote-Status)',
   list_workshop_orders:
-    'List workshop orders for the active site by order status, current estimate status, scheduled date, or estimate sent date (site-local YYYY-MM-DD), with optional search and customer_id (paged, pageSize max 25) | DE: Werkstattaufträge des aktiven Standorts nach Auftragsstatus, aktuellem KVA-Status, Termin oder KVA-Versanddatum (Standort-Datum JJJJ-MM-TT), mit optionaler Suche und customer_id (paginiert, pageSize max. 25)',
+    'List workshop orders for the active site by order status, current estimate status, scheduled date, or estimate sent date (site-local YYYY-MM-DD), with optional search and customer_id (explicit status always applies; customer_id alone lists open orders only) (paged, pageSize max 25) | DE: Werkstattaufträge des aktiven Standorts nach Auftragsstatus, aktuellem KVA-Status, Termin oder KVA-Versanddatum (Standort-Datum JJJJ-MM-TT), mit optionaler Suche und customer_id (ein Status gilt immer; customer_id allein nur offene Aufträge) (paginiert, pageSize max. 25)',
   get_workshop_order:
     'Get a workshop order by id (active site) with its labor margin and efficiency | DE: Werkstattauftrag per ID (aktiver Standort) mit Lohnmarge und Effizienz',
   search_parts:
@@ -67,7 +67,7 @@ export const MCP_TOOL_DESCRIPTIONS: Record<McpToolName, string> = {
   get_purchase_order:
     'Get a purchase order for the active site: status, lines with part, ordered and received quantities, net unit cost and line net, net total, vendor, and receipt summary | DE: Bestellung des aktiven Standorts: Status, Positionen mit Teil, bestellter und gelieferter Menge, Netto-Stückkosten und Zeilennetto, Nettosumme, Lieferant und Wareneingangsübersicht',
   list_vendors:
-    'List vendors, newest first (keyset cursor, max 25): id, name, and active. Bank and contact details are never returned | DE: Lieferanten, neueste zuerst (Keyset-Cursor, max. 25): ID, Name und Aktivflag. Bank- und Kontaktdaten werden nie geliefert',
+    'List vendors by optional name query, newest first (keyset cursor, max 25): id, name, and active. Bank and contact details are never returned | DE: Lieferanten, optional nach Namen (query), neueste zuerst (Keyset-Cursor, max. 25): ID, Name und Aktivflag. Bank- und Kontaktdaten werden nie geliefert',
   list_catalog_items:
     'Catalog parts (default) or labor operations (type labor) by query, active flag, and type; EUR net price per row, no cost prices (pageSize max 25, opaque cursor) | DE: Katalogteile (Standard) oder Arbeitspositionen (type labor) nach Suchbegriff, Aktivflag und Typ; Netto-EUR-Preis je Zeile, keine Einkaufspreise (pageSize max. 25, Cursor)',
   get_catalog_item:
@@ -79,7 +79,7 @@ export const MCP_TOOL_DESCRIPTIONS: Record<McpToolName, string> = {
   get_workshop_kpi_report:
     'Workshop KPIs for a period (from and to) at the active site or a given site (site_id): utilisation (Auslastung), productivity (Leistungsgrad), average net revenue per order, labor and parts net revenue, and parts turnover. Totals only; read only | DE: Werkstatt-Kennzahlen für einen Zeitraum (from und to) am aktiven oder einem angegebenen Standort (site_id): Auslastung, Leistungsgrad, durchschnittlicher Nettoumsatz je Auftrag, Lohn- und Teile-Nettoumsatz und Teileumschlag. Nur Summen; nur lesend',
   get_revenue_report:
-    'Revenue for a period (from and to, max 366 days) at the active site or a given site (site_id): net, VAT, and gross totals split by workshop, vehicle sales, and other sources, plus revenue groups. Finalized credit notes in the period are subtracted. Optional compare_previous adds the prior period of equal length. Read only | DE: Umsatz für einen Zeitraum (from und to, max. 366 Tage) am aktiven oder einem angegebenen Standort (site_id): Netto, USt und Brutto nach Werkstatt, Fahrzeugverkauf und Sonstigem sowie Erlösgruppen. Finalisierte Gutschriften werden abgezogen. compare_previous ergänzt den gleich langen Vorzeitraum. Nur lesend',
+    'Revenue for a period (from and to, max 366 days) at the active site or a given site (site_id): net, VAT, and gross totals split by workshop, vehicle sales, and other sources, plus revenue groups. Finalized credit notes in the period are subtracted. Revenue groups are the configured groups (current names); lines without a group show as "Ohne Erlösgruppe". Optional compare_previous adds the previous calendar month for full months, else the prior period of equal length. Read only | DE: Umsatz für einen Zeitraum (from und to, max. 366 Tage) am aktiven oder einem angegebenen Standort (site_id): Netto, USt und Brutto nach Werkstatt, Fahrzeugverkauf und Sonstigem sowie Erlösgruppen. Finalisierte Gutschriften werden abgezogen. Zeilen ohne Gruppe erscheinen als „Ohne Erlösgruppe“. compare_previous ergänzt bei vollen Kalendermonaten den Vormonat, sonst den gleich langen Vorzeitraum. Nur lesend',
   list_pickerl_due:
     'Vehicles with a Pickerl due within 30, 60, or 90 days (window, default 30), overdue vehicles always included: vehicle, customer name, status, and due date (last day of the due month). Overdue first, then by due month (pageSize max 25, opaque cursor) | DE: Fahrzeuge mit Pickerl-Fälligkeit in 30, 60 oder 90 Tagen (window, Standard 30), überfällige immer enthalten: Fahrzeug, Kundenname, Status und Fälligkeit (letzter Tag des Fälligkeitsmonats). Überfällige zuerst, dann nach Fälligkeitsmonat (pageSize max. 25, Cursor)',
   get_nova_preview:

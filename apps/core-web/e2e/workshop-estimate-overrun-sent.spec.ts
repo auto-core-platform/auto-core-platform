@@ -68,7 +68,11 @@ function trackFlowErrors(page: Page): string[] {
   return errors
 }
 
-async function mockOrder(page: Page, versions: ReturnType<typeof version>[]): Promise<{ revisionCalls: () => number }> {
+async function mockOrder(
+  page: Page,
+  versions: ReturnType<typeof version>[],
+  warning: Record<string, unknown> = WARNING,
+): Promise<{ revisionCalls: () => number }> {
   const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0779', status: 'IN_PROGRESS' })
   const customer = createMockCustomer()
   let revisionCalls = 0
@@ -85,7 +89,7 @@ async function mockOrder(page: Page, versions: ReturnType<typeof version>[]): Pr
             year: 2026,
             created_at: '2026-10-10T08:00:00.000Z',
             versions,
-            overrun_warning: WARNING,
+            overrun_warning: warning,
             send_enabled: true,
             customer_send_blockers: [],
             overrun_threshold_pct: '15.00',
@@ -152,5 +156,62 @@ test.describe('Workshop order: overrun banner after the revised estimate was sen
       contentType: 'image/png',
     })
     expect(errors).toEqual([])
+  })
+
+  const SETTLED = {
+    ...WARNING,
+    notified_at: '2026-10-13T09:00:00.000Z',
+    notified_channel: 'PHONE',
+    notified_amount_gross: '456.00',
+    customer_reaction: 'AGREED',
+    requires_customer_notice: false,
+  }
+  const ROSE_AGAIN = { ...SETTLED, notified_amount_gross: '400.00', requires_customer_notice: true }
+
+  /** Opens the order with the warning and checks that the banner, not the neutral line, is shown. */
+  async function openBanner(page: Page, warning: Record<string, unknown>) {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await mockOrder(page, [version('v1', 1, 'APPROVED', '331.20')], warning)
+    await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+    const banner = page.getByTestId('estimate-overrun-banner')
+    await expect(banner).toBeVisible()
+    await expect(page.getByTestId('estimate-overrun-settled')).toHaveCount(0)
+    await banner.scrollIntoViewIfNeeded()
+  }
+
+  // AUT-2655: the card warns only while the customer still has to be told (or declined).
+  for (const width of [1280, 375]) {
+    test(`agreed to the current total shows only the neutral line (${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      await mockOrder(page, [version('v1', 1, 'APPROVED', '331.20')], SETTLED)
+      await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+
+      const line = page.getByTestId('estimate-overrun-settled')
+      await expect(line).toBeVisible()
+      await expect(line).toContainText('456,00')
+      await expect(line).toContainText('Zugestimmt')
+      await expect(page.getByTestId('estimate-overrun-banner')).toHaveCount(0)
+
+      await line.scrollIntoViewIfNeeded()
+      await testInfo.attach(`overrun-settled-neutral-line-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('declined keeps the warning (1280px)', async ({ page }, testInfo) => {
+    await openBanner(page, { ...SETTLED, customer_reaction: 'DECLINED' })
+    await testInfo.attach('overrun-declined-banner-stays-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('a total that rose after the notice warns again (1280px)', async ({ page }, testInfo) => {
+    await openBanner(page, ROSE_AGAIN)
+    await testInfo.attach('overrun-rose-again-banner-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('a customer not told yet gets the warning (1280px)', async ({ page }, testInfo) => {
+    await openBanner(page, { ...WARNING, notified_at: null })
+    await testInfo.attach('overrun-not-notified-banner-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

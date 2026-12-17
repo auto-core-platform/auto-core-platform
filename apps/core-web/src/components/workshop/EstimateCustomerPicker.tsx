@@ -70,10 +70,11 @@ export function EstimateCustomerPicker({ customerId, customerName, onChange, emp
       </Popover>
       {customerId ? (
         <Button
+          type="button"
           variant="ghost"
           size="icon"
           className="shrink-0"
-          aria-label={t('estimateList.filters.customerClear')}
+          aria-label={t('estimateQuote.customerRemove')}
           onClick={() => onChange(null)}
         >
           <X className="h-4 w-4" />

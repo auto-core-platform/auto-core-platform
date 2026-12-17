@@ -14,6 +14,7 @@ import {
   mockPrisma,
   mockRealtimeService,
   mockTenantContext,
+  mockSiteAccess,
 } from './mechanic.spec.support.js';
 
 describe('MechanicMediaService', () => {
@@ -26,6 +27,7 @@ describe('MechanicMediaService', () => {
       mockPrisma,
       mockTenantContext,
       mockMediaStorage,
+      mockSiteAccess,
     );
     (mockTenantContext.getAuthenticatedUser as jest.Mock).mockReturnValue({
       userId: 'user-1',
@@ -44,7 +46,11 @@ describe('MechanicMediaService', () => {
       status: WorkshopTaskStatus.IN_PROGRESS,
       mechanic_id: MECHANIC_ID,
       workshop_order_id: ORDER_ID,
-      workshop_order: { mechanic_id: MECHANIC_ID, bay_id: null },
+      workshop_order: {
+        site_id: 'site-1',
+        mechanic_id: MECHANIC_ID,
+        bay_id: null,
+      },
       ...overrides,
     });
 
@@ -117,7 +123,11 @@ describe('MechanicMediaService', () => {
       mechanic_id: MECHANIC_ID,
       bay_id: null,
       workshop_order_id: ORDER_ID,
-      workshop_order: { mechanic_id: MECHANIC_ID, bay_id: null },
+      workshop_order: {
+        site_id: 'site-1',
+        mechanic_id: MECHANIC_ID,
+        bay_id: null,
+      },
       ...overrides,
     });
 

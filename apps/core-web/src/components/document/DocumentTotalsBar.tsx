@@ -1,0 +1,126 @@
+import type { ReactNode } from 'react'
+
+import { useStickyBottomChromeHeight } from '@/components/layout/use-sticky-bottom-chrome-height'
+import { DisabledReason } from '@/components/ui/disabled-reason'
+import { cn } from '@/lib/utils'
+import type { TaxSummary } from '@/pages/sales-orders/sales-order-tax'
+
+export interface DocumentTotalLine {
+  /** Stable key, e.g. the VAT rate. */
+  id: string
+  /** Translated label, e.g. "MwSt. 20 %". */
+  label: string
+  /** Formatted amount. */
+  text: string
+  testId?: string
+}
+
+export interface DocumentTotalsBarProps {
+  /** Id of the section, e.g. a skip target. */
+  id?: string
+  /** Demo-tour anchor (data-tour). */
+  tourId?: string
+  net: DocumentTotalLine
+  /** One line per VAT rate, or a single line. */
+  vat: readonly DocumentTotalLine[]
+  gross: DocumentTotalLine
+  /** Short note next to the totals, e.g. the over-approval hint. */
+  hint?: ReactNode
+  /** The ONE primary action of the page. */
+  primaryAction: ReactNode
+  /** Why the primary action is disabled: one short visible line under it, linked by the caller with `aria-describedby`. */
+  disabledReason?: { id: string; text: string | null | undefined }
+  /** Content that expands below the bar (e.g. the checkout panel). */
+  children?: ReactNode
+  /** The expanded content scrolls inside the bar on phones. */
+  expanded?: boolean
+  /** Translated accessible name of the totals. */
+  label?: string
+  className?: string
+}
+
+/**
+ * Sticky bottom bar of a document: net, VAT per rate, gross, a hint slot and the one primary action. Publishes its
+ * height (`useStickyBottomChromeHeight`, `data-sticky-bottom-chrome`) so toasts and the phone action bar stay clear.
+ */
+export function DocumentTotalsBar({
+  id,
+  tourId,
+  net,
+  vat,
+  gross,
+  hint,
+  primaryAction,
+  disabledReason,
+  children,
+  expanded = false,
+  label,
+  className,
+}: DocumentTotalsBarProps) {
+  const stickyChromeRef = useStickyBottomChromeHeight<HTMLDivElement>()
+  return (
+    <section
+      id={id}
+      data-tour={tourId}
+      aria-label={label}
+      data-sticky-bottom-chrome=""
+      data-testid="document-totals"
+      className={cn(
+        'sticky bottom-[var(--phone-nav-h)] z-20 -mx-4 bg-background/95 shadow-[0_-4px_16px_rgba(15,23,42,0.08)] backdrop-blur md:-mx-6',
+        expanded && 'max-md:max-h-[calc(100dvh-var(--phone-nav-h))] max-md:overflow-y-auto',
+        className,
+      )}
+    >
+      <div
+        ref={stickyChromeRef}
+        data-sticky-bottom-chrome-measure=""
+        className="border-t px-4 pt-3 pb-4 md:px-6 md:pb-[calc(1rem+env(safe-area-inset-bottom,0px))]"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0 space-y-1">
+            <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+              <Line line={net} />
+              {vat.map((line) => (
+                <Line key={line.id} line={line} />
+              ))}
+              <Line line={gross} strong />
+            </dl>
+            {hint}
+          </div>
+          <div className="flex min-w-0 flex-col items-end gap-1 max-md:w-full max-md:items-stretch">
+            {primaryAction}
+            {disabledReason ? <DisabledReason id={disabledReason.id} reason={disabledReason.text} className="text-right max-md:text-left" /> : null}
+          </div>
+        </div>
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Line({ line, strong = false }: { line: DocumentTotalLine; strong?: boolean }) {
+  return (
+    <div className="flex items-baseline gap-2" data-testid={line.testId}>
+      <dt className={cn('whitespace-nowrap text-xs uppercase tracking-wide text-muted-foreground', strong && 'font-medium')}>
+        {line.label}
+      </dt>
+      <dd className={cn('whitespace-nowrap tabular-nums', strong ? 'text-xl font-semibold tracking-tight' : 'text-sm')}>
+        {line.text}
+      </dd>
+    </div>
+  )
+}
+
+/** The VAT lines of a `TaxSummary` (as the sales order footer uses it), one per rate. */
+export function vatLinesFromTaxSummary(
+  summary: Pick<TaxSummary, 'buckets'>,
+  labelOf: (rate: number) => string,
+  format: (amount: number) => string,
+): DocumentTotalLine[] {
+  return summary.buckets.map((bucket) => ({
+    id: String(bucket.rate),
+    label: labelOf(bucket.rate),
+    text: format(bucket.tax),
+    testId: `document-total-tax-${bucket.rate}`,
+  }))
+}

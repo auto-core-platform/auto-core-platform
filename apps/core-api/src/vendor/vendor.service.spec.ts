@@ -109,7 +109,7 @@ describe('VendorService', () => {
       expect(arg.where).toEqual({
         tenant_id: 'tenant-1',
         vendor_id: 'v-1',
-        status: { not: 'COMPLETED' },
+        status: { notIn: ['COMPLETED', 'CANCELLED'] },
         site_id: { in: ['site-1', 'site-2'] },
       });
       expect(arg.skip).toBe(20);
@@ -698,6 +698,16 @@ describe('VendorService', () => {
       expect(mockPrisma.vendor.create).not.toHaveBeenCalled();
     });
 
+    it.each(['garbage-uid', 'GA123456789', 'CH123456789', 'U12345678'])(
+      'AUT-2574: rejects "%s" without an EU country prefix',
+      async (vatId) => {
+        await expect(service.create({ ...base, vatId })).rejects.toMatchObject({
+          response: { code: 'VENDOR_VAT_ID_INVALID', field: 'vatId' },
+        });
+        expect(mockPrisma.vendor.create).not.toHaveBeenCalled();
+      },
+    );
+
     it('accepts an EU VAT ID of another country and maps GR to the EL prefix', async () => {
       mockPrisma.vendor.create.mockResolvedValue({ id: 'v1' });
       await service.create({
@@ -739,6 +749,32 @@ describe('VendorService', () => {
       expect(data.vat_id).toBe('ATU12345678');
       expect(data.address_city).toBeUndefined();
     });
+  });
+
+  it('AUT-2574: a stored non-EU VAT ID stays editable and the vendor can be deactivated', async () => {
+    mockPrisma.vendor.findFirst.mockResolvedValue({
+      id: 'v1',
+      address_country: 'CH',
+      vat_id: 'CHE123456789',
+      skonto_percent: null,
+    });
+    mockPrisma.vendor.update.mockResolvedValue({ id: 'v1' });
+    await expect(
+      service.update('v1', { isActive: false }),
+    ).resolves.toBeDefined();
+    expect(mockPrisma.vendor.update.mock.calls[0][0].data).toMatchObject({
+      is_active: false,
+    });
+    // The address card re-sends the unchanged VAT ID with a street fix.
+    await expect(
+      service.update('v1', {
+        addressStreet: 'Neue Str. 2',
+        vatId: 'CHE123456789',
+      }),
+    ).resolves.toBeDefined();
+    await expect(
+      service.update('v1', { vatId: 'CHE987654321' }),
+    ).rejects.toMatchObject({ response: { code: 'VENDOR_VAT_ID_INVALID' } });
   });
 
   it('deletes vendor when unlinked', async () => {
@@ -908,7 +944,7 @@ describe('VendorService', () => {
 
       await service.create({
         ...base,
-        phone: ' +43 1 234 ',
+        phone: ' +43 1 234567 ',
         contacts: [
           { name: ' Huber ', role: 'Außendienst', phone: '', email: 'h@b.at' },
         ],
@@ -916,7 +952,7 @@ describe('VendorService', () => {
 
       const arg = mockPrisma.vendor.create.mock.calls[0][0];
       expect(arg.data.tenant_id).toBe('tenant-1');
-      expect(arg.data.phone).toBe('+43 1 234');
+      expect(arg.data.phone).toBe('+43 1 234567');
       expect(arg.data.contacts).toEqual([
         { name: 'Huber', role: 'Außendienst', phone: null, email: 'h@b.at' },
       ]);
@@ -940,6 +976,63 @@ describe('VendorService', () => {
       const cleared = mockPrisma.vendor.update.mock.calls[1][0];
       expect(cleared.data.phone).toBeNull();
       expect(cleared.data.contacts).toEqual([]);
+    });
+  });
+
+  describe('phone rule (AUT-2602)', () => {
+    const stored = {
+      id: 'v-1',
+      payment_term_days: null,
+      skonto_days: null,
+      skonto_percent: null,
+      phone: '12345',
+      contacts: [{ name: 'Alt', phone: '01.234.567', email: null }],
+    };
+
+    it.each(['abc', '12345'])(
+      'refuses the phone %j on create',
+      async (phone) => {
+        await expect(
+          service.create({ name: 'ZZ', accountNumber: 'ZZ-1', phone }),
+        ).rejects.toMatchObject({
+          response: {
+            field_issues: [{ field: 'phone', code: 'invalid_format' }],
+          },
+        });
+      },
+    );
+
+    it('refuses a new invalid contact phone with its position', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue(stored);
+      await expect(
+        service.update('v-1', {
+          contacts: [
+            { name: 'Alt', phone: '01.234.567' },
+            { name: 'Neu', phone: 'abc' },
+          ],
+        }),
+      ).rejects.toMatchObject({
+        response: {
+          field_issues: [{ field: 'contacts.1.phone', code: 'invalid_format' }],
+        },
+      });
+    });
+
+    it('lets a legacy vendor and contact phone come back unchanged while another contact changes', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue(stored);
+      mockPrisma.vendor.update.mockResolvedValue({ id: 'v-1' });
+
+      await service.update('v-1', {
+        phone: '12345',
+        contacts: [
+          { name: 'Alt', phone: '01.234.567', email: 'neu@b.at' },
+          { name: 'Neu', phone: '+43 1 234567' },
+        ],
+      });
+
+      const arg = mockPrisma.vendor.update.mock.calls[0][0];
+      expect(arg.data.phone).toBe('12345');
+      expect(arg.data.contacts).toHaveLength(2);
     });
   });
 

@@ -51,6 +51,13 @@ function allocationsOf(tx: BankTransactionItem | null): readonly BankTransaction
 }
 
 const UNDO_TOAST_DURATION_MS = 6000
+// Undo refusals whose server text names the reason and the next step.
+const UNDO_EXPLAINED_CODES: ReadonlySet<string> = new Set([
+  'FISCAL_PERIOD_LOCKED',
+  'BANK_PERIOD_LOCKED',
+  'BANK_UNDO_NOT_LATEST',
+  'BANK_UNDO_INVOICE_CHANGED',
+])
 
 function parseStatusFilter(raw: string | null): BankTransactionStatus {
   if (raw === 'MATCHED' || raw === 'IGNORED') return raw
@@ -242,7 +249,7 @@ function useBankReconciliationUndo(
           clearMatchingUndoEntry(target.transactionId)
         }
         toast.error(
-          getErrorCode(error) === 'FISCAL_PERIOD_LOCKED'
+          UNDO_EXPLAINED_CODES.has(getErrorCode(error) ?? '')
             ? getErrorMessage(error, t('bankReconciliation.toast.undoFailed'))
             : t('bankReconciliation.toast.undoFailed'),
         )
@@ -501,7 +508,7 @@ function useBankReconciliationMutations(params: {
     try {
       const result = await confirmMutation.mutateAsync({
         transactionId: selectedTx.id,
-        transactionVersion: selectedTx.version,
+        expectedVersion: selectedTx.version,
         invoiceId: confirmTarget.invoiceId,
         amount: confirmTarget.amount ?? undefined,
         allocations: stripAllocationNumbers(confirmTarget),
@@ -708,6 +715,7 @@ function useBankTransactionData(
   filters: BankTransactionFilters,
   selectedTxId: string | null,
   onResetSelection: () => void,
+  enabled: boolean,
 ) {
   const { ignoredKind, setIgnoredKind } = useIgnoredKind(onResetSelection)
   const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(0)
@@ -717,7 +725,7 @@ function useBankTransactionData(
     setIsSelectionExplicit(true)
   }, [])
 
-  const transactionsQuery = useBankTransactions(statusFilter, filters, true, ignoredKind)
+  const transactionsQuery = useBankTransactions(statusFilter, filters, enabled, ignoredKind)
   const transactions = useMemo(
     () =>
       transactionsQuery.isPlaceholderData
@@ -831,7 +839,13 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
   const canManageReconciliation = can(access, 'bank_reconciliation.manage')
 
   const { filterState, summary } = useBankFilteredSummary()
-  const data = useBankTransactionData(statusFilter, filterState.filters, selectedTxId, resetSelection)
+  const data = useBankTransactionData(
+    statusFilter,
+    filterState.filters,
+    selectedTxId,
+    resetSelection,
+    !filterState.periodReversed,
+  )
   const { isOpenTx, canIgnore } = openTransactionFlags(data.selectedTx)
   const { detailOpen, detailHidden, selectTx, closeDetail } = useDetailSheetState(
     data.selectedTx?.id,

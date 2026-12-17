@@ -10,6 +10,7 @@ import type {
 } from '@/api/employees'
 import type { usePatchLeaveBalance } from '@/api/hr'
 import { ClientValidationError } from '@/api/api-error'
+import { reportInvalidDateField } from '@/components/ui/date-field'
 import { getErrorBody, getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { approxLeaveDays, daysToMinutes } from '@/lib/hr-leave-minutes'
 import { i18n } from '@/lib/i18n'
@@ -236,6 +237,7 @@ export function useEmployeeTableActions({
   const handleCreate = React.useCallback(
     async (event?: React.SyntheticEvent) => {
       event?.preventDefault()
+      if (event?.currentTarget instanceof HTMLFormElement && reportInvalidDateField(event.currentTarget)) return
 
       setNameError(null)
       let payload: ReturnType<typeof validateAndBuildCreatePayload>

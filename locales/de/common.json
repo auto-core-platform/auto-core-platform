@@ -317,6 +317,15 @@
     "daysAgo_one": "vor {{count}} Tag",
     "daysAgo_other": "vor {{count}} Tagen"
   },
+  "nextStep": {
+    "since": "seit {{duration}}",
+    "minutes_one": "{{count}} Min.",
+    "minutes_other": "{{count}} Min.",
+    "hours_one": "{{count}} Std.",
+    "hours_other": "{{count}} Std.",
+    "days_one": "{{count}} Tag",
+    "days_other": "{{count}} Tagen"
+  },
   "profile": {
     "menuLabel": "Profilmenü",
     "signOut": "Abmelden"
@@ -553,7 +562,8 @@
       "deleteFailed": "Bestellung konnte nicht gelöscht werden",
       "sendFailed": "Bestellung konnte nicht per E-Mail gesendet werden",
       "pdfFailed": "Bestell-PDF konnte nicht geladen werden",
-      "updateDeliveryFailed": "Liefertermin konnte nicht gespeichert werden"
+      "updateDeliveryFailed": "Liefertermin konnte nicht gespeichert werden",
+      "cancelFailed": "Bestellung konnte nicht storniert werden"
     },
     "sales": {
       "fetchInvoiceFailed": "Rechnung konnte nicht geladen werden",

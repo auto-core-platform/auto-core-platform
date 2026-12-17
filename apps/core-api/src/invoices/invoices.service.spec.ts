@@ -45,6 +45,7 @@ describe('InvoicesService', () => {
       findFirst: jest.fn().mockResolvedValue(null),
       updateMany: jest.fn(),
     },
+    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
     ...invoiceNumberTableMocks(),
     invoiceItem: {
       updateMany: jest.fn(),

@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import request from 'supertest';
 import type { PrismaService } from '../src/prisma/prisma.service.js';
 import {
@@ -45,7 +46,7 @@ export async function seedDeAccountingExportProfile(
   prisma: PrismaService,
   tenantId: string,
   legalEntityId: string,
-  options: { isEnabled?: boolean } = {},
+  options: { isEnabled?: boolean; serializerParams?: Prisma.InputJsonObject } = {},
 ) {
   const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
   const revenueGroups = await tenantPrisma.revenueGroup.findMany({
@@ -72,6 +73,9 @@ export async function seedDeAccountingExportProfile(
       format_version: 'EXTF-700-Buchungsstapel-13',
       chart: 'SKR03',
       is_enabled: options.isEnabled ?? false,
+      ...(options.serializerParams
+        ? { serializer_params: options.serializerParams }
+        : {}),
     },
     create: {
       tenant_id: tenantId,
@@ -86,6 +90,9 @@ export async function seedDeAccountingExportProfile(
       default_debtor_account: '1000',
       mapping_rules: mappingRules,
       is_enabled: options.isEnabled ?? false,
+      ...(options.serializerParams
+        ? { serializer_params: options.serializerParams }
+        : {}),
     },
   });
 }

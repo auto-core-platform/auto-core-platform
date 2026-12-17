@@ -1,7 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { Label } from '@/components/ui/label'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -35,6 +38,13 @@ function PauseTaskDialogBody({ open, pending, onOpenChange, onConfirm }: PauseTa
   const [note, setNote] = useState('')
   const reasonLabel = (reason: PauseReason) => t(`mechanic.taskDetail.pause.reasons.${reason}`)
   const trimmedNote = note.trim()
+  const noteRef = useRef<HTMLTextAreaElement>(null)
+  const reason = otherOpen && trimmedNote.length === 0 ? t('mechanic.taskDetail.pause.confirmDisabledReason') : null
+
+  // "Sonstiges" asks for a text: type right away instead of tapping into the field.
+  useEffect(() => {
+    if (otherOpen) noteRef.current?.focus()
+  }, [otherOpen])
 
   // A tap on a reason is the deliberate choice: "Sonstiges" first asks for a short text.
   const handleSelect = (reason: PauseReason) => {
@@ -47,7 +57,9 @@ function PauseTaskDialogBody({ open, pending, onOpenChange, onConfirm }: PauseTa
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('mechanic.taskDetail.pause.title')}</AlertDialogTitle>
-          <AlertDialogDescription>{t('mechanic.taskDetail.pause.description')}</AlertDialogDescription>
+          {otherOpen ? null : (
+            <AlertDialogDescription>{t('mechanic.taskDetail.pause.description')}</AlertDialogDescription>
+          )}
         </AlertDialogHeader>
 
         <div className="flex flex-col gap-2 py-2">
@@ -66,26 +78,37 @@ function PauseTaskDialogBody({ open, pending, onOpenChange, onConfirm }: PauseTa
         </div>
 
         {otherOpen ? (
-          <Textarea
-            value={note}
-            maxLength={PAUSE_NOTE_MAX_LENGTH}
-            onChange={(event) => setNote(event.target.value)}
-            aria-label={t('mechanic.taskDetail.pause.noteLabel')}
-            placeholder={t('mechanic.taskDetail.pause.notePlaceholder')}
-            data-testid="pause-note-input"
-          />
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="pause-note" className={REQUIRED_LABEL_CLASS}>
+              {t('mechanic.taskDetail.pause.noteLabel')}
+            </Label>
+            <Textarea
+              id="pause-note"
+              ref={noteRef}
+              aria-required
+              value={note}
+              maxLength={PAUSE_NOTE_MAX_LENGTH}
+              onChange={(event) => setNote(event.target.value)}
+              placeholder={t('mechanic.taskDetail.pause.notePlaceholder')}
+              data-testid="pause-note-input"
+            />
+          </div>
         ) : null}
 
         <AlertDialogFooter>
           <AlertDialogCancel className="min-h-11">{t('actions.cancel')}</AlertDialogCancel>
           {otherOpen ? (
-            <Button
-              className="min-h-11"
-              onClick={() => onConfirm('OTHER', trimmedNote)}
-              disabled={pending || trimmedNote.length === 0}
-            >
-              {t('mechanic.taskDetail.pause.confirm')}
-            </Button>
+            <div className="flex flex-col items-end gap-1">
+              <Button
+                className="min-h-11"
+                aria-describedby={disabledReasonDescribedBy('pause-confirm-reason', reason)}
+                onClick={() => onConfirm('OTHER', trimmedNote)}
+                disabled={pending || trimmedNote.length === 0}
+              >
+                {t('mechanic.taskDetail.pause.confirm')}
+              </Button>
+              <DisabledReason id="pause-confirm-reason" reason={reason} />
+            </div>
           ) : null}
         </AlertDialogFooter>
       </AlertDialogContent>

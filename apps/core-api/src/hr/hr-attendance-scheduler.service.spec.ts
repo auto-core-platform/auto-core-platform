@@ -46,6 +46,42 @@ describe('HrAttendanceSchedulerService', () => {
     );
   });
 
+  it('AUT-2590: closes an inactive employee shift at its last event (no hours to 23:59) and keeps it needsReview', async () => {
+    const lastEvent = new Date('2026-08-22T08:00:00Z');
+    systemPrisma.attendanceEvent.groupBy.mockResolvedValue([
+      {
+        tenant_id: 'tenant-1',
+        employee_id: 'e1',
+        _max: { occurred_at: lastEvent },
+      },
+    ]);
+    systemPrisma.attendanceEvent.findMany.mockResolvedValue([
+      {
+        id: 'a1',
+        tenant_id: 'tenant-1',
+        employee_id: 'e1',
+        type: AttendanceEventType.CLOCK_IN,
+        occurred_at: lastEvent,
+      },
+    ]);
+    systemPrisma.attendanceEvent.findFirst.mockResolvedValue({
+      type: AttendanceEventType.CLOCK_IN,
+      occurred_at: lastEvent,
+      employee: { is_active: false },
+    });
+
+    await service.run(new Date('2026-08-22T23:59:00Z'));
+
+    expect(systemPrisma.attendanceEvent.create).toHaveBeenCalledTimes(1);
+    const { data } = systemPrisma.attendanceEvent.create.mock.calls[0][0] as {
+      data: Record<string, unknown>;
+    };
+    expect(data.source).toBe(AttendanceEventSource.AUTO_SHIFT_CLOSE);
+    expect(data.occurred_at).toEqual(lastEvent);
+    expect(data.occurred_at).not.toEqual(new Date('2026-08-22T23:59:00Z'));
+    expect(String(data.note)).toContain('inaktiv');
+  });
+
   it('inserts CLOCK_OUT AUTO_SHIFT_CLOSE when latest event is CLOCK_IN', async () => {
     const yesterdayMorning = new Date('2026-08-22T08:00:00Z');
     systemPrisma.attendanceEvent.groupBy.mockResolvedValue([
@@ -304,7 +340,9 @@ describe('HrAttendanceSchedulerService', () => {
     const racePrisma = {
       attendanceEvent: attendanceEventDelegate,
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
-        fn({ attendanceEvent: attendanceEventDelegate }),
+        fn({
+          attendanceEvent: attendanceEventDelegate,
+        }),
       ),
       ...cronJobLockTestStub(),
     } as unknown as SystemPrismaService;

@@ -38,9 +38,15 @@ const NORMALISE = statements(
     MIGRATION_SQL.indexOf('CREATE UNIQUE INDEX'),
   ),
 );
-const CREATE_INDEXES = statements(
-  MIGRATION_SQL.slice(MIGRATION_SQL.indexOf('CREATE UNIQUE INDEX')),
-);
+// AUT-2555 replaced the location index by a partial one; the bay index stays as created here.
+const LOCATION_ACTIVE_INDEX =
+  'storage_locations_tenant_id_site_id_code_active_key';
+const CREATE_INDEXES = [
+  ...statements(
+    MIGRATION_SQL.slice(MIGRATION_SQL.indexOf('CREATE UNIQUE INDEX')),
+  ).filter((sql) => !sql.includes(LOCATION_INDEX)),
+  `CREATE UNIQUE INDEX "${LOCATION_ACTIVE_INDEX}" ON "storage_locations" ("tenant_id", "site_id", upper("code")) WHERE "deletedAt" IS NULL`,
+];
 
 // Drops/recreates global indexes and runs the migration UPDATEs over the shared
 // e2e DB: relies on serial execution (jest-e2e maxWorkers: 1).
@@ -55,6 +61,9 @@ describe('AUT-2152 bay name / location code migration (e2e)', () => {
   const dropIndexes = async () => {
     await prisma.$executeRawUnsafe(`DROP INDEX IF EXISTS "${BAY_INDEX}"`);
     await prisma.$executeRawUnsafe(`DROP INDEX IF EXISTS "${LOCATION_INDEX}"`);
+    await prisma.$executeRawUnsafe(
+      `DROP INDEX IF EXISTS "${LOCATION_ACTIVE_INDEX}"`,
+    );
   };
 
   const restoreIndexes = async () => {

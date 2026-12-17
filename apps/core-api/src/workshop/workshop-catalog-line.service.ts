@@ -1,3 +1,4 @@
+import { hasUnitLockingActivity } from '../inventory/catalog-item-unit-lock.js';
 import { resolveRevenueGroupId } from '../inventory/default-revenue-group.js';
 import {
   awToHours,
@@ -5,6 +6,7 @@ import {
   resolveAwMinutes,
 } from '../labor/labor-aw-hours.js';
 import { AtpService } from '../inventory/atp.service.js';
+import { catalogHitSkuHash } from './catalog-hit-sku.js';
 import { lockReservationRows } from './workshop-task.helpers.js';
 import { reserveNewPartLines } from './workshop-line-reservation.helpers.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
@@ -24,7 +26,6 @@ import {
   WorkshopLineItemType,
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
-import { createHash } from 'node:crypto';
 import { normalizeVehicleMakeAlias } from '../catalog/vehicle-make-alias.util.js';
 import { verifyCatalogHitPayload } from '../catalog/catalog-hit-payload.js';
 import { isRetryableTransactionError } from '../common/prisma/is-retryable-transaction-error.js';
@@ -515,9 +516,17 @@ export class WorkshopCatalogLineService {
     });
 
     if (existing) {
+      // A booked part keeps its stored unit (AUT-2554); adding a line must not block on it.
+      const dataWithoutUnit: Partial<typeof mutableData> = { ...mutableData };
+      delete dataWithoutUnit.unit;
+      const unitLocked = await hasUnitLockingActivity(
+        tx,
+        tenantId,
+        existing.id,
+      );
       const updated = await tx.catalogItem.updateMany({
         where: { id: existing.id, tenant_id: tenantId },
-        data: mutableData,
+        data: unitLocked ? dataWithoutUnit : mutableData,
       });
       if (updated.count !== 1) {
         throw new ConflictException(
@@ -574,10 +583,12 @@ export class WorkshopCatalogLineService {
     claims: ReturnType<typeof verifyCatalogHitPayload>,
     hashLength: 8 | 12,
   ): string {
-    const hash = createHash('sha256')
-      .update(`${tenantId}|${claims.sourceSystem}|${claims.externalId}`)
-      .digest('hex')
-      .slice(0, hashLength);
+    const hash = catalogHitSkuHash(
+      tenantId,
+      claims.sourceSystem,
+      claims.externalId,
+      hashLength,
+    );
     return [
       normalizeSourceSegment(claims.sourceSystem),
       normalizeCompactSegment(claims.brandLabel ?? '') || 'UNKNOWN',

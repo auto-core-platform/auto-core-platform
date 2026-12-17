@@ -8,6 +8,7 @@ import { LocationType, Prisma, SalesOrderStatus } from '@prisma/client';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { AtpService } from '../../inventory/atp.service.js';
 import { CatalogItemDefaultLocationService } from '../../inventory/catalog-item-default-location.service.js';
+import { upsertLocationByCode } from '../../inventory/location-upsert.helpers.js';
 import { LedgerService } from '../../inventory/ledger.service.js';
 import { StockMoveService } from '../../inventory/stock-move.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -429,15 +430,14 @@ export class SalesPickService {
     tx: Prisma.TransactionClient,
     scope: SiteScope,
   ): Promise<string> {
-    const location = await tx.storageLocation.upsert({
-      where: {
-        tenant_id_site_id_code: {
-          tenant_id: scope.tenantId,
-          site_id: scope.siteId,
-          code: PICK_LOCATION_SHORT,
-        },
+    const location = await upsertLocationByCode(
+      tx,
+      {
+        tenant_id: scope.tenantId,
+        site_id: scope.siteId,
+        code: PICK_LOCATION_SHORT,
       },
-      create: {
+      {
         tenant_id: scope.tenantId,
         site_id: scope.siteId,
         code: PICK_LOCATION_SHORT,
@@ -445,9 +445,8 @@ export class SalesPickService {
         type: LocationType.bin,
         is_system: true,
       },
-      update: {},
-      select: { id: true },
-    });
+      {},
+    );
     return location.id;
   }
 

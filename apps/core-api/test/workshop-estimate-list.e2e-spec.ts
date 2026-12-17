@@ -100,6 +100,10 @@ describe('Workshop estimates list (e2e)', () => {
       where: { id: versionId },
       data: {
         status: data.status,
+        // A version sent on an earlier day was created that day; a draft or one sent today keeps its creation time (now).
+        ...(data.sentDaysAgo === null || data.sentDaysAgo === 0
+          ? {}
+          : { createdAt: siteLocalNoon(siteLocalDay(data.sentDaysAgo)) }),
         sent_at:
           data.sentDaysAgo === null
             ? null
@@ -120,8 +124,8 @@ describe('Workshop estimates list (e2e)', () => {
     return api().get('/api/workshop/estimates').set(auth).query(query);
   }
 
-  /** Drafts have no sent date; they come last, by id descending. */
-  const drafts = () => [versionIds.F, versionIds.G].sort().reverse();
+  /** Drafts have no sent date; they sort by creation time, newest first (G was created after F). */
+  const drafts = () => [versionIds.G, versionIds.F];
 
   const ids = (body: { data: { version_id: string }[] }) =>
     body.data.map((row) => row.version_id);
@@ -203,18 +207,22 @@ describe('Workshop estimates list (e2e)', () => {
     await teardownTestApp(app, prisma);
   });
 
-  it('lists the versions of the site newest sent first, drafts last, without superseded versions', async () => {
+  it('lists the versions of the site newest first, a newer draft before older sent ones, without superseded versions (AUT-2535)', async () => {
     const response = await list().expect(200);
 
     expect(ids(response.body)).toEqual([
+      ...drafts(),
       versionIds.A,
       versionIds.B,
       versionIds.C,
       versionIds.D,
-      ...drafts(),
     ]);
     expect(response.body.meta).toEqual({ page_size: 25, next_cursor: null });
-    expect(response.body.data[0]).toMatchObject({
+    expect(
+      response.body.data.find(
+        (row: { version_id: string }) => row.version_id === versionIds.A,
+      ),
+    ).toMatchObject({
       version_id: versionIds.A,
       estimate_number: expect.stringMatching(/^KV-\d{4}-\d{4}$/),
       version: 1,
@@ -225,8 +233,11 @@ describe('Workshop estimates list (e2e)', () => {
       vehicle_plate: 'KV-A',
       total_gross: '192.00',
     });
-    expect(response.body.data[0].sent_at).toEqual(expect.any(String));
-    expect(response.body.data[0].valid_until).toEqual(expect.any(String));
+    const sentRow = response.body.data.find(
+      (row: { version_id: string }) => row.version_id === versionIds.A,
+    );
+    expect(sentRow.sent_at).toEqual(expect.any(String));
+    expect(sentRow.valid_until).toEqual(expect.any(String));
   });
 
   it('filters the approved estimates that deviate and whose customer was not informed (AUT-1928)', async () => {
@@ -276,6 +287,22 @@ describe('Workshop estimates list (e2e)', () => {
     expect(ids((await list({ status: 'DRAFT' }).expect(200)).body)).toEqual(
       drafts(),
     );
+  });
+
+  it('takes several statuses as an OR, a comma list or repeated (AUT-2535)', async () => {
+    expect(
+      ids((await list({ status: 'SENT,APPROVED' }).expect(200)).body),
+    ).toEqual([versionIds.A, versionIds.B, versionIds.C]);
+    expect(
+      ids((await list({ status: 'SENT,EXPIRED' }).expect(200)).body),
+    ).toEqual([versionIds.A, versionIds.B, versionIds.D]);
+    expect(
+      ids(
+        (await list({ status: ['APPROVED', 'DRAFT'] as never }).expect(200))
+          .body,
+      ),
+    ).toEqual([...drafts(), versionIds.C]);
+    await list({ status: 'SENT,WAITING' }).expect(400);
   });
 
   it('pages across drafts, which have no sent date, without repeating or skipping one', async () => {
@@ -329,7 +356,7 @@ describe('Workshop estimates list (e2e)', () => {
 
   it('pages with an opaque cursor that stays stable while newer estimates are sent', async () => {
     const firstPage = await list({ pageSize: 2 }).expect(200);
-    expect(ids(firstPage.body)).toEqual([versionIds.A, versionIds.B]);
+    expect(ids(firstPage.body)).toEqual(drafts());
     expect(firstPage.body.meta.page_size).toBe(2);
     const cursor = firstPage.body.meta.next_cursor as string;
     expect(cursor).toEqual(expect.any(String));
@@ -343,12 +370,12 @@ describe('Workshop estimates list (e2e)', () => {
     });
 
     const secondPage = await list({ pageSize: 2, cursor }).expect(200);
-    expect(ids(secondPage.body)).toEqual([versionIds.C, versionIds.D]);
+    expect(ids(secondPage.body)).toEqual([versionIds.A, versionIds.B]);
     const thirdPage = await list({
       pageSize: 2,
       cursor: secondPage.body.meta.next_cursor,
     }).expect(200);
-    expect(ids(thirdPage.body)).toEqual(drafts());
+    expect(ids(thirdPage.body)).toEqual([versionIds.C, versionIds.D]);
     expect(thirdPage.body.meta.next_cursor).toBeNull();
 
     const seen = [
@@ -416,6 +443,32 @@ describe('Workshop estimates list (e2e)', () => {
       history.body.data.map((entry: { outcome: string }) => entry.outcome),
     ).toEqual(['DECLINED', 'NO_ANSWER']);
     expect(history.body.data[1].is_current).toBe(false);
+  });
+
+  it('refuses a follow-up on a draft with ESTIMATE_FOLLOW_UP_NOT_SENT and stores nothing; an approved version is refused too (AUT-2529)', async () => {
+    const draftRoute = `/api/workshop/estimates/${versionIds.F}/follow-ups`;
+    const response = await api()
+      .post(draftRoute)
+      .set(adminAuth())
+      .send({ outcome: 'REACHED' })
+      .expect(409);
+    expect(response.body).toMatchObject({
+      code: 'ESTIMATE_FOLLOW_UP_NOT_SENT',
+    });
+    expect(
+      await prisma.followUpEntry.count({
+        where: { workshop_estimate_version_id: versionIds.F },
+      }),
+    ).toBe(0);
+    expect(
+      (await api().get(draftRoute).set(adminAuth()).expect(200)).body.data,
+    ).toEqual([]);
+
+    await api()
+      .post(`/api/workshop/estimates/${versionIds.C}/follow-ups`)
+      .set(adminAuth())
+      .send({ outcome: 'REACHED' })
+      .expect(409);
   });
 
   it('refuses a follow-up in the past, for an unknown version and via the vehicle route (AUT-1929)', async () => {

@@ -1,5 +1,6 @@
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
+import { useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -14,12 +15,11 @@ import { canManageCreditNotes } from '@/lib/credit-note-quantity'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
 import { generateId } from '@/lib/id'
+import { runAfterSave } from '@/components/document-save/runAfterSave'
 import type { CreditNoteDraft } from './useCreditNoteDraft'
 
 /** Message for the first reason that blocks finalizing the draft; null when it may go ahead. */
 function finalizeBlocker(draft: CreditNoteDraft, t: TFunction<'finance'>): string | null {
-  if (draft.saveStatus === 'saving') return t('creditNotes.detail.toast.waitForSave')
-  if (draft.saveStatus === 'error') return t('creditNotes.detail.toast.resolveAutosave')
   if (!draft.reason.trim()) return t('creditNotes.detail.toast.reasonRequired')
   if (draft.dateBeforeInvoice) return t('creditNotes.detail.toast.fixDate')
   if (draft.hasInvalidLines) return t('creditNotes.detail.toast.fixQuantities')
@@ -34,8 +34,11 @@ export function useCreditNoteActions(creditNote: CreditNoteResponseDto | undefin
   const voidCreditNote = useVoidCreditNote()
   const { open: finalizeOpen, onOpenChange: setFinalizeOpen } = useActionDialogParam(ENTITY_ACTION_IDS.creditNoteFinalize)
 
+  /** One finalize at a time: a second confirm while the first still saves must not start another. */
+  const finalizing = useRef(false)
+
   const handleFinalize = async () => {
-    if (!creditNote) return
+    if (!creditNote || finalizing.current) return
 
     const blocker = finalizeBlocker(draft, t)
     if (blocker) {
@@ -43,27 +46,34 @@ export function useCreditNoteActions(creditNote: CreditNoteResponseDto | undefin
       return
     }
 
-    draft.clearPendingSave()
-    draft.abortInFlightSave()
+    finalizing.current = true
+    // Save first: an autosave that is waiting or running is flushed, never dropped (AUT-2641).
+    await runAfterSave(
+      draft.flush,
+      async () => {
+        try {
+          const expectedVersion = await draft.saveDraft(
+            { date: draft.date, reason: draft.reason, lines: draft.lines, version: draft.version },
+            new AbortController().signal,
+          )
 
-    try {
-      const expectedVersion = await draft.saveDraft(
-        { date: draft.date, reason: draft.reason, lines: draft.lines, version: draft.version },
-        new AbortController().signal,
-      )
-
-      await finalizeCreditNote.mutateAsync({
-        id: creditNote.id,
-        payload: {
-          expectedVersion,
-          idempotencyKey: generateId(),
-        },
-      })
-      toast.success(t('creditNotes.detail.toast.finalized'))
-      setFinalizeOpen(false)
-    } catch (finalizeError: unknown) {
-      toast.error(getErrorMessage(finalizeError, t('creditNotes.detail.toast.finalizeFailed')))
-    }
+          await finalizeCreditNote.mutateAsync({
+            id: creditNote.id,
+            payload: {
+              expectedVersion,
+              idempotencyKey: generateId(),
+            },
+          })
+          toast.success(t('creditNotes.detail.toast.finalized'))
+          setFinalizeOpen(false)
+        } catch (finalizeError: unknown) {
+          toast.error(getErrorMessage(finalizeError, t('creditNotes.detail.toast.finalizeFailed')))
+        }
+      },
+      t('creditNotes.detail.toast.resolveAutosave'),
+    ).finally(() => {
+      finalizing.current = false
+    })
   }
 
   const handleVoid = async () => {
@@ -86,8 +96,6 @@ export function useCreditNoteActions(creditNote: CreditNoteResponseDto | undefin
     handleFinalize,
     handleVoid,
     finalizeDisabled:
-      draft.saveStatus === 'saving' ||
-      draft.saveStatus === 'error' ||
       draft.hasInvalidLines ||
       draft.dateBeforeInvoice ||
       !draft.reason.trim() ||

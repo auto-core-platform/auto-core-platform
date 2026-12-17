@@ -1,4 +1,5 @@
 import { i18n } from '@/lib/i18n'
+import { formatNumber, formatQuantityLocalized } from '@/lib/format'
 import { wireCodeForHttpStatus } from './http-status-fallback-codes'
 import { fetchWithAuth } from "./client";
 import { isRequestTimeoutError } from './request-timeout'
@@ -69,6 +70,14 @@ export function getApiErrorBody(error: unknown): ApiErrorBody | undefined {
   return carrier.response?.data ?? carrier.data
 }
 
+/** Strings pass through; numbers and booleans are sent by the API as JSON values (AUT-2584). */
+function paramText(value: unknown): string | undefined {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
+  if (typeof value === 'boolean') return String(value)
+  return undefined
+}
+
 function pickAllowedParams(
   code: string,
   body: ApiErrorBody,
@@ -79,21 +88,35 @@ function pickAllowedParams(
 
   if (isRecord(body.params)) {
     for (const key of allowed) {
-      const value = body.params[key]
-      if (typeof value === 'string') {
-        params[key] = value
-      }
+      const value = paramText(body.params[key])
+      if (value !== undefined) params[key] = value
     }
   }
 
   for (const key of allowed) {
-    if (params[key]) continue
-    const topLevel = body[key as keyof ApiErrorBody]
-    if (typeof topLevel === 'string') {
-      params[key] = topLevel
-    }
+    if (params[key] !== undefined) continue
+    const topLevel = paramText(body[key as keyof ApiErrorBody])
+    if (topLevel !== undefined) params[key] = topLevel
   }
 
+  return formatNumericParams(params)
+}
+
+/** Odometer limits arrive as plain digit strings; show them with the UI thousand separator. */
+const NUMBER_PARAMS = ['minOdometer']
+
+/** Numeric limits: whole numbers stay plain ("max. 99999"), decimals follow the UI language ("99.999,99" / "99,999.99"). */
+const LIMIT_PARAMS = ['min', 'max', 'maxMiB']
+
+function formatNumericParams(params: Record<string, string>): Record<string, string> {
+  for (const key of NUMBER_PARAMS) {
+    const value = params[key]
+    if (value && /^\d+$/.test(value)) params[key] = formatNumber(Number(value))
+  }
+  for (const key of LIMIT_PARAMS) {
+    const value = params[key]
+    if (value && /^-?\d+\.\d+$/.test(value)) params[key] = formatQuantityLocalized(value, i18n.language)
+  }
   return params
 }
 
@@ -176,6 +199,11 @@ function translateErrorCode(
   })
 }
 
+/** Text for a `field_issues` code: a domain code (`errors:codes`) or a generic issue code such as `required` (`errors:issues`, AUT-2477). */
+export function getFieldIssueMessage(code: string, params?: Record<string, string>): string {
+  return i18n.t(`errors:codes.${code}`, { defaultValue: '', ...params }) || i18n.t(`errors:issues.${code}`, { defaultValue: '' })
+}
+
 /** Client-side validation failure: carries an already translated text that getErrorMessage returns as is. */
 export class ClientValidationError extends Error {
   readonly userMessage: string
@@ -256,10 +284,12 @@ export async function fetchJsonWithAuth<T>(
 }
 
 /**
- * The fields a 400 names. The API validator reports each failed rule as "<field> <rule text>" in `message[]`;
- * the text is English and never shown, only the field name is used, so the form can mark the right field.
+ * The fields a 400 names. The API lists each failed field in `field_issues` (AUT-2477); the legacy validator
+ * `message[]` ("<field> <rule text>", English, never shown) is only a fallback for older answers.
  */
 export function getBadRequestFields(error: unknown): string[] {
+  const fromIssues = normalizeApiError(error)?.violations.map((violation) => violation.field) ?? []
+  if (fromIssues.length > 0) return [...new Set(fromIssues)]
   const body = getApiErrorBody(error)
   if (!body || !Array.isArray(body.message)) return []
   const fields = body.message

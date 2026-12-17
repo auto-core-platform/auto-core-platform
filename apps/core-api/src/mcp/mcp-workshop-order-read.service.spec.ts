@@ -1,5 +1,9 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { Prisma, WorkshopEstimateStatus, WorkshopOrderStatus } from '@prisma/client';
+import {
+  Prisma,
+  WorkshopEstimateStatus,
+  WorkshopOrderStatus,
+} from '@prisma/client';
 import type { SiteContextService } from '../common/services/site-context.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -9,17 +13,18 @@ const TENANT_A = '00000000-0000-4000-8000-00000000000a';
 const TENANT_B = '00000000-0000-4000-8000-00000000000b';
 const SITE_A = '00000000-0000-4000-8000-0000000000a1';
 const SITE_B = '00000000-0000-4000-8000-0000000000b1';
+const CUSTOMER_A = '00000000-0000-4000-8000-0000000000c1';
 const ORDER_SENT_TODAY = '00000000-0000-4000-8000-0000000000d1';
 const ORDER_APPROVED = '00000000-0000-4000-8000-0000000000d2';
 const ORDER_OTHER_SITE = '00000000-0000-4000-8000-0000000000d3';
+const ORDER_DRAFT = '00000000-0000-4000-8000-0000000000d4';
+const ESTIMATE_DRAFT = '00000000-0000-4000-8000-0000000000e3';
 const ESTIMATE_SENT = '00000000-0000-4000-8000-0000000000e1';
 const ESTIMATE_APPROVED = '00000000-0000-4000-8000-0000000000e2';
 
 const SENT_TODAY = new Date('2026-10-16T09:30:00.000Z');
 /** Keeps the SENT fixture decidable; expiry uses the real clock in the service. */
-const VALID_UNTIL_FAR_FUTURE = new Date(
-  Date.now() + 30 * 24 * 60 * 60 * 1000,
-);
+const VALID_UNTIL_FAR_FUTURE = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
 function workshopOrderRow(id: string, siteId: string) {
   return {
@@ -45,11 +50,13 @@ function buildService(options: {
     workshopOrderRow(ORDER_SENT_TODAY, SITE_A),
     workshopOrderRow(ORDER_APPROVED, SITE_A),
     workshopOrderRow(ORDER_OTHER_SITE, SITE_B),
+    workshopOrderRow(ORDER_DRAFT, SITE_A),
   ];
 
   const grouped = [
     { estimate_id: ESTIMATE_SENT, _max: { version: 1 } },
     { estimate_id: ESTIMATE_APPROVED, _max: { version: 1 } },
+    { estimate_id: ESTIMATE_DRAFT, _max: { version: 2 } },
   ];
 
   const versions = [
@@ -75,6 +82,18 @@ function buildService(options: {
       estimate: {
         estimate_number: 'KV-2026-0002',
         workshop_order_id: ORDER_APPROVED,
+      },
+    },
+    {
+      id: 'ver-draft',
+      version: 2,
+      status: WorkshopEstimateStatus.DRAFT,
+      sent_at: null,
+      valid_until: null,
+      total_gross: null,
+      estimate: {
+        estimate_number: 'KV-2026-0003',
+        workshop_order_id: ORDER_DRAFT,
       },
     },
   ];
@@ -108,10 +127,16 @@ function buildService(options: {
           return true;
         }),
       ),
-      count: jest.fn(async ({ where }: { where: Record<string, unknown> }): Promise<number> => {
-        const rows = await prisma.workshopOrder.findMany({ where });
-        return rows.length;
-      }),
+      count: jest.fn(
+        async ({
+          where,
+        }: {
+          where: Record<string, unknown>;
+        }): Promise<number> => {
+          const rows = await prisma.workshopOrder.findMany({ where });
+          return rows.length;
+        },
+      ),
     },
     workshopEstimateVersion: {
       groupBy: jest.fn().mockResolvedValue(grouped),
@@ -160,8 +185,31 @@ describe('McpWorkshopOrderReadService', () => {
     });
   });
 
+  it.each([
+    ['DRAFT', ORDER_DRAFT, 'KV-2026-0003'],
+    ['SENT', ORDER_SENT_TODAY, 'KV-2026-0001'],
+    ['APPROVED', ORDER_APPROVED, 'KV-2026-0002'],
+  ] as const)(
+    'estimate_status %s returns only the order whose current estimate has that status (AUT-2537)',
+    async (estimateStatus, orderId, number) => {
+      const { service } = buildService({});
+      const page = await service.listWorkshopOrders({
+        estimate_status: estimateStatus,
+      });
+
+      expect(page.data.map((row) => row.id)).toEqual([orderId]);
+      expect(page.data[0].estimate).toMatchObject({
+        number,
+        status: estimateStatus,
+      });
+    },
+  );
+
   it('scopes orders to the active tenant and site from the session', async () => {
-    const { service, prisma } = buildService({ siteId: SITE_B, tenantId: TENANT_B });
+    const { service, prisma } = buildService({
+      siteId: SITE_B,
+      tenantId: TENANT_B,
+    });
     prisma.workshopOrder.findMany.mockResolvedValueOnce([]);
     prisma.workshopOrder.count.mockResolvedValueOnce(0);
     prisma.workshopEstimateVersion.groupBy.mockResolvedValueOnce([]);
@@ -177,6 +225,40 @@ describe('McpWorkshopOrderReadService', () => {
       }),
     );
     expect(page.data).toEqual([]);
+  });
+
+  it.each([
+    [
+      'explicit COMPLETED wins with customer_id',
+      ['COMPLETED' as const],
+      ['COMPLETED'],
+    ],
+    [
+      'customer_id alone keeps the live default',
+      undefined,
+      ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'],
+    ],
+  ])('AUT-2504: %s', async (_name, status, expected) => {
+    const { service, prisma } = buildService({});
+    prisma.workshopOrder.findMany.mockResolvedValueOnce([]);
+    prisma.workshopOrder.count.mockResolvedValueOnce(0);
+    prisma.workshopEstimateVersion.groupBy.mockResolvedValueOnce([]);
+
+    await service.listWorkshopOrders({
+      customer_id: CUSTOMER_A,
+      ...(status ? { status } : {}),
+    });
+
+    expect(prisma.workshopOrder.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: TENANT_A,
+          site_id: SITE_A,
+          customer_id: CUSTOMER_A,
+          status: { in: expected },
+        }),
+      }),
+    );
   });
 
   it('rejects a missing active site', async () => {

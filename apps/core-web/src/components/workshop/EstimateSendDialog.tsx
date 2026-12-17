@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -18,6 +19,12 @@ import type { WorkshopEstimateVersionSummary } from '@/api/workshop-estimates'
 import type { Customer } from '@/api/types'
 import { getErrorBody } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
+import {
+  getMissingCustomerFields,
+  isAddressField,
+  missingCustomerFieldLabels,
+  type MissingCustomerField,
+} from '@/lib/customer-identity-error'
 
 /** How the version reaches the customer: an emailed link, or printed and handed over at the counter. */
 export type EstimateSendChannel = 'EMAIL' | 'IN_PERSON'
@@ -36,6 +43,40 @@ export function describeSendError(error: unknown): string {
   return i18n.t('estimateSend.genericError', { ns: 'workshop' })
 }
 
+function SendErrorAlert({
+  message,
+  missingFields,
+  customerId,
+}: {
+  message: string
+  missingFields: MissingCustomerField[]
+  customerId?: string
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <Alert variant='destructive'>
+      <AlertDescription>{message}</AlertDescription>
+      {missingFields.length > 0 && customerId && (
+        <Link
+          to={`/customers/${encodeURIComponent(customerId)}`}
+          className='inline-flex min-h-11 items-center font-medium underline underline-offset-2'
+        >
+          {missingFields.some(isAddressField) ? t('issueConfirm.addAddress') : t('issueConfirm.openCustomer')}
+        </Link>
+      )}
+    </Alert>
+  )
+}
+
+function describeSendFailure(
+  error: unknown,
+  missing: MissingCustomerField[],
+  t: (key: 'issueConfirm.customerIncomplete', options: { fields: string }) => string,
+): string {
+  if (missing.length === 0) return describeSendError(error)
+  return t('issueConfirm.customerIncomplete', { fields: missingCustomerFieldLabels(missing, (key) => String(i18n.t(key))) })
+}
+
 interface EstimateSendDialogProps {
   version: WorkshopEstimateVersionSummary | null
   customer: EstimateSendCustomer | null
@@ -49,24 +90,65 @@ interface BodyProps extends Omit<EstimateSendDialogProps, 'version'> {
   version: WorkshopEstimateVersionSummary
 }
 
-function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose }: BodyProps) {
+function SendRecipientSummary({ email }: { email: string }) {
   const { t } = useTranslation('workshop')
-  const customerQuery = useCustomer<Customer>(customer?.id ?? '')
-  const updateCustomer = useUpdateCustomer()
-  const [emailConfirmed, setEmailConfirmed] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [working, setWorking] = useState<EstimateSendChannel | null>(null)
+  return (
+    <>
+      <dl className='space-y-1'>
+        <div className='flex gap-2'>
+          <dt className='text-muted-foreground'>{t('estimateSend.recipient')}</dt>
+          <dd className='min-w-0 break-words font-medium'>{email || '—'}</dd>
+        </div>
+        <div className='flex gap-2'>
+          <dt className='text-muted-foreground'>{t('estimateSend.validity')}</dt>
+          <dd className='font-medium'>{t('estimateSend.validityValue')}</dd>
+        </div>
+      </dl>
+      {!email && <p className='text-muted-foreground'>{t('estimateSend.emailMissing')}</p>}
+    </>
+  )
+}
 
-  const email = (customerQuery.data?.email ?? customer?.email ?? '').trim()
-  const hasEmail = email.length > 0
-  const contactConfirmedOnServer = customerQuery.data?.contact_email_ok === true
-  const needsConfirmation = hasEmail && !contactConfirmedOnServer
-  const busy = working !== null || isSending
-  const canPrint = !busy
-  const canEmail = !busy && hasEmail && !customerQuery.isLoading && !(needsConfirmation && !emailConfirmed)
+function EmailConfirmation({
+  checked,
+  disabled,
+  onChange,
+}: {
+  checked: boolean
+  disabled: boolean
+  onChange: (checked: boolean) => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className='flex items-start gap-2'>
+      <Checkbox
+        id='estimate-send-email-confirmed'
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={(next) => onChange(next === true)}
+      />
+      <Label htmlFor='estimate-send-email-confirmed' className='font-normal leading-snug'>
+        {t('estimateSend.emailConfirmed')}
+      </Label>
+    </div>
+  )
+}
+
+function useEstimateSend({
+  version,
+  customer,
+  needsConfirmation,
+  onSend,
+}: Pick<BodyProps, 'version' | 'customer' | 'onSend'> & { needsConfirmation: boolean }) {
+  const { t } = useTranslation('workshop')
+  const updateCustomer = useUpdateCustomer()
+  const [error, setError] = useState<string | null>(null)
+  const [missingFields, setMissingFields] = useState<MissingCustomerField[]>([])
+  const [working, setWorking] = useState<EstimateSendChannel | null>(null)
 
   const handleSend = async (channel: EstimateSendChannel) => {
     setError(null)
+    setMissingFields([])
     setWorking(channel)
     try {
       if (channel === 'EMAIL' && needsConfirmation && customer) {
@@ -74,11 +156,25 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
       }
       await onSend(version, channel)
     } catch (sendError: unknown) {
-      setError(describeSendError(sendError))
+      const missing = getMissingCustomerFields(sendError)
+      setMissingFields(missing)
+      setError(describeSendFailure(sendError, missing, t))
     } finally {
       setWorking(null)
     }
   }
+  return { error, missingFields, working, handleSend }
+}
+
+function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose }: BodyProps) {
+  const { t } = useTranslation('workshop')
+  const customerQuery = useCustomer<Customer>(customer?.id ?? '')
+  const [emailConfirmed, setEmailConfirmed] = useState(false)
+  const email = (customerQuery.data?.email ?? customer?.email ?? '').trim()
+  const needsConfirmation = email.length > 0 && customerQuery.data?.contact_email_ok !== true
+  const { error, missingFields, working, handleSend } = useEstimateSend({ version, customer, needsConfirmation, onSend })
+  const busy = working !== null || isSending
+  const canEmail = !busy && email.length > 0 && !customerQuery.isLoading && (!needsConfirmation || emailConfirmed)
 
   return (
     <DialogContent>
@@ -88,38 +184,9 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
       </DialogHeader>
 
       <div className='space-y-4 text-sm'>
-        <dl className='space-y-1'>
-          <div className='flex gap-2'>
-            <dt className='text-muted-foreground'>{t('estimateSend.recipient')}</dt>
-            <dd className='min-w-0 break-words font-medium'>{hasEmail ? email : '—'}</dd>
-          </div>
-          <div className='flex gap-2'>
-            <dt className='text-muted-foreground'>{t('estimateSend.validity')}</dt>
-            <dd className='font-medium'>{t('estimateSend.validityValue')}</dd>
-          </div>
-        </dl>
-
-        {!hasEmail && <p className='text-muted-foreground'>{t('estimateSend.emailMissing')}</p>}
-
-        {needsConfirmation && (
-          <div className='flex items-start gap-2'>
-            <Checkbox
-              id='estimate-send-email-confirmed'
-              checked={emailConfirmed}
-              disabled={busy}
-              onCheckedChange={(checked) => setEmailConfirmed(checked === true)}
-            />
-            <Label htmlFor='estimate-send-email-confirmed' className='font-normal leading-snug'>
-              {t('estimateSend.emailConfirmed')}
-            </Label>
-          </div>
-        )}
-
-        {error && (
-          <Alert variant='destructive'>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+        <SendRecipientSummary email={email} />
+        {needsConfirmation && <EmailConfirmation checked={emailConfirmed} disabled={busy} onChange={setEmailConfirmed} />}
+        {error && <SendErrorAlert message={error} missingFields={missingFields} customerId={customer?.id} />}
       </div>
 
       <DialogFooter className='sm:flex-wrap sm:space-x-0 sm:gap-2'>
@@ -129,7 +196,7 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
         <Button variant='outline' className='min-h-11' onClick={() => void handleSend('EMAIL')} disabled={!canEmail}>
           {working === 'EMAIL' ? t('estimateSend.sending') : t('estimateSend.sendEmail')}
         </Button>
-        <Button className='min-h-11' onClick={() => void handleSend('IN_PERSON')} disabled={!canPrint}>
+        <Button className='min-h-11' onClick={() => void handleSend('IN_PERSON')} disabled={busy}>
           {working === 'IN_PERSON' ? t('estimateSend.sending') : t('estimateSend.printHandOver')}
         </Button>
       </DialogFooter>

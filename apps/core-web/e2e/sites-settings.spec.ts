@@ -168,6 +168,35 @@ test.describe('Sites settings (AUT-1641)', () => {
     await shot(page, testInfo, 'site-code-taken-de-1280')
   })
 
+  for (const { width, height } of [
+    { width: 375, height: 812 },
+    { width: 1280, height: 800 },
+  ]) {
+    test(`AUT-2602 WHEN the API refuses the site code format THEN the code field shows the DE message and the entries stay (${width})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height })
+      const requests = await openSites(page, {
+        postResponse: {
+          status: 400,
+          body: { statusCode: 400, code: 'MASTER_DATA_VALIDATION_FAILED', message: 'Validation failed', field_issues: [{ field: 'code', code: 'invalid_format' }] },
+        },
+      })
+      await page.getByRole('button', { name: deSettings.sites.createButton }).click()
+      const dialog = page.getByRole('dialog')
+      const code = dialog.getByLabel(deSettings.sites.dialog.code, { exact: true })
+      await expect(code).toHaveAttribute('maxlength', '32')
+      await expect(dialog.getByLabel(deSettings.sites.dialog.street, { exact: true })).toHaveAttribute('maxlength', '200')
+      await code.fill('qa24 r12!')
+      await dialog.getByLabel(deSettings.sites.dialog.name, { exact: true }).fill('Graz')
+      await dialog.getByRole('button', { name: deSettings.sites.dialog.create }).click()
+
+      await expect(dialog.getByRole('alert')).toHaveText(deErrors.issues.invalid_format)
+      await expect(code).toHaveValue('qa24 r12!')
+      expect(requests.posts).toHaveLength(1)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+      await shot(page, testInfo, `site-code-invalid-format-de-${width}`)
+    })
+  }
+
   test('WHEN the creation fails on the server THEN an error toast shows and the dialog stays open', async (
     { page },
     testInfo,

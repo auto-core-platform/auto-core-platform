@@ -490,6 +490,39 @@ describe('CustomerDetail characterization', () => {
     })
   })
 
+  describe('header action variants (AUT-2482)', () => {
+    it('makes Werkstattauftrag primary and Kundenauftrag and Neuer Kostenvoranschlag secondary', () => {
+      renderDetail(baseCustomer())
+
+      const primary = screen.getByRole('button', { name: detail.startService })
+      expect(primary).toHaveClass('bg-primary')
+      expect(primary).not.toHaveClass('bg-secondary')
+      const salesOrder = screen.getByRole('link', { name: detail.newSalesOrder })
+      expect(salesOrder).toHaveClass('bg-secondary')
+      expect(salesOrder).not.toHaveClass('bg-primary')
+      const estimate = screen.getByRole('button', { name: detail.newEstimate })
+      expect(estimate).toHaveClass('bg-secondary')
+    })
+  })
+
+  describe('header actions per role (AUT-2482)', () => {
+    it.each([
+      ['OWNER', true],
+      ['ADMIN', true],
+      ['SALES', true],
+      ['TECH', false],
+      ['ACCOUNTING', false],
+      ['DEMO', false],
+    ] as const)('%s sees Werkstattauftrag (primary) and Kundenauftrag; Neuer Kostenvoranschlag: %s', (role, hasEstimate) => {
+      mockRole = role
+      renderDetail(baseCustomer())
+
+      expect(screen.getByRole('button', { name: detail.startService })).toHaveClass('bg-primary')
+      expect(screen.getByRole('link', { name: detail.newSalesOrder })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: detail.newEstimate }) !== null).toBe(hasEstimate)
+    })
+  })
+
   describe('contact card inline edit', () => {
     it('shows the empty text for missing contact values', () => {
       renderDetail(baseCustomer({ email: null, phone: null, vat_id: null }))
@@ -764,6 +797,16 @@ describe('CustomerDetail characterization', () => {
 
       expect(mockNavigate).toHaveBeenCalledTimes(3)
       expect(mockNavigate).toHaveBeenCalledWith('/vehicles/veh-1')
+    })
+
+    it('shows vehicle rows as plain display without vehicle.read (ACCOUNTING)', () => {
+      mockRole = 'ACCOUNTING'
+      renderDetail(baseCustomer({ vehicle_parties: [audiOwner] }))
+      openTab(detail.tabs.vehicles)
+
+      const panel = within(screen.getByRole('tabpanel'))
+      expect(panel.queryByRole('button', { name: fill(detail.aria.openVehicle, { make: 'Audi', model: 'A3' }) })).not.toBeInTheDocument()
+      expect(panel.getByText('Audi A3')).toBeInTheDocument()
     })
 
     it('shows the empty state without vehicles', () => {

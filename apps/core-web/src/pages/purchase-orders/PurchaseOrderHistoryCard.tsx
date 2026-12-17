@@ -8,28 +8,22 @@ import { DataTableFetchError } from "@/components/data-table/data-table-states";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrency, formatDateTime, formatQuantity } from "@/lib/format";
 
+const EVENT_TITLE_KEYS = {
+  ORDER_CREATED: "purchaseOrders.detail.history.event.ORDER_CREATED",
+  ORDER_SENT: "purchaseOrders.detail.history.event.ORDER_SENT",
+  ORDER_CANCELLED: "purchaseOrders.detail.history.event.ORDER_CANCELLED",
+  ITEM_ADDED: "purchaseOrders.detail.history.event.ITEM_ADDED",
+  ITEM_REMOVED: "purchaseOrders.detail.history.event.ITEM_REMOVED",
+  QUANTITY_CHANGED: "purchaseOrders.detail.history.event.QUANTITY_CHANGED",
+  PRICE_CHANGED: "purchaseOrders.detail.history.event.PRICE_CHANGED",
+  GOODS_RECEIVED: "purchaseOrders.detail.history.event.GOODS_RECEIVED",
+  GOODS_RECEIPT_REVERSED:
+    "purchaseOrders.detail.history.event.GOODS_RECEIPT_REVERSED",
+} as const satisfies Record<PurchaseOrderHistoryEvent["type"], string>;
+
 function EventTitle({ type }: { type: PurchaseOrderHistoryEvent["type"] }) {
   const { t } = useTranslation("finance");
-  switch (type) {
-    case "ORDER_CREATED":
-      return <>{t("purchaseOrders.detail.history.event.ORDER_CREATED")}</>;
-    case "ORDER_SENT":
-      return <>{t("purchaseOrders.detail.history.event.ORDER_SENT")}</>;
-    case "ITEM_ADDED":
-      return <>{t("purchaseOrders.detail.history.event.ITEM_ADDED")}</>;
-    case "ITEM_REMOVED":
-      return <>{t("purchaseOrders.detail.history.event.ITEM_REMOVED")}</>;
-    case "QUANTITY_CHANGED":
-      return <>{t("purchaseOrders.detail.history.event.QUANTITY_CHANGED")}</>;
-    case "PRICE_CHANGED":
-      return <>{t("purchaseOrders.detail.history.event.PRICE_CHANGED")}</>;
-    case "GOODS_RECEIVED":
-      return <>{t("purchaseOrders.detail.history.event.GOODS_RECEIVED")}</>;
-    case "GOODS_RECEIPT_REVERSED":
-      return (
-        <>{t("purchaseOrders.detail.history.event.GOODS_RECEIPT_REVERSED")}</>
-      );
-  }
+  return <>{t(EVENT_TITLE_KEYS[type])}</>;
 }
 
 function EventDetail({ event }: { event: PurchaseOrderHistoryEvent }) {
@@ -80,6 +74,10 @@ function EventDetail({ event }: { event: PurchaseOrderHistoryEvent }) {
           })}
         </>
       );
+    case "ORDER_CANCELLED":
+      return event.reason ? (
+        <>{t("purchaseOrders.detail.history.reason", { reason: event.reason })}</>
+      ) : null;
     default:
       return null;
   }
@@ -91,11 +89,19 @@ function HistoryEntry({ event }: { event: PurchaseOrderHistoryEvent }) {
     event.type !== "ORDER_CREATED" && event.type !== "ORDER_SENT";
   const actor = event.actor?.isSystem
     ? t("purchaseOrders.detail.history.system")
-    : (event.actor?.email ?? t("purchaseOrders.detail.history.unknownActor"));
+    : (event.actor?.name ?? t("purchaseOrders.detail.history.unknownActor"));
   return (
-    <li className="space-y-0.5" data-testid="purchase-order-history-entry">
+    <li className="min-w-0 space-y-0.5 break-words" data-testid="purchase-order-history-entry">
       <div className="font-medium">
         <EventTitle type={event.type} />
+        {event.afterSent && (
+          <span
+            className="ml-2 text-xs font-normal text-warning"
+            data-testid="po-history-after-sent"
+          >
+            {t("purchaseOrders.detail.history.afterSent")}
+          </span>
+        )}
       </div>
       {event.itemLabel && (
         <div className="text-muted-foreground">{event.itemLabel}</div>
@@ -123,7 +129,11 @@ export function PurchaseOrderHistoryCard({ orderId }: { orderId: string }) {
     isFetchingNextPage,
     fetchNextPage,
   } = usePurchaseOrderHistory(orderId);
-  const events = data?.pages.flatMap((page) => page.data) ?? [];
+  // Goods receipts have their own card ("Wareneingänge"): the history does not list them twice.
+  const events =
+    data?.pages
+      .flatMap((page) => page.data)
+      .filter((event) => event.type !== "GOODS_RECEIVED") ?? [];
 
   return (
     <Card data-testid="purchase-order-history-card">

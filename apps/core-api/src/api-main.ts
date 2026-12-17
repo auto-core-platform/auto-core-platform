@@ -45,6 +45,9 @@ async function bootstrap() {
     const { installInMemoryInvoicePdfStorage } =
       await import('./e2e-fullstack/in-memory-invoice-pdf-storage.js');
     installInMemoryInvoicePdfStorage(app, { mockRenderer: false });
+    const { installInMemoryMechanicMediaStorage } =
+      await import('./e2e-fullstack/in-memory-mechanic-media-storage.js');
+    installInMemoryMechanicMediaStorage();
   }
 
   configureCoreHttpApp(app, {

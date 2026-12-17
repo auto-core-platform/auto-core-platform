@@ -184,7 +184,7 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
             rksvMode={settlement?.rksvMode}
             siteTimezone={settlement?.siteTimezone}
           />
-          <InvoicePaymentsCard settlement={settlement} />
+          <InvoicePaymentsCard settlement={settlement} invoiceId={invoice.id} invoiceStatus={invoice.status} />
         </>
       ) : null}
 

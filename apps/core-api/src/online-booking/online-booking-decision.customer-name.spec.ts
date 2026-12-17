@@ -50,7 +50,6 @@ function setup(customerName: string, requestEmail = 'a@example.com') {
     {} as never,
     {} as never,
     {} as never,
-    {} as never,
     { recordTenantMutation: jest.fn() } as never,
   );
   return { service, tx };

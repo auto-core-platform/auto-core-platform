@@ -117,7 +117,7 @@ describe('WorkshopTaskService', () => {
     });
   });
 
-  describe('ready email opt-out (AUT-2026)', () => {
+  describe('ready email opt-in (AUT-2624)', () => {
     beforeEach(() => {
       mockPrisma.workshopTask.findFirst.mockResolvedValue({
         id: 't-1',
@@ -137,12 +137,30 @@ describe('WorkshopTaskService', () => {
       jest.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
     });
 
-    it('queues the ready email when the order completes by default', async () => {
+    it('sends no customer email when the request carries no explicit choice', async () => {
       const readyEmail = module.get(WorkshopOrderReadyEmailService);
       await service.updateTask('wo-1', 't-1', {
         status: WorkshopTaskStatus.DONE,
       });
+      expect(mockPrisma.workshopOrder.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { status: WorkshopOrderStatus.COMPLETED },
+        }),
+      );
+      expect(readyEmail.onOrderCompletedInTx).not.toHaveBeenCalled();
+    });
+
+    it('queues the ready email only with notifyCustomer true, marked as explicit', async () => {
+      const readyEmail = module.get(WorkshopOrderReadyEmailService);
+      await service.updateTask('wo-1', 't-1', {
+        status: WorkshopTaskStatus.DONE,
+        notifyCustomer: true,
+      });
       expect(readyEmail.onOrderCompletedInTx).toHaveBeenCalledTimes(1);
+      expect(readyEmail.onOrderCompletedInTx).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ explicit: true }),
+      );
     });
 
     it('completes the order without queuing the ready email when notifyCustomer is false', async () => {
@@ -534,7 +552,10 @@ describe('WorkshopTaskService', () => {
 
     await expect(
       service.updateTask('wo-1', 't-1', { status: WorkshopTaskStatus.DONE }),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'WORKSHOP_ORDER_ALREADY_INVOICED' },
+    });
 
     expect(mockPrisma.workshopTask.updateMany).not.toHaveBeenCalled();
   });
@@ -564,6 +585,7 @@ describe('WorkshopTaskService', () => {
       where: {
         id: 't-1',
         tenant_id: '00000000-0000-0000-0000-000000000001',
+        workshop_order_id: 'wo-1',
         workshop_order: { site_id: 'site-1' },
       },
     });

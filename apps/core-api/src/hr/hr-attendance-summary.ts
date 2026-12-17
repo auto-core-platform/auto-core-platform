@@ -19,10 +19,12 @@ function wholeMinutes(ms: number): number {
 }
 
 /**
- * Day totals from the effective events of one local day (single source for UI, export and KPIs).
- * Work = CLOCK_IN until the next event, pause = PAUSE until the next event, doctor likewise. An interval
- * still open at the last event is only counted up to `now` when `now` lies inside the day's window
- * ([dayStart, dayEnd)); on past days it stays uncounted (auto-close or a manager entry ends it).
+ * Day totals for the local day [dayStart, dayEnd) (single source for UI, export and KPIs).
+ * `events` are the effective events around the day, including the last one before `dayStart` (carry-in) and the
+ * first one after `dayEnd`: every interval (work = CLOCK_IN, pause = PAUSE, doctor likewise, each until the next
+ * event) is cut to the day, so a shift over midnight counts on both days (AUT-2589). An interval still open at the
+ * last event counts up to `now` only when `now` lies inside the day; on a past day it stays uncounted
+ * (auto-close or a manager entry ends it).
  */
 export function summarizeAttendanceDay(
   events: readonly SummaryEvent[],
@@ -42,16 +44,11 @@ export function summarizeAttendanceDay(
     const bucket = BUCKET_BY_START[event.type];
     if (!bucket) return;
     const next = sorted[index + 1];
-    if (next) {
-      totals[bucket] += next.occurredAt.getTime() - event.occurredAt.getTime();
-      return;
-    }
-    if (nowInDay && now.getTime() > event.occurredAt.getTime()) {
-      totals[bucket] += now.getTime() - event.occurredAt.getTime();
-    }
-    if (nowInDay && bucket === 'work') {
-      runningSince = event.occurredAt;
-    }
+    if (!next && !nowInDay) return;
+    const from = Math.max(event.occurredAt.getTime(), dayStart.getTime());
+    const to = Math.min((next?.occurredAt ?? now).getTime(), dayEnd.getTime());
+    if (to > from) totals[bucket] += to - from;
+    if (!next && bucket === 'work') runningSince = event.occurredAt;
   });
 
   const workMinutes = wholeMinutes(totals.work);

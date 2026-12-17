@@ -1,6 +1,6 @@
 import { useDraggable } from '@dnd-kit/core'
 import { Link } from 'react-router-dom'
-import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
+import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useTranslation } from 'react-i18next'
 import { GripVertical } from 'lucide-react'
 import { useEffect, useState, type PointerEvent, type SyntheticEvent } from 'react'
@@ -152,10 +152,7 @@ function OrderCustomerVehicle({ order }: { order: BoardOrder }) {
         {getCustomerName(order, t('orderCard.dealerStock'))}
       </p>
       <p className="text-xs text-muted-foreground break-words mt-0.5">
-        {formatVehicleLabel(order.vehicle)}
-        {order.vehicle.plate && (
-          <span className="ml-1 font-medium text-muted-foreground">· {order.vehicle.plate}</span>
-        )}
+        {joinLabelParts([formatVehicleLabel(order.vehicle), order.vehicle.plate])}
       </p>
     </>
   )
