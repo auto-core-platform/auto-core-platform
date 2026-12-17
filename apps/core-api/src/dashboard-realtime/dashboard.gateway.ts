@@ -157,12 +157,17 @@ export function buildStockTransferPayload(
   includeSourceBin: boolean,
   redactedTransfer?: Record<string, unknown>,
   timestamp = new Date().toISOString(),
+  viewerUserId?: string,
 ): StockTransferUpdatedPayload {
+  const base = includeSourceBin
+    ? input.transfer
+    : (redactedTransfer ?? redactTransferForSockets(input.transfer));
   return {
     action: input.action,
-    transfer: includeSourceBin
-      ? input.transfer
-      : (redactedTransfer ?? redactTransferForSockets(input.transfer)),
+    transfer: {
+      ...base,
+      requestedByMe: !!viewerUserId && base.requestedByUserId === viewerUserId,
+    },
     timestamp,
   };
 }
@@ -698,10 +703,7 @@ export class DashboardGateway
       return;
     }
     const byUser = new Map(
-      input.recipients.map(({ firebaseUid, includeSourceBin }) => [
-        firebaseUid,
-        includeSourceBin,
-      ]),
+      input.recipients.map((recipient) => [recipient.firebaseUid, recipient]),
     );
     const sockets = await this.server
       .in([...byUser.keys()].map((uid) => `${USER_ROOM_PREFIX}${uid}`))
@@ -711,7 +713,7 @@ export class DashboardGateway
       return data.tenantId === tenantId &&
         data.userId &&
         byUser.has(data.userId)
-        ? [{ socket, userId: data.userId }]
+        ? [{ socket, userId: data.userId, recipient: byUser.get(data.userId) }]
         : [];
     });
     if (recipients.length === 0) {
@@ -724,15 +726,16 @@ export class DashboardGateway
     );
     const timestamp = new Date().toISOString();
     const redactedTransfer = redactTransferForSockets(input.transfer);
-    for (const { socket, userId } of recipients) {
-      if (eligible.has(userId)) {
+    for (const { socket, userId, recipient } of recipients) {
+      if (eligible.has(userId) && recipient) {
         socket.emit(
           STOCK_TRANSFER_UPDATED_EVENT,
           buildStockTransferPayload(
             input,
-            byUser.get(userId) === true,
+            recipient.includeSourceBin,
             redactedTransfer,
             timestamp,
+            recipient.userId,
           ),
         );
       }

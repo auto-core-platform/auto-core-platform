@@ -118,9 +118,11 @@ describe('CustomerDialog email contact confirmation', () => {
       </MemoryRouter>,
     )
 
+    expect(screen.queryByText(deCustomers.dialog.contactEmailOkDescriptionEstimate)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.contactEmailOkInfoAria }))
     expect(
-      screen.getByText(deCustomers.dialog.contactEmailOkDescriptionEstimate),
-    ).toBeTruthy()
+      await screen.findAllByText(deCustomers.dialog.contactEmailOkDescriptionEstimate),
+    ).not.toHaveLength(0)
     const checkbox = screen.getByRole('checkbox', { name: CHECKBOX_LABEL })
     expect(checkbox.getAttribute('aria-checked')).toBe('false')
 

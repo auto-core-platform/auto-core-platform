@@ -271,6 +271,23 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     await dialog.getByRole('button', { name: 'Freigabe erfassen' }).click()
 
     await expect(page.getByRole('dialog').getByRole('heading', { name: 'Bestätigung erfassen' })).toBeVisible()
+    await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Entscheidung' })).toBeFocused()
+    await testInfo.attach('aut-2533-record-decision-focus-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('the "Entscheidung" select has focus when "Bestätigung erfassen" opens at 375 px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await mockOrder(page, 'COMPLETED', 'SENT')
+    await mockDraftInvoice(page)
+    await openInvoiceDraftWarning(page)
+    await page.getByRole('dialog').getByRole('button', { name: 'Freigabe erfassen' }).click()
+
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Bestätigung erfassen' })).toBeVisible()
+    await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Entscheidung' })).toBeFocused()
+    await testInfo.attach('aut-2533-record-decision-focus-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('the invoice draft warning focuses the reason, Enter only submits with a reason, then it repeats', { tag: ['@golden-invoice', '@golden-workshop'] }, async ({ page }, testInfo) => {

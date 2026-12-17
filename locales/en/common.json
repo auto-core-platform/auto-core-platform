@@ -318,6 +318,15 @@
     "daysAgo_one": "{{count}} day ago",
     "daysAgo_other": "{{count}} days ago"
   },
+  "nextStep": {
+    "since": "{{duration}} ago",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "hours_one": "{{count}} h",
+    "hours_other": "{{count}} h",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days"
+  },
   "profile": {
     "menuLabel": "Profile menu",
     "signOut": "Sign out"

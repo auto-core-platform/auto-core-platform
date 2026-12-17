@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { listCursorInvalidException } from '../common/list-cursor/list-cursor.codec.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { EstimateScope } from './workshop-estimate-scope.js';
 import { effectiveEstimateStatus } from './workshop-estimate-version-expiry.js';
@@ -91,6 +92,9 @@ export async function querySiteEstimateVersionsPage(
     request.cursor === undefined
       ? undefined
       : decodeEstimateKeysetCursor(request.cursor);
+  if (request.cursor !== undefined && !decodedCursor) {
+    throw listCursorInvalidException();
+  }
 
   const where = buildSiteEstimateVersionsPageWhere(
     scope,

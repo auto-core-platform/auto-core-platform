@@ -65,13 +65,22 @@ describe('invoice list cursor helpers', () => {
 
   it.each([
     [undefined, 25],
-    ['abc', 25],
-    ['0', 1],
     ['40', 40],
-    ['500', 100],
+    ['100', 100],
   ])('WHEN limit is %s THEN the effective limit is %d', (limit, expected) => {
     expect(resolveInvoiceCursorLimit(limit)).toBe(expected);
   });
+
+  it.each(['abc', '0', '-5', '101', '100000', '', '1.5'])(
+    'WHEN limit is %p THEN 400 LIST_LIMIT_INVALID, never a silent correction (AUT-2538)',
+    (limit) => {
+      expect(() => resolveInvoiceCursorLimit(limit)).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({ code: 'LIST_LIMIT_INVALID' }),
+        }),
+      );
+    },
+  );
 
   it('finds a draft by its product number within the tenant', () => {
     const where = buildInvoiceListWhere('tenant-1', { search: 'RE-D-1042' });

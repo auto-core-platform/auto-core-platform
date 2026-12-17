@@ -1,4 +1,4 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import type { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
 import type { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -28,12 +28,34 @@ export type SendWorkshopEstimateVersionDeps = {
   scope: EstimateScope;
 };
 
+/** An unknown version is a 404 before the send flag is looked at, so a disabled send never reads as 503 for it (AUT-2538). */
+async function assertEstimateVersionExists(
+  deps: SendWorkshopEstimateVersionDeps,
+  versionId: string,
+): Promise<void> {
+  const found = await deps.prisma.workshopEstimateVersion.findFirst({
+    where: {
+      id: versionId,
+      tenant_id: deps.scope.tenantId,
+      estimate: { site_id: deps.scope.siteId },
+    },
+    select: { id: true },
+  });
+  if (!found) {
+    throw new NotFoundException({
+      code: 'ESTIMATE_VERSION_NOT_FOUND',
+      message: 'Workshop estimate version not found',
+    });
+  }
+}
+
 export async function sendWorkshopEstimateVersion(
   deps: SendWorkshopEstimateVersionDeps,
   versionId: string,
   options: EstimateSendOptions,
 ): Promise<WorkshopEstimateVersionDetailDto> {
   assertEstimateRole(deps.tenantContext);
+  await assertEstimateVersionExists(deps, versionId);
   if (!isCustomerEstimateSendEnabled()) {
     throw new ServiceUnavailableException({
       code: 'ESTIMATE_SEND_DISABLED',

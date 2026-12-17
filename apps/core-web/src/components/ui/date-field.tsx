@@ -81,6 +81,8 @@ interface DateFieldProps {
   'aria-invalid'?: boolean
   'aria-describedby'?: string
   'data-testid'?: string
+  /** Called when the text turns invalid or valid again, for a parent that has no form to guard the submit. */
+  onInvalidChange?: (invalid: boolean) => void
 }
 
 /** Date input that always shows `TT.MM.JJJJ`, whatever the browser locale (native `type="date"` follows it). */
@@ -111,6 +113,78 @@ export function guardDateSubmit(
   }
 }
 
+/**
+ * Lets the browser block a form submit while the text is not a real date, so Submit never saves the previous date
+ * unnoticed, and tells a parent without a form when the text turns invalid or valid again.
+ */
+function useDateTextValidity(
+  inputRef: React.RefObject<HTMLInputElement | null>,
+  state: DraftState,
+  onInvalidChange: ((invalid: boolean) => void) | undefined,
+) {
+  const { t } = useTranslation('common')
+  React.useEffect(() => {
+    inputRef.current?.setCustomValidity(state === 'ok' ? '' : t(state === 'invalid' ? 'dateField.invalid' : 'dateField.outOfRange'))
+  }, [inputRef, state, t])
+  const isInvalid = state !== 'ok'
+  React.useEffect(() => {
+    onInvalidChange?.(isInvalid)
+  }, [isInvalid, onInvalidChange])
+}
+
+/** Draft text after an edit: an ISO paste is shown as `TT.MM.JJJJ`, a deletion stays as typed, typing gets its dots. */
+function nextDraftText(rawText: string, draft: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(rawText)) return toDisplay(rawText)
+  return isDeletion(rawText, draft) ? rawText : autoDotDate(rawText)
+}
+
+interface DateFieldCalendarProps {
+  value: string
+  minDate?: string
+  maxDate?: string
+  disabled?: boolean
+  ariaLabel?: string
+  onPick: (iso: string) => void
+}
+
+/** Calendar button and popover of a {@link DateField}. */
+function DateFieldCalendar({ value, minDate, maxDate, disabled, ariaLabel, onPick }: DateFieldCalendarProps) {
+  const { t } = useTranslation('common')
+  const [open, setOpen] = React.useState(false)
+  const parsed = value ? parseISO(value) : undefined
+  const selected = parsed && isValid(parsed) ? parsed : undefined
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          disabled={disabled}
+          aria-label={ariaLabel ? `${t('dateField.openCalendar')}: ${ariaLabel}` : t('dateField.openCalendar')}
+          className="shrink-0 max-sm:absolute max-sm:right-0 max-sm:top-0 max-sm:h-full max-sm:min-h-11 max-sm:min-w-11 max-sm:rounded-l-none max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none"
+        >
+          <CalendarIcon className="h-4 w-4" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0" align="end">
+        <Calendar
+          mode="single"
+          required
+          locale={deAT}
+          disabled={parseDisabledDays(minDate, maxDate)}
+          selected={selected}
+          defaultMonth={selected}
+          onSelect={(date) => {
+            onPick(format(date, ISO_FORMAT))
+            setOpen(false)
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 export function DateField({
   value,
   onChange,
@@ -124,9 +198,9 @@ export function DateField({
   'aria-invalid': ariaInvalid,
   'aria-describedby': ariaDescribedBy,
   'data-testid': testId,
+  onInvalidChange,
 }: DateFieldProps) {
   const { t } = useTranslation('common')
-  const [calendarOpen, setCalendarOpen] = React.useState(false)
   const [draft, setDraft] = React.useState(() => toDisplay(value))
 
   React.useEffect(() => {
@@ -137,24 +211,14 @@ export function DateField({
   const state = draftState(draft, minDate, maxDate)
   const isInvalid = state !== 'ok'
 
-  // Lets the browser block a form submit while the text is not a real date, so Submit never saves the previous date unnoticed.
-  React.useEffect(() => {
-    inputRef.current?.setCustomValidity(state === 'ok' ? '' : t(state === 'invalid' ? 'dateField.invalid' : 'dateField.outOfRange'))
-  }, [state, t])
+  useDateTextValidity(inputRef, state, onInvalidChange)
 
   const handleChange = (rawText: string) => {
-    const isIsoPaste = /^\d{4}-\d{2}-\d{2}$/.test(rawText)
-    const text = isIsoPaste ? toDisplay(rawText) : isDeletion(rawText, draft) ? rawText : autoDotDate(rawText)
+    const text = nextDraftText(rawText, draft)
     setDraft(text)
-    if (text === '') onChange('')
-    else {
-      const iso = parseDisplayDate(text)
-      if (iso) onChange(iso)
-    }
+    const iso = text === '' ? '' : parseDisplayDate(text)
+    if (iso !== null) onChange(iso)
   }
-
-  const selected = value ? parseISO(value) : undefined
-  const disabledDays = parseDisabledDays(minDate, maxDate)
 
   return (
     // On a phone the calendar button sits inside the field, so the date text keeps the whole width of a half-width filter.
@@ -180,41 +244,22 @@ export function DateField({
           className,
         )}
         onChange={(event) => handleChange(event.target.value)}
-        // Inside a form an invalid text stays (red, and the browser blocks the submit); reverting it here would let a click on Submit save the old date unnoticed.
+        // Inside a form, or with a parent that guards the text itself, an invalid text stays (red, and the submit is blocked); reverting it here would let a click on Submit save the old date unnoticed.
         onBlur={(event) => {
-          if (!event.currentTarget.form) setDraft(toDisplay(value))
+          if (!event.currentTarget.form && !onInvalidChange) setDraft(toDisplay(value))
         }}
       />
-      <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            disabled={disabled}
-            aria-label={ariaLabel ? `${t('dateField.openCalendar')}: ${ariaLabel}` : t('dateField.openCalendar')}
-            className="shrink-0 max-sm:absolute max-sm:right-0 max-sm:top-0 max-sm:h-full max-sm:min-h-11 max-sm:min-w-11 max-sm:rounded-l-none max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none"
-          >
-            <CalendarIcon className="h-4 w-4" />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-auto p-0" align="end">
-          <Calendar
-            mode="single"
-            required
-            locale={deAT}
-            disabled={disabledDays}
-            selected={selected && isValid(selected) ? selected : undefined}
-            defaultMonth={selected && isValid(selected) ? selected : undefined}
-            onSelect={(date) => {
-              const iso = format(date, ISO_FORMAT)
-              setDraft(toDisplay(iso))
-              onChange(iso)
-              setCalendarOpen(false)
-            }}
-          />
-        </PopoverContent>
-      </Popover>
+      <DateFieldCalendar
+        value={value}
+        minDate={minDate}
+        maxDate={maxDate}
+        disabled={disabled}
+        ariaLabel={ariaLabel}
+        onPick={(iso) => {
+          setDraft(toDisplay(iso))
+          onChange(iso)
+        }}
+      />
     </div>
   )
 }

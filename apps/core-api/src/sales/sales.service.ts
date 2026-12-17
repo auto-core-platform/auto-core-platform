@@ -177,7 +177,11 @@ export class SalesService {
     return omitInvoiceSnapshot(finalized);
   }
 
-  async findAll() {
+  /**
+   * One bounded page of the offset list (AUT-2538): `limit` rows (validated, 1 to 100), newest first, line items only
+   * in the detail view.
+   */
+  async findAll(limit: number, page: number) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteWhere = await this.invoiceReadScope.siteWhere();
     const { credit_notes, payments } = invoiceBalanceSelect(tenantId);
@@ -185,18 +189,17 @@ export class SalesService {
       where: { tenant_id: tenantId, ...siteWhere },
       include: {
         customer: true,
-        items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
         credit_notes,
         payments,
         vehicle: true,
         sales_order: { select: { order_number: true } },
         workshop_order: { select: { order_number: true } },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+      skip: (page - 1) * limit,
     });
-    return invoices.map((invoice) =>
-      omitInvoiceSnapshot(orderItemsBySnapshot(invoice)),
-    );
+    return invoices.map((invoice) => omitInvoiceSnapshot(invoice));
   }
 
   async findOne(id: string) {

@@ -277,6 +277,7 @@
     "contactEmailOkLabel": "Email address confirmed for order communication",
     "contactEmailOkDescription": "The customer confirmed this email may be used for order communication.",
     "contactEmailOkDescriptionEstimate": "Without this confirmation, estimates cannot be sent by email.",
+    "contactEmailOkInfoAria": "Show hint on email confirmation",
     "addressSection": "Address",
     "saveChanges": "Save Changes",
     "createCustomer": "Create Customer",

@@ -133,11 +133,14 @@ function ReasonField({
   inputRef,
   value,
   invalid,
+  dateFilled,
   onChange,
 }: {
   inputRef: React.Ref<HTMLInputElement>
   value: string
   invalid: boolean
+  /** The date is already filled, so the first field that needs input is the reason. */
+  dateFilled: boolean
   onChange: (value: string) => void
 }) {
   const { t } = useTranslation('finance')
@@ -150,6 +153,7 @@ function ReasonField({
         id="credit-reason"
         ref={inputRef}
         value={value}
+        data-dialog-autofocus={dateFilled ? true : undefined}
         aria-required
         aria-invalid={invalid}
         aria-describedby={invalid ? 'credit-reason-error' : undefined}
@@ -416,7 +420,7 @@ export function CreateCreditNoteDialog({
           />
 
           <div className="space-y-2">
-            <ReasonField inputRef={guard.reasonRef} value={reason} invalid={guard.reasonInvalid} onChange={setReason} />
+            <ReasonField inputRef={guard.reasonRef} value={reason} invalid={guard.reasonInvalid} dateFilled={date !== ''} onChange={setReason} />
           </div>
 
           <CorrectionTypeField mode={mode} onChange={setMode} locked={isMarginScheme} />

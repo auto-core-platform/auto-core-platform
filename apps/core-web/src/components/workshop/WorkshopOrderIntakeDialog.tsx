@@ -72,6 +72,16 @@ function intakeSubmitLabel(pickerlMode: boolean, needsOdometerConfirmation: bool
   return needsOdometerConfirmation ? 'orderIntake.confirmSubmit' : 'orderIntake.createOrder'
 }
 
+/** Only the §57a intake has a description; without one the content must not point at a missing description. */
+function contentDescriptionProps(pickerlMode: boolean): { 'aria-describedby'?: undefined } {
+  return pickerlMode ? {} : { 'aria-describedby': undefined }
+}
+
+function IntakeDialogDescription({ pickerlMode }: { pickerlMode: boolean }) {
+  const { t } = useTranslation('workshop')
+  return pickerlMode ? <DialogDescription>{t('orderIntake.descriptionPickerl')}</DialogDescription> : null
+}
+
 interface WorkshopOrderIntakeDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -373,16 +383,14 @@ export function WorkshopOrderIntakeDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleDialogOpenChange}>
-      <DialogContent fullScreenOnPhone className="flex flex-col overflow-hidden sm:max-w-4xl">
+      <DialogContent fullScreenOnPhone className="flex flex-col overflow-hidden sm:max-w-4xl" {...contentDescriptionProps(pickerlMode)}>
         {open && !workshopNamespaceReady ? (
           <PageLoader />
         ) : (
           <>
         <DialogHeader className="shrink-0">
           <DialogTitle>{t('orderIntake.title')}</DialogTitle>
-          <DialogDescription>
-            {pickerlMode ? t('orderIntake.descriptionPickerl') : t('orderIntake.description')}
-          </DialogDescription>
+          <IntakeDialogDescription pickerlMode={pickerlMode} />
         </DialogHeader>
 
         <DialogBody className="space-y-4">
