@@ -29,6 +29,7 @@ export async function assertRequestedBinsOnSite(
   if (locationIds.length === 0) {
     return;
   }
+  // site-scope-exempt: the check exists to find requested bins of a site other than the sending site
   const locations = await tx.storageLocation.findMany({
     where: { tenant_id: tenantId, id: { in: [...new Set(locationIds)] } },
     select: { id: true, site_id: true },
