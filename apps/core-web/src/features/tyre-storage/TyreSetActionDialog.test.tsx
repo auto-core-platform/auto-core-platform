@@ -371,6 +371,7 @@ describe('TyreSetActionDialog', () => {
     it('keeps Bestätigen disabled while the check of a just typed bin is running', async () => {
       await moveTo('R-01')
       expect(screen.getByRole('button', { name: 'Bestätigen' })).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deInventory.tyreStorage.einlagern.reason.binPending)
       await waitFor(() => expect(screen.getByRole('button', { name: 'Bestätigen' })).toBeEnabled())
     })
 

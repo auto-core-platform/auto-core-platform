@@ -555,6 +555,31 @@ describe('TyreSetEinlagernFlow', () => {
       expect(mocks.create).not.toHaveBeenCalled()
     })
 
+    it('names the running bin check under the button, then stores once when the bin is free', async () => {
+      renderFlow({ customerId: 'cust-1' })
+      await fillStorage('R-01')
+      const submit = screen.getByRole('button', { name: e.submit })
+      expect(submit).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(e.reason.binPending)
+      expect(submit).toHaveAccessibleDescription(e.reason.binPending)
+      await waitFor(() => expect(screen.getByRole('button', { name: e.submit })).toBeEnabled())
+      expect(screen.queryByTestId('disabled-reason')).toBeNull()
+      const done = screen.getByRole('button', { name: e.submit })
+      fireEvent.click(done)
+      fireEvent.click(done)
+      await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    })
+
+    it('names the occupied bin under the button and stores nothing until it is confirmed', async () => {
+      mocks.occupancy = { occupants: [occupiedBy], suggestedBinLabel: 'R-02' }
+      renderFlow({ customerId: 'cust-1' })
+      await fillStorage('R-01')
+      await screen.findByRole('checkbox', { name: occ.confirm })
+      await waitFor(() => expect(screen.getByTestId('disabled-reason')).toHaveTextContent(e.reason.binOccupied))
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      expect(mocks.create).not.toHaveBeenCalled()
+    })
+
     it('asks again when the bin changes after the confirmation', async () => {
       mocks.occupancy = { occupants: [occupiedBy], suggestedBinLabel: 'R-02' }
       renderFlow({ customerId: 'cust-1' })
