@@ -12,6 +12,7 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
+import { resolveListLimit } from '../common/list-cursor/index.js';
 import {
   ApiBody,
   ApiCreatedResponse,
@@ -36,6 +37,7 @@ import {
   ListWorkshopEstimatesQueryDto,
   WorkshopEstimatesCappedCountQueryDto,
   WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE,
+  WORKSHOP_ESTIMATE_LIST_MAX_PAGE_SIZE,
 } from './dto/list-workshop-estimates-query.dto.js';
 import { WorkshopEstimatePreviewDto } from './dto/workshop-estimate-preview.dto.js';
 import { WorkshopEstimatePreviewThrottlerGuard } from './workshop-estimate-preview.throttling.js';
@@ -173,7 +175,11 @@ export class WorkshopEstimateController {
     if (query.pagination === 'cursor') {
       return this.estimateList.listWithCursor(query, scopeContext);
     }
-    const pageSize = query.pageSize ?? WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE;
+    const pageSize = resolveListLimit(
+      query.pageSize,
+      WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE,
+      WORKSHOP_ESTIMATE_LIST_MAX_PAGE_SIZE,
+    );
     const { rows, nextCursor, deviations } =
       await this.siteVersionList.listPageWithDeviations({
         customerId: query.customerId,

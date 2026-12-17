@@ -15,8 +15,6 @@ import {
 
 export const TYRE_SET_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.tyreSets;
 
-/** Block size of the infinite list; the ceiling is the global list ceiling. */
-
 /**
  * Cursor-capable tyre set sorts (ADR-0035 §3): scalar, never-null columns of the row. The offset list sorts by
  * more columns (tyre-set-list.sort.ts); `updatedAt` is the only cursor sort.

@@ -9,8 +9,6 @@ import {
 export const WORKSHOP_ORDER_CURSOR_ENDPOINT =
   LIST_CURSOR_ENDPOINT.workshopOrders;
 
-/** Block size of the infinite list; the ceiling is the global list ceiling. */
-
 /**
  * Cursor-capable workshop order sorts (ADR-0035 §3). Only `createdAt` is shipped: `order_number` and `status`
  * stay offset until real plans justify them, and the relation sorts `customer` and `vehicle` stay offset.

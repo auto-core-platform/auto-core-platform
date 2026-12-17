@@ -12,8 +12,6 @@ import {
 export const PURCHASE_ORDER_CURSOR_ENDPOINT =
   LIST_CURSOR_ENDPOINT.purchaseOrders;
 
-/** Block size of the infinite list; the ceiling is the global list ceiling. */
-
 /**
  * Cursor-capable purchase order sorts (ADR-0035 §3): scalar, never-null columns of the row. `status`, the
  * vendor name (relation) and the amount (computed) stay offset.

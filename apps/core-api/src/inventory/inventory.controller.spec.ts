@@ -146,6 +146,31 @@ describe('InventoryController', () => {
       },
     );
 
+    it.each(['-1', '0', 'abc', '1.5'])(
+      'rejects cursor-mode limit=%s with INVALID_PAGINATION',
+      async (limit) => {
+        const call = controller.findAll(
+          ...([
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            limit,
+            'cursor',
+          ] as unknown as Parameters<typeof controller.findAll>),
+        );
+        await expect(call).rejects.toMatchObject({
+          response: { code: 'INVALID_PAGINATION' },
+        });
+      },
+    );
+
     it('rejects limit in page mode', async () => {
       await expect(
         controller.findAll(

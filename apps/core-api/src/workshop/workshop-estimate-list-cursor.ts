@@ -39,7 +39,7 @@ export type WorkshopEstimateCursorQuery = {
   limit?: string;
   cursor?: string;
   page?: string;
-  pageSize?: number;
+  pageSize?: string;
 };
 
 /** Offset / legacy Load more page parameters never mix into a cursor chain (400 `LIST_CURSOR_PARAM_FORBIDDEN`). */

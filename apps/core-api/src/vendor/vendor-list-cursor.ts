@@ -11,8 +11,6 @@ import {
 
 export const VENDOR_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.vendors;
 
-/** Block size of the infinite list; the ceiling is the global list ceiling. */
-
 /**
  * Cursor-capable supplier sorts (ADR-0035 §3): scalar, never-null columns of the row. `email` and
  * `account_number` have no ordered index and stay offset.

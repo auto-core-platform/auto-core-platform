@@ -1,18 +1,15 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { WorkshopEstimateStatus } from '@prisma/client';
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsEnum,
   IsIn,
-  IsInt,
   IsOptional,
   IsString,
   IsUUID,
   Matches,
-  Max,
-  Min,
   Validate,
   ValidateIf,
   ValidatorConstraint,
@@ -136,17 +133,16 @@ export class ListWorkshopEstimatesQueryDto {
   @DeviatingQueryParam()
   deviating?: boolean;
 
+  /** Parsed by `resolveListLimit`: invalid values answer 400 INVALID_PAGINATION, values above the maximum are capped. */
   @ApiPropertyOptional({
+    type: Number,
     minimum: 1,
     maximum: WORKSHOP_ESTIMATE_LIST_MAX_PAGE_SIZE,
     default: WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE,
   })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(WORKSHOP_ESTIMATE_LIST_MAX_PAGE_SIZE)
-  pageSize?: number;
+  @IsString()
+  pageSize?: string;
 
   /** Opaque cursor: the `next_cursor` of the previous page (or `meta.nextCursor` in cursor mode). */
   @ApiPropertyOptional()

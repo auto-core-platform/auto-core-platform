@@ -18,8 +18,6 @@ import {
 export const GEWAEHRLEISTUNG_DUE_CURSOR_ENDPOINT =
   LIST_CURSOR_ENDPOINT.gewaehrleistungDue;
 
-/** Block size of the infinite list; the ceiling is the global list ceiling. */
-
 /**
  * Cursor-capable sorts (ADR-0035 §3): the one scalar, never-null column of the row the unpaged list already orders
  * by (`gewaehrleistung_ends_on ASC, id ASC`, soonest end first). It is a calendar date (`@db.Date`), carried in the

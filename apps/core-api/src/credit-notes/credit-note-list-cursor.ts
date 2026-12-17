@@ -11,8 +11,6 @@ import { customerNameWhere } from '../search/providers/customer-match.js';
 
 export const CREDIT_NOTE_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.creditNotes;
 
-/** Block size of the infinite list; the ceiling is the global list ceiling. */
-
 /**
  * Cursor-capable credit note sorts (ADR-0035 §3): `createdAt` (the offset default, newest first) and the
  * document `date` (`@db.Date`, never null). `credit_number` (nullable, drafts) stays offset.
@@ -29,9 +27,9 @@ export type CreditNoteCursorQuery = {
   status?: CreditNoteStatus;
   sortField?: string;
   sortDirection?: KeysetSortDirection;
-  limit?: number;
+  limit?: string;
   cursor?: string;
-  page?: number;
+  page?: string;
 };
 
 /** Offset paging parameters never mix into a cursor chain (400 `LIST_CURSOR_PARAM_FORBIDDEN`). */
@@ -59,7 +57,7 @@ export function resolveCreditNoteCursorSort(
   };
 }
 
-export function resolveCreditNoteCursorLimit(limit?: number): number {
+export function resolveCreditNoteCursorLimit(limit?: string): number {
   return resolveListLimit(limit);
 }
 

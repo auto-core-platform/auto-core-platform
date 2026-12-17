@@ -259,8 +259,8 @@ export class VendorController {
       meta: {
         total: result.total,
         page: queryParams.page ?? 1,
-        pageSize: queryParams.pageSize ?? 25,
-        pageCount: Math.ceil(result.total / (queryParams.pageSize ?? 25)),
+        pageSize: prismaQuery.take,
+        pageCount: Math.ceil(result.total / prismaQuery.take),
       },
     };
   }

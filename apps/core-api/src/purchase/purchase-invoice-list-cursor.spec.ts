@@ -35,7 +35,7 @@ describe('purchase invoice list cursor helpers', () => {
     expect(() => resolvePurchaseInvoiceCursorSort('total_amount')).toThrow();
   });
 
-  it('WHEN a limit is sent THEN it defaults to 50 and is clamped to 1..100', () => {
+  it('WHEN a limit is sent THEN it defaults to 50 and rejects invalid values and caps at 100', () => {
     expect(resolvePurchaseInvoiceCursorLimit(undefined)).toBe(50);
     expect(() => resolvePurchaseInvoiceCursorLimit('0')).toThrow();
     expect(resolvePurchaseInvoiceCursorLimit('500')).toBe(100);

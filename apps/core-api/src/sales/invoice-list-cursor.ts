@@ -17,8 +17,6 @@ import { vehicleSearchConditions } from '../customer/customer-search-where.js';
 
 export const INVOICE_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.invoices;
 
-/** Page size when the client sends no `limit`; the ceiling is the global list ceiling. */
-
 /**
  * Cursor-capable invoice sorts. Customer name (relation), status and total are not approved for keyset paging and
  * stay on the unpaged list (ADR-0035 §3).

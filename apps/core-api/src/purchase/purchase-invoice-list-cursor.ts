@@ -20,8 +20,6 @@ import {
 export const PURCHASE_INVOICE_CURSOR_ENDPOINT =
   LIST_CURSOR_ENDPOINT.purchaseInvoices;
 
-/** Block size of the infinite list; the ceiling is the global list ceiling. */
-
 /**
  * Cursor-capable incoming bill sorts (ADR-0035 §3): scalar, never-null columns of the row. `status` and
  * `total_amount` stay offset until plans justify them.

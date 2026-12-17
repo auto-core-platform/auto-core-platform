@@ -17,8 +17,8 @@ import {
 } from '@prisma/client';
 import { buildCreditNoteListWhere } from './credit-note-list-cursor.js';
 import {
-  GLOBAL_LIST_LIMIT_MAX,
-  LIST_DEFAULT_LIMIT,
+  parsePositiveListInt,
+  resolveListLimit,
 } from '../common/list-cursor/index.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import {
@@ -282,11 +282,8 @@ export class CreditNotesService {
       tenantId,
       siteId,
     );
-    const page = query.page ?? 1;
-    const limit = Math.min(
-      query.limit ?? LIST_DEFAULT_LIMIT,
-      GLOBAL_LIST_LIMIT_MAX,
-    );
+    const page = parsePositiveListInt(query.page, 'page') ?? 1;
+    const limit = resolveListLimit(query.limit);
     const where = buildCreditNoteListWhere(tenantId, siteId, query);
 
     const [rows, total] = await this.prisma.$transaction([

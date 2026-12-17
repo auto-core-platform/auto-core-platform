@@ -27,6 +27,7 @@ import { QueryBuilder } from '../common/utils/query-builder.js';
 import {
   cappedVehicleListCount,
   fetchKeysetListPage,
+  GLOBAL_LIST_LIMIT_MAX,
   listCursorStockFilterRequiredException,
   LIST_DEFAULT_LIMIT,
   resolveListLimit,
@@ -233,8 +234,8 @@ function concatPageWindow(
 function parsePagination(params: { page?: number; limit?: number }) {
   const page = params.page && params.page > 0 ? params.page : 1;
   const limit = Math.min(
-    params.limit && params.limit > 0 ? params.limit : 25,
-    100,
+    params.limit && params.limit > 0 ? params.limit : LIST_DEFAULT_LIMIT,
+    GLOBAL_LIST_LIMIT_MAX,
   );
   return { page, limit };
 }
