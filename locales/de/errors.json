@@ -254,6 +254,7 @@
     "ESTIMATE_DECISION_TIME_INVALID": "Der Zeitpunkt der Entscheidung muss nach dem Versand liegen und darf nicht in der Zukunft liegen.",
     "ESTIMATE_DRAFT_OPEN": "Der aktuelle Entwurf muss gesendet werden, bevor eine Revision erstellt werden kann.",
     "ESTIMATE_EMAIL_INCOMPLETE": "Die Angaben für die E-Mail sind unvollständig. Bitte prüfen Sie Kunde und Fahrzeug.",
+    "ESTIMATE_FOLLOW_UP_NOT_SENT": "Nachfassen ist nur für gesendete Kostenvoranschläge möglich.",
     "ESTIMATE_NOTE_REQUIRED": "Bitte eine Notiz erfassen.",
     "ESTIMATE_NOT_DECIDABLE": "Über diesen Kostenvoranschlag kann nicht mehr entschieden werden (Annahme oder Ablehnung).",
     "ESTIMATE_NOT_DRAFT": "Diese Version ist kein Entwurf mehr und kann nicht gesendet werden.",
