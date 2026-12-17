@@ -111,7 +111,7 @@ export const DEMO_TOUR_STATIONS: readonly DemoTourStation[] = [
   },
   {
     route: '/workshop/orders/:demo',
-    tourIds: ['order-details', 'order-tasks', 'order-checkout'],
+    tourIds: ['order-details', 'order-tasks', 'order-parts-status', 'order-checkout'],
   },
   { route: '/workshop/board', tourIds: ['board-header', 'board-columns'] },
   {

@@ -24,6 +24,8 @@ const CONTROL_SELECTOR = [
   '[role="menuitemcheckbox"]',
   '[role="treeitem"]',
   '[cmdk-item]',
+  // Clickable rows of the app's data tables (pick list, order lists) open their record.
+  'tr[data-table-row].cursor-pointer',
 ].join(', ')
 
 const OPTION_SELECTOR =
@@ -108,6 +110,10 @@ export function controlLabel(element: HTMLElement): string {
   ) {
     return normalize(fieldLabel(element) || nearbyLabel(element)).slice(0, MAX_LABEL_CHARS)
   }
+  if (element instanceof HTMLTableRowElement) {
+    const cells = [...element.cells].map((cell) => normalize(cell.innerText)).filter(Boolean)
+    return cells.join(' · ').slice(0, MAX_LABEL_CHARS)
+  }
   const text = normalize(element.innerText || element.textContent || '')
   return (text || element.title || element.getAttribute('data-tour') || '').slice(0, MAX_LABEL_CHARS)
 }
@@ -126,6 +132,7 @@ function controlKind(element: HTMLElement): string {
   if (role === 'combobox') return 'dropdown'
   if (role && role !== 'button') return role
   if (element.hasAttribute('cmdk-item')) return 'option'
+  if (element instanceof HTMLTableRowElement) return 'row'
   if (element instanceof HTMLAnchorElement) return 'link'
   if (element.getAttribute('aria-haspopup')) return 'dropdown'
   return 'button'
@@ -329,27 +336,46 @@ async function waitForOption(option: string): Promise<HTMLElement | null> {
  * Chooses an option: in a native select, in a dropdown that opens a list (Radix select, menu, command picker),
  * or, without a control, in a list that is already open.
  */
+function openOptions(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>(OPTION_SELECTOR)].filter(
+    (element) => element.getClientRects().length > 0,
+  )
+}
+
+/** Escape closes a Radix select, menu or popover; it listens on the focused element inside the list. */
+async function closeOpenList(): Promise<void> {
+  const target = document.activeElement ?? document.body
+  target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))
+  await wait(CLICK_FLASH_MS)
+}
+
 export async function selectOption(query: string, option: string, highlighter: TourHighlighter): Promise<string> {
   if (!option) return 'No option was given.'
   if (query) {
     const element = findControl(query)
-    if (!element) return `No visible control matches "${query}". Call listControls to see the page's controls.`
     if (element instanceof HTMLSelectElement) {
       const chosen = setSelectValue(element, option)
       if (!chosen) return `"${controlLabel(element)}" has no option "${option}". ${controlState(element)}.`
       return `Selected "${chosen}" in "${controlLabel(element)}".`
     }
-    await flashAndPress(element, highlighter)
+    // A list that is already open and holds the option is used as is: pressing its control again would close it.
+    // An open list also hides the rest of the page, so its own control may not be found until it is closed.
+    if (!findControl(option, openOptions())) {
+      if (openOptions().length) await closeOpenList()
+      const control = element ?? findControl(query)
+      if (!control) return `No visible control matches "${query}". Call listControls to see the page's controls.`
+      await flashAndPress(control, highlighter)
+    }
   }
   const target = await waitForOption(option)
   if (!target) {
-    const open = [...document.querySelectorAll<HTMLElement>(OPTION_SELECTOR)]
-      .filter((element) => element.getClientRects().length > 0)
+    const open = openOptions()
       .map((element) => controlLabel(element))
       .filter(Boolean)
-    return open.length
-      ? `No option "${option}" in the open list. Options: ${open.slice(0, 25).join(' / ')}.`
-      : `No list opened${query ? ` from "${query}"` : ''}. Call listControls to see the page's controls.`
+    if (!open.length)
+      return `No list opened${query ? ` from "${query}"` : ''}. Call listControls to see the page's controls.`
+    await closeOpenList()
+    return `No option "${option}" in the list, so it was closed again. Options: ${open.slice(0, 25).join(' / ')}. Pick the closest one and put the exact words into a note field.`
   }
   const label = controlLabel(target)
   target.scrollIntoView({ block: 'nearest' })

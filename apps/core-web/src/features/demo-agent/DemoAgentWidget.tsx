@@ -3,13 +3,14 @@ import { ConversationProvider, useConversation } from '@elevenlabs/react'
 import { MessageCircleQuestionMark, Mic, MicOff, PhoneOff, Sparkles, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { isMechanicProfile } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { Button } from '@/components/ui/button'
 import { getErrorMessage } from '@/api/api-error'
 import { getHttpErrorStatus } from '@/lib/error-utils'
 import { cn } from '@/lib/utils'
-import { createDemoAgentSession, fetchDemoAgentIds } from './demo-agent-api'
+import { createDemoAgentSession, fetchDemoAgentIds, pickOrderPartsInBackground } from './demo-agent-api'
 import { DemoAgentBookingQr } from './DemoAgentBookingQr'
 import { createTourHighlighter } from './demo-agent-highlight'
 import { isDemoAgentHiddenPath } from './demo-agent-routes'
@@ -38,6 +39,7 @@ function DemoAgentPanel() {
   const [error, setError] = React.useState<string | null>(null)
   const [bookingQrUrl, setBookingQrUrl] = React.useState<string | null>(null)
   const mechanicView = isMechanicProfile(useAccess())
+  const queryClient = useQueryClient()
 
   React.useEffect(() => {
     bridge.setNavigate((path) => {
@@ -65,11 +67,15 @@ function DemoAgentPanel() {
           return next
         },
         canOpenMechanicView: () => mechanicView,
+        pickPartsInBackground: pickOrderPartsInBackground,
+        refreshPageData: () => {
+          void queryClient.invalidateQueries()
+        },
         openInNewTab: (path) => {
           window.open(path, '_blank', 'noopener')
         },
       }),
-    [bridge, highlighter, mechanicView],
+    [bridge, highlighter, mechanicView, queryClient],
   )
 
   const conversation = useConversation({

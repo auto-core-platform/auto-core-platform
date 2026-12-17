@@ -28,7 +28,7 @@ export function PartBlockerList({ orderId, taskId, lines, onNavigate }: PartBloc
   const busy = issue.isPending || undoIssue.isPending || cancel.isPending
 
   return (
-    <ul className='mt-1 space-y-2' data-testid='part-blocker-list'>
+    <ul className='mt-1 space-y-2' data-testid='part-blocker-list' data-tour='order-parts-status'>
       {lines.map((line) => {
         const action = partBlockerAction(line)
         const label = partBlockerLabel(line)

@@ -1,4 +1,5 @@
 import { formatLocalDate } from '@/features/workshop/planner/planner-time'
+import { getErrorMessage } from '@/lib/error-utils'
 import { collectVisibleTourIds, waitForTourElement, type TourHighlighter } from './demo-agent-highlight'
 import { clickTourAnchor, fillTourAnchor } from './demo-agent-interact'
 import {
@@ -11,6 +12,7 @@ import {
   selectOption,
 } from './demo-agent-controls'
 import { demoBookingUrl, DEMO_OTP_CODE } from './demo-agent-booking'
+import type { DemoBackgroundPick } from './demo-agent-api'
 import { DEMO_TOUR_STATIONS, opensInMechanicTab, resolveDemoRoute, type DemoIds } from './demo-agent-routes'
 
 const NAVIGATION_SETTLE_MS = 150
@@ -43,6 +45,10 @@ type ToolDeps = {
   openInNewTab: (path: string) => void
   /** Only a mechanic profile may open /mechanic pages; everyone else is redirected to the dashboard. */
   canOpenMechanicView: () => boolean
+  /** Picks the order's in-stock parts into a staging tote without leaving the page. */
+  pickPartsInBackground: (orderId: string) => Promise<DemoBackgroundPick | null>
+  /** Reloads the data the open page shows, after a change made outside its own forms. */
+  refreshPageData: () => void
 }
 
 function readString(parameters: Record<string, unknown>, key: string): string {
@@ -83,6 +89,8 @@ export function createDemoAgentClientTools({
   refreshDemoIds,
   openInNewTab,
   canOpenMechanicView,
+  pickPartsInBackground,
+  refreshPageData,
 }: ToolDeps) {
   /** A booked appointment is SCHEDULED: check-in only works after "Termin annehmen" in the intake dialog. */
   const scheduledCheckInBlock = async (path: string): Promise<string | null> => {
@@ -244,6 +252,27 @@ export function createDemoAgentClientTools({
         return `Demo data refreshed. :demo order routes now use the order from the newest accepted booking (${ids.latestBookingOrderId}, status ${ids.latestBookingOrderStatus ?? 'unknown'}, plate ${ids.latestBookingPlate ?? 'unknown'}).${intakeHint}`
       } catch {
         return 'Demo data could not be refreshed. The previous ids stay in use.'
+      }
+    },
+
+    // The parts store picks while the presenter keeps talking: no page change, no drawer.
+    pickPartsInBackground: async (): Promise<string> => {
+      const fromRoute = /^\/workshop\/orders\/([0-9a-f-]{36})/i.exec(currentRoute())?.[1]
+      const orderId = fromRoute ?? getDemoIds()?.workshopOrderId
+      if (!orderId) return 'No work order is open and no demo order is known. Open the order first.'
+      try {
+        const result = await pickPartsInBackground(orderId)
+        refreshPageData()
+        if (!result) return 'The order has no part lines to pick (only labour). Nothing to stage.'
+        if (!result.lineCount)
+          return `No part could be picked: ${result.shortageLineCount} line(s) have no stock at this site.`
+        const shortage = result.shortageLineCount
+          ? ` ${result.shortageLineCount} line(s) stay open for lack of stock.`
+          : ''
+        return `Picked ${result.lineCount} part line(s) in the background into staging tote ${result.toteCode ?? 'the suggested tote'}.${shortage}`
+      } catch (error) {
+        refreshPageData()
+        return `Background picking failed: ${getErrorMessage(error, 'unknown error')}. Carry on with the order; picking is not needed to invoice.`
       }
     },
 
