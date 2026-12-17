@@ -833,18 +833,8 @@ describe('createSearchProviders (registry guards)', () => {
   });
 });
 
-describe('estimate provider href (AUT-2451)', () => {
-  const row = {
-    id: 'est1',
-    estimate_number: 'KV-2026-1',
-    site_id: 'site-a',
-    workshop_order_id: 'wo1',
-    workshop_order: {
-      order_number: 'WO-2026-1',
-      customer: null,
-      vehicle: { plate: 'W 12345 A' },
-    },
-  };
+describe('estimate provider (AUT-2451)', () => {
+  const { row } = PROVIDER_FIXTURES.estimate;
   async function run(versions: { version: number }[]) {
     const findMany = jest.fn().mockResolvedValue([{ ...row, versions }]);
     const providers = createSearchProviders({
@@ -854,20 +844,31 @@ describe('estimate provider href (AUT-2451)', () => {
     return { hits, findMany };
   }
 
-  it('deep-links to the latest estimate version card of the work order', async () => {
-    const { hits, findMany } = await run([{ version: 3 }]);
-    expect(hits[0]).toMatchObject({
-      type: 'estimate',
-      id: 'est1',
-      href: '/workshop/orders/wo1#estimate-version-3',
-    });
-    const { select } = findMany.mock.calls[0][0];
-    expect(select.versions.where).toEqual({ is_latest: true });
-  });
+  it.each([
+    [[{ version: 3 }], '/workshop/orders/wo1#estimate-version-3'],
+    [[], '/workshop/orders/wo1'],
+  ])(
+    'deep-links to the latest estimate version card of the work order (versions %j)',
+    async (versions, href) => {
+      const { hits, findMany } = await run(versions);
+      expect(hits[0]).toMatchObject({ type: 'estimate', id: 'est1', href });
+      const { select } = findMany.mock.calls[0][0];
+      expect(select.versions.where).toEqual({ is_latest: true });
+    },
+  );
 
-  it('falls back to the work order without an anchor when no version exists', async () => {
-    const { hits } = await run([]);
-    expect(hits[0].href).toBe('/workshop/orders/wo1');
+  it('keeps role and site filtering: no TECH, only authorized sites, tenant scoped', async () => {
+    const providers = createSearchProviders({} as never);
+    expect(provider(providers, 'estimate').allowedRoles).toEqual([
+      'OWNER',
+      'ADMIN',
+      'SALES',
+      'DEMO',
+    ]);
+    const { findMany } = await run([{ version: 1 }]);
+    const { where } = findMany.mock.calls[0][0];
+    expect(where.tenant_id).toBe('tenant-a');
+    expect(where.site_id.in).not.toContain('site-x');
   });
 });
 
@@ -1385,6 +1386,7 @@ describe('site-aware providers', () => {
   it.each([
     ['workshop_order', 'workshopOrder', 'WO-2026-1'],
     ['invoice', 'invoice', 'RE-2026-1'],
+    ['estimate', 'workshopEstimate', 'KV-2026-1'],
   ] as const)(
     '%s queries the active site and the other authorized sites separately, never an unlisted site',
     async (type, model, q) => {
@@ -1662,28 +1664,9 @@ describe('invoice and part providers', () => {
     });
 
     it.each([
-      [
-        'two bins',
-        [
-          ['b', 10, 0],
-          ['a', 4, 0],
-        ],
-      ],
-      [
-        'tie on available stock',
-        [
-          ['b', 5, 0],
-          ['a', 5, 0],
-          ['c', 5, 0],
-        ],
-      ],
-      [
-        'no bin has available stock',
-        [
-          ['b', 2, 2],
-          ['a', 0, 0],
-        ],
-      ],
+      ['two bins', [['b', 10, 0], ['a', 4, 0]]],
+      ['tie on available stock', [['b', 5, 0], ['a', 5, 0], ['c', 5, 0]]],
+      ['no bin has available stock', [['b', 2, 2], ['a', 0, 0]]],
       ['single bin', [['a', 3, 1]]],
     ] as const)(
       'AUT-2292: list and Ctrl+K show the same Lagerort and +N (%s)',
