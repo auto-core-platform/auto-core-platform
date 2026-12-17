@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import type { EstimateListRow } from '@/features/actions/estimate-row-actions'
+import { isEstimateFollowUpStatus, type EstimateListRow } from '@/features/actions/estimate-row-actions'
 import { formatEstimateMoney } from '@/features/workshop/workshop-estimate-decision'
 import { formatDate, formatDateTime, formatLocalDateInZone } from '@/lib/format'
 import { daysUntil, viennaToday } from '@/lib/remaining-days'
@@ -66,7 +66,7 @@ export function EstimateFollowUpCell({
   return (
     <div className="space-y-2">
       <FollowUpStandCell followUp={row.follow_up} workOrder={null} />
-      {canFollowUp ? (
+      {canFollowUp && isEstimateFollowUpStatus(row.status) ? (
         <div role="presentation" onClick={(event) => event.stopPropagation()}>
           <Button
             variant="outline"

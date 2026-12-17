@@ -3097,8 +3097,13 @@ describe('MCP server (e2e)', () => {
       for (const name of MCP_PAGING_TOOL_NAMES) {
         const properties = tools.get(name)?.inputSchema.properties ?? {};
         expect(properties).toHaveProperty('pageSize');
-        expect(properties).not.toHaveProperty('page_size');
         expect(properties.pageSize).toMatchObject({ maximum: 25 });
+        // AUT-2673: the two search tools take page_size and keep pageSize as a deprecated alias.
+        if (name === 'search_customers' || name === 'search_vehicles') {
+          expect(properties.page_size).toMatchObject({ maximum: 25 });
+        } else {
+          expect(properties).not.toHaveProperty('page_size');
+        }
       }
     });
 

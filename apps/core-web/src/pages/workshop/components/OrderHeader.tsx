@@ -30,6 +30,7 @@ import { OrderOnlineRequestBadge } from './OrderOnlineRequestBadge'
 import { OrderPickupField } from './OrderPickupField'
 import { OrderCheckInOpenBadge } from './OrderCheckInOpenBadge'
 import { OrderProgress } from './OrderProgress'
+import { OrderNextStep } from './OrderNextStep'
 import { OrderLoanerActions } from './OrderLoanerActions'
 import { OrderBillToField, OrderingCustomerLabel } from './OrderParties'
 
@@ -137,6 +138,7 @@ export function OrderTopBar({ order, catalogSearchSession, oemConcernCode, check
           <span className='whitespace-nowrap' data-testid='order-header-plate'>{plate}</span>
         </>
       }
+      nextStep={<OrderNextStep order={order} checkInHref={checkInHref ?? null} />}
       progress={<OrderProgress status={order.status} />}
       meta={
         <div className='flex min-w-0 flex-col gap-2 empty:hidden'>

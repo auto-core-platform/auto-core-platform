@@ -178,6 +178,29 @@ test.describe('Credit notes UI', () => {
     await testInfo.attach('credit-note-draft-title-detail-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
+  for (const width of [1280, 375]) {
+    test(`AUT-2533 WHEN the credit note dialog opens (${width}px) THEN focus is on the required reason`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      await mockShellApis(page);
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+        route.fulfill({ json: finalizedInvoice }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+        route.fulfill({ json: createMockInvoiceCreditContext() }),
+      );
+      await page.goto(`/sales/invoices/${INVOICE_ID}`);
+      await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByLabel(DE_FINANCE.creditNotes.createDialog.creditDate)).not.toHaveValue('');
+      await expect(dialog.getByLabel(DE_FINANCE.columns.reason)).toBeFocused();
+      await testInfo.attach(`aut-2533-credit-note-dialog-focus-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+
   test('AUT-1347 dialog: a partial quantity shows the expected gross credit before creating', async ({ page }, testInfo) => {
     await mockShellApis(page);
     const problems = watchForErrors(page);

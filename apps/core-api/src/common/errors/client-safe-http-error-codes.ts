@@ -580,6 +580,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog
   // maps these codes too.
   'ESTIMATE_NOT_DRAFT',
+  'ESTIMATE_FOLLOW_UP_NOT_SENT',
   'ESTIMATE_PREVIEW_NOT_DRAFT',
   'ESTIMATE_NO_LINES',
   'ESTIMATE_CUSTOMER_REQUIRED',
@@ -1071,9 +1072,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'SPLIT_INVOICING_DISABLED',
   'SPLIT_INVOICING_USE_APP',
   'UNSUPPORTED_TAX_PROFILE',
+  // AUT-2677: out-of-range CO2 (WLTP/NEDC) must reach the field instead of generic HTTP_400.
+  'VEHICLE_CO2_NEDC_OUT_OF_RANGE',
+  'VEHICLE_CO2_WLTP_OUT_OF_RANGE',
   'VEHICLE_FIRST_REGISTRATION_DATE_FUTURE',
   'VEHICLE_FIRST_REGISTRATION_DATE_INVALID',
-  'VEHICLE_INVALID_VIN',
   'VEHICLE_MILEAGE_DECREASE_REQUIRES_REASON',
   'VEHICLE_NOVA_CLASS_INVALID',
   'VEHICLE_NO_CHANGES',
