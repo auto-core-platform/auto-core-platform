@@ -43,6 +43,8 @@
     "didYouMean": "Meinten Sie:",
     "didYouMeanLabel": "Vorschläge",
     "noResults": "Keine Ergebnisse.",
+    "noMatches": "Keine Treffer für „{{term}}“",
+    "resetFilters": "Filter zurücksetzen",
     "rowsPerPage": "Zeilen pro Seite",
     "rowsPerPageAria": "Zeilen pro Seite",
     "previous": "Zurück",

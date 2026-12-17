@@ -181,7 +181,10 @@ export default function LoanerVehiclesPage() {
         />
       </div>
 
-      <LoanerAvailabilityCard onBook={bookFromAvailability} buttonProps={bookingButtonProps} />
+      {/* An empty fleet is explained once, by the table below. */}
+      {fleetLoading || rows.length > 0 ? (
+        <LoanerAvailabilityCard onBook={bookFromAvailability} buttonProps={bookingButtonProps} />
+      ) : null}
 
       <DataTable
         columns={columns}
@@ -190,6 +193,18 @@ export default function LoanerVehiclesPage() {
         pageCount={1}
         pageSizeOptions={[]}
         searchPlaceholder={t('loaner.searchPlaceholder')}
+        emptyState={{
+          message: t('loaner.empty'),
+          action: (
+            <RegistryActionByIdButton
+              {...fleetButtonProps}
+              actionId={ENTITY_ACTION_IDS.loanerVehicleAdd}
+              variant='default'
+              icon={Plus}
+              label={t('loaner.emptyAction')}
+            />
+          ),
+        }}
         toolbarFilters={
           <LoanerInactiveFilter checked={fleetManagement.showInactive} onChange={fleetManagement.setShowInactive} />
         }

@@ -185,6 +185,24 @@ function VehicleListCreate({ onSaved }: Pick<ComponentProps<typeof VehicleDialog
   )
 }
 
+function VehicleListEmptyAction() {
+  const { t } = useTranslation('vehicles')
+  const actions = createVehiclePageActions(t)
+  const actionNavigation = useRecordActionNavigation()
+  const access = useActionAccess()
+  return (
+    <RegistryActionButton
+      variant="default"
+      className="min-h-11"
+      action={actions.create}
+      record={{ id: '' }}
+      runContext={actionNavigation}
+      access={access}
+      label={t('list.emptyAction')}
+    />
+  )
+}
+
 export default function VehicleList() {
   const { t } = useTranslation('vehicles')
   useEffect(() => {
@@ -227,6 +245,7 @@ export default function VehicleList() {
         pageSizeOptions={VEHICLE_LIST_PAGE_SIZE_OPTIONS}
         searchPlaceholder={t('list.searchPlaceholder')}
         suggestionType="vehicle"
+        emptyState={list.isError ? undefined : { message: t('list.empty'), action: <VehicleListEmptyAction /> }}
         rowBehaviour={rowBehaviour}
         {...tableState}
       />

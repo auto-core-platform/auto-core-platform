@@ -1891,6 +1891,8 @@
     "description": "Manage fleet, schedule bookings, and document handover and return.",
     "overdueBadge": "{{count}} overdue",
     "addVehicle": "Loaner vehicle",
+    "emptyAction": "Add loaner vehicle",
+    "empty": "No loaner vehicles yet.",
     "searchPlaceholder": "Search loaner vehicles…",
     "rowAria": "Loaner vehicle {{name}}",
     "handOverBlockedPreparation": "Being prepared. Hand-over after “Available again”.",

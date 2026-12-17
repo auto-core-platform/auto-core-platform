@@ -201,7 +201,7 @@ test.describe('Pickerl due list and dashboard widgets', () => {
       await test.step('search without a match shows the empty state', async () => {
         await page.goto('/vehicles/pickerl-due?search=ZZZ-NOPE')
         await page.waitForLoadState('networkidle')
-        await expect(page.getByText(DE_COMMON.dataTable.noResults).first()).toBeVisible()
+        await expect(page.getByText(DE_COMMON.dataTable.noMatches.replace('{{term}}', 'ZZZ-NOPE')).first()).toBeVisible()
         expect(browserErrors).toEqual([])
         await testInfo.attach('pickerl-due-search-empty-de', { body: await page.screenshot(), contentType: 'image/png' })
       })
