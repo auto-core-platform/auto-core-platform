@@ -3334,7 +3334,8 @@
     "state": {
       "CANCEL_REQUEST": "Request open: {{label}}",
       "PICK": "Not picked: {{label}}",
-      "ISSUE": "Staged, not issued: {{label}}"
+      "ISSUE": "Staged, not issued: {{label}}",
+      "ISSUE_IN_TOTE": "Staged in {{tote}}, not issued: {{label}}"
     },
     "pick": "Pick",
     "issue": "Issue",

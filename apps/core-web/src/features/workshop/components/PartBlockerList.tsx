@@ -5,6 +5,8 @@ import {
   useIssueWorkshopPartLine,
   useUndoIssueWorkshopPartLine,
 } from '@/api/workshop-part-lines'
+import { useWorkshopOrder } from '@/api/workshop'
+import { useWorkshopStagingTotes } from '@/api/workshop-staging-totes'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { Button } from '@/components/ui/button'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -26,6 +28,12 @@ export function PartBlockerList({ orderId, taskId, lines, onNavigate }: PartBloc
   const undoIssue = useUndoIssueWorkshopPartLine()
   const cancel = useCancelWorkshopPartRequest()
   const busy = issue.isPending || undoIssue.isPending || cancel.isPending
+  // Staged parts name the tote they wait in, so the mechanic knows where to take them from.
+  const hasStaged = lines.some((line) => partBlockerAction(line) === 'ISSUE')
+  const { data: order } = useWorkshopOrder(hasStaged ? orderId : '')
+  const stagingLocationId = order?.stagingLocationId ?? null
+  const { data: totes } = useWorkshopStagingTotes(orderId, hasStaged && !!stagingLocationId)
+  const toteCode = totes?.totes.find((tote) => tote.id === stagingLocationId)?.code ?? null
 
   return (
     <ul className='mt-1 space-y-2' data-testid='part-blocker-list' data-tour='order-parts-status'>
@@ -38,7 +46,11 @@ export function PartBlockerList({ orderId, taskId, lines, onNavigate }: PartBloc
             className='flex flex-wrap items-center justify-between gap-2'
             data-testid={`part-blocker-${line.id}`}
           >
-            <span className='min-w-0'>{t(`partBlockers.state.${action}`, { label })}</span>
+            <span className='min-w-0'>
+              {action === 'ISSUE' && toteCode
+                ? t('partBlockers.state.ISSUE_IN_TOTE', { label, tote: toteCode })
+                : t(`partBlockers.state.${action}`, { label })}
+            </span>
             {action === 'PICK' ? (
               <Button asChild variant='outline' className='min-h-11'>
                 <Link to={APP_ROUTE_PATHS.workshopPickList} onClick={onNavigate}>

@@ -3334,7 +3334,8 @@
     "state": {
       "CANCEL_REQUEST": "Anforderung offen: {{label}}",
       "PICK": "Nicht kommissioniert: {{label}}",
-      "ISSUE": "Bereitgelegt, nicht entnommen: {{label}}"
+      "ISSUE": "Bereitgelegt, nicht entnommen: {{label}}",
+      "ISSUE_IN_TOTE": "Bereitgelegt in {{tote}}, nicht entnommen: {{label}}"
     },
     "pick": "Kommissionieren",
     "issue": "Entnehmen",
