@@ -1,18 +1,24 @@
 import { guardedRequestInvalid } from './guarded-price.errors.js';
 
+/** Column limit (Decimal(10,2)); an item may already hold such a price. */
 const MAX_MINOR = 9_999_999_999n;
+/** What a new price may be set to: the PP cap of 9.999.999,99, same as REST create/update and import (AUT-2495). */
+export const MAX_TARGET_MINOR = 999_999_999n;
 
-export function retailMajorToMinorUnits(retailPrice: number): bigint {
+export function retailMajorToMinorUnits(
+  retailPrice: number,
+  maxMinor: bigint = MAX_MINOR,
+): bigint {
   if (!Number.isFinite(retailPrice) || retailPrice < 0) {
     guardedRequestInvalid('retail_price must be a non-negative number.');
   }
   const text = /e/i.test(retailPrice.toString())
     ? retailPrice.toFixed(2)
     : retailPrice.toString();
-  return convertMajorTextToMinor(text);
+  return convertMajorTextToMinor(text, maxMinor);
 }
 
-function convertMajorTextToMinor(text: string): bigint {
+function convertMajorTextToMinor(text: string, maxMinor: bigint): bigint {
   const match = /^(-?\d+)(?:\.(\d+))?$/.exec(text);
   if (!match) {
     guardedRequestInvalid('retail_price is not a valid major-unit amount.');
@@ -26,7 +32,7 @@ function convertMajorTextToMinor(text: string): bigint {
   const fractionPadded = `${fraction}${'0'.repeat(Math.max(0, 2 - fraction.length))}`;
   const minor = whole * 100n + (fractionPadded ? BigInt(fractionPadded) : 0n);
   const signed = sign * minor;
-  if (signed < 0n || signed > MAX_MINOR) {
+  if (signed < 0n || signed > maxMinor) {
     guardedRequestInvalid('retail_price is out of allowed range.');
   }
   return signed;

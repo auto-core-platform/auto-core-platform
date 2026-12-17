@@ -13,7 +13,7 @@ import {
   loadTenantDefaultLocale,
   resolveCustomerDocumentLanguage,
 } from '../common/i18n/customer-document-language.js';
-import { assertDocumentTotalsWithinCap } from './workshop-line-total-cap.js';
+import { assertDocumentTotalsWithinCap } from './workshop-document-total-cap.js';
 import {
   buildWorkshopEstimateLines,
   buildWorkshopEstimateTotals,

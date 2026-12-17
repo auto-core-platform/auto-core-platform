@@ -77,6 +77,7 @@ export function createAgentProposalSpecHarness() {
       }),
     },
     workshopTask: {
+      findMany: jest.fn().mockResolvedValue([]),
       create: jest
         .fn()
         .mockResolvedValue({ id: 'task-1', line_items_version: 0 }),

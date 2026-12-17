@@ -186,6 +186,7 @@ export class WorkshopCatalogLineService {
                   });
             await assertOrderLineSumWithinCapAfterAdd(tx, {
               tenantId,
+              siteId,
               orderId,
               added: [toCapAmounts(lineData)],
             });

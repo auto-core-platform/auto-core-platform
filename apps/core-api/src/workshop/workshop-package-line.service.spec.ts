@@ -77,6 +77,7 @@ function build(
       findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
     },
     workshopTask: {
+      findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn().mockResolvedValue({
         line_items_version: 3,
         workshop_order: {

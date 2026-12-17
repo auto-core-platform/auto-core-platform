@@ -638,7 +638,7 @@ export function TaskLineItemEditor({
                           kind='price'
                           value={item.unitPrice}
                           ariaLabel={tw('taskLineEditor.unitPriceAria', { name: lineName(item) })}
-                          className='w-28'
+                          className='w-32'
                           onCommit={(price) => price !== null && updateLineItemUnitPrice(item.id, price)}
                         />
                       )}

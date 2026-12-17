@@ -1,10 +1,15 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import type { PrismaService } from '../prisma/prisma.service.js';
+import { resolveDefaultVatRate } from '../config/default-vat-rate.js';
+import {
+  ESTIMATE_TOTAL_TOO_LARGE,
+  MAX_ESTIMATE_TOTAL,
+} from './workshop-document-total-cap.js';
+import { lockWorkshopRows } from './workshop-task.helpers.js';
 
-/** PP cap for document totals (estimate and invoice), AUT-2495. Inside the Decimal(10,2) `total_*` columns. */
-export const MAX_ESTIMATE_TOTAL = new Prisma.Decimal('9999999.99');
-export const ESTIMATE_TOTAL_TOO_LARGE = 'ESTIMATE_TOTAL_TOO_LARGE';
+const DEFAULT_VAT_RATE = new Prisma.Decimal(
+  resolveDefaultVatRate(process.env.DEFAULT_VAT_RATE),
+);
 
 type LineAmounts = {
   quantity: Prisma.Decimal.Value;
@@ -12,25 +17,39 @@ type LineAmounts = {
   grossUnitPrice?: Prisma.Decimal.Value | null;
 };
 
-/** Pre-tax sum of the lines (a gross price counts as entered). */
-export function sumLineAmounts(lines: LineAmounts[]): Prisma.Decimal {
-  return lines.reduce(
-    (sum, line) =>
-      sum.plus(
-        new Prisma.Decimal(line.quantity).times(
-          new Prisma.Decimal(line.grossUnitPrice ?? line.unitPrice),
-        ),
-      ),
-    new Prisma.Decimal(0),
-  );
+/** Net and gross sum of the lines at the default VAT rate; a line priced gross counts as entered in gross (as on the document). */
+export function sumLineTotals(lines: LineAmounts[]): {
+  net: Prisma.Decimal;
+  gross: Prisma.Decimal;
+} {
+  const factor = new Prisma.Decimal(1).plus(DEFAULT_VAT_RATE.div(100));
+  let net = new Prisma.Decimal(0);
+  let gross = new Prisma.Decimal(0);
+  for (const line of lines) {
+    const quantity = new Prisma.Decimal(line.quantity);
+    if (line.grossUnitPrice != null) {
+      const amount = quantity.times(new Prisma.Decimal(line.grossUnitPrice));
+      gross = gross.plus(amount);
+      net = net.plus(amount.div(factor));
+    } else {
+      const amount = quantity.times(new Prisma.Decimal(line.unitPrice));
+      net = net.plus(amount);
+      gross = gross.plus(amount.times(factor));
+    }
+  }
+  return { net, gross };
 }
 
 /**
  * Rejects a line sum above the document cap, so an overflow is caught when the line is entered (line editor, catalog,
- * package and MCP). The sum is taken before tax; `assertDocumentTotalsWithinCap` checks net and gross at preview and send.
+ * package and MCP). Net and gross are both checked, like `assertDocumentTotalsWithinCap` at preview and send.
  */
 export function assertLineSumWithinCap(lines: LineAmounts[]): void {
-  if (sumLineAmounts(lines).greaterThan(MAX_ESTIMATE_TOTAL)) {
+  const { net, gross } = sumLineTotals(lines);
+  if (
+    net.greaterThan(MAX_ESTIMATE_TOTAL) ||
+    gross.greaterThan(MAX_ESTIMATE_TOTAL)
+  ) {
     throw new UnprocessableEntityException({
       code: ESTIMATE_TOTAL_TOO_LARGE,
       message: 'The total of the order lines exceeds the allowed maximum.',
@@ -38,11 +57,15 @@ export function assertLineSumWithinCap(lines: LineAmounts[]): void {
   }
 }
 
-/** Lines of the other tasks of the order plus the lines about to replace this task's lines. */
+/**
+ * Lines of the other tasks of the order plus the lines about to replace this task's lines. Locks every task of the order
+ * first, so two saves on different tasks cannot pass the cap together; call it inside the write transaction.
+ */
 export async function assertOrderLineSumWithinCap(
-  prisma: Pick<PrismaService, 'workshopTaskLineItem'>,
+  tx: Prisma.TransactionClient,
   input: {
     tenantId: string;
+    siteId: string;
     orderId: string;
     taskId: string;
     items: Array<{
@@ -52,7 +75,8 @@ export async function assertOrderLineSumWithinCap(
     }>;
   },
 ): Promise<void> {
-  const others = await prisma.workshopTaskLineItem.findMany({
+  await lockOrderTasks(tx, input);
+  const others = await tx.workshopTaskLineItem.findMany({
     where: {
       tenant_id: input.tenantId,
       workshop_task: {
@@ -91,9 +115,10 @@ export function toCapAmounts(line: {
 
 /** Lines added to an order (catalog, package, MCP) on top of every line it already has. */
 export async function assertOrderLineSumWithinCapAfterAdd(
-  prisma: Pick<PrismaService, 'workshopTaskLineItem'>,
+  tx: Prisma.TransactionClient,
   input: {
     tenantId: string;
+    siteId: string;
     orderId: string;
     added: Array<{
       quantity: Prisma.Decimal.Value;
@@ -102,7 +127,8 @@ export async function assertOrderLineSumWithinCapAfterAdd(
     }>;
   },
 ): Promise<void> {
-  const existing = await prisma.workshopTaskLineItem.findMany({
+  await lockOrderTasks(tx, input);
+  const existing = await tx.workshopTaskLineItem.findMany({
     where: {
       tenant_id: input.tenantId,
       workshop_task: { is: { workshop_order_id: input.orderId } },
@@ -124,18 +150,20 @@ export async function assertOrderLineSumWithinCapAfterAdd(
   ]);
 }
 
-/** 422 `ESTIMATE_TOTAL_TOO_LARGE` when the document net or gross total is above the cap (preview and send). */
-export function assertDocumentTotalsWithinCap(totals: {
-  total_net: string;
-  total_gross: string;
-}): void {
-  const tooLarge = [totals.total_net, totals.total_gross].some((total) =>
-    new Prisma.Decimal(total).greaterThan(MAX_ESTIMATE_TOTAL),
-  );
-  if (tooLarge) {
-    throw new UnprocessableEntityException({
-      code: ESTIMATE_TOTAL_TOO_LARGE,
-      message: 'The estimate total exceeds the allowed maximum.',
-    });
-  }
+/** Locks every task of the order in id order, so two writes on different tasks cannot pass the cap together. */
+async function lockOrderTasks(
+  tx: Prisma.TransactionClient,
+  input: { tenantId: string; orderId: string; siteId: string },
+): Promise<void> {
+  const tasks = await tx.workshopTask.findMany({
+    where: { tenant_id: input.tenantId, workshop_order_id: input.orderId },
+    select: { id: true },
+  });
+  await lockWorkshopRows({
+    tx,
+    tableName: 'workshop_tasks',
+    tenantId: input.tenantId,
+    ids: tasks.map((task) => task.id),
+    siteId: input.siteId,
+  });
 }

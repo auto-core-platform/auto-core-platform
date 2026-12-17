@@ -105,6 +105,8 @@ for (const width of [375, 1280]) {
       await expect.poll(() => patches.length).toBe(1);
       expect(patches[0].items).toEqual([expect.objectContaining({ unitPrice: Number(MAX_PRICE) })]);
       await price.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
+      // The largest price must fit the field without clipping the digits.
+      expect(await price.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       await testInfo.attach(`aut-2495-price-max-saved-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
   });

@@ -9,9 +9,11 @@ import { PendingActionExecutorService } from './pending-action-executor.service.
 
 describe('PendingActionExecutorService', () => {
   const mockPrisma = {
+    $queryRaw: jest.fn().mockResolvedValue([]),
     site: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     workshopOrder: { findFirst: jest.fn() },
     workshopTask: {
+      findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn(),
       create: jest.fn().mockResolvedValue({
         id: '00000000-0000-4000-8000-000000000006',

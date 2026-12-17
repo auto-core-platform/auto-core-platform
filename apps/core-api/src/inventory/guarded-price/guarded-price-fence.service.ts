@@ -35,7 +35,10 @@ import {
   requireGuardedPricePrincipalId,
 } from './guarded-price.helpers.js';
 import { mapInventoryPriceOperation } from './guarded-price-operation.mapper.js';
-import { retailMajorToMinorUnits } from './guarded-price.money.js';
+import {
+  MAX_TARGET_MINOR,
+  retailMajorToMinorUnits,
+} from './guarded-price.money.js';
 import { parseExpectedRevision } from './guarded-price.revision.js';
 import { isUuidV7 } from './guarded-price.uuid.js';
 
@@ -254,7 +257,10 @@ export class GuardedPriceFenceService {
     }
 
     const expectedRevision = parseExpectedRevision(body.expectedRevision);
-    const targetMinor = retailMajorToMinorUnits(body.retail_price);
+    const targetMinor = retailMajorToMinorUnits(
+      body.retail_price,
+      MAX_TARGET_MINOR,
+    );
 
     return {
       itemId: body.itemId,

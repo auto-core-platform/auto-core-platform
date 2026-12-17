@@ -172,6 +172,7 @@ export async function createPipelineDryRunFixture(options?: {
       }),
     },
     workshopTask: {
+      findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn(),
       create: jest.fn().mockImplementation(async () => {
         expect(DryRunStorage.isDryRun()).toBe(true);
@@ -185,6 +186,7 @@ export async function createPipelineDryRunFixture(options?: {
         return { count: 1 };
       }),
     },
+    $queryRaw: jest.fn().mockResolvedValue([]),
     workshopTaskLineItem: {
       findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn().mockResolvedValue({

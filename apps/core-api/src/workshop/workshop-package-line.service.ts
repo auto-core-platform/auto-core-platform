@@ -160,6 +160,7 @@ export class WorkshopPackageLineService {
     });
     await assertOrderLineSumWithinCapAfterAdd(tx, {
       tenantId,
+      siteId,
       orderId,
       added: lines.map(toCapAmounts),
     });

@@ -1127,8 +1127,9 @@ describe('WorkshopTaskService', () => {
       status: 422,
       response: { code: 'ESTIMATE_TOTAL_TOO_LARGE' },
     });
-    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    // The check runs inside the transaction (after the order-wide task lock), so the write rolls back.
     expect(mockPrisma.workshopTaskLineItem.createMany).not.toHaveBeenCalled();
+    expect(mockPrisma.workshopTaskLineItem.updateMany).not.toHaveBeenCalled();
   });
 
   it('returns the incremented lineItemsVersion after patching line items', async () => {

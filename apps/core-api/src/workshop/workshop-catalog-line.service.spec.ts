@@ -76,6 +76,7 @@ describe('WorkshopCatalogLineService', () => {
     $transaction: jest.fn(),
     $queryRaw: jest.fn(),
     workshopTask: {
+      findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn(),
       updateMany: jest.fn(),
     },
