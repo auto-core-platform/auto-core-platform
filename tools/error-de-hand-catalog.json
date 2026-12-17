@@ -29,6 +29,7 @@
   "STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING": "{{sku}}: Es sind nur noch {{outstanding}} Stk. offen.",
   "STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED": "{{sku}}: Es können nur noch {{outstanding}} Stk. zurückgebucht werden.",
   "STOCK_TRANSFER_SOURCE_BIN_INVALID": "Der Quellplatz ist am Sendestandort kein aktiver Lagerplatz.",
+  "STOCK_TRANSFER_BIN_WRONG_SITE": "Der Quellplatz gehört zu einem anderen Standort als dem Sendestandort.",
   "STOCK_TRANSFER_SOURCE_BIN_FROZEN": "{{sku}}: Der Quellplatz steht bereits fest.",
   "STOCK_TRANSFER_DEST_BIN_INVALID": "Der Zielplatz ist am Empfangsstandort kein aktiver Lagerplatz.",
   "STOCK_TRANSFER_LINE_NOT_IN_TRANSFER": "Diese Position gehört nicht zur Umlagerung.",

@@ -29,6 +29,7 @@ import { StockTransferLedgerPostingService } from './stock-transfer-ledger-posti
 import {
   assertDestBinsValid,
   assertShipAvailability,
+  assertRequestedBinsOnSite,
   assertSourceBinsValid,
   assertUniqueLineIds,
 } from './stock-transfer-line-validation.helpers.js';
@@ -421,6 +422,14 @@ export class StockTransferMutationService {
 
         const linesById = new Map(
           transfer.lines.map((line) => [line.id, line]),
+        );
+        await assertRequestedBinsOnSite(
+          tx,
+          access.tenantId,
+          transfer.from_site_id,
+          dto.lines.flatMap((line) =>
+            line.sourceLocationId ? [line.sourceLocationId] : [],
+          ),
         );
         const frozenSourceByLine = resolveShipSources(
           transfer.lines,

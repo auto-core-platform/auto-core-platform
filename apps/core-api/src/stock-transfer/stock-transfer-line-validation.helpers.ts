@@ -19,6 +19,28 @@ export function assertUniqueLineIds(ids: string[]): void {
   }
 }
 
+/** AUT-2690: a requested source bin of another site is reported as wrong site before any "frozen" check. */
+export async function assertRequestedBinsOnSite(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  fromSiteId: string,
+  locationIds: string[],
+): Promise<void> {
+  if (locationIds.length === 0) {
+    return;
+  }
+  const locations = await tx.storageLocation.findMany({
+    where: { tenant_id: tenantId, id: { in: [...new Set(locationIds)] } },
+    select: { id: true, site_id: true },
+  });
+  if (locations.some((location) => location.site_id !== fromSiteId)) {
+    throw transferError(
+      'STOCK_TRANSFER_BIN_WRONG_SITE',
+      'Source bin belongs to another site than the sending site.',
+    );
+  }
+}
+
 export async function assertSourceBinsValid(
   tx: Prisma.TransactionClient,
   tenantId: string,

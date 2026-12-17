@@ -245,11 +245,21 @@ describe('HrAttendanceCorrectionService', () => {
     );
   });
 
-  it('returns ATTENDANCE_EVENT_ALREADY_CANCELLED for a cancelled event', async () => {
+  it('cancels a cancelled event again idempotently: same answer, nothing written (AUT-2690)', async () => {
+    stubOriginal({ corrections: [{ id: 'evt-marker', voids_original: true }] });
+
+    const result = await service.cancel('evt-auto', { reason: 'nochmal' });
+
+    expect(result.event.id).toBe('evt-auto');
+    expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+    expect(audit.recordTenantMutation).not.toHaveBeenCalled();
+  });
+
+  it('still rejects a correction of a cancelled event with ATTENDANCE_EVENT_ALREADY_CANCELLED', async () => {
     stubOriginal({ corrections: [{ id: 'evt-marker', voids_original: true }] });
 
     await expect(
-      service.cancel('evt-auto', { reason: 'nochmal' }),
+      service.correct('evt-auto', { reason: 'nochmal' }),
     ).rejects.toMatchObject({
       status: 409,
       response: { code: 'ATTENDANCE_EVENT_ALREADY_CANCELLED' },
