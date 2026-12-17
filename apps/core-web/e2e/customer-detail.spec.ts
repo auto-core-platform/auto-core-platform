@@ -63,6 +63,57 @@ test.describe('Customer contact editor on a phone (AUT-883)', () => {
   }
 });
 
+// AUT-2470: the header links a phone only when it holds a digit; stored legacy values like "abc" stay plain text.
+test.describe('Customer header tel: link (AUT-2470)', () => {
+  const cases = [
+    { phone: 'abc', href: null, name: 'invalid' },
+    { phone: '+43 664 1234567', href: 'tel:+436641234567', name: 'valid-intl' },
+    { phone: '0316 123456', href: 'tel:0316123456', name: 'valid-national' },
+  ] as const;
+
+  for (const viewport of [
+    { width: 375, height: 812 },
+    { width: 1280, height: 800 },
+  ]) {
+    for (const item of cases) {
+      test(`${viewport.width}px: phone "${item.phone}" ${item.href ? 'renders a working tel: link' : 'renders no tel: link'}`, async ({ page }, testInfo) => {
+        await page.setViewportSize(viewport);
+        await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+        );
+        await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
+          route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(createMockCustomerDetailResponse({ id: CUSTOMER_ID, phone: item.phone })),
+          }),
+        );
+        await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
+          route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
+          }),
+        );
+        await page.goto(`/customers/${CUSTOMER_ID}`);
+
+        await expect(page.getByText(item.phone, { exact: true })).toBeVisible();
+        const telLinks = page.locator('a[href^="tel:"]');
+        if (item.href) {
+          await expect(telLinks).toHaveCount(1);
+          await expect(telLinks).toHaveAttribute('href', item.href);
+        } else {
+          await expect(telLinks).toHaveCount(0);
+        }
+        await testInfo.attach(`customer-header-phone-${item.name}-de-${viewport.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+      });
+    }
+  }
+});
+
 test.describe('Customer activity timeline (AUT-1039)', () => {
   const sampleItems = [
     {

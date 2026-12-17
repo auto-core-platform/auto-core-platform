@@ -194,6 +194,7 @@
     "CUSTOMER_PROPOSAL_INVALID": "Der Kundenvorschlag ist ungültig oder unvollständig.",
     "CUSTOMER_RETENTION_BLOCKS_DELETE": "Dieser Kunde kann nicht gelöscht werden, solange Kontakteinstellungen oder Einwilligungsnachweise aufbewahrt werden. Nutzen Sie die Löschverarbeitung oder warten Sie das Ende der Aufbewahrungsfrist ab.",
     "CUSTOMER_STALE_PROPOSAL": "Die Kundendaten haben sich seit dem Vorschlag geändert. Bitte neu vorschlagen.",
+    "CUSTOMER_VALIDATION_FAILED": "Einige Felder sind ungültig.",
     "CUSTOMER_VAT_ID_INVALID": "Die UID ist ungültig. Bitte prüfen Sie das Format für Österreich oder Deutschland.",
     "CUSTOM_FIELDS_DISABLED": "Eigene Felder sind für diesen Mandanten nicht aktiviert.",
     "CUSTOM_FIELD_ART9_BLOCKED": "Dieser Feldname weist auf besondere Kategorien personenbezogener Daten (Art. 9 DSGVO) hin und ist nicht zulässig.",

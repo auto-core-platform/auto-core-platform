@@ -812,6 +812,10 @@
       "public": false,
       "params": []
     },
+    "CUSTOMER_VALIDATION_FAILED": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_VAT_ID_INVALID": {
       "public": true,
       "params": []

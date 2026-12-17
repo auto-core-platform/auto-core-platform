@@ -5,7 +5,7 @@ import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { TruncatedValueTooltip } from '@/components/ui/tooltip'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
-import { contactHref, type ContactKind } from './contact-href'
+import { contactHref, hasPhoneDigits, type ContactKind } from './contact-href'
 
 type ContactValueProps = {
   kind: ContactKind
@@ -153,23 +153,34 @@ export function ContactValue({
     )
   }
 
+  const linkable = kind === 'email' || hasPhoneDigits(text)
+  const label = (
+    <>
+      {kind === 'email' ? (
+        <TruncatedValueTooltip value={text}>
+          <span className='truncate' title={text}>
+            {text}
+          </span>
+        </TruncatedValueTooltip>
+      ) : (
+        <span className='truncate'>{text}</span>
+      )}
+    </>
+  )
+
   return (
     <div className='flex min-w-0 items-center gap-1'>
-      <a
-        href={contactHref(kind, text)}
-        aria-label={`${kind === 'phone' ? t('contactValue.callLabel') : t('contactValue.mailLabel')}: ${text}`}
-        className='inline-flex min-h-6 min-w-0 items-center text-sm text-primary hover:underline max-sm:min-h-11 pointer-coarse:min-h-11'
-      >
-        {kind === 'email' ? (
-          <TruncatedValueTooltip value={text}>
-            <span className='truncate' title={text}>
-              {text}
-            </span>
-          </TruncatedValueTooltip>
-        ) : (
-          <span className='truncate'>{text}</span>
-        )}
-      </a>
+      {linkable ? (
+        <a
+          href={contactHref(kind, text)}
+          aria-label={`${kind === 'phone' ? t('contactValue.callLabel') : t('contactValue.mailLabel')}: ${text}`}
+          className='inline-flex min-h-6 min-w-0 items-center text-sm text-primary hover:underline max-sm:min-h-11 pointer-coarse:min-h-11'
+        >
+          {label}
+        </a>
+      ) : (
+        <span className='inline-flex min-h-6 min-w-0 items-center text-sm max-sm:min-h-11'>{label}</span>
+      )}
       {!readOnly && (
         <button
           type='button'
