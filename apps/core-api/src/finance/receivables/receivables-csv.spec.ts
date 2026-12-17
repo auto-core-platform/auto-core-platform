@@ -1,8 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   csvCell,
   receivablesCsv,
   RECEIVABLES_CSV_HEADER,
 } from './receivables-csv.js';
+import { RECEIVABLE_BUCKET_LABELS_DE } from './receivables-bucket.js';
 import type { ReceivableRowDto } from './receivables.dto.js';
 
 const row: ReceivableRowDto = {
@@ -72,5 +75,15 @@ describe('receivables CSV', () => {
     expect(csvCell('=SUM(A1)')).toBe("'=SUM(A1)");
     expect(csvCell('-25,00')).toBe('-25,00');
     expect(csvCell('a;b')).toBe('"a;b"');
+  });
+
+  it('keeps the age labels in sync with the web UI wording', () => {
+    const deFinance = JSON.parse(
+      readFileSync(
+        resolve(process.cwd(), '../../locales/de/finance.json'),
+        'utf8',
+      ),
+    ) as { receivables: { buckets: Record<string, string> } };
+    expect(RECEIVABLE_BUCKET_LABELS_DE).toEqual(deFinance.receivables.buckets);
   });
 });

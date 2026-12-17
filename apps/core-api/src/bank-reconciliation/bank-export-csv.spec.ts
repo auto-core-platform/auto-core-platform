@@ -73,11 +73,14 @@ describe('buildBankExportCsv', () => {
     );
   });
 
-  it('writes winter and summer Vienna time', () => {
+  it.each([
+    ['winter (UTC+1)', '2026-12-14T10:50:31.576Z', '14.12.2026 11:50'],
+    ['summer (UTC+2)', '2026-07-01T22:30:00.000Z', '02.07.2026 00:30'],
+  ])('writes Vienna time in %s', (_season, instant, expected) => {
     const csv = buildBankExportCsv('b', [
-      { ...allocation, entryAt: new Date('2026-07-01T22:30:00.000Z') },
+      { ...allocation, entryAt: new Date(instant) },
     ]);
-    expect(csv).toContain(';02.07.2026 00:30;');
+    expect(csv).toContain(`;${expected};`);
   });
 
   it('is deterministic so a re-download matches byte for byte', () => {

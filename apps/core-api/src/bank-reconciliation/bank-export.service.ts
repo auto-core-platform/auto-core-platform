@@ -9,6 +9,7 @@ import {
 import { createHash, randomUUID } from 'node:crypto';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { lockFinanceSettings } from '../finance/fiscal-lock.helpers.js';
+import { customerName } from '../finance/receivables/receivables-items.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertTenantAdmin } from '../site/site.authorization.js';
 import {
@@ -128,15 +129,6 @@ function remainders(
       .toFixed(2);
 }
 
-function exportCustomerName(customer: {
-  company_name: string | null;
-  first_name: string;
-  last_name: string;
-}): string {
-  const company = customer.company_name?.trim();
-  return company || `${customer.first_name} ${customer.last_name}`.trim();
-}
-
 function toLine(
   payment: ExportPayment,
   remainder: string,
@@ -150,7 +142,7 @@ function toLine(
     reversesBatchId: reversal ? (reversalOf.get(payment.id) ?? null) : null,
     bankReference: payment.bank_transaction!.bank_ref,
     invoiceNumber: payment.invoice.invoice_number ?? '',
-    customerName: exportCustomerName(payment.invoice.customer),
+    customerName: customerName(payment.invoice.customer),
     referenceText: payment.bank_transaction!.reference_text ?? '',
     amount: payment.amount.toFixed(2),
     currency: payment.currency,

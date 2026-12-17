@@ -171,14 +171,19 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
     expect(line.slice(0, 5)).toEqual([
       'Zuordnung',
       'RE-EXP-1',
-      expect.any(String),
+      'Max Muster',
       '80,00',
       'EUR',
     ]);
+    expect(line[5]).toBe('RE-EXP-1');
     expect(line[6]).toBe(transfer.bank_ref);
     expect(line[7]).toBe('40,00');
     expect(line[8]).toMatch(/^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/);
-    expect(line[9]).toMatch(/^\d{2}\.\d{2}\.\d{4}$/);
+    const [year, month, day] = transfer.booking_date
+      .toISOString()
+      .slice(0, 10)
+      .split('-');
+    expect(line[9]).toBe(`${day}.${month}.${year}`);
     expect(line.slice(10, 14)).toEqual([created.body.id, allocationId, '', '']);
     expect(created.body.file_name).toMatch(
       /^Bankabgleich_.+_\d{4}-\d{2}_\d{4}\.csv$/,
