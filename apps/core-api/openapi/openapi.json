@@ -33598,6 +33598,10 @@
                 "$ref": "#/components/schemas/InventoryAvailableSuccessorDto"
               }
             ]
+          },
+          "unit_locked": {
+            "type": "boolean",
+            "description": "True once stock, reservations, open orders or movements exist: the unit can no longer change (AUT-2554)."
           }
         },
         "required": [
@@ -33610,7 +33614,8 @@
           "quantity_available",
           "unit",
           "warehouse_location",
-          "revision"
+          "revision",
+          "unit_locked"
         ]
       },
       "ReceiveInventoryStockDto": {

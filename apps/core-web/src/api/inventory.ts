@@ -27,6 +27,8 @@ type InventoryApiResponse = {
 
 export type InventoryItemDetail = InventoryItem & {
     cost_price: number
+    /** True once stock, reservations, open orders or movements exist (AUT-2554). */
+    unit_locked?: boolean
 }
 
 type InventoryCursorFilters = { search?: string; location?: string }

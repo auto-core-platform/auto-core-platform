@@ -635,10 +635,10 @@ describe('Receivables API (e2e)', () => {
     expect(response.text.startsWith('\ufeff')).toBe(true);
     const [header, first] = response.text.slice(1).split('\r\n');
     expect(header).toBe(
-      'Rechnungsnr.;Rechnungsdatum;Fällig am;Kunde;Rechtsträger;Standort;Währung;Brutto;Gutgeschrieben;Bezahlt;Offen;Tage überfällig;Bucket;Letzte Zahlung;Zahlung in Prüfung;Überzahlung;Guthaben',
+      'Rechnungsnr.;Rechnungsdatum;Fällig am;Kunde;Rechtsträger;Standort;Währung;Brutto;Gutgeschrieben;Bezahlt;Offen;Tage überfällig;Alter;Letzte Zahlung;Zahlung in Prüfung;Überzahlung;Guthaben',
     );
     expect(first).toMatch(
-      /;Muster GmbH;.*;EUR;\d+,\d{2};0,00;0,00;\d+,\d{2};\d+;[A-Z_0-9]+;;nein;nein;0,00$/,
+      /;Muster GmbH;.*;EUR;\d+,\d{2};0,00;0,00;\d+,\d{2};\d+;(?:Nicht fällig|[^;]+ Tage);;nein;nein;0,00$/,
     );
   });
 
