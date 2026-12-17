@@ -2308,7 +2308,7 @@
     "sendDisabledTitle": "Customer send is not available right now",
     "sendToCustomer": "Send to customer",
     "pdfGenerating": "Generating PDF…",
-    "pdfGenerationFailed": "PDF could not be created (PDF_GENERATION_FAILED).",
+    "pdfGenerationFailed": "The PDF could not be created. Please try again.",
     "pdfRetry": "Try again",
     "pdfDownload": "Download PDF",
     "previewAction": "Preview",
@@ -2372,6 +2372,22 @@
   },
   "orderProgress": {
     "label": "Order progress"
+  },
+  "nextStep": {
+    "label": "Next step",
+    "checkInOpen": "Complete vehicle check-in",
+    "checkInOpenAction": "Go to check-in",
+    "awaitingApproval": "Waiting for customer approval",
+    "overApproval": "Clarify extra costs with the customer (+ {{amount}})",
+    "estimateAction": "Open estimate",
+    "partsMissing_one": "Waiting for {{count}} part",
+    "partsMissing_other": "Waiting for {{count}} parts",
+    "readyForBilling": "All tasks done",
+    "readyForBillingAction": "Go to billing",
+    "workRunning": "In progress: {{done}} of {{total}} tasks done",
+    "noTasks": "No tasks yet",
+    "waitingForArrival": "Waiting for the vehicle",
+    "waitingToStart": "Waiting for work to start"
   },
   "checkout": {
     "overApproval": "Over approval: {{amount}} gross",

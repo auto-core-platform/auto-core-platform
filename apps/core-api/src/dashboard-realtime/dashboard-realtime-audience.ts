@@ -75,6 +75,8 @@ export const ENTITY_AUDIENCE: Record<DashboardEntityType, AudienceRule> = {
   INVENTORY_STOCK: OFFICE,
   STORAGE_LOCATION: OFFICE,
   INVENTORY_COUNT: OFFICE,
+  BAY: OFFICE,
+  SITE: OFFICE,
 };
 
 export type EntityDelivery = {

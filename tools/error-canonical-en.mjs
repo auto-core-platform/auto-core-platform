@@ -832,7 +832,6 @@ export const CANONICAL_EN_MESSAGES = {
   INVOICE_DISCOUNT_INVALID: 'The discount type or value is invalid.',
   VEHICLE_FIRST_REGISTRATION_DATE_FUTURE: 'The first registration date cannot be in the future.',
   VEHICLE_FIRST_REGISTRATION_DATE_INVALID: 'The first registration date is invalid.',
-  VEHICLE_INVALID_VIN: 'The VIN must have 17 valid characters (no I, O or Q).',
   VEHICLE_MILEAGE_DECREASE_REQUIRES_REASON: 'Lowering the mileage needs a reason.',
   VEHICLE_NOVA_CLASS_INVALID: 'The NoVA class is invalid.',
   VEHICLE_NO_CHANGES: 'No changes to save.',

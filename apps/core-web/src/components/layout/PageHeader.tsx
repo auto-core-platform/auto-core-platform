@@ -15,14 +15,26 @@ type PageHeaderProps = {
   actions?: ReactNode
   /** Optional row under the title, e.g. tabs or filters. */
   children?: ReactNode
+  /** Below 640px the actions move under `children`, e.g. so a "next step" line stays above large stacked buttons. */
+  actionsLastOnMobile?: boolean
   className?: string
 }
 
-export function PageHeader({ title, description, breadcrumbs, badge, leading, actions, children, className }: PageHeaderProps) {
+export function PageHeader({
+  title,
+  description,
+  breadcrumbs,
+  badge,
+  leading,
+  actions,
+  children,
+  actionsLastOnMobile = false,
+  className,
+}: PageHeaderProps) {
   return (
     <header className={cn('mb-8 flex flex-col gap-4', className)}>
       {breadcrumbs}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className={cn('flex flex-wrap items-center justify-between gap-4', actionsLastOnMobile && 'max-sm:contents')}>
         <div className="flex min-w-0 items-center gap-4">
           {leading}
           <div className="min-w-0">
@@ -37,7 +49,11 @@ export function PageHeader({ title, description, breadcrumbs, badge, leading, ac
             {description ? <div className="text-sm text-muted-foreground">{description}</div> : null}
           </div>
         </div>
-        {actions ? <div className="flex flex-wrap items-center gap-2 sm:justify-end">{actions}</div> : null}
+        {actions ? (
+          <div className={cn('flex flex-wrap items-center gap-2 sm:justify-end', actionsLastOnMobile && 'max-sm:order-last')}>
+            {actions}
+          </div>
+        ) : null}
       </div>
       {children}
     </header>

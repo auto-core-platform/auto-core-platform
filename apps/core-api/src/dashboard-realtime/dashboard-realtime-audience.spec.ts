@@ -42,6 +42,8 @@ const EXPECTED_TECH_VISIBLE: Record<DashboardEntityType, boolean> = {
   INVENTORY_STOCK: false,
   STORAGE_LOCATION: false,
   INVENTORY_COUNT: false,
+  BAY: false,
+  SITE: false,
 };
 
 const HR_TYPES: DashboardEntityType[] = [
@@ -79,6 +81,12 @@ describe('entity audience (AUT-2508)', () => {
     it('sends a site event to the site room without the TECH room', () => {
       expect(
         planEntityDelivery('t1', { type: 'INVOICE', siteId: 's1' }, ['u1']),
+      ).toEqual([{ rooms: 'site_s1', except: 'tech_t1' }]);
+    });
+
+    it('never delivers WORKSHOP_TASK to TECH sockets without recipients (finding submit, AUT-2645)', () => {
+      expect(
+        planEntityDelivery('t1', { type: 'WORKSHOP_TASK', siteId: 's1' }),
       ).toEqual([{ rooms: 'site_s1', except: 'tech_t1' }]);
     });
 
@@ -125,6 +133,8 @@ describe('entity audience (AUT-2508)', () => {
       'INVENTORY_STOCK',
       'STORAGE_LOCATION',
       'INVENTORY_COUNT',
+      'BAY',
+      'SITE',
     ];
 
     it.each(SITE_TYPES)(
