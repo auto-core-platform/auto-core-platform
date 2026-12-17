@@ -558,14 +558,22 @@ describe('VehicleDetail', () => {
       expect(screen.queryByRole('status')).not.toBeInTheDocument()
     })
 
-    it('closes without saving when the customer did not change', async () => {
+    it('shows no summary and disables saving with a reason while the holder is unchanged', () => {
       renderVehicle()
       fireEvent.click(screen.getByRole('button', { name: d.changeCustomer }))
-      fireEvent.click(screen.getByRole('button', { name: d.changeCustomerDialog.save }))
-      await waitFor(() =>
-        expect(screen.queryByText(d.changeCustomerDialog.title)).not.toBeInTheDocument(),
-      )
+      expect(screen.queryByTestId('owner-handover-summary')).not.toBeInTheDocument()
+      const save = screen.getByRole('button', { name: d.changeCustomerDialog.save })
+      expect(save).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(d.changeCustomerDialog.sameOwner)
       expect(mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('shows the summary once another holder is picked', () => {
+      renderVehicle()
+      fireEvent.click(screen.getByRole('button', { name: d.changeCustomer }))
+      fireEvent.click(screen.getByRole('button', { name: 'pick-customer' }))
+      expect(screen.getByTestId('owner-handover-summary')).toBeInTheDocument()
+      expect(screen.queryByTestId('disabled-reason')).not.toBeInTheDocument()
     })
 
     it('saves a newly picked customer, confirms and closes', async () => {

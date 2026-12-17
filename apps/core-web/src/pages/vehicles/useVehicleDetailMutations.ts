@@ -129,6 +129,7 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
       maxDate: todayIsoDay(),
       currentOwner: owner ? formatPartyCustomerName(owner.customer) : vehicle.customer ? getCustomerName(vehicle.customer) : null,
       pending: updateVehicle.isPending,
+      unchanged,
       // Only a real holder change leaves open orders with the previous holder.
       openOrders: unchanged ? [] : getOpenOrdersForHolderChange(vehicle),
       currentHolderName: vehicle.customer ? getCustomerName(vehicle.customer) : '',
