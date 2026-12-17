@@ -11975,6 +11975,8 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
+            warnings?: string[];
             mileage?: number | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
@@ -14332,6 +14334,8 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
+            warnings?: string[];
             mileage?: number | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
@@ -14416,6 +14420,8 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
+            warnings?: string[];
             mileage?: number | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
@@ -14486,6 +14492,8 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
+            warnings?: string[];
             mileage?: number | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
@@ -24436,25 +24444,25 @@ export interface operations {
     };
     PurchaseInvoiceController_findAll: {
         parameters: {
-            query: {
+            query?: {
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
                 due?: string;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: number;
-                order: string;
-                page: string;
-                pageSize: string;
+                order?: "asc" | "desc";
+                page?: string;
+                pageSize?: string;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
                 /** @description Contains match (case-insensitive) on bill number, internal number and vendor name. */
                 search?: string;
-                sortBy: string;
+                sortBy?: string;
                 sortDirection?: "asc" | "desc";
                 /** @description Cursor mode only: `due_date` (default), `invoice_date`, `createdAt` or `vendor_invoice_number`. */
                 sortField?: string;
-                status: string;
-                vendorId: string;
+                status?: components["schemas"]["PurchaseInvoiceStatus"];
+                vendorId?: string;
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -24531,7 +24539,7 @@ export interface operations {
             query?: {
                 due?: string;
                 search?: string;
-                status?: string;
+                status?: components["schemas"]["PurchaseInvoiceStatus"];
                 vendorId?: string;
             };
             header: {

@@ -2,6 +2,7 @@ import { ZodError } from 'zod';
 import type { AgentActionLogService } from '../agent-action-log/agent-action-log.service.js';
 import type { McpReportReadService } from './mcp-report-read.service.js';
 import type { McpStockReadService } from './mcp-stock-read.service.js';
+import { createMcpToolCallback } from './mcp-tool-callback.js';
 import { McpReadToolService } from './mcp-read-tool.service.js';
 import {
   HANDLER_SPEC_CONTEXT,
@@ -164,10 +165,7 @@ describe('McpToolHandlerService AUT-461 report reads', () => {
     ['get_workshop_kpi_report', { from: '2026-10-01' }],
     ['get_workshop_kpi_report', { from: '2026-10-31', to: '2026-10-01' }],
     ['get_revenue_report', { from: '2026-10-01' }],
-    [
-      'get_revenue_report',
-      { from: '2025-01-01', to: '2026-01-02' },
-    ],
+    ['get_revenue_report', { from: '2025-01-01', to: '2026-01-02' }],
     ['get_vehicle_stock_age_report', { pageSize: 26 }],
     ['get_vehicle_stock_age_report', { from: '2026-07-01' }],
     [
@@ -187,4 +185,32 @@ describe('McpToolHandlerService AUT-461 report reads', () => {
     expect(stockReads.vehicleStockAgeReport).not.toHaveBeenCalled();
     expect(stockReads.vehicleStockMarginReport).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['get_revenue_report', { from: '2026-10-31', to: '2026-10-01' }],
+    ['get_revenue_report', { from: '2025-01-01', to: '2026-02-05' }],
+    ['get_workshop_kpi_report', { from: '2026-10-31', to: '2026-10-01' }],
+  ] as const)(
+    'AUT-2574: %s with %j answers a short period message without the entered values',
+    async (toolName, args) => {
+      const callback = createMcpToolCallback(
+        toolName,
+        {
+          agentId: context.agentId,
+          onBehalfOfUserId: context.onBehalfOfUserId,
+          authorize: async () => undefined,
+        },
+        (name, input, ctx) => handler.executeTool(name, input, ctx),
+      );
+
+      const error = await callback(args).catch((e: unknown) => e as Error);
+
+      expect(error).toBeInstanceOf(Error);
+      const message = (error as Error).message;
+      expect(message).toBe(
+        'Ungültiger Zeitraum: Feld „from“ liegt nach „to“ oder der Zeitraum ist zu lang',
+      );
+      expect(message).not.toMatch(/2025|2026|issues|\[\{/);
+    },
+  );
 });
