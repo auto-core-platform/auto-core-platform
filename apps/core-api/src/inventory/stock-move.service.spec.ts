@@ -68,4 +68,66 @@ describe('StockMoveService unit check (AUT-1467)', () => {
       tx,
     );
   });
+
+  describe('inactive or deleted target (AUT-2555)', () => {
+    const moveInto = async (target: Record<string, unknown>) => {
+      tx.storageLocation.findMany.mockResolvedValueOnce([
+        {
+          id: 'bin-a',
+          site_id: 'site-1',
+          type: 'bin',
+          is_active: true,
+          deletedAt: null,
+        },
+        { id: 'bin-b', site_id: 'site-1', type: 'bin', ...target },
+      ]);
+      tx.catalogItem.findFirst.mockResolvedValue({ id: 'i-1', unit: 'pcs' });
+      return service.moveWithinSite({ ...params, quantity: 1 }, tx as never);
+    };
+
+    it.each([
+      ['deactivated', { is_active: false, deletedAt: null }],
+      ['deleted', { is_active: true, deletedAt: new Date() }],
+    ])(
+      'answers 409 LOCATION_INACTIVE for a %s target bin and books nothing',
+      async (_name, target) => {
+        await expect(moveInto(target)).rejects.toMatchObject({
+          status: 409,
+          response: { code: 'LOCATION_INACTIVE' },
+        });
+        expect(ledger.recordTransactions).not.toHaveBeenCalled();
+      },
+    );
+
+    it('still moves stock out of a deactivated source bin', async () => {
+      tx.storageLocation.findMany.mockResolvedValueOnce([
+        {
+          id: 'bin-a',
+          site_id: 'site-1',
+          type: 'bin',
+          is_active: false,
+          deletedAt: null,
+        },
+        {
+          id: 'bin-b',
+          site_id: 'site-1',
+          type: 'bin',
+          is_active: true,
+          deletedAt: null,
+        },
+      ]);
+      tx.catalogItem.findFirst.mockResolvedValue({ id: 'i-1', unit: 'pcs' });
+      await service.moveWithinSite({ ...params, quantity: 1 }, tx as never);
+      expect(ledger.recordTransactions).toHaveBeenCalledWith(
+        [
+          expect.objectContaining({
+            locationId: 'bin-a',
+            type: 'TRANSFER_OUT',
+          }),
+          expect.objectContaining({ locationId: 'bin-b', type: 'TRANSFER_IN' }),
+        ],
+        tx,
+      );
+    });
+  });
 });

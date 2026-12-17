@@ -230,6 +230,10 @@
       "public": true,
       "params": []
     },
+    "BANK_VERSION_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "BAY_NAME_EXISTS": {
       "public": true,
       "params": []
@@ -2516,6 +2520,10 @@
       "params": [
         "stockCount"
       ]
+    },
+    "LOCATION_INACTIVE": {
+      "public": true,
+      "params": []
     },
     "LOCATION_PARENT_TYPE_INVALID": {
       "public": true,

@@ -401,7 +401,8 @@
       "save": "Speichern",
       "active": "Aktiv",
       "activeHint": "Inaktive Orte erscheinen nicht in Auswahlen. Unterorte werden mit deaktiviert.",
-      "activeHintAria": "Hinweis zu Aktiv"
+      "activeHintAria": "Hinweis zu Aktiv",
+      "stockRemains": "Im Fach liegt noch Bestand ({{count}} Positionen)."
     },
     "editAria": "Lagerort {{name}} ({{code}}) bearbeiten",
     "inactive": "Inaktiv",

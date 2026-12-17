@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useDeletePurchaseOrder } from '@/api/purchase-orders'
-import { usePurchaseOrderListState, usePurchaseOrderStatusCounts } from '@/api/purchase-order-list'
+import { usePurchaseOrderListState, usePurchaseOrderOtherStatusMatches, usePurchaseOrderStatusCounts } from '@/api/purchase-order-list'
 import { PURCHASE_ORDER_STATUS_FILTERS, purchaseOrderStatusFilter } from '@/api/purchase-order-status-filter'
 import { DataTableStatusQuickFilter } from '@/components/data-table/data-table-status-quick-filter'
 import type { ColumnFiltersState } from '@tanstack/react-table'
@@ -35,6 +35,19 @@ import { PurchaseOrderDeliveryCell, PurchaseOrderDeliveryHeader } from './Purcha
 function withStatusFilter(previous: ColumnFiltersState, status: string | undefined): ColumnFiltersState {
     const rest = previous.filter((filter) => filter.id !== 'status')
     return status ? [...rest, { id: 'status', value: status }] : rest
+}
+
+/** AUT-2585: shown when the search finds nothing under the active status chip but does in other statuses. */
+function OtherStatusHint({ count, onReset }: { count: number; onReset: () => void }) {
+    const { t } = useTranslation('finance')
+    if (count <= 0) return null
+    return (
+        <Button asChild variant="link" className="h-auto min-h-11 justify-start px-0 text-left whitespace-normal">
+            <button type="button" onClick={onReset} data-testid="po-other-status-hint">
+                {t('purchaseOrders.list.otherStatusHint', { count })}
+            </button>
+        </Button>
+    )
 }
 
 function OrderNumberCell({ order, onDismiss }: { order: PurchaseOrder; onDismiss: (localId: string) => void }) {
@@ -74,6 +87,7 @@ export default function PurchaseOrderList() {
     const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
     const list = usePurchaseOrderListState(queryParams)
     const statusCounts = usePurchaseOrderStatusCounts()
+    const otherStatusMatches = usePurchaseOrderOtherStatusMatches(queryParams, !list.tableProps.isLoading && list.orders.length === 0)
     const deleteMutation = useDeletePurchaseOrder()
     const canShortages = access.ready && canAny(access, ['parts.requisition.purchase'])
 
@@ -160,6 +174,11 @@ export default function PurchaseOrderList() {
                 )}
                 </div>
             </div>
+
+            <OtherStatusHint
+                count={otherStatusMatches}
+                onReset={() => tableState.setColumnFilters((previous) => withStatusFilter(previous, 'ALL'))}
+            />
 
             <DataTable
                 columns={columns}

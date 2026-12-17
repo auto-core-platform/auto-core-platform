@@ -707,6 +707,8 @@ export const CANONICAL_EN_MESSAGES = {
     'This type is not allowed under the chosen location.',
   LOCATION_HAS_STOCK:
     'Location still holds stock ({{stockCount}} lines). Move it first.',
+  LOCATION_INACTIVE:
+    'Location is inactive or deleted. Booking in is not possible.',
   LOCATION_HAS_CHILDREN:
     'Location still has sub-locations. Delete or move them first.',
   BRAND_LOGO_TOO_LARGE:
@@ -843,4 +845,5 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_CLOSE_BEFORE_OPEN: "The closing time must be after the opening time.",
   WORKSHOP_BREAK_OUTSIDE_HOURS: "The break must be inside the opening hours.",
   BANK_ALLOCATION_INVALID: "The allocation is invalid: amounts above 0 and each invoice only once.",
+  BANK_VERSION_MISMATCH: "expectedVersion and transactionVersion differ. Send only expectedVersion.",
 }

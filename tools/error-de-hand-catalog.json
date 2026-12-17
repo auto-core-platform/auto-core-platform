@@ -175,6 +175,7 @@
   "DASHBOARD_WIDGET_INVALID": "Ungültiges Dashboard-Widget.",
   "DASHBOARD_WIDGET_LIMIT": "Maximale Anzahl an Dashboard-Widgets erreicht.",
   "LOCATION_PARENT_TYPE_INVALID": "Dieser Typ ist unter dem gewählten Ort nicht erlaubt.",
+  "LOCATION_INACTIVE": "Lagerort ist deaktiviert oder gelöscht. Einbuchen nicht möglich.",
   "LOCATION_HAS_STOCK": "Lagerort hat noch Bestand ({{stockCount}} Positionen). Erst umlagern.",
   "LOCATION_HAS_CHILDREN": "Lagerort hat noch Unterorte. Erst diese löschen oder verschieben.",
   "DEFAULT_LOCATION_HOLDS_STOCK": "Der Standardplatz enthält noch Bestand dieses Artikels.",
@@ -1123,5 +1124,6 @@
   "WORKSHOP_OPENING_HOURS_INCOMPLETE": "Für jeden Wochentag wird genau ein Eintrag benötigt.",
   "WORKSHOP_CLOSE_BEFORE_OPEN": "Die Schließzeit muss nach der Öffnungszeit liegen.",
   "WORKSHOP_BREAK_OUTSIDE_HOURS": "Die Pause muss innerhalb der Öffnungszeiten liegen.",
-  "BANK_ALLOCATION_INVALID": "Die Zuordnung ist ungültig: Beträge über 0 und jede Rechnung nur einmal."
+  "BANK_ALLOCATION_INVALID": "Die Zuordnung ist ungültig: Beträge über 0 und jede Rechnung nur einmal.",
+  "BANK_VERSION_MISMATCH": "expectedVersion und transactionVersion weichen ab. Nur expectedVersion senden."
 }

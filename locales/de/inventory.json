@@ -422,7 +422,7 @@
       "blindHint": "Bei Blindzählung sind Sollmengen bis zum Abschluss verborgen.",
       "noCounters": "Noch keine Zähler.",
       "counterFinished": "Fertig",
-      "unknownCounter": "Unbekannt",
+      "unknownCounter": "System",
       "lines": "Positionen",
       "linesHintLabel": "Hinweis zur Zählung",
       "linesHint": "Eine Neuzählung ergänzt einen Eintrag; frühere Einträge bleiben erhalten.",
@@ -744,7 +744,7 @@
         "title": "Verlauf",
         "empty": "Noch keine Schritte",
         "timeUnknown": "Zeit nicht erfasst",
-        "actorUnknown": "Unbekannt",
+        "actorUnknown": "System",
         "steps": {
           "REQUESTED": "Angefragt",
           "APPROVED": "Freigegeben",

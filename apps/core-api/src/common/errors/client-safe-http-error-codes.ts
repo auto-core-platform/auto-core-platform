@@ -13,6 +13,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // AUT-2477: generic DTO validation answer; `field_issues` name each failed field with a language-neutral code.
   'VALIDATION_FAILED',
   'BANK_ALLOCATION_INVALID',
+  'BANK_VERSION_MISMATCH',
   'VEHICLE_SALE_PRICE_REQUIRED',
   'VEHICLE_SALE_PRICE_INVALID',
   'TYRE_SET_LOCATION_REQUIRED',
@@ -463,6 +464,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Storage-location rejections: the locations settings tab shows the reason and the way out.
   'LOCATION_PARENT_TYPE_INVALID',
   'LOCATION_HAS_STOCK',
+  'LOCATION_INACTIVE',
   'LOCATION_HAS_CHILDREN',
   // Vehicle sale warranty 422s. The sale form shows the message inline on the Verkürzung checkbox.
   'GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED',

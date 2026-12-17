@@ -14,7 +14,12 @@ import {
   Max,
   MaxLength,
   Min,
+  Validate,
+  ValidateIf,
   ValidateNested,
+  ValidatorConstraint,
+  type ValidationArguments,
+  type ValidatorConstraintInterface,
 } from 'class-validator';
 import { BANK_MATCH_REASON } from './bank-match-score.js';
 
@@ -34,13 +39,69 @@ class ConfirmBankAllocationDto {
   amount!: string;
 }
 
-export class ConfirmBankTransactionDto {
-  @ApiProperty({ minimum: 1, maximum: MAX_VERSION })
+const BANK_VERSION_MISMATCH = 'BANK_VERSION_MISMATCH';
+
+type VersionFields = { expectedVersion?: number; transactionVersion?: number };
+
+/** The version both field names carry; `expectedVersion` wins (AUT-2598). */
+export function bankVersionOf(dto: VersionFields): number {
+  return (dto.expectedVersion ?? dto.transactionVersion) as number;
+}
+
+/** Both names set must carry the same value. */
+@ValidatorConstraint({ name: 'bankVersionAlias', async: false })
+class BankVersionAliasConstraint implements ValidatorConstraintInterface {
+  validate(_value: unknown, args?: ValidationArguments): boolean {
+    const { expectedVersion, transactionVersion } =
+      args?.object as VersionFields;
+    return (
+      expectedVersion === undefined ||
+      expectedVersion === null ||
+      transactionVersion === undefined ||
+      transactionVersion === null ||
+      expectedVersion === transactionVersion
+    );
+  }
+
+  defaultMessage(): string {
+    return BANK_VERSION_MISMATCH;
+  }
+}
+
+/** Optimistic lock of every bank action: `expectedVersion`, with `transactionVersion` as deprecated alias. */
+class BankTransactionVersionDto {
+  @ApiProperty({
+    minimum: 1,
+    maximum: MAX_VERSION,
+    description: 'Version of the transaction the client saw.',
+  })
+  @ValidateIf(
+    (o: VersionFields) =>
+      o.expectedVersion !== undefined || o.transactionVersion == null,
+  )
   @IsInt()
   @Min(1)
   @Max(MAX_VERSION)
-  transactionVersion!: number;
+  expectedVersion!: number;
 
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: MAX_VERSION,
+    deprecated: true,
+    description:
+      'Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(MAX_VERSION)
+  @Validate(BankVersionAliasConstraint, {
+    context: { summary: BANK_VERSION_MISMATCH, code: BANK_VERSION_MISMATCH },
+  })
+  transactionVersion?: number;
+}
+
+export class ConfirmBankTransactionDto extends BankTransactionVersionDto {
   @ApiPropertyOptional({
     format: 'uuid',
     description:
@@ -67,14 +128,6 @@ export class ConfirmBankTransactionDto {
   @IsOptional()
   @IsIn(CONFIRM_SOURCES)
   source?: (typeof CONFIRM_SOURCES)[number];
-}
-
-class BankTransactionVersionDto {
-  @ApiProperty({ minimum: 1, maximum: MAX_VERSION })
-  @IsInt()
-  @Min(1)
-  @Max(MAX_VERSION)
-  expectedVersion!: number;
 }
 
 export class UndoBankTransactionDto extends BankTransactionVersionDto {
