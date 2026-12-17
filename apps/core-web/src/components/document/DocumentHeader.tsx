@@ -12,6 +12,8 @@ export interface DocumentHeaderProps {
   badge?: ReactNode
   /** One line under the title, e.g. "Customer · Vehicle · Plate". */
   subtitle?: ReactNode
+  /** One line "what happens next", e.g. `DocumentNextStep`; shown above the progress. */
+  nextStep?: ReactNode
   /** Progress through the document's steps, e.g. `ProgressSteps`. */
   progress?: ReactNode
   /** Further badges or notes under the progress. */
@@ -30,12 +32,13 @@ export function DocumentHeader({
   title,
   badge,
   subtitle,
+  nextStep,
   progress,
   meta,
   actions,
   className,
 }: DocumentHeaderProps) {
-  const hasRows = Boolean(progress || meta)
+  const hasRows = Boolean(nextStep || progress || meta)
   return (
     <PageHeader
       title={title}
@@ -43,10 +46,12 @@ export function DocumentHeader({
       description={subtitle ? <p className="min-w-0 break-words">{subtitle}</p> : undefined}
       breadcrumbs={breadcrumbs}
       actions={actions}
+      actionsLastOnMobile={Boolean(nextStep)}
       className={cn('mb-0 gap-3', className)}
     >
       {hasRows ? (
         <div className="flex min-w-0 flex-col gap-2" data-testid="document-header-rows">
+          {nextStep}
           {progress}
           {meta}
         </div>

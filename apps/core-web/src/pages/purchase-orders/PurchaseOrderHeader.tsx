@@ -10,6 +10,7 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { usePurchaseOrderDelete } from "./usePurchaseOrderDelete";
 import { PurchaseOrderMoreMenu } from "./PurchaseOrderMoreMenu";
+import { usePurchaseOrderPdfView } from "./purchase-order-pdf-view";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { RegistryActionButton } from "@/features/actions/RegistryActionButton";
 import {
@@ -29,6 +30,23 @@ function VendorInactiveReason({ po }: { po: PurchaseOrder }) {
   const { t } = useTranslation("finance");
   if (!vendorInactiveReasonId(po)) return null;
   return <DisabledReason id={VENDOR_INACTIVE_REASON_ID} reason={t("purchaseOrders.detail.vendorInactiveReason")} />;
+}
+
+/** Save indicator, status badge and the empty-draft hint. */
+function DraftStatusCluster({ po, saveStatus }: { po: PurchaseOrder; saveStatus: DocumentSaveStatus }) {
+  const { t } = useTranslation("finance");
+  const isDraft = po.status === "DRAFT";
+  return (
+    <>
+      {isDraft && <DocumentSaveIndicator status={saveStatus} />}
+      <StatusBadge status={po.status} />
+      {isDraft && po.items.length === 0 && (
+        <InfoHint label={t("purchaseOrders.detail.noItemsHintLabel")} data-testid="po-no-items-hint">
+          {t("purchaseOrders.detail.noItemsHint")}
+        </InfoHint>
+      )}
+    </>
+  );
 }
 
 export function PurchaseOrderHeader({
@@ -51,6 +69,7 @@ export function PurchaseOrderHeader({
   onReceive: () => void;
 }) {
   const { t } = useTranslation("finance");
+  const onViewPdf = usePurchaseOrderPdfView();
   const navigate = useNavigate();
   const onDelete = usePurchaseOrderDelete(po.id);
   const access = useAccess();
@@ -65,12 +84,13 @@ export function PurchaseOrderHeader({
       onSend,
       onCancel,
       onReceive,
+      onViewPdf,
       onQuickAdd: () => {},
       onEdit: () => {},
       onDeleteOrder: onDelete,
       onDeleteItem: () => {},
     }),
-    [navigate, onMarkAsSent, onSend, onCancel, onReceive, onDelete],
+    [navigate, onMarkAsSent, onSend, onCancel, onReceive, onViewPdf, onDelete],
   );
 
   useEffect(() => {
@@ -85,14 +105,7 @@ export function PurchaseOrderHeader({
       actions={
         <div className="flex flex-col items-end gap-1">
           <div className="flex flex-wrap items-center justify-end gap-2">
-          {po.status === "DRAFT" && <DocumentSaveIndicator status={saveStatus} />}
-          <StatusBadge status={po.status} />
-
-          {po.status === "DRAFT" && po.items.length === 0 && (
-            <InfoHint label={t("purchaseOrders.detail.noItemsHintLabel")} data-testid="po-no-items-hint">
-              {t("purchaseOrders.detail.noItemsHint")}
-            </InfoHint>
-          )}
+          <DraftStatusCluster po={po} saveStatus={saveStatus} />
 
           <RegistryActionButton
             action={actions.send}
@@ -150,7 +163,7 @@ export function PurchaseOrderHeader({
             data-testid="po-cancel-order"
           />
 
-          <PurchaseOrderMoreMenu action={actions.remove} record={record} runContext={runContext} access={access} />
+          <PurchaseOrderMoreMenu actions={actions} record={record} runContext={runContext} access={access} />
           </div>
           <VendorInactiveReason po={po} />
         </div>

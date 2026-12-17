@@ -157,6 +157,17 @@ function thrownDomainCodes(): string[] {
   return [...codes];
 }
 
+/** Reviewed internal gap: codes thrown but deliberately not client-safe (AUT-1995 baseline plus masked upstream failures). */
+function readReviewedInternalBaseline(): Set<string> {
+  const codes = (
+    JSON.parse(
+      readFileSync(resolve(REPO_ROOT, 'tools/error-codes-unlisted-baseline.json'), 'utf8'),
+    ) as { codes: string[] }
+  ).codes;
+  // PROVIDER_READ_FAILED is an upstream failure code that is masked on purpose.
+  return new Set([...codes, 'PROVIDER_READ_FAILED']);
+}
+
 function readLocaleErrorTexts(language: 'de' | 'en'): Record<string, string> {
   const bundle = JSON.parse(
     readFileSync(resolve(REPO_ROOT, `locales/${language}/errors.json`), 'utf8'),
@@ -767,26 +778,63 @@ describe('registry and allowlist consistency (AUT-2261)', () => {
   // Independent of the registry (the generator derives it from the allowlist): every domain code that a
   // service throws through an HTTP exception must be allowlisted, unless it is a known internal gap.
   it('allowlists every thrown domain code except the reviewed internal baseline', () => {
-    const baseline = new Set<string>(
-      (
-        JSON.parse(
-          readFileSync(
-            resolve(REPO_ROOT, 'tools/error-codes-unlisted-baseline.json'),
-            'utf8',
-          ),
-        ) as { codes: string[] }
-      ).codes,
-    );
     const unlisted = [
       ...thrownDomainCodes().filter(
         (code) => !CLIENT_SAFE_HTTP_ERROR_CODES.has(code),
       ),
     ].sort();
 
-    // PROVIDER_READ_FAILED is an upstream failure code that is masked on purpose.
-    const reviewedInternal = new Set([...baseline, 'PROVIDER_READ_FAILED']);
+    const reviewedInternal = readReviewedInternalBaseline();
 
     expect(unlisted.filter((code) => !reviewedInternal.has(code))).toEqual([]);
+  });
+
+  // AUT-2677: a translated code that the API throws but the filter drops reaches the client as HTTP_400. Covers both
+  // `code: 'X'` literals and `export const X_CODE = 'X'` constants (e.g. the CO2 range codes).
+  it('lists every thrown code that locales/de/errors.json translates, except the reviewed internal baseline', () => {
+    const thrown = new Set<string>(thrownDomainCodes());
+    const constants = new Map<string, string>();
+    const sources: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = resolve(dir, entry.name);
+        if (entry.isDirectory()) {
+          walk(full);
+        } else if (entry.name.endsWith('.ts') && !/\.(spec|test)\.ts$/.test(entry.name)) {
+          const source = readFileSync(full, 'utf8');
+          sources.push(source);
+          for (const m of source.matchAll(
+            /export const ([A-Z0-9_]+_CODE)\s*=\s*'([A-Z][A-Z0-9_]+)'/g,
+          )) {
+            constants.set(m[1], m[2]);
+          }
+        }
+      }
+    };
+    walk(API_SRC_ROOT);
+    // A constant counts as thrown when a source that builds HTTP exceptions references it.
+    for (const [name, value] of constants) {
+      // Template identifiers (e.g. PICKERL_TEMPLATE_CODE) are data, not error codes.
+      if (name.endsWith('_TEMPLATE_CODE')) continue;
+      if (sources.some((source) => source.includes(name) && /Exception\(/.test(source))) {
+        thrown.add(value);
+      }
+    }
+    const baseline = readReviewedInternalBaseline();
+    const translated = readLocaleErrorTexts('de');
+    const hidden = [...thrown]
+      .filter((code) => translated[code] !== undefined)
+      .filter((code) => !CLIENT_SAFE_HTTP_ERROR_CODES.has(code) && !baseline.has(code))
+      .sort();
+    expect(hidden).toEqual([]);
+  });
+
+  it('AUT-2677: publishes the CO2 WLTP and NEDC range codes to the web app', () => {
+    for (const code of ['VEHICLE_CO2_WLTP_OUT_OF_RANGE', 'VEHICLE_CO2_NEDC_OUT_OF_RANGE']) {
+      expect(CLIENT_SAFE_HTTP_ERROR_CODES.has(code)).toBe(true);
+      expect(readWebPublicErrorCodes().has(code)).toBe(true);
+      expect(readLocaleErrorTexts('de')[code]).toMatch(/CO₂/);
+    }
   });
 
   it.each([
@@ -806,4 +854,40 @@ describe('registry and allowlist consistency (AUT-2261)', () => {
       expect(CLIENT_SAFE_HTTP_ERROR_CODES.has(code)).toBe(false);
     },
   );
+});
+
+describe('numeric limits reach the client as text (AUT-2584)', () => {
+  it.each([
+    ['PURCHASE_INVOICE_QTY_TOO_LARGE', { max: 99999 }, { max: '99999' }],
+    ['PURCHASE_ORDER_UNIT_COST_TOO_LARGE', { max: 99999.99 }, { max: '99999.99' }],
+    ['VALUE_OUT_OF_RANGE', { min: 0, max: 9999 }, { min: '0', max: '9999' }],
+    ['MASTER_DATA_FIELD_TOO_LONG', { max: 60 }, { max: '60' }],
+  ])('%s forwards %j', (code, body, expected) => {
+    expect(pickClientSafeHttpErrorParams({ code, ...body })).toEqual(expected);
+  });
+
+  it('forwards the limit from a nested params object too and drops non-finite numbers', () => {
+    expect(
+      pickClientSafeHttpErrorParams({
+        code: 'STOCK_QUANTITY_TOO_LARGE',
+        params: { max: 99999 },
+      }),
+    ).toEqual({ max: '99999' });
+    expect(
+      pickClientSafeHttpErrorParams({
+        code: 'STOCK_QUANTITY_TOO_LARGE',
+        max: Number.NaN,
+      }),
+    ).toEqual({});
+  });
+
+  it('keeps field_issues for a too-long master-data text', () => {
+    const issues = [{ field: 'name', code: 'MASTER_DATA_FIELD_TOO_LONG' }];
+    expect(
+      pickClientSafeHttpErrorStructuredDetails({
+        code: 'MASTER_DATA_FIELD_TOO_LONG',
+        field_issues: issues,
+      }),
+    ).toEqual({ field_issues: issues });
+  });
 });

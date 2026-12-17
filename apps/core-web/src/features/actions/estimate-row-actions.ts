@@ -10,7 +10,7 @@ import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 import { buildActionDialogHref } from './use-action-dialog-param'
 
 /** What the registry actions read of an estimate version: shared by list rows and the command palette. */
-export type EstimateActionRecord = Pick<WorkshopEstimateListRow, 'version_id' | 'estimate_number' | 'version' | 'order_id'> & {
+export type EstimateActionRecord = Pick<WorkshopEstimateListRow, 'version_id' | 'estimate_number' | 'version' | 'order_id' | 'status'> & {
   id: string
 }
 
@@ -24,6 +24,7 @@ export function estimateVersionToActionRecord(version: WorkshopEstimateVersionDe
     estimate_number: version.estimate_number,
     version: version.version,
     order_id: version.workshop_order_id,
+    status: version.status,
   }
 }
 
@@ -34,6 +35,11 @@ export function toEstimateListRow(row: WorkshopEstimateListRow): EstimateListRow
 /** The work order, scrolled to the estimate version of the row. */
 export function getEstimateRowHref(row: Pick<EstimateActionRecord, 'order_id' | 'version'>): string {
   return `${APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', row.order_id)}#estimate-version-${row.version}`
+}
+
+/** Follow-up exists only for a sent estimate or one that has expired (AUT-2529); mirrors `ESTIMATE_FOLLOW_UP_NOT_SENT`. */
+export function isEstimateFollowUpStatus(status: EstimateActionRecord['status']): boolean {
+  return status === 'SENT' || status === 'EXPIRED'
 }
 
 export type EstimateRowActionContext = {
@@ -70,7 +76,7 @@ export function createEstimateRowActions<TRecord extends EstimateActionRecord>(
       label: t('estimateList.actions.followUp'),
       icon: Phone,
       isAllowed: canFollowUpEstimate,
-      isEnabled: () => true,
+      isEnabled: (row) => isEstimateFollowUpStatus(row.status),
       run: (row, { navigate, onFollowUp }) => {
         if (onFollowUp) onFollowUp(row)
         else navigate(getEstimateFollowUpHref(row))

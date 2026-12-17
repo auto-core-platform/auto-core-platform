@@ -169,6 +169,7 @@ describe('MCP outputs carry no internal keys (AUT-2568)', () => {
         services.workshopBoardService as never,
         noop,
         noop,
+        noop,
       );
       const workshopOrderDetail = {
         getWorkshopOrder: jest.fn().mockResolvedValue({

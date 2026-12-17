@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Ban, Clock, FileUp, Mail, Power, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Send, Trash2 } from 'lucide-react'
+import { Ban, Clock, FileText, FileUp, Mail, Power, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Send, Trash2 } from 'lucide-react'
 
 import type { PurchaseOrder, Vendor } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -40,6 +40,7 @@ export type PurchaseOrderActionContext = {
   onSend: (po: PurchaseOrderDetailActionRecord) => void
   onCancel: (po: PurchaseOrderDetailActionRecord) => void
   onReceive: (po: PurchaseOrderDetailActionRecord) => void
+  onViewPdf: (po: PurchaseOrderDetailActionRecord) => void | Promise<void>
   onQuickAdd: (po: PurchaseOrderDetailActionRecord) => void
   onEdit: (po: PurchaseOrderDetailActionRecord) => void
   onDeleteOrder: (orderId: string) => void | Promise<void>
@@ -152,6 +153,19 @@ export function createPurchaseOrderDetailActions(
     isEnabled: (po) => po.status === 'DRAFT' && po.items.length > 0 && po.vendor?.is_active !== false,
     whenUnavailable: (po) => (po.status === 'DRAFT' ? 'disable' : 'hide'),
     run: (po, { onSend }) => onSend(po),
+  }
+
+  const viewPdf: EntityActionDefinition<
+    PurchaseOrderDetailActionRecord,
+    PurchaseOrderActionContext
+  > = {
+    id: ENTITY_ACTION_IDS.purchaseOrderViewPdf,
+    kind: 'run',
+    label: t('purchaseOrders.detail.viewPdf'),
+    icon: FileText,
+    isAllowed: canReadPurchaseOrder,
+    isEnabled: () => true,
+    run: (po, { onViewPdf }) => onViewPdf(po),
   }
 
   /** AUT-2575: a sent order is cancelled with a reason ("Rest stornieren" once goods arrived), never deleted. */
@@ -273,7 +287,7 @@ export function createPurchaseOrderDetailActions(
     run: (po, { onDeleteOrder }) => onDeleteOrder(po.id),
   }
 
-  return { markAsSent, send, cancel, createBill, receive, quickAdd, edit, deleteItem, remove }
+  return { markAsSent, send, cancel, viewPdf, createBill, receive, quickAdd, edit, deleteItem, remove }
 }
 
 export function createVendorListActions(t: TFunction<'finance'>) {

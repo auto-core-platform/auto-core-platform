@@ -10,7 +10,7 @@ import type {
 } from '@/features/actions/work-order-estimate-actions'
 import type { WorkshopEstimateStatus } from '@/api/workshop-estimates'
 
-const CHECKOUT_FOOTER_ID = 'order-checkout'
+export const CHECKOUT_FOOTER_ID = 'order-checkout'
 
 export function focusCheckout() {
   const footer = document.getElementById(CHECKOUT_FOOTER_ID)

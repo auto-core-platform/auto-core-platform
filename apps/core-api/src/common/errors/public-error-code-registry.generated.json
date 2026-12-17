@@ -1068,6 +1068,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_FOLLOW_UP_NOT_SENT": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_NOTE_REQUIRED": {
       "public": true,
       "params": []
@@ -2622,7 +2626,9 @@
     },
     "MASTER_DATA_FIELD_TOO_LONG": {
       "public": true,
-      "params": []
+      "params": [
+        "max"
+      ]
     },
     "MASTER_DATA_VALIDATION_FAILED": {
       "public": true,
@@ -3329,6 +3335,10 @@
       "params": []
     },
     "PUSH_QUIET_HOURS_EQUAL": {
+      "public": true,
+      "params": []
+    },
+    "RATE_LIMITED": {
       "public": true,
       "params": []
     },
@@ -4280,11 +4290,11 @@
       "params": []
     },
     "VEHICLE_CO2_NEDC_OUT_OF_RANGE": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "VEHICLE_CO2_WLTP_OUT_OF_RANGE": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "VEHICLE_COST_ALREADY_REVERSED": {
@@ -4323,10 +4333,6 @@
       ]
     },
     "VEHICLE_IDENTITY_MISMATCH": {
-      "public": true,
-      "params": []
-    },
-    "VEHICLE_INVALID_VIN": {
       "public": true,
       "params": []
     },

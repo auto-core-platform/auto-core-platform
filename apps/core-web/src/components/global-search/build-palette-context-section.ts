@@ -563,7 +563,7 @@ function purchaseOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     purchaseOrder.status,
   )
   return mapRegistryActionsToPalette(
-    [actions.markAsSent, actions.send, actions.cancel, actions.createBill, actions.receive, actions.quickAdd, actions.edit, actions.deleteItem, actions.remove],
+    [actions.markAsSent, actions.send, actions.cancel, actions.viewPdf, actions.createBill, actions.receive, actions.quickAdd, actions.edit, actions.deleteItem, actions.remove],
     input.access,
     purchaseOrder,
     runContext,

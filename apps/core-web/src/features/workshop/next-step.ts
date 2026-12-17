@@ -1,0 +1,74 @@
+import type { WorkshopEstimate } from '@/api/workshop-estimates'
+import { overApprovedAmount } from './estimate-over-approval'
+
+/** What the work order waits for next. Language-free: the component maps the kind to a text and an action. */
+export type NextStep =
+  | { kind: 'CHECK_IN_OPEN' }
+  | { kind: 'AWAITING_APPROVAL'; since: Date | null; estimateVersion: number }
+  | { kind: 'OVER_APPROVAL'; amount: number; estimateVersion: number | null }
+  | { kind: 'PARTS_MISSING'; count: number }
+  | { kind: 'READY_FOR_BILLING' }
+  | { kind: 'WORK_RUNNING'; done: number; total: number }
+  | { kind: 'NO_TASKS' }
+  | { kind: 'WAITING_FOR_ARRIVAL' }
+  | { kind: 'WAITING_TO_START' }
+
+export interface NextStepTask {
+  status: string
+  lineItems?: ReadonlyArray<{ type?: string | null; partExecutionStatus?: string | null }> | null
+}
+
+export interface NextStepInput {
+  order: { status: string; tasks?: ReadonlyArray<NextStepTask> | null }
+  estimate?: Pick<WorkshopEstimate, 'versions' | 'current_total_gross' | 'overrun_warning'> | null
+  /** The vehicle check-in is not completed yet (only meaningful while the order is in Annahme or In Arbeit). */
+  checkInOpen: boolean
+}
+
+const OPEN_PART_STATUSES = ['REQUESTED', 'PENDING_PICK']
+
+function openPartCount(tasks: ReadonlyArray<NextStepTask>): number {
+  return tasks
+    .filter((task) => task.status !== 'DONE')
+    .flatMap((task) => task.lineItems ?? [])
+    .filter((line) => line.type === 'PART' && OPEN_PART_STATUSES.includes(line.partExecutionStatus ?? '')).length
+}
+
+function awaitingApproval(estimate: NextStepInput['estimate']): NextStep | null {
+  const sent = [...(estimate?.versions ?? [])].reverse().find((version) => version.status === 'SENT')
+  if (!sent) return null
+  return { kind: 'AWAITING_APPROVAL', since: sent.sent_at ? new Date(sent.sent_at) : null, estimateVersion: sent.version }
+}
+
+function overApproval(estimate: NextStepInput['estimate']): NextStep | null {
+  const amount = overApprovedAmount(estimate)
+  if (amount === null) return null
+  const versions = estimate?.versions ?? []
+  return { kind: 'OVER_APPROVAL', amount, estimateVersion: versions.at(-1)?.version ?? null }
+}
+
+function tasksStep(status: string, tasks: ReadonlyArray<NextStepTask>): NextStep | null {
+  const parts = openPartCount(tasks)
+  if (parts > 0) return { kind: 'PARTS_MISSING', count: parts }
+  const done = tasks.filter((task) => task.status === 'DONE').length
+  if (status === 'COMPLETED' || (tasks.length > 0 && done === tasks.length)) return { kind: 'READY_FOR_BILLING' }
+  if (status === 'IN_PROGRESS') {
+    return tasks.length === 0 ? { kind: 'NO_TASKS' } : { kind: 'WORK_RUNNING', done, total: tasks.length }
+  }
+  return status === 'SCHEDULED' ? { kind: 'WAITING_FOR_ARRIVAL' } : { kind: 'WAITING_TO_START' }
+}
+
+/**
+ * The one next step of an open work order, from status and data only (AUT-2720). First match wins:
+ * 1. check-in open (Annahme / In Arbeit), 2. estimate sent and not approved, 3. order above the approval and the
+ * customer not told that amount, 4. open part lines on tasks that are not done, 5. all tasks done (or Abgeschlossen):
+ * ready for billing.
+ * Otherwise a neutral line without action: "n von m Aufgaben erledigt" while work runs, "no tasks yet", or a waiting
+ * line for Geplant/Annahme. Invoiced and cancelled orders have no next step (null), also unknown statuses.
+ */
+export function deriveNextStep({ order, estimate, checkInOpen }: NextStepInput): NextStep | null {
+  const { status } = order
+  if (!['SCHEDULED', 'INTAKE', 'IN_PROGRESS', 'COMPLETED'].includes(status)) return null
+  if (checkInOpen && (status === 'INTAKE' || status === 'IN_PROGRESS')) return { kind: 'CHECK_IN_OPEN' }
+  return awaitingApproval(estimate) ?? overApproval(estimate) ?? tasksStep(status, order.tasks ?? [])
+}

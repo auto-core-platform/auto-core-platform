@@ -2,11 +2,11 @@ import type { McpToolName } from './mcp.constants.js';
 
 export const MCP_TOOL_DESCRIPTIONS: Record<McpToolName, string> = {
   search_customers:
-    'Search customers (tenant-scoped, paged) | DE: Kunden suchen (mandantenbezogen, paginiert)',
+    'Search customers (tenant-scoped, paged: page, page_size max 25; pageSize is deprecated) | DE: Kunden suchen (mandantenbezogen, paginiert: page, page_size max. 25; pageSize veraltet)',
   get_customer:
     'Get a customer by id: contact data, vehicles, and a compact order history (orders newest first, max 25 per page, paged with orders_cursor; invoices via list_invoices) | DE: Kunde per ID: Kontaktdaten, Fahrzeuge und kompakter Auftragsverlauf (neueste zuerst, max. 25 pro Seite, mit orders_cursor; Rechnungen über list_invoices)',
   search_vehicles:
-    'Search vehicles (tenant-scoped, paged) | DE: Fahrzeuge suchen (mandantenbezogen, paginiert)',
+    'Search vehicles (tenant-scoped, paged: page, page_size max 25; pageSize is deprecated) | DE: Fahrzeuge suchen (mandantenbezogen, paginiert: page, page_size max. 25; pageSize veraltet)',
   get_vehicle: 'Get a vehicle by id | DE: Fahrzeug per ID',
   get_vehicle_listing_status:
     'Per-portal marketplace listing status for a vehicle at the active site (desired, export, and remote state) | DE: Inseratsstatus je Portal für ein Fahrzeug am aktiven Standort (gewünscht, Export und Remote-Status)',

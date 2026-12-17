@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { motionDurationMs } from "@/lib/motion-tokens";
 import { JobReservationLink } from "./JobReservationLink";
+import { lineQuantityName } from "./receive-quantities";
 import type { PurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 
 export function QuantityCell({
@@ -20,9 +21,12 @@ export function QuantityCell({
   editing: PurchaseOrderLineEditing;
   editable: boolean;
 }) {
+  const { t } = useTranslation("finance");
+  const errorId = `po-qty-error-${item.id}`;
   const {
     editingItemId,
     editingQty,
+    editingQtyInvalid,
     editingQtyInputRef,
     startEditing,
     cancelEditing,
@@ -44,6 +48,11 @@ export function QuantityCell({
           ref={editingQtyInputRef}
           type="number"
           min="1"
+          aria-label={t("purchaseOrders.detail.quantityLabel", {
+            item: lineQuantityName(item, t("shared.unknownItem")),
+          })}
+          aria-invalid={editingQtyInvalid || undefined}
+          aria-describedby={editingQtyInvalid ? errorId : undefined}
           value={editingQty}
           onChange={(e) => changeEditingQty(item, e.target.value)}
           onBlur={() => blurEditingQty(item)}
@@ -65,6 +74,11 @@ export function QuantityCell({
           {item.quantity}
         </button>
       )}
+      {editable && editingItemId === item.id && editingQtyInvalid ? (
+        <p id={errorId} role="alert" className="mt-1 text-xs text-destructive">
+          {t("purchaseOrders.detail.quantityInvalid")}
+        </p>
+      ) : null}
     </motion.div>
   );
 }
@@ -78,11 +92,14 @@ export function DeleteItemButton({
 }: {
   itemId: string;
   label: string;
+  /** No delete for lines that cannot change (completed order). */
   disabled: boolean;
+  /** Received lines keep their record: no delete icon. */
   isReceived: boolean;
   onDelete: (itemId: string) => void;
 }) {
   const { t } = useTranslation("finance");
+  if (isReceived || disabled) return null;
   return (
     <Button
       size="icon"
@@ -90,12 +107,7 @@ export function DeleteItemButton({
       data-action-id={ENTITY_ACTION_IDS.purchaseOrderDeleteItem}
       aria-label={`${t("purchaseOrders.detail.deleteItem")} ${label}`}
       onClick={() => onDelete(itemId)}
-      disabled={disabled}
-      title={
-        isReceived
-          ? t("purchaseOrders.detail.cannotDeleteReceived")
-          : t("purchaseOrders.detail.deleteItem")
-      }
+      title={t("purchaseOrders.detail.deleteItem")}
     >
       <Trash2 className="h-4 w-4 text-destructive" />
     </Button>
