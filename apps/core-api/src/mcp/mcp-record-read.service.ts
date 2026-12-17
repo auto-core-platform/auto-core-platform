@@ -111,10 +111,11 @@ export class McpRecordReadService {
   async searchCustomers(input: {
     search?: string;
     page?: number;
+    page_size?: number;
     pageSize?: number;
   }) {
     const page = clampMcpPage(input.page);
-    const pageSize = clampMcpPageSize(input.pageSize);
+    const pageSize = clampMcpPageSize(input.page_size ?? input.pageSize);
     const skip = (page - 1) * pageSize;
 
     const { data, total } = await this.customerService.findAll(
@@ -137,18 +138,26 @@ export class McpRecordReadService {
   async searchVehicles(input: {
     search?: string;
     page?: number;
+    page_size?: number;
     pageSize?: number;
   }) {
     const page = clampMcpPage(input.page);
-    const pageSize = clampMcpPageSize(input.pageSize);
+    const pageSize = clampMcpPageSize(input.page_size ?? input.pageSize);
     const result = await this.vehicleService.findAll({
       search: input.search,
       page,
       pageSize,
     });
+    // AUT-2673: same meta fields as search_customers; camelCase pageSize and pageCount stay as deprecated aliases.
     return {
-      ...result,
       data: (result.data ?? []).map((row) => projectVehicleLinks(row)),
+      meta: {
+        total: result.meta.total,
+        page: result.meta.page,
+        page_size: result.meta.pageSize,
+        pageSize: result.meta.pageSize,
+        pageCount: result.meta.pageCount,
+      },
     };
   }
 

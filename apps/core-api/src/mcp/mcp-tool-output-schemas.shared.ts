@@ -73,6 +73,12 @@ export const camelOffsetMeta = z.object({
   pageCount: count,
 });
 
+/** search_vehicles: the offset envelope of search_customers plus the deprecated camelCase aliases (AUT-2673). */
+export const vehicleSearchMeta = offsetMeta.extend({
+  pageSize,
+  pageCount: count,
+});
+
 export function keysetPageShape<T extends z.ZodType>(row: T) {
   return {
     data: z.array(row),

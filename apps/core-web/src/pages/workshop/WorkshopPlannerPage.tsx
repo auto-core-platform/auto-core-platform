@@ -1,12 +1,13 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { DndContext, DragOverlay } from '@dnd-kit/core'
 import { Calendar, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, type NavigateFunction } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import type { PlannerBooking } from '@/api/workshop'
 import { plannerCollisionDetection } from '@/features/workshop/planner/planner-keyboard-dnd'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
+import { WorkOrderCreateButton } from '@/features/actions/WorkOrderCreateButton'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PlannerBookingBlock } from '@/components/workshop/planner/PlannerBookingBlock'
 import { PlannerMechanicContext } from '@/components/workshop/planner/planner-mechanic-context'
@@ -44,18 +45,17 @@ import type { PlannerBayLike } from '@/features/workshop/planner/planner-bay-lab
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
 type PlannerHoliday = components['schemas']['PlannerHolidayDto']
 
-function PlannerGoToSettingsButton({ onGoToSettings }: { onGoToSettings: () => void }) {
+function PlannerGoToSettingsButton({ to }: { to: string }) {
   const { t } = useTranslation('workshop')
   return (
-    <Button variant="outline" size="sm" className="max-md:min-h-11" onClick={onGoToSettings}>
-      {t('planner.page.goToSettings')}
+    <Button variant="outline" size="sm" className="max-md:min-h-11" asChild>
+      <Link to={to}>{t('planner.page.goToSettings')}</Link>
     </Button>
   )
 }
 
 function PlannerClosedDayNotice({ show, hours }: { show: boolean; hours: EffectiveHours | null }) {
   const { t } = useTranslation('workshop')
-  const navigate = useNavigate()
   if (!show) return null
 
   const holidayName = hours?.holidayName
@@ -68,14 +68,13 @@ function PlannerClosedDayNotice({ show, hours }: { show: boolean; hours: Effecti
       icon={<Calendar aria-hidden />}
       title={title}
       description={t('planner.page.closedDescription')}
-      settingsAction={<PlannerGoToSettingsButton onGoToSettings={() => navigate('/settings/hours')} />}
+      settingsAction={<PlannerGoToSettingsButton to="/settings/hours" />}
     />
   )
 }
 
 type WorkshopPlannerPageViewProps = {
   t: TFunction<'workshop'>
-  navigate: NavigateFunction
   viewMode: PlannerViewMode
   setViewMode: (mode: PlannerViewMode) => void
   rowMode: PlannerRowMode
@@ -120,7 +119,6 @@ function WorkshopPlannerPageSkeleton() {
 function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
   const {
     t,
-    navigate,
     viewMode,
     setViewMode,
     rowMode,
@@ -153,6 +151,10 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     rescheduleNotice,
   } = props
   const { setCreatePrefill, setCreateOpen } = createSheet
+  const openCreate = useCallback(() => {
+    setCreatePrefill(null)
+    setCreateOpen(true)
+  }, [setCreatePrefill, setCreateOpen])
   const [searchQuery, setSearchQuery] = useState('')
   const away = usePlannerAway(
     bookings,
@@ -186,15 +188,12 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
             />
             <PlannerViewToggle value={viewMode} onChange={setViewMode} />
             {viewMode === 'week' && <PlannerRowModeToggle value={rowMode} onChange={setRowMode} />}
-            <Button
+            <WorkOrderCreateButton
+              openCreate={openCreate}
+              label={t('planner.page.createOrder')}
               className="max-md:min-h-11"
-              onClick={() => {
-                setCreatePrefill(null)
-                setCreateOpen(true)
-              }}
-            >
-              {t('planner.page.createOrder')}
-            </Button>
+              showIcon={false}
+            />
           </>
         }
       />
@@ -209,7 +208,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
           title={t('planner.page.noBaysTitle')}
           description={t('planner.page.noBaysDescription')}
           settingsAction={
-            <PlannerGoToSettingsButton onGoToSettings={() => navigate('/settings/bays')} />
+            <PlannerGoToSettingsButton to="/settings/bays" />
           }
         />
       ) : (

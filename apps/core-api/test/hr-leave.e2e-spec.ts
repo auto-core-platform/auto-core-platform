@@ -431,6 +431,23 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       expect(getRes.body.remainingMinutes).toBe(HR_TEST_ANNUAL_LEAVE_MINUTES);
     });
 
+    it('answers a repeated cancel by the owner with 200 and the same body (AUT-2690)', async () => {
+      const cancel = () =>
+        request(app.getHttpServer())
+          .post(`/api/hr/leave/${createdBookingId}/cancel`)
+          .set('Authorization', `Bearer ${techAuthToken}`)
+          .expect(200);
+      const first = await cancel();
+      const again = await cancel();
+
+      expect(again.body).toEqual(first.body);
+      const getRes = await request(app.getHttpServer())
+        .get(`/api/hr/me/leave?year=${bookingYear}`)
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .expect(200);
+      expect(getRes.body.remainingMinutes).toBe(HR_TEST_ANNUAL_LEAVE_MINUTES);
+    });
+
     it('employee cannot cancel another employee leave booking', async () => {
       const salesBookingRes = await request(app.getHttpServer())
         .post('/api/hr/me/leave')

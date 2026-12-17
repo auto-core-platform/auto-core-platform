@@ -44,6 +44,7 @@ const EXPECTED_TECH_VISIBLE: Record<DashboardEntityType, boolean> = {
   INVENTORY_COUNT: false,
   BAY: false,
   SITE: false,
+  CUSTOMER_NOTE: false,
 };
 
 const HR_TYPES: DashboardEntityType[] = [
@@ -81,6 +82,12 @@ describe('entity audience (AUT-2508)', () => {
     it('sends a site event to the site room without the TECH room', () => {
       expect(
         planEntityDelivery('t1', { type: 'INVOICE', siteId: 's1' }, ['u1']),
+      ).toEqual([{ rooms: 'site_s1', except: 'tech_t1' }]);
+    });
+
+    it('never delivers WORKSHOP_TASK to TECH sockets without recipients (finding submit, AUT-2645)', () => {
+      expect(
+        planEntityDelivery('t1', { type: 'WORKSHOP_TASK', siteId: 's1' }),
       ).toEqual([{ rooms: 'site_s1', except: 'tech_t1' }]);
     });
 
@@ -130,6 +137,19 @@ describe('entity audience (AUT-2508)', () => {
       'BAY',
       'SITE',
     ];
+
+    it('CUSTOMER_NOTE goes to the tenant room only, never to TECH (AUT-2675)', () => {
+      const [delivery, ...rest] = planEntityDelivery(
+        't1',
+        { type: 'CUSTOMER_NOTE' },
+        ['u1'],
+      );
+      expect(delivery).toEqual({
+        rooms: 'tenant_t1',
+        except: 'tech_t1',
+      });
+      expect(rest).toEqual([]);
+    });
 
     it.each(SITE_TYPES)(
       '%s goes to the site room only, never to the tenant room, and never to TECH',

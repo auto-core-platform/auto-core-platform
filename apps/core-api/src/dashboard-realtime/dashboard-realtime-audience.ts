@@ -77,6 +77,8 @@ export const ENTITY_AUDIENCE: Record<DashboardEntityType, AudienceRule> = {
   INVENTORY_COUNT: OFFICE,
   BAY: OFFICE,
   SITE: OFFICE,
+  // Customer notes are office data; the event carries the customer id only, never the note text (AUT-2675).
+  CUSTOMER_NOTE: OFFICE,
 };
 
 export type EntityDelivery = {

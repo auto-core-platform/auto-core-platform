@@ -668,6 +668,7 @@ function WorkshopOrderPickDrawerBody({
 
           <div className='flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0'>
             <Button
+              data-action-exempt="ui-state"
               type='button'
               variant='outline'
               className='max-md:min-h-11'
@@ -724,6 +725,7 @@ function WorkshopOrderPickDrawerBody({
             />
             <PickSortToggle active={sortByLocation} onToggle={toggleSort} />
             <Button
+              data-action-exempt="ui-state"
               type='button'
               variant='ghost'
               size='sm'

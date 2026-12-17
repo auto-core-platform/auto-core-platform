@@ -222,7 +222,8 @@
       "year": "Baujahr",
       "vehicle": "Fahrzeug",
       "dueMonth": "Fälligkeitsmonat"
-    }
+    },
+    "removeWidgetAction": "Dashboard-Widget entfernen"
   },
   "savedViews": {
     "saveButton": "Als Seitenleisten-Ansicht speichern",
@@ -316,6 +317,15 @@
     "hoursAgo_other": "vor {{count}} Stunden",
     "daysAgo_one": "vor {{count}} Tag",
     "daysAgo_other": "vor {{count}} Tagen"
+  },
+  "nextStep": {
+    "since": "seit {{duration}}",
+    "minutes_one": "{{count}} Min.",
+    "minutes_other": "{{count}} Min.",
+    "hours_one": "{{count}} Std.",
+    "hours_other": "{{count}} Std.",
+    "days_one": "{{count}} Tag",
+    "days_other": "{{count}} Tagen"
   },
   "profile": {
     "menuLabel": "Profilmenü",

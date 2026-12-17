@@ -224,6 +224,26 @@ describe("targeted invalidation of one invoice (AUT-2508)", () => {
   });
 });
 
+describe("targeted invalidation of one customer's notes (AUT-2675)", () => {
+  it("reloads the detail family (notes and Verlauf timeline) of the customer an event names, type-wide without an id", () => {
+    expect(
+      getQueryKeysToInvalidateForEntity({
+        type: "CUSTOMER_NOTE",
+        entityId: "cust-1",
+      }),
+    ).toEqual([customerKeys.detail("cust-1")]);
+    expect(customerKeys.notes("cust-1").slice(0, 3)).toEqual(
+      customerKeys.detail("cust-1"),
+    );
+    expect(customerKeys.activity("cust-1", ["NOTE"]).slice(0, 3)).toEqual(
+      customerKeys.detail("cust-1"),
+    );
+    expect(
+      getQueryKeysToInvalidateForEntity({ type: "CUSTOMER_NOTE" }),
+    ).toEqual([customerKeys.all]);
+  });
+});
+
 describe("entity types added by AUT-2508", () => {
   it.each([
     ["LOANER_VEHICLE", [loanerKeys.all, workshopKeys.all]],
@@ -236,6 +256,7 @@ describe("entity types added by AUT-2508", () => {
     ["INVENTORY_COUNT", [inventoryCountKeys.all]],
     ["BAY", [bayKeys.all, workshopKeys.all]],
     ["SITE", [siteKeys.all, workshopKeys.all]],
+    ["CUSTOMER_NOTE", [customerKeys.all]],
   ] as const)("maps %s to its list query keys", (type, keys) => {
     expect(getDomainQueryKeysForEntityType(type)).toEqual(keys);
   });

@@ -121,8 +121,10 @@ describe('MCP tool input schemas', () => {
     ).toThrow();
   });
 
-  it('drops the retired page_size name on offset list tools', () => {
-    expect(searchCustomersInputSchema.parse({ page_size: 25 })).toEqual({});
+  it('accepts page_size on search_customers (AUT-2673)', () => {
+    expect(searchCustomersInputSchema.parse({ page_size: 25 })).toEqual({
+      page_size: 25,
+    });
   });
 
   it('validates get_customer uuid', () => {
@@ -136,6 +138,15 @@ describe('MCP tool input schemas', () => {
     expect(getStockLevelInputSchema.parse({ sku: 'MPN-1' })).toEqual({
       sku: 'MPN-1',
     });
+  });
+
+  it('trims the SKU and rejects a blank one for get_stock_level (AUT-2559)', () => {
+    expect(getStockLevelInputSchema.parse({ sku: ' qa24-r8-002 ' })).toEqual({
+      sku: 'qa24-r8-002',
+    });
+    expect(getStockLevelInputSchema.safeParse({ sku: '   ' }).success).toBe(
+      false,
+    );
   });
 
   it('validates stock age report filters and page size', () => {

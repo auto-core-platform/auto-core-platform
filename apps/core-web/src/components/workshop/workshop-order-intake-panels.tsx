@@ -39,11 +39,15 @@ export function IntakeExistingVehiclePanel({
 }: IntakeExistingVehiclePanelProps) {
   return (
     <>
-      <Input
-        value={search}
-        onChange={(event) => onSearchChange(event.target.value)}
-        placeholder={t('orderIntake.searchPlaceholder')}
-      />
+      <div className="space-y-1.5">
+        <Label htmlFor="order-intake-vehicle-search">{t('orderIntake.searchLabel')}</Label>
+        <Input
+          id="order-intake-vehicle-search"
+          value={search}
+          onChange={(event) => onSearchChange(event.target.value)}
+          placeholder={t('orderIntake.searchPlaceholder')}
+        />
+      </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <IntakeVehicleList
           t={t}
@@ -334,16 +338,19 @@ export function IntakeOrderFields({
         {odometerField}
         <div className="space-y-1.5">
           <Label htmlFor="order-intake-fuel" className={showRequired ? REQUIRED_LABEL_CLASS : undefined}>{t('orderIntake.fuelPlaceholder')}</Label>
-          <Input id="order-intake-fuel" aria-required={showRequired} aria-invalid={fuelError ? true : undefined} aria-describedby={fuelError ? 'order-intake-fuel-error' : undefined} placeholder={t('orderIntake.fuelPlaceholder')} type="number" value={fuelLevel} onChange={(event) => onFuelLevelChange(event.target.value)} />
+          <Input id="order-intake-fuel" aria-required={showRequired} aria-invalid={fuelError ? true : undefined} aria-describedby={fuelError ? 'order-intake-fuel-error' : undefined} type="number" value={fuelLevel} onChange={(event) => onFuelLevelChange(event.target.value)} />
           {fuelError ? <span id="order-intake-fuel-error" role="alert" className="text-destructive text-xs">{fuelError}</span> : null}
         </div>
       </div> : null}
-      <Textarea
-        className="w-full min-h-20 rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        placeholder={t('orderIntake.notesPlaceholder')}
-        value={notes}
-        onChange={(event) => onNotesChange(event.target.value)}
-      />
+      <div className="space-y-1.5">
+        <Label htmlFor="order-intake-notes">{t('orderIntake.notesLabel')}</Label>
+        <Textarea
+          id="order-intake-notes"
+          className="w-full min-h-20 rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          value={notes}
+          onChange={(event) => onNotesChange(event.target.value)}
+        />
+      </div>
       <Textarea
         className="w-full min-h-20 rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={t('orderIntake.internalNote')}

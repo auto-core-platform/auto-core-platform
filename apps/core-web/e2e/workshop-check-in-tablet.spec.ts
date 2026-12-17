@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
+import { expectPaletteActions } from './utils/palette'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 
@@ -305,6 +306,11 @@ test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
     await expect(page.getByTestId('check-in-complete')).toBeEnabled()
     await expect(page.getByTestId('check-in-footer-reason')).toHaveCount(0)
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
+    // AUT-2724: the exit is a real link and "complete" is one registry action, also offered in Strg+K.
+    await expect(page.locator('#main-content').getByRole('link', { name: deWorkshop.checkIn.actions.exit })).toHaveAttribute('href', `/workshop/orders/${ORDER_ID}`)
+    await expectPaletteActions(page, [deWorkshop.checkIn.complete.paletteAction], async () => {
+      await testInfo.attach(`registry-parity-check-in-review-palette-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
     await testInfo.attach(`check-in-complete-enabled-de-${width}`, {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
@@ -461,3 +467,129 @@ test.describe('AUT-2438: workshop check-in step 3 in English at 375px', () => {
     })
   })
 })
+
+// AUT-2724: both "send again" buttons of the check-in are registry actions, also offered in Strg+K.
+const RETRY_ORDER_ID = 'ws-check-in-retry-1'
+const RETRY_CHECK_IN_ID = '51500000-0000-4000-8000-000000000724'
+
+function retryCheckIn() {
+  return {
+    id: RETRY_CHECK_IN_ID,
+    workshop_order_id: RETRY_ORDER_ID,
+    status: 'DRAFT',
+    revision: 1,
+    condition_json: { schema_version: 1, tyre_season: 'UNKNOWN', exterior_notes: '', interior_notes: '' },
+    damage_markers_json: [] as unknown[],
+    items_left: '',
+    key_count: 0,
+    warning_lights: [] as string[],
+    odometer: 88000,
+    fuel_level: 60,
+    inspection_id: null,
+    content_sha256: null,
+    completed_at: null,
+    pdf_sha256: null,
+    created_at: '2026-01-01T00:00:00.000Z',
+    updated_at: '2026-01-01T00:00:00.000Z',
+  }
+}
+
+async function mockRetryBase(page: import('@playwright/test').Page) {
+  await page.addInitScript((siteId) => window.localStorage.setItem('e2e-active-site-id', siteId), E2E_SITE_ID)
+  const order = createMockWorkshopOrder({ id: RETRY_ORDER_ID, order_number: 'WO-2026-1024', status: 'INTAKE', odometer: 88000, fuel_level: 60 })
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/workshop-(orders|check-ins)\/[^/]+\/tyre-measurements(\/media)?$/), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${RETRY_ORDER_ID}`), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${RETRY_ORDER_ID}/check-in/inspection`), (route) =>
+    route.fulfill({ status: 404 }),
+  )
+}
+
+for (const width of [375, 1280]) {
+  test.describe(`AUT-2724: check-in retries are registry actions (${width}px)`, () => {
+    test.use({ viewport: { width, height: width === 375 ? 812 : 1194 }, isMobile: width < 1000, hasTouch: true })
+
+    test('WHEN creating the check-in fails THEN "Erneut versuchen" is in Strg+K and creates it again', async ({ page }, testInfo) => {
+      await mockRetryBase(page)
+      let created = false
+      let posts = 0
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${RETRY_ORDER_ID}/check-in/media`), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${RETRY_ORDER_ID}/check-in`), async (route) => {
+        const method = route.request().method()
+        if (method === 'GET') {
+          if (created) await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(retryCheckIn()) })
+          else await route.fulfill({ status: 200, contentType: 'application/json', body: '' })
+          return
+        }
+        if (method === 'POST') {
+          posts += 1
+          if (posts === 1) {
+            await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'boom' }) })
+            return
+          }
+          created = true
+          await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(retryCheckIn()) })
+          return
+        }
+        await route.continue()
+      })
+
+      await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${RETRY_ORDER_ID}/check-in`)
+      const errorBox = page.getByTestId('check-in-create-error')
+      await expect(errorBox).toBeVisible({ timeout: 15_000 })
+      await expect(errorBox.getByRole('button', { name: deWorkshop.checkIn.actions.retry })).toBeVisible()
+      await expectPaletteActions(page, [deWorkshop.checkIn.actions.retryCreatePalette], async () => {
+        await testInfo.attach(`registry-parity-check-in-retry-create-palette-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+        await page.getByRole('option', { name: deWorkshop.checkIn.actions.retryCreatePalette, exact: true }).click()
+      })
+      await expect(page.getByTestId('check-in-step-vehicle')).toBeVisible({ timeout: 15_000 })
+      expect(posts).toBe(2)
+    })
+
+    test('WHEN a photo upload is pending THEN "Foto-Upload erneut versuchen" is in Strg+K and sends the queue again', async ({ page }, testInfo) => {
+      await mockRetryBase(page)
+      let uploadAllowed = false
+      let uploads = 0
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${RETRY_ORDER_ID}/check-in`), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(retryCheckIn()) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${RETRY_ORDER_ID}/check-in/media`), async (route) => {
+        if (route.request().method() === 'GET') {
+          await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })
+          return
+        }
+        if (!uploadAllowed) {
+          await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'boom' }) })
+          return
+        }
+        uploads += 1
+        await route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ id: 'media-retry-1', purpose: 'CHECK_IN', mime_type: 'image/jpeg', size_bytes: 1024, preview_url: null, processing_status: 'READY' }),
+        })
+      })
+
+      await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${RETRY_ORDER_ID}/check-in`)
+      await expect(page.getByTestId('check-in-step-vehicle')).toBeVisible()
+      await page.getByTestId('check-in-next').click()
+      await expect(page.getByTestId('check-in-step-condition')).toBeVisible()
+      const fixture = await readFile(new URL('../../../apps/core-api/src/common/media/fixtures/gps-oriented.jpg', import.meta.url))
+      await page.getByTestId('check-in-camera-input').setInputFiles({ name: 'check-in.jpg', mimeType: 'image/jpeg', buffer: fixture })
+      const retry = page.getByTestId('check-in-step-condition').getByRole('button', { name: deWorkshop.checkIn.actions.retry })
+      await expect(retry).toBeVisible({ timeout: 15_000 })
+      await expectPaletteActions(page, [deWorkshop.checkIn.actions.retryUploadsPalette], async () => {
+        await testInfo.attach(`registry-parity-check-in-retry-uploads-palette-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+        uploadAllowed = true
+        await page.getByRole('option', { name: deWorkshop.checkIn.actions.retryUploadsPalette, exact: true }).click()
+      })
+      await expect.poll(() => uploads, { timeout: 15_000 }).toBeGreaterThan(0)
+      await expect(retry).toHaveCount(0, { timeout: 15_000 })
+    })
+  })
+}

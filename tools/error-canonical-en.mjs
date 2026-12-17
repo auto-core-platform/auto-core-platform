@@ -73,6 +73,8 @@ export const CANONICAL_EN_MESSAGES = {
     "The appointment request is invalid (time grid, opening hours, lead time or service duration).",
   PUBLIC_API_SITE_INVALID: "The site is missing or not active.",
   PUBLIC_API_SLOT_UNAVAILABLE: "No bay is free for the requested time.",
+  MCP_ARGUMENT_CONFLICT:
+    "Part ID and SKU refer to different parts. Send only one or matching values.",
   MCP_COMMAND_IDEMPOTENCY_CONFLICT:
     "This Idempotency-Key was already used with different data.",
   MCP_COMMAND_IN_FLIGHT:
@@ -558,6 +560,8 @@ export const CANONICAL_EN_MESSAGES = {
     '{{sku}}: only {{outstanding}} pcs can still be returned.',
   STOCK_TRANSFER_SOURCE_BIN_INVALID:
     'The source bin is not an active bin at the sending site.',
+  STOCK_TRANSFER_BIN_WRONG_SITE:
+    'The source bin belongs to a different site than the sending site.',
   STOCK_TRANSFER_SOURCE_BIN_FROZEN:
     '{{sku}}: the source bin is already set.',
   STOCK_TRANSFER_DEST_BIN_INVALID:
@@ -584,6 +588,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Transfers only work within one legal entity.',
   STOCK_TRANSFER_NO_TRANSIT_LOCATION:
     'The sending site has no transit location.',
+  STOCK_TRANSFER_NEEDED_BY_IN_PAST:
+    'The needed-by date must not be before today.',
   STOCK_TRANSFER_REJECT_REASON_REQUIRED:
     'Please enter a reason for rejecting.',
   WEBHOOK_EVENT_TYPE_UNKNOWN: 'One or more event types are unknown.',
@@ -638,6 +644,18 @@ export const CANONICAL_EN_MESSAGES = {
     'Page parameters are not allowed while this list loads in blocks.',
   LIST_PARAMS_UNSUPPORTED:
     'These filter or sort parameters are not supported while this list loads in blocks.',
+  LIST_PAGE_INVALID:
+    'The page number must be a whole number from 1.',
+  LIST_LIMIT_INVALID:
+    'The page size must be a whole number from 1 to 100.',
+  SENT_RANGE_INVALID:
+    'Choose a valid sent period: both days as YYYY-MM-DD, start not after end.',
+  ESTIMATE_PDF_NOT_GENERATED:
+    'This estimate has no PDF yet.',
+  WORKSHOP_PDF_NOT_GENERATED:
+    'This work order has no PDF yet.',
+  ESTIMATE_VERSION_NOT_FOUND:
+    'The estimate version was not found.',
   LIST_STATUS_INVALID:
     'The selected status filter is not valid.',
   LIST_CURSOR_STOCK_FILTER_REQUIRED:
@@ -827,7 +845,6 @@ export const CANONICAL_EN_MESSAGES = {
   INVOICE_DISCOUNT_INVALID: 'The discount type or value is invalid.',
   VEHICLE_FIRST_REGISTRATION_DATE_FUTURE: 'The first registration date cannot be in the future.',
   VEHICLE_FIRST_REGISTRATION_DATE_INVALID: 'The first registration date is invalid.',
-  VEHICLE_INVALID_VIN: 'The VIN must have 17 valid characters (no I, O or Q).',
   VEHICLE_MILEAGE_DECREASE_REQUIRES_REASON: 'Lowering the mileage needs a reason.',
   VEHICLE_NOVA_CLASS_INVALID: 'The NoVA class is invalid.',
   VEHICLE_NO_CHANGES: 'No changes to save.',

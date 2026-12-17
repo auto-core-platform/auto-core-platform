@@ -626,11 +626,12 @@ describe('GlobalSearch context actions', () => {
       estimate_number: 'KV-2026-0001',
       version: 2,
       workshop_order_id: 'order-9',
+      status: 'SENT',
     }
 
-    function renderEstimateList() {
+    function renderEstimateList(version: Record<string, unknown> = estimateVersion) {
       vi.mocked(estimatesApi.useWorkshopEstimateVersion).mockReturnValue({
-        data: estimateVersion,
+        data: version,
         isLoading: false,
       } as unknown as ReturnType<typeof estimatesApi.useWorkshopEstimateVersion>)
       const tree = (open: boolean) => (
@@ -671,6 +672,13 @@ describe('GlobalSearch context actions', () => {
       expect(mockNavigate).toHaveBeenCalledWith(
         '/workshop/estimates?version=ver-1&number=KV-2026-0001&action=estimate.followUp',
       )
+    })
+
+    it('offers no follow-up for a draft version (AUT-2529)', () => {
+      renderEstimateList({ ...estimateVersion, status: 'DRAFT' })
+
+      expect(screen.getByText('Open estimate')).toBeInTheDocument()
+      expect(screen.queryByText('Follow up')).toBeNull()
     })
 
     it('offers no estimate action to a role that cannot manage estimates', () => {

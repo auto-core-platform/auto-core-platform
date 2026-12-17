@@ -28,7 +28,7 @@ import { useVehicleStockReportsPaletteRecord } from '@/features/actions/vehicle-
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { filterPaletteContextActions, mapRegistryActionsToPalette, type PaletteContextAction, type PaletteContextActionSection } from './global-search-context-actions'
 
-import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { useCurrentRecordActions, useMountedPageActions } from '@/features/actions/use-current-record-actions'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import { getPaletteDataTableRowId } from '@/features/shortcuts/shortcut-guard'
 import { buildPaletteContextSection } from './build-palette-context-section'
@@ -277,7 +277,10 @@ function usePalettePageItems(
 ): PaletteItems {
   const scanItems = useTyreLabelScanPaletteItems(base.access, base.inventoryT)
   const { t: reportsT } = useTranslation('reports')
-  return enabled ? filterPaletteContextActions(listPageActions({ ...base, scanItems, reportsT }), query) : []
+  const mountedItems = useMountedPageActions()
+  return enabled
+    ? filterPaletteContextActions([...listPageActions({ ...base, scanItems, reportsT }), ...mountedItems], query)
+    : []
 }
 
 export function useGlobalSearchPaletteContext(open: boolean, query: string) {

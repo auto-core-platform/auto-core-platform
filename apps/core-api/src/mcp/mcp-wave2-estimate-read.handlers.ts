@@ -3,6 +3,7 @@ import type {
   WorkshopEstimateLineDto,
   WorkshopEstimateVersionDetailDto,
 } from '../workshop/dto/workshop-estimate-response.dto.js';
+import { listCursorInvalidException } from '../common/list-cursor/list-cursor.codec.js';
 import { WorkshopEstimateService } from '../workshop/workshop-estimate.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import {
@@ -83,9 +84,10 @@ function decodeLineOffset(cursor: string | undefined): number {
     position && typeof position === 'object'
       ? (position as { offset?: unknown }).offset
       : undefined;
-  return typeof offset === 'number' && Number.isInteger(offset) && offset > 0
-    ? offset
-    : 0;
+  if (typeof offset !== 'number' || !Number.isInteger(offset) || offset < 0) {
+    throw listCursorInvalidException();
+  }
+  return offset;
 }
 
 export async function runGetEstimate(

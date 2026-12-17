@@ -150,7 +150,9 @@
       "photosLoading": "Loading photos…",
       "photosUnavailable_one": "{{count}} photo unavailable",
       "photosUnavailable_other": "{{count}} photos unavailable"
-    }
+    },
+    "approveProposalAction": "Approve proposal",
+    "rejectProposalAction": "Reject proposal"
   },
   "rejectDialog": {
     "title": "Reject Agent Proposal",

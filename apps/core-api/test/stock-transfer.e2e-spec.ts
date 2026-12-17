@@ -462,6 +462,56 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
     });
   });
 
+  describe('ship with a conflicting source bin (AUT-2690)', () => {
+    async function approvedMainTransfer() {
+      await seedBinStock(mainSiteId, mainBinId, 5);
+      const created = await postTransfer({
+        fromSiteId: mainSiteId,
+        toSiteId: grzSiteId,
+        lines: [{ catalogItemId, requestedQty: 1, sourceLocationId: mainBinId }],
+      }).expect(201);
+      await postAction(created.body.id, 'approve', { expectedVersion: 1 }).expect(
+        201,
+      );
+      return { transferId: created.body.id, lineId: created.body.lines[0].id };
+    }
+
+    it('reports a bin of the other site as wrong site, not frozen', async () => {
+      const { transferId, lineId } = await approvedMainTransfer();
+
+      const res = await postAction(transferId, 'ship', {
+        expectedVersion: 2,
+        lines: [{ id: lineId, sourceLocationId: grzBinId }],
+      }).expect(422);
+
+      expect(res.body.code).toBe('STOCK_TRANSFER_BIN_WRONG_SITE');
+    });
+
+    it('keeps reporting a different bin of the right site as frozen', async () => {
+      const { transferId, lineId } = await approvedMainTransfer();
+      const otherBin = await createTenantAwarePrisma(
+        prisma,
+        tenant.tenantId,
+      ).storageLocation.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          site_id: mainSiteId,
+          code: 'BIN-A2',
+          name: 'Bin A2',
+          type: 'bin',
+        },
+        select: { id: true },
+      });
+
+      const res = await postAction(transferId, 'ship', {
+        expectedVersion: 2,
+        lines: [{ id: lineId, sourceLocationId: otherBin.id }],
+      }).expect(422);
+
+      expect(res.body.code).toBe('STOCK_TRANSFER_SOURCE_BIN_FROZEN');
+    });
+  });
+
   function getDetail(transferId: string, authToken: string = token()) {
     return request(app.getHttpServer())
       .get(`/api/stock-transfers/${transferId}`)

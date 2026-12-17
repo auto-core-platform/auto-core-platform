@@ -69,16 +69,25 @@ const pageSizeCamelSchema = z
   .max(MCP_MAX_PAGE_SIZE)
   .optional();
 
+/** AUT-2673: the search tools take snake_case `page_size`; camelCase `pageSize` stays as a deprecated alias. */
+const searchPagingInput = {
+  page: pageSchema,
+  page_size: pageSizeCamelSchema.describe(
+    'Page size, max 25 (replaces deprecated pageSize)',
+  ),
+  pageSize: pageSizeCamelSchema.describe(
+    'Deprecated alias of page_size; use page_size',
+  ),
+};
+
 export const searchCustomersInputSchema = z.object({
   search: z.string().min(1).optional(),
-  page: pageSchema,
-  pageSize: pageSizeCamelSchema,
+  ...searchPagingInput,
 });
 
 export const searchVehiclesInputSchema = z.object({
   search: z.string().min(1).optional(),
-  page: pageSchema,
-  pageSize: pageSizeCamelSchema,
+  ...searchPagingInput,
 });
 
 export const getVehicleInputSchema = z.object({
@@ -197,7 +206,7 @@ export const searchPartsInputSchema = z.object({
 
 export const getStockLevelBaseSchema = z.object({
   catalog_item_id: uuidSchema.optional(),
-  sku: z.string().min(1).optional(),
+  sku: z.string().trim().min(1).optional(),
 });
 
 export const getStockLevelInputSchema = getStockLevelBaseSchema.refine(

@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { TooltipHint } from '@/components/ui/tooltip'
-import { Plus } from 'lucide-react'
+import { WorkOrderCreateButton } from '@/features/actions/WorkOrderCreateButton'
 import { useAccess } from '@/access/use-access'
 import { canCreateWorkshopEntry } from '@/features/actions/action-role-predicates'
 import { IntakeWriteGate } from './IntakeWriteGate'
@@ -25,36 +25,29 @@ import { useWorkshopOrderQuickFilter, WorkshopOrderQuickFilters } from './Worksh
 import { useWorkshopOrderListRows } from './useWorkshopOrderListPendingRows'
 
 /** Header actions: the create entry only for members who may create work orders (AUT-2406). */
-function WorkshopOrderListActions({ setCreateOpen }: { setCreateOpen: (open: boolean) => void }) {
+function WorkshopOrderListActions({ openCreate }: { openCreate: () => void }) {
   const { t } = useTranslation('workshop')
-  const navigate = useNavigate()
   const canCreate = canCreateWorkshopEntry(useAccess())
   return (
     <>
       <TooltipHint hint={t('orders.list.partsPickHint')}>
-        <Button variant='outline' onClick={() => navigate('/workshop/pick-list')}>
-          {t('orders.list.partsPickQueue')}
+        <Button variant='outline' asChild>
+          <Link to='/workshop/pick-list'>{t('orders.list.partsPickQueue')}</Link>
         </Button>
       </TooltipHint>
       <IntakeWriteGate allowed={canCreate}>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus className='h-4 w-4 mr-2' />
-          {t('orders.list.newOrder')}
-        </Button>
+        <WorkOrderCreateButton openCreate={openCreate} />
       </IntakeWriteGate>
     </>
   )
 }
 
-function WorkshopOrderListEmptyAction({ setCreateOpen }: { setCreateOpen: (open: boolean) => void }) {
+function WorkshopOrderListEmptyAction({ openCreate }: { openCreate: () => void }) {
   const { t } = useTranslation('workshop')
   const canCreate = canCreateWorkshopEntry(useAccess())
   return (
     <IntakeWriteGate allowed={canCreate}>
-      <Button onClick={() => setCreateOpen(true)}>
-        <Plus className='h-4 w-4 mr-2' />
-        {t('orders.list.emptyAction')}
-      </Button>
+      <WorkOrderCreateButton openCreate={openCreate} label={t('orders.list.emptyAction')} />
     </IntakeWriteGate>
   )
 }
@@ -89,7 +82,7 @@ export default function WorkshopOrderList() {
         title={t('orders.list.title')}
         actions={
           <>
-            <WorkshopOrderListActions setCreateOpen={setCreateOpen} />
+            <WorkshopOrderListActions openCreate={() => setCreateOpen(true)} />
           </>
         }
       />
@@ -105,7 +98,7 @@ export default function WorkshopOrderList() {
         toolbarFilters={<WorkshopOrderQuickFilters active={quick.active} onSelect={quick.select} t={t} />}
         emptyState={quick.emptyState(
           list.isError,
-          <WorkshopOrderListEmptyAction setCreateOpen={setCreateOpen} />,
+          <WorkshopOrderListEmptyAction openCreate={() => setCreateOpen(true)} />,
         )}
         rowBehaviour={rowBehaviour}
         {...tableState}

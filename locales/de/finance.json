@@ -744,7 +744,10 @@
         "lineRemoveFailed": "Position konnte nicht entfernt werden"
       },
       "changeVendorTitle": "Lieferant wechseln",
-      "changeVendorAction": "Wechseln"
+      "changeVendorAction": "Wechseln",
+      "addLineAction": "Position hinzufügen",
+      "removeLineAction": "Position entfernen",
+      "lineOption": "Position {{index}}: {{label}}"
     },
     "payment": {
       "title": "Zahlung erfassen",

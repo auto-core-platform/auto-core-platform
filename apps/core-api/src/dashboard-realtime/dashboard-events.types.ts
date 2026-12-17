@@ -40,7 +40,8 @@ export type DashboardEntityType =
   | 'STORAGE_LOCATION'
   | 'INVENTORY_COUNT'
   | 'BAY'
-  | 'SITE';
+  | 'SITE'
+  | 'CUSTOMER_NOTE';
 
 export type DashboardEntityAction = 'CREATED' | 'UPDATED' | 'DELETED';
 
@@ -92,6 +93,8 @@ export type EmitDashboardEntityUpdatedInput = DashboardEntityUpdatedFields & {
  */
 export interface StockTransferRecipient {
   firebaseUid: string;
+  /** Database user id: the only id `requestedByMe` is compared with. */
+  userId: string;
   includeSourceBin: boolean;
 }
 
