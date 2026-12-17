@@ -84,6 +84,12 @@ describe('entity audience (AUT-2508)', () => {
       ).toEqual([{ rooms: 'site_s1', except: 'tech_t1' }]);
     });
 
+    it('never delivers WORKSHOP_TASK to TECH sockets without recipients (finding submit, AUT-2645)', () => {
+      expect(
+        planEntityDelivery('t1', { type: 'WORKSHOP_TASK', siteId: 's1' }),
+      ).toEqual([{ rooms: 'site_s1', except: 'tech_t1' }]);
+    });
+
     it('falls back to the tenant room without a site', () => {
       expect(planEntityDelivery('t1', { type: 'CUSTOMER' })).toEqual([
         { rooms: 'tenant_t1', except: 'tech_t1' },
