@@ -38,7 +38,6 @@ const PAGE_LISTS: Array<[string, string]> = [
   ['workshop orders', '/api/workshop/orders'],
   ['inventory', '/api/inventory'],
   ['vehicle stock', '/api/vehicle-stock'],
-  ['credit notes', '/api/credit-notes'],
 ];
 
 describe('List pagination contract over HTTP (AUT-2619)', () => {
@@ -188,4 +187,22 @@ describe('List pagination contract over HTTP (AUT-2619)', () => {
       .expect(200);
     expect(ok.body.meta.pageSize ?? ok.body.meta.limit).toBe(50);
   });
+
+  it.each([
+    { page: 'abc' },
+    { page: '-5' },
+    { limit: 'abc' },
+    { limit: '-1' },
+    { limit: '0' },
+  ])(
+    'WHEN the credit-note list gets %j THEN 400 INVALID_PAGINATION',
+    async (query) => {
+      const res = await request(app.getHttpServer())
+        .get('/api/credit-notes')
+        .query(query)
+        .set('Authorization', bearer)
+        .expect(400);
+      expect(res.body.code).toBe('INVALID_PAGINATION');
+    },
+  );
 });

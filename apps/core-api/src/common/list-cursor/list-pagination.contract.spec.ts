@@ -21,7 +21,7 @@ import {
 
 const RESOLVERS: Array<[string, (limit?: string) => number]> = [
   ['customers', resolveCustomerCursorLimit],
-  ['credit notes', (l) => resolveCreditNoteCursorLimit(l as never)],
+  ['credit notes', resolveCreditNoteCursorLimit],
   ['inventory counts', resolveInventoryCountCursorLimit],
   ['invoices', resolveInvoiceCursorLimit],
   ['sales orders', resolveSalesOrderCursorLimit],

@@ -214,11 +214,13 @@ export class CreditNoteListQueryDto {
   @ApiPropertyOptional({ type: Number, default: 1 })
   @IsOptional()
   @IsString()
+  @MaxLength(10)
   page?: string;
 
   @ApiPropertyOptional({ type: Number, default: 50, maximum: 100 })
   @IsOptional()
   @IsString()
+  @MaxLength(10)
   limit?: string;
 
   @ApiPropertyOptional()

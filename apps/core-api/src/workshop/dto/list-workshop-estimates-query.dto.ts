@@ -10,6 +10,7 @@ import {
   IsString,
   IsUUID,
   Matches,
+  MaxLength,
   Validate,
   ValidateIf,
   ValidatorConstraint,
@@ -142,6 +143,7 @@ export class ListWorkshopEstimatesQueryDto {
   })
   @IsOptional()
   @IsString()
+  @MaxLength(10)
   pageSize?: string;
 
   /** Opaque cursor: the `next_cursor` of the previous page (or `meta.nextCursor` in cursor mode). */
