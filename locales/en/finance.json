@@ -393,7 +393,9 @@
       "deleteConfirm": "Are you sure you want to delete this purchase order?",
       "deleted": "Purchase order deleted",
       "deleteFailed": "Failed to delete purchase order",
-      "shortages": "Missing parts"
+      "shortages": "Missing parts",
+      "otherStatusHint_one": "{{count}} match in other statuses – reset filter",
+      "otherStatusHint_other": "{{count}} matches in other statuses – reset filter"
     },
     "create": {
       "title": "Create purchase order",
@@ -820,8 +822,8 @@
         "account": "Account no. {{number}}"
       },
       "importPriceList": "+ Import price list",
-      "purchaseOrder": "Purchase order",
-      "purchaseBill": "Purchase bill",
+      "purchaseOrder": "Create purchase order",
+      "purchaseBill": "Create purchase bill",
       "contactInformation": "Contact information",
       "vendorName": "Vendor name",
       "vendorNamePlaceholder": "Vendor name",

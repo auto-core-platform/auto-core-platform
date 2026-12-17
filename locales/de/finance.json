@@ -393,7 +393,9 @@
       "deleteConfirm": "Diese Bestellung wirklich löschen?",
       "deleted": "Bestellung gelöscht",
       "deleteFailed": "Bestellung konnte nicht gelöscht werden",
-      "shortages": "Fehlteile"
+      "shortages": "Fehlteile",
+      "otherStatusHint_one": "{{count}} Treffer in anderen Status – Filter zurücksetzen",
+      "otherStatusHint_other": "{{count}} Treffer in anderen Status – Filter zurücksetzen"
     },
     "create": {
       "title": "Bestellung anlegen",
@@ -820,8 +822,8 @@
         "account": "Kreditorennr. {{number}}"
       },
       "importPriceList": "+ Preisliste importieren",
-      "purchaseOrder": "Bestellung",
-      "purchaseBill": "Eingangsrechnung",
+      "purchaseOrder": "Bestellung anlegen",
+      "purchaseBill": "Eingangsrechnung anlegen",
       "contactInformation": "Kontaktdaten",
       "vendorName": "Lieferantenname",
       "vendorNamePlaceholder": "Lieferantenname",

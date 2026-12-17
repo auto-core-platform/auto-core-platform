@@ -1,5 +1,5 @@
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
-import { useQueries } from '@tanstack/react-query'
+import { useQueries, useQuery } from '@tanstack/react-query'
 import { useScopeContextDigest } from '@/auth/use-scope-context-digest'
 import { useCursorList, type CappedListCount } from './cursor-list'
 import { fetchCursorListCount } from './cursor-list-fetch'
@@ -124,4 +124,25 @@ export function usePurchaseOrderStatusCounts(): Partial<Record<string, number>> 
     if (count !== undefined) counts[chip] = count
   })
   return counts
+}
+
+/**
+ * AUT-2585: matches of the active search in other statuses, only while the status chip is not "all" and the list is
+ * empty. The count never changes the filter; the user resets it from the hint.
+ */
+export function usePurchaseOrderOtherStatusMatches(query: DataTableQueryParams, listEmpty: boolean): number {
+  const digest = useScopeContextDigest()
+  const search = purchaseOrderFilters(query).search
+  const enabled = listEmpty && Boolean(search) && purchaseOrderStatusFilter(query) !== 'ALL' && digest !== undefined
+  const result = useQuery({
+    queryKey: purchaseOrderKeys.cappedCount({ search }),
+    enabled,
+    queryFn: ({ signal }) =>
+      fetchCursorListCount<CappedListCount>(
+        `/api/purchase-orders/capped-count?search=${encodeURIComponent(search ?? '')}`,
+        signal,
+        { expectedScopeDigest: digest },
+      ),
+  })
+  return enabled ? (result.data?.count ?? 0) : 0
 }
