@@ -243,6 +243,7 @@ export class TransferPaymentService {
         pre.date,
         pre.legal_entity_id,
       );
+      await lockSitesAndAssertActive(tx, tenantId, [siteId]);
       const payment = await tx.payment.findFirst({
         where: {
           id: paymentId,

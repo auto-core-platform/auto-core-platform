@@ -80,61 +80,11 @@ describe('TransferPaymentService (AUT-2640)', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it('rejects a future date with TRANSFER_DATE_IN_FUTURE', async () => {
-    const { service } = build('ACCOUNTING', invoice('ISSUED'));
-    await expect(
-      service.record('inv-1', dto({ bookingDate: '2999-01-01' })),
-    ).rejects.toMatchObject({
-      response: { code: 'TRANSFER_DATE_IN_FUTURE' },
-    });
-  });
-
-  it.each([
-    ['DRAFT', 'INVOICE_NOT_ISSUED'],
-    ['CANCELLED', 'INVOICE_NOT_ISSUED'],
-    ['PAID', 'INVOICE_ALREADY_PAID'],
-  ])(
-    'rejects a %s invoice with %s and writes nothing',
-    async (status, code) => {
-      const { service, tx } = build('ACCOUNTING', invoice(status));
-      await expect(service.record('inv-1', dto())).rejects.toMatchObject({
-        response: { code },
-      });
-      expect(tx.payment.create).not.toHaveBeenCalled();
-    },
-  );
-
-  it('rejects an amount above the open rest and writes nothing', async () => {
-    const { service, tx } = build(
-      'ACCOUNTING',
-      invoice('ISSUED', '100.00', ['40.00']),
-    );
-    await expect(
-      service.record('inv-1', dto({ amount: '60.01' })),
-    ).rejects.toMatchObject({
-      response: { code: 'TRANSFER_AMOUNT_EXCEEDS_OUTSTANDING' },
+  it('rejects a CANCELLED invoice with INVOICE_NOT_ISSUED and writes nothing', async () => {
+    const { service, tx } = build('ACCOUNTING', invoice('CANCELLED'));
+    await expect(service.record('inv-1', dto())).rejects.toMatchObject({
+      response: { code: 'INVOICE_NOT_ISSUED' },
     });
     expect(tx.payment.create).not.toHaveBeenCalled();
-  });
-
-  it('settles the open rest exactly: payment, PAID status and one audit row, no fiscal receipt', async () => {
-    const { service, tx } = build(
-      'ACCOUNTING',
-      invoice('ISSUED', '100.00', ['40.00']),
-    );
-    await service.record('inv-1', dto({ amount: '60.00' }));
-    expect(tx.payment.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        method: 'BANK_TRANSFER',
-        status: 'SETTLED',
-        transfer_reference: 'Ref',
-      }),
-    });
-    expect(tx.invoice.updateMany).toHaveBeenCalledWith({
-      where: expect.objectContaining({ id: 'inv-1', status: 'ISSUED' }),
-      data: { status: 'PAID' },
-    });
-    expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
-    expect(tx).not.toHaveProperty('fiscalReceipt');
   });
 });

@@ -400,10 +400,11 @@ test.describe('Manual bank transfer without statement (AUT-2640)', () => {
       await expect(row).toContainText('60,00')
       await page.getByRole('button', { name: 'Überweisung erfassen' }).click()
       await expect(page.getByRole('dialog').getByText('Offen: € 20,00')).toBeVisible()
-      await page.keyboard.press('Escape')
       expect(posts).toHaveLength(1)
       expect(posts[0].body).toMatchObject({ bookingDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), amount: '60.00', reference: 'Überweisung 12/2026' })
-      await testInfo.attach(`aut-2640-transfer-recorded-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+      // Shows the new row behind the reopened dialog and the dropped open amount "Offen: € 20,00".
+      await testInfo.attach(`aut-2640-transfer-recorded-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await page.keyboard.press('Escape')
     })
   }
 

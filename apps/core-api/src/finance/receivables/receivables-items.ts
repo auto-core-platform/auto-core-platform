@@ -247,7 +247,7 @@ export async function loadCustomerLabels(
   return labels;
 }
 
-/** Latest settled payment day per invoice: bank booking day, else external receipt day, else the Vienna day it was recorded. */
+/** Latest settled payment day per invoice: bank booking day, else manual transfer date, else external receipt day, else the Vienna day it was recorded. */
 async function lastPaymentDays(
   prisma: PrismaService,
   tenantId: string,
@@ -264,6 +264,7 @@ async function lastPaymentDays(
       select: {
         invoice_id: true,
         external_receipt_date: true,
+        transfer_date: true,
         createdAt: true,
         bank_transaction: { select: { booking_date: true } },
       },
@@ -271,9 +272,11 @@ async function lastPaymentDays(
     for (const payment of payments) {
       const paymentDay = payment.bank_transaction
         ? utcDay(payment.bank_transaction.booking_date)
-        : payment.external_receipt_date
-          ? utcDay(payment.external_receipt_date)
-          : viennaDay(payment.createdAt);
+        : payment.transfer_date
+          ? utcDay(payment.transfer_date)
+          : payment.external_receipt_date
+            ? utcDay(payment.external_receipt_date)
+            : viennaDay(payment.createdAt);
       const current = latest.get(payment.invoice_id);
       if (!current || paymentDay > current) {
         latest.set(payment.invoice_id, paymentDay);

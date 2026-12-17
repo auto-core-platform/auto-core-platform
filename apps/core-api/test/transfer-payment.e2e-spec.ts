@@ -7,6 +7,7 @@ import { viennaToday } from '../src/finance/receivables/receivables-bucket.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { createRoleBearer } from './helpers/role-session.js';
+import { createWorkshopInvoiceViaApi } from './helpers/workshop-invoice-factory.js';
 import {
   seedInvoiceReadyCustomer,
   seedReadySellerAndAccountingProfile,
@@ -68,67 +69,12 @@ describe('Manual transfer payment (e2e)', () => {
     await teardownTestApp(app);
   });
 
-  async function createWorkshopInvoice(issue: boolean) {
-    const orderRes = await request(app.getHttpServer())
-      .post('/api/workshop/orders')
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({
-        customerId,
-        vehicleId,
-        odometer: 120000,
-        fuelLevel: 40,
-        notes: 'AUT-2640 settlement test',
-      })
-      .expect(201);
-
-    const taskRes = await request(app.getHttpServer())
-      .post(`/api/workshop/orders/${orderRes.body.id}/tasks`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({ title: 'Brake service' })
-      .expect(201);
-
-    await request(app.getHttpServer())
-      .patch(
-        `/api/workshop/orders/${orderRes.body.id}/tasks/${taskRes.body.id}/line-items`,
-      )
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({
-        expectedLineItemsVersion: 0,
-        items: [
-          {
-            type: 'LABOR',
-            itemNo: 'LAB-2640',
-            description: 'Brake labor',
-            qty: 2,
-            unitPrice: 50,
-          },
-        ],
-      })
-      .expect(200);
-
-    await request(app.getHttpServer())
-      .patch(
-        `/api/workshop/orders/${orderRes.body.id}/tasks/${taskRes.body.id}`,
-      )
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({ status: 'DONE' })
-      .expect(200);
-
-    const draftRes = await request(app.getHttpServer())
-      .post('/api/invoices/drafts')
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({ workshopOrderId: orderRes.body.id })
-      .expect(201);
-
-    if (!issue) return draftRes.body as { id: string };
-
-    const finalizedRes = await request(app.getHttpServer())
-      .patch(`/api/invoices/${draftRes.body.id}/issue`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .expect(200);
-
-    return finalizedRes.body as { id: string };
-  }
+  const createWorkshopInvoice = (issue: boolean) =>
+    createWorkshopInvoiceViaApi(app, authToken, {
+      customerId,
+      vehicleId,
+      issue,
+    });
 
   function today() {
     return viennaToday();
@@ -358,10 +304,7 @@ describe('Manual transfer payment (e2e)', () => {
     ).toBe(1);
   });
 
-  it.each([
-    TenantMemberRole.SALES,
-    TenantMemberRole.TECH,
-  ])(
+  it.each([TenantMemberRole.SALES, TenantMemberRole.TECH])(
     'WHEN %s records or reverses a transfer THEN the API returns 403',
     async (role) => {
       const invoice = await createWorkshopInvoice(true);
