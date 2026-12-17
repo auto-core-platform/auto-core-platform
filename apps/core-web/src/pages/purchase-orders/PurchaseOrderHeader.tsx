@@ -32,6 +32,23 @@ function VendorInactiveReason({ po }: { po: PurchaseOrder }) {
   return <DisabledReason id={VENDOR_INACTIVE_REASON_ID} reason={t("purchaseOrders.detail.vendorInactiveReason")} />;
 }
 
+/** Save indicator, status badge and the empty-draft hint. */
+function DraftStatusCluster({ po, saveStatus }: { po: PurchaseOrder; saveStatus: DocumentSaveStatus }) {
+  const { t } = useTranslation("finance");
+  const isDraft = po.status === "DRAFT";
+  return (
+    <>
+      {isDraft && <DocumentSaveIndicator status={saveStatus} />}
+      <StatusBadge status={po.status} />
+      {isDraft && po.items.length === 0 && (
+        <InfoHint label={t("purchaseOrders.detail.noItemsHintLabel")} data-testid="po-no-items-hint">
+          {t("purchaseOrders.detail.noItemsHint")}
+        </InfoHint>
+      )}
+    </>
+  );
+}
+
 export function PurchaseOrderHeader({
   po,
   saveStatus,
@@ -88,14 +105,7 @@ export function PurchaseOrderHeader({
       actions={
         <div className="flex flex-col items-end gap-1">
           <div className="flex flex-wrap items-center justify-end gap-2">
-          {po.status === "DRAFT" && <DocumentSaveIndicator status={saveStatus} />}
-          <StatusBadge status={po.status} />
-
-          {po.status === "DRAFT" && po.items.length === 0 && (
-            <InfoHint label={t("purchaseOrders.detail.noItemsHintLabel")} data-testid="po-no-items-hint">
-              {t("purchaseOrders.detail.noItemsHint")}
-            </InfoHint>
-          )}
+          <DraftStatusCluster po={po} saveStatus={saveStatus} />
 
           <RegistryActionButton
             action={actions.send}
