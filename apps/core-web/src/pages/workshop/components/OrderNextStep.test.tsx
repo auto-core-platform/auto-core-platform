@@ -47,7 +47,7 @@ describe('OrderNextStep (AUT-2720)', () => {
     setCheckIn({ isSuccess: true, data: { status: 'DRAFT' } })
     renderLine(order('INTAKE'), CHECK_IN)
     expect(screen.getByTestId('order-next-step')).toHaveTextContent('Fahrzeugannahme abschließen')
-    expect(screen.getByRole('link', { name: 'Zur Annahme' })).toHaveAttribute('href', CHECK_IN)
+    expect(screen.getByRole('link', { name: 'Annahme fortsetzen' })).toHaveAttribute('href', CHECK_IN)
   })
 
   it('renders nothing while the check-in loads', () => {

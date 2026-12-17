@@ -151,7 +151,7 @@ test.describe('AUT-2720: next step line in the work order header', () => {
 
       const line = await expectLineAboveProgress(page)
       await expect(line).toContainText('Fahrzeugannahme abschließen')
-      await expect(line.getByRole('link', { name: 'Zur Annahme' })).toHaveAttribute('href', `/workshop/orders/${ORDER_ID}/check-in`)
+      await expect(line.getByRole('link', { name: 'Annahme fortsetzen' })).toHaveAttribute('href', `/workshop/orders/${ORDER_ID}/check-in`)
       await expect(page.locator('[data-action-id="workOrder.checkIn"]')).toHaveCount(1)
       await testInfo.attach(`aut2720-next-step-check-in-open-de-${viewport.name}`, { body: await headerShot(page), contentType: 'image/png' })
       expect(errors).toEqual([])

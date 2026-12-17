@@ -2387,7 +2387,7 @@
   "nextStep": {
     "label": "Next step",
     "checkInOpen": "Complete vehicle check-in",
-    "checkInOpenAction": "Go to check-in",
+    "checkInOpenAction": "Continue check-in",
     "awaitingApproval": "Waiting for customer approval",
     "overApproval": "Clarify extra costs with the customer (+ {{amount}})",
     "estimateAction": "Open estimate",

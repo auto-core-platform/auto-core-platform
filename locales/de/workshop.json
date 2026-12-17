@@ -2387,7 +2387,7 @@
   "nextStep": {
     "label": "Nächster Schritt",
     "checkInOpen": "Fahrzeugannahme abschließen",
-    "checkInOpenAction": "Zur Annahme",
+    "checkInOpenAction": "Annahme fortsetzen",
     "awaitingApproval": "Wartet auf Freigabe vom Kunden",
     "overApproval": "Mehrkosten mit dem Kunden klären (+ {{amount}})",
     "estimateAction": "KVA öffnen",
