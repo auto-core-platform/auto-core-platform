@@ -12,6 +12,7 @@ import { LocationType, Prisma, StockTransferStatus } from '@prisma/client';
 import { LedgerService } from '../inventory/ledger.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { StockTransferService } from './stock-transfer.service.js';
+import { StockTransferCommitService } from './stock-transfer-commit.service.js';
 import { attachLineBins, type LineBinsHost } from './stock-transfer-bins.js';
 import {
   hashCommandRequest,
@@ -265,12 +266,12 @@ describe('StockTransferService', () => {
         {
           site_id: fromSiteId,
           tenantMember: { role: 'OWNER' },
-          user: { firebaseUid: 'firebase-1' },
+          user: { id: 'db-user-1', firebaseUid: 'firebase-1' },
         },
         {
           site_id: toSiteId,
           tenantMember: { role: 'OWNER' },
-          user: { firebaseUid: 'firebase-2' },
+          user: { id: 'db-user-2', firebaseUid: 'firebase-2' },
         },
       ]);
       const line = buildLine({
@@ -842,6 +843,44 @@ describe('StockTransferService', () => {
         tenantId,
         expect.objectContaining({ action: 'CREATED', fromSiteId, toSiteId }),
       );
+    });
+
+    it('hands the database user id with each socket recipient (AUT-2688)', async () => {
+      prisma.siteMembership.findMany.mockResolvedValue([
+        {
+          site_id: fromSiteId,
+          user: { id: 'db-user-1', firebaseUid: 'firebase-1' },
+        },
+        {
+          site_id: toSiteId,
+          user: { id: 'db-user-2', firebaseUid: 'firebase-2' },
+        },
+      ]);
+      const commitService = new StockTransferCommitService(
+        prisma as never,
+        tenantContext,
+        realtimeService as never,
+        notificationOutbox as never,
+      );
+      await commitService.emitTransferUpdated(
+        tenantId,
+        'UPDATED',
+        buildTransfer(),
+      );
+      const [, input] = jest.mocked(realtimeService.emitStockTransferUpdated)
+        .mock.calls[0];
+      expect(input.recipients).toEqual([
+        {
+          firebaseUid: 'firebase-1',
+          userId: 'db-user-1',
+          includeSourceBin: true,
+        },
+        {
+          firebaseUid: 'firebase-2',
+          userId: 'db-user-2',
+          includeSourceBin: false,
+        },
+      ]);
     });
 
     // AUT-466: MAIN <-> GRZ (same GmbH) failed with a 500 because the nested

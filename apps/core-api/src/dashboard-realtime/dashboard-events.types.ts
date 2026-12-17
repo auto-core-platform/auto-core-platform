@@ -92,6 +92,8 @@ export type EmitDashboardEntityUpdatedInput = DashboardEntityUpdatedFields & {
  */
 export interface StockTransferRecipient {
   firebaseUid: string;
+  /** Database user id: the only id `requestedByMe` is compared with. */
+  userId: string;
   includeSourceBin: boolean;
 }
 
