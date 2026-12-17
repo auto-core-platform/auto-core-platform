@@ -151,6 +151,37 @@ describe('parseCamt053', () => {
     expect(() => parseCamt053(missingRefXml)).toThrow(Camt053ContentError);
   });
 
+  it('names the field REFERENCE of a credit entry without bank reference', () => {
+    const xml = `<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02">
+      <BkToCstmrStmt><Stmt><Acct><Id><IBAN>AT611904300234573201</IBAN></Id></Acct>
+        <Ntry><Amt Ccy="EUR">50.00</Amt><CdtDbtInd>CRDT</CdtDbtInd><BookgDt><Dt>2026-11-10</Dt></BookgDt></Ntry>
+      </Stmt></BkToCstmrStmt></Document>`;
+    expect(() => parseCamt053(xml)).toThrow(
+      expect.objectContaining({ entry: 1, field: 'REFERENCE' }),
+    );
+  });
+
+  it('names AMOUNT, DATE and DIRECTION for the matching faulty entry', () => {
+    const entry = (inner: string) =>
+      `<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02">
+      <BkToCstmrStmt><Stmt><Acct><Id><IBAN>AT611904300234573201</IBAN></Id></Acct>
+        <Ntry>${inner}</Ntry>
+      </Stmt></BkToCstmrStmt></Document>`;
+    const ref = '<AcctSvcrRef>R1</AcctSvcrRef>';
+    const date = '<BookgDt><Dt>2026-11-10</Dt></BookgDt>';
+    expect(() =>
+      parseCamt053(entry(`<CdtDbtInd>CRDT</CdtDbtInd>${date}${ref}`)),
+    ).toThrow(expect.objectContaining({ entry: 1, field: 'AMOUNT' }));
+    expect(() =>
+      parseCamt053(
+        entry(`<Amt Ccy="EUR">5.00</Amt><CdtDbtInd>CRDT</CdtDbtInd>${ref}`),
+      ),
+    ).toThrow(expect.objectContaining({ entry: 1, field: 'DATE' }));
+    expect(() =>
+      parseCamt053(entry(`<Amt Ccy="EUR">5.00</Amt>${date}${ref}`)),
+    ).toThrow(expect.objectContaining({ entry: 1, field: 'DIRECTION' }));
+  });
+
   it('flags a statement without account IBAN as content error with no entry number', () => {
     const noIbanXml = `<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02">
       <BkToCstmrStmt><Stmt><Id>S1</Id></Stmt></BkToCstmrStmt></Document>`;

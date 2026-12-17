@@ -25,13 +25,18 @@ describe('invoice-issue.helpers', () => {
       ).toThrow(BadRequestException);
     });
 
-    it('throws BadRequestException when invoice status is not DRAFT', () => {
+    it('throws 409 INVOICE_NOT_DRAFT when invoice status is not DRAFT', () => {
       expect(() =>
         assertInvoiceEligibleForIssue({
           status: InvoiceStatus.ISSUED,
           workshop_order_id: 'wo-1',
         }),
-      ).toThrow(BadRequestException);
+      ).toThrow(
+        expect.objectContaining({
+          status: 409,
+          response: expect.objectContaining({ code: 'INVOICE_NOT_DRAFT' }),
+        }),
+      );
     });
 
     it('throws BadRequestException when invoice has no source document', () => {

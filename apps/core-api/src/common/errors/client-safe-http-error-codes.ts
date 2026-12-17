@@ -13,6 +13,16 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // AUT-2477: generic DTO validation answer; `field_issues` name each failed field with a language-neutral code.
   'VALIDATION_FAILED',
   'BANK_ALLOCATION_INVALID',
+  'WORKSHOP_ORDER_ALREADY_INVOICED',
+  'INVOICE_NOT_DRAFT',
+  'CREDIT_NOTE_STALE',
+  'BANK_ALLOCATION_INVALID_AMOUNT',
+  'BANK_ALLOCATION_EXCEEDS_BALANCE',
+  'BANK_ALLOCATION_EXCEEDS_TRANSFER',
+  'BANK_SETTLEMENT_PENDING',
+  'BANK_FOREIGN_CURRENCY',
+  'BANK_INVOICE_NOT_OPEN',
+  'BANK_INVOICE_NOT_FOUND',
   'VEHICLE_SALE_PRICE_REQUIRED',
   'VEHICLE_SALE_PRICE_INVALID',
   'TYRE_SET_LOCATION_REQUIRED',
@@ -1429,7 +1439,10 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Names the number of stock lines so the copy can say what blocks the action.
   LOCATION_HAS_STOCK: ['stockCount'],
   // Names the 1-based entry of the uploaded bank statement that lacks reference, date or amount.
-  BANK_STATEMENT_INVALID_ENTRY: ['entry'],
+  // AUT-2546: the entry field (REFERENCE|DATE|AMOUNT|DIRECTION) that is missing or invalid.
+  BANK_STATEMENT_INVALID_ENTRY: ['entry', 'field'],
+  // AUT-2546: the invoice status that blocks the allocation (a fixed enum value, never an id or amount).
+  BANK_INVOICE_NOT_OPEN: ['invoiceStatus'],
   // Names the 1-based package position and the code/SKU that matched nothing.
   LABOR_PACKAGE_OPERATION_NOT_FOUND: ['position', 'reference'],
   LABOR_PACKAGE_PART_NOT_FOUND: ['position', 'reference'],

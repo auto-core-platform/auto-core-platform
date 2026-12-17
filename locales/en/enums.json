@@ -702,5 +702,11 @@
     "customer": {
       "type": "Customer type"
     }
+  },
+  "bankStatementField": {
+    "REFERENCE": "Reference",
+    "DATE": "Booking date",
+    "AMOUNT": "Amount",
+    "DIRECTION": "Debit/credit"
   }
 }

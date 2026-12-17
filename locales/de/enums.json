@@ -702,5 +702,11 @@
     "customer": {
       "type": "Kundentyp"
     }
+  },
+  "bankStatementField": {
+    "REFERENCE": "Referenz",
+    "DATE": "Buchungsdatum",
+    "AMOUNT": "Betrag",
+    "DIRECTION": "Soll/Haben"
   }
 }

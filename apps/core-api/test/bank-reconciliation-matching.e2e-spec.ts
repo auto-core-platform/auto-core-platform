@@ -1254,6 +1254,73 @@ describe('Bank reconciliation matching (e2e)', () => {
     await confirm(transfer.id, foreign.id).expect(404);
   });
 
+  describe('one code per refusal ground (AUT-2546)', () => {
+    const allocate = (id: string, allocations: unknown) =>
+      request(app.getHttpServer())
+        .post(`${path(id)}/confirm`)
+        .set('Authorization', admin)
+        .send({ transactionVersion: 1, allocations });
+
+    it('answers 400 BANK_ALLOCATION_INVALID_AMOUNT for amount 0', async () => {
+      const invoice = await fixture.invoice('RE-2546-ZERO');
+      const transfer = await fixture.transfer('RE-2546-ZERO');
+      const res = await allocate(transfer.id, [
+        { invoiceId: invoice.id, amount: '0' },
+      ]).expect(400);
+      expect(res.body.code).toBe('BANK_ALLOCATION_INVALID_AMOUNT');
+    });
+
+    it('answers 409 BANK_FOREIGN_CURRENCY for a CHF booking', async () => {
+      const invoice = await fixture.invoice('RE-2546-CHF');
+      const transfer = await fixture.transfer('RE-2546-CHF');
+      await prisma.bankTransaction.update({
+        where: { id: transfer.id },
+        data: { currency: 'CHF' },
+      });
+      const res = await confirm(transfer.id, invoice.id).expect(409);
+      expect(res.body.code).toBe('BANK_FOREIGN_CURRENCY');
+    });
+
+    it('answers 409 BANK_INVOICE_NOT_OPEN with the status for a draft', async () => {
+      const invoice = await fixture.invoice('RE-2546-DRAFT');
+      await prisma.invoice.update({
+        where: { id: invoice.id },
+        data: { status: 'DRAFT' },
+      });
+      const transfer = await fixture.transfer('RE-2546-DRAFT');
+      const res = await confirm(transfer.id, invoice.id).expect(409);
+      expect(res.body.code).toBe('BANK_INVOICE_NOT_OPEN');
+      expect(res.body.invoiceStatus).toBe('DRAFT');
+    });
+
+    it('answers 409 BANK_ALLOCATION_EXCEEDS_BALANCE above the invoice balance', async () => {
+      const invoice = await fixture.invoice('RE-2546-BAL', 50);
+      const transfer = await fixture.transfer('RE-2546-BAL', 120);
+      const res = await allocate(transfer.id, [
+        { invoiceId: invoice.id, amount: '80.00' },
+      ]).expect(409);
+      expect(res.body.code).toBe('BANK_ALLOCATION_EXCEEDS_BALANCE');
+    });
+
+    it('answers 409 BANK_ALLOCATION_EXCEEDS_TRANSFER above the transfer', async () => {
+      const invoice = await fixture.invoice('RE-2546-TRF', 300);
+      const transfer = await fixture.transfer('RE-2546-TRF', 120);
+      const res = await allocate(transfer.id, [
+        { invoiceId: invoice.id, amount: '200.00' },
+      ]).expect(409);
+      expect(res.body.code).toBe('BANK_ALLOCATION_EXCEEDS_TRANSFER');
+    });
+
+    it('answers 404 BANK_INVOICE_NOT_FOUND for an unknown invoice', async () => {
+      const transfer = await fixture.transfer('RE-2546-404');
+      const res = await confirm(
+        transfer.id,
+        '00000000-0000-4000-8000-000000002546',
+      ).expect(404);
+      expect(res.body.code).toBe('BANK_INVOICE_NOT_FOUND');
+    });
+  });
+
   describe('referenced invoices that cannot be allocated (AUT-1317)', () => {
     it('names a credited invoice with its credit note', async () => {
       const credited = await fixture.invoice('RE-2026-7001', 100);
