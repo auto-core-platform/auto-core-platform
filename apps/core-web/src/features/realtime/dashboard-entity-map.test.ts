@@ -223,6 +223,20 @@ describe("targeted invalidation of one invoice (AUT-2508)", () => {
   });
 });
 
+describe("targeted invalidation of one customer's notes (AUT-2675)", () => {
+  it("reloads only the notes of the customer an event names, type-wide without an id", () => {
+    expect(
+      getQueryKeysToInvalidateForEntity({
+        type: "CUSTOMER_NOTE",
+        entityId: "cust-1",
+      }),
+    ).toEqual([customerKeys.notes("cust-1")]);
+    expect(
+      getQueryKeysToInvalidateForEntity({ type: "CUSTOMER_NOTE" }),
+    ).toEqual([customerKeys.all]);
+  });
+});
+
 describe("entity types added by AUT-2508", () => {
   it.each([
     ["LOANER_VEHICLE", [loanerKeys.all, workshopKeys.all]],

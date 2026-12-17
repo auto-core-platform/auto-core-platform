@@ -255,6 +255,10 @@ export function getQueryKeysToInvalidateForEntity(
   payload: Pick<EntityUpdatedPayload, "type" | "entityId">,
 ): QueryKey[] {
   const keys = getQueryKeysToInvalidateForEntityType(payload.type);
+  // A note event names the customer: reload that customer's notes only (AUT-2675).
+  if (payload.type === "CUSTOMER_NOTE" && payload.entityId) {
+    return [customerKeys.notes(payload.entityId)];
+  }
   if (payload.type !== "INVOICE" || !payload.entityId) {
     return keys;
   }

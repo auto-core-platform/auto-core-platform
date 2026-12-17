@@ -377,7 +377,12 @@ describe('Dashboard realtime audience (AUT-2508 e2e)', () => {
       ]);
       for (const event of events) {
         expect(event.entityId).toBe(customerId);
-        expect(Object.keys(event)).not.toContain('body');
+        expect(Object.keys(event).sort()).toEqual([
+          'action',
+          'entityId',
+          'timestamp',
+          'type',
+        ]);
       }
       expect(JSON.stringify(adminEvents)).not.toContain('Pilot customer');
     });
