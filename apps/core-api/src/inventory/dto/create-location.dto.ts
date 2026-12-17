@@ -19,7 +19,7 @@ export const LOCATION_CODE_PATTERN = /^[A-Z0-9-]+$/;
 /** Code is upper-cased before validation (so "vie-bin-01" is stored as "VIE-BIN-01"). */
 export function UpperCaseLocationCode(): PropertyDecorator {
   return Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.toUpperCase() : value,
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
   );
 }
 
