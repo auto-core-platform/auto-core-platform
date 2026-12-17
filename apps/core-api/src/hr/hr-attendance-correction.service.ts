@@ -41,6 +41,16 @@ function apiError(status: HttpStatus, code: string, message: string) {
   return new HttpException({ statusCode: status, code, message }, status);
 }
 
+/** True when a plain cancel marker exists and no replacement row (a correction). */
+function isCancelledOnly(event: {
+  corrections: { voids_original: boolean }[];
+}): boolean {
+  return (
+    event.corrections.some((c) => c.voids_original) &&
+    !event.corrections.some((c) => !c.voids_original)
+  );
+}
+
 /**
  * Append-only corrections of attendance events (AUT-1377, working-time records must stay traceable): the original
  * row is never edited. Cancel writes a marker row, correct writes a marker plus a replacement row with source
@@ -104,7 +114,20 @@ export class HrAttendanceCorrectionService {
     const done = await runSerializableWithRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
-          const original = await this.loadOriginal(tx, tenantId, eventId);
+          const original = await this.loadOriginal(
+            tx,
+            tenantId,
+            eventId,
+            replacement === null,
+          );
+          if (isCancelledOnly(original)) {
+            // Repeated cancel is idempotent (AUT-2690): same answer as the first cancel, nothing written.
+            return {
+              employeeId: original.employee_id,
+              eventId: original.id,
+              longShift: false,
+            };
+          }
           const partner = partnerRequest
             ? await this.loadPartner(
                 tx,
@@ -187,6 +210,7 @@ export class HrAttendanceCorrectionService {
     tx: Prisma.TransactionClient,
     tenantId: string,
     eventId: string,
+    allowCancelled = false,
   ) {
     const original = await tx.attendanceEvent.findFirst({
       where: { id: eventId, tenant_id: tenantId, voids_original: false },
@@ -212,6 +236,9 @@ export class HrAttendanceCorrectionService {
           },
           HttpStatus.CONFLICT,
         );
+      }
+      if (allowCancelled) {
+        return original;
       }
       throw apiError(
         HttpStatus.CONFLICT,

@@ -907,6 +907,7 @@
     "STOCK_QUANTITY_NOT_WHOLE": "This item is counted in pieces; enter a whole number.",
     "STOCK_QUANTITY_TOO_LARGE": "Quantity too large (max. {{max}} per booking).",
     "STOCK_TRANSFER_APPROVED_QTY_INVALID": "{{sku}}: approve between 0 and {{requested}} pcs.",
+    "STOCK_TRANSFER_BIN_WRONG_SITE": "The source bin belongs to a different site than the sending site.",
     "STOCK_TRANSFER_CROSS_LEGAL_ENTITY": "Transfers only work within one legal entity.",
     "STOCK_TRANSFER_DEST_BIN_FROZEN": "{{sku}}: the rest must go to {{locationCode}}.",
     "STOCK_TRANSFER_DEST_BIN_INVALID": "The destination bin is not an active bin at the receiving site.",

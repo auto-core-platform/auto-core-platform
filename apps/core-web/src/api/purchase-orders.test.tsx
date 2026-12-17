@@ -139,6 +139,41 @@ describe('purchase orders api hooks', () => {
     })
   })
 
+  describe('numeric payloads (AUT-2690)', () => {
+    const sentBody = () =>
+      JSON.parse(
+        (vi.mocked(fetchWithAuth).mock.calls.at(-1)?.[1] as { body: string }).body,
+      ) as Record<string, unknown>
+
+    it('sends quantity and unit cost as JSON numbers when creating an order', async () => {
+      vi.mocked(fetchWithAuth).mockResolvedValue(createJsonResponse({ id: 'po-1' }))
+      const { result } = renderHook(() => useCreatePO(), {
+        wrapper: createWrapper(createQueryClient()),
+      })
+
+      await result.current.mutateAsync({
+        vendorId: 'v-1',
+        items: [{ catalogItemId: 'cat-1', quantity: 2, unitCost: 12.5 }],
+      })
+
+      expect(sentBody().items).toEqual([{ catalogItemId: 'cat-1', quantity: 2, unitCost: 12.5 }])
+    })
+
+    it('sends the received quantity as a JSON number', async () => {
+      vi.mocked(fetchWithAuth).mockResolvedValue(createJsonResponse({ id: 'po-1' }))
+      const { result } = renderHook(() => useReceiveGoods(), {
+        wrapper: createWrapper(createQueryClient()),
+      })
+
+      await result.current.mutateAsync({
+        orderId: 'po-1',
+        items: [{ itemId: 'cat-1', quantity: 10 }],
+      })
+
+      expect(sentBody().items).toEqual([{ itemId: 'cat-1', quantity: 10 }])
+    })
+  })
+
   describe('useUpdatePOItem', () => {
     it('surfaces translated fallback error message on failure', async () => {
       vi.mocked(fetchWithAuth).mockResolvedValue(

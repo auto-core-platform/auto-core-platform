@@ -1315,6 +1315,53 @@ describe('StockTransferService', () => {
       );
     });
 
+    it('reports a source bin of another site as wrong site, not as frozen (AUT-2690)', async () => {
+      tx.stockTransfer.findFirst.mockReset();
+      tx.stockTransfer.findFirst.mockResolvedValue(
+        buildTransfer({
+          status: StockTransferStatus.APPROVED,
+          lines: [
+            buildLine({
+              approved_qty: decimal('5'),
+              source_location_id: 'bin-set-on-line',
+            }),
+          ],
+        }),
+      );
+      tx.storageLocation.findMany.mockResolvedValue([
+        {
+          id: sourceBinId,
+          site_id: 'other-site',
+          type: LocationType.bin,
+          deletedAt: null,
+        },
+      ]);
+
+      await expect(service.ship(transferId, shipDto)).rejects.toMatchObject({
+        response: { code: 'STOCK_TRANSFER_BIN_WRONG_SITE' },
+      });
+      expect(ledgerService.recordTransactions).not.toHaveBeenCalled();
+    });
+
+    it('still reports a different bin of the right site as frozen (AUT-2690)', async () => {
+      tx.stockTransfer.findFirst.mockReset();
+      tx.stockTransfer.findFirst.mockResolvedValue(
+        buildTransfer({
+          status: StockTransferStatus.APPROVED,
+          lines: [
+            buildLine({
+              approved_qty: decimal('5'),
+              source_location_id: 'bin-set-on-line',
+            }),
+          ],
+        }),
+      );
+
+      await expect(service.ship(transferId, shipDto)).rejects.toMatchObject({
+        response: { code: 'STOCK_TRANSFER_SOURCE_BIN_FROZEN' },
+      });
+    });
+
     it('writes one paired ledger movement against the in-transit location (ruling 34)', async () => {
       const result = await service.ship(transferId, shipDto);
 
