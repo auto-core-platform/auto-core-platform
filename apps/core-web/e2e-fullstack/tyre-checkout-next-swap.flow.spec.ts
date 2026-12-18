@@ -18,7 +18,7 @@ test.describe('Full-stack tyre storage check-out (AUT-2108)', () => {
 
     const locationRes = await page.request.post(`${apiBase}/inventory/locations`, {
       headers,
-      data: { name: `Reifenlager ${suffix}`, code: `TS-${suffix}`.toUpperCase(), type: 'warehouse' },
+      data: { name: `Reifenlager ${suffix}`, code: `TS-${suffix}`.toUpperCase(), type: 'customer_storage' },
     })
     expect(locationRes.ok(), `create location: ${locationRes.status()}`).toBeTruthy()
     const location = (await locationRes.json()) as { id: string }

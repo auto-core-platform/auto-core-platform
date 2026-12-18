@@ -91,9 +91,9 @@ describe('autoscan depot orders (e2e, AUT-1200)', () => {
     mainSiteId = await resolveTestMainSiteId(prisma, tenant.tenantId);
     adminToken = createTestAuthToken(app.get(AuthService), tenant);
     for (const [code, type] of [
-      ['T-1', 'bin'],
-      ['T-2', 'bin'],
-      ['T-3', 'bin'],
+      ['T-1', 'customer_storage'],
+      ['T-2', 'customer_storage'],
+      ['T-3', 'customer_storage'],
       ['RACK', 'customer_storage'],
       ['W-1', 'warehouse'],
     ] as const) {
