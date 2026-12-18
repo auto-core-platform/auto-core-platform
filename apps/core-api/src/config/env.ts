@@ -131,14 +131,11 @@ const optionalBooleanString = z.preprocess(
   z.enum(['true', 'false']).optional(),
 );
 
+// Fail closed: an unknown NODE_ENV (e.g. "staging") aborts boot; only unset/blank means development.
 const nodeEnvSchema = z.preprocess(
-  (value) => {
-    if (value === 'production' || value === 'test' || value === 'development') {
-      return value;
-    }
-    return 'development';
-  },
-  z.enum(['development', 'test', 'production']),
+  (value) =>
+    typeof value === 'string' && value.trim() === '' ? undefined : value,
+  z.enum(['development', 'test', 'production']).default('development'),
 );
 
 const envSchema = z
@@ -221,6 +218,10 @@ const envSchema = z
     OBSERVE_APP_KEY: optionalString,
     OBSERVE_APP_SECRET: optionalString,
     OBSERVE_SERVICE_ID: optionalString,
+    IMPORT_UPLOAD_STORAGE: optionalString,
+    LANDING_DEMO_ACCESS_ENABLED: optionalBooleanString,
+    LANDING_DEMO_TURNSTILE_ENABLED: optionalBooleanString,
+    LANDING_DEMO_TURNSTILE_SECRET: optionalString,
     MCP_SERVER_ENABLED: optionalBooleanString.transform(
       (value) => value === 'true',
     ),
@@ -283,6 +284,7 @@ const envSchema = z
     );
 
     if (env.NODE_ENV === 'production') {
+      addProductionSafetyIssues(ctx, env);
       addRequiredIssue(
         ctx,
         'FIREBASE_PROJECT_ID',
@@ -301,6 +303,46 @@ const envSchema = z
 
     addSchedulerEnvValidationIssues(ctx, env);
   });
+
+function addProductionSafetyIssues(
+  ctx: z.RefinementCtx,
+  env: {
+    AUTOSCOUT24_DMS_USE_FAKE_ADAPTER?: string;
+    IMPORT_UPLOAD_STORAGE?: string;
+    LANDING_DEMO_ACCESS_ENABLED?: string;
+    LANDING_DEMO_TURNSTILE_ENABLED?: string;
+    LANDING_DEMO_TURNSTILE_SECRET?: string;
+  },
+): void {
+  // Test doubles and local disk storage must never serve production traffic.
+  if (env.AUTOSCOUT24_DMS_USE_FAKE_ADAPTER === 'true') {
+    addInvalidIssue(ctx, 'AUTOSCOUT24_DMS_USE_FAKE_ADAPTER');
+  }
+  if (env.IMPORT_UPLOAD_STORAGE?.toLowerCase() === 'local') {
+    addInvalidIssue(ctx, 'IMPORT_UPLOAD_STORAGE');
+  }
+  // The public demo form needs a bot check when it is active.
+  if (env.LANDING_DEMO_ACCESS_ENABLED === 'true') {
+    if (env.LANDING_DEMO_TURNSTILE_ENABLED !== 'true') {
+      addInvalidIssue(ctx, 'LANDING_DEMO_TURNSTILE_ENABLED');
+    } else {
+      addRequiredIssue(
+        ctx,
+        'LANDING_DEMO_TURNSTILE_SECRET',
+        env.LANDING_DEMO_TURNSTILE_SECRET,
+      );
+    }
+  }
+}
+
+function addInvalidIssue(ctx: z.RefinementCtx, key: string): void {
+  ctx.addIssue({
+    code: 'custom',
+    path: [key],
+    message: 'invalid',
+    continue: true,
+  });
+}
 
 function addDefaultVatRateIssues(
   ctx: z.RefinementCtx,

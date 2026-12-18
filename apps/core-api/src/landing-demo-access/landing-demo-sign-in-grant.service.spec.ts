@@ -104,4 +104,54 @@ describe('LandingDemoSignInGrantService', () => {
       }),
     );
   });
+
+  it('protects accounts with any PlatformAdmin row or any non-demo membership, active or not', async () => {
+    const memberCount = jest
+      .fn<(...args: unknown[]) => Promise<unknown>>()
+      .mockResolvedValue(1);
+    const adminCount = jest
+      .fn<(...args: unknown[]) => Promise<unknown>>()
+      .mockResolvedValue(0);
+    const systemPrisma = {
+      tenantMember: { count: memberCount },
+      platformAdmin: { count: adminCount },
+    } as unknown as SystemPrismaService;
+    const service = new LandingDemoSignInGrantService(systemPrisma);
+
+    await expect(service.userHasProtectedAccountRows('user-1')).resolves.toBe(
+      true,
+    );
+    const where = (memberCount.mock.calls[0]?.[0] as { where: object }).where;
+    expect(where).not.toHaveProperty('is_active');
+
+    memberCount.mockResolvedValue(0);
+    adminCount.mockResolvedValue(1);
+    await expect(service.userHasProtectedAccountRows('user-1')).resolves.toBe(
+      true,
+    );
+
+    adminCount.mockResolvedValue(0);
+    await expect(service.userHasProtectedAccountRows('user-1')).resolves.toBe(
+      false,
+    );
+  });
+
+  it('reports the demo cleanup marker only for DEMO memberships', async () => {
+    const count = jest
+      .fn<(...args: unknown[]) => Promise<unknown>>()
+      .mockResolvedValue(1);
+    const systemPrisma = {
+      tenantMember: { count },
+    } as unknown as SystemPrismaService;
+    const service = new LandingDemoSignInGrantService(systemPrisma);
+
+    await expect(service.wasDisabledByDemoCleanup('user-1')).resolves.toBe(true);
+    expect(count).toHaveBeenCalledWith({
+      where: {
+        user_id: 'user-1',
+        role: TenantMemberRole.DEMO,
+        demo_cleanup_disabled_at: { not: null },
+      },
+    });
+  });
 });

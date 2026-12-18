@@ -79,6 +79,12 @@ describe('AppObservabilityModule', () => {
         }),
       ).toBe(true);
       expect(
+        options.http.ignore({
+          originalUrl: `/api/public/consent-unsubscribe/${token}`,
+          url: `/api/public/consent-unsubscribe/${token}`,
+        }),
+      ).toBe(true);
+      expect(
         options.http.ignore({ originalUrl: '/api/workshop/orders', url: '/api/workshop/orders' }),
       ).toBe(false);
     } finally {

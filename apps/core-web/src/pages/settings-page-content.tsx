@@ -49,6 +49,7 @@ import { TeamSettingsTab } from "@/components/settings/TeamSettingsTab"
 import { ApiKeysSettingsTab } from "@/components/settings/ApiKeysSettingsTab"
 import { WebhooksSection } from "@/components/settings/WebhooksSection"
 import { ScannerSettingsTab } from "@/components/settings/scanner/ScannerSettingsTab"
+import { AutosignSettingsTab } from "@/components/settings/autosign/AutosignSettingsTab"
 import { VoiceTranslationSettingsTab } from "@/components/settings/VoiceTranslationSettingsTab"
 import { AuditLogsTab } from "@/components/settings/AuditLogsTab"
 import { NotificationsSettingsTab } from "@/components/settings/notifications/NotificationsSettingsTab"
@@ -307,6 +308,7 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
     "api-keys": () => <ApiKeysSettingsTab />,
     "webhooks": () => <WebhooksSection />,
     "scanner": () => <ScannerSettingsTab />,
+    "autosign": () => <AutosignSettingsTab />,
     "audit-logs": () => (
         <div className="p-4 sm:p-6 bg-card border rounded-lg shadow-sm">
             <AuditLogsTab />

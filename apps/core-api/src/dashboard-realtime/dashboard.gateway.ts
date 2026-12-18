@@ -1,3 +1,8 @@
+import { OnEvent } from '@nestjs/event-emitter';
+import {
+  SESSION_ENDED_EVENT,
+  type SessionEndedEvent,
+} from '../auth/scope-context/session-ended.event.js';
 import {
   Inject,
   Logger,
@@ -445,7 +450,12 @@ export class DashboardGateway
   private async syncSocketRooms(
     socket: SocketRoomReassignable & { data: unknown },
     activeSiteId: string | null,
-    resolved?: { restricted: boolean; canReadHr: boolean; siteIds: string[] },
+    resolved?: {
+      restricted: boolean;
+      canReadHr: boolean;
+      accounting: boolean;
+      siteIds: string[];
+    },
   ): Promise<void> {
     const data = socket.data as Record<string, string | undefined>;
     const tenantId = data.tenantId ?? '';
@@ -463,6 +473,7 @@ export class DashboardGateway
         userId,
         restricted: access.restricted,
         canReadHr: access.canReadHr,
+        accounting: access.accounting,
         siteIds: [...siteIds],
       }),
     );
@@ -480,8 +491,40 @@ export class DashboardGateway
     return {
       restricted: isRestrictedRealtimeAccess(access),
       canReadHr: access?.permissions.has('hr.attendance.read') ?? false,
+      // Office members without catalog and purchase-order read (the ACCOUNTING profile) are left out of those events.
+      accounting:
+        !isRestrictedRealtimeAccess(access) &&
+        !access?.permissions.has('catalog.read') &&
+        !access?.permissions.has('purchase.order.read'),
       siteIds: await resolveSocketAuthorizedSiteIds(socket, this.siteContext),
     };
+  }
+
+  /** AUT-2746: a logout closes the user's sockets in the tenants it ended; the client then fails the next handshake. */
+  @OnEvent(SESSION_ENDED_EVENT)
+  async disconnectEndedUser(event: SessionEndedEvent): Promise<void> {
+    if (!this.server) {
+      return;
+    }
+    try {
+      const sockets = await this.server
+        .in(`${USER_ROOM_PREFIX}${event.userId}`)
+        .fetchSockets();
+      for (const socket of sockets) {
+        const { tenantId } = socket.data as { tenantId?: string };
+        if (tenantId && event.tenantIds.includes(tenantId)) {
+          socket.disconnect(true);
+        }
+      }
+    } catch (error) {
+      this.logger.warn(
+        JSON.stringify({
+          type: 'ws_logout_disconnect_failed',
+          userId: event.userId,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    }
   }
 
   /** After a role or site-membership change: re-sync the rooms of every connected socket of that user. */
@@ -656,6 +699,7 @@ export class DashboardGateway
 
   async emitSiteContextUpdated(
     firebaseUid: string,
+    tenantId: string,
     payload: SiteContextUpdatedPayload,
   ): Promise<void> {
     SideEffectGuard.assertAllowed('NOTIFICATION');
@@ -668,6 +712,7 @@ export class DashboardGateway
       server: this.server,
       userRoom: room,
       siteId: payload.siteId,
+      tenantId,
       logger: this.logger,
       firebaseUid,
     });

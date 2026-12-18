@@ -512,7 +512,11 @@ export class AuthSessionService {
     user.active_tenant_id = tenantId;
     user.active_site_id = siteId;
     // Ruling 9/11: every socket for this user leaves the previous tenant's site room.
-    this.dashboardRealtime?.emitSiteContextUpdated(user.firebaseUid, siteId);
+    this.dashboardRealtime?.emitSiteContextUpdated(
+      user.firebaseUid,
+      siteId,
+      tenantId,
+    );
   }
 
   private buildSession(

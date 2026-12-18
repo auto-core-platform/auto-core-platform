@@ -86,8 +86,12 @@ describe('LandingDemoAccessCleanupService', () => {
       }),
     );
     expect($transaction).toHaveBeenCalledTimes(3);
-    expect(tenantMemberUpdate).toHaveBeenCalledTimes(2);
+    expect(tenantMemberUpdate).toHaveBeenCalledTimes(3);
     expect(updateUser).toHaveBeenCalledTimes(1);
     expect(updateUser).toHaveBeenCalledWith('fb-2', { disabled: true });
+    expect(tenantMemberUpdate).toHaveBeenCalledWith({
+      where: { id: 'm-2' },
+      data: { demo_cleanup_disabled_at: expect.any(Date) },
+    });
   });
 });
