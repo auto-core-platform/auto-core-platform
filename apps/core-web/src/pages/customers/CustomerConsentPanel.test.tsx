@@ -261,9 +261,9 @@ describe('CustomerConsentPanel grant and revoke (AUT-2447 regression)', () => {
   })
 
   it.each([
-    { name: 'grant', open: 'Marketing-Einwilligung erfassen', confirm: 'Bestätigen und speichern', status: 'GRANTED' },
-    { name: 'revoke', open: 'Marketing widerrufen', confirm: 'Widerruf bestätigen', status: 'REVOKED' },
-  ])('WHEN a user records a $name THEN the event is sent for channel, purpose and controller', async ({ open, confirm, status }) => {
+    { name: 'grant', open: 'Marketing-Einwilligung erfassen', confirm: 'Bestätigen und speichern', status: 'GRANTED', extra: { text_version: 'mkt-v1' } },
+    { name: 'revoke', open: 'Marketing widerrufen', confirm: 'Widerruf bestätigen', status: 'REVOKED', extra: {} },
+  ])('WHEN a user records a $name THEN the event is sent for channel, purpose and controller', async ({ open, confirm, status, extra }) => {
     mockQueries({ data: blocked, isLoading: false }, { data: [], isLoading: false })
     render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' contactEmail='a@example.com' /></MemoryRouter>)
 
@@ -281,8 +281,25 @@ describe('CustomerConsentPanel grant and revoke (AUT-2447 regression)', () => {
         channel: 'EMAIL',
         purpose: 'NEWSLETTER',
         status,
+        ...extra,
       }),
     )
+  })
+
+  it('WHEN the grant dialog opens THEN purposes show labels, no raw enum and no text version control', async () => {
+    mockQueries({ data: blocked, isLoading: false }, { data: [], isLoading: false })
+    render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' /></MemoryRouter>)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Marketing-Einwilligung erfassen' }))
+    const select = await screen.findByLabelText('Zweck')
+    const labels = within(select).getAllByRole('option').map((o) => o.textContent)
+    expect(labels).toHaveLength(5)
+    for (const raw of ['PICKERL_REMINDER', 'SERVICE_REMINDER', 'REVIEW_REQUEST', 'SEASONAL_OFFERS', 'NEWSLETTER']) {
+      expect(labels).not.toContain(raw)
+    }
+    expect(labels).toContain('Pickerl-Erinnerung')
+    expect(screen.queryByText(/Textversion|mkt-v1/)).toBeNull()
+    expect(screen.queryByDisplayValue('mkt-v1')).toBeNull()
   })
 
   it('WHEN the refreshed preferences arrive THEN the matrix shows the updated state', async () => {
