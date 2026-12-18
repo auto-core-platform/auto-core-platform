@@ -6,12 +6,12 @@ import {
   HttpCode,
   Header,
   Param,
-  ParseUUIDPipe,
   Post,
   Query,
   Res,
   UseGuards,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import type { Response } from 'express';
 import {
   ApiCreatedResponse,
@@ -78,7 +78,7 @@ export class VehiclePickerlDueController {
   @ApiOkResponse({ type: OpenPickerlOrderDto })
   @ApiNoContentResponse({ description: 'No open Pickerl order' })
   async findOpenPickerlWorkshopOrder(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Res({ passthrough: true }) res: Response,
   ) {
     const order = await this.vehicleService.findOpenPickerlWorkshopOrder(id);
@@ -96,7 +96,7 @@ export class VehiclePickerlDueController {
   })
   @ApiCreatedResponse({ type: PickerlContactLogResponseDto })
   recordPickerlContact(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() body: RecordPickerlContactDto,
   ) {
     return this.vehicleService.recordPickerlContact(id, body);
@@ -109,7 +109,7 @@ export class VehiclePickerlDueController {
   })
   @ApiCreatedResponse({ type: PickerlHiddenDto })
   hidePickerlVehicle(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() body: HidePickerlVehicleDto,
   ) {
     return this.vehicleService.hidePickerlVehicle(id, body);
@@ -122,7 +122,7 @@ export class VehiclePickerlDueController {
     summary: undefined,
   })
   @ApiNoContentResponse()
-  unhidePickerlVehicle(@Param('id', ParseUUIDPipe) id: string) {
+  unhidePickerlVehicle(@Param('id', ResourceIdPipe) id: string) {
     return this.vehicleService.unhidePickerlVehicle(id);
   }
 }

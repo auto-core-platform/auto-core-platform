@@ -4,13 +4,13 @@ import {
   Get,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Post,
   Query,
   Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBody,
@@ -48,7 +48,7 @@ export class TyreMeasurementController {
   @Post('workshop-orders/:id/tyre-measurements')
   @ApiCreatedResponse({ type: TyreMeasurementResponseDto })
   createForOrder(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: CreateTyreMeasurementDto,
   ) {
     return this.measurements.create({ kind: 'order', id }, dto);
@@ -56,7 +56,7 @@ export class TyreMeasurementController {
 
   @Get('workshop-orders/:id/tyre-measurements/media')
   @ApiOkResponse({ type: OrderTyreMediaListDto })
-  listOrderMedia(@Param('id', ParseUUIDPipe) id: string) {
+  listOrderMedia(@Param('id', ResourceIdPipe) id: string) {
     return this.media.listForOrder(id);
   }
 
@@ -69,7 +69,7 @@ export class TyreMeasurementController {
   @ApiCreatedResponse({ type: OrderTyreMediaItemDto })
   @ApiOkResponse({ type: OrderTyreMediaItemDto })
   async uploadOrderMedia(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @UploadedFile() file: Express.Multer.File | undefined,
     @Body('client_upload_id') clientUploadId: string | undefined,
     @Res({ passthrough: true }) res: Response,
@@ -102,14 +102,14 @@ export class TyreMeasurementController {
 
   @Get('tyre-sets/:id/tyre-measurements/media')
   @ApiOkResponse({ type: OrderTyreMediaListDto })
-  listSetMedia(@Param('id', ParseUUIDPipe) id: string) {
+  listSetMedia(@Param('id', ResourceIdPipe) id: string) {
     return this.storageMedia.listForSet(id);
   }
 
   @Post('workshop-check-ins/:id/tyre-measurements')
   @ApiCreatedResponse({ type: TyreMeasurementResponseDto })
   createForCheckIn(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: CreateTyreMeasurementDto,
   ) {
     return this.measurements.create({ kind: 'checkIn', id }, dto);
@@ -118,7 +118,7 @@ export class TyreMeasurementController {
   @Get('workshop-orders/:id/tyre-measurements')
   @ApiOkResponse({ type: TyreMeasurementListResponseDto })
   listForOrder(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Query() query: TyreMeasurementQueryDto,
   ) {
     return this.measurements.list({ kind: 'order', id }, query);
@@ -127,7 +127,7 @@ export class TyreMeasurementController {
   @Get('workshop-check-ins/:id/tyre-measurements')
   @ApiOkResponse({ type: TyreMeasurementListResponseDto })
   listForCheckIn(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Query() query: TyreMeasurementQueryDto,
   ) {
     return this.measurements.list({ kind: 'checkIn', id }, query);
@@ -136,7 +136,7 @@ export class TyreMeasurementController {
   @Get('tyre-set-events/:id/tyre-measurements')
   @ApiOkResponse({ type: TyreMeasurementListResponseDto })
   listForEvent(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Query() query: TyreMeasurementQueryDto,
   ) {
     return this.measurements.list({ kind: 'event', id }, query);
@@ -144,7 +144,7 @@ export class TyreMeasurementController {
 
   @Get('tyre-measurements/:id')
   @ApiOkResponse({ type: TyreMeasurementResponseDto })
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
+  findOne(@Param('id', ResourceIdPipe) id: string) {
     return this.measurements.findOne(id);
   }
 }

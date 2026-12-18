@@ -7,11 +7,11 @@ import {
   Header,
   Param,
   ParseEnumPipe,
-  ParseUUIDPipe,
   Post,
   Query,
   StreamableFile,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiCreatedResponse,
   ApiOkResponse,
@@ -77,7 +77,7 @@ export class StockTransferController {
       'Get a stock transfer (404 without membership on from or to; source bins redacted without from-site access)',
   })
   @ApiOkResponse({ type: StockTransferResponseDto })
-  detail(@Param('id') id: string) {
+  detail(@Param('id', ResourceIdPipe) id: string) {
     return this.stockTransferService.detail(id);
   }
 
@@ -87,7 +87,7 @@ export class StockTransferController {
       'Timeline of a stock transfer: who did each step and when (names, same access as detail)',
   })
   @ApiOkResponse({ type: [StockTransferHistoryEventDto] })
-  history(@Param('id') id: string) {
+  history(@Param('id', ResourceIdPipe) id: string) {
     return this.historyService.history(id);
   }
 
@@ -100,7 +100,7 @@ export class StockTransferController {
   @ApiProduces('application/pdf')
   @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
   async document(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Param('kind', new ParseEnumPipe(StockTransferDocumentKindEnum))
     kind: StockTransferDocumentKind,
   ) {
@@ -124,14 +124,20 @@ export class StockTransferController {
   @Post(':id/approve')
   @ApiOperation({ summary: 'Approve a requested transfer (from OWNER/ADMIN)' })
   @ApiCreatedResponse({ type: StockTransferResponseDto })
-  approve(@Param('id') id: string, @Body() dto: ApproveStockTransferDto) {
+  approve(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: ApproveStockTransferDto,
+  ) {
     return this.stockTransferService.approve(id, dto);
   }
 
   @Post(':id/reject')
   @ApiOperation({ summary: 'Reject a requested transfer (from OWNER/ADMIN)' })
   @ApiCreatedResponse({ type: StockTransferResponseDto })
-  reject(@Param('id') id: string, @Body() dto: RejectStockTransferDto) {
+  reject(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: RejectStockTransferDto,
+  ) {
     return this.stockTransferService.reject(id, dto);
   }
 
@@ -141,7 +147,10 @@ export class StockTransferController {
       'Cancel a requested/approved transfer (requester or from OWNER/ADMIN)',
   })
   @ApiCreatedResponse({ type: StockTransferResponseDto })
-  cancel(@Param('id') id: string, @Body() dto: CancelStockTransferDto) {
+  cancel(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: CancelStockTransferDto,
+  ) {
     return this.stockTransferService.cancel(id, dto);
   }
 
@@ -151,7 +160,10 @@ export class StockTransferController {
       'Ship an approved transfer one-shot and full (from-site membership)',
   })
   @ApiCreatedResponse({ type: StockTransferResponseDto })
-  ship(@Param('id') id: string, @Body() dto: ShipStockTransferDto) {
+  ship(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: ShipStockTransferDto,
+  ) {
     return this.stockTransferService.ship(id, dto);
   }
 
@@ -162,7 +174,10 @@ export class StockTransferController {
       'Receive shipped stock into a destination bin (to-site membership)',
   })
   @ApiOkResponse({ type: StockTransferResponseDto })
-  receive(@Param('id') id: string, @Body() dto: ReceiveStockTransferDto) {
+  receive(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: ReceiveStockTransferDto,
+  ) {
     return this.stockTransferService.receive(id, dto);
   }
 
@@ -173,7 +188,10 @@ export class StockTransferController {
       'Return unreceived stock to the source bin (to-site membership or from OWNER/ADMIN)',
   })
   @ApiOkResponse({ type: StockTransferResponseDto })
-  returnTransfer(@Param('id') id: string, @Body() dto: ReturnStockTransferDto) {
+  returnTransfer(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: ReturnStockTransferDto,
+  ) {
     return this.stockTransferService.returnTransfer(id, dto);
   }
 }

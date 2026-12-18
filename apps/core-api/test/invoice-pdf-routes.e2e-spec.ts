@@ -169,7 +169,7 @@ describe('Invoice PDF routes (e2e)', () => {
         .expect(401);
     });
 
-    it('returns 400 for non-UUID invoice ids on PDF routes', async () => {
+    it('returns 404 for non-UUID invoice ids on PDF routes', async () => {
       const invalidIds = ['notauuid', '../../etc'];
 
       for (const invalidId of invalidIds) {
@@ -177,17 +177,17 @@ describe('Invoice PDF routes (e2e)', () => {
         await request(app.getHttpServer())
           .post(`/api/invoices/${segment}/pdf`)
           .set(auth())
-          .expect(400);
+          .expect(404);
         await request(app.getHttpServer())
           .get(`/api/invoices/${segment}/pdf`)
           .set(auth())
-          .expect(400);
+          .expect(404);
         await request(app.getHttpServer())
           .post(`/api/invoices/${segment}/pdf/worker`)
           .set('x-cloud-tasks-secret', WORKER_SECRET)
           .set('x-tenant-id', tenantId)
           .send(signedInvoiceTask(invalidId))
-          .expect(400);
+          .expect(404);
       }
     });
 
@@ -226,11 +226,11 @@ describe('Invoice PDF routes (e2e)', () => {
       );
     });
 
-    it('returns 400 for a non-UUID id on PATCH /api/invoices/:id/issue', async () => {
+    it('returns 404 for a non-UUID id on PATCH /api/invoices/:id/issue', async () => {
       await request(app.getHttpServer())
         .patch('/api/invoices/notauuid/issue')
         .set(auth())
-        .expect(400);
+        .expect(404);
     });
   });
 
@@ -383,7 +383,7 @@ describe('Credit note PDF routes (e2e)', () => {
       .expect(401);
   });
 
-  it('returns 400 for non-UUID credit note ids on PDF routes', async () => {
+  it('returns 404 for non-UUID credit note ids on PDF routes', async () => {
     const invalidIds = ['notauuid', '../../etc'];
 
     for (const invalidId of invalidIds) {
@@ -391,17 +391,17 @@ describe('Credit note PDF routes (e2e)', () => {
       await request(app.getHttpServer())
         .post(`/api/credit-notes/${segment}/pdf`)
         .set(auth())
-        .expect(400);
+        .expect(404);
       await request(app.getHttpServer())
         .get(`/api/credit-notes/${segment}/pdf`)
         .set(auth())
-        .expect(400);
+        .expect(404);
       await request(app.getHttpServer())
         .post(`/api/credit-notes/${segment}/pdf/worker`)
         .set('x-cloud-tasks-secret', WORKER_SECRET)
         .set('x-tenant-id', tenantId)
         .send(signedCreditNoteTask(invalidId))
-        .expect(400);
+        .expect(404);
     }
 
     expect(mockCreditNotePdfService.requestGeneration).not.toHaveBeenCalled();

@@ -37,6 +37,9 @@ describe('CustomerService', () => {
   const customerDunningBlock = {
     deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
   };
+  const httpIdempotencyKey = {
+    deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+  };
   const pickerlContactLog = {
     deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
   };
@@ -63,6 +66,7 @@ describe('CustomerService', () => {
     customerConsentUnsubscribeToken,
     customerCommunicationState,
     customerDunningBlock,
+    httpIdempotencyKey,
     pickerlContactLog,
     customerNote,
     $transaction: jest.fn(
@@ -74,6 +78,7 @@ describe('CustomerService', () => {
           customerConsentUnsubscribeToken: typeof customerConsentUnsubscribeToken;
           customerCommunicationState: typeof customerCommunicationState;
           customerDunningBlock: typeof customerDunningBlock;
+          httpIdempotencyKey: typeof httpIdempotencyKey;
           pickerlContactLog: typeof pickerlContactLog;
           customerNote: typeof customerNote;
         }) => Promise<unknown>,
@@ -85,6 +90,7 @@ describe('CustomerService', () => {
           customerConsentUnsubscribeToken,
           customerCommunicationState,
           customerDunningBlock,
+          httpIdempotencyKey,
           pickerlContactLog,
           customerNote,
         }),
@@ -412,6 +418,14 @@ describe('CustomerService', () => {
     expect(
       customerDunningBlock.deleteMany.mock.invocationCallOrder[0],
     ).toBeLessThan(customer.deleteMany.mock.invocationCallOrder[0]);
+    // The Idempotency-Key replay record goes with the customer (AUT-2621).
+    expect(httpIdempotencyKey.deleteMany).toHaveBeenCalledWith({
+      where: {
+        tenant_id: 'tenant-1',
+        scope: 'customers.create',
+        resource_id: 'c-1',
+      },
+    });
   });
 
   it('deletes customer when no linked business records exist', async () => {

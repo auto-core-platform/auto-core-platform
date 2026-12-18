@@ -5,7 +5,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -13,6 +12,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBadGatewayResponse,
@@ -110,7 +110,7 @@ export class MechanicController {
   @Get('tasks/:taskId')
   @ApiOkResponse({ type: MechanicTaskDetailDto })
   async getTaskDetail(
-    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('taskId', ResourceIdPipe) taskId: string,
   ): Promise<MechanicTaskDetailDto> {
     const mechanicId = await this.identity.resolveMechanic();
     return this.execution.getMechanicTaskDetail(mechanicId, taskId);
@@ -118,7 +118,7 @@ export class MechanicController {
 
   @Get('tasks/:taskId/checklist')
   @ApiOkResponse({ type: WorkshopInspectionResponseDto })
-  async getTaskChecklist(@Param('taskId', ParseUUIDPipe) taskId: string) {
+  async getTaskChecklist(@Param('taskId', ResourceIdPipe) taskId: string) {
     const mechanicId = await this.identity.resolveMechanic();
     const task = await this.execution.getMechanicTaskDetail(mechanicId, taskId);
     return this.inspections.getTaskChecklistForMechanic(task.orderId, taskId);
@@ -127,7 +127,7 @@ export class MechanicController {
   @Patch('tasks/:taskId/checklist')
   @ApiOkResponse({ type: WorkshopInspectionResponseDto })
   async updateTaskChecklist(
-    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('taskId', ResourceIdPipe) taskId: string,
     @Body() dto: UpdateWorkshopInspectionDto,
   ) {
     const mechanicId = await this.identity.resolveMechanic();
@@ -151,7 +151,7 @@ export class MechanicController {
   @ApiBody({ type: StartTaskDto, required: false })
   @ApiOkResponse({ type: MechanicTaskDetailDto })
   async startTask(
-    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('taskId', ResourceIdPipe) taskId: string,
     @Body() dto: StartTaskDto | undefined,
   ): Promise<MechanicTaskDetailDto> {
     const mechanicId = await this.identity.resolveMechanic();
@@ -172,7 +172,7 @@ export class MechanicController {
   @ApiBody({ type: SwitchTaskDto })
   @ApiOkResponse({ type: MechanicTaskDetailDto })
   async switchTask(
-    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('taskId', ResourceIdPipe) taskId: string,
     @Body() dto: SwitchTaskDto,
   ): Promise<MechanicTaskDetailDto> {
     const mechanicId = await this.identity.resolveMechanic();
@@ -192,7 +192,7 @@ export class MechanicController {
   @ApiBody({ type: PauseTaskDto })
   @ApiOkResponse({ type: MechanicTaskDetailDto })
   async pauseTask(
-    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('taskId', ResourceIdPipe) taskId: string,
     @Body() dto: PauseTaskDto,
   ): Promise<MechanicTaskDetailDto> {
     const mechanicId = await this.identity.resolveMechanic();
@@ -210,7 +210,7 @@ export class MechanicController {
   @ApiOperation({ summary: 'Complete the task' })
   @ApiOkResponse({ type: MechanicTaskDetailDto })
   async completeTask(
-    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('taskId', ResourceIdPipe) taskId: string,
   ): Promise<MechanicTaskDetailDto> {
     const mechanicId = await this.identity.resolveMechanic();
     return this.execution.completeTask(mechanicId, taskId);
@@ -230,7 +230,7 @@ export class MechanicController {
   @ApiBody({ type: SaveDiagnosticsDto })
   @ApiOkResponse({ type: SaveDiagnosticsResponseDto })
   async saveDiagnostics(
-    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('taskId', ResourceIdPipe) taskId: string,
     @Body() dto: SaveDiagnosticsDto,
   ): Promise<SaveDiagnosticsResponseDto> {
     const mechanicId = await this.identity.resolveMechanic();
@@ -253,7 +253,7 @@ export class MechanicController {
   @ApiBody({ type: SubmitMechanicFindingDto })
   @ApiCreatedResponse({ type: SubmitMechanicFindingResponseDto })
   async submitFinding(
-    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('taskId', ResourceIdPipe) taskId: string,
     @Body() dto: SubmitMechanicFindingDto,
   ): Promise<SubmitMechanicFindingResponseDto> {
     const mechanicId = await this.identity.resolveMechanic();
@@ -268,7 +268,7 @@ export class MechanicController {
   @ApiQuery({ name: 'q', required: true, type: String })
   @ApiOkResponse({ type: MechanicPartSuggestionListDto })
   async suggestParts(
-    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('taskId', ResourceIdPipe) taskId: string,
     @Query('q') q: string | string[] | undefined,
   ): Promise<MechanicPartSuggestionListDto> {
     const mechanicId = await this.identity.resolveMechanic();
@@ -288,7 +288,7 @@ export class MechanicController {
   @ApiBody({ type: RequestPartDto })
   @ApiCreatedResponse({ type: RequestPartResponseDto })
   async requestPart(
-    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('taskId', ResourceIdPipe) taskId: string,
     @Body() dto: RequestPartDto,
   ): Promise<RequestPartResponseDto> {
     const mechanicId = await this.identity.resolveMechanic();
@@ -303,8 +303,8 @@ export class MechanicController {
   })
   @ApiOkResponse({ type: MechanicTaskDetailDto })
   async receivePart(
-    @Param('taskId', ParseUUIDPipe) taskId: string,
-    @Param('lineItemId', ParseUUIDPipe) lineItemId: string,
+    @Param('taskId', ResourceIdPipe) taskId: string,
+    @Param('lineItemId', ResourceIdPipe) lineItemId: string,
   ): Promise<MechanicTaskDetailDto> {
     const mechanicId = await this.identity.resolveMechanic();
     await this.partHandover.receiveStagedPart(mechanicId, taskId, lineItemId);
@@ -319,7 +319,7 @@ export class MechanicController {
   })
   @ApiOkResponse({ type: MechanicTaskDetailDto })
   async receiveAllParts(
-    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('taskId', ResourceIdPipe) taskId: string,
   ): Promise<MechanicTaskDetailDto> {
     const mechanicId = await this.identity.resolveMechanic();
     await this.partHandover.receiveAllStagedParts(mechanicId, taskId);
@@ -333,8 +333,8 @@ export class MechanicController {
   })
   @ApiOkResponse({ type: MechanicTaskDetailDto })
   async cancelPartRequest(
-    @Param('taskId', ParseUUIDPipe) taskId: string,
-    @Param('lineItemId', ParseUUIDPipe) lineItemId: string,
+    @Param('taskId', ResourceIdPipe) taskId: string,
+    @Param('lineItemId', ResourceIdPipe) lineItemId: string,
   ): Promise<MechanicTaskDetailDto> {
     const mechanicId = await this.identity.resolveMechanic();
     await this.partHandover.cancelPartRequest(mechanicId, taskId, lineItemId);
@@ -358,7 +358,7 @@ export class MechanicController {
   @ApiBody({ type: RequestMediaUploadDto })
   @ApiCreatedResponse({ type: MediaUploadPolicyDto })
   async createMediaUploadPolicy(
-    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('taskId', ResourceIdPipe) taskId: string,
     @Body() dto: RequestMediaUploadDto,
   ): Promise<MediaUploadPolicyDto> {
     const mechanicId = await this.identity.resolveMechanic();
@@ -377,7 +377,7 @@ export class MechanicController {
   @ApiBody({ type: CreateMediaDto })
   @ApiCreatedResponse({ type: WorkshopMediaDto })
   async saveMediaMetadata(
-    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('taskId', ResourceIdPipe) taskId: string,
     @Body() dto: CreateMediaDto,
   ): Promise<WorkshopMediaDto> {
     const mechanicId = await this.identity.resolveMechanic();
@@ -454,7 +454,7 @@ export class MechanicController {
     description: 'Voice translation provider is not configured.',
   })
   async uploadVoiceNote(
-    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('taskId', ResourceIdPipe) taskId: string,
     @UploadedFile() file: Express.Multer.File,
   ): Promise<VoiceNoteDraftResponseDto> {
     const mechanicId = await this.identity.resolveMechanic();

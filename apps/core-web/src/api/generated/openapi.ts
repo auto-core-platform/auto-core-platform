@@ -26926,6 +26926,8 @@ export interface operations {
                 dry_run?: boolean;
             };
             header?: {
+                /** @description Optional. The same key with the same body returns the first response and creates no second customer. */
+                "Idempotency-Key"?: string;
                 /** @description Present and set to true when dry_run was active. */
                 "X-Dry-Run"?: string;
             };
