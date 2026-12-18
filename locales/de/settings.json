@@ -2898,6 +2898,10 @@
       "workshop_order_cancelled_v1": {
         "name": "Auftrag storniert",
         "description": "Ein Werkstattauftrag wurde vor Arbeitsbeginn storniert."
+      },
+      "signature_request_status_changed_v1": {
+        "name": "Signaturanfrage geändert",
+        "description": "Der Status einer Signaturanfrage hat sich geändert (nur IDs, keine Personendaten)."
       }
     },
     "deliveries": {
