@@ -1380,7 +1380,7 @@ describe('CustomerService', () => {
           response: { code: 'CUSTOMER_HAS_ACTIVE_REFERENCES' },
         });
         const message = (error as BadRequestException).message;
-        expect(message).toMatch(/block|GDPR erasure/i);
+        expect(message).toMatch(/Block the customer .*or use GDPR erasure/);
         expect(message).not.toMatch(/archive|deactivate/i);
         expect(mockPrisma.customer.deleteMany).not.toHaveBeenCalled();
       },
@@ -1389,7 +1389,7 @@ describe('CustomerService', () => {
 
   it.each([
     ['de', /Sperren Sie ihn \(Vollsperre\) oder nutzen Sie die DSGVO-Löschung/],
-    ['en', /Block it \(full block\) or use GDPR erasure/],
+    ['en', /Block it \(All blocked\) or use GDPR erasure/],
   ] as const)(
     'names block or GDPR erasure, not archive, for CUSTOMER_HAS_ACTIVE_REFERENCES in %s',
     (language, expected) => {
