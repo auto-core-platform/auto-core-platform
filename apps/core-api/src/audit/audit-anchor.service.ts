@@ -12,6 +12,8 @@ export type AuditAnchorState = {
   anchoredAt: string | null;
 };
 
+type Comparison = { state: AuditAnchorState; chainIndex: number };
+
 const NONE: AuditAnchorState = { anchorStatus: 'NONE', anchoredAt: null };
 
 /**
@@ -31,21 +33,31 @@ export class AuditAnchorService {
 
   /** Compares the stored chain with the newest anchor; never writes. */
   async compare(tenantId: string): Promise<AuditAnchorState> {
-    if (!this.store) return NONE;
+    return (await this.read(tenantId)).state;
+  }
+
+  private async read(tenantId: string): Promise<Comparison> {
+    if (!this.store) return { state: NONE, chainIndex: 0 };
     try {
       const anchor = await this.store.latest(tenantId);
-      if (!anchor) return NONE;
+      if (!anchor) return { state: NONE, chainIndex: 0 };
       const entry = await this.prisma.auditLog.findFirst({
         where: { tenant_id: tenantId, chain_index: anchor.chainIndex },
         select: { hash: true },
       });
       return {
-        anchorStatus: entry?.hash === anchor.hash ? 'OK' : 'MISMATCH',
-        anchoredAt: anchor.anchoredAt,
+        state: {
+          anchorStatus: entry?.hash === anchor.hash ? 'OK' : 'MISMATCH',
+          anchoredAt: anchor.anchoredAt,
+        },
+        chainIndex: anchor.chainIndex,
       };
     } catch (error) {
       this.logger.warn(`Audit anchor read failed: ${String(error)}`);
-      return { anchorStatus: 'UNAVAILABLE', anchoredAt: null };
+      return {
+        state: { anchorStatus: 'UNAVAILABLE', anchoredAt: null },
+        chainIndex: 0,
+      };
     }
   }
 
@@ -57,9 +69,7 @@ export class AuditAnchorService {
     tenantId: string,
     head: { index: number; hash: string | null },
   ): Promise<AuditAnchorState> {
-    const state = await this.compare(tenantId);
-    const anchoredIndex =
-      state.anchorStatus === 'OK' ? await this.latestIndex(tenantId) : 0;
+    const { state, chainIndex: anchoredIndex } = await this.read(tenantId);
     if (
       !this.store ||
       !head.hash ||
@@ -82,9 +92,5 @@ export class AuditAnchorService {
       }
     }
     return this.compare(tenantId);
-  }
-
-  private async latestIndex(tenantId: string): Promise<number> {
-    return (await this.store?.latest(tenantId))?.chainIndex ?? 0;
   }
 }

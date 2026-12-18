@@ -29,13 +29,19 @@ describe('AuditAnchorService (AUT-2668)', () => {
   beforeEach(() => {
     latest = jest.fn<AuditAnchorStore['latest']>().mockResolvedValue(null);
     append = jest.fn<AuditAnchorStore['append']>().mockResolvedValue();
-    findFirst = jest.fn<() => Promise<{ hash: string } | null>>().mockResolvedValue({ hash: 'h4' });
+    findFirst = jest
+      .fn<() => Promise<{ hash: string } | null>>()
+      .mockResolvedValue({ hash: 'h4' });
     service = build({ latest, append });
   });
 
   it('reports NONE without a store or without an anchor', async () => {
-    await expect(build(null).compare('t1')).resolves.toMatchObject({ anchorStatus: 'NONE' });
-    await expect(service.compare('t1')).resolves.toMatchObject({ anchorStatus: 'NONE' });
+    await expect(build(null).compare('t1')).resolves.toMatchObject({
+      anchorStatus: 'NONE',
+    });
+    await expect(service.compare('t1')).resolves.toMatchObject({
+      anchorStatus: 'NONE',
+    });
   });
 
   it('reports OK when the chain entry at the anchored position has the anchored hash', async () => {
@@ -58,13 +64,17 @@ describe('AuditAnchorService (AUT-2668)', () => {
     latest.mockResolvedValue(anchored);
     findFirst.mockResolvedValue(entry);
 
-    await expect(service.compare('t1')).resolves.toMatchObject({ anchorStatus: 'MISMATCH' });
+    await expect(service.compare('t1')).resolves.toMatchObject({
+      anchorStatus: 'MISMATCH',
+    });
   });
 
   it('reports UNAVAILABLE instead of failing when the target cannot be read', async () => {
     latest.mockRejectedValue(new Error('network'));
 
-    await expect(service.compare('t1')).resolves.toMatchObject({ anchorStatus: 'UNAVAILABLE' });
+    await expect(service.compare('t1')).resolves.toMatchObject({
+      anchorStatus: 'UNAVAILABLE',
+    });
   });
 
   it('writes the verified head when no anchor exists yet', async () => {
@@ -99,9 +109,14 @@ describe('AuditAnchorService (AUT-2668)', () => {
 
   it('keeps the existing anchor when a concurrent write already took the position', async () => {
     append.mockRejectedValue(new AuditAnchorExistsError('t1', 7));
+    latest
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ ...anchored, chainIndex: 7, hash: 'h7' });
+    findFirst.mockResolvedValue({ hash: 'h7' });
+
     await expect(
       service.anchorVerifiedHead('t1', { index: 7, hash: 'h7' }),
-    ).resolves.not.toMatchObject({ anchorStatus: 'UNAVAILABLE' });
+    ).resolves.toEqual({ anchorStatus: 'OK', anchoredAt: anchored.anchoredAt });
   });
 
   it('reports UNAVAILABLE when writing fails', async () => {
