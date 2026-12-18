@@ -20,6 +20,8 @@ const SESSION = {
 type PickerlVehicleDetailMock = {
   vehicleId: string
   pickerlDue: unknown
+  /** UI and session language; defaults to `de`. */
+  locale?: 'de' | 'en'
   inspections?: unknown[]
   firstRegistrationDate?: string | null
   /** Handler of `GET /api/vehicles/:id/pickerl-open-order`; defaults to "no open order" (JSON null). */
@@ -29,8 +31,12 @@ type PickerlVehicleDetailMock = {
 /** Mocks the session and everything `/vehicles/:id` loads so the Pickerl block can be tested in isolation. */
 export async function mockPickerlVehicleDetail(page: Page, mock: PickerlVehicleDetailMock) {
   const { vehicleId } = mock
+  const locale = mock.locale ?? 'de'
+  if (locale !== 'de') {
+    await page.addInitScript((lang) => window.localStorage.setItem('acp:ui-language', lang), locale)
+  }
   const api = (path: string) => AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicleId}${path}`)
-  await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) => route.fulfill(json(SESSION)))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) => route.fulfill(json({ ...SESSION, locale, effectiveLocale: locale })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill(json([])))
   await page.route(api(''), (route) =>

@@ -163,6 +163,19 @@ export function useBankTransactionSummary(filters: BankTransactionFilters, enabl
   })
 }
 
+/** The key of the open transaction list; the page uses it for the "Liste aktualisieren" offer after a realtime event. */
+export function useBankTransactionsKey(
+  status: BankTransactionStatus = 'UNMATCHED',
+  filters: BankTransactionFilters = NO_BANK_FILTERS,
+  direction?: BankTransactionDirection,
+) {
+  const scopeDigest = useScopeContextDigest()
+  return useMemo(
+    () => bankReconciliationKeys.transactions(scopeDigest, status, filters, direction),
+    [scopeDigest, status, filters, direction],
+  )
+}
+
 export function useBankTransactions(
   status: BankTransactionStatus = 'UNMATCHED',
   filters: BankTransactionFilters = NO_BANK_FILTERS,
@@ -170,11 +183,7 @@ export function useBankTransactions(
   direction?: BankTransactionDirection,
 ) {
   const queryClient = useQueryClient()
-  const scopeDigest = useScopeContextDigest()
-  const queryKey = useMemo(
-    () => bankReconciliationKeys.transactions(scopeDigest, status, filters, direction),
-    [scopeDigest, status, filters, direction],
-  )
+  const queryKey = useBankTransactionsKey(status, filters, direction)
   const previousKeyRef = useRef(queryKey)
 
   useEffect(() => {

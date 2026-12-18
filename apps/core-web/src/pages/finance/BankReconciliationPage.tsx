@@ -16,6 +16,7 @@ import {
   TransactionListPane,
   UndoBankTransactionDialog,
 } from '@/components/finance/bank-reconciliation-parts'
+import { InfiniteListRefreshNotice } from '@/components/list/InfiniteListRefreshNotice'
 import { BankDetailSlot } from '@/components/finance/bank-detail-slot'
 import { useIsBelowWidth } from '@/hooks/use-mobile'
 import { IgnoredKindFilter } from '@/components/finance/bank-ignored-info'
@@ -176,7 +177,8 @@ export default function BankReconciliationPage() {
                 onIgnoredKindChange={review.setIgnoredKind}
               />
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                <div className="min-w-0 lg:col-span-5">
+                <div className="min-w-0 space-y-3 lg:col-span-5">
+                  <InfiniteListRefreshNotice queryKey={review.transactionsQueryKey} />
                   <TransactionListPane
                     transactions={review.transactions}
                     statusFilter={review.statusFilter}

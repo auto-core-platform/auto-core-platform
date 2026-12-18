@@ -1,11 +1,5 @@
-import {
-  Controller,
-  Get,
-  Param,
-  ParseUUIDPipe,
-  Query,
-  UseInterceptors,
-} from '@nestjs/common';
+import { Controller, Get, Param, Query, UseInterceptors } from '@nestjs/common';
+import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
 import {
   ApiExtension,
   ApiNotFoundResponse,
@@ -48,7 +42,7 @@ export class PublicInvoicesController {
   @ApiNotFoundResponse({
     description: 'Not found in the key tenant or active sites.',
   })
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
+  findOne(@Param('id', ResourceIdPipe) id: string) {
     return this.publicApiRead.getInvoice(id);
   }
 }

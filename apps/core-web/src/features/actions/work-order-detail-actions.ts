@@ -11,12 +11,15 @@ import {
   ShieldCheck,
   ShoppingCart,
   Trash2,
+  XCircle,
 } from 'lucide-react'
 
 import type { WorkshopOrder, WorkshopTask } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { cancelBlock } from '@/features/workshop/order-status-menu'
 import {
   canInvoiceWorkshopOrder,
+  canUpdateWorkshopOrder,
   canManageWorkshopTasks,
   canOpenBackOfficeDetail,
   isWorkshopOrderLockedStatus,
@@ -33,7 +36,9 @@ export type WorkOrderNoticeTarget = { id: string; label: string }
 
 /** What the work order detail actions read: the order, plus the invoice state the checkout knows on the page. */
 export type WorkOrderDetailRecord = Pick<WorkshopOrder, 'id' | 'status' | 'invoice'> & {
-  tasks?: Pick<WorkshopTask, 'id' | 'title'>[] | null
+  /** Order purpose; stock preparation cannot be cancelled. Unknown in the palette. */
+  purpose?: string | null
+  tasks?: (Pick<WorkshopTask, 'id' | 'title'> & Partial<Pick<WorkshopTask, 'status'>>)[] | null
   /** Status of the linked invoice once the page loaded it. Unknown (undefined) in the palette. */
   invoiceStatus?: string | null
   /** Draft invoice created in the checkout before the order refetch links it. */
@@ -47,6 +52,7 @@ export type WorkOrderDetailRecord = Pick<WorkshopOrder, 'id' | 'status' | 'invoi
 /** Handlers of the open work order page. Without them (palette) an action opens the page with `?action=<id>`. */
 export type WorkOrderDetailPageHandlers = {
   toggleCheckout?: () => void
+  requestCancel?: () => void
   createDraftInvoice?: () => void
   issueInvoice?: () => void
   regenerateDraftInvoice?: () => void
@@ -144,6 +150,23 @@ function pageOrLink(
     const run = context.page ? handler(context.page) : undefined
     if (run) run()
     else openOnPage(context, path(record.id), id)
+  }
+}
+
+/** Cancel is offered before work starts; the palette cannot see started tasks, so the page confirms again. */
+export function canCancelWorkOrder(record: WorkOrderDetailRecord): boolean {
+  return cancelBlock({ ...record, tasks: (record.tasks ?? []).map((task) => ({ status: task.status ?? 'NOT_STARTED' })) }) === null
+}
+
+function cancelAction(t: TFunction<'workshop'>): WorkOrderDetailActionDefinition {
+  return {
+    id: ENTITY_ACTION_IDS.workOrderCancel,
+    kind: 'dialog',
+    label: t('statusMenu.cancel'),
+    icon: XCircle,
+    isAllowed: (access) => canUpdateWorkshopOrder(access) && canManageWorkshopTasks(access),
+    isEnabled: canCancelWorkOrder,
+    run: pageOrLink(ENTITY_ACTION_IDS.workOrderCancel, (page) => page.requestCancel),
   }
 }
 
@@ -328,6 +351,7 @@ export function createWorkOrderDetailActions(
   return [
     ...checkoutActions(t),
     ...taskActions(t),
+    cancelAction(t),
     createWorkOrderAddNoticeTaskAction(t),
     createWorkOrderCreateWarrantyClaimAction(t),
   ]

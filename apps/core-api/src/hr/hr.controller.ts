@@ -5,11 +5,11 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
 import {
@@ -127,7 +127,7 @@ export class HrController {
   })
   @ApiResponse({ status: 200, type: ClockResponseDto })
   async employeeClock(
-    @Param('employeeId') employeeId: string,
+    @Param('employeeId', ResourceIdPipe) employeeId: string,
   ): Promise<ClockResponseDto> {
     return this.attendance.getEmployeeClock(employeeId);
   }
@@ -164,7 +164,7 @@ export class HrController {
   })
   @ApiResponse({ status: 200, type: PunchResponseDto })
   async cancelAttendance(
-    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Param('eventId', ResourceIdPipe) eventId: string,
     @Body() dto: CancelHrAttendanceDto,
   ): Promise<PunchResponseDto> {
     return this.attendanceCorrection.cancel(eventId, dto);
@@ -178,7 +178,7 @@ export class HrController {
   })
   @ApiResponse({ status: 200, type: PunchResponseDto })
   async correctAttendance(
-    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Param('eventId', ResourceIdPipe) eventId: string,
     @Body() dto: CorrectHrAttendanceDto,
   ): Promise<PunchResponseDto> {
     return this.attendanceCorrection.correct(eventId, dto);
@@ -249,7 +249,7 @@ export class HrController {
   @ApiOperation({ summary: 'Approve an open leave request (OWNER/ADMIN only)' })
   @ApiResponse({ status: 200, type: LeaveRequestResponseDto })
   async approveLeave(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
   ): Promise<LeaveRequestResponseDto> {
     return this.leave.approveLeave(id);
   }
@@ -261,7 +261,7 @@ export class HrController {
   })
   @ApiResponse({ status: 200, type: LeaveRequestResponseDto })
   async rejectLeave(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: RejectLeaveDto,
   ): Promise<LeaveRequestResponseDto> {
     return this.leave.rejectLeave(id, dto);
@@ -276,7 +276,7 @@ export class HrController {
   @ApiBody({ type: CancelLeaveDto, required: false })
   @ApiResponse({ status: 200, type: LeaveRequestResponseDto })
   async cancelLeave(
-    @Param('id') id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: CancelLeaveDto,
   ): Promise<LeaveRequestResponseDto> {
     return this.leave.cancelLeave(id, dto);
@@ -312,7 +312,7 @@ export class HrController {
   })
   @ApiResponse({ status: 200, type: LeaveRequestResponseDto })
   async updateLeave(
-    @Param('id') id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: UpdateLeaveRequestDto,
   ): Promise<LeaveRequestResponseDto> {
     return this.leave.updateLeave(id, dto);

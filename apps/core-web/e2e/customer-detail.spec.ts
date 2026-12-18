@@ -6,6 +6,7 @@ import {
 } from './utils/mock-factories';
 import { DE_CUSTOMERS } from './helpers/de-customers';
 import { DE_STATUS, DE_CONSENT_PURPOSE } from './helpers/de-enums';
+import enEnums from '../../../locales/en/enums.json' with { type: 'json' };
 import enCustomers from '../../../locales/en/customers.json' with { type: 'json' };
 import deNav from '../../../locales/de/nav.json' with { type: 'json' };
 import deCommon from '../../../locales/de/common.json' with { type: 'json' };
@@ -60,6 +61,58 @@ test.describe('Customer contact editor on a phone (AUT-883)', () => {
       const editor = page.getByRole('textbox', { name: DE_CUSTOMERS.detail.aria.phone });
       expect((await editor.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     });
+  }
+});
+
+// AUT-2470: the header links a phone only when it holds a digit; stored legacy values like "abc" stay plain text.
+test.describe('Customer header tel: link (AUT-2470)', () => {
+  const cases = [
+    { phone: 'abc', href: null, name: 'invalid' },
+    { phone: '+43 664 1234567', href: 'tel:+436641234567', name: 'valid-intl' },
+    { phone: '0316 123456', href: 'tel:0316123456', name: 'valid-national' },
+  ] as const;
+
+  for (const viewport of [
+    { width: 375, height: 812 },
+    { width: 1280, height: 800 },
+  ]) {
+    for (const item of cases) {
+      test(`${viewport.width}px: phone "${item.phone}" ${item.href ? 'renders a working tel: link' : 'renders no tel: link'}`, async ({ page }, testInfo) => {
+        await page.setViewportSize(viewport);
+        await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+        );
+        await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
+          route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(createMockCustomerDetailResponse({ id: CUSTOMER_ID, phone: item.phone })),
+          }),
+        );
+        await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
+          route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
+          }),
+        );
+        await page.goto(`/customers/${CUSTOMER_ID}`);
+
+        await expect(page.getByText(item.phone, { exact: true })).toBeVisible();
+        const telLinks = page.locator('a[href^="tel:"]');
+        if (item.href) {
+          await expect(telLinks).toHaveCount(1);
+          await expect(telLinks).toHaveAttribute('href', item.href);
+        } else {
+          await expect(telLinks).toHaveCount(0);
+        }
+        await page.getByText(item.phone, { exact: true }).last().scrollIntoViewIfNeeded();
+        await testInfo.attach(`customer-header-phone-${item.name}-de-${viewport.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+      });
+    }
   }
 });
 
@@ -915,6 +968,51 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
         body: await history.screenshot(),
         contentType: 'image/png',
       });
+    });
+  }
+
+  const CONSENT_PURPOSES = ['PICKERL_REMINDER', 'SERVICE_REMINDER', 'REVIEW_REQUEST', 'SEASONAL_OFFERS', 'NEWSLETTER'] as const;
+
+  for (const [language, copy, labels, width] of [
+    ['de', DE_CUSTOMERS, DE_CONSENT_PURPOSE, 375],
+    ['de', DE_CUSTOMERS, DE_CONSENT_PURPOSE, 1280],
+    ['en', enCustomers, enEnums.consentPurpose, 375],
+  ] as const) {
+    test(`WHEN the consent dialog is opened at ${width} (${language}) THEN purposes show labels, no raw enum and no text version (AUT-2471)`, async ({ page }, testInfo) => {
+      await page.addInitScript((lang) => window.localStorage.setItem('acp:ui-language', lang), language);
+      await mockCustomerDetailForPhone(page);
+      let recorded: Record<string, unknown> | null = null;
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}/communication-events`), async (route) => {
+        recorded = route.request().postDataJSON() as Record<string, unknown>;
+        await route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
+      });
+      await page.setViewportSize({ width, height: 812 });
+      await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`);
+
+      await page.getByRole('button', { name: copy.consent.grantDialogTitle }).click();
+      const dialog = page.getByRole('dialog');
+      const select = dialog.getByLabel(copy.consent.purpose, { exact: true });
+      await expect(select).toBeVisible();
+      const options = await select.locator('option').allTextContents();
+      expect(options).toEqual(CONSENT_PURPOSES.map((purpose) => labels[purpose]));
+      for (const purpose of CONSENT_PURPOSES) expect(options).not.toContain(purpose);
+      // Anti-criterion: no text-version control or text anywhere in the dialog.
+      await expect(dialog.getByText(/Textversion|Text version|mkt-v1/)).toHaveCount(0);
+      await expect(dialog.getByRole('textbox')).toHaveCount(1);
+      await expect(dialog.locator('input')).toHaveCount(0);
+      await select.selectOption('PICKERL_REMINDER');
+      await expect(select).toHaveValue('PICKERL_REMINDER');
+      await expectNoPageScroll(page);
+      await testInfo.attach(`consent-dialog-purpose-labels-${language}-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      // The hidden text version is still stored with the consent.
+      await dialog.getByLabel(copy.consent.textShown).fill('Ich stimme zu');
+      await dialog.getByRole('button', { name: copy.consent.confirmGrant }).click();
+      await expect.poll(() => recorded?.text_version).toBe('mkt-v1');
+      expect(recorded).toMatchObject({ purpose: 'PICKERL_REMINDER', status: 'GRANTED' });
     });
   }
 

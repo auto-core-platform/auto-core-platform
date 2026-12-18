@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { NoRackHint } from './NoRackHint'
 import { TyreBinField } from './TyreBinField'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { useBinOccupancyGate, type BinOccupancyGate } from './use-bin-occupancy-gate'
 import { formatOdometer, orderOdometerText, parseOdometer } from './odometer-input'
 import type { TFunction } from 'i18next'
@@ -314,10 +315,16 @@ function confirmSubmit(event: FormEvent<HTMLFormElement>, submit: () => Promise<
 }
 
 /** DialogFooter elements must stay direct children of the form for the dialog to pin them. */
-function confirmFooter(disabled: boolean, t: TFunction<['inventory', 'common', 'workshop']>) {
+function binBlockedReason(bin: BinOccupancyGate, t: TFunction<['inventory', 'common', 'workshop']>): string | null {
+  if (!bin.blocked) return null
+  return t(bin.pending ? 'inventory:tyreStorage.einlagern.reason.binPending' : 'inventory:tyreStorage.einlagern.reason.binOccupied')
+}
+
+function confirmFooter(disabled: boolean, reason: string | null, t: TFunction<['inventory', 'common', 'workshop']>) {
   return (
     <DialogFooter>
-      <Button type="submit" className="min-h-11" disabled={disabled}>{t('common:actions.confirm')}</Button>
+      <Button type="submit" className="min-h-11" disabled={disabled} aria-describedby={disabledReasonDescribedBy('tyre-action-reason', reason)}>{t('common:actions.confirm')}</Button>
+      <DisabledReason id="tyre-action-reason" reason={reason} />
     </DialogFooter>
   )
 }
@@ -330,16 +337,17 @@ function measurementParts(form: ReturnType<typeof useTyreMeasurementForm>, t: TF
   ]
 }
 
-function dialogSubmitAndTail({ showMeasurement, onMeasurementSubmit, submit, measurementForm, disabled, t }: {
+function dialogSubmitAndTail({ showMeasurement, onMeasurementSubmit, submit, measurementForm, disabled, reason, t }: {
   showMeasurement: boolean
   onMeasurementSubmit: (event: FormEvent<HTMLFormElement>) => void
   submit: () => Promise<void>
   measurementForm: ReturnType<typeof useTyreMeasurementForm>
   disabled: boolean
+  reason: string | null
   t: TFunction<['inventory', 'common', 'workshop']>
 }) {
   if (showMeasurement) return { onSubmit: onMeasurementSubmit, tail: measurementParts(measurementForm, t) }
-  return { onSubmit: (event: FormEvent<HTMLFormElement>) => confirmSubmit(event, submit), tail: confirmFooter(disabled, t) }
+  return { onSubmit: (event: FormEvent<HTMLFormElement>) => confirmSubmit(event, submit), tail: confirmFooter(disabled, reason, t) }
 }
 
 export function TyreSetActionDialog({
@@ -363,10 +371,11 @@ export function TyreSetActionDialog({
   const { bin, sameBin, requiresLocation, storageLocations, hasAnyRack, runAction, eventFields, setEventFields, includeMeasurement, setIncludeMeasurement, disabled, supportsMeasurement } =
     useActionDialogState(tyreSetId, action, currentLocationId, vehicleId, currentBinLabel)
   const { save, submit } = useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disabled, runAction, outboundWarning })
-  const measurementForm = useTyreMeasurementForm({ onSave: save, initial: initialMeasurement, season, disabled })
+  const binReason = binBlockedReason(bin, t)
+  const measurementForm = useTyreMeasurementForm({ onSave: save, initial: initialMeasurement, season, disabled, submitBlockedReason: binReason })
   const { onSubmit: onMeasurementSubmit, ...formProps } = measurementForm.formProps
   const showMeasurement = supportsMeasurement && includeMeasurement
-  const { onSubmit, tail } = dialogSubmitAndTail({ showMeasurement, onMeasurementSubmit, submit, measurementForm, disabled, t })
+  const { onSubmit, tail } = dialogSubmitAndTail({ showMeasurement, onMeasurementSubmit, submit, measurementForm, disabled, reason: binReason, t })
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

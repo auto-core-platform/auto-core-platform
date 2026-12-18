@@ -159,7 +159,7 @@ test.describe('AUT-844: Operational compact texts on phone (375px)', () => {
             due_month: '2026-10',
             status: 'WARNING',
             warnings: [
-              { code: 'VEHICLE_CLASS_ASSUMED_M1', message: 'Vehicle class is not stored; §57a computation assumes ordinary M1 (Pkw) intervals.' },
+              { code: 'TRANSITION_2027_TOLERANCE', message: '2027 transition: legacy tolerance.' },
             ],
           },
           sales: [

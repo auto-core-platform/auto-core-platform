@@ -192,6 +192,7 @@ const PROVIDER_FIXTURES: Record<SearchResultType, ProviderFixture> = {
       estimate_number: 'KV-2026-1',
       site_id: 'site-a',
       workshop_order_id: 'wo1',
+      versions: [{ version: 3 }],
       workshop_order: {
         order_number: 'WO-2026-1',
         customer: null,
@@ -832,6 +833,44 @@ describe('createSearchProviders (registry guards)', () => {
   });
 });
 
+describe('estimate provider (AUT-2451)', () => {
+  const { row } = PROVIDER_FIXTURES.estimate;
+  async function run(versions: { version: number }[]) {
+    const findMany = jest.fn().mockResolvedValue([{ ...row, versions }]);
+    const providers = createSearchProviders({
+      workshopEstimate: { findMany },
+    } as never);
+    const hits = await provider(providers, 'estimate').search(ctx('KV-2026-1'));
+    return { hits, findMany };
+  }
+
+  it.each([
+    [[{ version: 3 }], '/workshop/orders/wo1#estimate-version-3'],
+    [[], '/workshop/orders/wo1'],
+  ])(
+    'deep-links to the latest estimate version card of the work order (versions %j)',
+    async (versions, href) => {
+      const { hits, findMany } = await run(versions);
+      expect(hits[0]).toMatchObject({ type: 'estimate', id: 'est1', href });
+      const { select } = findMany.mock.calls[0][0];
+      expect(select.versions.where).toEqual({ is_latest: true });
+    },
+  );
+
+  it('keeps role and site filtering: no TECH, only authorized sites, tenant scoped', async () => {
+    const providers = createSearchProviders({} as never);
+    expect(provider(providers, 'estimate').allowedRoles).toEqual([
+      'OWNER',
+      'ADMIN',
+      'SALES',
+      'DEMO',
+    ]);
+    const { findMany } = await run([{ version: 1 }]);
+    const { where } = findMany.mock.calls[0][0];
+    expect(where.tenant_id).toBe('tenant-a');
+  });
+});
+
 describe('result mapping and ranking', () => {
   it('scores exact above prefix above contains and de-duplicates', async () => {
     const row = {
@@ -1232,15 +1271,46 @@ describe('vehicle providers and the shared plate normaliser', () => {
     ).search(ctx('w-12345.a'));
     const plateFilters = findMany.mock.calls
       .slice(0, 3)
-      .map(([{ where }]) => where.OR.find((c: any) => c.plate_normalized));
+      .map(([{ where }]) =>
+        where.OR.filter(
+          (c: any) => c.plate_normalized || c.plate_after_district,
+        ),
+      );
     expect(plateFilters).toEqual([
-      { plate_normalized: { equals: 'W12345A' } },
-      { plate_normalized: { startsWith: 'W12345A' } },
-      undefined, // contains tier has no plate predicate
+      [
+        { plate_normalized: { equals: 'W12345A' } },
+        { plate_after_district: { equals: 'W12345A' } },
+      ],
+      [
+        { plate_normalized: { startsWith: 'W12345A' } },
+        { plate_after_district: { startsWith: 'W12345A' } },
+      ],
+      [], // contains tier has no plate predicate
     ]);
     for (const [{ where }] of findMany.mock.calls.slice(0, 3)) {
       expect(JSON.stringify(where)).not.toContain('"plate":');
     }
+  });
+
+  it('AUT-2491: matches the part after the district code as exact and prefix, never contains', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({
+        vehicle: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
+      'vehicle',
+    ).search(ctx('qa24'));
+    const afterDistrict = findMany.mock.calls
+      .slice(0, 3)
+      .map(([{ where }]) =>
+        where.OR.filter((c: any) => c.plate_after_district),
+      );
+    expect(afterDistrict).toEqual([
+      [{ plate_after_district: { equals: 'QA24' } }],
+      [{ plate_after_district: { startsWith: 'QA24' } }],
+      [],
+    ]);
   });
 
   it('matches a VIN fragment of 6+ characters as prefix and suffix', async () => {
@@ -1346,6 +1416,7 @@ describe('site-aware providers', () => {
   it.each([
     ['workshop_order', 'workshopOrder', 'WO-2026-1'],
     ['invoice', 'invoice', 'RE-2026-1'],
+    ['estimate', 'workshopEstimate', 'KV-2026-1'],
   ] as const)(
     '%s queries the active site and the other authorized sites separately, never an unlisted site',
     async (type, model, q) => {
@@ -1473,6 +1544,7 @@ describe('invoice and part providers', () => {
       findMany.mock.calls as [{ where: { AND: [{ OR: unknown[] }] } }][]
     ).flatMap(([args]) => args.where.AND[0].OR);
     const plate = { plate_normalized: { equals: 'W90UA' } };
+    // plate_after_district sits next to it as a separate OR clause (AUT-2491)
     expect(clauses).toContainEqual({
       vehicle: expect.objectContaining({
         tenant_id: 'tenant-a',

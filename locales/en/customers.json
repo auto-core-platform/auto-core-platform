@@ -28,7 +28,6 @@
       "SOFT_OPT_IN_INCOMPLETE": "Opt-in incomplete"
     },
     "textRequired": "Enter the consent wording shown to the customer.",
-    "textVersion": "Text version",
     "textShown": "Consent wording shown to the customer",
     "grantDialogTitle": "Record marketing consent",
     "revokeDialogTitle": "Withdraw marketing consent",
