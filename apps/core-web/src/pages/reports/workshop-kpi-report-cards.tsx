@@ -423,7 +423,7 @@ export function UnbilledWorkCard({ report, missing, showLink }: { report: Worksh
             </p>
             {showLink && (
               <Link
-                to={APP_ROUTE_PATHS.salesInvoices}
+                to={`${APP_ROUTE_PATHS.salesInvoices}?view=backlog`}
                 className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
               >
                 {t('workshopKpi.unbilledWork.link')}

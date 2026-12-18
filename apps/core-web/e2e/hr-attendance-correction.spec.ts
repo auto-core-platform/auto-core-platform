@@ -155,7 +155,8 @@ for (const viewport of [
       await expect(dialog.getByLabel('Art')).toHaveValue('CLOCK_IN')
       const submit = dialog.getByRole('button', { name: 'Nachtragen' })
       await expect(submit).toBeDisabled()
-      await dialog.getByLabel('Uhrzeit').fill('08:00')
+      // 00:00 today is never in the future; 08:00 was, between 22:00 and 06:00 UTC (CI run after Vienna midnight).
+      await dialog.getByLabel('Uhrzeit').fill('00:00')
       const reason = dialog.getByTestId('disabled-reason')
       await expect(reason).toHaveText('Notiz fehlt')
       await expect(submit).toHaveAttribute('aria-describedby', (await reason.getAttribute('id'))!)

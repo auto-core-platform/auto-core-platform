@@ -189,13 +189,13 @@ describe('AppSidebar navigation', () => {
     const salesOrdersIndex = labels.indexOf('Kundenaufträge')
 
     expect(salesOrdersIndex).toBeGreaterThanOrEqual(0)
-    expect(labels[salesOrdersIndex + 1]).toBe('Rechnungen')
+    expect(labels[salesOrdersIndex + 1]).toBe('Verkaufsrechnungen')
   })
 
   it('links Invoices to the invoice list and marks it current on that list', () => {
     renderSidebar('/sales/invoices')
 
-    const invoicesLink = screen.getByRole('link', { name: 'Rechnungen' })
+    const invoicesLink = screen.getByRole('link', { name: 'Verkaufsrechnungen' })
     expect(invoicesLink).toHaveAttribute('href', '/sales/invoices')
     expect(invoicesLink).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Kundenaufträge' })).not.toHaveAttribute('aria-current', 'page')
@@ -204,7 +204,7 @@ describe('AppSidebar navigation', () => {
   it('keeps Invoices current on invoice detail pages without activating Sales Orders', () => {
     renderSidebar('/sales/invoices/inv-1')
 
-    expect(screen.getByRole('link', { name: 'Rechnungen' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Verkaufsrechnungen' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Kundenaufträge' })).not.toHaveAttribute('aria-current', 'page')
   })
 

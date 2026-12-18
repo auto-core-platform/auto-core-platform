@@ -431,7 +431,7 @@ describe('WorkshopKpiReportsPage unbilled work (AUT-1983)', () => {
     const card = screen.getByTestId('kpi-unbilled-work')
     expect(within(card).getByText(deReports.workshopKpi.unbilledWork.title)).toBeInTheDocument()
     expect(within(card).getByTestId('kpi-unbilled-work-summary').textContent).toMatch(/^1 Auftrag · 0,90 h · ca\. .*115,00 netto$/)
-    expect(within(card).getByRole('link', { name: deReports.workshopKpi.unbilledWork.link })).toHaveAttribute('href', '/sales/invoices')
+    expect(within(card).getByRole('link', { name: deReports.workshopKpi.unbilledWork.link })).toHaveAttribute('href', '/sales/invoices?view=backlog')
   })
 
   it('WHEN the report site differs from the active site THEN the card has no link', () => {

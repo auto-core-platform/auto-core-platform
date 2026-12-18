@@ -57,7 +57,7 @@
     "customFields": "Benutzerdefinierte Felder für Datensätze.",
     "team": "Benutzer, Rollen und Zugriffsrechte verwalten.",
     "apiKeys": "API-Schlüssel für Integrationen verwalten.",
-    "auditLogs": "Änderungsprotokoll und Aktivitäten einsehen.",
+    "auditLogs": "Änderungsverlauf und Aktivitäten einsehen.",
     "notifications": "E-Mail- und Systembenachrichtigungen steuern.",
     "onlineBooking": "Online-Termine für Kunden.",
     "tyreStorage": "QR-Scan, Vorbereiten, Einlagerungsschein.",

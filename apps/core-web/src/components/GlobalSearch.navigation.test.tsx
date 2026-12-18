@@ -315,7 +315,7 @@ describe('GlobalSearch navigation targets', () => {
       type('Open view')
 
       const item = (await screen.findByText('Open view Unpaid invoices')).closest('[cmdk-item]') as HTMLElement
-      expect(within(item).getByText('Invoices')).toBeInTheDocument()
+      expect(within(item).getByText('Sales Invoices')).toBeInTheDocument()
     })
 
     it("does not offer the previous tenant's views after the tenant switch", () => {
