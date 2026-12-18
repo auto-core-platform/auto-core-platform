@@ -20,9 +20,9 @@ tags:
 
 ## Status
 
-**Proposed — 2026-12-18.** Target design for a provider-neutral signature layer with autosign (AUTOSCAN GmbH) as the first provider. It covers two flows: signing a workshop Kostenvoranschlag (KVA, `WorkshopEstimateVersion`) and signing the customer's privacy declaration (Datenschutzhinweis plus optional consents). This ADR changes no product code, Prisma schema or configuration. Section 13 cuts the work into four vertical slices. **Slice 1 is blocked** until the connectivity question O1 (section 12) is answered by AUTOSCAN.
+**Proposed — 2026-12-18.** Target design for a provider-neutral signature layer with autosign (AUTOSCAN GmbH) as the first provider. It covers two flows: signing a workshop Kostenvoranschlag (KVA, `WorkshopEstimateVersion`) and signing the customer's privacy declaration (Datenschutzhinweis plus optional consents). This ADR changes no product code, Prisma schema or configuration. Section 13 cuts the work into four vertical slices. Development of slice 1 can start against AUTOSCAN's demo installation `https://demo.autosign.app` once AUTOSCAN issues an API user for it. **Go-live at a dealer is blocked** until the connectivity question O1 (section 12) is answered for that dealer's installation.
 
-Every statement about autosign is either a fact from `docs.autosign.app` (read on 2026-12-18; see "autosign integration profile") or marked **Assumption** or **Open question**. Nothing about autosign beyond those pages is assumed silently.
+Every statement about autosign is either a fact from `docs.autosign.app` or from the OpenAPI document of the demo installation (both read on 2026-12-18; see "autosign integration profile"), or it is marked **Assumption** or **Open question**. Nothing about autosign beyond those sources is assumed silently.
 
 **Builds on (does not amend):**
 
@@ -67,13 +67,15 @@ Every statement about autosign is either a fact from `docs.autosign.app` (read o
 
 **Sources read on 2026-12-18:** the sitemap (64 URLs) and every page in it: landing page, `api/*` (9 operations plus the API overview), `configuration/*` (application settings, authentication, external signing, installation settings, template tokens), `guides/*` (contact from template, data privacy, deep links, documents by system, feature setup, installation checklist, PDF form fields, update service) and the `reference/*` class pages. The API pages render their request and response schemas client-side; the schemas were read from the OpenAPI operation objects embedded in the site bundle (`info.title = "autosign API"`, `version = v1`). There is no `llms.txt` and no downloadable `openapi.json` (both 404). Nothing was unreachable.
 
+**Demo installation `https://demo.autosign.app`, read on 2026-12-18 without credentials:** `GET /swagger/v1/swagger.json` serves the full OpenAPI 3.0.1 document (`autosign API`, `v1`): the same 9 operations and 26 component schemas as the docs, with every body schema `additionalProperties: false` and the complete `ApplicationErrorCode` list (P3). `GET /api/clients` and `GET /api/signature-folder-infos` answer **401** with `WWW-Authenticate: Basic realm="autosign API", Bearer realm="autosign API"`. `/internal` and `/signature-folder-status/*` redirect to the OTP login. No authenticated call was made (ACP has no API user for the demo yet).
+
 ### P1 Product and tenancy
 
 - autosign is an **installed Windows service** (component `App`, default port 1090, SQL Server for production, SQLite for tests), rolled out by the autosign Update Service from a per-customer `settings-installations.json` in AUTOSCAN's partner portal. Requirements: Windows Server 2012+, outbound SSL / WebSockets to `cloud.autosign.app` and `artifacts.autosign.app`.
 - **"autosign is not a multi-tenant application."** Each company, tenant or system needs its own installation, configuration and database (installation checklist, feature setup "Multiple companies / Multiple tenants").
-- **External reachability:** `ExternalBaseUrl` (e.g. `https://customer-name.autosign.app`, root path only) is used for external signing links. Either the AUTOSCAN-operated **Public Endpoint** (`PublicEndpoint.Secret`, tunnel via `https://cloud.autosign.app/tunnel`) or the customer's own reverse proxy. For the reverse-proxy variant the checklist says to **block external access to `/registered-device`, `/api`, `/swagger`, `/internal` and `/signature-folder-status`**. (→ O1: how a cloud system such as ACP reaches `/api`.)
+- **External reachability:** `ExternalBaseUrl` (e.g. `https://customer-name.autosign.app`, root path only) is used for external signing links. Either the AUTOSCAN-operated **Public Endpoint** (`PublicEndpoint.Secret`, tunnel via `https://cloud.autosign.app/tunnel`) or the customer's own reverse proxy. For the reverse-proxy variant the checklist says to **block external access to `/registered-device`, `/api`, `/swagger`, `/internal` and `/signature-folder-status`**. The demo installation shows that an AUTOSCAN-operated installation can expose `/api` over HTTPS to the internet behind Basic/Bearer authentication. (→ O1: whether dealer installations, in particular through the Public Endpoint, may do the same for ACP.)
 - Existing connectors are DMS-side components (incadea DMS N721 / S4 / ARI, incadea CARLO, BC14). ACP would be a new "backend system" calling the REST API directly.
-- No sandbox environment is documented. Anonymous access exists for isolated dev/test installations only.
+- No sandbox is documented in the guides, but AUTOSCAN runs the demo installation `https://demo.autosign.app` with the same API (see sources). Anonymous access exists for isolated dev/test installations only.
 
 ### P2 Authentication
 
@@ -99,7 +101,24 @@ Every statement about autosign is either a fact from `docs.autosign.app` (read o
 
 **Folder info** (GET): `id`, `referenceId`, `name`, `status`, `version { id, number, time }`, `versions[]`, `signingDetails[]` (one per signed party: `signatoryPartyId`, `clientInfo { id, name }`, `clientTime`, `clientTimeZoneId`, `signee`, `signatoryParty`, `signingLocation`, `email`, `emailConfirmation`), `signedDocument.formFields[] { key, value }` (v2.2.0+, **all** form fields of the signed document), `clientPushes[]`, `emailPushes[]`, `emailConfirmations[]`, `acknowledgement { status, message }` (latest, for the calling API user), `attributes[]`, `actionType`.
 
-**Errors:** HTTP 400 / 404 / 500 with body `{ code, type, message }`; `code` is an HTTP status or an autosign `ApplicationErrorCode` ≥ 1000. The individual application codes are not listed.
+**Strict bodies:** every request and response schema in the demo OpenAPI document has `additionalProperties: false`. The adapter sends only the documented fields. **Assumption:** unknown fields are rejected with 400.
+
+**Errors:** HTTP 400 / 404 / 500 with body `ErrorDetails { code, type, message }`; `code` is an HTTP status or an `ApplicationErrorCode`. The full list (demo OpenAPI document; the docs say only "starting at 1000"):
+
+| Code | Name | Code | Name |
+| --- | --- | --- | --- |
+| 1000 | MissingParameter | 3000 | SignatureFolderAlreadySigned |
+| 1001 | InvalidDocument | 3001 | MissingTemplateFileId |
+| 1002 | TooManyPdfForms | 3002 | UnknownTemplateFileId |
+| 1003 | NonReadonlyFormFieldsNotAllowed | 3003 | TemplateFileNotFound |
+| 1004 | InvalidId | 3004 | InvalidStateForAcknowledgement |
+| 1005 | DocumentsTotalSizeExceeded | 3005 | ExternalBaseUrlMissing |
+| 1006 | TooManyDocuments | 3006 | SendEmailFailed |
+| 2000 | ClientNotRegistered | 3007 | InvalidEmailAddresses |
+| | | 3008 | EmailConfigurationMissing |
+| | | 3009 | ConcurrentModification |
+
+The schema gives names only, no conditions. Inferences used in this ADR: a `PUT` on a signed folder is refused (`3000`); acknowledging a folder that is not (partially) signed or expired is refused (`3004`); the folder id has a format rule (`1004`, rule not documented, O19); some uploads with editable form fields are refused (`1003`, condition not documented, O10).
 
 ### P4 Status model
 
@@ -179,7 +198,7 @@ autosign has one installation per company. A dealer group with several legal ent
 
 #### 3.1 Folder identity and payload
 
-- **One autosign folder per `SignatureRequest`**, `id = acp_<signatureRequestId>` (UUID, no PII). ACP does **not** use autosign folder versions for business revisions. Reason: `signingDetails` does not name the version that was signed, so a re-`PUT` racing with a signature on the old content would make the evidence ambiguous. With one folder per request, `versionId` from the `PUT` response is pinned on the request, and a folder whose current `version.id` differs from it is treated as tampered (section 5.4).
+- **One autosign folder per `SignatureRequest`**, `id = <signatureRequestId>`: the request's UUID in canonical lower-case form, no prefix, no PII. The path parameter is a plain `string` in the OpenAPI document, but `1004 InvalidId` shows that autosign checks a format it does not document (O19). **Assumption:** a canonical UUID passes that check. It uses only lower-case hex digits and hyphens, and autosign itself types `clientId` as `format: uuid`; the docs give no folder id example. ACP recognises its folders by the lookup `(tenant_id, connection_id, external_folder_id)`, never by an id prefix; `documentType.value = ACP_*` and the `acpRequestId` attribute are diagnostics only. If O19 shows that a prefix is allowed and useful (e.g. for autosign's filter pages), it can be added without a schema change, because `external_folder_id` is stored. ACP does **not** use autosign folder versions for business revisions. Reason: `signingDetails` does not name the version that was signed, so a re-`PUT` racing with a signature on the old content would make the evidence ambiguous. With one folder per request, `versionId` from the `PUT` response is pinned on the request, and a folder whose current `version.id` differs from it is treated as tampered (section 5.4).
 - `referenceId`: `KV-2026-0012-v2` (estimate number and version) or `DSE-<templateVersionLabel>-<shortRequestId>`. `name`: "Kostenvoranschlag KV-2026-0012 (Version 2)" / "Datenschutzerklärung <Firmenname>". `date`: the estimate's issue date or the request date as a pure date (ADR-0045).
 - `initiator`: the legal entity's name and address (or connection override). `signingLocation`: the site's city.
 - `signatoryParties`: exactly **one** party, `id = "customer"`. Private customer: name = "Vorname Nachname", email = recipient email if any. Company customer: party = company name, `signee` = contact person when ACP knows one. ACP never sends a second party (no salesperson signature in v1), so `PartiallySigned` is not expected (still mapped, section 4).
@@ -197,6 +216,7 @@ autosign has one installation per company. A dealer group with several legal ent
 
 - autosign has no idempotency key. ACP's folder id is deterministic per request, so a retry targets the same folder.
 - Before **retrying** a `PUT` whose outcome is unknown (timeout, connection reset, 5xx), the worker first calls `GET /api/signature-folder-info/{id}`. If the folder exists, ACP adopts its `version.id` and treats the creation as done instead of sending a second `PUT`, because a repeated `PUT` may create a second version (O3). Only a 404 leads to a new `PUT`.
+- Error codes on `PUT` (P3): `3000 SignatureFolderAlreadySigned` means the folder exists and was signed in the meantime (possible only after an unknown first outcome); the worker reads `signature-folder-info/{id}` and processes it like a poll entry. `3009 ConcurrentModification` is transient: the worker reads the folder info first and retries only if the folder is still absent. Both are handled by code, independent of the HTTP status.
 - **Re-push to a tablet** and **"Neu senden"** create a **new** `SignatureRequest` (new folder) and cancel the old one in ACP (section 4), until O3 confirms that re-pushing an unchanged folder is version-neutral.
 
 #### 3.4 Remote link delivery
@@ -227,9 +247,14 @@ PREPARING ──dispatch ok──▶ SENT ──autosign 3──▶ PARTIALLY_SI
 | `1` Signed on a `CANCELLED` request | stays `CANCELLED`, `late_signature_at` set | evidence stored, **no** domain effect, advisor alert, acknowledge `Success` with message "superseded in ACP" |
 | `2` Expired | `SENT / PARTIALLY_SIGNED → EXPIRED` | acknowledge `Success`; KVA: the version stays `SENT` in ACP until its own `valid_until` |
 | `version.id` ≠ pinned version | unchanged, `integrity_alert` | acknowledge `Error` ("version changed outside ACP"), admin alert, no domain effect |
-| folder unknown to ACP (not `acp_` or no row in this connection) | — | acknowledge `Ignored` |
-| `400` on create | `FAILED` (`PROVIDER_REJECTED`) | alert; no retry |
-| `404` on tablet push | `FAILED` (`CLIENT_UNKNOWN`) | "Tablet nicht mehr registriert" |
+| folder unknown to ACP (no row for `(tenant, connection, folder id)`) | — | acknowledge `Ignored` |
+| `400` on create with `1000`, `1001`, `1002`, `1003`, `1004`, `1006` or an HTTP status code | `FAILED` (`PROVIDER_REJECTED`, autosign `code` stored) | alert; no retry; `1003` and `1004` additionally raise a Sentry alert, because they mean the template or id rule is wrong for this installation (O10, O19) |
+| `1005 DocumentsTotalSizeExceeded` | `FAILED` (`DOCUMENT_TOO_LARGE`) | the installation limit is lower than the connection's `max_total_document_megabytes`; the admin is told to align the setting |
+| `2000 ClientNotRegistered` on tablet push | `FAILED` (`CLIENT_UNKNOWN`) | "Tablet nicht mehr registriert"; the tablet picker reloads `GET /api/clients` |
+| `3005 ExternalBaseUrlMissing` | `FAILED` (`EXTERNAL_LINKS_DISABLED`) | link channels disabled for the connection until the next successful connection test |
+| `3006`, `3007`, `3008` (`email-pushes`, fallback only) | `FAILED` (`PROVIDER_EMAIL_FAILED`) | only if the tenant uses autosign `email-pushes` (O16) |
+| `3009 ConcurrentModification` | unchanged | read folder info, then retry (section 3.3) |
+| `3004 InvalidStateForAcknowledgement` on acknowledge | unchanged | re-read the folder info; the folder is still pending, so ACP acknowledges nothing and the next poll decides |
 | `401` / `403` | unchanged, connection `paused` | admin alert; all dispatches of the connection wait |
 | `5xx`, timeout | unchanged, retry with backoff | after 24 h or 8 attempts → `FAILED` (`PROVIDER_UNAVAILABLE`) |
 
@@ -301,11 +326,12 @@ autosign returns every AcroForm field value of the signed document. ACP therefor
 - **Control fields** (hidden, read-only, prefilled by ACP): `ACP~RequestId`, `ACP~TemplateVersionId`, `ACP~ControllerLegalEntityId`. ACP checks on return that they equal the request; a mismatch is an integrity alert.
 - **Prefilled customer data** (read-only): name, address, email. ACP does not collect new master data from the form in v1 (no `CONTACT_CREATE`-style flow).
 - The incadea field scheme (`Privacy~CL_…~F_…`) is **not** used: it encodes incadea consent levels and field numbers that have no meaning in ACP.
+- **Risk `1003 NonReadonlyFormFieldsNotAllowed`.** The demo OpenAPI document lists this error without a condition. It may refuse `fileData` PDFs with editable fields (incadea's DSE uses cloud-configuration templates, profile P7), or only `formFields` entries without `readonly: true`. ACP's design needs editable consent checkboxes, so slice 0 verifies on the demo installation which of the two applies (O10). Fallback if uploaded forms are refused: the fillable PDF is placed in the dealer's autosign cloud configuration and referenced by `fileTemplateId`; ACP keeps a byte-identical copy of the published template version, stores its SHA-256 and, on every signed result, checks that the returned field set equals the manifest. ACP's version record stays the legal source of the text (section 6.2); the autosign template is only the delivery copy.
 
 #### 6.2 Templates are ACP-owned and versioned
 
 - `PrivacyDeclarationTemplate` per controller legal entity and customer type (`PRIVATE` / `COMPANY`, mirroring autosign's `DATAPRIVACY.pdf` / `DATAPRIVACY_COMPANY.pdf` split), with `PrivacyDeclarationTemplateVersion` rows: `DRAFT → PUBLISHED → RETIRED`, version label, language, `requires_resign`, the fillable PDF (uploaded by OWNER/ADMIN, stored immutably with SHA-256) and a **field manifest** `[{ pdf_field, kind: NOTICE | CONSENT | CONTROL | PREFILL, purpose?, channel?, required, text_snapshot }]`.
-- **Why ACP-side and not autosign's `fileTemplateId`:** the exact consent text and its hash must be provable per version (Art 7(1)); autosign returns only field values, not the text next to them; and an autosign cloud template can be changed in AUTOSCAN's partner portal without ACP noticing. ACP's PDF pipeline (Playwright HTML → PDF) cannot produce AcroForm fields, so the workshop (or ACP with legal) supplies the fillable PDF.
+- **Why ACP-side and not autosign's `fileTemplateId`:** the exact consent text and its hash must be provable per version (Art 7(1)); autosign returns only field values, not the text next to them; and an autosign cloud template can be changed in AUTOSCAN's partner portal without ACP noticing. ACP's PDF pipeline (Playwright HTML → PDF) cannot produce AcroForm fields, so the workshop (or ACP with legal) supplies the fillable PDF. In the `1003` fallback (section 6.1) the same file is also uploaded to the autosign cloud configuration under `ACP-DSE-<templateVersionId>.pdf`; a new ACP version always gets a new file name, so an autosign template is never edited in place.
 - **Publishing validates** the PDF with `pdfjs-dist` (already a dependency): every manifest field exists with the right type (checkbox for `NOTICE`/`CONSENT`), no consent checkbox has a default "on" value, the control fields exist and are hidden, and every `CONSENT` field has a non-empty `text_snapshot` matching the visible wording (reviewed by the publisher; ACP stores it as the consent `text_snapshot`).
 - `notice_text_version` and `consent_text_version` of a published version are immutable; a text change is a new version.
 
@@ -411,16 +437,16 @@ sequenceDiagram
     Q->>P: render & archive PDF (sha256)
     P-->>Q: wake signature-dispatch
     Q->>API: signature-dispatch(requestId)
-    API->>AS: PUT /api/clients/{tablet}/signature-folders/acp_{id} (PDF base64)
+    API->>AS: PUT /api/clients/{tablet}/signature-folders/{requestId} (PDF base64)
     AS-->>API: 200 {id, versionId}
     API->>DB: PREPARING→SENT, pin versionId, event status_changed
     Note over AS: Customer signs on tablet
     CR->>AS: GET /api/signature-folder-infos?acknowledgement-pending=true
-    AS-->>CR: [{id: acp_{id}, status: 1 Signed, signingDetails, version}]
+    AS-->>CR: [{id: requestId, status: 1 Signed, signingDetails, version}]
     CR->>AS: GET .../version/{versionId}/signed-document
     CR->>P: store signed.pdf + evidence.json (create-only, sha256)
     CR->>DB: tx: request→SIGNED, WorkshopEstimateApproval(AUTOSIGN), version SENT→APPROVED, workshop_estimate.decided.v1, audit
-    CR->>AS: POST /api/signature-folders/acp_{id}/acknowledgements {status: 0}
+    CR->>AS: POST /api/signature-folders/{requestId}/acknowledgements {status: 0}
     DB-->>W: realtime: badge "Unterschrieben", PDF download
 ```
 
@@ -439,7 +465,7 @@ sequenceDiagram
 
     A->>API: POST /customers/:id/privacy-declarations/signature-requests (LINK_EMAIL)
     API->>DB: tx: SignatureRequest PREPARING (template version, controller), audit
-    API->>AS: (dispatch task) PUT /api/signature-folders/acp_{id} (template PDF + read-only prefill + hidden control fields)
+    API->>AS: (dispatch task) PUT /api/signature-folders/{requestId} (template PDF + read-only prefill + hidden control fields)
     AS-->>API: {versionId, signingExternalUrl}
     API->>DB: tx: SENT, url envelope, NotificationOutbox PRIVACY_DECLARATION_SIGNATURE_LINK
     API-->>C: email with signing link (outbox worker, contact guard)
@@ -530,7 +556,7 @@ All new buttons are registered actions (`RegistryActionButton` / `RegistryAction
 
 #### Known autosign limits (from the docs)
 
-- No webhooks; no decline status; no void/cancel; no per-folder expiry (installation-wide, default 12 h); no documented pagination, rate limits, idempotency keys or application error code list; no SMS; no embedded signing; no documented signature placement or audit certificate; 10 MB per folder by default; API `/api` recommended to be blocked from outside; not multi-tenant.
+- No webhooks; no decline status; no void/cancel; no per-folder expiry (installation-wide, default 12 h); no documented pagination, rate limits or idempotency keys; error codes are listed (P3) but without the conditions that trigger them; no SMS; no embedded signing; no documented signature placement or audit certificate; 10 MB per folder by default; API `/api` recommended to be blocked from outside; not multi-tenant.
 
 #### Risks
 
@@ -541,23 +567,25 @@ All new buttons are registered actions (`RegistryActionButton` / `RegistryAction
 | Duplicate folder versions on retries | Check-before-retry (section 3.3); one folder per request |
 | Large pending lists without pagination | Cap per run, backlog metric, acknowledgement shrinks the list (O6) |
 | Device clock (`clientTime`) wrong | Server observation time stored; future times replaced and flagged |
+| autosign refuses uploaded forms with editable fields (`1003`) | Verify on the demo in slice 0; fallback via `fileTemplateId` with hash and field-set check (section 6.1) |
 | API drift (autosign versions 4.x) | Pin the minimum autosign version (≥ 4.26.0 assumed, O12), contract tests from the published OpenAPI objects, connection test reads `GET /api/clients` |
 
 #### Open questions
 
 **For AUTOSCAN (technical):**
 
-- **O1 (blocker for slice 1).** How should a cloud system reach `/api` of a dealer installation when the checklist says to block `/api` externally? Does the Public Endpoint (`cloud.autosign.app` tunnel) expose `/api` with API-user auth, or only signing pages? Is an IP allowlist (ACP static egress via Cloud NAT) the supported way? Is an AUTOSCAN-hosted installation available for dealers without a DMS component (ACP-only, `App` component only), and under which licence?
-- **O2.** Is there a test/sandbox installation ACP can use for contract and e2e tests?
-- **O3.** Is there (or will there be) a way to void/cancel a folder? What does a repeated `PUT` with an identical payload do (new version? status reset?), and can an older version's signing link still be signed after an update?
+- **O1 (blocker for go-live, not for development).** How should a cloud system reach `/api` of a dealer installation when the checklist says to block `/api` externally? Does the Public Endpoint (`cloud.autosign.app` tunnel) expose `/api` with API-user auth, or only signing pages? Is an IP allowlist (ACP static egress via Cloud NAT) the supported way? Is an AUTOSCAN-hosted installation available for dealers without a DMS component (ACP-only, `App` component only), and under which licence? *Partly answered:* `demo.autosign.app` shows that an AUTOSCAN-operated installation can expose `/api` over HTTPS with Basic/Bearer authentication; whether dealer installations may do the same is still open.
+- **O2.** *Partly answered:* the demo installation `https://demo.autosign.app` serves the same API and OpenAPI document. Open: an API user for ACP on it, whether ACP may use it for automated contract and e2e tests (call volume, data retention on a shared demo), and whether it runs the version ACP targets (O12).
+- **O3.** Is there (or will there be) a way to void/cancel a folder? What does a repeated `PUT` with an identical payload do (new version? status reset?), and can an older version's signing link still be signed after an update? *Partly answered:* `3000 SignatureFolderAlreadySigned` suggests that a `PUT` on a signed folder is refused; whether it also applies to `PartiallySigned` and expired folders is open.
 - **O4.** Can expiry be set per folder (e.g. KVA `valid_until`)?
 - **O5.** What exactly is the signed document: an appended signature page, an embedded image, a cryptographic seal (PAdES)? Is there an audit trail or certificate beyond `signingDetails`? Content type of the download?
 - **O6.** Does `signature-folder-infos?acknowledgement-pending=true` return only signed/expired folders awaiting acknowledgement, or also pending ones? Pagination or size limits? Rate limits and request size limits (base64 JSON body)?
-- **O7.** Acknowledgement semantics: is it idempotent; can `Ignored`/`Error` be overwritten later; the truncated sentence for `Ignored` ("Has the same effect as …")?
+- **O7.** Acknowledgement semantics: is it idempotent; can `Ignored`/`Error` be overwritten later; the truncated sentence for `Ignored` ("Has the same effect as …")? In which states is `3004 InvalidStateForAcknowledgement` returned (e.g. acknowledging a `Pending` folder)?
 - **O8.** Several folders pushed to one tablet in a row: queued, or does the second replace the first? Can `NextForm` or another mechanism chain the DSE after the KVA?
 - **O9.** Which signature level does autosign claim (simple / advanced electronic signature, eIDAS)?
-- **O10.** Field types returned in `signedDocument.formFields`: checkbox values (`"true"`/`"false"` or export values?), radio groups, are hidden and read-only fields returned unchanged?
+- **O10.** Field types returned in `signedDocument.formFields`: checkbox values (`"true"`/`"false"` or export values?), radio groups, are hidden and read-only fields returned unchanged? When exactly is `1003 NonReadonlyFormFieldsNotAllowed` returned: for any `fileData` PDF with editable fields, or only for `formFields` entries without `readonly`? Are editable fields allowed in `fileTemplateId` templates (section 6.1 fallback)?
 - **O12.** Minimum autosign version for the fields ACP uses (`signatoryParties` 4.0.0, `attributes` 4.1.0, limits 4.19.0, `O_Signee*` 4.26.0); can ACP coexist on an installation that also serves incadea?
+- **O19.** Which format does `1004 InvalidId` enforce for the folder id (length, characters, UUID only)? ACP's default is a canonical lower-case UUID (section 3.1).
 
 **For product owner and legal:**
 
@@ -575,7 +603,7 @@ Every slice ships behind a per-tenant flag (`autosign_estimates_enabled`, `autos
 
 | Slice | Content | Done when |
 | --- | --- | --- |
-| **0 Prerequisites** | Answers to O1–O3, O6, O12 from AUTOSCAN; test installation (O2); AVV template; egress decision (static IP or hosted installation); extract `secret-envelope.ts` from the webhook module | A test installation is reachable from ACP QA with a dedicated API user |
+| **0 Prerequisites** | Answers to O1–O3, O6, O10, O12, O19 from AUTOSCAN; API user for `demo.autosign.app` (O2); on the demo: verify `1003` with an uploaded consent form and `1004` with ACP's folder id format, and record the results in this ADR; AVV template; egress decision (static IP or hosted installation); extract `secret-envelope.ts` from the webhook module | The demo installation (or another test installation) is reachable from ACP QA with a dedicated API user; the `1003` and `1004` results decide between uploaded forms and the `fileTemplateId` fallback |
 | **1 Signature core & autosign adapter** | `AutosignConnection`, `SignatureRequest`, `SignatureRequestEvent`, enums; `SignatureProviderPort`, `AutosignAdapter` with typed contract DTOs generated from the published OpenAPI objects, SSRF guard, timeouts, error mapping; settings UI (connection, key, test, tablets, AVV confirmation); `signature-dispatch` Cloud Task; `autosign-signature-sync` cron skeleton (acknowledges non-ACP folders `Ignored`, processes observations idempotently); audit; permissions `settings.integrations.autosign.manage` | Contract tests (fixtures from the docs' schemas) and an adapter e2e against the test installation pass; a dummy request can be pushed to a tablet and observed as `SIGNED` |
 | **2 KVA signature & order status** | `EstimateSignatureHandler`; enum values `AUTOSIGN`; `signature_request_id` on `WorkshopEstimateApproval`; dispatch waits for the archived PDF; cancellation hooks in send/decide/expire; late signatures; signed PDF + evidence storage with estimate retention; `ESTIMATE_SIGNATURE_LINK` template; KVA card section, send dialog channel, actions, history; permission `workshop.estimate.signature.request`; `signature_request.status_changed.v1` and realtime | E2E: tablet sign → version `APPROVED`, `decided.v1` emitted, PDF downloadable; revision while open → old request `CANCELLED`, late signature not applied; link email path with contact guard |
 | **3 DSGVO flow & customer write-back** | `PrivacyDeclarationTemplate(Version)` with upload, `pdfjs-dist` validation and publish; `CustomerPrivacyNoticeReceipt`; `CustomerConsentSource.SIGNATURE`, `signature_request_id` on `CustomerConsent`; `PrivacyDeclarationSignatureHandler` (receipt, grants, revocations, retention stamping); customer card, history, "Neue Fassung offen"; intake / KVA hint with second tablet push; `PRIVACY_DECLARATION_SIGNATURE_LINK`; `customer_privacy_declaration.signed.v1`; permission `customer.privacy.signature.request` | E2E: ticked/unticked fields produce the exact ledger events with text snapshot and evidence; control-field mismatch raises an integrity alert; revocation via existing panel keeps history; new version shows "Neue Fassung offen" |
@@ -598,6 +626,7 @@ Every slice ships behind a per-tenant flag (`autosign_estimates_enabled`, `autos
 ## References
 
 - autosign documentation (read 2026-12-18): `https://docs.autosign.app/` — `api/autosign-api`, `api/create-or-update-signature-folder`, `api/create-or-update-signature-folder-for-client`, `api/get` (clients), `api/get-signature-folder-info`, `api/get-signature-folder-infos`, `api/acknowledge-signature-folder`, `api/download-signed-document`, `api/download-signed-document-for-version`, `api/push-signature-folder-via-email`, `configuration/authentication`, `configuration/application-settings`, `configuration/external-signing`, `configuration/template-tokens`, `configuration/installation-settings`, `guides/pdf-form-fields`, `guides/data-privacy`, `guides/contact-from-template`, `guides/documents-by-system`, `guides/deep-links`, `guides/feature-setup`, `guides/installation-checklist`, `guides/update-service`, `reference/…/ApiUsersConfiguration/*`, `reference/…/ApplicationConfiguration/*`
+- autosign demo installation (read 2026-12-18, no credentials): `https://demo.autosign.app/swagger/v1/swagger.json` (OpenAPI 3.0.1, `autosign API` v1, incl. `ApplicationErrorCode`)
 - [ADR-0025](2026-10-02-customer-communication-and-approvals.md) — estimates, approvals, outbox
 - [Customer consent and contact preferences](../02-Feature-Specs/Platform/customer-consent-and-contact-preferences.md) — consent ledger, privacy-notice receipt
 - [ADR-0007](2026-04-12-async-pdf-pipeline.md), [ADR-0010](2026-04-12-openapi-contract-first.md), [ADR-0011](2026-04-12-atomic-status-transition-guards.md), [ADR-0013](2026-04-15-row-level-multi-tenancy.md), [ADR-0015](2026-05-26-audit-tracing-and-operational-logging.md), [ADR-0033](2026-10-28-web-push-for-staff.md), [ADR-0036](2026-11-02-frontend-interaction-rules.md), [ADR-0042](2026-12-04-public-api-write-scopes-and-webhooks.md), [ADR-0044](2026-12-05-autoscan-scanner-integration.md), [ADR-0045](2026-12-13-pure-date-values.md), [ADR-0048 (audit hash chain)](2026-12-14-audit-log-append-only-hash-chain.md)
