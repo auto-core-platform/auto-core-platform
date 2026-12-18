@@ -146,6 +146,9 @@ model Tenant {
   notificationOutbox               NotificationOutbox[]
   estimateApprovalTokens           WorkshopEstimateApprovalToken[]
   estimateApprovals                WorkshopEstimateApproval[]
+  autosignConnections              AutosignConnection[]
+  signatureRequests                SignatureRequest[]
+  signatureRequestEvents           SignatureRequestEvent[]
   workshopEstimateOverruns         WorkshopEstimateOverrun[]
   purchaseInvoices                 PurchaseInvoice[]
   purchaseInvoicePayments          PurchaseInvoicePayment[]
@@ -423,6 +426,9 @@ model User {
   workshopEstimateApprovalsRecorded WorkshopEstimateApproval[]   @relation("WorkshopEstimateApprovalRecordedBy")
   workshopEstimateVersionsSent      WorkshopEstimateVersion[]    @relation("WorkshopEstimateVersionSentBy")
   workshopEstimateOverrunsNotified  WorkshopEstimateOverrun[]    @relation("WorkshopEstimateOverrunNotifiedBy")
+  autosignConnectionsCreated        AutosignConnection[]           @relation("AutosignConnectionCreatedBy")
+  signatureRequestsCreated          SignatureRequest[]             @relation("SignatureRequestCreatedBy")
+  signatureRequestEventsActed       SignatureRequestEvent[]        @relation("SignatureRequestEventActor")
   vehicleMediaCreated               VehicleMedia[]               @relation("VehicleMediaCreatedBy")
   paymentsRecorded                  Payment[]                    @relation("PaymentRecordedBy")
   purchasePaymentsRecorded          PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentRecordedBy")
@@ -703,6 +709,8 @@ model LegalEntity {
   creditNotes                      CreditNote[]
   migrationRuns                    MigrationRun[]
   legacyDocuments                  LegacyDocument[]
+  autosignConnections              AutosignConnection[]
+  signatureRequests                SignatureRequest[]
   customerConsents                 CustomerConsent[]
   customerCommunicationStates      CustomerCommunicationState[]
   customerConsentUnsubscribeTokens CustomerConsentUnsubscribeToken[]
@@ -1190,6 +1198,7 @@ model Site {
   holiday_subdivision_code       String?
   is_active                      Boolean                               @default(true)
   memberships                    SiteMembership[]
+  signatureRequests              SignatureRequest[]
   openingHours                   WorkshopOpeningHour[]
   onlineBookingSettings          WorkshopOnlineBookingSettings?
   workshopKpiTarget              WorkshopKpiTarget?
@@ -2646,6 +2655,7 @@ enum CustomerConsentSource {
   UNSUBSCRIBE
   PROVIDER
   SYSTEM
+  SIGNATURE
 }
 
 enum CustomerContactTransportValidity {
@@ -2736,6 +2746,7 @@ model Customer {
   appliedRegistrationIntakes RegistrationDocumentIntake[]      @relation("RegistrationIntakeAppliedCustomer")
   contact_points             CustomerContactPoint[]
   consent_events             CustomerConsent[]
+  signature_requests         SignatureRequest[]
   communication_states       CustomerCommunicationState[]
   consent_unsubscribe_tokens CustomerConsentUnsubscribeToken[]
   legacyDocumentsAsCustomer  LegacyDocument[]                  @relation("LegacyDocumentCustomer")
@@ -2858,6 +2869,8 @@ model CustomerConsent {
   text_snapshot              String?
   text_content_hash          String?
   evidence                   Json?
+  signature_request_id       String?
+  signature_request          SignatureRequest?      @relation(fields: [tenant_id, signature_request_id], references: [tenant_id, id], onDelete: Restrict, map: "customer_consents_signature_request_fkey")
   supersedes_event_id        String?
   revoked_at                 DateTime?
   idempotency_key            String?
@@ -2870,6 +2883,7 @@ model CustomerConsent {
   @@unique([tenant_id, controller_legal_entity_id, customer_id, channel, purpose, sequence], map: "customer_consents_tnt_ctrl_cust_ch_purpose_seq")
   @@index([tenant_id, customer_id, controller_legal_entity_id, channel, purpose, sequence])
   @@index([tenant_id, retain_until, legal_hold])
+  @@index([tenant_id, signature_request_id], map: "customer_consents_signature_request_idx")
   @@map("customer_consents")
 }
 
@@ -5295,6 +5309,8 @@ model WorkshopOrder {
   /// AUT-576 frozen localised render input for the cached workshop-order PDF artifact.
   pdf_render_input     Json?
 
+  signatureRequests SignatureRequest[]
+
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, vehicle_id, id], map: "workshop_orders_tyre_context_key")
   @@unique([tenant_id, order_number]) // tenant-scoped
@@ -5399,6 +5415,7 @@ model WorkshopEstimateVersion {
   brand_asset_reference  WorkshopEstimateBrandAssetReference?
   approval_tokens        WorkshopEstimateApprovalToken[]
   approvals              WorkshopEstimateApproval[]
+  signature_requests     SignatureRequest[]
   overruns               WorkshopEstimateOverrun[]
   follow_up_entries      FollowUpEntry[]
   createdAt              DateTime                             @default(now())
@@ -5468,6 +5485,7 @@ enum EstimateApprovalChannel {
   PHONE
   IN_PERSON
   EMAIL
+  AUTOSIGN
 }
 
 /// The customer's reaction, recorded by the advisor with a decision or with an overrun notice (AUT-355).
@@ -5490,6 +5508,7 @@ enum EstimateNotificationChannel {
 enum EstimateSendChannel {
   EMAIL
   IN_PERSON
+  AUTOSIGN
 }
 
 enum EstimateApprovalDecision {
@@ -5527,6 +5546,8 @@ model WorkshopEstimateApproval {
   amount_quoted_gross              Decimal?                       @db.Decimal(10, 2)
   customer_reaction                EstimateCustomerReaction?
   note                             String?                        @db.VarChar(500)
+  signature_request_id             String?
+  signature_request                SignatureRequest?              @relation(fields: [tenant_id, signature_request_id], references: [tenant_id, id], onDelete: Restrict, map: "wea_signature_request_fkey")
   recorded_by_user_id              String?
   recorded_by_user                 User?                          @relation("WorkshopEstimateApprovalRecordedBy", fields: [recorded_by_user_id], references: [id], onDelete: SetNull)
   createdAt                        DateTime                       @default(now())
@@ -5534,6 +5555,7 @@ model WorkshopEstimateApproval {
   @@unique([tenant_id, id], map: "wea_tenant_id_uq")
   @@unique([tenant_id, workshop_estimate_version_id], map: "wea_tenant_version_uq")
   @@index([tenant_id])
+  @@index([tenant_id, signature_request_id], map: "wea_signature_request_idx")
   @@map("workshop_estimate_approvals")
 }
 
@@ -8025,4 +8047,200 @@ model FollowUpEntry {
   @@index([tenant_id, workshop_estimate_version_id, created_at], map: "follow_up_entries_estimate_version_created_idx")
   @@index([tenant_id, workshop_estimate_version_id, is_current], map: "follow_up_entries_estimate_version_current_idx")
   @@map("follow_up_entries")
+}
+
+// ---------------------------------------------------------------------------
+// autosign e-signatures (ADR-0049 §9, AUT-2727). Expand-only: new enums, new tables and two nullable FK columns.
+// Partial unique indexes and CHECK constraints live in the migration (Prisma cannot express them).
+// ---------------------------------------------------------------------------
+
+enum SignatureProvider {
+  AUTOSIGN
+}
+
+enum SignatureRequestKind {
+  WORKSHOP_ESTIMATE
+  CUSTOMER_PRIVACY_DECLARATION
+}
+
+enum SignatureRequestChannel {
+  TABLET
+  LINK_EMAIL
+  LINK_HANDOUT
+}
+
+enum SignatureRequestStatus {
+  PREPARING
+  SENT
+  PARTIALLY_SIGNED
+  SIGNED
+  EXPIRED
+  CANCELLED
+  FAILED
+}
+
+enum SignatureRequestEventType {
+  CREATED
+  DISPATCHED
+  LINK_QUEUED
+  REMINDED
+  OBSERVED
+  EVIDENCE_STORED
+  APPLIED
+  ACKNOWLEDGED
+  CANCELLED
+  FAILED
+  LATE_SIGNATURE
+  INTEGRITY_ALERT
+}
+
+enum AutosignAuthScheme {
+  BASIC
+}
+
+/// One autosign installation of one controller legal entity (ADR-0049 §2). The API key is stored only as
+/// api_key_envelope (AES-256-GCM envelope, AAD autosign-connection:<tenantId>:<id>), never in clear.
+/// At most one enabled, non-retired connection per (tenant, legal entity): partial unique index in the migration.
+model AutosignConnection {
+  id                           String                 @id @default(uuid())
+  tenant_id                    String
+  tenant                       Tenant                 @relation(fields: [tenant_id], references: [id], onDelete: Restrict, map: "autosign_connections_tenant_fkey")
+  legal_entity_id              String
+  legal_entity                 LegalEntity            @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict, map: "autosign_connections_entity_fkey")
+  site_ids                     String[]               @default([])
+  base_url                     String
+  api_user_id                  String
+  api_key_envelope             String
+  auth_scheme                  AutosignAuthScheme     @default(BASIC)
+  enabled                      Boolean                @default(false)
+  enabled_kinds                SignatureRequestKind[] @default([])
+  max_total_document_megabytes Int                    @default(10)
+  default_client_id_by_site    Json                   @default("{}")
+  initiator_name               String?
+  initiator_address            String?
+  last_sync_at                 DateTime?
+  last_sync_outcome            String?
+  paused_at                    DateTime?
+  paused_reason                String?
+  next_probe_at                DateTime?
+  retired_at                   DateTime?
+  created_by_user_id           String?
+  created_by_user              User?                  @relation("AutosignConnectionCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  created_at                   DateTime               @default(now())
+  updated_at                   DateTime               @updatedAt
+  signature_requests           SignatureRequest[]
+
+  @@unique([tenant_id, id], map: "autosign_connections_tenant_id_uq")
+  @@index([tenant_id])
+  @@index([tenant_id, legal_entity_id], map: "autosign_connections_entity_idx")
+  @@map("autosign_connections")
+}
+
+/// ACP's record of one request to sign one document (ADR-0049 §1, §9). Exactly one subject reference per kind
+/// (CHECK in the migration). signing_url_envelope is envelope-encrypted; there is no clear-text signing URL column.
+model SignatureRequest {
+  id                           String                     @id @default(uuid())
+  tenant_id                    String
+  tenant                       Tenant                     @relation(fields: [tenant_id], references: [id], onDelete: Restrict, map: "signature_requests_tenant_fkey")
+  site_id                      String
+  site                         Site                       @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_site_fkey")
+  legal_entity_id              String
+  legal_entity                 LegalEntity                @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_entity_fkey")
+  provider                     SignatureProvider          @default(AUTOSIGN)
+  connection_id                String
+  connection                   AutosignConnection         @relation(fields: [tenant_id, connection_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_connection_fkey")
+  kind                         SignatureRequestKind
+  workshop_estimate_version_id String?
+  workshop_estimate_version    WorkshopEstimateVersion?   @relation(fields: [tenant_id, workshop_estimate_version_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_version_fkey")
+  workshop_order_id            String?
+  workshop_order               WorkshopOrder?             @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_order_fkey")
+  customer_id                  String
+  customer                     Customer                   @relation(fields: [tenant_id, customer_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_customer_fkey")
+  /// FK to PrivacyDeclarationTemplateVersion and the matching CHECK follow with the DSGVO issues (ADR-0049 §13).
+  privacy_template_version_id  String?
+  channel                      SignatureRequestChannel
+  target_client_id             String?                    @db.Uuid
+  recipient_email              String?
+  status                       SignatureRequestStatus     @default(PREPARING)
+  cancel_reason                String?
+  external_folder_id           String
+  external_version_id          String?
+  external_status              Int?
+  document_sha256              String
+  /// Envelope-encrypted signing URL; erased at terminal states. Never a clear-text column.
+  signing_url_envelope         String?
+  sent_at                      DateTime?
+  last_observed_at             DateTime?
+  signed_at                    DateTime?
+  signed_observed_at           DateTime?
+  signing_client_time          DateTime?
+  expired_at                   DateTime?
+  cancelled_at                 DateTime?
+  late_signature_at            DateTime?
+  integrity_alert_at           DateTime?
+  signee_name                  String?
+  signee_email                 String?
+  signing_location             String?
+  signing_client_id            String?
+  signing_client_name          String?
+  signing_client_time_zone     String?
+  signed_pdf_bucket            String?
+  signed_pdf_key               String?
+  signed_pdf_generation        String?
+  signed_pdf_sha256            String?
+  evidence_key                 String?
+  evidence_sha256              String?
+  dispatch_attempts            Int                        @default(0)
+  next_dispatch_at             DateTime?
+  last_error_code              String?
+  last_error_type              String?
+  last_ack_status              String?
+  last_acked_at                DateTime?
+  remind_count                 Int                        @default(0)
+  last_reminded_at             DateTime?
+  client_request_key           String?
+  retain_until                 DateTime?
+  legal_hold                   Boolean                    @default(false)
+  row_version                  Int                        @default(0)
+  created_by_user_id           String?
+  created_by_user              User?                      @relation("SignatureRequestCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  created_at                   DateTime                   @default(now())
+  updated_at                   DateTime                   @updatedAt
+  events                       SignatureRequestEvent[]
+  estimate_approvals           WorkshopEstimateApproval[]
+  customer_consents            CustomerConsent[]
+
+  @@unique([tenant_id, id], map: "signature_requests_tenant_id_uq")
+  @@unique([tenant_id, connection_id, external_folder_id], map: "signature_requests_folder_uq")
+  @@unique([tenant_id, client_request_key], map: "signature_requests_client_key_uq")
+  @@index([tenant_id, workshop_estimate_version_id, created_at], map: "signature_requests_version_idx")
+  @@index([tenant_id, customer_id, kind, created_at], map: "signature_requests_customer_idx")
+  @@index([tenant_id, connection_id, status, last_observed_at], map: "signature_requests_sync_idx")
+  @@index([status, next_dispatch_at], map: "signature_requests_dispatch_idx")
+  @@map("signature_requests")
+}
+
+/// Append-only history of a signature request (ADR-0049 §9): the API never updates or deletes a row.
+/// details carries ids, status and error codes only, never names, emails or form values.
+model SignatureRequestEvent {
+  id                   String                    @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant                    @relation(fields: [tenant_id], references: [id], onDelete: Restrict, map: "signature_request_events_tenant_fkey")
+  signature_request_id String
+  signature_request    SignatureRequest          @relation(fields: [tenant_id, signature_request_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_request_events_request_fkey")
+  type                 SignatureRequestEventType
+  from_status          SignatureRequestStatus?
+  to_status            SignatureRequestStatus?
+  observation_key      String?
+  external_status      Int?
+  external_version_id  String?
+  actor_user_id        String?
+  actor_user           User?                     @relation("SignatureRequestEventActor", fields: [actor_user_id], references: [id], onDelete: SetNull)
+  details              Json                      @default("{}")
+  occurred_at          DateTime                  @default(now())
+
+  @@unique([tenant_id, id], map: "signature_request_events_tenant_id_uq")
+  @@unique([tenant_id, signature_request_id, observation_key], map: "signature_request_events_observation_uq")
+  @@index([tenant_id, signature_request_id, occurred_at], map: "signature_request_events_request_idx")
+  @@map("signature_request_events")
 }

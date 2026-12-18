@@ -607,6 +607,18 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.workshopEstimateApproval.deleteMany(),
   },
   {
+    table: 'signature_request_events',
+    clean: (p) => p.signatureRequestEvent.deleteMany(),
+  },
+  {
+    table: 'signature_requests',
+    clean: (p) => p.signatureRequest.deleteMany(),
+  },
+  {
+    table: 'autosign_connections',
+    clean: (p) => p.autosignConnection.deleteMany(),
+  },
+  {
     table: 'workshop_estimate_approval_tokens',
     clean: (p) => p.workshopEstimateApprovalToken.deleteMany(),
   },

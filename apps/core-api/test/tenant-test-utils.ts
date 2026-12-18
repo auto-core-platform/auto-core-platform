@@ -618,6 +618,12 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.loanerBooking.deleteMany({});
   await tenantPrisma.loanerVehicle.deleteMany({});
   await tenantPrisma.workshopEstimateApproval.deleteMany({});
+  await tenantPrisma.customerConsent.deleteMany({
+    where: { signature_request_id: { not: null } },
+  });
+  await tenantPrisma.signatureRequestEvent.deleteMany({});
+  await tenantPrisma.signatureRequest.deleteMany({});
+  await tenantPrisma.autosignConnection.deleteMany({});
   await tenantPrisma.workshopEstimateOverrun.deleteMany({});
   await tenantPrisma.workshopEstimateBrandAssetReference.deleteMany({});
   await tenantPrisma.workshopEstimateApprovalToken.deleteMany({});

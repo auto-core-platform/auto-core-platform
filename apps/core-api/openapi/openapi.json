@@ -37478,7 +37478,8 @@
               "LEGACY_MIGRATION",
               "UNSUBSCRIBE",
               "PROVIDER",
-              "SYSTEM"
+              "SYSTEM",
+              "SIGNATURE"
             ]
           },
           "revoked_at": {
@@ -37576,7 +37577,8 @@
               "LEGACY_MIGRATION",
               "UNSUBSCRIBE",
               "PROVIDER",
-              "SYSTEM"
+              "SYSTEM",
+              "SIGNATURE"
             ]
           },
           "contact_address": {
@@ -37674,7 +37676,8 @@
               "LEGACY_MIGRATION",
               "UNSUBSCRIBE",
               "PROVIDER",
-              "SYSTEM"
+              "SYSTEM",
+              "SIGNATURE"
             ]
           },
           "revoked_at": {
@@ -51449,7 +51452,8 @@
               "ADVISOR_RECORDED",
               "PHONE",
               "IN_PERSON",
-              "EMAIL"
+              "EMAIL",
+              "AUTOSIGN"
             ]
           },
           "decision": {
@@ -51528,7 +51532,8 @@
             "type": "string",
             "enum": [
               "EMAIL",
-              "IN_PERSON"
+              "IN_PERSON",
+              "AUTOSIGN"
             ],
             "nullable": true,
             "description": "How the version reached the customer; null while a draft."
@@ -51834,7 +51839,8 @@
               "LINK",
               "ADVISOR_RECORDED",
               "PHONE",
-              "IN_PERSON"
+              "IN_PERSON",
+              "AUTOSIGN"
             ],
             "nullable": true,
             "description": "How the customer answered or was told. Null for an overrun detection."
@@ -52175,7 +52181,8 @@
             "type": "string",
             "enum": [
               "EMAIL",
-              "IN_PERSON"
+              "IN_PERSON",
+              "AUTOSIGN"
             ],
             "nullable": true,
             "description": "How the version reached the customer; null while a draft."
