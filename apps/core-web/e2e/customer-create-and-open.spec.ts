@@ -2,6 +2,9 @@ import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockCustomer, createMockCustomerDetailResponse, createMockListResponse } from './utils/mock-factories';
 import { DE_CUSTOMERS } from './helpers/de-customers';
+import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents';
+
+test.beforeEach(async ({ page }) => { await mockNoLegacyDocuments(page); });
 
 async function fillRequiredAddress(page: Page) {
   await page.getByLabel(DE_CUSTOMERS.dialog.street, { exact: true }).fill('Hauptstraße 1');
