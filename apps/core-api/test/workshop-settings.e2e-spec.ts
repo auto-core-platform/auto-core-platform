@@ -301,19 +301,24 @@ describe('Workshop settings and holidays (e2e)', () => {
   });
 
   it('holiday list rejects from after to and projects yearly holidays (AUT-2631)', async () => {
+    const isLeap = (y: number) =>
+      (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+    let leapYear = new Date().getUTCFullYear() + 1;
+    while (!isLeap(leapYear)) leapYear += 1;
+    const plainYear = leapYear + 1;
     const leap = await request(app.getHttpServer())
       .post('/api/workshop/holidays')
       .set('Authorization', `Bearer ${authToken}`)
       .send({
         name: 'Schalttag',
-        observedOn: '2028-02-29',
+        observedOn: `${leapYear}-02-29`,
         repeatsAnnually: true,
       })
       .expect(201);
 
     const outside = await request(app.getHttpServer())
       .get('/api/workshop/holidays')
-      .query({ from: '2026-01-01', to: '2026-12-31' })
+      .query({ from: `${plainYear}-01-01`, to: `${plainYear}-12-31` })
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
     expect(outside.body.data).not.toEqual(
@@ -322,27 +327,27 @@ describe('Workshop settings and holidays (e2e)', () => {
 
     const leapYear = await request(app.getHttpServer())
       .get('/api/workshop/holidays')
-      .query({ from: '2032-01-01', to: '2032-12-31' })
+      .query({ from: `${leapYear + 4}-01-01`, to: `${leapYear + 4}-12-31` })
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
     expect(leapYear.body.data).toEqual([
       expect.objectContaining({
         id: leap.body.id,
-        observedOn: '2032-02-29',
-        originalDate: '2028-02-29',
+        observedOn: `${leapYear + 4}-02-29`,
+        originalDate: `${leapYear}-02-29`,
       }),
     ]);
 
     const reversed = await request(app.getHttpServer())
       .get('/api/workshop/holidays')
-      .query({ from: '2027-12-31', to: '2027-01-01' })
+      .query({ from: `${plainYear}-12-31`, to: `${plainYear}-01-01` })
       .set('Authorization', `Bearer ${authToken}`)
       .expect(400);
     expect(reversed.body.code).toBe('HOLIDAY_RANGE_INVALID');
 
     await request(app.getHttpServer())
       .get('/api/workshop/holidays')
-      .query({ from: '2027-01-01', to: '2027-01-01' })
+      .query({ from: `${plainYear}-01-01`, to: `${plainYear}-01-01` })
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
 
