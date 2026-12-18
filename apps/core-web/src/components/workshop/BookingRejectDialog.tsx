@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { useTranslation } from 'react-i18next'
 
 import { BOOKING_REQUEST_REJECT_REASONS, type BookingRequestRejectReason } from '@/api/online-booking'
@@ -81,12 +82,14 @@ export function BookingRejectDialog({ open, label, pending, draft, onDraft, onCa
           </p>
         </DialogHeader>
         <div className="space-y-2">
-          <Label htmlFor="booking-request-reason">{t('bookingRequests.reason')}</Label>
+          <Label htmlFor="booking-request-reason" className={REQUIRED_LABEL_CLASS}>
+            {t('bookingRequests.reason')}
+          </Label>
           <Select
             value={draft.reason ?? ''}
             onValueChange={(value) => onDraft({ ...draft, reason: value as BookingRequestRejectReason })}
           >
-            <SelectTrigger id="booking-request-reason" className="max-md:min-h-11">
+            <SelectTrigger id="booking-request-reason" className="max-md:min-h-11" aria-required data-dialog-autofocus>
               <SelectValue placeholder={t('bookingRequests.reasonPlaceholder')} />
             </SelectTrigger>
             <SelectContent>

@@ -94,7 +94,9 @@
     "settings": "Einstellungen",
     "openCampaigns": "Offene Aktionen",
     "legacyOpenItems": "Offene Posten Vorsystem",
-    "workshopBookingRequests": "Buchungsanfragen"
+    "workshopBookingRequests": "Buchungsanfragen",
+    "accountingExportSettings": "Buchhaltungsexport",
+    "revenueGroups": "Erlösgruppen"
   },
   "navReportActions": {
     "age": "Standzeit-Bericht öffnen",
@@ -264,9 +266,18 @@
       },
       "planner": {
         "heading": "Werkstattplaner",
-        "today": { "label": "Planer: Heute", "description": "Zum heutigen Tag springen." },
-        "previous": { "label": "Planer: Zurück", "description": "Einen Tag bzw. eine Woche zurück." },
-        "next": { "label": "Planer: Weiter", "description": "Einen Tag bzw. eine Woche vor." }
+        "today": {
+          "label": "Planer: Heute",
+          "description": "Zum heutigen Tag springen."
+        },
+        "previous": {
+          "label": "Planer: Zurück",
+          "description": "Einen Tag bzw. eine Woche zurück."
+        },
+        "next": {
+          "label": "Planer: Weiter",
+          "description": "Einen Tag bzw. eine Woche vor."
+        }
       },
       "findFreeSlot": {
         "label": "Freier Termin 3 h",

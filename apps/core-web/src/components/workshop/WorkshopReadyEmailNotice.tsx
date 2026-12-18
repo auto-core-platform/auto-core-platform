@@ -21,7 +21,7 @@ import { useReadyPhoneInformed } from './use-ready-phone-informed'
 import { ReadyEmailConfirmDialog } from './ReadyEmailConfirmDialog'
 import {
   canRecordPhoneInformed,
-  isReadyEmailProblem,
+  isReadyEmailDeliveryError,
   noticeText,
   pendingNoticeCode,
   phoneInformedText,
@@ -50,7 +50,7 @@ function ResendButton({ pending, onClick }: { pending: boolean; onClick: () => v
 }
 
 function alertVariant(code: WorkshopReadyEmailNotice['code']) {
-  return isReadyEmailProblem(code) ? 'destructive' : 'default'
+  return isReadyEmailDeliveryError(code) ? 'destructive' : 'default'
 }
 
 function PhoneInformedAlert({ at }: { at: string }) {

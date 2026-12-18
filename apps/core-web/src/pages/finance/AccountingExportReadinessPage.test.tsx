@@ -260,7 +260,7 @@ describe('AccountingExportReadinessPage', () => {
     mockReadiness({ data: readinessResponse })
     renderPage(augustPath)
     const to = screen.getByLabelText(deFinance.accountingExportReadiness.to)
-    const createLabel = deFinance.actions.createExport
+    const createLabel = deFinance.actions.openExportSettings
     expect(screen.getByRole('link', { name: createLabel })).toBeInTheDocument()
 
     fireEvent.change(to, { target: { value: '31.07.2026' } })
@@ -565,7 +565,7 @@ describe('AccountingExportReadinessPage', () => {
       `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=le-berlin&dateFrom=2026-12-01&dateTo=2026-12-31`,
     )
 
-    fireEvent.click(await screen.findByRole('link', { name: deFinance.actions.createExport }))
+    fireEvent.click(await screen.findByRole('link', { name: deFinance.actions.openExportSettings }))
 
     expect(
       await screen.findByText(
@@ -611,7 +611,7 @@ describe('AccountingExportReadinessPage', () => {
   ])('AUT-1298: Export erstellen is disabled when %s', (_label, override) => {
     mockReadiness({ data: { ...readinessResponse, ...override } })
     renderPage()
-    expect(screen.getByRole('button', { name: deFinance.actions.createExport })).toBeDisabled()
+    expect(screen.getByRole('button', { name: deFinance.actions.openExportSettings })).toBeDisabled()
   })
 
   it.each([

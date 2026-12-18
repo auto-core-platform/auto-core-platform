@@ -441,10 +441,18 @@ export class VendorService {
     return { ...rest, linked_records_count: sumLinkedRecords(_count) };
   }
 
-  /** Open (not completed) orders of the vendor at the caller's authorized sites, newest first, paged. */
+  /**
+   * Open (not completed, not cancelled) orders of the vendor at the caller's authorized sites,
+   * newest first, paged. `status: 'all'` also lists completed and cancelled ones.
+   */
   async getOpenOrders(
     id: string,
-    options?: { page?: number; limit?: number; siteId?: string },
+    options?: {
+      page?: number;
+      limit?: number;
+      siteId?: string;
+      status?: 'open' | 'all';
+    },
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const vendor = await this.prisma.vendor.findFirst({
@@ -459,7 +467,9 @@ export class VendorService {
     const where: Prisma.PurchaseOrderWhereInput = {
       tenant_id: tenantId,
       vendor_id: id,
-      status: { notIn: ['COMPLETED', 'CANCELLED'] },
+      ...(options?.status === 'all'
+        ? {}
+        : { status: { notIn: ['COMPLETED', 'CANCELLED'] } }),
       // A requested site only narrows the authorized ones, never widens them.
       site_id: {
         in: options?.siteId

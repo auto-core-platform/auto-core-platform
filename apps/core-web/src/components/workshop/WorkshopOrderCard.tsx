@@ -465,7 +465,7 @@ interface WorkshopOrderCardProps {
   order: BoardOrder
   isPlaceholder?: boolean
   isMoving?: boolean
-  /** Board search/filter result: `true` highlights the card, `false` dims it, `undefined` = no filter active. */
+  /** Board search/filter result: `true` highlights the card, `false` hides it, `undefined` = no filter active. */
   searchMatch?: boolean
   quickAssignTargets?: BoardAssignmentTarget[]
   assignmentHintKind?: BoardAssignmentTarget['kind'] | null
@@ -477,11 +477,13 @@ interface WorkshopOrderCardProps {
 }
 
 export function WorkshopOrderCard({ canAssign = true, searchMatch, ...props }: WorkshopOrderCardProps) {
+  // Board search hides cards that do not match; dimming alone left them looking actionable.
+  if (searchMatch === false) return null
   return (
     <div
       data-testid={`board-card-match-${props.order.id}`}
       data-search-match={searchMatch === undefined ? undefined : String(searchMatch)}
-      className={cn('rounded-md', searchMatch === true && 'ring-2 ring-primary', searchMatch === false && 'opacity-40')}
+      className={cn('rounded-md', searchMatch === true && 'ring-2 ring-primary')}
     >
       {canAssign ? (
         <DraggableWorkshopOrderCard {...props} />

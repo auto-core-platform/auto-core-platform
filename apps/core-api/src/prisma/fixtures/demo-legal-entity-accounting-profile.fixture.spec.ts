@@ -45,7 +45,7 @@ describe('demo-legal-entity-accounting-profile.fixture', () => {
       (rule) => rule.sourceCategoryKey === revenueGroupSourceCategoryKey(4),
     );
     expect(partsRule).toMatchObject({
-      sourceCategoryLabel: 'Parts / Goods 20%',
+      sourceCategoryLabel: 'Teile/Waren 20 %',
       taxMode: 'STANDARD',
       taxRate: '20.00',
       revenueAccount: '4000',
@@ -66,7 +66,7 @@ describe('demo-legal-entity-accounting-profile.fixture', () => {
     expect(
       resolveAccountingAllocation(profile, 'AT', {
         sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.MANUAL_LINE,
-        sourceCategoryLabel: 'Manual invoice lines',
+        sourceCategoryLabel: 'Manuelle Positionen',
         taxMode: 'STANDARD',
         taxRate: '20.00',
       }),
@@ -75,7 +75,7 @@ describe('demo-legal-entity-accounting-profile.fixture', () => {
     expect(
       resolveAccountingAllocation(profile, 'AT', {
         sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.LABOR,
-        sourceCategoryLabel: 'Labor / workshop services',
+        sourceCategoryLabel: 'Arbeit/Werkstattleistungen',
         taxMode: 'STANDARD',
         taxRate: '20.00',
       }),
@@ -84,7 +84,7 @@ describe('demo-legal-entity-accounting-profile.fixture', () => {
     expect(
       resolveAccountingAllocation(profile, 'AT', {
         sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.VEHICLE_MARGIN,
-        sourceCategoryLabel: 'Vehicle margin scheme',
+        sourceCategoryLabel: 'Fahrzeug (Differenzbesteuerung)',
         taxMode: 'MARGIN_SCHEME',
         taxRate: '0.00',
       }),
@@ -93,7 +93,7 @@ describe('demo-legal-entity-accounting-profile.fixture', () => {
     expect(
       resolveAccountingAllocation(profile, 'AT', {
         sourceCategoryKey: revenueGroupSourceCategoryKey(4),
-        sourceCategoryLabel: 'Parts / Goods 20%',
+        sourceCategoryLabel: 'Teile/Waren 20 %',
         taxMode: 'STANDARD',
         taxRate: '20.00',
         revenueGroupId: 4,

@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -18,14 +18,6 @@ import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/error-utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -33,7 +25,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
-import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
+import type { PurchaseOrder } from "@/api/types";
 import { ensureNamespaceLoaded } from "@/lib/i18n";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { isSentPurchaseOrder } from "@/features/actions/purchasing-vendor-actions";
@@ -41,10 +33,8 @@ import { useActionParamDispatch } from "@/features/actions/use-action-dialog-par
 import {
   allRemaining,
   hasReceiveQuantity,
-  lineQuantityName,
   type ReceiveQuantities,
 } from "./receive-quantities";
-import { ListChecksIcon } from "lucide-react";
 import { ReceiveQuantityButton } from "./ReceiveQuantityButton";
 import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
 import { MissingCostNotice } from "./MissingCostNotice";
@@ -56,9 +46,7 @@ import {
   usePurchaseOrderEditAccess,
   type PurchaseOrderEditAccess,
 } from "./usePurchaseOrderEditAccess";
-import { ReceiveQuantityInput, openRemainder } from "./ReceiveQuantityInput";
 import {
-  OverDeliveryChoice,
   OverDeliveryHint,
   hasUndecidedExcess,
   overDeliveryExcess,
@@ -72,7 +60,7 @@ import {
   useReceiveDocument,
 } from "./ReceiveDocumentFields";
 import { LineItemsTable } from "./PurchaseOrderLineItems";
-import { JobReservationLink, ReceiveTarget } from "./JobReservationLink";
+import { ReceiveLines } from "./ReceiveGoodsLines";
 import { usePurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 import {
   useMergeFeedback,
@@ -379,6 +367,9 @@ function ReceiveGoodsDialog({
   const { locations, warehouses, needsWarehouse, warehouseId, setWarehouseId } =
     useReceiveWarehouse(open);
   const receiveDocument = useReceiveDocument();
+  const targetWarehouse =
+    warehouses.find((warehouse) => warehouse.id === warehouseId) ??
+    (warehouses.length === 1 ? warehouses[0] : undefined);
 
   const handleQuantityChange = (itemId: string, qty: number) => {
     setReceiveQuantities((prev) => ({ ...prev, [itemId]: qty }));
@@ -452,7 +443,7 @@ function ReceiveGoodsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent fullScreenOnPhone className="max-w-3xl">
         <DialogHeader>
           <DialogTitle>
             {t("purchaseOrders.detail.receiveDialog.title", {
@@ -477,97 +468,17 @@ function ReceiveGoodsDialog({
         </div>
 
         <div className="py-4">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("columns.item")}</TableHead>
-                <TableHead className="text-right">
-                  {t("columns.remaining")}
-                </TableHead>
-                <TableHead className="w-[150px] text-right">
-                  {t("purchaseOrders.detail.receiveDialog.receiveNow")}
-                </TableHead>
-                <TableHead className="w-12 sm:w-[140px]">
-                  <span className="max-sm:sr-only">
-                    {t("purchaseOrders.detail.receiveDialog.takeRest")}
-                  </span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {po.items.map((item: PurchaseOrderItem) => {
-                const remaining = openRemainder(item);
-                if (remaining <= 0) return null;
-
-                const excess = overDeliveryExcess(
-                  item,
-                  receiveQuantities[item.id] ?? 0,
-                );
-
-                return (
-                  <Fragment key={item.id}>
-                    <TableRow>
-                      <TableCell>
-                        <div className="font-medium">
-                          {item.catalog_item?.sku}
-                        </div>
-                        <div className="text-sm text-muted-foreground">
-                          {item.catalog_item?.name}
-                        </div>
-                        {item.job_reservation ? (
-                          <JobReservationLink job={item.job_reservation} />
-                        ) : null}
-                        <ReceiveTarget item={item} />
-                      </TableCell>
-                      <TableCell className="text-right">{remaining}</TableCell>
-                      <TableCell>
-                        <ReceiveQuantityInput
-                          label={t("purchaseOrders.detail.receiveDialog.quantityLabel", {
-                            item: lineQuantityName(item, t("shared.unknownItem")),
-                          })}
-                          value={receiveQuantities[item.id]}
-                          onChange={(qty) => handleQuantityChange(item.id, qty)}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <ReceiveQuantityButton
-                          variant="outline"
-                          onClick={() =>
-                            handleQuantityChange(item.id, remaining)
-                          }
-                        >
-                          <ListChecksIcon
-                            aria-hidden="true"
-                            className="size-4"
-                          />
-                          <span className="sr-only">
-                            {t("purchaseOrders.detail.receiveDialog.takeRest")}
-                          </span>
-                        </ReceiveQuantityButton>
-                      </TableCell>
-                    </TableRow>
-                    {excess > 0 && (
-                      <TableRow>
-                        <TableCell colSpan={4}>
-                          <OverDeliveryChoice
-                            itemId={item.id}
-                            excess={excess}
-                            value={decisions[item.id]}
-                            onChange={(itemId, decision) =>
-                              setDecisions((prev) => ({
-                                ...prev,
-                                [itemId]: decision,
-                              }))
-                            }
-                          />
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </TableBody>
-          </Table>
+          <ReceiveLines
+            items={po.items}
+            quantities={receiveQuantities}
+            decisions={decisions}
+            warehouseName={targetWarehouse?.name ?? null}
+            needsWarehouse={needsWarehouse}
+            onQuantity={handleQuantityChange}
+            onDecision={(itemId, decision) =>
+              setDecisions((prev) => ({ ...prev, [itemId]: decision }))
+            }
+          />
         </div>
 
         {hasExcess && <OverDeliveryHint undecided={undecided} />}

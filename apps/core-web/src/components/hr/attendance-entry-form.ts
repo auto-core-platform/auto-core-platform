@@ -27,6 +27,25 @@ export function toLocalParts(iso: string, timezone: string): { date: string; tim
   }
 }
 
+/** Type an add-entry dialog starts on: what follows the employee's last entry that day (none or gone: clock in). */
+export function expectedNextType(
+  events: readonly { employeeId: string; type: string; occurredAt: string; voided?: boolean }[],
+  employeeId: string,
+): string {
+  const own = events.filter((entry) => entry.employeeId === employeeId && !entry.voided)
+  const last = own.reduce<(typeof own)[number] | null>((latest, entry) => (!latest || entry.occurredAt > latest.occurredAt ? entry : latest), null)
+  return last?.type === 'CLOCK_IN' ? 'CLOCK_OUT' : 'CLOCK_IN'
+}
+
+export type EntryBlockReason = 'time' | 'reason' | 'future'
+
+/** Why the entry cannot be saved yet (first missing thing), or null when it can. */
+export function entryBlockReason(draft: AttendanceEntryDraft, withTime: boolean, inFuture: boolean): EntryBlockReason | null {
+  if (withTime && (!draft.type || !draft.date || !draft.time)) return 'time'
+  if (!draft.reason.trim()) return 'reason'
+  return inFuture ? 'future' : null
+}
+
 export function isDraftComplete(draft: AttendanceEntryDraft, withTime: boolean): boolean {
   if (!draft.reason.trim()) return false
   return !withTime || Boolean(draft.type && draft.date && draft.time)

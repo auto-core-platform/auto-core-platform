@@ -74,12 +74,12 @@ async function installMocks(page: Page, options: { exportableCount: number; canG
 const READINESS_URL = `/finance/accounting-export-readiness?legalEntityId=${ENTITY.id}&dateFrom=${DATE_FROM}&dateTo=${DATE_TO}`;
 
 test.describe('Readiness to export and back (AUT-1298)', () => {
-  test('Export erstellen opens the export with entity, period and preview, and a link leads back', async ({ page }, testInfo) => {
+  test('Zu den Exporteinstellungen opens the export with entity, period and preview, and a link leads back', async ({ page }, testInfo) => {
     const { errors, previewRequests } = await installMocks(page, { exportableCount: 1, canGenerate: true });
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(READINESS_URL);
 
-    await page.getByRole('link', { name: 'Export erstellen' }).click();
+    await page.getByRole('link', { name: 'Zu den Exporteinstellungen' }).click();
 
     await expect(page.locator('#export-date-from')).toHaveValue('01.11.2026');
     await expect(page.locator('#export-date-to')).toHaveValue('30.11.2026');

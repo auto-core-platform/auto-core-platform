@@ -109,7 +109,7 @@ describe('GlobalSearch navigation targets', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  it('deep links a settings tab', () => {
+  it('deep links the revenue groups entry of the Finance group (AUT-2599)', () => {
     renderWithQueryClient(
       <MemoryRouter>
         <GlobalSearch open={true} onOpenChange={vi.fn()} />
@@ -119,7 +119,7 @@ describe('GlobalSearch navigation targets', () => {
     fireEvent.change(screen.getByPlaceholderText('Search parts, customers, vehicles, jobs…'), {
       target: { value: 'revenue groups' },
     })
-    fireEvent.click(screen.getByText('Revenue Groups'))
+    fireEvent.click(screen.getByText('Revenue groups'))
 
     expect(mockNavigate).toHaveBeenCalledWith('/settings/revenue-groups')
   })

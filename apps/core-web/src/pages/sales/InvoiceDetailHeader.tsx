@@ -7,7 +7,7 @@ import { InvoiceSettlementActions } from '@/components/finance/InvoiceSettlement
 import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { InvoicePreviewDialog } from './InvoicePreviewDialog'
-import { InvoiceStatusBadge } from './InvoiceStatusBadge'
+import { InvoiceStatusBadge, showInvoiceStatusBadge } from './InvoiceStatusBadge'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { AuditHistoryLink } from '@/components/audit/AuditHistoryLink'
 import { invoiceDetailActions, isInvoiceCreditEligible } from '@/features/actions/invoice-actions'
@@ -52,7 +52,7 @@ function InvoiceDetailTitle({ invoice, coverageStatus }: { invoice: Invoice; cov
       <h1 className="whitespace-nowrap text-2xl font-semibold tracking-tight">
         {invoiceDisplayTitle(t, invoice) ?? t('shared.breadcrumbInvoice')}
       </h1>
-      <InvoiceStatusBadge invoice={invoice} />
+      {showInvoiceStatusBadge(invoice) ? <InvoiceStatusBadge invoice={invoice} /> : null}
       {partiallyPaid ? (
         <StatusBadge status="PARTIAL" label={t('invoices.paymentState.partiallyPaid')} />
       ) : null}

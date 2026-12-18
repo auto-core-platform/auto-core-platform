@@ -230,6 +230,7 @@ function formatMissingField(field: string, countryIso: 'AT' | 'DE', t: TFunction
 }
 
 const RZL_PROFILE_CODE = 'ACP-RZL-AT-EUR-1'
+const PROFILE_MAPPINGS_ANCHOR = 'profile-mappings'
 const RZL_FORMAT_VERSION = 'RZL-FIBU-IMPORT-ACP-DRAFT-1'
 const DATEV_PROFILE_CODE = 'ACP-DATEV-DE-EUR-1'
 const DATEV_FORMAT_VERSION = 'EXTF-700-Buchungsstapel-13'
@@ -329,16 +330,13 @@ function unsupportedProfileReasonKey(profileCode: string, countryIso: string | n
 
 function AccountingSystemFields({
   profileCode,
-  formatVersion,
   onSelect,
 }: {
   profileCode: string
-  formatVersion: string
   onSelect: (profileCode: string) => void
 }) {
   const { t } = useTranslation('settings')
   const known = findAccountingSystem(profileCode)
-  const shownFormatVersion = known?.key === 'rzl' ? RZL_FORMAT_VERSION : formatVersion
   return (
     <div className="grid gap-2 md:col-span-2">
       <Label htmlFor="profile-system">{t('legalEntities.profile.fields.system')}</Label>
@@ -359,23 +357,6 @@ function AccountingSystemFields({
           ) : null}
         </SelectContent>
       </Select>
-      {profileCode !== '' ? (
-        <details className="text-sm text-muted-foreground" data-testid="profile-technical-details">
-          <summary className="flex min-h-11 cursor-pointer items-center">
-            {t('legalEntities.profile.technical.title')}
-          </summary>
-          <dl className="grid gap-1 pb-2">
-            <div className="flex flex-wrap gap-x-2">
-              <dt>{t('legalEntities.profile.fields.profileCode')}:</dt>
-              <dd className="font-mono">{profileCode}</dd>
-            </div>
-            <div className="flex flex-wrap gap-x-2">
-              <dt>{t('legalEntities.profile.fields.formatVersion')}:</dt>
-              <dd className="font-mono">{shownFormatVersion === '' ? '–' : shownFormatVersion}</dd>
-            </div>
-          </dl>
-        </details>
-      ) : null}
     </div>
   )
 }
@@ -622,13 +603,7 @@ function ProfileReadinessBox({
   unmappedCategories: readonly SourceCategoryDefinition[]
 }) {
   const { t } = useTranslation('settings')
-  if (readiness.is_ready) {
-    return (
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="min-w-0 text-sm font-medium text-foreground">{t('legalEntities.profile.ready')}</span>
-      </div>
-    )
-  }
+  if (readiness.is_ready) return null
   return (
     <>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
@@ -641,7 +616,12 @@ function ProfileReadinessBox({
       <p className="mt-2 break-words text-sm text-muted-foreground">
         {t('legalEntities.missingPrefix', {
           fields: formatProfileMissingFields(readiness.missing_fields, unmappedCategories, t),
-        })}
+        })}{' '}
+        {unmappedCategories.length > 0 ? (
+          <a className="inline-flex min-h-11 items-center text-primary underline" href={`#${PROFILE_MAPPINGS_ANCHOR}`}>
+            {t('legalEntities.profile.mappings.open')}
+          </a>
+        ) : null}
       </p>
     </>
   )
@@ -686,10 +666,7 @@ function formatProfileMissingFields(
   return fields
     .map((field) =>
       field === 'mapping_rules' && unmappedCategories.length > 0
-        ? t('legalEntities.profile.mappings.missingNamed', {
-            count: unmappedCategories.length,
-            names: unmappedCategories.map((category) => getSourceCategoryLabel(category, t)).join(', '),
-          })
+        ? t('legalEntities.profile.mappings.missingNamed', { count: unmappedCategories.length })
         : formatProfileMissingField(field, t),
     )
     .join(', ')
@@ -898,7 +875,6 @@ export function LegalEntityAccountingProfileForm({
         </div>
         <AccountingSystemFields
           profileCode={form.profileCode}
-          formatVersion={form.formatVersion}
           onSelect={(profileCode) =>
             updateForm((current) => ({
               ...current,
@@ -914,9 +890,6 @@ export function LegalEntityAccountingProfileForm({
         <div className="flex items-center justify-between rounded-md border border-border p-4">
           <div>
             <p className="text-sm font-medium text-foreground">{t('legalEntities.profile.datev.title')}</p>
-            <p className="text-sm text-muted-foreground">
-              {t('legalEntities.profile.datev.description')}
-            </p>
           </div>
           <Checkbox
             checked={form.isEnabled}
@@ -931,9 +904,6 @@ export function LegalEntityAccountingProfileForm({
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
               <div className="min-w-0">
                 <p className="text-sm font-medium text-foreground">{t('legalEntities.profile.rzl.title')}</p>
-                <p className="text-sm text-muted-foreground">
-                  {t('legalEntities.profile.rzl.description')}
-                </p>
               </div>
               <Button
                 type="button"
@@ -1005,11 +975,9 @@ export function LegalEntityAccountingProfileForm({
           <div className="flex items-center justify-between rounded-md border border-border p-4">
             <div>
               <p className="text-sm font-medium text-foreground">{t('legalEntities.profile.rzl.enabledTitle')}</p>
-              <p className="text-sm text-muted-foreground">
-                {profile.serializer_released
-                  ? t('legalEntities.profile.rzl.released')
-                  : t('legalEntities.profile.rzl.notReleased')}
-              </p>
+              {profile.serializer_released ? null : (
+                <p className="text-sm text-muted-foreground">{t('legalEntities.profile.rzl.notReleased')}</p>
+              )}
             </div>
             <Checkbox
               checked={form.isEnabled}
@@ -1057,7 +1025,7 @@ export function LegalEntityAccountingProfileForm({
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          <h3 className="font-medium">{t('legalEntities.profile.mappings.title')}</h3>
+          <h3 id={PROFILE_MAPPINGS_ANCHOR} className="font-medium">{t('legalEntities.profile.mappings.title')}</h3>
           <InfoHint label={t('legalEntities.profile.mappings.infoAria')}>
               {t('legalEntities.profile.mappings.description')}
             </InfoHint>

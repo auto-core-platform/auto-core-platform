@@ -287,6 +287,41 @@ test.describe('Online booking settings (AUT-1147)', () => {
     await attach(page, testInfo, 'online-booking-slug-changed-de-375')
   })
 
+  for (const width of [375, 1280]) {
+    test(`AUT-2606: WHEN "A b" is saved THEN the dialog names /book/a-b and the toast the saved value; WHEN 2 characters THEN the reason shows under the button (${width})`, async ({ page }, testInfo) => {
+      await setFlags(page, { enabled: true })
+      await mockSettingsBootstrap(page)
+      const state = await mockOnlineBooking(page, { enabled: true, types: [type57a] })
+
+      await page.setViewportSize({ width, height: 812 })
+      await page.goto('/settings/online-booking')
+      const input = page.getByLabel('Kennung')
+      const save = page.getByRole('button', { name: 'Speichern', exact: true })
+      await expect(page.locator('#online-booking-slug-reason')).toHaveCount(0)
+
+      await input.fill('ab')
+      await expect(save).toBeDisabled()
+      await expect(page.locator('#online-booking-slug-reason')).toHaveText('Mindestens 3 Zeichen')
+      await expectNoOverflow(page)
+      await page.locator('#online-booking-slug-reason').scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `online-booking-slug-too-short-de-${width}`)
+
+      await input.fill('A b')
+      await expect(input).toHaveValue('a-b')
+      await save.click()
+      const dialog = page.getByTestId('online-booking-slug-dialog')
+      await expect(page.getByTestId('online-booking-slug-dialog-preview')).toContainText('/book/a-b')
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `online-booking-slug-dialog-preview-de-${width}`)
+      await dialog.getByRole('button', { name: 'Kennung ändern' }).click()
+      const toast = page.getByText('Link gespeichert: a-b')
+      await expect(toast).toBeVisible()
+      await expect(toast.locator('xpath=ancestor::li[1]')).toHaveCSS('opacity', '1')
+      await attach(page, testInfo, `online-booking-slug-saved-toast-de-${width}`)
+      expect(state.patches).toEqual([{ publicSlug: 'a-b' }])
+    })
+  }
+
   test('AUT-2183: WHEN the slug is already taken THEN a field error shows the specific text', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true })
     await mockSettingsBootstrap(page)

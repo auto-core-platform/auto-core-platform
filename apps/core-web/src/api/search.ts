@@ -1,6 +1,8 @@
 import { throwApiResponseError } from './api-error'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
+import { isUiLanguage } from '@/lib/i18n/constants'
+import { i18n } from '@/lib/i18n/init-i18n'
 
 export type SearchGroup = components['schemas']['SearchGroupDto']
 export type SearchResult = components['schemas']['SearchResultDto']
@@ -19,7 +21,11 @@ export async function* fetchSearchGroups(
   signal?: AbortSignal,
 ): AsyncGenerator<SearchGroup> {
   const searchApiOrigin = import.meta.env.VITE_SEARCH_API_BASE_URL?.replace(/\/$/, '') ?? ''
-  const query: Pick<components['schemas']['SearchQueryDto'], 'q' | 'types'> = { q, types: types?.join(',') }
+  const query: Pick<components['schemas']['SearchQueryDto'], 'q' | 'types' | 'lang'> = {
+    q,
+    types: types?.join(','),
+    lang: isUiLanguage(i18n.language) ? i18n.language : 'de',
+  }
   const response = await fetchWithAuth(`${searchApiOrigin}/api/search/stream`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

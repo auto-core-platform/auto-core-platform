@@ -271,8 +271,8 @@
       "placeholder": "Plate, customer, order",
       "partsWaiting": "Parts waiting",
       "overdue": "Overdue",
-      "clear": "Reset",
-      "noMatches": "No matches",
+      "clear": "Reset search",
+      "noMatches": "No matches for search or filter",
       "matches_one": "{{count}} match",
       "matches_other": "{{count}} matches"
     }
@@ -729,11 +729,12 @@
       "scheduleTitle": "Plan appointment",
       "scheduleDescription": "Set the appointment for order {{orderNumber}}.",
       "scheduleButton": "Save appointment",
-      "createButton": "Create appointment",
+      "createButton": "Create workshop order",
       "searchLabel": "Search vehicle or customer",
       "searchPlaceholder": "VIN, plate, or customer name",
       "searching": "Searching…",
       "noResults": "No results",
+      "customerUnnamed": "Unnamed customer",
       "customerNoVehicle": "No vehicle",
       "bay": "Bay",
       "selectBay": "Select bay",
@@ -788,7 +789,10 @@
     },
     "tyre": {
       "urgent": "Urgent",
-      "open": "Open tyre set {{label}}"
+      "open": "Open tyre set {{label}}",
+      "shelf": "Tyre set on shelf: {{shelf}}",
+      "more_one": "+{{count}} more set",
+      "more_other": "+{{count}} more sets"
     },
     "bookingMenu": {
       "open": "Actions for {{orderNumber}}",
@@ -1823,7 +1827,6 @@
     "loading": "Loading vehicle identity...",
     "title": "Vehicle identity",
     "staleBadge": "Stale",
-    "resolvedBadge": "Resolved",
     "oemBadge": "OEM {{label}}",
     "keys": "Keys: {{keys}}",
     "resolvedAt": "Resolved {{date}}",

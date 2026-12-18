@@ -21,6 +21,7 @@ import { PurchaseOrderLineCards } from "./PurchaseOrderLineCards";
 import {
   DeleteItemButton,
   ItemNameCell,
+  LineSku,
   QuantityCell,
   useLineLabels,
   type LineViewProps,
@@ -39,7 +40,9 @@ function LineItemRow({ orderId, item, highlighted, popped, editing, editable, on
         highlighted ? "bg-info/10" : ""
       }`}
     >
-      <TableCell>{sku}</TableCell>
+      <TableCell>
+        <LineSku item={item} sku={sku} />
+      </TableCell>
       <TableCell>
         <ItemNameCell item={item} name={name} />
         <OverDeliveryNote item={item} />
