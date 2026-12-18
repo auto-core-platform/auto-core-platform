@@ -274,6 +274,7 @@ test.describe('Blueprint: Vehicles Module', () => {
     await dialog.getByLabel(DE_VEHICLES.dialog.year).fill('2020');
 
     const vin = dialog.getByLabel(DE_VEHICLES.dialog.vin, { exact: true });
+    await expect(dialog.getByTestId('vehicle-dialog-vin-count')).toHaveCount(0);
     await vin.fill('123');
     await expect(dialog.getByTestId('vehicle-dialog-vin-count')).toHaveText('3/17 Zeichen');
     await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click();

@@ -13,7 +13,6 @@ import {
 import {
     Form,
     FormControl,
-    FormDescription,
     FormField,
     FormItem,
     FormLabel,
@@ -264,9 +263,11 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                         <FormControl>
                                             <Input {...field} value={field.value ?? ''} autoCapitalize="characters" autoComplete="off" />
                                         </FormControl>
-                                        <p className="text-xs text-muted-foreground" data-testid="vehicle-dialog-vin-count">
-                                            {t('vehicles:dialog.vinCount', { count: normalizeVin(field.value).length, max: VIN_LENGTH })}
-                                        </p>
+                                        {normalizeVin(field.value).length > 0 && (
+                                            <p className="text-xs text-muted-foreground" data-testid="vehicle-dialog-vin-count">
+                                                {t('vehicles:dialog.vinCount', { count: normalizeVin(field.value).length, max: VIN_LENGTH })}
+                                            </p>
+                                        )}
                                         <FormMessage />
                                         <VinConflict refusal={vinRefusal} currentVin={field.value} />
                                     </FormItem>
@@ -320,9 +321,6 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                         <FormControl>
                                             <Input type="number" inputMode="numeric" {...field} aria-required />
                                         </FormControl>
-                                        {String(field.value).trim() === '' && !form.formState.errors.year && (
-                                            <FormDescription>{t('vehicles:dialog.yearHint')}</FormDescription>
-                                        )}
                                         <FormMessage />
                                     </FormItem>
                                 )}

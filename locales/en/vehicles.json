@@ -371,7 +371,6 @@
     "makeRequired": "Enter a make",
     "modelRequired": "Enter a model",
     "yearRange": "Enter a year between {{min}} and {{max}}",
-    "yearHint": "Taken from the first registration if entered.",
     "customer": "Owner",
     "customerOptional": "Owner (optional)",
     "create": "Create vehicle",

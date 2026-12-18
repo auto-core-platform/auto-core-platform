@@ -322,7 +322,8 @@ test.describe('Blueprint: Workshop Planner', () => {
 
     await page.getByRole('button', { name: P.page.createOrder }).first().click()
     const dialog = page.getByRole('dialog')
-    await expect(dialog.getByText(P.createSheet.description)).toBeVisible()
+    await expect(dialog.getByRole('heading', { name: P.createSheet.title })).toBeVisible()
+    await expect(dialog.getByText(/Hebebühne eintragen|appointment on a lift/)).toHaveCount(0)
     await expect(dialog.getByRole('button', { name: P.createSheet.createButton, exact: true })).toBeVisible()
     await expect(dialog.getByRole('button', { name: P.page.createOrder, exact: true })).toHaveCount(0)
     await expect(dialog.getByText('Slot', { exact: false })).toHaveCount(0)
