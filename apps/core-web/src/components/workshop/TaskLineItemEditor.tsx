@@ -1,3 +1,4 @@
+import { partBrandDescription, stripLeadingNoBrand } from '@/lib/part-line-text'
 import { useEffect, useRef, useState } from 'react'
 import { withoutCancelledLineItems } from '@/lib/cancelled-line-item'
 import { LineItemTableError, useLineItemFieldError } from './useLineItemFieldError'
@@ -200,7 +201,7 @@ function PartGroup({ tw, items, onSelect }: {
                     {part.oemNumber ? ` · OEM ${part.oemNumber}` : ''}
                   </div>
                   <div className='truncate text-xs text-muted-foreground'>
-                    {part.brand} · {part.description}
+                    {partBrandDescription(part.brand, part.description)}
                   </div>
                 </div>
                 <div className='shrink-0 text-right text-xs text-muted-foreground'>
@@ -422,7 +423,7 @@ function TaskLineItemRow({
       <TableCell className={`font-medium ${LINE_CELL_ITEM_NO}`}>{item.itemNo}</TableCell>
       <TableCell className={LINE_CELL_DESCRIPTION}>
         <div className='space-y-1'>
-          <div className='text-muted-foreground'>{item.description}</div>
+          <div className='text-muted-foreground'>{stripLeadingNoBrand(item.description)}</div>
           <RequestedTextNote requestedText={item.requestedText} description={item.description} />
           <FreeTextPartBadge item={item} label={tw('taskLineEditor.freeText')} />
           <LinePartActions item={item} readOnly={readOnly} orderId={workshopOrderId} taskId={taskId} />
@@ -596,12 +597,12 @@ export function TaskLineItemEditor({
     setStagedLineItem({
       type: 'PART',
       itemNo: part.supplierPartNumber,
-      description: `${part.brand} · ${part.description}`,
+      description: partBrandDescription(part.brand, part.description),
       unitPrice: part.retailPrice ?? 0,
-      label: `${part.supplierPartNumber} · ${part.brand} · ${part.description}`,
+      label: `${part.supplierPartNumber} · ${partBrandDescription(part.brand, part.description)}`,
       catalogItemId: part.catalogItemId ?? undefined,
     })
-    setSearchQuery(`${part.supplierPartNumber} · ${part.brand} · ${part.description}`)
+    setSearchQuery(`${part.supplierPartNumber} · ${partBrandDescription(part.brand, part.description)}`)
     setDebouncedSearchQuery('')
     resetQty()
     requestAnimationFrame(() => {

@@ -18177,7 +18177,7 @@ export interface components {
             supplierPartNumber: string;
             oemNumber: string | null;
             description: string;
-            brand: string;
+            brand: string | null;
             quantityOnHand: number;
             binLocation: string | null;
             costPrice: number | null;
