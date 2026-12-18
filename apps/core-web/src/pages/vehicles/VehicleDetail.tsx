@@ -21,6 +21,7 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
 import { ChangeCustomerDialog } from './ChangeCustomerDialog'
+import { VehicleMoreMenu } from './VehicleMoreMenu'
 import { VehicleVinCopy } from './VehicleVinCopy'
 import { VehicleInfoCard } from './VehicleInfoCard'
 import { OpenBookingRequestsHint } from '@/components/online-booking/OpenBookingRequestsHint'
@@ -61,11 +62,11 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
   return (
     <div className={cn('space-y-6', PHONE_TOUCH_CONTROLS)}>
       <div className={cn(PAGE_HEADER_ROW, 'sm:gap-4')}>
-        <div className='flex min-w-0 items-center gap-4 max-sm:w-full'>
+        <div className='flex min-w-0 items-center gap-4 max-sm:w-full max-sm:flex-col max-sm:items-start max-sm:gap-1'>
           <RegistryActionButton
             variant='ghost'
             size='icon'
-            className='shrink-0 max-sm:min-w-11 [&_svg]:mr-0'
+            className='shrink-0 max-sm:-ml-3 max-sm:min-w-11 [&_svg]:mr-0'
             aria-label={actions.back.label}
             label=''
             action={actions.back}
@@ -83,11 +84,14 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
             </div>
           </div>
         </div>
-        <div className='flex gap-2 max-sm:w-full max-sm:flex-wrap'>
+        <div className='flex gap-2 max-sm:w-full'>
           <RegistryActionButton className='max-sm:flex-1' action={actions.edit} record={vehicle} runContext={actionNavigation} access={access} />
-          <RegistryActionButton className='max-sm:flex-1' variant='outline' action={actions.newEstimate} record={vehicle} runContext={actionNavigation} access={access} />
-          <RegistryActionButton className='max-sm:flex-1' action={actions.startService} record={vehicle} runContext={actionNavigation} access={access} />
-          <AuditHistoryLink record='vehicle' id={vehicle.id} />
+          <div className='hidden gap-2 sm:flex'>
+            <RegistryActionButton variant='outline' action={actions.newEstimate} record={vehicle} runContext={actionNavigation} access={access} />
+            <RegistryActionButton action={actions.startService} record={vehicle} runContext={actionNavigation} access={access} />
+            <AuditHistoryLink record='vehicle' id={vehicle.id} />
+          </div>
+          <VehicleMoreMenu vehicle={vehicle} />
         </div>
       </div>
 

@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { createMockCustomer, createMockVehicleListItem } from './utils/mock-factories'
+import { openVehicleServiceOrder } from './helpers/vehicle-detail-actions'
 
 /** AUT-1962: the intake dialog captures the promised pickup, the callback number and the approval limit. */
 const ss = deWorkshop.startService
@@ -44,7 +44,7 @@ async function openDialog(page: Page, customerBody: unknown, created: unknown[])
   })
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto(`/vehicles/${vehicle.id}`)
-  await page.getByRole('button', { name: deVehicles.detail.serviceOrder }).first().click()
+  await openVehicleServiceOrder(page)
   const dialog = page.getByRole('dialog', { name: oi.title })
   await dialog.getByLabel(oi.odometerPlaceholder).fill('12000')
   await dialog.getByLabel(oi.fuelPlaceholder).fill('50')

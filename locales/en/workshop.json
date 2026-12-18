@@ -1416,6 +1416,7 @@
     "addEmail": "Add email",
     "sellerSettings": "Complete business details",
     "phoneInformed": "Informed by phone",
+    "phoneInformedAt": "Informed by phone, {{time}}",
     "confirmDialog": {
       "title": "Confirm email",
       "cancel": "Cancel",

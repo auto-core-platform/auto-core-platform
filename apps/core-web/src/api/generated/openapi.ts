@@ -15123,6 +15123,11 @@ export interface components {
             code: "NOT_APPLICABLE" | "BLOCKED_NO_CUSTOMER" | "BLOCKED_EMAIL_NOT_CONFIRMED" | "BLOCKED_EMAIL_MISSING" | "BLOCKED_EMAIL_INVALID" | "BLOCKED_VEHICLE_INCOMPLETE" | "BLOCKED_SELLER_INCOMPLETE" | "NOT_QUEUED" | "QUEUED" | "SENT" | "FAILED" | "SUPPRESSED";
             /** @description Human-readable reason for advisors when the ready notice is blocked, queued, sent or failed. */
             message: string;
+            /**
+             * Format: date-time
+             * @description When an advisor told the customer by phone that the car is ready. Set means the blocked hint is resolved.
+             */
+            phone_informed_at?: string | null;
         };
         WorkshopOrderResponseDto: {
             /**
