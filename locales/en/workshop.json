@@ -372,6 +372,8 @@
           "runningSince": "running since {{time}}",
           "total": "logged {{actual}} hrs",
           "totalOf": "logged {{actual}} of {{planned}} hrs",
+          "totalMin": "logged {{actual}} min",
+          "totalMinOf": "logged {{actual}} min of {{planned}} hrs",
           "overrun": "Estimate exceeded – send finding to advisor?",
           "overrunAction": "Go to finding"
         },

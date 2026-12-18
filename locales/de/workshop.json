@@ -372,6 +372,8 @@
           "runningSince": "läuft seit {{time}}",
           "total": "gesamt {{actual}} Std.",
           "totalOf": "gesamt {{actual}} von {{planned}} Std.",
+          "totalMin": "gesamt {{actual}} Min.",
+          "totalMinOf": "gesamt {{actual}} Min. von {{planned}} Std.",
           "overrun": "Vorgabe überschritten – Befund an Berater?",
           "overrunAction": "Zum Befund"
         },

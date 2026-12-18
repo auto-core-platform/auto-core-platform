@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  formatLaborActual,
   formatLaborHours,
+  isLaborMinutesDisplay,
   isLaborOverrun,
   liveLaborMinutes,
   plannedLaborHours,
@@ -33,5 +35,17 @@ describe('labor-time', () => {
   it('formats hours with one decimal in the app locale', () => {
     expect(formatLaborHours(0.4)).toBe('0,4')
     expect(formatLaborHours(0.4, 'en')).toBe('0.4')
+  })
+
+  it('shows minutes below 0.1 h and hours from 6 minutes', () => {
+    expect(isLaborMinutesDisplay(2)).toBe(true)
+    expect(isLaborMinutesDisplay(5)).toBe(true)
+    expect(isLaborMinutesDisplay(6)).toBe(false)
+    expect(isLaborMinutesDisplay(0)).toBe(false)
+  })
+
+  it('never renders booked time above zero as 0,0 hours', () => {
+    for (let m = 1; m < 6; m += 1) expect(formatLaborActual(m, 'de')).toBe(String(m))
+    for (let m = 6; m < 600; m += 1) expect(formatLaborActual(m, 'de')).not.toBe('0,0')
   })
 })
