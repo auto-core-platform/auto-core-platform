@@ -1002,17 +1002,19 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     noticeCode: NonNullable<WorkshopOrder['ready_email_notice']>['code'] | null = null,
     rescheduleNoticePending = false,
     workOrderDraftHasNoLines = false,
+    orderOverrides: Partial<WorkshopOrder> = {},
   ) {
     const navigate = vi.fn()
     const baseOrder = rescheduleNoticePending
-      ? { ...openOrder, reschedule_notice_from_start_at: '2026-12-01T08:00:00.000Z' }
+      ? { ...openOrder, status: 'SCHEDULED' as const, reschedule_notice_from_start_at: '2026-12-01T08:00:00.000Z' }
       : openOrder
+    const shown = { ...baseOrder, ...orderOverrides }
     const section = buildPaletteContextSection(
       { entity: 'workshop_order', id: openOrder.id },
       accessForRole(role),
       '',
       {
-        order: noticeCode ? { ...baseOrder, ready_email_notice: { code: noticeCode, message: '' } } : baseOrder,
+        order: noticeCode ? { ...shown, ready_email_notice: { code: noticeCode, message: '' } } : shown,
         workOrderEstimate,
         workOrderDraftHasNoLines,
       },
@@ -1081,6 +1083,16 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     expect(closed).not.toContain(ENTITY_ACTION_IDS.workOrderInformRescheduledCustomer)
     const tech = buildOrderSection('TECH', null, null, true).items.map((entry) => entry.id)
     expect(tech).not.toContain(ENTITY_ACTION_IDS.workOrderInformRescheduledCustomer)
+  })
+
+  it('hides "Kunde informieren" once the order left SCHEDULED, even with an old marker (AUT-2649)', () => {
+    const marker = { reschedule_notice_from_start_at: '2026-12-01T08:00:00.000Z' }
+    const ids = (status: WorkshopOrder['status']) =>
+      buildOrderSection('SALES', null, null, true, false, { ...marker, status }).items.map((entry) => entry.id)
+    expect(ids('SCHEDULED')).toContain(ENTITY_ACTION_IDS.workOrderInformRescheduledCustomer)
+    for (const status of ['INTAKE', 'IN_PROGRESS', 'COMPLETED', 'INVOICED', 'CANCELLED'] as const) {
+      expect(ids(status)).not.toContain(ENTITY_ACTION_IDS.workOrderInformRescheduledCustomer)
+    }
   })
 
   it('withholds the ready notice actions from TECH and without a notice', () => {

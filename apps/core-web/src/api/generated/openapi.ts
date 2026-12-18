@@ -3892,6 +3892,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/estimates/{versionId}/no-calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopEstimateController_blockCalls"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/estimates/{versionId}/send": {
         parameters: {
             query?: never;
@@ -4014,6 +4030,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopOrderReadyEmailController_recordPhoneInformed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_handOverVehicle"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15026,6 +15058,8 @@ export interface components {
             warranty_claim_id?: string | null;
             line_items?: components["schemas"]["WorkshopTaskLineItemResponseDto"][];
             lineItems: components["schemas"]["WorkshopTaskLineItemResponseDto"][];
+            /** @description Closed clocked time of the task in hours (AUT-2468). Order and order-edit responses; display, never billed. Feeds labor_summary.totals.actual_hours when no actual hours were entered; efficiency and cost use manual hours only. */
+            trackedHours?: number;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -15119,6 +15153,9 @@ export interface components {
             priority?: components["schemas"]["WorkshopOrderPriority"] | null;
             notes?: string | null;
             pickup_promised_at?: string | null;
+            /** @description When the vehicle was handed to the customer; null = not handed over (AUT-2650). */
+            vehicle_handed_over_at?: string | null;
+            vehicle_handed_over_by?: string | null;
             mechanic_id?: string | null;
             /** @description Assigned mechanic name; set on list rows and the order detail (AUT-2049, AUT-2035). */
             mechanic_name?: string | null;
@@ -15466,6 +15503,7 @@ export interface components {
             parts_net_revenue: string;
             fees_net_revenue: string;
             utilisation_percent: string | null;
+            /** @description Sold / clocked hours in percent; null under 1 clocked hour. */
             productivity_percent: string | null;
             /** @description Order time (clocked hours) divided by attended hours, in %. */
             presence_utilisation_percent: string | null;
@@ -15475,7 +15513,7 @@ export interface components {
             average_net_revenue_per_order: string | null;
             /** @description Labour net revenue / sold (invoiced) hours; null at 0 hours. */
             effective_hourly_rate: string | null;
-            /** @description Labour net revenue / clocked hours; null at 0 hours. */
+            /** @description Labour net revenue / clocked hours; null under 1 clocked hour. */
             revenue_per_clocked_hour: string | null;
             open_labor_entry_count: number;
         };
@@ -15631,6 +15669,8 @@ export interface components {
             customerId: string;
             /** Format: uuid */
             vehicleId: string;
+            /** @default true */
+            requested_by_customer: boolean;
         };
         WorkshopEstimateQuoteResponseDto: {
             /** Format: uuid */
@@ -15880,6 +15920,8 @@ export interface components {
         };
         /** @enum {string} */
         WorkshopEstimateStatus: "DRAFT" | "SENT" | "APPROVED" | "DECLINED" | "EXPIRED" | "SUPERSEDED";
+        /** @enum {string} */
+        EstimateFollowUpCallBlockReason: "CONTACT_BLOCKED" | "NOT_REQUESTED" | "WINDOW_PASSED";
         FollowUpEntryResponseDto: {
             id: string;
             /** @enum {string} */
@@ -15922,6 +15964,8 @@ export interface components {
             draft_line_count: number | null;
             customer_phone: string | null;
             phone_consent_allowed: boolean;
+            requested_by_customer: boolean;
+            follow_up_call_block_reason: components["schemas"]["EstimateFollowUpCallBlockReason"] | null;
             follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
         };
         WorkshopEstimateListPageMetaDto: {
@@ -15944,6 +15988,14 @@ export interface components {
              * @description Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead.
              */
             follow_up_on?: string | null;
+        };
+        EstimateNoCallsResponseDto: {
+            /** Format: uuid */
+            customer_id: string;
+            /** Format: date-time */
+            blocked_at: string;
+            /** Format: uuid */
+            blocked_by_member_id: string | null;
         };
         SendWorkshopEstimateVersionDto: {
             /** @default false */
@@ -16011,6 +16063,12 @@ export interface components {
         };
         WorkshopResumeWaitingTasksResponseDto: {
             resumed_task_ids: string[];
+        };
+        WorkshopOrderHandoverDto: {
+            orderId: string;
+            /** Format: date-time */
+            vehicleHandedOverAt: string;
+            vehicleHandedOverBy: string | null;
         };
         RecordRescheduleNoticeDto: {
             /**
@@ -18199,7 +18257,7 @@ export interface components {
             supplierPartNumber: string;
             oemNumber: string | null;
             description: string;
-            brand: string;
+            brand: string | null;
             quantityOnHand: number;
             binLocation: string | null;
             costPrice: number | null;
@@ -29329,7 +29387,7 @@ export interface operations {
             query?: {
                 /** @description Board day (YYYY-MM-DD, Europe/Vienna). Shows orders starting on or before that day, orders already on the floor and unplanned orders; later appointments are left out. Defaults to today. */
                 date?: string;
-                /** @description Also return orders completed or invoiced on the board day, for the status view. */
+                /** @description Also return orders invoiced on the board day, for the status view. */
                 includeDone?: "true" | "false";
             };
             header?: never;
@@ -29353,7 +29411,7 @@ export interface operations {
             query?: {
                 /** @description Board day (YYYY-MM-DD, Europe/Vienna). Shows orders starting on or before that day, orders already on the floor and unplanned orders; later appointments are left out. Defaults to today. */
                 date?: string;
-                /** @description Also return orders completed or invoiced on the board day, for the status view. */
+                /** @description Also return orders invoiced on the board day, for the status view. */
                 includeDone?: "true" | "false";
             };
             header?: never;
@@ -30562,6 +30620,27 @@ export interface operations {
             };
         };
     };
+    WorkshopEstimateController_blockCalls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstimateNoCallsResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopEstimateController_send: {
         parameters: {
             query?: never;
@@ -30757,6 +30836,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WorkshopController_handOverVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderHandoverDto"];
+                };
             };
         };
     };

@@ -2,6 +2,7 @@
 export const CANONICAL_EN_MESSAGES = {
   DEMO_ACTION_FORBIDDEN: "This action is not available in the demo account.",
   FORBIDDEN_PERMISSION: "You do not have permission for this.",
+  WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED: "The vehicle can only be handed over on a completed order.",
   CUSTOMER_NOT_FOUND: "Customer not found.",
   BAY_NOT_FOUND: "Bay not found.",
   PURCHASE_ORDER_ITEM_NOT_FOUND: "Purchase order item not found.",
@@ -116,6 +117,8 @@ export const CANONICAL_EN_MESSAGES = {
   PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN: "Your own tenant cannot be deactivated. You would lock yourself out.",
   WORKSHOP_KPI_TARGET_INVALID: "A target must be between 1 and 200 percent (at most 2 decimals).",
   WORKSHOP_KPI_TARGET_SITE_NOT_FOUND: "The site for these targets was not found.",
+  ONLINE_BOOKING_WINDOW_EMPTY: "The lead time is longer than the booking horizon: no time could ever be booked.",
+  APPOINTMENT_TYPE_NO_MATCHING_BAY: "There is no active bay of this kind. Add a bay or pick another kind.",
   ONLINE_BOOKING_SLUG_INVALID: "The booking link may only contain a-z, 0-9 and hyphens (3-48 characters).",
   PLATFORM_TENANT_NAME_TOO_LONG: "The name may be at most 120 characters long.",
   PLATFORM_TENANT_SLUG_TOO_LONG: "The short name may be at most 63 characters long.",

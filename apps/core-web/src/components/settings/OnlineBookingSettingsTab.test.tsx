@@ -399,6 +399,35 @@ describe('OnlineBookingSettingsTab', () => {
       expect(screen.getByRole('button', { name: 'Regeln speichern' })).toBeDisabled()
     })
 
+    it('shows the bookable window and a visible reason while the save button is disabled (AUT-2630)', async () => {
+      serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })
+      renderTab()
+
+      expect(await screen.findByTestId('online-booking-window')).toHaveTextContent(/^Buchbar ab .+ bis .+$/)
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent('Noch nichts geändert')
+      expect(screen.getByRole('button', { name: 'Regeln speichern' })).toHaveAttribute(
+        'aria-describedby',
+        screen.getByTestId('disabled-reason').id,
+      )
+
+      fireEvent.change(screen.getByLabelText('Vorlauf (Std.)'), { target: { value: '48' } })
+      expect(screen.queryByTestId('disabled-reason')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Regeln speichern' })).toBeEnabled()
+    })
+
+    it('blocks a lead time beyond the horizon and names the reason at the field (AUT-2630)', async () => {
+      serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })
+      renderTab()
+
+      fireEvent.change(await screen.findByLabelText('Vorlauf (Std.)'), { target: { value: '720' } })
+      fireEvent.change(screen.getByLabelText('Horizont (Tage)'), { target: { value: '7' } })
+      expect(screen.getByLabelText('Vorlauf (Std.)')).toHaveAttribute('aria-invalid', 'true')
+      expect(screen.getAllByText('Vorlauf liegt jenseits des Horizonts')).toHaveLength(1)
+      expect(screen.queryByTestId('online-booking-window')).not.toBeInTheDocument()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent('Vorlauf größer als Horizont')
+      expect(screen.getByRole('button', { name: 'Regeln speichern' })).toBeDisabled()
+    })
+
     it('shows the rules read-only without manage rights', async () => {
       mockSession.role = 'SALES'
       serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })

@@ -194,6 +194,11 @@ test.describe('Settings repeated OK-state badges (AUT-952)', () => {
             body: await page.screenshot(),
             contentType: 'image/png',
           })
+        } else if (tab === 'team') {
+          // AUT-2613: the team list deliberately shows Aktiv for active members (the status column was empty).
+          const scope = page.locator('main')
+          await expect(scope.getByText(rowText).first()).toBeVisible()
+          await expect(scope.getByText(okBadgeLabel, { exact: true })).toHaveCount(1)
         } else {
           const scope = page.locator('main')
           await expect(scope.getByText(rowText).first()).toBeVisible()

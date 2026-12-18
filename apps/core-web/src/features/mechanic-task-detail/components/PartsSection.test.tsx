@@ -26,6 +26,17 @@ describe('PartsSection status', () => {
     expect(screen.queryByText(/€/)).not.toBeInTheDocument()
   })
 
+  it('hides a leading "N/A · " on stored lines but keeps N/A mid-text', () => {
+    const legacy = [
+      { id: 'n1', type: 'PART', description: 'N/A · Seal', qty: 1, partExecutionStatus: 'REQUESTED' },
+      { id: 'n2', type: 'PART', description: 'Filter N/A · front', qty: 1, partExecutionStatus: 'REQUESTED' },
+    ] as React.ComponentProps<typeof PartsSection>['partItems']
+    render(<PartsSection partItems={legacy} isDone={false} blockedByParts={false} onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} onCancelRequest={vi.fn()} cancelingLineId={null} />)
+
+    expect(screen.getByText('Seal')).toBeInTheDocument()
+    expect(screen.getByText('Filter N/A · front')).toBeInTheDocument()
+  })
+
   it('names the tote on staged lines only', () => {
     render(
       <PartsSection partItems={lines} stagingToteCode="ZZ-TOTE-W1" isDone={false} blockedByParts={false} onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} onCancelRequest={vi.fn()} cancelingLineId={null} />,

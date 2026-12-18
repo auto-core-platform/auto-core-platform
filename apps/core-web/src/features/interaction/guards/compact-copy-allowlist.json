@@ -75,7 +75,6 @@
     "features/workshop/warranty-claims/WarrantyClaimDecisionDialog.tsx::dialog-description",
     "features/workshop/warranty-claims/WarrantyClaimDecisionDialog.tsx::key:warranty.decisionDialog.description",
     "pages/agent/AgentSupervisionPage.tsx::key:banner.description",
-    "pages/agent/AgentSupervisionPage.tsx::key:header.subtitle",
     "pages/agent/components/DecisionShadowTab.tsx::key:decisionShadow.description",
     "pages/agent/components/RejectProposalDialog.tsx::dialog-description",
     "pages/agent/components/RejectProposalDialog.tsx::key:rejectDialog.description",
@@ -106,8 +105,6 @@
     "pages/vehicle-stock/VehicleListingEditorPage.tsx::key:listing.revisionConflict.description",
     "pages/vehicle-stock/VehiclePurchasePage.tsx::key:purchase.description",
     "pages/vehicle-stock/VehicleSaleHeader.tsx::page-header-subtitle",
-    "pages/vehicle-stock/VehicleStockReportsPage.tsx::page-header-subtitle",
-    "pages/vehicles/GewaehrleistungDueList.tsx::key:gewaehrleistungDue.description",
     "pages/workshop/LoanerBookingPrintPage.tsx::page-header-subtitle",
     "pages/workshop/WorkshopBoardEmptyResources.tsx::key:board.emptyResources.description"
   ]

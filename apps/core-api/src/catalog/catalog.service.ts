@@ -378,7 +378,7 @@ export class CatalogService {
       supplierPartNumber: string;
       oemNumber: string | null;
       description: string;
-      brand: string;
+      brand: string | null;
       quantityOnHand: number;
       binLocation: string | null;
       costPrice: number | null;
@@ -405,7 +405,7 @@ export class CatalogService {
         supplierPartNumber: item.sku,
         oemNumber: null,
         description: item.name,
-        brand: item.brand?.name ?? 'N/A',
+        brand: item.brand?.name ?? null,
         quantityOnHand,
         binLocation: preferredLocation?.location.code ?? null,
         costPrice: item.cost_price === null ? null : Number(item.cost_price),

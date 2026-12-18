@@ -922,6 +922,31 @@ describe('WorkshopOrderIntakeDialog', () => {
       fillIntakeValues()
     }
 
+    it('titles the dialog "Fahrzeug annehmen" once an appointment is taken over (AUT-2626)', async () => {
+      mockScheduledOrders([scheduledOrder(2 * DAY_MS)])
+      pickVehicle()
+      expect(screen.getByRole('heading', { name: oi.title })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.take }))
+      expect(await screen.findByRole('heading', { name: oi.titleTakeScheduled })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.separate }))
+      expect(screen.getByRole('heading', { name: oi.title })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: oi.createOrder })).toBeInTheDocument()
+    })
+
+    it('opened from an appointment of another day takes that very order without a further choice (AUT-2626)', async () => {
+      mockScheduledOrders([scheduledOrder(2 * DAY_MS)])
+      const mutateAsync = create()
+      render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} scheduledOrderId="wo-1" />)
+      fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+      fillIntakeValues()
+      expect(await screen.findByRole('heading', { name: oi.titleTakeScheduled })).toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: oi.scheduled.take })).toBeChecked()
+      expect(screen.queryByRole('button', { name: oi.createOrder })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: oi.takeOrder }))
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+      expect(mutateAsync.mock.calls[0][0]).toMatchObject({ scheduledOrderId: 'wo-1' })
+    })
+
     it('blocks the create for an appointment of another day until a choice is made', async () => {
       mockScheduledOrders([scheduledOrder(2 * DAY_MS)])
       const mutateAsync = create()
@@ -937,7 +962,7 @@ describe('WorkshopOrderIntakeDialog', () => {
       const mutateAsync = create()
       pickVehicle()
       fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.take }))
-      fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+      fireEvent.click(screen.getByRole('button', { name: oi.takeOrder }))
       await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
       expect(mutateAsync.mock.calls[0][0]).toMatchObject({ scheduledOrderId: 'wo-1' })
       await waitFor(() =>

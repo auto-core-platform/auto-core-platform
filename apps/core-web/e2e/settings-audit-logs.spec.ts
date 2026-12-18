@@ -119,14 +119,18 @@ for (const width of [375, 1280] as const) {
       expect(errors).toEqual([])
     })
 
-    test('integrity OK with entry count and retention is shown (AUT-2197)', async ({ page }, testInfo) => {
+    test('integrity OK shows no text and no subtitle, only an info icon (AUT-2456)', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       await installApi(page, [])
       await new AutoCorePage(page, '').navigate('/settings/audit-logs')
 
       const panel = page.getByTestId('audit-integrity')
-      await expect(panel).toContainText(deSettings.auditLogs.integrity.ok.replace('{{count}}', String(TOTAL)))
-      await expect(panel).toContainText(deSettings.auditLogs.integrity.retention.replace('{{years}}', '7'))
+      await expect(panel).toHaveAttribute('data-status', 'OK')
+      await expect(panel).toHaveText('')
+      await expect(page.getByText(/Integrität geprüft|Aufbewahrung: mind\./)).toHaveCount(0)
+      await expect(page.getByText('Änderungsprotokoll und Aktivitäten einsehen.')).toHaveCount(0)
+      await expect(panel.getByRole('button', { name: deSettings.auditLogs.integrity.hintLabel })).toBeVisible()
+      await expect(page.getByRole('alert')).toHaveCount(0)
       await expectNoPageScroll(page)
       await testInfo.attach(`audit-integrity-ok-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
@@ -138,17 +142,19 @@ for (const width of [375, 1280] as const) {
       await new AutoCorePage(page, '').navigate('/settings/audit-logs')
 
       await expect(page.getByRole('alert').filter({ hasText: deSettings.auditLogs.integrity.broken.replace('{{index}}', '42') })).toBeVisible()
+      await expect(page.getByTestId('audit-integrity').getByRole('alert')).toHaveCount(1)
       await expectNoPageScroll(page)
       await testInfo.attach(`audit-integrity-broken-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
 
-    test('a tenant without a stored result gets the check run once and then shows OK (AUT-2197)', async ({ page }, testInfo) => {
+    test('a tenant without a stored result gets the check run once and then shows no text (AUT-2456)', async ({ page }, testInfo) => {
       const checks: string[] = []
       await installApi(page, [], { status: 200, body: { ...integrityOk, status: 'UNCHECKED', checkedAt: null, checkedEntries: 0 }, checked: integrityOk }, checks)
       await new AutoCorePage(page, '').navigate('/settings/audit-logs')
 
-      await expect(page.getByTestId('audit-integrity')).toContainText(deSettings.auditLogs.integrity.ok.replace('{{count}}', String(TOTAL)))
+      await expect(page.getByTestId('audit-integrity')).toHaveAttribute('data-status', 'OK')
+      await expect(page.getByTestId('audit-integrity')).toHaveText('')
       expect(checks).toEqual(['POST'])
       await testInfo.attach(`audit-integrity-first-check-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
@@ -164,7 +170,7 @@ for (const width of [375, 1280] as const) {
       await installApi(page, [], { status: 200, checkStatus: 500, body: integrityOk })
       await page.reload()
       await expect(page.getByTestId('audit-integrity')).toHaveAttribute('data-status', 'OK')
-      await expect(page.getByTestId('audit-integrity')).toContainText(deSettings.auditLogs.integrity.ok.replace('{{count}}', String(TOTAL)))
+      await expect(page.getByTestId('audit-integrity')).toHaveText('')
       await testInfo.attach(`audit-integrity-stored-after-failed-check-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 

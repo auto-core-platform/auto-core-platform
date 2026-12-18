@@ -224,6 +224,45 @@ describe('Vehicle parties (e2e)', () => {
       expect(await vehicleContactOf(vehicle.id)).toBeNull();
     });
 
+    it('AUT-2651: a same-day owner change audits the previous and the new customer id, the user and the time', async () => {
+      const [alice, bob] = [
+        await newCustomer(tenantA, 'Alice'),
+        await newCustomer(tenantA, 'Bob'),
+      ];
+      const vehicle = await newVehicle(tenantA);
+      await api(tenantA)
+        .post(`/api/vehicles/${vehicle.id}/parties`)
+        .send({ customer_id: alice.id, role: 'OWNER', valid_from: today })
+        .expect(201);
+      const [aliceRow] = await activeOwners(vehicle.id);
+      const startedAt = new Date();
+
+      await api(tenantA)
+        .patch(`/api/vehicles/${vehicle.id}`)
+        .send({ customer_id: bob.id, owner_valid_from: today })
+        .expect(200);
+
+      const rows = await tenantA.prisma.auditLog.findMany({
+        where: {
+          tenant_id: tenantA.tenantId,
+          entity_type: 'VehicleParty',
+          entity_id: aliceRow.id,
+          action: 'UPDATE',
+        },
+      });
+      expect(rows).toHaveLength(1);
+      const [row] = rows;
+      expect((row.before as Record<string, unknown>).customer_id).toBe(alice.id);
+      expect((row.after as Record<string, unknown>).customer_id).toBe(bob.id);
+      expect(row.changed_fields).toContain('customer_id');
+      expect(row.actor_user_id).toEqual(expect.any(String));
+      expect(row.occurred_at.getTime()).toBeGreaterThanOrEqual(
+        startedAt.getTime() - 1000,
+      );
+      // Ids only: no customer name is stored in the audit row.
+      expect(JSON.stringify([row.before, row.after])).not.toContain('Synthetic');
+    });
+
     it('does not invent a party when PATCH repeats the current customer', async () => {
       const alice = await newCustomer(tenantA, 'Alice');
       const vehicle = await newVehicle(tenantA, alice.id);

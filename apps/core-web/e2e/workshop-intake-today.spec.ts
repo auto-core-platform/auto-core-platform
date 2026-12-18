@@ -65,8 +65,17 @@ async function open(
   }
   let plannerRange = ''
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner'), (route) => {
-    plannerRange = new URL(route.request().url()).search
-    return route.fulfill({ json: PLANNER(bookings) })
+    const url = new URL(route.request().url())
+    plannerRange = url.search
+    // Like the API: only bookings that start inside the requested range.
+    const [from, to] = [Date.parse(url.searchParams.get('from') ?? ''), Date.parse(url.searchParams.get('to') ?? '')]
+    // Like the API (PLANNER_RANGE_TOO_LARGE): a window over 8 days is rejected.
+    if (to - from > 8 * 24 * HOUR) return route.fulfill({ status: 400, json: { code: 'PLANNER_RANGE_TOO_LARGE' } })
+    const inRange = (b: unknown) => {
+      const start = Date.parse((b as { scheduledStartAt: string }).scheduledStartAt)
+      return start >= from && start < to
+    }
+    return route.fulfill({ json: PLANNER(bookings.filter(inRange)) })
   })
   await page.goto('/workshop/intake')
   return () => plannerRange
@@ -186,5 +195,56 @@ test.describe('AUT-1956: Annahme zeigt Heute erwartet', () => {
     await expect(page.getByRole('heading', { name: 'Annahme', exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: /Heute erwartet/ })).toHaveCount(0)
     await testInfo.attach('aut-1956-intake-today-no-planner-access-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN an appointment of yesterday is still open THEN it is listed as overdue; an accepted one never', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await open(page, [
+      ...DAY,
+      booking('1004', 'SCHEDULED', -26 * HOUR, 'Dora Gestern', 'G-2626Y'),
+      booking('1005', 'INTAKE', -27 * HOUR, 'Erwin Gestern Angenommen', 'G-2626A'),
+    ])
+    await expect(page.getByRole('heading', { name: /Überfällig \(1\)/ })).toBeVisible()
+    const overdue = page.getByRole('button', { name: /Dora Gestern/ })
+    await expect(overdue).toContainText('09.12.2026')
+    await expect(overdue).toContainText('Überfällig')
+    await expect(page.getByText('Erwin Gestern Angenommen')).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: /Heute erwartet \(2\)/ })).toBeVisible()
+    expect(errors).toEqual([])
+    await testInfo.attach('aut2626-intake-overdue-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
+  test('WHEN another date is picked THEN the list shows the appointments of that day', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await open(page, [...DAY, booking('1006', 'SCHEDULED', 48 * HOUR, 'Fritz Übermorgen', 'W-2626F')], { width: 375, height: 800 })
+    await expect(page.getByRole('button', { name: /Anna Muster/ })).toBeVisible()
+    await page.getByRole('textbox', { name: 'Datum' }).fill('12.12.2026')
+    await expect(page.getByRole('button', { name: /Fritz Übermorgen/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Anna Muster/ })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: /^Erwartet \(1\)/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Überfällig/ })).toHaveCount(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    expect(errors).toEqual([])
+    await testInfo.attach('aut2626-intake-other-day-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    await page.getByRole('button', { name: 'Heute', exact: true }).click()
+    await expect(page.getByRole('button', { name: /Anna Muster/ })).toBeVisible()
+  })
+
+  test('WHEN an overdue appointment is accepted THEN the dialog is titled "Fahrzeug annehmen"', async ({ page }, testInfo) => {
+    await open(page, [booking('1004', 'SCHEDULED', -26 * HOUR, 'Dora Gestern', 'G-2626Y')])
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1004'), (route) =>
+      route.fulfill({ json: { id: 'veh-1004', year: 2020, make: 'VW', model: 'Golf', vin: 'WVW1', plate: 'G-2626Y', customer: { id: 'cus-1004', first_name: 'Dora', last_name: 'Gestern', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' } } }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1004/notices'), (route) => route.fulfill({ json: { data: [] } }))
+    await mockEmptyLastOdometer(page)
+    const scheduled = createMockWorkshopOrder({ id: '1004', vehicle_id: 'veh-1004', status: 'SCHEDULED', scheduled_start_at: new Date(NOW.getTime() - 26 * HOUR).toISOString() } as never)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+      route.fulfill({ json: { data: [scheduled], meta: { total: 1, page: 1, limit: 50, pageCount: 1 } } }),
+    )
+    await page.getByRole('button', { name: /Dora Gestern/ }).click()
+    const dialog = page.getByRole('dialog', { name: 'Fahrzeug annehmen' })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('radio', { name: 'Termin annehmen' })).toBeChecked()
+    await testInfo.attach('aut2626-intake-overdue-accept-dialog-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

@@ -204,10 +204,11 @@ test.describe('Dialog forms on a phone (AUT-738)', () => {
     await new AutoCorePage(page, '').navigate(`/workshop/orders/${order.id}`);
 
     const footerSection = page.locator('section[data-sticky-bottom-chrome]');
-    const netLabel = footerSection.getByText(DE_WORKSHOP.checkout.totals.net, { exact: true });
-    await expect(netLabel).toBeVisible();
-    const netLabelBox = await netLabel.boundingBox();
-    expect(netLabelBox!.height).toBeLessThanOrEqual(24);
+    // AUT-2616: the collapsed bar is one row on a phone, net and VAT only show in the open checkout.
+    await expect(footerSection.getByText(DE_WORKSHOP.checkout.totals.net, { exact: true })).toBeHidden();
+    const collapsedGross = footerSection.getByText(DE_WORKSHOP.checkout.totals.gross, { exact: true });
+    await expect(collapsedGross).toBeVisible();
+    expect((await collapsedGross.boundingBox())!.height).toBeLessThanOrEqual(24);
 
     const open = page.getByRole('button', { name: DE_WORKSHOP.checkout.primaryAction, exact: true });
     expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44);

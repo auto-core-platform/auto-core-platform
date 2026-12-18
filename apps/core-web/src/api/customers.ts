@@ -15,7 +15,7 @@ import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { isCustomerUpdateOptimisticEligible } from '@/features/interaction/customer-vehicle-update-eligibility'
 import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
-import { infiniteListQueryOptions } from '@/lib/infinite-list-query'
+import { infiniteListQueryOptions, refreshInfiniteLists } from '@/lib/infinite-list-query'
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { patchRecordInCache, restoreRecordFields } from '@/lib/optimistic-record-patch'
 
@@ -163,6 +163,8 @@ export function useCreateCustomer() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: customerKeys.all })
+            // Cursor lists never refetch on invalidation: reload page one and the count so the counter matches the rows.
+            void refreshInfiniteLists(queryClient, customerKeys.cursorLists())
         },
     })
 }

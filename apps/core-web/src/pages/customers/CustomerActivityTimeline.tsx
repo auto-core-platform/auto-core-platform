@@ -352,7 +352,7 @@ export function CustomerActivityTimeline({ customerId }: { customerId: string })
         })}
       </div>
 
-      <InfiniteListRefreshNotice queryKey={queryKey} />
+      {items.length > 0 && <InfiniteListRefreshNotice queryKey={queryKey} />}
 
       <ActivityTimelineBody
         items={items}

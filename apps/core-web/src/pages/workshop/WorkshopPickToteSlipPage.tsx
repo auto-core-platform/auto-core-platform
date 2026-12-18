@@ -1,3 +1,4 @@
+import { stripLeadingNoBrand } from '@/lib/part-line-text'
 import { useEffect, useMemo } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -90,7 +91,7 @@ function SlipParts({ order }: { order: WorkshopOrder }) {
             {stagedLines.map((line) => (
               <tr key={line.workshopTaskLineItemId} className='border-b border-border'>
                 <td className='py-1 pr-2'>{line.itemNo}</td>
-                <td className='py-1 pr-2'>{line.description}</td>
+                <td className='py-1 pr-2'>{stripLeadingNoBrand(line.description)}</td>
                 <td className='py-1 text-right font-medium'>{withUnit(line.pickedQuantity, line.unit)}</td>
               </tr>
             ))}

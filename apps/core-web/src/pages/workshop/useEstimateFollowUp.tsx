@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
+import { EstimateNoCallsSection } from '@/pages/workshop/EstimateNoCallsSection'
 import { useAccess } from '@/access/use-access'
 import { FollowUpDialog } from '@/components/follow-up/FollowUpDialog'
 import { canFollowUpEstimate } from '@/features/actions/action-role-predicates'
@@ -24,7 +25,7 @@ export function useEstimateFollowUp() {
 
   const dispatch = useCallback(
     (actionId: string) => {
-      if (actionId !== ENTITY_ACTION_IDS.estimateFollowUp) return false
+      if (actionId !== ENTITY_ACTION_IDS.estimateFollowUp && actionId !== ENTITY_ACTION_IDS.estimateNoCalls) return false
       if (!access.ready) return false
       if (canFollowUp && version) setTarget({ version_id: version, estimate_number: number ?? '' })
       setSearchParams(
@@ -48,6 +49,7 @@ export function useEstimateFollowUp() {
       subjectId={target.version_id}
       caseLabel={target.estimate_number}
       open
+      extra={<EstimateNoCallsSection versionId={target.version_id} onBlocked={() => setTarget(null)} />}
       onOpenChange={(open) => {
         if (!open) setTarget(null)
       }}

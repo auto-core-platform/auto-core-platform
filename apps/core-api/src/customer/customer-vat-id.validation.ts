@@ -4,6 +4,9 @@ import { normalizeUppercaseOptionalString } from '../site/legal-entity-seller.va
 
 export const CUSTOMER_VAT_ID_INVALID_CODE = 'CUSTOMER_VAT_ID_INVALID';
 
+/** Customer.address_country DB default; a customer without a country is an AT customer. */
+export const DEFAULT_CUSTOMER_COUNTRY = 'AT';
+
 export function normalizeCustomerVatId(
   value: string | undefined | null,
 ): string | null {
@@ -29,7 +32,9 @@ export function assertCustomerVatIdFormat(
     return;
   }
 
-  const pack = findCountryPack(normalizeCountryIso(addressCountry));
+  const pack = findCountryPack(
+    normalizeCountryIso(addressCountry) ?? DEFAULT_CUSTOMER_COUNTRY,
+  );
   if (pack && !pack.validateVatId(normalizedVatId)) {
     throw new BadRequestException({
       code: CUSTOMER_VAT_ID_INVALID_CODE,

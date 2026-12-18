@@ -62,6 +62,7 @@ export type McpWriteToolResult = {
   duplicate_candidates?:
     | CustomerProposalResultFields['duplicate_candidates']
     | VehicleProposalResultFields['duplicate_candidates'];
+  warnings?: CustomerProposalResultFields['warnings'];
 };
 
 export type McpWriteCall = {

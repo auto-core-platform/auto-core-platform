@@ -119,8 +119,11 @@
       "sameOwner": "Choose a different owner",
       "noOwner": "no owner",
       "dateRequired": "Pick a date",
-      "dateInFuture": "Not in the future",
-      "dateBeforeOwnerStart": "After the current owner started",
+      "dateInFuture": "Today or earlier only.",
+      "dateBeforeOwnerStart": "Must be after the current owner started ({{date}}).",
+      "dateOnlyToday": "Only today ({{date}}) is possible.",
+      "dateBeforeOwnerStartNoDate": "Must be after the current owner started.",
+      "replacesToday": "The owner assigned today is replaced.",
       "openOrders_one": "{{name}}: 1 open order stays with the previous holder",
       "openOrders_other": "{{name}}: {{count}} open orders stay with the previous holder"
     },
@@ -281,7 +284,8 @@
   },
   "gewaehrleistungDue": {
     "title": "Warranty due",
-    "description": "Consumer sales only, with warranty ending soon. Goal: invite customers for a check before the deadline.",
+    "targetInfoAria": "Explain target group",
+    "targetInfo": "Consumer sales only, with warranty ending soon. Goal: invite customers for a check before the deadline.",
     "warrantyEndsInfoAria": "Explain base period",
     "warrantyEndsInfo": "Base period: statutory warranty period from handover. Until then the customer can report defects.",
     "presumptionEndsInfoAria": "Explain presumption period",

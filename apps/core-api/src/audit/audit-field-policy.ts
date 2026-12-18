@@ -62,6 +62,34 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     ...TIMESTAMPS,
   ],
   VehicleParty: ['role', 'valid_from', 'valid_to', 'source', ...TIMESTAMPS],
+  /** AUT-2656: title and mechanic notes are free text; the log keeps state and ordering, the title is read live. */
+  WorkshopTask: [
+    'status',
+    'cost_bearer',
+    'scheduled_date',
+    'sequence',
+    'line_items_version',
+    ...TIMESTAMPS,
+  ],
+  /** AUT-2656: description, item number and request/fitment texts stay out; the line's description is read live. */
+  WorkshopTaskLineItem: [
+    'type',
+    'part_execution_status',
+    'quantity',
+    'unit_price',
+    'gross_unit_price',
+    'cost_price_est',
+    'hourly_rate_snapshot',
+    'standard_aw',
+    'actual_hours',
+    'internal_cost_rate',
+    'deferred_part_reservation',
+    'cost_bearer',
+    'customer_share_pct',
+    ...TIMESTAMPS,
+  ],
+  /** AUT-2656: times and pause reason; the pause note is free text. */
+  LaborEntry: ['started_at', 'ended_at', 'pause_reason', ...TIMESTAMPS],
   /** Reservation journal of a stock vehicle: IDs and structured values; the note is only a marker. */
   VehicleReservation: ['reserved_until', 'deposit', 'event', 'note_changed'],
 };
@@ -100,10 +128,7 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'WorkshopEstimate',
   'WorkshopEstimateVersion',
   'WorkshopEstimateOverrun',
-  'WorkshopTask',
-  'WorkshopTaskLineItem',
   'WorkshopMedia',
-  'LaborEntry',
   'Bay',
   'RevenueGroup',
   'StorageLocation',

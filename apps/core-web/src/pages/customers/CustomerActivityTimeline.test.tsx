@@ -1,0 +1,64 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
+import { fetchWithAuth } from '@/api/client'
+import { customerKeys } from '@/api/customers'
+import { markInfiniteListStale } from '@/lib/infinite-list-query'
+import { deCustomers } from '@/test/de-customers'
+import { registerGermanUiForTests } from '@/test/german-ui'
+import { CustomerActivityTimeline } from './CustomerActivityTimeline'
+
+vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
+
+registerGermanUiForTests()
+
+const REFRESH = 'Liste aktualisieren'
+const item = {
+  id: 'inv-1',
+  type: 'invoice',
+  occurred_at: '2026-11-20T10:00:00.000Z',
+  title: 'RE-1',
+  ref_id: 'inv-1',
+  ref_link: '/sales/invoices/inv-1',
+  summary: { status: 'FINALIZED', total_gross: 1 },
+}
+
+function renderTimeline(data: unknown[]) {
+  vi.mocked(fetchWithAuth).mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => ({ data, meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
+  } as Response)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <CustomerActivityTimeline customerId='c1' />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  return client
+}
+
+beforeEach(() => vi.mocked(fetchWithAuth).mockReset())
+afterEach(cleanup)
+
+describe('CustomerActivityTimeline refresh notice (AUT-2476)', () => {
+  it('shows "Liste aktualisieren" for a stale list with rows', async () => {
+    const client = renderTimeline([item])
+    await screen.findByText('RE-1')
+    markInfiniteListStale(client, customerKeys.activity('c1', []))
+    expect(await screen.findByRole('button', { name: REFRESH })).toBeInTheDocument()
+  })
+
+  it('shows no "Liste aktualisieren" for a stale list without rows', async () => {
+    const client = renderTimeline([])
+    await screen.findByText(deCustomers.activity.empty)
+    markInfiniteListStale(client, customerKeys.activity('c1', []))
+    await waitFor(() => expect(client.getQueryState(customerKeys.activity('c1', []))?.isInvalidated).toBe(true))
+    expect(screen.queryByRole('button', { name: REFRESH })).not.toBeInTheDocument()
+  })
+})

@@ -36,6 +36,7 @@ import { WorkshopEstimatePdfService } from './workshop-estimate-pdf.service.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
 import { WorkshopEstimateQuoteService } from './workshop-estimate-quote.service.js';
 import { WorkshopEstimateListService } from './workshop-estimate-list.service.js';
+import { WorkshopEstimateFollowUpCallService } from './workshop-estimate-follow-up-call.service.js';
 import { WorkshopEstimateSiteVersionListService } from './workshop-estimate-site-version-list.service.js';
 import { WorkshopMechanicFindingService } from './workshop-mechanic-finding.service.js';
 import { WorkshopCheckInController } from './workshop-check-in.controller.js';
@@ -52,6 +53,8 @@ import { WorkshopWaitingTasksService } from './workshop-waiting-tasks.service.js
 import { WorkshopWaitingTasksController } from './workshop-waiting-tasks.controller.js';
 import { WorkshopAppointmentConfirmationController } from './workshop-appointment-confirmation.controller.js';
 import { WorkshopAppointmentConfirmationService } from './workshop-appointment-confirmation.service.js';
+import { WorkshopOrderHandoverController } from './workshop-order-handover.controller.js';
+import { WorkshopOrderHandoverService } from './workshop-order-handover.service.js';
 import { WorkshopOrderReadyEmailController } from './workshop-order-ready-email.controller.js';
 import { WorkshopOrderReadyEmailService } from './workshop-order-ready-email.service.js';
 import { WorkshopOrderRescheduleNoticeController } from './workshop-order-reschedule-notice.controller.js';
@@ -133,6 +136,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopEstimateController,
     WorkshopWaitingTasksController,
     WorkshopOrderReadyEmailController,
+    WorkshopOrderHandoverController,
     WorkshopOrderRescheduleNoticeController,
     WorkshopAppointmentConfirmationController,
     WorkshopCheckInController,
@@ -146,6 +150,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopEstimatePreviewThrottlerGuard,
     WorkshopEstimateQuoteService,
     WorkshopEstimateListService,
+    WorkshopEstimateFollowUpCallService,
     WorkshopEstimateSiteVersionListService,
     WorkshopMechanicFindingService,
     WorkshopCheckInService,
@@ -161,6 +166,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopWaitingTasksService,
     WorkshopNoticeTaskService,
     WorkshopOrderReadyEmailService,
+    WorkshopOrderHandoverService,
     WorkshopOrderRescheduleNoticeService,
     WorkshopAppointmentConfirmationService,
     WorkshopEstimatePdfService,

@@ -829,6 +829,8 @@
     },
     "searchPlaceholder": "Name, no., actor, request ID",
     "entityDeleted": "deleted",
+    "changedFieldsMore": "+{{count}} more",
+    "entityUnknown": "unknown",
     "columns": {
       "timestamp": "Timestamp",
       "action": "Action",
@@ -960,11 +962,8 @@
     },
     "integrity": {
       "title": "Log integrity",
-      "checking": "Checking integrity …",
       "unavailable": "Integrity check unavailable",
-      "ok": "Integrity checked: OK, {{count}} entries",
       "broken": "Integrity broken from entry {{index}}",
-      "checkedAt": "Checked: {{time}}",
       "retention": "Retention: min. {{years}} years",
       "hintLabel": "Note on retention and integrity",
       "info": "Each entry is chained to the previous one by a checksum. Later changes or deletions are detected by the check. Entries are not deleted automatically."
@@ -1045,6 +1044,7 @@
       "7": "Sunday"
     },
     "closed": "Closed",
+    "closedAria": "{{day}} closed",
     "saveHours": "Save hours",
     "holidays": {
       "title": "Holidays",
@@ -1661,7 +1661,17 @@
       "sitesFailed": "Sites could not be updated"
     },
     "status": {
+      "active": "Active",
       "invited": "Invited"
+    },
+    "roleHints": {
+      "title": "What can the role do?",
+      "OWNER": "Full access incl. billing and owner rights.",
+      "ADMIN": "Manages team, settings and all workshop data.",
+      "TECH": "Works on orders and books time.",
+      "SALES": "Handles customers, vehicles and quotes.",
+      "ACCOUNTING": "Handles invoices, payments and bookkeeping.",
+      "DEMO": "Sees sample data without edit rights."
     },
     "inviteSuccess": {
       "sent": "Invitation sent to {{email}}.",
@@ -1715,7 +1725,6 @@
       "countryInfo": "The country cannot be changed after creation.",
       "countryInfoAria": "Show country info",
       "ready": "Ready for invoice issuance",
-      "incomplete": "Seller identity incomplete",
       "missing": {
         "taxNumberOrVatId": "Tax number or VAT ID",
         "vatIdAt": "UID (VAT ID)",
@@ -1763,7 +1772,6 @@
     "profile": {
       "title": "Accounting profile",
       "ready": "Mapping configuration complete",
-      "incomplete": "Accounting mappings incomplete",
       "missing": {
         "advisorNumber": "Advisor number (Beraternummer)",
         "clientNumber": "Client number (Mandantennummer)",
@@ -2753,6 +2761,11 @@
       "onlineSharePercent": "Capacity share (%)",
       "holdTtlHours": "Reservation (h)",
       "range": "{{min}}–{{max}}",
+      "windowEmpty": "Lead time exceeds the horizon",
+      "window": "Bookable from {{from}} to {{to}}",
+      "reasonInvalid": "Check the field marked red",
+      "reasonWindow": "Lead time exceeds the horizon",
+      "reasonUnchanged": "Nothing changed yet",
       "save": "Save rules",
       "saved": "Rules saved"
     },

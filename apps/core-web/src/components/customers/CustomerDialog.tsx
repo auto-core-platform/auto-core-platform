@@ -27,7 +27,7 @@ import { CUSTOMER_FIELD_MAX_LENGTH } from '@/constants/field-limits'
 import type { Customer } from '@/api/types'
 import { isValidCustomerEmail, isValidCustomerPhone } from './customer-field-rules'
 import { requiredIdentityRule } from './customer-name-rules'
-import { customerBlockedReason, isPersonNameRequired, missingCustomerIdentity } from './customer-identity'
+import { customerBlockedReason, isPersonNameRequired, missingCustomerName } from './customer-identity'
 import { useAuthSession } from '@/api/auth-session'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { canEditCustomerBlock } from '@/access/legacy-roles'
@@ -121,7 +121,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     const canEditBlock = canEditCustomerBlock(role)
     const type = form.watch('type')
     const blockLevel = form.watch('block_level')
-    const missing = missingCustomerIdentity(form.watch())
+    const missing = missingCustomerName(form.watch())
     const blockedReason = customerBlockedReason(missing, t)
     const personNameRequired = isPersonNameRequired(type)
     const personNameLabelClass = requiredLabelClass(personNameRequired)

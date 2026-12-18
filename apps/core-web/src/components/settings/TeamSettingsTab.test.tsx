@@ -243,6 +243,19 @@ describe('TeamSettingsTab', () => {
   const invited = { id: 'member-2', email: 'neu@autocore.test', invitationStatus: 'INVITED' }
   const LINK = 'https://auth.example/reset?oobCode=abc'
 
+  it('shows one sentence per role in the invite dialog (AUT-2613)', async () => {
+    render(
+      <MemoryRouter>
+        <TeamSettingsTab />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteButton }))
+    const hints = await screen.findByTestId('team-invite-role-hints')
+    expect(hints.querySelectorAll('li')).toHaveLength(4)
+    expect(hints).toHaveTextContent(deSettings.team.roleHints.TECH)
+    expect(hints).not.toHaveTextContent(deSettings.team.roleHints.OWNER)
+  })
+
   it('copies the link and confirms with a toast', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.assign(navigator, { clipboard: { writeText } })

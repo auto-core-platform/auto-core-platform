@@ -33,7 +33,9 @@ import {
   canManageWorkshopTasks,
   canOpenWorkshopOrder,
   canRecordTyreMeasurement,
+  isWorkshopAcceptOpenStatus,
   isWorkshopCheckInOpenStatus,
+  canAcceptWorkshopOrder,
   isWorkshopOrderLockedStatus,
   isWorkshopTechAssignableStatus,
 } from './action-role-predicates'
@@ -512,6 +514,17 @@ export function createWorkshopOrderRowActions(
       isEnabled: (row) => isWorkshopCheckInOpenStatus(row.status),
       run: (row, { navigate }) => {
         navigate(workshopOrderCheckInPath(row.id))
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.workOrderAccept,
+      kind: 'navigate',
+      label: t('orders.list.actions.accept'),
+      icon: LogIn,
+      isAllowed: canAcceptWorkshopOrder,
+      isEnabled: (row) => isWorkshopAcceptOpenStatus(row.status),
+      run: (row, { navigate }) => {
+        navigate(`${workshopOrderDetailPath(row.id)}?action=${ENTITY_ACTION_IDS.workOrderAccept}`)
       },
     },
     createWorkshopOrderJobCardPdfAction(t),

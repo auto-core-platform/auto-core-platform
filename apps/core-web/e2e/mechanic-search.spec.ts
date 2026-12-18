@@ -147,7 +147,7 @@ test.describe('AUT-2610: mechanic palette copy and prefix hits', () => {
       await expect(page.getByPlaceholder('Aufgaben, Kennzeichen, Aufträge…')).toBeVisible()
       await expect(page.getByText('Reifenetikett scannen')).toBeVisible()
       await expect(page.getByText('tyreStorage.scan.action')).toHaveCount(0)
-      const help = page.getByText('Mit Präfix gezielt suchen:').locator('..')
+      const help = page.getByTestId('palette-prefix-help')
       await expect(help.getByText('mt:')).toBeVisible()
       await expect(help.getByRole('listitem')).toHaveCount(1)
       await expect(help.getByText('k:', { exact: true })).toHaveCount(0)

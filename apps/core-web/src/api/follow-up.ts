@@ -4,7 +4,7 @@ import { throwHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
 import { applyFollowUpToCachedLists } from './gewaehrleistung-follow-up-cache'
-import { applyFollowUpToEstimateLists } from './workshop-estimate-follow-up-cache'
+import { applyCallsBlockedToEstimateLists, applyFollowUpToEstimateLists } from './workshop-estimate-follow-up-cache'
 import { vehicleGewaehrleistungKeys } from './vehicle-stock'
 
 export type FollowUpEntry = components['schemas']['FollowUpEntryResponseDto']
@@ -75,5 +75,21 @@ export function useRecordFollowUp() {
       void queryClient.invalidateQueries({ queryKey: followUpKeys.history(variables.subject_type, variables.subject_id) })
       void queryClient.invalidateQueries({ queryKey: vehicleGewaehrleistungKeys.all })
     },
+  })
+}
+
+type EstimateNoCallsResult = components['schemas']['EstimateNoCallsResponseDto']
+
+/** "Kunde will keine Anrufe" (AUT-2539): blocks the phone contact of the estimate's customer at once. */
+export function useBlockEstimateCalls() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...followUpKeys.all, 'no-calls'],
+    mutationFn: async (versionId: string) => {
+      const response = await fetchWithAuth(`/api/workshop/estimates/${versionId}/no-calls`, { method: 'POST' })
+      if (!response.ok) await throwHttpError(response, i18n.t('workshop:estimateList.noCalls.error'))
+      return (await response.json()) as EstimateNoCallsResult
+    },
+    onSuccess: (result) => applyCallsBlockedToEstimateLists(queryClient, result.customer_id),
   })
 }

@@ -49,6 +49,7 @@ import {
   ALL_CONSENT_PURPOSES,
   MARKETING_CONSENT_PURPOSES,
 } from './customer-consent.purposes.js';
+import type { PhoneContactState } from './phone-call-permission.js';
 import { consentProofRetainUntil } from './customer-consent-retention.helpers.js';
 import { stampProofChainRetainUntil } from './customer-consent-retention.helpers.js';
 import {
@@ -868,8 +869,29 @@ export class CustomerConsentService {
     tenantId: string,
     customerIds: string[],
   ): Promise<Map<string, boolean>> {
+    const states = await this.loadPhoneContactStateByCustomerIds(
+      tenantId,
+      customerIds,
+    );
+    return new Map(
+      [...states].map(([customerId, state]) => [
+        customerId,
+        state === 'GRANTED',
+      ]),
+    );
+  }
+
+  /**
+   * Three-valued variant of {@link loadPhonePickerlConsentByCustomerIds} (AUT-2539): GRANTED with an active grant,
+   * BLOCKED for a restricted/objecting customer or a revoked phone ledger, UNKNOWN without any phone entry.
+   * Whether UNKNOWN may be called is decided per purpose by `isPhoneCallAllowed`.
+   */
+  async loadPhoneContactStateByCustomerIds(
+    tenantId: string,
+    customerIds: string[],
+  ): Promise<Map<string, PhoneContactState>> {
     const uniqueIds = [...new Set(customerIds)];
-    const result = new Map<string, boolean>();
+    const result = new Map<string, PhoneContactState>();
     if (uniqueIds.length === 0) {
       return result;
     }
@@ -881,7 +903,7 @@ export class CustomerConsentService {
     const controllerIds = activeControllers.map((c) => c.id);
     if (controllerIds.length === 0) {
       for (const customerId of uniqueIds) {
-        result.set(customerId, false);
+        result.set(customerId, 'UNKNOWN');
       }
       return result;
     }
@@ -941,19 +963,14 @@ export class CustomerConsentService {
     for (const customerId of uniqueIds) {
       const customer = customerById.get(customerId);
       if (!customer || isMarketingContactBlocked(customer)) {
-        result.set(customerId, false);
-        continue;
-      }
-      const byController = eventsByCustomerController.get(customerId);
-      if (!byController) {
-        result.set(customerId, false);
+        result.set(customerId, 'BLOCKED');
         continue;
       }
       result.set(
         customerId,
-        hasActivePhoneConsentOnAnyController(
+        phoneContactStateOnControllers(
           customerId,
-          byController,
+          eventsByCustomerController.get(customerId),
           restrictedByCustomerController,
         ),
       );
@@ -995,6 +1012,32 @@ export class CustomerConsentService {
         ...params,
         controllerId,
         purposes,
+      });
+    }
+  }
+
+  /**
+   * "Kunde will keine Anrufe" (AUT-2539): writes a REVOKED PHONE event per reminder purpose on every active controller,
+   * also when the customer had no entry before, so the state is BLOCKED at once. Each event carries the time and
+   * the acting member and is audited.
+   */
+  async blockPhoneContact(params: {
+    tenantId: string;
+    customerId: string;
+    actorMemberId: string | null;
+    actorUserId?: string | null;
+    tx: Prisma.TransactionClient;
+  }): Promise<void> {
+    const controllers = await params.tx.legalEntity.findMany({
+      where: { tenant_id: params.tenantId, is_active: true },
+      select: { id: true },
+    });
+    for (const { id: controllerId } of controllers) {
+      await this.revokePhonePickerlConsentsForController({
+        ...params,
+        controllerId,
+        purposes: ['PICKERL_REMINDER', 'SERVICE_REMINDER'],
+        auditSource: 'estimate-follow-up.no-calls',
       });
     }
   }
@@ -1158,6 +1201,7 @@ export class CustomerConsentService {
     purposes: CustomerConsentPurpose[];
     actorMemberId: string | null;
     actorUserId?: string | null;
+    auditSource?: string;
     tx: Prisma.TransactionClient;
   }): Promise<void> {
     const { tenantId, customerId, controllerId, purposes } = params;
@@ -1220,7 +1264,7 @@ export class CustomerConsentService {
           action: AuditLogAction.CREATE,
           actorUserId: params.actorUserId ?? null,
           after: this.toEventSummary(created),
-          source: 'pickerl-contact-dialog.revoke',
+          source: params.auditSource ?? 'pickerl-contact-dialog.revoke',
         },
         params.tx,
       );
@@ -1308,6 +1352,46 @@ function indexEventsByCustomerAndController(
     byController.set(row.controller_legal_entity_id, list);
   }
   return byCustomer;
+}
+
+const PHONE_REMINDER_PURPOSES = [
+  'PICKERL_REMINDER',
+  'SERVICE_REMINDER',
+] as const;
+
+/** A grant on any unrestricted controller wins; otherwise a revoked ledger or a restriction blocks; no entry is unknown. */
+function phoneContactStateOnControllers(
+  customerId: string,
+  byController: Map<string, LedgerEventSlice[]> | undefined,
+  restrictedByCustomerController: Set<string>,
+): PhoneContactState {
+  if (!byController) {
+    return restrictedByCustomerController.size > 0 &&
+      [...restrictedByCustomerController].some((key) =>
+        key.startsWith(`${customerId}:`),
+      )
+      ? 'BLOCKED'
+      : 'UNKNOWN';
+  }
+  if (
+    hasActivePhoneConsentOnAnyController(
+      customerId,
+      byController,
+      restrictedByCustomerController,
+    )
+  ) {
+    return 'GRANTED';
+  }
+  const restricted = [...restrictedByCustomerController].some((key) =>
+    key.startsWith(`${customerId}:`),
+  );
+  const revoked = [...byController.values()].some((events) =>
+    PHONE_REMINDER_PURPOSES.some(
+      (purpose) =>
+        pickLatestLedgerEvent(events, purpose, 'PHONE')?.status === 'REVOKED',
+    ),
+  );
+  return restricted || revoked ? 'BLOCKED' : 'UNKNOWN';
 }
 
 function hasActivePhoneConsentOnAnyController(

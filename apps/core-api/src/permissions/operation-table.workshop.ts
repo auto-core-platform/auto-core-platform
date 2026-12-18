@@ -359,6 +359,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
   ),
+  'WorkshopEstimateController.blockCalls': op(
+    'workshop.estimate.send',
+    BACK_OFFICE,
+    'site',
+  ),
   'WorkshopEstimateController.send': op(
     'workshop.estimate.send',
     BACK_OFFICE,
@@ -408,6 +413,13 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   'WorkshopOrderReadyEmailController.recordPhoneInformed': op(
+    'workshop.ready_email.resend',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  // AUT-2650: same roles as the pickup notification (back office); TECH is refused.
+  'WorkshopOrderHandoverController.handOver': op(
     'workshop.ready_email.resend',
     BACK_OFFICE,
     'site',

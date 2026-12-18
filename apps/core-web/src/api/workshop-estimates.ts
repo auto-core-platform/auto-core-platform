@@ -186,7 +186,7 @@ export function useCreateWorkshopEstimateQuote() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...workshopEstimateKeys.all, 'create-quote'],
-    mutationFn: async (input: { customerId: string; vehicleId: string }) => {
+    mutationFn: async (input: { customerId: string; vehicleId: string; requested_by_customer?: boolean }) => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/estimates`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
