@@ -170,7 +170,7 @@ for (const width of [375, 1280]) {
       await expect(dialog).toBeVisible()
       await dialog.getByRole('button', { name: deWorkshop.checkoutSummary.issue, exact: true }).click()
       await expect.poll(() => calls.issue).toEqual(['PATCH', 'PATCH'])
-      await expect(page.getByText('Rechnung: RE-2026-2422')).toBeVisible()
+      await expect(page.getByRole('heading', { level: 3, name: deWorkshop.checkoutSummary.titleIssued.replace('{{number}}', 'RE-2026-2422') })).toBeVisible()
       await expect(page.getByRole('button', { name: deWorkshop.checkoutSummary.regenerateDraft, exact: true })).toHaveCount(0)
       await expect(page.getByRole('button', { name: deWorkshop.checkoutSummary.discardDraft, exact: true })).toHaveCount(0)
       await expect(page.getByRole('button', { name: deWorkshop.checkoutSummary.issue, exact: true })).toHaveCount(0)
