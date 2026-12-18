@@ -76,6 +76,20 @@ describe('SignatureRefreshService', () => {
     expect(refresher.refresh).toHaveBeenCalledTimes(1);
   });
 
+  it('WHEN the kind check refuses THEN nothing is refreshed and the throttle is not spent', async () => {
+    const { refresher, service } = setup();
+    const refuse = () => {
+      throw new Error('refused');
+    };
+    await expect(
+      service.refresh(REQUEST_ID, TENANT_ID, NOW, refuse),
+    ).rejects.toThrow('refused');
+    expect(refresher.refresh).not.toHaveBeenCalled();
+    await expect(
+      statusOf(service.refresh(REQUEST_ID, TENANT_ID, NOW)),
+    ).resolves.toBe(200);
+  });
+
   it('allows the next refresh after 30 s', async () => {
     const { refresher, service } = setup();
     await service.refresh(REQUEST_ID, TENANT_ID, NOW);

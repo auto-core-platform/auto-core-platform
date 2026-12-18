@@ -26,7 +26,8 @@ function setup(connection: Parameters<typeof makeConnection>[0] = {}) {
     recordTenantMutation: jest.fn().mockResolvedValue(undefined),
   };
   const notifications = {
-    enqueueInternalManyInTx: jest.fn().mockResolvedValue([]),
+    enqueueTenantAdminsInTx: jest.fn().mockResolvedValue(['outbox-1']),
+    wakeUp: jest.fn().mockResolvedValue(undefined),
   };
   const telemetry = { metric: jest.fn(), alert: jest.fn() };
   const credentials = {
@@ -68,16 +69,16 @@ describe('SignatureConnectionHealthService', () => {
         next_probe_at: minutes(5),
         probe_attempts: 0,
       });
-      expect(notifications.enqueueInternalManyInTx).toHaveBeenCalledTimes(1);
-      const [, rows] = notifications.enqueueInternalManyInTx.mock.calls[0];
-      expect(rows[0]).toMatchObject({
+      expect(notifications.enqueueTenantAdminsInTx).toHaveBeenCalledTimes(1);
+      const [, event] = notifications.enqueueTenantAdminsInTx.mock.calls[0];
+      expect(event).toMatchObject({
         tenantId: TENANT_ID,
         eventType: 'AUTOSIGN_CONNECTION_PAUSED',
-        channel: 'IN_APP',
-        recipientKind: 'INTERNAL_TEAM',
-        recipientKey: 'admins',
         sourceEntityId: CONNECTION_ID,
       });
+      expect(notifications.wakeUp).toHaveBeenCalledWith(TENANT_ID, [
+        'outbox-1',
+      ]);
       expect(audit.recordTenantMutation).toHaveBeenCalledWith(
         expect.objectContaining({
           entityId: CONNECTION_ID,
@@ -104,7 +105,7 @@ describe('SignatureConnectionHealthService', () => {
         paused_at: null,
         consecutive_sync_failures: 2,
       });
-      expect(notifications.enqueueInternalManyInTx).not.toHaveBeenCalled();
+      expect(notifications.enqueueTenantAdminsInTx).not.toHaveBeenCalled();
 
       await expect(
         service.recordSyncFailure(await row(), unavailable(), NOW),
@@ -135,7 +136,7 @@ describe('SignatureConnectionHealthService', () => {
       await expect(
         service.pause(connection, 'UNAUTHORIZED', NOW),
       ).resolves.toBe(false);
-      expect(notifications.enqueueInternalManyInTx).toHaveBeenCalledTimes(1);
+      expect(notifications.enqueueTenantAdminsInTx).toHaveBeenCalledTimes(1);
     });
 
     it('a 401 outside the sync (dispatch, refresh) pauses; other errors do not', async () => {
@@ -168,8 +169,8 @@ describe('SignatureConnectionHealthService', () => {
         probe_attempts: 0,
       });
       expect(audit.recordTenantMutation).toHaveBeenCalledTimes(1);
-      const [, rows] = notifications.enqueueInternalManyInTx.mock.calls[0];
-      expect(rows[0]).toMatchObject({
+      const [, event] = notifications.enqueueTenantAdminsInTx.mock.calls[0];
+      expect(event).toMatchObject({
         eventType: 'AUTOSIGN_CONNECTION_RESUMED',
       });
     });

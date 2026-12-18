@@ -37,11 +37,14 @@ export class SignatureRefreshService {
     requestId: string,
     tenantId: string,
     now = new Date(),
+    authorize: (request: SignatureRequest) => void = () => undefined,
   ): Promise<SignatureRefreshResult> {
     const request = await this.prisma.signatureRequest.findFirst({
       where: { id: requestId, tenant_id: tenantId },
     });
     if (!request) throw new NotFoundException('Signature request not found');
+    // The permission of the request's kind, before the throttle is spent or the provider is asked.
+    authorize(request);
     await this.claimThrottle(request, now);
     if (isTerminalSignatureStatus(request.status)) {
       return { request, refreshed: false };

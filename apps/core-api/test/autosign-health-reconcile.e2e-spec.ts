@@ -254,9 +254,20 @@ describe('autosign health, refresh and failed requests (e2e, AUT-2731)', () => {
           event_type: 'AUTOSIGN_CONNECTION_PAUSED',
         },
       });
-      expect(notices).toHaveLength(1);
+      const admins = await prisma.tenantMember.findMany({
+        where: {
+          tenant_id: tenantA.tenantId,
+          is_active: true,
+          role: { in: ['OWNER', 'ADMIN'] },
+        },
+        select: { user_id: true },
+      });
+      expect(admins.length).toBeGreaterThan(0);
+      expect(notices.map((notice) => notice.recipient_user_id).sort()).toEqual(
+        admins.map((admin) => admin.user_id).sort(),
+      );
+      expect(notices.every((notice) => notice.channel === 'PUSH')).toBe(true);
       expect(notices[0]).toMatchObject({
-        channel: 'IN_APP',
         recipient_kind: 'INTERNAL_TEAM',
         source_entity_id: connection.id,
       });
@@ -295,13 +306,22 @@ describe('autosign health, refresh and failed requests (e2e, AUT-2731)', () => {
         next_probe_at: null,
         last_sync_outcome: 'OK',
       });
-      const resumed = await prisma.notificationOutbox.count({
+      const resumed = await prisma.notificationOutbox.findMany({
         where: {
           tenant_id: tenantA.tenantId,
           event_type: 'AUTOSIGN_CONNECTION_RESUMED',
         },
+        select: { recipient_user_id: true, channel: true },
       });
-      expect(resumed).toBe(1);
+      const admins = await prisma.tenantMember.count({
+        where: {
+          tenant_id: tenantA.tenantId,
+          is_active: true,
+          role: { in: ['OWNER', 'ADMIN'] },
+        },
+      });
+      expect(resumed).toHaveLength(admins);
+      expect(resumed.every((notice) => notice.channel === 'PUSH')).toBe(true);
     });
 
     it('WHEN the probe still fails THEN the connection stays paused and the probe backs off', async () => {

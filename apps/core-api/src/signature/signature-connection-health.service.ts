@@ -1,13 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import {
-  AuditLogAction,
-  NotificationChannel,
-  NotificationEventType,
-  NotificationRecipientKind,
-} from '@prisma/client';
+import { AuditLogAction, NotificationEventType } from '@prisma/client';
 import type { AutosignConnection, Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
-import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
+import { PushNotifierService } from '../push/push-notifier.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SignatureConnectionCredentials } from './signature-connection-credentials.js';
 import {
@@ -23,8 +18,6 @@ export type ConnectionPauseReason = 'SYNC_FAILURES' | 'UNAUTHORIZED';
 export const MAX_CONSECUTIVE_SYNC_FAILURES = 3;
 export const AUTOSIGN_CONNECTION_AUDIT_ENTITY = 'AutosignConnection';
 export const CONNECTION_HEALTH_AUDIT_SOURCE = 'autosign-health';
-/** Staff recipient key of the in-app notice: OWNER and ADMIN (ADR-0033, ADR-0049 §5.5). */
-export const AUTOSIGN_ADMIN_RECIPIENT_KEY = 'admins';
 
 /** Minutes until the next health probe after `failedProbes` failed ones: 5, 15, 30, then hourly (ADR-0049 §5.5). */
 export function probeDelayMinutes(failedProbes: number): number {
@@ -60,7 +53,7 @@ export class SignatureConnectionHealthService {
     private readonly provider: SignatureProviderPort,
     private readonly credentials: SignatureConnectionCredentials,
     private readonly audit: AuditService,
-    private readonly notifications: NotificationOutboxService,
+    private readonly push: PushNotifierService,
     private readonly telemetry: SignatureTelemetry,
   ) {}
 
@@ -113,6 +106,7 @@ export class SignatureConnectionHealthService {
     reason: ConnectionPauseReason,
     now: Date,
   ): Promise<boolean> {
+    let notices: string[] = [];
     const paused = await this.prisma.$transaction(async (tx) => {
       const result = await tx.autosignConnection.updateMany({
         where: {
@@ -135,12 +129,17 @@ export class SignatureConnectionHealthService {
         { paused_at: null, paused_reason: null },
         { paused_at: now.toISOString(), paused_reason: reason },
       );
-      await this.notify(tx, connection, 'AUTOSIGN_CONNECTION_PAUSED', now, {
-        reason,
-      });
+      notices = await this.notify(
+        tx,
+        connection,
+        'AUTOSIGN_CONNECTION_PAUSED',
+        now,
+        { reason },
+      );
       return true;
     });
     if (paused) {
+      await this.push.wakeUp(connection.tenant_id, notices);
       this.logger.warn(`autosign connection paused (${reason})`);
       this.telemetry.alert('CONNECTION_PAUSED', connection.id, reason);
     }
@@ -160,7 +159,14 @@ export class SignatureConnectionHealthService {
       orderBy: { created_at: 'asc' },
     });
     for (const connection of due) {
-      await this.probe(connection, now);
+      try {
+        await this.probe(connection, now);
+      } catch (error) {
+        // One unreadable connection must not stop the sync of the tenant's others.
+        this.logger.warn(
+          `autosign health probe skipped one connection: ${error instanceof Error ? error.name : 'unknown error'}`,
+        );
+      }
     }
   }
 
@@ -191,34 +197,45 @@ export class SignatureConnectionHealthService {
     now: Date,
     actorUserId: string | null = null,
   ): Promise<ProbeOutcome> {
-    return this.prisma.$transaction(async (tx) => {
-      const result = await tx.autosignConnection.updateMany({
-        where: {
-          id: connection.id,
-          tenant_id: connection.tenant_id,
-          paused_at: { not: null },
-        },
-        data: {
-          paused_at: null,
-          paused_reason: null,
-          next_probe_at: null,
-          probe_attempts: 0,
-          consecutive_sync_failures: 0,
-        },
-      });
-      if (result.count !== 1) return 'NOT_PAUSED';
-      await this.auditChange(
-        tx,
-        connection,
-        pausedSnapshot(connection),
-        { paused_at: null, paused_reason: null },
-        actorUserId,
-      );
-      await this.notify(tx, connection, 'AUTOSIGN_CONNECTION_RESUMED', now, {
-        reason: connection.paused_reason,
-      });
-      return 'RESUMED';
-    });
+    let notices: string[] = [];
+    const outcome = await this.prisma.$transaction(
+      async (tx): Promise<ProbeOutcome> => {
+        const result = await tx.autosignConnection.updateMany({
+          where: {
+            id: connection.id,
+            tenant_id: connection.tenant_id,
+            paused_at: { not: null },
+          },
+          data: {
+            paused_at: null,
+            paused_reason: null,
+            next_probe_at: null,
+            probe_attempts: 0,
+            consecutive_sync_failures: 0,
+          },
+        });
+        if (result.count !== 1) return 'NOT_PAUSED';
+        await this.auditChange(
+          tx,
+          connection,
+          pausedSnapshot(connection),
+          { paused_at: null, paused_reason: null },
+          actorUserId,
+        );
+        notices = await this.notify(
+          tx,
+          connection,
+          'AUTOSIGN_CONNECTION_RESUMED',
+          now,
+          { reason: connection.paused_reason },
+        );
+        return 'RESUMED';
+      },
+    );
+    if (outcome === 'RESUMED') {
+      await this.push.wakeUp(connection.tenant_id, notices);
+    }
+    return outcome;
   }
 
   /** The provider still fails: take the next backoff step. */
@@ -263,8 +280,8 @@ export class SignatureConnectionHealthService {
     );
   }
 
-  /** One in-app notice for OWNER and ADMIN. The key names the pause time, so one pause is one notice. */
-  private async notify(
+  /** One push per OWNER and ADMIN. The key names the pause time, so one pause is one push per user. */
+  private notify(
     tx: Prisma.TransactionClient,
     connection: AutosignConnection,
     eventType:
@@ -272,22 +289,17 @@ export class SignatureConnectionHealthService {
       | typeof NotificationEventType.AUTOSIGN_CONNECTION_RESUMED,
     now: Date,
     payload: { reason: string | null },
-  ): Promise<void> {
-    await this.notifications.enqueueInternalManyInTx(
+  ): Promise<string[]> {
+    return this.push.enqueueTenantAdminsInTx(
       tx,
-      [
-        {
-          tenantId: connection.tenant_id,
-          eventType,
-          occurrenceId: `${connection.id}:${now.toISOString()}`,
-          channel: NotificationChannel.IN_APP,
-          recipientKind: NotificationRecipientKind.INTERNAL_TEAM,
-          recipientKey: AUTOSIGN_ADMIN_RECIPIENT_KEY,
-          sourceEntityType: 'AutosignConnection',
-          sourceEntityId: connection.id,
-          payload: { connectionId: connection.id, reason: payload.reason },
-        },
-      ],
+      {
+        tenantId: connection.tenant_id,
+        eventType,
+        occurrenceId: `${connection.id}:${now.toISOString()}`,
+        sourceEntityType: 'AutosignConnection',
+        sourceEntityId: connection.id,
+        payload: { connectionId: connection.id, reason: payload.reason },
+      },
       now,
     );
   }

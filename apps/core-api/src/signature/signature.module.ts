@@ -4,6 +4,7 @@ import { CommonModule } from '../common/common.module.js';
 import { DomainEventStoreModule } from '../domain-event-store/domain-event-store.module.js';
 import { AutosignModule } from '../integrations/autosign/autosign.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
+import { PushModule } from '../push/push.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { SignatureConnectionCredentials } from './signature-connection-credentials.js';
 import { SignatureConnectionHealthService } from './signature-connection-health.service.js';
@@ -36,6 +37,7 @@ import { SignatureTransitionService } from './signature-transition.service.js';
     DomainEventStoreModule,
     AutosignModule,
     NotificationsModule,
+    PushModule,
   ],
   controllers: [SignatureDispatchWorkerController, SignatureRequestController],
   providers: [
