@@ -36,7 +36,6 @@ const USER_B = {
 const SAVED_VIEW_A = 'A gespeicherte Ansicht'
 const DASHBOARD_WIDGET_A = 'A Dashboard Widget'
 
-
 /** AUT-2755: business keys of the previous user that a sign-out must remove from this browser. */
 const LEFTOVER_LOCAL_STORAGE_KEYS = [
   'acp.inventory.priceOps.intents.v1',
@@ -46,10 +45,97 @@ const LEFTOVER_LOCAL_STORAGE_KEYS = [
   'tyre-storage:last-location-id',
 ]
 
+const RECENT_VENDOR_ID = 'e2e-vendor-recent'
+const PRICE_OPERATION_KEY = '0198a1b2-0000-7000-8000-000000000001'
+const PRICE_OPERATION_ITEM_ID = '0198a1b2-0000-7000-8000-000000000002'
+
+/** Seeds what user A leaves behind, in the shapes the app reads: the UI would render these for the next user. */
 async function seedLeftoverLocalStorage(page: Page) {
-  await page.evaluate((keys) => {
-    for (const key of keys) window.localStorage.setItem(key, JSON.stringify(['previous-user']))
-  }, LEFTOVER_LOCAL_STORAGE_KEYS)
+  await page.evaluate(
+    ({ vendorId, operationKey }) => {
+      const intent = {
+        key: operationKey,
+        itemId: 'item-a',
+        sku: 'SKU-A',
+        name: 'Teil von A',
+        basisPrice: 10,
+        targetPrice: 12,
+        targetMinorUnits: 1200,
+        expectedRevision: 1,
+        createdAt: Date.now(),
+      }
+      window.localStorage.setItem('acp.inventory.priceOps.intents.v1', JSON.stringify({ [operationKey]: intent }))
+      window.localStorage.setItem('acp.inventory.priceOps.seen.v1', JSON.stringify([operationKey]))
+      window.localStorage.setItem('purchase-order-recent-vendors', JSON.stringify([vendorId]))
+      window.localStorage.setItem('receive-warehouse:last', 'warehouse-a')
+      window.localStorage.setItem('tyre-storage:last-location-id', 'location-a')
+    },
+    { vendorId: RECENT_VENDOR_ID, operationKey: PRICE_OPERATION_KEY },
+  )
+}
+
+/** Serves the vendor and price-operation data that the previous user's leftovers would point at. */
+async function mockLeftoverTargets(page: Page) {
+  const now = '2026-10-30T10:00:00.000Z'
+  await page.route(/\/api\/vendors(\?.*)?$/, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(
+            createMockListResponse([
+              {
+                id: RECENT_VENDOR_ID,
+                name: 'Lieferant Zuletzt',
+                email: null,
+                account_number: 'K-100',
+                is_active: true,
+                supportedBrands: [],
+                createdAt: now,
+                updatedAt: now,
+              },
+            ]),
+          ),
+        })
+      : route.continue(),
+  )
+  await page.route(/\/api\/inventory\/price-operations(\?.*)?$/, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: [
+              {
+                key: PRICE_OPERATION_KEY,
+                itemId: PRICE_OPERATION_ITEM_ID,
+                sku: 'SKU-B',
+                partName: 'Bremsscheibe',
+                brand: null,
+                partNumber: 'SKU-B',
+                state: 'APPLIED',
+                kind: 'RETAIL_PRICE',
+                expectedRevision: 1,
+                retail_price: '12.00',
+                basis_retail_price: '10.00',
+                acceptedAt: now,
+                finalAt: now,
+                errorCode: null,
+              },
+            ],
+            meta: { nextCursor: null, hasNextPage: false, limit: 25 },
+          }),
+        })
+      : route.continue(),
+  )
+}
+
+/** Client-side navigation: a reload would sign the fixture token's user A in again. */
+async function navigateInApp(page: Page, path: string) {
+  await page.evaluate((target) => {
+    window.history.pushState({}, '', target)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }, path)
 }
 
 async function leftoverLocalStorageKeys(page: Page): Promise<string[]> {
@@ -59,6 +145,7 @@ async function leftoverLocalStorageKeys(page: Page): Promise<string[]> {
   )
 }
 
+/** Name and version mirror CHECK_IN_OFFLINE_DB_NAME / _VERSION in src/features/workshop/check-in/check-in-offline-constants.ts. */
 /** Writes one synced check-in draft into the app's offline database. */
 async function seedSyncedCheckInDraft(page: Page) {
   await page.evaluate(async () => {
@@ -454,6 +541,7 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
       })
     })
     await routeCustomerListAfterSwitch(page, state, customersGate.promise)
+    await mockLeftoverTargets(page)
 
     await gotoWithReadySession(page, '/customers')
     await expect(
@@ -504,7 +592,20 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
     await expect(page.getByText(TENANT_B_CUSTOMER_LABEL)).toBeVisible()
     // AUT-2755: B finds none of A's price actions or last-used vendors, warehouse or tyre location.
     expect(await leftoverLocalStorageKeys(page)).toEqual([])
-    await testInfo.attach('next-user-no-previous-local-data-de-1280', {
+    // Price actions: B's own operation is listed; A's "seen" mark would have hidden it.
+    await navigateInApp(page, '/inventory')
+    const priceActions = page.getByRole('region', { name: 'Letzte Preisänderungen' })
+    await expect(priceActions).toBeVisible()
+    await expect(priceActions.getByText('Bremsscheibe')).toBeVisible()
+    await testInfo.attach('next-user-inventory-price-actions-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    // Recent vendors: A's last-used vendor is listed under all vendors only, never in a "recent" group.
+    await navigateInApp(page, '/purchase-orders/new')
+    await expect(page.getByText('Lieferant Zuletzt')).toBeVisible()
+    await expect(page.getByText('Zuletzt genutzt', { exact: true })).toHaveCount(0)
+    await testInfo.attach('next-user-purchase-order-vendors-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
