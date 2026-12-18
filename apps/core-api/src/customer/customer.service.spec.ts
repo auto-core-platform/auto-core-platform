@@ -4,6 +4,8 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -1377,8 +1379,34 @@ describe('CustomerService', () => {
         expect(error).toMatchObject({
           response: { code: 'CUSTOMER_HAS_ACTIVE_REFERENCES' },
         });
+        const message = (error as BadRequestException).message;
+        expect(message).toMatch(/block|GDPR erasure/i);
+        expect(message).not.toMatch(/archive|deactivate/i);
         expect(mockPrisma.customer.deleteMany).not.toHaveBeenCalled();
       },
     );
   });
+
+  it.each([
+    ['de', /Sperren Sie ihn \(Vollsperre\) oder nutzen Sie die DSGVO-Löschung/],
+    ['en', /Block it \(full block\) or use GDPR erasure/],
+  ] as const)(
+    'names block or GDPR erasure, not archive, for CUSTOMER_HAS_ACTIVE_REFERENCES in %s',
+    (language, expected) => {
+      const catalogue = JSON.parse(
+        readFileSync(
+          fileURLToPath(
+            new URL(
+              `../../../../locales/${language}/errors.json`,
+              import.meta.url,
+            ),
+          ),
+          'utf8',
+        ),
+      ) as { codes: Record<string, string> };
+      const text = catalogue.codes.CUSTOMER_HAS_ACTIVE_REFERENCES;
+      expect(text).toMatch(expected);
+      expect(text).not.toMatch(/archiv|deaktiv|deactivate/i);
+    },
+  );
 });

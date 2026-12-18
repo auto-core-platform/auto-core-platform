@@ -200,6 +200,7 @@ describe('Dunning block (e2e)', () => {
       expect(res.body).toMatchObject({
         code: 'CUSTOMER_HAS_ACTIVE_REFERENCES',
       });
+      expect(String(res.body.message)).not.toMatch(/archive|deactivate/i);
       expect(await prisma.customer.count({ where: { id } })).toBe(1);
       expect(
         await prisma.customerDunningBlock.count({ where: { customer_id: id } }),
