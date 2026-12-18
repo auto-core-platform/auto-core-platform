@@ -105,6 +105,13 @@ describe('admin phone bottom navigation', () => {
     expect(screen.getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current')
   })
 
+  it('prints the short label "Neu" under the + and keeps the full accessible name', () => {
+    renderAdmin('OWNER')
+
+    const create = screen.getByRole('button', { name: 'Neu anlegen' })
+    expect(create).toHaveTextContent('Neu')
+  })
+
   it('is hidden from md, fixed, safe-area aware, with 44px targets', () => {
     renderAdmin('OWNER')
 

@@ -35,7 +35,12 @@ export function AdminPhoneNav({ platformRole, onOpenSearch }: AdminPhoneNavProps
           active: item.isActive(pathname, search),
           onPrefetch: () => prefetchMainListRoute(item.to, { platformRole, access }),
         }))}
-        create={{ label: t('phoneNav.create'), onSelect: () => setCreateOpen(true) }}
+        create={{
+          label: t('phoneNav.createShort'),
+          ariaLabel: t('phoneNav.create'),
+          showLabel: true,
+          onSelect: () => setCreateOpen(true),
+        }}
         end={[
           { id: 'search', label: t('phoneNav.search'), icon: Search, onSelect: onOpenSearch },
           { id: 'more', label: t('phoneNav.more'), icon: Menu, onSelect: () => setOpenMobile(true) },
