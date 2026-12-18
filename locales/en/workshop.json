@@ -2472,6 +2472,7 @@
     "odometerNegative": "Odometer must not be negative",
     "odometerTooLarge": "Odometer too high (max. 9,999,999)",
     "fuelRange": "Fuel level must be between 0 and 100 %",
+    "fuelWhole": "Fuel level must be a whole number",
     "odometerLower": "Lower than last reading – please check.",
     "odometerJump": "Unusually large jump – please check.",
     "odometerConfirmed": "Confirmed.",
@@ -2535,7 +2536,7 @@
     },
     "retryCreate": "Try again",
     "errors": {
-      "fuelLevel": "Fuel level max. 100 %"
+      "fuelLevel": "Fuel level: whole number 0–100 %"
     }
   },
   "registrationIntake": {

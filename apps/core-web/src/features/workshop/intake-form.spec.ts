@@ -187,6 +187,7 @@ describe('intake form helpers', () => {
     expect(buildIntakeValuesPayload('', '', false)).toEqual({})
     expect(buildIntakeValuesPayload('55000', '75', false)).toEqual({ odometer: 55000, fuelLevel: 75 })
     expect(buildIntakeValuesPayload('55000', '999', false)).toEqual({ odometer: 55000 })
+    expect(buildIntakeValuesPayload('55000', '50.5', false)).toEqual({ odometer: 55000 })
   })
 
   it('lets a §57a create submit without km and fuel', () => {

@@ -9,7 +9,7 @@ import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import type { TFunction } from 'i18next'
 import type { ReactNode } from 'react'
 import type { IntakeCustomerMode, NewCustomerForm, NewVehicleForm } from '@/features/workshop/intake-form'
-import { isFuelLevelOutOfRange } from '@/features/workshop/intake-form'
+import { fuelLevelProblem } from '@/features/workshop/intake-form'
 import { Textarea } from '@/components/ui/textarea'
 import { RequiredField } from './IntakeRequiredField'
 
@@ -306,6 +306,12 @@ function IntakeNewCustomerFields({
   )
 }
 
+function fuelFieldError(t: TFunction<'workshop'>, fuelLevel: string): string | undefined {
+  const problem = fuelLevelProblem(fuelLevel)
+  if (!problem) return undefined
+  return t(problem === 'whole' ? 'orderIntake.fuelWhole' : 'orderIntake.fuelRange')
+}
+
 function IntakeFuelField({ t, fuelLevel, fuelError, onChange }: {
   t: TFunction<'workshop'>
   fuelLevel: string
@@ -313,7 +319,7 @@ function IntakeFuelField({ t, fuelLevel, fuelError, onChange }: {
   fuelError?: string
   onChange: (value: string) => void
 }) {
-  const shownError = fuelError ?? (isFuelLevelOutOfRange(fuelLevel) ? t('orderIntake.fuelRange') : undefined)
+  const shownError = fuelError ?? fuelFieldError(t, fuelLevel)
   return (
     <div className="space-y-1.5">
       <Label htmlFor="order-intake-fuel" className={REQUIRED_LABEL_CLASS}>{t('orderIntake.fuelPlaceholder')}</Label>

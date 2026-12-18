@@ -71,9 +71,17 @@ export function emptyCustomerForm(): NewCustomerForm {
   return { firstName: '', lastName: '', email: '', phone: '', addressStreet: '', addressZip: '', addressCity: '' }
 }
 
-/** A fuel level is a percentage: 0 to 100 (the API refuses anything else). */
+/** A fuel level is a whole percentage: 0 to 100 (the API refuses anything else). */
 export function isFuelLevelInRange(value: string): boolean {
-  return value.trim() !== '' && Number(value) >= 0 && Number(value) <= 100
+  const number = Number(value)
+  return value.trim() !== '' && Number.isInteger(number) && number >= 0 && number <= 100
+}
+
+/** Why a typed fuel level is refused: outside 0–100, or a decimal. Null when empty or fine. */
+export function fuelLevelProblem(value: string): 'range' | 'whole' | null {
+  if (value.trim() === '' || isFuelLevelInRange(value)) return null
+  const number = Number(value)
+  return Number.isNaN(number) || number < 0 || number > 100 ? 'range' : 'whole'
 }
 
 /** True when a fuel level was typed but is outside 0–100 (shown at the field, never changed or sent). */

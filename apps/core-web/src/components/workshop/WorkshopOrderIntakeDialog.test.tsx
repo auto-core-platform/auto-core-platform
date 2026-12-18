@@ -222,6 +222,17 @@ describe('WorkshopOrderIntakeDialog', () => {
     expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.odometerInvalid)
   })
 
+  it('names a decimal fuel level as not whole and keeps the button disabled (AUT-2464)', () => {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    const fuel = document.getElementById('order-intake-fuel') as HTMLInputElement
+    fireEvent.change(fuel, { target: { value: '50.5' } })
+    expect(fuel).toHaveAccessibleDescription(oi.fuelWhole)
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.fuelRange)
+    expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+  })
+
   it('rejects a fuel level above 100 at the field and never sends it (AUT-2464)', () => {
     const createOrder = vi.fn().mockResolvedValue({ id: 'o-1' })
     vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
@@ -546,12 +557,12 @@ describe('WorkshopOrderIntakeDialog', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
     fillIntakeValues()
-    fireEvent.change(document.getElementById('order-intake-fuel') as HTMLInputElement, { target: { value: '50.5' } })
+    fireEvent.change(document.getElementById('order-intake-fuel') as HTMLInputElement, { target: { value: '50' } })
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
 
     expect(await screen.findByText(oi.errors.fuelLevel)).toBeInTheDocument()
     const fuel = document.getElementById('order-intake-fuel') as HTMLInputElement
-    expect(fuel.value).toBe('50.5')
+    expect(fuel.value).toBe('50')
     await waitFor(() => expect(document.activeElement).toBe(fuel))
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
     expect(screen.queryByRole('button', { name: oi.retryCreate })).not.toBeInTheDocument()
