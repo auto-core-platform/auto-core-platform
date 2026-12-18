@@ -12,6 +12,9 @@ substitutions:
   _DATABASE_POOLER_REQUIRED: "false"
   _REGION: europe-west3
   _RUN_SERVICE: core-api-staging
+  # AUT-2749: runtime service account (create via infra/runtime-accounts, grant the Cloud Build
+  # identity roles/iam.serviceAccountUser, then set it on the trigger). Empty = unchanged account.
+  _CORE_API_RUNTIME_SA: ""
   _AR_REPO: core-services
   _FRONTEND_URL: https://auto-core-platform-vande.web.app
 options:
@@ -64,11 +67,15 @@ steps:
       - |
         set -euo pipefail
         IMAGE="${_REGION}-docker.pkg.dev/${_BACKEND_PROJECT}/${_AR_REPO}/${_RUN_SERVICE}:${SHORT_SHA}"
+        # AUT-2749: dedicated runtime account; empty substitution keeps the current account until it exists.
+        SA_FLAG=""
+        if [ -n "${_CORE_API_RUNTIME_SA}" ]; then SA_FLAG="--service-account=${_CORE_API_RUNTIME_SA}"; fi
         gcloud run deploy "${_RUN_SERVICE}" \
           --image "$$IMAGE" \
           --region "${_REGION}" \
           --project "${_BACKEND_PROJECT}" \
           --allow-unauthenticated \
+          $$SA_FLAG \
           --set-env-vars "NODE_ENV=production,FRONTEND_URL=${_FRONTEND_URL},SENTRY_RELEASE=${SHORT_SHA},FIREBASE_PROJECT_ID=${_BACKEND_FIREBASE_PROJECT_ID},DATABASE_POOLER_REQUIRED=${_DATABASE_POOLER_REQUIRED},INVOICE_BRANDING_WRITER_ENABLED=true,DOCUMENT_BRAND_EXTRACTION_PROVIDER=disabled" \
           --set-secrets "DATABASE_URL=${_DATABASE_SECRET}:latest,DATABASE_URL_POOLED=${_DATABASE_POOLED_SECRET}:latest,SENTRY_DSN=acp-core-api-sentry-dsn:latest,INVOICE_PDF_BUCKET=INVOICE_PDF_BUCKET:latest,DOCUMENT_BRANDING_BUCKET=DOCUMENT_BRANDING_BUCKET:latest,WORKSHOP_MEDIA_BUCKET=WORKSHOP_MEDIA_BUCKET:latest,SECRET_ENCRYPTION_KEY=SECRET_ENCRYPTION_KEY:latest,OPENROUTER_API_KEY=OPENROUTER_API_KEY:latest" \
           --cpu 1 \
