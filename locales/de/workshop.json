@@ -3400,5 +3400,12 @@
       "cancelled": "Auftrag storniert",
       "failed": "Stornieren fehlgeschlagen"
     }
+  },
+  "handover": {
+    "action": "Fahrzeug übergeben",
+    "done": "Übergeben {{when}}",
+    "invoiceOpen": "Rechnung offen",
+    "success": "Fahrzeug als übergeben vermerkt.",
+    "error": "Übergabe konnte nicht gespeichert werden."
   }
 }

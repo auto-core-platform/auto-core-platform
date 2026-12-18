@@ -418,6 +418,13 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  // AUT-2650: same roles as the pickup notification (back office); TECH is refused.
+  'WorkshopOrderHandoverController.handOver': op(
+    'workshop.ready_email.resend',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopOrderRescheduleNoticeController.record': op(
     'workshop.order.update',
     BACK_OFFICE,

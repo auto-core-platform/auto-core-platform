@@ -4036,6 +4036,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_handOverVehicle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/reschedule-notice": {
         parameters: {
             query?: never;
@@ -15135,6 +15151,9 @@ export interface components {
             priority?: components["schemas"]["WorkshopOrderPriority"] | null;
             notes?: string | null;
             pickup_promised_at?: string | null;
+            /** @description When the vehicle was handed to the customer; null = not handed over (AUT-2650). */
+            vehicle_handed_over_at?: string | null;
+            vehicle_handed_over_by?: string | null;
             mechanic_id?: string | null;
             /** @description Assigned mechanic name; set on list rows and the order detail (AUT-2049, AUT-2035). */
             mechanic_name?: string | null;
@@ -16042,6 +16061,12 @@ export interface components {
         };
         WorkshopResumeWaitingTasksResponseDto: {
             resumed_task_ids: string[];
+        };
+        WorkshopOrderHandoverDto: {
+            orderId: string;
+            /** Format: date-time */
+            vehicleHandedOverAt: string;
+            vehicleHandedOverBy: string | null;
         };
         RecordRescheduleNoticeDto: {
             /**
@@ -30809,6 +30834,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WorkshopController_handOverVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderHandoverDto"];
+                };
             };
         };
     };
