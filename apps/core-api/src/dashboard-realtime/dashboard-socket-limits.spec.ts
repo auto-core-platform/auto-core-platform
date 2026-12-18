@@ -3,6 +3,7 @@ import type { Logger } from '@nestjs/common';
 import { EventEmitter } from 'node:events';
 import type { Socket } from 'socket.io';
 import type { AuthService } from '../auth/auth.service.js';
+import { resolveTrustProxySetting } from '../common/http/trusted-proxy.js';
 import { createSocketAuthMiddleware } from './dashboard.gateway.js';
 import {
   DASHBOARD_MAX_SOCKETS_PER_USER,
@@ -15,10 +16,12 @@ function fakeSocket(id: string, address = '10.0.0.1', headers = {}) {
     id: string;
     data: Record<string, unknown>;
     handshake: unknown;
+    conn: EventEmitter & { readyState: string };
   };
   socket.id = id;
   socket.data = {};
   socket.handshake = { auth: { token: 'tok' }, address, headers };
+  socket.conn = Object.assign(new EventEmitter(), { readyState: 'open' });
   return socket as unknown as Socket & EventEmitter;
 }
 
@@ -58,6 +61,37 @@ describe('dashboard socket limits', () => {
     expect(await connect(middleware, fakeSocket('s12'))).toBeUndefined();
   });
 
+  it('frees the slot when the connection closes before the handshake finishes', async () => {
+    const middleware = createSocketAuthMiddleware(
+      authService,
+      logger,
+      undefined,
+      new DashboardSocketLimits(1, 1000),
+    );
+    const dropped = fakeSocket('dropped') as Socket & {
+      conn: EventEmitter;
+    };
+    expect(await connect(middleware, dropped)).toBeUndefined();
+    // socket.io drops the socket without emitting `disconnect`; only the engine connection closes.
+    dropped.conn.emit('close');
+    expect(await connect(middleware, fakeSocket('next'))).toBeUndefined();
+  });
+
+  it('frees the slot when the connection is already closed once authentication ends', async () => {
+    const middleware = createSocketAuthMiddleware(
+      authService,
+      logger,
+      undefined,
+      new DashboardSocketLimits(1, 1000),
+    );
+    const gone = fakeSocket('gone') as Socket & {
+      conn: { readyState: string };
+    };
+    gone.conn.readyState = 'closed';
+    await connect(middleware, gone);
+    expect(await connect(middleware, fakeSocket('next'))).toBeUndefined();
+  });
+
   it('rate-limits handshakes per IP before authenticating', async () => {
     jest.mocked(authService.authenticateBearerToken).mockClear();
     const middleware = createSocketAuthMiddleware(
@@ -83,6 +117,14 @@ describe('dashboard socket limits', () => {
     expect(limits.allowHandshake('ip')).toBe(false);
     now = 1001;
     expect(limits.allowHandshake('ip')).toBe(true);
+  });
+
+  it('skips forwarded hops that the trust setting covers (Firebase Hosting CIDRs)', () => {
+    const trust = resolveTrustProxySetting('1', '35.1.0.0/16');
+    const socket = fakeSocket('x', '10.9.9.9', {
+      'x-forwarded-for': '6.6.6.6, 203.0.113.7, 35.1.2.3',
+    });
+    expect(resolveHandshakeIp(socket, trust)).toBe('203.0.113.7');
   });
 
   it('takes the client IP from the trusted proxy hop', () => {

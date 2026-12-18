@@ -117,6 +117,11 @@ export function createSocketAuthMiddleware(
           }
           acquired = { userId: user.userId, socketId: socket.id };
           socket.once('disconnect', release);
+          // A socket dropped during the handshake never emits `disconnect`; the engine connection still closes.
+          socket.conn.once('close', release);
+          if (socket.conn.readyState === 'closed') {
+            release();
+          }
         }
         await prepareSocket?.(socket);
         next();

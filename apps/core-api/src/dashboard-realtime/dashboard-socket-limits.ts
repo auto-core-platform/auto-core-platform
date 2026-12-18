@@ -1,5 +1,5 @@
 import type { Socket } from 'socket.io';
-import { parseTrustedProxyHops } from '../common/http/trusted-proxy.js';
+import { resolveTrustProxySetting } from '../common/http/trusted-proxy.js';
 
 /** AUT-2753: caps for the realtime handshake (per instance). */
 export const DASHBOARD_MAX_SOCKETS_PER_USER = 10;
@@ -8,24 +8,52 @@ export const DASHBOARD_HANDSHAKE_WINDOW_MS = 60_000;
 
 export const DASHBOARD_SOCKET_LIMIT_MESSAGE = 'Too many connections';
 
-/** Client IP: the peer, or the entry the trusted proxy hops appended to X-Forwarded-For. */
+type TrustSetting = ReturnType<typeof resolveTrustProxySetting>;
+
+let defaultTrust: TrustSetting | undefined;
+
+/** Same trust rule as Express' `trust proxy` (hops and Firebase Hosting CIDRs), parsed once. */
+function envTrustSetting(): TrustSetting {
+  defaultTrust ??= resolveTrustProxySetting(
+    process.env.TRUSTED_PROXY_HOPS,
+    process.env.TRUSTED_PROXY_CIDRS,
+  );
+  return defaultTrust;
+}
+
+function isTrusted(trust: TrustSetting, address: string, hop: number): boolean {
+  return typeof trust === 'number' ? hop < trust : trust(address, hop);
+}
+
+/**
+ * Client IP like proxy-addr: walk from the socket peer through X-Forwarded-For (right to left) and stop at the
+ * first address the trust setting does not trust.
+ */
 export function resolveHandshakeIp(
-  socket: Pick<Socket, 'handshake'>,
-  trustedHops = parseTrustedProxyHops(process.env.TRUSTED_PROXY_HOPS),
+  socket: Pick<Socket, 'handshake'> & {
+    request?: { socket?: { remoteAddress?: string } };
+  },
+  trust: TrustSetting = envTrustSetting(),
 ): string {
+  const peer =
+    socket.request?.socket?.remoteAddress ??
+    socket.handshake.address ??
+    'unknown';
   const forwarded = socket.handshake.headers?.['x-forwarded-for'];
   const raw = Array.isArray(forwarded) ? forwarded.join(',') : forwarded;
-  if (raw && trustedHops > 0) {
-    const parts = raw
+  const chain = [
+    peer,
+    ...(raw ?? '')
       .split(',')
       .map((part) => part.trim())
-      .filter(Boolean);
-    const entry = parts[Math.max(0, parts.length - trustedHops)];
-    if (entry) {
-      return entry;
-    }
+      .filter(Boolean)
+      .reverse(),
+  ];
+  let index = 0;
+  while (index < chain.length - 1 && isTrusted(trust, chain[index], index)) {
+    index += 1;
   }
-  return socket.handshake.address ?? 'unknown';
+  return chain[index];
 }
 
 export class DashboardSocketLimits {
