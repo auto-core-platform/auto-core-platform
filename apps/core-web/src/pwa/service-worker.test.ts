@@ -197,7 +197,7 @@ describe.each(variants)('service worker (%s)', (_name, start) => {
     )
   })
 
-  it.each(['https://evil.example/phish', '//evil.example/phish', '/\\evil.example/phish', '/\t/evil.example', 'javascript:alert(1)', 42])(
+  it.each(['https://evil.example/phish', '//evil.example/phish', '/\\evil.example/phish', '/\t/evil.example', '/.//evil.example', 'javascript:alert(1)', 42])(
     'drops a deep link that is not a path of this origin (%s)',
     async (url) => {
       const { scope, push } = createScope()
@@ -248,8 +248,10 @@ describe.each(variants)('service worker (%s)', (_name, start) => {
     await click('/workshop/orders/o1')
     await click('https://evil.example/phish')
     await click('/\\evil.example/phish')
+    await click('/.//evil.example')
 
     expect(scope.clients.openWindow).toHaveBeenNthCalledWith(3, 'https://app.example.test/')
+    expect(scope.clients.openWindow).toHaveBeenNthCalledWith(4, 'https://app.example.test/')
     expect(scope.clients.openWindow).toHaveBeenNthCalledWith(1, 'https://app.example.test/workshop/orders/o1')
     expect(scope.clients.openWindow).toHaveBeenNthCalledWith(2, 'https://app.example.test/')
   })

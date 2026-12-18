@@ -104,7 +104,9 @@ export function runServiceWorker(scope: ServiceWorkerScope, version: string): vo
     if (typeof raw !== 'string' || !raw.startsWith('/')) return '/'
     try {
       const target = new scope.URL(raw, scope.location.origin)
-      return target.origin === scope.location.origin ? target.pathname + target.search + target.hash : '/'
+      const path = target.pathname + target.search + target.hash
+      // `/.//evil.example` resolves to this origin but the path `//evil.example` would be read as another host later.
+      return target.origin === scope.location.origin && !path.startsWith('//') ? path : '/'
     } catch {
       return '/'
     }
