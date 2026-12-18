@@ -6,6 +6,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { jest } from '@jest/globals';
 import type { AuthSessionService } from './auth-session.service.js';
+import type { SessionLineageGate } from './scope-context/session-lineage-gate.service.js';
 
 const getFirebaseAdminAuth = jest.fn();
 
@@ -26,6 +27,7 @@ describe('AuthService Firebase verification', () => {
     process.env.NODE_ENV = 'test';
     process.env.FIREBASE_PROJECT_ID = 'auto-core-platform';
     getFirebaseAdminAuth.mockReset();
+    lineageGate.assertNotEnded.mockReset();
     authSessionService.resolveTenantUser.mockReset();
     authSessionService.resolvePlatformAdmin.mockReset();
     authSessionService.resolvePlatformAdmin.mockResolvedValue(null);
@@ -42,9 +44,45 @@ describe('AuthService Firebase verification', () => {
     delete process.env.NODE_ENV;
   });
 
+  const lineageGate = {
+    assertNotEnded: jest.fn<SessionLineageGate['assertNotEnded']>(),
+  };
+
   function createAuthService() {
-    return new AuthService(authSessionService as never, new JwtService());
+    return new AuthService(
+      authSessionService as never,
+      new JwtService(),
+      lineageGate as never,
+    );
   }
+
+  it('rejects a token whose sign-in lineage was ended (AUT-2746)', async () => {
+    process.env.NODE_ENV = 'test';
+    const authService = createAuthService();
+    authSessionService.resolveTenantUser.mockResolvedValue({
+      userId: 'uid-1',
+      email: 'a@b.at',
+      tenantId: 'tenant-a',
+      role: 'ADMIN',
+    });
+    lineageGate.assertNotEnded.mockRejectedValue(
+      new UnauthorizedException('Session lineage has ended.'),
+    );
+    const token = authService.createTestToken({
+      sub: 'uid-1',
+      email: 'a@b.at',
+      auth_time: 1_700_000_000,
+    });
+
+    await expect(
+      authService.authenticateBearerToken(`Bearer ${token}`),
+    ).rejects.toThrow('Session lineage has ended.');
+    expect(lineageGate.assertNotEnded).toHaveBeenCalledWith(
+      'tenant-a',
+      'uid-1',
+      1_700_000_000,
+    );
+  });
 
   it('resolves membership from the database for verified Firebase tokens', async () => {
     const firebaseAuth = {

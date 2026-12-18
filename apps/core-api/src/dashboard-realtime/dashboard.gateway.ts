@@ -1,3 +1,8 @@
+import { OnEvent } from '@nestjs/event-emitter';
+import {
+  SESSION_ENDED_EVENT,
+  type SessionEndedEvent,
+} from '../auth/scope-context/session-ended.event.js';
 import {
   Inject,
   Logger,
@@ -482,6 +487,33 @@ export class DashboardGateway
       canReadHr: access?.permissions.has('hr.attendance.read') ?? false,
       siteIds: await resolveSocketAuthorizedSiteIds(socket, this.siteContext),
     };
+  }
+
+  /** AUT-2746: a logout closes the user's sockets in the tenants it ended; the client then fails the next handshake. */
+  @OnEvent(SESSION_ENDED_EVENT)
+  async disconnectEndedUser(event: SessionEndedEvent): Promise<void> {
+    if (!this.server) {
+      return;
+    }
+    try {
+      const sockets = await this.server
+        .in(`${USER_ROOM_PREFIX}${event.userId}`)
+        .fetchSockets();
+      for (const socket of sockets) {
+        const { tenantId } = socket.data as { tenantId?: string };
+        if (tenantId && event.tenantIds.includes(tenantId)) {
+          socket.disconnect(true);
+        }
+      }
+    } catch (error) {
+      this.logger.warn(
+        JSON.stringify({
+          type: 'ws_logout_disconnect_failed',
+          userId: event.userId,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    }
   }
 
   /** After a role or site-membership change: re-sync the rooms of every connected socket of that user. */

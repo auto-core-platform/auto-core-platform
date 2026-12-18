@@ -25839,6 +25839,166 @@
         ]
       }
     },
+    "/api/settings/integrations/autosign/connections": {
+      "get": {
+        "operationId": "AutosignConnectionController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutosignConnectionListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      },
+      "post": {
+        "operationId": "AutosignConnectionController_create",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "description": "Optional. The same key with the same body returns the first response and creates no second connection.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAutosignConnectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutosignConnectionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/integrations/autosign/connections/{id}": {
+      "patch": {
+        "operationId": "AutosignConnectionController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAutosignConnectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutosignConnectionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/integrations/autosign/connections/{id}/test": {
+      "post": {
+        "operationId": "AutosignConnectionController_test",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutosignConnectionTestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/integrations/autosign/connections/{id}/clients": {
+      "get": {
+        "operationId": "AutosignConnectionController_clients",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutosignClientListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
     "/api/imports": {
       "post": {
         "operationId": "ImportController_createDryRun",
@@ -67329,6 +67489,355 @@
         "required": [
           "checks",
           "checkedAt"
+        ]
+      },
+      "AutosignConnectionResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "legalEntityName": {
+            "type": "string"
+          },
+          "siteIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "baseUrl": {
+            "type": "string"
+          },
+          "apiUserId": {
+            "type": "string"
+          },
+          "apiKeyStored": {
+            "type": "boolean",
+            "description": "The key itself is never returned; this only says that one is stored."
+          },
+          "apiKeyChangedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "enabledKinds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "WORKSHOP_ESTIMATE",
+                "CUSTOMER_PRIVACY_DECLARATION"
+              ]
+            }
+          },
+          "defaultClientIdBySite": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "initiatorName": {
+            "type": "string",
+            "nullable": true
+          },
+          "initiatorAddress": {
+            "type": "string",
+            "nullable": true
+          },
+          "avvConfirmedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "avvConfirmedByEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastSyncAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastSyncOutcome": {
+            "type": "string",
+            "nullable": true
+          },
+          "pausedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "pausedReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "retiredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "legalEntityId",
+          "legalEntityName",
+          "siteIds",
+          "baseUrl",
+          "apiUserId",
+          "apiKeyStored",
+          "apiKeyChangedAt",
+          "enabled",
+          "enabledKinds",
+          "defaultClientIdBySite",
+          "initiatorName",
+          "initiatorAddress",
+          "avvConfirmedAt",
+          "avvConfirmedByEmail",
+          "lastSyncAt",
+          "lastSyncOutcome",
+          "pausedAt",
+          "pausedReason",
+          "retiredAt",
+          "createdAt"
+        ]
+      },
+      "AutosignConnectionListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutosignConnectionResponseDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CreateAutosignConnectionDto": {
+        "type": "object",
+        "properties": {
+          "siteIds": {
+            "description": "Site restriction; empty means all sites.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "enabledKinds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "WORKSHOP_ESTIMATE",
+                "CUSTOMER_PRIVACY_DECLARATION"
+              ]
+            }
+          },
+          "defaultClientIdBySite": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Site id to default tablet or group id."
+          },
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Legal entity the installation belongs to."
+          },
+          "baseUrl": {
+            "type": "string",
+            "maxLength": 2048,
+            "example": "https://signing.dealer.example",
+            "description": "HTTPS URL on port 443. Private, local and plain-HTTP targets are refused with `AUTOSIGN_BASE_URL_NOT_ALLOWED`."
+          },
+          "apiUserId": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "API user of this installation (one per ACP connection)."
+          },
+          "apiKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "writeOnly": true,
+            "description": "Write-only. Never returned."
+          },
+          "replacesConnectionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Existing connection of the same legal entity that this one replaces. It is retired in the same step."
+          },
+          "initiatorName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "initiatorAddress": {
+            "type": "string",
+            "maxLength": 400
+          }
+        },
+        "required": [
+          "legalEntityId",
+          "baseUrl",
+          "apiUserId",
+          "apiKey"
+        ]
+      },
+      "UpdateAutosignConnectionDto": {
+        "type": "object",
+        "properties": {
+          "siteIds": {
+            "description": "Site restriction; empty means all sites.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "enabledKinds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "WORKSHOP_ESTIMATE",
+                "CUSTOMER_PRIVACY_DECLARATION"
+              ]
+            }
+          },
+          "defaultClientIdBySite": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Site id to default tablet or group id."
+          },
+          "apiKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "writeOnly": true,
+            "description": "Replaces the stored key. Write-only."
+          },
+          "initiatorName": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true,
+            "description": "Empty or null falls back to the legal entity name."
+          },
+          "initiatorAddress": {
+            "type": "string",
+            "maxLength": 400,
+            "nullable": true
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Enabling needs the AVV confirmation (`AUTOSIGN_AVV_REQUIRED`)."
+          },
+          "confirmAvv": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "\"AVV liegt vor\": stored with user and time."
+          },
+          "retire": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "Retires the connection (no new dispatches). Not reversible."
+          }
+        }
+      },
+      "AutosignClientDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean",
+            "description": "false: the tablet is registered but currently not active."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "CLIENT",
+              "GROUP"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "active",
+          "type"
+        ]
+      },
+      "AutosignConnectionTestResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "CONNECTED",
+              "CREDENTIALS_INVALID",
+              "UNREACHABLE"
+            ]
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "clients": {
+            "description": "Tablets and groups; empty unless `status` is CONNECTED.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutosignClientDto"
+            }
+          }
+        },
+        "required": [
+          "status",
+          "checkedAt",
+          "clients"
+        ]
+      },
+      "AutosignClientListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutosignClientDto"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "ImportEntityType": {

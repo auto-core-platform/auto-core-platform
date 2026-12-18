@@ -1,12 +1,18 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { ServiceUnavailableException } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import { ScopeContextLogoutService } from './scope-context-logout.service.js';
+import { SessionLineageGate } from './session-lineage-gate.service.js';
 import { EndedSessionLineageService } from './ended-session-lineage.service.js';
 import { SystemPrismaService } from '../../prisma/system-prisma.service.js';
+import { SESSION_ENDED_EVENT } from './session-ended.event.js';
 import { SCOPE_CONTEXT_IDP_PORT } from './scope-context-idp.port.js';
 
 describe('ScopeContextLogoutService (AUT-937)', () => {
+  const markEnded = jest.fn((..._args: unknown[]) => undefined);
+  const emitAsync = jest.fn(async (..._args: unknown[]) => []);
+
   it('returns 503 when scope context HMAC is not configured', async () => {
     const previous = process.env.SCOPE_CONTEXT_HMAC_SECRET;
     delete process.env.SCOPE_CONTEXT_HMAC_SECRET;
@@ -22,6 +28,8 @@ describe('ScopeContextLogoutService (AUT-937)', () => {
             provide: SystemPrismaService,
             useValue: { tenantMember: { findMany: jest.fn() } },
           },
+          { provide: SessionLineageGate, useValue: { markEnded } },
+          { provide: EventEmitter2, useValue: { emitAsync } },
           {
             provide: SCOPE_CONTEXT_IDP_PORT,
             useValue: {
@@ -80,6 +88,8 @@ describe('ScopeContextLogoutService (AUT-937)', () => {
               user: { findFirst: jest.fn(async () => null) },
             },
           },
+          { provide: SessionLineageGate, useValue: { markEnded } },
+          { provide: EventEmitter2, useValue: { emitAsync } },
           {
             provide: SCOPE_CONTEXT_IDP_PORT,
             useValue: {
@@ -105,6 +115,15 @@ describe('ScopeContextLogoutService (AUT-937)', () => {
 
       expect(revokeRefreshTokens).toHaveBeenCalledWith('uid');
       expect(recordEndedLineageForMemberships).toHaveBeenCalledTimes(1);
+      expect(markEnded).toHaveBeenCalledWith(
+        [expect.objectContaining({ tenantId: 'tenant-a' })],
+        'uid',
+        1_700_000_000,
+      );
+      expect(emitAsync).toHaveBeenCalledWith(SESSION_ENDED_EVENT, {
+        userId: 'uid',
+        tenantIds: ['tenant-a'],
+      });
     } finally {
       if (previous === undefined) delete process.env.SCOPE_CONTEXT_HMAC_SECRET;
       else process.env.SCOPE_CONTEXT_HMAC_SECRET = previous;
