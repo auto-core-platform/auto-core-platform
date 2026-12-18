@@ -31,11 +31,14 @@ function appendGroupFilterToHref(href: string, field: string, value: string): st
   return `${url.pathname}${url.search}`
 }
 
-/** Preview fields of a list; an enum field (status) every row shares is left out, as it would repeat in each line. */
+/** Only status fields are left out when shared: other values (customer type, due month) carry information in every row. */
+const STATUS_ENUM_FORMATS = new Set(['status', 'pickerlStatus'])
+
+/** Preview fields of a list; a status field every row shares is left out, as it would repeat in each line. */
 function visiblePreviewFields(rows: unknown[], source: DashboardWidgetTableSource): string[] {
   const fieldKeys = source.listPreviewFields.length > 0 ? source.listPreviewFields : source.fields.map((field) => field.key)
   if (rows.length < 2) return fieldKeys
-  const enumKeys = new Set(source.fields.filter((field) => field.enumFormat).map((field) => field.key))
+  const enumKeys = new Set(source.fields.filter((field) => field.enumFormat && STATUS_ENUM_FORMATS.has(field.enumFormat)).map((field) => field.key))
   return fieldKeys.filter((fieldKey) => {
     if (!enumKeys.has(fieldKey)) return true
     const values = new Set(rows.map((row) => stringifyValue(getValueByPath(row, fieldKey))))

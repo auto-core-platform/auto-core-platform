@@ -142,4 +142,16 @@ describe('dashboard widget repeated texts (AUT-2691)', () => {
     )
     expect(screen.getByText('Eingangsrechnungen')).toBeInTheDocument()
   })
+
+  it('WHEN Pickerl rows share status and due month THEN the status is left out but the month stays in every row', () => {
+    const pickerl = dashboardWidgetSourcesByKey['pickerl-due']
+    const row = (plate: string) => ({ plate, vehicle: 'VW Golf', customer: 'Demo Kunde', status: 'DUE_SOON', pickerl_due: { due_month: '2026-08' } })
+    render(
+      <MemoryRouter>
+        <WidgetBody widget={widgetFor('pickerl-due')} source={pickerl} data={{ rows: [row('W-PK05'), row('W-PK06')], total: 2, fetchedCount: 2, hasClientFilters: false }} />
+      </MemoryRouter>,
+    )
+    const items = screen.getAllByRole('listitem').map((item) => item.textContent)
+    expect(items).toEqual(['W-PK05 · VW Golf · Demo Kunde · 08/2026', 'W-PK06 · VW Golf · Demo Kunde · 08/2026'])
+  })
 })
