@@ -555,6 +555,7 @@ export const CANONICAL_EN_MESSAGES = {
   API_KEY_SCOPE_EXCEEDS_CREATOR:
     'You can only grant rights you hold yourself at every active site.',
   API_KEY_NOT_RENEWABLE: 'Only active API keys can be renewed.',
+  CATALOG_ADAPTER_UNKNOWN: 'Unknown adapter. Pick one from the list.',
   PURCHASE_RECEIPT_EXCEEDS_REMAINING:
     'At most {{remaining}} of {{sku}} still open.',
   STOCK_TRANSFER_INSUFFICIENT_STOCK:

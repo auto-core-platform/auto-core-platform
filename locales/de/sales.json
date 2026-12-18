@@ -193,6 +193,8 @@
       "title": "Kundenaufträge",
       "description": "Kundenaufträge anlegen, verfolgen und verrechnen.",
       "newOrder": "Neuer Auftrag",
+      "emptyAction": "Auftrag anlegen",
+      "empty": "Noch keine Kundenaufträge vorhanden.",
       "searchPlaceholder": "Aufträge durchsuchen…",
       "quickFilters": {
         "label": "Statusfilter",

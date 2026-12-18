@@ -11,6 +11,8 @@
     "title": "Vehicles",
     "description": "Browse all vehicles and open full vehicle context.",
     "addVehicle": "Vehicle",
+    "emptyAction": "Add vehicle",
+    "empty": "No vehicles yet.",
     "searchPlaceholder": "Search vehicles...",
     "saveViewTitle": "Vehicles",
     "rowAria": "Vehicle {{vehicle}}",
