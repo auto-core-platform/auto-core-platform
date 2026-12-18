@@ -35,6 +35,19 @@ export type TeamLeaveCellProps = {
   onBookedCellClick: (booking: LeaveRequest) => void
 }
 
+/** Bar geometry of a day (month grid and week view): `span` > 0 on the first visible day of a booking, with its visible length (>= 2). */
+export function getBarForDay(booking: LeaveRequest | undefined, days: string[], date: string): { span: number } | undefined {
+  if (!booking) return undefined
+  const first = days[0]
+  const isStart = date === (booking.startOn > first ? booking.startOn : first)
+  if (!isStart) return { span: 0 }
+  const last = days[days.length - 1]
+  const end = booking.endOn < last ? booking.endOn : last
+  const length = days.indexOf(end) - days.indexOf(date) + 1
+  // A single short cell shows colour only; details come from the tooltip and the accessible name.
+  return { span: length >= 2 ? length : 0 }
+}
+
 /** Open requests are hatched, confirmed bookings solid. */
 const REQUESTED_HATCH =
   'bg-[repeating-linear-gradient(135deg,transparent_0_4px,hsl(var(--info)/0.25)_4px_8px)]'
