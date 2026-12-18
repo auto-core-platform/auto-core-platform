@@ -72,12 +72,21 @@ function useOpenCreatedOrder() {
   }
 }
 
+/** Open state and props of the "+ Auftrag" dialog on the list; a created order opens its detail page. */
+function useOrderCreateDialog() {
+  const [open, setOpen] = useState(false)
+  const onOrderCreated = useOpenCreatedOrder()
+  return {
+    openCreate: () => setOpen(true),
+    dialogProps: { open, onOpenChange: setOpen, listCreateMode: true, onOrderCreated },
+  }
+}
+
 export default function WorkshopOrderList() {
   const { t } = useTranslation('workshop')
   const { t: tCommon } = useTranslation('common')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [createOpen, setCreateOpen] = useState(false)
   const presentationLatencyRef = useRef<number | null>(null)
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const list = useWorkshopOrderListState(queryParams)
@@ -85,8 +94,7 @@ export default function WorkshopOrderList() {
   const peek = usePeekSearchParam()
   const rows = useWorkshopOrderListRows(list.orders, list.isError)
   const mechanicNameById = useWorkshopMechanicNames()
-  const openCreatedOrder = useOpenCreatedOrder()
-  const openCreate = () => setCreateOpen(true)
+  const { openCreate, dialogProps } = useOrderCreateDialog()
   const columns = useWorkshopOrderListColumns(t, tCommon, mechanicNameById)
   const rowBehaviour = useWorkshopOrderListRowBehaviour(
     t,
@@ -116,7 +124,7 @@ export default function WorkshopOrderList() {
         rowBehaviour={rowBehaviour}
         {...tableState}
       />
-      <WorkshopOrderIntakeDialog open={createOpen} onOpenChange={setCreateOpen} listCreateMode onOrderCreated={openCreatedOrder} />
+      <WorkshopOrderIntakeDialog {...dialogProps} />
       <WorkshopOrderPeekSheet t={t} peekId={peek.peekId} isPeekOpen={peek.isPeekOpen} closePeek={peek.closePeek} />
     </div>
   )
