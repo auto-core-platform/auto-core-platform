@@ -89,7 +89,8 @@ for (const width of [375, 1280]) {
       await page.getByRole('button', { name: edit }).click()
       await expect(page).toHaveURL(/\/purchase-orders\/new\?vendorId=vendor-mahle/)
       await expect(page.getByTestId('po-create-refused')).toHaveText(deFinance.purchaseOrders.create.createFailed)
-      await expect(page.getByRole('option', { name: /Mahle Parts Direct/ }).locator('svg.lucide-check')).toBeVisible()
+      // The vendor is listed under "Zuletzt genutzt" and "Alle Lieferanten": both rows carry the check.
+      await expect(page.getByRole('option', { name: /Mahle Parts Direct/ }).locator('svg.lucide-check').first()).toBeVisible()
       await testInfo.attach(`purchase-order-create-edit-again-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(posts).toHaveLength(1)
     })
