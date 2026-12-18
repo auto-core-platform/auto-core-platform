@@ -175,6 +175,8 @@ export class InvoiceSnapshotCommitService {
       invoiceNumber?: string;
       /** Trade-in allowance netted on a vehicle sale. Only the UID threshold reads it; it is not billed here. */
       inKindCredit?: Prisma.Decimal;
+      /** False for read-only callers (the preview): the brand logo row is read, not locked. */
+      lockLogo?: boolean;
     },
   ): Promise<PreparedInvoiceSnapshot> {
     const { tx, tenantId, invoice, margin, inKindCredit } = input;
@@ -233,6 +235,7 @@ export class InvoiceSnapshotCommitService {
       tenantId,
       ownership.legalEntityId,
       committedAt,
+      { lockLogo: input.lockLogo ?? true },
     );
     const tenantDefaultLocale = await loadTenantDefaultLocale(tx, tenantId);
     const documentLocale = resolveCustomerDocumentLanguage(

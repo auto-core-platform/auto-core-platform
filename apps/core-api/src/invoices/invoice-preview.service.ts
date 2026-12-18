@@ -4,6 +4,7 @@ import { resolveLocalizedDocumentLocale } from '../common/i18n/pdf-resource-bund
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
+import { resolveInvoiceOwnershipFromSource } from './invoice-ownership.resolver.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { InvoicePdfRenderer } from './invoice-pdf.renderer.js';
 import { InvoiceSnapshotCommitService } from './invoice-snapshot-commit.service.js';
@@ -75,7 +76,11 @@ export class InvoicePreviewService {
       return { html, draft: false };
     }
 
-    const snapshot = await this.buildDraftSnapshot(invoice.id, tenantId);
+    const snapshot = await this.buildDraftSnapshot(
+      invoice.id,
+      tenantId,
+      authorizedSiteIds,
+    );
     const html = await this.renderer.renderHtml(snapshot, '');
     return {
       html: applyDraftWatermark(html, watermarkLabel(snapshot)),
@@ -86,6 +91,7 @@ export class InvoicePreviewService {
   private async buildDraftSnapshot(
     invoiceId: string,
     tenantId: string,
+    authorizedSiteIds: string[],
   ): Promise<InvoiceSnapshot> {
     return this.prisma.$transaction(async (tx) => {
       const draft = await tx.invoice.findFirst({
@@ -100,12 +106,27 @@ export class InvoicePreviewService {
       if (!draft) {
         throw new NotFoundException('Invoice not found');
       }
+      // Read-only: ownership is resolved without the issuance lock chain (legal entity, sites, finance settings,
+      // source order, invoice row, brand logo). The preview must neither write nor serialize with issuing.
+      const ownership = await resolveInvoiceOwnershipFromSource(
+        tx,
+        tenantId,
+        authorizedSiteIds,
+        draft,
+      );
       const prepared = await this.snapshotCommit.prepareV2Snapshot({
         tx,
         tenantId,
         invoice: draft,
         invoiceNumber: '',
         lockInvoiceRow: false,
+        lockLogo: false,
+        commitmentContext: {
+          tenantId,
+          sourceIdentity: draft,
+          authorizedSiteIds,
+          ownership,
+        },
       });
       const renderable = toRenderableInvoiceSnapshot(
         prepared.snapshot,

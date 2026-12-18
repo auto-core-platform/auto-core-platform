@@ -16,11 +16,12 @@ import type { PlaywrightBrowserService } from '../common/index.js';
 import { InvoicePdfRenderer } from './invoice-pdf.renderer.js';
 import type { InvoiceSnapshotCommitService } from './invoice-snapshot-commit.service.js';
 import { buildInvoiceSnapshotV2 } from './invoice-snapshot-v2.js';
+import { FIXED_SOURCE_CATEGORY_KEYS } from '../finance/accounting-profile/accounting-profile.types.js';
 import { InvoicePreviewService } from './invoice-preview.service.js';
+import { InvoiceSnapshotCommitService as RealCommitService } from './invoice-snapshot-commit.service.js';
 
 const MARKER = 'INTERNAL-ONLY-kulanz-4711';
 const REMARK = 'Anmerkung-auf-der-Rechnung-815';
-const zero = new Prisma.Decimal(0);
 
 const seller = {
   id: 'le-1',
@@ -142,7 +143,17 @@ function setup(row: ReturnType<typeof invoiceRow>, locale: 'de' | 'en' = 'de') {
     invoice_number: row.invoice_number,
     snapshot: row.status === InvoiceStatus.DRAFT ? null : snapshotFor(row, locale),
   };
-  const tx = { invoice: { findFirst: jest.fn().mockResolvedValue(row) } };
+  const tx = {
+    invoice: { findFirst: jest.fn().mockResolvedValue(row) },
+    workshopOrder: {
+      findFirst: jest.fn().mockResolvedValue({ site_id: 'site-1' }),
+    },
+    site: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
+    },
+  };
   const prisma = {
     client: { invoice: { findFirst: jest.fn().mockResolvedValue(header) } },
     $transaction: jest.fn((cb: (t: unknown) => unknown) => cb(tx)),
@@ -174,15 +185,129 @@ describe('InvoicePreviewService', () => {
     expect(text).toContain(REMARK);
     expect(preview.html).not.toContain(MARKER);
     expect(snapshotCommit.prepareV2Snapshot).toHaveBeenCalledWith(
-      expect.objectContaining({ invoiceNumber: '', lockInvoiceRow: false }),
+      expect.objectContaining({
+        invoiceNumber: '',
+        lockInvoiceRow: false,
+        lockLogo: false,
+        commitmentContext: expect.objectContaining({
+          ownership: { siteId: 'site-1', legalEntityId: 'le-1' },
+        }),
+      }),
     );
   });
 
-  it('draft: stores nothing (no write call, no number sequence)', async () => {
-    const { service, prisma } = setup(invoiceRow(InvoiceStatus.DRAFT, null));
-    await service.getPreview('inv-1');
-    expect(prisma.client.invoice).not.toHaveProperty('updateMany');
-    expect(Object.keys(prisma.client.invoice)).toEqual(['findFirst']);
+  it('draft: the real snapshot build only reads (no lock, no raw SQL, no write) and the row is untouched', async () => {
+    const row = {
+      ...invoiceRow(InvoiceStatus.DRAFT, REMARK),
+      items: [
+        {
+          id: 'line-labor',
+          tenant_id: 'tenant-1',
+          invoice_id: 'inv-1',
+          catalog_item_id: null,
+          workshop_task_line_item_id: null,
+          is_shop_supplies: false,
+          position: 0,
+          description: 'Brake labor',
+          quantity: new Prisma.Decimal(2),
+          unit_price: new Prisma.Decimal(80),
+          gross_unit_price: null,
+          tax_rate: new Prisma.Decimal(20),
+          line_discount_type: null,
+          line_discount_value: null,
+          line_total: new Prisma.Decimal(160),
+          revenue_group_name: 'Labor / workshop services',
+          revenue_group_id: null,
+          accounting_snapshot: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ],
+    };
+    const before = JSON.stringify(row);
+    const calls: string[] = [];
+    const fixtures: Record<string, unknown> = {
+      'workshopOrder.findFirst': { site_id: 'site-1' },
+      'site.findFirst': {
+        id: 'site-1',
+        legal_entity_id: 'le-1',
+        timezone: 'Europe/Vienna',
+      },
+      'legalEntity.findFirst': seller,
+      'legalEntityAccountingProfile.findFirst': {
+        tenant_id: 'tenant-1',
+        legal_entity_id: 'le-1',
+        profile_code: 'ACP-DATEV-DE-EUR-1',
+        format_version: 'EXTF-700-Buchungsstapel-13',
+        advisor_number: '12345',
+        client_number: '1',
+        account_length: 4,
+        default_debtor_account: '1000',
+        mapping_rules: [
+          {
+            sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.LABOR,
+            sourceCategoryLabel: 'Labor / workshop services',
+            taxMode: 'STANDARD',
+            taxRate: '20.00',
+            revenueAccount: '8500',
+            taxTreatment: 'automatic',
+          },
+        ],
+      },
+      'invoice.findFirst': row,
+    };
+    const tx = new Proxy(
+      {},
+      {
+        get: (_target, name: string) => {
+          if (name.startsWith('$')) {
+            return (...args: unknown[]) => {
+              calls.push(name);
+              return Promise.resolve(args.length ? [] : null);
+            };
+          }
+          return new Proxy(
+            {},
+            {
+              get: (_inner, method: string) => () => {
+                calls.push(`${name}.${method}`);
+                return Promise.resolve(fixtures[`${name}.${method}`] ?? null);
+              },
+            },
+          );
+        },
+      },
+    );
+    const prisma = {
+      client: {
+        invoice: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: row.id,
+            status: row.status,
+            invoice_number: null,
+            snapshot: null,
+          }),
+        },
+      },
+      $transaction: jest.fn((cb: (t: unknown) => unknown) => cb(tx)),
+    };
+    const service = new InvoicePreviewService(
+      prisma as unknown as PrismaService,
+      new InvoicePdfRenderer({} as PlaywrightBrowserService),
+      new RealCommitService({
+        listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+      } as unknown as SiteContextService),
+      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as unknown as TenantContextService,
+      { listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']) } as unknown as SiteContextService,
+    );
+
+    const preview = await service.getPreview('inv-1');
+
+    expect(preview.draft).toBe(true);
+    expect(preview.html).toContain('Brake labor');
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.filter((call) => !/\.(find|count)/.test(call))).toEqual([]);
+    expect(JSON.stringify(row)).toBe(before);
   });
 
   it('draft in English: watermark reads DRAFT', async () => {
