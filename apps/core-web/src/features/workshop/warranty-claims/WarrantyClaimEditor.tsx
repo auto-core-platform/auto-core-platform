@@ -11,7 +11,6 @@ import type {
   UpdateWarrantyClaimPayload,
   WarrantyClaim,
   WarrantyClaimStatus,
-  WarrantyClaimType,
   WorkshopTask,
 } from "@/api/types";
 import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator";
@@ -28,17 +27,16 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { Checkbox } from "@/components/ui/checkbox";
+import { WarrantyClaimTypeField } from "./WarrantyClaimTypeField";
 import { DateField } from "@/components/ui/date-field"
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDebouncedAutoSave } from "@/hooks/useDebouncedAutoSave";
 import { triggerBlobDownload } from "@/lib/download";
 import { getErrorMessage } from "@/lib/error-utils";
 import { formatDate } from "@/lib/format";
 import {
   TEXTAREA_CLASS_NAME,
-  warrantyClaimTypeOptions,
   buildClaimLineRows,
   buildClaimPatch,
   draftFromClaim,
@@ -296,25 +294,14 @@ export function WarrantyClaimEditor({
 
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-5">
-          <div className="space-y-1.5">
-            <Label htmlFor="warranty-claim-type">{t("warranty.editor.claimType")}</Label>
-            <Select
-              value={draft.type}
-              onValueChange={(value) => updateDraft({ type: value as WarrantyClaimType })}
-              disabled={contentLocked}
-            >
-              <SelectTrigger id="warranty-claim-type" aria-label={t("warranty.editor.claimTypeAria")}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {warrantyClaimTypeOptions().map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <WarrantyClaimTypeField
+            id="warranty-claim-type"
+            label={t("warranty.editor.claimType")}
+            ariaLabel={t("warranty.editor.claimTypeAria")}
+            value={draft.type}
+            onChange={(type) => updateDraft({ type })}
+            disabled={contentLocked}
+          />
 
           <div className="space-y-1.5">
             <Label htmlFor="warranty-claim-complaint">{t("warranty.editor.complaint")}</Label>

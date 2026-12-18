@@ -1,16 +1,12 @@
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { toast } from "sonner";
 import type { WarrantyClaimStatus } from "@/api/types";
-import { useCreateWarrantyClaim, useWarrantyClaim, useWarrantyClaims } from "@/api/warranty-claims";
+import { useWarrantyClaim, useWarrantyClaims } from "@/api/warranty-claims";
 import { useWorkshopOrder } from "@/api/workshop";
 import { useActionAccess } from "@/features/actions/use-action-access";
-import {
-  CreateWarrantyClaimDialog,
-  type CreateWarrantyClaimValues,
-} from "@/features/workshop/warranty-claims/CreateWarrantyClaimDialog";
+import { CreateWarrantyClaimDialog } from "@/features/workshop/warranty-claims/CreateWarrantyClaimDialog";
+import { useCreateWarrantyClaimFlow } from "@/features/workshop/warranty-claims/use-create-warranty-claim-flow";
 import { CreateWarrantyClaimButton } from "@/features/workshop/warranty-claims/CreateWarrantyClaimButton";
 import { WARRANTY_CLAIM_SEARCH_PARAM } from "@/features/actions/warranty-claim-actions";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -37,7 +33,6 @@ export function WorkshopOrderWarrantyClaims() {
   const orderQuery = useWorkshopOrder(id);
   const order = orderQuery.data;
   const claimsQuery = useWarrantyClaims(id);
-  const createClaim = useCreateWarrantyClaim();
 
   const statusParam = searchParams.get(STATUS_PARAM);
   const statusFilterOptions = warrantyClaimStatusFilterOptions();
@@ -71,33 +66,9 @@ export function WorkshopOrderWarrantyClaims() {
     );
   };
 
-  const isMounted = useRef(true);
-  useEffect(() => {
-    isMounted.current = true;
-    return () => {
-      isMounted.current = false;
-    };
-  }, []);
-
-  const [createOpen, setCreateOpen] = useState(false);
-  const [createDialogKey, setCreateDialogKey] = useState(0);
-  const openCreateDialog = () => {
-    setCreateDialogKey((key) => key + 1);
-    setCreateOpen(true);
-  };
-
-  const handleCreate = async (values: CreateWarrantyClaimValues) => {
-    try {
-      const created = await createClaim.mutateAsync({ orderId: id, payload: values });
-      if (isMounted.current) {
-        setCreateOpen(false);
-        updateSearchParams({ [STATUS_PARAM]: null, [CLAIM_PARAM]: created.id });
-      }
-      toast.success(t("warrantyClaimsPage.created"));
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t("warrantyClaimsPage.createFailed")));
-    }
-  };
+  const createFlow = useCreateWarrantyClaimFlow(id, (claimId) =>
+    updateSearchParams({ [STATUS_PARAM]: null, [CLAIM_PARAM]: claimId }),
+  );
 
   const access = useActionAccess();
 
@@ -145,8 +116,8 @@ export function WorkshopOrderWarrantyClaims() {
           <CreateWarrantyClaimButton
             order={order}
             access={access}
-            pending={createClaim.isPending}
-            onCreate={openCreateDialog}
+            pending={createFlow.isPending}
+            onCreate={createFlow.openDialog}
           />
         }
       />
@@ -190,8 +161,8 @@ export function WorkshopOrderWarrantyClaims() {
                 secondary
                 order={order}
                 access={access}
-                pending={createClaim.isPending}
-                onCreate={openCreateDialog}
+                pending={createFlow.isPending}
+                onCreate={createFlow.openDialog}
               />
             </div>
           ) : (
@@ -222,11 +193,11 @@ export function WorkshopOrderWarrantyClaims() {
         </div>
       </div>
       <CreateWarrantyClaimDialog
-        key={createDialogKey}
-        open={createOpen}
-        isSubmitting={createClaim.isPending}
-        onOpenChange={setCreateOpen}
-        onCreate={(values) => void handleCreate(values)}
+        key={createFlow.dialogKey}
+        open={createFlow.open}
+        isSubmitting={createFlow.isPending}
+        onOpenChange={createFlow.setOpen}
+        onCreate={(values) => void createFlow.create(values)}
       />
     </div>
   );

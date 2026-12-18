@@ -13,9 +13,9 @@ import {
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { TEXTAREA_CLASS_NAME, warrantyClaimTypeOptions } from './warranty-claim-form'
+import { TEXTAREA_CLASS_NAME } from './warranty-claim-form'
+import { WarrantyClaimTypeField } from './WarrantyClaimTypeField'
 
 export type CreateWarrantyClaimValues = { type: WarrantyClaimType; complaint: string }
 
@@ -50,23 +50,14 @@ export function CreateWarrantyClaimDialog({ open, isSubmitting, onOpenChange, on
           <DialogHeader>
             <DialogTitle>{t('warrantyClaimsPage.dialog.title')}</DialogTitle>
           </DialogHeader>
-          <div className='space-y-1.5'>
-            <Label htmlFor='warranty-create-type' className={REQUIRED_LABEL_CLASS}>
-              {t('warrantyClaimsPage.dialog.type')}
-            </Label>
-            <Select value={type} onValueChange={(value) => setType(value as WarrantyClaimType)}>
-              <SelectTrigger id='warranty-create-type' aria-required='true' aria-label={t('warrantyClaimsPage.dialog.typeAria')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {warrantyClaimTypeOptions().map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <WarrantyClaimTypeField
+            id='warranty-create-type'
+            label={t('warrantyClaimsPage.dialog.type')}
+            ariaLabel={t('warrantyClaimsPage.dialog.typeAria')}
+            value={type}
+            onChange={setType}
+            required
+          />
           <div className='space-y-1.5'>
             <Label htmlFor='warranty-create-complaint' className={REQUIRED_LABEL_CLASS}>
               {t('warrantyClaimsPage.dialog.complaint')}
