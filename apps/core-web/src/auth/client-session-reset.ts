@@ -2,7 +2,6 @@ import * as React from 'react'
 import { getCurrentScope, setUser } from '@sentry/react'
 import type { QueryClient } from '@tanstack/react-query'
 import { clearPersistedQueryCache } from '@/auth/persisted-query-cache'
-import { purgeSyncedCheckInOfflineDrafts } from '@/features/workshop/check-in/check-in-offline-store'
 import { clearListScrollAnchors } from '@/lib/list-scroll-anchors'
 
 /**
@@ -170,7 +169,10 @@ export async function resetClientSession(
       )
       clearSentryUser()
       // Forced sign-outs end here too: only synced check-in data goes, unsynced work stays (AUT-2755).
-      await purgeSyncedCheckInOfflineDrafts().catch(() => undefined)
+      // Loaded on demand so the offline store stays out of the startup bundle.
+      await import('@/features/workshop/check-in/check-in-offline-store')
+        .then((store) => store.purgeSyncedCheckInOfflineDrafts())
+        .catch(() => undefined)
     }
 
     clearPersistedQueryCache()
