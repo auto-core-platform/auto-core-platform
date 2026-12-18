@@ -292,7 +292,7 @@
     "paymentTerms": {
       "section": "Payment terms",
       "days": "Payment term (days)",
-      "daysHint": "Empty: company default",
+      "daysPlaceholder": "Company default",
       "text": "Payment text",
       "errors": {
         "integer": "Enter a whole number.",
