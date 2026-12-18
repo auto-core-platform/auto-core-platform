@@ -79,7 +79,8 @@
       "open": "Open customer"
     },
     "filters": {
-      "restricted": "Restricted"
+      "restricted": "Legacy (GDPR-restricted)",
+      "hidden": "{{count}} hidden"
     }
   },
   "peek": {

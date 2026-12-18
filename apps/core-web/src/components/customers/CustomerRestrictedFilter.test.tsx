@@ -9,7 +9,7 @@ describe('CustomerRestrictedFilter (AUT-632)', () => {
       <CustomerRestrictedFilter restrictedOnly={false} onToggle={onToggle} />,
     )
 
-    const button = screen.getByRole('button', { name: 'Eingeschränkt' })
+    const button = screen.getByRole('button', { name: 'Altbestand (DSGVO-eingeschränkt)' })
     expect(button).toHaveAttribute('aria-pressed', 'false')
 
     fireEvent.click(button)
@@ -18,9 +18,17 @@ describe('CustomerRestrictedFilter (AUT-632)', () => {
     rerender(
       <CustomerRestrictedFilter restrictedOnly={true} onToggle={onToggle} />,
     )
-    expect(screen.getByRole('button', { name: 'Eingeschränkt' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Altbestand (DSGVO-eingeschränkt)' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
+  })
+
+  it('shows the hidden count only in the default list', () => {
+    const { rerender } = render(<CustomerRestrictedFilter restrictedOnly={false} hiddenCount={3} onToggle={vi.fn()} />)
+    expect(screen.getByText('3 ausgeblendet')).toBeInTheDocument()
+
+    rerender(<CustomerRestrictedFilter restrictedOnly={true} hiddenCount={3} onToggle={vi.fn()} />)
+    expect(screen.queryByText('3 ausgeblendet')).toBeNull()
   })
 })

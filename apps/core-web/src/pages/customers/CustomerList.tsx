@@ -4,7 +4,7 @@ import { useRecordActionNavigation } from '@/features/actions/use-record-action-
 import { useCallback, useEffect } from 'react'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
-import { useCustomerListState } from '@/api/customer-list'
+import { useCustomerListState, useRestrictedCustomerCount } from '@/api/customer-list'
 import type { Customer } from '@/api/types'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { CustomerDialog } from '@/components/customers/CustomerDialog'
@@ -94,6 +94,7 @@ export default function CustomerList() {
     const otherFilters = tableState.columnFilters.filter((f) => f.id !== 'restricted')
     tableState.setColumnFilters(next ? [...otherFilters, { id: 'restricted', value: 'true' }] : otherFilters)
   }
+  const restrictedCount = useRestrictedCustomerCount()?.count
   const customFields = useCustomFieldList<Customer>('CUSTOMER')
   const list = useCustomerListState(queryParams, customFields.params)
 
@@ -170,7 +171,9 @@ export default function CustomerList() {
         enableMobileCsvExport={customFields.definitions.length > 0}
         toolbarFilters={
           <div className="flex flex-wrap items-center gap-2">
-            <CustomerRestrictedFilter restrictedOnly={restrictedOnly} onToggle={handleRestrictedToggle} />
+            {restrictedOnly || (restrictedCount ?? 0) > 0 ? (
+              <CustomerRestrictedFilter restrictedOnly={restrictedOnly} hiddenCount={restrictedCount} onToggle={handleRestrictedToggle} />
+            ) : null}
             <CustomFieldListFilters definitions={customFields.definitions} filters={customFields.filters} onApply={customFields.apply} />
           </div>
         }

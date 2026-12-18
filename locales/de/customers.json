@@ -79,7 +79,8 @@
       "open": "Kunde öffnen"
     },
     "filters": {
-      "restricted": "Eingeschränkt"
+      "restricted": "Altbestand (DSGVO-eingeschränkt)",
+      "hidden": "{{count}} ausgeblendet"
     }
   },
   "peek": {
