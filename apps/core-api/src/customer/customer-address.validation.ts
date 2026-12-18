@@ -1,6 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
 import { CUSTOMER_VALIDATION_FAILED } from './dto/customer-validation-codes.js';
-import { DEFAULT_CUSTOMER_COUNTRY } from './customer-vat-id.validation.js';
+import {
+  assertCustomerVatIdFormat,
+  DEFAULT_CUSTOMER_COUNTRY,
+} from './customer-vat-id.validation.js';
 
 const REGION_NAMES = new Intl.DisplayNames(['en'], {
   type: 'region',
@@ -68,4 +71,48 @@ export function assertCustomerZipForCountry(
         : []),
     ],
   });
+}
+
+type StoredAddress = {
+  type: string;
+  address_country: string | null;
+  address_zip: string | null;
+  vat_id: string | null;
+};
+
+type AddressChange = {
+  type?: string;
+  address_country?: string;
+  address_zip?: string | null;
+  vat_id?: string | null;
+};
+
+/** The country, ZIP and UID rules of an edit, applied to the merged result; a company turned private drops its UID, so that is not checked. */
+export function assertCustomerAddressOnUpdate(
+  existing: StoredAddress,
+  change: AddressChange,
+): void {
+  const country = change.address_country ?? existing.address_country;
+  const turnsPrivate = change.type === 'PRIVATE' && existing.type === 'COMPANY';
+  if (
+    !turnsPrivate &&
+    (change.vat_id !== undefined || change.address_country !== undefined)
+  ) {
+    assertCustomerVatIdFormat(
+      country,
+      change.vat_id !== undefined ? change.vat_id : existing.vat_id,
+    );
+  }
+  if (
+    change.address_zip !== undefined ||
+    change.address_country !== undefined
+  ) {
+    assertCustomerZipForCountry(
+      country,
+      change.address_zip !== undefined
+        ? change.address_zip
+        : existing.address_zip,
+      change.address_country !== undefined,
+    );
+  }
 }

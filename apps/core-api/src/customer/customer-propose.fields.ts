@@ -1,5 +1,8 @@
 import { CustomerType, type Customer, type Prisma } from '@prisma/client';
-import { assertCustomerZipForCountry } from './customer-address.validation.js';
+import {
+  assertCustomerAddressOnUpdate,
+  assertCustomerZipForCountry,
+} from './customer-address.validation.js';
 import { confirmationAfterEmailWrite } from './customer-contact-email.js';
 import type {
   CustomerCreateFields,
@@ -124,27 +127,12 @@ export function assertCustomerProposalFieldsValid(
     first_name: fields.first_name,
     last_name: fields.last_name,
   });
-  const turnsPrivate =
-    fields.customer_type === 'PRIVATE' && customer.type === 'COMPANY';
-  if (
-    !turnsPrivate &&
-    (fields.vat_id !== undefined || fields.address?.country !== undefined)
-  ) {
-    assertCustomerVatIdFormat(
-      fields.address?.country ?? customer.address_country,
-      fields.vat_id ?? customer.vat_id,
-    );
-  }
-  if (
-    fields.address?.zip !== undefined ||
-    fields.address?.country !== undefined
-  ) {
-    assertCustomerZipForCountry(
-      fields.address?.country ?? customer.address_country,
-      fields.address?.zip ?? customer.address_zip,
-      fields.address?.country !== undefined,
-    );
-  }
+  assertCustomerAddressOnUpdate(customer, {
+    type: fields.customer_type,
+    address_country: fields.address?.country,
+    address_zip: fields.address?.zip,
+    vat_id: fields.vat_id,
+  });
 }
 
 /** Warning code of a create proposal without a complete address: the order needs it, the customer does not (AUT-2711). */

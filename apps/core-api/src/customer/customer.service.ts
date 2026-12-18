@@ -9,7 +9,7 @@ import {
   CustomFieldEntity,
   ImportEntityType,
 } from '@prisma/client';
-import { CustomerType, type Prisma } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import { CustomFieldsService } from '../custom-fields/custom-fields.service.js';
 import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
 import {
@@ -38,7 +38,10 @@ import { assertCustomerPriceGroupWrite } from './customer-price-group.helpers.js
 import { withPhoneDigits } from './customer-phone.util.js';
 import { mapEmailTaken } from './customer-email-taken.js';
 import { customerNotFound } from './customer-not-found.js';
-import { assertCustomerZipForCountry } from './customer-address.validation.js';
+import {
+  assertCustomerAddressOnUpdate,
+  assertCustomerZipForCountry,
+} from './customer-address.validation.js';
 import { buildCustomerUpdateData } from './customer-update-data.js';
 import {
   assertCanEditCustomerBlock,
@@ -415,34 +418,7 @@ export class CustomerService {
 
     assertCustomerFullNameOnUpdate(existing, updateCustomerDto);
 
-    const mergedCountry =
-      updateCustomerDto.address_country ?? existing.address_country;
-    const mergedVatId =
-      updateCustomerDto.vat_id !== undefined
-        ? updateCustomerDto.vat_id
-        : existing.vat_id;
-    const turnsPrivate =
-      updateCustomerDto.type === CustomerType.PRIVATE &&
-      existing.type === CustomerType.COMPANY;
-    if (
-      !turnsPrivate &&
-      (updateCustomerDto.vat_id !== undefined ||
-        updateCustomerDto.address_country !== undefined)
-    ) {
-      assertCustomerVatIdFormat(mergedCountry, mergedVatId);
-    }
-    if (
-      updateCustomerDto.address_zip !== undefined ||
-      updateCustomerDto.address_country !== undefined
-    ) {
-      assertCustomerZipForCountry(
-        mergedCountry,
-        updateCustomerDto.address_zip !== undefined
-          ? updateCustomerDto.address_zip
-          : existing.address_zip,
-        updateCustomerDto.address_country !== undefined,
-      );
-    }
+    assertCustomerAddressOnUpdate(existing, updateCustomerDto);
 
     await assertDefaultBillToWrite(
       this.prisma,
