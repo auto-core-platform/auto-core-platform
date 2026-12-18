@@ -13,12 +13,13 @@ import {
   DunningBlockStateDto,
   SetDunningBlockDto,
 } from './dunning-block.dto.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { DunningBlockService } from './dunning-block.service.js';
 import { DunningEnabledGuard } from './dunning.guard.js';
 
 @ApiTags('dunning')
 @Controller('dunning')
-@UseGuards(DunningEnabledGuard)
+@UseGuards(DunningEnabledGuard, PermissionGuard)
 export class DunningBlockController {
   constructor(private readonly blocks: DunningBlockService) {}
 

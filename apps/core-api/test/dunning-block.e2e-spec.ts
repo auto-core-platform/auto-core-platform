@@ -338,6 +338,14 @@ describe('Dunning block (e2e)', () => {
     await customerClear(await customerId(), sales).expect(403);
   });
 
+  it('answers SALES 403 on customer block set and clear while an admin gets 200 (AUT-2747)', async () => {
+    const id = await customerId();
+    await customerBlock(id, sales).send({ reason: 'OTHER' }).expect(403);
+    await customerClear(id, sales).expect(403);
+    await customerBlock(id).send({ reason: 'OTHER' }).expect(200);
+    await customerClear(id).expect(200);
+  });
+
   it('answers 404 for an invoice and customer of another tenant', async () => {
     const invoice = await fixture.invoice('DUN-TENANT');
     const id = await customerId();
