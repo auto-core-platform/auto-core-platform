@@ -14,7 +14,7 @@ export type PublicEstimateApprovalTokenRow = {
 /**
  * The only pre-tenant read of approval tokens (ADR-0025 §7). It is listed in system-prisma-allowlist.md. The
  * lookup is by SHA-256 of the raw token, so the raw value never reaches the database. Every later query runs
- * through PrismaService under the tenant this row names.
+ * through PrismaService under the tenant this row names. A deactivated tenant answers like an unknown token.
  */
 @Injectable()
 export class PublicEstimateApprovalLookup {
@@ -24,7 +24,7 @@ export class PublicEstimateApprovalLookup {
     tokenSha256: string,
   ): Promise<PublicEstimateApprovalTokenRow | null> {
     return this.systemPrisma.workshopEstimateApprovalToken.findFirst({
-      where: { token_sha256: tokenSha256 },
+      where: { token_sha256: tokenSha256, tenant: { is_active: true } },
       select: {
         id: true,
         tenant_id: true,

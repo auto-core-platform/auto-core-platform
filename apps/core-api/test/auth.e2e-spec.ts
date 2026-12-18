@@ -72,6 +72,10 @@ describe('Bearer auth (e2e)', () => {
     tenant: {
       findFirst: jest.fn(),
     },
+    // AUT-2746: every bearer authentication reads the ended sign-in lineage.
+    endedSessionLineage: {
+      findFirst: jest.fn(),
+    },
   };
 
   const systemPrismaMock = {
@@ -125,6 +129,9 @@ describe('Bearer auth (e2e)', () => {
 
   beforeEach(() => {
     prismaMock.tenant.findFirst.mockReset();
+    prismaMock.endedSessionLineage.findFirst
+      .mockReset()
+      .mockResolvedValue(null);
     systemPrismaMock.user.findFirst.mockReset();
     systemPrismaMock.user.update.mockReset();
     systemPrismaMock.user.updateMany.mockReset();

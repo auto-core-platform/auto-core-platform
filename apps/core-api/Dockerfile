@@ -70,6 +70,10 @@ WORKDIR /usr/src/app/apps/core-api
 
 RUN verify-pdf-worker-node.sh
 
+# AUT-2749: no root at runtime. /ms-playwright and the app tree stay root-owned and
+# world-readable; writes go to /tmp and $HOME (/home/node) only.
+USER node
+
 EXPOSE 3000
 
 CMD ["node", "dist/main.js"]
@@ -88,6 +92,9 @@ COPY --from=builder /usr/src/app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /usr/src/app/apps/core-api/prisma ./apps/core-api/prisma
 
 WORKDIR /usr/src/app/apps/core-api
+
+# AUT-2749: no root at runtime; writes go to /tmp only (app tree is read-only for node).
+USER node
 
 EXPOSE 3000
 

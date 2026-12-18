@@ -151,6 +151,8 @@ export interface ReassignUserSocketsInput {
   server: Server;
   userRoom: string;
   siteId: string | null | undefined;
+  /** Only sockets of this tenant move: a socket of the same user in another tenant keeps its rooms (AUT-2752). */
+  tenantId: string;
   logger: Logger;
   firebaseUid: string;
 }
@@ -161,6 +163,10 @@ export async function reassignUserSocketsSiteRoom(
   try {
     const sockets = await input.server.in(input.userRoom).fetchSockets();
     for (const s of sockets) {
+      const data = s.data as { tenantId?: string } | undefined;
+      if (data?.tenantId !== input.tenantId) {
+        continue;
+      }
       reassignSocketSiteRoom(s, input.siteId);
     }
   } catch (error) {
@@ -179,6 +185,8 @@ export function redactTransferForSockets(transfer: {
     lines: (transfer.lines ?? []).map((line) => ({
       ...line,
       sourceLocationId: null,
+      fromBinCode: null,
+      fromBinName: null,
     })),
   };
 }
