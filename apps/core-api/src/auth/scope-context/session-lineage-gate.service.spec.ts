@@ -79,4 +79,36 @@ describe('SessionLineageGate (AUT-2746)', () => {
     await gate.assertNotEnded('t1', 'u1', 100);
     expect(lookup).not.toHaveBeenCalled();
   });
+
+  it('keeps a logout that lands while a lookup is in flight', async () => {
+    let finish: (ended: boolean) => void = () => undefined;
+    lookup.mockReturnValueOnce(
+      new Promise<boolean>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const pending = gate.assertNotEnded('t1', 'u1', 100);
+    gate.markEnded([{ tenantId: 't1' }], 'u1', 100);
+    finish(false);
+    await pending;
+
+    await expect(gate.assertNotEnded('t1', 'u1', 100)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+  });
+
+  it('adds well under 1 ms per request on a cache hit', async () => {
+    await gate.assertNotEnded('t1', 'u1', 100);
+    const iterations = 10_000;
+    const start = process.hrtime.bigint();
+    for (let i = 0; i < iterations; i += 1) {
+      await gate.assertNotEnded('t1', 'u1', 100);
+    }
+    const perCallMs =
+      Number(process.hrtime.bigint() - start) / 1e6 / iterations;
+
+    // Measured locally at a few microseconds; the bound is generous for shared CI runners.
+    expect(perCallMs).toBeLessThan(0.25);
+    expect(lookup).toHaveBeenCalledTimes(1);
+  });
 });

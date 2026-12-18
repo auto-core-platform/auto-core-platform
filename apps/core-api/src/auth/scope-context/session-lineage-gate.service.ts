@@ -18,6 +18,7 @@ type CacheEntry = { ended: boolean; expiresAt: number };
 export class SessionLineageGate {
   private readonly cache = new Map<string, CacheEntry>();
   private readonly inFlight = new Map<string, Promise<boolean>>();
+  private configured = false;
 
   constructor(private readonly lineages: EndedSessionLineageService) {}
 
@@ -47,6 +48,7 @@ export class SessionLineageGate {
     principalSub: string,
     authTimeSeconds: number,
   ): void {
+    // A lookup that started before the ended row was written must neither be joined nor overwrite the result.
     this.invalidateUser(principalSub);
     for (const { tenantId } of memberships) {
       this.store(
@@ -60,6 +62,11 @@ export class SessionLineageGate {
     for (const key of this.cache.keys()) {
       if (key.split('\u0000')[1] === principalSub) {
         this.cache.delete(key);
+      }
+    }
+    for (const key of this.inFlight.keys()) {
+      if (key.split('\u0000')[1] === principalSub) {
+        this.inFlight.delete(key);
       }
     }
   }
@@ -81,13 +88,19 @@ export class SessionLineageGate {
         return ended;
       })
       .finally(() => {
-        this.inFlight.delete(key);
+        if (this.inFlight.get(key) === lookup) {
+          this.inFlight.delete(key);
+        }
       });
     this.inFlight.set(key, lookup);
     return lookup;
   }
 
   private store(key: string, ended: boolean): void {
+    const current = this.cache.get(key);
+    if (!ended && current?.ended && current.expiresAt > Date.now()) {
+      return;
+    }
     if (this.cache.size >= SESSION_LINEAGE_CACHE_MAX_ENTRIES) {
       this.cache.clear();
     }
@@ -106,11 +119,15 @@ export class SessionLineageGate {
   }
 
   private isConfigured(): boolean {
+    if (this.configured) {
+      return true;
+    }
     try {
       readScopeContextHmacSecrets();
-      return true;
+      this.configured = true;
     } catch {
-      return false;
+      this.configured = false;
     }
+    return this.configured;
   }
 }
