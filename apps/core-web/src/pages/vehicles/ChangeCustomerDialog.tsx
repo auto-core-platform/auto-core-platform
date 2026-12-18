@@ -22,6 +22,8 @@ type ChangeCustomerDialogProps = {
   /** Start of the current owner; the hand-over day lies after it. */
   minDate: string | null
   maxDate: string
+  /** The holder assigned today is replaced by this change. */
+  replacesToday?: boolean
   currentOwner: string | null
   pending: boolean
   /** The picked holder equals the current one: no preview, saving is blocked. */
@@ -37,13 +39,17 @@ function HandOverSummary({
   currentOwner,
   next,
   validFrom,
+  unchanged,
+  replacesToday,
 }: {
   currentOwner: string | null
   next: Customer | null
   validFrom: string
+  unchanged: boolean
+  replacesToday: boolean
 }) {
   const { t } = useTranslation('vehicles')
-  if (!validFrom) return null
+  if (!validFrom || unchanged || replacesToday) return null
   const date = formatIsoDateOnly(validFrom)
   const nextName = next ? getCustomerName(next) : t('detail.changeCustomerDialog.noOwner')
   const text = currentOwner
@@ -92,6 +98,12 @@ function ValidFromField({
   )
 }
 
+function ReplacesTodayNotice({ show }: { show: boolean }) {
+  const { t } = useTranslation('vehicles')
+  if (!show) return null
+  return <p role='status' className='text-sm text-muted-foreground'>{t('detail.changeCustomerDialog.replacesToday')}</p>
+}
+
 function OpenOrdersNotice({ orders, holderName }: { orders: ActiveOrderRow[]; holderName: string }) {
   const { t } = useTranslation('vehicles')
   if (orders.length === 0) return null
@@ -125,6 +137,7 @@ export function ChangeCustomerDialog({
   dateError,
   minDate,
   maxDate,
+  replacesToday = false,
   currentOwner,
   pending,
   unchanged,
@@ -141,9 +154,10 @@ export function ChangeCustomerDialog({
           <DialogTitle id='change-customer-title'>{t('detail.changeCustomerDialog.title')}</DialogTitle>
         </DialogHeader>
         <div className='space-y-4'>
-          <CustomerSearch value={selected} onChange={(customerValue) => onSelect(customerValue)} labelledBy='change-customer-title' />
+          <CustomerSearch value={selected} onChange={(customerValue) => onSelect(customerValue)} labelledBy='change-customer-title' initialFocus />
           <ValidFromField value={validFrom} onChange={onValidFromChange} error={dateError} min={minDate} max={maxDate} />
-          {unchanged ? null : <HandOverSummary currentOwner={currentOwner} next={selected} validFrom={validFrom} />}
+          <HandOverSummary currentOwner={currentOwner} next={selected} validFrom={validFrom} unchanged={unchanged} replacesToday={replacesToday} />
+          <ReplacesTodayNotice show={replacesToday} />
           <OpenOrdersNotice orders={openOrders} holderName={currentHolderName} />
           <DialogFooter className='flex-row flex-wrap justify-end gap-2'>
             <Button variant='outline' className='min-h-11' onClick={() => onSelect(null)} disabled={!selected}>

@@ -1055,7 +1055,7 @@
     "VEHICLE_NO_CHANGES": "No changes to save.",
     "VEHICLE_PARTY_ALREADY_ENDED": "This party has already ended.",
     "VEHICLE_PARTY_FUTURE_START_UNSUPPORTED": "Owner, bill-to and leasing parties cannot start in the future yet.",
-    "VEHICLE_PARTY_INTERVAL_INVALID": "The end date must be after the start date.",
+    "VEHICLE_PARTY_INTERVAL_INVALID": "The date must be after the assignment started.",
     "VEHICLE_PARTY_OVERLAP": "This role already has a party for this period on the vehicle.",
     "VEHICLE_PARTY_OWNER_IMPORTED_TODAY": "The owner was assigned today by an import and cannot be changed today.",
     "VEHICLE_PARTY_PREVIOUS_OWNER_END_REQUIRED": "A previous owner needs an end date on or before today.",
