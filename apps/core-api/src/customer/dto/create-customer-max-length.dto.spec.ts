@@ -14,7 +14,6 @@ const CAPS: ReadonlyArray<readonly [field: string, limit: number]> = [
   ['address_street', 200],
   ['address_city', 120],
   ['address_zip', 20],
-  ['address_country', 100],
 ];
 
 const CREATE_BASE = { first_name: 'Max', last_name: 'Muster' };

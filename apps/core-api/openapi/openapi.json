@@ -41062,7 +41062,8 @@
           },
           "address_country": {
             "type": "string",
-            "maxLength": 100
+            "maxLength": 2,
+            "example": "AT"
           },
           "preferred_language": {
             "nullable": true,
@@ -41782,7 +41783,8 @@
           },
           "address_country": {
             "type": "string",
-            "maxLength": 100
+            "maxLength": 2,
+            "example": "AT"
           },
           "preferred_language": {
             "nullable": true,

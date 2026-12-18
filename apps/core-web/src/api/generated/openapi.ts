@@ -12644,6 +12644,7 @@ export interface components {
             address_street?: string;
             address_city?: string;
             address_zip?: string;
+            /** @example AT */
             address_country?: string;
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
             salutation?: components["schemas"]["CustomerSalutation"] | null;
@@ -12826,6 +12827,7 @@ export interface components {
             address_street?: string;
             address_city?: string;
             address_zip?: string;
+            /** @example AT */
             address_country?: string;
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
             salutation?: components["schemas"]["CustomerSalutation"] | null;

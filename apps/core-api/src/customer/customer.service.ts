@@ -9,7 +9,7 @@ import {
   CustomFieldEntity,
   ImportEntityType,
 } from '@prisma/client';
-import type { Prisma } from '@prisma/client';
+import { CustomerType, type Prisma } from '@prisma/client';
 import { CustomFieldsService } from '../custom-fields/custom-fields.service.js';
 import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
 import {
@@ -38,6 +38,7 @@ import { assertCustomerPriceGroupWrite } from './customer-price-group.helpers.js
 import { withPhoneDigits } from './customer-phone.util.js';
 import { mapEmailTaken } from './customer-email-taken.js';
 import { customerNotFound } from './customer-not-found.js';
+import { assertCustomerZipForCountry } from './customer-address.validation.js';
 import { buildCustomerUpdateData } from './customer-update-data.js';
 import {
   assertCanEditCustomerBlock,
@@ -239,6 +240,10 @@ export class CustomerService {
       );
     }
     assertCustomerFullNamePresent(createCustomerDto);
+    assertCustomerZipForCountry(
+      createCustomerDto.address_country,
+      createCustomerDto.address_zip,
+    );
     assertCustomerVatIdFormat(
       createCustomerDto.address_country,
       createCustomerDto.vat_id,
@@ -416,11 +421,26 @@ export class CustomerService {
       updateCustomerDto.vat_id !== undefined
         ? updateCustomerDto.vat_id
         : existing.vat_id;
+    const turnsPrivate =
+      updateCustomerDto.type === CustomerType.PRIVATE &&
+      existing.type === CustomerType.COMPANY;
     if (
-      updateCustomerDto.vat_id !== undefined ||
-      updateCustomerDto.address_country !== undefined
+      !turnsPrivate &&
+      (updateCustomerDto.vat_id !== undefined ||
+        updateCustomerDto.address_country !== undefined)
     ) {
       assertCustomerVatIdFormat(mergedCountry, mergedVatId);
+    }
+    if (
+      updateCustomerDto.address_zip !== undefined ||
+      updateCustomerDto.address_country !== undefined
+    ) {
+      assertCustomerZipForCountry(
+        mergedCountry,
+        updateCustomerDto.address_zip !== undefined
+          ? updateCustomerDto.address_zip
+          : existing.address_zip,
+      );
     }
 
     await assertDefaultBillToWrite(
@@ -449,7 +469,7 @@ export class CustomerService {
     const buildData = (validatedCustomFields?: Prisma.InputJsonValue) =>
       withPhoneDigits(
         buildCustomerUpdateData(
-          existing.email,
+          existing,
           updateCustomerDto,
           blockUpdate,
           validatedCustomFields,

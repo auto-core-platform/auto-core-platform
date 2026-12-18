@@ -201,6 +201,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                 <InlineEdit
                   value={customer.address_zip}
                   onSave={(nextValue) => handleSaveCustomerField('address_zip', nextValue)}
+                  describeSaveError={describeFieldError('address_zip')}
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_zip}
                   placeholder={t('detail.placeholders.zip')}
                   emptyText={t('detail.empty.zip')}
@@ -223,6 +224,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
             <InlineEdit
               value={customer.address_country}
               onSave={(nextValue) => handleSaveCustomerField('address_country', nextValue)}
+              describeSaveError={describeFieldError('address_country')}
               maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_country}
               placeholder={t('detail.placeholders.country')}
               emptyText={t('detail.empty.country')}
