@@ -14,6 +14,10 @@
     "list": {
       "title": "Sales Invoices",
       "description": "Finalized and draft customer invoices across sales channels.",
+      "tabs": {
+        "label": "Invoice list",
+        "invoices": "Invoices"
+      },
       "newInvoice": "New invoice",
       "saveViewTitle": "Invoices",
       "backlog": {

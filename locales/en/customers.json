@@ -341,7 +341,7 @@
       "vehicleNotices": "Vehicle notices",
       "loanerBookings": "Loaners",
       "notes": "Note",
-      "audit": "Audit log"
+      "audit": "Change history"
     },
     "types": {
       "workshop_order": "Workshop order",
@@ -353,7 +353,7 @@
       "vehicle_notice": "Vehicle notice",
       "loaner_booking": "Loaner booking",
       "customer_note": "Note",
-      "audit": "Audit log"
+      "audit": "Change history"
     }
   },
   "notes": {
@@ -372,7 +372,7 @@
     "unpinAction": "Unpin",
     "pinnedBadge": "Pinned",
     "deleteConfirmTitle": "Delete note?",
-    "deleteConfirmDescription": "The note will be permanently deleted. No note text will remain in the audit log.",
+    "deleteConfirmDescription": "The note will be permanently deleted. No note text will remain in the change history.",
     "legalHint": "Note: Do not record special categories of personal data (e.g. health data under Art. 9 GDPR) or insulting, derogatory, or purely private remarks. The customer can see the wording in an access request.",
     "privacyInfoAria": "Privacy note",
     "createSuccess": "Note saved.",

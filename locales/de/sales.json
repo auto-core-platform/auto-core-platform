@@ -14,6 +14,10 @@
     "list": {
       "title": "Verkaufsrechnungen",
       "description": "Ausgestellte Rechnungen und Rechnungsentwürfe aus allen Verkaufsbereichen.",
+      "tabs": {
+        "label": "Rechnungsliste",
+        "invoices": "Rechnungen"
+      },
       "newInvoice": "Neue Rechnung",
       "saveViewTitle": "Rechnungen",
       "backlog": {

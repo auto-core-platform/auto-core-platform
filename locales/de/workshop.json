@@ -576,7 +576,7 @@
     "DECLINED": "KVA abgelehnt",
     "EXPIRED": "KVA abgelaufen",
     "DEVIATES": "KVA weicht ab",
-    "filterTitle": "KVA-Stand"
+    "filterTitle": "Kostenvoranschlag-Stand"
   },
   "orderCard": {
     "move": "Auftrag {{orderNumber}} verschieben",
@@ -892,7 +892,7 @@
       "progressValue": "{{open}} / {{total}}",
       "title": "Teile-Kommissionierung",
       "openRequests": "Anforderungen ({{count}})",
-      "orderShortages": "Fehlteile",
+      "orderShortages": "Teilebedarf",
       "manageContainers": "Behälter",
       "saveViewTitle": "Teile-Kommissionierung",
       "searchPlaceholder": "Kommissionierung durchsuchen…",
@@ -1020,7 +1020,7 @@
         "orderNo": "Auftragsnr.",
         "customer": "Kunde",
         "vehicle": "Fahrzeug",
-        "estimate": "KVA",
+        "estimate": "Kostenvoranschlag",
         "opened": "Eröffnet",
         "status": "Status",
         "plate": "Kennzeichen",
@@ -1044,7 +1044,7 @@
       "plate": "Kennzeichen",
       "appointment": "Termin",
       "pickup": "Abholung",
-      "estimate": "KVA",
+      "estimate": "Kostenvoranschlag",
       "total": "Summe (netto)",
       "readyNotice": "Abholmail",
       "tasks": "Aufgaben",

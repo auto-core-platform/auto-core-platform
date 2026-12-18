@@ -70,6 +70,7 @@ test.describe('AUT-1983: finished, not invoiced work on the workshop KPI report'
 
     await link.click()
     await expect(page).toHaveURL(/\/sales\/invoices/)
+    await page.getByTestId('invoice-tab-backlog').click()
     const backlog = page.getByTestId('invoice-backlog')
     await expect(backlog).toContainText('WO-2026-0005')
     await backlog.scrollIntoViewIfNeeded()

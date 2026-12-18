@@ -29,7 +29,7 @@
   },
   "phoneNav": {
     "aria": "Quick access",
-    "orders": "Orders",
+    "orders": "Workshop",
     "appointments": "Appointments",
     "dashboard": "Dashboard",
     "myTasks": "My tasks",
@@ -67,7 +67,7 @@
     "vehicleStock": "Vehicle Stock",
     "vehicleStockReports": "Vehicle reports",
     "salesOrders": "Sales Orders",
-    "salesInvoices": "Invoices",
+    "salesInvoices": "Sales Invoices",
     "workshopPick": "Parts Picking",
     "workshopIntake": "Intake",
     "workshopOrders": "Workshop Orders",

@@ -156,8 +156,8 @@ test.describe('UI language switch (AUT-718)', () => {
       creditNotes: [],
     })
     await page.goto(`/sales/invoices/${INVOICE_ID}`)
-    await expect(breadcrumb(page).getByRole('link', { name: 'Rechnungen', exact: true })).toBeVisible()
-    await expect(page).toHaveTitle(`RE-2026-0008 - Rechnungen - Auto Core`)
+    await expect(breadcrumb(page).getByRole('link', { name: 'Verkaufsrechnungen', exact: true })).toBeVisible()
+    await expect(page).toHaveTitle(`RE-2026-0008 - Verkaufsrechnungen - Auto Core`)
 
     await switchLanguage(page, 'en')
     await expect(breadcrumb(page).getByRole('link', { name: enNav.modules.salesInvoices, exact: true })).toBeVisible()

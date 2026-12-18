@@ -101,8 +101,8 @@ test.describe('Invoice detail header on a phone (AUT-777)', () => {
       await expectNoPageScroll(page)
       expect(await controlsShorterThan44(page.getByRole('main').locator('div.mb-8').first())).toEqual([])
 
-      await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Rechnungen' })).toBeVisible()
-      await expect(page).toHaveTitle('RE-2026-0008 - Rechnungen - Auto Core')
+      await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Verkaufsrechnungen' })).toBeVisible()
+      await expect(page).toHaveTitle('RE-2026-0008 - Verkaufsrechnungen - Auto Core')
     })
   }
 
@@ -192,7 +192,7 @@ test.describe('Invoice detail settlement for a sales-order invoice (AUT-1600)', 
         contentType: 'image/png',
       })
 
-      await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Rechnungen' }).click()
+      await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Verkaufsrechnungen' }).click()
       const row = page.getByText('RE-2026-0008').first()
       await expect(row).toBeVisible()
       await expect(page.getByText('Bezahlt', { exact: true }).first()).toBeVisible()

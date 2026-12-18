@@ -29,7 +29,7 @@
   },
   "phoneNav": {
     "aria": "Schnellzugriff",
-    "orders": "Aufträge",
+    "orders": "Werkstatt",
     "appointments": "Termine",
     "dashboard": "Dashboard",
     "myTasks": "Aufgaben",
@@ -67,7 +67,7 @@
     "vehicleStock": "Fahrzeugbestand",
     "vehicleStockReports": "Fahrzeug-Auswertungen",
     "salesOrders": "Kundenaufträge",
-    "salesInvoices": "Rechnungen",
+    "salesInvoices": "Verkaufsrechnungen",
     "workshopPick": "Teile-Kommissionierung",
     "workshopIntake": "Annahme",
     "workshopOrders": "Werkstattaufträge",
