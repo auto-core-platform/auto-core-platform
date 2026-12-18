@@ -4,7 +4,6 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as Sentry from '@sentry/node';
 import { PlaywrightBrowserService } from '../../common/index.js';
-import { installPdfRendererRequestGuard } from '../../common/pdf/pdf-page-request-guard.js';
 import { loadBundledBrandFontCss } from '../../document-branding/bundled-brand-font-css.js';
 import { brandRenderInputUnavailable } from '../../invoices/invoice-pdf-branding.helpers.js';
 import {
@@ -13,6 +12,7 @@ import {
   buildKaufvertragHtmlDocument,
 } from './kaufvertrag-pdf.layout.js';
 import type { KaufvertragSnapshot } from './kaufvertrag-snapshot.js';
+import { openGuardedPdfPage } from '../../common/pdf/pdf-page-factory.js';
 
 const RENDER_TIMEOUT_MS = 15_000;
 
@@ -37,10 +37,9 @@ export class KaufvertragPdfRenderer {
       { name: 'Render Kaufvertrag PDF', op: 'pdf.render' },
       async () => {
         const browser = await this.browserService.getBrowser();
-        const page = await browser.newPage();
+        const page = await openGuardedPdfPage(browser);
 
         try {
-          await installPdfRendererRequestGuard(page);
           const html = buildKaufvertragHtmlDocument(snapshot, { fontFaceCss });
           await page.setContent(html, { timeout: 10_000 });
 

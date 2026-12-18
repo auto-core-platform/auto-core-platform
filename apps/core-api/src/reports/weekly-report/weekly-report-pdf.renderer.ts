@@ -7,6 +7,7 @@ import { escapeHtml } from '../../common/pdf/pdf-layout.js';
 import { loadBundledBrandFontCss } from '../../document-branding/bundled-brand-font-css.js';
 import type { WeeklyReportData } from './weekly-report-data.service.js';
 import { buildWeeklyReportHtmlDocument } from './weekly-report-pdf.layout.js';
+import { openGuardedPdfPage } from '../../common/pdf/pdf-page-factory.js';
 
 @Injectable()
 export class WeeklyReportPdfRenderer {
@@ -29,9 +30,8 @@ export class WeeklyReportPdfRenderer {
       { name: 'Render Weekly Report PDF', op: 'pdf.render' },
       async () => {
         const browser = await this.browserService.getBrowser();
-        const page = await browser.newPage();
+        const page = await openGuardedPdfPage(browser);
         try {
-          await page.route(/^https?:\/\//, (route) => route.abort());
           const html = buildWeeklyReportHtmlDocument(
             data,
             fontFaceCss,
