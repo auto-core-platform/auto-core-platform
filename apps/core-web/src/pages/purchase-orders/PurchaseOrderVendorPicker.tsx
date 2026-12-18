@@ -8,6 +8,13 @@ import { readRecentVendorIds } from './recent-vendors'
 
 const ALL_BRANDS = 'all'
 
+/** Substring match (case-insensitive) on name, account number and brands; the cmdk default scoring is fuzzy. */
+function vendorSearchFilter(_value: string, search: string, keywords: string[] = []): number {
+  const needle = search.trim().toLowerCase()
+  if (!needle) return 1
+  return keywords.some((keyword) => keyword.toLowerCase().includes(needle)) ? 1 : 0
+}
+
 function vendorBrands(vendor: Vendor): Brand[] {
   return vendor.supportedBrands ?? []
 }
@@ -112,13 +119,13 @@ export function PurchaseOrderVendorPicker({
   return (
     <div className="space-y-3">
       <BrandFilter brands={brands} value={brandFilter} onChange={setBrandFilter} />
-      <Command className="rounded-md border" label={t('purchaseOrders.create.searchLabel')} aria-disabled={disabled}>
+      <Command className="rounded-md border" label={t('purchaseOrders.create.searchLabel')} filter={vendorSearchFilter} aria-disabled={disabled}>
         <CommandInput
           ref={searchRef}
           aria-label={t('purchaseOrders.create.searchLabel')}
           placeholder={t('purchaseOrders.create.searchPlaceholder')}
         />
-        <CommandList className="max-h-[50vh]">
+        <CommandList className="max-h-[50vh]" label={t('purchaseOrders.create.listLabel')}>
           <CommandEmpty>{t('purchaseOrders.create.noMatch')}</CommandEmpty>
           {recent.length > 0 && (
             <CommandGroup heading={t('purchaseOrders.create.recent')}>

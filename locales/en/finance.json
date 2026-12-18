@@ -433,6 +433,7 @@
       "createUnconfirmed": "Purchase order not confirmed. Check the order list before creating it again.",
       "created": "Purchase order created",
       "searchLabel": "Vendor",
+      "listLabel": "Vendors",
       "searchPlaceholder": "Name, account number or brand",
       "recent": "Recently used",
       "allVendors": "All vendors",
