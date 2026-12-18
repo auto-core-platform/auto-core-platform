@@ -59967,7 +59967,8 @@
             "type": "string"
           },
           "brand": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "quantityOnHand": {
             "type": "number"

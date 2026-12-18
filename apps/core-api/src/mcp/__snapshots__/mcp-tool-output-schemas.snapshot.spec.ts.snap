@@ -9546,7 +9546,10 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
               "type": "string"
             },
             "brand": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "quantityOnHand": {
               "type": "number"
@@ -21192,7 +21195,10 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
               "type": "string"
             },
             "brand": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "quantityOnHand": {
               "type": "number"
