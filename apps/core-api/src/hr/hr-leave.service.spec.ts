@@ -4,6 +4,8 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { LeaveRequestStatus } from '@prisma/client';
 import { HrLeaveService } from './hr-leave.service.js';
 
@@ -1056,6 +1058,130 @@ describe('HrLeaveService', () => {
         NotFoundException,
       );
     });
+
+    describe('ownership before any return (AUT-2588)', () => {
+      type Caller = 'owner' | 'stranger' | 'privileged';
+      const STATUSES = Object.values(LeaveRequestStatus);
+      const bookingOf = (status: LeaveRequestStatus) => ({
+        id: 'leave-1',
+        tenant_id: 'tenant-1',
+        employee_id: 'emp-owner',
+        status,
+        leave_type: 'VACATION',
+        start_on: new Date('2099-01-05T00:00:00.000Z'),
+        end_on: new Date('2099-01-06T00:00:00.000Z'),
+        minutes_charged: 100,
+        note: 'private note',
+        cancel_reason: 'private cancel reason',
+        reject_reason: 'private reject reason',
+        created_by_user_id: 'u-1',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        employee: { id: 'emp-owner', name: 'Mitarbeiter', role: 'TECH' },
+      });
+      const thrownBy = async (): Promise<NotFoundException> => {
+        try {
+          await service.cancelLeave('leave-1');
+        } catch (e) {
+          return e as NotFoundException;
+        }
+        throw new Error('cancelLeave did not throw');
+      };
+      const arrange = (caller: Caller, status: LeaveRequestStatus) => {
+        mockTenantContext.getAuthenticatedUser.mockReturnValue({
+          userId: 'fb',
+          role: caller === 'privileged' ? 'ADMIN' : 'TECH',
+        });
+        mockIdentityService.resolveMe.mockResolvedValue({
+          id: caller === 'owner' ? 'emp-owner' : 'emp-other',
+        });
+        mockPrisma.leaveRequest.findFirst.mockResolvedValue(bookingOf(status));
+        mockPrisma.leaveRequest.update.mockResolvedValue({
+          ...bookingOf(status),
+          status: LeaveRequestStatus.CANCELLED,
+        });
+      };
+
+      describe.each(STATUSES)('status %s', (status) => {
+        it.each(['owner', 'privileged'] as Caller[])(
+          '%s is served',
+          async (caller) => {
+            arrange(caller, status);
+            const result = await service.cancelLeave('leave-1');
+            expect(result.id).toBe('leave-1');
+            if (
+              status === LeaveRequestStatus.CANCELLED ||
+              status === LeaveRequestStatus.REJECTED
+            ) {
+              expect(result.status).toBe(status);
+              expect(mockPrisma.leaveRequest.update).not.toHaveBeenCalled();
+            }
+          },
+        );
+
+        it('stranger gets 404 without booking data', async () => {
+          arrange('stranger', status);
+          const error: NotFoundException = await thrownBy();
+          expect(error).toBeInstanceOf(NotFoundException);
+          const body = JSON.stringify(error.getResponse());
+          for (const secret of [
+            'private note',
+            'private cancel reason',
+            'private reject reason',
+            'Mitarbeiter',
+            'emp-owner',
+            'employee',
+          ]) {
+            expect(body).not.toContain(secret);
+          }
+          expect(mockPrisma.leaveRequest.update).not.toHaveBeenCalled();
+        });
+      });
+
+      it('unknown id answers exactly like a foreign id', async () => {
+        arrange('stranger', LeaveRequestStatus.CANCELLED);
+        const foreign = await thrownBy();
+        mockPrisma.leaveRequest.findFirst.mockResolvedValue(null);
+        const unknown = await thrownBy();
+        expect(foreign).toBeInstanceOf(NotFoundException);
+        expect(unknown.getStatus()).toBe(foreign.getStatus());
+        expect(unknown.getResponse()).toEqual(foreign.getResponse());
+      });
+
+      it('grants nothing when the membership cannot be resolved, even with an ADMIN session role', async () => {
+        arrange('stranger', LeaveRequestStatus.CANCELLED);
+        mockTenantContext.getAuthenticatedUser.mockReturnValue({
+          userId: 'fb',
+          role: 'ADMIN',
+        });
+        const resolver = { resolve: jest.fn().mockResolvedValue(null) };
+        const withResolver = new HrLeaveService(
+          mockPrisma as any,
+          mockTenantContext as any,
+          mockIdentityService as any,
+          mockWorkdayService as any,
+          resolver as any,
+        );
+        await expect(
+          withResolver.cancelLeave('leave-1'),
+        ).rejects.toBeInstanceOf(NotFoundException);
+        expect(mockPrisma.leaveRequest.update).not.toHaveBeenCalled();
+      });
+
+      it('decides by permission, not by role name', () => {
+        const source = readFileSync(
+          join(process.cwd(), 'src/hr/hr-leave.service.ts'),
+          'utf8',
+        );
+        const start = source.indexOf('async cancelLeave(');
+        const end = source.indexOf('async listTeamLeave(');
+        expect(start).toBeGreaterThan(-1);
+        expect(end).toBeGreaterThan(start);
+        const body = source.slice(start, end);
+        expect(body).toContain("'hr.leave.update'");
+        expect(body).not.toMatch(/'(OWNER|ADMIN)'/);
+      });
+    });
   });
 
   // ── patchLeaveBalance ─────────────────────────────────────────────────────
@@ -1103,13 +1229,7 @@ describe('HrLeaveService', () => {
     });
 
     it.each([
-      [
-        'below the booked minutes',
-        2000,
-        5000,
-        -2000,
-        ['LEAVE_BALANCE_NEGATIVE'],
-      ],
+      ['below the booked minutes', 2000, 5000, -2000, ['LEAVE_BALANCE_NEGATIVE']],
       ['above the booked minutes', 15450, 5000, 11450, []],
       ['exactly the booked minutes', 4000, 5000, 0, []],
     ])(

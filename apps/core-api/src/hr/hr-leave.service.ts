@@ -14,10 +14,8 @@ import {
   type Prisma,
 } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import {
-  legacyAccessOfRole,
-  PermissionResolver,
-} from '../permissions/permission-resolver.js';
+import { callerHoldsPermission } from '../permissions/customer-read-access.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { formatLocalDate } from '../workshop/workshop-planner.time.js';
 import type {
@@ -324,27 +322,17 @@ export class HrLeaveService {
     };
   }
 
-  /** Whether the caller may act on every employee's leave (permission, not role name). */
-  private async canManageAllLeave(tenantId: string): Promise<boolean> {
-    const authUser = this.tenantContext.getAuthenticatedUser();
-    const resolved =
-      this.permissionResolver && authUser?.userId
-        ? await this.permissionResolver.resolve(authUser, {
-            userId: authUser.userId,
-            tenantId,
-          })
-        : null;
-    const access = resolved ?? legacyAccessOfRole(authUser?.role);
-    return access.permissions.has('hr.leave.update');
-  }
-
   async cancelLeave(
     id: string,
     dto?: CancelLeaveDto,
   ): Promise<LeaveRequestResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
     // The caller is known before any booking is read: nothing is returned before ownership is checked.
-    const canManageAll = await this.canManageAllLeave(tenantId);
+    const canManageAll = await callerHoldsPermission(
+      this.tenantContext,
+      this.permissionResolver,
+      'hr.leave.update',
+    );
     const me = canManageAll ? null : await this.identityService.resolveMe();
     const booking = await this.prisma.leaveRequest.findFirst({
       where: { id, tenant_id: tenantId },
