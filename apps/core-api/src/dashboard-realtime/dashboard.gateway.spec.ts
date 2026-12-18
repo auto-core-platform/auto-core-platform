@@ -498,14 +498,33 @@ describe('redactTransferForSockets and buildStockTransferPayload', () => {
     const transfer = {
       id: 'tx-1',
       lines: [
-        { id: 'l-1', sourceLocationId: 'loc-1', qty: 5 },
+        {
+          id: 'l-1',
+          sourceLocationId: 'loc-1',
+          fromBinCode: 'A-01',
+          fromBinName: 'Regal A',
+          qty: 5,
+        },
         { id: 'l-2', sourceLocationId: 'loc-2', qty: 10 },
       ],
     };
     const redacted = redactTransferForSockets(transfer);
+    // AUT-2752: the source bin code and name go with the id.
     expect(redacted.lines).toEqual([
-      { id: 'l-1', sourceLocationId: null, qty: 5 },
-      { id: 'l-2', sourceLocationId: null, qty: 10 },
+      {
+        id: 'l-1',
+        sourceLocationId: null,
+        fromBinCode: null,
+        fromBinName: null,
+        qty: 5,
+      },
+      {
+        id: 'l-2',
+        sourceLocationId: null,
+        fromBinCode: null,
+        fromBinName: null,
+        qty: 10,
+      },
     ]);
   });
 
@@ -842,12 +861,17 @@ describe('DashboardGateway', () => {
 
     const to = jest.fn<Server['to']>((room: string | string[]) => {
       const targetRooms = Array.isArray(room) ? room : [room];
-      const send = (event: string, payload: unknown, except?: string) => {
+      const send = (
+        event: string,
+        payload: unknown,
+        except: string | string[] = [],
+      ) => {
+        const excluded = [except].flat();
         const received = new Set<Socket>();
         for (const r of targetRooms) {
           emittedRooms.push(r);
           for (const member of rooms.get(r) ?? []) {
-            if (!rooms.get(except ?? '')?.has(member)) {
+            if (!excluded.some((room) => rooms.get(room)?.has(member))) {
               received.add(member);
             }
           }
@@ -859,7 +883,7 @@ describe('DashboardGateway', () => {
       };
       return asFake<ReturnType<Server['to']>>({
         emit: (event: string, payload: unknown) => send(event, payload),
-        except: ((except: string) => ({
+        except: ((except: string | string[]) => ({
           emit: (event: string, payload: unknown) =>
             send(event, payload, except),
         })) as never,
@@ -1028,6 +1052,37 @@ describe('DashboardGateway', () => {
       expect(received('multi')).toBe(1);
       expect(received('no-active')).toBe(1);
       expect(received('other-site')).toBe(0);
+    });
+
+    it('does not deliver a purchase order event to an ACCOUNTING socket, but a customer event (AUT-2752)', async () => {
+      const { received } = await connectMembers([
+        {
+          userId: 'accounting',
+          role: 'ACCOUNTING',
+          sites: ['site-a'],
+          activeSite: 'site-a',
+        },
+        {
+          userId: 'office',
+          role: 'ADMIN',
+          sites: ['site-a'],
+          activeSite: 'site-a',
+        },
+      ]);
+
+      gateway.emitEntityUpdated(
+        'tenant-a',
+        payload({ type: 'PURCHASE_ORDER', siteId: 'site-a' }),
+      );
+      expect(received('accounting')).toBe(0);
+      expect(received('office')).toBe(1);
+
+      gateway.emitEntityUpdated(
+        'tenant-a',
+        payload({ type: 'INVOICE', siteId: 'site-a' }),
+      );
+      expect(received('accounting')).toBe(1);
+      expect(received('office')).toBe(2);
     });
 
     it.each([
@@ -1372,7 +1427,14 @@ describe('DashboardGateway', () => {
       toSiteId: 'site-to',
       transfer: {
         id: 'transfer-1',
-        lines: [{ id: 'line-1', sourceLocationId: 'bin-from' }],
+        lines: [
+          {
+            id: 'line-1',
+            sourceLocationId: 'bin-from',
+            fromBinCode: 'A-01',
+            fromBinName: 'Regal A',
+          },
+        ],
       },
       recipients: [
         { firebaseUid: 'from-user', userId: 'db-from', includeSourceBin: true },
@@ -1385,12 +1447,26 @@ describe('DashboardGateway', () => {
     ).toEqual([
       {
         id: 'transfer-1',
-        lines: [{ id: 'line-1', sourceLocationId: 'bin-from' }],
+        lines: [
+          {
+            id: 'line-1',
+            sourceLocationId: 'bin-from',
+            fromBinCode: 'A-01',
+            fromBinName: 'Regal A',
+          },
+        ],
         requestedByMe: false,
       },
       {
         id: 'transfer-1',
-        lines: [{ id: 'line-1', sourceLocationId: null }],
+        lines: [
+          {
+            id: 'line-1',
+            sourceLocationId: null,
+            fromBinCode: null,
+            fromBinName: null,
+          },
+        ],
         requestedByMe: false,
       },
     ]);
@@ -1433,7 +1509,12 @@ describe('DashboardGateway', () => {
     expect(transfers.map((t) => t.requestedByMe)).toEqual([false, true]);
     // Redaction of the source bin is unchanged for the requesting destination member.
     expect(transfers[1].lines).toEqual([
-      { id: 'line-1', sourceLocationId: null },
+      {
+        id: 'line-1',
+        sourceLocationId: null,
+        fromBinCode: null,
+        fromBinName: null,
+      },
     ]);
   });
 
@@ -1469,7 +1550,7 @@ describe('DashboardGateway', () => {
       .mockReturnValue(asFake<ReturnType<Server['to']>>({ emit }));
     const leave = jest.fn();
     const join = jest.fn();
-    const socketData = { activeSiteId: 'site-old' };
+    const socketData = { activeSiteId: 'site-old', tenantId: 'tenant-a' };
     const fetchSockets = jest
       .fn<ReturnType<Server['in']>['fetchSockets']>()
       .mockResolvedValue([
@@ -1493,7 +1574,7 @@ describe('DashboardGateway', () => {
       timestamp: new Date().toISOString(),
     };
 
-    await gateway.emitSiteContextUpdated('user-1', payload);
+    await gateway.emitSiteContextUpdated('user-1', 'tenant-a', payload);
 
     expect(inRoom).toHaveBeenCalledWith('user_user-1');
     expect(leave).not.toHaveBeenCalled();
@@ -1501,6 +1582,50 @@ describe('DashboardGateway', () => {
     expect(socketData.activeSiteId).toBe('site-new');
     expect(to).toHaveBeenCalledWith('user_user-1');
     expect(emit).toHaveBeenCalledWith(SITE_CONTEXT_UPDATED_EVENT, payload);
+  });
+
+  it('leaves a socket of another tenant out of the site change (AUT-2752)', async () => {
+    const emit =
+      jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
+    const leave = jest.fn();
+    const joinA = jest.fn();
+    const joinB = jest.fn();
+    const foreignData = { activeSiteId: 'site-a1', tenantId: 'tenant-a' };
+    const ownData = { activeSiteId: 'site-b0', tenantId: 'tenant-b' };
+    const fetchSockets = jest
+      .fn<ReturnType<Server['in']>['fetchSockets']>()
+      .mockResolvedValue([
+        asFake<RemoteSocketFake>({
+          data: foreignData,
+          rooms: new Set(['user_user-1']),
+          leave,
+          join: joinA,
+        }),
+        asFake<RemoteSocketFake>({
+          data: ownData,
+          rooms: new Set(['user_user-1']),
+          leave,
+          join: joinB,
+        }),
+      ]);
+    gateway.server = asFake<Server>({
+      to: jest
+        .fn<Server['to']>()
+        .mockReturnValue(asFake<ReturnType<Server['to']>>({ emit })),
+      in: jest
+        .fn<Server['in']>()
+        .mockReturnValue(asFake<ReturnType<Server['in']>>({ fetchSockets })),
+    });
+
+    await gateway.emitSiteContextUpdated('user-1', 'tenant-b', {
+      siteId: 'site-b1',
+      timestamp: new Date().toISOString(),
+    });
+
+    expect(joinA).not.toHaveBeenCalled();
+    expect(foreignData.activeSiteId).toBe('site-a1');
+    expect(joinB).toHaveBeenCalledWith('site_site-b1');
+    expect(ownData.activeSiteId).toBe('site-b1');
   });
 
   it('clears only the active site when site context updates with null', async () => {
@@ -1511,7 +1636,7 @@ describe('DashboardGateway', () => {
       .mockReturnValue(asFake<ReturnType<Server['to']>>({ emit }));
     const leave = jest.fn();
     const join = jest.fn();
-    const socketData = { activeSiteId: 'site-old' };
+    const socketData = { activeSiteId: 'site-old', tenantId: 'tenant-a' };
     const fetchSockets = jest
       .fn<ReturnType<Server['in']>['fetchSockets']>()
       .mockResolvedValue([
@@ -1534,7 +1659,7 @@ describe('DashboardGateway', () => {
       timestamp: new Date().toISOString(),
     };
 
-    await gateway.emitSiteContextUpdated('user-1', payload);
+    await gateway.emitSiteContextUpdated('user-1', 'tenant-a', payload);
 
     expect(leave).not.toHaveBeenCalled();
     expect(join).not.toHaveBeenCalled();
@@ -1548,7 +1673,7 @@ describe('DashboardGateway', () => {
       jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
     const remoteSocket = (activeSiteId: string, siteRoom: string) =>
       asFake<RemoteSocketFake>({
-        data: { activeSiteId },
+        data: { activeSiteId, tenantId: 'tenant-a' },
         rooms: new Set(['socket-1', 'user_user-1', siteRoom]),
         leave,
         join,
@@ -1566,11 +1691,11 @@ describe('DashboardGateway', () => {
         .mockReturnValue(asFake<ReturnType<Server['in']>>({ fetchSockets })),
     });
 
-    await gateway.emitSiteContextUpdated('user-1', {
+    await gateway.emitSiteContextUpdated('user-1', 'tenant-a', {
       siteId: 'site-new',
       timestamp: new Date().toISOString(),
     });
-    await gateway.emitSiteContextUpdated('user-1', {
+    await gateway.emitSiteContextUpdated('user-1', 'tenant-a', {
       siteId: 'site-third',
       timestamp: new Date().toISOString(),
     });
