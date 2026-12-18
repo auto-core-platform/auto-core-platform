@@ -3,11 +3,14 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { useCreateStockTransfer, type CreateStockTransferPayload, type StockTransfer } from '@/api/stock-transfers'
-import { describePendingCreateError, useListPendingCreate } from '@/features/interaction/use-list-pending-create'
+import type { StockTransferCreateDraft } from './useStockTransferCreateForm'
+import { describePendingCreateError, useListPendingCreate, useReopenedCreate } from '@/features/interaction/use-list-pending-create'
 
 export type StockTransferCreateRequest = CreateStockTransferPayload & {
   fromSiteName: string
   toSiteName: string
+  /** The dialog entries as typed, for "Bearbeiten". */
+  draft: StockTransferCreateDraft
 }
 
 /** Site names the user picked. No transfer number, quantity or status. */
@@ -44,7 +47,7 @@ export function useStockTransferPendingCreate(serverRows: StockTransfer[], dataU
   const { t } = useTranslation('inventory')
   const navigate = useNavigate()
   const createTransfer = useCreateStockTransfer()
-  return useListPendingCreate<StockTransferCreateRequest, StockTransfer>({
+  const pending = useListPendingCreate<StockTransferCreateRequest, StockTransfer>({
     create: (request) =>
       createTransfer.mutateAsync({
         fromSiteId: request.fromSiteId,
@@ -67,4 +70,5 @@ export function useStockTransferPendingCreate(serverRows: StockTransfer[], dataU
       navigate(`/stock-transfers/${created.id}`)
     },
   })
+  return { ...pending, ...useReopenedCreate(pending.reopen) }
 }

@@ -18,6 +18,7 @@ import { canCreateInvoiceDraft } from '@/features/actions/action-role-predicates
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatDate } from '@/lib/format'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import type { ReopenedCreate } from '@/features/interaction/use-list-pending-create'
 import { useInvoiceOrderPicker } from './useInvoiceOrderPicker'
 import { invoiceOrderCustomerName, type InvoiceDraftCreateRequest } from './useInvoicePendingCreate'
 
@@ -31,18 +32,39 @@ type Props = {
   onCreate: (order: SalesOrder) => void
   /** Order with an invoice draft: the list opens it. */
   onOpenDraft: (order: SalesOrder) => void
+  /** The refusal of the create taken back with "Bearbeiten", and the customer it was for (the search start). */
+  refusal?: { message: string; search: string } | null
 }
 
-/** Completed sales orders waiting for an invoice. A pick creates (or reopens) the draft. */
-function InvoiceOrderPickerDialog({ open, onOpenChange, onCreate, onOpenDraft }: Props) {
-  const { t } = useTranslation('sales')
+/** Search text with its debounce; a refused create starts it on that customer. */
+function usePickerSearch(startWith: string | undefined) {
   const [search, setSearch] = useState('')
   const [debounced, setDebounced] = useState('')
-
+  useEffect(() => {
+    if (startWith === undefined) return
+    setSearch(startWith)
+    setDebounced(startWith.trim())
+  }, [startWith])
   useEffect(() => {
     const handle = window.setTimeout(() => setDebounced(search.trim()), SEARCH_DEBOUNCE_MS)
     return () => window.clearTimeout(handle)
   }, [search])
+  return { search, setSearch, debounced }
+}
+
+function PickerRefusal({ message }: { message?: string }) {
+  if (!message) return null
+  return (
+    <p role="alert" className="text-sm text-destructive" data-testid="invoice-picker-refused">
+      {message}
+    </p>
+  )
+}
+
+/** Completed sales orders waiting for an invoice. A pick creates (or reopens) the draft. */
+function InvoiceOrderPickerDialog({ open, onOpenChange, onCreate, onOpenDraft, refusal }: Props) {
+  const { t } = useTranslation('sales')
+  const { search, setSearch, debounced } = usePickerSearch(refusal?.search)
 
   const query = useSalesOrders(
     {
@@ -63,6 +85,7 @@ function InvoiceOrderPickerDialog({ open, onOpenChange, onCreate, onOpenDraft }:
         <DialogHeader>
           <DialogTitle>{t('invoices.picker.title')}</DialogTitle>
         </DialogHeader>
+        <PickerRefusal message={refusal?.message} />
         <Input
           type="search"
           value={search}
@@ -124,10 +147,16 @@ function InvoiceOrderPickerDialog({ open, onOpenChange, onCreate, onOpenDraft }:
   )
 }
 
+type NewInvoiceProps = {
+  submit: (request: InvoiceDraftCreateRequest) => void
+  draft?: ReopenedCreate<InvoiceDraftCreateRequest> | null
+  onDraftConsumed?: () => void
+}
+
 /** The "+ Rechnung" button with its order picker. */
-export function NewInvoiceButton({ submit }: { submit: (request: InvoiceDraftCreateRequest) => void }) {
+export function NewInvoiceButton({ submit, draft, onDraftConsumed }: NewInvoiceProps) {
   const { t } = useTranslation('sales')
-  const picker = useInvoiceOrderPicker(submit)
+  const picker = useInvoiceOrderPicker(submit, draft, onDraftConsumed)
   return (
     <>
       <Button data-action-id={ENTITY_ACTION_IDS.invoiceCreateFromOrder} onClick={picker.openPicker}>
@@ -139,6 +168,6 @@ export function NewInvoiceButton({ submit }: { submit: (request: InvoiceDraftCre
 }
 
 /** The "+ Rechnung" entry, offered only with `invoice.draft.create` (AUT-2380). */
-export function NewInvoiceEntry({ access, submit }: { access: Access; submit: (request: InvoiceDraftCreateRequest) => void }) {
-  return canCreateInvoiceDraft(access) ? <NewInvoiceButton submit={submit} /> : null
+export function NewInvoiceEntry({ access, ...rest }: NewInvoiceProps & { access: Access }) {
+  return canCreateInvoiceDraft(access) ? <NewInvoiceButton {...rest} /> : null
 }

@@ -32,9 +32,11 @@ function siteLabel(siteId: string, siteName: string | null | undefined) {
 function TransferNumberCell({
   transfer,
   onDismiss,
+  onEdit,
 }: {
   transfer: StockTransfer
   onDismiss: (localId: string) => void
+  onEdit: (localId: string) => void
 }) {
   const { t } = useTranslation('common')
   if (!isDataTablePendingRow(transfer)) {
@@ -48,7 +50,13 @@ function TransferNumberCell({
   return (
     <div>
       <DataTablePendingIcon label={t('dataTable.loading.pendingRow')} />
-      {failure ? <InteractionErrorMarker message={failure} onDismiss={() => onDismiss(transfer.id)} /> : null}
+      {failure ? (
+        <InteractionErrorMarker
+          message={failure}
+          action={{ label: t('dataTable.loading.edit'), onClick: () => onEdit(transfer.id) }}
+          onDismiss={() => onDismiss(transfer.id)}
+        />
+      ) : null}
     </div>
   )
 }
@@ -78,7 +86,7 @@ export default function StockTransferList() {
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('stockTransfers.list.columns.transferNumber')} />
         ),
-        cell: ({ row }) => <TransferNumberCell transfer={row.original} onDismiss={pending.dismiss} />,
+        cell: ({ row }) => <TransferNumberCell transfer={row.original} onDismiss={pending.dismiss} onEdit={pending.edit} />,
       },
       {
         accessorKey: 'fromSiteName',
@@ -170,7 +178,7 @@ export default function StockTransferList() {
           isDataTablePendingRow(row.original) ? null : <StockTransferLinesSummary lines={row.original.lines} />,
       },
     ],
-    [pending.dismiss, t],
+    [pending.dismiss, pending.edit, t],
   )
 
   return (
@@ -208,7 +216,13 @@ export default function StockTransferList() {
         {...tableState}
       />
 
-      <StockTransferCreateDialog open={createOpen} onOpenChange={setCreateOpen} onCreate={pending.submit} />
+      <StockTransferCreateDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        onCreate={pending.submit}
+        draft={pending.draft}
+        onDraftConsumed={pending.clearDraft}
+      />
     </>
   )
 }

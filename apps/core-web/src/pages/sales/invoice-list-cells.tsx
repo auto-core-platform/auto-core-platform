@@ -37,13 +37,16 @@ export function InvoiceDueDateCell({ invoice }: { invoice: InvoiceListEntry }) {
 export function InvoiceCustomerCell({
   invoice,
   onDismiss,
+  onEdit,
   showVehicle = true,
 }: {
   invoice: InvoiceListEntry
   onDismiss: (localId: string) => void
+  onEdit: (localId: string) => void
   /** False when the user hid the Fahrzeug column: the vehicle line under the customer follows that choice. */
   showVehicle?: boolean
 }) {
+  const { t } = useTranslation('common')
   const failure = (invoice as PendingCreateRow<InvoiceListEntry>).pendingFailure
   const customerName = formatInvoiceCustomerName(invoice)
   // Below 2xl the Fahrzeug column is hidden by CSS (no room at 1280px), so the vehicle shows under the customer; phone cards use it as subtitle.
@@ -56,7 +59,13 @@ export function InvoiceCustomerCell({
           {vehicleLine}
         </div>
       ) : null}
-      {failure ? <InteractionErrorMarker message={failure} onDismiss={() => onDismiss(invoice.id)} /> : null}
+      {failure ? (
+        <InteractionErrorMarker
+          message={failure}
+          action={{ label: t('dataTable.loading.edit'), onClick: () => onEdit(invoice.id) }}
+          onDismiss={() => onDismiss(invoice.id)}
+        />
+      ) : null}
     </div>
   )
 }

@@ -50,7 +50,7 @@ function OtherStatusHint({ count, onReset }: { count: number; onReset: () => voi
     )
 }
 
-function OrderNumberCell({ order, onDismiss }: { order: PurchaseOrder; onDismiss: (localId: string) => void }) {
+function OrderNumberCell({ order, onDismiss, onEdit }: { order: PurchaseOrder; onDismiss: (localId: string) => void; onEdit: (localId: string) => void }) {
     const { t } = useTranslation('common')
     if (!isDataTablePendingRow(order)) {
         return (
@@ -63,7 +63,13 @@ function OrderNumberCell({ order, onDismiss }: { order: PurchaseOrder; onDismiss
     return (
         <div>
             <DataTablePendingIcon label={t('dataTable.loading.pendingRow')} />
-            {failure ? <InteractionErrorMarker message={failure} onDismiss={() => onDismiss(order.id)} /> : null}
+            {failure ? (
+                <InteractionErrorMarker
+                    message={failure}
+                    action={{ label: t('dataTable.loading.edit'), onClick: () => onEdit(order.id) }}
+                    onDismiss={() => onDismiss(order.id)}
+                />
+            ) : null}
         </div>
     )
 }
@@ -109,7 +115,7 @@ export default function PurchaseOrderList() {
             accessorKey: 'order_number',
             meta: { mobile: 'title' },
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.orderNumber')} />,
-            cell: ({ row }) => <OrderNumberCell order={row.original} onDismiss={pending.dismiss} />,
+            cell: ({ row }) => <OrderNumberCell order={row.original} onDismiss={pending.dismiss} onEdit={pending.edit} />,
         },
         {
             accessorKey: 'vendor.name',
@@ -149,7 +155,7 @@ export default function PurchaseOrderList() {
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.value')} />,
             cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : (countMissingCost(row.original.items ?? []) > 0 ? '—' : formatCurrency(purchaseOrderTotal(row.original.items ?? [])))),
         },
-    ], [pending.dismiss, t])
+    ], [pending.dismiss, pending.edit, t])
 
     return (
         <>
