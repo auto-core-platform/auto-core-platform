@@ -47,6 +47,7 @@
     "emDash": "—"
   },
   "ledger": {
+    "notFoundTitle": "Artikel nicht gefunden",
     "backToInventory": "Zurück zum Lager",
     "itemInfoTitle": "Artikelinfo",
     "loadingItemDetails": "Artikeldetails werden geladen…",
