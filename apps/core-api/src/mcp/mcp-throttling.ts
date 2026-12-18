@@ -13,10 +13,10 @@ export function isMcpRequest(
   return MCP_PATH.test(target.split(/[?#]/, 1)[0]);
 }
 
-/** AUT-2753: 300 requests per minute and IP; the other named throttlers skip /api/mcp. */
+/** AUT-2753: 1200 requests per minute and IP (agents burst; the per-user session caps do the fine-grained limiting); the other named throttlers skip /api/mcp. */
 export const MCP_THROTTLER_OPTIONS: ThrottlerOptions = {
   name: MCP_IP_THROTTLER,
-  limit: 300,
+  limit: 1200,
   ttl: 60_000,
   skipIf: (context: ExecutionContext): boolean =>
     !isMcpRequest(context.switchToHttp().getRequest<Request>()),
