@@ -520,6 +520,22 @@ test.describe('Online booking settings (AUT-1147)', () => {
     await attach(page, testInfo, 'appointment-type-customer-duration-dialog-de-375')
   })
 
+  test('AUT-2617: WHEN the duration matches the grid THEN the dialog shows no grid hint', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockSettingsBootstrap(page)
+    await mockOnlineBooking(page, {
+      enabled: true,
+      types: [{ ...type57a, id: 'type-grid', name: 'Ölwechsel', defaultDurationMinutes: 60 }],
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings/online-booking')
+    await page.getByRole('button', { name: 'Bearbeiten' }).click()
+    await expect(page.getByLabel('Dauer (Min.)')).toHaveValue('60')
+    await expect(page.getByText(/Kunden sehen/)).toHaveCount(0)
+    await attach(page, testInfo, 'appointment-type-grid-hint-hidden-de-375')
+  })
+
   test('AUT-2184: WHEN the duration is 0 THEN a field hint names the allowed range', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
     await mockSettingsBootstrap(page)

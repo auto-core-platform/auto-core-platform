@@ -131,6 +131,7 @@ for (const width of [375, 1280] as const) {
       await expect(page.getByText('Änderungsprotokoll und Aktivitäten einsehen.')).toHaveCount(0)
       await expect(panel.getByRole('button', { name: deSettings.auditLogs.integrity.hintLabel })).toBeVisible()
       await expect(page.getByRole('alert')).toHaveCount(0)
+      await expect(panel.getByRole('button')).toHaveCount(1)
       await expectNoPageScroll(page)
       await testInfo.attach(`audit-integrity-ok-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
@@ -143,6 +144,7 @@ for (const width of [375, 1280] as const) {
 
       await expect(page.getByRole('alert').filter({ hasText: deSettings.auditLogs.integrity.broken.replace('{{index}}', '42') })).toBeVisible()
       await expect(page.getByTestId('audit-integrity').getByRole('alert')).toHaveCount(1)
+      await expect(page.getByTestId('audit-integrity')).toHaveAttribute('data-status', 'BROKEN')
       await expectNoPageScroll(page)
       await testInfo.attach(`audit-integrity-broken-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])

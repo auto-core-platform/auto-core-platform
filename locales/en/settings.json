@@ -557,7 +557,6 @@
     "revoke": "Revoke key…",
     "createDialog": {
       "title": "New API key",
-      "description": "Choose a name and the read scopes this key may use.",
       "name": "Name",
       "namePlaceholder": "Warehouse dashboard",
       "scopeLocked": "Not enabled. Contact support.",
@@ -574,33 +573,27 @@
     },
     "revokeDialog": {
       "title": "Revoke API key?",
-      "description": "\"{{name}}\" stops working immediately. Integrations that use it get 401 on their next request. This cannot be undone.",
+      "description": "\"{{name}}\" stops working immediately. Integrations that use it are rejected. This cannot be undone.",
       "confirm": "Revoke key"
     },
     "scopes": {
       "customers_read": {
-        "label": "Customers",
-        "description": "Names, contact details and addresses."
+        "label": "Customers"
       },
       "vehicles_read": {
-        "label": "Vehicles",
-        "description": "Vehicle identity: make, model, VIN and plate."
+        "label": "Vehicles"
       },
       "invoices_read": {
-        "label": "Invoices",
-        "description": "Invoice headers and totals."
+        "label": "Invoices"
       },
       "workshop_orders_read": {
-        "label": "Workshop orders",
-        "description": "Status and scheduling of workshop orders."
+        "label": "Workshop orders"
       },
       "stock_read": {
-        "label": "Parts stock",
-        "description": "Parts quantities per storage location."
+        "label": "Parts stock"
       },
       "appointments_write": {
-        "label": "Appointments (write)",
-        "description": "Request appointments."
+        "label": "Appointments (write)"
       }
     },
     "toast": {
@@ -1000,7 +993,6 @@
         "sandbox-aftermarket-parts": "Demo parts catalog (test data)",
         "sandbox-aftermarket-labor": "Demo labor catalog (test data)"
       },
-      "purpose": "Applies to catalog lines in orders: adapters, category and labor-unit minutes.",
       "defaultLaborCategoryHint": "Category and hourly rate for labor lines from the catalog. Without a selection, no catalog labor line can be added.",
       "defaultLaborCategoryInfoAria": "Info about the default labor category",
       "identityAdapterHint": "Service that recognises vehicles by plate or VIN. Without it, catalog search in orders is not possible.",
@@ -1015,7 +1007,6 @@
       "memberMakesAria": "{{concern}} member makes",
       "awMinutes": "AW minutes",
       "awMinutesPlaceholder": "Default ({{minutes}})",
-      "purpose": "Makes of a group share their own AW minutes. Leave empty to use the default.",
       "hintText": "Makes of a group get their own AW minutes. Support stores the credentials for OEM parts and labor.",
       "infoAria": "Info about OEM groups"
     },
@@ -1101,7 +1092,6 @@
     "holidayDialog": {
       "editTitle": "Edit Holiday",
       "createTitle": "Create Holiday",
-      "description": "Override weekday hours for a specific date. Closed days block the grid; short days use custom hours.",
       "name": "Name",
       "namePlaceholder": "National holiday",
       "date": "Date",
@@ -1465,7 +1455,6 @@
       "saveFailed": "Failed to save voice translation settings"
     },
     "dependentFeatures": "Without Google access, mechanic voice notes are unavailable.",
-    "purpose": "Mechanics' voice notes are translated into the target language.",
     "targetLanguageHint": "Language that voice notes are translated into, e.g. for the office.",
     "targetLanguageInfoAria": "Info about the target language",
     "projectIdHint": "ID of your Google Cloud project that runs and bills the translation.",
@@ -1534,8 +1523,7 @@
       "countryDe": "Germany",
       "cancel": "Cancel",
       "create": "Create",
-      "save": "Save",
-      "srSummary": "Then assign members."
+      "save": "Save"
     },
     "deactivateDialog": {
       "title": "Deactivate {{name}}?",
@@ -1563,7 +1551,6 @@
     "delete": "Delete",
     "dialog": {
       "title": "Create Bay",
-      "description": "Add a physical workshop bay.",
       "name": "Name",
       "namePlaceholder": "Bay name",
       "saving": "Saving...",

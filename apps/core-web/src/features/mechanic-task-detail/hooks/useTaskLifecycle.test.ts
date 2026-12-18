@@ -125,7 +125,7 @@ describe('useTaskLifecycle', () => {
 
       expect(mockRefetch).toHaveBeenCalledOnce()
       expect(result.current.switchDialogOpen).toBe(true)
-      expect(toast.info).toHaveBeenCalledWith('Du arbeitest schon an einer Aufgabe.')
+      expect(toast.info).toHaveBeenCalledWith('Sie arbeiten bereits an einer Aufgabe.')
       expect(toast.error).not.toHaveBeenCalled()
     })
 

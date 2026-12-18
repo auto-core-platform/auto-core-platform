@@ -620,9 +620,9 @@
     },
     "dataImport": {
       "directUploadFailed": "Upload konnte nicht gestartet werden",
-      "dryRunFailed": "Probelauf fehlgeschlagen",
+      "dryRunFailed": "Testlauf fehlgeschlagen",
       "historyLoadFailed": "Importverlauf konnte nicht geladen werden",
-      "entityTypesLoadFailed": "Entitätstypen konnten nicht geladen werden",
+      "entityTypesLoadFailed": "Datenarten konnten nicht geladen werden",
       "templateLoadFailed": "Importvorlage konnte nicht geladen werden",
       "mappingProfilesLoadFailed": "Profile konnten nicht geladen werden",
       "mappingProfileSaveFailed": "Profil konnte nicht gespeichert werden",

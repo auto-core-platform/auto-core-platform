@@ -23,7 +23,7 @@ import {
 import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
 import { DocumentBrandingSettings } from '@/components/settings/document-branding/DocumentBrandingSettings'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { ReadinessBadge } from './readiness-badge'
+import { ReadinessBadge, ReadyMark } from './readiness-badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -639,7 +639,7 @@ function SellerReadinessBox({
   if (readiness.is_ready) {
     return (
       <div className={row}>
-        <span className="min-w-0 text-sm font-medium text-foreground">{t('legalEntities.seller.ready')}</span>
+        <ReadyMark label={t('legalEntities.seller.ready')} />
       </div>
     )
   }

@@ -151,6 +151,16 @@ test.describe('Sites settings (AUT-1641)', () => {
     expect(requests.flow.failedResponses).toEqual([])
   })
 
+  test('AUT-2617 WHEN the site dialog opens THEN no hint about assigning members follows the title', async ({ page }, testInfo) => {
+    await openSites(page)
+    await page.getByRole('button', { name: deSettings.sites.createButton }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('heading', { name: deSettings.sites.dialog.createTitle })).toBeVisible()
+    await expect(dialog.getByText('Danach Mitglieder zuordnen.')).toHaveCount(0)
+    await expect(dialog).not.toHaveAttribute('aria-describedby', /.+/)
+    await shot(page, testInfo, 'site-dialog-no-hint-de-1280')
+  })
+
   test('WHEN the site code already exists THEN the code field shows the DE message', async ({ page }, testInfo) => {
     await openSites(page, {
       postResponse: {

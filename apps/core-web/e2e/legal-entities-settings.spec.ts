@@ -155,7 +155,9 @@ test.describe('Legal entities seller settings', () => {
     await page.getByLabel(DE_SETTINGS.legalEntities.seller.fields.paymentTermsDays).fill('14');
 
     await expect(page.getByText(DE_COMMON.documentSave.saved)).toBeVisible({ timeout: 5000 });
-    await expect(page.getByText(DE_SETTINGS.legalEntities.seller.ready)).toBeVisible();
+    // AUT-2617: the OK state is a check mark only, the sentence is not shown.
+    await expect(page.getByRole('img', { name: DE_SETTINGS.legalEntities.seller.ready })).toBeVisible();
+    await expect(page.getByText(DE_SETTINGS.legalEntities.seller.ready)).toHaveCount(0);
     const autosaveIndicator = page.getByText(DE_COMMON.documentSave.saved);
     await autosaveIndicator.scrollIntoViewIfNeeded();
     await expect(autosaveIndicator).toBeInViewport();
@@ -857,6 +859,7 @@ test.describe('Legal entities seller settings', () => {
       await new AutoCorePage(page, 'Legal Entity').navigate('/settings/legal-entities/le-a/accounting');
       await expect(page.getByText(DE_SETTINGS.legalEntities.detail.accounting.loadFailed)).toBeVisible();
       await expect(page.getByRole('link', { name: DE_SETTINGS.legalEntities.detail.accounting.open })).toBeVisible();
+      await expect(page.getByRole('img', { name: DE_SETTINGS.legalEntities.profile.ready })).toHaveCount(0);
       await testInfo.attach('legal-entity-accounting-error-de-1280', {
         body: await page.screenshot(),
         contentType: 'image/png',

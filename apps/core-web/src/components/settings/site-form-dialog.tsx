@@ -10,7 +10,6 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -59,7 +58,7 @@ export function SiteFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent aria-describedby={undefined} className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <form
           className="grid gap-4"
           noValidate
@@ -73,7 +72,6 @@ export function SiteFormDialog({
         >
           <DialogHeader>
             <DialogTitle>{isEdit ? t('sites.dialog.editTitle') : t('sites.dialog.createTitle')}</DialogTitle>
-            <DialogDescription className="sr-only">{t('sites.dialog.srSummary')}</DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-2">
