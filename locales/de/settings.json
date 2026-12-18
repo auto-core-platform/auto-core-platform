@@ -115,7 +115,7 @@
     "webhooks": "Webhooks"
   },
   "employees": {
-    "movedHint": "Mitarbeiter pflegst du unter Personal.",
+    "movedHint": "Mitarbeiter werden unter Personal gepflegt.",
     "openHr": "Zu Personal"
   },
   "finance": {
@@ -995,7 +995,6 @@
         "sandbox-aftermarket-parts": "Demo-Teilekatalog (Testdaten)",
         "sandbox-aftermarket-labor": "Demo-Arbeitskatalog (Testdaten)"
       },
-      "purpose": "Gilt für Katalog-Positionen im Auftrag: Adapter, Kategorie und Arbeitswert-Minuten.",
       "defaultLaborCategoryHint": "Kategorie und Stundensatz für Arbeitspositionen aus dem Katalog. Ohne Auswahl kann keine Katalog-Arbeitsposition hinzugefügt werden.",
       "defaultLaborCategoryInfoAria": "Info zur Standard-Arbeitskategorie",
       "identityAdapterHint": "Dienst, der Fahrzeuge anhand von Kennzeichen oder FIN erkennt. Ohne ihn ist im Auftrag keine Katalogsuche möglich.",
@@ -1010,7 +1009,6 @@
       "memberMakesAria": "Zugehörige Marken von {{concern}}",
       "awMinutes": "AW-Minuten",
       "awMinutesPlaceholder": "Standard ({{minutes}})",
-      "purpose": "Marken eines Konzerns teilen sich eigene AW-Minuten. Leer lassen übernimmt den Standardwert.",
       "hintText": "Marken eines Konzerns erhalten eigene AW-Minuten. Die Zugangsdaten für OEM-Teile und -Arbeitswerte hinterlegt der Support.",
       "infoAria": "Info zu OEM-Konzernen"
     },
@@ -1451,7 +1449,6 @@
       "saveFailed": "Einstellungen zur Sprachübersetzung konnten nicht gespeichert werden"
     },
     "dependentFeatures": "Ohne Google-Zugang sind keine Sprachnotizen der Mechaniker möglich.",
-    "purpose": "Sprachnotizen der Mechaniker werden in die Zielsprache übersetzt.",
     "targetLanguageHint": "Sprache, in die Sprachnotizen übersetzt werden, z. B. für das Büro.",
     "targetLanguageInfoAria": "Info zur Zielsprache",
     "projectIdHint": "Kennung Ihres Google-Cloud-Projekts, über das die Übersetzung läuft und abgerechnet wird.",

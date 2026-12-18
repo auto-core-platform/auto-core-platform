@@ -247,34 +247,57 @@ test.describe("Integration status: voice translation (AUT-2187)", () => {
 });
 
 test.describe("Settings sub-pages explain themselves (AUT-2188)", () => {
-  test("vehicle data shows the page description, section sentences and the labor category hint", async ({ page }, testInfo) => {
+  test("vehicle data shows no subtitle or help paragraphs, only the labor category hint", async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
     const errors = trackErrors(page);
     await mockCatalog(page, { status: 200, body: okTest });
     await openAs(page, "OWNER", "/settings/vehicle-data");
 
-    await expect(page.getByText(DE_SETTINGS.descriptions.vehicleData)).toBeVisible();
-    await expect(page.getByText(V.catalog.purpose)).toBeVisible();
-    await expect(page.getByText(V.oemConcerns.purpose)).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: DE_SETTINGS.tabs.vehicleData })).toBeVisible();
+    await expect(page.getByText(DE_SETTINGS.descriptions.vehicleData)).toHaveCount(0);
+    await expect(page.getByText(DE_SETTINGS.vehicleData.catalog.identityAdapterHint)).toHaveCount(0);
     await page.getByRole("button", { name: V.catalog.defaultLaborCategoryInfoAria }).click();
     await expect(page.getByText(V.catalog.defaultLaborCategoryHint)).toBeVisible();
     await noHorizontalOverflow(page);
-    await testInfo.attach("vehicle-data-explained-de-375", { body: await page.screenshot(), contentType: "image/png" });
+    await testInfo.attach("vehicle-data-no-subtitle-de-375", { body: await page.screenshot(), contentType: "image/png" });
     expect(errors).toEqual([]);
   });
 
-  test("voice translation shows the purpose and the target language hint", async ({ page }, testInfo) => {
+  test("voice translation shows no subtitle or purpose sentence, only the target language hint", async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
     const errors = trackErrors(page);
     await mockVoice(page, true, okTest);
     await openAs(page, "OWNER", "/settings/voice-translation");
 
-    await expect(page.getByText(DE_SETTINGS.descriptions.voiceTranslation)).toBeVisible();
-    await expect(page.getByText(VT.purpose)).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: DE_SETTINGS.tabs.voiceTranslation })).toBeVisible();
+    await expect(page.getByText(DE_SETTINGS.descriptions.voiceTranslation)).toHaveCount(0);
     await page.getByRole("button", { name: VT.targetLanguageInfoAria }).click();
     await expect(page.getByText(VT.targetLanguageHint)).toBeVisible();
     await noHorizontalOverflow(page);
-    await testInfo.attach("voice-translation-explained-de-375", { body: await page.screenshot(), contentType: "image/png" });
+    await testInfo.attach("voice-translation-no-subtitle-de-375", { body: await page.screenshot(), contentType: "image/png" });
     expect(errors).toEqual([]);
   });
+});
+
+test.describe("Settings pages show no subtitle under the title (AUT-2617)", () => {
+  const sections = [
+    ["hours", "hours"],
+    ["labor", "labor"],
+    ["finance", "finance"],
+    ["scanner", "scanner"],
+    ["webhooks", "webhooks"],
+  ] as const;
+  for (const width of [375, 1280] as const) {
+    for (const [path, key] of sections) {
+      test(`/settings/${path} has no subtitle at ${width}px`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.route(/\/api\//, (route) => route.fulfill(json([])));
+        await openAs(page, "OWNER", `/settings/${path}`);
+
+        await expect(page.getByRole("heading", { level: 1, name: DE_SETTINGS.tabs[key] })).toBeVisible();
+        await expect(page.getByText(DE_SETTINGS.descriptions[key], { exact: true })).toHaveCount(0);
+        await testInfo.attach(`settings-${path}-no-subtitle-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+      });
+    }
+  }
 });

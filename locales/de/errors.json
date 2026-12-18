@@ -512,7 +512,7 @@
     "INVOICE_TOTAL_NEGATIVE": "Der Rechnungsbetrag darf nicht negativ sein. Bitte eine Gutschrift verwenden.",
     "INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW": "Werkstatt-Rechnungsentwürfe werden im Werkstatt-Rechnungsablauf geändert.",
     "LABOR_CATEGORY_UNKNOWN": "Die Arbeitskategorie wurde nicht gefunden. Bitte prüfen Sie die Kategorie; der Import erfolgt ohne Kategorie.",
-    "LABOR_ENTRY_ALREADY_OPEN": "Du arbeitest schon an einer Aufgabe.",
+    "LABOR_ENTRY_ALREADY_OPEN": "Sie arbeiten bereits an einer Aufgabe.",
     "LABOR_ENTRY_NOT_FOUND": "Keine laufende Stempelung für diese Aufgabe.",
     "LABOR_FITMENT_KEY_CONFLICT": "Die externe ID gehört bereits zu einer Zuordnung mit anderer Marke, anderem Modell, Baujahr oder Motor. Bitte prüfen Sie die Zeile.",
     "LABOR_FITMENT_STANDARD_AW_INVALID": "Die Vorgabezeit muss größer als null sein (max. 2 Nachkommastellen).",
