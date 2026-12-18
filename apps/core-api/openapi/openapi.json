@@ -49514,6 +49514,12 @@
           "message": {
             "type": "string",
             "description": "Human-readable reason for advisors when the ready notice is blocked, queued, sent or failed."
+          },
+          "phone_informed_at": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "When an advisor told the customer by phone that the car is ready. Set means the blocked hint is resolved."
           }
         },
         "required": [

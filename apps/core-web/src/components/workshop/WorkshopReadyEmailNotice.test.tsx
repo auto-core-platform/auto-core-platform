@@ -20,14 +20,14 @@ const CODES = [
   'SUPPRESSED',
 ] as const
 
-function renderNotice(code: NoticeDto['code']) {
+function renderNotice(code: NoticeDto['code'], phoneInformedAt?: string) {
   const client = new QueryClient()
   return render(
     <MemoryRouter>
       <QueryClientProvider client={client}>
         <WorkshopReadyEmailNotice
           orderId="o1"
-          notice={{ code, message: 'English backend text' }}
+          notice={{ code, message: 'English backend text', phone_informed_at: phoneInformedAt }}
         />
       </QueryClientProvider>
     </MemoryRouter>,
@@ -45,5 +45,12 @@ describe('WorkshopReadyEmailNotice', () => {
     renderNotice('SOMETHING_NEW' as NoticeDto['code'])
     expect(screen.getByText(de.readyEmail.notice.unknown)).toBeTruthy()
     expect(screen.queryByText('English backend text')).toBeNull()
+  })
+
+  it('ends the blocked hint once the customer was informed by phone (AUT-2509)', () => {
+    renderNotice('BLOCKED_EMAIL_NOT_CONFIRMED', '2026-12-14T13:00:00.000Z')
+    expect(screen.getByText(/^Telefonisch informiert, /)).toBeTruthy()
+    expect(screen.queryByText(de.readyEmail.notice.BLOCKED_EMAIL_NOT_CONFIRMED)).toBeNull()
+    expect(screen.queryByRole('button', { name: de.readyEmail.phoneInformed })).toBeNull()
   })
 })

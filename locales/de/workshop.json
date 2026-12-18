@@ -1416,6 +1416,7 @@
     "addEmail": "E-Mail ergänzen",
     "sellerSettings": "Betriebsdaten ergänzen",
     "phoneInformed": "Telefonisch informiert",
+    "phoneInformedAt": "Telefonisch informiert, {{time}}",
     "confirmDialog": {
       "title": "E-Mail bestätigen",
       "cancel": "Abbrechen",
