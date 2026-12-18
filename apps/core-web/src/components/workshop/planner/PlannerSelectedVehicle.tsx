@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { plannerCustomerDisplayName } from '@/features/workshop/planner/planner-search-results'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
 
@@ -16,7 +17,7 @@ export function PlannerSelectedVehicle({ vehicle }: { vehicle: PlannerSearchVehi
       )}
       <span className="block text-xs text-muted-foreground">
         {vehicle.customer
-          ? `${vehicle.customer.first_name} ${vehicle.customer.last_name}`
+          ? plannerCustomerDisplayName(vehicle.customer)
           : t('planner.createSheet.vehicleNoCustomer')}
       </span>
     </p>

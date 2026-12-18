@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import {
   isPlannerSearchEmpty,
+  plannerCustomerDisplayName,
   type PlannerSearchResults,
   type PlannerSearchVehicle,
 } from '@/features/workshop/planner/planner-search-results'
@@ -42,7 +43,7 @@ function VehicleButton({
       )}
       {showOwner && vehicle.customer && (
         <span className="block text-xs text-muted-foreground">
-          {vehicle.customer.first_name} {vehicle.customer.last_name}
+          {plannerCustomerDisplayName(vehicle.customer)}
         </span>
       )}
     </button>
@@ -68,8 +69,8 @@ export function PlannerSearchResultList({
       {results.customers.map(({ customer, vehicles }) => (
         <li key={`customer-${customer.id}`} data-testid="planner-search-customer">
           <p className="bg-muted/30 px-3 py-2 text-sm font-medium">
-            {customer.first_name} {customer.last_name}
-            {customer.phone && (
+            {plannerCustomerDisplayName(customer)}
+            {customer.phone && plannerCustomerDisplayName(customer) !== customer.phone.trim() && (
               <span className="font-normal text-muted-foreground"> · {customer.phone}</span>
             )}
           </p>

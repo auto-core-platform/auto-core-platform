@@ -96,6 +96,8 @@ export function PlannerCreateSheet({
   const [scheduleError, setScheduleError] = useScheduleError()
   const [heldBay, setHeldBay] = useState<{ requestId: string; message: string } | null>(null)
   const [selectedVehicle, setSelectedVehicle] = useState<PlannerSearchVehicle | null>(null)
+  /** The hit list closes after a pick and reopens once the search text changes again. */
+  const [listPicked, setListPicked] = useState(false)
   const [bayId, setBayId] = useState('')
   const [mechanicId, setMechanicId] = useState<string | null>(null)
   const [startAt, setStartAt] = useState('')
@@ -230,16 +232,22 @@ export function PlannerCreateSheet({
               id="planner-search"
               aria-required
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setListPicked(false)
+                setSearch(event.target.value)
+              }}
               placeholder={t('planner.createSheet.searchPlaceholder')}
             />
             {selectedVehicle && <PlannerSelectedVehicle vehicle={selectedVehicle} />}
             {searchLoading && <p className="text-xs text-muted-foreground">{t('planner.createSheet.searching')}</p>}
-            {showResults && (
+            {showResults && !listPicked && (
               <PlannerSearchResultList
                 results={listedResults}
                 selectedId={selectedVehicle?.id}
-                onSelect={setSelectedVehicle}
+                onSelect={(vehicle) => {
+                  setSelectedVehicle(vehicle)
+                  setListPicked(true)
+                }}
               />
             )}
             <PlannerQuickRegisterSlot

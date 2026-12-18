@@ -1,4 +1,5 @@
 import type { Customer, Vehicle, WorkshopSearchResponse } from '@/api/types'
+import { getCustomerListRowLabel } from '@/features/actions/customer-row-actions'
 
 export type PlannerSearchVehicle = Vehicle & { customer: Customer | null }
 
@@ -68,4 +69,14 @@ export function plannerListedResults(
   if (!selected) return results
   const rest = withoutSelectedVehicle(results, selected.id)
   return isPlannerSearchEmpty(rest) ? null : rest
+}
+
+/** Customer list rule (company before person), then the company name of a typeless hit, then the phone number. */
+export function plannerCustomerDisplayName(customer: Customer): string {
+  return (
+    getCustomerListRowLabel(customer).trim() ||
+    customer.company_name?.trim() ||
+    customer.phone?.trim() ||
+    ''
+  )
 }

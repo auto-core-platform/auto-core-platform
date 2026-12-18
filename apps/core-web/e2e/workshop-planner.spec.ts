@@ -1298,8 +1298,46 @@ test.describe('Blueprint: Workshop Planner', () => {
       await golf.click()
       await expect(page.getByTestId('planner-selected-vehicle')).toContainText('Golf')
       await expect(golf).toHaveCount(0)
-      await expect(octavia).toHaveAttribute('aria-pressed', 'false')
+      // AUT-2526: the hit list closes after the pick and reopens when the search text changes.
+      await expect(page.getByTestId('planner-search-customer')).toHaveCount(0)
+      await expect(octavia).toHaveCount(0)
       await testInfo.attach(`aut-2075-customer-vehicles-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2526: company and phone-only customer hits show a name, never an empty title at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const corePage = new AutoCorePage(page, P.page.title)
+      await setupPlannerRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: {
+              vehicles: [],
+              customers: [
+                { id: 'cust-co', type: 'COMPANY', company_name: 'Muster GmbH', first_name: '', last_name: '', phone: '+43 1 5550001', vehicles: [] },
+                { id: 'cust-ph', type: 'PRIVATE', first_name: '', last_name: '', phone: '+43 664 7770002', vehicles: [] },
+              ],
+            },
+            meta: { total: 2, page: 1, limit: 20, totalPages: 1 },
+          }),
+        }),
+      )
+      await corePage.navigate('/workshop/planner?date=2026-08-21')
+      await page.getByRole('button', { name: P.grid.bookSlot.replace('{{label}}', '09:30') }).click()
+      await page.locator('#planner-search').fill('GmbH')
+
+      const rows = page.getByTestId('planner-search-customer')
+      await expect(rows).toHaveCount(2)
+      await expect(rows.nth(0)).toContainText('Muster GmbH')
+      await expect(rows.nth(1)).toContainText('+43 664 7770002')
+      for (const row of await rows.all()) {
+        expect((await row.locator('p').first().innerText()).trim().length).toBeGreaterThan(0)
+      }
+      await testInfo.attach(`aut-2526-customer-hit-names-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 
