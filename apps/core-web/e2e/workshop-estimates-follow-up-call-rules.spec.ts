@@ -1,4 +1,4 @@
-import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { expectNoPageScroll } from './utils/phone-layout'
@@ -74,6 +74,13 @@ async function attach(testInfo: TestInfo, name: string, page: Page) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
+/** The follow-up cell of a row (stand, button, reason line), scrolled into view, so the screenshot shows the button state. */
+async function attachCell(testInfo: TestInfo, name: string, button: Locator) {
+  const cell = button.locator('xpath=../..')
+  await cell.scrollIntoViewIfNeeded()
+  await testInfo.attach(name, { body: await cell.screenshot(), contentType: 'image/png' })
+}
+
 async function open(page: Page, width: number) {
   await page.setViewportSize({ width, height: width < 768 ? 812 : 800 })
   await new AutoCorePage(page, text.title).navigate(PATH)
@@ -94,28 +101,28 @@ test.describe('Kostenvoranschläge: Nachfass-Anruf-Regeln (AUT-2539)', () => {
       await expect(rowLocator(page, width).filter({ hasText: 'KV-2026-0201' }).getByTestId('disabled-reason')).toHaveCount(0)
       await expect(rowLocator(page, width).filter({ hasText: 'KV-2026-0201' }).getByTestId('customer-no-call-badge')).toHaveCount(0)
       if (width < 768) await expectNoPageScroll(page)
-      await attach(testInfo, `estimates-follow-up-call-allowed-de-${width}`, page)
+      await attachCell(testInfo, `estimates-follow-up-call-allowed-de-${width}`, button)
     })
 
     test(`not requested, validity over and blocked: button disabled with the reason below it (${width}px)`, async ({ page }, testInfo) => {
       await mockEstimates(page)
       await open(page, width)
 
-      const cases: Array<[number, string]> = [
-        [2, text.followUpBlocked.NOT_REQUESTED],
-        [3, text.followUpBlocked.WINDOW_PASSED],
-        [4, text.followUpBlocked.CONTACT_BLOCKED],
+      const cases: Array<[number, string, string]> = [
+        [2, text.followUpBlocked.NOT_REQUESTED, 'not-requested'],
+        [3, text.followUpBlocked.WINDOW_PASSED, 'window-passed'],
+        [4, text.followUpBlocked.CONTACT_BLOCKED, 'contact-blocked'],
       ]
-      for (const [n, reason] of cases) {
+      for (const [n, reason, name] of cases) {
         const button = followUpButton(page, width, n)
         await expect(button).toBeDisabled()
         const line = rowLocator(page, width).filter({ hasText: `KV-2026-020${n}` }).getByTestId('disabled-reason')
         await expect(line).toBeVisible()
         await expect(line).toHaveText(reason)
         await expect(button).toHaveAttribute('aria-describedby', (await line.getAttribute('id')) ?? '')
+        await attachCell(testInfo, `estimates-follow-up-call-${name}-de-${width}`, button)
       }
       if (width < 768) await expectNoPageScroll(page)
-      await attach(testInfo, `estimates-follow-up-call-blocked-reasons-de-${width}`, page)
     })
 
     test(`anti: no disabled follow-up button without a visible reason (${width}px)`, async ({ page }, testInfo) => {
@@ -131,9 +138,9 @@ test.describe('Kostenvoranschläge: Nachfass-Anruf-Regeln (AUT-2539)', () => {
           const describedBy = await button.getAttribute('aria-describedby')
           expect(describedBy).toBeTruthy()
           await expect(page.locator(`[id="${describedBy}"]`)).toBeVisible()
+          await attachCell(testInfo, `estimates-follow-up-disabled-with-reason-${index}-de-${width}`, button)
         }
       }
-      await attach(testInfo, `estimates-follow-up-disabled-always-with-reason-de-${width}`, page)
     })
   }
 
