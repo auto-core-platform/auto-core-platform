@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isDraftComplete, isOccurredAtInFuture, todayInZone, toLocalParts, toOccurredAt } from './attendance-entry-form'
+import { entryBlockReason, expectedNextType, isDraftComplete, isOccurredAtInFuture, todayInZone, toLocalParts, toOccurredAt } from './attendance-entry-form'
 
 describe('attendance entry form helpers', () => {
   it('converts tenant wall-clock time to UTC across summer and winter time', () => {
@@ -36,5 +36,22 @@ describe('attendance entry form helpers', () => {
 
   it('names today in the tenant zone across UTC midnight', () => {
     expect(todayInZone('Europe/Vienna', new Date('2026-12-04T23:30:00.000Z'))).toBe('2026-12-05')
+  })
+
+  it('AUT-2593: expects clock-in unless the last live entry is a clock-in', () => {
+    const entry = (type: string, occurredAt: string, extra: object = {}) => ({ employeeId: 'e1', type, occurredAt, ...extra })
+    expect(expectedNextType([], 'e1')).toBe('CLOCK_IN')
+    expect(expectedNextType([entry('CLOCK_IN', '2026-12-04T06:00:00Z')], 'e1')).toBe('CLOCK_OUT')
+    expect(expectedNextType([entry('CLOCK_IN', '2026-12-04T06:00:00Z'), entry('CLOCK_OUT', '2026-12-04T14:00:00Z')], 'e1')).toBe('CLOCK_IN')
+    expect(expectedNextType([entry('CLOCK_IN', '2026-12-04T06:00:00Z', { voided: true })], 'e1')).toBe('CLOCK_IN')
+    expect(expectedNextType([entry('CLOCK_IN', '2026-12-04T06:00:00Z', { employeeId: 'e2' })], 'e1')).toBe('CLOCK_IN')
+  })
+
+  it('AUT-2593: names the first missing thing that blocks saving', () => {
+    const draft = { type: 'CLOCK_IN', date: '2026-12-04', time: '', reason: '' }
+    expect(entryBlockReason(draft, true, false)).toBe('time')
+    expect(entryBlockReason({ ...draft, time: '08:00' }, true, false)).toBe('reason')
+    expect(entryBlockReason({ ...draft, time: '08:00', reason: 'x' }, true, true)).toBe('future')
+    expect(entryBlockReason({ ...draft, reason: 'x' }, false, false)).toBeNull()
   })
 })

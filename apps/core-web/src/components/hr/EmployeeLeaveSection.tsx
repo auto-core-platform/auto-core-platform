@@ -71,9 +71,6 @@ export function EmployeeLeaveSection({
             value={allowanceDays}
             onChange={(event) => onAllowanceDaysChange(event.target.value)}
           />
-          <p className='text-xs text-muted-foreground'>
-            {t('employees.detailSheet.allowanceHint', { minutes: avgMinutes })}
-          </p>
         </div>
       ) : null}
 

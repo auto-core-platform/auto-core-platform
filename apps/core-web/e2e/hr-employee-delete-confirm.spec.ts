@@ -226,17 +226,15 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
         await expect(page.getByTestId('employee-deactivate-dialog')).toHaveCount(0)
         expect(calls).toHaveLength(0)
   
-        // The status is shown as a badge, not as a switch: no button role, a click sends no PATCH.
+        // Only a deviation is marked (AUT-2593): an active row has no status badge, so nothing to click.
         const rowOrCard = page.getByRole('row').filter({ hasText: 'Anna Aktiv' }).or(
           page.getByRole('listitem').filter({ hasText: 'Anna Aktiv' }),
         )
-        const badge = rowOrCard.getByText('Aktiv', { exact: true }).first()
-        await badge.scrollIntoViewIfNeeded()
-        await expect(badge).toBeVisible()
+        await rowOrCard.first().scrollIntoViewIfNeeded()
+        await expect(rowOrCard.first()).toBeVisible()
+        await expect(rowOrCard.getByText('Inaktiv', { exact: true })).toHaveCount(0)
         await expect(rowOrCard.getByRole('button', { name: 'Aktiv', exact: true })).toHaveCount(0)
         await testInfo.attach(`employee-deactivate-cancelled-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
-        await badge.click()
-        await expect(page.getByText('Mitarbeiterdetails')).toBeVisible()
         expect(calls).toHaveLength(0)
       })
     }
@@ -290,7 +288,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await page.getByRole('button', { name: 'Rückgängig' }).click()
       await expect.poll(() => calls.some((c) => c.includes('"isActive":true'))).toBe(true)
       await page.reload()
-      await expect(annaRow(page).getByText('Aktiv', { exact: true }).first()).toBeVisible()
+      await expect(annaRow(page).first()).toBeVisible()
       await expect(annaRow(page).getByText('Inaktiv', { exact: true })).toHaveCount(0)
       await testInfo.attach(`employee-undo-reactivated-reload-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })

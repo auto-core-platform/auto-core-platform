@@ -80,7 +80,6 @@
       "login": "Anmeldung",
       "allowanceDays": "Urlaubsanspruch (Tage)",
       "allowanceDaysPlaceholder": "z. B. 25",
-      "allowanceHint": "Umwandlung in Minuten anhand des aktuellen Durchschnitts ({{minutes}} Min./Tag).",
       "carryover": "Übertrag dieses Jahr (Tage)",
       "carryoverAria": "Übertrag dieses Jahr",
       "sections": {
@@ -170,7 +169,6 @@
   },
   "clock": {
     "pageTitle": "Zeiterfassung",
-    "pageDescription": "Anwesenheit für heute erfassen.",
     "employee": "Mitarbeiter",
     "unavailable": "Nicht verfügbar",
     "todayTimeline": "Heutiger Verlauf",
@@ -178,7 +176,6 @@
     "noEventsToday": "Heute wurden keine Anwesenheitsereignisse erfasst.",
     "attendanceOf": "Verlauf – {{name}}",
     "teamAttendance": "Team-Anwesenheit",
-    "teamAttendanceHint": "Wer ist da? Zeile wählen für Stempeln und Details.",
     "attendanceDay": "Anwesenheitstag",
     "attendanceUnavailable": "Anwesenheit nicht verfügbar",
     "searchPlaceholder": "Anwesenheit suchen…",
@@ -219,20 +216,23 @@
         "title": "Stempelung nachtragen",
         "submit": "Nachtragen",
         "success": "Stempelung nachgetragen",
-        "successFor": "{{name}}: {{entry}} am {{date}} nachgetragen"
+        "successFor": "{{name}}: {{entry}} am {{date}} nachgetragen",
+        "reasonMissing": "Notiz fehlt"
       },
       "correct": {
         "title": "Stempelung korrigieren",
         "submit": "Korrigieren",
         "success": "Stempelung korrigiert",
-        "successFor": "{{name}}: {{entry}} am {{date}} korrigiert"
+        "successFor": "{{name}}: {{entry}} am {{date}} korrigiert",
+        "reasonMissing": "Grund fehlt"
       },
       "cancel": {
         "title": "Stempelung stornieren",
         "submit": "Stornieren",
         "success": "Stempelung storniert",
         "withPartner": "{{first}} + {{second}} zusammen stornieren",
-        "successFor": "{{name}}: {{entry}} am {{date}} storniert"
+        "successFor": "{{name}}: {{entry}} am {{date}} storniert",
+        "reasonMissing": "Grund fehlt"
       },
       "openReplacement": "Neuen Eintrag öffnen",
       "shift": {
@@ -248,7 +248,11 @@
         }
       },
       "titleFor": "{{title}} – {{name}}",
-      "original": "Original: {{entry}}, {{date}}, {{source}}"
+      "original": "Original: {{entry}}, {{date}}, {{source}}",
+      "blocked": {
+        "time": "Uhrzeit fehlt",
+        "future": "Zeitpunkt liegt in der Zukunft"
+      }
     },
     "addEntry": "Nachtragen",
     "correctEntry": "Korrigieren",
@@ -342,7 +346,6 @@
   },
   "leave": {
     "pageTitle": "Urlaub",
-    "pageDescription": "Teamurlaub buchen und prüfen.",
     "remaining_one": "Rest {{year}}: ≈ {{days}} Tag",
     "remaining_other": "Rest {{year}}: ≈ {{days}} Tage",
     "remainingMinutes": "Rest {{year}}: {{minutes}} Min.",
@@ -370,9 +373,7 @@
     "myLeave": "Mein Urlaub {{year}}",
     "previousYear": "Vorheriges Jahr",
     "nextYear": "Nächstes Jahr",
-    "myLeaveHint": "Ihre Urlaubsbuchungen für das gewählte Jahr.",
     "teamLeave": "Teamurlaub",
-    "teamLeaveHint": "Monatsansicht gebuchter Abwesenheiten (Mandantenzeit).",
     "previousMonth": "Vormonat",
     "nextMonth": "Folgemonat",
     "currentMonth": "Heute",
@@ -413,9 +414,9 @@
     },
     "bookingSheet": {
       "viewTitle": "Urlaubsbuchung",
-      "bookTitle": "Urlaub buchen",
+      "bookTitle": "Abwesenheit buchen",
       "viewDescription": "Ausgewählte Urlaubsbuchung anzeigen.",
-      "bookDescription": "Urlaub für einen Mitarbeiter buchen.",
+      "bookDescription": "Abwesenheit für einen Mitarbeiter buchen.",
       "bookOwnTitle": "Eigenen Urlaub eintragen",
       "bookOwnDescription": "Ab heute, wird vom Resturlaub abgezogen.",
       "submitOwn": "Eintragen",
@@ -454,7 +455,11 @@
         "toast_other": "Gebucht. {{count}} geplante Aufträge betroffen ({{orders}})."
       },
       "type": "Art",
-      "typeNoDeduction": "Zieht keinen Urlaub ab."
+      "typeNoDeduction": "Zieht keinen Urlaub ab.",
+      "submitBook": "Buchen",
+      "blocked": {
+        "range": "Zeitraum nicht buchbar"
+      }
     },
     "dayPart": {
       "label": "Tagesanteil",
@@ -598,7 +603,8 @@
       "noTimesWhenNotWorking": "{{day}} darf bei freiem Tag keine Zeiten haben",
       "requiresTimes": "{{day}} benötigt Beginn- und Endzeit",
       "endAfterStart": "{{day}}: Endzeit muss nach der Beginnzeit liegen",
-      "breakShorterThanDay": "{{day}}: Pause muss kürzer als der Arbeitstag sein"
+      "breakShorterThanDay": "{{day}}: Pause muss kürzer als der Arbeitstag sein",
+      "endAfterStartField": "Ende muss nach Beginn liegen"
     }
   },
   "leaveMinutes": {
