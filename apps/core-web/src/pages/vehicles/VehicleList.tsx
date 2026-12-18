@@ -34,6 +34,8 @@ import { canOpenVehicleStock } from '@/features/actions/action-role-predicates'
 import { useAccess } from '@/access/use-access'
 import { VehicleKindFilter } from './VehicleKindFilter'
 import { useVehicleKind } from './useVehicleKind'
+import { DEFAULT_VEHICLE_KIND } from '@/lib/vehicle-kind'
+import type { VehicleKind } from '@/api/vehicles'
 
 type VehicleRow = VehicleListRow & {
   year: number
@@ -185,6 +187,30 @@ function VehicleListCreate({ onSaved }: Pick<ComponentProps<typeof VehicleDialog
   )
 }
 
+function VehicleListEmptyAction() {
+  const { t } = useTranslation('vehicles')
+  const actions = createVehiclePageActions(t)
+  const actionNavigation = useRecordActionNavigation()
+  const access = useActionAccess()
+  return (
+    <RegistryActionButton
+      variant="default"
+      className="min-h-11"
+      action={actions.create}
+      record={{ id: '' }}
+      runContext={actionNavigation}
+      access={access}
+      label={t('list.emptyAction')}
+    />
+  )
+}
+
+/** "No vehicles yet" + create only for the default kind; another kind (stock, all) is a filter, so it keeps the generic no-results text. */
+function vehicleEmptyState(isError: boolean, kind: VehicleKind, message: string) {
+  if (isError || kind !== DEFAULT_VEHICLE_KIND) return undefined
+  return { message, action: <VehicleListEmptyAction /> }
+}
+
 export default function VehicleList() {
   const { t } = useTranslation('vehicles')
   useEffect(() => {
@@ -227,6 +253,7 @@ export default function VehicleList() {
         pageSizeOptions={VEHICLE_LIST_PAGE_SIZE_OPTIONS}
         searchPlaceholder={t('list.searchPlaceholder')}
         suggestionType="vehicle"
+        emptyState={vehicleEmptyState(list.isError, kind, t('list.empty'))}
         rowBehaviour={rowBehaviour}
         {...tableState}
       />

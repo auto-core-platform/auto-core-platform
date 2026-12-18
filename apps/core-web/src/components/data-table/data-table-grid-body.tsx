@@ -155,6 +155,10 @@ function DataTableGridBodyContent<TData extends object>(
         columnFilters={columnFilters}
         globalFilter={globalFilter}
         onApplySearch={(term) => applySearch(props.table, searchColumn, term)}
+        onReset={() => {
+          props.table.resetColumnFilters()
+          props.table.setGlobalFilter('')
+        }}
       />
     )
   }

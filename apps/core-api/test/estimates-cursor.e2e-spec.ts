@@ -362,12 +362,13 @@ describe('Workshop estimates cursor list (AUT-959 e2e)', () => {
       expect(response.body.code).toBe('ESTIMATE_VERSION_NOT_FOUND');
     });
 
-    it('WHEN send targets a non-UUID THEN 400, never 503', async () => {
+    it('WHEN send targets a non-UUID THEN 404 RESOURCE_NOT_FOUND, never 503 (AUT-2621)', async () => {
       const response = await request(app.getHttpServer())
         .post(`${ESTIMATES}/not-a-uuid/send`)
         .set('Authorization', bearer)
         .send({});
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(404);
+      expect(response.body.code).toBe('RESOURCE_NOT_FOUND');
     });
 
     it('WHEN /pdf is read before a PDF exists THEN 404 ESTIMATE_PDF_NOT_GENERATED', async () => {

@@ -4,11 +4,11 @@ import {
   Controller,
   Get,
   Param,
-  ParseUUIDPipe,
   Patch,
   Put,
   Query,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
 import {
   ApiOkResponse,
   ApiOperation,
@@ -73,7 +73,7 @@ export class VehicleEquipmentController {
   @ApiOperation({ summary: 'Activate or deactivate a tenant equipment option' })
   @ApiOkResponse({ type: VehicleEquipmentOptionDto })
   patchOption(
-    @Param('optionId', ParseUUIDPipe) optionId: string,
+    @Param('optionId', ResourceIdPipe) optionId: string,
     @Body() dto: PatchVehicleEquipmentOptionDto,
   ) {
     return this.equipment.patchOption(optionId, dto);
@@ -84,7 +84,7 @@ export class VehicleEquipmentController {
     summary: 'Get equipment for the current stock cycle of a stock vehicle',
   })
   @ApiOkResponse({ type: VehicleEquipmentAssignmentDto })
-  getAssignment(@Param('vehicleId', ParseUUIDPipe) vehicleId: string) {
+  getAssignment(@Param('vehicleId', ResourceIdPipe) vehicleId: string) {
     return this.equipment.getVehicleEquipment(vehicleId);
   }
 
@@ -94,7 +94,7 @@ export class VehicleEquipmentController {
   })
   @ApiOkResponse({ type: VehicleEquipmentAssignmentDto })
   replaceAssignment(
-    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
     @Body() dto: ReplaceVehicleEquipmentDto,
   ) {
     return this.equipment.replaceVehicleEquipment(vehicleId, dto);

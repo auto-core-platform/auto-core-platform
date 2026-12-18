@@ -657,5 +657,69 @@ test.describe('AUT-2186: AW minutes per OEM concern', () => {
       });
       expect(flowErrors).toEqual([]);
     });
+
+    test(`adapter select shows only known adapters and saves an empty choice as null at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript(({ key, value }) => window.localStorage.setItem(key, value), {
+        key: UI_LANGUAGE_STORAGE_KEY,
+        value: 'de',
+      });
+      await mockSettingsSectionApis(page);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
+        route.fulfill(json(createMockListResponse([createMockBrand({ id: 3, name: 'Peugeot', isVehicleMake: true, isPartManufacturer: false })]))),
+      );
+
+      // The API outputs null for a stored unknown adapter id (AUT-2603), so the select never shows free text.
+      let settings = {
+        id: 'catalog-settings-1',
+        defaultIdentityAdapterId: null as string | null,
+        defaultPartsAftermarketAdapterId: null as string | null,
+        defaultLaborAftermarketAdapterId: null,
+        defaultLaborCategoryId: null,
+        defaultLaborCategory: null,
+        awMinutes: 6,
+        hasIdentityCredential: false,
+        hasPartsAftermarketCredential: false,
+        hasLaborAftermarketCredential: false,
+        oemConcerns: [concern('BMW', null, []), concern('MERCEDES', null, []), concern('STELLANTIS', null, [])],
+        updatedAt: '2026-12-01T00:00:00.000Z',
+      };
+      const patches: { defaultPartsAftermarketAdapterId?: string | null }[] = [];
+      await page.route(AutoCorePage.apiRouteMatcher('/api/settings/catalog-providers'), async (route) => {
+        if (route.request().method() === 'PATCH') {
+          const body = route.request().postDataJSON();
+          patches.push(body);
+          settings = { ...settings, defaultPartsAftermarketAdapterId: body.defaultPartsAftermarketAdapterId }
+        }
+        await route.fulfill(json(settings));
+      });
+
+      await new AutoCorePage(page, '').navigate('/settings/vehicle-data');
+      const copy = DE_SETTINGS.vehicleData;
+      const parts = page.locator('#vehicle-parts-aftermarket-adapter');
+      await expect(parts).toContainText(copy.catalog.notConfigured);
+      await testInfo.attach(`aut2603-adapter-select-not-configured-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      });
+
+      await parts.click();
+      await page.getByRole('option', { name: copy.catalog.adapterNames['sandbox-aftermarket-parts'] }).click();
+      await page.getByRole('button', { name: copy.saveChanges, exact: true }).click();
+      await expect(page.getByText(copy.toast.saved)).toBeVisible();
+      expect(patches[0].defaultPartsAftermarketAdapterId).toBe('sandbox-aftermarket-parts');
+      await expect(parts).toContainText(copy.catalog.adapterNames['sandbox-aftermarket-parts']);
+      await testInfo.attach(`aut2603-adapter-select-known-saved-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      });
+
+      await parts.click();
+      await page.getByRole('option', { name: copy.catalog.notConfigured }).first().click();
+      await page.getByRole('button', { name: copy.saveChanges, exact: true }).click();
+      await expect.poll(() => patches.length).toBe(2);
+      expect(patches[1].defaultPartsAftermarketAdapterId).toBeNull();
+      await expect(parts).toContainText(copy.catalog.notConfigured);
+    });
   }
 });

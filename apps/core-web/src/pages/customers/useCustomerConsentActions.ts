@@ -4,6 +4,9 @@ import { toast } from 'sonner'
 import { useRecordCommunicationEvent, type useCustomerCommunicationPreferences } from '@/api/customer-consent'
 import { getErrorMessage } from '@/lib/error-utils'
 
+/** Current consent text version; set by the system, never chosen by the user. */
+const CONSENT_TEXT_VERSION = 'mkt-v1'
+
 type Preferences = ReturnType<typeof useCustomerCommunicationPreferences>['data']
 
 function failureMessage(error: unknown, fallback: string) {
@@ -17,7 +20,6 @@ export function useCustomerConsentActions(customerId: string, contactEmail: stri
   const [grantOpen, setGrantOpen] = useState(false)
   const [revokeOpen, setRevokeOpen] = useState(false)
   const [purpose, setPurpose] = useState('NEWSLETTER')
-  const [textVersion, setTextVersion] = useState('mkt-v1')
   const [textSnapshot, setTextSnapshot] = useState('')
 
   const submitGrant = async () => {
@@ -36,7 +38,7 @@ export function useCustomerConsentActions(customerId: string, contactEmail: stri
         basis: 'CONSENT',
         source: 'PROFILE',
         contact_address: contactEmail ?? undefined,
-        text_version: textVersion,
+        text_version: CONSENT_TEXT_VERSION,
         text_language: i18n.language.slice(0, 2),
         text_snapshot: textSnapshot.trim(),
       })
@@ -75,8 +77,6 @@ export function useCustomerConsentActions(customerId: string, contactEmail: stri
     setRevokeOpen,
     purpose,
     setPurpose,
-    textVersion,
-    setTextVersion,
     textSnapshot,
     setTextSnapshot,
     isPending: recordEvent.isPending,

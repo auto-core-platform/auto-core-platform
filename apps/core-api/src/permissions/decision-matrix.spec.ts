@@ -8,6 +8,7 @@ import { ApiRootModule } from '../api-root.module.js';
 import { AppController } from '../app.controller.js';
 import { AppService } from '../app.service.js';
 import { CustomerController } from '../customer/customer.controller.js';
+import { CustomerCreateIdempotencyService } from '../customer/customer-create-idempotency.service.js';
 import { CustomerListService } from '../customer/customer-list.service.js';
 import { CustomerActivityService } from '../customer/activity/customer-activity.service.js';
 import { CustomerService } from '../customer/customer.service.js';
@@ -102,6 +103,7 @@ describe('legacy/new decision matrix', () => {
           useValue: { findAll: () => Promise.resolve({ data: [], meta: {} }) },
         },
         { provide: CustomerListService, useValue: {} },
+        { provide: CustomerCreateIdempotencyService, useValue: {} },
         {
           provide: CustomerActivityService,
           useValue: {

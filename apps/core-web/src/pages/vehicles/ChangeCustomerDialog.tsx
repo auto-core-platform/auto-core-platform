@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import type { Customer } from '@/api/types'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
@@ -23,10 +24,14 @@ type ChangeCustomerDialogProps = {
   maxDate: string
   currentOwner: string | null
   pending: boolean
+  /** The picked holder equals the current one: no preview, saving is blocked. */
+  unchanged: boolean
   /** Open orders of the current holder; shown as a notice when the holder would change. */
   openOrders?: ActiveOrderRow[]
   currentHolderName?: string
 }
+
+const SAVE_REASON_ID = 'change-customer-save-reason'
 
 function HandOverSummary({
   currentOwner,
@@ -122,10 +127,12 @@ export function ChangeCustomerDialog({
   maxDate,
   currentOwner,
   pending,
+  unchanged,
   openOrders = [],
   currentHolderName = '',
 }: ChangeCustomerDialogProps) {
   const { t } = useTranslation('vehicles')
+  const saveReason = unchanged ? t('detail.changeCustomerDialog.sameOwner') : null
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -136,7 +143,7 @@ export function ChangeCustomerDialog({
         <div className='space-y-4'>
           <CustomerSearch value={selected} onChange={(customerValue) => onSelect(customerValue)} labelledBy='change-customer-title' />
           <ValidFromField value={validFrom} onChange={onValidFromChange} error={dateError} min={minDate} max={maxDate} />
-          <HandOverSummary currentOwner={currentOwner} next={selected} validFrom={validFrom} />
+          {unchanged ? null : <HandOverSummary currentOwner={currentOwner} next={selected} validFrom={validFrom} />}
           <OpenOrdersNotice orders={openOrders} holderName={currentHolderName} />
           <DialogFooter className='flex-row flex-wrap justify-end gap-2'>
             <Button variant='outline' className='min-h-11' onClick={() => onSelect(null)} disabled={!selected}>
@@ -145,10 +152,16 @@ export function ChangeCustomerDialog({
             <Button variant='outline' className='min-h-11' onClick={() => onOpenChange(false)}>
               {t('detail.changeCustomerDialog.cancel')}
             </Button>
-            <Button className='min-h-11' onClick={() => void onSave()} disabled={pending}>
+            <Button
+              className='min-h-11'
+              onClick={() => void onSave()}
+              disabled={pending || unchanged}
+              aria-describedby={disabledReasonDescribedBy(SAVE_REASON_ID, saveReason)}
+            >
               {t('detail.changeCustomerDialog.save')}
             </Button>
           </DialogFooter>
+          <DisabledReason id={SAVE_REASON_ID} reason={saveReason} className='text-right' />
         </div>
       </DialogContent>
     </Dialog>

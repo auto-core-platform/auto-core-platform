@@ -193,6 +193,8 @@
       "title": "Sales Orders",
       "description": "Manage your sales pipeline and job cards.",
       "newOrder": "New order",
+      "emptyAction": "Add order",
+      "empty": "No customer orders yet.",
       "searchPlaceholder": "Search orders...",
       "quickFilters": {
         "label": "Status filter",

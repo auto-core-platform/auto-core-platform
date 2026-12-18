@@ -19,13 +19,15 @@ interface PickupDateTimeFieldProps {
   describedBy?: string
   /** Reports a date or time text that is not valid, so the caller can refuse to submit the previous value. */
   onTextInvalidChange?: (invalid: boolean) => void
+  /** Accessible name of the time input; defaults to the pickup one. */
+  timeLabel?: string
 }
 
 /**
  * Date (`TT.MM.JJJJ`) and 24-hour time of the promised pickup; unlike a native `datetime-local` the format does not
  * depend on the browser locale. The date label is the visible `<Label htmlFor={id}>` of the caller.
  */
-export function PickupDateTimeField({ id, value, onChange, invalid, describedBy, onTextInvalidChange }: PickupDateTimeFieldProps) {
+export function PickupDateTimeField({ id, value, onChange, invalid, describedBy, onTextInvalidChange, timeLabel }: PickupDateTimeFieldProps) {
   const { t } = useTranslation('workshop')
   const { date, time } = splitDateTime(value)
   const [pendingTime, setPendingTime] = useState('')
@@ -55,7 +57,7 @@ export function PickupDateTimeField({ id, value, onChange, invalid, describedBy,
     <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
       <DateField id={id} value={date} onChange={changeDate} aria-invalid={invalid} aria-describedby={describedBy} onInvalidChange={setDateInvalid} />
       <TimeField
-        aria-label={t('startService.pickup.timeLabel')}
+        aria-label={timeLabel ?? t('startService.pickup.timeLabel')}
         value={shownTime}
         onChange={changeTime}
         invalid={invalid}

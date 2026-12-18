@@ -119,11 +119,19 @@ describe('VehicleGewaehrleistungSection', () => {
   })
 
   // Regression guard (AUT-1112): empty Gewährleistung section has no sentence.
-  it('leaves the section silently empty without a completed sale sentence when sales is empty', () => {
-    render(<VehicleGewaehrleistungSection sales={[]} />)
+  // Regression guard (AUT-2488): no card with only a title and info icon.
+  it('renders no card at all when there is no completed sale', () => {
+    const { container } = render(<VehicleGewaehrleistungSection sales={[]} />)
 
-    expect(screen.getByRole('heading', { name: 'Gewährleistung' })).toBeInTheDocument()
-    expect(screen.queryByText('Keine abgeschlossene Fahrzeugverkaufs-Gewährleistung vorhanden.')).not.toBeInTheDocument()
+    expect(container).toBeEmptyDOMElement()
+    expect(screen.queryByRole('heading', { name: 'Gewährleistung' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Hinweis zu Verlängerungen anzeigen' })).not.toBeInTheDocument()
+  })
+
+  it('renders no card when the only sale is still a draft', () => {
+    const { container } = render(<VehicleGewaehrleistungSection sales={[sale({ status: 'DRAFT' })]} />)
+
+    expect(container).toBeEmptyDOMElement()
   })
 
   it('links to the sale and invoice and shows an agreed shortening', () => {
