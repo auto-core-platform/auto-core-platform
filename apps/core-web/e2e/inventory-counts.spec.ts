@@ -247,7 +247,7 @@ test.describe('Inventory counts: who did each step (AUT-2122)', () => {
 
 test.describe('Stock history shows names only, no System placeholder (AUT-2558, AUT-2562)', () => {
   for (const width of [375, 1280]) {
-    test(`${width}px: the stock history shows the display name or System, never an e-mail`, async ({ page }, testInfo) => {
+    test(`${width}px: the stock history shows the display name and never a System placeholder, never an e-mail`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 })
       const flow = collectFlowErrors(page)
       await mockCounts(page, null)
@@ -690,6 +690,19 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     expect(flow.errors).toEqual([])
     await attach(page, testInfo, 'inventory-count-completed-cancelled-by-admin-de-1280')
   })
+
+  for (const width of [375, 1280]) {
+    test(`AUT-2562: a draft count without lines shows no "Noch keine Zähler" and no "Nach dem Öffnen" text at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 })
+      await mockCounts(page, countIn('DRAFT', { lines: [], lineCount: 0, countedLineCount: 0 }))
+      await page.goto(`/inventory-counts/${COUNT_ID}`)
+      await expect(page.getByTestId('inventory-count-progress')).toBeVisible()
+      await expect(page.getByText('Noch keine Zähler')).toHaveCount(0)
+      await expect(page.getByText(/Nach dem Öffnen erscheinen die Positionen/)).toHaveCount(0)
+      await expect(page.getByTestId('inventory-count-empty')).toHaveCount(0)
+      await attach(page, testInfo, `inventory-count-draft-no-empty-texts-de-${width}`)
+    })
+  }
 
   test('AUT-2129: void button and status share one term; an empty count loses nothing', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
