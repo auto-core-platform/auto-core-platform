@@ -3,6 +3,7 @@ import { RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { TooltipHint } from "@/components/ui/tooltip";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { MechanicTaskDetail } from "@/api/mechanic";
 import { PICKERL_TASK_TITLE } from "@/features/workshop/pickerl.constants";
@@ -195,14 +196,16 @@ export function MechanicTaskDetailView({
       />
 
       <div className="flex justify-center">
-        <Button
-          variant="ghost"
-          onClick={() => void refetch()}
-          className="min-h-11 gap-2 text-muted-foreground"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          {t("mechanic.taskDetail.refreshTask")}
-        </Button>
+        <TooltipHint hint={t("mechanic.taskDetail.refreshTask")}>
+          <Button
+            variant="ghost"
+            onClick={() => void refetch()}
+            aria-label={t("mechanic.taskDetail.refreshTask")}
+            className="min-h-11 min-w-11 px-0 text-muted-foreground"
+          >
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </TooltipHint>
       </div>
 
       <SwitchTaskDialog
