@@ -199,7 +199,10 @@ export async function ensureOrderInProgress(
   });
   const moved = await tx.workshopOrder.updateMany({
     where: { id: orderId, tenant_id: tenantId, ...notStarted },
-    data: { status: WorkshopOrderStatus.IN_PROGRESS },
+    data: {
+      status: WorkshopOrderStatus.IN_PROGRESS,
+      reschedule_notice_from_start_at: null,
+    },
   });
   if (moved.count === 0) {
     await assertOrderNotCancelled(tx, tenantId, orderId);
