@@ -67,6 +67,14 @@ export function isVehicleIdentityStale(vehicle: Vehicle | undefined): boolean {
   )
 }
 
+export type VehicleIdentityDisplayState = 'no-vin' | 'stale' | 'resolved'
+
+/** Without a VIN a resolution is never possible, so "stale" only applies to vehicles that have one (AUT-2627). */
+export function getVehicleIdentityDisplayState(vehicle: Vehicle): VehicleIdentityDisplayState {
+  if (!vehicle.vin) return 'no-vin'
+  return isVehicleIdentityStale(vehicle) ? 'stale' : 'resolved'
+}
+
 export function formatIdentityKeys(keys: Record<string, unknown> | null | undefined): string {
   if (!keys) return i18n.t('catalog.identity.noKeys', { ns: 'workshop' })
   const entries = Object.entries(keys)
