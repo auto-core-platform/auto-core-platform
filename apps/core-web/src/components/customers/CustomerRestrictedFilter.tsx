@@ -1,17 +1,18 @@
 import { ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useRestrictedCustomerCount } from '@/api/customer-list'
 import { Button } from '@/components/ui/button'
 
 type Props = {
   restrictedOnly: boolean
-  /** Restricted customers hidden from the default list; `undefined` while unknown. */
-  hiddenCount?: number
   onToggle: (next: boolean) => void
 }
 
-export function CustomerRestrictedFilter({ restrictedOnly, hiddenCount, onToggle }: Props) {
+export function CustomerRestrictedFilter({ restrictedOnly, onToggle }: Props) {
   const { t } = useTranslation('customers')
-  const showHidden = !restrictedOnly && hiddenCount !== undefined && hiddenCount > 0
+  const hiddenCount = useRestrictedCustomerCount()?.count ?? 0
+  if (!restrictedOnly && hiddenCount === 0) return null
+  const showHidden = !restrictedOnly
 
   return (
     <div className="flex flex-wrap items-center gap-2">
