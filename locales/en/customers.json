@@ -236,7 +236,7 @@
       "title_suffix": "Title suffix",
       "letter_salutation": "Letter greeting"
     },
-    "legacyOpenItems": "Legacy open: {{amount}}",
+    "legacyOpenItems": "Legacy open items: {{amount}}",
     "legacyOpenItemsOverdue": "({{overdue}} overdue)",
     "legacyOpenItemsDetail_one": "{{count}} item, {{overdue}} overdue, as of {{date}}",
     "legacyOpenItemsDetail_other": "{{count}} items, {{overdue}} overdue, as of {{date}}",
