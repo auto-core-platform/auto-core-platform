@@ -184,8 +184,8 @@ test.describe('Dialog forms on a phone (AUT-738)', () => {
     const box = await create.boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(44);
     // The footer is pinned to the bottom edge of the sheet, not floating above its padding.
-    // AUT-2480: while the button is disabled its reason line sits directly under it, inside the pinned footer.
-    const reasonBox = await sheet.getByTestId('disabled-reason').filter({ visible: true }).boundingBox();
+    // AUT-2480: while the button is disabled its reason line sits directly under it, inside the pinned footer (the duration reason above is a field hint).
+    const reasonBox = await sheet.locator('#planner-submit-reason-mobile').boundingBox();
     const footerBottom = Math.max(box!.y + box!.height, reasonBox ? reasonBox.y + reasonBox.height : 0);
     expect(footerBottom).toBeGreaterThanOrEqual(PHONE.height - 20);
     expect(footerBottom).toBeLessThanOrEqual(PHONE.height);
