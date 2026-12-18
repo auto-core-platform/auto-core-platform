@@ -38,14 +38,15 @@ const estimate = (n: number, overrides: Record<string, unknown> = {}) => ({
   decided_at: null,
   total_gross: '480.00',
   customer_phone: null,
+  phone_contact: 'UNKNOWN',
   phone_consent_allowed: false,
   follow_up: null as Entry | null,
   ...overrides,
 })
 
 const baseRows = () => [
-  estimate(1, { valid_until: inDays(2), customer_phone: '+43 660 1111111', phone_consent_allowed: true }),
-  estimate(2, { valid_until: inDays(10), customer_phone: '+43 660 2222222', phone_consent_allowed: false }),
+  estimate(1, { valid_until: inDays(2), customer_phone: '+43 660 1111111', phone_contact: 'GRANTED', phone_consent_allowed: true }),
+  estimate(2, { valid_until: inDays(10), customer_phone: '+43 660 2222222', phone_contact: 'BLOCKED', phone_consent_allowed: false }),
   estimate(3, { valid_until: inDays(1), customer_phone: null }),
 ]
 

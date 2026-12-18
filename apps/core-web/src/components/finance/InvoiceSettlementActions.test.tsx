@@ -40,11 +40,11 @@ describe('fiscal settlement disabled (AUT-844)', () => {
 
     render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('OWNER')} /></MemoryRouter>)
 
-    expect(screen.getByText(deFinance.settlement.fiscalOff)).toBeInTheDocument()
-    expect(screen.getByText(deFinance.settlement.fiscalOffNext)).toBeInTheDocument()
+    expect(screen.getByText('Zahlung über Bankabgleich')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/fiskalisier/i)
   })
 
-  it('AUT-1601: links ADMIN to the legal entity setting', () => {
+  it('AUT-2548: shows no settings link to ADMIN, only the one bank line', () => {
     vi.mocked(useInvoiceSettlement).mockReturnValue({
       data: { rksvMode: 'OFF', payment: null },
       isLoading: false,
@@ -52,11 +52,11 @@ describe('fiscal settlement disabled (AUT-844)', () => {
 
     render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('ADMIN')} /></MemoryRouter>)
 
-    const link = screen.getByRole('link', { name: deFinance.settlement.fiscalOffSettings })
-    expect(link.getAttribute('href')).toContain('legal-entities')
+    expect(screen.getByText(deFinance.settlement.fiscalOff)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /fiskalisier/i })).not.toBeInTheDocument()
   })
 
-  it('AUT-1601: shows no settings link without member.update', () => {
+  it('AUT-2548: shows the single line without member.update', () => {
     vi.mocked(useInvoiceSettlement).mockReturnValue({
       data: { rksvMode: 'OFF', payment: null },
       isLoading: false,
@@ -68,7 +68,7 @@ describe('fiscal settlement disabled (AUT-844)', () => {
     render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={{ ...base, permissions }} /></MemoryRouter>)
 
     expect(screen.getByText(deFinance.settlement.fiscalOff)).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: deFinance.settlement.fiscalOffSettings })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /fiskalisier/i })).not.toBeInTheDocument()
   })
 
   it('renders nothing for roles that cannot issue invoices while fiscal settlement is off', () => {
@@ -154,7 +154,7 @@ describe('fiscal-off notice follows invoice state and role (AUT-2633)', () => {
   it('turns the bank line into a link on an open invoice', () => {
     mockOff('80.00')
     renderAdmin('ISSUED')
-    expect(screen.getByRole('link', { name: deFinance.settlement.fiscalOffNext }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: deFinance.settlement.fiscalOff }).getAttribute('href')).toBe(
       '/finance/bank-reconciliation',
     )
   })

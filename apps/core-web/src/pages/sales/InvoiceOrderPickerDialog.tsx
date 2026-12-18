@@ -115,7 +115,6 @@ function InvoiceOrderPickerDialog({ open, onOpenChange, onCreate, onOpenDraft }:
           </ul>
         )}
         <div className="space-y-2">
-          <p className="text-sm text-muted-foreground">{t('invoices.picker.workshopHint')}</p>
           <Button variant="outline" asChild className="min-h-11">
             <Link to={APP_ROUTE_PATHS.workshopOrders} onClick={() => onOpenChange(false)}>
               {t('invoices.picker.workshopLink')}

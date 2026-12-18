@@ -400,7 +400,7 @@ test.describe('Blueprint: Workshop Board', () => {
     })
   })
 
-  test('Cards show parts status badge when actionable (READY) and omit NO_PARTS', async ({ page }) => {
+  test('AUT-2522: WHEN parts are READY THEN the card shows no green "Teile: bereit" text, and NO_PARTS shows none either', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
 
     await setupBoardRoutes(page)
@@ -411,13 +411,15 @@ test.describe('Blueprint: Workshop Board', () => {
 
     await corePage.navigate('/workshop/board')
 
-    // First card has READY parts status
+    // First card has READY parts status: the OK state carries no text
     await expect(page.getByText('WO-2026-0001')).toBeVisible()
-    await expect(page.getByText(DE_STATUS.READY).first()).toBeVisible()
+    await expect(page.getByText('Teile: bereit')).toHaveCount(0)
+    await expect(page.getByTestId(`parts-status-${ORDER_ID}`)).toHaveCount(0)
 
     // Second card has NO_PARTS (omitted per AUT-952)
     await expect(page.getByText('WO-2026-0002')).toBeVisible()
     await expect(page.getByText(DE_STATUS.NO_PARTS)).toHaveCount(0)
+    await testInfo.attach('board-parts-ready-no-text-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test.describe('AUT-1860 day filter', () => {
@@ -705,6 +707,10 @@ test.describe('Blueprint: Workshop Board', () => {
 
     const scrollRight = page.getByRole('button', { name: 'Nach rechts scrollen' })
     await expect(scrollRight).toBeVisible()
+
+    // AUT-2522: the arrows stay, the explanatory scroll sentence is gone.
+    await expect(page.getByTestId('workshop-board-scroll-controls')).toBeVisible()
+    await expect(page.getByText('Scrollen oder mit den Pfeilen weitere Spalten anzeigen')).toHaveCount(0)
 
     await scrollRight.click()
 

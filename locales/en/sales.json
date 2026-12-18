@@ -70,7 +70,6 @@
       "empty": "No billable orders.",
       "create": "Create invoice",
       "openDraft": "Open draft",
-      "workshopHint": "Bill workshop orders on the order itself.",
       "workshopLink": "Open workshop orders",
       "openOrders": "Open sales orders"
     },
