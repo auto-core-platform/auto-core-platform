@@ -577,6 +577,9 @@
     "generic": "Unbekannt"
   },
   "auditField": {
+    "lock_date": "Sperrdatum",
+    "next_invoice_number": "Nächste Rechnungsnummer",
+    "invoice_prefix": "Rechnungspräfix",
     "dunning_enabled": "Mahnwesen aktiv",
     "dunning_b2b_flat_fee_enabled": "B2B-Mahnpauschale",
     "dunning_block": "Mahnsperre",

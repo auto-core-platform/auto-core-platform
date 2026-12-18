@@ -181,14 +181,30 @@ for (const width of [375, 1280] as const) {
       await installApi(page);
       await page.goto("/settings/audit-logs");
 
-      // Technical field names are hidden; the rest is labelled, and the overflow reads "+N weitere".
-      await expect(
-        page.getByText(/pdf_archive_key|pdf_render_input|dunning_enabled/),
-      ).toHaveCount(0);
-      // The phone layout is a card list without the changed-fields column.
-      if (width >= 768)
+      // Wait for the loaded list first, so the negative checks below are not vacuous.
+      await expect(page.getByTestId("audit-entity-cell")).toHaveCount(4);
+      const rawName = /^[a-z]+(_[a-z0-9]+)+$/;
+      if (width >= 768) {
+        // Technical fields are hidden, the rest is labelled, the overflow reads "+N weitere".
         await expect(page.getByText("+1 weitere")).toBeVisible();
-      await expectNoPageScroll(page);
+        await expect(page.getByText("Sperrdatum")).toBeVisible();
+        const badges = await page
+          .locator("td span:visible, td div:visible")
+          .allTextContents();
+        expect(badges.filter((text) => rawName.test(text.trim()))).toEqual([]);
+      } else {
+        // The phone layout is a card list: the fields show in the detail sheet.
+        await page
+          .getByRole("button", { name: /^Finanzeinstellungen/ })
+          .first()
+          .click();
+        const sheet = page.getByRole("dialog");
+        await expect(sheet.getByText("Sperrdatum")).toBeVisible();
+        const texts = await sheet
+          .locator("td:visible, span:visible")
+          .allTextContents();
+        expect(texts.filter((text) => rawName.test(text.trim()))).toEqual([]);
+      }
       await expectNoPageScroll(page);
       await testInfo.attach(`audit-entity-labels-field-names-de-${width}`, {
         body: await page.screenshot({ fullPage: true }),
