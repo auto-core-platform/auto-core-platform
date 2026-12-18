@@ -4,6 +4,11 @@ import {
   followUpEntrySelect,
   toFollowUpEntryResponse,
 } from '../follow-up/follow-up.mapper.js';
+import {
+  isPhoneCallAllowed,
+  type PhoneContactState,
+} from '../customer-consent/phone-call-permission.js';
+import { estimateFollowUpCallBlockReason } from './workshop-estimate-follow-up-call.js';
 import type {
   WorkshopEstimateListBaseRow,
   WorkshopEstimateListRowDto,
@@ -12,6 +17,10 @@ import type {
 type ListContactClient = {
   customer: Pick<Prisma.TransactionClient['customer'], 'findMany'>;
   followUpEntry: Pick<Prisma.TransactionClient['followUpEntry'], 'findMany'>;
+  workshopEstimateVersion: Pick<
+    Prisma.TransactionClient['workshopEstimateVersion'],
+    'findMany'
+  >;
 };
 
 /**
@@ -21,9 +30,10 @@ type ListContactClient = {
  */
 export async function attachEstimateListContact(
   db: ListContactClient,
-  consent: Pick<CustomerConsentService, 'loadPhonePickerlConsentByCustomerIds'>,
+  consent: Pick<CustomerConsentService, 'loadPhoneContactStateByCustomerIds'>,
   tenantId: string,
   rows: WorkshopEstimateListBaseRow[],
+  now: Date = new Date(),
 ): Promise<WorkshopEstimateListRowDto[]> {
   if (rows.length === 0) return [];
   const customerIds = [
@@ -31,7 +41,7 @@ export async function attachEstimateListContact(
       rows.flatMap((row) => (row.customer_id ? [row.customer_id] : [])),
     ),
   ];
-  const [customers, entries, consentByCustomer] = await Promise.all([
+  const [customers, entries, stateByCustomer, requested] = await Promise.all([
     customerIds.length === 0
       ? Promise.resolve([])
       : db.customer.findMany({
@@ -51,9 +61,22 @@ export async function attachEstimateListContact(
         workshop_estimate_version_id: true,
       },
     }),
-    consent.loadPhonePickerlConsentByCustomerIds(tenantId, customerIds),
+    consent.loadPhoneContactStateByCustomerIds(tenantId, customerIds),
+    db.workshopEstimateVersion.findMany({
+      where: {
+        tenant_id: tenantId,
+        id: { in: rows.map((row) => row.version_id) },
+      },
+      select: {
+        id: true,
+        estimate: { select: { requested_by_customer: true } },
+      },
+    }),
   ]);
   const phoneByCustomer = new Map(customers.map((c) => [c.id, c.phone]));
+  const requestedByVersion = new Map(
+    requested.map((v) => [v.id, v.estimate.requested_by_customer]),
+  );
   const entryByVersion = new Map(
     entries.map((entry) => [entry.workshop_estimate_version_id, entry]),
   );
@@ -62,12 +85,27 @@ export async function attachEstimateListContact(
     const phone = row.customer_id
       ? (phoneByCustomer.get(row.customer_id)?.trim() ?? null)
       : null;
+    const state: PhoneContactState = row.customer_id
+      ? (stateByCustomer.get(row.customer_id) ?? 'UNKNOWN')
+      : 'BLOCKED';
+    const requestedByCustomer = requestedByVersion.get(row.version_id) ?? true;
+    const blockReason = estimateFollowUpCallBlockReason({
+      state,
+      requestedByCustomer,
+      valid_until: row.valid_until ? new Date(row.valid_until) : null,
+      created_at: new Date(row.created_at),
+      now,
+    });
     return {
       ...row,
       customer_phone: phone || null,
-      phone_consent_allowed: row.customer_id
-        ? (consentByCustomer.get(row.customer_id) ?? false)
-        : false,
+      // Same purpose rule as the call button: an estimate the customer did not ask for is no follow-up purpose.
+      phone_consent_allowed: isPhoneCallAllowed(
+        state,
+        requestedByCustomer ? 'KVA_FOLLOW_UP' : 'OFFER',
+      ),
+      requested_by_customer: requestedByCustomer,
+      follow_up_call_block_reason: blockReason,
       follow_up: entry ? toFollowUpEntryResponse(entry) : null,
     };
   });

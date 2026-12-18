@@ -5336,6 +5336,8 @@ model WorkshopEstimate {
   workshop_order    WorkshopOrder             @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict)
   estimate_number   String
   year              Int
+  /// AUT-2539: the customer asked for this estimate; only then may the follow-up call run on "unknown" contact consent.
+  requested_by_customer Boolean               @default(true)
   versions          WorkshopEstimateVersion[]
   createdAt         DateTime                  @default(now())
   updatedAt         DateTime                  @updatedAt

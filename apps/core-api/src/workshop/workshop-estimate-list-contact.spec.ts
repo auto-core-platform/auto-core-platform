@@ -3,6 +3,8 @@ import { attachEstimateListContact } from './workshop-estimate-list-contact.js';
 import { NO_ESTIMATE_DEVIATION } from './workshop-estimate-list-deviation.js';
 import type { WorkshopEstimateListBaseRow } from './dto/workshop-estimate-list-page.dto.js';
 
+const NOW = new Date('2026-12-14T10:00:00.000Z');
+
 const baseRow = (
   versionId: string,
   customerId: string | null,
@@ -16,7 +18,7 @@ const baseRow = (
   customer_id: customerId,
   customer_name: 'Anna Beispiel',
   vehicle_plate: 'W-1',
-  created_at: '2026-09-30T10:00:00.000Z',
+  created_at: '2026-12-10T10:00:00.000Z',
   sent_at: null,
   valid_until: null,
   decided_at: null,
@@ -24,7 +26,9 @@ const baseRow = (
   ...NO_ESTIMATE_DEVIATION,
 });
 
-function setup(options: { consent: boolean }) {
+type State = 'GRANTED' | 'UNKNOWN' | 'BLOCKED';
+
+function setup(options: { state: State; requested?: boolean }) {
   const customerFindMany = jest
     .fn<(args: object) => Promise<{ id: string; phone: string | null }[]>>()
     .mockResolvedValue([
@@ -49,11 +53,25 @@ function setup(options: { consent: boolean }) {
       },
     ]);
   const loadConsent = jest
-    .fn<(tenantId: string, ids: string[]) => Promise<Map<string, boolean>>>()
-    .mockResolvedValue(new Map([['c1', options.consent]]));
+    .fn<(tenantId: string, ids: string[]) => Promise<Map<string, State>>>()
+    .mockResolvedValue(
+      new Map<string, State>([
+        ['c1', options.state],
+        ['c2', 'UNKNOWN'],
+      ]),
+    );
+  const versionFindMany = jest
+    .fn<(args: object) => Promise<object[]>>()
+    .mockResolvedValue(
+      ['v1', 'v2', 'v3'].map((id) => ({
+        id,
+        estimate: { requested_by_customer: options.requested ?? true },
+      })),
+    );
   const db = {
     customer: { findMany: customerFindMany },
     followUpEntry: { findMany: entryFindMany },
+    workshopEstimateVersion: { findMany: versionFindMany },
   };
   return { db, customerFindMany, entryFindMany, loadConsent };
 }
@@ -61,14 +79,15 @@ function setup(options: { consent: boolean }) {
 describe('attachEstimateListContact (AUT-1929)', () => {
   it('adds phone, call permission and the current follow-up entry per row, scoped by tenant', async () => {
     const { db, customerFindMany, entryFindMany, loadConsent } = setup({
-      consent: true,
+      state: 'GRANTED',
     });
 
     const rows = await attachEstimateListContact(
       db as never,
-      { loadPhonePickerlConsentByCustomerIds: loadConsent },
+      { loadPhoneContactStateByCustomerIds: loadConsent },
       'tenant-1',
       [baseRow('v1', 'c1'), baseRow('v2', 'c2'), baseRow('v3', null)],
+      NOW,
     );
 
     expect(rows[0]).toMatchObject({
@@ -81,14 +100,17 @@ describe('attachEstimateListContact (AUT-1929)', () => {
         actor_name: 'Max Muster',
       },
     });
+    // "Unknown" is allowed for the follow-up of a requested estimate (AUT-2539).
     expect(rows[1]).toMatchObject({
       customer_phone: null,
-      phone_consent_allowed: false,
+      phone_consent_allowed: true,
+      follow_up_call_block_reason: null,
       follow_up: null,
     });
     expect(rows[2]).toMatchObject({
       customer_phone: null,
       phone_consent_allowed: false,
+      follow_up_call_block_reason: 'CONTACT_BLOCKED',
     });
     expect(customerFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -105,27 +127,73 @@ describe('attachEstimateListContact (AUT-1929)', () => {
     );
   });
 
-  it('keeps the call permission off without consent', async () => {
-    const { db, loadConsent } = setup({ consent: false });
+  it('keeps the call permission off for a blocked customer', async () => {
+    const { db, loadConsent } = setup({ state: 'BLOCKED' });
 
     const rows = await attachEstimateListContact(
       db as never,
-      { loadPhonePickerlConsentByCustomerIds: loadConsent },
+      { loadPhoneContactStateByCustomerIds: loadConsent },
       'tenant-1',
       [baseRow('v1', 'c1')],
+      NOW,
     );
 
     expect(rows[0].customer_phone).toBe('+43 660 1');
     expect(rows[0].phone_consent_allowed).toBe(false);
+    expect(rows[0].follow_up_call_block_reason).toBe('CONTACT_BLOCKED');
+  });
+
+  it('blocks the call of an estimate the customer did not ask for, also for an unknown customer', async () => {
+    const { db, loadConsent } = setup({ state: 'UNKNOWN', requested: false });
+
+    const rows = await attachEstimateListContact(
+      db as never,
+      { loadPhoneContactStateByCustomerIds: loadConsent },
+      'tenant-1',
+      [baseRow('v1', 'c1')],
+      NOW,
+    );
+
+    expect(rows[0]).toMatchObject({
+      requested_by_customer: false,
+      phone_consent_allowed: false,
+      follow_up_call_block_reason: 'NOT_REQUESTED',
+    });
+  });
+
+  it('blocks the call once the validity is over, and after 30 days without validity', async () => {
+    const { db, loadConsent } = setup({ state: 'UNKNOWN' });
+
+    const rows = await attachEstimateListContact(
+      db as never,
+      { loadPhoneContactStateByCustomerIds: loadConsent },
+      'tenant-1',
+      [
+        {
+          ...baseRow('v1', 'c1'),
+          valid_until: '2026-12-01T00:00:00.000Z',
+        },
+        {
+          ...baseRow('v2', 'c1'),
+          created_at: new Date(NOW.getTime() - 31 * 86_400_000).toISOString(),
+        },
+      ],
+      NOW,
+    );
+
+    expect(rows.map((row) => row.follow_up_call_block_reason)).toEqual([
+      'WINDOW_PASSED',
+      'WINDOW_PASSED',
+    ]);
   });
 
   it('reads nothing for an empty page', async () => {
-    const { db, customerFindMany, loadConsent } = setup({ consent: true });
+    const { db, customerFindMany, loadConsent } = setup({ state: 'GRANTED' });
 
     await expect(
       attachEstimateListContact(
         db as never,
-        { loadPhonePickerlConsentByCustomerIds: loadConsent },
+        { loadPhoneContactStateByCustomerIds: loadConsent },
         'tenant-1',
         [],
       ),

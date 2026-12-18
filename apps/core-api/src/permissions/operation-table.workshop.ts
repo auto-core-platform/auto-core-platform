@@ -359,6 +359,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
   ),
+  'WorkshopEstimateController.blockCalls': op(
+    'workshop.estimate.send',
+    BACK_OFFICE,
+    'site',
+  ),
   'WorkshopEstimateController.send': op(
     'workshop.estimate.send',
     BACK_OFFICE,
