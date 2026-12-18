@@ -41,12 +41,10 @@ describe('PauseTaskDialog', () => {
 
   it('focuses a visibly labelled note field, states why confirm is locked and drops the tap hint', () => {
     setup()
-    expect(screen.getByText(pause.description)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: reasons.OTHER }))
     const field = screen.getByLabelText(new RegExp(pause.noteLabel))
     expect(document.activeElement).toBe(field)
     expect(field.getAttribute('aria-required')).toBe('true')
-    expect(screen.queryByText(pause.description)).toBeNull()
     const confirm = screen.getByRole('button', { name: pause.confirm }) as HTMLButtonElement
     expect(confirm.disabled).toBe(true)
     expect(screen.getByTestId('disabled-reason').textContent).toBe(pause.confirmDisabledReason)

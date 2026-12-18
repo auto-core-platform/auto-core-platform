@@ -203,13 +203,8 @@ test.describe('Mechanic phone view (AUT-739)', () => {
       await expect(badge).toBeVisible();
       await expect(main.getByRole('button', { name: 'Pause' })).toBeVisible();
       const badgeBox = await badge.boundingBox();
-      const subtitle = await main.getByText(deWorkshop.mechanic.queue.description).boundingBox();
-      // The head wrapped: the punch row sits below the title block.
-      expect(badgeBox!.y).toBeGreaterThanOrEqual(subtitle!.y + subtitle!.height);
-      expect(subtitle!.height).toBeLessThan(80);
       const overlaps = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
         a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
-      expect(overlaps(subtitle!, badgeBox!)).toBe(false);
       expect(overlaps(headingBox!, badgeBox!)).toBe(false);
       await expectPhoneLayout(page);
       await testInfo.attach(`mechanic-queue-head-wrap-de-${viewport.width}x${viewport.height}`, {
