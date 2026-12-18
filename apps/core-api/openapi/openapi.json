@@ -29045,6 +29045,19 @@
         "operationId": "SearchController_search",
         "parameters": [
           {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "description": "Language of dates in hit subtitles. Defaults to de.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "de",
+                "en"
+              ]
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -71258,6 +71271,14 @@
             "type": "string",
             "description": "Search text. At least 2 characters; a purely numeric input may be 1 character.",
             "example": "RE-2026-0012"
+          },
+          "lang": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ],
+            "description": "Language of dates in hit subtitles. Defaults to de."
           },
           "types": {
             "type": "string",

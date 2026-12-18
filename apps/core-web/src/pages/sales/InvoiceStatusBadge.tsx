@@ -4,6 +4,8 @@ import type { Invoice } from '@/api/types'
 import { DataTableStatusFilterChips } from '@/components/data-table/data-table-status-filter-chips'
 import { StatusBadge } from '@/components/status/StatusBadge'
 
+import { isInvoicePartiallyPaid } from './invoice-balance-display'
+
 type InvoiceStatusFields = Pick<Invoice, 'status' | 'paid_amount' | 'outstanding_amount' | 'credited_amount'>
 
 /** Issued invoices (FINALIZED from sales orders, ISSUED from the workshop) are the same state for the reader. */
@@ -21,6 +23,11 @@ function resolveDisplayState(invoice: InvoiceStatusFields): DisplayState {
   if (Number(invoice.paid_amount) > 0) return { status: 'PAID' }
   if (!(Number(invoice.credited_amount) > 0)) return { status: 'OPEN', labelKey: 'invoices.paymentState.open' }
   return { status: 'CREDITED', labelKey: 'invoices.paymentState.credited' }
+}
+
+/** A partly paid issued invoice shows "Teilweise bezahlt" only; the generic "Offen" badge would repeat it. */
+export function showInvoiceStatusBadge(invoice: InvoiceStatusFields): boolean {
+  return !(isIssued(invoice.status) && isInvoicePartiallyPaid(invoice))
 }
 
 /**

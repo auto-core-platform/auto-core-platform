@@ -144,7 +144,6 @@ export default function HrLeavePage() {
       <div className='space-y-6'>
         <div>
           <h2 className='text-2xl font-semibold tracking-tight'>{t('leave.pageTitle')}</h2>
-          <p className='text-muted-foreground'>{t('leave.pageDescription')}</p>
         </div>
         <MissingEmployeeState t={t} />
       </div>
@@ -156,7 +155,6 @@ export default function HrLeavePage() {
       <div className='flex items-center justify-between max-sm:flex-wrap max-sm:gap-3'>
         <div className='max-sm:w-full'>
           <h2 className='text-2xl font-semibold tracking-tight'>{t('leave.pageTitle')}</h2>
-          <p className='text-muted-foreground'>{t('leave.pageDescription')}</p>
         </div>
         <div className='flex items-center gap-3 max-sm:flex-wrap max-sm:[&_button]:min-h-11'>
           <RemainingLeaveBadge year={year} hrMe={hrMeQuery} myLeave={myLeaveQuery} averageWorkdayMinutes={meAverageWorkdayMinutes} />
@@ -177,7 +175,6 @@ export default function HrLeavePage() {
         <div className='flex items-center justify-between max-sm:flex-wrap max-sm:gap-3'>
           <div>
             <h3 id='my-leave-heading' className='text-lg font-semibold'>{t('leave.myLeave', { year })}</h3>
-            <p className='text-sm text-muted-foreground'>{t('leave.myLeaveHint')}</p>
           </div>
           <LeaveYearSwitcher
             year={year}
@@ -213,7 +210,6 @@ export default function HrLeavePage() {
           <div className='flex items-center justify-between max-sm:flex-wrap max-sm:gap-3'>
             <div className='max-sm:w-full'>
               <h3 id='team-leave-heading' className='text-lg font-semibold'>{t('leave.teamLeave')}</h3>
-              <p className='text-sm text-muted-foreground'>{t('leave.teamLeaveHint')}</p>
             </div>
             <TeamLeaveMonthSwitcher
               month={month}

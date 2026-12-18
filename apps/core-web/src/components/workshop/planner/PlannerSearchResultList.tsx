@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import {
   isPlannerSearchEmpty,
+  plannerCustomerDisplayName,
   type PlannerSearchResults,
   type PlannerSearchVehicle,
 } from '@/features/workshop/planner/planner-search-results'
@@ -27,6 +28,7 @@ function VehicleButton({
   onSelect: (vehicle: PlannerSearchVehicle) => void
   showOwner: boolean
 }) {
+  const { t } = useTranslation('workshop')
   return (
     <button
       type="button"
@@ -42,7 +44,7 @@ function VehicleButton({
       )}
       {showOwner && vehicle.customer && (
         <span className="block text-xs text-muted-foreground">
-          {vehicle.customer.first_name} {vehicle.customer.last_name}
+          {plannerCustomerDisplayName(vehicle.customer, t('planner.createSheet.customerUnnamed'))}
         </span>
       )}
     </button>
@@ -65,11 +67,13 @@ export function PlannerSearchResultList({
   }
   return (
     <ul className="max-h-60 divide-y overflow-y-auto rounded-md border border-border">
-      {results.customers.map(({ customer, vehicles }) => (
+      {results.customers.map(({ customer, vehicles }) => {
+        const name = plannerCustomerDisplayName(customer, t('planner.createSheet.customerUnnamed'))
+        return (
         <li key={`customer-${customer.id}`} data-testid="planner-search-customer">
           <p className="bg-muted/30 px-3 py-2 text-sm font-medium">
-            {customer.first_name} {customer.last_name}
-            {customer.phone && (
+            {name}
+            {customer.phone && name !== customer.phone.trim() && (
               <span className="font-normal text-muted-foreground"> · {customer.phone}</span>
             )}
           </p>
@@ -92,7 +96,8 @@ export function PlannerSearchResultList({
             </ul>
           )}
         </li>
-      ))}
+        )
+      })}
       {results.vehicles.map((vehicle) => (
         <li key={vehicle.id}>
           <VehicleButton

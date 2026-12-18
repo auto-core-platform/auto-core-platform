@@ -245,9 +245,9 @@ test.describe('Inventory counts: who did each step (AUT-2122)', () => {
   })
 })
 
-test.describe('Stock history shows names only (AUT-2558)', () => {
+test.describe('Stock history shows names only, no System placeholder (AUT-2558, AUT-2562)', () => {
   for (const width of [375, 1280]) {
-    test(`${width}px: the stock history shows the display name or System, never an e-mail`, async ({ page }, testInfo) => {
+    test(`${width}px: the stock history shows the display name and never a System placeholder, never an e-mail`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 })
       const flow = collectFlowErrors(page)
       await mockCounts(page, null)
@@ -263,7 +263,8 @@ test.describe('Stock history shows names only (AUT-2558)', () => {
       await page.goto('/inventory/catalog-1/ledger')
 
       await expect(page.getByText('Anna Huber').locator('visible=true').first()).toBeVisible()
-      await expect(page.getByText(deInventory.ledger.systemUser, { exact: true }).locator('visible=true').first()).toBeVisible()
+      // The system-booked row shows no author line and no "System" placeholder.
+      await expect(page.getByText(deInventory.ledger.systemUser, { exact: true })).toHaveCount(0)
       expect(await page.locator('main').textContent()).not.toContain('@')
       if (width < 600) expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0)
       await attach(page, testInfo, `stock-history-names-de-${width}`)
@@ -689,6 +690,19 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     expect(flow.errors).toEqual([])
     await attach(page, testInfo, 'inventory-count-completed-cancelled-by-admin-de-1280')
   })
+
+  for (const width of [375, 1280]) {
+    test(`AUT-2562: a draft count without lines shows no "Noch keine Zähler" and no "Nach dem Öffnen" text at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 })
+      await mockCounts(page, countIn('DRAFT', { lines: [], lineCount: 0, countedLineCount: 0 }))
+      await page.goto(`/inventory-counts/${COUNT_ID}`)
+      await expect(page.getByTestId('inventory-count-progress')).toBeVisible()
+      await expect(page.getByText('Noch keine Zähler')).toHaveCount(0)
+      await expect(page.getByText(/Nach dem Öffnen erscheinen die Positionen/)).toHaveCount(0)
+      await expect(page.getByTestId('inventory-count-empty')).toHaveCount(0)
+      await attach(page, testInfo, `inventory-count-draft-no-empty-texts-de-${width}`)
+    })
+  }
 
   test('AUT-2129: void button and status share one term; an empty count loses nothing', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
@@ -1847,18 +1861,18 @@ const FINISH = T.finish
 const allCounted = (lines: MockCount['lines']) => lines.map((line) => ({ ...line, countedQty: '9', entries: ENTRIES }))
 
 test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
-  test('scenario 1: a web counter reports done without open lines and the progress shows "Fertig"', async ({ page }, testInfo) => {
+  test('scenario 1: a web counter reports done without open lines and the progress shows no green "Fertig"', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const flow = collectFlowErrors(page)
     const counted = allCounted(countIn('COUNTING').lines)
     const mock = await mockCounts(page, countIn('COUNTING', { lines: counted, countedLineCount: 2 }))
     await page.goto(`/inventory-counts/${COUNT_ID}`)
     const ben = page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })
-    await expect(ben).not.toContainText(T.detail.counterFinished)
+    await expect(ben).not.toContainText('Fertig')
 
     await page.getByRole('button', { name: T.actions.finish, exact: true }).click()
 
-    await expect(ben).toContainText(T.detail.counterFinished)
+    await expect(ben).not.toContainText('Fertig')
     await expect(page.getByRole('dialog')).toHaveCount(0)
     expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
     expect(flow.errors).toEqual([])
@@ -1879,7 +1893,7 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
 
     await dialog.getByRole('button', { name: FINISH.confirm, exact: true }).click()
     await expect(dialog).toHaveCount(0)
-    await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).toContainText(T.detail.counterFinished)
+    await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).not.toContainText('Fertig')
     expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
   })
 
@@ -1907,7 +1921,7 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
     await page.getByRole('button', { name: T.actions.finish, exact: true }).click()
 
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).toContainText(T.detail.counterFinished)
+    await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).not.toContainText('Fertig')
     expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
     await attach(page, testInfo, 'inventory-count-finish-filtered-view-no-prompt-de-1280')
   })
@@ -1920,7 +1934,7 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
     await page.getByRole('button', { name: T.actions.finish, exact: true }).click()
 
     await expect(page.getByText(T.errors.finishFailed).first()).toBeVisible()
-    await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).not.toContainText(T.detail.counterFinished)
+    await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).not.toContainText('Fertig')
     await attach(page, testInfo, 'inventory-count-finish-failed-de-1280')
   })
 
@@ -1980,7 +1994,7 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
     await expect(item).toBeVisible()
     await attach(page, testInfo, 'inventory-count-finish-palette-de-1280')
     await item.click()
-    await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).toContainText(T.detail.counterFinished)
+    await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).not.toContainText('Fertig')
     expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
   })
 
