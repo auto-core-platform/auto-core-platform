@@ -75,12 +75,11 @@ for (const language of LANGUAGES) {
       await expect(toast).toBeVisible()
       await expect(toast).toHaveCSS('opacity', '1')
       await expect(toast).not.toContainText(/archiv|deaktiv|deactivate/i)
-      const name = `customer-delete-references-${language.code}-${viewport.name}`
-      await testInfo.attach(name, {
+      await testInfo.attach(`customer-delete-references-${language.code}-${viewport.name}`, {
         body: await page.screenshot({ animations: 'disabled' }),
         contentType: 'image/png',
       })
-      await testInfo.attach(`${name}-toast`, {
+      await testInfo.attach(`customer-delete-references-${language.code}-${viewport.name}-toast`, {
         body: await toast.screenshot({ animations: 'disabled' }),
         contentType: 'image/png',
       })
