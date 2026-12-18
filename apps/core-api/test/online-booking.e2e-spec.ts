@@ -417,6 +417,11 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
     expect(
       (await catalog()).body.appointmentTypes.map((t: { id: string }) => t.id),
     ).not.toContain(bookable.body.id);
+
+    await db.workshopAppointmentType.deleteMany({
+      where: { name: { startsWith: 'AUT2630' } },
+    });
+    await db.bay.delete({ where: { id: bay.id } });
   });
 
   it('Scenario 4: WHEN a mechanic opens the type endpoints THEN list and create are 403', async () => {

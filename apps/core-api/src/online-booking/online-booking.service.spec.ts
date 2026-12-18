@@ -85,7 +85,7 @@ describe('OnlineBookingService cross checks (AUT-2630)', () => {
     prisma.tenant.findFirst.mockResolvedValue({
       online_booking_enabled: true,
     });
-    prisma.site.findMany.mockResolvedValue([]);
+    prisma.site.findMany.mockResolvedValue([{ id: 'site' }]);
     prisma.workshopOnlineBookingSettings.findMany.mockResolvedValue([]);
     prisma.workshopOnlineBookingSettings.updateMany.mockResolvedValue({
       count: 1,
@@ -182,7 +182,7 @@ describe('OnlineBookingService cross checks (AUT-2630)', () => {
       expect(prisma.bay.count).toHaveBeenCalledWith({
         where: {
           tenant_id: 'tenant',
-          site_id: 'site',
+          site_id: { in: ['site'] },
           is_active: true,
           kind: 'ALIGNMENT',
         },
@@ -231,15 +231,23 @@ describe('OnlineBookingService cross checks (AUT-2630)', () => {
       expect(prisma.workshopAppointmentType.update).not.toHaveBeenCalled();
     });
 
-    it('skips the bay check without an active site instead of failing the save', async () => {
-      siteContext.findSiteId.mockResolvedValue(null);
+    it('counts bays of every active site, so a bay at another site is enough (anti-criterion)', async () => {
+      prisma.site.findMany.mockResolvedValue([{ id: 'site' }, { id: 'other' }]);
+      prisma.bay.count.mockResolvedValue(1);
       await service.createAppointmentType({
         name: 'Achsvermessung',
         defaultDurationMinutes: 60,
         isOnlineBookable: true,
         requiredBayKind: 'ALIGNMENT',
       });
-      expect(prisma.bay.count).not.toHaveBeenCalled();
+      expect(prisma.bay.count).toHaveBeenCalledWith({
+        where: {
+          tenant_id: 'tenant',
+          site_id: { in: ['site', 'other'] },
+          is_active: true,
+          kind: 'ALIGNMENT',
+        },
+      });
       expect(prisma.workshopAppointmentType.create).toHaveBeenCalledTimes(1);
     });
 

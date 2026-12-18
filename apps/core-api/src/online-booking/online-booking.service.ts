@@ -410,7 +410,7 @@ export class OnlineBookingService {
     }
   }
 
-  /** An online bookable, active type needs an active bay of its required kind at the active site, else customers pick it and see no slot. */
+  /** An online bookable, active type needs an active bay of its required kind at any active site of the tenant, else customers pick it and see no slot. */
   private async assertBayForType(
     tenantId: string,
     type: {
@@ -421,13 +421,15 @@ export class OnlineBookingService {
   ) {
     if (!type.isOnlineBookable || !type.isActive || !type.requiredBayKind)
       return;
-    // Without an active site there is nothing to compare with; saving a type must not need one.
-    const siteId = await this.siteContext.findSiteId();
-    if (!siteId) return;
+    // Types are shared by all sites of the tenant: one active bay of that kind at any active site is enough.
+    const sites = await this.prisma.site.findMany({
+      where: { tenant_id: tenantId, is_active: true },
+      select: { id: true },
+    });
     const bays = await this.prisma.bay.count({
       where: {
         tenant_id: tenantId,
-        site_id: siteId,
+        site_id: { in: sites.map((site) => site.id) },
         is_active: true,
         kind: type.requiredBayKind,
       },
@@ -435,7 +437,8 @@ export class OnlineBookingService {
     if (bays === 0) {
       throw new BadRequestException({
         code: APPOINTMENT_TYPE_NO_MATCHING_BAY_CODE,
-        message: `Für die Bühnenart ${type.requiredBayKind} gibt es keine aktive Bühne: Die Terminart wäre online nicht buchbar.`,
+        message:
+          'Für diese Bühnenart gibt es keine aktive Bühne: Die Terminart wäre online nicht buchbar.',
       });
     }
   }
