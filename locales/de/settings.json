@@ -1480,7 +1480,8 @@
         "tenantRole": "Mandantenrolle",
         "actions": "Aktionen"
       },
-      "remove": "Entfernen"
+      "remove": "Entfernen",
+      "removeAria": "Entfernen: {{name}}"
     },
     "toast": {
       "added": "Standortzuordnung hinzugefügt",
@@ -1530,6 +1531,7 @@
     "removeDialog": {
       "title": "{{name}} entfernen?",
       "body": "Verliert den Zugriff auf {{site}}.",
+      "role": "Rolle: {{role}}",
       "confirm": "Entfernen"
     }
   },
