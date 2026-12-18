@@ -71,7 +71,7 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByTestId('address_zip-needed-for-orders')).toHaveCount(0)
       await expect(page.getByText(D.updateFailed)).toHaveCount(0)
       await testInfo.attach(`customer-city-cleared-needed-for-orders-de-${viewport.name}`, {
-        body: await page.screenshot(),
+        body: await page.getByTestId('customer-contact-card').screenshot(),
         contentType: 'image/png',
       })
     })
@@ -94,7 +94,7 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByText(D.neededForOrders)).toHaveCount(3)
       await expect(page.getByTestId('customer-address-incomplete')).toBeVisible()
       await testInfo.attach(`customer-address-all-cleared-needed-for-orders-de-${viewport.name}`, {
-        body: await page.screenshot(),
+        body: await page.getByTestId('customer-contact-card').screenshot(),
         contentType: 'image/png',
       })
     })

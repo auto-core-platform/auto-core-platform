@@ -65,7 +65,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
   const record = customer.type === 'COMPANY' ? customer.company_name : `${customer.first_name} ${customer.last_name}`
 
   return (
-    <Card className='lg:col-span-1'>
+    <Card className='lg:col-span-1' data-testid='customer-contact-card'>
       <CardHeader>
         <div className='flex flex-wrap items-center gap-2'>
           <CardTitle className='text-base font-semibold'>{t('detail.contactInformation')}</CardTitle>
