@@ -3,6 +3,8 @@ import { Transform } from 'class-transformer';
 import { IsOptional, IsString, Matches, MinLength } from 'class-validator';
 
 const LANGUAGE_CODE_PATTERN = /^[a-z]{2,3}(-[a-zA-Z0-9]{2,8})*$/;
+const GOOGLE_PROJECT_ID_PATTERN = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/;
+const GOOGLE_LOCATION_PATTERN = /^(global|[a-z]+-[a-z]+[0-9]+)$/;
 
 export class VoiceTranslationSettingsResponseDto {
   @ApiProperty({ format: 'uuid' })
@@ -60,7 +62,7 @@ export class UpdateVoiceTranslationSettingsDto {
     typeof value === 'string' ? value.trim() || null : value,
   )
   @IsString()
-  @MinLength(3)
+  @Matches(GOOGLE_PROJECT_ID_PATTERN)
   googleProjectId?: string | null;
 
   @ApiPropertyOptional({
@@ -69,7 +71,7 @@ export class UpdateVoiceTranslationSettingsDto {
   })
   @IsOptional()
   @IsString()
-  @MinLength(1)
+  @Matches(GOOGLE_LOCATION_PATTERN)
   googleLocation?: string;
 
   @ApiPropertyOptional({

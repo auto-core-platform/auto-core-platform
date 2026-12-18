@@ -9,12 +9,14 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 const mockLongRunningRecognize =
   jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockTranslateText = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+const PRIVATE_KEY =
+  '-----BEGIN PRIVATE KEY-----\nsecret\n-----END PRIVATE KEY-----\n';
 const mockSpeechClientCtor = jest.fn();
 const mockTranslationClientCtor = jest.fn();
 
 jest.unstable_mockModule('@google-cloud/speech', () => ({
-  SpeechClient: jest.fn().mockImplementation(() => {
-    mockSpeechClientCtor();
+  SpeechClient: jest.fn().mockImplementation((options: unknown) => {
+    mockSpeechClientCtor(options);
     return {
       longRunningRecognize: mockLongRunningRecognize,
     };
@@ -22,8 +24,8 @@ jest.unstable_mockModule('@google-cloud/speech', () => ({
 }));
 
 jest.unstable_mockModule('@google-cloud/translate', () => ({
-  TranslationServiceClient: jest.fn().mockImplementation(() => {
-    mockTranslationClientCtor();
+  TranslationServiceClient: jest.fn().mockImplementation((options: unknown) => {
+    mockTranslationClientCtor(options);
     return {
       translateText: mockTranslateText,
     };
@@ -111,8 +113,9 @@ describe('VoiceTranslationService', () => {
     await service.updateSettings({
       googleProjectId: 'my-project',
       googleServiceAccountJson: JSON.stringify({
+        type: 'service_account',
         client_email: 'service@project.iam.gserviceaccount.com',
-        private_key: 'secret',
+        private_key: PRIVATE_KEY,
         project_id: 'my-project',
       }),
     });
@@ -167,8 +170,9 @@ describe('VoiceTranslationService', () => {
     const seeded = await service.updateSettings({
       googleProjectId: 'my-project',
       googleServiceAccountJson: JSON.stringify({
+        type: 'service_account',
         client_email: 'service@project.iam.gserviceaccount.com',
-        private_key: 'secret',
+        private_key: PRIVATE_KEY,
         project_id: 'my-project',
       }),
     });
@@ -210,8 +214,9 @@ describe('VoiceTranslationService', () => {
     const seeded = await service.updateSettings({
       googleProjectId: 'my-project',
       googleServiceAccountJson: JSON.stringify({
+        type: 'service_account',
         client_email: 'service@project.iam.gserviceaccount.com',
-        private_key: 'secret',
+        private_key: PRIVATE_KEY,
         project_id: 'my-project',
       }),
     });
@@ -255,8 +260,9 @@ describe('VoiceTranslationService', () => {
 
   describe('testConnection', () => {
     const serviceAccount = JSON.stringify({
+      type: 'service_account',
       client_email: 'service@project.iam.gserviceaccount.com',
-      private_key: 'secret',
+      private_key: PRIVATE_KEY,
       project_id: 'my-project',
     });
 
@@ -314,6 +320,91 @@ describe('VoiceTranslationService', () => {
         code: 'provider_rejected',
       });
       expect(JSON.stringify(result)).not.toContain('PERMISSION_DENIED');
+    });
+
+    it('rejects non service_account credential types and stores nothing (AUT-2745)', async () => {
+      await expect(
+        service.updateSettings({
+          googleServiceAccountJson: JSON.stringify({
+            type: 'external_account',
+            client_email: 'service@project.iam.gserviceaccount.com',
+            private_key: PRIVATE_KEY,
+            token_url: 'https://attacker.example/token',
+            credential_source: { file: '/proc/self/environ' },
+          }),
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockUpsert).not.toHaveBeenCalled();
+    });
+
+    it('rejects a private_key without PEM header', async () => {
+      await expect(
+        service.updateSettings({
+          googleServiceAccountJson: JSON.stringify({
+            type: 'service_account',
+            client_email: 'service@project.iam.gserviceaccount.com',
+            private_key: 'secret',
+          }),
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('passes only the four allowed fields to the Google clients (AUT-2745)', async () => {
+      const encrypt = (
+        service as unknown as { encryptCredential: (v: string) => string }
+      ).encryptCredential.bind(service);
+      mockFindFirst.mockResolvedValue({
+        google_project_id: 'my-project',
+        google_location: 'global',
+        google_service_account_encrypted: encrypt(
+          JSON.stringify({
+            type: 'service_account',
+            client_email: 'service@project.iam.gserviceaccount.com',
+            private_key: PRIVATE_KEY,
+            project_id: 'my-project',
+            token_uri: 'https://attacker.example/token',
+            universe_domain: 'attacker.example',
+            credential_source: { file: '/proc/self/environ' },
+          }),
+        ),
+      });
+      mockTranslateText.mockResolvedValue([{ translations: [] }]);
+
+      await service.testConnection();
+
+      const expected = {
+        credentials: {
+          type: 'service_account',
+          client_email: 'service@project.iam.gserviceaccount.com',
+          private_key: PRIVATE_KEY,
+          project_id: 'my-project',
+        },
+        projectId: 'my-project',
+      };
+      expect(mockSpeechClientCtor).toHaveBeenCalledWith(expected);
+      expect(mockTranslationClientCtor).toHaveBeenCalledWith(expected);
+    });
+
+    it('treats a stored non service_account row as credential_invalid', async () => {
+      const encrypt = (
+        service as unknown as { encryptCredential: (v: string) => string }
+      ).encryptCredential.bind(service);
+      mockFindFirst.mockResolvedValue({
+        google_project_id: 'my-project',
+        google_location: 'global',
+        google_service_account_encrypted: encrypt(
+          JSON.stringify({
+            type: 'external_account',
+            client_email: 'service@project.iam.gserviceaccount.com',
+            private_key: PRIVATE_KEY,
+          }),
+        ),
+      });
+
+      await expect(service.testConnection()).resolves.toMatchObject({
+        code: 'credential_invalid',
+      });
+      expect(mockTranslationClientCtor).not.toHaveBeenCalled();
     });
 
     it('returns an error when the stored credential cannot be read', async () => {
