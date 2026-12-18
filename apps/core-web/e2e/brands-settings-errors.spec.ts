@@ -137,4 +137,23 @@ test.describe('Brand settings errors (AUT-2149)', () => {
     expect(calls.post).toBe(0);
     await attachBoth(page, testInfo, 'brand-logo-url-invalid', () => expect(alert).toBeVisible());
   });
+
+  test('AUT-2606: WHEN no brand type is picked THEN the type group shows the error, the dialog stays open and the input stays', async ({
+    page,
+  }, testInfo) => {
+    const corePage = new AutoCorePage(page, 'Brands');
+    const calls = await mockBrands(page, { onPost: () => ({ status: 201, body: {} }) });
+    await corePage.navigate('/settings/brands');
+    await openCreateDialog(page);
+    await page.getByLabel(DIALOG.name, { exact: true }).fill('Seat');
+    await page.getByRole('button', { name: DIALOG.create }).click();
+
+    const alert = page.locator('#brand-types-error');
+    await expect(alert).toHaveText(DIALOG.typeRequired);
+    await expect(page.getByRole('group', { name: DIALOG.typesLabel })).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByLabel(DIALOG.name, { exact: true })).toHaveValue('Seat');
+    expect(calls.post).toBe(0);
+    await attachBoth(page, testInfo, 'brand-type-required', () => expect(alert).toBeVisible());
+  });
 });
