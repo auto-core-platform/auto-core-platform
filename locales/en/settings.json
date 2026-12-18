@@ -2755,6 +2755,11 @@
       "onlineSharePercent": "Capacity share (%)",
       "holdTtlHours": "Reservation (h)",
       "range": "{{min}}–{{max}}",
+      "windowEmpty": "Lead time exceeds the horizon",
+      "window": "Bookable from {{from}} to {{to}}",
+      "reasonInvalid": "Check the field marked red",
+      "reasonWindow": "Lead time exceeds the horizon",
+      "reasonUnchanged": "Nothing changed yet",
       "save": "Save rules",
       "saved": "Rules saved"
     },

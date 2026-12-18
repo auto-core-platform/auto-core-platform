@@ -84,6 +84,10 @@
       "public": true,
       "params": []
     },
+    "APPOINTMENT_TYPE_NO_MATCHING_BAY": {
+      "public": true,
+      "params": []
+    },
     "ATTENDANCE_CANCEL_BREAKS_SEQUENCE": {
       "public": true,
       "params": [
@@ -2910,6 +2914,10 @@
       "params": []
     },
     "ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_WINDOW_EMPTY": {
       "public": true,
       "params": []
     },

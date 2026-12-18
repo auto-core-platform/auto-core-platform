@@ -127,7 +127,7 @@ export class PublicOnlineBookingService {
     const { tenantId, siteId, limits } = site;
     this.tenantContext.setPublicOnlineBookingTenant(tenantId);
 
-    const [row, types, siteSettings] = await Promise.all([
+    const [row, types, siteSettings, bayKinds] = await Promise.all([
       this.prisma.site.findFirst({
         where: { id: siteId, tenant_id: tenantId },
         select: {
@@ -145,10 +145,22 @@ export class PublicOnlineBookingService {
           is_online_bookable: true,
         },
         orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
-        select: { id: true, name: true, default_duration_minutes: true },
+        select: {
+          id: true,
+          name: true,
+          default_duration_minutes: true,
+          required_bay_kind: true,
+        },
       }),
       this.settings.getSettingsForSite(tenantId, siteId),
+      this.prisma.bay.findMany({
+        where: { tenant_id: tenantId, site_id: siteId, is_active: true },
+        select: { kind: true },
+        distinct: ['kind'],
+      }),
     ]);
+    // A type whose required bay kind has no active bay at this site would show no slot at all (AUT-2630).
+    const kinds = new Set(bayKinds.map((bay) => bay.kind));
     if (!row) {
       throw this.notFound();
     }
@@ -163,14 +175,19 @@ export class PublicOnlineBookingService {
       minLeadHours: limits.minLeadHours,
       holdTtlHours: limits.holdTtlHours,
       emailDeliveryAvailable: isEmailDeliveryAvailable(),
-      appointmentTypes: types.map((type) => ({
-        id: type.id,
-        name: type.name,
-        durationMinutes: roundUpToSlotGrid(
-          type.default_duration_minutes,
-          siteSettings.slot_minutes,
-        ),
-      })),
+      appointmentTypes: types
+        .filter(
+          (type) =>
+            !type.required_bay_kind || kinds.has(type.required_bay_kind),
+        )
+        .map((type) => ({
+          id: type.id,
+          name: type.name,
+          durationMinutes: roundUpToSlotGrid(
+            type.default_duration_minutes,
+            siteSettings.slot_minutes,
+          ),
+        })),
     };
   }
 

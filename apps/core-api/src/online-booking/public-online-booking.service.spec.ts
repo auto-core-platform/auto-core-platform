@@ -25,6 +25,7 @@ describe('PublicOnlineBookingService', () => {
   const prisma = {
     workshopAppointmentType: { findFirst: jest.fn(), findMany: jest.fn() },
     site: { findFirst: jest.fn() },
+    bay: { findMany: jest.fn() },
   };
   const settings = { getSettingsForSite: jest.fn() };
   const planner = { listAvailableSlots: jest.fn() };
@@ -231,6 +232,37 @@ describe('PublicOnlineBookingService', () => {
         slot_minutes: 30,
         timezone: 'Europe/Vienna',
       });
+      prisma.bay.findMany.mockResolvedValue([{ kind: 'OTHER' }]);
+    });
+
+    it('hides types whose required bay kind has no active bay at the site (Scenario 2)', async () => {
+      prisma.workshopAppointmentType.findMany.mockResolvedValue([
+        {
+          id: 'a',
+          name: 'Achse',
+          default_duration_minutes: 60,
+          required_bay_kind: 'ALIGNMENT',
+        },
+        {
+          id: 'b',
+          name: 'Lift',
+          default_duration_minutes: 60,
+          required_bay_kind: 'OTHER',
+        },
+        {
+          id: 'c',
+          name: 'Egal',
+          default_duration_minutes: 60,
+          required_bay_kind: null,
+        },
+      ]);
+      const result = await service.getProfile('my-shop');
+      expect(result.appointmentTypes.map((t) => t.id)).toEqual(['b', 'c']);
+      expect(prisma.bay.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: TENANT_ID, site_id: SITE_ID, is_active: true },
+        }),
+      );
     });
 
     it('answers phone null when the legal entity has none', async () => {
