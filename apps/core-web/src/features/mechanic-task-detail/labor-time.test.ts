@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  formatLaborActual,
   formatLaborHours,
   isLaborMinutesDisplay,
   isLaborOverrun,
@@ -44,7 +45,7 @@ describe('labor-time', () => {
   })
 
   it('never renders booked time above zero as 0,0 hours', () => {
-    for (let m = 1; m < 6; m += 1) expect(isLaborMinutesDisplay(m)).toBe(true)
-    for (let m = 6; m < 600; m += 1) expect(formatLaborHours(m / 60, 'de')).not.toBe('0,0')
+    for (let m = 1; m < 6; m += 1) expect(formatLaborActual(m, 'de')).toBe(String(m))
+    for (let m = 6; m < 600; m += 1) expect(formatLaborActual(m, 'de')).not.toBe('0,0')
   })
 })

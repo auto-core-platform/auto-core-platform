@@ -442,29 +442,33 @@ for (const { language, qty, hours, decimal } of quantityCases) {
   }
 }
 
-/** AUT-2704: booked labor under 0,1 h shows minutes, never "0,0". */
+/** AUT-2704: booked labor under 0,1 h shows minutes, never "0,0"; from 6 min hours with one decimal. */
 const laborMinuteCases = [
-  { language: 'de', text: 'gesamt 2 Min. von 1,0 Std.' },
-  { language: 'en', text: 'logged 2 min of 1.0 hrs' },
+  { language: 'de', minutes: 2, text: 'gesamt 2 Min. von 1,0 Std.' },
+  { language: 'en', minutes: 2, text: 'logged 2 min of 1.0 hrs' },
+  { language: 'de', minutes: 5, text: 'gesamt 5 Min. von 1,0 Std.' },
+  { language: 'en', minutes: 5, text: 'logged 5 min of 1.0 hrs' },
+  { language: 'de', minutes: 6, text: 'gesamt 0,1 von 1,0 Std.' },
+  { language: 'en', minutes: 6, text: 'logged 0.1 of 1.0 hrs' },
 ] as const
 
-for (const { language, text } of laborMinuteCases) {
+for (const { language, minutes, text } of laborMinuteCases) {
   for (const width of [375, 1280]) {
-    test.describe(`Mechanic task labor minutes (AUT-2704, ${language}, ${width}px)`, () => {
+    test.describe(`Mechanic task labor minutes (AUT-2704, ${minutes} min, ${language}, ${width}px)`, () => {
       test.use({ viewport: { width, height: 900 } })
 
-      test('two booked minutes show as minutes of the estimate', async ({ page }, testInfo) => {
+      test('booked minutes show as minutes below 0,1 h and as hours from 6 min', async ({ page }, testInfo) => {
         const problems = collectProblems(page)
         await page.addInitScript((lang) => window.localStorage.setItem('acp:ui-language', lang), language)
         const lines = [{ id: 'l1', type: 'LABOR', itemNo: 'AW', description: 'Ölwechsel', qty: 1, blocksCompletion: false }]
-        await mockApis(page, () => ({ ...detail(lines, false), laborMinutesTotal: 2 }))
+        await mockApis(page, () => ({ ...detail(lines, false), laborMinutesTotal: minutes }))
         await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
 
         const box = page.getByTestId('task-labor-time')
         await expect(box).toContainText(text)
-        await expect(box).not.toContainText(/0[.,]0/)
+        await expect(box).not.toContainText(/gesamt 0,0|logged 0\.0/)
         expect(problems, 'console, page and request errors').toEqual([])
-        await testInfo.attach(`mechanic-labor-minutes-${language}-${width}`, {
+        await testInfo.attach(`mechanic-labor-minutes-${minutes}-${language}-${width}`, {
           body: await page.screenshot({ fullPage: true }),
           contentType: 'image/png',
         })
