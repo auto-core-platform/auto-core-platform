@@ -4983,6 +4983,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_SCHEDULE_FIELDS_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED": {
       "public": true,
       "params": []
