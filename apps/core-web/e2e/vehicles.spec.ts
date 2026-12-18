@@ -402,8 +402,9 @@ test.describe('Blueprint: Vehicles Module', () => {
       await expect(async () => {
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
         expect(requestedBlocks(requests).has('offset:50')).toBe(true);
+        // The list is windowed: the last row is only in the DOM once the scroll has reached the bottom of block two.
+        await expect(page.getByText('Skoda Octavia-1059')).toBeAttached({ timeout: 1000 });
       }).toPass();
-      await expect(page.getByText('Skoda Octavia-1059')).toBeAttached();
       await testInfo.attach('customer-vehicles-infinite-next-block-375', {
         body: await page.screenshot(),
         contentType: 'image/png',
