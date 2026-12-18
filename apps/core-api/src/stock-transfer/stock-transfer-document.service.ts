@@ -10,7 +10,6 @@ import type { Page } from 'playwright';
 import { loadTenantDefaultLocale } from '../common/i18n/customer-document-language.js';
 import { createPdfTranslator } from '../common/i18n/pdf-i18n.js';
 import { PlaywrightBrowserService } from '../common/index.js';
-import { installPdfRendererRequestGuard } from '../common/pdf/pdf-page-request-guard.js';
 import {
   buildPdfFooterTemplate,
   escapeHtml,
@@ -25,6 +24,7 @@ import {
 import { StockTransferAccessService } from './stock-transfer-access.service.js';
 import type { StockTransferWithSitesAndLines } from './stock-transfer-serializer.js';
 import { TRANSFER_INCLUDE } from './stock-transfer-include.js';
+import { openGuardedPdfPage } from '../common/pdf/pdf-page-factory.js';
 
 const ALLOWED_STATUSES: Record<
   StockTransferDocumentKind,
@@ -44,7 +44,6 @@ const PDF_PAGE_OPTIONS = (footerTemplate: string) => ({
 });
 
 async function loadPrintableHtml(page: Page, html: string): Promise<void> {
-  await installPdfRendererRequestGuard(page);
   await page.setContent(html, { timeout: 10_000 });
 }
 
@@ -146,7 +145,7 @@ export class StockTransferDocumentService {
     locale: Parameters<typeof buildPdfFooterTemplate>[1],
   ): Promise<Buffer> {
     const browser = await this.browserService.getBrowser();
-    const page = await browser.newPage();
+    const page = await openGuardedPdfPage(browser);
     try {
       await loadPrintableHtml(page, html);
       const pdf = await this.browserService.withTimeout(

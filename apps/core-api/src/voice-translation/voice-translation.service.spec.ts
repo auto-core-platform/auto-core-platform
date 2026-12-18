@@ -13,6 +13,8 @@ const mockTranslateText = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const PRIVATE_KEY =
   '-----BEGIN PRIVATE KEY-----\nsecret\n-----END PRIVATE KEY-----\n';
 const mockSpeechClientCtor = jest.fn();
+const mockSpeechClose = jest.fn<() => Promise<void>>();
+const mockTranslationClose = jest.fn<() => Promise<void>>();
 const mockTranslationClientCtor = jest.fn();
 
 jest.unstable_mockModule('@google-cloud/speech', () => ({
@@ -20,6 +22,7 @@ jest.unstable_mockModule('@google-cloud/speech', () => ({
     mockSpeechClientCtor(options);
     return {
       longRunningRecognize: mockLongRunningRecognize,
+      close: mockSpeechClose,
     };
   }),
 }));
@@ -29,6 +32,7 @@ jest.unstable_mockModule('@google-cloud/translate', () => ({
     mockTranslationClientCtor(options);
     return {
       translateText: mockTranslateText,
+      close: mockTranslationClose,
     };
   }),
 }));
@@ -80,6 +84,8 @@ describe('VoiceTranslationService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSpeechClose.mockResolvedValue(undefined);
+    mockTranslationClose.mockResolvedValue(undefined);
     process.env.SECRET_ENCRYPTION_KEY = key;
     mockUpsert.mockImplementation(async ({ create, update }) => {
       const merged = { ...create, ...update };
@@ -424,6 +430,53 @@ describe('VoiceTranslationService', () => {
         status: 'error',
         code: 'credential_invalid',
       });
+    });
+  });
+
+  describe('client cache', () => {
+    function configureProject(projectId: string): void {
+      mockFindFirst.mockResolvedValue({
+        google_project_id: projectId,
+        google_location: 'global',
+        google_service_account_encrypted: encryptForTest({
+          type: 'service_account',
+          client_email: 'service@project.iam.gserviceaccount.com',
+          private_key: PRIVATE_KEY,
+        }),
+      });
+      mockTranslateText.mockResolvedValue([{ translations: [] }]);
+    }
+
+    it('keeps at most 64 client bundles and closes the evicted ones', async () => {
+      for (let i = 0; i < 65; i += 1) {
+        configureProject(`project-${i}`);
+        await service.testConnection();
+      }
+
+      expect(mockSpeechClientCtor).toHaveBeenCalledTimes(65);
+      expect(mockSpeechClose).toHaveBeenCalledTimes(1);
+      expect(mockTranslationClose).toHaveBeenCalledTimes(1);
+
+      configureProject('project-1');
+      await service.testConnection();
+      expect(mockSpeechClientCtor).toHaveBeenCalledTimes(65);
+    });
+
+    it('closes the cached clients when new credentials are saved', async () => {
+      configureProject('project-a');
+      await service.testConnection();
+      expect(mockSpeechClose).not.toHaveBeenCalled();
+
+      await service.updateSettings({
+        googleServiceAccountJson: JSON.stringify({
+          type: 'service_account',
+          client_email: 'other@project.iam.gserviceaccount.com',
+          private_key: PRIVATE_KEY,
+        }),
+      });
+
+      expect(mockSpeechClose).toHaveBeenCalledTimes(1);
+      expect(mockTranslationClose).toHaveBeenCalledTimes(1);
     });
   });
 });

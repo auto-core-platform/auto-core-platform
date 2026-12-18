@@ -99,6 +99,17 @@ export function runServiceWorker(scope: ServiceWorkerScope, version: string): vo
     )
   })
 
+  // Resolves the link like the browser does (`/\\evil.example` becomes another origin) and keeps only same-origin paths.
+  const sameOriginPath = (raw: unknown): string => {
+    if (typeof raw !== 'string' || !raw.startsWith('/')) return '/'
+    try {
+      const target = new scope.URL(raw, scope.location.origin)
+      return target.origin === scope.location.origin ? target.pathname + target.search + target.hash : '/'
+    } catch {
+      return '/'
+    }
+  }
+
   scope.addEventListener('push', (event) => {
     // The message is data-only: FCM delivers `{ data: { title, body, url, tag, ... } }`. A notification is always
     // shown, even for an unreadable payload, because browsers (Safari above all) revoke a push that shows nothing.
@@ -111,7 +122,7 @@ export function runServiceWorker(scope: ServiceWorkerScope, version: string): vo
     const record = (payload && typeof payload === 'object' ? payload : {}) as { data?: Record<string, unknown> }
     const data = (record.data ?? record) as Record<string, unknown>
     const text = (value: unknown, fallback: string) => (typeof value === 'string' && value ? value : fallback)
-    const url = typeof data.url === 'string' && /^\/(?!\/)/.test(data.url) ? data.url : '/'
+    const url = sameOriginPath(data.url)
     event.waitUntil(
       scope.registration.showNotification(text(data.title, 'Auto Core Platform'), {
         body: text(data.body, ''),
@@ -127,7 +138,7 @@ export function runServiceWorker(scope: ServiceWorkerScope, version: string): vo
     event.notification.close()
     const stored = event.notification.data?.url
     // Same origin only: the link is a path, never an address, so a click can not leave the app.
-    const target = new scope.URL(typeof stored === 'string' && /^\/(?!\/)/.test(stored) ? stored : '/', scope.location.origin).href
+    const target = new scope.URL(sameOriginPath(stored), scope.location.origin).href
     event.waitUntil(
       scope.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
         const open = windows.find((client) => new scope.URL(client.url).origin === scope.location.origin)
