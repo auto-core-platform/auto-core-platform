@@ -6,7 +6,6 @@
     "components/finance/create-credit-note-dialog-content.tsx::key:creditNotes.createDialog.description",
     "components/finance/create-credit-note-partial-lines-table.tsx::key:columns.description",
     "components/global-search/GlobalSearchDialog.tsx::key:command.description",
-    "components/global-search/GlobalSearchDialog.tsx::key:globalSearch.description",
     "components/hr/InspectorEvidenceSection.tsx::key:inspectorEvidence.description",
     "components/hr/LeaveBookingSheet.tsx::dialog-description",
     "components/hr/MechanicAwayAlert.tsx::key:mechanicAway.description",
