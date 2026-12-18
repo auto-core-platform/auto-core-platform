@@ -40,6 +40,23 @@ describe('TaskLaborTime', () => {
     expect(screen.queryByText(/Vorgabe überschritten/)).not.toBeInTheDocument()
   })
 
+  it.each([
+    [2, 'gesamt 2 Min. von 1,0 Std.'],
+    [5, 'gesamt 5 Min. von 1,0 Std.'],
+    [6, 'gesamt 0,1 von 1,0 Std.'],
+  ])('shows %i booked minutes as "%s"', (laborMinutesTotal, text) => {
+    const task = makeTask({
+      laborMinutesTotal,
+      hasOpenLaborEntry: false,
+      laborStartedAt: null,
+      lineItems: [{ id: 'l1', type: 'LABOR', description: 'Öl', qty: 1, blocksCompletion: false }],
+    } as Partial<MechanicTaskDetail>)
+    render(<TaskLaborTime task={task} isDone />)
+    const box = screen.getByTestId('task-labor-time')
+    expect(box).toHaveTextContent(text)
+    expect(box.textContent).not.toContain('0,0')
+  })
+
   it('ticks live and warns once the estimate is reached', () => {
     render(<TaskLaborTime task={makeTask()} isDone={false} />)
     act(() => {

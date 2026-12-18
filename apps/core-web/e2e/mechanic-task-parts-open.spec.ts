@@ -441,3 +441,34 @@ for (const { language, qty, hours, decimal } of quantityCases) {
     })
   }
 }
+
+/** AUT-2704: booked labor under 0,1 h shows minutes, never "0,0". */
+const laborMinuteCases = [
+  { language: 'de', text: 'gesamt 2 Min. von 1,0 Std.' },
+  { language: 'en', text: 'logged 2 min of 1.0 hrs' },
+] as const
+
+for (const { language, text } of laborMinuteCases) {
+  for (const width of [375, 1280]) {
+    test.describe(`Mechanic task labor minutes (AUT-2704, ${language}, ${width}px)`, () => {
+      test.use({ viewport: { width, height: 900 } })
+
+      test('two booked minutes show as minutes of the estimate', async ({ page }, testInfo) => {
+        const problems = collectProblems(page)
+        await page.addInitScript((lang) => window.localStorage.setItem('acp:ui-language', lang), language)
+        const lines = [{ id: 'l1', type: 'LABOR', itemNo: 'AW', description: 'Ölwechsel', qty: 1, blocksCompletion: false }]
+        await mockApis(page, () => ({ ...detail(lines, false), laborMinutesTotal: 2 }))
+        await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
+
+        const box = page.getByTestId('task-labor-time')
+        await expect(box).toContainText(text)
+        await expect(box).not.toContainText(/0[.,]0/)
+        expect(problems, 'console, page and request errors').toEqual([])
+        await testInfo.attach(`mechanic-labor-minutes-${language}-${width}`, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: 'image/png',
+        })
+      })
+    })
+  }
+}

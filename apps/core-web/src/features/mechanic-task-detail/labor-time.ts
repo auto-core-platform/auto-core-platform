@@ -27,6 +27,11 @@ export function isLaborOverrun(actualMinutes: number, plannedHours: number): boo
   return plannedHours > 0 && actualMinutes >= Math.round(plannedHours * 60)
 }
 
+/** Under 0.1 h (6 min) hours would round to "0,0", so show minutes instead. */
+export function isLaborMinutesDisplay(minutes: number): boolean {
+  return minutes > 0 && minutes < 6
+}
+
 export function formatLaborHours(hours: number, language: string = 'de'): string {
   return formatQuantityLocalized(hours, language, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 }
