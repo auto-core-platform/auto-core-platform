@@ -76,7 +76,7 @@ test.describe("Bank statement upload result (AUT-1325)", () => {
     await input.setInputFiles(file);
     const success = page
       .locator("[data-sonner-toast]")
-      .filter({ hasText: "7 Gutschriften zum Abgleich, 1 Abbuchung übersprungen." });
+      .filter({ hasText: "7 Zahlungseingänge zum Abgleich, 1 Zahlungsausgang übersprungen." });
     await expect(success).toBeVisible();
     await expect(
       success.getByRole("button", {
@@ -161,7 +161,7 @@ test.describe("Bank statement upload result (AUT-1325)", () => {
       });
       const toast = page.locator("[data-sonner-toast]").filter({
         hasText:
-          "3 Gutschriften zum Abgleich, 1 0-€-Buchung übersprungen, 1 Buchung mit Zukunftsdatum abgelehnt.",
+          "3 Zahlungseingänge zum Abgleich, 1 0-€-Buchung übersprungen, 1 Buchung mit Zukunftsdatum abgelehnt.",
       });
       await expect(toast).toBeVisible();
       await expect(toast).toHaveAttribute("data-mounted", "true");

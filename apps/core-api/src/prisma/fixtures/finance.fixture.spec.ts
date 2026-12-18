@@ -20,7 +20,7 @@ describe('finance.fixture', () => {
     const result = await seedFinance(mockPrisma, 'tenant-1');
 
     expect(result.revenueGroups).toHaveLength(3);
-    expect(result.defaultRevenueGroup.name).toBe('Parts / Goods 20%');
+    expect(result.defaultRevenueGroup.name).toBe('Teile/Waren 20 %');
     expect(result.financeSettings.tenant_id).toBe('tenant-1');
     expect(mockPrisma.revenueGroup.upsert).toHaveBeenCalledTimes(3);
     expect(mockPrisma.financeSettings.upsert).toHaveBeenCalledTimes(1);

@@ -283,7 +283,7 @@ test.describe('Accounting export settings', () => {
       { key: 'rzl', code: 'ACP-RZL-AT-EUR-1', format: 'RZL-FIBU-IMPORT-ACP-DRAFT-1' },
       { key: 'bmd', code: 'ACP-BMD-AT-EUR-1', format: 'BMD-NTCS-ASCII-IMPORT-ACP-DRAFT-1' },
     ] as const) {
-      test(`AUT-1310: profile shows the accounting system as a selection with read-only technical details (${system.key}, ${language})`, async ({ page }, testInfo) => {
+      test(`AUT-1310: profile shows the accounting system as a selection without technical details (${system.key}, ${language})`, async ({ page }, testInfo) => {
         const consoleErrors: string[] = [];
         const failedResponses: string[] = [];
         page.on('console', (message) => {
@@ -318,8 +318,8 @@ test.describe('Accounting export settings', () => {
             page.getByText(copy.unsupported.lead.replace('{{reason}}', copy.unsupported.bmd)),
           ).toBeVisible();
         }
-        await page.getByText(copy.technical.title).click();
-        await expect(page.getByTestId('profile-technical-details')).toContainText(system.code);
+        await expect(page.getByTestId('profile-technical-details')).toHaveCount(0);
+        await expect(page.getByText(system.code)).toHaveCount(0);
         await expect(page.getByText(/serializer/i)).toHaveCount(0);
         await testInfo.attach(`aut-1310-profile-system-${system.key}-${language}-375`, {
           body: await page.screenshot({ fullPage: true }),
@@ -398,6 +398,50 @@ test.describe('Accounting export settings', () => {
       });
     });
   }
+
+  for (const width of [375, 1280] as const) {
+    test(`AUT-2599: WHEN the RZL export settings open at ${width}px THEN no help paragraphs and no technical details show`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      await ensureDefaultScopeContextHandshake(page);
+      await installAccountingExportMocks(page, { profileCode: 'ACP-RZL-AT-EUR-1' });
+      for (const path of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+        );
+      }
+      await page.goto('/settings/finance?subtab=accounting-export');
+      await expect(page.getByText(DE_SETTINGS.legalEntities.profile.rzl.title)).toBeVisible();
+      await expect(page.getByText(/Wird nur vom RZL-CSV-Export verwendet/)).toHaveCount(0);
+      await expect(page.getByText(/In dieser Umgebung freigegeben/)).toHaveCount(0);
+      await expect(page.getByText('Technische Details')).toHaveCount(0);
+      await expect(page.getByText(DE_SETTINGS.legalEntities.profile.ready)).toHaveCount(0);
+      await expectNoPageScroll(page);
+      await testInfo.attach(`aut-2599-rzl-export-settings-compact-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+
+  test('AUT-2599: WHEN an RZL export is downloaded THEN the toast does not mention DATEV', async ({ page }, testInfo) => {
+    await installAccountingExportMocks(page, { profileCode: 'ACP-RZL-AT-EUR-1' });
+    await openAccountingExportTab(page);
+    await page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.preview }).click();
+    await page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.generate }).click();
+    await expect(page.getByText(DE_SETTINGS.accountingExport.toast.generated)).toBeVisible();
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.downloadLatest }).click();
+    await downloadPromise;
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: DE_SETTINGS.accountingExport.toast.downloaded });
+    await expect(toast).toBeVisible();
+    await expect(toast).not.toContainText('DATEV');
+    await expect(toast).toContainText(DE_SETTINGS.accountingExport.toast.downloadedDescription);
+    await testInfo.attach('aut-2599-download-toast-rzl-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
 
   for (const width of [375, 1280] as const) {
     test(`AUT-2596: WHEN the profile opens at ${width}px THEN both stock booking accounts are shown, fit the width and are touch-sized on phones`, async ({ page }, testInfo) => {

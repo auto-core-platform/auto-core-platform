@@ -143,6 +143,40 @@ async function open(page: Page, handlers: Handlers) {
   return errors
 }
 
+test.describe('Bank reconciliation labels (AUT-2599)', () => {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 }]) {
+    test(`WHEN the bank page opens at ${viewport.width}px THEN the button reads "Abgleich-Export (1)", incoming payments are named Zahlungseingänge and no shortcut bar shows`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      await open(page, { batches: [], followUp: [PARTIAL], openSheet: false })
+      await expect(page.getByRole('button', { name: 'Abgleich-Export (1)' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Buchhaltung 1' })).toHaveCount(0)
+      await expect(page.getByText(deFinance.bankReconciliation.shortcuts.navigate)).toHaveCount(0)
+      await expect(page.getByText(deFinance.bankReconciliation.uploadFormatHint)).toHaveCount(0)
+      await page.goto('/finance/bank-reconciliation?status=IGNORED')
+      await expect(page.getByRole('button', { name: 'Zahlungseingänge' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Zahlungsausgänge' })).toBeVisible()
+      await expect(page.getByRole('main').getByText(/Gutschrift/)).toHaveCount(0)
+      // Real credit notes (invoice corrections) keep their name.
+      if (viewport.width >= 1024) await expect(page.getByRole('link', { name: 'Gutschriften' })).toBeVisible()
+      await testInfo.attach(`aut-2599-bank-export-button-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('WHEN a row has reference text and bank reference THEN the list row shows the reference once and no bank chip', async ({ page }, testInfo) => {
+    await open(page, { batches: [], followUp: [], openSheet: false })
+    const row = page.getByRole('option').first()
+    await expect(row).toBeVisible()
+    await expect(row).not.toContainText('REF-FU-1')
+    await testInfo.attach('aut-2599-bank-row-reference-once-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
+
 test.describe('Bank reconciliation accounting export (AUT-1331)', () => {
   test('exports and downloads a new batch, history lists it (de, 1280)', async ({ page }, testInfo) => {
     const handlers: Handlers = { batches: [], followUp: [], downloads: [] }

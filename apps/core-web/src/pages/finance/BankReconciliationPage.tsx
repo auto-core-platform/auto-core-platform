@@ -5,6 +5,7 @@ import type { BankTransactionStatus, BankTransactionSummary } from '@/api/useBan
 import { PageHeader } from '@/components/layout/PageHeader'
 import { BankIgnoreReasonDialog } from '@/components/finance/bank-ignore-reason-dialog'
 import { Button } from '@/components/ui/button'
+import { InfoHint } from '@/components/ui/info-hint'
 import { BankTransactionFilterBar } from '@/components/finance/bank-transaction-filters'
 import { formatCurrency } from '@/lib/format'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -111,7 +112,6 @@ export default function BankReconciliationPage() {
       <PageHeader
         className="mb-0"
         title={t('bankReconciliation.title')}
-        description={<span data-testid="bank-statement-format-hint">{t('bankReconciliation.uploadFormatHint')}</span>}
         actions={
           <>
             <input
@@ -145,6 +145,9 @@ export default function BankReconciliationPage() {
                 ? t('bankReconciliation.uploading')
                 : t('bankReconciliation.uploadStatement')}
             </Button>
+            <InfoHint label={t('bankReconciliation.uploadFormatHintLabel')} data-testid="bank-statement-format-hint">
+              {t('bankReconciliation.uploadFormatHint')}
+            </InfoHint>
           </>
         }
       />
