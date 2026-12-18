@@ -1611,6 +1611,7 @@
       "inactive": "inactive"
     },
     "inviteDialog": {
+      "resend": "Resend",
       "title": "Invite Member",
       "description": "The person receives an email to set their password.",
       "email": "Email",

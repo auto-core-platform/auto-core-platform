@@ -532,6 +532,59 @@ test.describe('Mechanic queue card navigation', () => {
     })
     expect(problems).toEqual([])
   })
+  test('three part lines, one blocking: card says "1 Teil offen" and ignores the rest (AUT-2611)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const problems = watchForErrors(page)
+    await mockShellCalls(page)
+    const line = (id: string, partExecutionStatus: string | null, blocksCompletion: boolean) => ({
+      id,
+      description: `Teil ${id}`,
+      qty: 1,
+      partExecutionStatus,
+      blocksCompletion,
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [
+            {
+              taskId: 't1',
+              taskTitle: 'Bremsen prüfen',
+              taskStatus: 'NOT_STARTED',
+              orderId: 'order-1',
+              orderNumber: 'WO-2026-0086',
+              reportedComplaint: null,
+              vehicle: { id: 'v1', make: 'VW', model: 'Golf VII', year: 2018, plate: 'W-12345AB' },
+              bay: null,
+              sequence: 1,
+              scheduledDate: null,
+              partLines: [line('l1', 'PENDING_PICK', true), line('l2', null, false), line('l3', 'STAGED', false)],
+              updatedAt: '2026-08-27T10:00:00.000Z',
+            },
+          ],
+        }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] }),
+      }),
+    )
+
+    await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+
+    await expect(page.getByText('1 Teil offen', { exact: true })).toHaveCount(1)
+    await expect(page.getByText(/\d+ Teile offen/)).toHaveCount(0)
+    await testInfo.attach('mechanic-queue-one-part-open-of-three-de-390', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
   for (const viewport of [
     { width: 390, height: 844 },
     { width: 768, height: 1024 },

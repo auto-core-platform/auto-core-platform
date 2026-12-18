@@ -950,3 +950,42 @@ test.describe('AUT-2491: partial plate match', () => {
     }
   }
 });
+
+test.describe('AUT-2610: office palette prefixes and document-prefix hits', () => {
+  for (const width of [375, 1280]) {
+    test(`WHEN a sales user opens Strg+K at ${width}px THEN the prefix help lists no admin-only areas`, async ({ page }, testInfo) => {
+      const errors = collectErrors(page);
+      await mockSearch(page);
+      await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'));
+      await page.setViewportSize({ width, height: 812 });
+      await page.goto('/dashboard');
+
+      await openPalette(page);
+      const help = page.getByText('Mit Präfix gezielt suchen:').locator('..');
+      for (const prefix of ['k:', 'oa:', 'rf:', 'iv:']) await expect(help.getByText(prefix, { exact: true })).toBeVisible();
+      for (const prefix of ['m:', 'u:', 'f:', 's:', 'mt:']) await expect(help.getByText(prefix, { exact: true })).toHaveCount(0);
+      await testInfo.attach(`office-palette-prefix-help-sales-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+      expect(errors).toEqual([]);
+    });
+
+    test(`WHEN an office user types WO and RE at ${width}px THEN order and invoice hits are shown`, async ({ page }, testInfo) => {
+      const errors = collectErrors(page);
+      const orderGroup = SEARCH_RESPONSE.groups.find((group) => group.type === 'workshop_order')!;
+      const invoiceGroup = SEARCH_RESPONSE.groups.find((group) => group.type === 'invoice')!;
+      await mockSearch(page, [], async ({ q }) => (q === 'WO' ? [orderGroup] : q === 'RE' ? [invoiceGroup] : []));
+      await page.setViewportSize({ width, height: 812 });
+      await page.goto('/dashboard');
+
+      const input = await openPalette(page);
+      await input.fill('WO');
+      await expect(page.getByRole('option', { name: /WO-2026-0042/ })).toBeVisible();
+      await testInfo.attach(`office-palette-wo-prefix-hit-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+
+      await input.fill('RE');
+      await expect(page.getByRole('option', { name: /RE-2026-0012/ })).toBeVisible();
+      await expect(page.getByRole('option', { name: /WO-2026-0042/ })).toHaveCount(0);
+      await testInfo.attach(`office-palette-re-prefix-hit-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+      expect(errors).toEqual([]);
+    });
+  }
+});

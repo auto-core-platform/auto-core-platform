@@ -32,7 +32,7 @@ export function InventoryPartCell({ item }: { item: InventoryItem }) {
   }
   return (
     <div className="flex flex-col">
-      <span className="font-bold text-foreground">{item.sku}</span>
+      <span className="whitespace-nowrap font-bold text-foreground">{item.sku}</span>
       {item.brand ? <span className="text-sm text-muted-foreground">{item.brand}</span> : null}
     </div>
   )

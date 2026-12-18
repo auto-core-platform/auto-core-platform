@@ -297,6 +297,25 @@ export function TeamSettingsTab() {
 
             <InviteSitesField selectedIds={invite.form.siteIds} onChange={invite.setSiteIds} />
 
+            {invite.pending ? (
+              <div
+                className='space-y-2 rounded-md border border-border bg-muted/40 p-3'
+                role='alert'
+                data-testid='team-invite-pending'
+              >
+                <p className='text-sm'>{invite.pending.message}</p>
+                <Button
+                  type='button'
+                  variant='outline'
+                  className='min-h-11'
+                  onClick={() => void invite.resendPending()}
+                  disabled={invite.isResending}
+                >
+                  {t('team.inviteDialog.resend')}
+                </Button>
+              </div>
+            ) : null}
+
             <DialogFooter>
               <Button type='submit' disabled={invite.isInviting}>
                 {t('team.inviteDialog.submit')}

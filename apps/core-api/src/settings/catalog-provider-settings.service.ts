@@ -10,7 +10,12 @@ import {
   type CatalogProviderSettings,
   type LaborCategory,
 } from '@prisma/client';
-import { SANDBOX_CATALOG_ADAPTER_IDS } from '../catalog/catalog-adapter-ids.js';
+import {
+  CATALOG_ADAPTER_UNKNOWN,
+  SANDBOX_CATALOG_ADAPTER_IDS,
+  isKnownCatalogAdapterId,
+  knownCatalogAdapterIdOrNull,
+} from '../catalog/catalog-adapter-ids.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
@@ -85,7 +90,6 @@ export class CatalogProviderSettingsService {
   async testConnection(): Promise<CatalogProviderTestResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
     const settings = await this.getOrCreateSettings(tenantId);
-    const known = new Set<string>(Object.values(SANDBOX_CATALOG_ADAPTER_IDS));
     const check = (
       slot: CatalogAdapterTestCheckDto['slot'],
       adapterId: string | null,
@@ -98,9 +102,14 @@ export class CatalogProviderSettingsService {
           code: 'not_configured',
         };
       }
-      return known.has(adapterId)
+      return isKnownCatalogAdapterId(adapterId)
         ? { slot, adapterId, status: 'ok', code: 'ok' }
-        : { slot, adapterId, status: 'error', code: 'adapter_unknown' };
+        : {
+            slot,
+            adapterId: null,
+            status: 'error',
+            code: 'adapter_unknown',
+          };
     };
     return {
       checks: [
@@ -124,6 +133,18 @@ export class CatalogProviderSettingsService {
     const tenantId = await this.tenantContext.getTenantId();
     await this.ensureOemConcerns(tenantId);
 
+    const adapterIds = {
+      default_identity_adapter_id: this.normalizeAdapterId(
+        dto.defaultIdentityAdapterId,
+      ),
+      default_parts_aftermarket_adapter_id: this.normalizeAdapterId(
+        dto.defaultPartsAftermarketAdapterId,
+      ),
+      default_labor_aftermarket_adapter_id: this.normalizeAdapterId(
+        dto.defaultLaborAftermarketAdapterId,
+      ),
+    };
+
     if (dto.defaultLaborCategoryId !== undefined) {
       await this.assertValidDefaultLaborCategory(
         tenantId,
@@ -141,17 +162,9 @@ export class CatalogProviderSettingsService {
       await tx.catalogProviderSettings.update({
         where: { id: existing.id },
         data: {
-          ...(dto.defaultIdentityAdapterId !== undefined && {
-            default_identity_adapter_id: dto.defaultIdentityAdapterId,
-          }),
-          ...(dto.defaultPartsAftermarketAdapterId !== undefined && {
-            default_parts_aftermarket_adapter_id:
-              dto.defaultPartsAftermarketAdapterId,
-          }),
-          ...(dto.defaultLaborAftermarketAdapterId !== undefined && {
-            default_labor_aftermarket_adapter_id:
-              dto.defaultLaborAftermarketAdapterId,
-          }),
+          ...Object.fromEntries(
+            Object.entries(adapterIds).filter(([, v]) => v !== undefined),
+          ),
           ...(dto.defaultLaborCategoryId !== undefined && {
             default_labor_category_id: dto.defaultLaborCategoryId,
           }),
@@ -172,6 +185,19 @@ export class CatalogProviderSettingsService {
     });
     const concerns = await this.loadOemConcerns(tenantId);
     return this.toResponse(updated, concerns);
+  }
+
+  /** undefined = untouched, '' = null, unknown id = 400 (same registry as testConnection). */
+  private normalizeAdapterId(value: string | null | undefined) {
+    if (value === undefined) return undefined;
+    if (value === null || value === '') return null;
+    if (!isKnownCatalogAdapterId(value)) {
+      throw new BadRequestException({
+        code: CATALOG_ADAPTER_UNKNOWN,
+        message: 'Unbekannter Adapter. Bitte aus der Liste wählen.',
+      });
+    }
+    return value;
   }
 
   private async getOrCreateSettings(
@@ -409,11 +435,15 @@ export class CatalogProviderSettingsService {
 
     return {
       id: settings.id,
-      defaultIdentityAdapterId: settings.default_identity_adapter_id,
-      defaultPartsAftermarketAdapterId:
+      defaultIdentityAdapterId: knownCatalogAdapterIdOrNull(
+        settings.default_identity_adapter_id,
+      ),
+      defaultPartsAftermarketAdapterId: knownCatalogAdapterIdOrNull(
         settings.default_parts_aftermarket_adapter_id,
-      defaultLaborAftermarketAdapterId:
+      ),
+      defaultLaborAftermarketAdapterId: knownCatalogAdapterIdOrNull(
         settings.default_labor_aftermarket_adapter_id,
+      ),
       defaultLaborCategoryId: settings.default_labor_category_id,
       defaultLaborCategory,
       awMinutes: settings.aw_minutes,

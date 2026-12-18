@@ -24,6 +24,7 @@ const Sentry = await import('@sentry/node');
 const { InvoicesController } = await import('./invoices.controller.js');
 const { InvoicesService } = await import('./invoices.service.js');
 const { InvoicePdfService } = await import('./invoice-pdf.service.js');
+const { InvoicePreviewService } = await import('./invoice-preview.service.js');
 const { TenantContextService } = await import(
   '../common/services/tenant-context.service.js'
 );
@@ -68,6 +69,7 @@ describe('InvoicesController', () => {
       providers: [
         { provide: InvoicesService, useValue: invoicesService },
         { provide: InvoicePdfService, useValue: invoicePdfService },
+        { provide: InvoicePreviewService, useValue: { getPreview: jest.fn() } },
         {
           provide: TenantContextService,
           useValue: { setTenantIdForWorker: jest.fn() },

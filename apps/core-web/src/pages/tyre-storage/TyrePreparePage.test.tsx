@@ -136,10 +136,11 @@ describe('TyrePreparePage', () => {
     renderPage()
     const row = within(await screen.findByTestId('prepare-row-o-late:s-late'))
 
-    fireEvent.click(row.getByRole('button', { name: deInventory.tyreStorage.prepare.prepared }))
+    fireEvent.click(row.getByRole('button', { name: deInventory.tyreStorage.prepare.markPrepared }))
 
     // Optimistic: the server has not answered yet.
-    await waitFor(() => expect(row.getByRole('button', { name: deInventory.tyreStorage.prepare.prepared })).toHaveAttribute('aria-pressed', 'true'))
+    await waitFor(() => expect(row.getByRole('button', { name: deInventory.tyreStorage.prepare.undoPrepared })).toBeInTheDocument())
+    expect(row.getByText(deInventory.tyreStorage.prepare.prepared)).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     const [, options] = vi.mocked(toast).mock.calls[0]
@@ -152,7 +153,7 @@ describe('TyrePreparePage', () => {
       ;(options?.action as unknown as { onClick: () => void }).onClick()
     })
 
-    await waitFor(() => expect(row.getByRole('button', { name: deInventory.tyreStorage.prepare.prepared })).toHaveAttribute('aria-pressed', 'false'))
+    await waitFor(() => expect(row.getByRole('button', { name: deInventory.tyreStorage.prepare.markPrepared })).toBeInTheDocument())
     const [url] = calls('DELETE')[0]
     expect(String(url)).toContain('expectedPreparedAt=2026-12-06T10%3A00%3A00.000Z')
   })
@@ -164,10 +165,10 @@ describe('TyrePreparePage', () => {
     renderPage()
     const row = within(await screen.findByTestId('prepare-row-o-late:s-late'))
 
-    fireEvent.click(row.getByRole('button', { name: deInventory.tyreStorage.prepare.prepared }))
+    fireEvent.click(row.getByRole('button', { name: deInventory.tyreStorage.prepare.markPrepared }))
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deInventory.tyreStorage.prepare.failed))
-    expect(row.getByRole('button', { name: deInventory.tyreStorage.prepare.prepared })).toHaveAttribute('aria-pressed', 'false')
+    expect(row.getByRole('button', { name: deInventory.tyreStorage.prepare.markPrepared })).toBeInTheDocument()
   })
 
   it('WHEN the API returns 409 on untick THEN the list refetches and a toast shows', async () => {
@@ -179,7 +180,7 @@ describe('TyrePreparePage', () => {
     const row = within(await screen.findByTestId('prepare-row-o-1:s-1'))
     expect(calls('GET')).toHaveLength(1)
 
-    fireEvent.click(row.getByRole('button', { name: deInventory.tyreStorage.prepare.prepared }))
+    fireEvent.click(row.getByRole('button', { name: deInventory.tyreStorage.prepare.undoPrepared }))
 
     await waitFor(() => expect(calls('GET')).toHaveLength(2))
     expect(toast.error).toHaveBeenCalledWith(deInventory.tyreStorage.prepare.conflict)
@@ -192,13 +193,13 @@ describe('TyrePreparePage', () => {
     renderPage()
     const row = await screen.findByTestId('prepare-row-o-late:s-late')
 
-    act(() => within(row).getByRole('button', { name: deInventory.tyreStorage.prepare.prepared }).focus())
+    act(() => within(row).getByRole('button', { name: deInventory.tyreStorage.prepare.markPrepared }).focus())
 
     await waitFor(() => expect(getSelectionPaletteSection()?.items.map((entry) => entry.label)).toEqual([deInventory.tyreStorage.prepare.cmdMark]))
     await act(async () => {
       getSelectionPaletteSection()?.items[0].onSelect()
     })
-    await waitFor(() => expect(within(row).getByRole('button', { name: deInventory.tyreStorage.prepare.prepared })).toHaveAttribute('aria-pressed', 'true'))
+    await waitFor(() => expect(within(row).getByRole('button', { name: deInventory.tyreStorage.prepare.undoPrepared })).toBeInTheDocument())
     await waitFor(() => expect(getSelectionPaletteSection()?.items.map((entry) => entry.label)).toEqual([deInventory.tyreStorage.prepare.cmdUnmark]))
   })
 

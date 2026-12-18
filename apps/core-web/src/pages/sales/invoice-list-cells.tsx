@@ -17,7 +17,7 @@ export function InvoiceNumberCell({ invoice }: { invoice: InvoiceListEntry }) {
     return <DataTablePendingIcon label={t('common:dataTable.loading.pendingRow')} />
   }
   return (
-    <div className="font-medium">
+    <div className="whitespace-nowrap font-medium">
       {formatInvoiceNumber(invoice)}
     </div>
   )

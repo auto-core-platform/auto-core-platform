@@ -72,7 +72,6 @@ export default function MechanicQueuePage() {
       <div className="flex items-center justify-between gap-2 sm:flex-wrap sm:gap-x-3 sm:gap-y-2">
         <div className="min-w-0 flex-1 sm:basis-56">
           <h1 className="break-words text-base font-semibold tracking-tight sm:text-2xl">{t('mechanic.queue.title')}</h1>
-          <p className="text-muted-foreground max-sm:hidden">{t('mechanic.queue.description')}</p>
         </div>
         <div className="flex shrink-0 items-center gap-1 sm:shrink sm:flex-wrap sm:justify-end sm:gap-2">
           <MechanicQueuePunch

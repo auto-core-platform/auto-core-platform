@@ -286,7 +286,6 @@
     "queue": {
       "notifications": "Benachrichtigungen",
       "title": "Meine Warteschlange",
-      "description": "Ihre aktiven Aufträge. Tippen Sie auf eine Aufgabe, um sie zu öffnen.",
       "refreshAria": "Warteschlange aktualisieren",
       "searchPlaceholder": "Aufgaben, Kennzeichen, Auftragsnr.…",
       "searchAria": "Mechaniker-Warteschlange durchsuchen",
@@ -398,7 +397,6 @@
         "request": "Teil anfordern",
         "empty": "Noch keine Teile angefordert.",
         "qty": "Menge {{qty}}",
-        "open": "Offen",
         "blockedHintLabel": "Hinweis zu offenen Teilen",
         "blockedHint": "Abschließen erst möglich, wenn alle Teile ausgegeben sind. Teiledienst informieren.",
         "stagedHint": "Bereitgelegte Teile mit „Teile erhalten“ bestätigen, dann ist Abschließen möglich.",
@@ -419,8 +417,7 @@
           "PENDING_PICK": "Angefordert",
           "STAGED": "Bereitgelegt",
           "CONSUMED": "Ausgegeben",
-          "CANCELLED": "Storniert",
-          "NONE": "Ohne Status"
+          "CANCELLED": "Storniert"
         }
       },
       "media": {
@@ -453,7 +450,6 @@
       },
       "voiceNote": {
         "unsupported": "Sprachnotizen sind in diesem Browser nicht verfügbar.",
-        "idleHint": "Aufnahme starten, um eine Sprachnotiz zu diktieren. Entwurf prüfen und bearbeiten, bevor er übernommen wird.",
         "recording": "Aufnahme läuft…",
         "draftReady": "Entwurf bereit. Vor Übernahme in die Diagnose prüfen und bearbeiten.",
         "accepted": "Entwurf in Diagnose-Notizen übernommen.",
@@ -471,7 +467,6 @@
       },
       "pause": {
         "title": "Aufgabe pausieren",
-        "description": "Grund antippen, um zu pausieren.",
         "confirm": "Pause bestätigen",
         "reasons": {
           "WAITING_PARTS": "Wartet auf Teile",
@@ -484,14 +479,15 @@
       },
       "switch": {
         "title": "Zu dieser Aufgabe wechseln",
-        "description": "Wie ist der Status der Aufgabe, die Sie verlassen?",
-        "descriptionRunning": "„{{title}}“ ({{orderNumber}}{{plate}}) läuft seit {{time}}. Wie geht es dort weiter?",
+        "description": "Warum pausieren Sie die laufende Aufgabe?",
+        "descriptionRunning": "„{{title}}“ ({{orderNumber}}{{plate}}) läuft seit {{time}}. Warum pausieren Sie sie?",
         "retrying": "Keine aktive Aufgabe zum Wechseln — Start wird versucht…",
         "confirm": "Wechsel bestätigen",
+        "reasonRequired": "Grund wählen, um zu wechseln",
         "reasons": {
-          "WAITING_PARTS": "Vorherige Aufgabe — Wartet auf Teile",
-          "WAITING_CUSTOMER": "Vorherige Aufgabe — Wartet auf Kunde",
-          "SWITCHED_TO_HIGHER_PRIORITY": "Zu höherer Priorität gewechselt"
+          "WAITING_PARTS": "Wartet auf Teile",
+          "WAITING_CUSTOMER": "Wartet auf Kunde",
+          "SWITCHED_TO_HIGHER_PRIORITY": "Andere Aufgabe hat Vorrang"
         }
       },
       "checklist": {
@@ -1078,7 +1074,7 @@
       "date": "Entscheidungsdatum",
       "note": "Entscheidungsnotiz",
       "approvePlaceholder": "Zum Beispiel: 80 % Kulanzanteil",
-      "rejectPlaceholder": "Vom OEM genannte Begründung",
+      "rejectPlaceholder": "Vom Hersteller genannte Begründung",
       "cancel": "Abbrechen",
       "approve": "Als freigegeben markieren",
       "reject": "Als abgelehnt markieren"
@@ -1105,7 +1101,10 @@
       "print": "Drucken",
       "markSubmitted": "Als eingereicht markieren",
       "removeCancelledLine": "Stornierte Position zuerst aus dem Antrag entfernen",
-      "submitRequirements": "Beanstandung, Betrag > 0 und mindestens eine Position erforderlich",
+      "submitMissing": "Es fehlt: {{items}}",
+      "missingComplaint": "Beanstandung",
+      "missingAmount": "Betrag über 0",
+      "missingLine": "eine Position",
       "recordApproval": "Genehmigung erfassen",
       "recordRejection": "Ablehnung erfassen",
       "closeClaim": "Antrag schließen",
@@ -1126,8 +1125,8 @@
       "cancelledOnOrder": "Im Auftrag storniert. Abwählen, um aus dem Antrag zu entfernen.",
       "alreadyOn": "Bereits auf {{claim}}",
       "selectedLinesNet": "Gewählte Positionen (netto):",
-      "oemReference": "Referenz beim OEM",
-      "oemReferencePlaceholder": "Antragsnummer aus dem OEM-Portal",
+      "oemReference": "Referenz beim Hersteller",
+      "oemReferencePlaceholder": "Antragsnummer aus dem Herstellerportal",
       "decisionDate": "Entscheidungsdatum",
       "decisionNote": "Entscheidungsnotiz",
       "decisionSaving": "Entscheidung wird noch gespeichert.",
@@ -1651,7 +1650,19 @@
     "claimLoadError": "Garantieantrag konnte nicht geladen werden",
     "selectOrCreate": "Antrag wählen oder für diesen Auftrag einen neuen anlegen.",
     "created": "Garantieantrag angelegt",
-    "createFailed": "Garantieantrag konnte nicht angelegt werden"
+    "createFailed": "Garantieantrag konnte nicht angelegt werden",
+    "emptyText": "Noch kein Garantieantrag für diesen Auftrag.",
+    "emptyAction": "Garantieantrag anlegen",
+    "dialog": {
+      "title": "Garantieantrag anlegen",
+      "type": "Art",
+      "typeAria": "Art des Antrags",
+      "complaint": "Beanstandung",
+      "complaintPlaceholder": "Was ist defekt oder soll übernommen werden?",
+      "save": "Anlegen",
+      "cancel": "Abbrechen",
+      "missingComplaint": "Beanstandung eintragen, um zu speichern."
+    }
   },
   "checkoutSummary": {
     "title": "Rechnungsentwurf",

@@ -286,7 +286,6 @@
     "queue": {
       "notifications": "Notifications",
       "title": "My Queue",
-      "description": "Your active work orders — tap a task to open it.",
       "refreshAria": "Refresh queue",
       "searchPlaceholder": "Search tasks, plates, WO…",
       "searchAria": "Search mechanic queue",
@@ -398,7 +397,6 @@
         "request": "Request Part",
         "empty": "No parts requested yet.",
         "qty": "qty {{qty}}",
-        "open": "Open",
         "blockedHintLabel": "Note on open parts",
         "blockedHint": "Completing is possible once all parts are issued. Inform the parts desk.",
         "stagedHint": "Confirm staged parts with “Parts received”, then completing is possible.",
@@ -419,8 +417,7 @@
           "PENDING_PICK": "Requested",
           "STAGED": "Staged",
           "CONSUMED": "Issued",
-          "CANCELLED": "Cancelled",
-          "NONE": "No status"
+          "CANCELLED": "Cancelled"
         }
       },
       "media": {
@@ -453,7 +450,6 @@
       },
       "voiceNote": {
         "unsupported": "Voice note recording is unavailable on this browser.",
-        "idleHint": "Tap record to dictate a voice note. Review and edit the translated draft before acceptance.",
         "recording": "Recording…",
         "draftReady": "Draft ready. Review and edit before accepting into diagnostics.",
         "accepted": "Draft accepted into diagnostics notes.",
@@ -471,7 +467,6 @@
       },
       "pause": {
         "title": "Pause Task",
-        "description": "Tap a reason to pause.",
         "confirm": "Confirm Pause",
         "reasons": {
           "WAITING_PARTS": "Waiting for Parts",
@@ -484,14 +479,15 @@
       },
       "switch": {
         "title": "Switch to This Task",
-        "description": "What is the status of the task you are leaving?",
-        "descriptionRunning": "“{{title}}” ({{orderNumber}}{{plate}}) is running since {{time}}. What happens there next?",
+        "description": "Why are you pausing the running task?",
+        "descriptionRunning": "“{{title}}” ({{orderNumber}}{{plate}}) is running since {{time}}. Why are you pausing it?",
         "retrying": "No active task to switch from — trying start instead…",
         "confirm": "Confirm Switch",
+        "reasonRequired": "Choose a reason to switch",
         "reasons": {
-          "WAITING_PARTS": "Previous task — Waiting for Parts",
-          "WAITING_CUSTOMER": "Previous task — Waiting for Customer",
-          "SWITCHED_TO_HIGHER_PRIORITY": "Switched to Higher Priority"
+          "WAITING_PARTS": "Waiting for parts",
+          "WAITING_CUSTOMER": "Waiting for customer",
+          "SWITCHED_TO_HIGHER_PRIORITY": "Another task has priority"
         }
       },
       "checklist": {
@@ -1074,11 +1070,11 @@
     "decisionDialog": {
       "approveTitle": "Record approval",
       "rejectTitle": "Record rejection",
-      "description": "Enter the decision date from the OEM. The date is required for both outcomes.",
+      "description": "Enter the decision date from the manufacturer. The date is required for both outcomes.",
       "date": "Decision date",
       "note": "Decision note",
       "approvePlaceholder": "For example: 80% goodwill share",
-      "rejectPlaceholder": "Reason given by the OEM",
+      "rejectPlaceholder": "Reason given by the manufacturer",
       "cancel": "Cancel",
       "approve": "Mark approved",
       "reject": "Mark rejected"
@@ -1105,7 +1101,10 @@
       "print": "Print",
       "markSubmitted": "Mark submitted",
       "removeCancelledLine": "Remove the cancelled line from the claim first",
-      "submitRequirements": "Needs a complaint, a claimed amount above zero and at least one line",
+      "submitMissing": "Missing: {{items}}",
+      "missingComplaint": "complaint",
+      "missingAmount": "amount above 0",
+      "missingLine": "a line",
       "recordApproval": "Record approval",
       "recordRejection": "Record rejection",
       "closeClaim": "Close claim",
@@ -1126,8 +1125,8 @@
       "cancelledOnOrder": "Cancelled on the order. Uncheck to remove it from the claim.",
       "alreadyOn": "Already on {{claim}}",
       "selectedLinesNet": "Selected lines (net):",
-      "oemReference": "Reference at the OEM",
-      "oemReferencePlaceholder": "Claim number from the OEM portal",
+      "oemReference": "Reference at the manufacturer",
+      "oemReferencePlaceholder": "Claim number from the manufacturer portal",
       "decisionDate": "Decision date",
       "decisionNote": "Decision note",
       "decisionSaving": "The decision is still being saved.",
@@ -1651,7 +1650,19 @@
     "claimLoadError": "Failed to load the warranty claim",
     "selectOrCreate": "Select a claim, or create one for this order.",
     "created": "Warranty claim created",
-    "createFailed": "Failed to create the warranty claim"
+    "createFailed": "Failed to create the warranty claim",
+    "emptyText": "No warranty claim for this order yet.",
+    "emptyAction": "Create warranty claim",
+    "dialog": {
+      "title": "Create warranty claim",
+      "type": "Type",
+      "typeAria": "Claim type",
+      "complaint": "Complaint",
+      "complaintPlaceholder": "What is defective or should be covered?",
+      "save": "Create",
+      "cancel": "Cancel",
+      "missingComplaint": "Enter the complaint to save."
+    }
   },
   "checkoutSummary": {
     "title": "Draft invoice",

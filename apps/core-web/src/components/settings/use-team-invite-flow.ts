@@ -10,7 +10,11 @@ import {
   useResendTenantMemberInvite,
 } from '@/api/tenant-members'
 import { useAuthSession } from '@/api/auth-session'
-import { getErrorMessage } from '@/lib/error-utils'
+import { normalizeApiError } from '@/api/api-error'
+import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
+
+/** AUT-2604: the address already has an open invitation in this tenant. */
+const INVITATION_PENDING_CODE = 'INVITATION_PENDING'
 
 type InviteForm = { email: string; role: TenantMemberRole; siteIds: string[] }
 
@@ -31,10 +35,12 @@ export function useTeamInviteFlow({ onResent }: { onResent: () => void }) {
   const [form, setForm] = React.useState<InviteForm>(() => emptyForm(defaultSiteId))
   const [result, setResult] = React.useState<TenantMemberInvite | null>(null)
   const [emailError, setEmailError] = React.useState<string | null>(null)
+  const [pending, setPending] = React.useState<{ memberId: string; message: string } | null>(null)
 
   const closeDialog = () => {
     setOpen(false)
     setResult(null)
+    setPending(null)
     setEmailError(null)
   }
 
@@ -47,6 +53,7 @@ export function useTeamInviteFlow({ onResent }: { onResent: () => void }) {
       return
     }
     setEmailError(null)
+    setPending(null)
     try {
       const invite = await inviteMutation.mutateAsync({
         email,
@@ -57,14 +64,20 @@ export function useTeamInviteFlow({ onResent }: { onResent: () => void }) {
       setForm(emptyForm(defaultSiteId))
       setResult(invite)
     } catch (inviteError: unknown) {
+      const memberId = normalizeApiError(inviteError)?.params.memberId
+      if (getErrorCode(inviteError) === INVITATION_PENDING_CODE && memberId) {
+        setPending({ memberId, message: getErrorMessage(inviteError, t('team.toast.inviteFailed')) })
+        return
+      }
       toast.error(getErrorMessage(inviteError, t('team.toast.inviteFailed')))
     }
   }
 
-  const resend = async (member: TenantMember) => {
+  const resendById = async (memberId: string) => {
     try {
-      const invite = await resendMutation.mutateAsync(member.id)
+      const invite = await resendMutation.mutateAsync(memberId)
       toast.success(invite.emailSent ? t('team.toast.resent') : t('team.toast.resentNoEmail'))
+      setPending(null)
       setResult(invite)
       onResent()
       setOpen(true)
@@ -75,6 +88,7 @@ export function useTeamInviteFlow({ onResent }: { onResent: () => void }) {
 
   return {
     open,
+    pending,
     form,
     result,
     emailError,
@@ -90,10 +104,12 @@ export function useTeamInviteFlow({ onResent }: { onResent: () => void }) {
     setEmail: (email: string) => {
       setForm((previous) => ({ ...previous, email }))
       setEmailError(null)
+      setPending(null)
     },
     setSiteIds: (siteIds: string[]) => setForm((previous) => ({ ...previous, siteIds })),
     setRole: (role: TenantMemberRole) => setForm((previous) => ({ ...previous, role })),
     submit,
-    resend,
+    resend: (member: TenantMember) => resendById(member.id),
+    resendPending: () => (pending ? resendById(pending.memberId) : Promise.resolve()),
   }
 }

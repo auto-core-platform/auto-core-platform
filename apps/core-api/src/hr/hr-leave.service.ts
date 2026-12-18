@@ -2,8 +2,10 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   LeaveDayPart,
@@ -12,6 +14,8 @@ import {
   type Prisma,
 } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { callerHoldsPermission } from '../permissions/customer-read-access.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { formatLocalDate } from '../workshop/workshop-planner.time.js';
 import type {
@@ -84,6 +88,9 @@ export class HrLeaveService {
     private readonly tenantContext: TenantContextService,
     private readonly identityService: HrIdentityService,
     private readonly workdayService: HrWorkdayService,
+    @Optional()
+    @Inject(PermissionResolver)
+    private readonly permissionResolver?: PermissionResolver,
   ) {}
 
   async getMyLeave(queryYear?: number): Promise<MyLeaveResponseDto> {
@@ -320,12 +327,20 @@ export class HrLeaveService {
     dto?: CancelLeaveDto,
   ): Promise<LeaveRequestResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
+    // The caller is known before any booking is read: nothing is returned before ownership is checked.
+    const canManageAll = await callerHoldsPermission(
+      this.tenantContext,
+      this.permissionResolver,
+      'hr.leave.update',
+    );
+    const me = canManageAll ? null : await this.identityService.resolveMe();
     const booking = await this.prisma.leaveRequest.findFirst({
       where: { id, tenant_id: tenantId },
       include: { employee: true },
     });
-    if (!booking) {
-      throw new NotFoundException(`Leave request ${id} not found`);
+    // Unknown and foreign ids look the same.
+    if (!booking || (me && booking.employee_id !== me.id)) {
+      throw new NotFoundException('Leave request not found');
     }
 
     if (
@@ -335,17 +350,7 @@ export class HrLeaveService {
       return toLeaveRequestDto(booking);
     }
 
-    const user = this.tenantContext.getAuthenticatedUser();
-    const isOwnerOrAdmin = user?.role === 'OWNER' || user?.role === 'ADMIN';
-
-    if (!isOwnerOrAdmin) {
-      const me = await this.identityService.resolveMe();
-      if (booking.employee_id !== me.id) {
-        throw new ForbiddenException(
-          'Cannot cancel leave request of another employee',
-        );
-      }
-
+    if (me) {
       const calendar = await this.workdayService.loadTenantCalendar(tenantId);
       const todayStr = formatLocalDate(new Date(), calendar.timezone);
       const bookingStartStr = formatUtcDateOnly(booking.start_on);
