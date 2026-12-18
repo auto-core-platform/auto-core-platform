@@ -358,33 +358,15 @@ describe('validateEnv production safety guards', () => {
     ).not.toThrow();
   });
 
-  it('rejects the fake DMS adapter in production only', () => {
-    expect(
-      expectEnvError(
-        productionEnv({ AUTOSCOUT24_DMS_USE_FAKE_ADAPTER: 'true' }),
-      ).invalid,
-    ).toContain('AUTOSCOUT24_DMS_USE_FAKE_ADAPTER');
+  it.each([
+    ['AUTOSCOUT24_DMS_USE_FAKE_ADAPTER', 'true'],
+    ['IMPORT_UPLOAD_STORAGE', 'local'],
+  ])('rejects %s=%s in production only', (key, value) => {
+    expect(expectEnvError(productionEnv({ [key]: value })).invalid).toContain(
+      key,
+    );
     expect(() =>
-      validateEnv(
-        productionEnv({
-          NODE_ENV: 'development',
-          AUTOSCOUT24_DMS_USE_FAKE_ADAPTER: 'true',
-        }),
-      ),
-    ).not.toThrow();
-  });
-
-  it('rejects local import storage in production only', () => {
-    expect(
-      expectEnvError(productionEnv({ IMPORT_UPLOAD_STORAGE: 'local' })).invalid,
-    ).toContain('IMPORT_UPLOAD_STORAGE');
-    expect(() =>
-      validateEnv(
-        productionEnv({
-          NODE_ENV: 'development',
-          IMPORT_UPLOAD_STORAGE: 'local',
-        }),
-      ),
+      validateEnv(productionEnv({ NODE_ENV: 'development', [key]: value })),
     ).not.toThrow();
   });
 });
