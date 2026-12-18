@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -139,11 +140,6 @@ function TransactionRow({
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
           {tx.reference_text ? (
             <span className="max-w-full truncate">{tx.reference_text}</span>
-          ) : null}
-          {tx.bank_ref ? (
-            <span className="max-w-full truncate rounded border border-border/70 px-1 tabular-nums">
-              {t('finance:bankReconciliation.bankRefChip', { value: tx.bank_ref })}
-            </span>
           ) : null}
         </div>
         <span className="shrink-0">{formatDate(tx.booking_date)}</span>
@@ -619,13 +615,17 @@ function SuggestionsSection({
 function ShortcutHints({ canIgnore }: { canIgnore: boolean }) {
   const { t } = useTranslation('finance')
   return (
-    <div className="hidden flex-wrap gap-3 text-xs text-muted-foreground lg:[@media(pointer:fine)]:flex">
-      <span>{t('bankReconciliation.shortcuts.navigate')}</span>
-      <span>{t('bankReconciliation.shortcuts.select')}</span>
-      <span>{t('bankReconciliation.shortcuts.toggle')}</span>
-      <span>{t('bankReconciliation.shortcuts.search')}</span>
-      <span>{t('bankReconciliation.shortcuts.confirm')}</span>
-      {canIgnore ? <span>{t('bankReconciliation.shortcuts.ignore')}</span> : null}
+    <div className="hidden lg:[@media(pointer:fine)]:block">
+      <InfoHint label={t('bankReconciliation.shortcuts.infoAria')}>
+        <ul className="space-y-1 text-xs">
+          <li>{t('bankReconciliation.shortcuts.navigate')}</li>
+          <li>{t('bankReconciliation.shortcuts.select')}</li>
+          <li>{t('bankReconciliation.shortcuts.toggle')}</li>
+          <li>{t('bankReconciliation.shortcuts.search')}</li>
+          <li>{t('bankReconciliation.shortcuts.confirm')}</li>
+          {canIgnore ? <li>{t('bankReconciliation.shortcuts.ignore')}</li> : null}
+        </ul>
+      </InfoHint>
     </div>
   )
 }

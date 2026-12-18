@@ -87,6 +87,13 @@ describe('warranty claim PDF layout', () => {
     expect(html).toContain('Teil');
   });
 
+  it('prints dates and times with a four-digit year', () => {
+    const html = buildWarrantyClaimHtml(contentFixture(), { fontFaceCss: '' });
+    expect(html).toContain('Stand 10.10.2026, 11:00');
+    expect(html).toContain('10.10.2026, 10:30');
+    expect(html).not.toMatch(/\d{2}\.\d{2}\.\d{2},/);
+  });
+
   it('uses the claim type title and the German status label', () => {
     const html = buildWarrantyClaimHtml(contentFixture(), { fontFaceCss: '' });
     expect(html).toContain('<h1>Kulanzantrag</h1>');

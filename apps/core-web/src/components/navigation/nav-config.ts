@@ -14,11 +14,13 @@ import {
   ClipboardCheck,
   ClipboardList,
   FileClock,
+  FileSpreadsheet,
   HandCoins,
   FileSignature,
   FileText,
   Gauge,
   Landmark,
+  Layers,
   LayoutDashboard,
   LayoutGrid,
   ListChecks,
@@ -39,7 +41,7 @@ import {
   Wallet,
   Wrench,
 } from 'lucide-react'
-import { can, type Access, type PermissionId } from '@/access/access'
+import { can, canAny, type Access, type PermissionId } from '@/access/access'
 import type { EffectiveCapabilities } from '@/api/auth-session'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { isAgentSupervisionEnabled } from '@/lib/runtime-flags'
@@ -77,6 +79,20 @@ function alwaysVisible() {
 
 function hasPermission(context: NavAccessContext, permission: PermissionId) {
   return can(context.access, permission)
+}
+
+/** The accounting export lives in a sub-tab of the finance settings; the link opens it directly. */
+const ACCOUNTING_EXPORT_SETTINGS_PATH = '/settings/finance?subtab=accounting-export'
+
+export const ACCOUNTING_EXPORT_PERMISSIONS: readonly PermissionId[] = [
+  'accounting_export.read',
+  'accounting_export.preview',
+  'accounting_export.create',
+  'accounting_export.download',
+]
+
+function isAccountingExportSettings(pathname: string, search: string) {
+  return pathname.startsWith('/settings/finance') && new URLSearchParams(search).get('subtab') === 'accounting-export'
 }
 
 function prefixMatch(prefix: string) {
@@ -407,12 +423,28 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         isActive: prefixMatch('/finance/bank-reconciliation'),
       },
       {
+        id: 'accounting-export-settings',
+        labelKey: 'modules.accountingExportSettings',
+        to: ACCOUNTING_EXPORT_SETTINGS_PATH,
+        icon: FileSpreadsheet,
+        isVisible: (context) => canAny(context.access, ACCOUNTING_EXPORT_PERMISSIONS),
+        isActive: isAccountingExportSettings,
+      },
+      {
+        id: 'revenue-groups',
+        labelKey: 'modules.revenueGroups',
+        to: '/settings/revenue-groups',
+        icon: Layers,
+        isVisible: alwaysVisible,
+        isActive: prefixMatch('/settings/revenue-groups'),
+      },
+      {
         id: 'finance',
         labelKey: 'modules.finance',
         to: '/settings/finance',
         icon: Landmark,
         isVisible: alwaysVisible,
-        isActive: (pathname) => pathname.startsWith('/settings/finance'),
+        isActive: (pathname, search) => pathname.startsWith('/settings/finance') && !isAccountingExportSettings(pathname, search),
       },
     ],
   },
@@ -435,7 +467,10 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         icon: Settings,
         isVisible: alwaysVisible,
         // The finance section has its own entry above, so Einstellungen is current on the overview and every other section.
-        isActive: (pathname) => pathname.startsWith('/settings') && !pathname.startsWith('/settings/finance'),
+        isActive: (pathname) =>
+          pathname.startsWith('/settings') &&
+          !pathname.startsWith('/settings/finance') &&
+          !pathname.startsWith('/settings/revenue-groups'),
       },
       {
         id: 'platform-tenants',

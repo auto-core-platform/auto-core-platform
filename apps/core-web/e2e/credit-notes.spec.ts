@@ -2005,6 +2005,11 @@ test.describe('Credit notes amount credit (AUT-1348)', () => {
     const main = page.getByRole('main');
     await expect(main.getByRole('cell', { name: 'Preisnachlass: Oil Filter' })).toBeVisible();
     await expect(main.locator(`#credit-line-quantity-${INVOICE_ITEM_ID}`)).toHaveCount(0);
+    // AUT-2643: the remaining quantity of the original line (2) does not belong to a price reduction: Menge and Rest read "—".
+    const reductionRow = main.getByRole('row').filter({ hasText: 'Preisnachlass: Oil Filter' });
+    await expect(reductionRow.getByRole('cell').nth(1)).toHaveText('—');
+    await expect(reductionRow.getByRole('cell').nth(2)).toHaveText('—');
+    await testInfo.attach('aut-2643-credit-note-price-reduction-rest-dash-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
 
     const patched = page.waitForRequest((request) => request.method() === 'PATCH');
     await main.getByLabel(DE_FINANCE.columns.reason).fill('Neuer Grund');

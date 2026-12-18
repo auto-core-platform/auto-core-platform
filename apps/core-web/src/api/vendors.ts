@@ -275,14 +275,20 @@ export function useVendorBankHistory(vendorId: string | null | undefined) {
 const VENDOR_OPEN_ORDERS_PAGE_SIZE = 20
 
 /** Open orders of a vendor at the caller's authorized sites, paged (AUT-1842). */
-export function useVendorOpenOrders(vendorId: string, page: number, siteId: string | null) {
+export function useVendorOpenOrders(
+    vendorId: string,
+    page: number,
+    siteId: string | null,
+    scope: 'open' | 'all' = 'open',
+) {
     return useQuery({
-        queryKey: vendorKeys.openOrders(vendorId, page, siteId),
+        queryKey: vendorKeys.openOrders(vendorId, page, siteId, scope),
         enabled: Boolean(vendorId),
         placeholderData: keepPreviousData,
         queryFn: async () => {
             const params = new URLSearchParams({ page: String(page), limit: String(VENDOR_OPEN_ORDERS_PAGE_SIZE) })
             if (siteId) params.set('siteId', siteId)
+            if (scope === 'all') params.set('status', 'all')
             const res = await fetchWithAuth(`${VENDORS_API}/${vendorId}/open-orders?${params}`)
             if (!res.ok) {
                 await throwHttpError(res, i18n.t('finance:vendors.detail.ordersLoadFailed'))

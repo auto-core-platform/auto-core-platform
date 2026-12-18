@@ -5031,6 +5031,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "open",
+                "all"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -29045,6 +29057,19 @@
         "operationId": "SearchController_search",
         "parameters": [
           {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "description": "Language of dates in hit subtitles. Defaults to de.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "de",
+                "en"
+              ]
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -34458,6 +34483,21 @@
             "nullable": true,
             "description": "Chain position of the first broken entry, null when OK"
           },
+          "anchorStatus": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "MISMATCH",
+              "NONE",
+              "UNAVAILABLE"
+            ],
+            "description": "Chain compared with the newest external anchor: OK matches, MISMATCH deviates (e.g. rechained), NONE no anchor yet, UNAVAILABLE anchor target not readable"
+          },
+          "anchoredAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "When the newest external anchor was written (ISO 8601)"
+          },
           "retentionYears": {
             "type": "number",
             "description": "Minimum retention of audit entries in years"
@@ -34467,6 +34507,8 @@
           "status",
           "checkedEntries",
           "checkedAt",
+          "anchorStatus",
+          "anchoredAt",
           "retentionYears"
         ]
       },
@@ -71258,6 +71300,14 @@
             "type": "string",
             "description": "Search text. At least 2 characters; a purely numeric input may be 1 character.",
             "example": "RE-2026-0012"
+          },
+          "lang": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ],
+            "description": "Language of dates in hit subtitles. Defaults to de."
           },
           "types": {
             "type": "string",

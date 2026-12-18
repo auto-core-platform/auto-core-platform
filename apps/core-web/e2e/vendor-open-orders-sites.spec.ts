@@ -25,14 +25,15 @@ const meta = (totalCount: number, pageCount = 1, page = 1) => ({
 });
 
 /** `orders` is the full open list; the mock honours the siteId filter and records requested pages. */
-async function mockVendor(page: Page, orders: ReturnType<typeof order>[], pageCount = 1) {
+async function mockVendor(page: Page, orders: ReturnType<typeof order>[], pageCount = 1, closedOrders: ReturnType<typeof order>[] = []) {
   const requests: URL[] = [];
   const vendor = { ...createMockVendor({ id: VENDOR_ID, name: "Bosch Parts Direct" }), purchase_invoices: [] };
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/open-orders`), (route) => {
     const url = new URL(route.request().url());
     requests.push(url);
     const siteId = url.searchParams.get("siteId");
-    const rows = siteId ? orders.filter((o) => o.site.id === siteId) : orders;
+    const pool = url.searchParams.get("status") === "all" ? [...orders, ...closedOrders] : orders;
+    const rows = siteId ? pool.filter((o) => o.site.id === siteId) : pool;
     return route.fulfill({
       json: { data: rows, meta: meta(siteId ? rows.length : Math.max(rows.length, pageCount > 1 ? 45 : 0), pageCount, Number(url.searchParams.get("page") ?? 1)) },
     });
@@ -77,6 +78,27 @@ for (const width of [375, 1280]) {
       await expect(card.getByText("PO-2026-0005")).toBeVisible();
       expect(requests.at(-1)?.searchParams.get("siteId")).toBe(graz.id);
       await testInfo.attach(`vendor-open-orders-site-filtered-de-${width}`, { body: await card.screenshot(), contentType: "image/png" });
+      expect(errors).toEqual([]);
+    });
+
+    test(`AUT-2644: WHEN only completed orders exist THEN the open list is empty and Alle lists them (${width})`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
+      const requests = await mockVendor(page, [], 1, [order(7, "COMPLETED", vienna)]);
+      await new AutoCorePage(page, "Bosch Parts Direct").navigate(`/vendors/${VENDOR_ID}`);
+
+      const card = page.getByTestId("vendor-open-orders");
+      await expect(page.getByRole("tab", { name: "Offene Bestellungen" })).toBeVisible();
+      await expect(card.getByText("Keine offenen Bestellungen")).toBeVisible();
+      expect(requests.at(-1)?.searchParams.get("status")).toBeNull();
+      await testInfo.attach(`vendor-orders-open-empty-de-${width}`, { body: await card.screenshot(), contentType: "image/png" });
+
+      await card.getByRole("radio", { name: "Alle" }).click();
+      await expect(card.getByText("PO-2026-0007")).toBeVisible();
+      expect(requests.at(-1)?.searchParams.get("status")).toBe("all");
+      await testInfo.attach(`vendor-orders-all-completed-de-${width}`, { body: await card.screenshot(), contentType: "image/png" });
+
+      await card.getByRole("radio", { name: "Offen" }).click();
+      await expect(card.getByText("Keine offenen Bestellungen")).toBeVisible();
       expect(errors).toEqual([]);
     });
   });

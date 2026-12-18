@@ -96,7 +96,19 @@ describe('global search navigation targets', () => {
       (item) => item.label,
     )
 
-    expect(labels).toContain('Erlösgruppen')
+    expect(labels).toContain('Margenregeln')
+  })
+
+  it('links Buchhaltungsexport and Erlösgruppen from the finance navigation without repeating the settings tab (AUT-2599)', () => {
+    const navigation = getNavigationSection(context('ADMIN'))
+
+    expect(hrefs(navigation)).toEqual(
+      expect.arrayContaining(['/settings/finance?subtab=accounting-export', '/settings/revenue-groups']),
+    )
+    expect(navigation.items.map((item) => item.label)).toEqual(
+      expect.arrayContaining(['Buchhaltungsexport', 'Erlösgruppen']),
+    )
+    expect(hrefs(getSettingsSection(context('ADMIN'), navigation))).not.toContain('/settings/revenue-groups')
   })
 
   it('includes custom-fields settings tab only when customFieldsEnabled is true for ADMIN/OWNER', () => {

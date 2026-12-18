@@ -69,7 +69,7 @@ test.describe('Accounting export in the UI as ACCOUNTING (AUT-2297)', () => {
     );
 
     await page.goto('/finance/accounting-export-readiness?legalEntityId=le-1&dateFrom=2026-11-01&dateTo=2026-11-30');
-    await page.getByRole('link', { name: deFinance.actions.createExport }).click();
+    await page.getByRole('link', { name: deFinance.actions.openExportSettings }).click();
 
     await expect(page.getByRole('tab', { name: deSettings.finance.subTabs.accountingExport })).toBeVisible();
     await expect(page.locator('#export-date-from')).toBeVisible();

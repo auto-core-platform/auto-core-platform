@@ -10624,6 +10624,13 @@ export interface components {
             checkedAt: string | null;
             /** @description Chain position of the first broken entry, null when OK */
             firstBrokenIndex?: number | null;
+            /**
+             * @description Chain compared with the newest external anchor: OK matches, MISMATCH deviates (e.g. rechained), NONE no anchor yet, UNAVAILABLE anchor target not readable
+             * @enum {string}
+             */
+            anchorStatus: "OK" | "MISMATCH" | "NONE" | "UNAVAILABLE";
+            /** @description When the newest external anchor was written (ISO 8601) */
+            anchoredAt: string | null;
             /** @description Minimum retention of audit entries in years */
             retentionYears: number;
         };
@@ -21830,6 +21837,11 @@ export interface components {
              */
             q: string;
             /**
+             * @description Language of dates in hit subtitles. Defaults to de.
+             * @enum {string}
+             */
+            lang?: "de" | "en";
+            /**
              * @description Comma-separated result types. Defaults to every type the session role may see.
              * @example customer,vehicle
              */
@@ -26204,6 +26216,7 @@ export interface operations {
                 limit?: number;
                 page?: number;
                 siteId?: string;
+                status?: "open" | "all";
             };
             header?: never;
             path: {
@@ -40051,6 +40064,8 @@ export interface operations {
     SearchController_search: {
         parameters: {
             query: {
+                /** @description Language of dates in hit subtitles. Defaults to de. */
+                lang?: "de" | "en";
                 /** @description Maximum results per type. */
                 limit?: number;
                 /** @description Search text. At least 2 characters; a purely numeric input may be 1 character. */

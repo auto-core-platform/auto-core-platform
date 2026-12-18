@@ -88,3 +88,39 @@ describe('InventoryLedgerCard currency format (AUT-1453)', () => {
     expect(document.body.textContent).not.toMatch(/€/)
   })
 })
+
+describe('InventoryLedgerCard compact rows (AUT-2562)', () => {
+  it('WHEN an entry has no reason and no author THEN no "Grund"/"Von" line and no placeholder renders', () => {
+    renderCard({ transactions: [makeTransaction(1)] })
+    const mobile = screen.getByTestId('inventory-ledger-mobile-list')
+    expect(mobile.textContent).not.toContain(`${deInventory.ledger.columns.reason}:`)
+    expect(mobile.textContent).not.toContain(`${deInventory.ledger.columns.by}:`)
+    expect(screen.queryByText(deInventory.ledger.systemUser)).toBeNull()
+  })
+
+  it('WHEN a location name already contains its code THEN the code is shown once', () => {
+    const tx = { ...makeTransaction(2), location: { code: 'VIE-TOTE-03', name: 'VIE-TOTE-03' } } as InventoryTransaction
+    renderCard({ transactions: [tx] })
+    expect(screen.queryByText(/VIE-TOTE-03 — VIE-TOTE-03/)).toBeNull()
+    expect(screen.getAllByText('VIE-TOTE-03').length).toBeGreaterThan(0)
+  })
+})
+
+describe('InventoryLedgerCard empty values (AUT-2562)', () => {
+  it('WHEN cost, value, reference, balance and location are missing THEN no dash placeholder renders', () => {
+    const bare = {
+      id: 'tx-bare',
+      quantity: '1',
+      type: 'ADJUSTMENT',
+      createdAt: '2026-01-01T10:00:00.000Z',
+      item: { sku: 'SKU', name: 'Part' },
+    } as InventoryTransaction
+    renderCard({ transactions: [bare] })
+    expect(screen.queryByText('—')).toBeNull()
+    const mobile = screen.getByTestId('inventory-ledger-mobile-list')
+    expect(mobile.textContent).not.toContain('—')
+    expect(mobile.textContent).not.toContain(`${deInventory.ledger.columns.cost}:`)
+    expect(mobile.textContent).not.toContain(`${deInventory.ledger.columns.location}:`)
+    expect(screen.queryByTestId('ledger-balance-after')).toBeNull()
+  })
+})
