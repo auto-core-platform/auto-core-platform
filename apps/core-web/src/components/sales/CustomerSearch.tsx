@@ -65,11 +65,8 @@ export function CustomerSearch(props: CustomerSearchProps) {
   return <CustomerSearchLoaded {...props} />
 }
 
-function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, initialFocus = false }: CustomerSearchProps) {
-  const { t } = useTranslation('customers')
-  const buttonId = React.useId()
-  const triggerRef = React.useRef<HTMLButtonElement>(null)
-  // The namespace gate can mount this after the dialog took its initial focus; claim it only if the user hasn't moved focus elsewhere.
+/** The namespace gate can mount the search after the dialog took its initial focus; claim it only if the user hasn't moved focus elsewhere. */
+function useClaimInitialFocus(triggerRef: React.RefObject<HTMLButtonElement | null>, initialFocus: boolean) {
   React.useEffect(() => {
     if (!initialFocus) return
     const trigger = triggerRef.current
@@ -78,9 +75,27 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
     const dialog = trigger.closest('[role="dialog"]')
     if (active && active !== document.body && active !== dialog) return
     trigger.focus()
-  }, [initialFocus])
+  }, [initialFocus, triggerRef])
+}
+
+function customersOf(response: unknown): Customer[] {
+  if (Array.isArray(response)) return response
+  const data = (response as { data?: unknown } | undefined)?.data
+  return Array.isArray(data) ? data : []
+}
+
+function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, initialFocus = false }: CustomerSearchProps) {
+  const { t } = useTranslation('customers')
+  const buttonId = React.useId()
+  const triggerRef = React.useRef<HTMLButtonElement>(null)
+  useClaimInitialFocus(triggerRef, initialFocus)
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState("")
+  const changeOpen = (next: boolean) => {
+    setOpen(next)
+    // A reopened list starts empty, never with the last typed text.
+    if (!next) setSearch('')
+  }
   const { data: customersResponse } = useCustomers({
     page: 1,
     pageSize: 10,
@@ -89,14 +104,10 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
   }, {
     enabled: open,
   })
-  const customers: Customer[] = Array.isArray(customersResponse)
-    ? customersResponse
-    : Array.isArray(customersResponse?.data)
-      ? customersResponse.data
-      : []
+  const customers = customersOf(customersResponse)
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger asChild>
         <Button
           ref={triggerRef}
@@ -147,7 +158,7 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
                   value={customer.id}
                   onSelect={() => {
                     onChange(customer)
-                    setOpen(false)
+                    changeOpen(false)
                   }}
                 >
                   <Check

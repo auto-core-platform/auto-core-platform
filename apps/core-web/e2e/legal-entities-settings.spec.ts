@@ -149,7 +149,7 @@ test.describe('Legal entities seller settings', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: DE_SETTINGS.tabs.legalEntities })).toBeVisible();
     await expect(page.getByRole('cell', { name: 'Example GmbH' })).toBeVisible();
-    await expect(page.getByText(DE_SETTINGS.legalEntities.seller.incomplete)).toBeVisible();
+    await expect(page.getByText(/^Unvollständig: \d+ Angaben? fehl(?:t|en)$/).first()).toBeVisible();
 
     await page.getByLabel(DE_SETTINGS.legalEntities.seller.fields.vatIdAt).fill('ATU12345678');
     await page.getByLabel(DE_SETTINGS.legalEntities.seller.fields.paymentTermsDays).fill('14');
@@ -167,7 +167,7 @@ test.describe('Legal entities seller settings', () => {
     await expect(page.getByRole('heading', { name: DE_SETTINGS.legalEntities.profile.title })).toHaveCount(0);
     await page.getByRole('link', { name: DE_SETTINGS.legalEntities.detail.sections.accounting }).click();
     await expect(page.getByRole('heading', { name: DE_SETTINGS.legalEntities.profile.title })).toBeVisible();
-    await expect(page.getByText(DE_SETTINGS.legalEntities.profile.incomplete)).toBeVisible();
+    await expect(page.getByText(/^Unvollständig: \d+ Angaben? fehl(?:t|en)$/)).toBeVisible();
     await expect(page.getByLabel(DE_SETTINGS.legalEntities.profile.fields.advisorNumber)).toHaveCount(0);
 
     await page.screenshot({
@@ -838,8 +838,8 @@ test.describe('Legal entities seller settings', () => {
       const link = page.getByRole('link', { name: DE_SETTINGS.legalEntities.detail.accounting.open });
       await expect(link).toBeVisible();
       await expect(link).toHaveAttribute('href', /\/settings\/finance\?subtab=accounting-export&legalEntityId=le-b$/);
-      const accountingStatus = page.getByRole('status').filter({ hasText: DE_SETTINGS.legalEntities.profile.incomplete });
-      await expect(accountingStatus.getByText(/^Unvollständig: \d+ Angaben? fehlen?$/)).toBeVisible();
+      const accountingStatus = page.getByRole('status').filter({ hasText: /^Unvollständig: \d+ Angaben? fehl(?:t|en)$/ });
+      await expect(accountingStatus.getByText(/^Unvollständig: \d+ Angaben? fehl(?:t|en)$/)).toBeVisible();
       await expect(accountingStatus.getByText('Inaktiv', { exact: true })).toHaveCount(0);
       await testInfo.attach('legal-entity-accounting-link-de-1280', {
         body: await page.screenshot(),

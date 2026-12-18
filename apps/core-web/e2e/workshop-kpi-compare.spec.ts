@@ -68,9 +68,9 @@ test.describe('AUT-1978: KPI report comparison', () => {
 
     await expect(page.getByTestId('kpi-compare-range')).toContainText('01.10.2026')
     await expect(visibleDelta(page, 'kpi-delta-utilisation')).toHaveCount(2)
-    await expect(visibleDelta(page, 'kpi-delta-utilisation').first()).toHaveText('▲ +4,2 Pp')
+    await expect(visibleDelta(page, 'kpi-delta-utilisation').first()).toHaveText('▲ +4,2 Prozentpunkte')
     await expect(visibleDelta(page, 'kpi-delta-sold').first()).toHaveText('▲ +10,0 h')
-    await expect(visibleDelta(page, 'kpi-delta-productivity').first()).toHaveText('= 0,0 Pp')
+    await expect(visibleDelta(page, 'kpi-delta-productivity').first()).toHaveText('= 0,0 Prozentpunkte')
     expect(requests.map((q) => `${q.get('from')}..${q.get('to')}`)).toContain('2026-10-01..2026-10-31')
     await expect(visibleDelta(page, 'kpi-delta-laborNet').first()).toHaveText(/^= €\s0,00$/)
     expect(errors).toEqual([])

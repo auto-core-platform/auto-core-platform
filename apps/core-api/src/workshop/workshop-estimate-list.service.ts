@@ -143,6 +143,7 @@ export class WorkshopEstimateListService {
             this.consent,
             tenantId,
             page.data,
+            now,
           ),
         };
       },

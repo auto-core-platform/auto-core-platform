@@ -132,7 +132,10 @@ export async function executeCancelWorkshopOrder(
         site_id: persistedSiteId,
         status: existing.status,
       },
-      data: { status: WorkshopOrderStatus.CANCELLED },
+      data: {
+        status: WorkshopOrderStatus.CANCELLED,
+        reschedule_notice_from_start_at: null,
+      },
     });
     if (updated.count === 0) {
       throw new ConflictException(

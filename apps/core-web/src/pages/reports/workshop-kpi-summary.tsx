@@ -9,6 +9,7 @@ import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { KpiDelta, deltaValue, previousRowFor, type KpiDeltaMetric } from './workshop-kpi-compare'
 import { OpenEntriesCell } from './workshop-kpi-open-entries'
 import { KpiRowTargetBadge } from './workshop-kpi-targets'
+import { ClockedRatioValue } from './workshop-kpi-thin-value'
 import { formatKpiPeriod, hasAttendanceData, KPI_UNASSIGNED_ROW_KEY, money, number, splitKpiRows } from './workshop-kpi-format'
 
 export type UnassignedOrders = WorkshopKpiReport['meta']['unassigned_orders']
@@ -50,7 +51,7 @@ export function UnassignedRowName({ orders }: { orders: UnassignedOrders }) {
 
 type Totals = WorkshopKpiReport['totals']
 
-function Tile({ label, value, failed, testId, delta, hint }: { label: string; value: string; failed: boolean; testId: string; delta?: ReactNode; hint?: string }) {
+function Tile({ label, value, failed, testId, delta, hint }: { label: string; value: ReactNode; failed: boolean; testId: string; delta?: ReactNode; hint?: string }) {
   const { t } = useTranslation('reports')
   return (
     <div className="min-w-0 rounded-xl border bg-card p-4" data-testid={testId}>
@@ -103,7 +104,7 @@ export function KpiTiles({
   }
   const items = [
     ['utilisation', t('workshopKpi.tiles.utilisation'), number(totals?.utilisation_percent, ' %', missing)],
-    ['productivity', t('workshopKpi.tiles.productivity'), number(totals?.productivity_percent, ' %', missing)],
+    ['productivity', t('workshopKpi.tiles.productivity'), <ClockedRatioValue key="p" value={totals?.productivity_percent} formatted={number(totals?.productivity_percent, ' %', missing)} missing={missing} />],
     ['sold', t('workshopKpi.tiles.sold'), number(totals?.sold_hours, ' h', missing)],
     ['laborNet', t('workshopKpi.tiles.laborNet'), money(totals?.labor_net_revenue, missing)],
     ['orders', t('workshopKpi.tiles.orders'), String(totals?.closed_orders ?? missing)],
@@ -214,7 +215,7 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
             {!periodGrouped && !unassigned && <p className="text-xs text-muted-foreground">{period}</p>}
             <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
               <CardValue label={label.utilisation} value={number(row.utilisation_percent, ' %', missing)} delta={<>{delta('utilisation')}<KpiRowTargetBadge metric="utilisation" value={row.utilisation_percent} /></>} />
-              <CardValue label={label.productivity} value={number(row.productivity_percent, ' %', missing)} delta={<>{delta('productivity')}<KpiRowTargetBadge metric="productivity" value={row.productivity_percent} /></>} />
+              <CardValue label={label.productivity} value={<ClockedRatioValue value={row.productivity_percent} formatted={number(row.productivity_percent, ' %', missing)} missing={missing} />} delta={<>{delta('productivity')}<KpiRowTargetBadge metric="productivity" value={row.productivity_percent} /></>} />
               <CardValue label={label.sold} value={number(row.sold_hours, ' h', missing)} delta={delta('sold')} />
               <CardValue label={label.laborNet} value={money(row.labor_net_revenue, missing)} delta={delta('laborNet')} />
               <CardValue label={label.partsNet} value={money(row.parts_net_revenue, missing)} />
@@ -232,7 +233,7 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
                 value={<OpenEntriesCell row={row} entries={report.open_labor_entries} timezone={report.meta.timezone} />}
               />
               <CardValue label={label.effectiveHourlyRate} value={money(row.effective_hourly_rate, missing)} />
-              <CardValue label={label.revenuePerClockedHour} value={money(row.revenue_per_clocked_hour, missing)} />
+              <CardValue label={label.revenuePerClockedHour} value={<ClockedRatioValue value={row.revenue_per_clocked_hour} formatted={money(row.revenue_per_clocked_hour, missing)} missing={missing} />} />
             </dl>
           </li>
         )

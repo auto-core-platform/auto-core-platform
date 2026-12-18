@@ -319,6 +319,111 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       .expect(400);
   });
 
+  it('AUT-2630: WHEN rules contradict each other THEN 400 with a code, also when only one field changes; valid rules stay saveable', async () => {
+    const patch = (body: object) =>
+      request(app.getHttpServer())
+        .patch('/api/online-booking/settings')
+        .set(asAdmin())
+        .send(body);
+    const before = await patch({ minLeadHours: 24, maxDaysAhead: 42 }).expect(
+      200,
+    );
+
+    const direct = await patch({ minLeadHours: 720, maxDaysAhead: 7 }).expect(
+      400,
+    );
+    expect(direct.body.code).toBe('ONLINE_BOOKING_WINDOW_EMPTY');
+    const unchanged = await request(app.getHttpServer())
+      .get('/api/online-booking/settings')
+      .set(asAdmin())
+      .expect(200);
+    expect(unchanged.body.rules).toEqual(before.body.rules);
+
+    await patch({ minLeadHours: 720 }).expect(200);
+    const single = await patch({ maxDaysAhead: 7 }).expect(400);
+    expect(single.body.code).toBe('ONLINE_BOOKING_WINDOW_EMPTY');
+    const lead = await patch({ minLeadHours: 720, holdTtlHours: 12 }).expect(
+      200,
+    );
+    expect(lead.body.rules).toMatchObject({
+      minLeadHours: 720,
+      maxDaysAhead: 42,
+    });
+
+    const valid = await patch({ minLeadHours: 24, maxDaysAhead: 42 }).expect(
+      200,
+    );
+    expect(valid.body.rules).toMatchObject({
+      minLeadHours: 24,
+      maxDaysAhead: 42,
+    });
+  });
+
+  it('AUT-2630: WHEN an online bookable type needs a bay kind without active bay THEN 400, it stays out of the public catalog, and other types are never rejected', async () => {
+    const db = createTenantAwarePrisma(basePrisma, tenantAId);
+    const bay = await db.bay.create({
+      data: {
+        tenant_id: tenantAId,
+        site_id: siteAId,
+        name: 'AUT2630 Bay',
+        kind: 'OTHER',
+      },
+    });
+    const create = (body: object) =>
+      request(app.getHttpServer())
+        .post('/api/online-booking/appointment-types')
+        .set(asAdmin())
+        .send(body);
+
+    const rejected = await create({
+      name: 'AUT2630 Achse',
+      defaultDurationMinutes: 60,
+      isOnlineBookable: true,
+      requiredBayKind: 'ALIGNMENT',
+    }).expect(400);
+    expect(rejected.body.code).toBe('APPOINTMENT_TYPE_NO_MATCHING_BAY');
+
+    const internal = await create({
+      name: 'AUT2630 Intern',
+      defaultDurationMinutes: 60,
+      isOnlineBookable: false,
+      requiredBayKind: 'ALIGNMENT',
+    }).expect(201);
+    await request(app.getHttpServer())
+      .patch(`/api/online-booking/appointment-types/${internal.body.id}`)
+      .set(asAdmin())
+      .send({ isOnlineBookable: true })
+      .expect(400);
+
+    await db.bay.update({ where: { id: bay.id }, data: { kind: 'ALIGNMENT' } });
+    const bookable = await request(app.getHttpServer())
+      .patch(`/api/online-booking/appointment-types/${internal.body.id}`)
+      .set(asAdmin())
+      .send({ isOnlineBookable: true })
+      .expect(200);
+    const settings = await request(app.getHttpServer())
+      .get('/api/online-booking/settings')
+      .set(asAdmin())
+      .expect(200);
+    const catalog = () =>
+      request(app.getHttpServer())
+        .get(`/api/public/online-booking/${settings.body.publicSlug}`)
+        .expect(200);
+    expect(
+      (await catalog()).body.appointmentTypes.map((t: { id: string }) => t.id),
+    ).toContain(bookable.body.id);
+
+    await db.bay.update({ where: { id: bay.id }, data: { kind: 'OTHER' } });
+    expect(
+      (await catalog()).body.appointmentTypes.map((t: { id: string }) => t.id),
+    ).not.toContain(bookable.body.id);
+
+    await db.workshopAppointmentType.deleteMany({
+      where: { name: { startsWith: 'AUT2630' } },
+    });
+    await db.bay.delete({ where: { id: bay.id } });
+  });
+
   it('Scenario 4: WHEN a mechanic opens the type endpoints THEN list and create are 403', async () => {
     await request(app.getHttpServer())
       .post('/api/online-booking/appointment-types')

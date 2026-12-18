@@ -4,6 +4,8 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -740,6 +742,48 @@ describe('CustomerService', () => {
     expect(mockPrisma.customer.create).not.toHaveBeenCalled();
   });
 
+  it('rejects invalid vat_id on create without a country like AT', async () => {
+    await expect(
+      service.create({
+        type: 'COMPANY',
+        company_name: 'Pilot customer GmbH',
+        vat_id: 'invalid',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'CUSTOMER_VAT_ID_INVALID', field: 'vat_id' },
+    });
+    expect(mockPrisma.customer.create).not.toHaveBeenCalled();
+  });
+
+  it('accepts a valid AT vat_id on create without a country', async () => {
+    mockPrisma.customer.create.mockResolvedValue({ id: 'c-1' });
+
+    await service.create({
+      type: 'COMPANY',
+      company_name: 'Pilot customer GmbH',
+      vat_id: 'ATU12345675',
+    });
+
+    expect(mockPrisma.customer.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ vat_id: 'ATU12345675' }),
+    });
+  });
+
+  it('rejects invalid vat_id on update for a customer without a country', async () => {
+    mockPrisma.customer.findFirst.mockResolvedValue({
+      id: 'c-1',
+      address_country: null,
+      vat_id: null,
+    });
+
+    await expect(
+      service.update('c-1', { vat_id: 'invalid' }),
+    ).rejects.toMatchObject({
+      response: { code: 'CUSTOMER_VAT_ID_INVALID', field: 'vat_id' },
+    });
+    expect(mockPrisma.customer.update).not.toHaveBeenCalled();
+  });
+
   it('normalizes valid AT vat_id on create', async () => {
     mockPrisma.customer.create.mockResolvedValue({ id: 'c-1' });
 
@@ -1377,8 +1421,34 @@ describe('CustomerService', () => {
         expect(error).toMatchObject({
           response: { code: 'CUSTOMER_HAS_ACTIVE_REFERENCES' },
         });
+        const message = (error as BadRequestException).message;
+        expect(message).toMatch(/Block the customer .*or use GDPR erasure/);
+        expect(message).not.toMatch(/archive|deactivate/i);
         expect(mockPrisma.customer.deleteMany).not.toHaveBeenCalled();
       },
     );
   });
+
+  it.each([
+    ['de', /Sperren Sie ihn \(Vollsperre\) oder nutzen Sie die DSGVO-Löschung/],
+    ['en', /Block it \(All blocked\) or use GDPR erasure/],
+  ] as const)(
+    'names block or GDPR erasure, not archive, for CUSTOMER_HAS_ACTIVE_REFERENCES in %s',
+    (language, expected) => {
+      const catalogue = JSON.parse(
+        readFileSync(
+          fileURLToPath(
+            new URL(
+              `../../../../locales/${language}/errors.json`,
+              import.meta.url,
+            ),
+          ),
+          'utf8',
+        ),
+      ) as { codes: Record<string, string> };
+      const text = catalogue.codes.CUSTOMER_HAS_ACTIVE_REFERENCES;
+      expect(text).toMatch(expected);
+      expect(text).not.toMatch(/archiv|deaktiv|deactivate/i);
+    },
+  );
 });

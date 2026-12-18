@@ -1,7 +1,7 @@
 import { OrderPartLinePalette } from "@/features/workshop/OrderPartLinePalette";
 import { revealTaskRow } from "./hooks/revealTaskRow";
 import { requestPackagePicker } from '@/components/workshop/package-picker-request';
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { FitmentSearchModal } from "@/components/workshop/FitmentSearchModal";
@@ -13,9 +13,12 @@ import { TyreSetsSummary } from "@/features/tyre-storage/TyreSetsSummary";
 import type { SwapOrder } from "@/features/tyre-storage/use-tyre-swap";
 import { useWorkshopOrder } from "@/api/workshop";
 import { useAccess } from "@/access/use-access";
+import type { Access } from "@/access/access";
 import type { WorkshopOrder } from "@/api/types";
 import {
+  canAcceptWorkshopOrder,
   canManageWorkshopTasks,
+  isWorkshopAcceptOpenStatus,
   isWorkshopCheckInOpenStatus,
   isWorkshopOrderLockedStatus,
 } from "@/features/actions/action-role-predicates";
@@ -29,6 +32,7 @@ import { InternalNotesCard, TaskList } from "./components/TaskList";
 import { WorkshopOrderSaveFailures } from "./components/WorkshopOrderSaveFailures";
 import { WorkshopOrderUndoNotesAction } from "./components/WorkshopOrderUndoNotesAction";
 import { CheckoutFooter } from "./components/CheckoutFooter";
+import { OrderAcceptAction } from "./components/OrderAcceptAction";
 import { DeleteTaskDialog } from "./components/DeleteTaskDialog";
 import { CancelOrderDialog } from "./components/CancelOrderDialog";
 import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialog";
@@ -81,6 +85,11 @@ function orderCheckInHref(order: WorkshopOrder): string | null {
  */
 function footerCheckInHref(order: WorkshopOrder, checkInHref: string | null): string | null {
   return order.status === "INTAKE" ? checkInHref : null;
+}
+
+/** "Fahrzeug annehmen" replaces the footer's primary action on a planned order for members who may create orders (AUT-2626). */
+function acceptActionOf(order: WorkshopOrder, access: Access): ReactNode {
+  return isWorkshopAcceptOpenStatus(order.status) && canAcceptWorkshopOrder(access) ? <OrderAcceptAction order={order} /> : undefined;
 }
 
 function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
@@ -196,6 +205,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           {...checkout.footerProps}
           actionBinding={actionBinding}
           checkInHref={footerCheckInHref(order, checkInHref)}
+          acceptAction={acceptActionOf(order, access)}
           isLocked={isLocked}
           invoiceWarning={<InvoiceOverrunWarning orderId={order.id} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />}
         />

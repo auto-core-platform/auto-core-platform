@@ -54,6 +54,7 @@ import { createWorkshopOrderRowActions, createWorkshopOrderTyreMeasurementAction
 import { createWorkshopOrderUndoNotesAction } from '@/features/actions/work-order-undo-notes-action'
 import { createWorkOrderDetailActions, type WorkOrderNoticeTarget } from '@/features/actions/work-order-detail-actions'
 import { createWorkOrderEstimateActions } from '@/features/actions/work-order-estimate-actions'
+import { createWorkOrderHandoverActions } from '@/features/actions/work-order-handover-actions'
 import { createWorkOrderReadyEmailActions } from '@/features/actions/work-order-ready-email-actions'
 import { createWorkOrderRescheduleNoticeActions } from '@/features/actions/work-order-reschedule-notice-actions'
 import { createWorkOrderMeasurementActions } from '@/features/actions/work-order-measurement-actions'
@@ -229,10 +230,17 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     describeOrder,
   )
+  const handoverItems = mapRegistryActionsToPalette(
+    createWorkOrderHandoverActions(workshop),
+    input.access,
+    { orderId: order.id, orderStatus: order.status, handedOverAt: order.vehicle_handed_over_at },
+    input.runContexts.workshop,
+    describeOrder,
+  )
   const rescheduleNoticeItems = mapRegistryActionsToPalette(
     createWorkOrderRescheduleNoticeActions(workshop),
     input.access,
-    { orderId: order.id, customerNotInformed: order.reschedule_notice_from_start_at != null },
+    { orderId: order.id, customerNotInformed: order.status === 'SCHEDULED' && order.reschedule_notice_from_start_at != null },
     input.runContexts.workshop,
     describeOrder,
   )
@@ -300,6 +308,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     ...measurementItems,
     ...estimateItemsForOrder,
     ...readyEmailItems,
+    ...handoverItems,
     ...rescheduleNoticeItems,
     ...warrantyItems,
     ...swapItems,

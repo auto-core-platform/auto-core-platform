@@ -6,7 +6,7 @@ import type { AuditLog } from '@/api/audit'
 
 type AuditT = TFunction<'enums'>
 
-const TECHNICAL_FIELD = /^(id|updated_?at|created_?at|tenant_?id|.*_digits|.*_normalized|.*_snapshot)$/i
+const TECHNICAL_FIELD = /^(id|updated_?at|created_?at|tenant_?id|.*_digits|.*_normalized|.*_snapshot|pdf_(archive|storage|sha256|render|generation).*)$/i
 
 /** Normalises `phoneDigits` and `phone_digits` to `phone_digits`, the key form used in the locale files. */
 function toSnake(field: string): string {

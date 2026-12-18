@@ -131,6 +131,21 @@ test.describe('AUT-1981: Mechaniker × Woche matrix', () => {
     await attach(dialog, testInfo, 'aut1981-kpi-matrix-cell-details-de-1280')
   })
 
+  test('WHEN a week cell has 0,03 h clocked and 3,4 h sold THEN Leistungsgrad shows — with no outlier (AUT-2592)', async ({ page }, testInfo) => {
+    const thin = { ...cell('Grok Bot', 'm-grok', '2026-W44', 40, 0.03, 3.4), productivity_percent: null }
+    const base = matrixReport()
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await mockApi(page, { ...base, data: [thin] })
+    await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
+    await choose(page, 'Perioden', 'Woche')
+    await choose(page, 'Kennzahl', 'Leistungsgrad')
+    const matrix = page.getByTestId('kpi-matrix')
+    await expect(matrix.getByTestId('kpi-matrix-row-sum')).toContainText('—')
+    await expect(matrix.getByTestId('kpi-matrix-grand-sum')).toContainText('—')
+    await expect(matrix.getByText(/\d{1,3}(\.\d{3})+,\d{2} %/)).toHaveCount(0)
+    await attach(page.getByTestId('kpi-matrix-card'), testInfo, 'aut2592-kpi-matrix-thin-clocked-de-1280')
+  })
+
   test('WHEN the period has no data THEN the empty state is shown', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 900 })
     await mockApi(page, { ...matrixReport(), data: [] })

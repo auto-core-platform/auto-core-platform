@@ -459,13 +459,16 @@ describe('CatalogService Search (Mocked)', () => {
         id: 'cat-1',
         quantityOnHand: 5,
         binLocation: 'A-01',
+        brand: null,
       }),
       expect.objectContaining({
         id: 'cat-2',
         quantityOnHand: 0,
         binLocation: null,
+        brand: null,
       }),
     ]);
+    expect(JSON.stringify(result.parts)).not.toContain('N/A');
   });
 
   it('limits labor to the vehicle make and make-less operations by default', async () => {

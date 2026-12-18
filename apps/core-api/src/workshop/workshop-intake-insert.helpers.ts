@@ -120,6 +120,8 @@ export async function tryPromoteScheduledOrder(
     },
     data: {
       status: WorkshopOrderStatus.INTAKE,
+      // The appointment is over once the vehicle arrives, so the open reschedule notice goes (AUT-2649).
+      reschedule_notice_from_start_at: null,
       odometer: dto.odometer ?? null,
       fuel_level: dto.fuelLevel ?? null,
       reported_issue: dto.reportedIssue,

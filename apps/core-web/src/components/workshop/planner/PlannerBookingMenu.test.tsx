@@ -1,3 +1,4 @@
+import type { PlannerBooking } from '@/api/workshop'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -34,7 +35,7 @@ const context = {
 
 function renderBlock(
   permissions: string[],
-  options: { notInformed?: boolean; onInform?: (target: unknown) => void } = {},
+  options: { notInformed?: boolean; status?: PlannerBooking['status']; onInform?: (target: unknown) => void } = {},
 ) {
   mockAccess = { ...NO_ACCESS, ready: true, permissions: new Set(permissions) } as unknown as Access
   render(
@@ -48,7 +49,7 @@ function renderBlock(
                 <PlannerMechanicContext.Provider value={context}>
                   <PlannerBookingBlock
                     timezone="Europe/Vienna"
-                    booking={{ ...booking, customerNotInformed: options.notInformed }}
+                    booking={{ ...booking, customerNotInformed: options.notInformed, status: options.status ?? booking.status }}
                   />
                 </PlannerMechanicContext.Provider>
               </PlannerRescheduleNoticeContext.Provider>
@@ -154,6 +155,13 @@ describe('PlannerBookingMenu', () => {
     fireEvent.click(await screen.findByTestId('planner-inform-customer-0010'))
 
     expect(onInform).toHaveBeenCalledWith({ orderId: '0010', orderNumber: 'WO-2026-0010', customerName: null })
+  })
+
+  it('hides the inform action once the order left SCHEDULED, even with an old marker (AUT-2649)', async () => {
+    renderBlock(['workshop.order.update'], { notInformed: true, status: 'INTAKE', onInform: vi.fn() })
+    openMenu()
+    await screen.findByText(/Auftrag öffnen|Open order/)
+    expect(screen.queryByTestId('planner-inform-customer-0010')).toBeNull()
   })
 
   it('hides the inform action once the customer is told or without update permission', async () => {

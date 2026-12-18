@@ -8,9 +8,10 @@ import { isVehicleUpdateOptimisticEligible } from '@/features/interaction/custom
 import { useOptimisticFieldSave } from '@/features/interaction/use-optimistic-field-save'
 import { isVinShownAtField } from '@/components/vehicles/vehicle-vin-duplicate'
 import { getErrorMessage } from '@/lib/error-utils'
+import { formatIsoDateOnly } from '@/lib/format'
 import type { VehicleRegulatoryValues } from '@/components/vehicles/VehicleRegulatorySection'
 import { getCustomerName, getOpenOrdersForHolderChange, type VehicleDetailResponse } from './vehicle-detail-model'
-import { handOverDayErrorKey, todayIsoDay, type HandOverDayErrorKey, validateHandOverDay } from './vehicle-owner-handover'
+import { handOverDayErrorKey, replacesHolderToday, todayIsoDay, type HandOverDayErrorKey, validateHandOverDay } from './vehicle-owner-handover'
 import { findActiveOwner, formatPartyCustomerName } from './vehicle-party-model'
 
 export type EditableVehicleField = 'make' | 'model' | 'year' | 'engine_code' | 'vin' | 'plate'
@@ -55,10 +56,13 @@ export function useVehicleFieldSaves(vehicleId: string) {
   return { saveRegulatoryField: savePatch, saveVehicleField, failures: fieldSave.failures, retry: fieldSave.retry, dismiss: fieldSave.dismiss }
 }
 
-function handOverDayErrorText(t: TFunction<'vehicles'>, key: HandOverDayErrorKey): string {
+function handOverDayErrorText(t: TFunction<'vehicles'>, key: HandOverDayErrorKey, ownerStart: string | null): string {
   if (key === 'dateRequired') return t('detail.changeCustomerDialog.dateRequired')
   if (key === 'dateInFuture') return t('detail.changeCustomerDialog.dateInFuture')
-  return t('detail.changeCustomerDialog.dateBeforeOwnerStart')
+  if (!ownerStart) return t('detail.changeCustomerDialog.dateBeforeOwnerStartNoDate')
+  const date = formatIsoDateOnly(ownerStart)
+  if (key === 'dateOnlyToday') return t('detail.changeCustomerDialog.dateOnlyToday', { date })
+  return t('detail.changeCustomerDialog.dateBeforeOwnerStart', { date })
 }
 
 /** State and save flow of the owner hand-over dialog; closes only on success; saving is blocked while the holder is unchanged. */
@@ -90,14 +94,14 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
 
   const rejectSave = (error: unknown) => {
     const dayError = handOverDayErrorKey(error)
-    if (dayError) setDateError(handOverDayErrorText(t, dayError))
+    if (dayError) setDateError(handOverDayErrorText(t, dayError, ownerStart))
     else toast.error(getErrorMessage(error, t('detail.customerUpdateFailed')))
   }
 
   const save = async () => {
     const invalid = unchanged ? null : validateHandOverDay(validFrom, todayIsoDay(), ownerStart)
     if (invalid) {
-      setDateError(handOverDayErrorText(t, invalid))
+      setDateError(handOverDayErrorText(t, invalid, ownerStart))
       return
     }
     try {
@@ -126,6 +130,8 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
       onValidFromChange: changeValidFrom,
       dateError,
       minDate: ownerStart,
+      // The holder assigned today is replaced, not ended (the API corrects the same-day row).
+      replacesToday: replacesHolderToday(unchanged, ownerStart, validFrom, selected !== null, owner?.source === 'MANUAL'),
       maxDate: todayIsoDay(),
       currentOwner: owner ? formatPartyCustomerName(owner.customer) : vehicle.customer ? getCustomerName(vehicle.customer) : null,
       pending: updateVehicle.isPending,

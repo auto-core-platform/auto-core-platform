@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EstimateCustomerPicker } from '@/components/workshop/EstimateCustomerPicker'
@@ -6,6 +7,7 @@ import { useNewEstimateForm } from '@/components/workshop/use-new-estimate-form'
 import { useSubmitNewEstimate } from '@/components/workshop/use-submit-new-estimate'
 import { VehicleHolderHint } from '@/components/workshop/VehicleHolderHint'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import type { NewEstimatePrefill } from '@/features/workshop/new-estimate-prefill'
@@ -28,6 +30,7 @@ function NewEstimateDialogBody({ onOpenChange, prefill }: Omit<NewEstimateDialog
   const { t } = useTranslation('workshop')
   const form = useNewEstimateForm(prefill)
   const { submit, error, isPending } = useSubmitNewEstimate(() => onOpenChange(false))
+  const [requested, setRequested] = useState(true)
 
   return (
     <DialogContent className="sm:max-w-md" fullScreenOnPhone aria-describedby={undefined}>
@@ -51,6 +54,14 @@ function NewEstimateDialogBody({ onOpenChange, prefill }: Omit<NewEstimateDialog
           onChange={form.pickVehicle}
         />
         <VehicleHolderHint customerId={form.customerId} vehicleId={form.vehicleId} />
+        <div className="flex min-h-11 items-center gap-2 sm:min-h-0">
+          <Checkbox
+            id="estimate-requested-by-customer"
+            checked={requested}
+            onCheckedChange={(checked) => setRequested(checked === true)}
+          />
+          <Label htmlFor="estimate-requested-by-customer">{t('estimateQuote.requestedByCustomer')}</Label>
+        </div>
         <p className="text-sm text-muted-foreground">{t('estimateQuote.createsOrder')}</p>
         {error ? (
           <p role="alert" className="text-sm text-destructive">
@@ -65,7 +76,7 @@ function NewEstimateDialogBody({ onOpenChange, prefill }: Omit<NewEstimateDialog
         <Button
           className="max-sm:min-h-11"
           disabled={!form.customerId || !form.vehicleId || isPending}
-          onClick={() => void submit({ customerId: form.customerId, vehicleId: form.vehicleId })}
+          onClick={() => void submit({ customerId: form.customerId, vehicleId: form.vehicleId, requested_by_customer: requested })}
         >
           {isPending ? t('estimateQuote.submitting') : t('estimateQuote.submit')}
         </Button>

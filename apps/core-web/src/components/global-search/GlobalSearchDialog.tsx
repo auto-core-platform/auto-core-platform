@@ -480,7 +480,6 @@ function SearchPalette({
       onOpenChange={onOpenChange}
       onEscapeKeyDown={subPage.handleEscapeKeyDown}
       title={t('globalSearch.title')}
-      description={copy.description}
       shouldFilter={false}
       {...selection.commandProps}
     >

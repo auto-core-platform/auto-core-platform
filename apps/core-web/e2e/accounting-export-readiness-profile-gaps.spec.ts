@@ -127,7 +127,7 @@ for (const language of ['de'] as const) {
     await expect(page).toHaveURL(/subtab=accounting-export&legalEntityId=legal-entity-second/);
     await expect(page.locator('#export-legal-entity')).toHaveText(SECOND.name);
     // The settings panel names the same gaps for this profile.
-    await expect(page.getByText(settings.legalEntities.profile.incomplete)).toBeVisible();
+    await expect(page.getByText(/^Unvollständig: \d+ Angaben? fehl(?:t|en)$/)).toBeVisible();
     await expect(page.getByText(settings.legalEntities.profile.exportMissing.chart).first()).toBeVisible();
     await testInfo.attach(`aut-1295-settings-profile-preselected-${language}-375`, {
       body: await page.screenshot({ fullPage: true }),

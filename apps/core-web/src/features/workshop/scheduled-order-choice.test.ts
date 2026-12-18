@@ -3,6 +3,7 @@ import type { WorkshopOrder } from '@/api/types'
 import {
   defaultScheduledChoice,
   isScheduledToday,
+  pickPreferredScheduledOrder,
   pickScheduledOrder,
   scheduledChoicePayload,
 } from './scheduled-order-choice'
@@ -29,6 +30,13 @@ describe('scheduled order choice', () => {
     const picked = pickScheduledOrder([order('far', 3 * DAY_MS), order('near', DAY_MS), order('live', 0, 'INTAKE')], NOW)
     expect(picked?.id).toBe('near')
     expect(pickScheduledOrder([order('live', 0, 'INTAKE')], NOW)).toBeNull()
+  })
+
+  it('prefers the appointment the intake starts from over the closest one (AUT-2626)', () => {
+    const orders = [order('near', 0), order('opened', 3 * DAY_MS)]
+    expect(pickPreferredScheduledOrder(orders, 'opened', NOW)?.id).toBe('opened')
+    expect(pickPreferredScheduledOrder(orders, 'missing', NOW)?.id).toBe('near')
+    expect(pickPreferredScheduledOrder([order('opened', 0, 'INTAKE')], 'opened', NOW)).toBeNull()
   })
 
   it('pre-selects only an appointment of today', () => {

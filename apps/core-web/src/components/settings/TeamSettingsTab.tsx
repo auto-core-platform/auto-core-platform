@@ -64,7 +64,24 @@ function MemberStatusCell({ member }: { member: TenantMember }) {
   const { t } = useTranslation('settings')
   if (!member.isActive) return <StatusBadge status='INACTIVE' />
   if (isInvitePending(member)) return <StatusBadge status='PENDING' label={t('team.status.invited')} />
-  return null
+  return <StatusBadge status='ACTIVE' label={t('team.status.active')} />
+}
+
+function roleHint(t: TFunction<'settings'>, role: TenantMemberRole) {
+  switch (role) {
+    case 'OWNER':
+      return t('team.roleHints.OWNER')
+    case 'ADMIN':
+      return t('team.roleHints.ADMIN')
+    case 'TECH':
+      return t('team.roleHints.TECH')
+    case 'SALES':
+      return t('team.roleHints.SALES')
+    case 'ACCOUNTING':
+      return t('team.roleHints.ACCOUNTING')
+    default:
+      return t('team.roleHints.DEMO')
+  }
 }
 
 function matchesMemberSearch(member: TenantMember, term: string, t: TFunction<'settings'>) {
@@ -294,6 +311,14 @@ export function TeamSettingsTab() {
                 </SelectContent>
               </Select>
             </div>
+
+            <ul className='space-y-1 text-xs text-muted-foreground' aria-label={t('team.roleHints.title')} data-testid='team-invite-role-hints'>
+              {getSelectableRoles(callerRole).map((role) => (
+                <li key={role} className={role === invite.form.role ? 'text-foreground' : undefined}>
+                  <span className='font-medium'>{formatTenantMemberRole(role)}:</span> {roleHint(t, role)}
+                </li>
+              ))}
+            </ul>
 
             <InviteSitesField selectedIds={invite.form.siteIds} onChange={invite.setSiteIds} />
 
