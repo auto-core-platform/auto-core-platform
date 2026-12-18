@@ -2524,8 +2524,11 @@ test.describe('Blueprint: Workshop Planner', () => {
       await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21&action=create')
       const dialog = page.getByRole('dialog')
       const submit = dialog.getByRole('button', { name: P.createSheet.createButton, exact: true }).filter({ visible: true })
-      await expectReasonUnderButton(submit, dialog.getByTestId('disabled-reason').filter({ visible: true }), P.createSheet.reason.vehicle)
-      await expect(dialog.getByTestId('disabled-reason').filter({ visible: true })).toHaveCount(1)
+      const reasons = dialog.getByTestId('disabled-reason').filter({ visible: true })
+      await expectReasonUnderButton(submit, reasons.filter({ hasText: P.createSheet.reason.vehicle }), P.createSheet.reason.vehicle)
+      // One line for the submit button, one for the locked duration group (AUT-2654), none per button.
+      await expect(reasons).toHaveCount(2)
+      await expect(reasons.filter({ hasText: P.createSheet.durationNeedsStart })).toHaveCount(1)
     })
   }
 
