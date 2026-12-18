@@ -123,6 +123,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PLATFORM_TENANT_NAME_TOO_LONG',
   'PLATFORM_TENANT_SLUG_TOO_LONG',
   'TENANT_MEMBER_INVITE_NOT_PENDING',
+  // AUT-2604: re-invite of an invitation that is still open in the caller's own tenant.
+  'INVITATION_PENDING',
   // AUT-2384: identity provider unreachable while inviting.
   'TENANT_MEMBER_IDP_UNAVAILABLE',
   'CONTEXT_REQUIRED',
@@ -341,6 +343,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'API_KEYS_NOT_CONFIGURED',
   'API_KEY_SCOPE_EXCEEDS_CREATOR',
   'API_KEY_NOT_RENEWABLE',
+  'CATALOG_ADAPTER_UNKNOWN',
   'PUBLIC_API_KEY_REQUIRED',
   'PUBLIC_API_WRITE_DISABLED',
   'WEBHOOK_URL_NOT_ALLOWED',
@@ -1340,6 +1343,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'conflictingAt',
   ],
   ATTENDANCE_EVENT_ALREADY_CORRECTED: ['replacementEventId'],
+  // AUT-2604: the member whose open invitation "Resend" acts on.
+  INVITATION_PENDING: ['memberId'],
   // AUT-2589: the request field that makes the shift too long.
   ATTENDANCE_SHIFT_TOO_LONG: ['field'],
   STAGING_TOTE_OCCUPIED: ['orderNumber'],

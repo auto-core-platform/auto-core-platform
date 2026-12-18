@@ -3,6 +3,7 @@ import { QUEUE_ORDER_STATUSES } from '../../mechanic/mechanic-queue.mapper.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   collectSiteRanked,
+  documentPrefixFilter,
   tierFilter,
   tiersFor,
   type MatchTier,
@@ -55,6 +56,8 @@ function matchWhere(
       workshop_order: { order_number: tierFilter(tier, query.text) },
     });
   }
+  const prefix = documentPrefixFilter(query.documentPrefix);
+  if (prefix) or.push({ workshop_order: { order_number: prefix } });
   const vehicle = vehicleMatchWhere(query, tier);
   if (vehicle) or.push({ workshop_order: { vehicle } });
   return { OR: or };

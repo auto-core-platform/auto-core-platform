@@ -117,7 +117,7 @@ test.describe('Mechanic phone view (AUT-739)', () => {
 
       const nav = page.getByRole('navigation', { name: 'Schnellzugriff' });
       await expect(nav).toBeVisible();
-      for (const name of ['Aufgaben', 'Stempeln', 'Befund erfassen', 'Suche']) {
+      for (const name of ['Aufgaben', 'Stempeln', 'Befund', 'Suche']) {
         const target = nav.getByRole(name === 'Aufgaben' ? 'link' : 'button', { name });
         await expect(target).toBeVisible();
         expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
@@ -203,14 +203,10 @@ test.describe('Mechanic phone view (AUT-739)', () => {
       await expect(badge).toBeVisible();
       await expect(main.getByRole('button', { name: 'Pause' })).toBeVisible();
       const badgeBox = await badge.boundingBox();
-      const subtitle = await main.getByText(deWorkshop.mechanic.queue.description).boundingBox();
-      // The head wrapped: the punch row sits below the title block.
-      expect(badgeBox!.y).toBeGreaterThanOrEqual(subtitle!.y + subtitle!.height);
-      expect(subtitle!.height).toBeLessThan(80);
       const overlaps = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
         a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
-      expect(overlaps(subtitle!, badgeBox!)).toBe(false);
       expect(overlaps(headingBox!, badgeBox!)).toBe(false);
+      await expect(main.getByText('Ihre aktiven Aufträge. Tippen Sie auf eine Aufgabe, um sie zu öffnen.')).toHaveCount(0);
       await expectPhoneLayout(page);
       await testInfo.attach(`mechanic-queue-head-wrap-de-${viewport.width}x${viewport.height}`, {
         body: await page.screenshot(),

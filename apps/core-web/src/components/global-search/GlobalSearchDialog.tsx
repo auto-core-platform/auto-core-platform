@@ -29,7 +29,8 @@ import { WorkshopCommandPanel } from '@/features/workshop-command/WorkshopComman
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { prefetchMainListRoute, prefetchPermittedMainListRoutes } from '@/app/route-chunk-prefetch'
 
-const GLOBAL_SEARCH_LAZY_NAMESPACES = ['settings', 'workshop', 'customers', 'vehicles', 'sales'] as const
+import { GLOBAL_SEARCH_LAZY_NAMESPACES } from './global-search-namespaces'
+import { usePaletteCopy } from './use-palette-copy'
 import { GlobalSearchContextActionGroup } from './GlobalSearchContextActionGroup'
 import { QuickActionGroup } from './GlobalSearchResultGroups'
 import { PrefixHelp, RecentItemsGroup, SearchResults } from './GlobalSearchResultGroupsView'
@@ -402,6 +403,7 @@ function SearchPalette({
   onOpenCommand: () => void
 }) {
   const { t } = useTranslation(['nav', 'settings'])
+  const copy = usePaletteCopy()
   const [search, setSearch] = React.useState(React.useContext(TypeAheadSeedContext))
   // Cmd/Ctrl+Enter or Cmd/Ctrl+click opens a new tab. cmdk's onSelect carries no event, so the modifier is read first.
   const newTabRef = React.useRef(false)
@@ -425,7 +427,7 @@ function SearchPalette({
     open,
     query,
     rootSection: paletteContext.contextSection,
-    defaultPlaceholder: t('globalSearch.placeholder'),
+    defaultPlaceholder: copy.placeholder,
     setSearch,
     onOpenChange,
   })
@@ -478,12 +480,12 @@ function SearchPalette({
       onOpenChange={onOpenChange}
       onEscapeKeyDown={subPage.handleEscapeKeyDown}
       title={t('globalSearch.title')}
-      description={t('globalSearch.description')}
+      description={copy.description}
       shouldFilter={false}
       {...selection.commandProps}
     >
       <CommandInput
-        aria-label={t('globalSearch.inputLabel')}
+        aria-label={copy.inputLabel}
         placeholder={subPage.placeholder}
         value={search}
         onValueChange={setSearch}

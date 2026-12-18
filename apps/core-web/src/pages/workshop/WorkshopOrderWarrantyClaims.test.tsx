@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { accessForRole } from "@/access/test-access";
@@ -73,14 +73,51 @@ afterEach(() => {
   cleanup();
 });
 
+const D = deWorkshop.warrantyClaimsPage.dialog;
+
 describe("WorkshopOrderWarrantyClaims: create", () => {
-  it("selects the new claim and clears the status filter when the advisor is still on the page", async () => {
-    givenCreate(async () => ({ id: "claim-new" }));
+  it("opens a dialog and creates nothing until it is saved", async () => {
+    const mutateAsync = vi.fn(async () => ({ id: "claim-new" }));
+    givenCreate(mutateAsync);
     render(pageTree());
 
     fireEvent.click(screen.getByRole("button", { name: createClaimLabel }));
 
+    expect(await screen.findByRole("dialog", { name: D.title })).toBeInTheDocument();
+    expect(mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("keeps save disabled with a visible reason until the reason field is filled, and cancel creates nothing", async () => {
+    const mutateAsync = vi.fn(async () => ({ id: "claim-new" }));
+    givenCreate(mutateAsync);
+    render(pageTree());
+    fireEvent.click(screen.getByRole("button", { name: createClaimLabel }));
+    const dialog = await screen.findByRole("dialog", { name: D.title });
+
+    expect(within(dialog).getByRole("button", { name: D.save })).toBeDisabled();
+    expect(within(dialog).getByTestId("disabled-reason")).toHaveTextContent(D.missingComplaint);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: D.cancel }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("creates the claim with type and reason, selects it and clears the status filter", async () => {
+    const mutateAsync = vi.fn(async () => ({ id: "claim-new" }));
+    givenCreate(mutateAsync);
+    render(pageTree());
+    fireEvent.click(screen.getByRole("button", { name: createClaimLabel }));
+    const dialog = await screen.findByRole("dialog", { name: D.title });
+
+    fireEvent.change(within(dialog).getByLabelText(D.complaint), { target: { value: "  Kupplung rutscht " } });
+    expect(within(dialog).queryByTestId("disabled-reason")).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: D.save }));
+
     await waitFor(() => expect(setSearchParams).toHaveBeenCalledTimes(1));
+    expect(mutateAsync).toHaveBeenCalledWith({
+      orderId: "order-1",
+      payload: { type: "GARANTIE", complaint: "Kupplung rutscht" },
+    });
     const updater = setSearchParams.mock.calls[0][0] as (previous: URLSearchParams) => URLSearchParams;
     const next = updater(new URLSearchParams("status=CLOSED&claim=old"));
     expect(next.get("claim")).toBe("claim-new");
@@ -96,8 +133,10 @@ describe("WorkshopOrderWarrantyClaims: create", () => {
         }),
     );
     const { unmount } = render(pageTree());
-
     fireEvent.click(screen.getByRole("button", { name: createClaimLabel }));
+    const dialog = await screen.findByRole("dialog", { name: D.title });
+    fireEvent.change(within(dialog).getByLabelText(D.complaint), { target: { value: "Defekt" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: D.save }));
     unmount();
     await act(async () => {
       finishCreate({ id: "claim-new" });
@@ -116,12 +155,19 @@ describe("WorkshopOrderWarrantyClaims: create", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Garantie/Kulanz" })).toBeInTheDocument();
   });
 
-  // Regression guard (AUT-1112): Garantie/Kulanz must not show two stacked empty-state sentences.
-  it("omits both empty-state sentences when the work order has no claims", () => {
+  it("shows one line and an action when the work order has no claims", async () => {
+    givenCreate(vi.fn());
     render(pageTree());
 
-    expect(screen.getByRole("heading", { level: 1, name: "Garantie/Kulanz" })).toBeInTheDocument();
+    expect(screen.getByText(deWorkshop.warrantyClaimsPage.emptyText)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: deWorkshop.warrantyClaimsPage.emptyAction }));
+    expect(await screen.findByRole("dialog", { name: D.title })).toBeInTheDocument();
     expect(screen.queryByText(deWorkshop.warranty.list.empty)).not.toBeInTheDocument();
     expect(screen.queryByText(deWorkshop.warrantyClaimsPage.selectOrCreate)).not.toBeInTheDocument();
+  });
+
+  it("uses no OEM jargon in the German warranty texts", () => {
+    const texts = JSON.stringify({ page: deWorkshop.warrantyClaimsPage, warranty: deWorkshop.warranty });
+    expect(texts).not.toMatch(/OEM/);
   });
 });

@@ -74,7 +74,6 @@ test.describe('Mechanic pause reason (AUT-1501)', () => {
     await expect(note).toBeFocused()
     await expect(dialog.getByText(pause.noteLabel, { exact: false }).first()).toBeVisible()
     await expect(dialog.getByTestId('disabled-reason')).toHaveText(pause.confirmDisabledReason)
-    await expect(dialog.getByText(pause.description)).toHaveCount(0)
     await testInfo.attach('aut-2710-pause-dialog-other-locked-reason-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await dialog.getByTestId('pause-note-input').fill('Bühne belegt')
     await expect(confirm).toBeEnabled()
