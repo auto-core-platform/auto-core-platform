@@ -36,7 +36,7 @@ export function StockTransferListFilters({
     ...SINGLE_TRANSFER_STATUSES.map((status) => ({ key: status, label: formatStatusLabel(status), statuses: [status] })),
   ]
   return (
-    <div className="flex max-w-full min-w-0 flex-nowrap gap-2 overflow-x-auto md:flex-wrap md:overflow-visible [&_[role=group]]:flex-nowrap [&_[role=group]]:shrink-0 md:[&_[role=group]]:flex-wrap [&_button]:shrink-0 [&_button]:whitespace-nowrap" data-testid="stock-transfer-filter-chips">
+    <div className="flex max-w-full min-w-0 flex-nowrap gap-2 overflow-x-auto md:flex-wrap md:overflow-visible max-md:[&_[role=group]]:flex-nowrap max-md:[&_[role=group]]:shrink-0 max-md:[&_button]:shrink-0 max-md:[&_button]:whitespace-nowrap" data-testid="stock-transfer-filter-chips">
       <StatusQuickFilterToggle
         pressed={todoActive}
         testId="stock-transfer-quick-filter-todo"

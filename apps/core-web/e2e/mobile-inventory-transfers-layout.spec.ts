@@ -43,8 +43,8 @@ async function routeCommon(page: Page) {
 }
 
 const PARTS = [
-  createMockInventoryItem({ id: 'p1', sku: '06J-115-403-C', brand: 'Volkswagen', name: 'Ölfilter Einsatz Motor', price: 12345.5, status: 'OUT_OF_STOCK', quantity_available: 0, quantity_on_order: 12, warehouse_location: 'Regal Außenlager Süd', default_location: 'Regal Außenlager Süd' }),
-  createMockInventoryItem({ id: 'p2', sku: 'OF-1007-MAH', brand: 'Mercedes-Benz', name: 'Bremsbelagsatz Vorderachse links', price: 89.9, quantity_available: 1 }),
+  createMockInventoryItem({ id: 'p1', sku: '06J-115-403-C', brand: 'Volkswagenwerkstatt', name: 'Ölfilter Einsatzkartusche Motorraum', price: 123456789.5, status: 'OUT_OF_STOCK', quantity_available: 0, quantity_on_order: 12, warehouse_location: 'Regal Außenlager Süd', default_location: 'Regal Außenlager Süd' }),
+  createMockInventoryItem({ id: 'p2', status: 'OUT_OF_STOCK', quantity_available: 0, sku: 'OF-1007-MAH', brand: 'Mercedes-Benz', name: 'Bremsbelagsatz Vorderachse links', price: 89.9 }),
 ]
 
 for (const width of [375, 390, 1280] as const) {
@@ -58,7 +58,7 @@ for (const width of [375, 390, 1280] as const) {
       await mockCursorList(page, { path: '/api/inventory', rows: PARTS })
       await page.goto('/inventory')
       await expect(page.getByText('06J-115-403-C').first()).toBeVisible()
-      await expect(page.getByText('Volkswagen').first()).toBeVisible()
+      await expect(page.getByText('Volkswagenwerkstatt').first()).toBeVisible()
       if (width < 768) expect(await midWordBreaks(page)).toEqual([])
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
       await testInfo.attach(`inventory-list-no-midword-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -66,6 +66,7 @@ for (const width of [375, 390, 1280] as const) {
     })
 
     test('WHEN the inventory is empty THEN the empty state shows without sideways scroll', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
       await routeCommon(page)
       await mockInventoryPageChrome(page)
       await mockCursorList(page, { path: '/api/inventory', rows: [] })
@@ -73,6 +74,7 @@ for (const width of [375, 390, 1280] as const) {
       await expect(page.getByRole('heading').first()).toBeVisible()
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
       await testInfo.attach(`inventory-list-empty-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
     })
   })
 
@@ -100,12 +102,21 @@ for (const width of [375, 390, 1280] as const) {
         const box = await card.boundingBox()
         expect(box!.y + box!.height).toBeLessThanOrEqual(900)
       }
+      if (width >= 768) {
+        // Desktop: the chips must not slide under the toolbar buttons.
+        const actions = await page.getByTestId('data-table-toolbar-actions').boundingBox()
+        for (const box of await chips.getByRole('button').evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().toJSON()))) {
+          const overlaps = actions && box.right > actions.x && box.left < actions.x + actions.width && box.bottom > actions.y && box.top < actions.y + actions.height
+          expect(overlaps).toBeFalsy()
+        }
+      }
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
       await testInfo.attach(`stock-transfers-chips-one-row-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
 
     test('WHEN there are no transfers THEN no card shows and the page does not scroll sideways', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
       await routeCommon(page)
       await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers/open-steps'), (route) => route.fulfill(json({ count: 0 })))
       await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), (route) => route.fulfill(json([])))
@@ -114,6 +125,7 @@ for (const width of [375, 390, 1280] as const) {
       await expect(page.getByText('TR-2026-0001')).toHaveCount(0)
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
       await testInfo.attach(`stock-transfers-empty-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
     })
   })
 }
