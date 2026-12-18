@@ -21,6 +21,8 @@ import { createCustomerPageActions } from '@/features/actions/customer-vehicle-p
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
 import { useAccess } from '@/access/use-access'
 import { can } from '@/access/access'
+import { useLegacyOpenItemCustomerSummary } from '@/api/useLegacyOpenItems'
+import { canReadLegacyOpenItems } from '@/lib/legacy-open-items-access'
 import { EmptyValue, ValueOrDash } from '@/components/ui/empty-value'
 import { MobileOrderCard } from '@/pages/vehicles/VehicleOrderTabs'
 import { CustomerActivityTimeline } from './CustomerActivityTimeline'
@@ -358,6 +360,9 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
   const [searchParams, setSearchParams] = useSearchParams()
   const rawTab = searchParams.get('tab')
   const activeTab = rawTab && VALID_TABS.has(rawTab) ? rawTab : 'activity'
+  const access = useAccess()
+  const openItems = useLegacyOpenItemCustomerSummary(customer.id, canReadLegacyOpenItems(access))
+  const hasLegacyOpenItems = (openItems.data?.count ?? 0) > 0
 
   const handleTabChange = (nextTab: string) => {
     const next = new URLSearchParams(searchParams)
@@ -404,7 +409,7 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
         />
       </TabsContent>
 
-      <LegacyHistoryTabContent customerId={customer.id} openItemsHint />
+      <LegacyHistoryTabContent customerId={customer.id} openItemsHint={hasLegacyOpenItems} />
     </Tabs>
   )
 }

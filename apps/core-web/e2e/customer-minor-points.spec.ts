@@ -4,6 +4,7 @@ import { createMockCustomer, createMockCustomerDetailResponse } from './utils/mo
 import { mockCursorList } from './utils/cursor-list-mock';
 import { DE_CUSTOMERS } from './helpers/de-customers';
 import { DE_STATUS } from './helpers/de-enums';
+import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout';
 import deCommon from '../../../locales/de/common.json' with { type: 'json' };
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' };
 
@@ -81,10 +82,11 @@ test.describe('Customer list counter after create (AUT-2476)', () => {
 });
 
 test.describe('Customer detail minor points (AUT-2476)', () => {
+  // The stale-list regression (fails on base) is CustomerActivityTimeline.test.tsx; this is the visible THEN state.
   test('WHEN the Verlauf is empty THEN no "Liste aktualisieren" button appears', async ({ page }, testInfo) => {
     await mockDetail(page);
     await page.goto(`/customers/${CUSTOMER_ID}`);
-    await expect(page.getByRole('heading', { name: 'Jane Smith' })).toBeVisible();
+    await expect(page.getByText(deCustomers.activity.empty)).toBeVisible();
     await expect(page.getByRole('button', { name: deCommon.dataTable.refreshList })).toHaveCount(0);
     await testInfo.attach('customer-activity-empty-no-refresh-de-1280', {
       body: await page.screenshot(),
@@ -104,28 +106,57 @@ test.describe('Customer detail minor points (AUT-2476)', () => {
     await testInfo.attach('customer-open-orders-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
-  test('WHEN the detail is opened at 390px THEN the status of each order is visible', async ({ page }, testInfo) => {
-    await mockDetail(page, ORDERS);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`/customers/${CUSTOMER_ID}?tab=orders`);
-    const items = page.getByTestId('customer-orders-mobile-list').getByRole('listitem');
-    await expect(items).toHaveCount(2);
-    for (const [number, label] of [['SO-OPEN', DE_STATUS.CONFIRMED], ['WO-DONE', DE_STATUS.COMPLETED]]) {
-      const badge = items.filter({ hasText: number }).getByText(label, { exact: true });
-      await expect(badge).toBeVisible();
-      const box = (await badge.boundingBox())!;
-      expect(box.x + box.width).toBeLessThanOrEqual(390);
-    }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-    await testInfo.attach('customer-open-orders-cards-de-390', { body: await page.screenshot(), contentType: 'image/png' });
+  for (const width of PHONE_WIDTHS) {
+    test(`WHEN the detail is opened at ${width}px THEN the status of each order is visible`, async ({ page }, testInfo) => {
+      await mockDetail(page, ORDERS);
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(`/customers/${CUSTOMER_ID}?tab=orders`);
+      const list = page.getByTestId('customer-orders-mobile-list');
+      const items = list.getByRole('listitem');
+      await expect(items).toHaveCount(2);
+      for (const [number, label] of [['SO-OPEN', DE_STATUS.CONFIRMED], ['WO-DONE', DE_STATUS.COMPLETED]]) {
+        const badge = items.filter({ hasText: number }).getByText(label, { exact: true });
+        await expect(badge).toBeVisible();
+        const box = (await badge.boundingBox())!;
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+      }
+      await expectNoPageScroll(page);
+      await list.scrollIntoViewIfNeeded();
+      await testInfo.attach(`customer-open-orders-cards-de-${width}`, { body: await list.screenshot(), contentType: 'image/png' });
+    });
+  }
+
+  test('WHEN a customer has legacy open items THEN the empty history text points to them and the badge is shown', async ({ page }, testInfo) => {
+    await mockDetail(page);
+    await mockJson(page, `/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`, {
+      count: 3,
+      overdue_count: 0,
+      net_open_amount: '1200.00',
+      currency: 'EUR',
+      as_of: '2026-11-01',
+    });
+    await page.goto(`/customers/${CUSTOMER_ID}?tab=history`);
+    await expect(page.getByTestId('legacy-open-items-badge')).toBeVisible();
+    await expect(page.getByText(deCommon.legacyHistory.emptyCustomer)).toBeVisible();
+    await testInfo.attach('customer-legacy-history-empty-with-open-items-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
-  test('WHEN legacy documents are empty THEN the text points to the open items above', async ({ page }, testInfo) => {
+  test('WHEN a customer has no legacy open items THEN the empty history text does not mention them', async ({ page }, testInfo) => {
     await mockDetail(page);
+    await mockJson(page, `/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`, {
+      count: 0,
+      overdue_count: 0,
+      net_open_amount: '0.00',
+      currency: 'EUR',
+      as_of: '2026-11-01',
+    });
     await page.goto(`/customers/${CUSTOMER_ID}?tab=history`);
-    await expect(page.getByText(deCommon.legacyHistory.emptyCustomer)).toBeVisible();
-    await expect(page.getByText(deCustomers.detail.tabs.activeOrders)).toBeVisible();
-    await testInfo.attach('customer-legacy-history-empty-de-1280', {
+    await expect(page.getByText(deCommon.legacyHistory.empty)).toBeVisible();
+    await expect(page.getByTestId('legacy-open-items-badge')).toHaveCount(0);
+    await testInfo.attach('customer-legacy-history-empty-no-open-items-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
