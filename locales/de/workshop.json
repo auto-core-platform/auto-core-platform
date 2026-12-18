@@ -3338,5 +3338,29 @@
     "blockedBody": "Offene Teile bei „{{title}}“.",
     "resolvedBody": "Alle Teile erledigt. „{{title}}“ kann jetzt abgehakt werden.",
     "close": "Schließen"
+  },
+  "statusMenu": {
+    "trigger": "Status ändern",
+    "billing": "Zur Abrechnung",
+    "cancel": "Auftrag stornieren",
+    "reason": {
+      "WORK_STARTED": "Arbeit hat begonnen",
+      "INVOICED": "Bereits abgerechnet",
+      "STOCK_PREP": "Lagervorbereitung",
+      "TASKS_OPEN": "Aufgaben noch offen",
+      "NO_TASKS": "Noch keine Aufgaben",
+      "PARTS_OPEN": "Teile noch offen"
+    },
+    "dialog": {
+      "title": "Auftrag stornieren?",
+      "body": "Reservierte Teile werden freigegeben.",
+      "keep": "Behalten",
+      "confirm": "Stornieren",
+      "cancelling": "Storniere …"
+    },
+    "toast": {
+      "cancelled": "Auftrag storniert",
+      "failed": "Stornieren fehlgeschlagen"
+    }
   }
 }

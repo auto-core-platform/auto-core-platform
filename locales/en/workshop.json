@@ -3338,5 +3338,29 @@
     "blockedBody": "Open parts on “{{title}}”.",
     "resolvedBody": "All parts done. “{{title}}” can be checked off now.",
     "close": "Close"
+  },
+  "statusMenu": {
+    "trigger": "Change status",
+    "billing": "Go to billing",
+    "cancel": "Cancel order",
+    "reason": {
+      "WORK_STARTED": "Work has started",
+      "INVOICED": "Already invoiced",
+      "STOCK_PREP": "Stock preparation",
+      "TASKS_OPEN": "Tasks still open",
+      "NO_TASKS": "No tasks yet",
+      "PARTS_OPEN": "Parts still open"
+    },
+    "dialog": {
+      "title": "Cancel order?",
+      "body": "Reserved parts are released.",
+      "keep": "Keep",
+      "confirm": "Cancel order",
+      "cancelling": "Cancelling …"
+    },
+    "toast": {
+      "cancelled": "Order cancelled",
+      "failed": "Cancelling failed"
+    }
   }
 }
