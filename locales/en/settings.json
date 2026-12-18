@@ -1485,7 +1485,8 @@
         "tenantRole": "Tenant Role",
         "actions": "Actions"
       },
-      "remove": "Remove"
+      "remove": "Remove",
+      "removeAria": "Remove: {{name}}"
     },
     "toast": {
       "added": "Site membership added",
@@ -1535,6 +1536,7 @@
     "removeDialog": {
       "title": "Remove {{name}}?",
       "body": "Loses access to {{site}}.",
+      "role": "Role: {{role}}",
       "confirm": "Remove"
     }
   },
