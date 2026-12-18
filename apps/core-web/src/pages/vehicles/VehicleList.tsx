@@ -81,6 +81,20 @@ function toVehicleRow(vehicle: VehicleListApiRow): VehicleRow {
   }
 }
 
+const VIN_CARD_TAIL = 6
+
+/** Phone card line under the customer: Baujahr and the last 6 FIN characters. Inside the subtitle so a tap on it opens the row. */
+function VehicleCardMeta({ year, vin, t }: { year: number; vin: string; t: TFunction<'vehicles'> }) {
+  if (year <= 0 && !vin) return null
+  return (
+    <div className="mt-0.5 text-xs md:hidden" data-csv-skip>
+      {year > 0 ? <span>{t('list.columns.year')} {year}</span> : null}
+      {year > 0 && vin ? ' · ' : null}
+      {vin ? <span>{t('list.columns.vin')} <span data-testid="vehicle-card-vin-tail">…{vin.slice(-VIN_CARD_TAIL)}</span></span> : null}
+    </div>
+  )
+}
+
 function StockBadge({ id, vehicle, linked, t }: { id: string; vehicle: string; linked: boolean; t: TFunction<'vehicles'> }) {
   const badge = <Badge variant="secondary">{t('list.stockBadge')}</Badge>
   if (!linked) return badge
@@ -164,12 +178,16 @@ function useVehicleListColumns(
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('list.columns.customer')} />
         ),
-        cell: ({ row }) =>
-          row.original.isStock ? (
-            <StockBadge id={row.original.id} vehicle={row.original.vehicle} linked={canOpenStock} t={t} />
-          ) : (
-            <CustomerCell value={row.original.customer} />
-          ),
+        cell: ({ row }) => (
+          <>
+            {row.original.isStock ? (
+              <StockBadge id={row.original.id} vehicle={row.original.vehicle} linked={canOpenStock} t={t} />
+            ) : (
+              <CustomerCell value={row.original.customer} />
+            )}
+            <VehicleCardMeta year={row.original.year} vin={row.original.vin} t={t} />
+          </>
+        ),
       },
       ...customColumns,
     ],

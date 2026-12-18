@@ -25,6 +25,7 @@ function row(overrides: Partial<WorkshopEstimateListRow>): WorkshopEstimateListR
     draft_preview_total_gross: null,
     draft_line_count: null,
     customer_phone: null,
+    phone_contact: 'UNKNOWN',
     phone_consent_allowed: false,
     requested_by_customer: true,
     follow_up_call_block_reason: null,

@@ -15123,6 +15123,11 @@ export interface components {
             code: "NOT_APPLICABLE" | "BLOCKED_NO_CUSTOMER" | "BLOCKED_EMAIL_NOT_CONFIRMED" | "BLOCKED_EMAIL_MISSING" | "BLOCKED_EMAIL_INVALID" | "BLOCKED_VEHICLE_INCOMPLETE" | "BLOCKED_SELLER_INCOMPLETE" | "NOT_QUEUED" | "QUEUED" | "SENT" | "FAILED" | "SUPPRESSED";
             /** @description Human-readable reason for advisors when the ready notice is blocked, queued, sent or failed. */
             message: string;
+            /**
+             * Format: date-time
+             * @description When an advisor told the customer by phone that the car is ready. Set means the blocked hint is resolved.
+             */
+            phone_informed_at?: string | null;
         };
         WorkshopOrderResponseDto: {
             /**
@@ -15921,6 +15926,8 @@ export interface components {
         /** @enum {string} */
         WorkshopEstimateStatus: "DRAFT" | "SENT" | "APPROVED" | "DECLINED" | "EXPIRED" | "SUPERSEDED";
         /** @enum {string} */
+        PhoneContactState: "GRANTED" | "UNKNOWN" | "BLOCKED";
+        /** @enum {string} */
         EstimateFollowUpCallBlockReason: "CONTACT_BLOCKED" | "NOT_REQUESTED" | "WINDOW_PASSED";
         FollowUpEntryResponseDto: {
             id: string;
@@ -15964,6 +15971,7 @@ export interface components {
             draft_line_count: number | null;
             customer_phone: string | null;
             phone_consent_allowed: boolean;
+            phone_contact: components["schemas"]["PhoneContactState"];
             requested_by_customer: boolean;
             follow_up_call_block_reason: components["schemas"]["EstimateFollowUpCallBlockReason"] | null;
             follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
@@ -21821,6 +21829,11 @@ export interface components {
              * @example RE-2026-0012
              */
             q: string;
+            /**
+             * @description Language of dates in hit subtitles. Defaults to de.
+             * @enum {string}
+             */
+            lang?: "de" | "en";
             /**
              * @description Comma-separated result types. Defaults to every type the session role may see.
              * @example customer,vehicle
@@ -40043,6 +40056,8 @@ export interface operations {
     SearchController_search: {
         parameters: {
             query: {
+                /** @description Language of dates in hit subtitles. Defaults to de. */
+                lang?: "de" | "en";
                 /** @description Maximum results per type. */
                 limit?: number;
                 /** @description Search text. At least 2 characters; a purely numeric input may be 1 character. */

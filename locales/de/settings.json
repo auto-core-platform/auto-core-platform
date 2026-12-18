@@ -282,10 +282,10 @@
       "saveChanges": "Änderungen speichern",
       "create": "Marke anlegen",
       "logoUrlPlaceholder": "https://…",
-      "logoUrlInvalid": "Bitte eine gültige Adresse mit https:// angeben."
+      "logoUrlInvalid": "Bitte eine gültige Adresse mit https:// angeben.",
+      "typeRequired": "Mindestens ein Typ nötig"
     },
     "toast": {
-      "typeRequired": "Marke muss mindestens einen Typ haben",
       "updated": "Marke aktualisiert",
       "created": "Marke angelegt",
       "saveFailed": "Marke konnte nicht gespeichert werden",
@@ -2713,7 +2713,8 @@
       "open": "Buchungsseite öffnen",
       "slug": "Kennung",
       "save": "Speichern",
-      "saved": "Link gespeichert",
+      "saved": "Link gespeichert: {{slug}}",
+      "slugTooShort": "Mindestens 3 Zeichen",
       "slugHelp": "Erlaubt: a–z, 0–9, Bindestrich (3–48 Zeichen).",
       "preview": "Neuer Link:",
       "changeTitle": "Kennung ändern?",

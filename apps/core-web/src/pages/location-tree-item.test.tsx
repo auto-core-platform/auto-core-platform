@@ -27,4 +27,14 @@ describe('LocationTreeItem (AUT-2163)', () => {
     render(<LocationTreeItem location={{ ...shelf, is_active: false }} />)
     expect(screen.getByText(deSettings.storageLocations.inactive)).toBeVisible()
   })
+
+  it('AUT-2562: WHEN the name already contains the code THEN the code badge is left out', () => {
+    render(<LocationTreeItem location={{ ...shelf, name: 'VIE-TOTE-01', code: 'VIE-TOTE-01', type: 'staging_tote' }} />)
+    expect(screen.getAllByText('VIE-TOTE-01')).toHaveLength(1)
+  })
+
+  it('AUT-2562: WHEN the code is only part of another word in the name THEN the badge stays', () => {
+    render(<LocationTreeItem location={{ ...shelf, name: 'Regal A12', code: 'A1' }} />)
+    expect(screen.getByText('A1')).toBeVisible()
+  })
 })

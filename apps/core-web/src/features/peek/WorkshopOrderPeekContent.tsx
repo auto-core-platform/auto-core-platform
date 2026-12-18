@@ -7,7 +7,7 @@ import type { WorkshopOrderListRow } from '@/features/actions/work-order-row-act
 import { getWorkshopCustomerDisplayName } from '@/features/workshop/pick-utils'
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/format'
 import { calculateTaskRawTotals } from '@/pages/workshop/hooks/useWorkshopCalculations'
-import { isReadyEmailProblem, noticeText } from '@/components/workshop/ready-email-actions'
+import { isPhoneInformed, isReadyEmailProblem, noticeText } from '@/components/workshop/ready-email-actions'
 import { EstimateStateBadge } from '@/components/workshop/EstimateStateBadge'
 import type { ReactNode } from 'react'
 
@@ -119,7 +119,7 @@ export function WorkshopOrderPeekContent({
         <PeekField label={t('orders.peek.total')}>
           {formatCurrency(workshopOrderPeekTotal(order))}
         </PeekField>
-        {notice && isReadyEmailProblem(notice.code) ? (
+        {notice && !isPhoneInformed(notice) && isReadyEmailProblem(notice.code) ? (
           <PeekField label={t('orders.peek.readyNotice')}>{noticeText(t, notice.code)}</PeekField>
         ) : null}
       </dl>

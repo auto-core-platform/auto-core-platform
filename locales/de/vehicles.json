@@ -52,6 +52,7 @@
     "customerUpdateFailed": "Halter konnte nicht aktualisiert werden",
     "serviceOrderNeedsCustomer": "Weisen Sie diesem Fahrzeug einen Halter zu, bevor Sie einen Werkstattauftrag anlegen.",
     "editVehicle": "Fahrzeug bearbeiten",
+    "moreActions": "Weitere Aktionen",
     "serviceOrder": "Werkstattauftrag",
     "vehicleInfo": "Fahrzeugdaten",
     "year": "Baujahr",

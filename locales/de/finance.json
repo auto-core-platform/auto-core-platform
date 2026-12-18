@@ -273,7 +273,9 @@
     },
     "createDialog": {
       "title": "Gutschrift",
-      "description": "Kaufmännische Korrektur für Rechnung {{invoiceNumber}} anlegen. Kein Lager-Rücklauf und keine Erstattung.",
+      "description": "Korrektur zu {{invoiceNumber}}",
+      "infoLabel": "Hinweis zur Gutschrift",
+      "infoText": "Kaufmännische Korrektur. Kein Lager-Rücklauf und keine Erstattung.",
       "creditDate": "Gutschriftsdatum",
       "beforeInvoiceDateHint": "Datum liegt vor dem Rechnungsdatum {{date}}",
       "futureDateHint": "Datum liegt in der Zukunft",
@@ -346,10 +348,9 @@
       "reverse": "Stornieren",
       "reversalReason": "Grund: {{reason}}"
     },
-    "fiscalOff": "Zahlung hier nicht erfassbar (Fiskalisierung aus)",
+    "fiscalOff": "Zahlung über Bankabgleich",
     "adminOnly": "Zahlung durch Kassa/Admin",
     "fiscalOffNext": "Über Bankabgleich verbuchen",
-    "fiscalOffSettings": "Fiskalisierung aktivieren",
     "outstanding": "Offen: {{amount}}",
     "nothingOutstanding": "Nichts offen",
     "openReceiptHint": "Dieselbe Kassen-Beleg-ID wird vor jeder neuen Signierung per GET gelesen. Nutzen Sie „Abgleichen“, um diesen Versuch abzuschließen.",

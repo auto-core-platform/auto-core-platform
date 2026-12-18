@@ -110,6 +110,7 @@ function followUpCallFields(
   const state = stateOrUndefined ?? 'UNKNOWN';
   const requestedByCustomer = requestedOrUndefined ?? true;
   return {
+    phone_contact: state,
     phone_consent_allowed: isPhoneCallAllowed(
       state,
       requestedByCustomer ? 'KVA_FOLLOW_UP' : 'OFFER',

@@ -618,7 +618,6 @@
       "DONE": "Erledigt"
     },
     "parts": {
-      "READY": "Teile: bereit",
       "WAITING": "Teile: nicht kommissioniert ({{count}})",
       "SHORTAGE": "Teile: fehlen ({{count}})",
       "detailsAria": "{{label}}, Positionen anzeigen",
@@ -1416,6 +1415,7 @@
     "addEmail": "E-Mail ergänzen",
     "sellerSettings": "Betriebsdaten ergänzen",
     "phoneInformed": "Telefonisch informiert",
+    "phoneInformedAt": "Telefonisch informiert, {{time}}",
     "confirmDialog": {
       "title": "E-Mail bestätigen",
       "cancel": "Abbrechen",
@@ -1556,7 +1556,7 @@
       "MERCEDES": "Mercedes-Benz"
     },
     "identity": {
-      "noKeys": "Keine Fahrzeugmerkmale für die Katalogsuche vorhanden"
+      "noKeys": "Keine Fahrzeugmerkmale vorhanden"
     },
     "banner": {
       "oem": "{{concern}}: Originalteile-Katalog{{suffix}}",
@@ -1698,7 +1698,8 @@
     "expand": "{{task}} aufklappen",
     "collapse": "{{task}} zuklappen",
     "reopenTask": "Positionen bearbeiten",
-    "taskDiscount": "Gesamtrabatt Aufgabe (%)",
+    "taskDiscountCaption": "Rabatt % je Aufgabe",
+    "taskDiscountFor": "Rabatt in % für {{task}}",
     "noDiscount": "Kein Rabatt",
     "discountNone": "Keiner",
     "subtotal": "Zwischensumme",
@@ -1777,19 +1778,16 @@
       }
     },
     "record": {
-      "title": "Bestätigung erfassen",
-      "description": "Version {{version}} · Gesamtbetrag brutto {{total}}. Der Kunde hat dem Kostenvoranschlag per Telefon, persönlich oder per E-Mail geantwortet.",
+      "title": "Bestätigung erfassen · Version {{version}} · {{total}}",
       "decision": "Entscheidung",
       "decisionApproved": "Angenommen",
       "decisionDeclined": "Abgelehnt",
       "channel": "Kanal",
       "channelPlaceholder": "Kanal wählen",
       "amount": "Betrag brutto (EUR)",
-      "amountHint": "Muss dem Gesamtbetrag der Version entsprechen.",
       "reaction": "Reaktion des Kunden (optional)",
       "reactionPlaceholder": "Keine Angabe",
       "decidedAt": "Zeitpunkt der Entscheidung (optional)",
-      "decidedAtHint": "Leer lassen, wenn die Entscheidung gerade eben gefallen ist.",
       "note": "Notiz (Pflicht)",
       "notePlaceholder": "Was der Kunde gesagt hat, zum Beispiel Termin oder Rückfragen",
       "cancel": "Abbrechen",
@@ -1824,7 +1822,6 @@
     "loading": "Fahrzeugidentität wird geladen…",
     "title": "Fahrzeugidentität",
     "staleBadge": "Veraltet",
-    "resolvedBadge": "Aufgelöst",
     "oemBadge": "OEM {{label}}",
     "keys": "Schlüssel: {{keys}}",
     "resolvedAt": "Aufgelöst {{date}}",
@@ -2087,22 +2084,12 @@
       "returnOrderInvoiced": "Rückgabe gespeichert, Auftrag schon abgerechnet: Kosten nicht gebucht"
     },
     "availability": {
-      "title": "Verfügbarkeit",
-      "today": "Heute",
-      "tomorrow": "Morgen",
       "free": "Frei",
-      "busyBy": "Belegt: {{customer}} bis {{date}}",
       "busy": "Belegt",
       "maintenance": "In Wartung",
-      "book": "Buchen",
-      "bookAria": "{{name}} buchen",
-      "returnAria": "Rückgabe: {{name}}",
-      "extendAria": "Verlängern: {{name}}",
       "invalidRange": "Ende muss nach dem Beginn liegen.",
       "loadFailed": "Verfügbarkeit konnte nicht geladen werden.",
       "loading": "Lädt…",
-      "empty": "Keine Ersatzfahrzeuge.",
-      "quickRange": "Schnellwahl",
       "overdueAt": "Überfällig bei {{customer}} seit {{date}}"
     },
     "extend": "Verlängern",

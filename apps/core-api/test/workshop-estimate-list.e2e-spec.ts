@@ -411,6 +411,7 @@ describe('Workshop estimates list (e2e)', () => {
     expect(row).toMatchObject({
       version_id: versionIds.A,
       customer_phone: '+43 660 1234567',
+      phone_contact: 'UNKNOWN',
       phone_consent_allowed: true,
       requested_by_customer: true,
       follow_up_call_block_reason: null,
@@ -592,6 +593,7 @@ describe('Workshop estimates list (e2e)', () => {
 
     // A blocked customer never shows as callable and the call is refused, also for the follow-up purpose.
     expect(await rowOf(versionId)).toMatchObject({
+      phone_contact: 'BLOCKED',
       phone_consent_allowed: false,
       follow_up_call_block_reason: 'CONTACT_BLOCKED',
     });
