@@ -1,7 +1,7 @@
 import { BlockList, isIP } from 'node:net';
 
 /**
- * Destinations a webhook may never reach (SSRF guard): private, loopback, link-local (incl. the cloud
+ * Destinations an outbound call may never reach (SSRF guard): private, loopback, link-local (incl. the cloud
  * metadata address 169.254.169.254), CGNAT, documentation, multicast and reserved ranges, and for IPv6
  * `fc00::/7` (incl. fd00:ec2::254), link-local, multicast, NAT64 and every IPv4-mapped form.
  */
@@ -42,9 +42,9 @@ for (const [network, prefix] of [
   BLOCKED.addSubnet(network, prefix, 'ipv6');
 }
 
-export const WEBHOOK_HTTPS_PORT = '443';
+export const OUTBOUND_HTTPS_PORT = '443';
 
-export function isBlockedWebhookAddress(address: string): boolean {
+export function isBlockedOutboundAddress(address: string): boolean {
   const family = isIP(address);
   if (family === 0) {
     return true;
@@ -58,16 +58,16 @@ export function isBlockedWebhookAddress(address: string): boolean {
   return canonical.startsWith('[::ffff:') || BLOCKED.check(address, 'ipv6');
 }
 
-export type WebhookUrlCheck =
+export type OutboundUrlCheck =
   { ok: true; url: URL; hostname: string } | { ok: false };
 
 const BLOCKED_HOST_SUFFIXES = ['.localhost', '.local', '.internal'];
 
 /**
- * Syntactic check shared by endpoint creation and every send: HTTPS only, port 443, no credentials, no
+ * Syntactic check shared by configuration time and every send: HTTPS only, port 443, no credentials, no
  * local host names, and a literal IP must be public. DNS answers are checked again at send time.
  */
-export function checkWebhookUrl(raw: string): WebhookUrlCheck {
+export function checkOutboundUrl(raw: string): OutboundUrlCheck {
   let url: URL;
   try {
     url = new URL(raw);
@@ -79,14 +79,14 @@ export function checkWebhookUrl(raw: string): WebhookUrlCheck {
     url.protocol !== 'https:' ||
     url.username ||
     url.password ||
-    (url.port !== '' && url.port !== WEBHOOK_HTTPS_PORT) ||
+    (url.port !== '' && url.port !== OUTBOUND_HTTPS_PORT) ||
     !hostname ||
     hostname === 'localhost' ||
     BLOCKED_HOST_SUFFIXES.some((suffix) => hostname.endsWith(suffix))
   ) {
     return { ok: false };
   }
-  if (isIP(hostname) !== 0 && isBlockedWebhookAddress(hostname)) {
+  if (isIP(hostname) !== 0 && isBlockedOutboundAddress(hostname)) {
     return { ok: false };
   }
   return { ok: true, url, hostname };

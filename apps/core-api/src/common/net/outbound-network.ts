@@ -2,10 +2,10 @@ import { lookup } from 'node:dns/promises';
 import { request } from 'node:https';
 import { isIP } from 'node:net';
 
-export const WEBHOOK_NETWORK = Symbol('WEBHOOK_NETWORK');
-export const WEBHOOK_TIMEOUT_ERROR = 'WEBHOOK_TIMEOUT';
+export const OUTBOUND_NETWORK = Symbol('OUTBOUND_NETWORK');
+export const OUTBOUND_TIMEOUT_ERROR = 'OUTBOUND_TIMEOUT';
 
-export type WebhookPostRequest = {
+export type OutboundPostRequest = {
   /** Resolved and vetted IP the socket connects to (DNS pinning). */
   address: string;
   /** Original host name: used for SNI, certificate validation and the Host header. */
@@ -19,16 +19,16 @@ export type WebhookPostRequest = {
 };
 
 /** Seam to the network so the sender's policy is testable without real sockets. */
-export type WebhookNetwork = {
+export type OutboundNetwork = {
   resolve(hostname: string, signal: AbortSignal): Promise<string[]>;
-  post(req: WebhookPostRequest): Promise<{ status: number }>;
+  post(req: OutboundPostRequest): Promise<{ status: number }>;
 };
 
 function timeoutError(): Error {
-  return new Error(WEBHOOK_TIMEOUT_ERROR);
+  return new Error(OUTBOUND_TIMEOUT_ERROR);
 }
 
-export const defaultWebhookNetwork: WebhookNetwork = {
+export const defaultOutboundNetwork: OutboundNetwork = {
   resolve(hostname, signal) {
     return new Promise((resolve, reject) => {
       if (signal.aborted) {

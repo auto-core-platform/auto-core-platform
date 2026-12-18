@@ -13,10 +13,10 @@ import {
   type WebhookDeadReason,
 } from './webhook-delivery.policy.js';
 import {
-  decryptWebhookSecret,
-  resolveWebhookKek,
-  webhookEnvelopeContext,
-} from './webhook-secret-envelope.js';
+  decryptSecretEnvelope,
+  resolveSecretKek,
+} from '../../common/crypto/secret-envelope.js';
+import { webhookEnvelopeContext } from './webhook-secret.js';
 import {
   WebhookSenderService,
   type WebhookSendResult,
@@ -57,7 +57,7 @@ export class WebhookDispatchService {
       where: { id: tenantId },
       select: { public_api_write_enabled: true },
     });
-    const kek = resolveWebhookKek();
+    const kek = resolveSecretKek();
     if (!tenant?.public_api_write_enabled || !kek) {
       return 0;
     }
@@ -240,7 +240,7 @@ export class WebhookDispatchService {
     let secrets: string[];
     try {
       secrets = envelopes.map((envelope) =>
-        decryptWebhookSecret(envelope, context, kek),
+        decryptSecretEnvelope(envelope, context, kek),
       );
     } catch {
       // A corrupt envelope or a wrong KEK is recorded as a failed attempt, so it ends in the DLQ.
