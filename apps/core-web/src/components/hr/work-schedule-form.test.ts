@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 
 import deHr from '../../../../../locales/de/hr.json'
-import { buildDefaultDays, isScheduleFormDirty, validateDays } from './work-schedule-form'
+import { buildDefaultDays, isEndNotAfterStart, isScheduleFormDirty, validateDays } from './work-schedule-form'
 
 describe('work-schedule-form', () => {
   it('requires exactly seven unique weekdays', () => {
@@ -73,5 +73,15 @@ describe('isScheduleFormDirty', () => {
     const first = { ...base, savedDays: null, defaultEffectiveFrom: '2024-03-01', effectiveFrom: '2024-03-01' }
     expect(isScheduleFormDirty(first)).toBe(false)
     expect(isScheduleFormDirty({ ...first, effectiveFrom: '2024-04-01' })).toBe(true)
+  })
+})
+
+describe('isEndNotAfterStart (AUT-2593)', () => {
+  const day = { ...buildDefaultDays()[0], isWorking: true }
+  it('flags a night window and equal times on a working day only', () => {
+    expect(isEndNotAfterStart({ ...day, startTime: '18:00', endTime: '08:00' })).toBe(true)
+    expect(isEndNotAfterStart({ ...day, startTime: '08:00', endTime: '08:00' })).toBe(true)
+    expect(isEndNotAfterStart({ ...day, startTime: '08:00', endTime: '17:00' })).toBe(false)
+    expect(isEndNotAfterStart({ ...day, isWorking: false, startTime: '18:00', endTime: '08:00' })).toBe(false)
   })
 })

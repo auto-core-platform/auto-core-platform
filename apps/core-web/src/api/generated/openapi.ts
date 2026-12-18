@@ -21830,6 +21830,11 @@ export interface components {
              */
             q: string;
             /**
+             * @description Language of dates in hit subtitles. Defaults to de.
+             * @enum {string}
+             */
+            lang?: "de" | "en";
+            /**
              * @description Comma-separated result types. Defaults to every type the session role may see.
              * @example customer,vehicle
              */
@@ -40051,6 +40056,8 @@ export interface operations {
     SearchController_search: {
         parameters: {
             query: {
+                /** @description Language of dates in hit subtitles. Defaults to de. */
+                lang?: "de" | "en";
                 /** @description Maximum results per type. */
                 limit?: number;
                 /** @description Search text. At least 2 characters; a purely numeric input may be 1 character. */

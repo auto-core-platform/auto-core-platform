@@ -278,10 +278,10 @@
       "saveChanges": "Save Changes",
       "create": "Create Brand",
       "logoUrlPlaceholder": "https://…",
-      "logoUrlInvalid": "Enter a valid address starting with https://."
+      "logoUrlInvalid": "Enter a valid address starting with https://.",
+      "typeRequired": "Pick at least one type"
     },
     "toast": {
-      "typeRequired": "Brand must be at least one type",
       "updated": "Brand updated",
       "created": "Brand created",
       "saveFailed": "Failed to save brand",
@@ -2718,7 +2718,8 @@
       "open": "Open booking page",
       "slug": "Slug",
       "save": "Save",
-      "saved": "Link saved",
+      "saved": "Link saved: {{slug}}",
+      "slugTooShort": "At least 3 characters",
       "slugHelp": "Allowed: a–z, 0–9, hyphen (3–48 characters).",
       "preview": "New link:",
       "changeTitle": "Change slug?",

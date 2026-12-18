@@ -4,7 +4,7 @@ import { formatInvoiceCustomerName } from '@/api/invoice-list'
 import type { InvoiceListEntry } from '@/api/types'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { InvoiceStatusBadge, isStatusImpliedByFilter } from './InvoiceStatusBadge'
+import { InvoiceStatusBadge, isStatusImpliedByFilter, showInvoiceStatusBadge } from './InvoiceStatusBadge'
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
 import { formatCurrency, formatDateShort, formatInvoiceNumber } from '@/lib/format'
 import { hasInvoiceBalance, isInvoicePartiallyPaid } from './invoice-balance-display'
@@ -80,7 +80,7 @@ export function InvoiceVehicleCell({ invoice }: { invoice: InvoiceListEntry }) {
 export function InvoiceStatusCell({ invoice, filteredStatus }: { invoice: InvoiceListEntry; filteredStatus?: string }) {
   const { t } = useTranslation('sales')
   if (isDataTablePendingRow(invoice)) return null
-  const showPrimaryStatus = !isStatusImpliedByFilter(invoice, filteredStatus)
+  const showPrimaryStatus = !isStatusImpliedByFilter(invoice, filteredStatus) && showInvoiceStatusBadge(invoice)
   const showPartial = isInvoicePartiallyPaid(invoice)
   const showOverdue = getInvoiceOverdueDays(invoice) > 0
   if (!showPrimaryStatus && !showPartial && !showOverdue) return null

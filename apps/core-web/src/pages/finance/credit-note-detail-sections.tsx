@@ -273,7 +273,7 @@ function useCreditedLineView(item: CreditedItem, describeLine: (id: string) => s
     description,
     title: isAmountCredit ? t('creditNotes.detail.priceReduction', { description }) : description,
     isAmountCredit,
-    remaining: remaining ? formatQuantity(remaining.remainingQuantity) : missing,
+    remaining: remaining && !isAmountCredit ? formatQuantity(remaining.remainingQuantity) : missing,
     amounts: readCreditLineAmounts(item.snapshot),
     missing,
   }

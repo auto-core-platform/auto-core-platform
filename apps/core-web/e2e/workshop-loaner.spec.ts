@@ -431,6 +431,28 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     expect(problems).toEqual([])
   })
 
+  for (const width of [375, 1280]) {
+    test(`AUT-2526: WHEN km and fuel are filled in the hand-over THEN the "fehlt" lines are gone at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const problems = trackBrowserErrors(page, 400)
+      await setupLoanerRoutes(page)
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      await page.getByRole('button', { name: 'Übergabe' }).click()
+      await page.getByLabel('Kilometerstand').fill('')
+      await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+      await expect(page.getByText('Kilometerstand fehlt')).toBeVisible()
+      await expect(page.getByText('Tankfüllung fehlt')).toBeVisible()
+      await testInfo.attach(`loaner-handover-missing-lines-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByLabel('Kilometerstand').fill('15000')
+      await page.getByRole('radio', { name: '¾' }).click()
+      await expect(page.getByText('Kilometerstand fehlt')).toHaveCount(0)
+      await expect(page.getByText('Tankfüllung fehlt')).toHaveCount(0)
+      await testInfo.attach(`loaner-handover-missing-lines-gone-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
+  }
+
   test.describe('AUT-2019: early hand-over', () => {
     async function openEarlyHandOver(page: Page, handOver: (body: Record<string, unknown>) => { status: number; body: unknown }) {
       const plannedFrom = new Date(Date.now() + 24 * 3_600_000).toISOString()

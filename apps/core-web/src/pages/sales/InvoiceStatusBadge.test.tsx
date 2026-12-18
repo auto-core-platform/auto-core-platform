@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Invoice } from '@/api/types'
 import deEnums from '../../../../../locales/de/enums.json'
 import { deSales } from '@/test/de-sales'
-import { InvoiceStatusBadge } from './InvoiceStatusBadge'
+import { InvoiceStatusBadge, showInvoiceStatusBadge } from './InvoiceStatusBadge'
 
 const badge = (invoice: Pick<Invoice, 'status' | 'paid_amount' | 'outstanding_amount' | 'credited_amount'>) => render(<InvoiceStatusBadge invoice={invoice} />)
 
@@ -37,5 +37,11 @@ describe('InvoiceStatusBadge', () => {
   it('keeps the own label of other statuses', () => {
     badge({ status: 'DRAFT', paid_amount: undefined, outstanding_amount: undefined })
     expect(screen.getByText(deEnums.status.DRAFT)).toBeInTheDocument()
+  })
+
+  it.each(['FINALIZED', 'ISSUED'] as const)('%s partly paid hides the Offen badge, unpaid keeps it', (status) => {
+    expect(showInvoiceStatusBadge({ status, paid_amount: '20.00', outstanding_amount: '37.00' })).toBe(false)
+    expect(showInvoiceStatusBadge({ status, paid_amount: '0.00', outstanding_amount: '57.00' })).toBe(true)
+    expect(showInvoiceStatusBadge({ status, paid_amount: undefined, outstanding_amount: undefined })).toBe(true)
   })
 })

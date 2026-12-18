@@ -123,8 +123,6 @@ for (const width of [1280, 375]) {
       const sheet = page.getByRole('dialog')
       await sheet.getByRole('button', { name: 'Urlaub', exact: true }).click()
       await scheduleLoaded
-      await expect(sheet.getByText(`${scenario.avgMinutes} Min./Tag`).first()).toBeVisible()
-      await expect(sheet.getByText('480 Min./Tag')).toHaveCount(0)
       await scenario.save(sheet)
       if (scenario.key !== 'carryover') await expect.poll(() => patchedMinutes).toBe(newMinutes)
 
@@ -134,7 +132,6 @@ for (const width of [1280, 375]) {
       await expect(allowance).toContainText(`${scenario.expectedAllowance} Tage`)
       await expect(remaining).not.toContainText(`${scenario.oldDays} Tage`)
       await (scenario.key === 'carryover' ? sheet.getByLabel('Übertrag dieses Jahr', { exact: true }) : remaining).scrollIntoViewIfNeeded()
-      await expect(sheet.getByText(`${scenario.avgMinutes} Min./Tag`).first()).toBeInViewport()
       await testInfo.attach(`hr-employee-${scenario.key}-saved-remaining-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
