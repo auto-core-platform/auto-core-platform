@@ -22,8 +22,14 @@ vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') 
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: () => ({ data: { customFieldsEnabled: false } }),
 }))
+const tyreSummary = vi.hoisted(() => ({ hidden: false }))
 vi.mock('@/features/tyre-storage/TyreSetsSummary', () => ({
-  TyreSetsSummary: () => <div data-testid='tyre-sets' />,
+  TyreSetsSummary: () =>
+    tyreSummary.hidden ? null : (
+      <div data-testid='tyre-sets'>
+        <span>Winterreifen Satz 1</span>
+      </div>
+    ),
 }))
 
 const CUSTOMER = {
@@ -70,6 +76,7 @@ function mockUpdate(result: { mutateAsync: ReturnType<typeof vi.fn> }) {
 describe('CustomerContactCard', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    tyreSummary.hidden = false
     mockUpdate({ mutateAsync: vi.fn().mockResolvedValue({ id: 'cust-1' }) })
   })
 
@@ -101,6 +108,38 @@ describe('CustomerContactCard', () => {
     fireEvent.keyDown(input, { key: 'Enter' })
 
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { phone: '+43 1 5550000' } }))
+  })
+
+  it('keeps the address directly after the contact data and the tyre section behind the address (AUT-2467)', () => {
+    render(
+      <CustomerContactCard
+        customer={{ ...CUSTOMER, address_street: '', address_zip: '', address_city: '' } as never}
+      />,
+    )
+
+    const tyre = screen.getByTestId('tyre-sets')
+    expect(within(tyre).getByText('Winterreifen Satz 1')).toBeInTheDocument()
+    const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    const phone = screen.getByRole('link', { name: /\+43 660 1234567/ })
+    for (const empty of [
+      deCustomers.detail.empty.street,
+      deCustomers.detail.empty.zip,
+      deCustomers.detail.empty.city,
+    ]) {
+      const prompt = screen.getByRole('button', { name: empty })
+      expect(follows(phone, prompt)).toBe(true)
+      expect(follows(prompt, tyre)).toBe(true)
+    }
+  })
+
+  it('leaves the address/UID block followed directly by the bill-to field when the tyre section is hidden (AUT-2467)', () => {
+    tyreSummary.hidden = true
+    render(<CustomerContactCard customer={CUSTOMER as never} />)
+
+    expect(screen.queryByTestId('tyre-sets')).not.toBeInTheDocument()
+    const uid = screen.getByText(CUSTOMER.vat_id)
+    const billTo = screen.getByText(deCustomers.billTo.label)
+    expect(uid.compareDocumentPosition(billTo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('shows the add prompt for an empty phone', () => {
