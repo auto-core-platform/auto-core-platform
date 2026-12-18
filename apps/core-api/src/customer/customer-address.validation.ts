@@ -7,13 +7,33 @@ const REGION_NAMES = new Intl.DisplayNames(['en'], {
   fallback: 'none',
 });
 
+/** Region data also names groupings and reserved codes that are no country. */
+const NOT_A_COUNTRY: ReadonlySet<string> = new Set([
+  'ZZ',
+  'EU',
+  'EZ',
+  'UN',
+  'QO',
+  'XA',
+  'XB',
+  'XK',
+  'AC',
+  'CP',
+  'DG',
+  'EA',
+  'IC',
+  'TA',
+]);
+
 /** Every assigned ISO 3166-1 alpha-2 code (the runtime's region data), so "XX" or "ZZ" is refused. */
 export const ISO_COUNTRY_CODES: readonly string[] = (() => {
   const codes: string[] = [];
   for (let a = 65; a <= 90; a += 1) {
     for (let b = 65; b <= 90; b += 1) {
       const code = String.fromCharCode(a, b);
-      if (REGION_NAMES.of(code) !== undefined) codes.push(code);
+      if (REGION_NAMES.of(code) !== undefined && !NOT_A_COUNTRY.has(code)) {
+        codes.push(code);
+      }
     }
   }
   return codes;
@@ -29,6 +49,7 @@ const ZIP_PATTERN_BY_COUNTRY: Readonly<Record<string, RegExp>> = {
 export function assertCustomerZipForCountry(
   country: string | null | undefined,
   zip: string | null | undefined,
+  countryChanged = false,
 ): void {
   const trimmed = zip?.trim();
   if (!trimmed) return;
@@ -40,6 +61,11 @@ export function assertCustomerZipForCountry(
   throw new BadRequestException({
     code: CUSTOMER_VALIDATION_FAILED,
     message: 'Validation failed',
-    field_issues: [{ field: 'address_zip', code: 'invalid_zip' }],
+    field_issues: [
+      { field: 'address_zip', code: 'invalid_zip' },
+      ...(countryChanged
+        ? [{ field: 'address_country', code: 'invalid_zip_for_country' }]
+        : []),
+    ],
   });
 }

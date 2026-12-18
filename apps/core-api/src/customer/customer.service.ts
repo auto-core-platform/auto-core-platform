@@ -440,6 +440,7 @@ export class CustomerService {
         updateCustomerDto.address_zip !== undefined
           ? updateCustomerDto.address_zip
           : existing.address_zip,
+        updateCustomerDto.address_country !== undefined,
       );
     }
 

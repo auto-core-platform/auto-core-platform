@@ -117,7 +117,7 @@ export class CreateCustomerDto {
   // ISO 3166-1 alpha-2, normalized to upper case (AUT-2672). The ZIP rule per country lives in the service.
   @ApiPropertyOptional({ maxLength: 2, example: 'AT' })
   @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim().toUpperCase() : value,
+    typeof value === 'string' ? value.trim().toUpperCase() || undefined : value,
   )
   @IsString()
   @IsIn(ISO_COUNTRY_CODES, {

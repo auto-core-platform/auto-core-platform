@@ -1,4 +1,5 @@
-import type { Customer, CustomerType, Prisma } from '@prisma/client';
+import { CustomerType, type Customer, type Prisma } from '@prisma/client';
+import { assertCustomerZipForCountry } from './customer-address.validation.js';
 import { confirmationAfterEmailWrite } from './customer-contact-email.js';
 import type {
   CustomerCreateFields,
@@ -114,6 +115,7 @@ export function assertCustomerProposalFieldsValid(
       last_name: fields.last_name,
     });
     assertCustomerVatIdFormat(fields.address?.country, fields.vat_id);
+    assertCustomerZipForCountry(fields.address?.country, fields.address?.zip);
     return;
   }
   assertCustomerFullNameOnUpdate(customer, {
@@ -126,6 +128,16 @@ export function assertCustomerProposalFieldsValid(
     assertCustomerVatIdFormat(
       fields.address?.country ?? customer.address_country,
       fields.vat_id ?? customer.vat_id,
+    );
+  }
+  if (
+    fields.address?.zip !== undefined ||
+    fields.address?.country !== undefined
+  ) {
+    assertCustomerZipForCountry(
+      fields.address?.country ?? customer.address_country,
+      fields.address?.zip ?? customer.address_zip,
+      fields.address?.country !== undefined,
     );
   }
 }
@@ -182,6 +194,13 @@ export function toCustomerUpdateData(
   const data: Prisma.CustomerUncheckedUpdateInput = {};
   if (changes.customer_type !== undefined) {
     data.type = changes.customer_type as CustomerType;
+    if (
+      changes.customer_type === CustomerType.PRIVATE &&
+      customer.type === CustomerType.COMPANY
+    ) {
+      data.company_name = null;
+      data.vat_id = null;
+    }
   }
   assignOptional(data, 'first_name', changes.first_name);
   assignOptional(data, 'last_name', changes.last_name);

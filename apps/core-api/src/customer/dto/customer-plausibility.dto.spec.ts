@@ -19,7 +19,7 @@ async function refusal(
 }
 
 describe('customer plausibility (AUT-2672)', () => {
-  it.each(['XX', 'Österreich', 'AUT', 'A', '12'])(
+  it.each(['XX', 'ZZ', 'EU', 'Österreich', 'AUT', 'A', '12'])(
     'refuses address_country %j with a field issue',
     async (address_country) => {
       for (const Dto of [CreateCustomerDto, UpdateCustomerDto]) {
@@ -75,13 +75,12 @@ describe('assertCustomerZipForCountry (AUT-2672)', () => {
     [undefined, 'ABCD'],
     ['DE', '1234'],
   ])('refuses %s %s', (country, zip) => {
-    try {
-      assertCustomerZipForCountry(country, zip);
-      throw new Error('expected a refusal');
-    } catch (error) {
-      expect(error).toBeInstanceOf(BadRequestException);
-      expect((error as BadRequestException).getResponse()).toMatchObject(issue);
-    }
+    expect(() => assertCustomerZipForCountry(country, zip)).toThrow(
+      BadRequestException,
+    );
+    expect(() => assertCustomerZipForCountry(country, zip)).toThrow(
+      expect.objectContaining({ response: expect.objectContaining(issue) }),
+    );
   });
 
   it.each([

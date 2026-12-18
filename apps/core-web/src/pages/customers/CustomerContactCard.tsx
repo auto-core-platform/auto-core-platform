@@ -186,10 +186,9 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
           <MapPin className='h-4 w-4 text-muted-foreground mt-1' />
           <div className='w-full space-y-1'>
             <InlineEdit
-              mode='textarea'
-              rows={3}
               value={customer.address_street}
               onSave={(nextValue) => handleSaveCustomerField('address_street', nextValue)}
+              describeSaveError={describeFieldError('address_street')}
               maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_street}
               placeholder={t('detail.placeholders.street')}
               emptyText={t('detail.empty.street')}
@@ -213,6 +212,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                 <InlineEdit
                   value={customer.address_city}
                   onSave={(nextValue) => handleSaveCustomerField('address_city', nextValue)}
+                  describeSaveError={describeFieldError('address_city')}
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_city}
                   placeholder={t('detail.placeholders.city')}
                   emptyText={t('detail.empty.city')}
