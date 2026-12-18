@@ -49,7 +49,7 @@ type PhoneBottomNavProps = {
   /** Slots left of the central create button. */
   start: PhoneNavEntry[]
   /** `showLabel`: print the label under the + (mechanic bar: "Befund"). */
-  create: { label: string; onSelect: () => void; disabled?: boolean; showLabel?: boolean }
+  create: { label: string; ariaLabel?: string; onSelect: () => void; disabled?: boolean; showLabel?: boolean }
   /** Slots right of the central create button. */
   end: PhoneNavEntry[]
   /** Keep the bar on tablets too (md and up), for shells without a sidebar. */
@@ -76,10 +76,10 @@ export function PhoneBottomNav({ start, create, end, alwaysVisible = false }: Ph
         {start.map((entry) => (
           <PhoneNavSlot key={entry.id} entry={entry} />
         ))}
-        <div className="flex flex-1 justify-center">
+        <div className="flex min-w-0 flex-1 justify-center">
           <button
             type="button"
-            aria-label={create.label}
+            aria-label={create.ariaLabel ?? create.label}
             disabled={create.disabled}
             onClick={create.onSelect}
             className={cn(

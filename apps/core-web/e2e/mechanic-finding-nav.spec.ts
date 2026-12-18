@@ -96,7 +96,11 @@ for (const viewport of [
       await mockApis(page, [])
       await new AutoCorePage(page, '').navigate('/mechanic/queue')
 
-      await expect(page.getByRole('navigation', { name: 'Schnellzugriff' }).getByRole('button', { name: 'Keine Aufgabe für einen Befund' })).toBeDisabled()
+      const plus = page.getByRole('navigation', { name: 'Schnellzugriff' }).getByRole('button', { name: 'Keine Aufgabe für einen Befund' })
+      await expect(plus).toBeDisabled()
+      // The visible label stays short, so the other tabs keep their full text.
+      await expect(plus).toHaveText('Befund')
+      await expect(page.getByRole('navigation', { name: 'Schnellzugriff' }).getByRole('link', { name: 'Aufgaben' })).toHaveText('Aufgaben')
       await testInfo.attach(`mechanic-plus-befund-no-task-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

@@ -211,6 +211,7 @@ describe('mechanic phone bottom navigation', () => {
     mockMechanicApis([])
     renderMechanic()
 
+    expect(screen.getByRole('button', { name: 'Keine Aufgabe für einen Befund' })).toHaveTextContent(/^Befund$/)
     expect(screen.getByRole('button', { name: 'Keine Aufgabe für einen Befund' })).toBeDisabled()
   })
 

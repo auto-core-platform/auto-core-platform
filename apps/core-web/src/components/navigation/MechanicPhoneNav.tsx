@@ -61,7 +61,8 @@ export function MechanicPhoneNav({ onOpenSearch }: { onOpenSearch: () => void })
             : []),
         ]}
         create={{
-          label: finding.hasTask ? t('phoneNav.finding') : t('phoneNav.findingNoTask'),
+          label: t('phoneNav.finding'),
+          ariaLabel: finding.hasTask ? undefined : t('phoneNav.findingNoTask'),
           showLabel: true,
           disabled: !finding.hasTask,
           onSelect: openFinding,

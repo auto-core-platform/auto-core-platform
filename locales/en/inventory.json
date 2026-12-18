@@ -1032,7 +1032,7 @@
       "loadFailed": "List could not be loaded.",
       "prepared": "Prepared",
       "markPrepared": "Mark prepared",
-      "undoPrepared": "Undo",
+      "undoPrepared": "Unmark",
       "notPrepared": "Open",
       "ticked": "Prepared",
       "unticked": "Preparation undone",

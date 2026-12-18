@@ -140,6 +140,7 @@ describe('TyrePreparePage', () => {
 
     // Optimistic: the server has not answered yet.
     await waitFor(() => expect(row.getByRole('button', { name: deInventory.tyreStorage.prepare.undoPrepared })).toBeInTheDocument())
+    expect(row.getByText(deInventory.tyreStorage.prepare.prepared)).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     const [, options] = vi.mocked(toast).mock.calls[0]
