@@ -6,7 +6,7 @@ import { createMockInventoryItem, createMockStockTransfer } from './utils/mock-f
 import { pageOverflow } from './utils/phone-layout';
 import { trackErrors } from './utils/track-errors';
 
-const ITEM_ID = 'item-os-1';
+const ITEM_ID = 'ef7fd022-4a3b-5b79-85e1-d50a05e72063';
 const ACTIVE_SITE = 'e2e-site-id';
 const text = DE_INVENTORY.otherSites;
 const create = DE_INVENTORY.stockTransfers.create;

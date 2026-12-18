@@ -6,6 +6,7 @@ import { DE_INVENTORY } from './helpers/de-inventory';
 import { DE_COMMON } from './helpers/de-common';
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' };
 import enSettings from '../../../locales/en/settings.json' with { type: 'json' };
+import enInventory from '../../../locales/en/inventory.json' with { type: 'json' };
 import enCommon from '../../../locales/en/common.json' with { type: 'json' };
 import { mockCursorList, requestedBlocks } from './utils/cursor-list-mock';
 import { createMockInventoryItem, createMockListResponse } from './utils/mock-factories';
@@ -356,14 +357,14 @@ test.describe('Inventory — duplicate SKU (AUT-1459)', () => {
     }, testInfo) => {
       await page.setViewportSize(viewport);
       const problems = collectProblems(page);
-      const dialog = await openAddDialog(page, language, { exists: true, itemId: 'item-0042' });
+      const dialog = await openAddDialog(page, language, { exists: true, itemId: '00000000-0000-4000-8000-000000000042' });
       await dialog.getByLabel(SKU_LABEL).fill('OF-1007-MAH');
       await dialog.getByLabel(SKU_LABEL).blur();
 
       const alert = dialog.getByRole('alert');
       await expect(alert).toContainText(COPY[language].exists);
       const link = alert.getByRole('link', { name: COPY[language].open });
-      await expect(link).toHaveAttribute('href', /\/inventory\/item-0042\/ledger\?sku=OF-1007-MAH$/);
+      await expect(link).toHaveAttribute('href', /\/inventory\/00000000-0000-4000-8000-000000000042\/ledger\?sku=OF-1007-MAH$/);
       expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       await expect(dialog).not.toContainText('skuExists');
       expect(problems).toEqual([]);
@@ -398,7 +399,7 @@ test.describe('Inventory — duplicate SKU (AUT-1459)', () => {
           code: 'INVENTORY_ITEM_SKU_EXISTS',
           message: 'An item with SKU OF-1007-MAH already exists.',
           sku: 'OF-1007-MAH',
-          itemId: 'item-0042',
+          itemId: '00000000-0000-4000-8000-000000000042',
         }),
       });
     });
@@ -421,7 +422,7 @@ test.describe('Inventory — infinite list (AUT-890)', () => {
   const items = (length: number) =>
     Array.from({ length }, (_, index) => {
       const number = String(index).padStart(4, '0');
-      return createMockInventoryItem({ id: `item-${number}`, sku: `SKU-${number}`, name: `Bremsscheibe ${number}` });
+      return createMockInventoryItem({ id: `00000000-0000-4000-8000-${number.padStart(12, '0')}`, sku: `SKU-${number}`, name: `Bremsscheibe ${number}` });
     });
 
   async function openParts(page: Page, path: string, options: Partial<Parameters<typeof mockCursorList>[1]> = {}) {
@@ -493,7 +494,7 @@ test.describe('Inventory — infinite list (AUT-890)', () => {
       let handshakePosts = 0;
       const items = Array.from({ length: 60 }, (_, index) => {
         const number = String(index).padStart(4, '0');
-        return createMockInventoryItem({ id: `item-${number}`, sku: `SKU-${number}`, name: `Bremsscheibe ${number}` });
+        return createMockInventoryItem({ id: `00000000-0000-4000-8000-${number.padStart(12, '0')}`, sku: `SKU-${number}`, name: `Bremsscheibe ${number}` });
       });
       await mockCursorList(page, {
         path: '/api/inventory',
@@ -546,7 +547,7 @@ test.describe('Inventory — infinite list (AUT-890)', () => {
 test.describe('Inventory — multi-select (AUT-886)', () => {
   const items = Array.from({ length: 120 }, (_, index) => {
     const number = String(index).padStart(4, '0');
-    return createMockInventoryItem({ id: `item-${number}`, sku: `SKU-${number}`, name: `Bremsscheibe ${number}` });
+    return createMockInventoryItem({ id: `00000000-0000-4000-8000-${number.padStart(12, '0')}`, sku: `SKU-${number}`, name: `Bremsscheibe ${number}` });
   });
   const selectRow = DE_COMMON.dataTable.selectRow;
   const selectedCount = (count: number) => `${count} ausgewählt`;
@@ -604,7 +605,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
           contentType: 'application/json',
           body: JSON.stringify({
             key: opKey,
-            itemId: 'item-0002',
+            itemId: '00000000-0000-4000-8000-000000000002',
             sku: 'SKU-0002',
             state: 'FENCED',
             kind: 'RETAIL_PRICE',
@@ -626,7 +627,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
             data: [
               {
                 key: opKey,
-                itemId: 'item-0002',
+                itemId: '00000000-0000-4000-8000-000000000002',
                 sku: 'SKU-0002',
                 state: fenced ? 'FENCED' : 'ACCEPTED',
                 kind: 'RETAIL_PRICE',
@@ -643,7 +644,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
         });
       });
 
-      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0000'), async (route) => {
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000000000'), async (route) => {
         if (route.request().method() === 'PATCH') {
           await route.fulfill({
             status: 409,
@@ -655,11 +656,11 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ id: 'item-0000', sku: 'SKU-0000', name: 'Bremsscheibe 0000', price: 100, cost_price: 60, revision: 4 }),
+          body: JSON.stringify({ id: '00000000-0000-4000-8000-000000000000', sku: 'SKU-0000', name: 'Bremsscheibe 0000', price: 100, cost_price: 60, revision: 4 }),
         });
       });
 
-      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001'), async (route) => {
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000000001'), async (route) => {
         if (route.request().method() === 'PATCH') {
           await route.fulfill({
             status: 410,
@@ -671,7 +672,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ id: 'item-0001', sku: 'SKU-0001', name: 'Bremsscheibe 0001', price: 200, cost_price: 120, revision: 5 }),
+          body: JSON.stringify({ id: '00000000-0000-4000-8000-000000000001', sku: 'SKU-0001', name: 'Bremsscheibe 0001', price: 200, cost_price: 120, revision: 5 }),
         });
       });
 
@@ -750,7 +751,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
       const bulk = DE_INVENTORY.bulk.adjustPrice;
       const selectRow = DE_COMMON.dataTable.selectRow;
       const rows = [
-        createMockInventoryItem({ id: 'item-0000', sku: 'SKU-0000', name: 'Bremsscheibe 0000', price: 100, revision: 4 }),
+        createMockInventoryItem({ id: '00000000-0000-4000-8000-000000000000', sku: 'SKU-0000', name: 'Bremsscheibe 0000', price: 100, revision: 4 }),
       ];
 
       await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), async (route) => {
@@ -761,7 +762,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
         });
       });
 
-      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0000'), async (route) => {
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000000000'), async (route) => {
         if (route.request().method() === 'PATCH') {
           rows[0].price = 110;
           rows[0].revision = 5;
@@ -934,9 +935,9 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
     const bulk = DE_INVENTORY.bulk.adjustPrice;
     const selectRow = DE_COMMON.dataTable.selectRow;
     const rows = [
-      createMockInventoryItem({ id: 'item-0000', sku: 'SKU-0000', name: 'Bremsscheibe 0000', price: 100, revision: 4 }),
-      createMockInventoryItem({ id: 'item-0001', sku: 'SKU-0001', name: 'Bremsscheibe 0001', price: 200, revision: 5 }),
-      createMockInventoryItem({ id: 'item-0002', sku: 'SKU-0002', name: 'Bremsscheibe 0002', price: 300, revision: 6 }),
+      createMockInventoryItem({ id: '00000000-0000-4000-8000-000000000000', sku: 'SKU-0000', name: 'Bremsscheibe 0000', price: 100, revision: 4 }),
+      createMockInventoryItem({ id: '00000000-0000-4000-8000-000000000001', sku: 'SKU-0001', name: 'Bremsscheibe 0001', price: 200, revision: 5 }),
+      createMockInventoryItem({ id: '00000000-0000-4000-8000-000000000002', sku: 'SKU-0002', name: 'Bremsscheibe 0002', price: 300, revision: 6 }),
     ];
 
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), async (route) => {
@@ -950,7 +951,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
     for (const item of rows) {
       await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${item.id}`), async (route) => {
         if (route.request().method() === 'PATCH') {
-          if (item.id === 'item-0001') {
+          if (item.id === '00000000-0000-4000-8000-000000000001') {
             await route.fulfill({
               status: 409,
               contentType: 'application/json',
@@ -958,7 +959,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
             });
             return;
           }
-          const nextPrice = item.id === 'item-0000' ? 110 : 330;
+          const nextPrice = item.id === '00000000-0000-4000-8000-000000000000' ? 110 : 330;
           item.price = nextPrice;
           item.revision += 1;
           await route.fulfill({
@@ -1297,26 +1298,26 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
     let requested = false;
     let resolveItem!: () => void;
     const itemResponse = new Promise<void>((resolve) => { resolveItem = resolve; });
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/unknown-item'), async (route) => {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-9000-0000000000ff'), async (route) => {
       requested = true;
       await itemResponse;
       await route.fulfill({ status: 404, json: { message: 'Item not found' } });
     });
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/unknown-item/history'), (route) =>
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-9000-0000000000ff/history'), (route) =>
       route.fulfill({ status: 200, json: inventoryHistoryPage([]) }),
     );
-    await page.goto('/inventory/unknown-item');
+    await page.goto('/inventory/00000000-0000-4000-9000-0000000000ff');
 
     try {
-      await expect(page).toHaveURL('/inventory/unknown-item/ledger');
+      await expect(page).toHaveURL('/inventory/00000000-0000-4000-9000-0000000000ff/ledger');
       await expect.poll(() => requested).toBe(true);
       await expect(page.getByText(DE_COMMON.notFound.title, { exact: true })).toHaveCount(0);
       await expect(page.getByText(enCommon.notFound.title, { exact: true })).toHaveCount(0);
     } finally {
       resolveItem();
     }
-    await expect(page.getByText(DE_COMMON.notFound.title, { exact: true })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('link', { name: DE_COMMON.notFound.goHome })).toBeVisible();
+    await expect(page.getByText(DE_INVENTORY.ledger.notFoundTitle, { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('link', { name: DE_INVENTORY.ledger.backToInventory })).toBeVisible();
     await expect(page.getByTestId('inventory-ledger-table')).toHaveCount(0);
     await testInfo.attach('aut-966-not-found-de', {
       body: await page.screenshot(),
@@ -1325,9 +1326,9 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
 
     await page.addInitScript((language) => window.localStorage.setItem('acp:ui-language', language), 'en');
     await page.reload();
-    await expect(page.getByText(enCommon.notFound.title, { exact: true })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('link', { name: enCommon.notFound.goHome })).toBeVisible();
-    await expect(page.getByText(DE_COMMON.notFound.title, { exact: true })).toHaveCount(0);
+    await expect(page.getByText(enInventory.ledger.notFoundTitle, { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('link', { name: enInventory.ledger.backToInventory })).toBeVisible();
+    await expect(page.getByText(DE_INVENTORY.ledger.notFoundTitle, { exact: true })).toHaveCount(0);
     await expect(page.getByTestId('inventory-ledger-table')).toHaveCount(0);
     await testInfo.attach('aut-966-not-found-en', {
       body: await page.screenshot(),
@@ -1553,8 +1554,8 @@ test.describe('Inventory — create item keeps entries on error (AUT-1460)', () 
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [] }));
     await mockCursorList(page, { path: '/api/inventory', rows: [createMockInventoryItem({ sku: 'MOCK-SKU-001' })] });
     // The list prefetches the detail of a hovered row; answer it so the flow has no failed request of its own.
-    await page.route(/\/api\/inventory\/item-1(\?.*)?$/, (route) =>
-      route.fulfill({ json: createMockInventoryItem({ id: 'item-1', sku: 'MOCK-SKU-001' }) }),
+    await page.route(/\/api\/inventory\/00000000-0000-4000-8000-000000000001(\?.*)?$/, (route) =>
+      route.fulfill({ json: createMockInventoryItem({ id: '00000000-0000-4000-8000-000000000001', sku: 'MOCK-SKU-001' }) }),
     );
     // The SKU field checks for an existing part number when it is left (AUT-1459).
     await page.route(/\/api\/inventory\/sku-lookup\//, (route) => route.fulfill({ json: { exists: false, itemId: null } }));

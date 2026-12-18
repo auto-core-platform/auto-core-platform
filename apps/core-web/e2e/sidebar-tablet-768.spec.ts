@@ -20,7 +20,7 @@ function iconRail(page: Page) {
 async function openParts(page: Page, path = '/inventory') {
   await mockInventoryPageChrome(page);
   const rows = Array.from({ length: 8 }, (_, index) =>
-    createMockInventoryItem({ id: `item-${index}`, sku: `SKU-000${index}`, name: `Bremsscheibe 000${index}` }),
+    createMockInventoryItem({ id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`, sku: `SKU-000${index}`, name: `Bremsscheibe 000${index}` }),
   );
   await mockCursorList(page, { path: '/api/inventory', rows });
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [] }));
@@ -166,7 +166,7 @@ test.describe('AUT-1457: column menu on a tablet', () => {
     const errors = trackErrors(page);
     await page.setViewportSize({ width: 768, height: 1024 });
     // Closing the menu leaves the pointer on a row, which prefetches that part's detail.
-    await page.route(/\/api\/inventory\/item-\d+$/, (route) => route.fulfill({ json: createMockInventoryItem({ id: 'item-0' }) }));
+    await page.route(/\/api\/inventory\/item-\d+$/, (route) => route.fulfill({ json: createMockInventoryItem({ id: '00000000-0000-4000-8000-000000000000' }) }));
     await openParts(page, '/inventory?cols=name');
     const available = new RegExp(DE_INVENTORY.partsList.columns.defaultLocation);
     await page.getByRole('button', { name: DE_COMMON.dataTable.columns, exact: true }).click();

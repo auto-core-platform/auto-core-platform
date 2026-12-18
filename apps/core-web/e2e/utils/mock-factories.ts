@@ -306,7 +306,7 @@ type MockInventoryItem = {
 export const createMockInventoryItem = (
   overrides: Partial<MockInventoryItem> = {},
 ): MockInventoryItem => ({
-  id: 'item-1',
+  id: '00000000-0000-4000-8000-000000000001',
   sku: 'TEST-SKU-1',
   name: 'Test Item Name',
   brand: 'Bosch',

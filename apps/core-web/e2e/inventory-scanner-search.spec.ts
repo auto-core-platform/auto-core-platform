@@ -11,10 +11,10 @@ import { watchForErrors } from './helpers/quick-register'
  * the core-api unit specs; here the list is mocked and filters by those codes like the server does.
  */
 const FILTER = createMockInventoryItem({ id: 'item-filter', sku: 'OF-1007-MAH', name: 'Ölfilter Mahle' })
-const PADS = createMockInventoryItem({ id: 'item-pads', sku: 'BP-1026-HEL', name: 'Bremsbeläge vorne' })
+const PADS = createMockInventoryItem({ id: '00000000-0000-4000-9000-000000000001', sku: 'BP-1026-HEL', name: 'Bremsbeläge vorne' })
 const CODES: Record<string, string[]> = {
   'item-filter': ['4009026100071', '04E115561'],
-  'item-pads': ['4009026100261', '5Q0698151A', '4009026100071'],
+  '00000000-0000-4000-9000-000000000001': ['4009026100261', '5Q0698151A', '4009026100071'],
 }
 const norm = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, '')
 
@@ -75,7 +75,7 @@ for (const viewport of [
       await expect(page.getByText('Bremsbeläge vorne').first()).toBeVisible()
       await expect(page.getByText('Ölfilter Mahle')).toHaveCount(0)
       await search.press('Enter')
-      await expect(page).toHaveURL(/\/inventory\/item-pads\/ledger\?sku=BP-1026-HEL/)
+      await expect(page).toHaveURL(/\/inventory\/00000000-0000-4000-9000-000000000001\/ledger\?sku=BP-1026-HEL/)
       await expect(page.getByRole('heading', { name: DE_INVENTORY.ledger.stockLedgerTitle })).toBeVisible()
       await testInfo.attach(`inventory-search-ean-single-hit-de-${viewport.width}`, {
         body: await page.screenshot(),
@@ -89,7 +89,7 @@ for (const viewport of [
       const search = await openParts(page, [FILTER, PADS], 600)
       await search.fill('4009026100261')
       await search.press('Enter')
-      await expect(page).toHaveURL(/\/inventory\/item-pads\/ledger\?sku=BP-1026-HEL/)
+      await expect(page).toHaveURL(/\/inventory\/00000000-0000-4000-9000-000000000001\/ledger\?sku=BP-1026-HEL/)
       await expect(page.getByRole('heading', { name: DE_INVENTORY.ledger.stockLedgerTitle })).toBeVisible()
       await expect(page.getByText('Bremsbeläge vorne').first()).toBeVisible()
       await testInfo.attach(`inventory-search-ean-scan-slow-de-${viewport.width}`, {

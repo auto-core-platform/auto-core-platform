@@ -17,7 +17,6 @@ import { RequirePermission } from '@/access/RequirePermission'
 import { can } from '@/access/access'
 import { canOpenTyrePrepareList } from '@/features/actions/action-role-predicates'
 import { useAccess } from '@/access/use-access'
-import { InventoryItemIdGuard } from '@/pages/inventory/InventoryItemIdGuard'
 import { RoleLandingRedirect } from '@/lib/post-login-path'
 
 /** Old `/purchase-invoices/new` (PO "create bill" links): the bill form now lives at `/purchase-bills/new`. */
@@ -77,7 +76,7 @@ export function AppRoutes() {
               />
               <Route element={<LazyNamespaceLayout namespaces={['inventory']} />}>
                 <Route path={APP_ROUTE_PATHS.inventory} element={<Lazy.InventoryList />} />
-                <Route element={<InventoryItemIdGuard />}>
+                <Route element={<Lazy.InventoryItemIdGuard />}>
                   <Route
                     path={INVENTORY_ITEM_ALIAS_PATH}
                     element={<Navigate to={{ pathname: 'ledger', search, hash }} replace />}
