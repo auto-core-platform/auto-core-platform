@@ -92,6 +92,7 @@ describe('attachEstimateListContact (AUT-1929)', () => {
 
     expect(rows[0]).toMatchObject({
       customer_phone: '+43 660 1',
+      phone_contact: 'GRANTED',
       phone_consent_allowed: true,
       follow_up: {
         outcome: 'NO_ANSWER',
@@ -103,6 +104,7 @@ describe('attachEstimateListContact (AUT-1929)', () => {
     // "Unknown" is allowed for the follow-up of a requested estimate (AUT-2539).
     expect(rows[1]).toMatchObject({
       customer_phone: null,
+      phone_contact: 'UNKNOWN',
       phone_consent_allowed: true,
       follow_up_call_block_reason: null,
       follow_up: null,
@@ -139,6 +141,7 @@ describe('attachEstimateListContact (AUT-1929)', () => {
     );
 
     expect(rows[0].customer_phone).toBe('+43 660 1');
+    expect(rows[0].phone_contact).toBe('BLOCKED');
     expect(rows[0].phone_consent_allowed).toBe(false);
     expect(rows[0].follow_up_call_block_reason).toBe('CONTACT_BLOCKED');
   });
@@ -156,6 +159,8 @@ describe('attachEstimateListContact (AUT-1929)', () => {
 
     expect(rows[0]).toMatchObject({
       requested_by_customer: false,
+      // Not allowed for this purpose, but not blocked either: the list shows no "do not call" badge (AUT-2534).
+      phone_contact: 'UNKNOWN',
       phone_consent_allowed: false,
       follow_up_call_block_reason: 'NOT_REQUESTED',
     });

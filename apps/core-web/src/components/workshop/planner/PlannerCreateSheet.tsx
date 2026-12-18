@@ -12,10 +12,8 @@ import {
 } from '@/api/workshop'
 import { usePlannerCreateOrder } from '@/features/workshop/planner/usePlannerCreateOrder'
 import { PlannerSubmitButton } from '@/components/workshop/planner/PlannerSubmitButton'
-import { PlannerSelectedVehicle } from '@/components/workshop/planner/PlannerSelectedVehicle'
-import { PlannerSearchResultList } from '@/components/workshop/planner/PlannerSearchResultList'
-import { PlannerQuickRegisterSlot } from '@/components/workshop/planner/PlannerQuickRegisterSlot'
-import { plannerListedResults, type PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
+import { PlannerVehicleSearch } from '@/components/workshop/planner/PlannerVehicleSearch'
+import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
 import { plannerSubmitReason, usePlannerSlotChecks } from '@/features/workshop/planner/usePlannerSlotChecks'
 import {
   isTimeLockedOrder,
@@ -30,12 +28,10 @@ import { PlannerTimeFields } from '@/components/workshop/planner/PlannerTimeFiel
 import { PlannerScheduleNotes } from '@/components/workshop/planner/PlannerScheduleNotes'
 import { PlannerResourceFields } from '@/components/workshop/planner/PlannerResourceFields'
 import { PlannerDurationPicker } from '@/components/workshop/planner/PlannerDurationPicker'
-import { usePlannerSearch } from '@/features/workshop/planner/usePlannerSearch'
 import { MechanicAwayAlert } from '@/components/hr/MechanicAwayAlert'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import {
   Sheet,
   SheetContent,
@@ -149,10 +145,6 @@ export function PlannerCreateSheet({
     setScheduleError,
   )
 
-  const { searchResults, showResults, searchLoading } = usePlannerSearch(debouncedSearch, setSelectedVehicle)
-  // The chosen vehicle is shown in its card; listing it again would show it twice.
-  const listedResults = plannerListedResults(searchResults, selectedVehicle)
-
   const { selectedMechanicAway, bayCollision, mechanicOverlap, outsideHours } = usePlannerSlotChecks({
     bookings,
     employeesAway,
@@ -215,7 +207,7 @@ export function PlannerCreateSheet({
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-lg max-sm:flex max-sm:flex-col max-sm:gap-0 max-sm:pb-0 max-sm:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] max-sm:[&>.sheet-close]:top-[calc(1rem+env(safe-area-inset-top,0px))] max-sm:[&_button]:min-h-11 max-sm:[&_input]:min-h-11">
-        <SheetHeader className="space-y-0 sm:min-h-28 sm:pr-52">
+        <SheetHeader className="space-y-0 sm:min-h-28 sm:pr-72">
           <div>
             <SheetTitle>{labels.title}</SheetTitle>
             <SheetDescription>{labels.description}</SheetDescription>
@@ -224,33 +216,13 @@ export function PlannerCreateSheet({
 
         <div className="mt-6 space-y-4">
           {!scheduledOrderId && (
-          <div className="space-y-2">
-            <Label htmlFor="planner-search" className={REQUIRED_LABEL_CLASS}>{t('planner.createSheet.searchLabel')}</Label>
-            <Input
-              id="planner-search"
-              aria-required
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder={t('planner.createSheet.searchPlaceholder')}
-            />
-            {selectedVehicle && <PlannerSelectedVehicle vehicle={selectedVehicle} />}
-            {searchLoading && <p className="text-xs text-muted-foreground">{t('planner.createSheet.searching')}</p>}
-            {showResults && (
-              <PlannerSearchResultList
-                results={listedResults}
-                selectedId={selectedVehicle?.id}
-                onSelect={setSelectedVehicle}
-              />
-            )}
-            <PlannerQuickRegisterSlot
-              showResults={showResults}
-              results={searchResults}
-              selectedVehicle={selectedVehicle}
-              searchTerm={debouncedSearch}
-              onSelect={setSelectedVehicle}
-              onSearch={setSearch}
-            />
-          </div>
+          <PlannerVehicleSearch
+            search={search}
+            debouncedSearch={debouncedSearch}
+            onSearch={setSearch}
+            selectedVehicle={selectedVehicle}
+            onSelectVehicle={setSelectedVehicle}
+          />
           )}
 
           <PlannerResourceFields
@@ -336,7 +308,7 @@ export function PlannerCreateSheet({
         </div>
 
         {/* Last in tab order (after the fields), pinned to the header's top right on desktop. */}
-        <PlannerSubmitButton id="planner-submit-reason" wrapperClassName="absolute right-16 top-6 w-40 max-sm:hidden" label={labels.submit}
+        <PlannerSubmitButton id="planner-submit-reason" wrapperClassName="absolute right-16 top-6 w-56 max-sm:hidden" label={labels.submit}
           reason={submitReason} pending={submitPending} onClick={handleCreate} />
 
         {/* Phone: the primary action moves from the header to a pinned, safe-area aware footer. */}

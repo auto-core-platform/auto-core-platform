@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canRecordPhoneInformed, isReadyEmailProblem, readyEmailFix } from './ready-email-actions'
+import { canRecordPhoneInformed, isReadyEmailDeliveryError, isReadyEmailProblem, readyEmailFix } from './ready-email-actions'
 
 describe('ready email actions (AUT-2028)', () => {
   it('offers the matching fix per blocking reason and resend only where it can succeed', () => {
@@ -24,5 +24,12 @@ describe('ready email actions (AUT-2028)', () => {
     expect(canRecordPhoneInformed('SENT')).toBe(false)
     expect(isReadyEmailProblem('SUPPRESSED')).toBe(false)
     expect(isReadyEmailProblem('FAILED')).toBe(true)
+  })
+
+  it('AUT-2635: only a failed delivery is an error, missing contact data is not', () => {
+    expect(isReadyEmailDeliveryError('FAILED')).toBe(true)
+    for (const code of ['BLOCKED_NO_CUSTOMER', 'BLOCKED_EMAIL_MISSING', 'BLOCKED_EMAIL_NOT_CONFIRMED', 'BLOCKED_EMAIL_INVALID', 'NOT_QUEUED', 'SENT'] as const) {
+      expect(isReadyEmailDeliveryError(code)).toBe(false)
+    }
   })
 })

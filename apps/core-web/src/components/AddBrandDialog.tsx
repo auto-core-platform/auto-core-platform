@@ -61,8 +61,13 @@ function BrandFormFields({ brand, errors }: { brand?: Brand | null; errors: Bran
                 <FieldError id="brand-name-error" message={errors.name} />
             </div>
             <div className="space-y-4">
-                <Label>{t('brands.addDialog.typesLabel')}</Label>
-                <div className="flex flex-col gap-3">
+                <Label id="brand-types-label">{t('brands.addDialog.typesLabel')}</Label>
+                <div
+                    role="group"
+                    aria-labelledby="brand-types-label"
+                    className="flex flex-col gap-3"
+                    {...fieldInvalidProps('brand-types-error', errors.types)}
+                >
                     <div className="flex items-center space-x-2">
                         <Checkbox id="isVehicleMake" name="isVehicleMake" defaultChecked={brand?.isVehicleMake} />
                         <Label htmlFor="isVehicleMake" className="font-normal">{t('brands.addDialog.vehicleMake')}</Label>
@@ -72,6 +77,7 @@ function BrandFormFields({ brand, errors }: { brand?: Brand | null; errors: Bran
                         <Label htmlFor="isPartManufacturer" className="font-normal">{t('brands.addDialog.partManufacturer')}</Label>
                     </div>
                 </div>
+                <FieldError id="brand-types-error" message={errors.types} />
             </div>
             <div className="grid gap-2">
                 <Label htmlFor="logoUrl">{t('brands.addDialog.logoUrl')}</Label>
@@ -126,7 +132,7 @@ export function AddBrandDialog({ brand, onClose }: AddBrandDialogProps) {
             return
         }
         if (!payload.isVehicleMake && !payload.isPartManufacturer) {
-            toast.error(t('brands.toast.typeRequired'))
+            setErrors({ types: t('brands.addDialog.typeRequired') })
             return
         }
         if (!isValidLogoUrl(logoRaw)) {

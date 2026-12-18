@@ -227,7 +227,9 @@ describe('InventoryLedgerPage', () => {
     expect(within(adjRow).getByText('Anna Lager')).toBeVisible()
     expect(within(adjRow).getByText(/Bruch\/Beschädigung — Heruntergefallen/)).toBeVisible()
     expect(within(adjRow).getByTestId('ledger-balance-after')).toHaveTextContent('Bestand 2')
-    expect(within(receiptRow).getByText(deInventory.ledger.systemUser)).toBeVisible()
+    // No author, no placeholder: the system-booked row shows neither "System" nor "—" for reason.
+    expect(within(receiptRow).queryByText(deInventory.ledger.systemUser)).toBeNull()
+    expect(within(receiptRow).queryByTestId('ledger-author')).toBeNull()
     expect(within(receiptRow).getByTestId('ledger-balance-after')).toHaveTextContent('Bestand 4')
   })
 

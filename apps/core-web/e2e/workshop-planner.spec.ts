@@ -329,6 +329,8 @@ test.describe('Blueprint: Workshop Planner', () => {
       await expect(dialog.getByRole('heading', { name: P.createSheet.title })).toBeVisible()
       await expect(dialog.getByText(/Hebebühne eintragen|appointment on a lift/)).toHaveCount(0)
       await expect(dialog.getByRole('button', { name: P.createSheet.createButton, exact: true })).toBeVisible()
+      // AUT-2526: label and object must match; the sheet creates an order, so no "Termin anlegen" button.
+      await expect(dialog.getByRole('button', { name: 'Termin anlegen', exact: true })).toHaveCount(0)
       await expect(dialog.getByRole('button', { name: P.page.createOrder, exact: true })).toHaveCount(0)
       await expect(dialog.getByText('Slot', { exact: false })).toHaveCount(0)
       await testInfo.attach(`aut-${width === 375 ? '2086' : '2629'}-create-sheet-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -511,6 +513,34 @@ test.describe('Blueprint: Workshop Planner', () => {
       ])
       expect(markerBox.y + markerBox.height).toBeLessThanOrEqual(cardBox.y + cardBox.height + 0.5)
       await testInfo.attach(`aut-2067-${mode}-away-tyre-chip-375`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2526: WHEN a booking has two tyre sets THEN the chip has an icon and explains the extra set at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const summerSet = { ...tyreSet, id: 'set-summer', label: 'Sommer QA', season: 'SUMMER' as const, worstStatus: 'OK' as const }
+      await openLayout(page, 'day', [{ ...layoutBooking('0075', monday, '05:30', '07:00'), tyreSets: [tyreSet, summerSet] }])
+
+      const chip = page.getByTestId('planner-tyre-chip-0075')
+      await chip.scrollIntoViewIfNeeded()
+      // scrollIntoView can leave the card under the sticky bay column: scroll the grid back so the icon is uncovered.
+      await chip.evaluate((el) => {
+        let scroller = el.parentElement
+        while (scroller && scroller.scrollWidth <= scroller.clientWidth) scroller = scroller.parentElement
+        scroller?.scrollBy({ left: -240 })
+      })
+      const icon = chip.locator('svg')
+      await expect(icon).toBeVisible()
+      const iconIsOnTop = await icon.evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+        return top !== null && el.closest('[data-testid^="planner-tyre-chip-"]')?.contains(top) === true
+      })
+      expect(iconIsOnTop, 'the tyre icon is not covered by the sticky bay column').toBe(true)
+      await expect(chip).toHaveAttribute('title', /\+1 weiterer Satz/)
+      await expect(chip).toHaveAttribute('aria-label', /\+1 weiterer Satz/)
+      await testInfo.attach(`aut-2526-tyre-chip-two-sets-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 
@@ -1304,8 +1334,48 @@ test.describe('Blueprint: Workshop Planner', () => {
       await golf.click()
       await expect(page.getByTestId('planner-selected-vehicle')).toContainText('Golf')
       await expect(golf).toHaveCount(0)
-      await expect(octavia).toHaveAttribute('aria-pressed', 'false')
+      // AUT-2526: the hit list closes after the pick and reopens when the search text changes.
+      await expect(page.getByTestId('planner-search-customer')).toHaveCount(0)
+      await expect(octavia).toHaveCount(0)
       await testInfo.attach(`aut-2075-customer-vehicles-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2526: company and phone-only customer hits show a name, never an empty title at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const corePage = new AutoCorePage(page, P.page.title)
+      await setupPlannerRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: {
+              vehicles: [],
+              customers: [
+                { id: 'cust-co', type: 'COMPANY', company_name: 'Muster GmbH', first_name: '', last_name: '', phone: '+43 1 5550001', vehicles: [] },
+                { id: 'cust-ph', type: 'PRIVATE', first_name: '', last_name: '', phone: '+43 664 7770002', vehicles: [] },
+                { id: 'cust-none', type: 'PRIVATE', first_name: '', last_name: '', phone: null, vehicles: [] },
+              ],
+            },
+            meta: { total: 3, page: 1, limit: 20, totalPages: 1 },
+          }),
+        }),
+      )
+      await corePage.navigate('/workshop/planner?date=2026-08-21')
+      await page.getByRole('button', { name: P.grid.bookSlot.replace('{{label}}', '09:30') }).click()
+      await page.locator('#planner-search').fill('GmbH')
+
+      const rows = page.getByTestId('planner-search-customer')
+      await expect(rows).toHaveCount(3)
+      await expect(rows.nth(0)).toContainText('Muster GmbH')
+      await expect(rows.nth(1)).toContainText('+43 664 7770002')
+      await expect(rows.nth(2).locator('p').first()).toHaveText(P.createSheet.customerUnnamed)
+      for (const row of await rows.all()) {
+        expect((await row.locator('p').first().innerText()).trim().length).toBeGreaterThan(0)
+      }
+      await testInfo.attach(`aut-2526-customer-hit-names-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 
@@ -2343,7 +2413,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     await testInfo.attach('aut-2072-no-unassigned-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  // AUT-2480: a blocked "Termin anlegen" says why, directly under the button (375 and 1280 px).
+  // AUT-2480: a blocked "Werkstattauftrag anlegen" says why, directly under the button (375 and 1280 px).
   for (const width of [375, 1280]) {
     const vehicle = (customer: { id: string; first_name: string; last_name: string } | null) => ({
       id: 'veh-reason', make: 'VW', model: 'Golf', year: 2020, plate: 'DEMO-GW-2Y', customer,
@@ -2366,7 +2436,7 @@ test.describe('Blueprint: Workshop Planner', () => {
       return { dialog, submit, reason }
     }
 
-    test(`AUT-2480: WHEN the end is before the start THEN "Termin anlegen" is disabled with the reason below it at ${width}px`, async ({ page }, testInfo) => {
+    test(`AUT-2480: WHEN the end is before the start THEN "Werkstattauftrag anlegen" is disabled with the reason below it at ${width}px`, async ({ page }, testInfo) => {
       const problems = watchForErrors(page)
       const { dialog, submit, reason } = await openCreateSheet(page, { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' })
       await expect(submit).toBeEnabled()
@@ -2381,7 +2451,7 @@ test.describe('Blueprint: Workshop Planner', () => {
       expect(problems).toEqual([])
     })
 
-    test(`AUT-2694: WHEN the sheet is tabbed through THEN "Termin anlegen" comes after the fields at ${width}px`, async ({ page }, testInfo) => {
+    test(`AUT-2694: WHEN the sheet is tabbed through THEN "Werkstattauftrag anlegen" comes after the fields at ${width}px`, async ({ page }, testInfo) => {
       const { dialog } = await openCreateSheet(page, { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' })
       const order = await dialog.evaluate((root) => {
         const nodes = Array.from(root.querySelectorAll<HTMLElement>('#planner-search, #planner-end-time, #planner-issue, button'))
@@ -2421,7 +2491,8 @@ test.describe('Blueprint: Workshop Planner', () => {
 
       await expect(dialog.getByTestId('planner-selected-vehicle')).toContainText('W-12345AB')
       await expect(dialog.getByText('W-12345AB')).toHaveCount(1)
-      await expect(dialog.getByText('W-777X')).toHaveCount(1)
+      // AUT-2526: the hit list closes after the pick, so the other vehicle is no longer listed.
+      await expect(dialog.getByText('W-777X')).toHaveCount(0)
       await testInfo.attach(`aut-2694-planner-vehicle-once-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
@@ -2484,7 +2555,7 @@ test.describe('Blueprint: Workshop Planner', () => {
       expect(posts[0]).toMatchObject({ scheduledStartAt: '2026-12-20T07:00:00.000Z', scheduledEndAt: '2026-12-20T09:00:00.000Z' })
     })
 
-    test(`AUT-2480: WHEN the vehicle has no customer THEN the reason sits directly under "Termin anlegen" at ${width}px`, async ({ page }, testInfo) => {
+    test(`AUT-2480: WHEN the vehicle has no customer THEN the reason sits directly under "Werkstattauftrag anlegen" at ${width}px`, async ({ page }, testInfo) => {
       const problems = watchForErrors(page)
       const { submit, reason } = await openCreateSheet(page, null)
       await expectReasonUnderButton(submit, reason, P.createSheet.reason.noCustomer)

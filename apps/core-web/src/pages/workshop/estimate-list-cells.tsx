@@ -67,10 +67,12 @@ export function EstimateFollowUpCell({
   const blockReason = row.follow_up_call_block_reason
   const reason = blockReason ? t(`workshop:estimateList.followUpBlocked.${blockReason}`) : null
   const reasonId = `estimate-follow-up-reason-${row.version_id}`
+  // Follow-up exists only for a sent estimate; a draft carries no "Stand" and no button (AUT-2534).
+  if (!isEstimateFollowUpStatus(row.status)) return null
   return (
     <div className="space-y-2">
       <FollowUpStandCell followUp={row.follow_up} workOrder={null} />
-      {canFollowUp && isEstimateFollowUpStatus(row.status) ? (
+      {canFollowUp ? (
         <div role="presentation" className="space-y-1" onClick={(event) => event.stopPropagation()}>
           <Button
             variant="outline"

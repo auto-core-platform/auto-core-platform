@@ -56,6 +56,8 @@ for (const viewport of [
       await new AutoCorePage(page, 'Artikel').navigate('/inventory');
       const link = page.getByTestId('superseded-by-link').first();
       await expect(link).toHaveText('Ersetzt durch 06J-115-403-Q');
+      // AUT-2562: one statement per row, no extra "Ersetzt" badge next to the link.
+      await expect(link.locator('xpath=..').getByText(/Ersetzt/)).toHaveCount(1);
       await expect(link).toHaveAttribute('href', `/inventory/${NEXT_ID}/ledger`);
       expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       expect(await pageOverflow(page)).toBe(0);

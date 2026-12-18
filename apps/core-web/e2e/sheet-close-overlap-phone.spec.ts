@@ -47,7 +47,7 @@ test.describe('Sheet close button (AUT-808)', () => {
     await page.getByRole('button', { name: '+ Werkstattauftrag' }).click()
     const sheet = page.getByRole('dialog')
     await expect(sheet.getByRole('heading', { name: 'Werkstattauftrag planen' })).toBeVisible()
-    const create = (await sheet.getByRole('button', { name: 'Termin anlegen' }).boundingBox())!
+    const create = (await sheet.getByRole('button', { name: 'Werkstattauftrag anlegen' }).boundingBox())!
     const close = (await sheet.getByRole('button', { name: 'Schließen' }).boundingBox())!
 
     expect(create.x + create.width, 'right edge of the create button').toBeLessThanOrEqual(close.x)

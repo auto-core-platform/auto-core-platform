@@ -29045,6 +29045,19 @@
         "operationId": "SearchController_search",
         "parameters": [
           {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "description": "Language of dates in hit subtitles. Defaults to de.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "de",
+                "en"
+              ]
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -52240,6 +52253,14 @@
           "SUPERSEDED"
         ]
       },
+      "PhoneContactState": {
+        "type": "string",
+        "enum": [
+          "GRANTED",
+          "UNKNOWN",
+          "BLOCKED"
+        ]
+      },
       "EstimateFollowUpCallBlockReason": {
         "type": "string",
         "enum": [
@@ -52390,6 +52411,13 @@
           "phone_consent_allowed": {
             "type": "boolean"
           },
+          "phone_contact": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhoneContactState"
+              }
+            ]
+          },
           "requested_by_customer": {
             "type": "boolean"
           },
@@ -52433,6 +52461,7 @@
           "draft_line_count",
           "customer_phone",
           "phone_consent_allowed",
+          "phone_contact",
           "requested_by_customer",
           "follow_up_call_block_reason",
           "follow_up"
@@ -71242,6 +71271,14 @@
             "type": "string",
             "description": "Search text. At least 2 characters; a purely numeric input may be 1 character.",
             "example": "RE-2026-0012"
+          },
+          "lang": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ],
+            "description": "Language of dates in hit subtitles. Defaults to de."
           },
           "types": {
             "type": "string",

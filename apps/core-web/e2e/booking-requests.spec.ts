@@ -290,6 +290,8 @@ test.describe('Booking requests (AUT-1153)', () => {
         await expect(dialog.getByRole('link', { name: `${de.open}: Erika Muster` })).toHaveAttribute('href', '/customers/cust-1')
         await expect(dialog.getByRole('link', { name: `${de.open}: W 123 AB` })).toHaveAttribute('href', '/vehicles/veh-1')
         await expectNoOverflow(page)
+        // AUT-2522: the request label (customer · vehicle) stands once in the dialog header.
+        await expect(dialog.getByText(/^Erika Muster · W 123 AB · /)).toHaveCount(1)
         await attach(page, testInfo, `booking-requests-accept-preselected-de-${width}`)
         await dialog.getByRole('button', { name: de.acceptConfirm }).click()
         await expect(page.getByText(de.empty)).toBeVisible()
@@ -345,6 +347,26 @@ test.describe('Booking requests (AUT-1153)', () => {
     }
     expect(consoleErrors).toEqual([])
     expect(failedResponses).toEqual([])
+  })
+
+  test('AUT-2526: WHEN "Anfrage ablehnen" opens THEN the required "Grund" has the focus and the star', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page, {
+      decision: { status: 200, body: { requestId: REQUEST.id, status: 'REJECTED', orderId: null, orderNumber: null } },
+    })
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests')
+      await page.getByTestId('booking-request-card').getByRole('button', { name: de.reject }).click()
+      const dialog = page.getByRole('dialog')
+      const reason = dialog.getByRole('combobox')
+      await expect(reason).toBeFocused()
+      await expect(reason).toHaveAttribute('aria-required', 'true')
+      await expect(dialog.locator('label[for="booking-request-reason"]')).toHaveText(de.reason)
+      await expect(dialog.getByRole('textbox')).not.toBeFocused()
+      await attach(page, testInfo, `booking-reject-reason-focused-de-${width}`)
+      await page.keyboard.press('Escape')
+    }
   })
 
   test('AUT-1888: WHEN the server rejects a missing note with 400 THEN the localized error shows and the request stays', async ({ page }, testInfo) => {
@@ -1083,7 +1105,7 @@ test.describe('Booking requests (AUT-1153)', () => {
     expect(summaryCalls).toEqual([])
   })
 
-  test('AUT-1893: WHEN holds differ THEN cards show the remaining time, red under 4 h, sorted by expiry, with weekday and one date', async ({ page }, testInfo) => {
+  test('AUT-1893: WHEN holds differ THEN only the card under 4 h shows the remaining time (red), sorted by expiry, with weekday and one date', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
     const at = (hours: number) => new Date(Date.parse(SPEC_NOW) + hours * 3_600_000).toISOString()
     await mockRequests(page, {
@@ -1101,7 +1123,8 @@ test.describe('Booking requests (AUT-1153)', () => {
       await expect(cards.first()).toContainText('Bald Kunde')
       await expect(cards.first()).toContainText(de.expiresIn.replace('{{duration}}', '2 h 15 min'))
       await expect(cards.first().locator('[data-urgent="true"]')).toBeVisible()
-      await expect(cards.last()).toContainText(de.expiresIn.replace('{{duration}}', '10 h'))
+      await expect(cards.last()).not.toContainText(de.expiresIn.replace('{{duration}}', '10 h'))
+      await expect(cards.last()).not.toContainText('Läuft in')
       await expect(cards.last().locator('[data-urgent="true"]')).toHaveCount(0)
       await expect(cards.first()).toContainText(/Do\.?, 10\.12\., 10:00–11:00/)
       await expectNoOverflow(page)
