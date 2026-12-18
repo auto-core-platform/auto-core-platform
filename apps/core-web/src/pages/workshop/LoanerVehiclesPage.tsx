@@ -40,7 +40,7 @@ export default function LoanerVehiclesPage() {
     defaultPageSize: 25,
   })
   const fleetManagement = useLoanerFleetManagement()
-  const { data: fleetData, isLoading: fleetLoading } = useLoanerFleet(fleetManagement.fleetOptions)
+  const { data: fleetData, isLoading: fleetLoading, isError: fleetError } = useLoanerFleet(fleetManagement.fleetOptions)
   const { data: overdueData } = useOverdueLoanerBookings()
   const { data: notPickedUpData } = useNotPickedUpLoanerBookings()
   const { data: bookingsData } = useLoanerBookings()
@@ -182,7 +182,7 @@ export default function LoanerVehiclesPage() {
       </div>
 
       {/* An empty fleet is explained once, by the table below. */}
-      {fleetLoading || rows.length > 0 ? (
+      {fleetLoading || fleetError || rows.length > 0 ? (
         <LoanerAvailabilityCard onBook={bookFromAvailability} buttonProps={bookingButtonProps} />
       ) : null}
 
@@ -193,7 +193,7 @@ export default function LoanerVehiclesPage() {
         pageCount={1}
         pageSizeOptions={[]}
         searchPlaceholder={t('loaner.searchPlaceholder')}
-        emptyState={{
+        emptyState={fleetError ? undefined : {
           message: t('loaner.empty'),
           action: (
             <RegistryActionByIdButton

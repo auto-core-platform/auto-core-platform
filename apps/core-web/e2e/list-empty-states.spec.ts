@@ -55,12 +55,15 @@ async function mockWorkshopOrders(page: Page, rows: unknown[]) {
   await mockCursorList(page, { path: '/api/workshop/orders', rows, filterRows: SEARCHABLE })
 }
 
-async function mockEmptyLoaner(page: Page) {
+async function mockEmptyLoaner(page: Page, fleetStatus = 200) {
   const empty = (path: string, body: unknown) =>
     page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
       route.request().method() === 'GET' ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }) : route.fallback(),
     )
-  await empty('/api/workshop/loaner-vehicles', { data: [] })
+  if (fleetStatus === 200) await empty('/api/workshop/loaner-vehicles', { data: [] })
+  else await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles'), (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ status: fleetStatus, contentType: 'application/json', body: '{}' }) : route.fallback(),
+  )
   await empty('/api/workshop/loaner-vehicles/availability', { data: [] })
   await empty('/api/workshop/loaner-bookings', { data: [] })
   await empty('/api/workshop/loaner-bookings/overdue', { data: [] })
@@ -169,6 +172,17 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByRole('button', { name: deWorkshop.loaner.emptyAction })).toBeVisible()
       expect(errors).toEqual([])
       await attach(testInfo, `loaner-empty-single-message-de-${viewport.width}`, page)
+    })
+
+    test('WHEN the loaner fleet fails to load THEN no "no loaner vehicles" text and no create action show', async ({ page }, testInfo) => {
+      await openAs(page, 'ADMIN')
+      await mockEmptyLoaner(page, 500)
+      await page.goto('/workshop/loaner-vehicles')
+
+      await expect(page.getByRole('heading', { name: deWorkshop.loaner.title })).toBeVisible()
+      await expect(page.getByText(deWorkshop.loaner.empty)).toHaveCount(0)
+      await expect(page.getByRole('button', { name: deWorkshop.loaner.emptyAction })).toHaveCount(0)
+      await attach(testInfo, `loaner-fleet-error-no-empty-de-${viewport.width}`, page)
     })
 
     test('WHEN a role without create permission opens an empty loaner page THEN the message shows without create action', async ({ page }, testInfo) => {
