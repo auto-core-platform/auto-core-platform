@@ -97,7 +97,8 @@ async function mockBinCheckIn(page: Page, { occupied }: { occupied: boolean }) {
   const checkIns: unknown[] = []
   await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), async (route) => {
     if (route.request().method() !== 'GET') { await route.continue(); return }
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...mockTyreSet, status: 'RETURNED', locationId: null }) })
+    const stored = checkIns.length > 0
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stored ? mockTyreSet : { ...mockTyreSet, status: 'RETURNED', locationId: null }) })
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 'loc-1', code: 'RACK-A', name: 'Rack A', type: 'customer_storage' }]) }))
@@ -534,7 +535,7 @@ test.describe('Reifenlager', () => {
   })
 
   for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 800 }]) {
-    test(`AUT-2463: WHEN Einlagern is clicked while the bin check runs THEN the reason shows, and the set is stored once when the bin is free (${viewport.width})`, async ({ page }, testInfo) => {
+    test(`AUT-2463: WHEN the bin check is still running THEN the reason shows under Einlagern, and the set is stored once when the bin is free (${viewport.width})`, async ({ page }, testInfo) => {
       const flowErrors = trackFlowErrors(page)
       await page.setViewportSize(viewport)
       const checkIns = await mockBinCheckIn(page, { occupied: false })
@@ -547,8 +548,9 @@ test.describe('Reifenlager', () => {
       await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
       await testInfo.attach(`aut-2463-einlagern-bin-free-ready-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
       await submit.dblclick()
-      await expect(page.getByText(EINLAGERN.success).first()).toBeVisible()
+      await expect(page.locator('[data-sonner-toast]').filter({ hasText: EINLAGERN.success })).toBeVisible()
       await expect(dialog).toBeHidden()
+      await expect(page.getByText(DE_STATUS.IN_STORAGE).first()).toBeVisible()
       expect(checkIns).toHaveLength(1)
       await testInfo.attach(`aut-2463-einlagern-stored-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(flowErrors.consoleErrors).toEqual([])
