@@ -12,6 +12,20 @@ type SentryEnv = {
   VITE_SENTRY_ENVIRONMENT?: string
 }
 
+// AUT-2739: IP-like keys plus the e-mail-link login credentials (oobCode, oobLink, continueUrl, apiKey, mode).
+export const URL_QUERY_DENY = [
+  'forwarded',
+  '-ip',
+  'remote-',
+  'via',
+  '-user',
+  'oobCode',
+  'oobLink',
+  'continueUrl',
+  'apiKey',
+  'mode',
+]
+
 const API_PATH_PROPAGATION_TARGET = /\/api(?:\/|$)/
 
 export function createSentryOptions(env: SentryEnv): BrowserOptions {
@@ -32,13 +46,13 @@ export function createSentryOptions(env: SentryEnv): BrowserOptions {
     dsn,
     environment,
     release,
-    // v11 replaces sendDefaultPii. Keeps v10's browser data (User-Agent and Referer) and turns the rest off.
+    // v11 replaces sendDefaultPii. Keeps the User-Agent only (no Referer) and turns the rest off.
     dataCollection: {
       userInfo: false,
       cookies: false,
-      httpHeaders: { request: { allow: ['user-agent', 'referer'] }, response: false },
+      httpHeaders: { request: { allow: ['user-agent'] }, response: false },
       httpBodies: [],
-      urlQueryParams: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user'] },
+      urlQueryParams: { deny: URL_QUERY_DENY },
       genAI: { inputs: false, outputs: false },
       databaseQueryData: false,
       frameContextLines: 7,

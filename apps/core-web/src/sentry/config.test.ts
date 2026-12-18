@@ -18,9 +18,9 @@ describe('createSentryOptions', () => {
     expect(options.dataCollection).toEqual({
       userInfo: false,
       cookies: false,
-      httpHeaders: { request: { allow: ['user-agent', 'referer'] }, response: false },
+      httpHeaders: { request: { allow: ['user-agent'] }, response: false },
       httpBodies: [],
-      urlQueryParams: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user'] },
+      urlQueryParams: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user', 'oobCode', 'oobLink', 'continueUrl', 'apiKey', 'mode'] },
       genAI: { inputs: false, outputs: false },
       databaseQueryData: false,
       frameContextLines: 7,
@@ -115,5 +115,14 @@ describe('createSentryOptions', () => {
 
     expect(options.beforeSend?.(anonymousOnly, {})).toBeNull()
     expect(options.beforeSend?.(mixed, {})).toBe(mixed)
+  })
+
+  it('AUT-2739: denies email-link login params and does not collect the referer', () => {
+    const options = createSentryOptions({ MODE: 'production', VITE_SENTRY_DSN: 'https://p@e.ingest.sentry.io/1' })
+    const collection = options.dataCollection
+    expect(collection?.urlQueryParams).toMatchObject({
+      deny: expect.arrayContaining(['oobCode', 'oobLink', 'continueUrl', 'apiKey', 'mode']),
+    })
+    expect(collection?.httpHeaders).toMatchObject({ request: { allow: ['user-agent'] } })
   })
 })
