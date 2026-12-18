@@ -41,7 +41,8 @@ for (const width of [375, 1280]) {
       const create = dialog.getByRole('button', { name: DE_VEHICLES.dialog.create })
       await expect(create).toBeEnabled()
       await expect(dialog.getByRole('alert')).toHaveCount(0)
-      await expect(dialog).not.toContainText(/Kennzeichen.*(fehlt|Pflicht|erforderlich|Warnung|ohne)/i)
+      await expect(dialog).not.toContainText(/Warnung|Hinweis|fehlt|ohne Kennzeichen|Kennzeichen (ist|wird) (erforderlich|empfohlen)/i)
+      await expect(dialog.getByRole('textbox', { name: DE_VEHICLES.dialog.plate })).not.toHaveAttribute('aria-required', 'true')
       await testInfo.attach(`vehicles-create-no-plate-dialog-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await create.click()
