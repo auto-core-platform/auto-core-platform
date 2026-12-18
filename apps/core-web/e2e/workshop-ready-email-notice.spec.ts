@@ -74,4 +74,38 @@ test.describe('Ready-email notice on the workshop order (AUT-2027)', () => {
       expect(problems).toEqual([])
     })
   }
+
+  // AUT-2635: missing/unconfirmed contact is a task (neutral), a failed delivery stays red.
+  for (const viewport of [
+    { width: 1280, height: 900 },
+    { width: 375, height: 812 },
+  ] as const) {
+    for (const code of ['BLOCKED_NO_CUSTOMER', 'BLOCKED_EMAIL_MISSING', 'BLOCKED_EMAIL_NOT_CONFIRMED'] as const) {
+      test(`${viewport.width}px: ${code} is not shown in error color`, async ({ page }, testInfo) => {
+        await page.setViewportSize(viewport)
+        await openOrder(page, code)
+        const card = page.getByRole('alert').filter({ hasText: deWorkshop.readyEmail.title })
+        await expect(card).toContainText(deWorkshop.readyEmail.notice[code])
+        await expect(card).not.toHaveClass(/text-destructive/)
+        await card.scrollIntoViewIfNeeded()
+        await testInfo.attach(`ready-email-${code.toLowerCase().replace(/_/g, '-')}-neutral-de-${viewport.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+      })
+    }
+
+    test(`${viewport.width}px: FAILED delivery keeps the error color`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      await openOrder(page, 'FAILED')
+      const card = page.getByRole('alert').filter({ hasText: deWorkshop.readyEmail.title })
+      await expect(card).toContainText(deWorkshop.readyEmail.notice.FAILED)
+      await expect(card).toHaveClass(/text-destructive/)
+      await card.scrollIntoViewIfNeeded()
+      await testInfo.attach(`ready-email-failed-error-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
 })
