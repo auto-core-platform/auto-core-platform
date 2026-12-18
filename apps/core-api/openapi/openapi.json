@@ -5647,6 +5647,36 @@
         ]
       }
     },
+    "/api/invoices/{id}/preview": {
+      "get": {
+        "operationId": "InvoicesController_getPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoicePreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Invoices"
+        ]
+      }
+    },
     "/api/legal-entities/{legalEntityId}/document-branding": {
       "get": {
         "operationId": "DocumentBrandingController_getProfile",
@@ -40343,6 +40373,23 @@
             }
           }
         }
+      },
+      "InvoicePreviewDto": {
+        "type": "object",
+        "properties": {
+          "html": {
+            "type": "string",
+            "description": "Customer document as HTML for a sandboxed frame."
+          },
+          "draft": {
+            "type": "boolean",
+            "description": "True for a draft: watermarked, no number."
+          }
+        },
+        "required": [
+          "html",
+          "draft"
+        ]
       },
       "DocumentBrandThemeResponseDto": {
         "type": "object",

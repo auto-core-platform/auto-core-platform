@@ -1,0 +1,211 @@
+import {
+  CustomerType,
+  InvoiceStatus,
+  InvoiceTaxMode,
+  LegalEntityCountry,
+  Prisma,
+  RksvMode,
+} from '@prisma/client';
+import { NotFoundException } from '@nestjs/common';
+import { extractVisibleTextFromHtml } from '../common/pdf/pdf-html-text.js';
+import { customerRow } from './invoice-fixtures.spec.support.js';
+import type { PrismaService } from '../prisma/prisma.service.js';
+import type { TenantContextService } from '../common/services/tenant-context.service.js';
+import type { SiteContextService } from '../site/site-context.service.js';
+import type { PlaywrightBrowserService } from '../common/index.js';
+import { InvoicePdfRenderer } from './invoice-pdf.renderer.js';
+import type { InvoiceSnapshotCommitService } from './invoice-snapshot-commit.service.js';
+import { buildInvoiceSnapshotV2 } from './invoice-snapshot-v2.js';
+import { InvoicePreviewService } from './invoice-preview.service.js';
+
+const MARKER = 'INTERNAL-ONLY-kulanz-4711';
+const REMARK = 'Anmerkung-auf-der-Rechnung-815';
+const zero = new Prisma.Decimal(0);
+
+const seller = {
+  id: 'le-1',
+  tenant_id: 'tenant-1',
+  name: 'E2E GmbH',
+  country_iso: LegalEntityCountry.AT,
+  is_active: true,
+  address_street: 'Hauptstraße 1',
+  address_line2: null,
+  address_zip: '1010',
+  address_city: 'Wien',
+  tax_number: null,
+  vat_id: 'ATU12345678',
+  iban: null,
+  bic: null,
+  bank_name: null,
+  email: null,
+  phone: null,
+  registration_number: null,
+  registration_court: null,
+  representatives: null,
+  payment_terms_days: 14,
+  payment_terms_text: 'Zahlbar innerhalb von 14 Tagen.',
+  shop_supplies_enabled: false,
+  shop_supplies_percent: null,
+  shop_supplies_base: 'BOTH' as const,
+  shop_supplies_cap_net: null,
+  shop_supplies_revenue_group: null,
+  rksv_mode: RksvMode.OFF,
+  createdAt: new Date(),
+  updatedAt: new Date(),
+};
+
+function invoiceRow(status: InvoiceStatus, notes: string | null) {
+  return {
+    id: 'inv-1',
+    tenant_id: 'tenant-1',
+    invoice_number: status === InvoiceStatus.DRAFT ? null : 'RE-2026-0001',
+    customer_id: 'cust-1',
+    vehicle_id: null,
+    sales_order_id: null,
+    workshop_order_id: 'wo-1',
+    vehicle_sale_id: null,
+    site_id: 'site-1',
+    legal_entity_id: 'le-1',
+    tax_mode: InvoiceTaxMode.STANDARD,
+    cost_bearer: 'CUSTOMER' as const,
+    warranty_claim_id: null,
+    status,
+    date: new Date('2026-09-20T10:00:00.000Z'),
+    due_date: new Date('2026-10-04T10:00:00.000Z'),
+    supply_date_from: null,
+    supply_date_to: null,
+    currency: 'EUR',
+    global_discount_type: null,
+    global_discount_value: null,
+    total_net: new Prisma.Decimal('100.00'),
+    total_tax: new Prisma.Decimal('20.00'),
+    total_gross: new Prisma.Decimal('120.00'),
+    notes,
+    internal_notes: MARKER,
+    items: [],
+    customer: customerRow({
+      id: 'cust-1',
+      type: CustomerType.PRIVATE,
+      first_name: 'Max',
+      last_name: 'Mustermann',
+      address_street: 'Kundenstraße 2',
+      address_city: 'Wien',
+      address_zip: '1020',
+      address_country: 'AT',
+      company_name: null,
+    }),
+    vehicle: null,
+    workshop_order: null,
+  };
+}
+
+function snapshotFor(row: ReturnType<typeof invoiceRow>, locale: 'de' | 'en') {
+  return buildInvoiceSnapshotV2({
+    invoice: row as never,
+    seller,
+    siteId: 'site-1',
+    legalEntityId: seller.id,
+    lineAllocations: [
+      {
+        id: 'line-1',
+        description: 'Service',
+        quantity: new Prisma.Decimal('1.000'),
+        unitPrice: new Prisma.Decimal('100.00'),
+        taxRate: new Prisma.Decimal('20.00'),
+        lineDiscountType: null,
+        lineDiscountValue: null,
+        revenueGroupName: 'Sales',
+        accountingAllocation: {
+          profileCode: 'ACP-DATEV-DE-EUR-1',
+          profileVersion: 1,
+          sourceCategoryKey: 'manual_line',
+          sourceCategoryLabel: 'Manual invoice lines',
+          revenueAccount: '8400',
+          debtorAccount: '1000',
+          taxMode: 'STANDARD',
+          taxRate: '20.00',
+          taxTreatment: 'automatic',
+          buKey: null,
+          countryIso: 'AT',
+          currency: 'EUR',
+        },
+      },
+    ],
+    documentLocale: locale,
+  });
+}
+
+function setup(row: ReturnType<typeof invoiceRow>, locale: 'de' | 'en' = 'de') {
+  const header = {
+    id: row.id,
+    status: row.status,
+    invoice_number: row.invoice_number,
+    snapshot: row.status === InvoiceStatus.DRAFT ? null : snapshotFor(row, locale),
+  };
+  const tx = { invoice: { findFirst: jest.fn().mockResolvedValue(row) } };
+  const prisma = {
+    client: { invoice: { findFirst: jest.fn().mockResolvedValue(header) } },
+    $transaction: jest.fn((cb: (t: unknown) => unknown) => cb(tx)),
+  };
+  const snapshotCommit = {
+    prepareV2Snapshot: jest.fn().mockImplementation(() =>
+      Promise.resolve({ snapshot: snapshotFor(row, locale) }),
+    ),
+  };
+  const renderer = new InvoicePdfRenderer({} as PlaywrightBrowserService);
+  const service = new InvoicePreviewService(
+    prisma as unknown as PrismaService,
+    renderer,
+    snapshotCommit as unknown as InvoiceSnapshotCommitService,
+    { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as unknown as TenantContextService,
+    { listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']) } as unknown as SiteContextService,
+  );
+  return { service, prisma, snapshotCommit };
+}
+
+describe('InvoicePreviewService', () => {
+  it('draft: customer document with the watermark, no number, and the invoice remark but never the internal note', async () => {
+    const { service, snapshotCommit } = setup(invoiceRow(InvoiceStatus.DRAFT, REMARK));
+    const preview = await service.getPreview('inv-1');
+    const text = extractVisibleTextFromHtml(preview.html);
+
+    expect(preview.draft).toBe(true);
+    expect(preview.html).toContain('ENTWURF');
+    expect(text).toContain(REMARK);
+    expect(preview.html).not.toContain(MARKER);
+    expect(snapshotCommit.prepareV2Snapshot).toHaveBeenCalledWith(
+      expect.objectContaining({ invoiceNumber: '', lockInvoiceRow: false }),
+    );
+  });
+
+  it('draft: stores nothing (no write call, no number sequence)', async () => {
+    const { service, prisma } = setup(invoiceRow(InvoiceStatus.DRAFT, null));
+    await service.getPreview('inv-1');
+    expect(prisma.client.invoice).not.toHaveProperty('updateMany');
+    expect(Object.keys(prisma.client.invoice)).toEqual(['findFirst']);
+  });
+
+  it('draft in English: watermark reads DRAFT', async () => {
+    const { service } = setup(invoiceRow(InvoiceStatus.DRAFT, null), 'en');
+    const preview = await service.getPreview('inv-1');
+    expect(preview.html).toContain('>DRAFT<');
+    expect(preview.html).not.toContain('ENTWURF');
+  });
+
+  it('issued: frozen document with its number and without watermark', async () => {
+    const { service, prisma } = setup(invoiceRow(InvoiceStatus.ISSUED, null));
+    const preview = await service.getPreview('inv-1');
+    expect(preview.draft).toBe(false);
+    expect(preview.html).toContain('RE-2026-0001');
+    expect(preview.html).not.toContain('invoice-preview-watermark">');
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('other site or tenant: not found', async () => {
+    const { service, prisma } = setup(invoiceRow(InvoiceStatus.DRAFT, null));
+    prisma.client.invoice.findFirst.mockResolvedValue(null);
+    await expect(service.getPreview('inv-1')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+});

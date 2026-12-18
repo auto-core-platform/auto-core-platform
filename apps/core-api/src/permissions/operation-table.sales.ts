@@ -81,6 +81,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'InvoicesController.getPreview': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
   'SalesOrderController.create': op('sales.order.create', BACK_OFFICE, 'site'),
   'SalesOrderController.findAll': op(
     'sales.order.read',
