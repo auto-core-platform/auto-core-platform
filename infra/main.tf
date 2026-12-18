@@ -49,7 +49,8 @@ resource "google_cloud_run_v2_service" "core_api" {
   ingress  = "INGRESS_TRAFFIC_ALL"
 
   template {
-    service_account                  = google_service_account.core_api.email
+    # AUT-2749: runtime account comes from infra/runtime-accounts (empty keeps the current account).
+    service_account                  = var.runtime_service_account_email != "" ? var.runtime_service_account_email : null
     max_instance_request_concurrency = var.max_instance_request_concurrency
     session_affinity                 = true
 
