@@ -105,6 +105,7 @@ test.describe('Customer header tel: link (AUT-2470)', () => {
         } else {
           await expect(telLinks).toHaveCount(0);
         }
+        await page.getByText(item.phone, { exact: true }).last().scrollIntoViewIfNeeded();
         await testInfo.attach(`customer-header-phone-${item.name}-de-${viewport.width}`, {
           body: await page.screenshot(),
           contentType: 'image/png',
