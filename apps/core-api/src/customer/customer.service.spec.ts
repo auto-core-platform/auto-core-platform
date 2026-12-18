@@ -740,6 +740,48 @@ describe('CustomerService', () => {
     expect(mockPrisma.customer.create).not.toHaveBeenCalled();
   });
 
+  it('rejects invalid vat_id on create without a country like AT', async () => {
+    await expect(
+      service.create({
+        type: 'COMPANY',
+        company_name: 'Pilot customer GmbH',
+        vat_id: 'invalid',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'CUSTOMER_VAT_ID_INVALID', field: 'vat_id' },
+    });
+    expect(mockPrisma.customer.create).not.toHaveBeenCalled();
+  });
+
+  it('accepts a valid AT vat_id on create without a country', async () => {
+    mockPrisma.customer.create.mockResolvedValue({ id: 'c-1' });
+
+    await service.create({
+      type: 'COMPANY',
+      company_name: 'Pilot customer GmbH',
+      vat_id: 'ATU12345675',
+    });
+
+    expect(mockPrisma.customer.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ vat_id: 'ATU12345675' }),
+    });
+  });
+
+  it('rejects invalid vat_id on update for a customer without a country', async () => {
+    mockPrisma.customer.findFirst.mockResolvedValue({
+      id: 'c-1',
+      address_country: null,
+      vat_id: null,
+    });
+
+    await expect(
+      service.update('c-1', { vat_id: 'invalid' }),
+    ).rejects.toMatchObject({
+      response: { code: 'CUSTOMER_VAT_ID_INVALID', field: 'vat_id' },
+    });
+    expect(mockPrisma.customer.update).not.toHaveBeenCalled();
+  });
+
   it('normalizes valid AT vat_id on create', async () => {
     mockPrisma.customer.create.mockResolvedValue({ id: 'c-1' });
 

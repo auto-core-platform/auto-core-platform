@@ -97,9 +97,6 @@ function storedValue(customer: Customer, key: string): unknown {
   return (customer as unknown as Record<string, unknown>)[key];
 }
 
-/** Customer.address_country DB default; a create without a country is an AT customer. */
-const DEFAULT_CUSTOMER_COUNTRY = 'AT';
-
 /**
  * The REST write rules (name and UID format) for the fields of a proposal.
  * `customer` is null for a create. Runs when the proposal is created and again
@@ -116,10 +113,7 @@ export function assertCustomerProposalFieldsValid(
       first_name: fields.first_name,
       last_name: fields.last_name,
     });
-    assertCustomerVatIdFormat(
-      fields.address?.country ?? DEFAULT_CUSTOMER_COUNTRY,
-      fields.vat_id,
-    );
+    assertCustomerVatIdFormat(fields.address?.country, fields.vat_id);
     return;
   }
   assertCustomerNameOnUpdate(customer, {
