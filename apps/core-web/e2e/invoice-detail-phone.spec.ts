@@ -300,6 +300,8 @@ test.describe('Invoice detail paid and outstanding amounts (AUT-1099)', () => {
     await page.goto(`/sales/invoices/${INVOICE_ID}`)
     await expect(page.getByRole('heading', { level: 1, name: 'RE-2026-0003' })).toBeVisible()
     await expect(badge).toBeVisible()
+    // AUT-2643: the generic "Offen" badge next to the title is gone.
+    await expect(page.getByRole('heading', { level: 1 }).locator('xpath=..').getByText('Offen', { exact: true })).toHaveCount(0)
     await expect(paidRow).toContainText(/€\s*50,00/)
     await expect(outstandingRow).toContainText(/€\s*70,00/)
     await expectNoPageScroll(page)
