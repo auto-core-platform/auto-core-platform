@@ -9,7 +9,7 @@ type AuditT = TFunction<'enums'>
 const TECHNICAL_FIELD = /^(id|updated_?at|created_?at|tenant_?id|.*_digits|.*_normalized|.*_snapshot|.*_search)$/i
 
 /** Internal columns that never reach the UI, not even in the folded technical table. */
-const HIDDEN_FIELD = /^(pdf_.*|.*_sha256|.*_hash|.*_jti|snapshot_json|line_items_version)$/i
+const HIDDEN_FIELD = /^(pdf_.*|.*_sha256|.*_hash|.*_jti|snapshot_json|line_items_version|.*_digits|.*_normalized|.*_search|(?!hourly_rate_|cost_basis_).*_snapshot)$/i
 
 /** Normalises `phoneDigits` and `phone_digits` to `phone_digits`, the key form used in the locale files. */
 function toSnake(field: string): string {

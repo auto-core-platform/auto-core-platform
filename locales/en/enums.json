@@ -700,10 +700,7 @@
     "updated_at": "Updated at",
     "tenant_id": "Tenant",
     "hourly_rate_snapshot": "Hourly rate (snapshot)",
-    "cost_basis_snapshot": "Cost basis (snapshot)",
-    "phone_digits": "Phone (digits)",
-    "name_normalized": "Name (normalized)",
-    "item_no_search": "Item number (search)"
+    "cost_basis_snapshot": "Cost basis (snapshot)"
   },
   "auditActorType": {
     "user": "User",

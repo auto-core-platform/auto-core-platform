@@ -54,19 +54,19 @@ describe('audit log display helpers', () => {
       expect(isTechnicalAuditField(field)).toBe(true)
     }
     expect(isTechnicalAuditField('phone')).toBe(false)
-    expect(visibleChangedFields(['phone', 'updatedAt', 'phone_digits'])).toEqual(['phone'])
+    expect(visibleChangedFields(['phone', 'updatedAt', 'phone_digits', 'plate_normalized', 'sku_search', 'text_snapshot'])).toEqual(['phone'])
     expect(visibleChangedFields(null)).toEqual([])
   })
 
   it('builds before/after rows and splits technical fields off', () => {
     const { rows, technical } = buildAuditDiffRows({
-      diff: { phone: { before: '+43 1', after: '+43 2' }, phone_digits: { before: '431', after: '432' } },
+      diff: { phone: { before: '+43 1', after: '+43 2' }, cost_basis_snapshot: { before: '431', after: '432' } },
       before: null,
       after: null,
-      changedFields: ['phone', 'phone_digits', 'updatedAt'],
+      changedFields: ['phone', 'cost_basis_snapshot', 'updatedAt'],
     })
     expect(rows).toEqual([{ field: 'phone', before: '+43 1', after: '+43 2' }])
-    expect(technical.map((row) => row.field)).toEqual(['phone_digits', 'updatedAt'])
+    expect(technical.map((row) => row.field)).toEqual(['cost_basis_snapshot', 'updatedAt'])
   })
 
   it('falls back to before/after state when there is no diff', () => {
@@ -105,10 +105,17 @@ describe('workshop audit columns', () => {
     })
   }
 
+  it('hides derived columns of other audited models', () => {
+    for (const field of ['plate_normalized', 'sku_search', 'oem_normalized', 'margin_vat_snapshot', 'text_snapshot', 'profile_snapshot', 'email_normalized', 'phone_digits']) {
+      expect(isTechnicalAuditField(field), field).toBe(true)
+      expect(buildAuditDiffRows({ diff: { [field]: { before: 'a', after: 'b' } }, before: null, after: null, changedFields: [] }).technical, field).toEqual([])
+    }
+  })
+
   it('labels the technical columns that stay in the fold in German and English', () => {
     for (const lng of ['de', 'en'] as const) {
       const tl = instance.getFixedT(lng, 'enums')
-      for (const column of ['id', 'createdAt', 'updatedAt', 'tenant_id', 'hourly_rate_snapshot', 'cost_basis_snapshot', 'phone_digits', 'name_normalized', 'item_no_search']) {
+      for (const column of ['id', 'createdAt', 'updatedAt', 'tenant_id', 'hourly_rate_snapshot', 'cost_basis_snapshot']) {
         expect(isTechnicalAuditField(column), column).toBe(true)
         expect(instance.exists(`auditField.${column.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase()}`, { lng }), `${lng} ${column}`).toBe(true)
         expect(auditFieldLabel(tl, column)).not.toMatch(/_/)

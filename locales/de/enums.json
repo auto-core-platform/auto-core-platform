@@ -700,10 +700,7 @@
     "updated_at": "Geändert am",
     "tenant_id": "Mandant",
     "hourly_rate_snapshot": "Stundensatz (Stand)",
-    "cost_basis_snapshot": "Einstandspreis (Stand)",
-    "phone_digits": "Telefon (Ziffern)",
-    "name_normalized": "Name (normalisiert)",
-    "item_no_search": "Artikelnummer (Suche)"
+    "cost_basis_snapshot": "Einstandspreis (Stand)"
   },
   "auditActorType": {
     "user": "Benutzer",
