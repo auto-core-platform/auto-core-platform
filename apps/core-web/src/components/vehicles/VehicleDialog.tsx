@@ -26,7 +26,8 @@ import { findCo2Errors, hasVehicleExtraDetails, type Co2Errors } from './vehicle
 import type { components } from '@/api/generated/openapi'
 import type { Customer, Vehicle } from '@/api/types'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
-import { VIN_LENGTH, normalizeVin, validateVin } from './vehicle-vin'
+import { normalizeVin, validateVin } from './vehicle-vin'
+import { VehicleVinCount } from './VehicleVinCount'
 import { useVehicleDialogSubmit, type VinRefusal } from './use-vehicle-dialog-submit'
 import {
   VehicleRegulatorySection,
@@ -263,11 +264,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                         <FormControl>
                                             <Input {...field} value={field.value ?? ''} autoCapitalize="characters" autoComplete="off" />
                                         </FormControl>
-                                        {normalizeVin(field.value).length > 0 && (
-                                            <p className="text-xs text-muted-foreground" data-testid="vehicle-dialog-vin-count">
-                                                {t('vehicles:dialog.vinCount', { count: normalizeVin(field.value).length, max: VIN_LENGTH })}
-                                            </p>
-                                        )}
+                                        <VehicleVinCount value={field.value} />
                                         <FormMessage />
                                         <VinConflict refusal={vinRefusal} currentVin={field.value} />
                                     </FormItem>
