@@ -1,3 +1,4 @@
+import { AutosignModule } from './integrations/autosign/autosign.module.js';
 import {
   MiddlewareConsumer,
   Module,
@@ -178,6 +179,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     McpModule,
     PublicApiModule,
     ScannerModule,
+    AutosignModule,
     LandingDemoAccessModule,
     SchedulerModule,
   ],

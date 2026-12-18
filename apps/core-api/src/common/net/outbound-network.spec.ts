@@ -59,4 +59,44 @@ describe('defaultOutboundNetwork deadline', () => {
       }),
     ).rejects.toThrow('OUTBOUND_TIMEOUT');
   });
+
+  it('request() gives up at the connect deadline long before the hard deadline when the TLS handshake never ends', async () => {
+    const { server, port } = await slowDripServer();
+    const started = Date.now();
+    try {
+      await expect(
+        defaultOutboundNetwork.request({
+          method: 'GET',
+          address: '127.0.0.1',
+          hostname: '127.0.0.1',
+          port,
+          path: '/',
+          headers: {},
+          signal: AbortSignal.timeout(5000),
+          connectTimeoutMs: 150,
+          maxResponseBytes: 1024,
+        }),
+      ).rejects.toThrow('OUTBOUND_TIMEOUT');
+      expect(Date.now() - started).toBeLessThan(2000);
+    } finally {
+      server.close();
+    }
+  });
+
+  it('request() rejects at once when the deadline has already passed', async () => {
+    await expect(
+      defaultOutboundNetwork.request({
+        method: 'PUT',
+        address: '127.0.0.1',
+        hostname: 'example.com',
+        port: 9,
+        path: '/',
+        headers: {},
+        body: '{}',
+        signal: AbortSignal.abort(),
+        connectTimeoutMs: 1000,
+        maxResponseBytes: 1024,
+      }),
+    ).rejects.toThrow('OUTBOUND_TIMEOUT');
+  });
 });

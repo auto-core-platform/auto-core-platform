@@ -1,5 +1,6 @@
 import { lookup } from 'node:dns/promises';
 import { request } from 'node:https';
+import type { ClientRequest } from 'node:http';
 import { isIP } from 'node:net';
 
 export const OUTBOUND_NETWORK = Symbol('OUTBOUND_NETWORK');
@@ -24,11 +25,50 @@ export type OutboundNetwork = {
   post(req: OutboundPostRequest): Promise<{ status: number }>;
 };
 
+export const OUTBOUND_RESPONSE_TOO_LARGE_ERROR = 'OUTBOUND_RESPONSE_TOO_LARGE';
+
+/** Pinned, vetted request that returns the (size-capped) response body. Redirects are never followed. */
+export type OutboundHttpRequest = Omit<OutboundPostRequest, 'body'> & {
+  method: 'GET' | 'PUT' | 'POST';
+  body?: string;
+  /** Deadline for the TCP + TLS connect alone; `signal` stays the hard deadline for the whole exchange. */
+  connectTimeoutMs: number;
+  maxResponseBytes: number;
+};
+
+export type OutboundHttpNetwork = OutboundNetwork & {
+  request(req: OutboundHttpRequest): Promise<{ status: number; body: Buffer }>;
+};
+
 function timeoutError(): Error {
   return new Error(OUTBOUND_TIMEOUT_ERROR);
 }
 
-export const defaultOutboundNetwork: OutboundNetwork = {
+/** Pinned connection to the vetted IP; SNI must be a host name, never an IP literal (DEP0123). */
+function pinnedTarget(
+  req: Pick<OutboundPostRequest, 'address' | 'hostname' | 'port' | 'path'>,
+) {
+  return {
+    host: req.address,
+    port: req.port,
+    path: req.path,
+    ...(isIP(req.hostname) === 0 ? { servername: req.hostname } : {}),
+    // No agent keep-alive pool: one pinned connection per request.
+    agent: false as const,
+  };
+}
+
+/** One hard deadline: aborting the signal destroys the request with the timeout error. */
+function bindDeadline(outgoing: ClientRequest, signal: AbortSignal): void {
+  const abort = () => outgoing.destroy(timeoutError());
+  if (signal.aborted) {
+    abort();
+  } else {
+    signal.addEventListener('abort', abort, { once: true });
+  }
+}
+
+export const defaultOutboundNetwork: OutboundHttpNetwork = {
   resolve(hostname, signal) {
     return new Promise((resolve, reject) => {
       if (signal.aborted) {
@@ -49,19 +89,13 @@ export const defaultOutboundNetwork: OutboundNetwork = {
     return new Promise((resolve, reject) => {
       const outgoing = request(
         {
-          host: req.address,
-          port: req.port,
+          ...pinnedTarget(req),
           method: 'POST',
-          path: req.path,
-          // SNI must be a host name, never an IP literal (DEP0123).
-          ...(isIP(req.hostname) === 0 ? { servername: req.hostname } : {}),
           headers: {
             ...req.headers,
             host: req.hostname,
             'content-length': String(Buffer.byteLength(req.body)),
           },
-          // No agent keep-alive pool: one pinned connection per delivery.
-          agent: false,
         },
         (response) => {
           // The response body is never read: status only. Redirects are never followed.
@@ -69,14 +103,58 @@ export const defaultOutboundNetwork: OutboundNetwork = {
           resolve({ status: response.statusCode ?? 0 });
         },
       );
-      const abort = () => outgoing.destroy(timeoutError());
-      if (req.signal.aborted) {
-        abort();
-      } else {
-        req.signal.addEventListener('abort', abort, { once: true });
-      }
+      bindDeadline(outgoing, req.signal);
       outgoing.on('error', reject);
       outgoing.end(req.body);
+    });
+  },
+
+  request(req) {
+    return new Promise((resolve, reject) => {
+      const payload = req.body ?? '';
+      const outgoing = request(
+        {
+          ...pinnedTarget(req),
+          method: req.method,
+          headers: {
+            ...req.headers,
+            host: req.hostname,
+            ...(req.body === undefined
+              ? {}
+              : { 'content-length': String(Buffer.byteLength(payload)) }),
+          },
+        },
+        (response) => {
+          const chunks: Buffer[] = [];
+          let received = 0;
+          response.on('data', (chunk: Buffer) => {
+            received += chunk.length;
+            if (received > req.maxResponseBytes) {
+              outgoing.destroy(new Error(OUTBOUND_RESPONSE_TOO_LARGE_ERROR));
+              return;
+            }
+            chunks.push(chunk);
+          });
+          response.on('end', () =>
+            resolve({
+              status: response.statusCode ?? 0,
+              body: Buffer.concat(chunks),
+            }),
+          );
+          response.on('error', reject);
+        },
+      );
+      const connectTimer = setTimeout(
+        () => outgoing.destroy(timeoutError()),
+        req.connectTimeoutMs,
+      );
+      outgoing.once('socket', (socket) =>
+        socket.once('secureConnect', () => clearTimeout(connectTimer)),
+      );
+      outgoing.once('close', () => clearTimeout(connectTimer));
+      bindDeadline(outgoing, req.signal);
+      outgoing.on('error', reject);
+      outgoing.end(req.body === undefined ? undefined : payload);
     });
   },
 };
