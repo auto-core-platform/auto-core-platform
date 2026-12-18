@@ -53,7 +53,7 @@ function WorkshopOrderListEmptyAction({ openCreate }: { openCreate: () => void }
 
 /**
  * After a create the new order opens (AUT-2497); once this list has unmounted its cached cursor lists are reset, so the way back
- * loads fresh rows and count (AUT-2497). Resetting while the list is mounted would loop its refresh notice.
+ * loads fresh rows and count. Resetting while the list is mounted would loop its refresh notice.
  */
 function useOpenCreatedOrder() {
   const queryClient = useQueryClient()
@@ -86,6 +86,7 @@ export default function WorkshopOrderList() {
   const rows = useWorkshopOrderListRows(list.orders, list.isError)
   const mechanicNameById = useWorkshopMechanicNames()
   const openCreatedOrder = useOpenCreatedOrder()
+  const openCreate = () => setCreateOpen(true)
   const columns = useWorkshopOrderListColumns(t, tCommon, mechanicNameById)
   const rowBehaviour = useWorkshopOrderListRowBehaviour(
     t,
@@ -99,11 +100,7 @@ export default function WorkshopOrderList() {
     <div className='space-y-6'>
       <PageHeader
         title={t('orders.list.title')}
-        actions={
-          <>
-            <WorkshopOrderListActions openCreate={() => setCreateOpen(true)} />
-          </>
-        }
+        actions={<WorkshopOrderListActions openCreate={openCreate} />}
       />
       <DataTable
         columns={columns}
@@ -115,10 +112,7 @@ export default function WorkshopOrderList() {
         presentationLatencyRef={presentationLatencyRef}
         searchPlaceholder={t('orders.list.searchPlaceholder')}
         toolbarFilters={<WorkshopOrderQuickFilters active={quick.active} onSelect={quick.select} t={t} />}
-        emptyState={quick.emptyState(
-          list.isError,
-          <WorkshopOrderListEmptyAction openCreate={() => setCreateOpen(true)} />,
-        )}
+        emptyState={quick.emptyState(list.isError, <WorkshopOrderListEmptyAction openCreate={openCreate} />)}
         rowBehaviour={rowBehaviour}
         {...tableState}
       />
