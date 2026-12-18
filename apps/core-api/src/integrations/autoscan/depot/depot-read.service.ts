@@ -14,7 +14,7 @@ import { buildDepotFilter } from './depot-filter.js';
 import type { DepotOrderView, DepotWheelView } from './depot-view.js';
 
 /** Tyre racks the scanner may address (ADR-0044 section 4). */
-export const DEPOT_STORAGE_TYPES = ['customer_storage', 'bin'] as const;
+export const DEPOT_STORAGE_TYPES = ['customer_storage'] as const;
 
 const MAX_RESULTS = 50;
 const FRONT_ORDER: readonly TyreWheelPosition[] = ['FL', 'FR', 'RL', 'RR'];

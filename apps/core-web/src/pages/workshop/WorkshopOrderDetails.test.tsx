@@ -1850,7 +1850,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       setupDefaultMocks(completedOrder);
       renderAt("?action=workOrder.checkout");
 
-      expect(screen.getByText(checkoutSummaryCopy.title)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 3, name: checkoutSummaryCopy.title })).toBeInTheDocument();
     });
 
     it("waits for the linked invoice before issuing it from Cmd+K", async () => {
@@ -1968,7 +1968,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
 
-      expect(screen.getByText(checkoutSummaryCopy.title)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 3, name: checkoutSummaryCopy.title })).toBeInTheDocument();
       expect(screen.getAllByText("Oil Change").length).toBeGreaterThan(0);
     });
 
@@ -1985,10 +1985,10 @@ describe("WorkshopOrderDetails Characterization", () => {
       renderComponent();
 
       fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
-      expect(screen.getByText(checkoutSummaryCopy.title)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 3, name: checkoutSummaryCopy.title })).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole("button", { name: checkoutCopy.close }));
-      expect(screen.queryByText(checkoutSummaryCopy.title)).not.toBeInTheDocument();
+      expect(screen.queryByRole("heading", { level: 3, name: checkoutSummaryCopy.title })).not.toBeInTheDocument();
     });
 
     it("shows Create Draft Invoice button when no invoice linked", () => {
@@ -2054,7 +2054,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
 
-      expect(screen.getByText("Rechnung: RE-D-1042")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Rechnungsentwurf RE-D-1042" })).toBeInTheDocument();
       expect(screen.queryByText(new RegExp(invoiceId))).not.toBeInTheDocument();
     });
 

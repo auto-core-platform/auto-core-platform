@@ -187,6 +187,15 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
   const changeQuantity = (value: string) => {
     setQuantity(value)
     setQuantityError(null)
+    setError(null)
+  }
+  const changeFrom = (value: string) => {
+    setFromId(value)
+    setError(null)
+  }
+  const changeTo = (value: string) => {
+    setPickedToId(value)
+    setError(null)
   }
   const { quantityReason, parsedAmount, exceedsFree, submitReason } = useMoveQuantity(item.id, open, quantity, freeAtSource)
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -227,7 +236,7 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
               label={t('moveStock.from')}
               placeholder={t('moveStock.selectBin')}
               value={fromId}
-              onChange={setFromId}
+              onChange={changeFrom}
               locations={locations ?? []}
               includeIds={sourceIds}
               detailById={detailById}
@@ -242,7 +251,7 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
               label={t('moveStock.to')}
               placeholder={t('moveStock.selectBin')}
               value={toId}
-              onChange={setPickedToId}
+              onChange={changeTo}
               locations={locations ?? []}
               excludeId={fromId}
               hint={isDefaultBin(item.default_locations, toId) ? t('moveStock.defaultBin') : null}

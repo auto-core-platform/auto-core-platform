@@ -194,6 +194,7 @@ export const ENTITY_ACTION_IDS = {
   importJobUndo: 'importJob.undo',
   importJobDownloadErrors: 'importJob.downloadErrors',
   importJobCancel: 'importJob.cancel',
+  workshopHolidayEdit: 'workshopHoliday.edit',
   workshopTyrePrepareMark: 'workshopTyrePrepare.mark',
   workshopTyrePrepareUnmark: 'workshopTyrePrepare.unmark',
   workshopTyrePreparePrint: 'workshopTyrePrepare.print',

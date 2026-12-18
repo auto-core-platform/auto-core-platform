@@ -53,7 +53,11 @@ describe('TyreStorageService', () => {
       storageLocation: {
         findFirst: jest
           .fn()
-          .mockResolvedValue({ id: locationId, site_id: siteId }),
+          .mockResolvedValue({
+            id: locationId,
+            site_id: siteId,
+            type: 'customer_storage',
+          }),
       },
       tyreStorageSettings: {
         findUnique: jest.fn().mockResolvedValue({
@@ -239,6 +243,68 @@ describe('TyreStorageService', () => {
       await service.create({ customerId, label: 'No Fach', season: 'WINTER' });
       await expect(service.checkIn(setId, {})).rejects.toMatchObject({
         response: { code: 'TYRE_SET_LOCATION_REQUIRED' },
+      });
+    });
+
+    describe('location type (AUT-2662)', () => {
+      const binRow = { id: otherLocationId, site_id: siteId, type: 'bin' };
+
+      it('refuses create with a non-tyre-storage location', async () => {
+        mockPrisma.storageLocation.findFirst.mockResolvedValueOnce(binRow);
+        await expect(
+          service.create({
+            customerId,
+            label: 'Bin',
+            season: 'WINTER',
+            locationId: otherLocationId,
+          }),
+        ).rejects.toMatchObject({
+          response: { code: 'TYRE_LOCATION_TYPE_INVALID' },
+        });
+        expect(mockPrisma.tyreSet.create).not.toHaveBeenCalled();
+      });
+
+      it('refuses check-in into a bin and leaves the set unchanged', async () => {
+        await service.create({ customerId, label: 'Bin', season: 'WINTER' });
+        mockPrisma.storageLocation.findFirst.mockResolvedValueOnce(binRow);
+        await expect(
+          service.checkIn(setId, { locationId: otherLocationId }),
+        ).rejects.toMatchObject({
+          response: { code: 'TYRE_LOCATION_TYPE_INVALID' },
+        });
+        const set = await service.findOne(setId);
+        expect(set.status).toBe('NEW');
+        expect(set.locationId ?? null).toBeNull();
+      });
+
+      it('refuses move into a bin and keeps the old location', async () => {
+        await service.create({ customerId, label: 'Bin', season: 'WINTER' });
+        await service.checkIn(setId, { locationId });
+        mockPrisma.storageLocation.findFirst.mockResolvedValueOnce(binRow);
+        await expect(
+          service.move(setId, { locationId: otherLocationId }),
+        ).rejects.toMatchObject({
+          response: { code: 'TYRE_LOCATION_TYPE_INVALID' },
+        });
+        const set = await service.findOne(setId);
+        expect(set.status).toBe('IN_STORAGE');
+        expect(set.locationId).toBe(locationId);
+      });
+
+      it('still reports a location of another site as TYRE_LOCATION_WRONG_SITE', async () => {
+        await service.create({ customerId, label: 'Bin', season: 'WINTER' });
+        mockPrisma.storageLocation.findFirst.mockResolvedValueOnce(null);
+        await expect(
+          service.checkIn(setId, { locationId: otherLocationId }),
+        ).rejects.toMatchObject({
+          response: { code: 'TYRE_LOCATION_WRONG_SITE' },
+        });
+      });
+
+      it('accepts check-in into a customer_storage location', async () => {
+        await service.create({ customerId, label: 'Ok', season: 'WINTER' });
+        const result = await service.checkIn(setId, { locationId });
+        expect(result.status).toBe('IN_STORAGE');
       });
     });
 

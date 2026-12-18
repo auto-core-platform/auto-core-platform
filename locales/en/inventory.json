@@ -402,8 +402,8 @@
     "actions": {
       "addLine": "Add line",
       "open": "Open",
-      "complete": "Complete",
-      "finish": "My count done",
+      "complete": "Complete stocktake",
+      "finish": "Submit my count",
       "post": "Post",
       "cancel": "Void count",
       "print": "Print count sheet",
@@ -532,8 +532,7 @@
     },
     "complete": {
       "title": "Complete counting?",
-      "uncounted_one": "{{count}} line is not counted. Counted as 0, its stock is set to 0 on posting.",
-      "uncounted_other": "{{count}} lines are not counted. Counted as 0, their stock is set to 0 on posting.",
+      "uncounted": "{{count}} of {{total}} uncounted. Counted as 0, stock is set to 0 on posting.",
       "showUncounted": "Uncounted only",
       "back": "Back to counting",
       "asZero": "Count as 0",
@@ -1169,6 +1168,7 @@
       "choose": "Choose set",
       "conflict": "Set also chosen on order {{orders}}",
       "unavailable": "Set no longer in storage",
+      "fulfilled": "Checked out for this order",
       "remove": "Remove assignment",
       "saved": "Set assigned",
       "removed": "Assignment removed",

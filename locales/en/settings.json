@@ -354,9 +354,9 @@
     "form": {
       "name": "Name",
       "namePlaceholder": "e.g. Main Warehouse",
-      "code": "Code (Unique)",
-      "codeShort": "Code",
-      "codeInvalidReason": "Code: only A–Z, 0–9 and “-”",
+      "code": "Short code",
+      "codeShort": "Short code",
+      "codeInvalidReason": "Short code: only A–Z, 0–9 and “-”",
       "codePlaceholder": "e.g. WH-001",
       "type": "Type",
       "parent": "Parent Location",
@@ -968,6 +968,7 @@
       "title": "Log integrity",
       "unavailable": "Integrity check unavailable",
       "broken": "Integrity broken from entry {{index}}",
+      "anchorMismatch": "Deviation from external anchor",
       "retention": "Retention: min. {{years}} years",
       "hintLabel": "Note on retention and integrity",
       "info": "Each entry is chained to the previous one by a checksum. Later changes or deletions are detected by the check. Entries are not deleted automatically."
@@ -1031,6 +1032,14 @@
     "loadFailed": "Failed to load workshop hours.",
     "title": "Workshop hours",
     "timezone": "Timezone",
+    "timezoneOptions": {
+      "vienna": "Vienna (CET/CEST)",
+      "berlin": "Berlin (CET/CEST)",
+      "zurich": "Zurich (CET/CEST)",
+      "other": "Other…"
+    },
+    "timezoneOtherLabel": "Other time zone",
+    "timezoneOtherPlaceholder": "e.g. Europe/London",
     "slotMinutes": "Slot size (minutes)",
     "slotMinutesOption": "{{minutes}} minutes",
     "holidayCountry": "Holiday country",
@@ -1055,6 +1064,7 @@
       "import": "Import public holidays",
       "importing": "Importing...",
       "createButton": "+ Holiday",
+      "edit": "Edit",
       "noUpcoming": "No upcoming holidays.",
       "showPast": "Show past",
       "searchPlaceholder": "Search holidays...",
@@ -1484,7 +1494,8 @@
         "tenantRole": "Tenant Role",
         "actions": "Actions"
       },
-      "remove": "Remove"
+      "remove": "Remove",
+      "removeAria": "Remove: {{name}}"
     },
     "toast": {
       "added": "Site membership added",
@@ -1534,6 +1545,7 @@
     "removeDialog": {
       "title": "Remove {{name}}?",
       "body": "Loses access to {{site}}.",
+      "role": "Role: {{role}}",
       "confirm": "Remove"
     }
   },

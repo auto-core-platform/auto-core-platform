@@ -3,6 +3,9 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_CUSTOMERS } from './helpers/de-customers'
 import { createMockCustomerDetailResponse, createMockVehicleListItem } from './utils/mock-factories'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
+import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
+
+test.beforeEach(async ({ page }) => { await mockNoLegacyDocuments(page) })
 
 const VEHICLE_VIN = createMockVehicleListItem({ id: 'veh-vin', make: 'VW', model: 'Golf', vin: 'WVWZZZ1KZAW000002', plate: null, customer: null })
 

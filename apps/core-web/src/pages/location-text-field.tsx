@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react'
+
 import { getErrorMessage, normalizeApiError } from '@/api/api-error'
 import { FieldError, fieldInvalidProps } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
@@ -21,6 +23,7 @@ export function locationFieldErrorsFromApi(error: unknown): LocationFieldErrors 
 }
 
 interface LocationTextInputProps {
+    focusOnMount?: boolean
     id: string
     label: string
     value: string
@@ -30,7 +33,11 @@ interface LocationTextInputProps {
 }
 
 /** Label, input and localized field error of a location name or code; the entered value stays after a rejection. */
-export function LocationTextInput({ id, label, value, errorCode, placeholder, onChange }: LocationTextInputProps) {
+export function LocationTextInput({ id, label, value, errorCode, placeholder, focusOnMount, onChange }: LocationTextInputProps) {
+    const inputRef = useRef<HTMLInputElement>(null)
+    useEffect(() => {
+        if (focusOnMount) inputRef.current?.focus({ preventScroll: true })
+    }, [focusOnMount])
     const error = errorCode ? getErrorMessage({ data: { code: errorCode } }) : null
     return (
         <div className="space-y-2">
@@ -40,6 +47,7 @@ export function LocationTextInput({ id, label, value, errorCode, placeholder, on
                 value={value}
                 placeholder={placeholder}
                 aria-required
+                ref={inputRef}
                 {...fieldInvalidProps(`${id}-error`, error)}
                 onChange={e => onChange(e.target.value)}
             />

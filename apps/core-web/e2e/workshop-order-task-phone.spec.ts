@@ -264,7 +264,7 @@ test.describe('Workshop order undo toast above sticky chrome (AUT-919)', () => {
     expect(undoBox!.y + undoBox!.height).toBeLessThanOrEqual(footerBox!.y + 2)
 
     await checkoutAction.click()
-    await expect(page.getByRole('heading', { name: deWorkshop.checkout.title, exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: deWorkshop.checkout.title, exact: true })).toBeVisible()
 
     await undoButton.click()
     await expect(page.getByText(deWorkshop.orderDetail.toast.notesUndoSuccess)).toBeVisible()
@@ -437,7 +437,7 @@ test.describe('Abrechnung draft number (AUT-1027)', () => {
     const corePage = new AutoCorePage(page, copy.checkout.primaryAction)
     await corePage.navigate('/workshop/orders/wo-aut-1027')
     await page.getByRole('button', { name: copy.checkout.primaryAction, exact: true }).click()
-    const label = copy.checkoutSummary.invoiceLabel.replace('{{number}}', draftNumber)
+    const label = copy.checkoutSummary.titleDraft.replace('{{number}}', draftNumber)
     await expect(page.getByText(label, { exact: true })).toBeVisible()
     await expect(page.getByText(invoiceId)).toHaveCount(0)
     await expect(page.getByText('70aa2593')).toHaveCount(0)

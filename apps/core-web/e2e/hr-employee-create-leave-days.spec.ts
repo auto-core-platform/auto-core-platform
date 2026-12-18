@@ -175,7 +175,7 @@ for (const width of [1280, 375]) {
 }
 
 const INVALID_CREATE_CASES = [
-  { slug: 'sort-order', label: 'Reihenfolge im Planer', message: 'Reihenfolge im Planer muss eine nicht negative Ganzzahl sein' },
+  { slug: 'sort-order', label: 'Position im Planer', message: 'Position im Planer muss eine nicht negative Ganzzahl sein' },
   { slug: 'leave-days', label: 'Urlaub (Tage)', message: 'Urlaubstage müssen eine nicht negative Zahl sein' },
 ]
 for (const width of [1280, 375]) {
@@ -211,4 +211,24 @@ for (const width of [1280, 375]) {
       expect(problems).toEqual([])
     })
   }
+}
+
+for (const [lang, create, subtitle, oldPlanner, planner, defaultLanguage] of [
+  ['de', '+ Mitarbeiter', 'Teammitglied der Werkstatt hinzufügen.', 'Reihenfolge im Planer', 'Position im Planer', 'Standardsprache des Betriebs'],
+  ['en', '+ Employee', 'Add a team member to the workshop.', 'Planner order', 'Planner position', 'Workshop default language'],
+] as const) {
+  test(`AUT-2637: WHEN the create dialog opens THEN there is no subtitle and the fields are clearly named (${lang})`, async ({ page }, testInfo) => {
+    if (lang === 'en') await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
+    await page.setViewportSize({ width: 375, height: 812 })
+    const { problems } = await setupEmployeeCreateRoutes(page, created)
+    await new AutoCorePage(page, '').navigate('/hr/employees')
+    await page.getByRole('button', { name: create }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByText(subtitle)).toHaveCount(0)
+    await expect(dialog.getByText(oldPlanner)).toHaveCount(0)
+    await expect(dialog.getByText(planner)).toBeVisible()
+    await expect(dialog.getByRole('combobox', { name: lang === 'de' ? 'Muttersprache' : 'Mother Language' })).toContainText(defaultLanguage)
+    await testInfo.attach(`hr-employee-create-dialog-labels-${lang}-375`, { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
 }
