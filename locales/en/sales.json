@@ -14,7 +14,7 @@
     "list": {
       "title": "Sales Invoices",
       "description": "Finalized and draft customer invoices across sales channels.",
-      "newInvoice": "Invoice",
+      "newInvoice": "New invoice",
       "saveViewTitle": "Invoices",
       "backlog": {
         "title": "To bill ({{count}})",
@@ -62,8 +62,7 @@
       "credited": "Credited"
     },
     "picker": {
-      "title": "Bill an order",
-      "dialogLabel": "Pick a completed sales order.",
+      "title": "New invoice",
       "searchPlaceholder": "Customer or order no.",
       "loading": "Loading orders…",
       "loadFailed": "Could not load orders.",
