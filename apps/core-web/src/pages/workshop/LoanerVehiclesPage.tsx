@@ -33,6 +33,7 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { Badge } from '@/components/ui/badge'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { LoanerReturnDialog } from './LoanerReturnDialog'
+import { loanerFleetEmptyState, showLoanerAvailability } from './loaner-fleet-empty'
 
 export default function LoanerVehiclesPage() {
   const { t } = useTranslation('workshop')
@@ -182,7 +183,7 @@ export default function LoanerVehiclesPage() {
       </div>
 
       {/* An empty fleet is explained once, by the table below. */}
-      {fleetLoading || fleetError || rows.length > 0 ? (
+      {showLoanerAvailability({ loading: fleetLoading, error: fleetError, rowCount: rows.length }) ? (
         <LoanerAvailabilityCard onBook={bookFromAvailability} buttonProps={bookingButtonProps} />
       ) : null}
 
@@ -193,18 +194,7 @@ export default function LoanerVehiclesPage() {
         pageCount={1}
         pageSizeOptions={[]}
         searchPlaceholder={t('loaner.searchPlaceholder')}
-        emptyState={fleetError ? undefined : {
-          message: t('loaner.empty'),
-          action: (
-            <RegistryActionByIdButton
-              {...fleetButtonProps}
-              actionId={ENTITY_ACTION_IDS.loanerVehicleAdd}
-              variant='default'
-              icon={Plus}
-              label={t('loaner.emptyAction')}
-            />
-          ),
-        }}
+        emptyState={loanerFleetEmptyState(t, fleetError, fleetButtonProps)}
         toolbarFilters={
           <LoanerInactiveFilter checked={fleetManagement.showInactive} onChange={fleetManagement.setShowInactive} />
         }
