@@ -52,7 +52,7 @@ async function openOrder(page: Page) {
   );
   await page.route(
     AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/estimates`),
-    (route) => route.fulfill({ json: [] }),
+    (route) => route.fulfill({ json: { data: [] } }),
   );
   await page.route(
     AutoCorePage.apiRouteMatcher(

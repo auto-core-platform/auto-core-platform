@@ -223,6 +223,7 @@ export async function executeUnscheduledMechanicUpdate(
     });
     if (dto.mechanicId !== currentMechanicId) {
       const running = await findRunningBoardWork(tx, tenantId, id);
+      // PATCH has no handover field: started work needs the confirmation of /workshop/board/assign.
       assertHandoverConfirmed(running, undefined);
     }
     const updateResult = await tx.workshopOrder.updateMany({

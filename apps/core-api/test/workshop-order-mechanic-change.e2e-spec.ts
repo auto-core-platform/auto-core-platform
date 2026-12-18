@@ -143,7 +143,7 @@ describe('Workshop order mechanic change (e2e)', () => {
     const orderId = await createIntake();
 
     const res = await patchOrder(orderId, { mechanicId }).expect(200);
-    expect(res.body.mechanicId ?? res.body.mechanic_id).toBe(mechanicId);
+    expect(res.body.mechanic_id).toBe(mechanicId);
 
     const stored = await prisma.workshopOrder.findFirstOrThrow({
       where: { id: orderId },
@@ -155,9 +155,7 @@ describe('Workshop order mechanic change (e2e)', () => {
 
     await patchOrder(orderId, { mechanicId: otherMechanicId }).expect(200);
     const cleared = await patchOrder(orderId, { mechanicId: null }).expect(200);
-    expect(
-      cleared.body.mechanicId ?? cleared.body.mechanic_id ?? null,
-    ).toBeNull();
+    expect(cleared.body.mechanic_id).toBeNull();
   });
 
   it('rejects an employee that is not a mechanic on an unscheduled INTAKE order', async () => {
@@ -172,40 +170,90 @@ describe('Workshop order mechanic change (e2e)', () => {
     expect(JSON.stringify(res.body)).not.toContain('Reschedule requires');
   });
 
-  it('keeps the conflict check for scheduled orders: the mechanic changes, a double booking is rejected', async () => {
-    const scheduledVehicle = await prisma.vehicle.create({
+  const createScheduledOrder = async (targetBayId: string) => {
+    orderCounter += 1;
+    const vehicle = await prisma.vehicle.create({
       data: {
         tenant_id: tenantId,
         customer_id: customerId,
         make: 'VW',
         model: 'Mechanic change scheduled',
         year: 2023,
-        vin: `VIN-MECH-CHANGE-S-${Date.now()}`,
+        vin: `VIN-MECH-CHANGE-S-${Date.now()}-${orderCounter}`,
       },
     });
-    const scheduled = await request(app.getHttpServer())
+    const res = await request(app.getHttpServer())
       .post('/api/workshop/orders')
       .set('Authorization', `Bearer ${authToken}`)
       .send({
         customerId,
-        vehicleId: scheduledVehicle.id,
+        vehicleId: vehicle.id,
         status: 'SCHEDULED',
-        bayId,
+        bayId: targetBayId,
         ...window,
       })
       .expect(201);
-    await patchOrder(scheduled.body.id, { mechanicId }).expect(200);
+    return res.body.id as string;
+  };
+
+  const createBay = (name: string) =>
+    prisma.bay.create({
+      data: {
+        tenant_id: tenantId,
+        name: `${name} ${Date.now()}`,
+        is_active: true,
+        sort_order: 2,
+        site_id: siteId,
+      },
+    });
+
+  it('changes the mechanic of a conflict-free scheduled order', async () => {
+    const freeBay = await createBay('Mechanic change free bay');
+    const scheduledId = await createScheduledOrder(freeBay.id);
+    const res = await patchOrder(scheduledId, { mechanicId }).expect(200);
+    expect(res.body.mechanic_id).toBe(mechanicId);
     const stored = await prisma.workshopOrder.findFirstOrThrow({
-      where: { id: scheduled.body.id },
+      where: { id: scheduledId },
     });
     expect(stored.mechanic_id).toBe(mechanicId);
+    expect(stored.bay_id).toBe(freeBay.id);
+  });
 
-    const otherId = await createIntake();
-    const clash = await patchOrder(otherId, {
-      mechanicId: otherMechanicId,
-      bayId,
-      ...window,
-    }).expect(409);
+  it('keeps the conflict check for a scheduled order: a mechanic-only change on an occupied bay is rejected', async () => {
+    const busyBay = await createBay('Mechanic change busy bay');
+    const scheduledId = await createScheduledOrder(busyBay.id);
+    const blockerVehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: customerId,
+        make: 'VW',
+        model: 'Mechanic change blocker',
+        year: 2023,
+        vin: `VIN-MECH-CHANGE-B-${Date.now()}`,
+      },
+    });
+    // A second active order on the same bay and window (seeded directly, the API refuses to book it).
+    await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        order_number: `WO-MC-BLOCK-${Date.now()}`,
+        customer_id: customerId,
+        vehicle_id: blockerVehicle.id,
+        site_id: siteId,
+        odometer: 1000,
+        fuel_level: 50,
+        status: 'SCHEDULED',
+        bay_id: busyBay.id,
+        scheduled_start_at: new Date(window.scheduledStartAt),
+        scheduled_end_at: new Date(window.scheduledEndAt),
+      },
+    });
+
+    const clash = await patchOrder(scheduledId, { mechanicId }).expect(409);
     expect(clash.body.code).toBe('WORKSHOP_BAY_OCCUPIED');
+    const stored = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: scheduledId },
+    });
+    expect(stored.mechanic_id).toBeNull();
   });
 });
