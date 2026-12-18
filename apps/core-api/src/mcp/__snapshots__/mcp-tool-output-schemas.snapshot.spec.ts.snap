@@ -3014,8 +3014,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 }
               },
               "required": [
-                "code",
-                "message"
+                "code"
               ],
               "additionalProperties": false
             }
@@ -3792,8 +3791,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                             }
                           },
                           "required": [
-                            "code",
-                            "message"
+                            "code"
                           ],
                           "additionalProperties": false
                         }
@@ -3987,8 +3985,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                             }
                           },
                           "required": [
-                            "code",
-                            "message"
+                            "code"
                           ],
                           "additionalProperties": false
                         }
@@ -5102,8 +5099,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 }
               },
               "required": [
-                "code",
-                "message"
+                "code"
               ],
               "additionalProperties": false
             }
@@ -13507,8 +13503,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 }
               },
               "required": [
-                "code",
-                "message"
+                "code"
               ],
               "additionalProperties": false
             }
@@ -14285,8 +14280,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                             }
                           },
                           "required": [
-                            "code",
-                            "message"
+                            "code"
                           ],
                           "additionalProperties": false
                         }
@@ -14480,8 +14474,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                             }
                           },
                           "required": [
-                            "code",
-                            "message"
+                            "code"
                           ],
                           "additionalProperties": false
                         }
@@ -15595,8 +15588,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 }
               },
               "required": [
-                "code",
-                "message"
+                "code"
               ],
               "additionalProperties": false
             }

@@ -64,11 +64,14 @@ function PickerlOrderCheckingButton({ visible }: { visible: boolean }) {
 /** The unknown state names these two itself, so the info hint does not repeat them. */
 const INLINE_UNKNOWN_WARNINGS = new Set(['FIRST_REGISTRATION_MISSING', 'NO_INSPECTION_RECORDS'])
 
+/** Engine notes for developers and audit (assumed vehicle class, WKO source): the user cannot act on them, so they never reach the info hint. */
+const INTERNAL_WARNINGS = new Set(['VEHICLE_CLASS_ASSUMED_M1', 'WKO_GUIDANCE_NOT_RIS_VERIFIED'])
+
 function PickerlTitleRow({ pickerlDue }: { pickerlDue?: PickerlDue | null }) {
   const { t } = useTranslation('vehicles')
 
   /** The inline reason below already states a missing Erstzulassung; the info hint keeps the other warnings. */
-  const hintWarnings = pickerlDue?.warnings?.filter((warning) => !INLINE_UNKNOWN_WARNINGS.has(warning.code))
+  const hintWarnings = pickerlDue?.warnings?.filter((warning) => !INLINE_UNKNOWN_WARNINGS.has(warning.code) && !INTERNAL_WARNINGS.has(warning.code))
 
   /** The server sends the warning in one language; the screen shows it in the UI language and keeps the server text for a code it does not know. */
   function formatWarning(warning: { code: string; message: string }) {
