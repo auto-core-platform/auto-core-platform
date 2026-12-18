@@ -25,8 +25,9 @@ test.describe("Bank statement upload format hint (AUT-1324)", () => {
       });
       await page.goto("/finance/bank-reconciliation");
 
-      const hint = page.getByTestId("bank-statement-format-hint");
-      await expect(hint).toHaveText(deFinance.bankReconciliation.uploadFormatHint);
+      await expect(page.getByText(deFinance.bankReconciliation.uploadFormatHint)).toHaveCount(0);
+      await page.getByTestId("bank-statement-format-hint").click();
+      await expect(page.getByText(deFinance.bankReconciliation.uploadFormatHint)).toBeVisible();
       const accept = await page
         .getByLabel(deFinance.bankReconciliation.aria.uploadInput)
         .getAttribute("accept");

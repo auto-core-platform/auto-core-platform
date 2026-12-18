@@ -102,9 +102,11 @@ test.describe("Bank reconciliation phone detail (AUT-1330)", () => {
 test.describe("Bank reconciliation desktop keeps shortcut hints and inline detail", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("1280px: detail is inline and shortcut hints are shown", async ({ page }, testInfo) => {
+  test("1280px: detail is inline and shortcut hints sit behind an info icon", async ({ page }, testInfo) => {
     const problems = await open(page);
     await expect(page.locator('[data-action-id="bankTransaction.confirm"]')).toBeVisible();
+    await expect(page.getByText(/Umsatz wählen/)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Tastenkürzel anzeigen' }).click();
     await expect(page.getByText(/Umsatz wählen/)).toBeVisible();
     await expect(page.getByTestId("bank-detail-sheet")).toHaveCount(0);
     await testInfo.attach("bank-reconciliation-desktop-inline-de-1280", {

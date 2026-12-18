@@ -7,7 +7,6 @@
     "backToBills": "Back to bills",
     "backToVendors": "Back to vendors",
     "openSettings": "Open settings",
-    "createExport": "Create export",
     "createDraft": "Create draft",
     "postBill": "Post bill",
     "markAsPaid": "Record payment",
@@ -22,7 +21,8 @@
     "saveAsDraft": "Save as draft",
     "send": "Send by e-mail",
     "cancelOrder": "Cancel order",
-    "cancelRest": "Cancel remainder"
+    "cancelRest": "Cancel remainder",
+    "openExportSettings": "Go to export settings"
   },
   "shared": {
     "draftLabel": "Draft of {{date}}",
@@ -1070,10 +1070,10 @@
     "uploadStatement": "Upload statement",
     "uploadFormatHint": "Format: camt.053 (XML) – in online banking under “Export statement”",
     "uploading": "Uploading…",
-    "uploadCredits_one": "{{count}} credit to reconcile",
-    "uploadCredits_other": "{{count}} credits to reconcile",
-    "uploadDebitsSkipped_one": "{{count}} debit skipped",
-    "uploadDebitsSkipped_other": "{{count}} debits skipped",
+    "uploadCredits_one": "{{count}} incoming payment to reconcile",
+    "uploadCredits_other": "{{count}} incoming payments to reconcile",
+    "uploadDebitsSkipped_one": "{{count}} outgoing payment skipped",
+    "uploadDebitsSkipped_other": "{{count}} outgoing payments skipped",
     "uploadDuplicatesSkipped_one": "{{count}} duplicate skipped",
     "uploadDuplicatesSkipped_other": "{{count}} duplicates skipped",
     "uploadZeroSkipped_one": "{{count}} 0 € entry skipped",
@@ -1095,12 +1095,12 @@
     "emptyIgnoredDescription": "Ignored transactions appear here.",
     "ignored": {
       "filterLabel": "Type",
-      "credits": "Credits",
-      "debits": "Debits",
+      "credits": "Incoming payments",
+      "debits": "Outgoing payments",
       "reason": "Reason",
       "by": "By",
       "at": "On",
-      "debitNote": "Debit – not reconciled",
+      "debitNote": "Outgoing payment – not reconciled",
       "noReason": "No reason recorded"
     },
     "filters": {
@@ -1114,7 +1114,6 @@
     "ibanMask": "IBAN •••• {{last4}}",
     "referenceLabel": "Reference",
     "bankRefLabel": "Bank reference",
-    "bankRefChip": "Bank ref. {{value}}",
     "bookingDateLabel": "Booking date",
     "suggestionsHeading": "Suggestions",
     "noSuggestions": "No matching invoice suggestion found.",
@@ -1207,7 +1206,8 @@
       "toggle": "Space Select",
       "confirm": "Enter Confirm",
       "ignore": "I Ignore",
-      "search": "/ Search invoice"
+      "search": "/ Search invoice",
+      "infoAria": "Show keyboard shortcuts"
     },
     "aria": {
       "transactionsList": "Open bank transactions",
@@ -1280,9 +1280,9 @@
       "account": "Account {{iban}}"
     },
     "accounting": {
-      "open": "Accounting",
-      "title": "Accounting",
-      "exportHeading": "Reconciliation export",
+      "open": "Reconciliation export",
+      "title": "Reconciliation export",
+      "exportHeading": "Exports",
       "exportHintLabel": "About the reconciliation export",
       "exportHint": "Each export contains all new allocations and reversals since the last export of this legal entity. An entry is exported exactly once. Earlier files stay available unchanged.",
       "account": "Account {{iban}}",
@@ -1314,7 +1314,8 @@
       "batchReversals_one": "{{count}} reversal",
       "batchReversals_other": "{{count}} reversals",
       "loadMore": "Load more"
-    }
+    },
+    "uploadFormatHintLabel": "File format info"
   },
   "legacyOpenItems": {
     "title": "Legacy open items",

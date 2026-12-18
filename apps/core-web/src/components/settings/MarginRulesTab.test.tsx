@@ -148,6 +148,18 @@ describe('MarginRulesTab', () => {
     expect(screen.getByText('Auf .90')).toBeInTheDocument()
   })
 
+  it('AUT-2599: empty state is one short line with a create button instead of an instruction sentence', () => {
+    ;(marginRulesApi.useMarginRules as ReturnType<typeof vi.fn>).mockReturnValue({ data: [], isLoading: false })
+    renderTab()
+
+    expect(screen.getByText(deSettings.marginRules.empty)).toBeInTheDocument()
+    expect(screen.queryByText(/Erstellen Sie eine neue Regel/)).not.toBeInTheDocument()
+    const createButtons = screen.getAllByRole('button', { name: deSettings.marginRules.createButton })
+    expect(createButtons).toHaveLength(2)
+    fireEvent.click(createButtons[1])
+    expect(screen.getByText(deSettings.marginRules.dialog.createTitle)).toBeInTheDocument()
+  })
+
   it('renders and updates price jump threshold card', async () => {
     thresholdMutation.mutateAsync.mockResolvedValue({ price_jump_threshold_percent: 25 })
     renderTab()

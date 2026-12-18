@@ -4,19 +4,19 @@
  */
 export const DEMO_WORKSHOP_REVENUE_GROUP_SPECS = [
   {
-    name: 'Parts / Goods 20%',
+    name: 'Teile/Waren 20 %',
     tax_rate: 20.0,
     account_number: '4000',
     is_default: true,
   },
   {
-    name: 'Services / Labor 20%',
+    name: 'Leistungen/Arbeit 20 %',
     tax_rate: 20.0,
     account_number: '4001',
     is_default: false,
   },
   {
-    name: 'Tax Free / Margin',
+    name: 'Steuerfrei/Marge',
     tax_rate: 0.0,
     account_number: '4099',
     is_default: false,
