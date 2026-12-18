@@ -10,7 +10,6 @@
     "untilToday": "Kennzahlen bis heute ({{date}})",
     "pageTitle": "Werkstatt-KPIs",
     "thinClocked": "Zu wenig gestempelte Zeit (unter 1 h)",
-    "pageDescription": "Auslastung und Leistungsgrad.",
     "exportCsv": "CSV exportieren",
     "exportWork": "Arbeitsleistung (CSV)",
     "exportStock": "Lager (CSV)",

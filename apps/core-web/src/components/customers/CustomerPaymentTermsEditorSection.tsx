@@ -68,6 +68,7 @@ export function CustomerPaymentTermsEditorSection({
           type="number"
           inputMode="numeric"
           step="any"
+          placeholder={t('dialog.paymentTerms.daysPlaceholder')}
           className="max-sm:h-11"
           value={daysValue}
           onChange={(e) => setDaysValue(e.target.value)}
@@ -90,7 +91,6 @@ export function CustomerPaymentTermsEditorSection({
           onChange={(e) => setTextValue(e.target.value)}
           maxLength={CUSTOMER_PAYMENT_TERMS_TEXT_MAX_LENGTH}
         />
-        <p className="text-xs text-muted-foreground">{t('dialog.paymentTerms.daysHint')}</p>
       </div>
       <Button
         type="button"

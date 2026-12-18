@@ -128,12 +128,13 @@ describe('WorkshopKpiReportsPage', () => {
     }
   })
 
-  it('shows the page description, renamed column and a hint per KPI column', () => {
+  it('shows no page description (AUT-2456), the renamed column and a hint per KPI column', () => {
     vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
     vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
     vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: reportData } as never)
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
-    expect(screen.getByText(deReports.workshopKpi.pageDescription)).toBeInTheDocument()
+    expect(screen.queryByText('Auslastung und Leistungsgrad.')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: deReports.workshopKpi.pageTitle })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: /Gestempelt \(Aufträge\)/ })).toBeInTheDocument()
     expect(screen.queryByText('Gebucht')).not.toBeInTheDocument()
     for (const key of ['available', 'clocked', 'sold', 'utilisation', 'productivity', 'avgNetPerOrder', 'openTimes', 'turnover', 'attended', 'presenceUtilisation', 'missingDays']) {
@@ -459,14 +460,13 @@ describe('WorkshopKpiReportsPage tiles and cards (AUT-1977)', () => {
     expect(screen.getByTestId('kpi-tile-productivity')).toHaveTextContent('Leistungsgrad—')
     expect(screen.getAllByLabelText(/— – Zu wenig gestempelte Zeit/)).toHaveLength(7)
     expect(document.body.textContent).not.toMatch(/\d{1,3}(\.\d{3})+,\d{2} %/)
-    expect(deReports.workshopKpi.pageDescription).not.toContain('Lagerumschlag')
     expect(deReports.workshopKpi.laborPerformance.columns.presenceUtilisation).toBe('Gestempelt/Anwesend')
     expect(deReports.workshopKpi.compare.ppUnit).toBe('Prozentpunkte')
   })
 
   it('WHEN the page is read in English THEN the new terms and subtitle are used, no "pp" (AUT-2592)', () => {
     const en = enReports.workshopKpi
-    expect(en.pageDescription).toBe('Utilisation and productivity.')
+    expect('pageDescription' in en).toBe(false)
     expect(en.laborPerformance.columns.presenceUtilisation).toBe('Clocked/present')
     expect(en.laborPerformance.columns.missingDays).toBe('Days without clock-in')
     expect(en.compare.ppUnit).toBe('percentage points')
@@ -580,7 +580,6 @@ describe('KPI period on screen', () => {
     vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: reportData } as never)
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
 
-    expect(screen.getByText(deReports.workshopKpi.pageDescription)).toBeInTheDocument()
     expect(screen.queryByText(/Europe\/Vienna/)).not.toBeInTheDocument()
   })
 

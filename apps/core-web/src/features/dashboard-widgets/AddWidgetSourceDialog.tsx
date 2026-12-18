@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { DASHBOARD_SOURCE_CHOICES } from '@/features/dashboard-widgets/default-widget-templates'
 import { useDashboardWidgets } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
 import { dashboardWidgetSourcesByKey } from '@/features/dashboard-widgets/sources'
-import { defaultBuiltInWidgetTitleKey } from '@/features/dashboard-widgets/widget-display-name'
+import { builtInWidgetTitle } from '@/features/dashboard-widgets/widget-display-name'
 
 type AddWidgetSourceDialogProps = {
   open: boolean
@@ -44,7 +44,7 @@ export function AddWidgetSourceDialog({ open, onOpenChange }: AddWidgetSourceDia
                     className={cn(buttonVariants({ variant: 'outline' }), 'min-h-11 w-full justify-start')}
                     onClick={() => {
                       addWidget({
-                        name: t(defaultBuiltInWidgetTitleKey('list'), { sourceLabel: label }),
+                        name: builtInWidgetTitle(t, source, 'list'),
                         sourceKey: choice.sourceKey,
                         sourceLabel: label,
                         href: choice.href,

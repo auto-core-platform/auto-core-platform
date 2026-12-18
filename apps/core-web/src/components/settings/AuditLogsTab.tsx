@@ -288,7 +288,7 @@ export function AuditLogsTab() {
 
   return (
     <div className="space-y-6">
-      <AuditIntegrityStatus timezone={timezone} />
+      <AuditIntegrityStatus />
       <AuditLogFilters
         filters={filters}
         members={members?.data ?? []}

@@ -67,6 +67,13 @@ describe('FinishOrderDialog (AUT-2026)', () => {
     expect(within(summary).queryByText(/Keine Arbeitszeit gestempelt/)).not.toBeInTheDocument()
   })
 
+  it('shows clocked time as Ist when no hours were entered by hand (AUT-2468)', async () => {
+    renderDialog({ ...ORDER, tasks: [{ id: 'b', title: 'Batterie erneuern', status: 'IN_PROGRESS', trackedHours: 0.5, lineItems: [{ id: 'l', type: 'LABOR', qty: 1, unitPrice: 50 }] }] } as unknown as WorkshopOrder)
+    const summary = await screen.findByTestId('finish-order-summary')
+    expect(within(summary).getAllByText('0,50 h')).toHaveLength(2)
+    expect(screen.queryByText(/Keine Arbeitszeit gestempelt/)).not.toBeInTheDocument()
+  })
+
   it('hints at 0,00 h when no labor time is clocked and hides the empty open-items heading', async () => {
     renderDialog({ ...ORDER, tasks: [{ id: 'b', title: 'Batterie erneuern', status: 'IN_PROGRESS', lineItems: [{ id: 'l', type: 'LABOR', qty: 1, unitPrice: 50 }] }] } as unknown as WorkshopOrder)
     expect(await screen.findByText('Keine Arbeitszeit gestempelt (Ist 0,00 h).')).toBeInTheDocument()

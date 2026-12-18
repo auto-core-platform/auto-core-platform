@@ -6,8 +6,8 @@ import type {
 } from './customer-propose.payload.js';
 import type { CustomerProposeAddress } from './customer-propose.schema.js';
 import {
-  assertCustomerNameOnUpdate,
-  assertCustomerNamePresent,
+  assertCustomerFullNameOnUpdate,
+  assertCustomerFullNamePresent,
 } from './customer-name.validation.js';
 import {
   assertCustomerVatIdFormat,
@@ -107,7 +107,7 @@ export function assertCustomerProposalFieldsValid(
   fields: CustomerProposalFields,
 ): void {
   if (customer === null) {
-    assertCustomerNamePresent({
+    assertCustomerFullNamePresent({
       type: fields.customer_type as CustomerType | undefined,
       company_name: fields.company_name,
       first_name: fields.first_name,
@@ -116,7 +116,7 @@ export function assertCustomerProposalFieldsValid(
     assertCustomerVatIdFormat(fields.address?.country, fields.vat_id);
     return;
   }
-  assertCustomerNameOnUpdate(customer, {
+  assertCustomerFullNameOnUpdate(customer, {
     type: fields.customer_type as CustomerType | undefined,
     company_name: fields.company_name,
     first_name: fields.first_name,
@@ -128,6 +128,25 @@ export function assertCustomerProposalFieldsValid(
       fields.vat_id ?? customer.vat_id,
     );
   }
+}
+
+/** Warning code of a create proposal without a complete address: the order needs it, the customer does not (AUT-2711). */
+export const CUSTOMER_ADDRESS_NEEDED_FOR_ORDER_WARNING =
+  'ADDRESS_NEEDED_FOR_ORDER: street, zip and city are needed before an order can be created for this customer';
+
+const hasText = (value: string | null | undefined): boolean =>
+  (value ?? '').trim().length > 0;
+
+/** A missing address is a warning, never a refusal: it is only a prerequisite of the order. */
+export function customerProposalWarnings(
+  fields: CustomerProposalFields,
+): string[] {
+  const address = fields.address;
+  return hasText(address?.street) &&
+    hasText(address?.zip) &&
+    hasText(address?.city)
+    ? []
+    : [CUSTOMER_ADDRESS_NEEDED_FOR_ORDER_WARNING];
 }
 
 /** The customer row a create proposal writes. */

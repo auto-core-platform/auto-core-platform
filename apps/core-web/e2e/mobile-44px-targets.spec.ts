@@ -201,9 +201,9 @@ async function textContrast(locator: Locator) {
 
 /** AUT-1108 fixtures: enough of each surface for its controls to render at phone width. */
 const WIDGETS = [
-  { id: 'w1', name: 'Werkstattaufträge Liste', sourceKey: 'workshop-orders', sourceLabel: 'Werkstattaufträge', href: '/workshop/orders', displayType: 'list', createdAt: '2026-11-01T00:00:00.000Z' },
-  { id: 'w2', name: 'Werkstattaufträge Gesamt', sourceKey: 'workshop-orders', sourceLabel: 'Werkstattaufträge', href: '/workshop/orders', displayType: 'metric', metricCalculation: 'count', createdAt: '2026-11-01T00:00:00.000Z' },
-  { id: 'w3', name: 'Werkstattaufträge Donut-Diagramm', sourceKey: 'workshop-orders', sourceLabel: 'Werkstattaufträge', href: '/workshop/orders', displayType: 'donut', groupByField: 'status', createdAt: '2026-11-01T00:00:00.000Z' },
+  { id: 'w1', name: 'Werkstattaufträge', sourceKey: 'workshop-orders', sourceLabel: 'Werkstattaufträge', href: '/workshop/orders', displayType: 'list', createdAt: '2026-11-01T00:00:00.000Z' },
+  { id: 'w2', name: 'Werkstattaufträge gesamt', sourceKey: 'workshop-orders', sourceLabel: 'Werkstattaufträge', href: '/workshop/orders', displayType: 'metric', metricCalculation: 'count', createdAt: '2026-11-01T00:00:00.000Z' },
+  { id: 'w3', name: 'Werkstattaufträge nach Status', sourceKey: 'workshop-orders', sourceLabel: 'Werkstattaufträge', href: '/workshop/orders', displayType: 'donut', groupByField: 'status', createdAt: '2026-11-01T00:00:00.000Z' },
 ]
 
 const MOCK_TRANSFER = {
@@ -699,7 +699,7 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
         await expect(titleButton, `dashboard title button "${widget.name}" at ${width}px`).toBeVisible()
         expect((await box(titleButton)).height, `dashboard title button "${widget.name}" height at ${width}px`).toBeGreaterThanOrEqual(44)
       }
-      const donutTitle = grid.getByRole('button', { name: 'Werkstattaufträge Donut-Diagramm', exact: true })
+      const donutTitle = grid.getByRole('button', { name: 'Werkstattaufträge nach Status', exact: true })
       await scrollFullyAboveNav(donutTitle)
       await expectNoPageScroll(page)
       await shot(page, testInfo, `dashboard-chart-toggles-de-${width}`)

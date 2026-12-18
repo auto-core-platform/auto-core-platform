@@ -713,6 +713,53 @@ describe('customer proposal UID and name rules (AUT-1580)', () => {
     });
   });
 
+  it('rejects a private create with only a first name (AUT-2711)', async () => {
+    const harness = createHarness();
+
+    await expect(
+      create(harness, { last_name: undefined }),
+    ).rejects.toMatchObject({ name: 'ZodError' });
+    expect(harness.customer.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects an update that leaves a private customer with only one name (AUT-2711)', async () => {
+    const harness = createHarness([customerRow({ first_name: null })]);
+
+    await expect(update(harness, { last_name: 'Neu' })).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'CUSTOMER_NAME_REQUIRED',
+        field: 'first_name',
+      }),
+    });
+  });
+
+  it('creates a proposal without address and warns that an order needs it (AUT-2711)', async () => {
+    const harness = createHarness();
+    const context = { prisma: harness.prisma, tenantId: TENANT_ID };
+
+    const proposal = await create(harness, { address: undefined });
+    const outcome = await applyCustomerCreateProposal(context, proposal);
+
+    expect(proposal.fields.address).toBeUndefined();
+    expect(outcome.warnings).toEqual([
+      expect.stringContaining('ADDRESS_NEEDED_FOR_ORDER'),
+    ]);
+  });
+
+  it('gives no address warning for a complete address (AUT-2711)', async () => {
+    const harness = createHarness();
+    const proposal = await create(harness, {
+      address: { street: 'Mustergasse 1', zip: '1010', city: 'Wien' },
+    });
+
+    const outcome = await applyCustomerCreateProposal(
+      { prisma: harness.prisma, tenantId: TENANT_ID },
+      proposal,
+    );
+
+    expect(outcome.warnings).toEqual([]);
+  });
+
   it('rejects switching a customer without company name to COMPANY', async () => {
     const harness = createHarness([customerRow()]);
 
