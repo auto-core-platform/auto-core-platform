@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
 import { trackErrors } from './utils/track-errors'
 
 /**
@@ -16,19 +16,22 @@ const VIEWPORTS = [
   { name: '375', width: 375, height: 812 },
 ]
 const LABELS = {
-  de: { name: 'Werkstattkarte (PDF)', generating: 'Werkstattkarte (PDF) wird erstellt…', done: 'Werkstattkarte (PDF) heruntergeladen', failed: 'PDF konnte nicht erstellt werden' },
-  en: { name: 'Job card (PDF)', generating: 'Creating job card (PDF)…', done: 'Job card (PDF) downloaded', failed: 'Failed to generate PDF' },
+  de: { name: 'Werkstattkarte (PDF)', generating: 'Werkstattkarte (PDF) wird erstellt…', done: 'Werkstattkarte (PDF) heruntergeladen', errorToast: 'Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.' },
+  en: { name: 'Job card (PDF)', generating: 'Creating job card (PDF)…', done: 'Job card (PDF) downloaded', errorToast: 'An unexpected server error occurred.' },
 } as const
+const MORE_ACTIONS = { de: 'Weitere Aktionen', en: 'More actions' } as const
 const PDF = Buffer.from('%PDF-1.4\n%%EOF\n')
 
 async function mockOrder(page: Page, lang: 'de' | 'en') {
   await page.addInitScript((l) => window.localStorage.setItem('acp:ui-language', l), lang)
   const empty = { data: [] }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/auth/scope-context'), (route) => route.fulfill({ json: {} }))
   for (const [matcher, body] of [
     ['/api/me/sites', []],
     ['/api/workshop/resources', { mechanics: [], bays: [] }],
     ['/api/settings/catalog-providers', empty],
     ['/api/purchase-orders/capped-count', { count: 0, isCapped: false }],
+    ['/api/workshop/orders/capped-count', { count: 0, isCapped: false }],
     ['/api/vehicles/pickerl-due', empty],
     ['/api/vehicle-stock/gewaehrleistung-due', empty],
   ] as Array<[string, unknown]>) {
@@ -58,6 +61,21 @@ async function mockOrder(page: Page, lang: 'de' | 'en') {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
     route.fulfill({ status: 200, json: order }),
   )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    return route.fulfill({ status: 200, json: createMockListResponse([order]) })
+  })
+}
+
+/** Opens the peek sheet of the order in the list and returns the job card action from its "more actions" menu. */
+async function openListAction(page: Page, lang: 'de' | 'en', name: string) {
+  await page.goto(`/workshop/orders?peek=${ORDER_ID}`)
+  const sheet = page.getByTestId('entity-peek-sheet')
+  await expect(sheet).toBeVisible()
+  await sheet.getByRole('button', { name: MORE_ACTIONS[lang] }).click()
+  const action = page.getByTestId('entity-peek-more-actions').getByText(name, { exact: true })
+  await expect(action).toBeVisible()
+  return action
 }
 
 /** Stubs POST (generate) and GET (download) of the job card PDF; returns the request counters. */
@@ -104,6 +122,22 @@ for (const lang of ['de', 'en'] as const) {
         expect(errors).toEqual([])
       })
 
+      test(`WHEN the list and the detail show the action THEN both carry the same name (${suffix})`, async ({ page }, testInfo) => {
+        const errors = trackErrors(page)
+        await mockOrder(page, lang)
+        await mockPdf(page)
+        const listAction = await openListAction(page, lang, copy.name)
+        const listName = (await listAction.innerText()).trim()
+        await testInfo.attach(`aut2502-list-name-${suffix}`, { body: await page.screenshot(), contentType: 'image/png' })
+        await expect(page.getByTestId('entity-peek-more-actions').getByText(/Jobkarte drucken|Print job card|Werkstattkarte als PDF|Job card PDF$/)).toHaveCount(0)
+        const detailButton = await openDetail(page, copy.name)
+        const detailName = (await detailButton.innerText()).trim()
+        expect(listName).toBe(copy.name)
+        expect(detailName, 'list and detail never show different names').toBe(listName)
+        await testInfo.attach(`aut2502-same-name-detail-${suffix}`, { body: await page.screenshot(), contentType: 'image/png' })
+        expect(errors).toEqual([])
+      })
+
       test(`WHEN the action is triggered THEN the button loads, one request runs on double click, the PDF downloads and the toast confirms (${suffix})`, async ({ page }, testInfo) => {
         const errors = trackErrors(page)
         await mockOrder(page, lang)
@@ -124,14 +158,19 @@ for (const lang of ['de', 'en'] as const) {
       })
 
       test(`WHEN generation fails THEN an error toast shows and the button is active again (${suffix})`, async ({ page }, testInfo) => {
+        const errors = trackErrors(page)
         await mockOrder(page, lang)
         await mockPdf(page, { fail: true })
         const button = await openDetail(page, copy.name)
         await button.click()
         await expect(page.getByText(copy.done)).toHaveCount(0)
-        await expect(page.getByText(/boom|PDF/i).first()).toBeVisible()
+        const toast = page.locator('[data-sonner-toast][data-type="error"]')
+        await expect(toast).toBeVisible()
+        await expect(toast).toHaveText(copy.errorToast)
+        await expect(page.getByText('boom')).toHaveCount(0)
         await expect(button).toBeEnabled()
         await testInfo.attach(`aut2502-error-${suffix}`, { body: await page.screenshot(), contentType: 'image/png' })
+        expect(errors.filter((e) => !/500/.test(e))).toEqual([])
       })
     })
   }
