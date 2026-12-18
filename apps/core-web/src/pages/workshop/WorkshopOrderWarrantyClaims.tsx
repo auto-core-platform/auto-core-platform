@@ -1,5 +1,5 @@
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -7,6 +7,10 @@ import type { WarrantyClaimStatus } from "@/api/types";
 import { useCreateWarrantyClaim, useWarrantyClaim, useWarrantyClaims } from "@/api/warranty-claims";
 import { useWorkshopOrder } from "@/api/workshop";
 import { useActionAccess } from "@/features/actions/use-action-access";
+import {
+  CreateWarrantyClaimDialog,
+  type CreateWarrantyClaimValues,
+} from "@/features/workshop/warranty-claims/CreateWarrantyClaimDialog";
 import { CreateWarrantyClaimButton } from "@/features/workshop/warranty-claims/CreateWarrantyClaimButton";
 import { WARRANTY_CLAIM_SEARCH_PARAM } from "@/features/actions/warranty-claim-actions";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -75,10 +79,18 @@ export function WorkshopOrderWarrantyClaims() {
     };
   }, []);
 
-  const handleCreate = async () => {
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createDialogKey, setCreateDialogKey] = useState(0);
+  const openCreateDialog = () => {
+    setCreateDialogKey((key) => key + 1);
+    setCreateOpen(true);
+  };
+
+  const handleCreate = async (values: CreateWarrantyClaimValues) => {
     try {
-      const created = await createClaim.mutateAsync({ orderId: id, payload: { type: "GARANTIE" } });
+      const created = await createClaim.mutateAsync({ orderId: id, payload: values });
       if (isMounted.current) {
+        setCreateOpen(false);
         updateSearchParams({ [STATUS_PARAM]: null, [CLAIM_PARAM]: created.id });
       }
       toast.success(t("warrantyClaimsPage.created"));
@@ -134,7 +146,7 @@ export function WorkshopOrderWarrantyClaims() {
             order={order}
             access={access}
             pending={createClaim.isPending}
-            onCreate={() => void handleCreate()}
+            onCreate={openCreateDialog}
           />
         }
       />
@@ -171,6 +183,17 @@ export function WorkshopOrderWarrantyClaims() {
               <span className="sr-only">{t("warrantyClaimsPage.loading")}</span>
               <CardSkeleton />
             </div>
+          ) : allClaims.length === 0 ? (
+            <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed p-4">
+              <p className="text-sm text-muted-foreground">{t("warrantyClaimsPage.emptyText")}</p>
+              <CreateWarrantyClaimButton
+                secondary
+                order={order}
+                access={access}
+                pending={createClaim.isPending}
+                onCreate={openCreateDialog}
+              />
+            </div>
           ) : (
             <WarrantyClaimList
               claims={visibleClaims}
@@ -198,6 +221,13 @@ export function WorkshopOrderWarrantyClaims() {
           ) : null}
         </div>
       </div>
+      <CreateWarrantyClaimDialog
+        key={createDialogKey}
+        open={createOpen}
+        isSubmitting={createClaim.isPending}
+        onOpenChange={setCreateOpen}
+        onCreate={(values) => void handleCreate(values)}
+      />
     </div>
   );
 }

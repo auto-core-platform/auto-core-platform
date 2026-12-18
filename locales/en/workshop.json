@@ -1074,11 +1074,11 @@
     "decisionDialog": {
       "approveTitle": "Record approval",
       "rejectTitle": "Record rejection",
-      "description": "Enter the decision date from the OEM. The date is required for both outcomes.",
+      "description": "Enter the decision date from the manufacturer. The date is required for both outcomes.",
       "date": "Decision date",
       "note": "Decision note",
       "approvePlaceholder": "For example: 80% goodwill share",
-      "rejectPlaceholder": "Reason given by the OEM",
+      "rejectPlaceholder": "Reason given by the manufacturer",
       "cancel": "Cancel",
       "approve": "Mark approved",
       "reject": "Mark rejected"
@@ -1105,7 +1105,10 @@
       "print": "Print",
       "markSubmitted": "Mark submitted",
       "removeCancelledLine": "Remove the cancelled line from the claim first",
-      "submitRequirements": "Needs a complaint, a claimed amount above zero and at least one line",
+      "submitMissing": "Missing: {{items}}",
+      "missingComplaint": "complaint",
+      "missingAmount": "amount above 0",
+      "missingLine": "a line",
       "recordApproval": "Record approval",
       "recordRejection": "Record rejection",
       "closeClaim": "Close claim",
@@ -1126,8 +1129,8 @@
       "cancelledOnOrder": "Cancelled on the order. Uncheck to remove it from the claim.",
       "alreadyOn": "Already on {{claim}}",
       "selectedLinesNet": "Selected lines (net):",
-      "oemReference": "Reference at the OEM",
-      "oemReferencePlaceholder": "Claim number from the OEM portal",
+      "oemReference": "Reference at the manufacturer",
+      "oemReferencePlaceholder": "Claim number from the manufacturer portal",
       "decisionDate": "Decision date",
       "decisionNote": "Decision note",
       "decisionSaving": "The decision is still being saved.",
@@ -1650,7 +1653,19 @@
     "claimLoadError": "Failed to load the warranty claim",
     "selectOrCreate": "Select a claim, or create one for this order.",
     "created": "Warranty claim created",
-    "createFailed": "Failed to create the warranty claim"
+    "createFailed": "Failed to create the warranty claim",
+    "emptyText": "No warranty claim for this order yet.",
+    "emptyAction": "Create warranty claim",
+    "dialog": {
+      "title": "Create warranty claim",
+      "type": "Type",
+      "typeAria": "Claim type",
+      "complaint": "Reason",
+      "complaintPlaceholder": "What is defective or should be covered?",
+      "save": "Create",
+      "cancel": "Cancel",
+      "missingComplaint": "Enter a reason to save."
+    }
   },
   "checkoutSummary": {
     "title": "Draft invoice",

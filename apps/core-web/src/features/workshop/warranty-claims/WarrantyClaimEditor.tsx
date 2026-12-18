@@ -6,7 +6,7 @@ import { downloadWarrantyClaimPdf, useUpdateWarrantyClaim } from "@/api/warranty
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { RegistryActionByIdButton } from "@/features/actions/RegistryActionButton";
 import { warrantyClaimActionId } from "@/features/actions/warranty-claim-actions";
-import { useWarrantyClaimActions, WarrantyClaimStatusActions } from "./use-warranty-claim-actions";
+import { useWarrantyClaimActions, WarrantyClaimStatusActions, WarrantyClaimSubmitReason } from "./use-warranty-claim-actions";
 import type {
   UpdateWarrantyClaimPayload,
   WarrantyClaim,
@@ -278,14 +278,17 @@ export function WarrantyClaimEditor({
             {claim.closedAt ? t("warranty.editor.closed", { date: formatDate(claim.closedAt) }) : ""}
           </p>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <DocumentSaveIndicator status={contentEditable || metadataEditable ? saveStatus : "idle"} />
-          <WarrantyClaimStatusActions
-            claim={claim}
-            isBusy={isBusy}
-            submitBlockedReason={submitBlockedReason}
-            buttonProps={claimActionButtonProps}
-          />
+        <div className="flex flex-col items-end gap-1.5">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <DocumentSaveIndicator status={contentEditable || metadataEditable ? saveStatus : "idle"} />
+            <WarrantyClaimStatusActions
+              claim={claim}
+              isBusy={isBusy}
+              submitBlockedReason={submitBlockedReason}
+              buttonProps={claimActionButtonProps}
+            />
+          </div>
+          <WarrantyClaimSubmitReason claim={claim} reason={submitBlockedReason} />
         </div>
       </div>
 

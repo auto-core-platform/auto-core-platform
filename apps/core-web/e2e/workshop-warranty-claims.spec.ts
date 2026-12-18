@@ -174,21 +174,10 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
     await expectNoCriticalA11yViolations(page)
   })
 
-  test('creates a claim from the header action and selects it', async ({ page }) => {
-    const corePage = new AutoCorePage(page, 'Order')
+  async function mockEmptyClaimsOrder(page: Page, created: MockClaim) {
     const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0410' })
-    const created = createMockClaim({
-      id: 'claim-new-1',
-      type: 'GARANTIE',
-      status: 'DRAFT',
-      complaint: null,
-      causeCorrection: null,
-      claimedAmountNet: null,
-      submittedAt: null,
-    })
-    let posted: unknown = null
+    const posts: unknown[] = []
     const listed: MockClaim[] = []
-
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) })
     })
@@ -196,7 +185,7 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
       AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/warranty-claims`),
       async (route) => {
         if (route.request().method() === 'POST') {
-          posted = route.request().postDataJSON()
+          posts.push(route.request().postDataJSON())
           listed.push(created)
           await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) })
           return
@@ -214,21 +203,115 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(created) })
       },
     )
+    return posts
+  }
 
-    await corePage.navigate(`/workshop/orders/${ORDER_ID}/garantie-kulanz`)
-    await expect(page.getByRole('button', { name: W.claimsPage.create })).toBeVisible()
-    await expect(page.getByText(W.list.empty)).toHaveCount(0)
-    await page.getByRole('button', { name: W.claimsPage.create }).click()
+  const draftClaim = () =>
+    createMockClaim({
+      id: 'claim-new-1',
+      type: 'KULANZ',
+      status: 'DRAFT',
+      complaint: null,
+      causeCorrection: null,
+      claimedAmountNet: null,
+      externalReference: null,
+      submittedAt: null,
+    })
 
-    await expect(
-      page.getByRole('heading', {
-        name: W.editor.heading.replace('{{type}}', W.type.GARANTIE),
-      }),
-    ).toBeVisible()
-    expect(posted).toEqual({ type: 'GARANTIE' })
-    await expect(page.getByLabel(W.editor.complaint)).toBeEnabled()
-    await expectNoCriticalA11yViolations(page)
-  })
+  for (const width of [1280, 375]) {
+    test(`shows one line with an action when no claim exists (DE ${width}px)`, async ({ page }, testInfo) => {
+      const corePage = new AutoCorePage(page, 'Order')
+      await page.setViewportSize({ width, height: 812 })
+      const posts = await mockEmptyClaimsOrder(page, draftClaim())
+
+      await corePage.navigate(`/workshop/orders/${ORDER_ID}/garantie-kulanz`)
+      await expect(page.getByText(W.claimsPage.emptyText)).toBeVisible()
+      await expect(page.getByRole('button', { name: W.claimsPage.emptyAction })).toBeVisible()
+      expect(posts).toEqual([])
+      await testInfo.attach(`aut-2501-warranty-empty-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+
+    test(`opens a dialog first and creates the draft only on save (DE ${width}px)`, async ({ page }, testInfo) => {
+      const corePage = new AutoCorePage(page, 'Order')
+      await page.setViewportSize({ width, height: 812 })
+      const claim = draftClaim()
+      const posts = await mockEmptyClaimsOrder(page, claim)
+      const D = W.claimsPage.dialog
+
+      await corePage.navigate(`/workshop/orders/${ORDER_ID}/garantie-kulanz`)
+      await page.getByRole('button', { name: W.claimsPage.create, exact: true }).click()
+
+      const dialog = page.getByRole('dialog', { name: D.title })
+      await expect(dialog).toBeVisible()
+      expect(posts).toEqual([])
+      const save = dialog.getByRole('button', { name: D.save })
+      await expect(save).toBeDisabled()
+      await expect(dialog.getByTestId('disabled-reason')).toHaveText(D.missingComplaint)
+      await testInfo.attach(`aut-2501-warranty-dialog-disabled-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      // Anti-criterion: cancelling creates nothing.
+      await dialog.getByRole('button', { name: D.cancel }).click()
+      await expect(dialog).toBeHidden()
+      expect(posts).toEqual([])
+
+      await page.getByRole('button', { name: W.claimsPage.create, exact: true }).click()
+      await dialog.getByLabel(D.complaint).fill('Kupplung rutscht')
+      await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
+      await save.click()
+
+      await expect(
+        page.getByRole('heading', { name: W.editor.heading.replace('{{type}}', W.type.KULANZ) }),
+      ).toBeVisible()
+      expect(posts).toEqual([{ type: 'GARANTIE', complaint: 'Kupplung rutscht' }])
+      await testInfo.attach(`aut-2501-warranty-created-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+
+    test(`names what is missing under "mark as submitted" (DE ${width}px)`, async ({ page }, testInfo) => {
+      const corePage = new AutoCorePage(page, 'Order')
+      await page.setViewportSize({ width, height: 812 })
+      const claim = draftClaim()
+      await mockEmptyClaimsOrder(page, claim)
+      await page.route(
+        AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/warranty-claims`),
+        async (route) => {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ data: [claim], meta: { total: 1 } }),
+          })
+        },
+      )
+
+      await corePage.navigate(`/workshop/orders/${ORDER_ID}/garantie-kulanz`)
+      const submit = page.getByRole('button', { name: W.editor.markSubmitted })
+      await expect(submit).toBeDisabled()
+      const reason = page.getByTestId('disabled-reason')
+      await expect(reason).toContainText(
+        W.editor.submitMissing.replace(
+          '{{items}}',
+          [
+            W.editor.missingComplaint,
+            W.editor.missingAmount,
+            W.editor.missingLine,
+          ].join(', '),
+        ),
+      )
+      await expect(submit).toHaveAttribute('aria-describedby', await reason.getAttribute('id') ?? '')
+      await testInfo.attach(`aut-2501-warranty-submit-reason-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
 
   test('starts the claim PDF download without an error toast (DE)', async ({ page }) => {
     await expectClaimPdfPrintWithoutError(page, W)
