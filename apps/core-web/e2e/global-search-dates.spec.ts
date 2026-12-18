@@ -47,6 +47,9 @@ for (const lang of ['de', 'en'] as const) {
       await mockDateSearch(page, langs);
       await page.setViewportSize({ width, height: 812 });
       await page.goto('/dashboard');
+      // The sidebar trigger is part of the shell on desktop and mobile; the palette shortcut works once it is there.
+      const sidebarLabel = lang === 'de' ? 'Seitenleiste ein- oder ausblenden' : 'Show or hide the sidebar';
+      await expect(page.locator('#main-content').getByRole('button', { name: sidebarLabel })).toBeVisible();
       await page.keyboard.press('ControlOrMeta+k');
       const input = page.getByPlaceholder(PLACEHOLDERS[lang]);
       await expect(input).toBeVisible();
