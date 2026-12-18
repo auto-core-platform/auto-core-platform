@@ -69,9 +69,9 @@ describe('route title table', () => {
   })
 
   it('titles the invoice detail breadcrumb section in German and English', async () => {
-    expect(getRouteSectionTitle('/sales/invoices/inv-1')).toBe('Rechnungen')
+    expect(getRouteSectionTitle('/sales/invoices/inv-1')).toBe('Verkaufsrechnungen')
     await changeUiLanguage('en')
-    expect(getRouteSectionTitle('/sales/invoices/inv-1')).toBe('Invoices')
+    expect(getRouteSectionTitle('/sales/invoices/inv-1')).toBe('Sales Invoices')
     await changeUiLanguage('de')
   })
 
