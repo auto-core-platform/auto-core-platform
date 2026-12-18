@@ -165,7 +165,7 @@ export class InvoicesController {
   @Get(':id/preview')
   @Header('Cache-Control', 'no-store')
   @ApiOkResponse({ type: InvoicePreviewDto })
-  getPreview(@Param('id', ParseUUIDPipe) id: string) {
+  getPreview(@Param('id', ResourceIdPipe) id: string) {
     return this.invoicePreviewService.getPreview(id);
   }
 }
