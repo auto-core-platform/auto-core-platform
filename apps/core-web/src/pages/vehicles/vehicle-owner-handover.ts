@@ -19,7 +19,8 @@ export function validateHandOverDay(
 ): HandOverDayErrorKey | null {
   if (!day) return 'dateRequired'
   if (day > today) return 'dateInFuture'
-  if (ownerStart && day <= ownerStart) return 'dateBeforeOwnerStart'
+  // An owner assigned today can still be corrected today (the API replaces that row).
+  if (ownerStart && day <= ownerStart && day !== today) return 'dateBeforeOwnerStart'
   return null
 }
 

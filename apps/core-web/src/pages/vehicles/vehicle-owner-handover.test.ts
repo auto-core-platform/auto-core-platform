@@ -9,6 +9,9 @@ describe('validateHandOverDay', () => {
     ['2026-11-15', '2026-12-09', '2020-05-01', null],
     ['2020-05-01', '2026-12-09', '2020-05-01', 'dateBeforeOwnerStart'],
     ['2019-01-01', '2026-12-09', '2020-05-01', 'dateBeforeOwnerStart'],
+    ['2026-12-09', '2026-12-09', '2026-12-09', null],
+    ['2026-12-08', '2026-12-09', '2026-12-09', 'dateBeforeOwnerStart'],
+    ['2026-12-10', '2026-12-09', '2026-12-09', 'dateInFuture'],
   ])('day %j today %j owner start %j -> %j', (day, today, ownerStart, expected) => {
     expect(validateHandOverDay(day, today, ownerStart)).toBe(expected)
   })

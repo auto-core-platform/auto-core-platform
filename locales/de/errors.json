@@ -1049,7 +1049,7 @@
     "VEHICLE_NO_CHANGES": "Es wurden keine Änderungen an den Fahrzeugdaten übermittelt.",
     "VEHICLE_PARTY_ALREADY_ENDED": "Diese Zuordnung ist bereits beendet.",
     "VEHICLE_PARTY_FUTURE_START_UNSUPPORTED": "Halter, Rechnungsempfänger und Leasing können noch nicht in der Zukunft beginnen.",
-    "VEHICLE_PARTY_INTERVAL_INVALID": "Das Ende der Zuordnung muss nach ihrem Beginn liegen.",
+    "VEHICLE_PARTY_INTERVAL_INVALID": "Das Datum muss nach dem Beginn der Zuordnung liegen.",
     "VEHICLE_PARTY_OVERLAP": "Für diese Rolle besteht in diesem Zeitraum bereits eine Zuordnung an diesem Fahrzeug.",
     "VEHICLE_PARTY_OWNER_IMPORTED_TODAY": "Der Halter wurde heute durch einen Import zugeordnet und kann heute nicht geändert werden.",
     "VEHICLE_PARTY_PREVIOUS_OWNER_END_REQUIRED": "Ein Altbesitzer braucht ein Enddatum bis heute.",

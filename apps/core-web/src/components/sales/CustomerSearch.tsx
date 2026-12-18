@@ -81,6 +81,11 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
   }, [initialFocus])
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState("")
+  const changeOpen = (next: boolean) => {
+    setOpen(next)
+    // A reopened list starts empty, never with the last typed text.
+    if (!next) setSearch('')
+  }
   const { data: customersResponse } = useCustomers({
     page: 1,
     pageSize: 10,
@@ -96,7 +101,7 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
       : []
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger asChild>
         <Button
           ref={triggerRef}
@@ -147,7 +152,7 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
                   value={customer.id}
                   onSelect={() => {
                     onChange(customer)
-                    setOpen(false)
+                    changeOpen(false)
                   }}
                 >
                   <Check

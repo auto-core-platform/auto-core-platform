@@ -119,8 +119,9 @@
       "sameOwner": "Choose a different owner",
       "noOwner": "no owner",
       "dateRequired": "Pick a date",
-      "dateInFuture": "Not in the future",
-      "dateBeforeOwnerStart": "After the current owner started",
+      "dateInFuture": "Today or earlier only.",
+      "dateBeforeOwnerStart": "Must be after the current owner started ({{date}}).",
+      "replacesToday": "The owner assigned today is replaced.",
       "openOrders_one": "{{name}}: 1 open order stays with the previous holder",
       "openOrders_other": "{{name}}: {{count}} open orders stay with the previous holder"
     },

@@ -22,6 +22,8 @@ type ChangeCustomerDialogProps = {
   /** Start of the current owner; the hand-over day lies after it. */
   minDate: string | null
   maxDate: string
+  /** The holder assigned today is replaced by this change. */
+  replacesToday?: boolean
   currentOwner: string | null
   pending: boolean
   /** The picked holder equals the current one: no preview, saving is blocked. */
@@ -125,6 +127,7 @@ export function ChangeCustomerDialog({
   dateError,
   minDate,
   maxDate,
+  replacesToday = false,
   currentOwner,
   pending,
   unchanged,
@@ -141,9 +144,10 @@ export function ChangeCustomerDialog({
           <DialogTitle id='change-customer-title'>{t('detail.changeCustomerDialog.title')}</DialogTitle>
         </DialogHeader>
         <div className='space-y-4'>
-          <CustomerSearch value={selected} onChange={(customerValue) => onSelect(customerValue)} labelledBy='change-customer-title' />
+          <CustomerSearch value={selected} onChange={(customerValue) => onSelect(customerValue)} labelledBy='change-customer-title' initialFocus />
           <ValidFromField value={validFrom} onChange={onValidFromChange} error={dateError} min={minDate} max={maxDate} />
           {unchanged ? null : <HandOverSummary currentOwner={currentOwner} next={selected} validFrom={validFrom} />}
+          {replacesToday ? <p role='status' className='text-sm text-muted-foreground'>{t('detail.changeCustomerDialog.replacesToday')}</p> : null}
           <OpenOrdersNotice orders={openOrders} holderName={currentHolderName} />
           <DialogFooter className='flex-row flex-wrap justify-end gap-2'>
             <Button variant='outline' className='min-h-11' onClick={() => onSelect(null)} disabled={!selected}>
