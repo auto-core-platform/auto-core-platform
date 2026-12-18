@@ -21,7 +21,6 @@ import { useReadyPhoneInformed } from './use-ready-phone-informed'
 import { ReadyEmailConfirmDialog } from './ReadyEmailConfirmDialog'
 import {
   canRecordPhoneInformed,
-  isPhoneInformed,
   isReadyEmailProblem,
   noticeText,
   pendingNoticeCode,
@@ -47,6 +46,23 @@ function ResendButton({ pending, onClick }: { pending: boolean; onClick: () => v
         t('readyEmail.resend')
       )}
     </Button>
+  )
+}
+
+function alertVariant(code: WorkshopReadyEmailNotice['code']) {
+  return isReadyEmailProblem(code) ? 'destructive' : 'default'
+}
+
+function PhoneInformedAlert({ at }: { at: string }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <Alert>
+      <Mail className="h-4 w-4" />
+      <AlertTitle as="h3">{t('readyEmail.title')}</AlertTitle>
+      <AlertDescription>
+        <p>{phoneInformedText(t, at)}</p>
+      </AlertDescription>
+    </Alert>
   )
 }
 
@@ -185,20 +201,12 @@ export function WorkshopReadyEmailNotice({
     return null
   }
 
-  if (isPhoneInformed(notice) && notice.phone_informed_at) {
-    return (
-      <Alert>
-        <Mail className="h-4 w-4" />
-        <AlertTitle as="h3">{t('readyEmail.title')}</AlertTitle>
-        <AlertDescription>
-          <p>{phoneInformedText(t, notice.phone_informed_at)}</p>
-        </AlertDescription>
-      </Alert>
-    )
+  if (notice.phone_informed_at) {
+    return <PhoneInformedAlert at={notice.phone_informed_at} />
   }
 
   return (
-    <Alert variant={isReadyEmailProblem(notice.code) ? 'destructive' : 'default'}>
+    <Alert variant={alertVariant(notice.code)}>
       <Mail className="h-4 w-4" />
       <AlertTitle as="h3">{t('readyEmail.title')}</AlertTitle>
       <AlertDescription className="space-y-2">
