@@ -322,6 +322,22 @@ describe('OnlineBookingSettingsTab', () => {
     })
   })
 
+  it('shows the normalized link in the dialog and the reason under a too-short slug (AUT-2606)', async () => {
+    serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })
+    renderTab()
+
+    const input = await screen.findByLabelText('Kennung')
+    expect(document.getElementById('online-booking-slug-reason')).toBeNull()
+    fireEvent.change(input, { target: { value: 'a' } })
+    expect(document.getElementById('online-booking-slug-reason')).toHaveTextContent('Mindestens 3 Zeichen')
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+
+    fireEvent.change(input, { target: { value: 'A b' } })
+    expect(document.getElementById('online-booking-slug-reason')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    expect(await screen.findByTestId('online-booking-slug-dialog-preview')).toHaveTextContent('/book/a-b')
+  })
+
   it('shows a field error with the specific message when the slug is taken', async () => {
     mockFetchJsonWithAuth.mockImplementation(async (url: string, _fallback: unknown, init?: { method?: string }) => {
       if (url === '/api/online-booking/settings' && init?.method === 'PATCH') {

@@ -27,6 +27,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -67,13 +68,14 @@ function BookingLinkCard({
   const finalSlug = finalizeBookingSlug(draft)
   const previewLink = finalSlug.length >= 3 ? `${window.location.origin}/book/${finalSlug}` : null
   const isChange = finalSlug !== (slug ?? '')
+  const slugReason = finalSlug.length < 3 ? t('settings:onlineBooking.link.slugTooShort') : null
 
   const saveSlug = async () => {
     setConfirmOpen(false)
     setFieldError(null)
     try {
       await updateMutation.mutateAsync({ publicSlug: finalSlug })
-      toast.success(t('settings:onlineBooking.link.saved'))
+      toast.success(t('settings:onlineBooking.link.saved', { slug: finalSlug }))
     } catch (error: unknown) {
       setFieldError(getErrorMessage(error, t('settings:onlineBooking.saveFailed')))
     }
@@ -151,17 +153,24 @@ function BookingLinkCard({
             type="button"
             className="max-sm:min-h-11"
             disabled={updateMutation.isPending || !isChange || finalSlug.length < 3}
+            aria-describedby={disabledReasonDescribedBy('online-booking-slug-reason', slugReason)}
             onClick={handleSaveSlug}
           >
             {t('settings:onlineBooking.link.save')}
           </Button>
         </div>
       )}
+      {canManage && <DisabledReason id="online-booking-slug-reason" reason={slugReason} className="break-words" />}
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent data-testid="online-booking-slug-dialog">
           <AlertDialogHeader>
             <AlertDialogTitle>{t('settings:onlineBooking.link.changeTitle')}</AlertDialogTitle>
             <AlertDialogDescription>{t('settings:onlineBooking.link.changeBody')}</AlertDialogDescription>
+            {previewLink && (
+              <p className="break-all text-sm" data-testid="online-booking-slug-dialog-preview">
+                {t('settings:onlineBooking.link.preview')} <code>{previewLink}</code>
+              </p>
+            )}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="max-sm:min-h-11">{t('common:actions.cancel')}</AlertDialogCancel>
