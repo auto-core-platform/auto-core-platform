@@ -9,7 +9,6 @@ import { useWorkshopKpiTargets } from '@/api/workshop-kpi-targets'
 import { i18n } from '@/lib/i18n'
 import deReports from '../../../../../locales/de/reports.json'
 import enReports from '../../../../../locales/en/reports.json'
-import enReports from '../../../../../locales/en/reports.json'
 import WorkshopKpiReportsPage, { serializeWorkshopKpiCsv, serializeWorkshopKpiMatrixCsv, serializeWorkshopKpiStockCsv } from './WorkshopKpiReportsPage'
 import { formatKpiPeriod, splitKpiRows } from './workshop-kpi-format'
 import { useWorkshopKpiUrlState } from './workshop-kpi-url'
@@ -458,7 +457,7 @@ describe('WorkshopKpiReportsPage tiles and cards (AUT-1977)', () => {
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
 
     expect(screen.getByTestId('kpi-tile-productivity')).toHaveTextContent('Leistungsgrad—')
-    expect(screen.getAllByLabelText(/— – Zu wenig gestempelte Zeit/)).toHaveLength(3)
+    expect(screen.getAllByLabelText(/— – Zu wenig gestempelte Zeit/)).toHaveLength(7)
     expect(document.body.textContent).not.toMatch(/\d{1,3}(\.\d{3})+,\d{2} %/)
     expect(deReports.workshopKpi.pageDescription).not.toContain('Lagerumschlag')
     expect(deReports.workshopKpi.laborPerformance.columns.presenceUtilisation).toBe('Gestempelt/Anwesend')

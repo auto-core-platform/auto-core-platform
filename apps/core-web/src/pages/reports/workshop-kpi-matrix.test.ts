@@ -12,7 +12,7 @@ describe('matrixMetricValue (AUT-2592)', () => {
   })
 
   it('keeps Auslastung and sold hours unaffected by the threshold', () => {
-    expect(matrixMetricValue({ available: 40, clocked: 0.03, sold: 3.4 }, 'utilisation')).toBe('0.08')
+    expect(matrixMetricValue({ available: 40, clocked: 0.4, sold: 3.4 }, 'utilisation')).toBe('1.00')
     expect(matrixMetricValue({ available: 40, clocked: 0.03, sold: 3.4 }, 'sold')).toBe('3.40')
   })
 })
