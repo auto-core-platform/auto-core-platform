@@ -33,6 +33,7 @@ const draft = (n: number, overrides: Record<string, unknown> = {}) => ({
   draft_preview_total_gross: "247.32",
   draft_line_count: 3,
   customer_phone: null,
+  phone_contact: "UNKNOWN",
   phone_consent_allowed: false,
   follow_up: null,
   ...overrides,
@@ -111,6 +112,34 @@ test.describe("Estimates list drafts (AUT-1933)", () => {
       }
       expect(errors).toEqual([]);
       await testInfo.attach(`estimate-list-drafts-preview-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+    });
+  }
+
+  for (const width of [1280, 375]) {
+    test(`drafts carry no follow-up stand, no "Nachfassen" and no do-not-call badge at ${width}px (AUT-2534)`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      const errors = collectErrors(page);
+      await mockDrafts(page, [withLines, empty]);
+      await new AutoCorePage(page, "").navigate(
+        "/workshop/estimates?status=DRAFT",
+      );
+
+      await expect(page.getByTestId("estimate-draft-preview")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Nachfassen" })).toHaveCount(0);
+      // Rows only: at desktop width the column header itself is called "Nachfassen".
+      const rows = page.locator('[data-table-row="true"]');
+      await expect(rows).toHaveCount(2);
+      await expect(rows.getByText("Nachfassen", { exact: true })).toHaveCount(0);
+      await expect(rows.getByText("Offen", { exact: true })).toHaveCount(0);
+      await expect(page.getByTestId("customer-no-call-badge")).toHaveCount(0);
+      if (width < 768) await expectNoPageScroll(page);
+      expect(errors).toEqual([]);
+      await testInfo.attach(`estimate-list-drafts-no-follow-up-de-${width}`, {
         body: await page.screenshot(),
         contentType: "image/png",
       });

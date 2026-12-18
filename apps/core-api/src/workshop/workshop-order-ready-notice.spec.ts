@@ -1,4 +1,7 @@
-import { previewReadyEmailOnCompletion } from './workshop-order-ready-notice.js';
+import {
+  previewReadyEmailOnCompletion,
+  withPhoneInformed,
+} from './workshop-order-ready-notice.js';
 
 describe('previewReadyEmailOnCompletion', () => {
   const base = {
@@ -43,5 +46,28 @@ describe('previewReadyEmailOnCompletion', () => {
         willReachCompleted: false,
       }),
     ).toEqual({ will_send: false, notice_code: null });
+  });
+});
+
+describe('withPhoneInformed (AUT-2509)', () => {
+  const at = new Date('2026-12-14T13:00:00.000Z');
+
+  it('ends the blocked hint: the notice carries the phone time', () => {
+    const notice = withPhoneInformed(
+      { code: 'BLOCKED_EMAIL_NOT_CONFIRMED', message: 'English fallback' },
+      at,
+    );
+    expect(notice?.phone_informed_at).toBe('2026-12-14T13:00:00.000Z');
+  });
+
+  it('leaves the notice untouched without a phone call or when the email already goes out', () => {
+    const blocked = {
+      code: 'BLOCKED_EMAIL_NOT_CONFIRMED' as const,
+      message: 'x',
+    };
+    expect(withPhoneInformed(blocked, null)).toBe(blocked);
+    const queued = { code: 'QUEUED' as const, message: 'x' };
+    expect(withPhoneInformed(queued, at)).toBe(queued);
+    expect(withPhoneInformed(null, at)).toBeNull();
   });
 });

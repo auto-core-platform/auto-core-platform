@@ -2748,3 +2748,99 @@ describe('VehicleNoticeSearchProvider (AUT-1798)', () => {
     expect([...p.allowedRoles].sort()).toEqual([...operation.legacy].sort());
   });
 });
+
+describe('document numbers without prefix (AUT-2679)', () => {
+  // [type, number column, own prefix]
+  const NUMBER_TYPES: ReadonlyArray<[SearchResultType, string, string]> = [
+    ['workshop_order', 'order_number', 'WO'],
+    ['invoice', 'invoice_number', 'RE'],
+    ['estimate', 'estimate_number', 'KV'],
+    ['credit_note', 'credit_number', 'GS'],
+    ['sales_order', 'order_number', 'SO'],
+    ['purchase_order', 'order_number', 'PO'],
+    ['purchase_invoice', 'invoice_number', 'ER'],
+    ['vehicle_sale', 'sale_number', 'VS'],
+    ['stock_transfer', 'transfer_number', 'TR'],
+    ['inventory_count', 'count_number', 'IV'],
+    ['tyre_set', 'number', 'TS'],
+    ['appointment', 'order_number', 'WO'],
+    ['mechanic_task', 'order_number', 'WO'],
+  ];
+
+  async function whereJson(type: SearchResultType, q: string) {
+    const { prisma, calls } = createPrismaMock();
+    await provider(createSearchProviders(prisma), type).search(ctx(q));
+    return calls
+      .filter((c) => c.model === PROVIDER_FIXTURES[type].model)
+      .map((c) => JSON.stringify(c.args.where));
+  }
+
+  it.each(NUMBER_TYPES)(
+    '%s: "2026-0106" and "26-0106" search the number column %s',
+    async (type, column) => {
+      for (const q of ['2026-0106', '26-0106']) {
+        const wheres = await whereJson(type, q);
+        expect(
+          wheres.some((w) => w.includes(`"${column}":{"contains":"${q}"`)),
+        ).toBe(true);
+      }
+    },
+  );
+
+  it.each(NUMBER_TYPES)(
+    '%s: the short form "%s 106" checks the number start and end',
+    async (type, column, prefix) => {
+      const wheres = await whereJson(type, `${prefix} 106`);
+      expect(
+        wheres.some((w) =>
+          w.includes(`"${column}":{"startsWith":"${prefix}-","endsWith":"106"`),
+        ),
+      ).toBe(true);
+      if (type !== 'purchase_invoice') {
+        expect(
+          wheres.some((w) =>
+            w.includes(`"${column}":{"equals":"${prefix}-106"`),
+          ),
+        ).toBe(true);
+      }
+    },
+  );
+
+  it('does not treat phone numbers or plain names as document numbers', async () => {
+    for (const q of ['+43 664 1234567', 'Meier']) {
+      const wheres = await whereJson('credit_note', q);
+      expect(
+        wheres.some((w) =>
+          /"credit_number":\{"(equals|startsWith|contains|endsWith)"/.test(w),
+        ),
+      ).toBe(false);
+    }
+  });
+
+  it('never lets number hits displace a plate hit ("GR 12" is plate- and number-shaped)', async () => {
+    const plateHit = {
+      id: 'o-plate',
+      order_number: 'WO-2026-0001',
+      site_id: 'site-a',
+      customer: null,
+      vehicle: { make: 'VW', model: 'Golf', plate: 'GR 12' },
+    };
+    const numberHits = Array.from({ length: 8 }, (_, i) => ({
+      ...plateHit,
+      id: `o-num-${i}`,
+      order_number: `GR-2026-00${i}12`,
+    }));
+    const findMany = jest.fn((args: { where: unknown }) => {
+      const where = JSON.stringify(args.where);
+      if (where.includes('"contains"')) return Promise.resolve(numberHits);
+      if (where.includes('"equals"')) return Promise.resolve([plateHit]);
+      return Promise.resolve([]);
+    });
+    const results = await provider(
+      createSearchProviders({ workshopOrder: { findMany } } as never),
+      'workshop_order',
+    ).search(ctx('GR 12', { limit: 3 }));
+    expect(results.map((r) => r.id)).toContain('o-plate');
+    expect(results[0].id).toBe('o-plate');
+  });
+});

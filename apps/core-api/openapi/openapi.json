@@ -49527,6 +49527,12 @@
           "message": {
             "type": "string",
             "description": "Human-readable reason for advisors when the ready notice is blocked, queued, sent or failed."
+          },
+          "phone_informed_at": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "When an advisor told the customer by phone that the car is ready. Set means the blocked hint is resolved."
           }
         },
         "required": [
@@ -52247,6 +52253,14 @@
           "SUPERSEDED"
         ]
       },
+      "PhoneContactState": {
+        "type": "string",
+        "enum": [
+          "GRANTED",
+          "UNKNOWN",
+          "BLOCKED"
+        ]
+      },
       "EstimateFollowUpCallBlockReason": {
         "type": "string",
         "enum": [
@@ -52397,6 +52411,13 @@
           "phone_consent_allowed": {
             "type": "boolean"
           },
+          "phone_contact": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhoneContactState"
+              }
+            ]
+          },
           "requested_by_customer": {
             "type": "boolean"
           },
@@ -52440,6 +52461,7 @@
           "draft_line_count",
           "customer_phone",
           "phone_consent_allowed",
+          "phone_contact",
           "requested_by_customer",
           "follow_up_call_block_reason",
           "follow_up"

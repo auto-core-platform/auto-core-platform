@@ -1,5 +1,7 @@
+import { useQuery } from '@tanstack/react-query'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
-import { useCursorList, type CursorListQueryParams } from './cursor-list'
+import { useCursorList, type CappedListCount, type CursorListQueryParams } from './cursor-list'
+import { fetchCursorListCount } from './cursor-list-fetch'
 import { resolveCustomFieldCursorQuery } from './data-table-query'
 import { useOffsetLatchPage } from './cursor-recovery'
 import { customerKeys, useCustomers } from './customers'
@@ -108,4 +110,16 @@ export function useCustomerListState(queryParams: DataTableQueryParams, customFi
       hasUsableData: responseData !== undefined,
     },
   }
+}
+
+/** Own key suffix: the filtered list's count (same URL) uses scope-echo handling this plain read does not. */
+const RESTRICTED_HINT_KEY: CursorListQueryParams = { restricted: 'true', purpose: 'restricted-hint' }
+
+/** Count of legacy-restricted (GDPR_INACTIVE_3Y import) customers; the list hides them by default (AUT-2474). */
+export function useRestrictedCustomerCount(): CappedListCount | undefined {
+  const { data } = useQuery({
+    queryKey: customerKeys.cappedCount(RESTRICTED_HINT_KEY),
+    queryFn: ({ signal }) => fetchCursorListCount<CappedListCount>('/api/customers/capped-count?restricted=true', signal),
+  })
+  return data
 }

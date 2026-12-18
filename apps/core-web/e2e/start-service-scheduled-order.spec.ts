@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import { createMockVehicle, createMockCustomer, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
 import { mockJson, mockVehicleDetailRoutes } from './utils/start-service-mocks'
+import { openVehicleServiceOrder } from './helpers/vehicle-detail-actions'
 
 /** AUT-1955: Service starten never takes over an appointment of another day silently. */
 const oi = deWorkshop.orderIntake
@@ -82,7 +82,7 @@ async function openDialog(page: Page, orders: unknown[], create: { status: numbe
   await mockJson(page, '/api/finance/settings', {})
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto(`/vehicles/${vehicle.id}`)
-  await page.getByRole('button', { name: deVehicles.detail.serviceOrder }).first().click()
+  await openVehicleServiceOrder(page)
   // The title turns into "Fahrzeug annehmen" once the appointment is taken over (AUT-2626), so the dialog is found by role only.
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText(/VW Golf/).first()).toBeVisible()

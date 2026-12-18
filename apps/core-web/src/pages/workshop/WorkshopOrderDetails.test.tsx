@@ -611,13 +611,13 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(screen.queryByTestId("order-online-request")).not.toBeInTheDocument();
     });
 
-    it("puts Jobkarte drucken in the header and keeps invoice actions out of it", () => {
+    it("puts Werkstattkarte (PDF) in the header and keeps invoice actions out of it", () => {
       renderComponent();
 
       const header = screen.getByRole("banner");
 
       expect(
-        within(header).getByRole("button", { name: /Jobkarte drucken/i }),
+        within(header).getByRole("button", { name: /Werkstattkarte \(PDF\)/i }),
       ).toBeInTheDocument();
       expect(
         within(header).queryByRole("button", { name: /Generate Invoice/i }),
@@ -2472,7 +2472,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       renderComponent();
 
-      expect(screen.getAllByText("Jobkarte drucken")[0]?.closest("button")).toBeDisabled();
+      expect(screen.getAllByText("Werkstattkarte (PDF)")[0]?.closest("button")).toBeDisabled();
     });
 
     it("calls PDF generation and triggers download", async () => {
@@ -2488,7 +2488,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       renderComponent();
 
-      const printButtons = screen.getAllByText("Jobkarte drucken");
+      const printButtons = screen.getAllByText("Werkstattkarte (PDF)");
       expect(printButtons[0]?.closest("button")).toHaveAttribute(
         "data-action-id",
         "workOrder.jobCardPdf",
@@ -2521,7 +2521,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       renderComponent();
 
-      const button = screen.getAllByText("Jobkarte drucken")[0]?.closest("button") as HTMLButtonElement;
+      const button = screen.getAllByText("Werkstattkarte (PDF)")[0]?.closest("button") as HTMLButtonElement;
       fireEvent.click(button);
 
       await waitFor(() => {
@@ -2996,7 +2996,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         window.URL.revokeObjectURL = vi.fn();
         renderComponent();
 
-        fireEvent.click(screen.getAllByText("Jobkarte drucken")[0]!);
+        fireEvent.click(screen.getAllByText("Werkstattkarte (PDF)")[0]!);
 
         await waitFor(() =>
           expect(toast.success).toHaveBeenCalledWith(orderDetailToast.jobCardPdfDownloaded, {
@@ -3021,7 +3021,7 @@ describe("WorkshopOrderDetails Characterization", () => {
           });
         renderComponent();
 
-        fireEvent.click(screen.getAllByText("Jobkarte drucken")[0]!);
+        fireEvent.click(screen.getAllByText("Werkstattkarte (PDF)")[0]!);
 
         await waitFor(() =>
           expect(toast.success).toHaveBeenCalledWith(orderDetailToast.jobCardPdfDownloaded, {
@@ -3038,7 +3038,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         );
         renderComponent();
 
-        fireEvent.click(screen.getAllByText("Jobkarte drucken")[0]!);
+        fireEvent.click(screen.getAllByText("Werkstattkarte (PDF)")[0]!);
 
         await waitFor(() =>
           expect(toast.error).toHaveBeenCalledWith(orderDetailToast.jobCardPdfFailed, {

@@ -4,6 +4,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockCustomer, createMockCustomerDetailResponse, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
+import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 
 /** AUT-1918: "Neuer Kostenvoranschlag" from the list, Cmd+K and customer/vehicle context, without intake values. */
 const CUSTOMER_ID = '11111111-1111-4111-8111-111111111111'
@@ -252,11 +253,13 @@ test.describe('Neuer Kostenvoranschlag (AUT-1918)', () => {
       await mockVehicleDetail(page)
       await new AutoCorePage(page, '').navigate(`/vehicles/${VEHICLE_ID}`)
 
-      const button = page.getByRole('button', { name: 'Neuer Kostenvoranschlag' })
-      await expect(button).toBeVisible()
-      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44 - (width > 600 ? 8 : 0))
+      // AUT-2492: below sm the action sits in the "..." menu.
+      await page.getByRole('button', { name: deVehicles.detail.moreActions }).click()
+      const item = page.getByRole('menuitem', { name: 'Neuer Kostenvoranschlag' })
+      await expect(item).toBeVisible()
+      expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44 - (width > 600 ? 8 : 0))
       await attach(testInfo, `estimate-new-vehicle-detail-de-${width}`, page)
-      await button.click()
+      await item.click()
 
       await expectPrefilledDialog(page)
       await attach(testInfo, `estimate-new-vehicle-dialog-de-${width}`, page)

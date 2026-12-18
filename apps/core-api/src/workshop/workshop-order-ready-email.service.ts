@@ -41,6 +41,7 @@ import {
 import {
   readyEmailNoticeMessage,
   resolveReadyEmailNotice,
+  withPhoneInformed,
   type WorkshopReadyEmailNotice,
 } from './workshop-order-ready-notice.js';
 
@@ -307,6 +308,9 @@ export class WorkshopOrderReadyEmailService {
           'The ready notification can only be recorded for a completed customer repair order.',
       });
     }
+    if (await this.findPhoneInformedAt(scope.tenantId, orderId)) {
+      return;
+    }
     await this.audit.recordTenantMutation({
       entityType: READY_PHONE_AUDIT_ENTITY,
       entityId: orderId,
@@ -315,6 +319,24 @@ export class WorkshopOrderReadyEmailService {
       source: READY_PHONE_AUDIT_SOURCE,
       after: { workshop_order_id: orderId, channel: 'PHONE' },
     });
+  }
+
+  /** Time of the first recorded phone call for the order (AUT-2509), or null. */
+  private async findPhoneInformedAt(
+    tenantId: string,
+    orderId: string,
+  ): Promise<Date | null> {
+    const row = await this.prisma.auditLog.findFirst({
+      where: {
+        tenant_id: tenantId,
+        entity_type: READY_PHONE_AUDIT_ENTITY,
+        entity_id: orderId,
+        source: READY_PHONE_AUDIT_SOURCE,
+      },
+      orderBy: [{ occurred_at: 'asc' }, { id: 'asc' }],
+      select: { occurred_at: true },
+    });
+    return row?.occurred_at ?? null;
   }
 
   /** Role check, tenant/site scope and the signed-in advisor, shared by the advisor actions on the ready notice. */
@@ -362,7 +384,7 @@ export class WorkshopOrderReadyEmailService {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       select: { status: true },
     });
-    return resolveReadyEmailNotice({
+    const notice = resolveReadyEmailNotice({
       orderStatus: order.status,
       purpose: order.purpose,
       customer: order.customer,
@@ -371,6 +393,10 @@ export class WorkshopOrderReadyEmailService {
       sellerReady,
       latestReadyEmailStatus: latest?.status ?? null,
     });
+    return withPhoneInformed(
+      notice,
+      notice ? await this.findPhoneInformedAt(tenantId, orderId) : null,
+    );
   }
 
   private async queueReadyEmailInTx(

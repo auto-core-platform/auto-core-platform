@@ -14,7 +14,7 @@ const onDelete = vi.fn()
 
 function actions(): PaletteContextAction[] {
   return [
-    { id: 'workOrder.jobCardPdf', label: 'Auftragskarte (PDF)', description: '', onSelect: onExport },
+    { id: 'workOrder.jobCardPdf', label: 'Werkstattkarte (PDF)', description: '', onSelect: onExport },
     {
       id: 'workOrder.assignMechanic',
       label: 'Mechaniker zuweisen',
@@ -111,7 +111,7 @@ describe('EntityPeekFooter (AUT-783)', () => {
       renderFooter()
 
       openDropdown(screen.getByRole('button', { name: 'Weitere Aktionen' }))
-      fireEvent.click(await screen.findByRole('menuitem', { name: 'Auftragskarte (PDF)' }))
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Werkstattkarte (PDF)' }))
 
       expect(onExport).toHaveBeenCalledTimes(1)
       expect(screen.queryByRole('menu')).not.toBeInTheDocument()

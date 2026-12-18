@@ -32,6 +32,7 @@
       "stock": "Stock",
       "all": "All"
     },
+    "noPlate": "No plate",
     "stockBadge": "Stock",
     "stockBadgeAria": "Open stock vehicle {{vehicle}}"
   },
@@ -51,6 +52,7 @@
     "customerUpdateFailed": "Failed to update owner",
     "serviceOrderNeedsCustomer": "Assign an owner to this vehicle before creating a service order.",
     "editVehicle": "Edit Vehicle",
+    "moreActions": "More actions",
     "serviceOrder": "Service Order",
     "vehicleInfo": "Vehicle Info",
     "year": "Year",

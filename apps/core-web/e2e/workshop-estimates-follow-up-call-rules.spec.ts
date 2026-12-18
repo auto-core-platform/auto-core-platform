@@ -15,6 +15,8 @@ const inDays = (days: number) => new Date(Date.now() + days * DAY).toISOString()
 
 type Reason = 'CONTACT_BLOCKED' | 'NOT_REQUESTED' | 'WINDOW_PASSED' | null
 
+type Contact = 'GRANTED' | 'UNKNOWN' | 'BLOCKED'
+
 const estimate = (n: number, overrides: Record<string, unknown> = {}) => ({
   version_id: `ver-cr-${n}`,
   estimate_number: `KV-2026-020${n}`,
@@ -30,6 +32,7 @@ const estimate = (n: number, overrides: Record<string, unknown> = {}) => ({
   decided_at: null,
   total_gross: '480.00',
   customer_phone: '+43 660 3333333',
+  phone_contact: 'UNKNOWN' as Contact,
   phone_consent_allowed: true,
   requested_by_customer: true,
   follow_up_call_block_reason: null as Reason,
@@ -41,7 +44,7 @@ const baseRows = () => [
   estimate(1),
   estimate(2, { requested_by_customer: false, phone_consent_allowed: false, follow_up_call_block_reason: 'NOT_REQUESTED' }),
   estimate(3, { valid_until: inDays(-2), status: 'EXPIRED', follow_up_call_block_reason: 'WINDOW_PASSED' }),
-  estimate(4, { phone_consent_allowed: false, follow_up_call_block_reason: 'CONTACT_BLOCKED' }),
+  estimate(4, { phone_contact: 'BLOCKED', phone_consent_allowed: false, follow_up_call_block_reason: 'CONTACT_BLOCKED' }),
 ]
 
 async function mockEstimates(page: Page, rows = baseRows()) {
@@ -55,6 +58,7 @@ async function mockEstimates(page: Page, rows = baseRows()) {
     blocked.push(id)
     const row = rows.find((candidate) => candidate.version_id === id)
     if (row) {
+      row.phone_contact = 'BLOCKED'
       row.phone_consent_allowed = false
       row.follow_up_call_block_reason = 'CONTACT_BLOCKED'
     }
@@ -141,6 +145,27 @@ test.describe('Kostenvoranschläge: Nachfass-Anruf-Regeln (AUT-2539)', () => {
           await attachCell(testInfo, `estimates-follow-up-disabled-with-reason-${index}-de-${width}`, button)
         }
       }
+    })
+  }
+
+  for (const width of [1280, 375]) {
+    test(`do-not-call badge shows only on the blocked customer, never on every row (${width}px, AUT-2534)`, async ({ page }, testInfo) => {
+      await mockEstimates(page)
+      await open(page, width)
+
+      // Rows 1-3 are "unknown" (not requested, expired, allowed): no badge. Only row 4 is blocked.
+      await expect(page.getByTestId('customer-no-call-badge')).toHaveCount(1)
+      await expect(
+        rowLocator(page, width).filter({ hasText: 'KV-2026-0204' }).getByTestId('customer-no-call-badge'),
+      ).toBeVisible()
+      for (const n of [1, 2, 3]) {
+        await expect(
+          rowLocator(page, width).filter({ hasText: `KV-2026-020${n}` }).getByTestId('customer-no-call-badge'),
+        ).toHaveCount(0)
+      }
+      if (width < 768) await expectNoPageScroll(page)
+      await page.getByTestId('customer-no-call-badge').scrollIntoViewIfNeeded()
+      await attach(testInfo, `estimates-no-call-badge-blocked-only-de-${width}`, page)
     })
   }
 

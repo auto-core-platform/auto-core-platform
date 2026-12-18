@@ -37,17 +37,14 @@ export function AddToDashboardButton({ source }: AddToDashboardButtonProps) {
     <>
       <TooltipHint hint={t('dashboard.addToDashboardHint')}>
         <span className="inline-flex">
-          {/* On a phone the toolbar actions are icon buttons in one row; the text stays as the accessible name. */}
-          <RegistryActionButton
+                    <RegistryActionButton
             action={action}
             record={record}
             runContext={runContext}
             access={access}
             icon={Star}
-            iconClassName="mr-0"
-            labelClassName="max-md:sr-only"
             size="sm"
-            className="gap-2 max-md:size-11 max-md:px-0"
+            className="max-md:min-h-11"
           />
         </span>
       </TooltipHint>

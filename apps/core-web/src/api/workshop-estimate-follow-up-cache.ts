@@ -44,7 +44,7 @@ function withCallsBlocked(cache: unknown, customerId: string): unknown {
       ...cache,
       data: cache.data.map((row) =>
         isRow(row) && row.customer_id === customerId
-          ? { ...row, phone_consent_allowed: false, follow_up_call_block_reason: 'CONTACT_BLOCKED' }
+          ? { ...row, phone_contact: 'BLOCKED', phone_consent_allowed: false, follow_up_call_block_reason: 'CONTACT_BLOCKED' }
           : row,
       ),
     }
