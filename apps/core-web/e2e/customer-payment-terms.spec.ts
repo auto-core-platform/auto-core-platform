@@ -39,7 +39,7 @@ for (const viewport of [
   test.describe(`Customer payment terms form at ${viewport.width}px (AUT-1170)`, () => {
     test.use({ viewport });
 
-    test('WHEN Zahlungsziel is empty THEN the company default is only a placeholder, no helper line (AUT-2472)', async ({ page }, testInfo) => {
+    test('WHEN Zahlungsziel is empty THEN the company default is only a placeholder, no helper line (AUT-2472, AUT-2629)', async ({ page }, testInfo) => {
       await mockCustomers(page, () => {});
       const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
       await corePage.navigate('/customers');
@@ -70,7 +70,7 @@ for (const viewport of [
       });
     });
 
-    test('WHEN Zahlungsziel is empty in the customer detail THEN placeholder only, label kept, no helper line (AUT-2472)', async ({ page }, testInfo) => {
+    test('WHEN Zahlungsziel is empty in the customer detail THEN placeholder only, label kept, no helper line (AUT-2472, AUT-2629)', async ({ page }, testInfo) => {
       const CUSTOMER_ID = 'cust-terms-detail';
       await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
         route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
@@ -99,6 +99,7 @@ for (const viewport of [
       await expect(page.getByLabel(TERMS.text)).toBeVisible();
       await expect(page.getByText('Leer: Standard der Firma')).toHaveCount(0);
       await expect(page.getByText(TERMS.daysPlaceholder)).toHaveCount(0);
+      await expect(days).toBeEditable();
       await testInfo.attach(`customer-payment-terms-detail-placeholder-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

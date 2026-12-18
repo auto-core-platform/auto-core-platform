@@ -51,6 +51,16 @@ for (const [language, copy, registrationLabel] of LANGUAGES) {
       expect(errors).toEqual([])
     })
 
+    test('WHEN the dialog opens at 1280px THEN the year keeps its marker and shows no hint (AUT-2629)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      const dialog = await openDialog(page, language, copy.list.addVehicle)
+      const year = dialog.getByRole('spinbutton', { name: copy.dialog.year })
+      await expect(year).toHaveValue('')
+      await expect(year).toHaveAttribute('aria-required', 'true')
+      await expect(dialog.getByText(/Erstzulassung, falls|first registration if entered/i)).toHaveCount(0)
+      await testInfo.attach(`aut2629-year-no-hint-${language}-1280`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
     test('WHEN a year above next year is typed THEN it is refused with the range message', async ({ page }, testInfo) => {
       const dialog = await openDialog(page, language, copy.list.addVehicle)
       await dialog.getByRole('textbox', { name: copy.dialog.make }).fill('Neg')

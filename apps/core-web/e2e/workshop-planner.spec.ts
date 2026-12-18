@@ -331,6 +331,23 @@ test.describe('Blueprint: Workshop Planner', () => {
     expect(problems).toEqual([])
   })
 
+  test('AUT-2629: create sheet has no subtitle and keeps its save button at 1280px', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockShellRoutes(page)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await openLayout(page, 'day', [huberBooking])
+
+    await page.getByRole('button', { name: P.page.createOrder }).first().click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('heading', { name: P.createSheet.title })).toBeVisible()
+    await expect(dialog.getByText(/Hebebühne eintragen|appointment on a lift/)).toHaveCount(0)
+    await expect(dialog.getByRole('button', { name: P.createSheet.createButton, exact: true })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: P.page.createOrder, exact: true })).toHaveCount(0)
+    await expect(dialog.getByText('Slot', { exact: false })).toHaveCount(0)
+    await testInfo.attach('aut-2629-create-sheet-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
+
   test('AUT-2082: search finds a booking folded into the week "+N" chip', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
     await mockShellRoutes(page)

@@ -286,6 +286,12 @@ test.describe('Blueprint: Vehicles Module', () => {
     });
     expect(postBody).toBeUndefined();
 
+    await vin.fill('WVWZZZ1KZ8W12345');
+    await expect(dialog.getByTestId('vehicle-dialog-vin-count')).toHaveText('16/17 Zeichen');
+    await testInfo.attach('aut2629-vin-count-near-limit-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
     await vin.fill('WVWZZZ1KZIOQ12345');
     await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click();
     await expect(dialog.getByText(DE_VEHICLES.dialog.vinCharset)).toBeVisible();
