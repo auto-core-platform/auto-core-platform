@@ -66,7 +66,7 @@ describe('WorkshopKpiReportsPage KPI targets (AUT-1979)', () => {
     renderWith(reportData)
     const tile = screen.getByTestId('kpi-tile-utilisation')
     expect(within(tile).getByTestId('kpi-target-utilisation')).toHaveAttribute('data-state', 'below')
-    expect(tile).toHaveTextContent('Unter Ziel · −10,0 Pp')
+    expect(tile).toHaveTextContent('Unter Ziel · −10,0 Prozentpunkte')
     expect(tile).toHaveTextContent('Ziel: 85 %')
     expect(within(screen.getByTestId('kpi-tile-productivity')).getByTestId('kpi-target-productivity')).toHaveAttribute('data-state', 'below')
     expect(screen.queryByTestId('kpi-target-missing')).not.toBeInTheDocument()
@@ -174,7 +174,7 @@ describe('WorkshopKpiReportsPage', () => {
     expect(screen.getByRole('columnheader', { name: columns.presenceUtilisation })).toBeInTheDocument()
     expect(screen.getAllByText('12,50').length).toBeGreaterThan(0)
     expect(screen.getAllByText('60,00 %').length).toBeGreaterThan(0)
-    expect(screen.getByTestId('kpi-missing-attendance')).toHaveTextContent('3 Tage ohne Stempelung, kein Urlaub gebucht')
+    expect(screen.getByTestId('kpi-missing-attendance')).toHaveTextContent('3 Tage ohne Stempelung')
     expect(screen.getByTestId('kpi-hint-missingDays')).toBeInTheDocument()
   })
 
@@ -451,6 +451,29 @@ describe('WorkshopKpiReportsPage unbilled work (AUT-1983)', () => {
 })
 
 describe('WorkshopKpiReportsPage tiles and cards (AUT-1977)', () => {
+  it('WHEN clocked time is under 1 h THEN Leistungsgrad and Erlös/Std. show — with a hint, no outlier percentage (AUT-2592)', () => {
+    const thin = { ...row, clocked_hours: '0.03', productivity_percent: null, revenue_per_clocked_hour: null }
+    mockReport({ isLoading: false, isError: false, data: { ...reportData, data: [thin], totals: { ...reportData.totals, clocked_hours: '0.03', productivity_percent: null, revenue_per_clocked_hour: null } } })
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    expect(screen.getByTestId('kpi-tile-productivity')).toHaveTextContent('Leistungsgrad—')
+    expect(screen.getAllByLabelText(/— – Zu wenig gestempelte Zeit/)).toHaveLength(7)
+    expect(document.body.textContent).not.toMatch(/\d{1,3}(\.\d{3})+,\d{2} %/)
+    expect(deReports.workshopKpi.pageDescription).not.toContain('Lagerumschlag')
+    expect(deReports.workshopKpi.laborPerformance.columns.presenceUtilisation).toBe('Gestempelt/Anwesend')
+    expect(deReports.workshopKpi.compare.ppUnit).toBe('Prozentpunkte')
+  })
+
+  it('WHEN the page is read in English THEN the new terms and subtitle are used, no "pp" (AUT-2592)', () => {
+    const en = enReports.workshopKpi
+    expect(en.pageDescription).toBe('Utilisation and productivity.')
+    expect(en.laborPerformance.columns.presenceUtilisation).toBe('Clocked/present')
+    expect(en.laborPerformance.columns.missingDays).toBe('Days without clock-in')
+    expect(en.compare.ppUnit).toBe('percentage points')
+    expect(en.thinClocked).toBe('Too little clocked time (under 1 h)')
+    expect(JSON.stringify(en)).not.toMatch(/\bpp\b/i)
+  })
+
   it('WHEN the report is loaded THEN the five core tiles show the totals', () => {
     mockReport({ isLoading: false, isError: false, data: reportData })
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)

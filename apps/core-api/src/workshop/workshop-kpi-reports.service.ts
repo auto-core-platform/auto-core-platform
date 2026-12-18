@@ -35,6 +35,7 @@ import {
   averageDailyStockValue,
   calculatePartsTurnover,
   calculateProductivity,
+  calculateRevenuePerClockedHour,
   calculateUtilisation,
   enumerateDates,
   localDateStartUtc,
@@ -143,9 +144,14 @@ function hourlyRates(
   soldHours: Prisma.Decimal,
   clockedHours: Prisma.Decimal,
 ): { effective: string | null; perClocked: string | null } {
-  const rate = (hours: Prisma.Decimal): string | null =>
-    hours.greaterThan(0) ? laborRevenue.dividedBy(hours).toFixed(2) : null;
-  return { effective: rate(soldHours), perClocked: rate(clockedHours) };
+  return {
+    effective: soldHours.greaterThan(0)
+      ? laborRevenue.dividedBy(soldHours).toFixed(2)
+      : null,
+    perClocked:
+      calculateRevenuePerClockedHour(laborRevenue, clockedHours)?.toFixed(2) ??
+      null,
+  };
 }
 
 function rowFromAccumulator(

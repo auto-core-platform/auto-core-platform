@@ -25,10 +25,10 @@ for (const width of [375, 1280]) {
 
     const tile = page.getByTestId('kpi-tile-utilisation')
     await expect(tile.getByTestId('kpi-target-utilisation')).toHaveAttribute('data-state', 'near')
-    await expect(tile).toContainText('Knapp unter Ziel · −7,0 Pp')
+    await expect(tile).toContainText('Knapp unter Ziel · −7,0 Prozentpunkte')
     await expect(page.getByTestId('kpi-tile-productivity').getByTestId('kpi-target-productivity')).toHaveAttribute('data-state', 'near')
     const rowScope = width >= 1280 ? page.getByRole('row', { name: /Florian Brandl/ }) : page.getByTestId('kpi-mechanic-card').filter({ hasText: 'Florian Brandl' })
-    await expect(rowScope.getByTestId('kpi-target-utilisation')).toContainText('Unter Ziel · −40,9 Pp')
+    await expect(rowScope.getByTestId('kpi-target-utilisation')).toContainText('Unter Ziel · −40,9 Prozentpunkte')
     await expect(page.getByTestId('kpi-target-missing')).toHaveCount(0)
     await page.waitForLoadState('networkidle')
     expect(errors, 'no console, page or API errors').toEqual([])

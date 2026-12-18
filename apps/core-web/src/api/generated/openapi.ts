@@ -15466,6 +15466,7 @@ export interface components {
             parts_net_revenue: string;
             fees_net_revenue: string;
             utilisation_percent: string | null;
+            /** @description Sold / clocked hours in percent; null under 1 clocked hour. */
             productivity_percent: string | null;
             /** @description Order time (clocked hours) divided by attended hours, in %. */
             presence_utilisation_percent: string | null;
@@ -15475,7 +15476,7 @@ export interface components {
             average_net_revenue_per_order: string | null;
             /** @description Labour net revenue / sold (invoiced) hours; null at 0 hours. */
             effective_hourly_rate: string | null;
-            /** @description Labour net revenue / clocked hours; null at 0 hours. */
+            /** @description Labour net revenue / clocked hours; null under 1 clocked hour. */
             revenue_per_clocked_hour: string | null;
             open_labor_entry_count: number;
         };
