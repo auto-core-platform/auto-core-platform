@@ -292,7 +292,7 @@
     "paymentTerms": {
       "section": "Zahlungsbedingungen",
       "days": "Zahlungsziel (Tage)",
-      "daysHint": "Leer: Standard der Firma",
+      "daysPlaceholder": "Standard der Firma",
       "text": "Zahlungstext",
       "errors": {
         "integer": "Bitte eine ganze Zahl eingeben.",

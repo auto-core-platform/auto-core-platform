@@ -38,6 +38,26 @@ for (const viewport of [
   test.describe(`Customer payment terms form at ${viewport.width}px (AUT-1170)`, () => {
     test.use({ viewport });
 
+    test('WHEN Zahlungsziel is empty THEN the company default is only a placeholder, no helper line (AUT-2472)', async ({ page }, testInfo) => {
+      await mockCustomers(page, () => {});
+      const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
+      await corePage.navigate('/customers');
+      await corePage.createButton.first().click();
+      await page.getByRole('button', { name: DE_CUSTOMERS.dialog.moreDetails }).click();
+      const days = page.getByLabel(TERMS.days);
+      await days.scrollIntoViewIfNeeded();
+      await expect(days).toBeVisible();
+      await expect(days).toHaveAttribute('placeholder', TERMS.daysPlaceholder);
+      expect(TERMS.daysPlaceholder.length).toBeLessThanOrEqual(60);
+      await expect(page.getByRole('dialog').getByText(TERMS.daysPlaceholder)).toHaveCount(0);
+      await expect(page.getByText('Leer: Standard der Firma')).toHaveCount(0);
+      await expect(page.getByLabel(TERMS.text)).toBeVisible();
+      await testInfo.attach(`customer-payment-terms-placeholder-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+
     test('WHEN the terms are negative or not whole THEN a field error shows and nothing is sent; WHEN valid THEN they are sent', async ({ page }, testInfo) => {
       let created: Record<string, unknown> | null = null;
       await mockCustomers(page, (body) => {
