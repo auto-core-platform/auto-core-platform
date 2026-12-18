@@ -67,8 +67,21 @@ export class EndedSessionLineageService {
     if (!tx) {
       await this.pruneExpiredRows(tenantId);
     }
+    return this.hasEndedRow(
+      tx ?? this.prisma,
+      tenantId,
+      principalSub,
+      authTimeSeconds,
+    );
+  }
+
+  private async hasEndedRow(
+    client: Pick<Prisma.TransactionClient, 'endedSessionLineage'>,
+    tenantId: string,
+    principalSub: string,
+    authTimeSeconds: number,
+  ): Promise<boolean> {
     const digests = continuityDigestCandidates(principalSub, authTimeSeconds);
-    const client = tx ?? this.prisma;
     const row = await client.endedSessionLineage.findFirst({
       where: {
         tenant_id: tenantId,
@@ -77,6 +90,28 @@ export class EndedSessionLineageService {
       select: { id: true },
     });
     return Boolean(row);
+  }
+
+  /** Read-only check for request authentication: no pruning, runs in the tenant's context. */
+  isLineageEndedForAuthentication(
+    tenantId: string,
+    principalSub: string,
+    authTimeSeconds: number,
+  ): Promise<boolean> {
+    return TenantContextStorage.run(async () => {
+      TenantContextStorage.setUser({
+        userId: principalSub,
+        email: '',
+        tenantId,
+        role: 'ADMIN',
+      });
+      return this.hasEndedRow(
+        this.prisma,
+        tenantId,
+        principalSub,
+        authTimeSeconds,
+      );
+    });
   }
 
   async pruneExpiredRowsForTenant(tenantId: string): Promise<void> {
