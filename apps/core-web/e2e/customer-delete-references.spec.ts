@@ -56,6 +56,7 @@ for (const language of LANGUAGES) {
       if (language.code === 'en') {
         await page.addInitScript((key) => window.localStorage.setItem(key, 'en'), UI_LANGUAGE_STORAGE_KEY)
       }
+      await page.emulateMedia({ reducedMotion: 'reduce' })
       await mockCustomer(page)
       await page.goto(`/customers?peek=${customer.id}`)
 
@@ -70,11 +71,17 @@ for (const language of LANGUAGES) {
       }
       await page.getByRole('alertdialog').getByRole('button', { name: language.del, exact: true }).click()
 
-      const toast = page.locator('[data-sonner-toast]').filter({ hasText: language.text })
+      const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: language.text })
       await expect(toast).toBeVisible()
+      await expect(toast).toHaveCSS('opacity', '1')
       await expect(toast).not.toContainText(/archiv|deaktiv|deactivate/i)
-      await testInfo.attach(`customer-delete-references-${language.code}-${viewport.name}`, {
-        body: await page.screenshot(),
+      const name = `customer-delete-references-${language.code}-${viewport.name}`
+      await testInfo.attach(name, {
+        body: await page.screenshot({ animations: 'disabled' }),
+        contentType: 'image/png',
+      })
+      await testInfo.attach(`${name}-toast`, {
+        body: await toast.screenshot({ animations: 'disabled' }),
         contentType: 'image/png',
       })
     })
