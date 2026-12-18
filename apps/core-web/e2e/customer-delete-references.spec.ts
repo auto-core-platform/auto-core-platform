@@ -65,7 +65,8 @@ for (const language of LANGUAGES) {
         await sheet.getByRole('button', { name: language.more }).click()
         await page.getByTestId('entity-peek-more-actions').getByRole('button', { name: language.del }).click()
       } else {
-        await sheet.getByRole('button', { name: language.del }).click()
+        await sheet.getByRole('button', { name: language.more }).click()
+        await page.getByRole('menuitem', { name: language.del }).click()
       }
       await page.getByRole('alertdialog').getByRole('button', { name: language.del, exact: true }).click()
 
