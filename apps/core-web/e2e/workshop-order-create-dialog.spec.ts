@@ -42,7 +42,7 @@ async function openCreateDialog(page: Page, answer: Answer, listed: unknown[] = 
   await dialog.getByLabel(oi.searchLabel, { exact: true }).fill('Skoda')
   await dialog.getByRole('button', { name: /Skoda Octavia/ }).first().click()
   await dialog.getByLabel(oi.odometerPlaceholder).fill('12000')
-  await dialog.getByLabel(oi.fuelPlaceholder).fill('150')
+  await dialog.getByLabel(oi.fuelPlaceholder).fill('50.5')
   return { dialog, posts }
 }
 
@@ -54,12 +54,12 @@ for (const viewport of VIEWPORTS) {
     test.use({ viewport })
 
     test('WHEN the server answers 400 for the fuel level THEN the dialog stays with all inputs, the field shows the German reason and has the focus, nothing is resent and no placeholder row appears', async ({ page }, testInfo) => {
-      const { dialog, posts } = await openCreateDialog(page, reject(400, { message: ['fuelLevel must not be greater than 100'], error: 'Bad Request' }))
+      const { dialog, posts } = await openCreateDialog(page, reject(400, { message: ['fuelLevel must be an integer number'], error: 'Bad Request' }))
       await dialog.getByRole('button', { name: oi.createOrder }).click()
 
       await expect(dialog.getByText(oi.errors.fuelLevel)).toBeInViewport()
       await expect(dialog.getByLabel(oi.fuelPlaceholder)).toBeFocused()
-      await expect(dialog.getByLabel(oi.fuelPlaceholder)).toHaveValue('150')
+      await expect(dialog.getByLabel(oi.fuelPlaceholder)).toHaveValue('50.5')
       await expect(dialog.getByLabel(oi.odometerPlaceholder)).toHaveValue('12000')
       await expect(dialog.getByRole('button', { name: oi.retryCreate })).toHaveCount(0)
       await expect(page.locator('[data-table-pending-row="true"], [aria-busy="true"][data-table-row="true"]')).toHaveCount(0)
@@ -77,7 +77,7 @@ for (const viewport of VIEWPORTS) {
         await expect(error).toBeVisible()
         await expect(error).toBeFocused()
         await expect(error).not.toContainText(/Bad Request|Conflict|Unprocessable|must /)
-        await expect(dialog.getByLabel(oi.fuelPlaceholder)).toHaveValue('150')
+        await expect(dialog.getByLabel(oi.fuelPlaceholder)).toHaveValue('50.5')
         await expect(dialog.getByRole('button', { name: oi.retryCreate })).toHaveCount(0)
         expect(posts).toHaveLength(1)
         await testInfo.attach(`order-create-${status}-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
