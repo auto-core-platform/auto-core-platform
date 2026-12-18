@@ -118,7 +118,7 @@ test.describe('AUT-629: legacy history tab', () => {
     await mockCustomer(page, [])
     await page.goto(`/customers/${CUSTOMER_ID}?tab=history`)
 
-    await expect(page.getByText(legacy.empty)).toBeVisible()
+    await expect(page.getByText(legacy.emptyCustomer)).toBeVisible()
     await shot(historyPanel(page), testInfo, 'legacy-history-empty-de-375')
   })
 

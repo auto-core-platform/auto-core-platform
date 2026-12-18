@@ -22,6 +22,7 @@ import { useRecordActionNavigation } from '@/features/actions/use-record-action-
 import { useAccess } from '@/access/use-access'
 import { can } from '@/access/access'
 import { EmptyValue, ValueOrDash } from '@/components/ui/empty-value'
+import { MobileOrderCard } from '@/pages/vehicles/VehicleOrderTabs'
 import { CustomerActivityTimeline } from './CustomerActivityTimeline'
 import { CustomerConsentPanel } from './CustomerConsentPanel'
 import { formatVehiclePartyRole } from '@/pages/vehicles/vehicle-party-model'
@@ -64,6 +65,40 @@ function VehicleRow({ to, ariaLabel, children }: { to: string | null; ariaLabel:
 function ActiveOrdersTable({ customer }: { customer: CustomerDetailResponse }) {
   const { t } = useTranslation('customers')
   const activeOrders = getActiveOrders(customer)
+  const isMobile = useIsMobile()
+
+  if (isMobile) {
+    return (
+      <Card>
+        <CardContent className='p-0'>
+          {activeOrders.length === 0 ? (
+            <p className='py-4 text-center text-sm text-muted-foreground'>{t('detail.tables.noActiveOrders')}</p>
+          ) : (
+            <ul data-testid='customer-orders-mobile-list' className='divide-y divide-border'>
+              {activeOrders.map((order) => {
+                const isService = order.type === 'Service'
+                return (
+                  <MobileOrderCard
+                    key={`${order.type}-${order.id}`}
+                    to={isService ? `/workshop/orders/${order.id}` : `/sales-orders/${order.id}`}
+                    ariaLabel={
+                      isService
+                        ? t('detail.aria.openServiceOrder', { number: order.number })
+                        : t('detail.aria.openSalesOrder', { number: order.number })
+                    }
+                    title={order.number}
+                    subtitle={`${t(isService ? 'detail.orderTypes.service' : 'detail.orderTypes.sales')} · ${formatDate(order.date)}`}
+                    status={order.status}
+                    total={formatCurrency(order.total)}
+                  />
+                )
+              })}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+    )
+  }
 
   return (
     <Card>
@@ -369,7 +404,7 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
         />
       </TabsContent>
 
-      <LegacyHistoryTabContent customerId={customer.id} />
+      <LegacyHistoryTabContent customerId={customer.id} openItemsHint />
     </Tabs>
   )
 }
