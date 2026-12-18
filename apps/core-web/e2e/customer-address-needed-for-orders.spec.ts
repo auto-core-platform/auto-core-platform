@@ -49,6 +49,19 @@ async function mockCustomer(page: Page) {
   return patches
 }
 
+/** Screenshot of the whole card; sticky and fixed app chrome (top bar, bottom nav, toasts) is hidden so it cannot cover it. */
+async function screenshotCard(page: Page) {
+  const card = page.getByTestId('customer-contact-card')
+  await card.evaluate((cardEl) => {
+    for (const el of Array.from(document.body.querySelectorAll<HTMLElement>('*'))) {
+      const { position } = getComputedStyle(el)
+      if ((position === 'fixed' || position === 'sticky') && !cardEl.contains(el) && !el.contains(cardEl)) el.style.visibility = 'hidden'
+    }
+  })
+  await card.scrollIntoViewIfNeeded()
+  return card.screenshot()
+}
+
 for (const viewport of VIEWPORTS) {
   test.describe(`Customer address needed for orders at ${viewport.name}px`, () => {
     test.beforeEach(async ({ page }) => {
@@ -71,7 +84,7 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByTestId('address_zip-needed-for-orders')).toHaveCount(0)
       await expect(page.getByText(D.updateFailed)).toHaveCount(0)
       await testInfo.attach(`customer-city-cleared-needed-for-orders-de-${viewport.name}`, {
-        body: await page.getByTestId('customer-contact-card').screenshot(),
+        body: await screenshotCard(page),
         contentType: 'image/png',
       })
     })
@@ -94,7 +107,7 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByText(D.neededForOrders)).toHaveCount(3)
       await expect(page.getByTestId('customer-address-incomplete')).toBeVisible()
       await testInfo.attach(`customer-address-all-cleared-needed-for-orders-de-${viewport.name}`, {
-        body: await page.getByTestId('customer-contact-card').screenshot(),
+        body: await screenshotCard(page),
         contentType: 'image/png',
       })
     })
