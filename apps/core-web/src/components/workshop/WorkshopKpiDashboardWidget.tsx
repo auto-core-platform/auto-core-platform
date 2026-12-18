@@ -19,10 +19,14 @@ import { workshopKpiReportPath } from '@/pages/reports/workshop-kpi-url'
 import { KpiTargetBadge, KpiTargetMissingHint, targetValues, type KpiTargetValues } from '@/pages/reports/workshop-kpi-targets'
 
 /** "Stand: bis gestern (05.12.)" from the 2nd on; on the 1st the running day's cutoff time from the API. */
-function useKpiAsOfLabel(ranges: ReturnType<typeof kpiComparisonRanges>, effectiveAt: string | undefined) {
+function useKpiAsOfLabel(ranges: ReturnType<typeof kpiComparisonRanges>, current: KpiQuery, previous: KpiQuery) {
   const { t } = useTranslation('workshop')
-  if (ranges.throughYesterday) return t('kpi.asOfYesterday', { date: `${ranges.asOf.slice(8)}.${ranges.asOf.slice(5, 7)}.` })
-  return effectiveAt ? t('kpi.asOfToday', { time: effectiveAt.slice(11) }) : null
+  const effectiveAt = current.data?.meta?.effective_at
+  const asOf = ranges.throughYesterday
+    ? t('kpi.asOfYesterday', { date: `${ranges.asOf.slice(8)}.${ranges.asOf.slice(5, 7)}.` })
+    : effectiveAt && t('kpi.asOfToday', { time: effectiveAt.slice(11) })
+  const comparison = current.data && !previous.isError ? t('kpi.comparisonPeriod', { day: ranges.day }) : ''
+  return [asOf, comparison].filter(Boolean).join(' · ')
 }
 
 function isEmptyKpi(value: string | null | undefined) {
@@ -195,9 +199,8 @@ export function WorkshopKpiDashboardWidget() {
   const current = useWorkshopKpiReport({ siteId, ...ranges.current, groupBy: 'mechanic' }, canReadReport, { cardTimeout: true })
   const previous = useWorkshopKpiReport({ siteId, ...ranges.previous, groupBy: 'mechanic' }, canReadReport, { cardTimeout: true })
 
-  const asOfLabel = useKpiAsOfLabel(ranges, current.data?.meta?.effective_at)
+  const asOfLabel = useKpiAsOfLabel(ranges, current, previous)
 
-  const comparisonLabel = previous.isError || !current.data ? null : t('kpi.comparisonPeriod', { day: ranges.day })
   const nextStep = useKpiNextStep(current.data?.totals)
   const targets = targetValues(useWorkshopKpiTargets(siteId, canReadReport).data)
   const links = {
@@ -215,9 +218,9 @@ export function WorkshopKpiDashboardWidget() {
         <CardTitle className="text-sm font-medium text-muted-foreground">{t('kpi.title')}</CardTitle>
       </CardHeader>
       <CardContent>
-        {asOfLabel || comparisonLabel ? (
+        {asOfLabel ? (
           <p className="mb-2 text-xs text-muted-foreground" data-testid="kpi-as-of">
-            {[asOfLabel, comparisonLabel].filter(Boolean).join(' · ')}
+            {asOfLabel}
           </p>
         ) : null}
         <WorkshopKpiBody current={current} previous={previous} links={links} showRevenue={showRevenue} targets={targets} />
