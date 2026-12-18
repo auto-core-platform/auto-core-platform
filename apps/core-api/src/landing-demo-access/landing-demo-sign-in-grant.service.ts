@@ -76,4 +76,27 @@ export class LandingDemoSignInGrantService {
     });
     return count > 0;
   }
+
+  /** AUT-2740: any PlatformAdmin row or any non-demo membership (active or not) protects the account. */
+  async userHasProtectedAccountRows(userId: string): Promise<boolean> {
+    const [platformAdmins, nonDemoMembers] = await Promise.all([
+      this.systemPrisma.platformAdmin.count({ where: { user_id: userId } }),
+      this.systemPrisma.tenantMember.count({
+        where: { user_id: userId, role: { not: TenantMemberRole.DEMO } },
+      }),
+    ]);
+    return platformAdmins > 0 || nonDemoMembers > 0;
+  }
+
+  /** AUT-2740: true only if the demo cleanup itself disabled this account's Firebase user. */
+  async wasDisabledByDemoCleanup(userId: string): Promise<boolean> {
+    const count = await this.systemPrisma.tenantMember.count({
+      where: {
+        user_id: userId,
+        role: TenantMemberRole.DEMO,
+        demo_cleanup_disabled_at: { not: null },
+      },
+    });
+    return count > 0;
+  }
 }
