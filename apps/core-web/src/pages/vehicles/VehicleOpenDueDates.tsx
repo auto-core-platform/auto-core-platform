@@ -11,13 +11,14 @@ type VehicleOpenDueDatesProps = {
 export function VehicleOpenDueDates({ dueDates }: VehicleOpenDueDatesProps) {
   const { t } = useTranslation('vehicles')
 
+  if (dueDates.length === 0) return null
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>{t('openDueDates.title')}</CardTitle>
       </CardHeader>
-      {dueDates.length > 0 ? (
-        <CardContent>
+      <CardContent>
           <ul className='space-y-3'>
             {dueDates.map((item) => (
               <li key={item.id} className='text-sm'>
@@ -35,8 +36,7 @@ export function VehicleOpenDueDates({ dueDates }: VehicleOpenDueDatesProps) {
               </li>
             ))}
           </ul>
-        </CardContent>
-      ) : null}
+      </CardContent>
     </Card>
   )
 }

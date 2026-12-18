@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from '@playwrigh
 import { AutoCorePage } from './pom/AutoCorePage'
 import { trackErrors } from './utils/track-errors'
 import { mockCursorList } from './utils/cursor-list-mock'
+import { mockNovaSaleVehicle, novaSaleUrl } from './helpers/vehicle-sale-nova-mock'
 import { createMockCustomer, createMockInventoryItem, createMockListResponse, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
@@ -845,7 +846,24 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
     }
   })
 
-  test('WHEN a vehicle detail is measured at 375 and 390 THEN the Nova radios and customer links are at least 44 px', async ({ page }, testInfo) => {
+  test('WHEN the vehicle sale page is measured at 375 and 390 THEN the Nova radios are at least 44 px', async ({ page }, testInfo) => {
+    await mockNovaSaleVehicle(page)
+
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 812 })
+      await page.goto(novaSaleUrl)
+
+      const radio = page.locator('input[type=radio]').first()
+      await expect(radio).toBeVisible()
+      const radioHit = await box(await hitArea(radio))
+      expect(radioHit.height, `sale radio hit height at ${width}px`).toBeGreaterThanOrEqual(44)
+      expect(radioHit.width, `sale radio hit width at ${width}px`).toBeGreaterThanOrEqual(44)
+      await expectNoPageScroll(page)
+      await shot(page, testInfo, `sale-nova-radio-de-${width}`)
+    }
+  })
+
+  test('WHEN a vehicle detail is measured at 375 and 390 THEN the customer links are at least 44 px', async ({ page }, testInfo) => {
     await mockVehicle(page)
 
     for (const width of WIDTHS) {
@@ -853,17 +871,11 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
       await page.goto(`/vehicles/${MOCK_VEHICLE_ID}`)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 
-      const radio = page.locator('input[type=radio]').first()
-      await expect(radio).toBeVisible()
-      const radioHit = await box(await hitArea(radio))
-      expect(radioHit.height, `vehicle-detail radio hit height at ${width}px`).toBeGreaterThanOrEqual(44)
-      expect(radioHit.width, `vehicle-detail radio hit width at ${width}px`).toBeGreaterThanOrEqual(44)
-
       const customerLink = page.getByRole('link', { name: 'Jane Doe' }).first()
       await expect(customerLink).toBeVisible()
       expect((await box(customerLink)).height, `vehicle customer link at ${width}px`).toBeGreaterThanOrEqual(44)
       await expectNoPageScroll(page)
-      await shot(page, testInfo, `vehicle-detail-nova-radio-de-${width}`)
+      await shot(page, testInfo, `vehicle-detail-customer-link-de-${width}`)
     }
   })
 
@@ -1083,10 +1095,10 @@ test.describe('Checkbox touch hit area on tablet (AUT-2341)', () => {
     expect(flowErrors(errors)).toEqual([])
   })
 
-  test('WHEN the Nova radios on a vehicle detail are measured on a 768×1024 touch tablet THEN each radio row is at least 44 px high', async ({ page }, testInfo) => {
+  test('WHEN the Nova radios on the vehicle sale page are measured on a 768×1024 touch tablet THEN each radio row is at least 44 px high', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
-      await mockVehicle(page)
-    await page.goto(`/vehicles/${MOCK_VEHICLE_ID}`)
+    await mockNovaSaleVehicle(page)
+    await page.goto(novaSaleUrl)
     const radios = page.locator('input[type=radio]')
     await expect(radios.first()).toBeVisible()
     const count = await radios.count()
@@ -1096,7 +1108,7 @@ test.describe('Checkbox touch hit area on tablet (AUT-2341)', () => {
       expect(row.height, `radio ${index} row height at 768px`).toBeGreaterThanOrEqual(44)
       expect(row.width, `radio ${index} row width at 768px`).toBeGreaterThanOrEqual(44)
     }
-    await shot(page, testInfo, 'vehicle-detail-nova-radio-de-768-touch')
+    await shot(page, testInfo, 'sale-nova-radio-de-768-touch')
     expect(flowErrors(errors)).toEqual([])
   })
 })

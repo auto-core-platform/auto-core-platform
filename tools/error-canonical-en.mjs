@@ -16,6 +16,7 @@ export const CANONICAL_EN_MESSAGES = {
   PURCHASE_INVOICE_NOT_CANCELLABLE: "Only posted, unpaid bills can be cancelled.",
   PURCHASE_INVOICE_NOT_COPYABLE: "Only cancelled bills can be copied as a draft.",
   VALIDATION_FAILED: 'Some fields are invalid.',
+  CUSTOMER_VALIDATION_FAILED: 'Some fields are invalid.',
   LEGAL_ENTITY_VALIDATION_FAILED: "Some fields are invalid.",
   LEGAL_ENTITY_IBAN_INVALID: "Invalid IBAN (check digits).",
   LEGAL_ENTITY_BIC_INVALID: "Invalid BIC, e.g. BKAUATWW.",
@@ -544,6 +545,7 @@ export const CANONICAL_EN_MESSAGES = {
   LABOR_PACKAGE_FITMENT_INVALID:
     "The validity or vehicle limit of the package version is invalid.",
   WORKSHOP_SCHEDULE_DAY_CLOSED: 'Workshop closed on this day.',
+  WORKSHOP_SCHEDULE_FIELDS_REQUIRED: 'Bay, start and end are required.',
   WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED:
     'Running order: only the end can be extended.',
   WORKSHOP_PACKAGE_NO_VALID_VERSION:

@@ -233,7 +233,7 @@ function RepairTasksCard({
       // An open task shows its sum in the line editor below, so the row does not repeat it (AUT-2449).
       cell: (task) =>
         expandedTaskId === task.id ? null : (
-          <span className='font-semibold tabular-nums' data-testid={`task-net-${task.id}`}>
+          <span className='whitespace-nowrap font-semibold tabular-nums' data-testid={`task-net-${task.id}`}>
             {formatCurrency(totalsOf(task).total)}
           </span>
         ),

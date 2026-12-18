@@ -1342,7 +1342,8 @@
   },
   "startService": {
     "appointment": {
-      "label": "Termin ab (optional)"
+      "label": "Termin ab (optional)",
+      "timeLabel": "Termin ab: Uhrzeit"
     },
     "pickup": {
       "label": "Abholung zugesagt",
@@ -2483,6 +2484,10 @@
     "lastKnown": "Zuletzt: {{km}} km am {{date}} ({{source}})",
     "lastKnownNoDate": "Zuletzt: {{km}} km",
     "odometerInvalid": "Ungültiger Kilometerstand",
+    "odometerNegative": "Kilometerstand darf nicht negativ sein",
+    "odometerTooLarge": "Kilometerstand zu hoch (max. 9.999.999)",
+    "fuelRange": "Tankfüllung muss zwischen 0 und 100 % liegen",
+    "fuelWhole": "Tankfüllung muss eine ganze Zahl sein",
     "odometerLower": "Niedriger als zuletzt – bitte prüfen.",
     "odometerJump": "Ungewöhnlich großer Sprung – bitte prüfen.",
     "odometerConfirmed": "Bestätigt.",
@@ -2496,6 +2501,8 @@
       "noCustomer": "Kunde fehlt",
       "names": "Vor- und Nachname ergänzen",
       "odometer": "Kilometerstand eingeben",
+      "odometerInvalid": "Kilometerstand prüfen",
+      "fuelRange": "Tankfüllung 0–100 %",
       "fuel": "Tankfüllung (%) eingeben",
       "override": "Kundensperre: Begründung eingeben",
       "creating": "Wird angelegt…"
@@ -2544,7 +2551,7 @@
     },
     "retryCreate": "Erneut versuchen",
     "errors": {
-      "fuelLevel": "Tankfüllung max. 100 %"
+      "fuelLevel": "Tankfüllung: ganze Zahl 0–100 %"
     }
   },
   "registrationIntake": {
@@ -3353,5 +3360,26 @@
     "blockedBody": "Offene Teile bei „{{title}}“.",
     "resolvedBody": "Alle Teile erledigt. „{{title}}“ kann jetzt abgehakt werden.",
     "close": "Schließen"
+  },
+  "statusMenu": {
+    "trigger": "Status ändern",
+    "billing": "Zur Abrechnung",
+    "cancel": "Auftrag stornieren",
+    "reason": {
+      "WORK_STARTED": "Arbeit hat begonnen",
+      "INVOICED": "Bereits abgerechnet",
+      "STOCK_PREP": "Lagervorbereitung"
+    },
+    "dialog": {
+      "title": "Auftrag stornieren?",
+      "body": "Reservierte Teile werden freigegeben.",
+      "keep": "Behalten",
+      "confirm": "Stornieren",
+      "cancelling": "Storniere …"
+    },
+    "toast": {
+      "cancelled": "Auftrag storniert",
+      "failed": "Stornieren fehlgeschlagen"
+    }
   }
 }

@@ -15,6 +15,7 @@ import { AddVehiclePartyDialog } from './AddVehiclePartyDialog'
 import { VehiclePartyTable } from './VehiclePartyTable'
 import {
   canManageVehicleParties,
+  isPartiesCardEmpty,
   omitOwnerSameAsCustomer,
   splitVehicleParties,
 } from './vehicle-party-model'
@@ -41,6 +42,15 @@ export function VehiclePartiesSection({ vehicleId, vehicleCustomer }: VehiclePar
   const { active, history } = splitVehicleParties(parties)
   const shownActive = omitOwnerSameAsCustomer(active, vehicleCustomer)
 
+  // Never an empty card: nothing to list, no error and no add action means nothing to show.
+  const isEmpty = isPartiesCardEmpty({
+    canManage,
+    isError: partiesQuery.isError,
+    activeCount: shownActive.length,
+    historyCount: history.length,
+  })
+  if (isEmpty) return null
+
   return (
     <Card>
       <CardHeader className='flex-row items-start justify-between gap-2 space-y-0 max-sm:flex-col'>
@@ -63,16 +73,18 @@ export function VehiclePartiesSection({ vehicleId, vehicleCustomer }: VehiclePar
             access={access}
           />
         ) : null}
-        <Collapsible>
-          <CollapsibleTrigger asChild>
-            <Button variant='ghost' size='sm' className='px-0'>
-              {t('parties.historyToggle', { count: history.length })}
-            </Button>
-          </CollapsibleTrigger>
-          <CollapsibleContent className='pt-2'>
-            <VehiclePartyTable parties={history} emptyText={t('parties.historyEmpty')} access={access} />
-          </CollapsibleContent>
-        </Collapsible>
+        {history.length > 0 ? (
+          <Collapsible>
+            <CollapsibleTrigger asChild>
+              <Button variant='ghost' size='sm' className='px-0'>
+                {t('parties.historyToggle', { count: history.length })}
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className='pt-2'>
+              <VehiclePartyTable parties={history} access={access} />
+            </CollapsibleContent>
+          </Collapsible>
+        ) : null}
       </CardContent>
       {canManage ? (
         <AddVehiclePartyDialog vehicleId={vehicleId} open={addOpen} onOpenChange={setAddOpen} />

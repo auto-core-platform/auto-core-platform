@@ -702,6 +702,23 @@ export const useUpdateWorkshopOrderNotes = () => {
   })
 }
 
+/** Cancels an order before work starts (SCHEDULED/INTAKE). The server enforces the same rules and permissions. */
+export const useCancelWorkshopOrder = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['workshop', 'order', 'cancel'],
+    mutationFn: async (id: string) => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}/cancel`, { method: 'POST' })
+      if (!response.ok) throw await parseErrorResponse(response, 'Failed to cancel workshop order')
+      return normalizeOrder(await response.json())
+    },
+    onSuccess: (order) => {
+      queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      queryClient.setQueryData(workshopKeys.order(order.id), order)
+    },
+  })
+}
+
 export const useUndoWorkshopOrderNotes = () => {
   const queryClient = useQueryClient()
   return useMutation({

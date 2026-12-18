@@ -812,6 +812,10 @@
       "public": false,
       "params": []
     },
+    "CUSTOMER_VALIDATION_FAILED": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_VAT_ID_INVALID": {
       "public": true,
       "params": []
@@ -4980,6 +4984,10 @@
       "params": []
     },
     "WORKSHOP_SCHEDULE_END_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_SCHEDULE_FIELDS_REQUIRED": {
       "public": true,
       "params": []
     },

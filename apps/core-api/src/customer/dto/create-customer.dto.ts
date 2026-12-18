@@ -14,6 +14,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { CUSTOMER_VALIDATION_FAILED } from './customer-validation-codes.js';
 import { PhoneNumber } from '../../common/decorators/phone-number.decorator.js';
 import { Transform } from 'class-transformer';
 import {
@@ -71,7 +72,7 @@ export class CreateCustomerDto {
   contact_email_ok?: boolean;
 
   @ApiPropertyOptional({ maxLength: 40 })
-  @PhoneNumber()
+  @PhoneNumber({ summary: CUSTOMER_VALIDATION_FAILED })
   @IsOptional()
   phone?: string;
 
