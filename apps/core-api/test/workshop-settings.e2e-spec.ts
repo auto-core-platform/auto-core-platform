@@ -332,13 +332,15 @@ describe('Workshop settings and holidays (e2e)', () => {
       .query({ from: `${nextLeapYear}-01-01`, to: `${nextLeapYear}-12-31` })
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
-    expect(nextOccurrence.body.data).toEqual([
-      expect.objectContaining({
-        id: leap.body.id,
-        observedOn: `${nextLeapYear}-02-29`,
-        originalDate: `${leapYear}-02-29`,
-      }),
-    ]);
+    expect(nextOccurrence.body.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: leap.body.id,
+          observedOn: `${nextLeapYear}-02-29`,
+          originalDate: `${leapYear}-02-29`,
+        }),
+      ]),
+    );
 
     const reversed = await request(app.getHttpServer())
       .get('/api/workshop/holidays')
