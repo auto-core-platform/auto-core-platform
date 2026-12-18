@@ -951,7 +951,8 @@ test.describe('Dashboard terminology (AUT-1263)', () => {
     await kpiTitle.scrollIntoViewIfNeeded()
     await shot(page, testInfo, 'dashboard-kpi-title-style-de-1280')
 
-    const metric = main.getByRole('button', { name: /Werkstattaufträge/ }).filter({ hasText: /^\d+\+?\s*Werkstattaufträge$/i })
+    // AUT-2691: the card title already names the source, so the number carries no caption.
+    const metric = main.getByRole('button', { name: /^\d+\+?$/ })
     await expect(metric).toBeVisible()
     await metric.scrollIntoViewIfNeeded()
     await expect(metric).toHaveAttribute('title', 'Liste öffnen')
