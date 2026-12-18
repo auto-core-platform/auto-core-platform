@@ -700,6 +700,7 @@ VALUES
   ('signature_requests', 'autosign_connections', 'tenant_id,connection_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('signature_requests', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('signature_requests', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('signature_requests', 'signature_requests', 'tenant_id,replaces_request_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('signature_requests', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('signature_requests', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('signature_requests', 'users', 'created_by_user_id', 'id', 'SET NULL', 'CASCADE'),
@@ -1134,6 +1135,9 @@ SET "corrects_event_id" = NULL
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 UPDATE public."labor_categories"
 SET "parent_id" = NULL
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+UPDATE public."signature_requests"
+SET "replaces_request_id" = NULL
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 
 DELETE FROM public."tyre_wheel_readings"

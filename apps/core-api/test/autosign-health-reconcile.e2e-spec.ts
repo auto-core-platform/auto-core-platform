@@ -41,7 +41,7 @@ const pending = (folderId: string): SignatureFolderObservation => ({
   folderId,
   referenceId: null,
   status: 'PENDING',
-  version: { id: 'v1', number: 1, time: '2026-12-18T10:00:00.000Z' },
+  version: { id: 'v1', number: 1, time: new Date(0).toISOString() },
   versions: [],
   signingDetails: [],
   formFields: [],

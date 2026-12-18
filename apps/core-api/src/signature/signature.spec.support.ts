@@ -143,6 +143,15 @@ export function makeObservation(
   };
 }
 
+/** The comparison operators the fake db knows; `undefined` when the condition holds none of them. */
+function matchesOperator(value: unknown, c: Row): boolean | undefined {
+  if ('not' in c) return value !== c.not;
+  if ('lte' in c) return value instanceof Date && value <= (c.lte as Date);
+  if ('lt' in c) return value instanceof Date && value < (c.lt as Date);
+  if ('in' in c) return (c.in as unknown[]).includes(value);
+  return undefined;
+}
+
 function matches(row: Row, where: Row | undefined): boolean {
   if (!where) return true;
   return Object.entries(where).every(([key, condition]) => {
@@ -155,11 +164,8 @@ function matches(row: Row, where: Row | undefined): boolean {
       typeof condition === 'object' &&
       !(condition instanceof Date)
     ) {
-      const c = condition as Row;
-      if ('not' in c) return value !== c.not;
-      if ('lte' in c) return value instanceof Date && value <= (c.lte as Date);
-      if ('lt' in c) return value instanceof Date && value < (c.lt as Date);
-      if ('in' in c) return (c.in as unknown[]).includes(value);
+      const result = matchesOperator(value, condition as Row);
+      if (result !== undefined) return result;
     }
     return value === condition;
   });
