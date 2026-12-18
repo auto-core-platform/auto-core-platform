@@ -33,6 +33,7 @@ function buildTx(rows: ReturnType<typeof row>[]) {
       findFirst: jest.fn().mockResolvedValue({ customer_id: null }),
     },
     customer: { findFirst: jest.fn().mockResolvedValue({ id: 'cust-b' }) },
+    auditLog: { create: jest.fn().mockResolvedValue({}) },
     vehicleParty: {
       findMany: jest.fn().mockResolvedValue(rows),
       findFirst: jest.fn().mockResolvedValue(rows[0] ?? null),
@@ -241,6 +242,17 @@ describe('setOwnerInTx', () => {
       where: { tenant_id_id: { tenant_id: 'tenant-1', id: 'p-1' } },
       data: { customer_id: 'cust-b', notes: null },
     });
+    expect(tx.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        tenant_id: 'tenant-1',
+        entity_type: 'VehicleParty',
+        entity_id: 'p-1',
+        action: 'UPDATE',
+        changed_fields: ['customer_id'],
+        before: expect.objectContaining({ customer_id: 'cust-a' }),
+        after: expect.objectContaining({ customer_id: 'cust-b' }),
+      }),
+    });
   });
 
   it('withdraws a manual OWNER that started today when the contact is cleared', async () => {
@@ -250,6 +262,13 @@ describe('setOwnerInTx', () => {
 
     expect(tx.vehicleParty.deleteMany).toHaveBeenCalledWith({
       where: { id: 'p-1', tenant_id: 'tenant-1' },
+    });
+    expect(tx.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        entity_id: 'p-1',
+        action: 'DELETE',
+        before: expect.objectContaining({ customer_id: 'cust-a' }),
+      }),
     });
     expect(tx.vehicle.updateMany).toHaveBeenLastCalledWith({
       where: { id: 'veh-1', tenant_id: 'tenant-1' },
