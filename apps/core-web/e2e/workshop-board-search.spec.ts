@@ -74,7 +74,7 @@ test.describe('Workshop board search', () => {
     await expectOnlyClioHighlighted(page)
     await expect(page.getByTestId('board-search-result')).toHaveText('1 Treffer')
     // The column header counts what is shown, not the hidden cards.
-    await expect(page.getByTestId('board-column-mech-1').getByTestId('board-column-count')).toHaveText('1')
+    await expect(page.getByTestId('board-column-mech-1').getByTestId('board-lane-count')).toHaveText('1')
     expect(errors).toEqual([])
     await testInfo.attach('board-search-w90ua-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -121,7 +121,7 @@ test.describe('Workshop board search', () => {
     await expect(page.locator('[data-search-match="false"]')).toHaveCount(0)
     for (const id of ['o1', 'o4', 'o7']) await expect(card(page, id)).toHaveCount(0)
     const lane = page.getByTestId('board-column-mech-1')
-    await expect(lane.getByTestId('board-column-count')).toHaveText('0')
+    await expect(lane.getByTestId('board-lane-count')).toHaveText('0')
     await expect(lane).toContainText(DE_WORKSHOP.board.emptyColumn)
     await expectNoPageScroll(page)
     await testInfo.attach('board-search-no-matches-de-375', { body: await page.screenshot(), contentType: 'image/png' })

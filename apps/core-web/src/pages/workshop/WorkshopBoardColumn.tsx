@@ -130,7 +130,7 @@ function WorkshopBoardColumnHeader({
       )}
       {isMoveTarget && <Spinner className="size-3.5 text-muted-foreground" />}
       <span
-        data-testid={isUnassigned ? 'board-unassigned-count' : 'board-column-count'}
+        data-testid={isUnassigned ? 'board-unassigned-count' : 'board-lane-count'}
         className={workshopBoardCountBadgeClassName(isUnassigned && count > 0)}
       >
         {count}
