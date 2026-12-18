@@ -1,6 +1,7 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import { createObserveModule } from '@nestjs/observe';
 import type { Request } from 'express';
+import { isPublicConsentUnsubscribeRequest } from '../../customer-consent/public-customer-consent-unsubscribe.constants.js';
 import { isPublicEstimateApprovalRequest } from '../../workshop/public-estimate-approval/public-estimate-approval.constants.js';
 
 const { ObserveModule, ObserveInstrument } = createObserveModule({
@@ -16,7 +17,7 @@ export interface AppObservabilityOptions {
 }
 
 /**
- * Observe options. The approval route carries its token in the path (ADR-0025 §7), so its requests are not traced:
+ * Observe options. The approval route carries its token in the path (ADR-0025 §7), as does the consent-unsubscribe route, so their requests are not traced:
  * the token must not reach the third-party APM.
  */
 function buildObserveRootOptions(
@@ -30,7 +31,8 @@ function buildObserveRootOptions(
     serviceId,
     http: {
       ignore: (request: Pick<Request, 'originalUrl' | 'url'>): boolean =>
-        isPublicEstimateApprovalRequest(request),
+        isPublicEstimateApprovalRequest(request) ||
+        isPublicConsentUnsubscribeRequest(request),
     },
   };
 }

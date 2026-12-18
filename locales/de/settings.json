@@ -62,7 +62,8 @@
     "onlineBooking": "Online-Termine für Kunden.",
     "tyreStorage": "QR-Scan, Vorbereiten, Einlagerungsschein.",
     "scanner": "Scanner-Integration mit autoscan einrichten.",
-    "webhooks": "Webhook-Endpunkte für Ereignisse verwalten."
+    "webhooks": "Webhook-Endpunkte für Ereignisse verwalten.",
+    "autosign": "Digitale Unterschrift mit autosign einrichten."
   },
   "keywords": {
     "finance": "Rechnungsnummer, Rechnungsnummern, Nummernkreis, Sperrdatum, Buchhaltung, Export, DATEV, Zahlungsziel, Skonto, Mahnung",
@@ -87,7 +88,8 @@
     "onlineBooking": "Terminbuchung, Online-Termin, Buchung, Kundenportal, Termin",
     "tyreStorage": "Reifen, Reifeneinlagerung, Einlagerung, Räder, Radsatz, Reifenhotel, QR",
     "scanner": "autoscan, Barcode, Scan, Strichcode, Duplikate",
-    "webhooks": "Webhook, Ereignis, Callback, URL, Schnittstelle"
+    "webhooks": "Webhook, Ereignis, Callback, URL, Schnittstelle",
+    "autosign": "autosign, Unterschrift, Signatur, Tablet, AVV, Kostenvoranschlag"
   },
   "tabs": {
     "finance": "Finanzen",
@@ -112,7 +114,8 @@
     "onlineBooking": "Online-Buchung",
     "tyreStorage": "Reifenlager",
     "scanner": "Scanner (autoscan)",
-    "webhooks": "Webhooks"
+    "webhooks": "Webhooks",
+    "autosign": "autosign"
   },
   "employees": {
     "movedHint": "Mitarbeiter werden unter Personal gepflegt.",
@@ -799,6 +802,110 @@
         "users": "Benutzer",
         "connected": "Gekoppelt"
       }
+    }
+  },
+  "autosign": {
+    "heading": "autosign – digitale Unterschrift",
+    "infoLabel": "Hinweise zu autosign",
+    "infoAvv": "Vor der Aktivierung ist ein AVV mit der AUTOSCAN GmbH nötig, wenn deren Public Endpoint oder Cloud Kundendaten verarbeitet. Bestätigen Sie ihn je Verbindung.",
+    "infoApiUser": "Legen Sie in autosign einen eigenen API-Benutzer für ACP an. Teilen Sie ihn nicht mit anderen Systemen, sonst verschwinden deren Unterschriftsmappen.",
+    "infoRecommended": "Empfohlen in autosign: ClientRegistrationExpiryInHours größer 0, sonst verschwinden Tablets offline. Die Ablaufzeiten der Mappen sind ein Hinweis, kein Zwang.",
+    "loadFailed": "autosign-Verbindungen konnten nicht geladen werden",
+    "retry": "Erneut versuchen",
+    "emptyState": "Noch keine Verbindung. Legen Sie eine an.",
+    "keyStored": "Schlüssel gespeichert",
+    "keyStoredAt": "Schlüssel gespeichert, zuletzt geändert am {{date}}",
+    "avvConfirmed": "AVV bestätigt am {{date}} von {{user}}",
+    "avvMissing": "AVV noch nicht bestätigt",
+    "retiredAt": "Ausgemustert am {{date}}",
+    "status": {
+      "enabled": "Aktiv",
+      "disabled": "Inaktiv",
+      "retired": "Ausgemustert"
+    },
+    "fields": {
+      "legalEntity": "Firma",
+      "baseUrl": "Base-URL",
+      "apiUser": "API-Benutzer",
+      "apiKey": "API-Key",
+      "flows": "Aktivierte Abläufe",
+      "sites": "Standorte",
+      "defaultTablet": "Standard-Tablet je Standort",
+      "initiatorName": "Absender-Name",
+      "initiatorAddress": "Absender-Adresse"
+    },
+    "kinds": {
+      "WORKSHOP_ESTIMATE": "Kostenvoranschlag",
+      "CUSTOMER_PRIVACY_DECLARATION": "Datenschutzerklärung"
+    },
+    "actions": {
+      "create": "+ Verbindung",
+      "createPalette": "autosign-Verbindung anlegen",
+      "test": "Verbindung testen",
+      "confirmAvv": "AVV liegt vor",
+      "enable": "Aktivieren",
+      "disable": "Deaktivieren",
+      "replaceKey": "Schlüssel ersetzen",
+      "retire": "Ausmustern",
+      "setup": "Einstellungen"
+    },
+    "disabled": {
+      "avv": "AVV mit AUTOSCAN bestätigen",
+      "create": {
+        "entity": "Firma wählen",
+        "baseUrl": "Base-URL eingeben",
+        "apiUser": "API-Benutzer eingeben",
+        "apiKey": "API-Key eingeben"
+      }
+    },
+    "test": {
+      "connected": "Verbunden",
+      "credentialsInvalid": "Zugangsdaten falsch",
+      "unreachable": "Nicht erreichbar",
+      "tablets": "Tablets",
+      "noTablets": "Keine Tablets gefunden.",
+      "active": "Aktiv",
+      "inactive": "Inaktiv",
+      "group": "Gruppe"
+    },
+    "createDialog": {
+      "title": "autosign-Verbindung anlegen",
+      "entityPlaceholder": "Firma wählen",
+      "baseUrlRejected": "Nur öffentliche HTTPS-Adresse auf Port 443.",
+      "replaces": "Die vorhandene Verbindung dieser Firma wird ausgemustert.",
+      "submit": "Anlegen",
+      "creating": "Legt an …"
+    },
+    "keyDialog": {
+      "title": "Schlüssel ersetzen",
+      "submit": "Ersetzen"
+    },
+    "setupDialog": {
+      "title": "autosign-Einstellungen",
+      "sitesHint": "Ohne Auswahl gilt die Verbindung für alle Standorte der Firma.",
+      "noTablet": "Kein Standard",
+      "tabletsUnavailable": "Tablets nicht abrufbar. Verbindung testen.",
+      "submit": "Speichern"
+    },
+    "avvDialog": {
+      "title": "AVV bestätigen",
+      "description": "Bestätigen Sie, dass ein AVV mit der AUTOSCAN GmbH vorliegt. Ihr Name und die Zeit werden gespeichert.",
+      "confirm": "AVV liegt vor"
+    },
+    "retireDialog": {
+      "title": "Verbindung ausmustern?",
+      "description": "Es werden keine neuen Unterschriften mehr über diese Verbindung gesendet. Das ist nicht umkehrbar.",
+      "confirm": "Ausmustern"
+    },
+    "toast": {
+      "created": "Verbindung angelegt",
+      "saved": "Einstellungen gespeichert",
+      "keyReplaced": "Schlüssel ersetzt",
+      "avvConfirmed": "AVV bestätigt",
+      "enabled": "Verbindung aktiviert",
+      "disabled": "Verbindung deaktiviert",
+      "retired": "Verbindung ausgemustert",
+      "actionFailed": "Aktion fehlgeschlagen"
     }
   },
   "auditLogs": {

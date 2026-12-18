@@ -624,22 +624,19 @@ describe('DecisionLiveApplyService', () => {
       );
     });
 
-    it('HUMAN_ONLY: never applies or proposes', async () => {
+    it('HUMAN_ONLY: sends no text to the provider, never applies or proposes', async () => {
+      const decide = jest.fn().mockResolvedValue(suggestion('Fahrzeugschein'));
       const { service, prisma, proposals, actionLog } = buildHarness({
         tier: 'HUMAN_ONLY',
-        decide: jest.fn().mockResolvedValue(suggestion('Fahrzeugschein')),
+        decide,
       });
 
       await service.applyDocumentSortForAsset(documentText('Hallo'));
 
+      expect(decide).not.toHaveBeenCalled();
       expect(prisma.documentBrandAsset.updateMany).not.toHaveBeenCalled();
       expect(proposals.persistPendingAction).not.toHaveBeenCalled();
-      expect(actionLog.record).toHaveBeenCalledWith(
-        expect.objectContaining({
-          status: 'REFUSED',
-          resultSummary: expect.objectContaining({ reason: 'human_only' }),
-        }),
-      );
+      expect(actionLog.record).not.toHaveBeenCalled();
     });
 
     it('falls back on a type outside the allowed list', async () => {
@@ -823,22 +820,18 @@ describe('DecisionLiveApplyService', () => {
       );
     });
 
-    it('HUMAN_ONLY: refuses a type Jev finds in text with no heuristic keyword', async () => {
-      const { service, prisma, proposals, actionLog } = buildHarness({
+    it('HUMAN_ONLY: sends nothing for text with no heuristic keyword', async () => {
+      const decide = jest.fn().mockResolvedValue(suggestion('Rechnung'));
+      const { service, prisma, proposals } = buildHarness({
         tier: 'HUMAN_ONLY',
-        decide: jest.fn().mockResolvedValue(suggestion('Rechnung')),
+        decide,
       });
 
       await service.applyDocumentSortForAsset(documentText(MEMO));
 
+      expect(decide).not.toHaveBeenCalled();
       expect(prisma.documentBrandAsset.updateMany).not.toHaveBeenCalled();
       expect(proposals.persistPendingAction).not.toHaveBeenCalled();
-      expect(actionLog.record).toHaveBeenCalledWith(
-        expect.objectContaining({
-          status: 'REFUSED',
-          resultSummary: expect.objectContaining({ reason: 'human_only' }),
-        }),
-      );
     });
   });
   describe('document sort rationale', () => {

@@ -9,6 +9,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   DunningBlockStateDto,
   SetDunningBlockDto,
@@ -18,7 +19,7 @@ import { DunningEnabledGuard } from './dunning.guard.js';
 
 @ApiTags('dunning')
 @Controller('dunning')
-@UseGuards(DunningEnabledGuard)
+@UseGuards(DunningEnabledGuard, PermissionGuard)
 export class DunningBlockController {
   constructor(private readonly blocks: DunningBlockService) {}
 

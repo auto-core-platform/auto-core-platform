@@ -1,4 +1,4 @@
-import { Controller, HttpCode, Param, Post } from '@nestjs/common';
+import { Controller, Header, HttpCode, Param, Post } from '@nestjs/common';
 import { ApiOkResponse } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../common/decorators/public.decorator.js';
@@ -15,6 +15,8 @@ export class PublicCustomerConsentUnsubscribeController {
   @Public()
   @Post(':token')
   @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @Header('Referrer-Policy', 'no-referrer')
   @Throttle({ [CONSENT_UNSUBSCRIBE_IP_THROTTLER]: { limit: 30, ttl: 60_000 } })
   @ApiOkResponse({
     description: 'Generic success even for unknown or replayed tokens.',

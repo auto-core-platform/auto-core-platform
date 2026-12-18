@@ -61,7 +61,7 @@ export class CustomerCreateIdempotencyService {
   ) {}
 
   /**
-   * `create` makes the customer, `idOf` reads its id, `load` re-reads the customer for a replay (a deleted customer
+   * `scope` separates other resources that reuse the store (default: customers). `create` makes the customer, `idOf` reads its id, `load` re-reads the customer for a replay (a deleted customer
    * answers 404 there). Only the id is stored. A dry run never touches the store.
    */
   async run<T>(
@@ -70,6 +70,7 @@ export class CustomerCreateIdempotencyService {
     create: () => Promise<T>,
     idOf: (result: T) => string,
     load: (id: string) => Promise<T>,
+    scope: string = SCOPE,
   ): Promise<T> {
     if (rawKey === undefined || DryRunStorage.isDryRun()) {
       return create();
@@ -88,10 +89,10 @@ export class CustomerCreateIdempotencyService {
     }
     const tenantId = await this.tenantContext.getTenantId();
     const requestHash = hashBody(body);
-    const where = { tenant_id: tenantId, scope: SCOPE, key };
+    const where = { tenant_id: tenantId, scope, key };
 
     await this.purgeExpired(tenantId);
-    const claimed = await this.claim(tenantId, key, requestHash);
+    const claimed = await this.claim(tenantId, scope, key, requestHash);
     if (!claimed) {
       return this.replay<T>(where, requestHash, load);
     }
@@ -122,6 +123,7 @@ export class CustomerCreateIdempotencyService {
 
   private async claim(
     tenantId: string,
+    scope: string,
     key: string,
     requestHash: string,
   ): Promise<boolean> {
@@ -129,7 +131,7 @@ export class CustomerCreateIdempotencyService {
       await this.prisma.httpIdempotencyKey.create({
         data: {
           tenant_id: tenantId,
-          scope: SCOPE,
+          scope,
           key,
           request_hash: requestHash,
           expires_at: new Date(Date.now() + TTL_MS),

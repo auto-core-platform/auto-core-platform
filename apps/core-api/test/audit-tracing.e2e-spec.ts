@@ -28,6 +28,7 @@ import {
 } from '../src/audit/audit-anchor.store.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import { AuditLogAction, TenantMemberRole } from '@prisma/client';
+import { AUDIT_OMITTED_MARKER } from '../src/audit/audit-field-policy.js';
 import type { UserRecord } from 'firebase-admin/auth';
 import { getFirebaseAdminAuth } from '../src/auth/firebase-admin.js';
 import { stubFirebaseAdminAuthForCustomClaimsE2e } from './helpers/firebase-auth-e2e-mocks.js';
@@ -1112,6 +1113,7 @@ describe('Audit Tracing and Governance (e2e)', () => {
       demo_access_expires_at: persisted.demo_access_expires_at
         ? persisted.demo_access_expires_at.toISOString()
         : null,
+      demo_cleanup_disabled_at: AUDIT_OMITTED_MARKER,
       is_owner: persisted.is_owner,
       is_demo: persisted.is_demo,
       authorization_version: persisted.authorization_version,
