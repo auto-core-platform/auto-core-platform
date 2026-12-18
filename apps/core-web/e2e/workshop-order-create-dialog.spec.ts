@@ -26,6 +26,8 @@ async function openCreateDialog(page: Page, answer: Answer, listed: unknown[] = 
   await mockJson(page, '/api/workshop/search', { data: { vehicles: [VEHICLE], customers: [] } })
   await mockJson(page, '/api/vehicles/veh-1/notices', { data: [], open_count: 0 })
   await mockEmptyLastOdometer(page)
+  const listedOrder = listed[0] as { id: string } | undefined
+  if (listedOrder) await mockJson(page, `/api/workshop/orders/${listedOrder.id}`, listedOrder)
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/capped-count'), (route) =>
     route.fulfill({ json: { count: posts.length > 0 ? listed.length : 0, isCapped: false } }),
   )
@@ -62,6 +64,7 @@ for (const viewport of VIEWPORTS) {
       await expect(dialog.getByLabel(oi.fuelPlaceholder)).toHaveValue('150')
       await expect(dialog.getByLabel(oi.odometerPlaceholder)).toHaveValue('12000')
       await expect(dialog.getByRole('button', { name: oi.retryCreate })).toHaveCount(0)
+      await expect(page).toHaveURL(/\/workshop\/orders$/)
       await expect(page.locator('[data-table-pending-row="true"], [aria-busy="true"][data-table-row="true"]')).toHaveCount(0)
       await expect(page.getByText('Erneut laden')).toHaveCount(0)
       expect(posts).toHaveLength(1)
@@ -77,6 +80,7 @@ for (const viewport of VIEWPORTS) {
         await expect(error).toBeVisible()
         await expect(error).toBeFocused()
         await expect(error).not.toContainText(/Bad Request|Conflict|Unprocessable|must /)
+        await expect(page).toHaveURL(/\/workshop\/orders$/)
         await expect(dialog.getByLabel(oi.fuelPlaceholder)).toHaveValue('150')
         await expect(dialog.getByRole('button', { name: oi.retryCreate })).toHaveCount(0)
         expect(posts).toHaveLength(1)
@@ -100,7 +104,7 @@ for (const viewport of VIEWPORTS) {
       release()
     })
 
-    test('WHEN the server answers 5xx THEN the dialog offers a retry that sends the create once more and then closes on success', async ({ page }, testInfo) => {
+    test('AUT-2497 WHEN the server answers 5xx THEN the dialog offers a retry that sends the create once more and then opens the new order', async ({ page }, testInfo) => {
       let calls = 0
       const order = createMockWorkshopOrder({ id: 'ws-new', order_number: 'WO-2026-2700' })
       const { dialog, posts } = await openCreateDialog(
@@ -124,7 +128,13 @@ for (const viewport of VIEWPORTS) {
       await retry.click()
       await expect(dialog).toBeHidden()
       expect(posts).toHaveLength(2)
+      await expect(page).toHaveURL(/\/workshop\/orders\/ws-new$/)
+      await testInfo.attach(`order-create-success-detail-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.goBack()
+      await expect(page).toHaveURL(/\/workshop\/orders$/)
       await expect(page.getByText('WO-2026-2700').first()).toBeVisible()
+      await expect(page.getByText('Liste aktualisieren')).toHaveCount(0)
       await testInfo.attach(`order-create-success-listed-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 

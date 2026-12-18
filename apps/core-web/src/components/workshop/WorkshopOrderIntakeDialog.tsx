@@ -94,7 +94,7 @@ interface WorkshopOrderIntakeDialogProps {
   pickerlMode?: boolean
   /** Annahme page: a created order opens the vehicle check-in; "Check-in später" keeps the page (AUT-1952). */
   offerCheckIn?: boolean
-  /** Order list: a created order keeps the list open (no navigation) and `onOrderCreated` refreshes it. */
+  /** Order list: a created order opens its detail page (AUT-2497); `onOrderCreated` resets the list for the way back. */
   listCreateMode?: boolean
   onOrderCreated?: (orderId: string) => void
 }
@@ -258,6 +258,7 @@ export function WorkshopOrderIntakeDialog({
     handleDialogOpenChange(false)
     if (listCreateMode) {
       onOrderCreated?.(orderId)
+      navigate(orderPath)
       return
     }
     if (later) return

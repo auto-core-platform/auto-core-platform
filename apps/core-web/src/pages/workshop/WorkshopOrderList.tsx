@@ -14,7 +14,6 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { useWorkshopOrderListState } from '@/api/workshop-order-list'
 import { workshopKeys } from '@/api/workshop'
-import { refreshInfiniteLists } from '@/lib/infinite-list-query'
 import { DASHBOARD_WIDGET_SOURCE_WORKSHOP_ORDERS } from '@/features/dashboard-widgets/sources'
 import { WorkshopOrderPeekSheet } from '@/features/peek/WorkshopOrderPeekSheet'
 import { usePeekSearchParam } from '@/features/peek/use-peek-search-param'
@@ -65,8 +64,8 @@ export default function WorkshopOrderList() {
   const peek = usePeekSearchParam()
   const rows = useWorkshopOrderListRows(list.orders, list.isError)
   const mechanicNameById = useWorkshopMechanicNames()
-  // The infinite list only marks itself stale after a create: reload it so the new order shows at once.
-  const refreshCreatedOrder = () => void refreshInfiniteLists(queryClient, workshopKeys.orderCursorLists())
+  // The create opens the new order; drop the cached cursor lists so the way back shows its row and count (AUT-2497).
+  const resetListAfterCreate = () => void queryClient.resetQueries({ queryKey: workshopKeys.orderCursorLists() })
   const columns = useWorkshopOrderListColumns(t, tCommon, mechanicNameById)
   const rowBehaviour = useWorkshopOrderListRowBehaviour(
     t,
@@ -103,7 +102,7 @@ export default function WorkshopOrderList() {
         rowBehaviour={rowBehaviour}
         {...tableState}
       />
-      <WorkshopOrderIntakeDialog open={createOpen} onOpenChange={setCreateOpen} listCreateMode onOrderCreated={refreshCreatedOrder} />
+      <WorkshopOrderIntakeDialog open={createOpen} onOpenChange={setCreateOpen} listCreateMode onOrderCreated={resetListAfterCreate} />
       <WorkshopOrderPeekSheet t={t} peekId={peek.peekId} isPeekOpen={peek.isPeekOpen} closePeek={peek.closePeek} />
     </div>
   )
