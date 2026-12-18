@@ -1,7 +1,6 @@
-import { test, expect, type Page } from '@playwright/test'
-import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
-import { AutoCorePage } from './pom/AutoCorePage'
+import { test, expect } from '@playwright/test'
 import { createMockWorkshopOrder } from './utils/mock-factories'
+import { openTaskLineEditor } from './utils/workshop-line-editor'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
 const order = createMockWorkshopOrder({
@@ -20,27 +19,6 @@ const order = createMockWorkshopOrder({
   ],
 })
 
-const emptySearch = { labor: [], parts: [], meta: { laborCount: 0, partCount: 0, limit: 20 } }
-
-async function openEditor(page: Page, width: number, height: number) {
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}`), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) }),
-  )
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/estimates`), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-  )
-  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-  )
-  await page.route(AutoCorePage.apiRouteMatcher('/api/catalog/search'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(emptySearch) }),
-  )
-  await page.setViewportSize({ width, height })
-  await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [UI_LANGUAGE_STORAGE_KEY, 'de'])
-  await new AutoCorePage(page, order.order_number).navigate(`/workshop/orders/${order.id}`)
-  await page.locator('[data-workshop-task-row]').filter({ hasText: 'Bremsen prüfen' }).locator('button[aria-expanded]').first().click()
-}
-
 const viewports = [
   { width: 1440, height: 900 },
   { width: 1280, height: 720 },
@@ -49,17 +27,17 @@ const viewports = [
 
 for (const { width, height } of viewports) {
   test(`WHEN the line search is near the bottom and the user types THEN field and suggestions stay above the sticky totals (${width}x${height})`, async ({ page }, testInfo) => {
-    await openEditor(page, width, height)
-    const search = page.getByPlaceholder(deWorkshop.taskLineEditor.searchPlaceholder)
+    const copy = deWorkshop.taskLineEditor
+    await openTaskLineEditor(page, order, { width, height, lang: 'de', taskTitle: 'Bremsen prüfen' })
+    const search = page.getByPlaceholder(copy.searchPlaceholder)
     // Put the search field at the very bottom of the scroll area, where the footer overlaps it.
     await search.evaluate((el) => el.scrollIntoView({ block: 'end' }))
     await search.fill('Brems')
 
-    const option = page.getByRole('option', { name: /Brems/ }).last()
+    const option = page.getByRole('option', { name: '„Brems“ als Arbeit hinzufügen' })
     await expect(option).toBeVisible()
     const totals = page.getByTestId('document-totals')
     await expect(totals).toBeVisible()
-
     await expect
       .poll(async () => {
         const footer = await totals.boundingBox()
@@ -71,6 +49,24 @@ for (const { width, height } of viewports) {
       .toBe(true)
     await expect(option).toBeInViewport({ ratio: 1 })
     await testInfo.attach(`aut-2465-line-search-above-footer-de-${width}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    // Scenario 4 and anti-criterion: picking a suggestion stages the line; quantity and Add are not under the footer.
+    await option.click()
+    const qty = page.getByLabel(copy.newQtyAria)
+    const add = page.getByRole('button', { name: copy.add })
+    await expect(qty).toBeEnabled()
+    await qty.scrollIntoViewIfNeeded()
+    await add.scrollIntoViewIfNeeded()
+    const footer = await totals.boundingBox()
+    for (const control of [search, qty, add]) {
+      const box = await control.boundingBox()
+      expect(box && footer && box.y + box.height <= footer.y + 1).toBe(true)
+    }
+    await expect(totals).toBeVisible()
+    await testInfo.attach(`aut-2465-line-suggestion-staged-de-${width}`, {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
