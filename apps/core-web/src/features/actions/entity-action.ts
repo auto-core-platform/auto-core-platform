@@ -333,6 +333,20 @@ export const ENTITY_ACTION_IDS = {
   plannerToday: 'planner.today',
   plannerPrevious: 'planner.previous',
   plannerNext: 'planner.next',
+  workOrderCreate: 'workOrder.create',
+  workOrderCompleteCheckIn: 'workOrder.completeCheckIn',
+  workOrderRetryCheckInCreate: 'workOrder.retryCheckInCreate',
+  workOrderRetryCheckInUploads: 'workOrder.retryCheckInUploads',
+  purchaseBillCreateDraft: 'purchaseBill.createDraft',
+  purchaseBillAddLine: 'purchaseBill.addLine',
+  purchaseBillRemoveLine: 'purchaseBill.removeLine',
+  salesOrderFinishCreate: 'salesOrder.finishCreate',
+  salesOrderRemoveLine: 'salesOrder.removeLine',
+  agentProposalApprove: 'agentProposal.approve',
+  agentProposalReject: 'agentProposal.reject',
+  dashboardAddCurrentList: 'dashboard.addCurrentList',
+  dashboardWidgetRemove: 'dashboardWidget.remove',
+  savedViewSaveCurrent: 'savedView.saveCurrent',
 } as const
 
 export const REGISTERED_ENTITY_ACTION_IDS: readonly string[] = Object.values(ENTITY_ACTION_IDS)

@@ -268,14 +268,14 @@ describe('PurchaseBillsPage actions follow the role (AUT-1521)', () => {
   it('WHEN SALES opens the list THEN the Rechnung button is shown', () => {
     role = 'SALES'
     renderPage()
-    expect(screen.getByRole('button', { name: deFinance.purchaseBills.list.create })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: deFinance.purchaseBills.list.create })).toHaveAttribute('href', '/purchase-bills/new')
   })
 
   it('WHEN ACCOUNTING opens the list THEN no Rechnung button and no draft Delete are offered', () => {
     role = 'ACCOUNTING'
     renderPage()
     expect(screen.getByText('VB-001')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: deFinance.purchaseBills.list.create })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: deFinance.purchaseBills.list.create })).not.toBeInTheDocument()
     fireEvent.contextMenu(screen.getByText('VB-001'))
     expect(screen.queryByRole('button', { name: deFinance.actions.delete })).not.toBeInTheDocument()
   })

@@ -1513,9 +1513,10 @@ describe('Bank reconciliation matching (e2e)', () => {
     });
 
     it('finds an open invoice by amount and confirms it manually with an edited amount', async () => {
-      const invoice = await fixture.invoice('RE-CAND-AMOUNT');
+      // A distinctive amount: many invoices of this file share 120,00 and the search returns at most 20 hits.
+      const invoice = await fixture.invoice('RE-CAND-AMOUNT', 123.45);
       const transfer = await fixture.transfer('Sonstiges', 200);
-      const response = await search(transfer.id, '120,00').expect(200);
+      const response = await search(transfer.id, '123,45').expect(200);
       expect(candidateIds(response.body)).toContain(invoice.id);
       await confirmManual(transfer.id, invoice.id);
     });

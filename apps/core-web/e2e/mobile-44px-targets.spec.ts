@@ -484,7 +484,7 @@ test.describe('Mobile 44px targets outside primitives (AUT-1064)', () => {
     })
     await page.setViewportSize(PHONE)
     await new AutoCorePage(page, '').navigate('/workshop/orders')
-    const pick = page.getByRole('button', { name: deWorkshop.orders.list.partsPickQueue })
+    const pick = page.locator('#main-content').getByRole('link', { name: deWorkshop.orders.list.partsPickQueue })
     const create = page.getByRole('button', { name: deWorkshop.orders.list.newOrder, exact: true })
     await expect(pick).toBeVisible()
     await expect(create).toBeVisible()

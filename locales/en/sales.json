@@ -327,7 +327,9 @@
       },
       "subtotal": "Subtotal",
       "discountTotal": "Total discount",
-      "taxRateAria": "VAT rate line {{index}}"
+      "taxRateAria": "VAT rate line {{index}}",
+      "removeLineAction": "Remove line item",
+      "lineOption": "Line {{index}}: {{label}}"
     },
     "totals": {
       "net": "Net",

@@ -523,6 +523,28 @@ describe('redactTransferForSockets and buildStockTransferPayload', () => {
     const redacted = buildStockTransferPayload(input, false);
     expect((redacted.transfer as any).lines[0].sourceLocationId).toBeNull();
   });
+
+  it('sets requestedByMe only for the matching database user id', () => {
+    const input = {
+      fromSiteId: 'site-a',
+      toSiteId: 'site-b',
+      action: 'UPDATED' as const,
+      transfer: { id: 'tx-1', requestedByUserId: 'db-1' },
+      recipients: [],
+    };
+    const own = buildStockTransferPayload(input, true, undefined, 't', 'db-1');
+    const other = buildStockTransferPayload(
+      input,
+      true,
+      undefined,
+      't',
+      'db-2',
+    );
+    const none = buildStockTransferPayload(input, true);
+    expect(own.transfer.requestedByMe).toBe(true);
+    expect(other.transfer.requestedByMe).toBe(false);
+    expect(none.transfer.requestedByMe).toBe(false);
+  });
 });
 
 type RemoteSocketFake = Awaited<
@@ -1015,6 +1037,8 @@ describe('DashboardGateway', () => {
       ['CUSTOMER', undefined],
       ['INVOICE', 'site-a'],
       ['INVOICE', undefined],
+      ['CREDIT_NOTE', 'site-a'],
+      ['CREDIT_NOTE', undefined],
       ['VEHICLE', 'site-a'],
       ['WORKSHOP_BOOKING_REQUEST', 'site-a'],
     ] as const)(
@@ -1351,8 +1375,8 @@ describe('DashboardGateway', () => {
         lines: [{ id: 'line-1', sourceLocationId: 'bin-from' }],
       },
       recipients: [
-        { firebaseUid: 'from-user', includeSourceBin: true },
-        { firebaseUid: 'to-user', includeSourceBin: false },
+        { firebaseUid: 'from-user', userId: 'db-from', includeSourceBin: true },
+        { firebaseUid: 'to-user', userId: 'db-to', includeSourceBin: false },
       ],
     });
 
@@ -1362,10 +1386,12 @@ describe('DashboardGateway', () => {
       {
         id: 'transfer-1',
         lines: [{ id: 'line-1', sourceLocationId: 'bin-from' }],
+        requestedByMe: false,
       },
       {
         id: 'transfer-1',
         lines: [{ id: 'line-1', sourceLocationId: null }],
+        requestedByMe: false,
       },
     ]);
     expect(
@@ -1373,6 +1399,42 @@ describe('DashboardGateway', () => {
         ([eventName]) => eventName === STOCK_TRANSFER_UPDATED_EVENT,
       ),
     ).toBe(true);
+  });
+
+  it('sets requestedByMe per socket from the database user id, not the firebase uid (AUT-2688)', async () => {
+    findMembers.mockResolvedValue([
+      transferMember('from-user'),
+      transferMember('to-user'),
+    ]);
+    const emit = connectTransferRecipients([
+      { tenantId: 'tenant-a', userId: 'from-user' },
+      { tenantId: 'tenant-a', userId: 'to-user' },
+    ]);
+
+    await gateway.emitStockTransferUpdated('tenant-a', {
+      action: 'UPDATED',
+      fromSiteId: 'site-from',
+      toSiteId: 'site-to',
+      transfer: {
+        id: 'transfer-1',
+        requestedByUserId: 'db-to',
+        requestedByMe: false,
+        lines: [{ id: 'line-1', sourceLocationId: 'bin-from' }],
+      },
+      recipients: [
+        { firebaseUid: 'from-user', userId: 'db-from', includeSourceBin: true },
+        { firebaseUid: 'to-user', userId: 'db-to', includeSourceBin: false },
+      ],
+    });
+
+    const transfers = emit.mock.calls.map(
+      ([, eventPayload]) => eventPayload.transfer as Record<string, unknown>,
+    );
+    expect(transfers.map((t) => t.requestedByMe)).toEqual([false, true]);
+    // Redaction of the source bin is unchanged for the requesting destination member.
+    expect(transfers[1].lines).toEqual([
+      { id: 'line-1', sourceLocationId: null },
+    ]);
   });
 
   it('stops sending stock transfer projections to a connected member after a downgrade', async () => {
@@ -1385,7 +1447,9 @@ describe('DashboardGateway', () => {
       fromSiteId: 'site-from',
       toSiteId: 'site-to',
       transfer: { id: 'transfer-1' },
-      recipients: [{ firebaseUid: 'user-1', includeSourceBin: true }],
+      recipients: [
+        { firebaseUid: 'user-1', userId: 'db-1', includeSourceBin: true },
+      ],
     };
 
     await gateway.emitStockTransferUpdated('tenant-a', input);

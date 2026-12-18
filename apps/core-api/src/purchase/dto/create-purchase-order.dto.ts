@@ -28,7 +28,6 @@ export class PurchaseOrderItemDto {
     multipleOf: 0.001,
     type: 'number',
   })
-  @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0.001)
   quantity!: number;

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { useAccess } from '@/access/use-access'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
-import { ArrowDown, ArrowUp, MoreHorizontal, Pencil, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, MoreHorizontal, Pencil } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DashboardCardError } from '@/components/dashboard/DashboardCardError'
@@ -29,7 +29,8 @@ import {
 } from '@/features/dashboard-widgets/data-source-registry'
 import { useDashboardWidgets } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
 import { useRoleDefaultWidgets } from '@/features/dashboard-widgets/use-role-default-widgets'
-import { useRemoveWidgetWithUndo } from '@/features/dashboard-widgets/use-remove-widget-with-undo'
+import { useWidgetRemoval, type WidgetRemoval } from '@/features/dashboard-widgets/use-widget-removal'
+import { WidgetRemoveButton } from '@/features/dashboard-widgets/WidgetRemoveButton'
 import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
 import { WidgetBody, WidgetEmptyMessage } from '@/features/dashboard-widgets/DashboardWidgetBodies'
 import { isPartialResult, isZeroMetric, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
@@ -209,12 +210,12 @@ function DashboardWidgetCard({
   widget,
   source,
   neighbours,
-  onRemove,
+  removal,
 }: {
   widget: DashboardWidget
   source: DashboardWidgetTableSource
   neighbours: WidgetNeighbours
-  onRemove: () => void
+  removal: WidgetRemoval
 }) {
   const { t } = useTranslation('common')
   const navigate = useNavigate()
@@ -237,9 +238,7 @@ function DashboardWidgetCard({
         </div>
         <div className="flex shrink-0 items-center">
           <WidgetMenu widget={widget} source={source} displayName={displayName} neighbours={neighbours} />
-          <Button variant="ghost" size="icon" className="size-11" onClick={onRemove} aria-label={t('dashboard.removeWidgetAria', { name: displayName })}>
-            <X className="h-4 w-4" />
-          </Button>
+          <WidgetRemoveButton removal={removal} widgetId={widget.id} displayName={displayName} className="size-11" />
         </div>
       </CardHeader>
       <CardContent>
@@ -293,13 +292,13 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
   const { t } = useTranslation('common')
   const { status: bundleStatus } = useLazyNamespaceBundleReady(['workshop'])
   const { widgets, addWidget, storageKey, isLoading, isError, reload, defaultsOffered, offerDefaults } = useDashboardWidgets()
-  const removeWidget = useRemoveWidgetWithUndo()
   const access = useAccess()
   useRoleDefaultWidgets({ access, widgets, isLoading, isError, storageKey, addWidget, defaultsOffered, offerDefaults })
   const [pickerOpen, setPickerOpen] = useState(false)
   // Cmd+K "Widget hinzufügen" opens the picker through `?action=`.
   useActionParamOpen(ENTITY_ACTION_IDS.dashboardAddWidget, () => setPickerOpen(true))
   const { visibleWidgets, hiddenCount, sessionPending } = useVisibleWidgets(widgets)
+  const removal = useWidgetRemoval(visibleWidgets, sourcesByKey)
 
   if (isLoading || sessionPending) {
     return (
@@ -348,16 +347,7 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
             <Card key={widget.id}>
               <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
                 <CardTitle className="text-base font-semibold">{displayName}</CardTitle>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => removeWidget(widget.id)}
-                  aria-label={t('dashboard.removeWidgetAria', {
-                    name: displayName,
-                  })}
-                >
-                  <X className="h-4 w-4" />
-                </Button>
+                <WidgetRemoveButton removal={removal} widgetId={widget.id} displayName={displayName} />
               </CardHeader>
               <CardContent>
                 <p className="text-sm text-muted-foreground">{t('dashboard.sourceUnavailable')}</p>
@@ -371,7 +361,7 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
             widget={widget}
             source={source}
             neighbours={{ previousId: visibleWidgets[index - 1]?.id, nextId: visibleWidgets[index + 1]?.id }}
-            onRemove={() => removeWidget(widget.id)}
+            removal={removal}
           />
         )
       })}

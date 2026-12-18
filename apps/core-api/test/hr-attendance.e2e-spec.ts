@@ -727,7 +727,7 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       ).toBe(false);
     });
 
-    it('cancels an entry with a reason and rejects a second cancel', async () => {
+    it('cancels an entry with a reason and answers a second cancel idempotently with 200 (AUT-2690)', async () => {
       const list = await listDay(-1);
       const todayIn = list.body.find((e: { type: string }) => e.type === 'CLOCK_IN');
       const res = await post(
@@ -736,13 +736,14 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         { reason: 'Falsch gestempelt' },
       ).expect(200);
       expect(res.body.state).toBe('CLOCKED_OUT');
-      await post(ownerAuthToken, `/api/hr/attendance/${todayIn.id}/cancel`, {
-        reason: 'nochmal',
-      })
-        .expect(409)
-        .expect((res2) => {
-          expect(res2.body.code).toBe('ATTENDANCE_EVENT_ALREADY_CANCELLED');
-        });
+      const dayBefore = (await listDay(-1)).body;
+      const res2 = await post(
+        ownerAuthToken,
+        `/api/hr/attendance/${todayIn.id}/cancel`,
+        { reason: 'nochmal' },
+      ).expect(200);
+      expect(res2.body).toEqual(res.body);
+      expect((await listDay(-1)).body).toEqual(dayBefore);
     });
 
     it('requires a reason', async () => {

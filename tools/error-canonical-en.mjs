@@ -73,6 +73,8 @@ export const CANONICAL_EN_MESSAGES = {
     "The appointment request is invalid (time grid, opening hours, lead time or service duration).",
   PUBLIC_API_SITE_INVALID: "The site is missing or not active.",
   PUBLIC_API_SLOT_UNAVAILABLE: "No bay is free for the requested time.",
+  MCP_ARGUMENT_CONFLICT:
+    "Part ID and SKU refer to different parts. Send only one or matching values.",
   MCP_COMMAND_IDEMPOTENCY_CONFLICT:
     "This Idempotency-Key was already used with different data.",
   MCP_COMMAND_IN_FLIGHT:
@@ -563,6 +565,8 @@ export const CANONICAL_EN_MESSAGES = {
     '{{sku}}: only {{outstanding}} pcs can still be returned.',
   STOCK_TRANSFER_SOURCE_BIN_INVALID:
     'The source bin is not an active bin at the sending site.',
+  STOCK_TRANSFER_BIN_WRONG_SITE:
+    'The source bin belongs to a different site than the sending site.',
   STOCK_TRANSFER_SOURCE_BIN_FROZEN:
     '{{sku}}: the source bin is already set.',
   STOCK_TRANSFER_DEST_BIN_INVALID:
@@ -589,6 +593,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Transfers only work within one legal entity.',
   STOCK_TRANSFER_NO_TRANSIT_LOCATION:
     'The sending site has no transit location.',
+  STOCK_TRANSFER_NEEDED_BY_IN_PAST:
+    'The needed-by date must not be before today.',
   STOCK_TRANSFER_REJECT_REASON_REQUIRED:
     'Please enter a reason for rejecting.',
   WEBHOOK_EVENT_TYPE_UNKNOWN: 'One or more event types are unknown.',

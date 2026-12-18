@@ -327,7 +327,9 @@
       },
       "subtotal": "Zwischensumme",
       "discountTotal": "Rabatt gesamt",
-      "taxRateAria": "USt.-Satz Zeile {{index}}"
+      "taxRateAria": "USt.-Satz Zeile {{index}}",
+      "removeLineAction": "Position entfernen",
+      "lineOption": "Position {{index}}: {{label}}"
     },
     "totals": {
       "net": "Netto",

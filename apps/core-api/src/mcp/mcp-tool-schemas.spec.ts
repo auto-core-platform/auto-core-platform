@@ -292,6 +292,15 @@ describe('MCP tool input schemas', () => {
     });
   });
 
+  it('trims the SKU and rejects a blank one for get_stock_level (AUT-2559)', () => {
+    expect(getStockLevelInputSchema.parse({ sku: ' qa24-r8-002 ' })).toEqual({
+      sku: 'qa24-r8-002',
+    });
+    expect(getStockLevelInputSchema.safeParse({ sku: '   ' }).success).toBe(
+      false,
+    );
+  });
+
   it('validates stock age report filters and page size', () => {
     expect(
       getVehicleStockAgeReportInputSchema.parse({

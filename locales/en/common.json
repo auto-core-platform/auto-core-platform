@@ -222,7 +222,8 @@
       "year": "Year",
       "vehicle": "Vehicle",
       "dueMonth": "Due month"
-    }
+    },
+    "removeWidgetAction": "Remove dashboard widget"
   },
   "savedViews": {
     "saveButton": "Save as sidebar view",

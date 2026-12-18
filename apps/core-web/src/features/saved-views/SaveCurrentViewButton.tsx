@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Bookmark } from 'lucide-react'
@@ -10,11 +10,15 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { TooltipHint } from '@/components/ui/tooltip'
+import { useActionAccess } from '@/features/actions/use-action-access'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createSaveCurrentViewAction } from '@/features/actions/page-control-actions'
+import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
+import { useStableRun } from '@/features/actions/use-stable-run'
 import { useSavedViews } from '@/features/saved-views/SavedViewsProvider'
 
 type SaveCurrentViewButtonProps = {
@@ -28,6 +32,16 @@ export function SaveCurrentViewButton({ title, getHref }: SaveCurrentViewButtonP
   const { addSavedView, isOfflineError } = useSavedViews()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState(() => t('savedViews.defaultName', { title }))
+  const access = useActionAccess()
+  const action = useMemo(() => createSaveCurrentViewAction(t), [t])
+  const definitions = useMemo(() => [action], [action])
+  const record = useMemo(() => ({ id: title, enabled: !isOfflineError }), [title, isOfflineError])
+  const run = useStableRun(() => {
+    setName(t('savedViews.defaultName', { title }))
+    setOpen(true)
+  })
+  const runContext = useMemo(() => ({ run }), [run])
+  usePublishPageActions(definitions, record, runContext, access)
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -61,21 +75,20 @@ export function SaveCurrentViewButton({ title, getHref }: SaveCurrentViewButtonP
       ) : null}
       <Dialog open={open} onOpenChange={setOpen}>
         <TooltipHint hint={isOfflineError ? t('savedViews.offlineError') : t('savedViews.saveHint')}>
-          <DialogTrigger asChild>
-            <Button
-              variant="outline"
+          <span className="inline-flex">
+            <RegistryActionButton
+              action={action}
+              record={record}
+              runContext={runContext}
+              access={access}
+              icon={Bookmark}
+              iconClassName="mr-0"
+              labelClassName="max-md:sr-only"
               size="sm"
-              disabled={isOfflineError}
               className="gap-2 max-md:size-11 max-md:px-0"
               aria-label={t('savedViews.saveAria', { title })}
-              onClick={() => {
-                setName(t('savedViews.defaultName', { title }))
-              }}
-            >
-              <Bookmark className="h-4 w-4" />
-              <span className="max-md:sr-only">{t('savedViews.saveButton')}</span>
-            </Button>
-          </DialogTrigger>
+            />
+          </span>
         </TooltipHint>
       <DialogContent className="sm:max-w-[425px]" aria-describedby={undefined}>
         <form onSubmit={handleSave}>

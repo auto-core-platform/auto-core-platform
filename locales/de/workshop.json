@@ -2758,6 +2758,8 @@
       "exit": "Zurück zum Auftrag",
       "backToOrder": "Zum Auftrag",
       "retry": "Erneut versuchen",
+      "retryCreatePalette": "Annahme erneut anlegen",
+      "retryUploadsPalette": "Foto-Upload erneut versuchen",
       "addDamageMarker": "Schaden hinzufügen"
     },
     "media": {
@@ -2784,7 +2786,8 @@
         "signature": "Unterschrift"
       },
       "pending": "Wird abgeschlossen…",
-      "success": "Annahme abgeschlossen"
+      "success": "Annahme abgeschlossen",
+      "paletteAction": "Annahme abschließen"
     },
     "review": {
       "errors": {

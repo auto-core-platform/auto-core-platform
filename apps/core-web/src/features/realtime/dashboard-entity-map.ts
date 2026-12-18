@@ -6,6 +6,7 @@ import {
   INVENTORY_COUNT_ROOT,
   LOANER_ROOT,
   LOCATION_ROOT,
+  RECEIVABLES_ROOT,
   REVENUE_GROUPS_ROOT,
 } from "@/features/realtime/realtime-query-roots";
 import { hashKey, type QueryKey } from "@tanstack/react-query";
@@ -95,6 +96,10 @@ const entityInvalidationMap: Record<
     dashboardSourceKeys: ["customers"],
     domainQueryKeys: [customerKeys.all],
   },
+  CUSTOMER_NOTE: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [customerKeys.all],
+  },
   VENDOR: {
     dashboardSourceKeys: ["vendors"],
     domainQueryKeys: [vendorKeys.all],
@@ -133,15 +138,20 @@ const entityInvalidationMap: Record<
   },
   INVOICE: {
     dashboardSourceKeys: ["invoices"],
-    domainQueryKeys: [invoiceKeys.all],
+    domainQueryKeys: [invoiceKeys.all, RECEIVABLES_ROOT, BANK_RECONCILIATION_ROOT],
   },
   CREDIT_NOTE: {
     dashboardSourceKeys: ["credit-notes"],
-    domainQueryKeys: [creditNoteKeys.all, invoiceKeys.all],
+    domainQueryKeys: [
+      creditNoteKeys.all,
+      invoiceKeys.all,
+      RECEIVABLES_ROOT,
+      BANK_RECONCILIATION_ROOT,
+    ],
   },
   PAYMENT: {
     dashboardSourceKeys: ["invoices"],
-    domainQueryKeys: [invoiceKeys.all],
+    domainQueryKeys: [invoiceKeys.all, RECEIVABLES_ROOT, BANK_RECONCILIATION_ROOT],
   },
   WORKSHOP_BOOKING_REQUEST: {
     dashboardSourceKeys: [],
@@ -245,11 +255,15 @@ const INVOICE_LIST_QUERY_SEGMENTS = [
 
 /**
  * Keys to invalidate for one event. An INVOICE event with an entityId reloads exactly that invoice's detail and the
- * invoice lists, not every other open invoice detail (AUT-2508); every other event stays type-wide.
+ * invoice lists, not every other open invoice detail (AUT-2508). A CUSTOMER_NOTE event with an entityId reloads that
+ * customer's detail family (notes and Verlauf timeline), not every customer (AUT-2675); every other event stays type-wide.
  */
 export function getQueryKeysToInvalidateForEntity(
   payload: Pick<EntityUpdatedPayload, "type" | "entityId">,
 ): QueryKey[] {
+  if (payload.type === "CUSTOMER_NOTE" && payload.entityId) {
+    return [customerKeys.detail(payload.entityId)];
+  }
   const keys = getQueryKeysToInvalidateForEntityType(payload.type);
   if (payload.type !== "INVOICE" || !payload.entityId) {
     return keys;

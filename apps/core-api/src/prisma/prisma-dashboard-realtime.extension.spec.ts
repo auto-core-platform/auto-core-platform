@@ -224,4 +224,44 @@ describe('bulk write events (AUT-2508 regression)', () => {
       expect.objectContaining({ type: 'WORKSHOP_ORDER', entityId: 'wo-1' }),
     );
   });
+
+  it.each([
+    ['CREDIT_NOTE', 'CreditNote', 'cn-1'],
+    ['INVOICE', 'Invoice', 'inv-1'],
+    ['PAYMENT', 'Payment', 'pay-1'],
+  ] as const)(
+    '%s updateMany event names the row and its site and never carries amounts (AUT-2663)',
+    async (type, model, id) => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const findMany = jest.fn().mockResolvedValue([{ id, site_id: 'site-1' }]);
+      const delegateKey = model.charAt(0).toLowerCase() + model.slice(1);
+
+      await runWithTenantFromSupport(() =>
+        handlers.updateMany.call(
+          { [delegateKey]: { findMany } },
+          {
+            model,
+            args: { where: { id }, data: { total_gross: 120, amount: 120 } },
+            query: jest.fn().mockResolvedValue({ count: 1 }),
+          },
+        ),
+      );
+
+      expect(emitEntityUpdated).toHaveBeenCalledTimes(1);
+      const payload = emitEntityUpdated.mock.calls[0][1] as Record<
+        string,
+        unknown
+      >;
+      expect(payload).toMatchObject({
+        type,
+        action: 'UPDATED',
+        entityId: id,
+        siteId: 'site-1',
+      });
+      const allowed = ['action', 'entityId', 'siteId', 'status', 'type'];
+      expect(
+        Object.keys(payload).filter((key) => !allowed.includes(key)),
+      ).toEqual([]);
+    },
+  );
 });

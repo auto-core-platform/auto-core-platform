@@ -2646,6 +2646,10 @@
       "public": false,
       "params": []
     },
+    "MCP_ARGUMENT_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "MCP_COMMAND_IDEMPOTENCY_CONFLICT": {
       "public": true,
       "params": []
@@ -3834,6 +3838,10 @@
         "requested"
       ]
     },
+    "STOCK_TRANSFER_BIN_WRONG_SITE": {
+      "public": true,
+      "params": []
+    },
     "STOCK_TRANSFER_CROSS_LEGAL_ENTITY": {
       "public": true,
       "params": []
@@ -3871,6 +3879,10 @@
       "params": [
         "lineId"
       ]
+    },
+    "STOCK_TRANSFER_NEEDED_BY_IN_PAST": {
+      "public": true,
+      "params": []
     },
     "STOCK_TRANSFER_NOTHING_SHIPPED": {
       "public": true,
