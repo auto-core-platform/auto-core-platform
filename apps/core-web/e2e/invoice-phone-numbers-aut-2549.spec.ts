@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import { mockCursorList } from './utils/cursor-list-mock'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
+import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import { createMockCreditNote, createMockInvoiceCreditContext } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 
@@ -46,6 +47,11 @@ async function setup(page: Page, width: number) {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
     route.fulfill({
       json: createMockInvoiceCreditContext({
+        // it-1 is uncredited (remaining = quantity), it-2 is partly credited.
+        remainingLines: [
+          { originalItemId: 'it-1', originalQuantity: '2.000', remainingQuantity: '2.000', remainingNet: '160.00', remainingTax: '32.00', remainingGross: '192.00' },
+          { originalItemId: 'it-2', originalQuantity: '1.000', remainingQuantity: '0.500', remainingNet: '5.00', remainingTax: '0.50', remainingGross: '5.50' },
+        ],
         creditNotes: [createMockCreditNote({ id: 'cn-2549', originalInvoiceId: INVOICE_ID, status: 'FINALIZED', creditNumber: CREDIT_NUMBER, reason: 'Falsche Menge verrechnet, Gutschrift nach Rücksprache mit dem Kunden' })],
       }),
     }),
@@ -54,6 +60,8 @@ async function setup(page: Page, width: number) {
 
 /** True when the text sits on a single line (its box is no taller than one line box). */
 async function isOneLine(locator: ReturnType<Page['getByText']>) {
+  // Measure only after web fonts are loaded, otherwise the line box widths still change.
+  await locator.page().evaluate(() => document.fonts.ready)
   return locator.evaluate((node) => {
     const range = document.createRange()
     range.selectNodeContents(node)
@@ -78,6 +86,9 @@ for (const width of [375, 390]) {
     await expect(lines.first()).toContainText(deSales.invoices.detail.columns.discount)
     await expect(lines.first()).not.toContainText(deSales.invoices.detail.columns.tax)
     await expect(lines.nth(1)).toContainText(`${deSales.invoices.detail.columns.tax} 10%`)
+    // Rest only for the partly credited line, never for an uncredited one.
+    await expect(lines.first()).not.toContainText(deSales.invoices.detail.columns.remaining)
+    await expect(lines.nth(1)).toContainText(`${deSales.invoices.detail.columns.remaining} 0,5`)
     for (const index of [0, 1]) {
       const box = (await lines.nth(index).boundingBox())!
       expect(box.x + box.width).toBeLessThanOrEqual(width)
@@ -104,6 +115,7 @@ test('WHEN the invoice list opens at 375px THEN each invoice number stays on one
   await page.goto('/sales/invoices')
   const number = page.getByText(INVOICE_NUMBER, { exact: true })
   await expect(number).toBeVisible()
+  await expect(page.getByText('RE-2026-0077', { exact: true })).toBeVisible()
   expect(await isOneLine(number)).toBe(true)
   expect(await isOneLine(page.getByText('RE-2026-0077', { exact: true }))).toBe(true)
   await expectNoPageScroll(page)
@@ -123,3 +135,34 @@ test('WHEN the invoice detail opens at 1280px THEN the Positionen table keeps al
   await expectNoPageScroll(page)
   await testInfo.attach('invoice-detail-table-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })
+
+for (const width of [375, 390]) {
+  test(`WHEN a credit note draft opens at ${width}px THEN its lines are rows without horizontal scroll and the net amount is visible`, async ({ page }, testInfo) => {
+    await setup(page, width)
+    const note = createMockCreditNote({
+      id: 'cn-2549-draft',
+      originalInvoiceId: INVOICE_ID,
+      status: 'DRAFT',
+      creditNumber: null,
+      originalInvoiceNumber: INVOICE_NUMBER,
+      customerName: 'Jane Doe',
+      items: [
+        { id: 'ci-1', originalInvoiceItemId: 'it-1', quantity: '1.000', snapshot: { unit_price: '80.00', tax_rate: '20', net: '80.00' } },
+        { id: 'ci-2', originalInvoiceItemId: 'it-2', quantity: '0.500', snapshot: { unit_price: '10.00', tax_rate: '10', net: '5.00' } },
+      ],
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${note.id}`), (route) => route.fulfill({ json: note }))
+    await page.goto(`/finance/credit-notes/${note.id}`)
+
+    const lines = page.getByTestId('credit-note-phone-line')
+    await expect(lines).toHaveCount(2)
+    await expect(page.getByRole('table')).toHaveCount(0)
+    await expect(lines.first()).toContainText('Bremsscheiben & Beläge vorne komplett')
+    await expect(lines.first()).toContainText(deFinance.creditNotes.detail.lineNet)
+    await expect(lines.first()).toContainText(/€\s80,00/)
+    await expect(lines.first().getByRole('textbox')).toBeVisible()
+    await lines.first().scrollIntoViewIfNeeded()
+    await expectNoPageScroll(page)
+    await testInfo.attach(`credit-note-draft-lines-phone-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+  })
+}
