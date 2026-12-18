@@ -9,7 +9,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Length,
+  IsNotEmpty,
   MaxLength,
   ValidateNested,
 } from 'class-validator';
@@ -56,7 +56,8 @@ export class PrivacyManifestEntryDto {
   @ApiProperty({ maxLength: MAX_FIELD_NAME_LENGTH, example: 'consent_email' })
   @Transform(trim)
   @IsString()
-  @Length(1, MAX_FIELD_NAME_LENGTH)
+  @IsNotEmpty()
+  @MaxLength(MAX_FIELD_NAME_LENGTH)
   pdfField!: string;
 
   @ApiProperty({ enum: MANIFEST_KINDS })
@@ -104,13 +105,15 @@ export class UploadPrivacyTemplateVersionDto {
   @ApiProperty({ maxLength: 40, example: '2026-12' })
   @Transform(trim)
   @IsString()
-  @Length(1, 40)
+  @IsNotEmpty()
+  @MaxLength(40)
   noticeTextVersion!: string;
 
   @ApiProperty({ maxLength: 40, example: '2026-12' })
   @Transform(trim)
   @IsString()
-  @Length(1, 40)
+  @IsNotEmpty()
+  @MaxLength(40)
   consentTextVersion!: string;
 
   @ApiPropertyOptional({ default: false })
@@ -125,14 +128,16 @@ export class UpdatePrivacyTemplateVersionDto {
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @Length(1, 40)
+  @IsNotEmpty()
+  @MaxLength(40)
   noticeTextVersion?: string;
 
   @ApiPropertyOptional({ maxLength: 40 })
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @Length(1, 40)
+  @IsNotEmpty()
+  @MaxLength(40)
   consentTextVersion?: string;
 
   @ApiPropertyOptional()
