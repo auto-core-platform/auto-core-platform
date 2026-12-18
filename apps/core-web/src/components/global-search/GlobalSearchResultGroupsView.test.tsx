@@ -7,6 +7,7 @@ import type { SearchGroup } from '@/api/search'
 import { PrefixHelp, RecentItemsGroup, SearchResults } from './GlobalSearchResultGroupsView'
 
 const mocks = vi.hoisted(() => ({ role: 'OWNER' as string }))
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeRole: mocks.role } }) }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mocks.role as FixtureRole) }))
 
 const ACTIVE_SITE = 'site-active'
@@ -431,13 +432,21 @@ describe('PrefixHelp', () => {
     expect(screen.getByText(/Werkstattaufträge/)).toBeInTheDocument()
   })
 
-  it('WHEN a mechanic opens the help THEN only "mt:" is offered, no office areas (AUT-2610)', () => {
-    mocks.role = 'TECH'
+  afterEach(() => {
+    mocks.role = 'OWNER'
+  })
+
+  it.each([
+    ['TECH', ['mt'], ['k', 'r', 'g', 'op', 'er', 'm', 'u', 'f', 's', 'iv']],
+    ['SALES', ['k', 'r', 'oa', 'rf', 'iv'], ['m', 'u', 'f', 's', 'op', 'mt']],
+    ['DEMO', ['k', 'r', 'a'], ['oa', 'rf', 'iv', 'm', 'u', 'f', 's', 'op', 'mt']],
+    ['ACCOUNTING', ['op', 'iv'], ['k', 'r', 'g', 'm', 'u', 'f', 's', 'oa', 'rf', 'mt']],
+    ['ADMIN', ['k', 'm', 'u', 'f', 's', 'op', 'oa', 'iv'], ['mt']],
+  ])('WHEN %s opens the help THEN only prefixes of searchable areas are offered (AUT-2610)', (role, shown, hidden) => {
+    mocks.role = role
     render(<PrefixHelp />)
 
-    expect(screen.getByText('mt:')).toBeInTheDocument()
-    expect(screen.getAllByRole('listitem')).toHaveLength(1)
-    for (const prefix of ['k:', 'r:', 'g:', 'op:', 'er:', 'm:', 'u:']) expect(screen.queryByText(prefix)).not.toBeInTheDocument()
-    mocks.role = 'OWNER'
+    for (const prefix of shown) expect(screen.getByText(`${prefix}:`)).toBeInTheDocument()
+    for (const prefix of hidden) expect(screen.queryByText(`${prefix}:`)).not.toBeInTheDocument()
   })
 })
