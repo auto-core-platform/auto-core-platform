@@ -244,10 +244,10 @@ async function findLeaveSaveButton() {
 }
 
 describe('EmployeeTable', () => {
-  it('names the sort order column "Reihenfolge im Planer" when shown', () => {
+  it('names the sort order column "Position im Planer" when shown', () => {
     renderEmployeeTable('OWNER')
 
-    expect(screen.getByText('Reihenfolge im Planer')).toBeInTheDocument()
+    expect(screen.getByText('Position im Planer')).toBeInTheDocument()
   })
 
   it('shows only the core columns by default', () => {

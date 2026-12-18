@@ -61,6 +61,23 @@ async function fillInvite(page: Page) {
 }
 
 test.describe('Mitglied einladen (AUT-1646)', () => {
+  test('AUT-2637: WHEN the invite dialog is open THEN "Abbrechen" stands left of the submit button and closes it', async ({ page }, testInfo) => {
+    const problems = await openTeam(page, [])
+    await page.setViewportSize({ width: 1280, height: 812 })
+    await page.getByRole('button', { name: '+ Mitglied' }).click()
+    const dialog = page.getByRole('dialog')
+    const cancel = dialog.getByRole('button', { name: 'Abbrechen', exact: true })
+    const submit = dialog.getByRole('button', { name: 'Mitglied einladen' })
+    await expect(cancel).toBeVisible()
+    const cancelBox = (await cancel.boundingBox())!
+    const submitBox = (await submit.boundingBox())!
+    expect(cancelBox.x + cancelBox.width).toBeLessThanOrEqual(submitBox.x)
+    await testInfo.attach('team-invite-cancel-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await cancel.click()
+    await expect(dialog).toBeHidden()
+    expect(problems).toEqual([])
+  })
+
   test('sends exactly one invitation and names the address with a copy-link button', async ({ page }, testInfo) => {
     const problems = await openTeam(page, [member('m1', 'Anna', 'ACCEPTED')])
     const posts: unknown[] = []

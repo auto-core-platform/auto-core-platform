@@ -13,6 +13,9 @@ import {
   expectListPeekForRecord,
   openListPeekInFull,
 } from './helpers/peek-list';
+import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents';
+
+test.beforeEach(async ({ page }) => { await mockNoLegacyDocuments(page); });
 
 /**
  * AUT-220: Clicking a customer row must open that customer's peek sheet; Open in full reaches detail.

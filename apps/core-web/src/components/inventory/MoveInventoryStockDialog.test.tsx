@@ -161,4 +161,33 @@ describe('MoveInventoryStockDialog', () => {
     fireEvent.change(field, { target: { value: '1' } })
     expect(screen.queryByText('Nur ganze Stückzahlen möglich.')).not.toBeInTheDocument()
   })
+
+  it('WHEN an incomplete form is submitted THEN the validation message shows, and it goes away when the quantity exceeds the free stock so only the excess message stands', async () => {
+    renderDialog()
+
+    await pick(move.from, 'A — Fach A – 8 frei')
+    const field = screen.getByLabelText(move.quantity)
+    fireEvent.change(field, { target: { value: '3' } })
+    fireEvent.click(screen.getByRole('button', { name: move.submit }))
+    expect(await screen.findByText(move.validation)).toBeInTheDocument()
+    expect(postBodies).toHaveLength(0)
+
+    fireEvent.change(field, { target: { value: '99' } })
+    expect(screen.queryByText(move.validation)).not.toBeInTheDocument()
+    expect(screen.getAllByRole('alert').filter((node) => node.textContent)).toHaveLength(1)
+  })
+
+  it.each([
+    ['Von', move.from, 'A — Fach A – 8 frei'],
+    ['Nach', move.to, 'B — Fach B'],
+  ])('WHEN %s changes after a failed submit THEN the stale validation message is cleared', async (_name, label, option) => {
+    renderDialog()
+
+    fireEvent.change(screen.getByLabelText(move.quantity), { target: { value: '3' } })
+    fireEvent.click(screen.getByRole('button', { name: move.submit }))
+    expect(await screen.findByText(move.validation)).toBeInTheDocument()
+
+    await pick(label, option)
+    expect(screen.queryByText(move.validation)).not.toBeInTheDocument()
+  })
 })

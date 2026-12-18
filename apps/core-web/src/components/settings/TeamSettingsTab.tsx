@@ -132,7 +132,7 @@ function sortMembers(
 }
 
 export function TeamSettingsTab() {
-  const { t } = useTranslation('settings')
+  const { t } = useTranslation(['settings', 'common'])
   const { user, claims } = useAuth()
   const callerRole = claims?.role
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
@@ -342,6 +342,9 @@ export function TeamSettingsTab() {
             ) : null}
 
             <DialogFooter>
+              <Button type='button' variant='outline' onClick={() => invite.onOpenChange(false)}>
+                {t('common:actions.cancel')}
+              </Button>
               <Button type='submit' disabled={invite.isInviting}>
                 {t('team.inviteDialog.submit')}
               </Button>
