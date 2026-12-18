@@ -1078,7 +1078,8 @@ describe('Audit Tracing and Governance (e2e)', () => {
       .expect(409);
 
     expect(res.body.code).toBe('INVITATION_PENDING');
-    expect(res.body.params).toEqual({ memberId: membership.id });
+    // This app has no global filter: the raw exception body carries the field at top level.
+    expect(res.body.memberId).toBe(membership.id);
   });
 
   it('AUT-1010: re-inviting an inactive member with another role writes one audit diff', async () => {
