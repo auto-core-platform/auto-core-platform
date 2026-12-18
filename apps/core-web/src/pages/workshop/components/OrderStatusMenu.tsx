@@ -16,11 +16,10 @@ import {
   canUpdateWorkshopOrder,
 } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { createWorkOrderDetailActions } from '@/features/actions/work-order-detail-actions'
 import {
-  billingBlock,
   cancelBlock,
   hasStatusMenu,
-  offersBilling,
   type OrderMenuBlock,
 } from '@/features/workshop/order-status-menu'
 
@@ -67,12 +66,19 @@ function linkItems({ order, access, checkInHref }: MenuContext, t: TFunction<'wo
   return items
 }
 
+function isBillingOffered(order: WorkshopOrder, access: Access, t: TFunction<'workshop'>): boolean {
+  const action = createWorkOrderDetailActions(t).find((definition) => definition.id === ENTITY_ACTION_IDS.workOrderCheckout)
+  const record = { id: order.id, status: order.status, invoice: order.invoice, tasks: order.tasks, purpose: order.purpose }
+  return Boolean(action?.isAllowed(access) && action.isEnabled(record))
+}
+
 function actionItems({ order, access, onRequestCancel }: MenuContext, t: TFunction<'workshop'>): ReactNode[] {
   const input = { status: order.status, purpose: order.purpose, tasks: order.tasks }
   const items: ReactNode[] = []
-  if (offersBilling(order.status) && canOpenBackOfficeDetail(access)) {
+  // Billing follows the registry action of the same id, so footer, Cmd+K and badge always agree.
+  if (isBillingOffered(order, access, t)) {
     items.push(
-      <ReasonItem key="billing" actionId={ENTITY_ACTION_IDS.workOrderCheckout} label={t('statusMenu.billing')} block={billingBlock(input)} onSelect={focusCheckout} />,
+      <ReasonItem key="billing" actionId={ENTITY_ACTION_IDS.workOrderCheckout} label={t('statusMenu.billing')} block={null} onSelect={focusCheckout} />,
     )
   }
   if (order.status !== 'INVOICED' && canManageWorkshopTasks(access)) {

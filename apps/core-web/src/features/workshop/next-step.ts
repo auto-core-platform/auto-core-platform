@@ -25,7 +25,7 @@ export interface NextStepInput {
   checkInOpen: boolean
 }
 
-export const OPEN_PART_STATUSES = ['REQUESTED', 'PENDING_PICK']
+const OPEN_PART_STATUSES = ['REQUESTED', 'PENDING_PICK']
 
 function openPartCount(tasks: ReadonlyArray<NextStepTask>): number {
   return tasks

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { billingBlock, cancelBlock, hasStatusMenu, offersBilling } from './order-status-menu'
+import { cancelBlock, hasStatusMenu } from './order-status-menu'
 
-const task = (status: string, lineItems: { type: string; partExecutionStatus: string }[] = []) => ({ status, lineItems })
+const task = (status: string) => ({ status })
 
 describe('cancelBlock', () => {
   it('allows scheduled and checked-in orders without started work', () => {
@@ -18,26 +18,8 @@ describe('cancelBlock', () => {
   })
 })
 
-describe('billingBlock', () => {
-  it('is free when the order is completed or every task is done', () => {
-    expect(billingBlock({ status: 'COMPLETED' })).toBeNull()
-    expect(billingBlock({ status: 'IN_PROGRESS', tasks: [task('DONE')] })).toBeNull()
-  })
-
-  it('names the open work, missing tasks and open parts', () => {
-    expect(billingBlock({ status: 'IN_PROGRESS', tasks: [] })).toBe('NO_TASKS')
-    expect(billingBlock({ status: 'IN_PROGRESS', tasks: [task('DONE'), task('IN_PROGRESS')] })).toBe('TASKS_OPEN')
-    expect(
-      billingBlock({ status: 'IN_PROGRESS', tasks: [task('IN_PROGRESS', [{ type: 'PART', partExecutionStatus: 'REQUESTED' }])] }),
-    ).toBe('PARTS_OPEN')
-  })
-})
-
 describe('menu offers', () => {
-  it('offers billing only for open orders and no menu for cancelled ones', () => {
-    expect(offersBilling('INTAKE')).toBe(true)
-    expect(offersBilling('INVOICED')).toBe(false)
-    expect(offersBilling('CANCELLED')).toBe(false)
+  it('offers no menu for cancelled orders', () => {
     expect(hasStatusMenu('CANCELLED')).toBe(false)
     expect(hasStatusMenu('INVOICED')).toBe(true)
   })

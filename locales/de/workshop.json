@@ -3346,10 +3346,7 @@
     "reason": {
       "WORK_STARTED": "Arbeit hat begonnen",
       "INVOICED": "Bereits abgerechnet",
-      "STOCK_PREP": "Lagervorbereitung",
-      "TASKS_OPEN": "Aufgaben noch offen",
-      "NO_TASKS": "Noch keine Aufgaben",
-      "PARTS_OPEN": "Teile noch offen"
+      "STOCK_PREP": "Lagervorbereitung"
     },
     "dialog": {
       "title": "Auftrag stornieren?",

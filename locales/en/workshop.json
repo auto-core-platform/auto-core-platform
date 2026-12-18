@@ -3346,10 +3346,7 @@
     "reason": {
       "WORK_STARTED": "Work has started",
       "INVOICED": "Already invoiced",
-      "STOCK_PREP": "Stock preparation",
-      "TASKS_OPEN": "Tasks still open",
-      "NO_TASKS": "No tasks yet",
-      "PARTS_OPEN": "Parts still open"
+      "STOCK_PREP": "Stock preparation"
     },
     "dialog": {
       "title": "Cancel order?",

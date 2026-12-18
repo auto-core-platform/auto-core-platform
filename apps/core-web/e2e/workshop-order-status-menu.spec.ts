@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockWorkshopOrder } from './utils/mock-factories'
+import { mockWorkshopOrderDetail } from './utils/workshop-order-page-mocks'
 import { trackErrors } from './utils/track-errors'
 
 /**
@@ -26,49 +26,14 @@ interface Scenario {
   cancel?: { status: number; body: unknown }
 }
 
-async function mockOrder(page: Page, scenario: Scenario) {
-  const empty = { data: [] }
-  const stubs: Array<[string | RegExp, unknown]> = [
-    ['/api/me/sites', []],
-    ['/api/workshop/resources', { mechanics: [], bays: [] }],
-    ['/api/settings/catalog-providers', empty],
-    [/\/api\/vehicles\/[^/]+\/notices/, empty],
-    ['/api/purchase-orders/capped-count', { count: 0, isCapped: false }],
-    [/\/api\/workshop-orders\/[^/]+\/(tyre-measurements|measurements)/, empty],
-    ['/api/vehicles/pickerl-due', empty],
-    ['/api/vehicle-stock/gewaehrleistung-due', empty],
-  ]
-  for (const [matcher, body] of stubs) {
-    await page.route(AutoCorePage.apiRouteMatcher(matcher), (route) => route.fulfill({ status: 200, json: body }))
-  }
-  for (const matcher of [
-    /\/api\/workshop-orders\/inspection-device-sources/,
-    /\/api\/workshop\/orders\/[^/]+\/mechanic-findings/,
-    /\/api\/finance\/settings/,
-    /\/api\/vehicles\/[^/]+\/inspection-records/,
-    /\/api\/tyre-sets\/by-vehicle\//,
-    /\/api\/saved-views/,
-    /\/api\/vehicles\/[^/]+(\?.*)?$/,
-    /\/api\/workshop\/orders\/[^/]+\/communications/,
-    /\/api\/workshop\/orders\/[^/]+\/estimates/,
-  ]) {
-    await page.route(matcher, (route) => route.fulfill({ status: 200, json: { data: [] } }))
-  }
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: 'null' }),
-  )
-  const build = (status: string) =>
-    createMockWorkshopOrder({ id: ORDER_ID, order_number: ORDER_NUMBER, status, tasks: task(scenario.taskStatus) })
-  let current = build(scenario.status)
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) => route.fulfill({ status: 200, json: current }))
-  const cancelCalls: string[] = []
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/cancel`), (route) => {
-    cancelCalls.push(route.request().method())
-    if (scenario.cancel) return route.fulfill({ status: scenario.cancel.status, json: scenario.cancel.body })
-    current = build('CANCELLED')
-    return route.fulfill({ status: 200, json: current })
+function mockOrder(page: Page, scenario: Scenario) {
+  return mockWorkshopOrderDetail(page, {
+    id: ORDER_ID,
+    orderNumber: ORDER_NUMBER,
+    status: scenario.status,
+    tasks: task(scenario.taskStatus),
+    cancel: scenario.cancel,
   })
-  return { cancelCalls }
 }
 
 async function open(page: Page, viewport: (typeof VIEWPORTS)[number]) {
@@ -89,7 +54,7 @@ async function openMenu(page: Page) {
 
 test.describe('AUT-2499: status menu in the work order header', () => {
   for (const viewport of VIEWPORTS) {
-    test(`WHEN an advisor clicks the badge THEN only the allowed steps are offered, blocked ones say why (${viewport.name})`, async ({ page }, testInfo) => {
+    test(`WHEN an advisor clicks the badge THEN only the allowed steps are offered (${viewport.name})`, async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       await mockOrder(page, { status: 'INTAKE', taskStatus: 'NOT_STARTED' })
       await open(page, viewport)
@@ -97,9 +62,8 @@ test.describe('AUT-2499: status menu in the work order header', () => {
       const { trigger, menu } = await openMenu(page)
       if (viewport.width < 768) expect((await trigger.boundingBox())!.height).toBeGreaterThanOrEqual(44)
       await expect(menu.getByTestId('order-status-item-check-in')).toHaveAttribute('href', `/workshop/orders/${ORDER_ID}/check-in`)
-      const billing = menu.getByTestId('order-status-item-workOrder.checkout')
-      await expect(billing).toHaveAttribute('aria-disabled', 'true')
-      await expect(billing.getByTestId('order-status-item-reason')).toHaveText('Aufgaben noch offen')
+      // Billing follows the same registry action as the footer button.
+      await expect(menu.getByTestId('order-status-item-workOrder.checkout')).not.toHaveAttribute('aria-disabled', 'true')
       await expect(menu.getByTestId('order-status-item-workOrder.cancel')).not.toHaveAttribute('aria-disabled', 'true')
       await expect(menu.getByRole('menuitem')).toHaveCount(3)
       const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
@@ -154,7 +118,9 @@ test.describe('AUT-2499: status menu in the work order header', () => {
     await menu.getByTestId('order-status-item-workOrder.cancel').click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Stornieren' }).click()
 
-    await expect(page.getByText('Dieser Auftrag kann nicht mehr storniert werden.')).toBeVisible()
+    const toast = page.getByText('Dieser Auftrag kann nicht mehr storniert werden.')
+    await expect(toast).toBeVisible()
+    await expect(page.locator('[data-sonner-toast]').first()).toHaveCSS('opacity', '1')
     expect(cancelCalls).toEqual(['POST'])
     await expect(page.getByTestId('order-status-trigger')).toBeVisible()
     await testInfo.attach('aut2499-status-cancel-refused-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
