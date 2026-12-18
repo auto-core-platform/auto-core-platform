@@ -75,7 +75,7 @@ export function AppRoutes() {
                 element={<Navigate to={APP_ROUTE_PATHS.salesInvoices} replace />}
               />
               <Route element={<LazyNamespaceLayout namespaces={['inventory']} />}>
-                <Route path={APP_ROUTE_PATHS.inventory} element={<Lazy.InventoryList />} />
+                <Route path={APP_ROUTE_PATHS.inventory} element={<RequirePermission anyOf={['stock.read']}><Lazy.InventoryList /></RequirePermission>} />
                 <Route element={<Lazy.InventoryItemIdGuard />}>
                   <Route
                     path={INVENTORY_ITEM_ALIAS_PATH}
@@ -85,7 +85,7 @@ export function AppRoutes() {
                 </Route>
                 <Route path={APP_ROUTE_PATHS.inventoryCounts} element={<Lazy.InventoryCountList />} />
                 <Route path={APP_ROUTE_PATHS.inventoryCountDetail} element={<Lazy.InventoryCountDetail />} />
-                <Route path={APP_ROUTE_PATHS.stockTransfers} element={<Lazy.StockTransferList />} />
+                <Route path={APP_ROUTE_PATHS.stockTransfers} element={<RequirePermission anyOf={['stock.transfer.read']}><Lazy.StockTransferList /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.stockTransferDetail} element={<Lazy.StockTransferDetail />} />
                 <Route path={APP_ROUTE_PATHS.tyreStorage} element={<RequirePermission anyOf={['tyre.set.read']}><Lazy.TyreStorageListPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.tyreStoragePrepare} element={<TyrePrepareGate><Lazy.TyrePreparePage /></TyrePrepareGate>} />

@@ -316,7 +316,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.inventory',
         to: APP_ROUTE_PATHS.inventory,
         icon: Package,
-        isVisible: alwaysVisible,
+        isVisible: (context) => hasPermission(context, 'stock.read'),
         isActive: prefixMatch('/inventory'),
       },
       {
@@ -340,7 +340,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.stockTransfers',
         to: APP_ROUTE_PATHS.stockTransfers,
         icon: ArrowLeftRight,
-        isVisible: alwaysVisible,
+        isVisible: (context) => hasPermission(context, 'stock.transfer.read'),
         isActive: prefixMatch('/stock-transfers'),
       },
       {

@@ -1,4 +1,5 @@
 import {
+  UseGuards,
   Body,
   Controller,
   Delete,
@@ -38,9 +39,11 @@ import {
 import { WorkshopCalendarImpactService } from './workshop-calendar-impact.service.js';
 import { WorkshopHolidayService } from './workshop-holiday.service.js';
 import { WorkshopSiteCopyService } from './workshop-site-copy.service.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 
 @ApiTags('Workshop')
 @Controller('workshop/holidays')
+@UseGuards(PermissionGuard)
 export class WorkshopHolidayController {
   constructor(
     private readonly holidayService: WorkshopHolidayService,

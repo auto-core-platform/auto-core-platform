@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { UseGuards, Controller, Get, Query } from '@nestjs/common';
 import {
   ApiBadGatewayResponse,
   ApiExtraModels,
@@ -26,10 +26,12 @@ import {
   LaborSearch,
   type LaborSearchParams,
 } from '../labor/labor-search-query.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 
 @ApiTags('catalog')
 @ApiExtraModels(CatalogExternalPartsItemDto, CatalogExternalLaborItemDto)
 @Controller('catalog')
+@UseGuards(PermissionGuard)
 export class CatalogController {
   constructor(
     private readonly catalogService: CatalogService,

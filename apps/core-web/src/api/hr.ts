@@ -197,10 +197,11 @@ export function useMyLeave(year: number) {
   })
 }
 
-export function useTeamLeave(from = '', to = '', employeeId?: string) {
+export function useTeamLeave(from = '', to = '', employeeId?: string, enabled = true) {
   const normalizedEmployeeId = normalizeOptionalEmployeeId(employeeId)
 
   return useQuery<LeaveRequest[], HrApiError>({
+    enabled,
     queryKey: hrKeys.leave(from, to, normalizedEmployeeId),
     queryFn: async () => {
       const params = new URLSearchParams()
