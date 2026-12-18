@@ -44,7 +44,7 @@ export function CreateWarrantyClaimDialog({ open, isSubmitting, onOpenChange, on
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => !isSubmitting && onOpenChange(next)}>
       <DialogContent>
         <form onSubmit={handleSubmit} className='space-y-4' noValidate>
           <DialogHeader>

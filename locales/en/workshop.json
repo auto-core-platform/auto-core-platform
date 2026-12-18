@@ -1660,11 +1660,11 @@
       "title": "Create warranty claim",
       "type": "Type",
       "typeAria": "Claim type",
-      "complaint": "Reason",
+      "complaint": "Complaint",
       "complaintPlaceholder": "What is defective or should be covered?",
       "save": "Create",
       "cancel": "Cancel",
-      "missingComplaint": "Enter a reason to save."
+      "missingComplaint": "Enter the complaint to save."
     }
   },
   "checkoutSummary": {

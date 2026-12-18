@@ -1660,11 +1660,11 @@
       "title": "Garantieantrag anlegen",
       "type": "Art",
       "typeAria": "Art des Antrags",
-      "complaint": "Begründung",
+      "complaint": "Beanstandung",
       "complaintPlaceholder": "Was ist defekt oder soll übernommen werden?",
       "save": "Anlegen",
       "cancel": "Abbrechen",
-      "missingComplaint": "Begründung eintragen, um zu speichern."
+      "missingComplaint": "Beanstandung eintragen, um zu speichern."
     }
   },
   "checkoutSummary": {

@@ -185,7 +185,10 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
       AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/warranty-claims`),
       async (route) => {
         if (route.request().method() === 'POST') {
-          posts.push(route.request().postDataJSON())
+          const body = route.request().postDataJSON()
+          posts.push(body)
+          // The API stores what was sent: the returned and later listed claim carries the entered type and reason.
+          Object.assign(created, body)
           listed.push(created)
           await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) })
           return
@@ -250,6 +253,7 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
       const save = dialog.getByRole('button', { name: D.save })
       await expect(save).toBeDisabled()
       await expect(dialog.getByTestId('disabled-reason')).toHaveText(D.missingComplaint)
+      await expectNoCriticalA11yViolations(page)
       await testInfo.attach(`aut-2501-warranty-dialog-disabled-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -266,9 +270,11 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
       await save.click()
 
       await expect(
-        page.getByRole('heading', { name: W.editor.heading.replace('{{type}}', W.type.KULANZ) }),
+        page.getByRole('heading', { name: W.editor.heading.replace('{{type}}', W.type.GARANTIE) }),
       ).toBeVisible()
+      await expect(page.getByLabel(W.editor.complaint)).toHaveValue('Kupplung rutscht')
       expect(posts).toEqual([{ type: 'GARANTIE', complaint: 'Kupplung rutscht' }])
+      await expectNoCriticalA11yViolations(page)
       await testInfo.attach(`aut-2501-warranty-created-de-${width}`, {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
