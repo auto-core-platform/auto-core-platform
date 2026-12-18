@@ -1724,28 +1724,9 @@ describe('invoice and part providers', () => {
     });
 
     it.each([
-      [
-        'two bins',
-        [
-          ['b', 10, 0],
-          ['a', 4, 0],
-        ],
-      ],
-      [
-        'tie on available stock',
-        [
-          ['b', 5, 0],
-          ['a', 5, 0],
-          ['c', 5, 0],
-        ],
-      ],
-      [
-        'no bin has available stock',
-        [
-          ['b', 2, 2],
-          ['a', 0, 0],
-        ],
-      ],
+      ['two bins', [['b', 10, 0], ['a', 4, 0]]],
+      ['tie on available stock', [['b', 5, 0], ['a', 5, 0], ['c', 5, 0]]],
+      ['no bin has available stock', [['b', 2, 2], ['a', 0, 0]]],
       ['single bin', [['a', 3, 1]]],
     ] as const)(
       'AUT-2292: list and Ctrl+K show the same Lagerort and +N (%s)',
@@ -2745,20 +2726,21 @@ describe('VehicleNoticeSearchProvider (AUT-1798)', () => {
 });
 
 describe('document numbers without prefix (AUT-2679)', () => {
-  const NUMBER_TYPES: readonly SearchResultType[] = [
-    'workshop_order',
-    'invoice',
-    'estimate',
-    'credit_note',
-    'sales_order',
-    'purchase_order',
-    'purchase_invoice',
-    'vehicle_sale',
-    'stock_transfer',
-    'inventory_count',
-    'tyre_set',
-    'appointment',
-    'mechanic_task',
+  // [type, number column, own prefix]
+  const NUMBER_TYPES: ReadonlyArray<[SearchResultType, string, string]> = [
+    ['workshop_order', 'order_number', 'WO'],
+    ['invoice', 'invoice_number', 'RE'],
+    ['estimate', 'estimate_number', 'KV'],
+    ['credit_note', 'credit_number', 'GS'],
+    ['sales_order', 'order_number', 'SO'],
+    ['purchase_order', 'order_number', 'PO'],
+    ['purchase_invoice', 'invoice_number', 'ER'],
+    ['vehicle_sale', 'sale_number', 'VS'],
+    ['stock_transfer', 'transfer_number', 'TR'],
+    ['inventory_count', 'count_number', 'IV'],
+    ['tyre_set', 'number', 'TS'],
+    ['appointment', 'order_number', 'WO'],
+    ['mechanic_task', 'order_number', 'WO'],
   ];
 
   async function whereJson(type: SearchResultType, q: string) {
@@ -2770,43 +2752,35 @@ describe('document numbers without prefix (AUT-2679)', () => {
   }
 
   it.each(NUMBER_TYPES)(
-    'WHEN "2026-0106" is typed THEN %s searches the number as a fragment',
-    async (type) => {
-      const wheres = await whereJson(type, '2026-0106');
-      expect(wheres.some((w) => w.includes('"2026-0106"'))).toBe(true);
+    '%s: "2026-0106" and "26-0106" search the number column %s',
+    async (type, column) => {
+      for (const q of ['2026-0106', '26-0106']) {
+        const wheres = await whereJson(type, q);
+        expect(
+          wheres.some((w) => w.includes(`"${column}":{"contains":"${q}"`)),
+        ).toBe(true);
+      }
     },
   );
 
   it.each(NUMBER_TYPES)(
-    'WHEN "WO 106" is typed THEN %s normalises the prefix and checks the number end',
-    async (type) => {
-      const wheres = await whereJson(type, 'WO 106');
-      expect(wheres.some((w) => w.includes('"WO-106"'))).toBe(true);
+    '%s: the short form "%s 106" checks the number start and end',
+    async (type, column, prefix) => {
+      const wheres = await whereJson(type, `${prefix} 106`);
       expect(
-        wheres.some(
-          (w) =>
-            w.includes('"startsWith":"WO-"') && w.includes('"endsWith":"106"'),
+        wheres.some((w) =>
+          w.includes(`"${column}":{"startsWith":"${prefix}-","endsWith":"106"`),
         ),
       ).toBe(true);
+      if (type !== 'purchase_invoice') {
+        expect(
+          wheres.some((w) =>
+            w.includes(`"${column}":{"equals":"${prefix}-106"`),
+          ),
+        ).toBe(true);
+      }
     },
   );
-
-  it('WHEN "RE 84" is typed THEN invoices match start RE- and end 84', async () => {
-    const wheres = await whereJson('invoice', 'RE 84');
-    expect(
-      wheres.some((w) =>
-        w.includes('"invoice_number":{"startsWith":"RE-","endsWith":"84"'),
-      ),
-    ).toBe(true);
-  });
-
-  it('keeps the plate and name clauses next to the number clauses (never displaced)', async () => {
-    const plate = await whereJson('workshop_order', 'W 12345 A');
-    expect(plate.some((w) => w.includes('"vehicle"'))).toBe(true);
-    const name = await whereJson('workshop_order', 'Meier');
-    expect(name.some((w) => w.includes('"customer"'))).toBe(true);
-    expect(name.every((w) => !w.includes('"order_number"'))).toBe(true);
-  });
 
   it('does not treat phone numbers or plain names as document numbers', async () => {
     for (const q of ['+43 664 1234567', 'Meier']) {
@@ -2817,5 +2791,32 @@ describe('document numbers without prefix (AUT-2679)', () => {
         ),
       ).toBe(false);
     }
+  });
+
+  it('never lets number hits displace a plate hit ("GR 12" is plate- and number-shaped)', async () => {
+    const plateHit = {
+      id: 'o-plate',
+      order_number: 'WO-2026-0001',
+      site_id: 'site-a',
+      customer: null,
+      vehicle: { make: 'VW', model: 'Golf', plate: 'GR 12' },
+    };
+    const numberHits = Array.from({ length: 8 }, (_, i) => ({
+      ...plateHit,
+      id: `o-num-${i}`,
+      order_number: `GR-2026-00${i}12`,
+    }));
+    const findMany = jest.fn((args: { where: unknown }) => {
+      const where = JSON.stringify(args.where);
+      if (where.includes('"contains"')) return Promise.resolve(numberHits);
+      if (where.includes('"equals"')) return Promise.resolve([plateHit]);
+      return Promise.resolve([]);
+    });
+    const results = await provider(
+      createSearchProviders({ workshopOrder: { findMany } } as never),
+      'workshop_order',
+    ).search(ctx('GR 12', { limit: 3 }));
+    expect(results.map((r) => r.id)).toContain('o-plate');
+    expect(results[0].id).toBe('o-plate');
   });
 });

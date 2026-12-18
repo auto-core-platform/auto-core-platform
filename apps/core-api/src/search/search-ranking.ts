@@ -53,26 +53,36 @@ export function isDocumentNumberFragment(query: ParsedSearchQuery): boolean {
   );
 }
 
+/** Prefix + running number ("WO 106") checked against start and end of the number; contains tier only. */
+export function documentShortFormFilter(
+  tier: MatchTier,
+  query: ParsedSearchQuery,
+): Prisma.StringFilter | null {
+  const short = PREFIX_SHORT_RE.exec(query.text);
+  if (!short || tier !== 'contains' || !isDocumentNumberFragment(query)) {
+    return null;
+  }
+  return {
+    startsWith: `${short[1]}-`,
+    endsWith: short[2],
+    mode: 'insensitive',
+  };
+}
+
 /**
  * Filters for a document number column, OR them: the fragment itself (a prefix with a space is normalised,
- * "WO 106" -> "WO-106") and, in the contains tier, the short form prefix + running number
- * ("WO 106" finds WO-2026-0106 by its start and end).
+ * "WO 106" -> "WO-106") and the short form.
  */
 export function documentNumberFilters(
   tier: MatchTier,
   query: ParsedSearchQuery,
 ): Prisma.StringFilter[] {
   if (!isDocumentNumberFragment(query)) return [];
-  const filters = [tierFilter(tier, query.text.replace(' ', '-'))];
-  const short = PREFIX_SHORT_RE.exec(query.text);
-  if (short && tier === 'contains') {
-    filters.push({
-      startsWith: `${short[1]}-`,
-      endsWith: short[2],
-      mode: 'insensitive',
-    });
-  }
-  return filters;
+  const short = documentShortFormFilter(tier, query);
+  return [
+    tierFilter(tier, query.text.replace(' ', '-')),
+    ...(short ? [short] : []),
+  ];
 }
 
 export function tierFilter(tier: MatchTier, raw: string): Prisma.StringFilter {
