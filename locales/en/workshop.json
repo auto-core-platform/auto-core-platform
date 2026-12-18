@@ -286,7 +286,6 @@
     "queue": {
       "notifications": "Notifications",
       "title": "My Queue",
-      "description": "Your active work orders — tap a task to open it.",
       "refreshAria": "Refresh queue",
       "searchPlaceholder": "Search tasks, plates, WO…",
       "searchAria": "Search mechanic queue",
@@ -398,7 +397,6 @@
         "request": "Request Part",
         "empty": "No parts requested yet.",
         "qty": "qty {{qty}}",
-        "open": "Open",
         "blockedHintLabel": "Note on open parts",
         "blockedHint": "Completing is possible once all parts are issued. Inform the parts desk.",
         "stagedHint": "Confirm staged parts with “Parts received”, then completing is possible.",
@@ -419,8 +417,7 @@
           "PENDING_PICK": "Requested",
           "STAGED": "Staged",
           "CONSUMED": "Issued",
-          "CANCELLED": "Cancelled",
-          "NONE": "No status"
+          "CANCELLED": "Cancelled"
         }
       },
       "media": {
@@ -453,7 +450,6 @@
       },
       "voiceNote": {
         "unsupported": "Voice note recording is unavailable on this browser.",
-        "idleHint": "Tap record to dictate a voice note. Review and edit the translated draft before acceptance.",
         "recording": "Recording…",
         "draftReady": "Draft ready. Review and edit before accepting into diagnostics.",
         "accepted": "Draft accepted into diagnostics notes.",
@@ -471,7 +467,6 @@
       },
       "pause": {
         "title": "Pause Task",
-        "description": "Tap a reason to pause.",
         "confirm": "Confirm Pause",
         "reasons": {
           "WAITING_PARTS": "Waiting for Parts",

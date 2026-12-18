@@ -160,6 +160,13 @@ test.describe('Finding photos states', () => {
     await takePhoto(page);
     await expect(page.getByText(t.media.failed)).toBeVisible();
     await expect(page.getByRole('img', { name: 'bremsscheibe.png' })).toHaveCount(0);
+    // AUT-2611: the allowed file types appear only after the failure.
+    const types = page.getByText(t.media.acceptedTypes, { exact: true });
+    await expect(types).toBeVisible();
+    await testInfo.attach('mechanic-media-upload-error-types-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    });
     await testInfo.attach('mechanic-finding-photo-upload-failed-de-375', {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
