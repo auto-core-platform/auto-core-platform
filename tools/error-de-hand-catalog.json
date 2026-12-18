@@ -1054,6 +1054,8 @@
   "PLATFORM_TENANT_NOT_FOUND": "Der Mandant wurde nicht gefunden.",
   "WORKSHOP_KPI_TARGET_INVALID": "Ein Zielwert muss zwischen 1 und 200 Prozent liegen (höchstens 2 Nachkommastellen).",
   "WORKSHOP_KPI_TARGET_SITE_NOT_FOUND": "Der Standort für diese Zielwerte wurde nicht gefunden.",
+  "ONLINE_BOOKING_WINDOW_EMPTY": "Der Vorlauf ist länger als der Buchungszeitraum: Es gäbe nie einen buchbaren Termin.",
+  "APPOINTMENT_TYPE_NO_MATCHING_BAY": "Für diese Bühnenart gibt es keine aktive Bühne. Legen Sie eine Bühne an oder wählen Sie eine andere Art.",
   "ONLINE_BOOKING_SLUG_INVALID": "Die Kennung darf nur a–z, 0–9 und Bindestriche enthalten (3–48 Zeichen).",
   "ONLINE_BOOKING_SLUG_TAKEN": "Dieser Buchungslink ist bereits vergeben.",
   "IMPORT_PACKAGE_VERSION_OVERLAP": "Der Gültigkeitszeitraum überschneidet sich mit einer anderen Version dieses Pakets. Bitte prüfen Sie die Datumswerte.",

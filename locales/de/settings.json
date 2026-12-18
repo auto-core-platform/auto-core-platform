@@ -2752,6 +2752,11 @@
       "onlineSharePercent": "Kapazitätsanteil (%)",
       "holdTtlHours": "Reservierung (Std.)",
       "range": "{{min}}–{{max}}",
+      "windowEmpty": "Vorlauf liegt jenseits des Horizonts",
+      "window": "Buchbar ab {{from}} bis {{to}}",
+      "reasonInvalid": "Werte im roten Feld prüfen",
+      "reasonWindow": "Vorlauf größer als Horizont",
+      "reasonUnchanged": "Noch nichts geändert",
       "save": "Regeln speichern",
       "saved": "Regeln gespeichert"
     },

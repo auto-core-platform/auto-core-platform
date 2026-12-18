@@ -33,8 +33,11 @@ import {
   ONLINE_BOOKING_DISABLED_CODE,
   ONLINE_BOOKING_SLUG_INVALID_CODE,
   ONLINE_BOOKING_SLUG_TAKEN_CODE,
+  ONLINE_BOOKING_WINDOW_EMPTY_CODE,
+  APPOINTMENT_TYPE_NO_MATCHING_BAY_CODE,
   PUBLIC_SLUG_PATTERN,
 } from './online-booking.constants.js';
+import { isBookingWindowEmpty } from './online-booking-limits.js';
 
 type AppointmentTypeRow = {
   id: string;
@@ -372,12 +375,64 @@ export class OnlineBookingService {
     await this.assertEnabled(tenantId);
     const siteId = await this.siteContext.getSiteId();
     await this.ensureSiteSlug(tenantId);
+    await this.assertWindowNotEmpty(tenantId, siteId, rules);
     const updated = await this.prisma.workshopOnlineBookingSettings.updateMany({
       where: { tenant_id: tenantId, site_id: siteId },
       data: rules,
     });
     if (updated.count === 0) {
       throw new NotFoundException('Online booking settings not found.');
+    }
+  }
+
+  /** Lead time and horizon are checked together; a field that is not sent is read from the stored row. */
+  private async assertWindowNotEmpty(
+    tenantId: string,
+    siteId: string,
+    rules: Prisma.WorkshopOnlineBookingSettingsUpdateManyMutationInput,
+  ) {
+    if (
+      rules.min_lead_hours === undefined &&
+      rules.max_days_ahead === undefined
+    )
+      return;
+    const stored = await this.prisma.workshopOnlineBookingSettings.findFirst({
+      where: { tenant_id: tenantId, site_id: siteId },
+      select: { min_lead_hours: true, max_days_ahead: true },
+    });
+    const minLeadHours = Number(rules.min_lead_hours ?? stored?.min_lead_hours);
+    const maxDaysAhead = Number(rules.max_days_ahead ?? stored?.max_days_ahead);
+    if (isBookingWindowEmpty({ minLeadHours, maxDaysAhead })) {
+      throw new BadRequestException({
+        code: ONLINE_BOOKING_WINDOW_EMPTY_CODE,
+        message: `Die Vorlaufzeit (${minLeadHours} Std.) liegt jenseits des Buchungszeitraums (${maxDaysAhead} Tage): Es gäbe nie einen buchbaren Termin.`,
+      });
+    }
+  }
+
+  /** An online bookable, active type needs an active bay of its required kind, else customers pick it and see no slot. */
+  private async assertBayForType(
+    tenantId: string,
+    type: {
+      isOnlineBookable: boolean;
+      isActive: boolean;
+      requiredBayKind: BayKind | null;
+    },
+  ) {
+    if (!type.isOnlineBookable || !type.isActive || !type.requiredBayKind)
+      return;
+    const bays = await this.prisma.bay.count({
+      where: {
+        tenant_id: tenantId,
+        is_active: true,
+        kind: type.requiredBayKind,
+      },
+    });
+    if (bays === 0) {
+      throw new BadRequestException({
+        code: APPOINTMENT_TYPE_NO_MATCHING_BAY_CODE,
+        message: `Für die Bühnenart ${type.requiredBayKind} gibt es keine aktive Bühne: Die Terminart wäre online nicht buchbar.`,
+      });
     }
   }
 
@@ -432,6 +487,11 @@ export class OnlineBookingService {
     this.assertRole(ADVISOR_ROLES);
     const tenantId = await this.tenantContext.getTenantId();
     await this.assertNameFree(tenantId, dto.name);
+    await this.assertBayForType(tenantId, {
+      isOnlineBookable: dto.isOnlineBookable ?? false,
+      isActive: true,
+      requiredBayKind: dto.requiredBayKind ?? null,
+    });
     const last = await this.prisma.workshopAppointmentType.aggregate({
       where: { tenant_id: tenantId },
       _max: { sort_order: true },
@@ -470,6 +530,20 @@ export class OnlineBookingService {
     }
     if (dto.name !== undefined) {
       await this.assertNameFree(tenantId, dto.name, id);
+    }
+    if (
+      dto.isOnlineBookable !== undefined ||
+      dto.requiredBayKind !== undefined ||
+      dto.isActive !== undefined
+    ) {
+      await this.assertBayForType(tenantId, {
+        isOnlineBookable: dto.isOnlineBookable ?? existing.is_online_bookable,
+        isActive: dto.isActive ?? existing.is_active,
+        requiredBayKind:
+          dto.requiredBayKind !== undefined
+            ? dto.requiredBayKind
+            : existing.required_bay_kind,
+      });
     }
     try {
       const updated = await this.prisma.workshopAppointmentType.update({
