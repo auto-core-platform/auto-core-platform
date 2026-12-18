@@ -84,9 +84,34 @@ function useRestoreTransferDraft(
   )
 }
 
+/** The draft lines of the dialog and the line whose quantity gets the focus after adding a part. */
+function useTransferDraftLines(initialLines: DraftLine[], setSearchQuery: (query: string) => void) {
+  const { t } = useTranslation(['inventory'])
+  const [focusLineId, setFocusLineId] = useState<string | null>(null)
+  const [lines, setLines] = useState<DraftLine[]>(() => initialLines)
+
+  const addLine = (item: { id: string; sku: string; name: string; unit?: string }) => {
+    if (lines.some((line) => line.catalogItemId === item.id)) {
+      toast.error(t('inventory:stockTransfers.create.partAlreadyAdded'))
+      setSearchQuery('')
+      return
+    }
+    setLines((current) => [
+      ...current,
+      { catalogItemId: item.id, sku: item.sku, name: item.name, unit: item.unit, requestedQty: '1' },
+    ])
+    setSearchQuery('')
+    setFocusLineId(item.id)
+  }
+
+  const updateLine = (catalogItemId: string, patch: Partial<DraftLine>) =>
+    setLines((current) => current.map((entry) => (entry.catalogItemId === catalogItemId ? { ...entry, ...patch } : entry)))
+
+  return { lines, setLines, focusLineId, clearFocusLine: () => setFocusLineId(null), addLine, updateLine }
+}
+
 /** Sites, part search and draft lines of the new stock transfer dialog. */
 export function useStockTransferCreateForm(open: boolean, prefill?: StockTransferCreatePrefill) {
-  const { t } = useTranslation(['inventory', 'common'])
   const sessionQuery = useAuthSession()
   const { data: mySites = [] } = useMySites(open)
   const { data: siteDirectory = [] } = useSiteDirectory(open)
@@ -105,8 +130,7 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
     siteDirectory.map((site) => site.id),
   )
   const [searchQuery, setSearchQuery] = useState('')
-  const [focusLineId, setFocusLineId] = useState<string | null>(null)
-  const [lines, setLines] = useState<DraftLine[]>(() => initialDraft(prefill).lines)
+  const { lines, setLines, focusLineId, clearFocusLine, addLine, updateLine } = useTransferDraftLines(initialDraft(prefill).lines, setSearchQuery)
   const [context, setContext] = useState<TransferContextDraft>(EMPTY_TRANSFER_CONTEXT)
 
   const showSourceBin = canSuggestSourceBin(fromSiteId, memberSiteIds)
@@ -131,23 +155,6 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
   /** Takes a refused request back: sites, lines and context as entered. */
   const restore = useRestoreTransferDraft(restoreSites, setSearchQuery, setLines, setContext)
 
-  const addLine = (item: { id: string; sku: string; name: string; unit?: string }) => {
-    if (lines.some((line) => line.catalogItemId === item.id)) {
-      toast.error(t('inventory:stockTransfers.create.partAlreadyAdded'))
-      setSearchQuery('')
-      return
-    }
-    setLines((current) => [
-      ...current,
-      { catalogItemId: item.id, sku: item.sku, name: item.name, unit: item.unit, requestedQty: '1' },
-    ])
-    setSearchQuery('')
-    setFocusLineId(item.id)
-  }
-
-  const updateLine = (catalogItemId: string, patch: Partial<DraftLine>) =>
-    setLines((current) => current.map((entry) => (entry.catalogItemId === catalogItemId ? { ...entry, ...patch } : entry)))
-
   return {
     fromSiteId,
     setFromSiteId,
@@ -159,7 +166,7 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
     context,
     updateContext: (patch: Partial<TransferContextDraft>) => setContext((current) => ({ ...current, ...patch })),
     focusLineId,
-    clearFocusLine: () => setFocusLineId(null),
+    clearFocusLine,
     addLine,
     updateLine,
     reset,
