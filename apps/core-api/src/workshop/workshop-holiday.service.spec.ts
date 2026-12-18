@@ -272,6 +272,81 @@ describe('WorkshopHolidayService', () => {
     );
   });
 
+  describe('list range and yearly projection (AUT-2631)', () => {
+    const leapDay = {
+      id: 'h-leap',
+      name: 'Schalttag',
+      observed_on: new Date('2028-02-29T00:00:00.000Z'),
+      repeats_annually: true,
+      is_closed: true,
+      open_time: null,
+      close_time: null,
+      source: 'MANUAL',
+    };
+    const oneOff = {
+      ...leapDay,
+      id: 'h-once',
+      name: 'Einmalig',
+      observed_on: new Date('2026-05-05T00:00:00.000Z'),
+      repeats_annually: false,
+    };
+
+    it('omits a yearly Feb 29 holiday in a range without a leap day', async () => {
+      mockPrisma.workshopHoliday.findMany.mockResolvedValue([leapDay]);
+      const result = await service.listHolidays('2026-01-01', '2026-12-31');
+      expect(result.data).toEqual([]);
+    });
+
+    it('projects a yearly holiday to its occurrence with originalDate', async () => {
+      mockPrisma.workshopHoliday.findMany.mockResolvedValue([leapDay]);
+      const result = await service.listHolidays('2027-01-01', '2032-12-31');
+      expect(result.data.map((h) => [h.observedOn, h.originalDate])).toEqual([
+        ['2028-02-29', '2028-02-29'],
+        ['2032-02-29', '2028-02-29'],
+      ]);
+    });
+
+    it('projects a yearly holiday into every year of a multi-year range', async () => {
+      mockPrisma.workshopHoliday.findMany.mockResolvedValue([
+        { ...leapDay, observed_on: new Date('2020-12-25T00:00:00.000Z') },
+      ]);
+      const result = await service.listHolidays('2029-01-01', '2030-12-31');
+      expect(result.data.map((h) => h.observedOn)).toEqual([
+        '2029-12-25',
+        '2030-12-25',
+      ]);
+      expect(result.data[0].originalDate).toBe('2020-12-25');
+    });
+
+    it('never lists a one-off holiday outside the range', async () => {
+      mockPrisma.workshopHoliday.findMany.mockResolvedValue([oneOff]);
+      const result = await service.listHolidays('2027-01-01', '2027-12-31');
+      expect(result.data.map((h) => h.id)).toEqual(['h-once']);
+      expect(result.data[0].originalDate).toBeUndefined();
+    });
+
+    it('rejects from after to with HOLIDAY_RANGE_INVALID', async () => {
+      await expect(
+        service.listHolidays('2027-12-31', '2027-01-01'),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'HOLIDAY_RANGE_INVALID' }),
+      });
+      expect(mockPrisma.workshopHoliday.findMany).not.toHaveBeenCalled();
+    });
+
+    it('accepts from equal to to and returns that day', async () => {
+      mockPrisma.workshopHoliday.findMany.mockResolvedValue([
+        {
+          ...oneOff,
+          observed_on: new Date('2027-03-03T00:00:00.000Z'),
+          repeats_annually: true,
+        },
+      ]);
+      const result = await service.listHolidays('2027-03-03', '2027-03-03');
+      expect(result.data.map((h) => h.observedOn)).toEqual(['2027-03-03']);
+    });
+  });
+
   it('rejects array from/to query values', async () => {
     await expect(
       service.listHolidays(

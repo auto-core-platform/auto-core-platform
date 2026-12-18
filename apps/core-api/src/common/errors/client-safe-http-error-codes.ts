@@ -1039,6 +1039,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'BRAND_IN_USE_OEM_CONCERNS',
   // Workshop holiday dialog (AUT-2158): the date field names the holiday that already sits on that day.
   'WORKSHOP_HOLIDAY_DATE_TAKEN',
+  // AUT-2631: holiday list rejects from after to.
+  'HOLIDAY_RANGE_INVALID',
   'BRAND_IN_USE_PARTS_REQUISITIONS',
   // Cancel a posted bill and copy it as a draft (AUT-1539). The detail page shows them in the cancel dialog.
   'PURCHASE_INVOICE_NOT_CANCELLABLE',

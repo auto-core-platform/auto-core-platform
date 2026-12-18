@@ -14004,6 +14004,11 @@ export interface components {
             name: string;
             /** @example 2026-12-24 */
             observedOn: string;
+            /**
+             * @description Stored date of a yearly holiday; observedOn is its occurrence in the requested range.
+             * @example 2028-02-29
+             */
+            originalDate?: string;
             repeatsAnnually: boolean;
             isClosed: boolean;
             openTime?: string | null;
@@ -14036,6 +14041,11 @@ export interface components {
             name: string;
             /** @example 2026-12-24 */
             observedOn: string;
+            /**
+             * @description Stored date of a yearly holiday; observedOn is its occurrence in the requested range.
+             * @example 2028-02-29
+             */
+            originalDate?: string;
             repeatsAnnually: boolean;
             isClosed: boolean;
             openTime?: string | null;

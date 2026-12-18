@@ -45772,6 +45772,11 @@
             "type": "string",
             "example": "2026-12-24"
           },
+          "originalDate": {
+            "type": "string",
+            "example": "2028-02-29",
+            "description": "Stored date of a yearly holiday; observedOn is its occurrence in the requested range."
+          },
           "repeatsAnnually": {
             "type": "boolean"
           },
@@ -45881,6 +45886,11 @@
           "observedOn": {
             "type": "string",
             "example": "2026-12-24"
+          },
+          "originalDate": {
+            "type": "string",
+            "example": "2028-02-29",
+            "description": "Stored date of a yearly holiday; observedOn is its occurrence in the requested range."
           },
           "repeatsAnnually": {
             "type": "boolean"

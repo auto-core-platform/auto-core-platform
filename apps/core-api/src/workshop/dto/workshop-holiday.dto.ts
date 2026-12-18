@@ -23,6 +23,13 @@ export class WorkshopHolidayDto {
   @ApiProperty({ example: '2026-12-24' })
   observedOn!: string;
 
+  @ApiPropertyOptional({
+    example: '2028-02-29',
+    description:
+      'Stored date of a yearly holiday; observedOn is its occurrence in the requested range.',
+  })
+  originalDate?: string;
+
   @ApiProperty()
   repeatsAnnually!: boolean;
 

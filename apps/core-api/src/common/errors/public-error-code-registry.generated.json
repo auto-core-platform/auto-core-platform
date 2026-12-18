@@ -1322,6 +1322,10 @@
       "public": true,
       "params": []
     },
+    "HOLIDAY_RANGE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "HR_ATTENDANCE_INVALID_TRANSITION": {
       "public": true,
       "params": [
