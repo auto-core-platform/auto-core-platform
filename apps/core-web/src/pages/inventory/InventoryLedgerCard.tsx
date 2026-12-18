@@ -16,7 +16,7 @@ import {
   formatInventoryTransactionType,
   formatStockAdjustmentReason,
 } from '@/lib/i18n/enum-labels'
-import { formatLocationLabel } from '@/lib/location-label'
+import { formatLocationLabel, nameContainsCode } from '@/lib/location-label'
 
 type InventoryLedgerCardProps = {
   itemId?: string
@@ -42,27 +42,26 @@ function highlightProps(transactionId: string, highlightId?: string) {
   }
 }
 
-function formatUnitCost(costBasis: string | null | undefined, emDash: string): string {
-  if (costBasis === null || costBasis === undefined) return emDash
+function formatUnitCost(costBasis: string | null | undefined): string | null {
+  if (costBasis === null || costBasis === undefined) return null
   return formatCurrency(costBasis, 'EUR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
 }
 
-function formatExtendedValue(extendedValue: string | null | undefined, emDash: string): string {
-  if (extendedValue === null || extendedValue === undefined) return emDash
+function formatExtendedValue(extendedValue: string | null | undefined): string | null {
+  if (extendedValue === null || extendedValue === undefined) return null
   return formatCurrency(extendedValue)
 }
 
-function formatLedgerLocation(
-  location: { code?: string; name: string } | null | undefined,
-  emDash: string,
-): string {
-  if (!location) return emDash
-  return location.code ? formatLocationLabel(location.code, location.name) : location.name
+function formatLedgerLocation(location: { code?: string; name: string } | null | undefined): string | null {
+  if (!location) return null
+  if (!location.code || nameContainsCode(location.name, location.code)) return location.name
+  return formatLocationLabel(location.code, location.name)
 }
 
-function formatReasonCell(transaction: InventoryTransaction, emDash: string): string {
+/** Reason plus note; null when both are empty so no label or placeholder is rendered. */
+function formatReasonCell(transaction: InventoryTransaction): string | null {
   if (!transaction.reason) {
-    return transaction.note ? transaction.note : emDash
+    return transaction.note ? transaction.note : null
   }
   const label = formatStockAdjustmentReason(transaction.reason)
   return transaction.note ? `${label} — ${transaction.note}` : label
@@ -70,10 +69,9 @@ function formatReasonCell(transaction: InventoryTransaction, emDash: string): st
 
 function formatBalanceAfter(
   transaction: InventoryTransaction,
-  emDash: string,
   formatQuantity: (quantity: number, unit?: string | null) => string,
-): string {
-  return transaction.balance_after == null ? emDash : formatQuantity(Number(transaction.balance_after), transaction.item?.unit)
+): string | null {
+  return transaction.balance_after == null ? null : formatQuantity(Number(transaction.balance_after), transaction.item?.unit)
 }
 
 function canReverseTransaction(transaction: InventoryTransaction, canManage: boolean, itemId?: string): boolean {
@@ -127,18 +125,65 @@ function TransactionBadges({ transaction }: { transaction: InventoryTransaction 
   )
 }
 
+function LedgerMobileField({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <span>
+      {label}: <span className="text-foreground">{children}</span>
+    </span>
+  )
+}
+
+/** Card details; a field without a value is left out entirely (no label, no placeholder). */
+function LedgerMobileDetails({
+  transaction,
+  formatQuantity,
+}: {
+  transaction: InventoryTransaction
+  formatQuantity: (quantity: number, unit?: string | null) => string
+}) {
+  const { t } = useTranslation('inventory')
+  const cost = formatUnitCost(transaction.cost_basis)
+  const value = formatExtendedValue(transaction.extended_value)
+  const reason = formatReasonCell(transaction)
+  const balance = formatBalanceAfter(transaction, formatQuantity)
+  const location = formatLedgerLocation(transaction.location)
+  return (
+    <>
+      <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
+        <span>{formatDateTime(transaction.createdAt)}</span>
+        {cost || value ? (
+          <span className="tabular-nums">
+            {[cost && `${t('ledger.columns.cost')}: ${cost}`, value && `${t('ledger.columns.value')}: ${value}`].filter(Boolean).join(' · ')}
+          </span>
+        ) : null}
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        {reason ? <LedgerMobileField label={t('ledger.columns.reason')}>{reason}</LedgerMobileField> : null}
+        {transaction.created_by_name ? (
+          <LedgerMobileField label={t('ledger.columns.by')}>{transaction.created_by_name}</LedgerMobileField>
+        ) : null}
+        {balance ? <LedgerMobileField label={t('ledger.columns.balanceAfter')}>{balance}</LedgerMobileField> : null}
+        {transaction.reference ? (
+          <LedgerMobileField label={t('ledger.columns.reference')}>
+            <LedgerReference reference={transaction.reference} />
+          </LedgerMobileField>
+        ) : null}
+        {location ? <LedgerMobileField label={t('ledger.columns.location')}>{location}</LedgerMobileField> : null}
+      </div>
+    </>
+  )
+}
+
 function InventoryLedgerMobileList({
   transactions,
   canManage,
   itemId,
-  emDash,
   highlightId,
   onReverseClick,
 }: {
   transactions: InventoryTransaction[]
   canManage: boolean
   itemId?: string
-  emDash: string
   highlightId?: string
   onReverseClick: (id: string) => void
 }) {
@@ -167,35 +212,7 @@ function InventoryLedgerMobileList({
                 {formatQuantity(quantity, transaction.item?.unit)}
               </span>
             </div>
-            <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
-              <span>{formatDateTime(transaction.createdAt)}</span>
-              <span className="tabular-nums">
-                {t('ledger.columns.cost')}: {formatUnitCost(transaction.cost_basis, emDash)} ·{' '}
-                {t('ledger.columns.value')}: {formatExtendedValue(transaction.extended_value, emDash)}
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-              <span>
-                {t('ledger.columns.reason')}:{' '}
-                <span className="text-foreground">{formatReasonCell(transaction, emDash)}</span>
-              </span>
-              <span>
-                {t('ledger.columns.by')}:{' '}
-                <span className="text-foreground">{transaction.created_by_name ?? t('ledger.systemUser')}</span>
-              </span>
-              <span>
-                {t('ledger.columns.balanceAfter')}:{' '}
-                <span className="text-foreground tabular-nums">{formatBalanceAfter(transaction, emDash, formatQuantity)}</span>
-              </span>
-              <span>
-                {t('ledger.columns.reference')}:{' '}
-                <span className="text-foreground"><LedgerReference reference={transaction.reference} emDash={emDash} /></span>
-              </span>
-              <span>
-                {t('ledger.columns.location')}:{' '}
-                <span className="text-foreground">{formatLedgerLocation(transaction.location, emDash)}</span>
-              </span>
-            </div>
+            <LedgerMobileDetails transaction={transaction} formatQuantity={formatQuantity} />
             {reversible ? (
               <div className="pt-1">
                 <Button
@@ -222,7 +239,6 @@ function InventoryLedgerTable({
   emptyOrStatusMessage,
   canManage,
   itemId,
-  emDash,
   highlightId,
   onReverseClick,
 }: {
@@ -230,7 +246,6 @@ function InventoryLedgerTable({
   emptyOrStatusMessage: string | null
   canManage: boolean
   itemId?: string
-  emDash: string
   highlightId?: string
   onReverseClick: (id: string) => void
 }) {
@@ -269,9 +284,11 @@ function InventoryLedgerTable({
                 <TableRow key={transaction.id} {...highlightProps(transaction.id, highlightId)}>
                   <TableCell className="max-w-24 whitespace-normal break-words">
                     <div>{formatDateTime(transaction.createdAt)}</div>
-                    <div className="text-xs text-muted-foreground" data-testid="ledger-author">
-                      {transaction.created_by_name ?? t('ledger.systemUser')}
-                    </div>
+                    {transaction.created_by_name ? (
+                      <div className="text-xs text-muted-foreground" data-testid="ledger-author">
+                        {transaction.created_by_name}
+                      </div>
+                    ) : null}
                   </TableCell>
                   <TableCell className="max-w-28 whitespace-normal">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -280,31 +297,33 @@ function InventoryLedgerTable({
                     </div>
                   </TableCell>
                   <TableCell className="max-w-32 whitespace-normal break-words">
-                    <LedgerReference reference={transaction.reference} emDash={emDash} />
+                    <LedgerReference reference={transaction.reference} />
                   </TableCell>
                   <TableCell className="max-w-32 whitespace-normal break-words">
-                    {formatLedgerLocation(transaction.location, emDash)}
+                    {formatLedgerLocation(transaction.location)}
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-right tabular-nums">
                     <div>
                       {quantity > 0 ? '+' : ''}
                       {formatQuantity(quantity, transaction.item?.unit)}
                     </div>
-                    <div
-                      className="text-xs text-muted-foreground"
-                      title={t('ledger.columns.balanceAfter')}
-                      data-testid="ledger-balance-after"
-                    >
-                      {t('ledger.balanceAfterShort', { qty: formatBalanceAfter(transaction, emDash, formatQuantity) })}
-                    </div>
+                    {transaction.balance_after == null ? null : (
+                      <div
+                        className="text-xs text-muted-foreground"
+                        title={t('ledger.columns.balanceAfter')}
+                        data-testid="ledger-balance-after"
+                      >
+                        {t('ledger.balanceAfterShort', { qty: formatBalanceAfter(transaction, formatQuantity) })}
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {formatUnitCost(transaction.cost_basis, emDash)}
+                    {formatUnitCost(transaction.cost_basis)}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {formatExtendedValue(transaction.extended_value, emDash)}
+                    {formatExtendedValue(transaction.extended_value)}
                   </TableCell>
-                  <TableCell className="max-w-40 whitespace-normal break-words">{formatReasonCell(transaction, emDash)}</TableCell>
+                  <TableCell className="max-w-40 whitespace-normal break-words">{formatReasonCell(transaction)}</TableCell>
                   {showActions ? (
                     <TableCell className="text-right">
                       {reversible ? (
@@ -317,9 +336,7 @@ function InventoryLedgerTable({
                         >
                           {t('ledger.reverseAction')}
                         </Button>
-                      ) : (
-                        emDash
-                      )}
+                      ) : null}
                     </TableCell>
                   ) : null}
                 </TableRow>
@@ -354,7 +371,6 @@ export function InventoryLedgerCard({
   onLoadMore,
 }: InventoryLedgerCardProps) {
   const { t } = useTranslation(['inventory', 'common'])
-  const emDash = t('shared.emDash')
   const [reverseTargetId, setReverseTargetId] = React.useState<string | null>(null)
   const { contentRef, movementMissing } = useHighlightedMovement({ highlightTransactionId, transactions, isLoading, error })
 
@@ -378,7 +394,6 @@ export function InventoryLedgerCard({
             transactions={transactions!}
             canManage={canManage}
             itemId={itemId}
-            emDash={emDash}
             highlightId={highlightTransactionId}
             onReverseClick={setReverseTargetId}
           />
@@ -389,7 +404,6 @@ export function InventoryLedgerCard({
           emptyOrStatusMessage={emptyOrStatusMessage}
           canManage={canManage}
           itemId={itemId}
-          emDash={emDash}
           highlightId={highlightTransactionId}
           onReverseClick={setReverseTargetId}
         />
