@@ -69,6 +69,8 @@ for (const width of [375, 390] as const) {
     await expect(week.getByText('Urlaub')).toHaveCount(1)
     expect(await page.locator(`[data-booking-bar="true"][data-testid^="leave-cell-${OTHER_ID}-"]`).count()).toBeGreaterThanOrEqual(2)
 
+    await expect(page.locator(`[data-booking-bar="true"][data-testid^="leave-cell-${OTHER_ID}-"]:not([data-day-part="FULL"])`)).toHaveCount(0)
+    await expect(page.locator('[data-testid^="leave-half-fill-"]')).toHaveCount(0)
     const wider = await week.locator(`[data-testid^="leave-cell-${OTHER_ID}-"]`).evaluateAll((cells) =>
       cells.filter((cell) => [...cell.children].some((child) => child.getAttribute('data-testid')?.startsWith('leave-bar-label') ? false : child.getBoundingClientRect().width > cell.getBoundingClientRect().width + 0.5)).length,
     )

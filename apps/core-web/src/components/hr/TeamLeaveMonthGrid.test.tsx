@@ -254,6 +254,14 @@ describe('TeamLeaveMonthGrid', () => {
       }
     })
 
+    it('AUT-2698: a booking with one day in the shown week keeps its labelled cell', () => {
+      renderWeek('2026-12-21', { leaveRequests: [{ ...bookedLeave, startOn: '2026-12-27', endOn: '2026-12-28' }] })
+
+      const cell = screen.getByTestId('leave-cell-employee-1-2026-12-27')
+      expect(cell).not.toHaveAttribute('data-booking-bar')
+      expect(cell).toHaveTextContent('Urlaub')
+    })
+
     it('AUT-2698: a single-day booking keeps its labelled cell', () => {
       renderWeek('2026-12-21', { leaveRequests: [{ ...bookedLeave, startOn: '2026-12-21', endOn: '2026-12-21' }] })
 
