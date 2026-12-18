@@ -142,11 +142,13 @@
     "widgetAdded": "Widget added to dashboard.",
     "defaultWidgetName": "{{sourceLabel}} widget",
     "builtInWidgetTitle": {
-      "list": "{{sourceLabel}} List",
-      "donut": "{{sourceLabel}} Donut",
-      "metricCount": "{{sourceLabel}} Total",
+      "list": "{{sourceLabel}}",
+      "vehiclesList": "Recently added vehicles",
+      "donut": "{{sourceLabel}} by {{groupLabel}}",
+      "metricCount": "{{sourceLabel}} total",
       "metricSum": "{{sourceLabel}} Sum"
     },
+    "openFullList": "Show all",
     "openSourceTitle": "Open list",
     "editWidgetTitle": "Edit widget",
     "editWidgetDescription": "Change the name and display of this widget.",
