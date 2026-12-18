@@ -10,30 +10,19 @@ async function errorsFor(input: Record<string, unknown>) {
 }
 
 describe('UpdateVoiceTranslationSettingsDto (AUT-2745)', () => {
-  it('accepts a valid project id and location', async () => {
-    await expect(
-      errorsFor({
-        googleProjectId: 'my-project-123',
-        googleLocation: 'global',
-      }),
-    ).resolves.toEqual([]);
-    await expect(
-      errorsFor({ googleLocation: 'europe-west3' }),
-    ).resolves.toEqual([]);
+  it.each([
+    { googleProjectId: 'my-project-123', googleLocation: 'global' },
+    { googleLocation: 'europe-west3' },
+  ])('accepts %j', async (input) => {
+    await expect(errorsFor(input)).resolves.toEqual([]);
   });
 
-  it('rejects malformed project ids', async () => {
-    await expect(errorsFor({ googleProjectId: 'My_Project' })).resolves.toEqual(
-      ['googleProjectId'],
-    );
-    await expect(errorsFor({ googleProjectId: 'abc' })).resolves.toEqual([
-      'googleProjectId',
-    ]);
-  });
-
-  it('rejects locations that are not global or a region', async () => {
-    await expect(
-      errorsFor({ googleLocation: 'evil.example/..' }),
-    ).resolves.toEqual(['googleLocation']);
+  it.each([
+    [{ googleProjectId: 'My_Project' }, 'googleProjectId'],
+    [{ googleProjectId: 'abc' }, 'googleProjectId'],
+    [{ googleLocation: 'evil.example/..' }, 'googleLocation'],
+    [{ googleLocation: 'eu' }, 'googleLocation'],
+  ])('rejects %j', async (input, field) => {
+    await expect(errorsFor(input)).resolves.toEqual([field]);
   });
 });

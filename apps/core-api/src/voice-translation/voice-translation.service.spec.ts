@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { createCipheriv, randomBytes } from 'node:crypto';
 import { jest } from '@jest/globals';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -60,6 +61,20 @@ describe('VoiceTranslationService', () => {
       .fn<TenantContextService['getTenantId']>()
       .mockResolvedValue(tenantId),
   } as unknown as TenantContextService;
+
+  function encryptForTest(json: object): string {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv(
+      'aes-256-gcm',
+      Buffer.from(key, 'base64'),
+      iv,
+    );
+    const data = Buffer.concat([
+      cipher.update(JSON.stringify(json), 'utf8'),
+      cipher.final(),
+    ]);
+    return `v1:${iv.toString('base64')}:${cipher.getAuthTag().toString('base64')}:${data.toString('base64')}`;
+  }
 
   let service: InstanceType<typeof VoiceTranslationService>;
 
@@ -258,6 +273,19 @@ describe('VoiceTranslationService', () => {
     expect(mockTranslateText).not.toHaveBeenCalled();
   });
 
+  it('rejects a private_key without PEM header', async () => {
+    await expect(
+      service.updateSettings({
+        googleServiceAccountJson: JSON.stringify({
+          type: 'service_account',
+          client_email: 'service@project.iam.gserviceaccount.com',
+          private_key: 'secret',
+        }),
+      }),
+    ).rejects.toThrow(BadRequestException);
+    expect(mockUpsert).not.toHaveBeenCalled();
+  });
+
   describe('testConnection', () => {
     const serviceAccount = JSON.stringify({
       type: 'service_account',
@@ -337,36 +365,19 @@ describe('VoiceTranslationService', () => {
       expect(mockUpsert).not.toHaveBeenCalled();
     });
 
-    it('rejects a private_key without PEM header', async () => {
-      await expect(
-        service.updateSettings({
-          googleServiceAccountJson: JSON.stringify({
-            type: 'service_account',
-            client_email: 'service@project.iam.gserviceaccount.com',
-            private_key: 'secret',
-          }),
-        }),
-      ).rejects.toThrow(BadRequestException);
-    });
-
     it('passes only the four allowed fields to the Google clients (AUT-2745)', async () => {
-      const encrypt = (
-        service as unknown as { encryptCredential: (v: string) => string }
-      ).encryptCredential.bind(service);
       mockFindFirst.mockResolvedValue({
         google_project_id: 'my-project',
         google_location: 'global',
-        google_service_account_encrypted: encrypt(
-          JSON.stringify({
-            type: 'service_account',
-            client_email: 'service@project.iam.gserviceaccount.com',
-            private_key: PRIVATE_KEY,
-            project_id: 'my-project',
-            token_uri: 'https://attacker.example/token',
-            universe_domain: 'attacker.example',
-            credential_source: { file: '/proc/self/environ' },
-          }),
-        ),
+        google_service_account_encrypted: encryptForTest({
+          type: 'service_account',
+          client_email: 'service@project.iam.gserviceaccount.com',
+          private_key: PRIVATE_KEY,
+          project_id: 'my-project',
+          token_uri: 'https://attacker.example/token',
+          universe_domain: 'attacker.example',
+          credential_source: { file: '/proc/self/environ' },
+        }),
       });
       mockTranslateText.mockResolvedValue([{ translations: [] }]);
 
@@ -386,19 +397,14 @@ describe('VoiceTranslationService', () => {
     });
 
     it('treats a stored non service_account row as credential_invalid', async () => {
-      const encrypt = (
-        service as unknown as { encryptCredential: (v: string) => string }
-      ).encryptCredential.bind(service);
       mockFindFirst.mockResolvedValue({
         google_project_id: 'my-project',
         google_location: 'global',
-        google_service_account_encrypted: encrypt(
-          JSON.stringify({
-            type: 'external_account',
-            client_email: 'service@project.iam.gserviceaccount.com',
-            private_key: PRIVATE_KEY,
-          }),
-        ),
+        google_service_account_encrypted: encryptForTest({
+          type: 'external_account',
+          client_email: 'service@project.iam.gserviceaccount.com',
+          private_key: PRIVATE_KEY,
+        }),
       });
 
       await expect(service.testConnection()).resolves.toMatchObject({
