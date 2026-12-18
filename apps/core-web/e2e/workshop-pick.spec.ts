@@ -307,6 +307,32 @@ test.describe('Parts pick queue — Entry From Workshop Orders (mocked)', () => 
   });
 });
 
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 1280, height: 900 },
+]) {
+  test.describe(`Parts pick queue without description at ${viewport.width}px (AUT-2629, mocked)`, () => {
+    test.use({ viewport });
+
+    test('WHEN the pick list opens THEN no description sits under the title; title, search and header links stay', async ({
+      page,
+    }, testInfo) => {
+      await mockPickQueueBaseRoutes(page);
+      await page.goto('/workshop/pick-list');
+
+      await expect(page.getByRole('heading', { name: PICK.queue.title, exact: true })).toBeVisible();
+      await expect(page.getByText('Auftragszeile wählen, um die Kommissionierung zu öffnen')).toHaveCount(0);
+      await expect(page.getByPlaceholder(PICK.queue.searchPlaceholder)).toBeVisible();
+      await expect(page.getByRole('link', { name: PICK.queue.orderShortages })).toBeVisible();
+      await expect(page.getByRole('link', { name: PICK.queue.manageContainers })).toBeVisible();
+      await testInfo.attach(`aut-2629-pick-list-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  });
+}
+
 test.describe('Parts pick queue — read-only role (AUT-2055, mocked)', () => {
   async function openAs(page: Page, permissions: string[]) {
     await mockPickQueueBaseRoutes(page)

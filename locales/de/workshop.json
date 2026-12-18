@@ -719,7 +719,6 @@
     },
     "createSheet": {
       "title": "Werkstattauftrag planen",
-      "description": "Fahrzeug suchen und einen Termin auf einer Hebebühne eintragen.",
       "assignBayTitle": "Bühne zuweisen",
       "assignBayDescription": "Bühne für laufenden Auftrag {{orderNumber}} wählen.",
       "assignBayButton": "Bühne speichern",
@@ -890,7 +889,6 @@
     "queue": {
       "progressValue": "{{open}} / {{total}}",
       "title": "Teile-Kommissionierung",
-      "description": "Auftragszeile wählen, um die Kommissionierung zu öffnen und Teile bereitzustellen.",
       "openRequests": "Anforderungen ({{count}})",
       "orderShortages": "Fehlteile",
       "manageContainers": "Behälter",

@@ -274,6 +274,7 @@ test.describe('Blueprint: Vehicles Module', () => {
     await dialog.getByLabel(DE_VEHICLES.dialog.year).fill('2020');
 
     const vin = dialog.getByLabel(DE_VEHICLES.dialog.vin, { exact: true });
+    await expect(dialog.getByTestId('vehicle-dialog-vin-count')).toHaveCount(0);
     await vin.fill('123');
     await expect(dialog.getByTestId('vehicle-dialog-vin-count')).toHaveText('3/17 Zeichen');
     await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click();
@@ -285,6 +286,12 @@ test.describe('Blueprint: Vehicles Module', () => {
     });
     expect(postBody).toBeUndefined();
 
+    await vin.fill('WVWZZZ1KZ8W12345');
+    await expect(dialog.getByTestId('vehicle-dialog-vin-count')).toHaveText('16/17 Zeichen');
+    await testInfo.attach('aut2629-vin-count-near-limit-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
     await vin.fill('WVWZZZ1KZIOQ12345');
     await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click();
     await expect(dialog.getByText(DE_VEHICLES.dialog.vinCharset)).toBeVisible();

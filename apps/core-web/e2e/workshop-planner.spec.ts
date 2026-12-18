@@ -314,23 +314,29 @@ test.describe('Blueprint: Workshop Planner', () => {
     expect(problems).toEqual([])
   })
 
-  test('AUT-2086: create dialog uses the new wording and a save button distinct from the header button at 375px', async ({ page }, testInfo) => {
-    const problems = watchForErrors(page)
-    await mockShellRoutes(page)
-    await page.setViewportSize({ width: 375, height: 812 })
-    await openLayout(page, 'day', [huberBooking])
+  for (const { width, height } of [
+    { width: 375, height: 812 },
+    { width: 1280, height: 900 },
+  ]) {
+    test(`AUT-2086, AUT-2629: create dialog has no subtitle and a save button distinct from the header button at ${width}px`, async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      await mockShellRoutes(page)
+      await page.setViewportSize({ width, height })
+      await openLayout(page, 'day', [huberBooking])
 
-    await page.getByRole('button', { name: P.page.createOrder }).first().click()
-    const dialog = page.getByRole('dialog')
-    await expect(dialog.getByText(P.createSheet.description)).toBeVisible()
-    await expect(dialog.getByRole('button', { name: P.createSheet.createButton, exact: true })).toBeVisible()
-    // AUT-2526: label and object must match; the sheet creates an order, so no "Termin anlegen" button.
-    await expect(dialog.getByRole('button', { name: 'Termin anlegen', exact: true })).toHaveCount(0)
-    await expect(dialog.getByRole('button', { name: P.page.createOrder, exact: true })).toHaveCount(0)
-    await expect(dialog.getByText('Slot', { exact: false })).toHaveCount(0)
-    await testInfo.attach('aut-2086-create-sheet-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-    expect(problems).toEqual([])
-  })
+      await page.getByRole('button', { name: P.page.createOrder }).first().click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByRole('heading', { name: P.createSheet.title })).toBeVisible()
+      await expect(dialog.getByText(/Hebebühne eintragen|appointment on a lift/)).toHaveCount(0)
+      await expect(dialog.getByRole('button', { name: P.createSheet.createButton, exact: true })).toBeVisible()
+      // AUT-2526: label and object must match; the sheet creates an order, so no "Termin anlegen" button.
+      await expect(dialog.getByRole('button', { name: 'Termin anlegen', exact: true })).toHaveCount(0)
+      await expect(dialog.getByRole('button', { name: P.page.createOrder, exact: true })).toHaveCount(0)
+      await expect(dialog.getByText('Slot', { exact: false })).toHaveCount(0)
+      await testInfo.attach(`aut-${width === 375 ? '2086' : '2629'}-create-sheet-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
+  }
 
   test('AUT-2082: search finds a booking folded into the week "+N" chip', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)

@@ -54,14 +54,14 @@ test.describe('Sheet close button (AUT-808)', () => {
   })
 
   for (const width of PHONE_WIDTHS) {
-    test(`Werkstattauftrag planen at ${width}px: the title and subtitle stay clear of the close button`, async ({ page }) => {
+    test(`Werkstattauftrag planen at ${width}px: the title stays clear of the close button and has no subtitle (AUT-2629)`, async ({ page }) => {
       await page.setViewportSize({ width, height: 667 })
       await mockPlanner(page)
       await new AutoCorePage(page, '').navigate('/workshop/planner?date=2026-08-21')
 
       await page.getByRole('button', { name: '+ Werkstattauftrag' }).click()
       await expect(page.getByRole('heading', { name: 'Werkstattauftrag planen' })).toBeVisible()
-      await expect(page.getByText('Termin auf einer Hebebühne eintragen', { exact: false })).toBeVisible()
+      await expect(page.getByText('Termin auf einer Hebebühne eintragen', { exact: false })).toHaveCount(0)
 
       expect(await textUnderCloseButton(page), 'text under the close button').toEqual([])
       await expectNoPageScroll(page)
