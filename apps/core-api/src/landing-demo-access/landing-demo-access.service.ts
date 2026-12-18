@@ -16,7 +16,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { acquireTenantAuthorizationLock } from '../permissions/authorization-lock.js';
 import { syncActivatedMemberShadow } from '../permissions/shadow-roles.js';
-import type { ActionCodeSettings } from 'firebase-admin/auth';
+import type { ActionCodeSettings, UserRecord } from 'firebase-admin/auth';
 import {
   getFirebaseAdminApp,
   getFirebaseAdminAuth,
@@ -60,6 +60,12 @@ export const LANDING_DEMO_EMAIL_LINK_PROVIDER_DISABLED_CODE =
 const LANDING_DEMO_EMAIL_LINK_PROVIDER_DISABLED_MESSAGE =
   'Der Demo-Zugang ist vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut.';
 
+/**
+ * Fixed response deadline (AUT-2740): every submit answers at this point in time, whichever path ran, so the
+ * response time does not reveal whether an e-mail belongs to a protected account. Must stay above the
+ * slowest expected provisioning run; an overrun is logged so the value can be raised.
+ */
+export const LANDING_DEMO_RESPONSE_DEADLINE_MS = 4000;
 const RATE_LIMIT_SCOPE_IP = 'landing_demo_ip';
 const RATE_LIMIT_SCOPE_EMAIL = 'landing_demo_email';
 
@@ -78,6 +84,12 @@ function isFirebaseEmailLinkProviderDisabledError(cause: unknown): boolean {
     code === 'auth/operation-not-allowed' || code === 'operation-not-allowed'
   );
 }
+
+type ProvisioningDecision = { skip: boolean; allowReenable: boolean };
+const SKIP_PROVISIONING: ProvisioningDecision = {
+  skip: true,
+  allowReenable: false,
+};
 
 type FirebaseEmailSignInConfig = {
   enabled?: boolean;
@@ -163,7 +175,28 @@ export class LandingDemoAccessService implements OnModuleInit {
     }
   }
 
+  /** Answers every request at a fixed deadline, independent of the path taken. */
   async submit(
+    body: LandingDemoAccessRequestDto,
+    meta: LandingDemoSubmitMeta,
+  ): Promise<{ ok: true }> {
+    const startedAt = Date.now();
+    try {
+      return await this.submitUnpadded(body, meta);
+    } finally {
+      const remaining =
+        LANDING_DEMO_RESPONSE_DEADLINE_MS - (Date.now() - startedAt);
+      if (remaining > 0) {
+        await new Promise<void>((resolve) => setTimeout(resolve, remaining));
+      } else {
+        this.logger.warn(
+          `Landing demo response deadline of ${LANDING_DEMO_RESPONSE_DEADLINE_MS} ms exceeded; raise it to keep response times uniform.`,
+        );
+      }
+    }
+  }
+
+  private async submitUnpadded(
     body: LandingDemoAccessRequestDto,
     meta: LandingDemoSubmitMeta,
   ): Promise<{ ok: true }> {
@@ -225,8 +258,7 @@ export class LandingDemoAccessService implements OnModuleInit {
       });
     }
 
-    const skipProvisioning =
-      await this.shouldSkipProvisioningForExistingAccount(normalizedEmail);
+    const decision = await this.resolveProvisioningDecision(normalizedEmail);
 
     const accessRequest =
       await this.systemPrisma.landingDemoAccessRequest.create({
@@ -242,7 +274,7 @@ export class LandingDemoAccessService implements OnModuleInit {
         },
       });
 
-    if (skipProvisioning) {
+    if (decision.skip) {
       await this.enqueueOperatorAlertOnly({
         demoTenantId: demoTenant.id,
         accessRequestId: accessRequest.id,
@@ -262,6 +294,7 @@ export class LandingDemoAccessService implements OnModuleInit {
         email: normalizedEmail,
         demoTenantId: demoTenant.id,
         now,
+        allowReenable: decision.allowReenable,
       });
     } catch (cause) {
       this.logger.error(
@@ -468,11 +501,10 @@ export class LandingDemoAccessService implements OnModuleInit {
     });
   }
 
-  private async shouldSkipProvisioningForExistingAccount(
+  private async resolveProvisioningDecision(
     normalizedEmail: string,
-  ): Promise<boolean> {
-    const firebaseAuth = getFirebaseAdminAuth();
-    const firebaseUser = await firebaseAuth
+  ): Promise<ProvisioningDecision> {
+    const firebaseUser = await getFirebaseAdminAuth()
       .getUserByEmail(normalizedEmail)
       .catch(() => null);
 
@@ -480,38 +512,75 @@ export class LandingDemoAccessService implements OnModuleInit {
       firebaseUser?.email &&
       normalizeDemoEmail(firebaseUser.email) !== normalizedEmail
     ) {
-      return true;
+      return SKIP_PROVISIONING;
     }
 
-    if (firebaseUser) {
-      const linkedByUid = await this.systemPrisma.user.findFirst({
-        where: { firebaseUid: firebaseUser.uid },
-        select: { id: true, email: true },
-      });
-      if (linkedByUid) {
-        if (normalizeDemoEmail(linkedByUid.email) !== normalizedEmail) {
-          return true;
-        }
-        if (
-          await this.demoGrants.userHasNonDemoActiveMembership(linkedByUid.id)
-        ) {
-          return true;
-        }
-      }
+    const linkedByUid = await this.findUserLinkedToFirebaseUid(
+      firebaseUser?.uid,
+    );
+    if (
+      linkedByUid &&
+      normalizeDemoEmail(linkedByUid.email) !== normalizedEmail
+    ) {
+      return SKIP_PROVISIONING;
     }
 
     const existingUser = await this.systemPrisma.user.findFirst({
       where: { email: normalizedEmail },
       select: { id: true },
     });
-    if (
-      existingUser !== null &&
-      (await this.demoGrants.userHasNonDemoActiveMembership(existingUser.id))
-    ) {
-      return true;
-    }
+    const userIds = new Set(
+      [linkedByUid?.id, existingUser?.id].filter(
+        (id): id is string => id !== undefined,
+      ),
+    );
 
+    if (await this.anyUserHasProtectedRows(userIds)) {
+      return SKIP_PROVISIONING;
+    }
+    if (!firebaseUser?.disabled) {
+      return { skip: false, allowReenable: false };
+    }
+    return (await this.isDisabledByDemoCleanup(userIds))
+      ? { skip: false, allowReenable: true }
+      : SKIP_PROVISIONING;
+  }
+
+  private async findUserLinkedToFirebaseUid(
+    firebaseUid: string | undefined,
+  ): Promise<{ id: string; email: string } | null> {
+    if (!firebaseUid) {
+      return null;
+    }
+    return this.systemPrisma.user.findFirst({
+      where: { firebaseUid },
+      select: { id: true, email: true },
+    });
+  }
+
+  private async anyUserHasProtectedRows(
+    userIds: ReadonlySet<string>,
+  ): Promise<boolean> {
+    for (const userId of userIds) {
+      if (await this.demoGrants.userHasProtectedAccountRows(userId)) {
+        return true;
+      }
+    }
     return false;
+  }
+
+  private async isDisabledByDemoCleanup(
+    userIds: ReadonlySet<string>,
+  ): Promise<boolean> {
+    if (userIds.size === 0) {
+      return false;
+    }
+    for (const userId of userIds) {
+      if (!(await this.demoGrants.wasDisabledByDemoCleanup(userId))) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private async assertRateLimits(
@@ -558,43 +627,43 @@ export class LandingDemoAccessService implements OnModuleInit {
     }
   }
 
-  private async provisionDemoUser(input: {
+  private async ensureFirebaseUser(input: {
     email: string;
-    demoTenantId: string;
-    now: Date;
-  }): Promise<{ userId: string; firebaseUid: string }> {
+    allowReenable: boolean;
+  }): Promise<UserRecord> {
     const firebaseAuth = getFirebaseAdminAuth();
-    let firebaseUser = await firebaseAuth
+    const existing = await firebaseAuth
       .getUserByEmail(input.email)
       .catch(() => null);
+    if (!existing) {
+      return firebaseAuth.createUser({
+        email: input.email,
+        emailVerified: false,
+      });
+    }
 
-    const linkedBeforeCreate = firebaseUser
-      ? await this.systemPrisma.user.findFirst({
-          where: { firebaseUid: firebaseUser.uid },
-          select: { id: true, email: true },
-        })
-      : null;
-
-    if (
-      linkedBeforeCreate &&
-      normalizeDemoEmail(linkedBeforeCreate.email) !== input.email
-    ) {
+    const linked = await this.findUserLinkedToFirebaseUid(existing.uid);
+    const conflicting =
+      (linked && normalizeDemoEmail(linked.email) !== input.email) ||
+      (existing.disabled && !input.allowReenable);
+    if (conflicting) {
       throw new UnprocessableEntityException({
         code: 'LANDING_DEMO_ACCOUNT_CONFLICT',
         message: 'Demo access cannot be provisioned for this email.',
       });
     }
+    return existing.disabled
+      ? firebaseAuth.updateUser(existing.uid, { disabled: false })
+      : existing;
+  }
 
-    if (!firebaseUser) {
-      firebaseUser = await firebaseAuth.createUser({
-        email: input.email,
-        emailVerified: false,
-      });
-    } else if (firebaseUser.disabled) {
-      firebaseUser = await firebaseAuth.updateUser(firebaseUser.uid, {
-        disabled: false,
-      });
-    }
+  private async provisionDemoUser(input: {
+    email: string;
+    demoTenantId: string;
+    now: Date;
+    allowReenable: boolean;
+  }): Promise<{ userId: string; firebaseUid: string }> {
+    const firebaseUser = await this.ensureFirebaseUser(input);
 
     const expiresAt = demoAccessExpiresAt(input.now);
 
@@ -659,6 +728,7 @@ export class LandingDemoAccessService implements OnModuleInit {
           role: TenantMemberRole.DEMO,
           is_active: true,
           demo_access_expires_at: expiresAt,
+          demo_cleanup_disabled_at: null,
         },
         create: {
           tenant_id: input.demoTenantId,

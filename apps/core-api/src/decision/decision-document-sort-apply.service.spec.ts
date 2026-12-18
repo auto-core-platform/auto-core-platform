@@ -112,18 +112,17 @@ describe('DecisionDocumentSortApplier', () => {
     );
   });
 
-  it('HUMAN_ONLY: neither writes nor queues, and records the refusal', async () => {
-    const { applier, prisma, proposals, audit } = buildApplier({
+  it('HUMAN_ONLY: sends nothing to the provider, neither writes nor queues', async () => {
+    const { applier, prisma, proposals, providerClient, audit } = buildApplier({
       tier: 'HUMAN_ONLY',
     });
 
     await applier.apply({ ...PARAMS, text: UNCLEAR_TEXT });
 
+    expect(providerClient.ask).not.toHaveBeenCalled();
     expect(prisma.documentBrandAsset.updateMany).not.toHaveBeenCalled();
     expect(proposals.persistPendingAction).not.toHaveBeenCalled();
-    expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ outcome: 'refused', reason: 'human_only' }),
-    );
+    expect(audit.record).not.toHaveBeenCalled();
   });
 
   it('records a failed write as apply_failed and never throws', async () => {

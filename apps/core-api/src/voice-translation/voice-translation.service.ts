@@ -59,7 +59,23 @@ function toRecognitionEncoding(
   return undefined;
 }
 
+const MAX_CLIENT_EMAIL_LENGTH = 320;
+
+function isServiceAccountEmail(value: string): boolean {
+  if (value.length > MAX_CLIENT_EMAIL_LENGTH || /\s/.test(value)) return false;
+  const parts = value.split('@');
+  return (
+    parts.length === 2 &&
+    parts[0].length > 0 &&
+    parts[1].includes('.') &&
+    !parts[1].startsWith('.') &&
+    !parts[1].endsWith('.')
+  );
+}
+const PRIVATE_KEY_HEADER_PATTERN = /^\s*-----BEGIN (RSA )?PRIVATE KEY-----/;
+
 type GoogleServiceAccount = {
+  type: 'service_account';
   client_email: string;
   private_key: string;
   project_id?: string;
@@ -444,18 +460,32 @@ export class VoiceTranslationService {
       throw new BadRequestException('Google service account JSON is invalid.');
     }
 
+    const record =
+      parsed && typeof parsed === 'object'
+        ? (parsed as Record<string, unknown>)
+        : null;
     if (
-      !parsed ||
-      typeof parsed !== 'object' ||
-      typeof (parsed as Record<string, unknown>).client_email !== 'string' ||
-      typeof (parsed as Record<string, unknown>).private_key !== 'string'
+      !record ||
+      record.type !== 'service_account' ||
+      typeof record.client_email !== 'string' ||
+      !isServiceAccountEmail(record.client_email) ||
+      typeof record.private_key !== 'string' ||
+      !PRIVATE_KEY_HEADER_PATTERN.test(record.private_key)
     ) {
       throw new BadRequestException(
-        'Google service account JSON must include client_email and private_key.',
+        'Google service account JSON must be a service_account key with client_email and private_key.',
       );
     }
 
-    return parsed as GoogleServiceAccount;
+    // Allowlist: only these fields ever reach google-auth-library.
+    return {
+      type: 'service_account',
+      client_email: record.client_email,
+      private_key: record.private_key,
+      ...(typeof record.project_id === 'string'
+        ? { project_id: record.project_id }
+        : {}),
+    };
   }
 
   private getOrCreateClients(
