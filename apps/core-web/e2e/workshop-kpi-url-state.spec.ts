@@ -44,7 +44,7 @@ test.describe('AUT-1987: KPI report range in the URL', () => {
     await mockWorkshopKpiApi(page, requests)
     await new AutoCorePage(page, '').navigate('/dashboard')
 
-    await page.getByRole('link', { name: /Vormonat 1\.–5\./ }).first().click()
+    await page.getByRole('link', { name: /^vs\. / }).first().click()
     await expect(page).toHaveURL(/from=2026-11-01&to=2026-11-05/)
     await expect(page.locator('#workshop-report-from')).toHaveValue('01.11.2026')
     await expect(page.locator('#workshop-report-site')).toHaveText(KPI_SITE.name)
