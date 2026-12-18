@@ -783,6 +783,7 @@
       "duration": "Duration",
       "durationHours": "{{hours}} h",
       "durationDay": "Full day",
+      "durationNeedsStart": "Choose a start time first.",
       "durationMinutes": "{{minutes}} min"
     },
     "tyre": {

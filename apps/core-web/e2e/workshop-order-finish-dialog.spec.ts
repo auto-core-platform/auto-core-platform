@@ -190,6 +190,38 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
     await testInfo.attach('aut-2026-finish-cancelled-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
+  for (const viewport of [{ name: '1280', width: 1280, height: 900 }, { name: '375', width: 375, height: 800 }]) {
+    test(`AUT-2654: WHEN the last task is set to Erledigt via the status button THEN it keeps its status until "Fertigmelden" is confirmed (${viewport.name})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      const patches = await mockOrder(page)
+      await openOrder(page)
+      const picker = page.getByTestId('task-status-picker-TASK-1')
+      await expect(picker).toContainText('In Bearbeitung')
+      if (viewport.width === 375) expect((await picker.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect(picker.getByTestId('picker-chevron')).toBeVisible()
+
+      await picker.click()
+      await page.getByRole('option', { name: 'Erledigt' }).click()
+
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog.getByRole('heading', { name: 'Auftrag WO-2026-0009 fertigmelden?' })).toBeVisible()
+      await expect(picker).toContainText('In Bearbeitung')
+      await expect(picker).not.toContainText('Erledigt')
+      expect(patches).toHaveLength(0)
+      await testInfo.attach(`aut-2654-task-status-before-confirm-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await dialog.getByRole('button', { name: 'Abbrechen' }).click()
+      await expect(dialog).toHaveCount(0)
+      await expect(picker).toContainText('In Bearbeitung')
+      await expect(picker).not.toContainText('Erledigt')
+      expect(patches).toHaveLength(0)
+      await testInfo.attach(`aut-2654-task-status-cancelled-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.reload()
+      await expect(picker).toContainText('In Bearbeitung')
+    })
+  }
+
   test('WHEN the dialog opens THEN "Kunde benachrichtigen" is not ticked and the confirmed address is visible next to it (AUT-2624)', async ({ page }, testInfo) => {
     await mockOrder(page, { customer: 'confirmed' })
     await openOrder(page)

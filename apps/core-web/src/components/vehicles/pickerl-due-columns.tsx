@@ -17,6 +17,7 @@ import {
   type PickerlContactChannel,
   type PickerlContactOutcome,
 } from './PickerlContactCell'
+import { formatCustomerName } from '@/lib/format-customer-name'
 import { DEFAULT_OLDER_THAN_DAYS, WINDOW_ALL, type ContactedFilter } from './PickerlDueFilters'
 
 export type PickerlDueRow = {
@@ -125,16 +126,6 @@ export function buildPickerlDueQueryParams(
 function readPhoneConsentFilter(columnFilters: ColumnFiltersState): 'yes' | 'no' | undefined {
   const value = columnFilters.find((f) => f.id === 'phoneConsent')?.value
   return value === 'yes' || value === 'no' ? value : undefined
-}
-
-export function formatCustomerName(
-  customer: components['schemas']['VehicleResponseDto']['customer'],
-): string {
-  if (!customer) return ''
-  if (customer.type === 'COMPANY' && customer.company_name) {
-    return customer.company_name
-  }
-  return `${customer.first_name ?? ''} ${customer.last_name ?? ''}`.trim()
 }
 
 function mapLastContact(vehicle: components['schemas']['VehicleResponseDto']) {
