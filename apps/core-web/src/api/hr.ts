@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { parseHttpError } from '@/lib/error-utils'
 import type { HttpError } from '@/lib/error-utils'
 import { employeeKeys } from './employees'
@@ -197,7 +199,9 @@ export function useMyLeave(year: number) {
   })
 }
 
-export function useTeamLeave(from = '', to = '', employeeId?: string, enabled = true) {
+/** Team leave needs `hr.leave.read` (AUT-2748): without it no request is sent. */
+export function useTeamLeave(from = '', to = '', employeeId?: string) {
+  const enabled = can(useAccess(), 'hr.leave.read')
   const normalizedEmployeeId = normalizeOptionalEmployeeId(employeeId)
 
   return useQuery<LeaveRequest[], HrApiError>({

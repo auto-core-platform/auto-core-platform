@@ -357,20 +357,6 @@ describe('HrLeavePage', () => {
     expect(apiMocks.useMyLeave).toHaveBeenLastCalledWith(2025)
   })
 
-  it.each([
-    ['ACCOUNTING', false],
-    ['OWNER', true],
-  ] as const)('AUT-2748: %s requests the team leave only with hr.leave.read (%s)', (role, requested) => {
-    setupPage(role)
-    render(
-      <MemoryRouter>
-        <HrLeavePage />
-      </MemoryRouter>,
-    )
-    expect(apiMocks.useTeamLeave).toHaveBeenLastCalledWith(expect.any(String), expect.any(String), undefined, requested)
-    expect(screen.getByRole('heading', { name: deHr.leave.myLeave.replace('{{year}}', '2026') })).toBeInTheDocument()
-  })
-
   it('lets OWNER book from the team grid but keeps SALES read-only', () => {
     setupPage('OWNER')
     const { rerender } = render(

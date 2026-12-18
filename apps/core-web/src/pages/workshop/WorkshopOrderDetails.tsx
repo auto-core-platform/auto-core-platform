@@ -79,6 +79,11 @@ function orderCheckInHref(order: WorkshopOrder): string | null {
   return isWorkshopCheckInOpenStatus(order.status) ? APP_ROUTE_PATHS.workshopOrderCheckIn.replace(":id", order.id) : null;
 }
 
+/** The check-in read is back office only (AUT-2748): without it no check-in request is sent. */
+function orderCheckInHrefFor(order: WorkshopOrder, access: Access): string | null {
+  return can(access, "workshop.check_in.read") ? orderCheckInHref(order) : null;
+}
+
 /**
  * The footer offers "Fahrzeugannahme" only before work starts (Annahme). From "In Bearbeitung" on it offers billing,
  * and an open check-in stays reachable through "Check-in offen" in the header (AUT-2719).
@@ -97,8 +102,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   const isLocked = isWorkshopOrderLockedStatus(order.status);
   const access = useAccess();
   const taskWriteBlocked = isLocked || !canManageWorkshopTasks(access);
-  // The check-in read is back office only (AUT-2748): without it no check-in request is sent.
-  const checkInHref = can(access, "workshop.check_in.read") ? orderCheckInHref(order) : null;
+  const checkInHref = orderCheckInHrefFor(order, access);
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
 
   const {

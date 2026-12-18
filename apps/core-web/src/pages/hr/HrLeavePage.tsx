@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
-import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useEmployees } from '@/api/employees'
 import {
@@ -89,7 +88,7 @@ export default function HrLeavePage() {
   const year = leaveYear ?? Number(tenantToday.slice(0, 4))
   const monthRange = getMonthRange(month)
   const myLeaveQuery = useMyLeave(year)
-  const teamLeaveQuery = useTeamLeave(monthRange.from, monthRange.to, undefined, can(access, 'hr.leave.read'))
+  const teamLeaveQuery = useTeamLeave(monthRange.from, monthRange.to)
   const holidays = useMonthHolidays(monthRange)
   const employeesQuery = useEmployees({ includeInactive: false, limit: 100, enabled: canReadEmployees(access) })
   const cancelLeave = useCancelLeave()
