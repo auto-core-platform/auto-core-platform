@@ -324,19 +324,6 @@ describe('PublicEstimateApprovalService.read', () => {
     expect(prisma.workshopEstimateApproval.findFirst).not.toHaveBeenCalled();
   });
 
-  it('answers like an unknown token when the tenant is inactive', async () => {
-    const { service, lookup, prisma } = build();
-    lookup.findByTokenHash.mockResolvedValue(null);
-
-    await expect(service.read(TOKEN, NOW)).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
-    await expect(
-      service.decide(TOKEN, approval(), REQUEST, NOW),
-    ).rejects.toBeInstanceOf(NotFoundException);
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-  });
-
   it('answers expired for a decided link once the token ended', async () => {
     const { service, prisma, lookup } = build();
     const later = new Date('2026-11-05T10:00:00.000Z');

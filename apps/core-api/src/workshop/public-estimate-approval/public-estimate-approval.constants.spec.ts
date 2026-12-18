@@ -55,8 +55,7 @@ describe('public estimate approval throttling and token shape', () => {
   it('matches the route in absolute form, which a forward proxy sends', () => {
     expect(
       isPublicEstimateApprovalRequest({
-        originalUrl:
-          'http://api.example.test/api/public/estimate-approvals/token?x=1',
+        originalUrl: 'http://api.example.test/api/public/estimate-approvals/token?x=1',
         url: 'http://api.example.test/api/public/estimate-approvals/token?x=1',
       }),
     ).toBe(true);
@@ -72,9 +71,7 @@ describe('public estimate approval throttling and token shape', () => {
     const skipIf = ESTIMATE_APPROVAL_THROTTLER_OPTIONS.skipIf;
 
     expect(
-      skipIf?.(
-        contextFor('http://api.example.test/api/public/estimate-approvals/abc'),
-      ),
+      skipIf?.(contextFor('http://api.example.test/api/public/estimate-approvals/abc')),
     ).toBe(false);
   });
 
@@ -87,9 +84,7 @@ describe('public estimate approval throttling and token shape', () => {
       `http://host:99999/api/public/estimate-approvals/${token}`,
       `http://host@/api/public/estimate-approvals/${token}`,
     ]) {
-      expect(
-        isPublicEstimateApprovalRequest({ originalUrl: target, url: target }),
-      ).toBe(true);
+      expect(isPublicEstimateApprovalRequest({ originalUrl: target, url: target })).toBe(true);
       expect(skipIf?.(contextFor(target))).toBe(false);
     }
   });
@@ -103,34 +98,23 @@ describe('public estimate approval throttling and token shape', () => {
       `/api/public/estimate-approvals\\${token}#`,
       `//user@api.example.test/api/public/estimate-approvals/${token}#`,
     ]) {
-      expect(
-        isPublicEstimateApprovalRequest({ originalUrl: target, url: target }),
-      ).toBe(true);
+      expect(isPublicEstimateApprovalRequest({ originalUrl: target, url: target })).toBe(true);
       expect(skipIf?.(contextFor(target))).toBe(false);
     }
   });
 
   it('reads only the path, so a query or a fragment cannot make another route the approval route', () => {
-    const target =
-      '/api/workshop/estimates/1/send?next=/estimate-approvals/x#/estimate-approvals/y';
+    const target = '/api/workshop/estimates/1/send?next=/estimate-approvals/x#/estimate-approvals/y';
 
-    expect(
-      isPublicEstimateApprovalRequest({ originalUrl: target, url: target }),
-    ).toBe(false);
-    expect(
-      ESTIMATE_APPROVAL_THROTTLER_OPTIONS.skipIf?.(contextFor(target)),
-    ).toBe(true);
+    expect(isPublicEstimateApprovalRequest({ originalUrl: target, url: target })).toBe(false);
+    expect(ESTIMATE_APPROVAL_THROTTLER_OPTIONS.skipIf?.(contextFor(target))).toBe(true);
   });
 
   it('leaves other routes alone in absolute form too', () => {
     const target = 'http://host:99999/api/workshop/estimates/1/send';
 
-    expect(
-      isPublicEstimateApprovalRequest({ originalUrl: target, url: target }),
-    ).toBe(false);
-    expect(
-      ESTIMATE_APPROVAL_THROTTLER_OPTIONS.skipIf?.(contextFor(target)),
-    ).toBe(true);
+    expect(isPublicEstimateApprovalRequest({ originalUrl: target, url: target })).toBe(false);
+    expect(ESTIMATE_APPROVAL_THROTTLER_OPTIONS.skipIf?.(contextFor(target))).toBe(true);
   });
 
   it('accepts only 43 base64url characters as a raw token', () => {
