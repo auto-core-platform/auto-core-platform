@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockCustomerDetailResponse, createMockVehicleListItem } from './utils/mock-factories'
+import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 
 const CUSTOMER_ID = 'cust-legacy-001'
@@ -113,13 +114,20 @@ test.describe('AUT-629: legacy history tab', () => {
     await shot(historyPanel(page), testInfo, 'legacy-history-list-de-375')
   })
 
-  test('shows the empty state', async ({ page }, testInfo) => {
+  test('WHEN a customer has no prior-system history THEN the tab is missing (AUT-2676)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await mockCustomer(page, [])
     await page.goto(`/customers/${CUSTOMER_ID}?tab=history`)
 
-    await expect(page.getByText(legacy.empty)).toBeVisible()
-    await shot(historyPanel(page), testInfo, 'legacy-history-empty-de-375')
+    await expect(page.getByRole('tab', { name: deCustomers.consent.tab })).toBeVisible()
+    await expect(page.getByRole('tab', { name: legacy.tab })).toHaveCount(0)
+    await expect(page.getByText(legacy.empty)).toHaveCount(0)
+    const tabs = page.getByRole('tablist')
+    await tabs.scrollIntoViewIfNeeded()
+    // At 375px the tab list scrolls sideways: show its end, where the last tab is the consent tab.
+    await tabs.evaluate((el) => { el.scrollLeft = el.scrollWidth })
+    await expect(page.getByRole('tab', { name: deCustomers.consent.tab })).toBeInViewport()
+    await shot(tabs, testInfo, 'legacy-history-tab-hidden-without-data-de-375')
   })
 
   test('shows an error state when loading fails', async ({ page }, testInfo) => {

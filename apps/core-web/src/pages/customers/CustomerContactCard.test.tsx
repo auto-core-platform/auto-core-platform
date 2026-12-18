@@ -183,7 +183,7 @@ describe('CustomerContactCard', () => {
       const trigger =
         field === 'email' || field === 'phone'
           ? screen.getByRole('button', { name: editLabel(label) })
-          : screen.getByRole('button', { name: CUSTOMER[field] })
+          : screen.getByRole('button', { name: field === 'address_country' ? 'Österreich' : CUSTOMER[field] })
       fireEvent.click(trigger)
       expect(screen.getByLabelText(label)).toHaveAttribute(
         'maxLength',
@@ -396,5 +396,22 @@ describe('CustomerContactCard', () => {
       expect(toast.error).toHaveBeenCalledTimes(1)
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
+  })
+
+  it('labels every contact and address value and shows the country as a name (AUT-2676)', () => {
+    render(<CustomerContactCard customer={CUSTOMER as never} />)
+
+    for (const label of [
+      deCustomers.detail.fields.email,
+      deCustomers.detail.fields.phone,
+      deCustomers.detail.fields.street,
+      deCustomers.detail.fields.zip,
+      deCustomers.detail.fields.city,
+      deCustomers.detail.fields.country,
+    ]) {
+      expect(screen.getByText(label)).toBeInTheDocument()
+    }
+    expect(screen.getByRole('button', { name: 'Österreich' })).toBeInTheDocument()
+    expect(screen.queryByText('AT')).not.toBeInTheDocument()
   })
 })

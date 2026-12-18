@@ -14013,6 +14013,11 @@ export interface components {
             name: string;
             /** @example 2026-12-24 */
             observedOn: string;
+            /**
+             * @description Stored date of a yearly holiday; observedOn is its occurrence in the requested range.
+             * @example 2028-02-29
+             */
+            originalDate?: string;
             repeatsAnnually: boolean;
             isClosed: boolean;
             openTime?: string | null;
@@ -14045,6 +14050,11 @@ export interface components {
             name: string;
             /** @example 2026-12-24 */
             observedOn: string;
+            /**
+             * @description Stored date of a yearly holiday; observedOn is its occurrence in the requested range.
+             * @example 2028-02-29
+             */
+            originalDate?: string;
             repeatsAnnually: boolean;
             isClosed: boolean;
             openTime?: string | null;
@@ -21414,7 +21424,7 @@ export interface components {
         TyreOutboundAssignmentStateDto: {
             workshopOrderId: string;
             /** @enum {string} */
-            state: "NONE" | "ASSIGNED" | "CONFLICT" | "SET_UNAVAILABLE";
+            state: "NONE" | "ASSIGNED" | "CONFLICT" | "SET_UNAVAILABLE" | "FULFILLED";
             /** @description True only for an unambiguous assignment on a booked order. */
             pickable: boolean;
             set?: components["schemas"]["TyreOutboundSetDto"] | null;

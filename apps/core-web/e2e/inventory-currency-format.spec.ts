@@ -6,7 +6,7 @@ import { createMockInventoryItem } from './utils/mock-factories';
 import { pageOverflow } from './utils/phone-layout';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 
-const ITEM_ID = 'item-ref-1';
+const ITEM_ID = 'e86f201f-a09c-5805-abb5-c7e0cc6321d1';
 const item = createMockInventoryItem({ id: ITEM_ID, sku: 'OF-1007-MAH', name: 'Ölfilter', quantity_available: 13 });
 
 function tx(id: string, extendedValue: string, location: { code: string; name: string }) {

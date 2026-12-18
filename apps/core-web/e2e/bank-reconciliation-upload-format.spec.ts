@@ -11,7 +11,7 @@ test.describe("Bank statement upload format hint (AUT-1324)", () => {
     { width: 375, height: 812 },
     { width: 1280, height: 800 },
   ]) {
-    test(`file picker accepts only XML and shows the camt.053 hint at ${viewport.width}px`, async ({
+    test(`file picker accepts only XML and shows the XML hint at ${viewport.width}px`, async ({
       page,
     }, testInfo) => {
       await page.addInitScript(() => {

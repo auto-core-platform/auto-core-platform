@@ -36,9 +36,9 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
-  SheetFooter,
   SheetHeader,
   SheetTitle,
+  SheetFooter,
 } from '@/components/ui/sheet'
 import type { components } from '@/api/generated/openapi'
 import { bookablePlannerBays, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'

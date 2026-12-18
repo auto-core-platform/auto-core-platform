@@ -354,7 +354,7 @@
       "complaint": {
         "title": "Customer Complaint"
       },
-      "refreshTask": "Refresh task",
+      "refreshTask": "Reload",
       "measureTyres": "Measure tyres",
       "siblings": {
         "title": "More tasks on this vehicle",
@@ -719,7 +719,6 @@
     },
     "createSheet": {
       "title": "Schedule workshop order",
-      "description": "Search for a vehicle and enter an appointment on a lift.",
       "assignBayTitle": "Assign bay",
       "assignBayDescription": "Pick a bay for running order {{orderNumber}}.",
       "assignBayButton": "Save bay",
@@ -890,7 +889,6 @@
     "queue": {
       "progressValue": "{{open}} / {{total}}",
       "title": "Parts pick queue",
-      "description": "Select an order row to open the pick drawer and stage required parts.",
       "openRequests": "Requests ({{count}})",
       "orderShortages": "Shortages",
       "manageContainers": "Containers",

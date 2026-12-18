@@ -47,6 +47,7 @@
     "emDash": "—"
   },
   "ledger": {
+    "notFoundTitle": "Artikel nicht gefunden",
     "backToInventory": "Zurück zum Lager",
     "itemInfoTitle": "Artikelinfo",
     "loadingItemDetails": "Artikeldetails werden geladen…",
@@ -401,8 +402,8 @@
     "actions": {
       "addLine": "Position hinzufügen",
       "open": "Öffnen",
-      "complete": "Abschließen",
-      "finish": "Meine Zählung fertig",
+      "complete": "Inventur abschließen",
+      "finish": "Meine Zählung abgeben",
       "post": "Buchen",
       "cancel": "Inventur stornieren",
       "print": "Zählliste drucken",
@@ -531,8 +532,7 @@
     },
     "complete": {
       "title": "Zählung abschließen?",
-      "uncounted_one": "{{count}} Position ist ungezählt. Als 0 gezählt, wird ihr Bestand beim Buchen auf 0 gesetzt.",
-      "uncounted_other": "{{count}} Positionen sind ungezählt. Als 0 gezählt, wird ihr Bestand beim Buchen auf 0 gesetzt.",
+      "uncounted": "{{count}} von {{total}} ungezählt. Als 0 gezählt, wird der Bestand beim Buchen auf 0 gesetzt.",
       "showUncounted": "Nur ungezählt",
       "back": "Zurück zum Zählen",
       "asZero": "Als 0 zählen",
@@ -1168,6 +1168,7 @@
       "choose": "Satz wählen",
       "conflict": "Satz auch auf Auftrag {{orders}} gewählt",
       "unavailable": "Satz nicht mehr eingelagert",
+      "fulfilled": "Ausgelagert für diesen Auftrag",
       "remove": "Zuordnung entfernen",
       "saved": "Satz zugeordnet",
       "removed": "Zuordnung entfernt",

@@ -13,6 +13,9 @@ import deCommon from '../../../locales/de/common.json' with { type: 'json' };
 import { trackErrors } from './utils/track-errors';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout';
+import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents';
+
+test.beforeEach(async ({ page }) => { await mockNoLegacyDocuments(page); });
 
 /**
  * Blueprint Validation Suite — Customer Detail Page

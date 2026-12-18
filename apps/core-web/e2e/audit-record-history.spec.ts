@@ -6,6 +6,9 @@ import { trackErrors } from './utils/track-errors'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { expectNoPageScroll } from './utils/phone-layout'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
+import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
+
+test.beforeEach(async ({ page }) => { await mockNoLegacyDocuments(page) })
 
 /** AUT-2196: audit rows name the record and link to it; record pages offer "Änderungsverlauf" with audit.read. */
 const CUSTOMER_ID = 'cust-audit-001'

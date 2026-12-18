@@ -76,7 +76,7 @@ test.describe('Blueprint: Dashboard Page', () => {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify(
-          createMockListResponse([createMockInventoryItem({ id: 'item-1', sku: 'BRK-001', name: 'Brake Pad Set', brand: 'Bosch', status: 'ACTIVE' })]),
+          createMockListResponse([createMockInventoryItem({ id: '00000000-0000-4000-8000-000000000001', sku: 'BRK-001', name: 'Brake Pad Set', brand: 'Bosch', status: 'ACTIVE' })]),
         ),
       });
     });
@@ -91,7 +91,7 @@ test.describe('Blueprint: Dashboard Page', () => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/dashboard');
     const link = page.getByRole('link', { name: /BRK-001/ });
-    await expect(link).toHaveAttribute('href', '/inventory/item-1/ledger');
+    await expect(link).toHaveAttribute('href', '/inventory/00000000-0000-4000-8000-000000000001/ledger');
     const box = await link.boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     await link.scrollIntoViewIfNeeded();
@@ -101,7 +101,7 @@ test.describe('Blueprint: Dashboard Page', () => {
 
     await link.focus();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/inventory\/item-1\/ledger/);
+    await expect(page).toHaveURL(/\/inventory\/00000000-0000-4000-8000-000000000001\/ledger/);
   });
 
   // AUT-2724: "remove widget" is a registry action with one child per widget on screen, also offered in Strg+K.

@@ -371,7 +371,6 @@
     "makeRequired": "Marke angeben",
     "modelRequired": "Modell angeben",
     "yearRange": "Baujahr zwischen {{min}} und {{max}} angeben",
-    "yearHint": "Kommt aus der Erstzulassung, falls eingetragen.",
     "customer": "Halter",
     "customerOptional": "Halter (optional)",
     "create": "Fahrzeug anlegen",

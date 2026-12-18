@@ -6,6 +6,9 @@ import { DE_VEHICLES } from './helpers/de-vehicles';
 import { mockScopeContextHandshake } from './utils/scope-context-handshake';
 import { mockEmptyLastOdometer } from './utils/start-service-mocks';
 import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' };
+import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents';
+
+test.beforeEach(async ({ page }) => { await mockNoLegacyDocuments(page); });
 
 const CUSTOMER_ID = 'cust-add-vehicle-001';
 

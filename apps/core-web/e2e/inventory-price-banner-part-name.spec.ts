@@ -67,7 +67,7 @@ for (const width of [375, 1280] as const) {
     test('WHEN a part has a pending price change THEN the banner shows its name and part number, never the key (de)', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       await openInventory(page, 'de', [
-        operation('k1', 'item-1', TECHNICAL_KEY, { partName: 'Ölfilter Bosch', brand: 'Bosch', partNumber: '1109.AL' }),
+        operation('k1', '00000000-0000-4000-8000-000000000001', TECHNICAL_KEY, { partName: 'Ölfilter Bosch', brand: 'Bosch', partNumber: '1109.AL' }),
       ])
       const region = banner(page)
       if (width === 375) await region.getByRole('button', { name: DE_INVENTORY.bulk.adjustPrice.discovery.showDetails }).click()
@@ -82,8 +82,8 @@ for (const width of [375, 1280] as const) {
 
     test('WHEN several parts have pending price changes THEN each is listed by name and number (en)', async ({ page }, testInfo) => {
       await openInventory(page, 'en', [
-        operation('k1', 'item-1', TECHNICAL_KEY, { partName: 'Oil filter', brand: 'Bosch', partNumber: '1109.AL' }),
-        operation('k2', 'item-2', SECOND_KEY, { partName: 'Air filter', brand: 'Mahle', partNumber: 'LX 1006' }),
+        operation('k1', '00000000-0000-4000-8000-000000000001', TECHNICAL_KEY, { partName: 'Oil filter', brand: 'Bosch', partNumber: '1109.AL' }),
+        operation('k2', '00000000-0000-4000-8000-000000000002', SECOND_KEY, { partName: 'Air filter', brand: 'Mahle', partNumber: 'LX 1006' }),
       ])
       const region = page.getByRole('region', { name: 'Recent price changes' })
       if (width === 375) await region.getByRole('button', { name: 'Show details' }).click()
@@ -96,7 +96,7 @@ for (const width of [375, 1280] as const) {
     })
 
     test('WHEN a part cannot be resolved THEN the banner shows a neutral fallback, not the key (de)', async ({ page }, testInfo) => {
-      await openInventory(page, 'de', [operation('k1', 'item-1', TECHNICAL_KEY)])
+      await openInventory(page, 'de', [operation('k1', '00000000-0000-4000-8000-000000000001', TECHNICAL_KEY)])
       const region = banner(page)
       if (width === 375) await region.getByRole('button', { name: DE_INVENTORY.bulk.adjustPrice.discovery.showDetails }).click()
       await expect(region.getByText(DE_INVENTORY.bulk.adjustPrice.discovery.unknownPart)).toBeVisible()
@@ -106,7 +106,7 @@ for (const width of [375, 1280] as const) {
 
     test('WHEN the new preview is opened from the banner THEN the price review opens for that part (de)', async ({ page }, testInfo) => {
       await openInventory(page, 'de', [
-        operation('k1', 'item-1', TECHNICAL_KEY, { state: 'CONFLICT', partName: 'Ölfilter Bosch', brand: 'Bosch', partNumber: '1109.AL' }),
+        operation('k1', '00000000-0000-4000-8000-000000000001', TECHNICAL_KEY, { state: 'CONFLICT', partName: 'Ölfilter Bosch', brand: 'Bosch', partNumber: '1109.AL' }),
       ])
       const region = banner(page)
       if (width === 375) await region.getByRole('button', { name: DE_INVENTORY.bulk.adjustPrice.discovery.showDetails }).click()
@@ -118,7 +118,7 @@ for (const width of [375, 1280] as const) {
     })
 
     test('WHEN a user without permission to change prices opens /inventory THEN no price banner appears (de)', async ({ page }, testInfo) => {
-      await openInventory(page, 'de', [operation('k1', 'item-1', TECHNICAL_KEY, { partName: 'Ölfilter Bosch' })], 'DEMO')
+      await openInventory(page, 'de', [operation('k1', '00000000-0000-4000-8000-000000000001', TECHNICAL_KEY, { partName: 'Ölfilter Bosch' })], 'DEMO')
       await expect(banner(page)).toHaveCount(0)
       await expect(page.locator('body')).not.toContainText('Ölfilter Bosch')
       await testInfo.attach(`aut-2452-banner-hidden-no-permission-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })

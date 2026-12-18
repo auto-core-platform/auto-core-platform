@@ -1427,12 +1427,12 @@ test.describe('Credit notes UI', () => {
   ]) {
     test(`AUT-1350 WHEN a finalized credit note credits a stock item THEN a link to the prefilled stock booking is shown (${viewport.name})`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
-      const problems = await openFinalizedCreditNote(page, 'catalog-item-1');
+      const problems = await openFinalizedCreditNote(page, 'f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c');
 
       const hint = page.getByTestId('credit-note-stock-return-hint');
       await expect(hint).toContainText(DE_FINANCE.creditNotes.detail.stockReturn.title);
       const link = hint.getByRole('link', { name: DE_FINANCE.creditNotes.detail.stockReturn.action });
-      await expect(link).toHaveAttribute('href', '/inventory/catalog-item-1/ledger?receive=1&quantity=1');
+      await expect(link).toHaveAttribute('href', '/inventory/f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c/ledger?receive=1&quantity=1');
       expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
       await testInfo.attach(`credit-note-stock-return-hint-de-${viewport.name}`, {
         body: await page.screenshot(),
@@ -1443,12 +1443,12 @@ test.describe('Credit notes UI', () => {
   }
 
   async function mockStockItemLedger(page: Page) {
-    const item = createMockInventoryItem({ id: 'catalog-item-1', sku: 'OF-1454', name: 'Oil Filter' });
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/catalog-item-1'), (route) => route.fulfill({ json: item }));
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/catalog-item-1/history'), (route) =>
+    const item = createMockInventoryItem({ id: 'f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c', sku: 'OF-1454', name: 'Oil Filter' });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c'), (route) => route.fulfill({ json: item }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c/history'), (route) =>
       route.fulfill({ json: inventoryHistoryPage([]) }),
     );
-    for (const path of ['/api/inventory/catalog-item-1/stock-by-location', '/api/inventory/catalog-item-1/stock-other-sites', '/api/inventory/locations']) {
+    for (const path of ['/api/inventory/f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c/stock-by-location', '/api/inventory/f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c/stock-other-sites', '/api/inventory/locations']) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
     }
   }
@@ -1456,7 +1456,7 @@ test.describe('Credit notes UI', () => {
   const receiveQuantity = (page: Page) => page.getByRole('dialog').getByLabel(DE_INVENTORY.dialogs.receiveStock.quantity);
 
   test('AUT-2293 WHEN the stock hint link is clicked in the app THEN the receive dialog opens prefilled with the credited quantity', async ({ page }, testInfo) => {
-    const problems = await openFinalizedCreditNote(page, 'catalog-item-1');
+    const problems = await openFinalizedCreditNote(page, 'f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c');
     await mockStockItemLedger(page);
 
     await page.getByTestId('credit-note-stock-return-hint').getByRole('link').click();
@@ -1471,10 +1471,10 @@ test.describe('Credit notes UI', () => {
   });
 
   test('AUT-2293 WHEN the prefilled ledger URL is loaded directly THEN the receive dialog opens with the quantity', async ({ page }, testInfo) => {
-    const problems = await openFinalizedCreditNote(page, 'catalog-item-1');
+    const problems = await openFinalizedCreditNote(page, 'f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c');
     await mockStockItemLedger(page);
 
-    await page.goto('/inventory/catalog-item-1/ledger?receive=1&quantity=1');
+    await page.goto('/inventory/f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c/ledger?receive=1&quantity=1');
 
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect(receiveQuantity(page)).toHaveValue('1');
@@ -1486,7 +1486,7 @@ test.describe('Credit notes UI', () => {
   });
 
   test('AUT-2293 WHEN the receive dialog was closed THEN going back and forward does not reopen it', async ({ page }, testInfo) => {
-    const problems = await openFinalizedCreditNote(page, 'catalog-item-1');
+    const problems = await openFinalizedCreditNote(page, 'f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c');
     await mockStockItemLedger(page);
     await page.getByTestId('credit-note-stock-return-hint').getByRole('link').click();
     await expect(page.getByRole('dialog')).toBeVisible();
@@ -1499,7 +1499,7 @@ test.describe('Credit notes UI', () => {
     await expect(page.getByRole('heading', { name: /CN-2026-0001/ })).toBeVisible();
     await page.goForward();
 
-    await expect(page).toHaveURL(/\/inventory\/catalog-item-1\/ledger/);
+    await expect(page).toHaveURL(/\/inventory\/f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c\/ledger/);
     await expect(page.getByText('OF-1454').first()).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page).not.toHaveURL(/receive=|quantity=/);
@@ -1527,7 +1527,7 @@ test.describe('Credit notes UI', () => {
       await page.addInitScript((activeRole) => {
         window.localStorage.setItem('e2e-active-role', activeRole);
       }, role);
-      const problems = await openFinalizedCreditNote(page, 'catalog-item-1');
+      const problems = await openFinalizedCreditNote(page, 'f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c');
 
       const hint = page.getByTestId('credit-note-stock-return-hint');
       await expect(hint).toContainText(DE_FINANCE.creditNotes.detail.stockReturn.readOnlyTitle);

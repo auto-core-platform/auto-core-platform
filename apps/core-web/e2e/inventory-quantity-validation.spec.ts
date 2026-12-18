@@ -12,7 +12,7 @@ import { pageOverflow } from './utils/phone-layout'
 
 // AUT-2560: quantity validation in the stock dialogs is visible, German and never a browser bubble.
 const reasons = deInventory.quantityField
-const ITEM_ID = 'catalog-demo-1'
+const ITEM_ID = 'ca741728-ea90-55d8-a2e3-91ee29520c58'
 const BIN_ID = 'bin-demo-1'
 const SIZES = [
   { name: '375', width: 375, height: 812, phone: true },
@@ -106,11 +106,11 @@ for (const size of SIZES) {
     test.use({ viewport: { width: size.width, height: size.height }, locale: 'en-US' })
 
     test('WHEN the quantity is empty or -1 THEN Umlagern is disabled with the reason under the button', async ({ page }, testInfo) => {
-      const rows = [{ ...createMockInventoryItem({ id: 'item-0001', sku: 'SKU-0001', name: 'Bremsscheibe vorn' }), unit: 'l' }]
+      const rows = [{ ...createMockInventoryItem({ id: '00000000-0000-4000-8000-000000000001', sku: 'SKU-0001', name: 'Bremsscheibe vorn' }), unit: 'l' }]
       await mockCursorList(page, { path: '/api/inventory', rows })
-      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001'), (route) => route.fulfill(json(rows[0])))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000000001'), (route) => route.fulfill(json(rows[0])))
       await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill(json([])))
-      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/stock-by-location'), (route) => route.fulfill(json([])))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000000001/stock-by-location'), (route) => route.fulfill(json([])))
       await new AutoCorePage(page, 'Artikel').navigate('/inventory')
       const selectRow = DE_COMMON.dataTable.selectRow
       const first = size.phone
@@ -133,6 +133,45 @@ for (const size of SIZES) {
       await dialog.getByLabel(move.quantity).fill('-1')
       await expectBlocked(page, submit, reasons.notPositive)
       await testInfo.attach(`umlagern-negative-reason-de-${size.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  })
+}
+
+for (const size of SIZES) {
+  test.describe(`Umlagern stale message at ${size.name}px (AUT-2682)`, () => {
+    test.use({ viewport: { width: size.width, height: size.height }, locale: 'en-US' })
+
+    test('WHEN an incomplete form is submitted and then a quantity above the free stock is typed THEN only the excess message stands', async ({ page }, testInfo) => {
+      const rows = [{ ...createMockInventoryItem({ id: 'item-0001', sku: 'SKU-0001', name: 'Bremsscheibe vorn' }), unit: 'l' }]
+      await mockCursorList(page, { path: '/api/inventory', rows })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001'), (route) => route.fulfill(json(rows[0])))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+        route.fulfill(json([{ id: BIN_ID, name: 'Demo bin A1', code: 'BIN-A1', type: 'bin' }])),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/stock-by-location'), (route) =>
+        route.fulfill(
+          json([{ location_id: BIN_ID, location_code: 'BIN-A1', location_name: 'Demo bin A1', quantity_on_hand: 8, quantity_reserved: 0, last_movement_at: null }]),
+        ),
+      )
+      await new AutoCorePage(page, 'Artikel').navigate('/inventory')
+      const selectRow = DE_COMMON.dataTable.selectRow
+      const first = size.phone
+        ? page.locator('li[data-table-row="true"]').first().locator('label').filter({ has: page.getByRole('checkbox', { name: selectRow }) })
+        : page.locator('tr[data-table-row="true"]').first().getByRole('checkbox', { name: selectRow })
+      await first.click()
+      await page.getByRole('toolbar', { name: DE_COMMON.dataTable.actionBar.label }).getByRole('button', { name: move.action }).click()
+
+      const dialog = page.getByRole('dialog', { name: move.title })
+      const quantity = dialog.getByLabel(move.quantity)
+      await quantity.fill('3')
+      await dialog.getByRole('button', { name: move.submit }).click()
+      await expect(dialog.getByText(move.validation)).toBeVisible()
+      await testInfo.attach(`umlagern-incomplete-validation-de-${size.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await quantity.fill('99')
+      await expect(dialog.getByText(move.validation)).toHaveCount(0)
+      await expect(dialog.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(1)
+      await testInfo.attach(`umlagern-excess-only-de-${size.name}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
 }
