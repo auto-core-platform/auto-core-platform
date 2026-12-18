@@ -280,15 +280,9 @@ test.describe("Settings sub-pages explain themselves (AUT-2188)", () => {
 });
 
 test.describe("Settings pages show no subtitle under the title (AUT-2617)", () => {
-  const sections = [
-    ["hours", "hours"],
-    ["labor", "labor"],
-    ["finance", "finance"],
-    ["scanner", "scanner"],
-    ["webhooks", "webhooks"],
-  ] as const;
+  const sections = ["hours", "labor", "finance", "scanner", "webhooks"] as const;
   for (const width of [375, 1280] as const) {
-    for (const [path, key] of sections) {
+    for (const path of sections) {
       test(`/settings/${path} has no subtitle at ${width}px`, async ({ page }, testInfo) => {
         await page.setViewportSize({ width, height: 900 });
         await page.route(/\/api\//, (route) =>
@@ -307,10 +301,23 @@ test.describe("Settings pages show no subtitle under the title (AUT-2617)", () =
         );
         await openAs(page, "OWNER", `/settings/${path}`);
 
-        await expect(page.getByRole("heading", { level: 1, name: DE_SETTINGS.tabs[key] })).toBeVisible();
-        await expect(page.getByText(DE_SETTINGS.descriptions[key], { exact: true })).toHaveCount(0);
+        await expect(page.getByRole("heading", { level: 1, name: DE_SETTINGS.tabs[path] })).toBeVisible();
+        await expect(page.getByText(DE_SETTINGS.descriptions[path], { exact: true })).toHaveCount(0);
         await testInfo.attach(`settings-${path}-no-subtitle-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
       });
     }
   }
+});
+
+test.describe("Settings employees page addresses users with Sie (AUT-2617)", () => {
+  test("/settings/employees shows the Sie hint and no du at 375px", async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.route(/\/api\//, (route) => route.fulfill(json({ data: [], items: [], nextCursor: null })));
+    await openAs(page, "OWNER", "/settings/employees");
+
+    await expect(page.getByText(DE_SETTINGS.employees.movedHint)).toBeVisible();
+    await expect(page.getByText("Mitarbeiter werden unter Personal gepflegt.")).toBeVisible();
+    await expect(page.getByRole("main").getByText(/\bdu\b/i)).toHaveCount(0);
+    await testInfo.attach("settings-employees-sie-de-375", { body: await page.screenshot(), contentType: "image/png" });
+  });
 });
