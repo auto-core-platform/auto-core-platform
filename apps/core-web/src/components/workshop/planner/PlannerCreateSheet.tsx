@@ -96,8 +96,6 @@ export function PlannerCreateSheet({
   const [scheduleError, setScheduleError] = useScheduleError()
   const [heldBay, setHeldBay] = useState<{ requestId: string; message: string } | null>(null)
   const [selectedVehicle, setSelectedVehicle] = useState<PlannerSearchVehicle | null>(null)
-  /** The hit list closes after a pick and reopens once the search text changes again. */
-  const [listPicked, setListPicked] = useState(false)
   const [bayId, setBayId] = useState('')
   const [mechanicId, setMechanicId] = useState<string | null>(null)
   const [startAt, setStartAt] = useState('')
@@ -152,6 +150,7 @@ export function PlannerCreateSheet({
   )
 
   const { searchResults, showResults, searchLoading } = usePlannerSearch(debouncedSearch, setSelectedVehicle)
+  const { listOpen, onPick, onSearchChange } = usePlannerHitList(showResults, setSelectedVehicle, setSearch)
   // The chosen vehicle is shown in its card; listing it again would show it twice.
   const listedResults = plannerListedResults(searchResults, selectedVehicle)
 
@@ -217,7 +216,7 @@ export function PlannerCreateSheet({
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-lg max-sm:flex max-sm:flex-col max-sm:gap-0 max-sm:pb-0 max-sm:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] max-sm:[&>.sheet-close]:top-[calc(1rem+env(safe-area-inset-top,0px))] max-sm:[&_button]:min-h-11 max-sm:[&_input]:min-h-11">
-        <SheetHeader className="space-y-0 sm:min-h-28 sm:pr-52">
+        <SheetHeader className="space-y-0 sm:min-h-28 sm:pr-72">
           <div>
             <SheetTitle>{labels.title}</SheetTitle>
             <SheetDescription>{labels.description}</SheetDescription>
@@ -232,22 +231,16 @@ export function PlannerCreateSheet({
               id="planner-search"
               aria-required
               value={search}
-              onChange={(event) => {
-                setListPicked(false)
-                setSearch(event.target.value)
-              }}
+              onChange={(event) => onSearchChange(event.target.value)}
               placeholder={t('planner.createSheet.searchPlaceholder')}
             />
             {selectedVehicle && <PlannerSelectedVehicle vehicle={selectedVehicle} />}
             {searchLoading && <p className="text-xs text-muted-foreground">{t('planner.createSheet.searching')}</p>}
-            {showResults && !listPicked && (
+            {listOpen && (
               <PlannerSearchResultList
                 results={listedResults}
                 selectedId={selectedVehicle?.id}
-                onSelect={(vehicle) => {
-                  setSelectedVehicle(vehicle)
-                  setListPicked(true)
-                }}
+                onSelect={onPick}
               />
             )}
             <PlannerQuickRegisterSlot
@@ -344,7 +337,7 @@ export function PlannerCreateSheet({
         </div>
 
         {/* Last in tab order (after the fields), pinned to the header's top right on desktop. */}
-        <PlannerSubmitButton id="planner-submit-reason" wrapperClassName="absolute right-16 top-6 w-40 max-sm:hidden" label={labels.submit}
+        <PlannerSubmitButton id="planner-submit-reason" wrapperClassName="absolute right-16 top-6 w-56 max-sm:hidden" label={labels.submit}
           reason={submitReason} pending={submitPending} onClick={handleCreate} />
 
         {/* Phone: the primary action moves from the header to a pinned, safe-area aware footer. */}
@@ -355,6 +348,26 @@ export function PlannerCreateSheet({
       </SheetContent>
     </Sheet>
   )
+}
+
+/** The hit list closes after a pick and reopens once the search text changes again. */
+function usePlannerHitList(
+  showResults: boolean,
+  select: (vehicle: PlannerSearchVehicle) => void,
+  setSearch: (value: string) => void,
+) {
+  const [picked, setPicked] = useState(false)
+  return {
+    listOpen: showResults && !picked,
+    onPick: (vehicle: PlannerSearchVehicle) => {
+      select(vehicle)
+      setPicked(true)
+    },
+    onSearchChange: (value: string) => {
+      setPicked(false)
+      setSearch(value)
+    },
+  }
 }
 
 /** A bay held by an online request shows the held-bay alert; every other failure is a toast. */

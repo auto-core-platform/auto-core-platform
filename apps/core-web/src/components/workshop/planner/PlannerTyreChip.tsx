@@ -39,7 +39,7 @@ export function PlannerTyreChip({ booking }: { booking: PlannerBooking }) {
         open()
       }}
     >
-      <Disc3 className="size-3 shrink-0" aria-hidden="true" />
+      <Disc3 className="size-3 shrink-0 max-sm:hidden" aria-hidden="true" />
       <span className="truncate">{shelf}</span>
       {first.worstStatus === 'URGENT' && (
         <span className="shrink-0 font-medium text-destructive">{t('planner.tyre.urgent')}</span>

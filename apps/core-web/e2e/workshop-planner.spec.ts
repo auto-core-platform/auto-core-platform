@@ -2453,7 +2453,8 @@ test.describe('Blueprint: Workshop Planner', () => {
 
       await expect(dialog.getByTestId('planner-selected-vehicle')).toContainText('W-12345AB')
       await expect(dialog.getByText('W-12345AB')).toHaveCount(1)
-      await expect(dialog.getByText('W-777X')).toHaveCount(1)
+      // AUT-2526: the hit list closes after the pick, so the other vehicle is no longer listed.
+      await expect(dialog.getByText('W-777X')).toHaveCount(0)
       await testInfo.attach(`aut-2694-planner-vehicle-once-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
