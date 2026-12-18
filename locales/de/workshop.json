@@ -576,7 +576,7 @@
     "DECLINED": "KVA abgelehnt",
     "EXPIRED": "KVA abgelaufen",
     "DEVIATES": "KVA weicht ab",
-    "filterTitle": "Kostenvoranschlag-Stand"
+    "filterTitle": "Stand Kostenvoranschlag"
   },
   "orderCard": {
     "move": "Auftrag {{orderNumber}} verschieben",

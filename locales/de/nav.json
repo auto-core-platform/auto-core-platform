@@ -284,8 +284,8 @@
         "description": "Nächste freie Zeitfenster für 3 Stunden suchen."
       },
       "orderShortages": {
-        "label": "Fehlteile bestellen",
-        "description": "Offene Teileanforderungen aus Werkstattaufträgen bestellen."
+        "label": "Teilebedarf bestellen",
+        "description": "Teilebedarf aus Werkstattaufträgen bestellen."
       },
       "createEstimate": {
         "label": "Neuer Kostenvoranschlag",
@@ -294,6 +294,7 @@
     }
   },
   "routeTitles": {
+    "partsDemand": "Teilebedarf",
     "inventoryLedger": "Lagerbewegungen",
     "vehicleStockListing": "Fahrzeuginserat",
     "vehicleStockPurchaseNew": "Neuer Fahrzeugankauf",

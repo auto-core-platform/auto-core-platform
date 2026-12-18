@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import { useBillableOrders } from '@/api/invoice-backlog'
 import { InvoiceBacklogPanel } from './InvoiceBacklogPanel'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -32,9 +33,10 @@ export function InvoiceViewTabs({
   )
 }
 
-/** Tabs plus backlog panel; `children` (the invoice list) shows unless the backlog tab is open. */
+/** Tabs plus backlog panel (`?view=backlog` opens the backlog tab, e.g. from the workshop KPI link); `children` (the invoice list) shows unless the backlog tab is open. */
 export function InvoiceBacklogSwitch({ children }: { children: ReactNode }) {
-  const [view, setView] = useState<InvoiceView>('list')
+  const [searchParams] = useSearchParams()
+  const [view, setView] = useState<InvoiceView>(searchParams.get('view') === 'backlog' ? 'backlog' : 'list')
   const backlogTotal = useBillableOrders().data?.total ?? 0
   const showBacklog = view === 'backlog' && backlogTotal > 0
   return (

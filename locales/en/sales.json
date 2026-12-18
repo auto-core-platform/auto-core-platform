@@ -16,7 +16,7 @@
       "description": "Finalized and draft customer invoices across sales channels.",
       "tabs": {
         "label": "Invoice list",
-        "invoices": "Invoices"
+        "invoices": "List"
       },
       "newInvoice": "New invoice",
       "saveViewTitle": "Invoices",

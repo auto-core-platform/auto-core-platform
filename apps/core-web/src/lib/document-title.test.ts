@@ -68,6 +68,13 @@ describe('route title table', () => {
     )
   })
 
+  it('titles the parts shortage page Teilebedarf, not Bestellungen (AUT-2457)', async () => {
+    expect(getRouteSectionTitle('/purchase-orders/shortages')).toBe('Teilebedarf')
+    await changeUiLanguage('en')
+    expect(getRouteSectionTitle('/purchase-orders/shortages')).toBe('Parts demand')
+    await changeUiLanguage('de')
+  })
+
   it('titles the invoice detail breadcrumb section in German and English', async () => {
     expect(getRouteSectionTitle('/sales/invoices/inv-1')).toBe('Verkaufsrechnungen')
     await changeUiLanguage('en')

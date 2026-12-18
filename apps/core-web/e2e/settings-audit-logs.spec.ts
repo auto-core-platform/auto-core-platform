@@ -128,7 +128,7 @@ for (const width of [375, 1280] as const) {
       await expect(panel).toHaveAttribute('data-status', 'OK')
       await expect(panel).toHaveText('')
       await expect(page.getByText(/Integrität geprüft|Aufbewahrung: mind\./)).toHaveCount(0)
-      await expect(page.getByText('Änderungsprotokoll und Aktivitäten einsehen.')).toHaveCount(0)
+      await expect(page.getByText('Änderungsverlauf und Aktivitäten einsehen.')).toHaveCount(0)
       await expect(panel.getByRole('button', { name: deSettings.auditLogs.integrity.hintLabel })).toBeVisible()
       await expect(page.getByRole('alert')).toHaveCount(0)
       await expect(panel.getByRole('button')).toHaveCount(1)

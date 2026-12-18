@@ -284,8 +284,8 @@
         "description": "Find the next free 3-hour windows."
       },
       "orderShortages": {
-        "label": "Order missing parts",
-        "description": "Order open parts requests from workshop orders."
+        "label": "Order parts demand",
+        "description": "Order the parts demand of workshop orders."
       },
       "createEstimate": {
         "label": "New estimate",
@@ -294,6 +294,7 @@
     }
   },
   "routeTitles": {
+    "partsDemand": "Parts demand",
     "inventoryLedger": "Inventory ledger",
     "vehicleStockListing": "Vehicle listing",
     "vehicleStockPurchaseNew": "New vehicle purchase",
