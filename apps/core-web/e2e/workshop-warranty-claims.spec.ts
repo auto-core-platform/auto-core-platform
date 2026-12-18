@@ -253,6 +253,9 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
       const save = dialog.getByRole('button', { name: D.save })
       await expect(save).toBeDisabled()
       await expect(dialog.getByTestId('disabled-reason')).toHaveText(D.missingComplaint)
+      const saveBox = await save.boundingBox()
+      const reasonBox = await dialog.getByTestId('disabled-reason').boundingBox()
+      expect(reasonBox!.y).toBeGreaterThanOrEqual(saveBox!.y + saveBox!.height)
       await expectNoCriticalA11yViolations(page)
       await testInfo.attach(`aut-2501-warranty-dialog-disabled-de-${width}`, {
         body: await page.screenshot(),

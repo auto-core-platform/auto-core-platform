@@ -83,16 +83,18 @@ export function CreateWarrantyClaimDialog({ open, isSubmitting, onOpenChange, on
             >
               {t('warrantyClaimsPage.dialog.cancel')}
             </Button>
-            <Button
-              type='submit'
-              disabled={isSubmitting || reason !== undefined}
-              aria-describedby={disabledReasonDescribedBy(REASON_ID, reason)}
-              className='max-sm:min-h-11'
-            >
-              {t('warrantyClaimsPage.dialog.save')}
-            </Button>
+            <div className='flex flex-col gap-1 sm:items-end'>
+              <Button
+                type='submit'
+                disabled={isSubmitting || reason !== undefined}
+                aria-describedby={disabledReasonDescribedBy(REASON_ID, reason)}
+                className='max-sm:min-h-11'
+              >
+                {t('warrantyClaimsPage.dialog.save')}
+              </Button>
+              <DisabledReason id={REASON_ID} reason={reason} />
+            </div>
           </DialogFooter>
-          <DisabledReason id={REASON_ID} reason={reason} className='text-right' />
         </form>
       </DialogContent>
     </Dialog>
