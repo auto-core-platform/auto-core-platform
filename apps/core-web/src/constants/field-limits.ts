@@ -14,7 +14,7 @@ export const CUSTOMER_FIELD_MAX_LENGTH = {
   address_street: 200,
   address_city: 120,
   address_zip: 20,
-  address_country: 100,
+  address_country: 2,
   title: 60,
   title_suffix: 60,
   letter_salutation: 200,

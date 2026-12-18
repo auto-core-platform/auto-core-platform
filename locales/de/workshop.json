@@ -271,8 +271,8 @@
       "placeholder": "Kennzeichen, Kunde, Auftrag",
       "partsWaiting": "Teile wartend",
       "overdue": "Überfällig",
-      "clear": "Zurücksetzen",
-      "noMatches": "Keine Treffer",
+      "clear": "Suche zurücksetzen",
+      "noMatches": "Keine Treffer für Suche oder Filter",
       "matches_one": "{{count}} Treffer",
       "matches_other": "{{count}} Treffer"
     }
@@ -729,11 +729,12 @@
       "scheduleTitle": "Termin planen",
       "scheduleDescription": "Termin für Auftrag {{orderNumber}} festlegen.",
       "scheduleButton": "Termin speichern",
-      "createButton": "Termin anlegen",
+      "createButton": "Werkstattauftrag anlegen",
       "searchLabel": "Fahrzeug oder Kunde suchen",
       "searchPlaceholder": "FIN, Kennzeichen oder Kundenname",
       "searching": "Suche…",
       "noResults": "Keine Treffer",
+      "customerUnnamed": "Kunde ohne Namen",
       "customerNoVehicle": "Kein Fahrzeug",
       "bay": "Arbeitsplatz",
       "selectBay": "Arbeitsplatz wählen",
@@ -783,11 +784,15 @@
       "duration": "Dauer",
       "durationHours": "{{hours}} h",
       "durationDay": "Ganzer Tag",
+      "durationNeedsStart": "Zuerst Startzeit wählen.",
       "durationMinutes": "{{minutes}} min"
     },
     "tyre": {
       "urgent": "Dringend",
-      "open": "Reifensatz {{label}} öffnen"
+      "open": "Reifensatz {{label}} öffnen",
+      "shelf": "Reifensatz im Regal: {{shelf}}",
+      "more_one": "+{{count}} weiterer Satz",
+      "more_other": "+{{count}} weitere Sätze"
     },
     "bookingMenu": {
       "open": "Aktionen für {{orderNumber}}",
@@ -1673,13 +1678,15 @@
     }
   },
   "checkoutSummary": {
-    "title": "Rechnungsentwurf",
+    "title": "Abrechnung",
+    "titleDraft": "Rechnungsentwurf {{number}}",
+    "titleIssued": "Rechnung {{number}}",
+    "draftStale": "Auftrag geändert seit Entwurf",
     "infoLabel": "Hinweis zum Rechnungsentwurf",
     "infoText": "Nach Aufgaben gruppiert. Aufgabenrabatt (%) wirkt auf alle Unterzeilen.",
-    "invoiceLabel": "Rechnung: {{number}}",
     "createDraft": "Rechnungsentwurf anlegen",
     "issue": "Rechnung ausstellen",
-    "regenerateDraft": "Entwurf neu erzeugen",
+    "regenerateDraft": "Entwurf aus Auftrag neu erstellen",
     "discardDraft": "Entwurf verwerfen",
     "creatingDraft": "Entwurf wird erstellt…",
     "draftBlockedOpenTasks_one": "Erst möglich, wenn alle Aufgaben erledigt sind (1 offen)",
@@ -1697,7 +1704,7 @@
     "empty": "Keine abrechenbaren Zeilen in den Aufgaben.",
     "expand": "{{task}} aufklappen",
     "collapse": "{{task}} zuklappen",
-    "reopenTask": "Positionen bearbeiten",
+    "reopenTask": "Zu den Positionen",
     "taskDiscountCaption": "Rabatt % je Aufgabe",
     "taskDiscountFor": "Rabatt in % für {{task}}",
     "noDiscount": "Kein Rabatt",
@@ -1822,7 +1829,6 @@
     "loading": "Fahrzeugidentität wird geladen…",
     "title": "Fahrzeugidentität",
     "staleBadge": "Veraltet",
-    "resolvedBadge": "Aufgelöst",
     "oemBadge": "OEM {{label}}",
     "keys": "Schlüssel: {{keys}}",
     "resolvedAt": "Aufgelöst {{date}}",

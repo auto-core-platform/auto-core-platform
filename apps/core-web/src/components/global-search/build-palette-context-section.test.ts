@@ -1261,7 +1261,7 @@ describe('invoice workshop order action in Cmd+K', () => {
     }
     expect(item?.label).toBe('Im Werkstattauftrag ausstellen')
     item!.onSelect()
-    expect(navigate.mock.calls).toEqual([['/workshop/orders/wo-9']])
+    expect(navigate.mock.calls).toEqual([['/workshop/orders/wo-9?action=workOrder.issueInvoice']])
   })
 })
 

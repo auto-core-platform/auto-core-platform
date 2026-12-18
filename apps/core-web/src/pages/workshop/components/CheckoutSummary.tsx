@@ -3,6 +3,7 @@ import { Fragment, type ReactNode } from 'react'
 import { useFocusIssueAfterDraft } from './use-focus-issue-after-draft'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { buttonVariants } from '@/components/ui/button'
@@ -24,6 +25,7 @@ import {
 } from '@/components/ui/table'
 import { cn, formatCurrency } from '@/lib/utils'
 import { formatInvoiceNumber } from '@/lib/format'
+import { isDraftStale } from './draft-stale'
 import type { Invoice } from '@/api/types'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { sanitizeActionIdSegment } from '@/features/actions/work-order-row-actions'
@@ -183,19 +185,6 @@ function CheckoutInvoiceNote({
   )
 }
 
-function CheckoutInvoiceLabel({
-  activeInvoiceId,
-  fetchedInvoice,
-}: Pick<CheckoutInvoiceActionsProps, 'activeInvoiceId' | 'fetchedInvoice'>) {
-  const { t } = useTranslation('workshop')
-  if (!activeInvoiceId) return null
-  return (
-    <span className='text-xs text-muted-foreground'>
-      {t('checkoutSummary.invoiceLabel', { number: formatInvoiceNumber(fetchedInvoice) })}
-    </span>
-  )
-}
-
 function CheckoutInvoiceActions({
   activeInvoiceId,
   fetchedInvoice,
@@ -219,7 +208,6 @@ function CheckoutInvoiceActions({
   return (
     <div ref={containerRef} className='flex flex-wrap items-center gap-2'>
       <CheckoutInvoiceProgress creatingDraft={createDraftPending} issuing={issuePending} />
-      <CheckoutInvoiceLabel activeInvoiceId={activeInvoiceId} fetchedInvoice={fetchedInvoice} />
       <CheckoutPrimaryInvoiceButton
         activeInvoiceId={activeInvoiceId}
         fetchedInvoice={fetchedInvoice}
@@ -239,6 +227,32 @@ function CheckoutInvoiceActions({
       <CheckoutInvoiceNote activeInvoiceId={activeInvoiceId} isInvoiceLoading={isInvoiceLoading} />
     </div>
   )
+}
+
+/** Up-front hint that the order changed after the draft was created. */
+function DraftStaleNote({ groups, invoice }: { groups: GroupedCheckoutTask[]; invoice: Invoice | null | undefined }) {
+  const { t } = useTranslation('workshop')
+  if (!isDraftStale(groups, invoice)) return null
+  return (
+    <p role='status' className='text-sm text-muted-foreground' data-testid='checkout-draft-stale'>
+      {t('checkoutSummary.draftStale')}
+    </p>
+  )
+}
+
+/** Title by state: the billing step, the draft with its number, or the issued invoice with its number. */
+function checkoutTitle(
+  t: TFunction<'workshop'>,
+  activeInvoiceId: string | null | undefined,
+  invoice: Invoice | null | undefined,
+): string {
+  if (!activeInvoiceId) return t('checkoutSummary.title')
+  const number = formatInvoiceNumber(invoice)
+  return invoice?.status === 'DRAFT'
+    ? t('checkoutSummary.titleDraft', { number })
+    : invoice
+      ? t('checkoutSummary.titleIssued', { number })
+      : t('checkoutSummary.title')
 }
 
 export function CheckoutSummary({
@@ -277,7 +291,7 @@ export function CheckoutSummary({
       <CardHeader className='pb-3'>
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div className='flex items-center gap-2'>
-            <CardTitle as='h3' className='text-base font-semibold'>{t('checkoutSummary.title')}</CardTitle>
+            <CardTitle as='h3' className='text-base font-semibold'>{checkoutTitle(t, activeInvoiceId, fetchedInvoice)}</CardTitle>
             <InfoHint label={t('checkoutSummary.infoLabel')} data-testid='checkout-summary-hint'>
               {t('checkoutSummary.infoText')}
             </InfoHint>
@@ -298,6 +312,7 @@ export function CheckoutSummary({
         </div>
       </CardHeader>
       <CardContent className='space-y-4'>
+        <DraftStaleNote groups={groupedCheckoutTasks} invoice={fetchedInvoice} />
         {invoiceWarning}
         <p className='text-xs text-muted-foreground md:hidden' data-testid='checkout-task-discount-caption'>
           {t('checkoutSummary.taskDiscountCaption')}

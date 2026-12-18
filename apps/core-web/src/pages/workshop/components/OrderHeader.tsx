@@ -34,6 +34,7 @@ import { OrderCheckInOpenBadge } from './OrderCheckInOpenBadge'
 import { OrderProgress } from './OrderProgress'
 import { OrderNextStep } from './OrderNextStep'
 import { OrderLoanerActions } from './OrderLoanerActions'
+import { formatCustomerName } from '@/lib/format-customer-name'
 import { OrderBillToField, OrderingCustomerLabel } from './OrderParties'
 
 type WorkshopMechanicOption = {
@@ -46,11 +47,7 @@ function normalizePhone(phone: string) {
 }
 
 function getCustomerName(order: WorkshopOrder, dealerStockLabel: string) {
-  if (!order.customer) return dealerStockLabel
-  if (order.customer.type === 'COMPANY' && order.customer.company_name) {
-    return order.customer.company_name
-  }
-  return `${order.customer.first_name} ${order.customer.last_name}`.trim()
+  return order.customer ? formatCustomerName(order.customer) : dealerStockLabel
 }
 
 function getVehicleLabel(order: WorkshopOrder) {

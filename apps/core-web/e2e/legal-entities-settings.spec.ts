@@ -167,7 +167,7 @@ test.describe('Legal entities seller settings', () => {
     });
 
     await expect(page.getByRole('heading', { name: DE_SETTINGS.legalEntities.profile.title })).toHaveCount(0);
-    await page.getByRole('link', { name: DE_SETTINGS.legalEntities.detail.sections.accounting }).click();
+    await page.getByRole('link', { name: DE_SETTINGS.legalEntities.detail.sections.accounting, exact: true }).click();
     await expect(page.getByRole('heading', { name: DE_SETTINGS.legalEntities.profile.title })).toBeVisible();
     await expect(page.getByText(/^Unvollständig: \d+ Angaben? fehl(?:t|en)$/)).toBeVisible();
     await expect(page.getByLabel(DE_SETTINGS.legalEntities.profile.fields.advisorNumber)).toHaveCount(0);

@@ -91,11 +91,12 @@ describe('autoscan depot orders (e2e, AUT-1200)', () => {
     mainSiteId = await resolveTestMainSiteId(prisma, tenant.tenantId);
     adminToken = createTestAuthToken(app.get(AuthService), tenant);
     for (const [code, type] of [
-      ['T-1', 'bin'],
-      ['T-2', 'bin'],
-      ['T-3', 'bin'],
+      ['T-1', 'customer_storage'],
+      ['T-2', 'customer_storage'],
+      ['T-3', 'customer_storage'],
       ['RACK', 'customer_storage'],
       ['W-1', 'warehouse'],
+      ['B-1', 'bin'],
     ] as const) {
       const row = await tp().storageLocation.create({
         data: {
@@ -287,17 +288,20 @@ describe('autoscan depot orders (e2e, AUT-1200)', () => {
     expect(await eventTypes(set.id)).toEqual(['CHECK_IN']);
   });
 
-  it('3: an IN_STORAGE set assigned to an occupied bin is type 2 unless Force is set', async () => {
-    await createSet({ locationId: loc['T-3'] });
+  it('3: a parts bin is not a tyre rack: assigning to it is type 4 and the set stays unchanged (AUT-2662)', async () => {
     const other = await createSet({ locationId: loc['T-2'] });
 
-    const refused = await assign(other.id, 'T-3');
-    expect(refused['StatusCode']).toBe('A20602');
+    const refused = await assign(other.id, 'B-1');
+    expect(refused['StatusCode']).toBe('A40601');
     expect(refused['DisplayMessage']).not.toBe('');
-    expect((await setRow(other.id)).location_id).toBe(loc['T-2']);
+    expect(await setRow(other.id)).toMatchObject({
+      status: 'IN_STORAGE',
+      location_id: loc['T-2'],
+    });
+    expect(await eventTypes(other.id)).toEqual(['CHECK_IN']);
 
-    const forced = await assign(other.id, 'T-3', true);
-    expect(forced['StatusCode']).toBe('0');
+    const moved = await assign(other.id, 'T-3');
+    expect(moved['StatusCode']).toBe('0');
     expect(await eventTypes(other.id)).toEqual(['CHECK_IN', 'MOVED']);
   });
 

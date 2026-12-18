@@ -21,7 +21,7 @@
       "DETAILER": "Detailing",
       "OTHER": "Other"
     },
-    "languageDefault": "Default (target language)",
+    "languageDefault": "Workshop default language",
     "notSet": "Not set",
     "notLinked": "Not linked",
     "yes": "Yes",
@@ -50,7 +50,7 @@
       "role": "Role",
       "motherLanguage": "Mother Language",
       "active": "Active",
-      "sortOrder": "Planner order",
+      "sortOrder": "Planner position",
       "hireDate": "Hire date",
       "leaveDays": "Leave (days)",
       "remainingDays": "Remaining (days)",
@@ -61,7 +61,7 @@
       "name": "Name",
       "namePlaceholder": "Employee name",
       "role": "Role",
-      "sortOrder": "Planner order",
+      "sortOrder": "Planner position",
       "motherLanguage": "Mother Language",
       "hireDate": "Hire date",
       "leaveDays": "Leave (days)",
@@ -80,7 +80,6 @@
       "login": "Login",
       "allowanceDays": "Leave allowance (days)",
       "allowanceDaysPlaceholder": "e.g. 25",
-      "allowanceHint": "Converts to minutes using the current schedule average ({{minutes}} min/day).",
       "carryover": "Carryover this year (days)",
       "carryoverAria": "Carryover this year",
       "sections": {
@@ -103,7 +102,7 @@
     },
     "validation": {
       "nameRequired": "Employee name is required",
-      "sortOrderNonNegative": "Planner order must be a non-negative integer",
+      "sortOrderNonNegative": "Planner position must be a non-negative integer",
       "leaveDaysNonNegative": "Leave days must be a non-negative number",
       "carryoverNonNegative": "Carryover must be a non-negative number of days"
     },
@@ -170,7 +169,6 @@
   },
   "clock": {
     "pageTitle": "Time Clock",
-    "pageDescription": "Track attendance for today.",
     "employee": "Employee",
     "unavailable": "Unavailable",
     "todayTimeline": "Today's timeline",
@@ -178,7 +176,6 @@
     "noEventsToday": "No attendance events recorded today.",
     "attendanceOf": "Timeline – {{name}}",
     "teamAttendance": "Team attendance",
-    "teamAttendanceHint": "Who is in? Select a row to punch and see details.",
     "attendanceDay": "Attendance day",
     "attendanceUnavailable": "Attendance unavailable",
     "searchPlaceholder": "Search attendance...",
@@ -219,20 +216,23 @@
         "title": "Add time entry",
         "submit": "Add",
         "success": "Entry added",
-        "successFor": "{{name}}: {{entry}} on {{date}} added"
+        "successFor": "{{name}}: {{entry}} on {{date}} added",
+        "reasonMissing": "Note missing"
       },
       "correct": {
         "title": "Correct time entry",
         "submit": "Correct",
         "success": "Entry corrected",
-        "successFor": "{{name}}: {{entry}} on {{date}} corrected"
+        "successFor": "{{name}}: {{entry}} on {{date}} corrected",
+        "reasonMissing": "Reason missing"
       },
       "cancel": {
         "title": "Cancel time entry",
         "submit": "Cancel entry",
         "success": "Entry cancelled",
         "withPartner": "Cancel {{first}} + {{second}} together",
-        "successFor": "{{name}}: {{entry}} on {{date}} cancelled"
+        "successFor": "{{name}}: {{entry}} on {{date}} cancelled",
+        "reasonMissing": "Reason missing"
       },
       "openReplacement": "Open new entry",
       "shift": {
@@ -248,7 +248,11 @@
         }
       },
       "titleFor": "{{title}} – {{name}}",
-      "original": "Original: {{entry}}, {{date}}, {{source}}"
+      "original": "Original: {{entry}}, {{date}}, {{source}}",
+      "blocked": {
+        "time": "Time missing",
+        "future": "Time is in the future"
+      }
     },
     "addEntry": "Add entry",
     "correctEntry": "Correct",
@@ -342,7 +346,6 @@
   },
   "leave": {
     "pageTitle": "Leave",
-    "pageDescription": "Book and review team leave.",
     "remaining_one": "Remaining {{year}}: ≈ {{days}} day",
     "remaining_other": "Remaining {{year}}: ≈ {{days}} days",
     "remainingMinutes": "Remaining {{year}}: {{minutes}} min",
@@ -370,9 +373,7 @@
     "myLeave": "My leave {{year}}",
     "previousYear": "Previous year",
     "nextYear": "Next year",
-    "myLeaveHint": "Your leave bookings for the selected year.",
     "teamLeave": "Team leave",
-    "teamLeaveHint": "Tenant-local month view of booked leave.",
     "previousMonth": "Previous month",
     "nextMonth": "Next month",
     "currentMonth": "Today",
@@ -413,9 +414,9 @@
     },
     "bookingSheet": {
       "viewTitle": "Leave booking",
-      "bookTitle": "Book leave",
+      "bookTitle": "Book absence",
       "viewDescription": "Review the selected leave booking.",
-      "bookDescription": "Book leave for an employee.",
+      "bookDescription": "Book absence for an employee.",
       "bookOwnTitle": "Enter your leave",
       "bookOwnDescription": "From today, deducted from your remaining leave.",
       "submitOwn": "Submit",
@@ -454,7 +455,11 @@
         "toast_other": "Booked. {{count}} planned orders affected ({{orders}})."
       },
       "type": "Type",
-      "typeNoDeduction": "Does not reduce leave."
+      "typeNoDeduction": "Does not reduce leave.",
+      "submitBook": "Book",
+      "blocked": {
+        "range": "Range cannot be booked"
+      }
     },
     "dayPart": {
       "label": "Part of day",
@@ -598,7 +603,8 @@
       "noTimesWhenNotWorking": "{{day}} must not include times when not working",
       "requiresTimes": "{{day}} requires start and end times",
       "endAfterStart": "{{day}} end time must be after start time",
-      "breakShorterThanDay": "{{day}} break must be shorter than the workday"
+      "breakShorterThanDay": "{{day}} break must be shorter than the workday",
+      "endAfterStartField": "End must be after start"
     }
   },
   "leaveMinutes": {

@@ -125,7 +125,10 @@ for (const viewport of [
         expect((await reject.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
         await expectNoPageScroll(page);
         expect(
-          await ctx.dialog.locator("table").evaluate((table) => table.parentElement!.scrollWidth - table.parentElement!.clientWidth),
+          await ctx.dialog
+            .locator("table, [data-testid=receive-line-cards]")
+            .first()
+            .evaluate((lines) => lines.parentElement!.scrollWidth - lines.parentElement!.clientWidth),
         ).toBeLessThanOrEqual(0);
       }
       await testInfo.attach(`po-receive-overdelivery-undecided-de-${viewport.width}`, {

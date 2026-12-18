@@ -640,6 +640,7 @@ const PALETTE_ITEMS: Record<
   vehicle_sale: () => [],
   hr_leave: () => [],
   hr_employee: () => [],
+  workshop_holiday: () => [],
 }
 
 function paletteItems(input: PaletteSectionInput): PaletteContextAction[] {

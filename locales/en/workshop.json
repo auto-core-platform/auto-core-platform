@@ -271,8 +271,8 @@
       "placeholder": "Plate, customer, order",
       "partsWaiting": "Parts waiting",
       "overdue": "Overdue",
-      "clear": "Reset",
-      "noMatches": "No matches",
+      "clear": "Reset search",
+      "noMatches": "No matches for search or filter",
       "matches_one": "{{count}} match",
       "matches_other": "{{count}} matches"
     }
@@ -729,11 +729,12 @@
       "scheduleTitle": "Plan appointment",
       "scheduleDescription": "Set the appointment for order {{orderNumber}}.",
       "scheduleButton": "Save appointment",
-      "createButton": "Create appointment",
+      "createButton": "Create workshop order",
       "searchLabel": "Search vehicle or customer",
       "searchPlaceholder": "VIN, plate, or customer name",
       "searching": "Searching…",
       "noResults": "No results",
+      "customerUnnamed": "Unnamed customer",
       "customerNoVehicle": "No vehicle",
       "bay": "Bay",
       "selectBay": "Select bay",
@@ -783,11 +784,15 @@
       "duration": "Duration",
       "durationHours": "{{hours}} h",
       "durationDay": "Full day",
+      "durationNeedsStart": "Choose a start time first.",
       "durationMinutes": "{{minutes}} min"
     },
     "tyre": {
       "urgent": "Urgent",
-      "open": "Open tyre set {{label}}"
+      "open": "Open tyre set {{label}}",
+      "shelf": "Tyre set on shelf: {{shelf}}",
+      "more_one": "+{{count}} more set",
+      "more_other": "+{{count}} more sets"
     },
     "bookingMenu": {
       "open": "Actions for {{orderNumber}}",
@@ -1673,13 +1678,15 @@
     }
   },
   "checkoutSummary": {
-    "title": "Draft invoice",
+    "title": "Billing",
+    "titleDraft": "Draft invoice {{number}}",
+    "titleIssued": "Invoice {{number}}",
+    "draftStale": "Order changed since draft",
     "infoLabel": "Invoice draft hint",
     "infoText": "Grouped by task. Task-level discount (%) cascades to every nested line.",
-    "invoiceLabel": "Invoice: {{number}}",
     "createDraft": "Create draft invoice",
     "issue": "Issue invoice",
-    "regenerateDraft": "Regenerate draft",
+    "regenerateDraft": "Recreate draft from order",
     "discardDraft": "Discard draft",
     "creatingDraft": "Creating draft...",
     "draftBlockedOpenTasks_one": "Only possible once all tasks are done (1 open)",
@@ -1697,7 +1704,7 @@
     "empty": "No billable lines found in tasks.",
     "expand": "Expand {{task}}",
     "collapse": "Collapse {{task}}",
-    "reopenTask": "Edit items",
+    "reopenTask": "Go to items",
     "taskDiscountCaption": "Discount % per task",
     "taskDiscountFor": "Discount % for {{task}}",
     "noDiscount": "No discount",
@@ -1822,7 +1829,6 @@
     "loading": "Loading vehicle identity...",
     "title": "Vehicle identity",
     "staleBadge": "Stale",
-    "resolvedBadge": "Resolved",
     "oemBadge": "OEM {{label}}",
     "keys": "Keys: {{keys}}",
     "resolvedAt": "Resolved {{date}}",

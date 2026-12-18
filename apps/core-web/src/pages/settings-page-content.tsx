@@ -6,7 +6,6 @@ import { ArrowLeft, Pencil, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { can, canAny } from "@/access/access"
-import type { PermissionId } from "@/access/permission-ids.generated"
 import { useAccess } from "@/access/use-access"
 import { useAuthSession } from "@/api/auth-session"
 import { useRevenueGroups } from "@/api/useFinance"
@@ -80,6 +79,7 @@ import { SettingsOverview } from "@/components/settings/SettingsOverview"
 import { SettingsTabLoadingState } from "@/components/settings/settings-tab-shared"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { Breadcrumbs } from "@/components/navigation/Breadcrumbs"
+import { ACCOUNTING_EXPORT_PERMISSIONS } from "@/components/navigation/nav-config"
 import { Empty, EmptyDescription } from "@/components/ui/empty"
 
 // Editing and deleting need stock.location.manage; readers get no buttons.
@@ -229,13 +229,6 @@ function BrandsSection() {
         </div>
     )
 }
-
-const ACCOUNTING_EXPORT_PERMISSIONS: readonly PermissionId[] = [
-    'accounting_export.read',
-    'accounting_export.preview',
-    'accounting_export.create',
-    'accounting_export.download',
-]
 
 const canUseAccountingExport = (access: Parameters<typeof can>[0]) => canAny(access, ACCOUNTING_EXPORT_PERMISSIONS)
 

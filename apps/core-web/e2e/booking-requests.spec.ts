@@ -349,6 +349,26 @@ test.describe('Booking requests (AUT-1153)', () => {
     expect(failedResponses).toEqual([])
   })
 
+  test('AUT-2526: WHEN "Anfrage ablehnen" opens THEN the required "Grund" has the focus and the star', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page, {
+      decision: { status: 200, body: { requestId: REQUEST.id, status: 'REJECTED', orderId: null, orderNumber: null } },
+    })
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests')
+      await page.getByTestId('booking-request-card').getByRole('button', { name: de.reject }).click()
+      const dialog = page.getByRole('dialog')
+      const reason = dialog.getByRole('combobox')
+      await expect(reason).toBeFocused()
+      await expect(reason).toHaveAttribute('aria-required', 'true')
+      await expect(dialog.locator('label[for="booking-request-reason"]')).toHaveText(de.reason)
+      await expect(dialog.getByRole('textbox')).not.toBeFocused()
+      await attach(page, testInfo, `booking-reject-reason-focused-de-${width}`)
+      await page.keyboard.press('Escape')
+    }
+  })
+
   test('AUT-1888: WHEN the server rejects a missing note with 400 THEN the localized error shows and the request stays', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES', language: 'en' })
     await mockRequests(page, {

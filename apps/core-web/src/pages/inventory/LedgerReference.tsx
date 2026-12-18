@@ -14,9 +14,9 @@ const DOCUMENT_ROUTES: Partial<Record<LedgerReferenceData['kind'], string>> = {
 }
 
 /** Translated, human-readable ledger reference; never shows raw codes or internal ids. */
-export function LedgerReference({ reference, emDash }: { reference?: LedgerReferenceData; emDash: string }) {
+export function LedgerReference({ reference }: { reference?: LedgerReferenceData }) {
   const { t } = useTranslation('inventory')
-  if (!reference) return <>{emDash}</>
+  if (!reference) return null
   const label = t(`ledger.reference.${reference.kind}`, { number: reference.number ?? '' }).trim()
   const route = DOCUMENT_ROUTES[reference.kind]
   if (route && reference.document_id) {

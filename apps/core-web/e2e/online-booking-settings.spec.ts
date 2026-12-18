@@ -253,6 +253,32 @@ test.describe('Online booking settings (AUT-1147)', () => {
     })
   }
 
+  for (const [openRequestCount, destructive] of [[2, true], [0, false]] as const) {
+    test(`AUT-2637: WHEN online booking is switched off with ${openRequestCount} open requests THEN the confirm button is ${destructive ? 'red' : 'not red'}`, async ({ page }, testInfo) => {
+      await setFlags(page, { enabled: true })
+      await mockSettingsBootstrap(page)
+      await mockOnlineBooking(page, { enabled: true, types: [type57a], openRequestCount })
+      await page.setViewportSize({ width: 375, height: 812 })
+      await page.goto('/settings/online-booking')
+      await page.getByRole('checkbox', { name: 'Online-Buchung aktiv' }).click()
+      const dialog = page.getByTestId('online-booking-disable-dialog')
+      const confirm = dialog.getByRole('button', { name: destructive ? 'Ausschalten und absagen' : 'Ausschalten', exact: true })
+      await expect(confirm).toBeVisible()
+      const background = await confirm.evaluate((node) => getComputedStyle(node).backgroundColor)
+      const reference = await page.evaluate(() => {
+        const probe = document.createElement('div')
+        probe.className = 'bg-destructive'
+        document.body.appendChild(probe)
+        const color = getComputedStyle(probe).backgroundColor
+        probe.remove()
+        return color
+      })
+      if (destructive) expect(background).toBe(reference)
+      else expect(background).not.toBe(reference)
+      await attach(page, testInfo, `online-booking-disable-${destructive ? 'destructive' : 'plain'}-de-375`)
+    })
+  }
+
   test('AUT-2183: WHEN "Autohaus Müller" is typed THEN it becomes a slug with preview, and changing it asks first', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true })
     await mockSettingsBootstrap(page)
@@ -286,6 +312,41 @@ test.describe('Online booking settings (AUT-1147)', () => {
     expect(errors).toEqual([])
     await attach(page, testInfo, 'online-booking-slug-changed-de-375')
   })
+
+  for (const width of [375, 1280]) {
+    test(`AUT-2606: WHEN "A b" is saved THEN the dialog names /book/a-b and the toast the saved value; WHEN 2 characters THEN the reason shows under the button (${width})`, async ({ page }, testInfo) => {
+      await setFlags(page, { enabled: true })
+      await mockSettingsBootstrap(page)
+      const state = await mockOnlineBooking(page, { enabled: true, types: [type57a] })
+
+      await page.setViewportSize({ width, height: 812 })
+      await page.goto('/settings/online-booking')
+      const input = page.getByLabel('Kennung')
+      const save = page.getByRole('button', { name: 'Speichern', exact: true })
+      await expect(page.locator('#online-booking-slug-reason')).toHaveCount(0)
+
+      await input.fill('ab')
+      await expect(save).toBeDisabled()
+      await expect(page.locator('#online-booking-slug-reason')).toHaveText('Mindestens 3 Zeichen')
+      await expectNoOverflow(page)
+      await page.locator('#online-booking-slug-reason').scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `online-booking-slug-too-short-de-${width}`)
+
+      await input.fill('A b')
+      await expect(input).toHaveValue('a-b')
+      await save.click()
+      const dialog = page.getByTestId('online-booking-slug-dialog')
+      await expect(page.getByTestId('online-booking-slug-dialog-preview')).toContainText('/book/a-b')
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `online-booking-slug-dialog-preview-de-${width}`)
+      await dialog.getByRole('button', { name: 'Kennung ändern' }).click()
+      const toast = page.getByText('Link gespeichert: a-b')
+      await expect(toast).toBeVisible()
+      await expect(toast.locator('xpath=ancestor::li[1]')).toHaveCSS('opacity', '1')
+      await attach(page, testInfo, `online-booking-slug-saved-toast-de-${width}`)
+      expect(state.patches).toEqual([{ publicSlug: 'a-b' }])
+    })
+  }
 
   test('AUT-2183: WHEN the slug is already taken THEN a field error shows the specific text', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true })

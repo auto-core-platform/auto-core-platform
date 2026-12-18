@@ -725,6 +725,73 @@ describe('CustomerService', () => {
     });
   });
 
+  it('clears company_name and vat_id when a company turns private (AUT-2672)', async () => {
+    mockPrisma.customer.findFirst.mockResolvedValue({
+      id: 'c-1',
+      type: 'COMPANY',
+      company_name: 'Pilot GmbH',
+      first_name: 'Max',
+      last_name: 'Muster',
+      address_country: 'AT',
+      vat_id: 'ATU12345678',
+    });
+    mockPrisma.customer.update.mockResolvedValue({ id: 'c-1' });
+
+    await service.update('c-1', { type: 'PRIVATE' });
+
+    expect(mockPrisma.customer.update).toHaveBeenCalledWith({
+      where: { id: 'c-1' },
+      data: expect.objectContaining({
+        type: 'PRIVATE',
+        company_name: null,
+        vat_id: null,
+      }),
+    });
+  });
+
+  it('refuses an AT zip of letters on update and changes nothing (AUT-2672)', async () => {
+    mockPrisma.customer.findFirst.mockResolvedValue({
+      id: 'c-1',
+      type: 'PRIVATE',
+      first_name: 'Max',
+      last_name: 'Muster',
+      address_country: 'AT',
+      address_zip: '1010',
+    });
+
+    await expect(
+      service.update('c-1', { address_zip: 'ABCD' }),
+    ).rejects.toMatchObject({
+      response: {
+        field_issues: [{ field: 'address_zip', code: 'invalid_zip' }],
+      },
+    });
+    expect(mockPrisma.customer.update).not.toHaveBeenCalled();
+  });
+
+  it('names the country when its change breaks the stored zip (AUT-2672)', async () => {
+    mockPrisma.customer.findFirst.mockResolvedValue({
+      id: 'c-1',
+      type: 'PRIVATE',
+      first_name: 'Max',
+      last_name: 'Muster',
+      address_country: 'AT',
+      address_zip: '1010',
+    });
+
+    await expect(
+      service.update('c-1', { address_country: 'DE' }),
+    ).rejects.toMatchObject({
+      response: {
+        field_issues: [
+          { field: 'address_zip', code: 'invalid_zip' },
+          { field: 'address_country', code: 'invalid_zip_for_country' },
+        ],
+      },
+    });
+    expect(mockPrisma.customer.update).not.toHaveBeenCalled();
+  });
+
   it('rejects invalid customer vat_id on create with stable code', async () => {
     await expect(
       service.create({
