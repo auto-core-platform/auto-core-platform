@@ -70,7 +70,6 @@
       "empty": "Keine abrechenbaren Aufträge.",
       "create": "Rechnung erstellen",
       "openDraft": "Entwurf öffnen",
-      "workshopHint": "Werkstattaufträge rechnen Sie im Auftrag ab.",
       "workshopLink": "Werkstattaufträge öffnen",
       "openOrders": "Kundenaufträge öffnen"
     },
