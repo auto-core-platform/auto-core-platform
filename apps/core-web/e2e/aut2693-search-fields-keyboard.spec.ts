@@ -5,6 +5,8 @@ import { mockEmptyLastOdometer } from './utils/start-service-mocks'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { mockPlannerApi } from './utils/planner-mocks'
 import { createMockBay, createMockCustomer, createMockListResponse } from './utils/mock-factories'
+import enCommon from '../../../locales/en/common.json' with { type: 'json' }
+import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
@@ -83,7 +85,8 @@ for (const width of WIDTHS) {
       await search.fill('W-QA2693')
       await expect(dialog.getByRole('button', { name: /W-QA2693/ })).toBeVisible()
       await search.press('Enter')
-      await expect(dialog.getByRole('button', { name: /W-QA2693/ })).toHaveClass(/bg-accent/)
+      await expect(dialog.getByText(oi.selectedVehicle)).toBeVisible()
+      await expect(dialog.getByRole('button', { name: /W-QA2693/ })).toHaveClass(/(^|\s)bg-accent(\s|$)/)
       await shot(page, testInfo, `intake-single-hit-enter-de-${width}`)
     })
 
@@ -113,6 +116,20 @@ for (const width of WIDTHS) {
       await page.keyboard.press('ArrowDown')
       await expect(hits.nth(1)).toBeFocused()
       await shot(page, testInfo, `planner-search-arrowdown-list-de-${width}`)
+    })
+    test('Szenario 1 (EN): Suchfeld heißt englisch "Search" aus der Übersetzung und zeigt den Fokusrahmen', async ({ page }, testInfo) => {
+      await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
+      await mockShell(page)
+      await mockCursorList(page, { path: '/api/workshop/estimates', rows: [] })
+      await mockCursorList(page, { path: '/api/customers', rows: [CUSTOMER] })
+      await new AutoCorePage(page, 'Estimates').navigate('/workshop/estimates')
+      const dialogName = enWorkshop.estimateQuote.title
+      await page.getByRole('button', { name: dialogName }).click()
+      await page.getByRole('dialog', { name: dialogName }).getByRole('combobox', { name: enWorkshop.estimateList.filters.customer }).click()
+      const input = page.getByRole('combobox', { name: enCommon.commandInput.label })
+      await expect(input).toBeFocused()
+      await expect(input.locator('xpath=..')).toHaveCSS('box-shadow', /rgb/)
+      await shot(page, testInfo, `search-field-label-focus-en-${width}`)
     })
   })
 }

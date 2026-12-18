@@ -10,8 +10,8 @@ describe('useCommandFirstHit', () => {
   })
 })
 
-function Harness({ hits, onPick }: { hits: string[]; onPick: (hit: string) => void }) {
-  const { listRef, onInputKeyDown } = useSearchHitKeys<string, HTMLUListElement>(hits, onPick)
+function Harness({ hits, onPick, settled = true }: { hits: string[]; onPick: (hit: string) => void; settled?: boolean }) {
+  const { listRef, onInputKeyDown } = useSearchHitKeys<string, HTMLUListElement>(hits, onPick, settled)
   return (
     <>
       <input aria-label="q" onKeyDown={onInputKeyDown} />
@@ -30,6 +30,13 @@ describe('useSearchHitKeys', () => {
     rerender(<Harness hits={[]} onPick={onPick} />)
     fireEvent.keyDown(screen.getByLabelText('q'), { key: 'Enter' })
     rerender(<Harness hits={['a', 'b']} onPick={onPick} />)
+    fireEvent.keyDown(screen.getByLabelText('q'), { key: 'Enter' })
+    expect(onPick).not.toHaveBeenCalled()
+  })
+
+  it('Enter while the typed term is not searched yet takes nothing', () => {
+    const onPick = vi.fn()
+    render(<Harness hits={['a']} onPick={onPick} settled={false} />)
     fireEvent.keyDown(screen.getByLabelText('q'), { key: 'Enter' })
     expect(onPick).not.toHaveBeenCalled()
   })

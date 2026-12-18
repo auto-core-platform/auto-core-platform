@@ -23,11 +23,12 @@ export function PlannerVehicleSearch({ search, debouncedSearch, onSearch, select
   const { t } = useTranslation('workshop')
   const [picked, setPicked] = useState(false)
   const { searchResults, showResults, searchLoading } = usePlannerSearch(debouncedSearch, onSelectVehicle)
-  const listed = showResults && !picked ? searchResults.vehicles.concat(searchResults.customers.flatMap((c) => c.vehicles)) : []
+  const shown = showResults && !picked ? plannerListedResults(searchResults, selectedVehicle) : null
+  const listed = shown ? shown.customers.flatMap((c) => c.vehicles).concat(shown.vehicles) : []
   const keys = useSearchHitKeys<PlannerSearchVehicle, HTMLUListElement>(listed, (vehicle) => {
     onSelectVehicle(vehicle)
     setPicked(true)
-  })
+  }, search === debouncedSearch && !searchLoading)
   return (
     <div className="space-y-2">
       <Label htmlFor="planner-search" className={REQUIRED_LABEL_CLASS}>{t('planner.createSheet.searchLabel')}</Label>
@@ -47,7 +48,7 @@ export function PlannerVehicleSearch({ search, debouncedSearch, onSearch, select
       {showResults && !picked && (
         <PlannerSearchResultList
           listRef={keys.listRef}
-          results={plannerListedResults(searchResults, selectedVehicle)}
+          results={shown}
           selectedId={selectedVehicle?.id}
           onSelect={(vehicle) => {
             onSelectVehicle(vehicle)

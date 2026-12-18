@@ -426,6 +426,7 @@ export function WorkshopOrderIntakeDialog({
                 search={search}
                 onSearchChange={setSearch}
                 isLoading={isLoading}
+                settled={search === debouncedSearch}
                 vehicles={vehicles}
                 selectedVehicle={selectedVehicle}
                 onSelectVehicle={setSelectedVehicle}

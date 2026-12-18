@@ -12,14 +12,14 @@ export function useCommandFirstHit(ids: string[]) {
 
 /**
  * Plain search input above a list of hit buttons: Enter takes the only hit
- * (never on an empty list), ArrowDown moves into the list, arrows walk it.
+ * (never on an empty list or while the typed term is not searched yet), ArrowDown moves into the list, arrows walk it.
  */
-export function useSearchHitKeys<T, E extends HTMLElement = HTMLElement>(hits: T[], onPick: (hit: T) => void) {
+export function useSearchHitKeys<T, E extends HTMLElement = HTMLElement>(hits: T[], onPick: (hit: T) => void, settled = true) {
   const listRef = useRef<E>(null)
   const buttons = () => Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])
 
   const onInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.nativeEvent.isComposing) return
+    if (event.nativeEvent.isComposing || !settled) return
     if (event.key === 'Enter' && hits.length === 1) {
       event.preventDefault()
       onPick(hits[0])

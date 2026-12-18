@@ -27,6 +27,8 @@ type IntakeExistingVehiclePanelProps = {
   onSelectVehicle: (vehicle: ExistingVehicle) => void
   /** A selected vehicle without customer: the action to assign one (needs vehicle write). */
   onAssignOwner?: () => void
+  /** The typed term has been searched; Enter takes nothing before that. */
+  settled: boolean
 }
 
 export function IntakeExistingVehiclePanel({
@@ -38,8 +40,9 @@ export function IntakeExistingVehiclePanel({
   selectedVehicle,
   onSelectVehicle,
   onAssignOwner,
+  settled,
 }: IntakeExistingVehiclePanelProps) {
-  const keys = useSearchHitKeys<Vehicle, HTMLDivElement>(isLoading ? [] : vehicles, (vehicle) => onSelectVehicle(vehicle as ExistingVehicle))
+  const keys = useSearchHitKeys<Vehicle, HTMLDivElement>(isLoading ? [] : vehicles, (vehicle) => onSelectVehicle(vehicle as ExistingVehicle), settled && !isLoading)
   return (
     <>
       <div className="space-y-1.5">
