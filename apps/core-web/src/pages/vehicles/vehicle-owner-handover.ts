@@ -1,4 +1,5 @@
 import { getErrorCode } from '@/lib/error-utils'
+import { localIsoDate } from '@/pages/reports/workshop-kpi-format'
 
 type HandOverDayError = 'dateInFuture' | 'dateBeforeOwnerStart'
 export type HandOverDayErrorKey = HandOverDayError | 'dateRequired'
@@ -26,8 +27,7 @@ export function validateHandOverDay(
 
 /** Local calendar day as `YYYY-MM-DD`; the API checks the workshop day again. */
 export function todayIsoDay(now: Date = new Date()): string {
-  const pad = (value: number) => String(value).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+  return localIsoDate(now)
 }
 
 /** The holder assigned today is replaced (not ended) when another holder is picked. */

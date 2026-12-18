@@ -39,13 +39,15 @@ function HandOverSummary({
   currentOwner,
   next,
   validFrom,
+  unchanged,
 }: {
   currentOwner: string | null
   next: Customer | null
   validFrom: string
+  unchanged: boolean
 }) {
   const { t } = useTranslation('vehicles')
-  if (!validFrom) return null
+  if (!validFrom || unchanged) return null
   const date = formatIsoDateOnly(validFrom)
   const nextName = next ? getCustomerName(next) : t('detail.changeCustomerDialog.noOwner')
   const text = currentOwner
@@ -152,7 +154,7 @@ export function ChangeCustomerDialog({
         <div className='space-y-4'>
           <CustomerSearch value={selected} onChange={(customerValue) => onSelect(customerValue)} labelledBy='change-customer-title' initialFocus />
           <ValidFromField value={validFrom} onChange={onValidFromChange} error={dateError} min={minDate} max={maxDate} />
-          {unchanged ? null : <HandOverSummary currentOwner={currentOwner} next={selected} validFrom={validFrom} />}
+          <HandOverSummary currentOwner={currentOwner} next={selected} validFrom={validFrom} unchanged={unchanged} />
           <ReplacesTodayNotice show={replacesToday} />
           <OpenOrdersNotice orders={openOrders} holderName={currentHolderName} />
           <DialogFooter className='flex-row flex-wrap justify-end gap-2'>
