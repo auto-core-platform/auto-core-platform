@@ -1339,7 +1339,8 @@
   },
   "startService": {
     "appointment": {
-      "label": "Appointment from (optional)"
+      "label": "Appointment from (optional)",
+      "timeLabel": "Appointment from: time"
     },
     "pickup": {
       "label": "Pickup promised",
@@ -1891,6 +1892,8 @@
     "description": "Manage fleet, schedule bookings, and document handover and return.",
     "overdueBadge": "{{count}} overdue",
     "addVehicle": "Loaner vehicle",
+    "emptyAction": "Add loaner vehicle",
+    "empty": "No loaner vehicles yet.",
     "searchPlaceholder": "Search loaner vehicles…",
     "rowAria": "Loaner vehicle {{name}}",
     "handOverBlockedPreparation": "Being prepared. Hand-over after “Available again”.",
@@ -2468,6 +2471,10 @@
     "lastKnown": "Last: {{km}} km on {{date}} ({{source}})",
     "lastKnownNoDate": "Last: {{km}} km",
     "odometerInvalid": "Invalid odometer",
+    "odometerNegative": "Odometer must not be negative",
+    "odometerTooLarge": "Odometer too high (max. 9,999,999)",
+    "fuelRange": "Fuel level must be between 0 and 100 %",
+    "fuelWhole": "Fuel level must be a whole number",
     "odometerLower": "Lower than last reading – please check.",
     "odometerJump": "Unusually large jump – please check.",
     "odometerConfirmed": "Confirmed.",
@@ -2481,6 +2488,8 @@
       "noCustomer": "Customer missing",
       "names": "Enter first and last name",
       "odometer": "Enter the odometer",
+      "odometerInvalid": "Check odometer",
+      "fuelRange": "Fuel level 0–100 %",
       "fuel": "Enter the fuel level (%)",
       "override": "Customer block: enter a reason",
       "creating": "Creating…"
@@ -2529,7 +2538,7 @@
     },
     "retryCreate": "Try again",
     "errors": {
-      "fuelLevel": "Fuel level max. 100 %"
+      "fuelLevel": "Fuel level: whole number 0–100 %"
     }
   },
   "registrationIntake": {
@@ -3338,5 +3347,26 @@
     "blockedBody": "Open parts on “{{title}}”.",
     "resolvedBody": "All parts done. “{{title}}” can be checked off now.",
     "close": "Close"
+  },
+  "statusMenu": {
+    "trigger": "Change status",
+    "billing": "Go to billing",
+    "cancel": "Cancel order",
+    "reason": {
+      "WORK_STARTED": "Work has started",
+      "INVOICED": "Already invoiced",
+      "STOCK_PREP": "Stock preparation"
+    },
+    "dialog": {
+      "title": "Cancel order?",
+      "body": "Reserved parts are released.",
+      "keep": "Keep",
+      "confirm": "Cancel order",
+      "cancelling": "Cancelling …"
+    },
+    "toast": {
+      "cancelled": "Order cancelled",
+      "failed": "Cancelling failed"
+    }
   }
 }

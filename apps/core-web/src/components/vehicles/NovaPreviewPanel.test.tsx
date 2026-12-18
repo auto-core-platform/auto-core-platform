@@ -213,7 +213,7 @@ describe('NovaPreviewPanel', () => {
       netPriceEuro: 20000,
     })
 
-    fireEvent.click(screen.getByRole('radio', { name: /EU-M1-Gebrauchtimport 2024/ }))
+    fireEvent.click(screen.getByRole('radio', { name: /Gebrauchtwagen aus der EU/ }))
     fireEvent.change(screen.getByLabelText('Steuerereignis'), {
       target: { value: '2026-06-01' },
     })
@@ -247,7 +247,7 @@ describe('NovaPreviewPanel', () => {
     fireEvent.change(screen.getByLabelText('NoVA-Netto-Preis'), {
       target: { value: '20000' },
     })
-    fireEvent.click(screen.getByRole('radio', { name: /EU-M1-Gebrauchtimport 2024/ }))
+    fireEvent.click(screen.getByRole('radio', { name: /Gebrauchtwagen aus der EU/ }))
     fireEvent.change(screen.getByLabelText('Wertentwicklung'), {
       target: { value: 'known_new_net' },
     })
@@ -256,7 +256,7 @@ describe('NovaPreviewPanel', () => {
     expect(calculateButton).toBeDisabled()
 
     fireEvent.click(
-      screen.getByRole('radio', { name: /Standard-Vorschau/ }),
+      screen.getByRole('radio', { name: /Normale Berechnung/ }),
     )
     expect(calculateButton).not.toBeDisabled()
 
@@ -309,7 +309,10 @@ describe('NovaPreviewPanel', () => {
     expect(screen.queryByText(/Typenschein-Nr\.:/)).not.toBeInTheDocument()
     expect(screen.queryByText(/NoVA-Klasse:/)).not.toBeInTheDocument()
 
-    expect(screen.getByRole('radio', { name: 'Standard-Vorschau' })).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: 'EU-M1-Gebrauchtimport 2024' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Normale Berechnung' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Gebrauchtwagen aus der EU (Import 2024)' })).toBeInTheDocument()
+    // AUT-2488: plain language, no jargon labels
+    expect(screen.queryByText('Vorschau-Modus')).not.toBeInTheDocument()
+    expect(screen.queryByText(/EU-M1-Gebrauchtimport/)).not.toBeInTheDocument()
   })
 })

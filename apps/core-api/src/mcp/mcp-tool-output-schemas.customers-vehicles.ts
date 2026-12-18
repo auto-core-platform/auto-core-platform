@@ -76,7 +76,9 @@ const pickerlDueSchema = z.object({
   latest_valid_until: isoDateOnly.nullable(),
   days_remaining: z.number().int().nullable(),
   rule_id: z.enum(['m1-legacy-pre-2027', 'm1-kfg42-from-2027-05-19']),
-  warnings: z.array(z.object({ code: z.string(), message: z.string() })),
+  warnings: z.array(
+    z.object({ code: z.string(), message: z.string().optional() }),
+  ),
   last_inspected_on: z.string().nullable(),
 });
 

@@ -6,8 +6,8 @@ import { Link, useLocation } from 'react-router-dom'
 import { fetchSearchGroups, searchKeys, type SearchResult, type SearchResultType } from '@/api/search'
 import { isSearchableQuery } from '@/components/global-search/global-search-types'
 
-/** Entity type of the list; set by `DataTable` so its empty state can offer "Meinten Sie …" (AUT-1249). */
-export type DataTableSuggestionConfig = { type: SearchResultType; searchColumn?: string }
+/** Search setup of the list; set by `DataTable`. `type` enables "Meinten Sie …" (AUT-1249), `searchColumn` tells the empty state which term the user searched. */
+export type DataTableSuggestionConfig = { type?: SearchResultType; searchColumn?: string }
 export const DataTableSuggestionContext = createContext<DataTableSuggestionConfig | undefined>(undefined)
 
 export const MAX_LIST_SUGGESTIONS = 5

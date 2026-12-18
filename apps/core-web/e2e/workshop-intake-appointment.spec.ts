@@ -19,8 +19,8 @@ const SEARCH_RESULT = {
 }
 
 const COPY = {
-  de: { search: 'FIN, Kennzeichen, Kunde', odometer: 'Kilometerstand (km)', fuel: 'Tankfüllung (%)', appointment: 'Termin ab (optional)', later: 'Check-in später' },
-  en: { search: 'VIN, plate, customer', odometer: 'Odometer (km)', fuel: 'Fuel level (%)', appointment: 'Appointment from (optional)', later: 'Check-in later' },
+  de: { search: 'FIN, Kennzeichen, Kunde', odometer: 'Kilometerstand (km)', fuel: 'Tankfüllung (%)', appointment: 'Termin ab (optional)', appointmentTime: 'Termin ab: Uhrzeit', later: 'Check-in später' },
+  en: { search: 'VIN, plate, customer', odometer: 'Odometer (km)', fuel: 'Fuel level (%)', appointment: 'Appointment from (optional)', appointmentTime: 'Appointment from: time', later: 'Check-in later' },
 } as const
 
 test.describe('AUT-2407: Annahme setzt optional einen Termin', () => {
@@ -61,8 +61,11 @@ test.describe('AUT-2407: Annahme setzt optional einen Termin', () => {
         await dialog.getByLabel(copy.fuel).fill('25')
         const field = dialog.getByLabel(copy.appointment)
         await field.scrollIntoViewIfNeeded()
-        await field.fill('2099-06-10T09:00')
-        await expect(field).toHaveValue('2099-06-10T09:00')
+        await field.fill('10.06.2099')
+        const time = dialog.getByLabel(copy.appointmentTime)
+        await time.fill('09:00')
+        await expect(field).toHaveValue('10.06.2099')
+        await expect(time).toHaveValue('09:00')
         await testInfo.attach(`aut-2407-appointment-field-${locale}-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
         await dialog.getByRole('button', { name: copy.later, exact: true }).click()
         await expect.poll(() => body).not.toBeNull()
