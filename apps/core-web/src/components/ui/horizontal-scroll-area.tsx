@@ -64,16 +64,7 @@ function WorkshopScrollControls({
   )
 }
 
-export function HorizontalScrollArea({
-  children,
-  className,
-  contentClassName,
-  scrollStep = 320,
-  ariaLabel,
-  layout = 'default',
-}: HorizontalScrollAreaProps) {
-  const { t } = useTranslation('common')
-  const scrollRef = React.useRef<HTMLDivElement>(null)
+function useScrollState(scrollRef: React.RefObject<HTMLDivElement | null>, children: React.ReactNode) {
   const [canScrollLeft, setCanScrollLeft] = React.useState(false)
   const [canScrollRight, setCanScrollRight] = React.useState(false)
 
@@ -85,7 +76,7 @@ export function HorizontalScrollArea({
     const overflow = scrollWidth > clientWidth + 1
     setCanScrollLeft(overflow && scrollLeft > 1)
     setCanScrollRight(overflow && scrollLeft + clientWidth < scrollWidth - 1)
-  }, [])
+  }, [scrollRef])
 
   React.useEffect(() => {
     const el = scrollRef.current
@@ -105,7 +96,22 @@ export function HorizontalScrollArea({
       el.removeEventListener('scroll', updateScrollState)
       resizeObserver.disconnect()
     }
-  }, [updateScrollState, children])
+  }, [scrollRef, updateScrollState, children])
+
+  return { canScrollLeft, canScrollRight }
+}
+
+export function HorizontalScrollArea({
+  children,
+  className,
+  contentClassName,
+  scrollStep = 320,
+  ariaLabel,
+  layout = 'default',
+}: HorizontalScrollAreaProps) {
+  const { t } = useTranslation('common')
+  const scrollRef = React.useRef<HTMLDivElement>(null)
+  const { canScrollLeft, canScrollRight } = useScrollState(scrollRef, children)
 
   function scrollBy(delta: number) {
     scrollRef.current?.scrollBy({ left: delta, behavior: 'smooth' })

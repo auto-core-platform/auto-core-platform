@@ -22,6 +22,40 @@ type Props = {
 
 const BEARERS: LoanerCostBearer[] = ['CUSTOMER', 'GOODWILL', 'WARRANTY']
 
+function BearerField({
+  value,
+  options,
+  onChange,
+}: {
+  value: LoanerCostBearer
+  options: LoanerCostBearer[]
+  onChange: (bearer: LoanerCostBearer) => void
+}) {
+  const { t } = useTranslation('workshop')
+  // A single choice is plain text: a select with one option would show "Kunde" twice.
+  if (options.length <= 1) {
+    return (
+      <output id='return-cost-bearer' className='flex min-h-11 items-center text-sm'>
+        {t(`loaner.cost.bearers.${value}`)}
+      </output>
+    )
+  }
+  return (
+    <Select value={value} onValueChange={(next) => onChange(next as LoanerCostBearer)}>
+      <SelectTrigger id='return-cost-bearer' className='h-11'>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((bearer) => (
+          <SelectItem key={bearer} value={bearer}>
+            {t(`loaner.cost.bearers.${bearer}`)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
 export function LoanerReturnCostSection({ preview, fuelIn, form, amountError, onChange }: Props) {
   const { t } = useTranslation('workshop')
   const fuelInValue = Number(fuelIn)
@@ -64,27 +98,7 @@ export function LoanerReturnCostSection({ preview, fuelIn, form, amountError, on
       <div className='grid gap-3 sm:grid-cols-2'>
         <div className='space-y-2'>
           <Label htmlFor='return-cost-bearer'>{t('loaner.cost.bearer')}</Label>
-          {bearerOptions.length > 1 ? (
-            <Select
-              value={form.bearer}
-              onValueChange={(value) => onChange({ ...form, bearer: value as LoanerCostBearer })}
-            >
-              <SelectTrigger id='return-cost-bearer' className='h-11'>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {bearerOptions.map((bearer) => (
-                  <SelectItem key={bearer} value={bearer}>
-                    {t(`loaner.cost.bearers.${bearer}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : (
-            <output id='return-cost-bearer' className='flex min-h-11 items-center text-sm'>
-              {t(`loaner.cost.bearers.${form.bearer}`)}
-            </output>
-          )}
+          <BearerField value={form.bearer} options={bearerOptions} onChange={(bearer) => onChange({ ...form, bearer })} />
         </div>
         <div className='space-y-2'>
           <Label htmlFor='return-cost-amount'>{t('loaner.cost.amount')}</Label>
