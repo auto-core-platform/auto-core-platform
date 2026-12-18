@@ -3522,6 +3522,10 @@
       "public": true,
       "params": []
     },
+    "RESCHEDULE_NOTICE_NOT_SCHEDULED": {
+      "public": true,
+      "params": []
+    },
     "RESOURCE_AMBIGUOUS": {
       "public": true,
       "params": []
