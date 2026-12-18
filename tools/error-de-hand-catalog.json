@@ -777,6 +777,7 @@
   "PART_REQUEST_DESCRIPTION_REQUIRED": "Beschreibung fehlt.",
   "PART_REQUEST_DESCRIPTION_TOO_LONG": "Beschreibung ist zu lang.",
   "VEHICLE_VALIDATION_FAILED": "Einige Felder sind ungültig.",
+  "CUSTOMER_VALIDATION_FAILED": "Einige Felder sind ungültig.",
   "VEHICLE_MAKE_REQUIRED": "Marke fehlt.",
   "VEHICLE_MODEL_REQUIRED": "Modell fehlt.",
   "STOCK_TRANSFER_QTY_TOO_LARGE": "Menge zu groß (max. {{max}}).",

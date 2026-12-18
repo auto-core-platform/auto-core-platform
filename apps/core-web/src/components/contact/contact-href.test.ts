@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contactHref } from './contact-href'
+import { contactHref, hasPhoneDigits } from './contact-href'
 
 describe('contactHref', () => {
   it('normalizes a phone number to E.164-style digits without spaces', () => {
@@ -12,5 +12,16 @@ describe('contactHref', () => {
 
   it('builds a mailto link', () => {
     expect(contactHref('email', ' a@b.test ')).toBe('mailto:a@b.test')
+  })
+})
+
+describe('hasPhoneDigits', () => {
+  it('is false without a digit, so no tel: link is rendered', () => {
+    expect(hasPhoneDigits('abc')).toBe(false)
+    expect(hasPhoneDigits('+ ()')).toBe(false)
+  })
+
+  it('is true for a number', () => {
+    expect(hasPhoneDigits('+43 664 1234567')).toBe(true)
   })
 })
