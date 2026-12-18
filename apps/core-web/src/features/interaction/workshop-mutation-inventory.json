@@ -295,6 +295,12 @@
       "serverConfirmedReason": "Voice-note upload and transcription is an external side effect."
     },
     {
+      "operationId": "workshop.order.cancel",
+      "owningHook": "useCancelWorkshopOrder",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling releases part reservations and checks that no work, invoice or loaner started; the server decides."
+    },
+    {
       "operationId": "workshop.order.notes.undo",
       "owningHook": "useUndoWorkshopOrderNotes",
       "classification": "server-confirmed",
