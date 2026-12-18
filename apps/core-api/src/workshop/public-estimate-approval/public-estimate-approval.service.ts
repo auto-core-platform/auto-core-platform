@@ -142,6 +142,9 @@ export class PublicEstimateApprovalService {
     );
     const approval = await this.resolve(rawToken, now, true);
     const snapshot = await this.loadReadableSnapshot(approval);
+    if (approval.decided) {
+      await this.loadDecision(approval);
+    }
     const wheel = snapshot.tyre_report?.wheels.find(
       (entry) => entry.position === position,
     );
@@ -456,6 +459,9 @@ export class PublicEstimateApprovalService {
     if (row.expires_at.getTime() <= now.getTime()) {
       throw this.expired();
     }
+    if (row.invalidated_at !== null) {
+      throw this.unavailable();
+    }
     if (
       allowDecided &&
       (version.status === WorkshopEstimateStatus.APPROVED ||
@@ -463,7 +469,7 @@ export class PublicEstimateApprovalService {
     ) {
       return { ...resolved, decided: true };
     }
-    if (row.consumed_at !== null || row.invalidated_at !== null) {
+    if (row.consumed_at !== null) {
       throw this.unavailable();
     }
     if (version.status !== WorkshopEstimateStatus.SENT) {

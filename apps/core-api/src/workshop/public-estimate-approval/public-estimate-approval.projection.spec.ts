@@ -159,7 +159,8 @@ describe('projectPublicEstimate', () => {
             },
             photo: {
               storage_bucket: 'private-workshop-bucket',
-              storage_key: 'tenants/tenant-secret/orders/order-secret/photo.jpg',
+              storage_key:
+                'tenants/tenant-secret/orders/order-secret/photo.jpg',
               mime_type: 'image/jpeg',
             },
           },
@@ -184,4 +185,3 @@ describe('projectPublicEstimate', () => {
     expect(serialised).not.toContain('storage_key');
   });
 });
-
