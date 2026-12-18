@@ -5,6 +5,7 @@ import {
   getCatalogSourceBannerCopy,
   getFallbackDialogCopy,
   findOemConcernForMakeBrandId,
+  getVehicleIdentityDisplayState,
   isVehicleIdentityStale,
   toCatalogSourceMetadata,
 } from './catalog-source-copy'
@@ -92,5 +93,17 @@ describe('catalog-source-copy', () => {
         identity_resolved_at: '2026-08-31T10:00:00.000Z',
       }),
     ).toBe(false)
+  })
+
+  const identityBase = { id: 'veh-1', make: 'Peugeot', model: '308', year: 2020 }
+  const unresolved = { make_brand_id: null, identity_input_fingerprint: null, identity_resolved_at: null }
+  const resolved = { make_brand_id: 42, identity_input_fingerprint: 'fp', identity_resolved_at: '2026-08-31T10:00:00.000Z' }
+
+  it.each([
+    ['no VIN, never resolved', { vin: null, ...unresolved }, 'no-vin'],
+    ['VIN, never resolved', { vin: 'WVWZZZ1KZ6W000001', ...unresolved }, 'stale'],
+    ['VIN, resolved', { vin: 'WVWZZZ1KZ6W000001', ...resolved }, 'resolved'],
+  ])('derives the display state: %s', (_label, fields, expected) => {
+    expect(getVehicleIdentityDisplayState({ ...identityBase, ...fields })).toBe(expected)
   })
 })
