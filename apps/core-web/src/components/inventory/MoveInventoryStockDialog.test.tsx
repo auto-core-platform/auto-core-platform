@@ -177,14 +177,17 @@ describe('MoveInventoryStockDialog', () => {
     expect(screen.getAllByRole('alert').filter((node) => node.textContent)).toHaveLength(1)
   })
 
-  it('WHEN a bin changes after a failed submit THEN the stale validation message is cleared', async () => {
+  it.each([
+    ['Von', move.from, 'A — Fach A – 8 frei'],
+    ['Nach', move.to, 'B — Fach B'],
+  ])('WHEN %s changes after a failed submit THEN the stale validation message is cleared', async (_name, label, option) => {
     renderDialog()
 
     fireEvent.change(screen.getByLabelText(move.quantity), { target: { value: '3' } })
     fireEvent.click(screen.getByRole('button', { name: move.submit }))
     expect(await screen.findByText(move.validation)).toBeInTheDocument()
 
-    await pick(move.from, 'A — Fach A – 8 frei')
+    await pick(label, option)
     expect(screen.queryByText(move.validation)).not.toBeInTheDocument()
   })
 })
