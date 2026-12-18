@@ -124,7 +124,12 @@ export function assertCustomerProposalFieldsValid(
     first_name: fields.first_name,
     last_name: fields.last_name,
   });
-  if (fields.vat_id !== undefined || fields.address?.country !== undefined) {
+  const turnsPrivate =
+    fields.customer_type === 'PRIVATE' && customer.type === 'COMPANY';
+  if (
+    !turnsPrivate &&
+    (fields.vat_id !== undefined || fields.address?.country !== undefined)
+  ) {
     assertCustomerVatIdFormat(
       fields.address?.country ?? customer.address_country,
       fields.vat_id ?? customer.vat_id,
@@ -194,13 +199,6 @@ export function toCustomerUpdateData(
   const data: Prisma.CustomerUncheckedUpdateInput = {};
   if (changes.customer_type !== undefined) {
     data.type = changes.customer_type as CustomerType;
-    if (
-      changes.customer_type === CustomerType.PRIVATE &&
-      customer.type === CustomerType.COMPANY
-    ) {
-      data.company_name = null;
-      data.vat_id = null;
-    }
   }
   assignOptional(data, 'first_name', changes.first_name);
   assignOptional(data, 'last_name', changes.last_name);
@@ -215,6 +213,14 @@ export function toCustomerUpdateData(
   }
   if (changes.address) {
     assignAddress(data, changes.address);
+  }
+  // AUT-2672: turning a company private wins over any company data sent with it, as on REST.
+  if (
+    changes.customer_type === CustomerType.PRIVATE &&
+    customer.type === CustomerType.COMPANY
+  ) {
+    data.company_name = null;
+    data.vat_id = null;
   }
   if (confirmationAfterEmailWrite(customer.email, { email }) === false) {
     data.contact_email_ok = false;
