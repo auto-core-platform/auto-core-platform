@@ -637,6 +637,50 @@ describe('DashboardGateway', () => {
     gateway.afterInit(mockServer);
   });
 
+  describe('logout (AUT-2746)', () => {
+    function attachRoomSockets(sockets: Array<{ tenantId?: string }>) {
+      const remote = sockets.map((data) => ({
+        data,
+        disconnect: jest.fn<(close?: boolean) => void>(),
+      }));
+      const inRoom = jest.fn((_room: string) => ({
+        fetchSockets: async () => remote,
+      }));
+      (gateway as unknown as { server: unknown }).server = { in: inRoom };
+      return { remote, inRoom };
+    }
+
+    it('disconnects the sockets of the user in the ended tenants only', async () => {
+      const { remote, inRoom } = attachRoomSockets([
+        { tenantId: 'tenant-a' },
+        { tenantId: 'tenant-b' },
+      ]);
+
+      await gateway.disconnectEndedUser({
+        userId: 'uid-1',
+        tenantIds: ['tenant-a'],
+      });
+
+      expect(inRoom).toHaveBeenCalledWith('user_uid-1');
+      expect(remote[0].disconnect).toHaveBeenCalledWith(true);
+      expect(remote[1].disconnect).not.toHaveBeenCalled();
+    });
+
+    it('does not throw when the room lookup fails', async () => {
+      (gateway as unknown as { server: unknown }).server = {
+        in: () => ({
+          fetchSockets: async () => {
+            throw new Error('redis down');
+          },
+        }),
+      };
+
+      await expect(
+        gateway.disconnectEndedUser({ userId: 'uid-1', tenantIds: ['t'] }),
+      ).resolves.toBeUndefined();
+    });
+  });
+
   describe('middleware authentication', () => {
     it('rejects connection when socket auth token is missing', async () => {
       const client = createClient();
