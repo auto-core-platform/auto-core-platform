@@ -311,6 +311,11 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
     expect(errors.page, 'page errors').toEqual([]);
     expect(errors.responses, 'failed API responses').toEqual([]);
   };
+  // The customer list reads its hidden (legacy-restricted) count from the capped-count endpoint (AUT-2474).
+  const emptyCustomerCount = (page: import('@playwright/test').Page) =>
+    page.route(AutoCorePage.apiRouteMatcher('/api/customers/capped-count'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 0, isCapped: false }) }),
+    );
   const emptyInventory = (page: import('@playwright/test').Page) =>
     page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
       await route.fulfill({
@@ -469,6 +474,7 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
     const errors = watchErrors(page);
     await seedWidgetsForApp(page, [createListWidget({ id: 'w-a', name: 'Erstes Widget' })]);
     await emptyInventory(page);
+    await emptyCustomerCount(page);
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
       await route.fulfill({
         status: 200,
@@ -498,6 +504,7 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
     const errors = watchErrors(page);
     await seedWidgetsForApp(page, []);
     await emptyInventory(page);
+    await emptyCustomerCount(page);
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) });
     });
@@ -531,6 +538,7 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
   test('AUT-1264: WHEN the empty-name error shows at 375px THEN the field and buttons are at least 44px', async ({ page }, testInfo) => {
     await seedWidgetsForApp(page, []);
     await emptyInventory(page);
+    await emptyCustomerCount(page);
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) });
     });

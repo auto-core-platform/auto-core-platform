@@ -11,6 +11,7 @@ import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
+import { openVehicleServiceOrder } from './helpers/vehicle-detail-actions'
 
 /** AUT-642: vehicle notices panel, "Offene Aktionen" list and the campaign banner with its quick action. */
 const vehicle = {
@@ -759,7 +760,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { data: [campaign, warning], open_count: 2 })
     await page.goto(`/vehicles/${vehicle.id}`)
 
-    await page.getByRole('button', { name: deVehicles.detail.serviceOrder }).click()
+    await openVehicleServiceOrder(page)
 
     const banner = page.getByRole('dialog').getByTestId('vehicle-notice-banner')
     await expect(banner).toBeVisible()
@@ -821,7 +822,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
         return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(createdOrder) })
       })
       await page.goto(`/vehicles/${vehicle.id}`)
-      await page.getByRole('button', { name: deVehicles.detail.serviceOrder }).click()
+      await openVehicleServiceOrder(page)
       const dialog = page.getByRole('dialog', { name: deWorkshop.orderIntake.title })
       await expect(dialog).toBeVisible()
       await dialog.getByLabel(deWorkshop.orderIntake.odometerPlaceholder).fill('12000')

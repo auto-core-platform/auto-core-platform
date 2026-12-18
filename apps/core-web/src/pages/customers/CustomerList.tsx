@@ -169,7 +169,7 @@ export default function CustomerList() {
         dashboardSource={DASHBOARD_WIDGET_SOURCE_CUSTOMERS}
         enableMobileCsvExport={customFields.definitions.length > 0}
         toolbarFilters={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 basis-full flex-wrap items-center gap-2">
             <CustomerRestrictedFilter restrictedOnly={restrictedOnly} onToggle={handleRestrictedToggle} />
             <CustomFieldListFilters definitions={customFields.definitions} filters={customFields.filters} onApply={customFields.apply} />
           </div>

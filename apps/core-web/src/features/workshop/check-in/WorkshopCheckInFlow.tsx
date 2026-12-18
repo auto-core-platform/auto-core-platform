@@ -54,6 +54,12 @@ type Props = {
   orderId: string
 }
 
+/** A blocked "Weiter" only reveals the open-item errors; otherwise it advances. */
+function attemptNext(blocked: boolean, markAttempted: (value: boolean) => void, advance: () => Promise<void>) {
+  if (blocked) markAttempted(true)
+  else void advance()
+}
+
 function canStartCheckIn(status: string | undefined) {
   return status === 'INTAKE' || status === 'IN_PROGRESS'
 }
@@ -291,6 +297,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const checkInIdRef = useRef<string | null>(null)
   const createStartedRef = useRef(false)
   const [conflictOpen, setConflictOpen] = useState(false)
+  const [nextAttempted, setNextAttempted] = useState(false)
   const [conflictCompletedRemotely, setConflictCompletedRemotely] = useState(false)
   const localDraftRef = useRef<CheckInDraftSnapshot | null>(null)
   const latestDraftRef = useRef<CheckInDraftSnapshot | null>(null)
@@ -625,6 +632,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const goToStep = async (next: CheckInStep) => {
     await flushBeforeNavigate()
     setPadHasInk(false)
+    setNextAttempted(false)
     setStep(next)
   }
 
@@ -637,6 +645,9 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     step,
     readOnly,
   })
+
+  const handleNext = () =>
+    attemptNext(nextBlockedByChecklist, setNextAttempted, () => goToStep(STEPS[stepIndex + 1]))
 
   const handleComplete = async () => {
     const trimmedName = signedByName.trim()
@@ -754,6 +765,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
           orderId={orderId}
           draft={draft}
           readOnly={readOnly}
+          showChecklistErrors={nextAttempted}
           onPatch={patchDraft}
           onPatchCondition={patchCondition}
         />
@@ -851,11 +863,11 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
               <Button
                 data-action-exempt="ui-state"
                 type="button"
-                className="min-h-11"
+                className="min-h-11 aria-disabled:opacity-50"
                 data-testid="check-in-next"
-                disabled={nextBlockedByChecklist}
+                aria-disabled={nextBlockedByChecklist || undefined}
                 aria-describedby={reason ? 'check-in-footer-reason' : undefined}
-                onClick={() => void goToStep(STEPS[stepIndex + 1])}
+                onClick={handleNext}
               >
                 {t('checkIn.actions.next')}
               </Button>
