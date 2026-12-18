@@ -49,7 +49,7 @@ export function VehicleMoreMenu({ vehicle }: { vehicle: VehicleDetailResponse })
         ))}
         {showAudit ? (
           <DropdownMenuItem asChild className="min-h-11">
-            <Link to={auditHistoryTarget('vehicle', vehicle.id)} data-action-id={audit.id}>
+            <Link to={auditHistoryTarget('vehicle', vehicle.id)} data-action-id={audit.id} data-testid="audit-history-menu-link">
               {audit.label}
             </Link>
           </DropdownMenuItem>
