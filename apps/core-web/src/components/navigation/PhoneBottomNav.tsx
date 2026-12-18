@@ -48,7 +48,8 @@ function PhoneNavSlot({ entry }: { entry: PhoneNavEntry }) {
 type PhoneBottomNavProps = {
   /** Slots left of the central create button. */
   start: PhoneNavEntry[]
-  create: { label: string; onSelect: () => void; disabled?: boolean }
+  /** `showLabel`: print the label under the + (mechanic bar: "Befund"). */
+  create: { label: string; onSelect: () => void; disabled?: boolean; showLabel?: boolean }
   /** Slots right of the central create button. */
   end: PhoneNavEntry[]
   /** Keep the bar on tablets too (md and up), for shells without a sidebar. */
@@ -81,9 +82,23 @@ export function PhoneBottomNav({ start, create, end, alwaysVisible = false }: Ph
             aria-label={create.label}
             disabled={create.disabled}
             onClick={create.onSelect}
-            className="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50"
+            className={cn(
+              'flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
+              create.showLabel
+                ? 'min-h-11 min-w-11 flex-col gap-0.5 px-1 text-xs font-medium text-primary'
+                : 'size-11 rounded-full bg-primary text-primary-foreground shadow-sm focus-visible:ring-offset-2',
+            )}
           >
-            <Plus className="size-5" aria-hidden="true" />
+            {create.showLabel ? (
+              <>
+                <span className="flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                  <Plus className="size-4" aria-hidden="true" />
+                </span>
+                <span className="max-w-full truncate">{create.label}</span>
+              </>
+            ) : (
+              <Plus className="size-5" aria-hidden="true" />
+            )}
           </button>
         </div>
         {end.map((entry) => (

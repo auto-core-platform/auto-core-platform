@@ -484,14 +484,15 @@
       },
       "switch": {
         "title": "Switch to This Task",
-        "description": "What is the status of the task you are leaving?",
-        "descriptionRunning": "“{{title}}” ({{orderNumber}}{{plate}}) is running since {{time}}. What happens there next?",
+        "description": "Why are you pausing the running task?",
+        "descriptionRunning": "“{{title}}” ({{orderNumber}}{{plate}}) is running since {{time}}. Why are you pausing it?",
         "retrying": "No active task to switch from — trying start instead…",
         "confirm": "Confirm Switch",
+        "reasonRequired": "Choose a reason to switch",
         "reasons": {
-          "WAITING_PARTS": "Previous task — Waiting for Parts",
-          "WAITING_CUSTOMER": "Previous task — Waiting for Customer",
-          "SWITCHED_TO_HIGHER_PRIORITY": "Switched to Higher Priority"
+          "WAITING_PARTS": "Waiting for parts",
+          "WAITING_CUSTOMER": "Waiting for customer",
+          "SWITCHED_TO_HIGHER_PRIORITY": "Another task has priority"
         }
       },
       "checklist": {

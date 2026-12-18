@@ -26,7 +26,13 @@ vi.mock('@/api/hr', () => ({
 import { useHrMeClock, usePunchClock } from '@/api/hr'
 import { useMechanicQueue } from '@/api/mechanic'
 
-const queueItem = (taskId: string, taskStatus: string) => ({ taskId, taskStatus })
+const queueItem = (taskId: string, taskStatus: string) => ({
+  taskId,
+  taskStatus,
+  taskTitle: `Task ${taskId}`,
+  orderNumber: `WO-${taskId}`,
+  vehicle: { plate: 'W 123' },
+})
 
 function mockMechanicApis(tasks: ReturnType<typeof queueItem>[], punch = vi.fn()) {
   vi.mocked(useMechanicQueue).mockReturnValue({ data: { data: tasks } } as unknown as ReturnType<typeof useMechanicQueue>)
@@ -35,7 +41,8 @@ function mockMechanicApis(tasks: ReturnType<typeof queueItem>[], punch = vi.fn()
 }
 
 function LocationProbe() {
-  return <output aria-label="location">{useLocation().pathname}</output>
+  const { pathname, search } = useLocation()
+  return <output aria-label="location">{`${pathname}${search}`}</output>
 }
 
 function MobileSidebarProbe() {
@@ -137,7 +144,9 @@ describe('mechanic phone bottom navigation', () => {
     mockMechanicApis([queueItem('t1', 'NOT_STARTED')])
     renderMechanic()
 
-    expect(barLabels()).toEqual(['Aufgaben', 'Stempeln', 'Befund erfassen', 'Suche'])
+    expect(within(screen.getByRole('navigation', { name: 'Schnellzugriff' })).getByRole('button', { name: 'Befund' })).toHaveTextContent('Befund')
+
+    expect(barLabels()).toEqual(['Aufgaben', 'Stempeln', 'Befund', 'Suche'])
     expect(screen.getByRole('link', { name: 'Aufgaben' })).toHaveAttribute('href', '/mechanic/queue')
   })
 
@@ -168,30 +177,34 @@ describe('mechanic phone bottom navigation', () => {
     expect(onOpenSearch).toHaveBeenCalledTimes(1)
   })
 
-  it('records a finding on the task in progress, else on the first queued task', () => {
+  it('WHEN one task is open THEN + Befund opens it with the finding focused (AUT-2612)', () => {
+    mockMechanicApis([queueItem('t1', 'DONE'), queueItem('t2', 'IN_PROGRESS')])
+    renderMechanic()
+    fireEvent.click(screen.getByRole('button', { name: 'Befund' }))
+    expect(screen.getByLabelText('location')).toHaveTextContent('/mechanic/tasks/t2?finding=1')
+  })
+
+  it('WHEN several tasks are open THEN + Befund asks which task first (AUT-2612)', () => {
     mockMechanicApis([queueItem('t1', 'NOT_STARTED'), queueItem('t2', 'IN_PROGRESS')])
     renderMechanic()
-    fireEvent.click(screen.getByRole('button', { name: 'Befund erfassen' }))
-    expect(screen.getByLabelText('location')).toHaveTextContent('/mechanic/tasks/t2')
-
-    cleanup()
-    mockMechanicApis([queueItem('t1', 'NOT_STARTED'), queueItem('t3', 'NOT_STARTED')])
-    renderMechanic()
-    fireEvent.click(screen.getByRole('button', { name: 'Befund erfassen' }))
-    expect(screen.getByLabelText('location')).toHaveTextContent('/mechanic/tasks/t1')
+    fireEvent.click(screen.getByRole('button', { name: 'Befund' }))
+    expect(screen.getByLabelText('location')).toHaveTextContent('/mechanic/queue')
+    const sheet = screen.getByRole('dialog')
+    fireEvent.click(within(sheet).getByRole('link', { name: /Task t1/ }))
+    expect(screen.getByLabelText('location')).toHaveTextContent('/mechanic/tasks/t1?finding=1')
   })
 
   it('records the finding on the task being viewed, and never on a finished task', () => {
     mockMechanicApis([queueItem('t1', 'IN_PROGRESS'), queueItem('t2', 'NOT_STARTED')])
     renderMechanic(vi.fn(), '/mechanic/tasks/t2')
-    fireEvent.click(screen.getByRole('button', { name: 'Befund erfassen' }))
-    expect(screen.getByLabelText('location')).toHaveTextContent('/mechanic/tasks/t2')
+    fireEvent.click(screen.getByRole('button', { name: 'Befund' }))
+    expect(screen.getByLabelText('location')).toHaveTextContent('/mechanic/tasks/t2?finding=1')
 
     cleanup()
     mockMechanicApis([queueItem('t1', 'DONE'), queueItem('t2', 'NOT_STARTED')])
     renderMechanic()
-    fireEvent.click(screen.getByRole('button', { name: 'Befund erfassen' }))
-    expect(screen.getByLabelText('location')).toHaveTextContent('/mechanic/tasks/t2')
+    fireEvent.click(screen.getByRole('button', { name: 'Befund' }))
+    expect(screen.getByLabelText('location')).toHaveTextContent('/mechanic/tasks/t2?finding=1')
   })
 
   it('disables + Finding without a task', () => {

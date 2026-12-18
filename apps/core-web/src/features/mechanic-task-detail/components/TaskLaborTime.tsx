@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import type { MechanicTaskDetail } from '@/api/mechanic'
-import { FINDING_NOTES_ID } from '../constants'
+import { focusFindingNotes } from '../focus-finding'
 import {
   formatClockTime,
   formatLaborHours,
@@ -12,13 +12,6 @@ import {
 } from '../labor-time'
 
 const TICK_MS = 30_000
-
-function goToFinding() {
-  const el = document.getElementById(FINDING_NOTES_ID)
-  if (!el) return
-  el.scrollIntoView({ block: 'center' })
-  el.focus()
-}
 
 export function TaskLaborTime({ task, isDone }: { task: MechanicTaskDetail; isDone: boolean }) {
   const { t, i18n } = useTranslation('workshop')
@@ -71,7 +64,7 @@ export function TaskLaborTime({ task, isDone }: { task: MechanicTaskDetail; isDo
       {overrun ? (
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="font-medium">{t('mechanic.taskDetail.header.labor.overrun')}</span>
-          <Button type="button" variant="outline" className="min-h-11" onClick={goToFinding}>
+          <Button type="button" variant="outline" className="min-h-11" onClick={focusFindingNotes}>
             {t('mechanic.taskDetail.header.labor.overrunAction')}
           </Button>
         </div>

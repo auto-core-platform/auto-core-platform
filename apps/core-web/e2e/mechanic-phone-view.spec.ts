@@ -117,7 +117,7 @@ test.describe('Mechanic phone view (AUT-739)', () => {
 
       const nav = page.getByRole('navigation', { name: 'Schnellzugriff' });
       await expect(nav).toBeVisible();
-      for (const name of ['Aufgaben', 'Stempeln', 'Befund erfassen', 'Suche']) {
+      for (const name of ['Aufgaben', 'Stempeln', 'Befund', 'Suche']) {
         const target = nav.getByRole(name === 'Aufgaben' ? 'link' : 'button', { name });
         await expect(target).toBeVisible();
         expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
