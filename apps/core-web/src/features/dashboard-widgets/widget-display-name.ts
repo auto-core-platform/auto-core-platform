@@ -88,9 +88,18 @@ function expandTitleTemplate(template: string | undefined, labels: string[], gro
   )
 }
 
-function ruleTitleKeys(rule: BuiltInSuffixRule, sourceKey: string): string[] {
+const VARIANT_DISPLAY_TYPE: Partial<Record<BuiltInTitleVariant, DashboardWidgetDisplayType>> = {
+  list: 'list',
+  donut: 'donut',
+  metricCount: 'metric',
+}
+
+/** Current default titles only name a widget of the matching type; the vehicle list has its own title. */
+function ruleTitleKeys(rule: BuiltInSuffixRule, widget: DashboardWidget): string[] {
+  if (VARIANT_DISPLAY_TYPE[rule.variant] !== widget.displayType) return []
+  const vehicleList = widget.sourceKey === VEHICLES_SOURCE_KEY && rule.variant === 'list'
   return rule.titleKeys
-    .filter((key) => key !== 'dashboard.builtInWidgetTitle.vehiclesList' || sourceKey === VEHICLES_SOURCE_KEY)
+    .filter((key) => (key === 'dashboard.builtInWidgetTitle.vehiclesList') === vehicleList)
     .map((key) => key.slice(key.lastIndexOf('.') + 1))
 }
 
@@ -101,7 +110,7 @@ function titleCandidates(
   groups: string[],
 ): string[] {
   const legacyNames = labels.flatMap((label) => rule.suffixes.map((suffix) => `${label} ${suffix}`))
-  const currentNames = ruleTitleKeys(rule, widget.sourceKey).flatMap((shortKey) =>
+  const currentNames = ruleTitleKeys(rule, widget).flatMap((shortKey) =>
     [DE_TITLES[shortKey], EN_TITLES[shortKey]].flatMap((template) => expandTitleTemplate(template, labels, groups)),
   )
   return [...legacyNames, ...currentNames]

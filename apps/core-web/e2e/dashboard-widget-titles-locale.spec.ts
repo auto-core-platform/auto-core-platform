@@ -146,6 +146,7 @@ test.describe('AUT-970 dashboard widget titles follow locale', () => {
     await expect(page.getByText('Fahrzeuge Liste Wien', { exact: true })).toBeVisible()
     await expect(page.getByText(DE_TITLES.donut, { exact: true })).toHaveCount(0)
     await expect(page.getByText(DE_TITLES.list, { exact: true })).toHaveCount(0)
+    await page.getByText('Meine Marken', { exact: true }).scrollIntoViewIfNeeded()
     await testInfo.attach('dashboard-vehicle-widget-custom-title-kept-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',

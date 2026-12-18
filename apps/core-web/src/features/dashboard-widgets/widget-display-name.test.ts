@@ -5,7 +5,7 @@ import { changeUiLanguage, i18n } from '@/lib/i18n'
 import type { TFunction } from 'i18next'
 import deCommon from '../../../../../locales/de/common.json' with { type: 'json' }
 import enCommon from '../../../../../locales/en/common.json' with { type: 'json' }
-import { DASHBOARD_WIDGET_SOURCE_VEHICLES } from './sources'
+import { DASHBOARD_WIDGET_SOURCE_VEHICLES, getDashboardWidgetSource } from './sources'
 import type { DashboardWidget } from './types'
 import { resolveDashboardWidgetDisplayName } from './widget-display-name'
 
@@ -82,6 +82,21 @@ describe('resolveDashboardWidgetDisplayName (AUT-970)', () => {
       expect(resolveDashboardWidgetDisplayName(widget, DASHBOARD_WIDGET_SOURCE_VEHICLES, tCommon)).toBe(custom)
     },
   )
+
+  it.each(['list', 'metric', 'donut'] as const)(
+    'keeps a vehicles %s widget named after the bare source ("Fahrzeuge"/"Vehicles")',
+    (displayType) => {
+      for (const custom of ['Fahrzeuge', 'Vehicles']) {
+        const widget = vehiclesWidget(custom, displayType, { groupByField: 'make', metricCalculation: 'count' })
+        expect(resolveDashboardWidgetDisplayName(widget, DASHBOARD_WIDGET_SOURCE_VEHICLES, tCommon)).toBe(custom)
+      }
+    },
+  )
+
+  it('keeps a custom bare-source name on a non-list widget of another source', () => {
+    const widget = { ...vehiclesWidget('Kunden', 'metric', { metricCalculation: 'count' }), sourceKey: 'customers', sourceLabel: 'Customers' }
+    expect(resolveDashboardWidgetDisplayName(widget, getDashboardWidgetSource('customers'), tCommon)).toBe('Kunden')
+  })
 
   it('keeps user-customised widget titles unchanged', () => {
     const custom = 'Meine BMW-Übersicht'
