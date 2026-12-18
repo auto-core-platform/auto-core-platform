@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { createMockListResponse, createMockVehicleListItem } from './utils/mock-factories'
 
 import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
@@ -76,6 +77,7 @@ async function expectGermanVehicleWidgetTitles(page: Page) {
 
 test.describe('AUT-970 dashboard widget titles follow locale', () => {
   test.beforeEach(async ({ page }) => {
+    await mockScopeContextHandshake(page)
     await seedLegacyVehicleWidgets(page)
     await mockVehiclesApi(page)
   })
@@ -128,6 +130,9 @@ test.describe('AUT-970 dashboard widget titles follow locale', () => {
       expect((await openAll.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
       await openAll.click()
       await expect(page).toHaveURL(/\/vehicles$/)
+      await expect(page.getByRole('heading', { name: 'Fahrzeuge', exact: true })).toBeVisible()
+      await expect(page.getByText('W-1001').first()).toBeVisible()
+      await expect(page.getByText('Zugriffsbereich konnte nicht geladen werden')).toHaveCount(0)
       await testInfo.attach(`dashboard-vehicle-list-widget-link-opened-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
