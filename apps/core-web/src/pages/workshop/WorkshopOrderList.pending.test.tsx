@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fetchWithAuth } from '@/api/client'
+import { workshopKeys } from '@/api/workshop'
 import { mockListLayout, settleVirtualizerTimers } from '@/components/data-table/data-table-infinite-test-utils'
 import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
@@ -164,7 +165,7 @@ describe('WorkshopOrderList create (AUT-2700)', () => {
     server.orders = [serverOrder('order-new', 'WO-2026-0100')]
     server.postGate.resolve(httpResponse(201, serverOrder('order-new', 'WO-2026-0100')))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(await screen.findByText('WO-2026-0100')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Order detail route' })).toBeInTheDocument()
     expect(pendingRows()).toHaveLength(0)
     expect(server.postBodies).toEqual([expect.objectContaining({ customerId: 'customer-1', vehicleId: 'vehicle-1' })])
   })
@@ -194,7 +195,7 @@ describe('WorkshopOrderList create (AUT-2700)', () => {
     fireEvent.click(await screen.findByRole('button', { name: oi.retryCreate }))
     server.orders = [serverOrder('order-new', 'WO-2026-0100')]
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(await screen.findByText('WO-2026-0100')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Order detail route' })).toBeInTheDocument()
     expect(server.postBodies).toHaveLength(2)
   })
 })
@@ -280,7 +281,7 @@ describe('WorkshopOrderList infinite mode create (AUT-956)', () => {
   afterEach(() => restoreLayout())
   afterAll(settleVirtualizerTimers)
 
-  it('reloads the list after a create, so the new order shows without "Liste aktualisieren"', async () => {
+  it('opens the new order and resets the cached list, so the way back shows it without "Liste aktualisieren" (AUT-2497)', async () => {
     server.orders = [serverOrder('order-old', 'WO-2026-0001')]
     renderList('/workshop/orders')
     expect(await screen.findByText('WO-2026-0001')).toBeInTheDocument()
@@ -289,8 +290,9 @@ describe('WorkshopOrderList infinite mode create (AUT-956)', () => {
     server.orders = [serverOrder('order-new', 'WO-2026-0100'), serverOrder('order-old', 'WO-2026-0001')]
     await submitIntake()
 
-    expect(await screen.findByText('WO-2026-0100')).toBeInTheDocument()
-    expect(pendingRows()).toHaveLength(0)
+    expect(await screen.findByRole('heading', { name: 'Order detail route' })).toBeInTheDocument()
+    const cached = queryClient.getQueryCache().findAll({ queryKey: workshopKeys.orderCursorLists() })
+    expect(cached.every((query) => query.state.data === undefined)).toBe(true)
     expect(screen.queryByRole('button', { name: deCommon.dataTable.refreshList })).not.toBeInTheDocument()
   })
 })

@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockJson } from './helpers/quick-register'
+import { mockWorkshopOrderPage } from './utils/workshop-order-page-mocks'
 import { mockEmptyLastOdometer } from './utils/start-service-mocks'
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
@@ -17,6 +18,15 @@ const VIEWPORTS = [
   { width: 1280, height: 800 },
 ]
 
+/** The opened order's detail page needs its own reads; the list routes below are registered later and win for the list. */
+async function mockDetailPage(page: Page, id: string) {
+  await mockWorkshopOrderPage(page, id, 'WO-2026-2700')
+  for (const path of ['/api/vehicles/veh-123/notices', '/api/vehicles/veh-123/inspection-records', `/api/workshop/orders/${id}/mechanic-findings`, '/api/finance/settings']) {
+    await mockJson(page, path, { data: [] })
+  }
+  await mockJson(page, '/api/vehicles/veh-123', createMockWorkshopOrder().vehicle)
+}
+
 type Answer = (route: Route) => Promise<void>
 
 async function openCreateDialog(page: Page, answer: Answer, listed: unknown[] = []) {
@@ -27,7 +37,7 @@ async function openCreateDialog(page: Page, answer: Answer, listed: unknown[] = 
   await mockJson(page, '/api/vehicles/veh-1/notices', { data: [], open_count: 0 })
   await mockEmptyLastOdometer(page)
   const listedOrder = listed[0] as { id: string } | undefined
-  if (listedOrder) await mockJson(page, `/api/workshop/orders/${listedOrder.id}`, listedOrder)
+  if (listedOrder) await mockDetailPage(page, listedOrder.id)
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/capped-count'), (route) =>
     route.fulfill({ json: { count: posts.length > 0 ? listed.length : 0, isCapped: false } }),
   )
@@ -129,6 +139,7 @@ for (const viewport of VIEWPORTS) {
       await expect(dialog).toBeHidden()
       expect(posts).toHaveLength(2)
       await expect(page).toHaveURL(/\/workshop\/orders\/ws-new$/)
+      await expect(page.getByRole('heading', { name: /WO-2026-2700/ }).first()).toBeVisible()
       await testInfo.attach(`order-create-success-detail-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await page.goBack()

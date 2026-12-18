@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -51,6 +51,25 @@ function WorkshopOrderListEmptyAction({ openCreate }: { openCreate: () => void }
   )
 }
 
+/**
+ * After a create the new order opens; once this list has unmounted its cached cursor lists are reset, so the way back
+ * loads fresh rows and count (AUT-2497). Resetting while the list is mounted would loop its refresh notice.
+ */
+function useResetOrderListsAfterCreate() {
+  const queryClient = useQueryClient()
+  const created = useRef(false)
+  useEffect(
+    () => () => {
+      if (!created.current) return
+      queueMicrotask(() => void queryClient.resetQueries({ queryKey: workshopKeys.orderCursorLists(), type: 'inactive' }))
+    },
+    [queryClient],
+  )
+  return () => {
+    created.current = true
+  }
+}
+
 export default function WorkshopOrderList() {
   const { t } = useTranslation('workshop')
   const { t: tCommon } = useTranslation('common')
@@ -64,8 +83,7 @@ export default function WorkshopOrderList() {
   const peek = usePeekSearchParam()
   const rows = useWorkshopOrderListRows(list.orders, list.isError)
   const mechanicNameById = useWorkshopMechanicNames()
-  // The create opens the new order; drop the cached cursor lists so the way back shows its row and count (AUT-2497).
-  const resetListAfterCreate = () => void queryClient.resetQueries({ queryKey: workshopKeys.orderCursorLists() })
+  const resetListAfterCreate = useResetOrderListsAfterCreate()
   const columns = useWorkshopOrderListColumns(t, tCommon, mechanicNameById)
   const rowBehaviour = useWorkshopOrderListRowBehaviour(
     t,
