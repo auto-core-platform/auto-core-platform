@@ -86,7 +86,13 @@ export default function StockTransferList() {
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('stockTransfers.list.columns.from')} />
         ),
-        cell: ({ row }) => siteLabel(row.original.fromSiteId, row.original.fromSiteName),
+        cell: ({ row }) => (
+          <span>
+            {siteLabel(row.original.fromSiteId, row.original.fromSiteName)}
+            {/* Phone card: one line "Von → Nach"; the table has its own "Nach" column. */}
+            <span className="md:hidden"> → {siteLabel(row.original.toSiteId, row.original.toSiteName)}</span>
+          </span>
+        ),
       },
       {
         accessorKey: 'toSiteName',

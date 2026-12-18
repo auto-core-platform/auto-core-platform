@@ -6,6 +6,7 @@ import {
   buildClaimLineRows,
   buildClaimPatch,
   canSubmitClaim,
+  missingSubmitRequirements,
   draftFromClaim,
   formatEur,
   isWarrantyClaimContentEditable,
@@ -255,6 +256,16 @@ describe("warranty claim form helpers", () => {
       expect(canSubmitClaim(draftFixture({ claimedAmount: "0" }))).toBe(false);
       expect(canSubmitClaim(draftFixture({ claimedAmount: "" }))).toBe(false);
       expect(canSubmitClaim(draftFixture({ lineItemIds: [] }))).toBe(false);
+    });
+
+    it("lists what a draft still lacks, in form order", () => {
+      expect(missingSubmitRequirements(draftFixture())).toEqual([]);
+      expect(missingSubmitRequirements(draftFixture({ complaint: " " }))).toEqual(["complaint"]);
+      expect(missingSubmitRequirements(draftFixture({ claimedAmount: "0" }))).toEqual(["amount"]);
+      expect(missingSubmitRequirements(draftFixture({ lineItemIds: [] }))).toEqual(["line"]);
+      expect(
+        missingSubmitRequirements(draftFixture({ complaint: "", claimedAmount: "", lineItemIds: [] })),
+      ).toEqual(["complaint", "amount", "line"]);
     });
   });
 

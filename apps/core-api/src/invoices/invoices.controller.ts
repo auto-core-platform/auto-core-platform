@@ -29,6 +29,8 @@ import {
   CreateDraftInvoiceResponseDto,
   InvoiceResponseDto,
 } from '../sales/dto/invoice-response.dto.js';
+import { InvoicePreviewService } from './invoice-preview.service.js';
+import { InvoicePreviewDto } from './dto/invoice-preview.dto.js';
 import { InvoicePdfService } from './invoice-pdf.service.js';
 import { DryRunRefused } from '../dry-run/dry-run.decorators.js';
 import { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
@@ -78,6 +80,7 @@ export class InvoicesController {
   constructor(
     private readonly invoicesService: InvoicesService,
     private readonly invoicePdfService: InvoicePdfService,
+    private readonly invoicePreviewService: InvoicePreviewService,
   ) {}
 
   @Post('drafts')
@@ -156,5 +159,13 @@ export class InvoicesController {
   async getPdf(@Param('id', ResourceIdPipe) id: string) {
     const pdf = await this.invoicePdfService.getPdf(id);
     return toPdfStreamableFile(pdf);
+  }
+
+  /** Customer document as sandboxed HTML. A draft is watermarked; nothing is stored and no number is used. */
+  @Get(':id/preview')
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ type: InvoicePreviewDto })
+  getPreview(@Param('id', ResourceIdPipe) id: string) {
+    return this.invoicePreviewService.getPreview(id);
   }
 }

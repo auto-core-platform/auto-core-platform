@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { ArrowRight, Download, Plus } from 'lucide-react'
+import { ArrowRight, Download, Eye, Plus } from 'lucide-react'
 import type { NavigateFunction } from 'react-router-dom'
 import { fetchInvoicePdfGenerationError } from '@/api/invoices'
 import { usePdfDownload, type UsePdfDownloadConfig } from '@/hooks/usePdfDownload'
@@ -29,6 +29,7 @@ type InvoiceDetailActionRecord = Invoice & {
 type InvoiceDetailRunContext = {
   onDownloadPdf: (invoice: InvoiceListEntry) => Promise<unknown>
   onCreateCreditNote: () => void
+  onOpenPreview: () => void
 }
 
 export function invoicePdfConfig(invoice: InvoiceListEntry | undefined, t: TFunction<'sales'>): UsePdfDownloadConfig {
@@ -66,7 +67,8 @@ export function createInvoiceDownloadAction<TRunContext extends Pick<InvoiceDeta
     icon: Download,
     isAllowed: canOpenBackOfficeDetail,
     shortcutKey: 'p',
-    isEnabled: (invoice) => invoice.status !== 'DRAFT' || !invoice.sales_order_id,
+    // A draft has no PDF yet (the server refuses it): its customer document is the preview.
+    isEnabled: (invoice) => invoice.status !== 'DRAFT',
     run: async (invoice, { onDownloadPdf }) => { await onDownloadPdf(invoice) },
   }
 }
@@ -103,7 +105,16 @@ export function invoiceDetailActions(t: TFunction<'sales'>) {
     isEnabled: canCreateInvoiceCreditNote,
     run: (_invoice, { onCreateCreditNote }) => onCreateCreditNote(),
   }
-  return { downloadPdf, createCreditNote }
+  const preview: EntityActionDefinition<InvoiceDetailActionRecord, InvoiceDetailRunContext> = {
+    id: ENTITY_ACTION_IDS.invoicePreview,
+    kind: 'dialog',
+    label: t('invoices.detail.preview'),
+    icon: Eye,
+    isAllowed: canOpenBackOfficeDetail,
+    isEnabled: () => true,
+    run: (_invoice, { onOpenPreview }) => onOpenPreview(),
+  }
+  return { downloadPdf, createCreditNote, preview }
 }
 
 /** Invoice list: opens the order picker that creates the draft. */
