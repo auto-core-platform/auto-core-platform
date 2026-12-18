@@ -191,6 +191,35 @@ function useInitialFocus(enabled: boolean) {
   return listRef;
 }
 
+function PassAllButton({
+  label,
+  visible,
+  unsetIds,
+  saving,
+  touchFriendly,
+  onPassAll,
+}: {
+  label?: string;
+  visible: boolean;
+  unsetIds: string[];
+  saving: boolean;
+  touchFriendly: boolean;
+  onPassAll?: (itemIds: string[]) => Promise<void>;
+}) {
+  if (!visible || !onPassAll || !label || unsetIds.length === 0) return null;
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      className={touchFriendly ? "min-h-11" : undefined}
+      disabled={saving}
+      onClick={() => void onPassAll(unsetIds)}
+    >
+      {label}
+    </Button>
+  );
+}
+
 export function WorkshopTaskInspectionChecklistView({
   checklist,
   readOnly = false,
@@ -237,17 +266,14 @@ export function WorkshopTaskInspectionChecklistView({
           <p className="text-xs text-muted-foreground">{resolvedLabels.description}</p>
         ) : null}
       </div>
-      {onPassAll && resolvedLabels.passAllButton && !readOnly && unsetIds.length > 0 ? (
-        <Button
-          type="button"
-          variant="outline"
-          className={touchFriendly ? "min-h-11" : undefined}
-          disabled={saving}
-          onClick={() => void onPassAll(unsetIds)}
-        >
-          {resolvedLabels.passAllButton}
-        </Button>
-      ) : null}
+      <PassAllButton
+        label={resolvedLabels.passAllButton}
+        visible={Boolean(onPassAll) && !readOnly}
+        unsetIds={unsetIds}
+        saving={saving}
+        touchFriendly={touchFriendly}
+        onPassAll={onPassAll}
+      />
       <ul ref={listRef} className="space-y-2">
         {checklist.items.map((item) => (
           <InspectionItemRow

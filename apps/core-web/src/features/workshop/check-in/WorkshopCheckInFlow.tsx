@@ -54,6 +54,12 @@ type Props = {
   orderId: string
 }
 
+/** A blocked "Weiter" only reveals the open-item errors; otherwise it advances. */
+function attemptNext(blocked: boolean, markAttempted: (value: boolean) => void, advance: () => Promise<void>) {
+  if (blocked) markAttempted(true)
+  else void advance()
+}
+
 function canStartCheckIn(status: string | undefined) {
   return status === 'INTAKE' || status === 'IN_PROGRESS'
 }
@@ -640,6 +646,9 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     readOnly,
   })
 
+  const handleNext = () =>
+    attemptNext(nextBlockedByChecklist, setNextAttempted, () => goToStep(STEPS[stepIndex + 1]))
+
   const handleComplete = async () => {
     const trimmedName = signedByName.trim()
     const blocker = checkInCompleteBlocker({
@@ -858,11 +867,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
                 data-testid="check-in-next"
                 aria-disabled={nextBlockedByChecklist || undefined}
                 aria-describedby={reason ? 'check-in-footer-reason' : undefined}
-                onClick={() =>
-                  nextBlockedByChecklist
-                    ? setNextAttempted(true)
-                    : void goToStep(STEPS[stepIndex + 1])
-                }
+                onClick={handleNext}
               >
                 {t('checkIn.actions.next')}
               </Button>
