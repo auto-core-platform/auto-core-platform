@@ -17,6 +17,53 @@ type HorizontalScrollAreaProps = {
   layout?: 'default' | 'workshop-board'
 }
 
+function WorkshopScrollControls({
+  canScrollLeft,
+  canScrollRight,
+  onScroll,
+  step,
+}: {
+  canScrollLeft: boolean
+  canScrollRight: boolean
+  onScroll: (delta: number) => void
+  step: number
+}) {
+  const { t } = useTranslation('common')
+  const buttonClass = 'h-11 w-11 min-h-11 min-w-11 rounded-full shadow-sm'
+  return (
+    <div className="mb-2 hidden items-center justify-end gap-2 lg:flex" data-testid="workshop-board-scroll-controls">
+      <div className="flex shrink-0 items-center gap-1">
+        {canScrollLeft && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className={buttonClass}
+            aria-label={t('scroll.left')}
+            data-testid="workshop-board-scroll-left"
+            onClick={() => onScroll(-step)}
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </Button>
+        )}
+        {canScrollRight && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className={buttonClass}
+            aria-label={t('scroll.right')}
+            data-testid="workshop-board-scroll-right"
+            onClick={() => onScroll(step)}
+          >
+            <ChevronRight className="h-5 w-5" />
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export function HorizontalScrollArea({
   children,
   className,
@@ -71,39 +118,12 @@ export function HorizontalScrollArea({
   return (
     <div className={cn('relative w-full min-w-0', className)} data-testid="horizontal-scroll-area">
       {workshopScrollControls && (
-        <div
-          className="mb-2 hidden items-center justify-end gap-2 lg:flex"
-          data-testid="workshop-board-scroll-controls"
-        >
-          <div className="flex shrink-0 items-center gap-1">
-            {canScrollLeft && (
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="h-11 w-11 min-h-11 min-w-11 rounded-full shadow-sm"
-                aria-label={t('scroll.left')}
-                data-testid="workshop-board-scroll-left"
-                onClick={() => scrollBy(-scrollStep)}
-              >
-                <ChevronLeft className="h-5 w-5" />
-              </Button>
-            )}
-            {canScrollRight && (
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="h-11 w-11 min-h-11 min-w-11 rounded-full shadow-sm"
-                aria-label={t('scroll.right')}
-                data-testid="workshop-board-scroll-right"
-                onClick={() => scrollBy(scrollStep)}
-              >
-                <ChevronRight className="h-5 w-5" />
-              </Button>
-            )}
-          </div>
-        </div>
+        <WorkshopScrollControls
+          canScrollLeft={canScrollLeft}
+          canScrollRight={canScrollRight}
+          onScroll={scrollBy}
+          step={scrollStep}
+        />
       )}
 
       {showHorizontalChrome && canScrollLeft && (

@@ -1402,6 +1402,30 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     })
   }
 
+  test('AUT-2522: WHEN the page loads on a 768px tablet THEN each vehicle shows once and has no Heute/Morgen quick range', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await setupLoanerRoutes(page)
+    await page.goto('/workshop/loaner-vehicles')
+    await expect(page.locator('[data-table-row="true"]')).toHaveCount(1)
+    await expect(page.getByRole('radio', { name: 'Heute' })).toHaveCount(0)
+    await expect(page.getByRole('radio', { name: 'Morgen' })).toHaveCount(0)
+    await testInfo.attach('loaner-fleet-once-de-768', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
+  test('AUT-2522: WHEN the page loads THEN no vehicle name repeats outside the table or its cards (negative text count, de, 1280)', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await setupLoanerRoutes(page)
+    await page.goto('/workshop/loaner-vehicles')
+    const row = page.locator('[data-table-row="true"]').first()
+    await expect(row).toContainText('Golf Ersatz')
+    await expect(page.locator('main').getByText('Golf Ersatz').locator('visible=true')).toHaveCount(1)
+    await testInfo.attach('loaner-vehicle-name-once-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
   test('AUT-2522: WHEN a vehicle has no daily rate THEN the table shows a dash, not "Kein Tagessatz" (de, 1280)', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await page.setViewportSize({ width: 1280, height: 800 })
