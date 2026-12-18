@@ -305,6 +305,12 @@ test.describe('Invoice detail paid and outstanding amounts (AUT-1099)', () => {
     await expect(paidRow).toContainText(/€\s*50,00/)
     await expect(outstandingRow).toContainText(/€\s*70,00/)
     await expectNoPageScroll(page)
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect(badge).toBeInViewport({ ratio: 1 })
+    await testInfo.attach('aut-2643-invoice-detail-partial-one-badge-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
     await scrollSubjectsIntoView(page, subjects)
     await testInfo.attach('aut-1099-invoice-detail-partial-de-1280', {
       body: await page.screenshot(),
@@ -313,6 +319,13 @@ test.describe('Invoice detail paid and outstanding amounts (AUT-1099)', () => {
 
     await page.setViewportSize({ width: 375, height: 812 })
     await expect(badge).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 }).locator('xpath=..').getByText('Offen', { exact: true })).toHaveCount(0)
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect(badge).toBeInViewport({ ratio: 1 })
+    await testInfo.attach('aut-2643-invoice-detail-partial-one-badge-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
     await expect(paidRow).toContainText(/€\s*50,00/)
     await expect(outstandingRow).toContainText(/€\s*70,00/)
     await expectNoPageScroll(page)
@@ -815,6 +828,29 @@ test.describe('Invoice detail overdue (AUT-1587)', () => {
     await testInfo.attach('aut-1587-invoice-detail-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2643 WHEN a partly paid invoice is past its due date THEN the detail shows "Teilweise bezahlt" and "Überfällig · 14 Tage" without "Offen" (${width}px)`, async ({ page }, testInfo) => {
+      const errors = collectFlowErrors(page)
+      await mockShellEndpoints(page)
+      await mockJson(page, '/api/workshop/orders/wo-phone-1', { id: 'wo-phone-1', order_number: 'WO-2026-0001', tasks: [] })
+      await page.setViewportSize({ width, height: 800 })
+      await openInvoice(page, { outstanding: '70.00' }, { ...overdueInvoice, paid_amount: '50.00', outstanding_amount: '70.00' })
+
+      const partial = page.getByText(deSales.invoices.paymentState.partiallyPaid)
+      const overdue = page.getByText('Überfällig · 14 Tage')
+      await expect(partial).toBeVisible()
+      await expect(overdue).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1 }).locator('xpath=..').getByText('Offen', { exact: true })).toHaveCount(0)
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await expect(partial).toBeInViewport({ ratio: 1 })
+      await testInfo.attach(`aut-2643-invoice-detail-partial-overdue-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await overdue.scrollIntoViewIfNeeded()
+      await expect(overdue).toBeInViewport({ ratio: 1 })
+      await testInfo.attach(`aut-2643-invoice-detail-partial-overdue-due-date-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+  }
 
   test('WHEN the invoice is not past its due date THEN the detail shows no overdue badge', async ({ page }, testInfo) => {
     const errors = collectFlowErrors(page)

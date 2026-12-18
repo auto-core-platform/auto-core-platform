@@ -786,7 +786,7 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
       const partialDesktopRow = page.locator('tbody tr[data-table-row="true"]').filter({ hasText: 'RE-2026-0003' });
       await expect(partialDesktopRow).toBeVisible();
       // AUT-2643: one badge only, "Teilweise bezahlt" replaces "Offen".
-      await expect(partialDesktopRow.locator('[data-slot="badge"], .inline-flex').filter({ hasText: /^Offen$/ })).toHaveCount(0);
+      await expect(partialDesktopRow.getByText('Offen', { exact: true })).toHaveCount(0);
       await expect(partialDesktopRow).toContainText(DE_SALES.invoices.paymentState.partiallyPaid);
       await expect(partialDesktopRow).toContainText(/€\s*50,00/);
       await expect(partialDesktopRow).toContainText(/€\s*70,00/);
