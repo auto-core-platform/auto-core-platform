@@ -535,11 +535,11 @@ export const CANONICAL_EN_MESSAGES = {
   PRIVACY_TEMPLATE_INVALID:
     "The PDF check failed. See the check result.",
   PRIVACY_TEMPLATE_VERSION_LOCKED:
-    "This version is published and can no longer be changed.",
+    "This version is published or retired and can no longer be changed.",
   PRIVACY_TEMPLATE_VERSION_NOT_PUBLISHED:
     "Only a published version can be retired.",
   PRIVACY_TEMPLATE_PUBLISH_CONFLICT:
-    "Another version was published at the same time. Reload.",
+    "The template changed at the same time. Reload.",
   AUTOSIGN_AVV_REQUIRED:
     "Confirm the AVV with AUTOSCAN first.",
   AUTOSIGN_BASE_URL_NOT_ALLOWED:

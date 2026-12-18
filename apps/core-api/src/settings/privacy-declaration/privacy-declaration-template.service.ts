@@ -425,12 +425,18 @@ export class PrivacyDeclarationTemplateService {
             },
           );
         }
-        await this.updateDraft(tx, tenantId, existing, {
-          status: PrivacyTemplateVersionStatus.PUBLISHED,
-          published_at: now,
-          published_by_user_id: actorUserId,
-          validation_result: check,
-        });
+        await this.updateDraft(
+          tx,
+          tenantId,
+          existing,
+          {
+            status: PrivacyTemplateVersionStatus.PUBLISHED,
+            published_at: now,
+            published_by_user_id: actorUserId,
+            validation_result: check,
+          },
+          existing.updated_at,
+        );
         const published = await this.reload(tx, tenantId, id);
         await this.recordAudit(tx, id, actorUserId, AuditLogAction.UPDATE, {
           before: auditSnapshot(existing),
@@ -446,7 +452,7 @@ export class PrivacyDeclarationTemplateService {
       ) {
         throw new ConflictException({
           code: 'PRIVACY_TEMPLATE_PUBLISH_CONFLICT',
-          message: 'Another version was published at the same time. Reload.',
+          message: 'The template changed at the same time. Reload.',
         });
       }
       throw error;
@@ -507,16 +513,24 @@ export class PrivacyDeclarationTemplateService {
     tenantId: string,
     existing: VersionRow,
     data: Prisma.PrivacyDeclarationTemplateVersionUncheckedUpdateManyInput,
+    expectedUpdatedAt?: Date,
   ): Promise<void> {
     const changed = await tx.privacyDeclarationTemplateVersion.updateMany({
       where: {
         tenant_id: tenantId,
         id: existing.id,
         status: PrivacyTemplateVersionStatus.DRAFT,
+        ...(expectedUpdatedAt ? { updated_at: expectedUpdatedAt } : {}),
       },
       data,
     });
     if (changed.count !== 1) {
+      if (expectedUpdatedAt) {
+        throw new ConflictException({
+          code: 'PRIVACY_TEMPLATE_PUBLISH_CONFLICT',
+          message: 'The version changed after the check. Reload.',
+        });
+      }
       throw locked(existing);
     }
   }
