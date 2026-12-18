@@ -1,7 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockWorkshopOrder } from './utils/mock-factories'
-import { trackErrors } from './utils/track-errors'
+import { completedOrderWithLoaner, flowErrors, json } from './utils/stale-draft-world'
 import { pageOverflow } from './utils/phone-layout'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
@@ -10,19 +9,7 @@ import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 const invoiceId = '70aa2593-fe13-493b-bb44-632d4fbf8b8c'
 const orderId = 'wo-aut-2422'
 
-/** Errors of the checkout flow itself; unrelated side widgets of the mocked page answer 502. */
-function flowErrors(page: Page) {
-  const errors = trackErrors(page)
-  return () => errors.filter((e) => !/^502: |^409: |Failed to load resource/.test(e))
-}
-
 type Calls = { issue: string[]; regenerate: string[]; discard: string[] }
-
-async function json(page: Page, path: string, body: unknown) {
-  await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
-  )
-}
 
 const originalItem = {
   id: 'i1', workshop_task_line_item_id: 'line-1', description: 'Oil Filter', quantity: '2', unit_price: '19.90',
@@ -59,22 +46,9 @@ const issuedInvoice = { ...regeneratedDraft, status: 'ISSUED', invoice_number: '
 /** Stateful mocks: issue is refused until the draft is regenerated; discard removes the order's invoice link. */
 async function mockOrderAndStaleDraft(page: Page, calls: Calls) {
   const state = { regenerated: false, discarded: false, issued: false }
-  const created = createMockWorkshopOrder({ id: orderId, order_number: 'WO-2026-2422', status: 'COMPLETED' })
+  const created = completedOrderWithLoaner(orderId, 'WO-2026-2422', false)
   // The loaner car line was added after the draft: the order only shows it once the draft is regenerated.
-  const withLoaner = {
-    ...created,
-    tasks: created.tasks.map((task, index) =>
-      index === 0
-        ? {
-            ...task,
-            lineItems: [
-              ...task.lineItems,
-              { id: 'line-loaner', type: 'LABOR', itemNo: 'LOAN-1', description: 'Loaner car', qty: 1, unitPrice: 50 },
-            ],
-          }
-        : task,
-    ),
-  }
+  const withLoaner = completedOrderWithLoaner(orderId, 'WO-2026-2422')
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}`), (route) =>
     route.fulfill({
       status: 200,

@@ -11,7 +11,7 @@ import { can } from '@/access/access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { canCreateInvoiceDraft, canIssueInvoice, canOpenBackOfficeDetail } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
-import { ACTION_DIALOG_SEARCH_PARAM } from './use-action-dialog-param'
+import { buildActionDialogHref } from './use-action-dialog-param'
 
 const CREDIT_ELIGIBLE_STATUSES = new Set(['FINALIZED', 'ISSUED', 'PAID'])
 
@@ -92,7 +92,7 @@ export function invoiceOpenWorkshopOrderAction(
     run: (invoice, { navigate }) => {
       // The order page opens the billing panel and the issue confirmation; the draft page never issues itself.
       const path = APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', invoice.workshop_order_id ?? '')
-      navigate(`${path}?${ACTION_DIALOG_SEARCH_PARAM}=${ENTITY_ACTION_IDS.workOrderIssueInvoice}`)
+      navigate(buildActionDialogHref(path, ENTITY_ACTION_IDS.workOrderIssueInvoice))
     },
   }
 }

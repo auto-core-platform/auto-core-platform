@@ -1,8 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockWorkshopOrder } from './utils/mock-factories'
+import { completedOrderWithLoaner, flowErrors, json } from './utils/stale-draft-world'
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
-import { trackErrors } from './utils/track-errors'
 import { pageOverflow } from './utils/phone-layout'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
@@ -24,24 +23,13 @@ const draft = {
   total_net: '39.80', total_tax: '7.96', total_gross: '47.76',
 }
 
-async function json(page: Page, path: string, body: unknown) {
-  await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
-  )
-}
-
 /** A completed order whose loaner line was added after the draft; the draft page and the order read the same draft. */
 async function mockWorld(page: Page, issueCalls: string[], blocked = false) {
-  const base = createMockWorkshopOrder({ id: orderId, order_number: 'WO-2026-2634', status: 'COMPLETED' })
+  const base = completedOrderWithLoaner(orderId, 'WO-2026-2634')
   const order = {
     ...base,
     customer: { ...base.customer, block_level: blocked ? 'INVOICING' : 'NONE', block_reason: blocked ? 'Offene Posten' : null },
     invoice: { id: invoiceId },
-    tasks: base.tasks.map((task, index) =>
-      index === 0
-        ? { ...task, lineItems: [...task.lineItems, { id: 'line-loaner', type: 'LABOR', itemNo: 'LOAN-1', description: 'Loaner car', qty: 1, unitPrice: 50 }] }
-        : task,
-    ),
   }
   await mockScopeContextHandshake(page)
   await json(page, '/api/me/sites', [])
@@ -57,11 +45,6 @@ async function mockWorld(page: Page, issueCalls: string[], blocked = false) {
     issueCalls.push(route.request().method())
     return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'INVOICE_DRAFT_STALE', message: 'stale' }) })
   })
-}
-
-const flowErrors = (page: Page) => {
-  const errors = trackErrors(page)
-  return () => errors.filter((e) => !/^502: |^409: |Failed to load resource/.test(e))
 }
 
 for (const width of [375, 1280]) {
@@ -98,13 +81,14 @@ for (const width of [375, 1280]) {
       await expect(dialog.getByRole('button', { name: 'Abbrechen' })).toBeFocused()
       await expect(confirm).not.toHaveClass(/destructive/)
       await expect(confirm).toHaveClass(/bg-primary/)
+      // Shot right after the deep-link opened the dialog: focus is still on cancel.
+      await testInfo.attach(`aut-2634-deeplink-confirm-primary-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       // Enter right after opening activates the focused cancel button: no invoice is issued.
       await page.keyboard.press('Enter')
       await expect(dialog).toHaveCount(0)
       expect(issueCalls).toEqual([])
       await page.getByRole('button', { name: deWorkshop.checkoutSummary.issue, exact: true }).click()
       await expect(dialog).toBeVisible()
-      await testInfo.attach(`aut-2634-deeplink-confirm-primary-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(issueCalls).toEqual([])
       expect(errors()).toEqual([])
     })
