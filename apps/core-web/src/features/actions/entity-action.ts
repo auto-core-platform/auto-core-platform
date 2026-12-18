@@ -65,6 +65,7 @@ export const ENTITY_ACTION_IDS = {
   workOrderEditBillTo: 'workOrder.editBillTo',
   workOrderOpen: 'workOrder.open',
   workOrderCheckIn: 'workOrder.checkIn',
+  workOrderAccept: 'workOrder.accept',
   workOrderJobCardPdf: 'workOrder.jobCardPdf',
   workOrderRecordTyreMeasurement: 'workOrder.recordTyreMeasurement',
   workOrderAssignMechanic: 'workOrder.assignMechanic',
