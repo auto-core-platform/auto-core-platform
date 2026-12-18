@@ -29286,7 +29286,7 @@ export interface operations {
             query?: {
                 /** @description Board day (YYYY-MM-DD, Europe/Vienna). Shows orders starting on or before that day, orders already on the floor and unplanned orders; later appointments are left out. Defaults to today. */
                 date?: string;
-                /** @description Also return orders completed or invoiced on the board day, for the status view. */
+                /** @description Also return orders invoiced on the board day, for the status view. */
                 includeDone?: "true" | "false";
             };
             header?: never;
@@ -29310,7 +29310,7 @@ export interface operations {
             query?: {
                 /** @description Board day (YYYY-MM-DD, Europe/Vienna). Shows orders starting on or before that day, orders already on the floor and unplanned orders; later appointments are left out. Defaults to today. */
                 date?: string;
-                /** @description Also return orders completed or invoiced on the board day, for the status view. */
+                /** @description Also return orders invoiced on the board day, for the status view. */
                 includeDone?: "true" | "false";
             };
             header?: never;

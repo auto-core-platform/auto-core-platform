@@ -380,14 +380,15 @@ describe('WorkshopBoardService.getBoardActive includeDone (AUT-1863)', () => {
     );
   }
 
-  it('adds only orders finished on the board day, still scoped to tenant and site', async () => {
+  it('adds only orders invoiced on the board day (never COMPLETED: they are in the pickup section), still scoped to tenant and site', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await build(findMany).getBoardActive('2026-12-07', true);
 
     const where = findMany.mock.calls[0][0].where;
     expect(where).toMatchObject({ tenant_id: 'tenant-1', site_id: 'site-1' });
     expect(where.OR).toHaveLength(2);
-    expect(where.OR[1].status.in).toEqual(['COMPLETED', 'INVOICED']);
+    expect(where.OR[1].status.in).toEqual(['INVOICED']);
+    expect(where.OR[1].status.in).not.toContain('COMPLETED');
     // Vienna is UTC+1 in December: the day runs from 2026-12-06T23:00Z to 2026-12-07T23:00Z.
     expect(where.OR[1].updatedAt).toEqual({
       gte: new Date('2026-12-06T23:00:00.000Z'),

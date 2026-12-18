@@ -260,7 +260,10 @@ test.describe('Blueprint: Workshop Board', () => {
       statusOrder('st-7', 'WO-2026-0007', { status: 'INVOICED', partsStatus: 'WAITING' }),
     ]
 
-    /** Like the real API: finished orders only come back when `includeDone=true` is asked for (status view). */
+    /**
+     * Like the real API: INVOICED orders only come back when `includeDone=true` is asked for (status view). COMPLETED,
+     * uninvoiced orders are never in `data`, only in `completed` (pickup section), so they show exactly once (AUT-2648).
+     */
     async function setup(page: import('@playwright/test').Page, failBoard = false, empty = false) {
       const boardUrls: string[] = []
       await setupBoardRoutes(page)
@@ -275,8 +278,19 @@ test.describe('Blueprint: Workshop Board', () => {
         const includeDone = route.request().url().includes('includeDone=true')
         const data = empty
           ? []
-          : statusOrders.filter((order) => includeDone || !['COMPLETED', 'INVOICED'].includes(order.status as string))
-        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) })
+          : statusOrders.filter((order) => order.status !== 'COMPLETED' && (includeDone || order.status !== 'INVOICED'))
+        const completed = empty
+          ? []
+          : [
+              {
+                id: 'st-6',
+                orderNumber: 'WO-2026-0006',
+                customer: { id: 'cust-6', type: 'PRIVATE', firstName: 'Anna', lastName: 'Leitner', companyName: null },
+                vehicle: { id: 'veh-6', make: 'Skoda', model: 'Fabia', year: 2019, plate: 'MD-818UA' },
+                completedAt: new Date().toISOString(),
+              },
+            ]
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data, completed }) })
       })
       return boardUrls
     }
@@ -297,9 +311,13 @@ test.describe('Blueprint: Workshop Board', () => {
       await expect(waiting.getByText('WO-2026-0009')).toBeVisible()
       await expect(waiting.getByText('WO-2026-0005')).toHaveCount(0)
       await expect(page.getByTestId('board-column-inProgress').getByText('WO-2026-0005')).toBeVisible()
-      // Finished orders come from includeDone=true; the other views never ask for them.
-      await expect(page.getByTestId('board-column-done').getByText('WO-2026-0006')).toBeVisible()
+      // Invoiced orders come from includeDone=true; the other views never ask for them.
       await expect(page.getByTestId('board-column-done').getByText('WO-2026-0007')).toBeVisible()
+      // A completed, uninvoiced order shows once, in the pickup section, never in the lane (AUT-2648).
+      await expect(page.getByTestId('board-column-done').getByText('WO-2026-0006')).toHaveCount(0)
+      await expect(page.getByTestId('board-column-completed').getByText('WO-2026-0006')).toHaveCount(1)
+      await expect(page.getByText('WO-2026-0006')).toHaveCount(1)
+      await expect(page.getByTestId('board-column-completed').getByText('WO-2026-0007')).toHaveCount(0)
       await expect(waiting.getByText('WO-2026-0007')).toHaveCount(0)
       expect(boardUrls.some((url) => url.includes('includeDone=true'))).toBe(true)
       await expect(page.getByTestId('board-column-unassigned')).toHaveCount(0)
