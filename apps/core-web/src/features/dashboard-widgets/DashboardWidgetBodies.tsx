@@ -43,6 +43,7 @@ function WidgetListBody({ widget, source, data }: WidgetBodyProps) {
   const { t } = useTranslation('common')
   useTranslation('enums') // re-render on language change: enum labels are read from the active language
   return (
+    <>
     <ul className="space-y-2">
       {data.rows.slice(0, 5).map((row, index) => {
         const text = renderListPreviewRow(row, source, t('dashboard.noPreviewData'))
@@ -63,6 +64,14 @@ function WidgetListBody({ widget, source, data }: WidgetBodyProps) {
         )
       })}
     </ul>
+    <Link
+      to={widget.href}
+      className="flex min-h-11 items-center rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      data-testid="widget-list-open-all"
+    >
+      {t('dashboard.openFullList')}
+    </Link>
+    </>
   )
 }
 

@@ -597,8 +597,8 @@ test.describe('AUT-1063: Kompakte Texte third leftover set (1280px and 375px)', 
       await page.waitForLoadState('networkidle')
       await expect(page.getByRole('heading', { level: 1, name: deCommon.dashboard.title })).toBeVisible()
       const widgetsGrid = page.locator('.dashboard-widgets-grid')
-      await expect(widgetsGrid.getByText('Fahrzeuge Liste')).toBeVisible()
-      await expect(widgetsGrid.getByText('Fahrzeuge Gesamt')).toBeVisible()
+      await expect(widgetsGrid.getByText('Zuletzt angelegte Fahrzeuge')).toBeVisible()
+      await expect(widgetsGrid.getByText('Fahrzeuge gesamt')).toBeVisible()
       await expect(widgetsGrid.getByText(deCommon.dashboard.loadingWidget)).toHaveCount(0)
       // The count metric names its source in German (AUT-2449); the list widget has no source subtitle.
       await expect(widgetsGrid.getByText(deCommon.dashboard.sources.vehicles, { exact: true }).first()).toBeVisible()

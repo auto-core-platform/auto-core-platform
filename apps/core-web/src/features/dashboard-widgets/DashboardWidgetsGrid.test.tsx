@@ -438,9 +438,9 @@ describe('DashboardWidgetsGrid built-in widget titles (AUT-970)', () => {
     ]
     renderGrid()
 
-    await waitFor(() => expect(screen.getByText('Fahrzeuge Liste')).toBeInTheDocument())
-    expect(screen.getByText('Fahrzeuge Gesamt')).toBeInTheDocument()
-    expect(screen.getByText('Fahrzeuge Donut-Diagramm')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('Zuletzt angelegte Fahrzeuge')).toBeInTheDocument())
+    expect(screen.getByText('Fahrzeuge gesamt')).toBeInTheDocument()
+    expect(screen.getByText('Fahrzeuge nach Marke')).toBeInTheDocument()
     expect(screen.queryByText('Vehicles List')).not.toBeInTheDocument()
   })
 })
@@ -483,7 +483,7 @@ describe('DashboardWidgetsGrid empty state', () => {
     mocks.widgets = [widget('list', '/vehicles', { name: 'Vehicles List', displayType: 'list' })]
     renderGrid()
 
-    await waitFor(() => expect(screen.getByText('Fahrzeuge Liste')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Zuletzt angelegte Fahrzeuge')).toBeInTheDocument())
     expect(screen.queryByText('Fahrzeuge')).not.toBeInTheDocument()
   })
 
@@ -493,7 +493,7 @@ describe('DashboardWidgetsGrid empty state', () => {
     ]
     renderGrid()
 
-    await waitFor(() => expect(screen.getByText('Fahrzeuge Gesamt')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Fahrzeuge gesamt')).toBeInTheDocument())
     expect(await screen.findByText('Fahrzeuge')).toBeInTheDocument()
     expect(screen.queryByText(/^vehicles$/i)).not.toBeInTheDocument()
   })

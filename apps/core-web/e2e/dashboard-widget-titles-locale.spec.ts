@@ -1,20 +1,22 @@
 import { expect, test, type Page } from '@playwright/test'
-import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockListResponse, createMockVehicleListItem } from './utils/mock-factories'
 
-const VEHICLE_SOURCE = deCommon.dashboard.sources.vehicles
+import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
+
+// AUT-2454: content-based titles; the chart type never shows in a title.
 const DE_TITLES = {
-  list: deCommon.dashboard.builtInWidgetTitle.list.replace('{{sourceLabel}}', VEHICLE_SOURCE),
-  total: deCommon.dashboard.builtInWidgetTitle.metricCount.replace('{{sourceLabel}}', VEHICLE_SOURCE),
-  donut: deCommon.dashboard.builtInWidgetTitle.donut.replace('{{sourceLabel}}', VEHICLE_SOURCE),
+  list: 'Zuletzt angelegte Fahrzeuge',
+  total: 'Fahrzeuge gesamt',
+  donut: 'Fahrzeuge nach Marke',
 }
+const OLD_CHART_TYPE_TITLES = ['Fahrzeuge Donut-Diagramm', 'Fahrzeuge Gesamt', 'Fahrzeuge Liste'] as const
 
 const LEGACY_ENGLISH_NAMES = ['Vehicles List', 'Vehicles Total', 'Vehicles Donut'] as const
 
 type LegacyWidgetSeed = {
   id: string
-  name: (typeof LEGACY_ENGLISH_NAMES)[number]
+  name: string
   displayType: 'list' | 'metric' | 'donut'
   groupByField?: string
   metricCalculation?: 'count'
@@ -26,8 +28,8 @@ const LEGACY_VEHICLE_WIDGETS: LegacyWidgetSeed[] = [
   { id: 'veh-donut', name: 'Vehicles Donut', displayType: 'donut', groupByField: 'make' },
 ]
 
-async function seedLegacyVehicleWidgets(page: Page) {
-  const payload = LEGACY_VEHICLE_WIDGETS.map((widget) => ({
+async function seedLegacyVehicleWidgets(page: Page, widgets: LegacyWidgetSeed[] = LEGACY_VEHICLE_WIDGETS) {
+  const payload = widgets.map((widget) => ({
     id: widget.id,
     name: widget.name,
     sourceKey: 'vehicles',
@@ -64,10 +66,10 @@ async function openDashboard(page: Page) {
 }
 
 async function expectGermanVehicleWidgetTitles(page: Page) {
-  await expect(page.getByText(DE_TITLES.list)).toBeVisible()
-  await expect(page.getByText(DE_TITLES.total)).toBeVisible()
-  await expect(page.getByText(DE_TITLES.donut)).toBeVisible()
-  for (const legacy of LEGACY_ENGLISH_NAMES) {
+  await expect(page.getByText(DE_TITLES.list, { exact: true })).toBeVisible()
+  await expect(page.getByText(DE_TITLES.total, { exact: true })).toBeVisible()
+  await expect(page.getByText(DE_TITLES.donut, { exact: true })).toBeVisible()
+  for (const legacy of [...LEGACY_ENGLISH_NAMES, ...OLD_CHART_TYPE_TITLES]) {
     await expect(page.getByText(legacy, { exact: true })).not.toBeVisible()
   }
 }
@@ -82,7 +84,7 @@ test.describe('AUT-970 dashboard widget titles follow locale', () => {
     test(`AUT-2449: WHEN the DE dashboard shows Fahrzeuge Gesamt THEN no English VEHICLES label shows (${width}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 })
       await openDashboard(page)
-      const total = page.getByText(DE_TITLES.total)
+      const total = page.getByText(DE_TITLES.total, { exact: true })
       await expect(total).toBeVisible()
       await expect(page.getByText(/^vehicles$/i)).toHaveCount(0)
       await total.scrollIntoViewIfNeeded()
@@ -104,5 +106,66 @@ test.describe('AUT-970 dashboard widget titles follow locale', () => {
     await page.waitForLoadState('networkidle')
     await openDashboard(page)
     await expectGermanVehicleWidgetTitles(page)
+  })
+
+  for (const width of [375, 1280]) {
+    test(`AUT-2454: WHEN the dashboard shows the vehicle widgets THEN titles name the content and the list links to /vehicles (${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      await openDashboard(page)
+      const grid = page.locator('.dashboard-widgets-grid')
+      await expect(grid.getByText(DE_TITLES.donut, { exact: true })).toBeVisible()
+      await expect(grid.getByText(DE_TITLES.total, { exact: true })).toBeVisible()
+      const listTitle = grid.getByText(DE_TITLES.list, { exact: true })
+      await expect(listTitle).toBeVisible()
+      await listTitle.scrollIntoViewIfNeeded()
+      await testInfo.attach(`dashboard-vehicle-widget-titles-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      const openAll = grid.getByTestId('widget-list-open-all')
+      await expect(openAll).toHaveText('Alle anzeigen')
+      expect((await openAll.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await openAll.click()
+      await expect(page).toHaveURL(/\/vehicles$/)
+      await testInfo.attach(`dashboard-vehicle-list-widget-link-opened-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('AUT-2454: WHEN the user renamed a vehicle widget THEN the custom title is never replaced by the new default', async ({ page }, testInfo) => {
+    await seedLegacyVehicleWidgets(page, [
+      { id: 'veh-custom', name: 'Meine Marken', displayType: 'donut', groupByField: 'make' },
+      { id: 'veh-custom-list', name: 'Fahrzeuge Liste Wien', displayType: 'list' },
+    ])
+    await page.setViewportSize({ width: 375, height: 900 })
+    await openDashboard(page)
+    await expect(page.getByText('Meine Marken', { exact: true })).toBeVisible()
+    await expect(page.getByText('Fahrzeuge Liste Wien', { exact: true })).toBeVisible()
+    await expect(page.getByText(DE_TITLES.donut, { exact: true })).toHaveCount(0)
+    await expect(page.getByText(DE_TITLES.list, { exact: true })).toHaveCount(0)
+    await testInfo.attach('dashboard-vehicle-widget-custom-title-kept-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('AUT-2454: WHEN the widget picker opens THEN it never lists the old chart-type titles', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await openDashboard(page)
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.getByRole('option', { name: new RegExp(workshopDe.dashboard.addWidget) }).click()
+    const dialog = page.getByRole('dialog', { name: workshopDe.dashboard.pickSourceTitle })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Fahrzeuge', exact: true })).toBeVisible()
+    for (const old of [...OLD_CHART_TYPE_TITLES, 'Donut-Diagramm']) {
+      await expect(dialog.getByText(old)).toHaveCount(0)
+    }
+    await testInfo.attach('dashboard-widget-picker-no-chart-type-titles-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 })
