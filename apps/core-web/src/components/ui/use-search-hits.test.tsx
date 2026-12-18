@@ -20,6 +20,18 @@ function Harness({ hits, onPick, settled = true }: { hits: string[]; onPick: (hi
   )
 }
 
+describe('useCommandFirstHit stale list', () => {
+  it('marks nothing while the list is not for the typed term', () => {
+    const { result, rerender } = renderHook(({ settled }) => useCommandFirstHit(['a'], settled), { initialProps: { settled: false } })
+    expect(result.current.value).toBe('')
+    const enter = { key: 'Enter', preventDefault: vi.fn() }
+    result.current.onKeyDown(enter as never)
+    expect(enter.preventDefault).toHaveBeenCalled()
+    rerender({ settled: true })
+    expect(result.current.value).toBe('a')
+  })
+})
+
 describe('useSearchHitKeys', () => {
   it('Enter takes the only hit, never with none or several', () => {
     const onPick = vi.fn()

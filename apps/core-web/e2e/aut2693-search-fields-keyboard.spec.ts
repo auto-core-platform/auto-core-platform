@@ -53,6 +53,36 @@ for (const width of WIDTHS) {
       await shot(page, testInfo, `estimate-customer-enter-first-hit-de-${width}`)
     })
 
+    test('Szenario 2: getippter Begriff, Enter vor der Antwort übernimmt nichts, danach den ersten Treffer zum Begriff', async ({ page }, testInfo) => {
+      await mockShell(page)
+      await mockCursorList(page, { path: '/api/workshop/estimates', rows: [] })
+      const other = createMockCustomer({ id: 'cus-other', first_name: 'Bernd', last_name: 'Zweiter' })
+      let release: () => void = () => {}
+      const gate = new Promise<void>((resolve) => { release = resolve })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
+        const term = new URL(route.request().url()).searchParams.get('search')
+        if (term) await gate
+        return route.fulfill({ json: createMockListResponse(term ? [other] : [CUSTOMER]) })
+      })
+      await new AutoCorePage(page, 'Kostenvoranschläge').navigate('/workshop/estimates')
+      await page.getByRole('button', { name: 'Neuer Kostenvoranschlag' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Neuer Kostenvoranschlag' })
+      const trigger = dialog.getByRole('combobox', { name: FILTERS.customer })
+      await trigger.click()
+      await expect(page.getByRole('option', { name: /Anna Muster/ })).toBeVisible()
+      await page.keyboard.type('Zweiter')
+      await page.waitForTimeout(500)
+      await page.keyboard.press('Enter')
+      await expect(trigger).toContainText(deWorkshop.estimateQuote.customerPick)
+      await shot(page, testInfo, `estimate-customer-enter-pending-de-${width}`)
+
+      release()
+      await expect(page.getByRole('option', { name: /Bernd Zweiter/ })).toBeVisible()
+      await page.keyboard.press('Enter')
+      await expect(trigger).toContainText('Bernd Zweiter')
+      await shot(page, testInfo, `estimate-customer-enter-typed-term-de-${width}`)
+    })
+
     test('Anti: Enter bei leerer Trefferliste übernimmt nichts', async ({ page }, testInfo) => {
       await mockShell(page)
       await mockCursorList(page, { path: '/api/workshop/estimates', rows: [] })

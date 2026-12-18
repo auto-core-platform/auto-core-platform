@@ -3,11 +3,15 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 /**
  * Server-filtered cmdk lists mark nothing on their own, so Enter does nothing.
  * Keeps the arrow-picked id while it is still listed, else the first hit (none: '').
+ * While the list is not for the typed term (`settled` false) nothing is marked and Enter is swallowed.
  */
-export function useCommandFirstHit(ids: string[]) {
+export function useCommandFirstHit(ids: string[], settled = true) {
   const [picked, setPicked] = useState('')
-  const value = ids.includes(picked) ? picked : (ids[0] ?? '')
-  return { value, onValueChange: setPicked }
+  const value = settled && ids.includes(picked) ? picked : (settled ? (ids[0] ?? '') : '')
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key === 'Enter' && !settled) event.preventDefault()
+  }
+  return { value, onValueChange: setPicked, onKeyDown }
 }
 
 /**
@@ -19,8 +23,8 @@ export function useSearchHitKeys<T, E extends HTMLElement = HTMLElement>(hits: T
   const buttons = () => Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])
 
   const onInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.nativeEvent.isComposing || !settled) return
-    if (event.key === 'Enter' && hits.length === 1) {
+    if (event.nativeEvent.isComposing) return
+    if (event.key === 'Enter' && hits.length === 1 && settled) {
       event.preventDefault()
       onPick(hits[0])
     } else if (event.key === 'ArrowDown' && buttons().length > 0) {

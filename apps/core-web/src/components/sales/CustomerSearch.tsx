@@ -97,7 +97,7 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
     // A reopened list starts empty, never with the last typed text.
     if (!next) setSearch('')
   }
-  const { data: customersResponse } = useCustomers({
+  const { data: customersResponse, isPlaceholderData } = useCustomers({
     page: 1,
     pageSize: 10,
     search: search || undefined,
@@ -106,7 +106,7 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
     enabled: open,
   })
   const customers = customersOf(customersResponse)
-  const firstHit = useCommandFirstHit(customers.map((customer: Customer) => customer.id))
+  const firstHit = useCommandFirstHit(customers.map((customer: Customer) => customer.id), !isPlaceholderData)
 
   return (
     <Popover open={open} onOpenChange={changeOpen}>

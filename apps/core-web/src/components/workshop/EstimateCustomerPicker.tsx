@@ -22,8 +22,8 @@ type EstimateCustomerPickerProps = {
 export function EstimateCustomerPicker({ customerId, customerName, onChange, emptyLabel }: EstimateCustomerPickerProps) {
   const { t } = useTranslation('workshop')
   const [open, setOpen] = useState(false)
-  const { input, setInput, customers, isLoading } = useCustomerPickerSearch(open)
-  const firstHit = useCommandFirstHit(customers.map((customer) => customer.id))
+  const { input, setInput, customers, isLoading, settled } = useCustomerPickerSearch(open)
+  const firstHit = useCommandFirstHit(customers.map((customer) => customer.id), settled)
 
   return (
     <div className="flex min-w-0 items-center gap-1">
