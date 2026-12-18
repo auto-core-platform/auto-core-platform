@@ -227,7 +227,7 @@ for (const [lang, create, subtitle, oldPlanner, planner, defaultLanguage] of [
     await expect(dialog.getByText(subtitle)).toHaveCount(0)
     await expect(dialog.getByText(oldPlanner)).toHaveCount(0)
     await expect(dialog.getByText(planner)).toBeVisible()
-    await expect(dialog.getByText(defaultLanguage)).toBeVisible()
+    await expect(dialog.getByRole('combobox', { name: lang === 'de' ? 'Muttersprache' : 'Mother Language' })).toContainText(defaultLanguage)
     await testInfo.attach(`hr-employee-create-dialog-labels-${lang}-375`, { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems).toEqual([])
   })
