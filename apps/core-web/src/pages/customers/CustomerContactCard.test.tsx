@@ -110,6 +110,32 @@ describe('CustomerContactCard', () => {
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { phone: '+43 1 5550000' } }))
   })
 
+  it('marks an empty Ort as needed for orders and the card as incomplete, and saves the empty value (AUT-2711)', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({ id: 'cust-1' })
+    mockUpdate({ mutateAsync })
+    const { rerender } = render(<CustomerContactCard customer={CUSTOMER as never} />)
+    expect(screen.queryByTestId('customer-address-incomplete')).not.toBeInTheDocument()
+    expect(screen.queryByText(deCustomers.detail.neededForOrders)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Wien' }))
+    const input = screen.getByLabelText(deCustomers.detail.aria.city)
+    fireEvent.change(input, { target: { value: '' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { address_city: '' } }))
+
+    rerender(<CustomerContactCard customer={{ ...CUSTOMER, address_city: '' } as never} />)
+    expect(screen.getByTestId('address_city-needed-for-orders')).toHaveTextContent(deCustomers.detail.neededForOrders)
+    expect(screen.getByTestId('customer-address-incomplete')).toHaveTextContent(deCustomers.detail.addressIncomplete)
+    expect(screen.queryByTestId('address_zip-needed-for-orders')).not.toBeInTheDocument()
+  })
+
+  it('shows a hint at every empty address field', () => {
+    render(<CustomerContactCard customer={{ ...CUSTOMER, address_street: null, address_zip: ' ', address_city: null } as never} />)
+
+    expect(screen.getAllByText(deCustomers.detail.neededForOrders)).toHaveLength(3)
+    expect(screen.getByTestId('customer-address-incomplete')).toBeInTheDocument()
+  })
+
   it('keeps the address directly after the contact data and the tyre section behind the address (AUT-2467)', () => {
     render(
       <CustomerContactCard

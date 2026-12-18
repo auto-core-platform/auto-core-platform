@@ -233,6 +233,7 @@ export const mcpWriteToolOutputSchemas = {
     writeResultOf('propose_customer_create', {
       diff: z.array(customerProposalDiffItem),
       duplicate_candidates: z.array(customerDuplicateCandidate),
+      warnings: z.array(z.string()),
     }),
   ),
   propose_customer_update: publishedWriteToolOutput(

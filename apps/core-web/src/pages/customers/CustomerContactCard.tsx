@@ -7,6 +7,7 @@ import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { isCustomerUpdateOptimisticEligible } from '@/features/interaction/customer-vehicle-update-eligibility'
 import { ClientValidationError } from '@/api/api-error'
 import { missingCustomerNameField } from '@/components/customers/customer-name-rules'
+import { missingCustomerAddress } from '@/components/customers/customer-identity'
 import { FieldSaveFailures, useOptimisticFieldSave } from '@/features/interaction/use-optimistic-field-save'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { LegacyNumbers } from '@/components/LegacyNumbers'
@@ -16,6 +17,7 @@ import { CustomFieldsSection } from '@/components/custom-fields/CustomFieldsSect
 import { CustomerSalutationSection } from './CustomerSalutationSection'
 import { CustomerBlockEditorSection } from '@/components/customers/CustomerBlockEditorSection'
 import { CustomerPaymentTermsEditorSection } from '@/components/customers/CustomerPaymentTermsEditorSection'
+import { AddressIncompleteBadge, NeededForOrdersHint } from './CustomerAddressNeeded'
 import { CustomerBillToField } from './CustomerBillToField'
 import type { CustomerDetailResponse } from './customer-detail-model'
 import { describeCustomerFieldError, hasCustomerFieldError } from './customer-field-error'
@@ -59,12 +61,16 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
     }
     return saveField(field, value)
   }
+  const missingAddress = missingCustomerAddress(customer)
   const record = customer.type === 'COMPANY' ? customer.company_name : `${customer.first_name} ${customer.last_name}`
 
   return (
-    <Card className='lg:col-span-1'>
+    <Card className='lg:col-span-1' data-testid='customer-contact-card'>
       <CardHeader>
-        <CardTitle className='text-base font-semibold'>{t('detail.contactInformation')}</CardTitle>
+        <div className='flex flex-wrap items-center gap-2'>
+          <CardTitle className='text-base font-semibold'>{t('detail.contactInformation')}</CardTitle>
+          <AddressIncompleteBadge missing={missingAddress} />
+        </div>
       </CardHeader>
       <CardContent className='space-y-4'>
         <FieldSaveFailures
@@ -189,23 +195,30 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
               emptyText={t('detail.empty.street')}
               ariaLabel={t('detail.aria.street')}
             />
+            <NeededForOrdersHint field='address_street' missing={missingAddress} />
             <div className='grid grid-cols-1 sm:grid-cols-2 gap-2'>
-              <InlineEdit
-                value={customer.address_zip}
-                onSave={(nextValue) => handleSaveCustomerField('address_zip', nextValue)}
-                maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_zip}
-                placeholder={t('detail.placeholders.zip')}
-                emptyText={t('detail.empty.zip')}
-                ariaLabel={t('detail.aria.zip')}
-              />
-              <InlineEdit
-                value={customer.address_city}
-                onSave={(nextValue) => handleSaveCustomerField('address_city', nextValue)}
-                maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_city}
-                placeholder={t('detail.placeholders.city')}
-                emptyText={t('detail.empty.city')}
-                ariaLabel={t('detail.aria.city')}
-              />
+              <div>
+                <InlineEdit
+                  value={customer.address_zip}
+                  onSave={(nextValue) => handleSaveCustomerField('address_zip', nextValue)}
+                  maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_zip}
+                  placeholder={t('detail.placeholders.zip')}
+                  emptyText={t('detail.empty.zip')}
+                  ariaLabel={t('detail.aria.zip')}
+                />
+                <NeededForOrdersHint field='address_zip' missing={missingAddress} />
+              </div>
+              <div>
+                <InlineEdit
+                  value={customer.address_city}
+                  onSave={(nextValue) => handleSaveCustomerField('address_city', nextValue)}
+                  maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_city}
+                  placeholder={t('detail.placeholders.city')}
+                  emptyText={t('detail.empty.city')}
+                  ariaLabel={t('detail.aria.city')}
+                />
+                <NeededForOrdersHint field='address_city' missing={missingAddress} />
+              </div>
             </div>
             <InlineEdit
               value={customer.address_country}

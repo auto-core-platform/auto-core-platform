@@ -115,6 +115,8 @@
       "consent": "Contact preferences"
     },
     "contactInformation": "Contact Information",
+    "neededForOrders": "Needed for orders",
+    "addressIncomplete": "Incomplete",
     "invoiceHint": "Invoices are created from sales orders.",
     "phoneLabel": "Phone: {{phone}}",
     "notAvailable": "N/A",
@@ -261,8 +263,7 @@
       "nameRequired": "Please enter a last name.",
       "namesRequired": "Please enter first and last name.",
       "companyNameRequired": "Please enter a company name.",
-      "firstNameRequired": "Please enter a first name.",
-      "required": "Required"
+      "firstNameRequired": "Please enter a first name."
     },
     "type": "Type",
     "selectType": "Select type",
@@ -278,6 +279,7 @@
     "contactEmailOkDescriptionEstimate": "Without this confirmation, estimates cannot be sent by email.",
     "contactEmailOkInfoAria": "Show hint on email confirmation",
     "addressSection": "Address",
+    "neededForOrders": "Needed for orders",
     "saveChanges": "Save Changes",
     "createCustomer": "Create Customer",
     "createAndOpen": "Create and Open",
