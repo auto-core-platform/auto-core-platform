@@ -95,6 +95,7 @@
       "refreshing": "Aktualisieren…",
       "retry": "Erneut laden",
       "dismiss": "Schließen",
+      "edit": "Bearbeiten",
       "loadFailed": "Die Tabelle konnte nicht geladen werden.",
       "scopeFailed": "Zugriffsbereich konnte nicht geladen werden",
       "noPermission": "Keine Berechtigung",

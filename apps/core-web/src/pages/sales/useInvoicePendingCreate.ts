@@ -8,7 +8,7 @@ import type { NavigateFunction } from 'react-router-dom'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { normalizeApiError } from '@/api/api-error'
 import { getErrorMessage, getErrorCode } from '@/lib/error-utils'
-import { describePendingCreateError, useListPendingCreate } from '@/features/interaction/use-list-pending-create'
+import { describePendingCreateError, useListPendingCreate, useReopenedCreate } from '@/features/interaction/use-list-pending-create'
 import { requestInvoiceDraftEditorNavigation } from './invoice-draft-editor-navigation'
 
 export type InvoiceDraftCreateRequest = {
@@ -111,5 +111,5 @@ export function useInvoicePendingCreate(serverRows: InvoiceListEntry[], dataUpda
     if (request) submit(request)
   }, [submit])
 
-  return pending
+  return { ...pending, ...useReopenedCreate(pending.reopen) }
 }

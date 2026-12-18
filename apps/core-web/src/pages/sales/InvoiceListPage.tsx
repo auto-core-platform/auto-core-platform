@@ -125,6 +125,7 @@ export default function InvoiceListPage() {
         <InvoiceCustomerCell
           invoice={row.original}
           onDismiss={pending.dismiss}
+          onEdit={pending.edit}
           showVehicle={table.getColumn('vehicle')?.getIsVisible() ?? true}
         />
       ),
@@ -187,7 +188,7 @@ export default function InvoiceListPage() {
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('invoices.list.title')}</h1>
         </div>
-        <NewInvoiceEntry access={access} submit={pending.submit} />
+        <NewInvoiceEntry access={access} submit={pending.submit} draft={pending.draft} onDraftConsumed={pending.clearDraft} />
       </div>
 
       <InvoiceBacklogPanel />

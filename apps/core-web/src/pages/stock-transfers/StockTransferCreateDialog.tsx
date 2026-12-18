@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeftRight } from 'lucide-react'
 import { toast } from 'sonner'
@@ -26,12 +26,16 @@ import { contextPayload, TransferContextFields } from './stock-transfer-context-
 import { transferQtyInputId } from './stock-transfer-part-combobox'
 import { useStockTransferCreateForm, type StockTransferCreatePrefill } from './useStockTransferCreateForm'
 import type { StockTransferCreateRequest } from './useStockTransferPendingCreate'
+import type { ReopenedCreate } from '@/features/interaction/use-list-pending-create'
 
 type StockTransferCreateDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   onCreate: (input: StockTransferCreateRequest) => void
   prefill?: StockTransferCreatePrefill
+  /** A refused create to edit again: opens the dialog with its entries and the refusal shown. */
+  draft?: ReopenedCreate<StockTransferCreateRequest> | null
+  onDraftConsumed?: () => void
 }
 
 export function StockTransferCreateDialog({
@@ -39,6 +43,8 @@ export function StockTransferCreateDialog({
   onOpenChange,
   onCreate,
   prefill,
+  draft,
+  onDraftConsumed,
 }: StockTransferCreateDialogProps) {
   const { t } = useTranslation(['inventory', 'common'])
   useEffect(() => {
@@ -47,6 +53,15 @@ export function StockTransferCreateDialog({
 
   const submitted = useRef(false)
   const form = useStockTransferCreateForm(open, prefill)
+  const [refusal, setRefusal] = useState<string | null>(null)
+  const { restore } = form
+  useEffect(() => {
+    if (!draft) return
+    restore(draft.payload.draft)
+    setRefusal(draft.message)
+    onOpenChange(true)
+    onDraftConsumed?.()
+  }, [draft, restore, onOpenChange, onDraftConsumed])
   const { fromSiteId, toSiteId, lines, showSourceBin } = form
   const sameSites = Boolean(fromSiteId) && fromSiteId === toSiteId
   const quantityReason = transferQuantityReason(lines, t)
@@ -68,7 +83,10 @@ export function StockTransferCreateDialog({
   const backToSearch = () => document.getElementById('transfer-part-search')?.focus()
 
   const handleClose = (nextOpen: boolean) => {
-    if (!nextOpen) form.reset()
+    if (!nextOpen) {
+      form.reset()
+      setRefusal(null)
+    }
     onOpenChange(nextOpen)
   }
 
@@ -89,7 +107,9 @@ export function StockTransferCreateDialog({
     }
 
     submitted.current = true
+    setRefusal(null)
     onCreate({
+      draft: { fromSiteId, toSiteId, lines, context: form.context },
       fromSiteId,
       toSiteId,
       lines: payloadLines,
@@ -162,6 +182,12 @@ export function StockTransferCreateDialog({
         ) : null}
 
         <TransferContextFields value={form.context} onChange={form.updateContext} />
+
+        {refusal ? (
+          <p role="alert" className="text-sm text-destructive" data-testid="transfer-create-refused">
+            {refusal}
+          </p>
+        ) : null}
 
         <DialogFooter className="max-sm:gap-2">
           <Button variant="outline" onClick={() => handleClose(false)}>

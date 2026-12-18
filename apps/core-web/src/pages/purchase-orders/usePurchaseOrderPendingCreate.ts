@@ -15,6 +15,9 @@ export type PurchaseOrderCreateRequest = {
   vendorName: string
 }
 
+/** Router state of the vendor step opened by "Bearbeiten": the refusal of the failed create. */
+export type PurchaseOrderCreateErrorState = { createError: string }
+
 let queuedCreate: PurchaseOrderCreateRequest | null = null
 
 /** Hands the wizard's create to the list. One slot: a second handoff replaces a create the list has not taken. */
@@ -55,16 +58,17 @@ export function usePurchaseOrderPendingCreate(serverRows: PurchaseOrder[], dataU
   const { t } = useTranslation('finance')
   const navigate = useNavigate()
   const createOrder = useCreatePO()
+  const describeError = (error: unknown) =>
+    describePendingCreateError(error, {
+      unconfirmed: t('purchaseOrders.create.createUnconfirmed'),
+      failed: t('purchaseOrders.create.createFailed'),
+    })
   const pending = useListPendingCreate<PurchaseOrderCreateRequest, PurchaseOrder>({
     create: (payload) => createOrder.mutateAsync({ vendorId: payload.vendorId, items: [] }),
     buildRow: buildPendingOrder,
     serverRows,
     dataUpdatedAt,
-    describeError: (error) =>
-      describePendingCreateError(error, {
-        unconfirmed: t('purchaseOrders.create.createUnconfirmed'),
-        failed: t('purchaseOrders.create.createFailed'),
-      }),
+    describeError,
     onCreated: (created) => {
       toast.success(t('purchaseOrders.create.created'))
       // Lands on the detail with focus in the quick-add part search.
@@ -83,5 +87,14 @@ export function usePurchaseOrderPendingCreate(serverRows: PurchaseOrder[], dataU
     if (request) submit(request)
   }, [submit])
 
-  return pending
+  /** "Bearbeiten": back to the vendor step with the refused vendor picked and the refusal shown there. */
+  const { reopen } = pending
+  const edit = (localId: string) => {
+    const reopened = reopen(localId)
+    if (!reopened) return
+    const state: PurchaseOrderCreateErrorState = { createError: reopened.message }
+    navigate(`${APP_ROUTE_PATHS.purchaseOrderNew}?vendorId=${encodeURIComponent(reopened.payload.vendorId)}`, { state })
+  }
+
+  return { ...pending, edit }
 }

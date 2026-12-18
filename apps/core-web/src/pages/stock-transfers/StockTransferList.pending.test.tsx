@@ -168,6 +168,22 @@ describe('StockTransferList create behind a pending row (ADR-0036 R1)', () => {
     expect(screen.queryByText('TR-9')).not.toBeInTheDocument()
   })
 
+  // AUT-2701: "Bearbeiten" after any refusal reopens the dialog with sites and parts as entered.
+  it('AUT-2701: Bearbeiten after a 500 reopens the dialog with sites and parts and posts once', async () => {
+    post = http(500, {})
+    renderList()
+    await submitTransfer()
+
+    fireEvent.click(await screen.findByRole('button', { name: deCommon.dataTable.loading.edit }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByTestId('transfer-create-refused')).toBeInTheDocument()
+    expect(within(dialog).getByText('Wien (W)')).toBeInTheDocument()
+    expect(within(dialog).getByText('Graz (G)')).toBeInTheDocument()
+    expect(within(dialog).getByText(/OF-1/)).toBeInTheDocument()
+    expect(posts).toHaveLength(1)
+  })
+
   it('shows the pending transfer while the first list load is still unresolved', async () => {
     vi.useFakeTimers()
     try {

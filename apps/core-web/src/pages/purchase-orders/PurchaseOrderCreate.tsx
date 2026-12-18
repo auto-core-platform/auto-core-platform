@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useVendor, useVendors } from '@/api/vendors'
 import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePurchaseOrderDraft } from './usePurchaseOrderDraft'
+import type { PurchaseOrderCreateErrorState } from './usePurchaseOrderPendingCreate'
 import { PurchaseOrderVendorPicker } from './PurchaseOrderVendorPicker'
 import { rememberVendorId } from './recent-vendors'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -64,6 +65,7 @@ export default function PurchaseOrderCreate() {
     }, [])
 
     const [searchParams] = useSearchParams()
+    const createError = (useLocation().state as Partial<PurchaseOrderCreateErrorState> | null)?.createError
     const { data: vendorsResponse, isLoading } = useVendors()
     const { vendors, presetVendor, presetLoading } = useVendorsWithPreset(vendorsResponse?.data ?? [], searchParams.get('vendorId') ?? '')
     const [chosenVendorId, setSelectedVendorId] = useState<string>('')
@@ -84,6 +86,12 @@ export default function PurchaseOrderCreate() {
     return (
         <div className="space-y-6">
             <PageHeader title={t('purchaseOrders.create.title')} actions={<DocumentSaveIndicator status={saveStatus} />} />
+
+            {createError ? (
+                <p role="alert" className="text-sm text-destructive" data-testid="po-create-refused">
+                    {createError}
+                </p>
+            ) : null}
 
             {isLoading || presetLoading ? (
                 <VendorsSkeleton />
