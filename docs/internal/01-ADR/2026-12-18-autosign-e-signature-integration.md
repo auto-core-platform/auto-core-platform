@@ -616,6 +616,8 @@ All new buttons are registered actions (`RegistryActionButton` / `RegistryAction
 - **O21.** Is the conservative rule "a choice recorded after `sent_at` is never overridden by the declaration" acceptable, or should a grant signed after an unsubscribe win when the signing time is trustworthy (tablet channel)?
 - **O22.** Is it acceptable that a remote-link KVA signature polled after `valid_until` counts as late (section 5.3), or should the remote link expire earlier than the version?
 
+Slice 0 progress and the prepared asks are tracked in [autosign-slice-0-prerequisites](../05-Runbooks/autosign-slice-0-prerequisites.md) (AUT-2725). No AUTOSCAN, PO or legal answer is recorded yet.
+
 ### 13. Implementation plan (vertical slices)
 
 Every slice ships behind a per-tenant flag (`autosign_estimates_enabled`, `autosign_privacy_enabled`) and the connection's `enabled_kinds`. Migrations are expand-only (ADR-0025 §11). OpenAPI and web types are regenerated per slice.
