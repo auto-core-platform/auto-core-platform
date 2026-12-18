@@ -197,6 +197,11 @@ function leaveSubmitLabel(isManager: boolean, requiresApproval: boolean | undefi
   return requiresApproval ? t('leave.bookingSheet.submitOwnRequest') : t('leave.bookingSheet.submitOwn')
 }
 
+function leaveBlockReason(endBeforeStart: boolean, rangeBlocked: boolean, t: TFunction<'hr'>): string | null {
+  if (endBeforeStart) return t('leave.bookingSheet.blocked.endBeforeStart')
+  return rangeBlocked ? t('leave.bookingSheet.blocked.range') : null
+}
+
 const LEAVE_BLOCK_REASON_ID = 'leave-block-reason'
 
 function LeaveSheetAction({ isPending, invalid, reason, isManager, requiresApproval, t }: { isPending: boolean; invalid: boolean; reason: string | null; isManager: boolean; requiresApproval?: boolean; t: TFunction<'hr'> }) {
@@ -581,7 +586,7 @@ export function LeaveBookingSheet({
     t,
   })
 
-  const blockReason = endBeforeStart ? t('leave.bookingSheet.blocked.endBeforeStart') : previewState.blocked ? t('leave.bookingSheet.blocked.range') : null
+  const blockReason = leaveBlockReason(endBeforeStart, previewState.blocked, t)
   const action = (
     <LeaveSheetAction isPending={isPending} invalid={endBeforeStart || previewState.blocked} reason={blockReason} isManager={isManager} requiresApproval={requiresApproval} t={t} />
   )

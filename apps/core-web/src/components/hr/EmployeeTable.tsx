@@ -220,6 +220,11 @@ function EmployeeNameCell({
   )
 }
 
+/** Only a deviation is marked: active rows stay empty (AUT-2593). */
+function InactiveBadge({ isActive }: { isActive: boolean }) {
+  return isActive ? null : <StatusBadge status='INACTIVE' />
+}
+
 export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: EmployeeTableProps) {
   const { t } = useTranslation(['hr', 'common'])
   React.useEffect(() => { void ensureNamespaceLoaded('hr') }, [])
@@ -439,7 +444,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       {
         accessorKey: 'isActive',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.active')} compact />,
-        cell: ({ row }) => (row.original.isActive ? null : <StatusBadge status='INACTIVE' />),
+        cell: ({ row }) => <InactiveBadge isActive={row.original.isActive} />,
         meta: { mobile: 'status' },
       },
       {
