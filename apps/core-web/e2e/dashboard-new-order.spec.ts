@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { collectBrowserErrors, mockWorkshopKpiApi } from './fixtures/workshop-kpi'
-import { expectPaletteActions, openPalette } from './utils/palette'
+import { openPalette } from './utils/palette'
 
 /** AUT-2498: "Neuer Auftrag" is one click away on the dashboard and in Cmd+K, only for members who may create work orders. All API calls are mocked. */
 
@@ -53,13 +53,12 @@ test('WHEN the role may not create work orders THEN neither the dashboard nor Cm
   await openDashboard(page, 1280, CANNOT_CREATE)
 
   await expect(page.getByRole('link', { name: 'Neuer Auftrag' })).toHaveCount(0)
-  await expectPaletteActions(
-    page,
-    ['Neuer Auftrag'],
-    async () => {
-      await testInfo.attach('palette-no-new-order-accounting-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-    },
-    { absent: true },
-  )
+  const input = await openPalette(page)
+  await input.fill('Neuer Auftrag')
+  // The entry's name holds label and description, so match as a pattern; a positive control exists in the Cmd+K test above.
+  await expect(page.getByRole('option', { name: /Neuer Auftrag/ })).toHaveCount(0)
+  await expect(page.getByText('Annahme für einen neuen Werkstattauftrag öffnen.')).toHaveCount(0)
+  await testInfo.attach('palette-no-new-order-accounting-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  await page.keyboard.press('Escape')
   await testInfo.attach('dashboard-no-new-order-accounting-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
