@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { DateField } from '@/components/ui/date-field'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -402,11 +403,16 @@ export function CreateCreditNoteDialog({
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t('creditNotes.createDialog.title')}</DialogTitle>
-          <DialogDescription>
-            {t('creditNotes.createDialog.description', {
-              invoiceNumber: invoice.invoice_number ?? invoice.id.slice(0, 8),
-            })}
-          </DialogDescription>
+          <div className="flex items-center gap-2">
+            <DialogDescription>
+              {t('creditNotes.createDialog.description', {
+                invoiceNumber: invoice.invoice_number ?? invoice.id.slice(0, 8),
+              })}
+            </DialogDescription>
+            <InfoHint label={t('creditNotes.createDialog.infoLabel')} data-testid="credit-note-dialog-hint">
+              {t('creditNotes.createDialog.infoText')}
+            </InfoHint>
+          </div>
         </DialogHeader>
 
         <div className="space-y-4 py-2">

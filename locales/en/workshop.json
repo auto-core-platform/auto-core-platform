@@ -618,7 +618,6 @@
       "DONE": "Done"
     },
     "parts": {
-      "READY": "Parts: ready",
       "WAITING": "Parts: not picked ({{count}})",
       "SHORTAGE": "Parts: missing ({{count}})",
       "detailsAria": "{{label}}, show lines",
@@ -1557,7 +1556,7 @@
       "MERCEDES": "Mercedes-Benz"
     },
     "identity": {
-      "noKeys": "No identity keys"
+      "noKeys": "No vehicle features"
     },
     "banner": {
       "oem": "{{concern}}: OEM catalog{{suffix}}",
@@ -1699,7 +1698,8 @@
     "expand": "Expand {{task}}",
     "collapse": "Collapse {{task}}",
     "reopenTask": "Edit items",
-    "taskDiscount": "Discount whole task (%)",
+    "taskDiscountCaption": "Discount % per task",
+    "taskDiscountFor": "Discount % for {{task}}",
     "noDiscount": "No discount",
     "discountNone": "None",
     "subtotal": "Subtotal",
@@ -1778,19 +1778,16 @@
       }
     },
     "record": {
-      "title": "Record confirmation",
-      "description": "Version {{version}} · gross total {{total}}. The customer responded by phone, in person, or email.",
+      "title": "Record confirmation · Version {{version}} · {{total}}",
       "decision": "Decision",
       "decisionApproved": "Approved",
       "decisionDeclined": "Declined",
       "channel": "Channel",
       "channelPlaceholder": "Select channel",
       "amount": "Gross amount (EUR)",
-      "amountHint": "Must match the version total.",
       "reaction": "Customer reaction (optional)",
       "reactionPlaceholder": "Not specified",
       "decidedAt": "Decision time (optional)",
-      "decidedAtHint": "Leave empty if the decision was just now.",
       "note": "Note (required)",
       "notePlaceholder": "What the customer said, e.g. appointment or questions",
       "cancel": "Cancel",
@@ -2088,22 +2085,12 @@
       "returnOrderInvoiced": "Returned, order already invoiced: cost not booked"
     },
     "availability": {
-      "title": "Availability",
-      "today": "Today",
-      "tomorrow": "Tomorrow",
       "free": "Free",
-      "busyBy": "Booked: {{customer}} until {{date}}",
       "busy": "Booked",
       "maintenance": "In maintenance",
-      "book": "Book",
-      "bookAria": "Book {{name}}",
-      "returnAria": "Return: {{name}}",
-      "extendAria": "Extend: {{name}}",
       "invalidRange": "End must be after start.",
       "loadFailed": "Could not load availability.",
       "loading": "Loading…",
-      "empty": "No loaner vehicles.",
-      "quickRange": "Quick range",
       "overdueAt": "Overdue at {{customer}} since {{date}}"
     },
     "extend": "Extend",

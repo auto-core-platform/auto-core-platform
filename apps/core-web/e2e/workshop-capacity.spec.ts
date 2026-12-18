@@ -1375,7 +1375,10 @@ test.describe('Workshop capacity: missing holidays hint (AUT-1913)', () => {
       await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
 
       const hint = page.getByTestId('holidays-missing')
-      await expect(hint).toContainText('Für 2026 sind keine Feiertage hinterlegt')
+      await expect(hint).toContainText('Keine Feiertage für 2026')
+      // AUT-2522: one short line; the consequence sits behind the info icon.
+      await expect(hint).not.toContainText('Öffnungstage')
+      await expect(hint.getByRole('button', { name: 'Was bedeutet das?' })).toBeVisible()
       const link = hint.getByRole('link', { name: 'Feiertage einrichten' })
       await expect(link).toHaveAttribute('href', '/settings/hours')
       expect((await link.boundingBox())!.height, 'link height').toBeGreaterThanOrEqual(44)
@@ -1384,6 +1387,27 @@ test.describe('Workshop capacity: missing holidays hint (AUT-1913)', () => {
         contentType: 'image/png',
       })
       expect(errors, 'console and network errors').toEqual([])
+    })
+  }
+})
+
+test.describe('AUT-2522: capacity shows the week total once', () => {
+  for (const { width, height } of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ]) {
+    test(`WHEN the capacity is loaded THEN the week total stands once, not per column or row (de, ${width})`, async ({ page }, testInfo) => {
+      const { consoleErrors, failedResponses } = collectFlowErrors(page)
+      await page.setViewportSize({ width, height })
+      await setupCapacityRoutes(page, [])
+      await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+      await expect(page.getByTestId('capacity-week-total')).toHaveCount(1)
+      await expect(page.getByTestId('capacity-week-total')).toBeVisible()
+      // The per-day staffing value ("x von y Mechanikern · h verfügbar") stays by PP decision: one value per day, not repeated text.
+      await testInfo.attach(`capacity-week-total-once-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(consoleErrors).toEqual([])
+      expect(failedResponses).toEqual([])
     })
   }
 })

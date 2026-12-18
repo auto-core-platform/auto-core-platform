@@ -24,8 +24,3 @@ export function loanerFleetEmptyState(t: TFunction<'workshop'>, fleetError: bool
     ),
   }
 }
-
-/** An empty fleet is explained once, by the table; the availability card stays while loading or after a load error. */
-export function showLoanerAvailability(fleet: { loading: boolean; error: boolean; rowCount: number }): boolean {
-  return fleet.loading || fleet.error || fleet.rowCount > 0
-}
