@@ -283,6 +283,7 @@
     "ESTIMATE_VERSION_NOT_SENT": "Only a sent estimate can be confirmed.",
     "ESTIMATE_VERSION_SUPERSEDED": "This version was replaced by a newer one. Confirm the current version.",
     "EVENT_NOT_PUSHABLE": "This event has no push message",
+    "EVIDENCE_DOWNLOAD_FAILED": "Evidence download failed.",
     "EXCHANGE_NOT_CONFIGURED": "Exchange not configured.",
     "EXPORT_BLOCKED": "Export contains blocking documents.",
     "EXPORT_EMPTY_PERIOD": "No booking rows are available for the selected period.",
