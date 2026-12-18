@@ -15,6 +15,7 @@ import {
   formatIdentityKeys,
   getOemConcernLabel,
   getVehicleIdentityDisplayState,
+  type VehicleIdentityDisplayState,
 } from '@/features/workshop/catalog-source-copy'
 import { formatDateTime } from '@/lib/format'
 
@@ -29,6 +30,32 @@ function usePermittedIdentityData(vehicleId: string) {
   const { data: vehicle, isLoading: isVehicleLoading } = useVehicle(vehicleId, { enabled: canReadVehicle(access) })
   const { data: catalogSettings } = useCatalogProviderSettings({ enabled: canReadCatalogProviderSettings(access) })
   return { vehicle, isVehicleLoading, catalogSettings }
+}
+
+function IdentityStateBadge({ state }: { state: VehicleIdentityDisplayState }) {
+  const { t } = useTranslation('workshop')
+  if (state === 'stale') return <Badge variant='destructive'>{t('vehicleIdentity.staleBadge')}</Badge>
+  if (state === 'resolved') return <Badge variant='secondary'>{t('vehicleIdentity.resolvedBadge')}</Badge>
+  return null
+}
+
+function IdentityDetailLine({ vehicle, hasVin }: { vehicle: Vehicle; hasVin: boolean }) {
+  const { t } = useTranslation('workshop')
+  if (!hasVin) {
+    return (
+      <p className='text-xs text-warning' data-testid='vehicle-identity-vin-missing'>
+        {t('vehicleIdentity.vinRequired')}
+      </p>
+    )
+  }
+  return (
+    <p className='flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground break-words'>
+      <span>{t('vehicleIdentity.keys', { keys: formatIdentityKeys(vehicle.identity_keys) })}</span>
+      {vehicle.identity_resolved_at && (
+        <span>· {t('vehicleIdentity.resolvedAt', { date: formatDateTime(vehicle.identity_resolved_at) })}</span>
+      )}
+    </p>
+  )
 }
 
 export function VehicleIdentityBanner({
@@ -82,12 +109,7 @@ export function VehicleIdentityBanner({
         <div className='space-y-2 min-w-0'>
           <div className='flex flex-wrap items-center gap-2'>
             <span className='text-sm font-medium'>{t('vehicleIdentity.title')}</span>
-            {identityState === 'stale' && (
-              <Badge variant='destructive'>{t('vehicleIdentity.staleBadge')}</Badge>
-            )}
-            {identityState === 'resolved' && (
-              <Badge variant='secondary'>{t('vehicleIdentity.resolvedBadge')}</Badge>
-            )}
+            <IdentityStateBadge state={identityState} />
             {oemConcern && (
               <Badge variant='outline'>
                 {t('vehicleIdentity.oemBadge', { label: getOemConcernLabel(oemConcern.code) })}
@@ -97,23 +119,7 @@ export function VehicleIdentityBanner({
               <Badge variant='outline'>{vehicle.make}</Badge>
             )}
           </div>
-          {hasVin ? (
-            <p className='flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground break-words'>
-              <span>{t('vehicleIdentity.keys', { keys: formatIdentityKeys(vehicle.identity_keys) })}</span>
-              {vehicle.identity_resolved_at && (
-                <span>
-                  ·{' '}
-                  {t('vehicleIdentity.resolvedAt', {
-                    date: formatDateTime(vehicle.identity_resolved_at),
-                  })}
-                </span>
-              )}
-            </p>
-          ) : (
-            <p className='text-xs text-warning' data-testid='vehicle-identity-vin-missing'>
-              {t('vehicleIdentity.vinRequired')}
-            </p>
-          )}
+          <IdentityDetailLine vehicle={vehicle} hasVin={hasVin} />
         </div>
 
         {hasVin && (
