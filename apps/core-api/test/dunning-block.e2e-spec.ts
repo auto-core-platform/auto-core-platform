@@ -323,28 +323,30 @@ describe('Dunning block (e2e)', () => {
     expect(log?.after).toMatchObject({ dunning_enabled: true });
   });
 
-  it('forbids non-admin roles from changing the flag and from block endpoints', async () => {
-    const invoice = await fixture.invoice('DUN-ROLE');
+  it('forbids non-admin roles from changing the flag', async () => {
     await request(app.getHttpServer())
       .patch('/api/finance/settings')
       .set('Authorization', sales)
       .send({ dunning_enabled: false })
       .expect(403);
-    await invoiceBlock(invoice.id, sales).send({ reason: 'OTHER' }).expect(403);
-    await invoiceClear(invoice.id, sales).expect(403);
-    await customerBlock(await customerId(), sales)
-      .send({ reason: 'OTHER' })
-      .expect(403);
-    await customerClear(await customerId(), sales).expect(403);
   });
 
-  it('answers SALES 403 on customer block set and clear while an admin gets 200 (AUT-2747)', async () => {
-    const id = await customerId();
-    await customerBlock(id, sales).send({ reason: 'OTHER' }).expect(403);
-    await customerClear(id, sales).expect(403);
-    await customerBlock(id).send({ reason: 'OTHER' }).expect(200);
-    await customerClear(id).expect(200);
-  });
+  // AUT-2747: role matrix over all four block routes (SALES 403, ADMIN 200).
+  it.each(['customer', 'invoice'] as const)(
+    'answers SALES 403 and ADMIN 200 on %s block set and clear',
+    async (kind) => {
+      const id =
+        kind === 'customer'
+          ? await customerId()
+          : (await fixture.invoice(`DUN-ROLE-${kind}`)).id;
+      const set = kind === 'customer' ? customerBlock : invoiceBlock;
+      const clear = kind === 'customer' ? customerClear : invoiceClear;
+      await set(id, sales).send({ reason: 'OTHER' }).expect(403);
+      await clear(id, sales).expect(403);
+      await set(id).send({ reason: 'OTHER' }).expect(200);
+      await clear(id).expect(200);
+    },
+  );
 
   it('answers 404 for an invoice and customer of another tenant', async () => {
     const invoice = await fixture.invoice('DUN-TENANT');
