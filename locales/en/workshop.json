@@ -2317,7 +2317,8 @@
     "versionSentSublineChannel": "Sent {{sent}} ({{channel}}) · valid until {{validUntil}}",
     "sentChannel": {
       "EMAIL": "by email",
-      "IN_PERSON": "in person"
+      "IN_PERSON": "in person",
+      "AUTOSIGN": "by e-signature"
     },
     "gross": "Gross {{amount}}",
     "preview": "(preview)",

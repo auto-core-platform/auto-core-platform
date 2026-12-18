@@ -11548,7 +11548,7 @@ export interface components {
             recorded_at: string;
             occurred_at: string;
             /** @enum {string} */
-            source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM";
+            source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM" | "SIGNATURE";
             revoked_at?: Record<string, never> | null;
         };
         CommunicationHistoryResponseDto: {
@@ -11569,7 +11569,7 @@ export interface components {
             /** @enum {string} */
             basis?: "CONTRACT" | "LEGAL_OBLIGATION" | "CONSENT" | "LEGITIMATE_INTEREST";
             /** @enum {string} */
-            source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM";
+            source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM" | "SIGNATURE";
             contact_address?: string;
             occurred_at?: string;
             text_version?: string;
@@ -11595,7 +11595,7 @@ export interface components {
             recorded_at: string;
             occurred_at: string;
             /** @enum {string} */
-            source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM";
+            source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM" | "SIGNATURE";
             revoked_at?: Record<string, never> | null;
             revision: number;
         };
@@ -15725,7 +15725,7 @@ export interface components {
         WorkshopEstimateApprovalDto: {
             id: string;
             /** @enum {string} */
-            channel: "LINK" | "ADVISOR_RECORDED" | "PHONE" | "IN_PERSON" | "EMAIL";
+            channel: "LINK" | "ADVISOR_RECORDED" | "PHONE" | "IN_PERSON" | "EMAIL" | "AUTOSIGN";
             /** @enum {string} */
             decision: "APPROVED" | "DECLINED";
             /** Format: date-time */
@@ -15748,7 +15748,7 @@ export interface components {
              * @description How the version reached the customer; null while a draft.
              * @enum {string|null}
              */
-            sent_channel: "EMAIL" | "IN_PERSON" | null;
+            sent_channel: "EMAIL" | "IN_PERSON" | "AUTOSIGN" | null;
             valid_from: string | null;
             valid_until: string | null;
             total_net: string | null;
@@ -15821,7 +15821,7 @@ export interface components {
              * @description How the customer answered or was told. Null for an overrun detection.
              * @enum {string|null}
              */
-            channel: "EMAIL" | "LINK" | "ADVISOR_RECORDED" | "PHONE" | "IN_PERSON" | null;
+            channel: "EMAIL" | "LINK" | "ADVISOR_RECORDED" | "PHONE" | "IN_PERSON" | "AUTOSIGN" | null;
             /** @description Estimate version the entry is about. */
             version: number | null;
             /** Format: date-time */
@@ -15923,7 +15923,7 @@ export interface components {
              * @description How the version reached the customer; null while a draft.
              * @enum {string|null}
              */
-            sent_channel: "EMAIL" | "IN_PERSON" | null;
+            sent_channel: "EMAIL" | "IN_PERSON" | "AUTOSIGN" | null;
             valid_from: string | null;
             valid_until: string | null;
             total_net: string | null;
