@@ -3383,5 +3383,12 @@
       "cancelled": "Order cancelled",
       "failed": "Cancelling failed"
     }
+  },
+  "handover": {
+    "action": "Hand over vehicle",
+    "done": "Handed over {{when}}",
+    "invoiceOpen": "Invoice open",
+    "success": "Vehicle recorded as handed over.",
+    "error": "Handover could not be saved."
   }
 }

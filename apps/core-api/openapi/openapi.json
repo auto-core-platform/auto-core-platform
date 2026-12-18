@@ -13340,6 +13340,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/handover": {
+      "post": {
+        "operationId": "WorkshopController_handOverVehicle",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderHandoverDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/reschedule-notice": {
       "post": {
         "operationId": "WorkshopOrderRescheduleNoticeController_record",
@@ -49504,6 +49535,15 @@
             "type": "string",
             "nullable": true
           },
+          "vehicle_handed_over_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "When the vehicle was handed to the customer; null = not handed over (AUT-2650)."
+          },
+          "vehicle_handed_over_by": {
+            "type": "string",
+            "nullable": true
+          },
           "mechanic_id": {
             "type": "string",
             "nullable": true
@@ -52546,6 +52586,27 @@
         },
         "required": [
           "resumed_task_ids"
+        ]
+      },
+      "WorkshopOrderHandoverDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "vehicleHandedOverAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "vehicleHandedOverBy": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "orderId",
+          "vehicleHandedOverAt",
+          "vehicleHandedOverBy"
         ]
       },
       "RecordRescheduleNoticeDto": {

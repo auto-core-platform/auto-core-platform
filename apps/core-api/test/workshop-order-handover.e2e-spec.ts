@@ -1,0 +1,207 @@
+import { randomUUID } from 'node:crypto';
+import { INestApplication } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import type { WorkshopOrderStatus } from '@prisma/client';
+import request from 'supertest';
+import { AppModule } from '../src/app.module.js';
+import { AuthService } from '../src/auth/auth.service.js';
+import { createGlobalValidationPipe } from '../src/common/index.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import {
+  cleanupTestTenantGraph,
+  createTenantAwarePrisma,
+  createTestAuthToken,
+  createTestTenant,
+  deleteAuditLogsForTest,
+  type TestTenantResult,
+} from './tenant-test-utils.js';
+import { teardownTestApp } from './test-lifecycle.js';
+
+describe('Workshop order vehicle handover (AUT-2650 e2e)', () => {
+  let app: INestApplication;
+  let basePrisma: PrismaService;
+  let prisma: PrismaService;
+  let tenantId: string;
+  let testTenant: TestTenantResult;
+  let token: string;
+  let customerId: string;
+
+  const api = () => request(app.getHttpServer());
+  const auth = () => ({ Authorization: `Bearer ${token}` });
+
+  async function setRole(role: 'ADMIN' | 'TECH') {
+    await prisma.tenantMember.updateMany({
+      where: { tenant_id: tenantId },
+      data: { role },
+    });
+  }
+
+  async function createOrder(status: WorkshopOrderStatus) {
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: 'Skoda',
+        model: 'Octavia',
+        year: 2019,
+        vin: `VIN-HO-${randomUUID()}`,
+        customer_id: customerId,
+      },
+    });
+    const created = await api()
+      .post('/api/workshop/orders')
+      .set(auth())
+      .send({
+        customerId,
+        vehicleId: vehicle.id,
+        odometer: 1000,
+        fuelLevel: 50,
+      })
+      .expect(201);
+    const orderId = created.body.id as string;
+    await prisma.workshopOrder.update({
+      where: { id: orderId },
+      data: { status },
+    });
+    return orderId;
+  }
+
+  beforeAll(async () => {
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduleFixture.createNestApplication();
+    app.setGlobalPrefix('api');
+    app.useGlobalPipes(createGlobalValidationPipe());
+    await app.init();
+    basePrisma = app.get(PrismaService);
+    testTenant = await createTestTenant(basePrisma);
+    tenantId = testTenant.tenantId;
+    prisma = createTenantAwarePrisma(basePrisma, tenantId);
+    token = createTestAuthToken(app.get(AuthService), testTenant);
+    const customer = await prisma.customer.create({
+      data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
+        tenant_id: tenantId,
+        first_name: 'Max',
+        last_name: 'Muster',
+        type: 'PRIVATE',
+      },
+    });
+    customerId = customer.id;
+  });
+
+  afterEach(async () => {
+    await setRole('ADMIN');
+  });
+
+  afterAll(async () => {
+    await deleteAuditLogsForTest(prisma);
+    await prisma.workshopTask.deleteMany();
+    await prisma.workshopOrder.deleteMany();
+    await prisma.vehicle.deleteMany();
+    await prisma.customer.deleteMany();
+    await cleanupTestTenantGraph(basePrisma, tenantId);
+    await teardownTestApp(app, basePrisma);
+  });
+
+  it('hands over a COMPLETED order without any invoice, audits it once and keeps the status', async () => {
+    const orderId = await createOrder('COMPLETED');
+    const first = await api()
+      .post(`/api/workshop/orders/${orderId}/handover`)
+      .set(auth())
+      .expect(200);
+    expect(first.body.orderId).toBe(orderId);
+    expect(typeof first.body.vehicleHandedOverAt).toBe('string');
+
+    const again = await api()
+      .post(`/api/workshop/orders/${orderId}/handover`)
+      .set(auth())
+      .expect(200);
+    expect(again.body.vehicleHandedOverAt).toBe(first.body.vehicleHandedOverAt);
+
+    const detail = await api()
+      .get(`/api/workshop/orders/${orderId}`)
+      .set(auth())
+      .expect(200);
+    expect(detail.body.status).toBe('COMPLETED');
+    expect(detail.body.vehicle_handed_over_at).toBe(
+      first.body.vehicleHandedOverAt,
+    );
+    const audits = await prisma.auditLog.count({
+      where: {
+        entity_id: orderId,
+        source: 'workshop-order-vehicle-handover',
+      },
+    });
+    expect(audits).toBe(1);
+  });
+
+  it('removes a handed-over order from the board pickup section', async () => {
+    const orderId = await createOrder('COMPLETED');
+    const before = await api()
+      .get('/api/workshop/board/active')
+      .set(auth())
+      .expect(200);
+    expect(
+      before.body.completed.map((row: { id: string }) => row.id),
+    ).toContain(orderId);
+    await api()
+      .post(`/api/workshop/orders/${orderId}/handover`)
+      .set(auth())
+      .expect(200);
+    const after = await api()
+      .get('/api/workshop/board/active')
+      .set(auth())
+      .expect(200);
+    expect(
+      after.body.completed.map((row: { id: string }) => row.id),
+    ).not.toContain(orderId);
+  });
+
+  it.each([
+    'SCHEDULED',
+    'INTAKE',
+    'IN_PROGRESS',
+    'INVOICED',
+    'CANCELLED',
+  ] as const)(
+    'refuses the handover of a %s order with 409 and a code',
+    async (status) => {
+      const orderId = await createOrder(status);
+      const res = await api()
+        .post(`/api/workshop/orders/${orderId}/handover`)
+        .set(auth())
+        .expect(409);
+      expect(res.body.code).toBe('WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED');
+      const row = await prisma.workshopOrder.findFirstOrThrow({
+        where: { id: orderId },
+        select: { vehicle_handed_over_at: true },
+      });
+      expect(row.vehicle_handed_over_at).toBeNull();
+    },
+  );
+
+  it('refuses TECH with 403 and writes nothing', async () => {
+    const orderId = await createOrder('COMPLETED');
+    await setRole('TECH');
+    await api()
+      .post(`/api/workshop/orders/${orderId}/handover`)
+      .set(auth())
+      .expect(403);
+    const row = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId },
+      select: { vehicle_handed_over_at: true },
+    });
+    expect(row.vehicle_handed_over_at).toBeNull();
+  });
+
+  it('answers 404 for an unknown order', async () => {
+    await api()
+      .post(`/api/workshop/orders/${randomUUID()}/handover`)
+      .set(auth())
+      .expect(404);
+  });
+});

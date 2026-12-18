@@ -488,6 +488,8 @@ export class WorkshopBoardService {
         tenant_id: tenantId,
         site_id: siteId,
         status: WorkshopOrderStatus.COMPLETED,
+        // AUT-2650: handed-over orders leave the pickup section.
+        vehicle_handed_over_at: null,
         invoices: { none: { status: { not: InvoiceStatus.CANCELLED } } },
       },
       select: {
