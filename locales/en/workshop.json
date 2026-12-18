@@ -354,7 +354,7 @@
       "complaint": {
         "title": "Customer Complaint"
       },
-      "refreshTask": "Refresh task",
+      "refreshTask": "Reload",
       "measureTyres": "Measure tyres",
       "siblings": {
         "title": "More tasks on this vehicle",
