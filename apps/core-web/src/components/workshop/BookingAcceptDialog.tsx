@@ -258,10 +258,7 @@ export function BookingAcceptDialog({
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t(dialogTitleKey(reschedule, attachTo))}</DialogTitle>
-          <DialogDescription className="sr-only">{label}</DialogDescription>
-          <p aria-hidden="true" className="text-sm font-medium">
-            {label}
-          </p>
+          <DialogDescription className="text-sm font-medium text-foreground">{label}</DialogDescription>
         </DialogHeader>
         {/* Keyed by request: the selection never carries over from another request. */}
         {attachTo ? <AttachForm order={attachTo} wishSlotStartAt={target?.slotStartAt ?? ''} pending={pending} onCancel={onCancel} onConfirm={onConfirm} /> : null}

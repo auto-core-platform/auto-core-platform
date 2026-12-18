@@ -58,7 +58,7 @@ export function MissingHolidaysHint({
             : t('leave.holidaysMissingOpenDays', { year: missingYear })}
         </span>
         {variant === 'openDays' ? (
-          <InfoHint label={t('leave.holidaysMissingOpenDays', { year: missingYear })}>
+          <InfoHint label={t('leave.holidaysMissingOpenDaysHintLabel')}>
             {t('leave.holidaysMissingOpenDaysHint')}
           </InfoHint>
         ) : null}

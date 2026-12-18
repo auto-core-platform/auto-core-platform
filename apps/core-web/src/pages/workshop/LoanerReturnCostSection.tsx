@@ -27,6 +27,7 @@ export function LoanerReturnCostSection({ preview, fuelIn, form, amountError, on
   const fuelInValue = Number(fuelIn)
   const showFuel = fuelIn.trim() !== '' && Number.isFinite(fuelInValue) && preview.fuelOut != null
   const needsReason = loanerCostNeedsReason(form, preview)
+  const bearerOptions = BEARERS.filter((bearer) => bearer === 'CUSTOMER' || preview.splitInvoicingEnabled)
   const amountInvalid = (form.amount.trim() !== '' && parseEuroToCents(form.amount) == null) || Boolean(amountError)
 
   return (
@@ -63,21 +64,27 @@ export function LoanerReturnCostSection({ preview, fuelIn, form, amountError, on
       <div className='grid gap-3 sm:grid-cols-2'>
         <div className='space-y-2'>
           <Label htmlFor='return-cost-bearer'>{t('loaner.cost.bearer')}</Label>
-          <Select
-            value={form.bearer}
-            onValueChange={(value) => onChange({ ...form, bearer: value as LoanerCostBearer })}
-          >
-            <SelectTrigger id='return-cost-bearer' className='h-11'>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {BEARERS.filter((bearer) => bearer === 'CUSTOMER' || preview.splitInvoicingEnabled).map((bearer) => (
-                <SelectItem key={bearer} value={bearer}>
-                  {t(`loaner.cost.bearers.${bearer}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {bearerOptions.length > 1 ? (
+            <Select
+              value={form.bearer}
+              onValueChange={(value) => onChange({ ...form, bearer: value as LoanerCostBearer })}
+            >
+              <SelectTrigger id='return-cost-bearer' className='h-11'>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {bearerOptions.map((bearer) => (
+                  <SelectItem key={bearer} value={bearer}>
+                    {t(`loaner.cost.bearers.${bearer}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            <output id='return-cost-bearer' className='flex min-h-11 items-center text-sm'>
+              {t(`loaner.cost.bearers.${form.bearer}`)}
+            </output>
+          )}
         </div>
         <div className='space-y-2'>
           <Label htmlFor='return-cost-amount'>{t('loaner.cost.amount')}</Label>

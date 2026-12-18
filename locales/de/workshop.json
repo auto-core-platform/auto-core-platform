@@ -1556,7 +1556,7 @@
       "MERCEDES": "Mercedes-Benz"
     },
     "identity": {
-      "noKeys": "Keine Fahrzeugmerkmale für die Katalogsuche vorhanden"
+      "noKeys": "Keine Fahrzeugmerkmale vorhanden"
     },
     "banner": {
       "oem": "{{concern}}: Originalteile-Katalog{{suffix}}",

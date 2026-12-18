@@ -1556,7 +1556,7 @@
       "MERCEDES": "Mercedes-Benz"
     },
     "identity": {
-      "noKeys": "No identity keys"
+      "noKeys": "No vehicle features"
     },
     "banner": {
       "oem": "{{concern}}: OEM catalog{{suffix}}",

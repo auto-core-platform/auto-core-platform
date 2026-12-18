@@ -288,6 +288,17 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     expect(handedOver.id).toBe('booking-1')
   })
 
+  test('AUT-2522: WHEN the return dialog is open without split invoicing THEN "Kunde" shows once as the cost bearer (de, 1280)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await setupReturnRoutes(page, { ...costPreview, splitInvoicingEnabled: false }, () => ({ status: 201, body: mockBookings.data[0] }))
+    const bearer = page.locator('#return-cost-bearer')
+    await expect(bearer).toHaveCount(1)
+    await expect(bearer).toHaveText('Kunde')
+    await expect(page.getByRole('combobox', { name: 'Kostenträger' })).toHaveCount(0)
+    await bearer.scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-return-bearer-once-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('AUT-2352: return amount 1.250 is sent as 1.250,00 EUR and a malformed amount is flagged at the field (de, 375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     const problems = trackBrowserErrors(page, 0)

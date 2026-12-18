@@ -979,9 +979,10 @@ describe('LoanerVehiclesPage', () => {
       data: { ...returnCostPreview, splitInvoicingEnabled: false },
     } as unknown as ReturnType<typeof loanerApi.useLoanerReturnCostPreview>)
     openReturnDialog()
-    fireEvent.click(screen.getByLabelText('Kostenträger'))
-    expect(screen.getByRole('option', { name: 'Kunde' })).toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: /Kulanz/ })).not.toBeInTheDocument()
+    // AUT-2522: a single choice is plain text, so "Kunde" shows once (no select with the same value).
+    expect(screen.queryByRole('combobox', { name: 'Kostenträger' })).not.toBeInTheDocument()
+    expect(screen.getAllByText('Kunde').filter((node) => node.closest('#return-cost-bearer'))).toHaveLength(1)
+    expect(screen.queryByText(/Kulanz/)).not.toBeInTheDocument()
   })
 
   it('WHEN the cost preview fails THEN saving is blocked with a message', () => {

@@ -290,6 +290,8 @@ test.describe('Booking requests (AUT-1153)', () => {
         await expect(dialog.getByRole('link', { name: `${de.open}: Erika Muster` })).toHaveAttribute('href', '/customers/cust-1')
         await expect(dialog.getByRole('link', { name: `${de.open}: W 123 AB` })).toHaveAttribute('href', '/vehicles/veh-1')
         await expectNoOverflow(page)
+        // AUT-2522: the request label (customer · vehicle) stands once in the dialog header.
+        await expect(dialog.getByText(/^Erika Muster · W 123 AB · /)).toHaveCount(1)
         await attach(page, testInfo, `booking-requests-accept-preselected-de-${width}`)
         await dialog.getByRole('button', { name: de.acceptConfirm }).click()
         await expect(page.getByText(de.empty)).toBeVisible()

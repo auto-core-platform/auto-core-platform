@@ -83,8 +83,6 @@ function HoldRemaining({ request, now }: { request: BookingRequestItem; now: num
   if (isBookingRequestHoldExpired(request, now)) {
     return <span className="font-medium">{t('bookingRequests.expired')}</span>
   }
-  // The remaining time only matters when the deadline is close; the date above already states it.
-  if (!isBookingRequestHoldUrgent(request, now)) return null
   return (
     <span className='font-medium text-destructive' data-urgent='true'>
       {t('bookingRequests.expiresIn', { duration: formatHoldRemaining(bookingRequestHoldRemainingMs(request, now)) })}
@@ -93,12 +91,17 @@ function HoldRemaining({ request, now }: { request: BookingRequestItem; now: num
 }
 
 function HoldDeadline({ request, now }: { request: BookingRequestItem; now: number }) {
-  const remaining = <HoldRemaining request={request} now={now} />
+  // The remaining time only matters when the deadline is close or passed; the date already states it otherwise.
   const showRemaining = isBookingRequestHoldExpired(request, now) || isBookingRequestHoldUrgent(request, now)
   return (
     <>
       {formatDateTime(request.holdExpiresAt)}
-      {showRemaining ? <> · {remaining}</> : null}
+      {showRemaining ? (
+        <>
+          {' · '}
+          <HoldRemaining request={request} now={now} />
+        </>
+      ) : null}
     </>
   )
 }

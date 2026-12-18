@@ -400,6 +400,7 @@
       "cancelFailed": "Failed to cancel leave booking"
     },
     "holidaysMissingOpenDays": "No holidays for {{year}}",
+    "holidaysMissingOpenDaysHintLabel": "What does this mean?",
     "holidaysMissingOpenDaysHint": "Without holidays set, they count as open days.",
     "bookedToast": {
       "requested": "Leave requested: {{name}}, {{range}} ({{charged}})",

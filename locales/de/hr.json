@@ -400,6 +400,7 @@
       "cancelFailed": "Urlaubsbuchung konnte nicht storniert werden"
     },
     "holidaysMissingOpenDays": "Keine Feiertage für {{year}}",
+    "holidaysMissingOpenDaysHintLabel": "Was bedeutet das?",
     "holidaysMissingOpenDaysHint": "Ohne hinterlegte Feiertage zählen sie als Öffnungstage.",
     "bookedToast": {
       "requested": "Urlaub beantragt: {{name}}, {{range}} ({{charged}})",
