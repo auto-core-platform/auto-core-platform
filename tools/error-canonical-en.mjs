@@ -555,6 +555,7 @@ export const CANONICAL_EN_MESSAGES = {
   API_KEY_SCOPE_EXCEEDS_CREATOR:
     'You can only grant rights you hold yourself at every active site.',
   API_KEY_NOT_RENEWABLE: 'Only active API keys can be renewed.',
+  CATALOG_ADAPTER_UNKNOWN: 'Unknown adapter. Pick one from the list.',
   PURCHASE_RECEIPT_EXCEEDS_REMAINING:
     'At most {{remaining}} of {{sku}} still open.',
   STOCK_TRANSFER_INSUFFICIENT_STOCK:
@@ -843,6 +844,7 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_NOTICE_TASK_NOT_ACTION_NOTICE: 'Only campaigns and recalls can become a task.',
   WORKSHOP_NOTICE_TASK_VEHICLE_MISMATCH: 'The notice belongs to a different vehicle.',
   PLATFORM_TENANT_INACTIVE: 'The tenant is inactive. Activate it first.',
+  INVITATION_PENDING: 'The invitation is still open. Use "Resend".',
   TENANT_MEMBER_INVITE_NOT_PENDING:
     'This member has already signed in. No new invitation is needed.',
   PLATFORM_TENANT_NOT_FOUND: 'The tenant was not found.',

@@ -75,6 +75,7 @@ vi.mock('@/api/sales-orders', async () => {
 })
 
 const PLACEHOLDER = 'Search parts, customers, vehicles, jobs…'
+const MECHANIC_PLACEHOLDER = 'Tasks, plates, jobs…'
 const customer = {
   type: 'customer' as const,
   id: 'cust-123',
@@ -113,7 +114,7 @@ function renderPalette(onOpenChange = vi.fn()) {
       <GlobalSearch open={true} onOpenChange={onOpenChange} />
     </MemoryRouter>,
   )
-  return { onOpenChange, input: screen.getByPlaceholderText(PLACEHOLDER) }
+  return { onOpenChange, input: screen.getByPlaceholderText(accessState.role === 'TECH' ? MECHANIC_PLACEHOLDER : PLACEHOLDER) }
 }
 
 describe('GlobalSearch', () => {

@@ -471,6 +471,7 @@
       "insufficient": "Nicht genug Resturlaub",
       "days_one": "{{count}} Arbeitstag",
       "days_other": "{{count}} Arbeitstage",
+      "hoursMinutes": "{{hours}} h {{minutes}} min",
       "rest": "Rest {{year}}: {{before}} → {{after}} Tage"
     },
     "grid": {

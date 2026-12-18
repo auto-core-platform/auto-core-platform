@@ -13,9 +13,16 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
+  MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import {
+  CATALOG_ADAPTER_ID_MAX_LENGTH,
+  CATALOG_ADAPTER_ID_PATTERN,
+} from '../../catalog/catalog-adapter-ids.js';
 
 export class CatalogProviderMemberMakeDto {
   @ApiProperty({ example: 42 })
@@ -199,6 +206,9 @@ export class UpdateCatalogProviderSettingsDto {
   })
   @IsOptional()
   @IsString()
+  @MaxLength(CATALOG_ADAPTER_ID_MAX_LENGTH)
+  @ValidateIf((_, value: unknown) => value !== '')
+  @Matches(CATALOG_ADAPTER_ID_PATTERN)
   defaultIdentityAdapterId?: string | null;
 
   @ApiPropertyOptional({
@@ -208,6 +218,9 @@ export class UpdateCatalogProviderSettingsDto {
   })
   @IsOptional()
   @IsString()
+  @MaxLength(CATALOG_ADAPTER_ID_MAX_LENGTH)
+  @ValidateIf((_, value: unknown) => value !== '')
+  @Matches(CATALOG_ADAPTER_ID_PATTERN)
   defaultPartsAftermarketAdapterId?: string | null;
 
   @ApiPropertyOptional({
@@ -217,6 +230,9 @@ export class UpdateCatalogProviderSettingsDto {
   })
   @IsOptional()
   @IsString()
+  @MaxLength(CATALOG_ADAPTER_ID_MAX_LENGTH)
+  @ValidateIf((_, value: unknown) => value !== '')
+  @Matches(CATALOG_ADAPTER_ID_PATTERN)
   defaultLaborAftermarketAdapterId?: string | null;
 
   @ApiPropertyOptional({

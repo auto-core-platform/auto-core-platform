@@ -213,6 +213,7 @@ export const ENTITY_ACTION_IDS = {
   creditNoteVoid: 'creditNote.void',
   invoiceCreateFromOrder: 'invoice.createFromOrder',
   invoiceDownloadPdf: 'invoice.downloadPdf',
+  invoicePreview: 'invoice.preview',
   invoiceCreateCreditNote: 'invoice.createCreditNote',
   invoiceOpenWorkshopOrder: 'invoice.openWorkshopOrder',
   invoiceFinalize: 'invoice.finalize',

@@ -279,14 +279,19 @@ export function selectedNetCents(rows: readonly ClaimLineRow[], selectedIds: rea
 
 /** Client-side hint for the submit button. The API applies the same rule and is authoritative. */
 export function canSubmitClaim(draft: WarrantyClaimDraft): boolean {
+  return missingSubmitRequirements(draft).length === 0
+}
+
+export type SubmitRequirement = 'complaint' | 'amount' | 'line'
+
+/** What the draft still lacks before it can be marked as submitted, in the order of the form. */
+export function missingSubmitRequirements(draft: WarrantyClaimDraft): SubmitRequirement[] {
   const amount = parseClaimedAmount(draft.claimedAmount)
-  return (
-    draft.complaint.trim() !== '' &&
-    amount.valid &&
-    amount.value !== null &&
-    amount.value > 0 &&
-    draft.lineItemIds.length > 0
-  )
+  const missing: SubmitRequirement[] = []
+  if (draft.complaint.trim() === '') missing.push('complaint')
+  if (!amount.valid || amount.value === null || amount.value <= 0) missing.push('amount')
+  if (draft.lineItemIds.length === 0) missing.push('line')
+  return missing
 }
 
 /** Euro amount in German notation, for example `1.250,00 €`. Missing values show a dash. */

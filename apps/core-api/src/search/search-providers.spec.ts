@@ -1501,13 +1501,42 @@ describe('workshop order provider and the TECH restriction', () => {
     ).search(ctx('Max'));
     const { where } = findMany.mock.calls[0][0];
     for (const clause of where.OR) {
+      if (clause.order_number) continue;
       const nested = clause.customer ?? clause.vehicle;
       expect(nested.tenant_id).toBe('tenant-a');
     }
   });
+
+  it('WHEN office types "WO" THEN orders starting with WO- match (AUT-2610)', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ workshopOrder: { findMany } } as never),
+      'workshop_order',
+    ).search(ctx('WO'));
+    expect(findMany.mock.calls[0][0].where.OR).toContainEqual({
+      order_number: { startsWith: 'WO-', mode: 'insensitive' },
+    });
+  });
 });
 
 describe('invoice and part providers', () => {
+  it('WHEN office types "RE" THEN invoice and draft numbers starting with RE- match (AUT-2610)', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ invoice: { findMany } } as never),
+      'invoice',
+    ).search(
+      ctx('RE', { siteScope: { activeSiteId: 'site-a', siteIds: ['site-a'] } }),
+    );
+    const or = findMany.mock.calls[0][0].where.AND[0].OR;
+    expect(or).toContainEqual({
+      invoice_number: { startsWith: 'RE-', mode: 'insensitive' },
+    });
+    expect(or).toContainEqual({
+      draft_number: { startsWith: 'RE-', mode: 'insensitive' },
+    });
+  });
+
   it('matches partial invoice numbers and draft numbers without excluding drafts', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
@@ -2590,6 +2619,18 @@ describe('mechanic task provider and the TECH dead ends (AUT-1495)', () => {
     expect(findMany.mock.calls[0][0].where.AND[0].OR).toContainEqual({
       workshop_order: {
         order_number: { equals: 'WO-2026-0004', mode: 'insensitive' },
+      },
+    });
+  });
+
+  it('WHEN a mechanic types "WO" THEN tasks of orders starting with WO- match (AUT-2610)', async () => {
+    const findMany = jest.fn().mockResolvedValue([taskRow]);
+    const hits = await build(findMany).search(techCtx('WO'));
+
+    expect(hits).toHaveLength(1);
+    expect(findMany.mock.calls[0][0].where.AND[0].OR).toContainEqual({
+      workshop_order: {
+        order_number: { startsWith: 'WO-', mode: 'insensitive' },
       },
     });
   });

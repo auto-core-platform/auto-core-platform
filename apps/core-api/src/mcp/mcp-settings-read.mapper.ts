@@ -12,6 +12,7 @@ import {
 import { computeSellerReadiness } from '../site/legal-entity-readiness.js';
 import { resolvePrefixYear } from '../sales/helpers/invoice-number.helpers.js';
 import type { LegalEntitySellerRecord } from '../site/legal-entity-seller.validation.js';
+import { knownCatalogAdapterIdOrNull } from '../catalog/catalog-adapter-ids.js';
 
 /** Invoice snapshots type the currency as the literal 'EUR', and no invoicing path writes another currency. */
 export const MCP_INVOICE_CURRENCY = 'EUR' as const;
@@ -442,11 +443,15 @@ export function toMcpTenantSettings(input: {
         ),
       },
       catalog: {
-        identity_adapter_id: catalog?.default_identity_adapter_id ?? null,
-        parts_aftermarket_adapter_id:
-          catalog?.default_parts_aftermarket_adapter_id ?? null,
-        labor_aftermarket_adapter_id:
-          catalog?.default_labor_aftermarket_adapter_id ?? null,
+        identity_adapter_id: knownCatalogAdapterIdOrNull(
+          catalog?.default_identity_adapter_id,
+        ),
+        parts_aftermarket_adapter_id: knownCatalogAdapterIdOrNull(
+          catalog?.default_parts_aftermarket_adapter_id,
+        ),
+        labor_aftermarket_adapter_id: knownCatalogAdapterIdOrNull(
+          catalog?.default_labor_aftermarket_adapter_id,
+        ),
         aw_minutes: catalog?.aw_minutes ?? DEFAULT_AW_MINUTES,
         credentials_configured: {
           identity: Boolean(catalog?.identity_credentials_secret_ref),
