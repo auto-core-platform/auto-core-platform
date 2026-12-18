@@ -213,6 +213,7 @@ describe('CustomerDetail', () => {
 
     expect(fetchWithAuth).toHaveBeenCalledTimes(1)
     expect(fetchWithAuth).toHaveBeenCalledWith('/api/customers/cust-100')
+    const customerCalls = () => vi.mocked(fetchWithAuth).mock.calls.filter(([url]) => url === '/api/customers/cust-100')
 
     render(
       <QueryClientProvider client={queryClient}>
@@ -227,7 +228,7 @@ describe('CustomerDetail', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(screen.queryByText(deCustomers.detail.loading)).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'John Doe' })).toBeInTheDocument()
-    expect(fetchWithAuth).toHaveBeenCalledTimes(1)
+    expect(customerCalls()).toHaveLength(1)
   })
 
   it('renders loading state when fetching customer', async () => {
@@ -1026,7 +1027,7 @@ describe('CustomerDetail characterization', () => {
                   title: 'UPDATE',
                   ref_id: 'aud-1',
                   ref_link: null,
-                  summary: { action: 'UPDATE' },
+                  summary: { action: 'UPDATE', changed_fields: ['phone', 'address_country'], diff: { phone: { before: 'OLD-VALUE-X1', after: 'NEW-VALUE-X2' } } },
                 },
                 {
                   id: 'mail-1',
@@ -1061,6 +1062,8 @@ describe('CustomerDetail characterization', () => {
 
       expect(screen.getByText('Aktualisiert')).toBeInTheDocument()
       expect(screen.queryByText('UPDATE')).not.toBeInTheDocument()
+      expect(screen.getByText('Telefon · Land')).toBeInTheDocument()
+      expect(screen.queryByText(/VALUE-X/)).not.toBeInTheDocument()
 
       expect(screen.getByText('Auftrag abholbereit')).toBeInTheDocument()
       expect(screen.queryByText('customer.order_ready')).not.toBeInTheDocument()
