@@ -204,14 +204,14 @@ describe('autosign connections settings (e2e, AUT-2729)', () => {
   ])('WHEN %s calls the settings routes THEN 403', async (_role, bearer) => {
     const { id } = await createOk();
     const calls = [
-      request(app.getHttpServer()).get(route),
-      request(app.getHttpServer()).post(route).send({}),
-      request(app.getHttpServer()).patch(`${route}/${id}`).send({}),
-      request(app.getHttpServer()).post(`${route}/${id}/test`),
-      request(app.getHttpServer()).get(`${route}/${id}/clients`),
+      () => request(app.getHttpServer()).get(route),
+      () => request(app.getHttpServer()).post(route).send({}),
+      () => request(app.getHttpServer()).patch(`${route}/${id}`).send({}),
+      () => request(app.getHttpServer()).post(`${route}/${id}/test`),
+      () => request(app.getHttpServer()).get(`${route}/${id}/clients`),
     ];
     for (const call of calls) {
-      const res = await call.set('Authorization', bearer());
+      const res = await call().set('Authorization', bearer());
       expect(res.status).toBe(403);
     }
   });
@@ -249,11 +249,11 @@ describe('autosign connections settings (e2e, AUT-2729)', () => {
   it('WHEN tenant B reads, tests or changes the connection of tenant A by id THEN 404', async () => {
     const { id } = await createOk();
     for (const call of [
-      request(app.getHttpServer()).post(`${route}/${id}/test`),
-      request(app.getHttpServer()).get(`${route}/${id}/clients`),
-      request(app.getHttpServer()).patch(`${route}/${id}`).send({ enabled: false }),
+      () => request(app.getHttpServer()).post(`${route}/${id}/test`),
+      () => request(app.getHttpServer()).get(`${route}/${id}/clients`),
+      () => request(app.getHttpServer()).patch(`${route}/${id}`).send({ enabled: false }),
     ]) {
-      expect((await call.set('Authorization', ownerB)).status).toBe(404);
+      expect((await call().set('Authorization', ownerB)).status).toBe(404);
     }
     const list = await request(app.getHttpServer()).get(route).set('Authorization', ownerB);
     expect(list.body.data).toEqual([]);
