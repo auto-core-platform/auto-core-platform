@@ -15,18 +15,19 @@ export function CustomerRestrictedFilter({ restrictedOnly, onToggle }: Props) {
   const showHidden = !restrictedOnly
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
       <Button
         type="button"
         variant={restrictedOnly ? 'default' : 'outline'}
         size="sm"
-        className="h-9 max-sm:min-h-11 gap-1.5"
+        className="h-9 max-w-full min-w-0 max-sm:min-h-11 gap-1.5"
+        title={t('list.filters.restricted')}
         aria-pressed={restrictedOnly}
         data-testid="customer-restricted-filter"
         onClick={() => onToggle(!restrictedOnly)}
       >
         <ShieldAlert className="h-4 w-4 shrink-0" />
-        <span>{t('list.filters.restricted')}</span>
+        <span className="truncate">{t('list.filters.restricted')}</span>
       </Button>
       {showHidden ? (
         <span className="text-xs text-muted-foreground" data-testid="customer-restricted-hidden-hint">

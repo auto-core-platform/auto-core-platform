@@ -112,12 +112,13 @@ export function useCustomerListState(queryParams: DataTableQueryParams, customFi
   }
 }
 
-const RESTRICTED_ONLY: CursorListQueryParams = { restricted: 'true' }
+/** Own key suffix: the filtered list's count (same URL) uses scope-echo handling this plain read does not. */
+const RESTRICTED_HINT_KEY: CursorListQueryParams = { restricted: 'true', purpose: 'restricted-hint' }
 
 /** Count of legacy-restricted (GDPR_INACTIVE_3Y import) customers; the list hides them by default (AUT-2474). */
 export function useRestrictedCustomerCount(): CappedListCount | undefined {
   const { data } = useQuery({
-    queryKey: customerKeys.cappedCount(RESTRICTED_ONLY),
+    queryKey: customerKeys.cappedCount(RESTRICTED_HINT_KEY),
     queryFn: ({ signal }) => fetchCursorListCount<CappedListCount>('/api/customers/capped-count?restricted=true', signal),
   })
   return data
