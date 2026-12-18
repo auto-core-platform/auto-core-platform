@@ -1,5 +1,6 @@
 import type { ExecutionContext } from '@nestjs/common';
 import type { ThrottlerOptions } from '@nestjs/throttler';
+import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import type { Request } from 'express';
 
 export const MCP_IP_THROTTLER = 'mcp-ip';
@@ -13,11 +14,16 @@ export function isMcpRequest(
   return MCP_PATH.test(target.split(/[?#]/, 1)[0]);
 }
 
-/** AUT-2753: 1200 requests per minute and IP (agents burst; the per-user session caps do the fine-grained limiting); the other named throttlers skip /api/mcp. */
+/**
+ * AUT-2753: 300 session openings (`initialize`) per minute and IP. Tool calls inside an open session are not
+ * counted: the per-user and per-tenant session caps bound those, and agents legitimately burst.
+ */
 export const MCP_THROTTLER_OPTIONS: ThrottlerOptions = {
   name: MCP_IP_THROTTLER,
-  limit: 1200,
+  limit: 300,
   ttl: 60_000,
-  skipIf: (context: ExecutionContext): boolean =>
-    !isMcpRequest(context.switchToHttp().getRequest<Request>()),
+  skipIf: (context: ExecutionContext): boolean => {
+    const request = context.switchToHttp().getRequest<Request>();
+    return !isMcpRequest(request) || !isInitializeRequest(request.body);
+  },
 };
