@@ -1892,6 +1892,8 @@
     "description": "Flotte verwalten, Buchungen planen und Übergabe/Rückgabe dokumentieren.",
     "overdueBadge": "{{count}} überfällig",
     "addVehicle": "Ersatzfahrzeug",
+    "emptyAction": "Ersatzfahrzeug anlegen",
+    "empty": "Noch keine Ersatzfahrzeuge vorhanden.",
     "searchPlaceholder": "Ersatzfahrzeuge suchen…",
     "rowAria": "Ersatzfahrzeug {{name}}",
     "handOverBlockedPreparation": "Aufbereitung läuft. Übergabe nach „Wieder verfügbar“.",

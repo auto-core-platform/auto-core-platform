@@ -11,6 +11,8 @@
     "title": "Fahrzeuge",
     "description": "Alle Fahrzeuge durchsuchen und den vollständigen Fahrzeugkontext öffnen.",
     "addVehicle": "Fahrzeug",
+    "emptyAction": "Fahrzeug anlegen",
+    "empty": "Noch keine Fahrzeuge vorhanden.",
     "searchPlaceholder": "Fahrzeuge durchsuchen…",
     "saveViewTitle": "Fahrzeuge",
     "rowAria": "Fahrzeug {{vehicle}}",

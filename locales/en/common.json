@@ -43,6 +43,8 @@
     "didYouMean": "Did you mean:",
     "didYouMeanLabel": "Suggestions",
     "noResults": "No results.",
+    "noMatches": "No matches for “{{term}}”",
+    "resetFilters": "Reset filters",
     "rowsPerPage": "Rows per page",
     "rowsPerPageAria": "Rows per page",
     "previous": "Previous",
