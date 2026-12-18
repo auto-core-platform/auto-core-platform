@@ -7,6 +7,7 @@ export const TYRE_OUTBOUND_STATES = [
   'ASSIGNED',
   'CONFLICT',
   'SET_UNAVAILABLE',
+  'FULFILLED',
 ] as const;
 
 export class TyreOutboundAssignDto {

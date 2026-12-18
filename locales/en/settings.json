@@ -129,7 +129,7 @@
       "info": "Prefix, next number and lock date apply per legal entity."
     },
     "fiscal": {
-      "title": "Fiscal Control",
+      "title": "Posting lock",
       "adminOnlyHint": "Only owner/admin can change the lock date and invoice numbers.",
       "lockDate": "Lock Date",
       "lockDateHint": "Transactions on or before this date cannot be modified.",
@@ -145,7 +145,9 @@
       "preview": "Next invoice: {{number}}",
       "prefixEmpty": "Prefix must not be empty.",
       "prefixInvalid": "Max. 20 characters: letters, digits, - _ / . and {YYYY}.",
-      "nextNumberInvalid": "Next number must be at least 1."
+      "nextNumberInvalid": "Next number must be at least 1.",
+      "prefixHintLabel": "Year placeholder info",
+      "prefixPlaceholder": "INV-{YYYY}-"
     },
     "saveChanges": "Save Changes",
     "toast": {
@@ -246,7 +248,9 @@
       "editAria": "Edit {{name}}",
       "deactivateAria": "Deactivate {{name}}",
       "activate": "Activate",
-      "inactiveBadge": "Inactive"
+      "inactiveBadge": "Inactive",
+      "openMapping": "Open mapping",
+      "openMappingAria": "Open mapping: {{entity}}"
     },
     "intro": "Revenue groups set the VAT rate and revenue account for invoices.",
     "introHint": "Each new group needs an account in every legal entity's accounting profile.",
@@ -350,9 +354,9 @@
     "form": {
       "name": "Name",
       "namePlaceholder": "e.g. Main Warehouse",
-      "code": "Code (Unique)",
-      "codeShort": "Code",
-      "codeInvalidReason": "Code: only A–Z, 0–9 and “-”",
+      "code": "Short code",
+      "codeShort": "Short code",
+      "codeInvalidReason": "Short code: only A–Z, 0–9 and “-”",
       "codePlaceholder": "e.g. WH-001",
       "type": "Type",
       "parent": "Parent Location",
@@ -441,7 +445,7 @@
       "actions": "Actions"
     },
     "loading": "Loading margin rules…",
-    "empty": "No margin rules defined. Create one with \"Margin rule\".",
+    "empty": "No margin rules yet.",
     "costRange": {
       "all": "All",
       "from": "from {{amount}}",
@@ -964,6 +968,7 @@
       "title": "Log integrity",
       "unavailable": "Integrity check unavailable",
       "broken": "Integrity broken from entry {{index}}",
+      "anchorMismatch": "Deviation from external anchor",
       "retention": "Retention: min. {{years}} years",
       "hintLabel": "Note on retention and integrity",
       "info": "Each entry is chained to the previous one by a checksum. Later changes or deletions are detected by the check. Entries are not deleted automatically."
@@ -1027,6 +1032,14 @@
     "loadFailed": "Failed to load workshop hours.",
     "title": "Workshop hours",
     "timezone": "Timezone",
+    "timezoneOptions": {
+      "vienna": "Vienna (CET/CEST)",
+      "berlin": "Berlin (CET/CEST)",
+      "zurich": "Zurich (CET/CEST)",
+      "other": "Other…"
+    },
+    "timezoneOtherLabel": "Other time zone",
+    "timezoneOtherPlaceholder": "e.g. Europe/London",
     "slotMinutes": "Slot size (minutes)",
     "slotMinutesOption": "{{minutes}} minutes",
     "holidayCountry": "Holiday country",
@@ -1051,6 +1064,7 @@
       "import": "Import public holidays",
       "importing": "Importing...",
       "createButton": "+ Holiday",
+      "edit": "Edit",
       "noUpcoming": "No upcoming holidays.",
       "showPast": "Show past",
       "searchPlaceholder": "Search holidays...",
@@ -1480,7 +1494,8 @@
         "tenantRole": "Tenant Role",
         "actions": "Actions"
       },
-      "remove": "Remove"
+      "remove": "Remove",
+      "removeAria": "Remove: {{name}}"
     },
     "toast": {
       "added": "Site membership added",
@@ -1530,6 +1545,7 @@
     "removeDialog": {
       "title": "Remove {{name}}?",
       "body": "Loses access to {{site}}.",
+      "role": "Role: {{role}}",
       "confirm": "Remove"
     }
   },
@@ -1797,8 +1813,6 @@
         "defaultDebtorAccount": "Default debtor account",
         "fiscalYearStartMonth": "Fiscal year start month",
         "chart": "Chart",
-        "profileCode": "Profile code",
-        "formatVersion": "Format version",
         "system": "Accounting system"
       },
       "stockAccounts": {
@@ -1814,20 +1828,17 @@
         "info": "Digits only (1–9). Without it, incoming bills show as blocked in the export."
       },
       "datev": {
-        "title": "DATEV export enabled",
-        "description": "Gates CSV export only. Does not block invoice issuance."
+        "title": "DATEV export enabled"
       },
       "rzl": {
         "title": "RZL export configuration",
-        "description": "Used only by the RZL CSV export. Revenue accounts come from the mapping rules below; postings use the default debtor account.",
         "useSuggested": "Use suggested codes 20 / 13 / 10",
         "firmNumber": "Firm number (Firmennummer)",
         "steuercode20": "Steuercode 20%",
         "steuercode13": "Steuercode 13%",
         "steuercode10": "Steuercode 10%",
         "enabledTitle": "RZL export enabled",
-        "released": "Released in this environment. Gates CSV export only; does not block invoice issuance.",
-        "notReleased": "Not released in this environment. CSV export stays off until the RZL import is checked."
+        "notReleased": "Not released in this environment."
       },
       "mappings": {
         "title": "Source category mappings",
@@ -1844,12 +1855,14 @@
         "applySuggested": "Apply suggested accounts",
         "suggestion": "Suggestion: {{account}}",
         "rowMissing": "Missing",
-        "missingNamed": "No revenue account ({{count}}): {{names}}",
         "fixedCategories": {
           "labor": "Labor / workshop services",
           "manual_line": "Manual invoice lines",
           "vehicle_margin": "Vehicle margin scheme"
-        }
+        },
+        "missingNamed_one": "Revenue account for {{count}} group",
+        "missingNamed_other": "Revenue accounts for {{count}} groups",
+        "open": "Open mapping"
       },
       "version": "Profile version: {{version}}",
       "system": {
@@ -1860,9 +1873,6 @@
           "bmd": "BMD (Austria)"
         },
         "other": "Other profile (not supported)"
-      },
-      "technical": {
-        "title": "Technical details"
       },
       "unsupported": {
         "lead": "This profile cannot export yet because {{reason}}.",
@@ -1990,9 +2000,10 @@
         "bmd": "BMD",
         "unknown": "RZL, DATEV, or BMD"
       },
-      "acknowledge": "I understand duplicate import risk and still want to generate a new run.",
+      "acknowledge": "Create new run despite overlap",
       "dialogTitle": "Confirm overlapping export",
-      "dialogDescription": "Full period re-export, including stock corrections. Importing both files can duplicate bookings in {{system}}. Import status is unknown."
+      "dialogDescription": "Full period re-export, including stock corrections. Importing both files can duplicate bookings in {{system}}. Import status is unknown.",
+      "infoAria": "Show overlapping export info"
     },
     "history": {
       "title": "Export run history",
@@ -2017,24 +2028,22 @@
       "generatedBy": "Generated by:",
       "sha256": "SHA-256:",
       "created": "Created:",
-      "downloadNote": "Download events record who retrieved these bytes and the checksum. They do not indicate successful DATEV import.",
       "selectRun": "Select a run from the history table."
     },
     "toast": {
       "downloaded": "Export downloaded",
-      "downloadedDescription": "Download is logged for audit. Auto Core Platform does not track DATEV import status.",
+      "downloadedDescription": "The download is logged for audit.",
       "checksumMismatch": "Download checksum mismatch",
       "checksumMismatchDescription": "The file bytes do not match the recorded SHA-256. Do not import this file.",
       "downloadFailed": "Download failed",
       "selectPeriod": "Select a legal entity and closed period dates first.",
       "overlapDetected": "Overlapping export runs detected",
-      "overlapDetectedDescription": "Full period re-export, including stock corrections. Importing both files can duplicate bookings in {{system}}.",
       "previewForbidden": "You do not have access to export this legal entity for the selected period.",
       "previewFailed": "Preview failed",
       "previewFirst": "Run preview before generating an export.",
       "profileSaving": "Wait until accounting profile changes finish saving.",
       "blocked": "Export is blocked. Resolve all blockers or enable the DATEV profile before generating.",
-      "generated": "DATEV export generated",
+      "generated": "Export generated",
       "generatedDescription": "{{documents}} documents · SHA-256 {{hash}}",
       "generateFailed": "Generate failed"
     },

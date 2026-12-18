@@ -58,6 +58,9 @@ function OutboundProblem({ current }: { current: Panel['current'] }) {
   if (current?.state === 'SET_UNAVAILABLE') {
     return <p data-testid="tyre-outbound-state" data-state="SET_UNAVAILABLE" className="text-sm text-destructive">{t('tyreStorage.outbound.unavailable')}</p>
   }
+  if (current?.state === 'FULFILLED') {
+    return <p data-testid="tyre-outbound-state" data-state="FULFILLED" className="text-sm text-muted-foreground">{t('tyreStorage.outbound.fulfilled')}</p>
+  }
   return null
 }
 

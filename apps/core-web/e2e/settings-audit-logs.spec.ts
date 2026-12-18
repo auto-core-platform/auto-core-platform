@@ -38,7 +38,7 @@ const rows: Row[] = Array.from({ length: TOTAL }, (_, index) => ({
 
 const oldestEntry = (page: Page) => page.getByRole('button', { name: /RE-2026-0007/ }).first()
 
-const integrityOk = { status: 'OK', checkedEntries: TOTAL, checkedAt: '2026-11-20T12:00:00.000Z', firstBrokenIndex: null, retentionYears: 7 }
+const integrityOk = { status: 'OK', checkedEntries: TOTAL, checkedAt: '2026-11-20T12:00:00.000Z', firstBrokenIndex: null, anchorStatus: 'OK', anchoredAt: '2026-11-20T11:00:00.000Z', retentionYears: 7 }
 
 type IntegrityMock = { status: number; body: unknown; checked?: unknown; checkStatus?: number }
 
@@ -145,6 +145,18 @@ for (const width of [375, 1280] as const) {
       await expect(page.getByTestId('audit-integrity').getByRole('alert')).toHaveCount(1)
       await expectNoPageScroll(page)
       await testInfo.attach(`audit-integrity-broken-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
+    test('a rechained chain that deviates from the external anchor is reported as an alert (AUT-2668)', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await installApi(page, [], { status: 200, body: { ...integrityOk, anchorStatus: 'MISMATCH' } })
+      await new AutoCorePage(page, '').navigate('/settings/audit-logs')
+
+      await expect(page.getByTestId('audit-integrity')).toHaveAttribute('data-status', 'ANCHOR_MISMATCH')
+      await expect(page.getByTestId('audit-integrity').getByRole('alert')).toHaveText(deSettings.auditLogs.integrity.anchorMismatch)
+      await expectNoPageScroll(page)
+      await testInfo.attach(`audit-integrity-anchor-mismatch-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
 

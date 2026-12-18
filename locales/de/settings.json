@@ -129,7 +129,7 @@
       "info": "Präfix, nächste Nummer und Sperrdatum gelten je Rechtsträger."
     },
     "fiscal": {
-      "title": "Fiskalsteuerung",
+      "title": "Buchungssperre",
       "adminOnlyHint": "Nur Inhaber/Admin dürfen Sperrdatum und Rechnungsnummern ändern.",
       "lockDate": "Sperrdatum",
       "lockDateHint": "Buchungen an oder vor diesem Datum können nicht mehr geändert werden.",
@@ -145,7 +145,9 @@
       "preview": "Nächste Rechnung: {{number}}",
       "prefixEmpty": "Präfix darf nicht leer sein.",
       "prefixInvalid": "Max. 20 Zeichen: Buchstaben, Ziffern, - _ / . und {YYYY}.",
-      "nextNumberInvalid": "Nächste Nummer muss mindestens 1 sein."
+      "nextNumberInvalid": "Nächste Nummer muss mindestens 1 sein.",
+      "prefixHintLabel": "Hinweis zum Jahresplatzhalter",
+      "prefixPlaceholder": "RE-{YYYY}-"
     },
     "saveChanges": "Änderungen speichern",
     "toast": {
@@ -246,7 +248,9 @@
       "editAria": "{{name}} bearbeiten",
       "deactivateAria": "{{name}} deaktivieren",
       "activate": "Aktivieren",
-      "inactiveBadge": "Inaktiv"
+      "inactiveBadge": "Inaktiv",
+      "openMapping": "Zuordnung öffnen",
+      "openMappingAria": "Zuordnung öffnen: {{entity}}"
     },
     "intro": "Erlösgruppen legen USt-Satz und Erlöskonto für Rechnungen fest.",
     "introHint": "Jede neue Gruppe braucht ein Konto im Buchhaltungsprofil jedes Rechtsträgers.",
@@ -350,9 +354,9 @@
     "form": {
       "name": "Name",
       "namePlaceholder": "z. B. Hauptlager",
-      "code": "Code (eindeutig)",
-      "codeShort": "Code",
-      "codeInvalidReason": "Code: nur A–Z, 0–9 und „-“",
+      "code": "Kürzel",
+      "codeShort": "Kürzel",
+      "codeInvalidReason": "Kürzel: nur A–Z, 0–9 und „-“",
       "codePlaceholder": "z. B. WH-001",
       "type": "Typ",
       "parent": "Übergeordneter Lagerort",
@@ -441,7 +445,7 @@
       "actions": "Aktionen"
     },
     "loading": "Lade Margenregeln…",
-    "empty": "Keine Margenregeln definiert. Erstellen Sie eine neue Regel mit \"Margenregel\".",
+    "empty": "Noch keine Margenregeln.",
     "costRange": {
       "all": "Alle",
       "from": "ab {{amount}}",
@@ -964,6 +968,7 @@
       "title": "Integrität des Protokolls",
       "unavailable": "Integritätsprüfung nicht verfügbar",
       "broken": "Integrität verletzt ab Eintrag {{index}}",
+      "anchorMismatch": "Abweichung vom externen Anker",
       "retention": "Aufbewahrung: mind. {{years}} Jahre",
       "hintLabel": "Hinweis zu Aufbewahrung und Integrität",
       "info": "Jeder Eintrag ist per Prüfsumme mit dem vorherigen verkettet. Nachträgliche Änderungen oder Löschungen werden bei der Prüfung erkannt. Einträge werden nicht automatisch gelöscht."
@@ -1027,6 +1032,14 @@
     "loadFailed": "Werkstattzeiten konnten nicht geladen werden.",
     "title": "Werkstattzeiten",
     "timezone": "Zeitzone",
+    "timezoneOptions": {
+      "vienna": "Wien (MEZ/MESZ)",
+      "berlin": "Berlin (MEZ/MESZ)",
+      "zurich": "Zürich (MEZ/MESZ)",
+      "other": "Andere…"
+    },
+    "timezoneOtherLabel": "Andere Zeitzone",
+    "timezoneOtherPlaceholder": "z. B. Europe/London",
     "slotMinutes": "Slot-Größe (Minuten)",
     "slotMinutesOption": "{{minutes}} Minuten",
     "holidayCountry": "Feiertagsland",
@@ -1051,6 +1064,7 @@
       "import": "Gesetzliche Feiertage importieren",
       "importing": "Import läuft…",
       "createButton": "+ Feiertag",
+      "edit": "Bearbeiten",
       "noUpcoming": "Keine kommenden Feiertage.",
       "showPast": "Vergangene anzeigen",
       "searchPlaceholder": "Feiertage suchen…",
@@ -1480,7 +1494,8 @@
         "tenantRole": "Mandantenrolle",
         "actions": "Aktionen"
       },
-      "remove": "Entfernen"
+      "remove": "Entfernen",
+      "removeAria": "Entfernen: {{name}}"
     },
     "toast": {
       "added": "Standortzuordnung hinzugefügt",
@@ -1530,6 +1545,7 @@
     "removeDialog": {
       "title": "{{name}} entfernen?",
       "body": "Verliert den Zugriff auf {{site}}.",
+      "role": "Rolle: {{role}}",
       "confirm": "Entfernen"
     }
   },
@@ -1797,8 +1813,6 @@
         "defaultDebtorAccount": "Standard-Debitorenkonto",
         "fiscalYearStartMonth": "Beginn des Geschäftsjahres (Monat)",
         "chart": "Kontenplan",
-        "profileCode": "Profilcode",
-        "formatVersion": "Formatversion",
         "system": "Buchhaltungssystem"
       },
       "stockAccounts": {
@@ -1814,20 +1828,17 @@
         "info": "Nur Ziffern (1–9). Ohne dieses Konto werden Eingangsrechnungen im Export als blockiert angezeigt."
       },
       "datev": {
-        "title": "DATEV-Export aktiviert",
-        "description": "Steuert nur den CSV-Export. Blockiert die Rechnungsausstellung nicht."
+        "title": "DATEV-Export aktiviert"
       },
       "rzl": {
         "title": "RZL-Exportkonfiguration",
-        "description": "Wird nur vom RZL-CSV-Export verwendet. Erlöskonten stammen aus den Zuordnungsregeln unten; Buchungen verwenden das Standard-Debitorenkonto.",
         "useSuggested": "Vorgeschlagene Codes 20 / 13 / 10 verwenden",
         "firmNumber": "Firmennummer",
         "steuercode20": "Steuercode 20 %",
         "steuercode13": "Steuercode 13 %",
         "steuercode10": "Steuercode 10 %",
         "enabledTitle": "RZL-Export aktiviert",
-        "released": "In dieser Umgebung freigegeben. Steuert nur den CSV-Export; blockiert die Rechnungsausstellung nicht.",
-        "notReleased": "In dieser Umgebung nicht freigegeben. Der CSV-Export bleibt deaktiviert, bis der RZL-Import geprüft ist."
+        "notReleased": "In dieser Umgebung nicht freigegeben."
       },
       "mappings": {
         "title": "Zuordnungen der Quellkategorien",
@@ -1844,12 +1855,14 @@
         "applySuggested": "Vorgeschlagene Konten übernehmen",
         "suggestion": "Vorschlag: {{account}}",
         "rowMissing": "Fehlt",
-        "missingNamed": "Ohne Erlöskonto ({{count}}): {{names}}",
         "fixedCategories": {
           "labor": "Arbeitswerte / Werkstattleistungen",
           "manual_line": "Freie Rechnungspositionen",
           "vehicle_margin": "Differenzbesteuerung Fahrzeuge"
-        }
+        },
+        "missingNamed_one": "Erlöskonto bei {{count}} Gruppe",
+        "missingNamed_other": "Erlöskonten bei {{count}} Gruppen",
+        "open": "Zuordnung öffnen"
       },
       "version": "Profilversion: {{version}}",
       "system": {
@@ -1860,9 +1873,6 @@
           "bmd": "BMD (Österreich)"
         },
         "other": "Anderes Profil (nicht unterstützt)"
-      },
-      "technical": {
-        "title": "Technische Details"
       },
       "unsupported": {
         "lead": "Dieses Profil kann noch nicht exportieren, weil {{reason}}.",
@@ -1990,9 +2000,10 @@
         "bmd": "BMD",
         "unknown": "RZL, DATEV oder BMD"
       },
-      "acknowledge": "Ich verstehe das Risiko doppelter Importe und möchte trotzdem einen neuen Lauf erstellen.",
+      "acknowledge": "Neuen Lauf trotz Überlappung erstellen",
       "dialogTitle": "Überlappenden Export bestätigen",
-      "dialogDescription": "Vollständiger Neu-Export inkl. Bestandsveränderung. Import beider Dateien kann Buchungen in {{system}} doppelt anlegen. Importstatus unbekannt."
+      "dialogDescription": "Vollständiger Neu-Export inkl. Bestandsveränderung. Import beider Dateien kann Buchungen in {{system}} doppelt anlegen. Importstatus unbekannt.",
+      "infoAria": "Hinweis zu überlappenden Exporten anzeigen"
     },
     "history": {
       "title": "Exportlauf-Verlauf",
@@ -2017,24 +2028,22 @@
       "generatedBy": "Erstellt von:",
       "sha256": "SHA-256:",
       "created": "Erstellt:",
-      "downloadNote": "Download-Ereignisse erfassen, wer diese Bytes abgerufen hat, sowie die Prüfsumme. Sie weisen keinen erfolgreichen DATEV-Import nach.",
       "selectRun": "Wählen Sie einen Lauf in der Verlaufstabelle aus."
     },
     "toast": {
       "downloaded": "Export heruntergeladen",
-      "downloadedDescription": "Der Download wird für das Audit protokolliert. Auto Core Platform verfolgt den DATEV-Importstatus nicht.",
+      "downloadedDescription": "Der Download wird für das Audit protokolliert.",
       "checksumMismatch": "Prüfsumme des Downloads stimmt nicht überein",
       "checksumMismatchDescription": "Die Dateibytes stimmen nicht mit dem erfassten SHA-256 überein. Importieren Sie diese Datei nicht.",
       "downloadFailed": "Download fehlgeschlagen",
       "selectPeriod": "Wählen Sie zuerst einen Rechtsträger und die Datumsangaben eines abgeschlossenen Zeitraums.",
       "overlapDetected": "Überlappende Exportläufe erkannt",
-      "overlapDetectedDescription": "Vollständiger Neu-Export inkl. Bestandsveränderung. Import beider Dateien kann Buchungen in {{system}} doppelt anlegen.",
       "previewForbidden": "Sie haben keinen Zugriff auf den Export dieses Rechtsträgers für den ausgewählten Zeitraum.",
       "previewFailed": "Vorschau fehlgeschlagen",
       "previewFirst": "Führen Sie die Vorschau aus, bevor Sie einen Export erstellen.",
       "profileSaving": "Warten Sie, bis die Änderungen am Buchhaltungsprofil gespeichert sind.",
       "blocked": "Der Export ist blockiert. Beheben Sie alle Blocker oder aktivieren Sie das DATEV-Profil, bevor Sie ihn erstellen.",
-      "generated": "DATEV-Export erstellt",
+      "generated": "Export erstellt",
       "generatedDescription": "{{documents}} Belege · SHA-256 {{hash}}",
       "generateFailed": "Erstellung fehlgeschlagen"
     },

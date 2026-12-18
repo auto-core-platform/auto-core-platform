@@ -38,6 +38,10 @@ import { assertCustomerPriceGroupWrite } from './customer-price-group.helpers.js
 import { withPhoneDigits } from './customer-phone.util.js';
 import { mapEmailTaken } from './customer-email-taken.js';
 import { customerNotFound } from './customer-not-found.js';
+import {
+  assertCustomerAddressOnUpdate,
+  assertCustomerZipForCountry,
+} from './customer-address.validation.js';
 import { buildCustomerUpdateData } from './customer-update-data.js';
 import {
   assertCanEditCustomerBlock,
@@ -239,6 +243,10 @@ export class CustomerService {
       );
     }
     assertCustomerFullNamePresent(createCustomerDto);
+    assertCustomerZipForCountry(
+      createCustomerDto.address_country,
+      createCustomerDto.address_zip,
+    );
     assertCustomerVatIdFormat(
       createCustomerDto.address_country,
       createCustomerDto.vat_id,
@@ -410,18 +418,7 @@ export class CustomerService {
 
     assertCustomerFullNameOnUpdate(existing, updateCustomerDto);
 
-    const mergedCountry =
-      updateCustomerDto.address_country ?? existing.address_country;
-    const mergedVatId =
-      updateCustomerDto.vat_id !== undefined
-        ? updateCustomerDto.vat_id
-        : existing.vat_id;
-    if (
-      updateCustomerDto.vat_id !== undefined ||
-      updateCustomerDto.address_country !== undefined
-    ) {
-      assertCustomerVatIdFormat(mergedCountry, mergedVatId);
-    }
+    assertCustomerAddressOnUpdate(existing, updateCustomerDto);
 
     await assertDefaultBillToWrite(
       this.prisma,
@@ -449,7 +446,7 @@ export class CustomerService {
     const buildData = (validatedCustomFields?: Prisma.InputJsonValue) =>
       withPhoneDigits(
         buildCustomerUpdateData(
-          existing.email,
+          existing,
           updateCustomerDto,
           blockUpdate,
           validatedCustomFields,

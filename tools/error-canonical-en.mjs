@@ -613,6 +613,8 @@ export const CANONICAL_EN_MESSAGES = {
   BAY_NAME_EXISTS: 'A bay with this name already exists.',
   LOCATION_CODE_EXISTS: 'A storage location with this code already exists.',
   WORKSHOP_HOLIDAY_DATE_TAKEN: 'On {{existingDate}} "{{existingName}}" is already entered.',
+  HOLIDAY_RANGE_INVALID: '"From" must not be after "To".',
+  HOLIDAY_RANGE_TOO_LARGE: 'The range must not exceed 10 years.',
   BRAND_NAME_EXISTS: 'The brand "{{existingName}}" already exists.',
   BRAND_IN_USE_CATALOG_ITEMS: '{{brandName}} is used by {{count}} catalog items and cannot be deleted.',
   BRAND_IN_USE_VENDORS: '{{brandName}} is used by {{count}} vendors and cannot be deleted.',

@@ -443,6 +443,70 @@ describe('Tyre storage (e2e)', () => {
       .expect(422);
   });
 
+  it('AUT-2662: rejects non-tyre-storage locations on create, check-in and move with TYRE_LOCATION_TYPE_INVALID', async () => {
+    const bin = await tenantPrisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        code: 'PARTS-BIN-2662',
+        name: 'Parts bin',
+        type: 'bin',
+      },
+    });
+    const server = app.getHttpServer();
+    const auth = { Authorization: `Bearer ${authToken}` };
+
+    const createRes = await request(server)
+      .post('/api/tyre-sets')
+      .set(auth)
+      .send({
+        customerId,
+        locationId: bin.id,
+        label: 'Bin create',
+        season: 'SUMMER',
+      })
+      .expect(422);
+    expect(createRes.body.code).toBe('TYRE_LOCATION_TYPE_INVALID');
+
+    const created = await request(server)
+      .post('/api/tyre-sets')
+      .set(auth)
+      .send({ customerId, label: 'Bin check-in', season: 'SUMMER' })
+      .expect(201);
+    const setId = created.body.id;
+
+    const checkInRes = await request(server)
+      .post(`/api/tyre-sets/${setId}/check-in`)
+      .set(auth)
+      .send({ locationId: bin.id })
+      .expect(422);
+    expect(checkInRes.body.code).toBe('TYRE_LOCATION_TYPE_INVALID');
+    const unchanged = await request(server)
+      .get(`/api/tyre-sets/${setId}`)
+      .set(auth)
+      .expect(200);
+    expect(unchanged.body.status).toBe('NEW');
+    expect(unchanged.body.locationId).toBeNull();
+
+    await request(server)
+      .post(`/api/tyre-sets/${setId}/check-in`)
+      .set(auth)
+      .send({ locationId: storageLocationId })
+      .expect(200);
+    const moveRes = await request(server)
+      .post(`/api/tyre-sets/${setId}/move`)
+      .set(auth)
+      .send({ locationId: bin.id })
+      .expect(422);
+    expect(moveRes.body.code).toBe('TYRE_LOCATION_TYPE_INVALID');
+    const afterMove = await request(server)
+      .get(`/api/tyre-sets/${setId}`)
+      .set(auth)
+      .expect(200);
+    expect(afterMove.body.status).toBe('IN_STORAGE');
+    expect(afterMove.body.locationId).toBe(storageLocationId);
+  });
+
   it('hides sets from other tenants', async () => {
     const createRes = await request(app.getHttpServer())
       .post('/api/tyre-sets')

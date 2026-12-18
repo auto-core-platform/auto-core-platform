@@ -79,7 +79,7 @@ for (const width of [375]) {
     })
 
     await next.click()
-    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
+    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}\\?action=workOrder\\.issueInvoice$`))
   })
 }
 

@@ -418,7 +418,7 @@ test.describe('Page content on a phone (AUT-752)', () => {
       })
     })
 
-    test('WHEN Settings → Standorte is opened at 375 and 390 THEN Entfernen is reachable via an obvious inner scroll without page overflow', async ({ page }, testInfo) => {
+    test('WHEN Settings → Standorte is opened at 375 and 390 THEN Entfernen is reachable in the member card without page overflow', async ({ page }, testInfo) => {
       const siteRecord = {
         id: 'site-1110',
         code: 'WIE',
@@ -447,14 +447,9 @@ test.describe('Page content on a phone (AUT-752)', () => {
         await page.setViewportSize({ width, height: 812 })
         await openSettingsAsAdmin(page, '/sites')
 
+        // AUT-2657: phone shows member cards, so Entfernen sits in the card without an inner table scroll.
         const removeBtn = page.getByRole('button', { name: deSettings.sites.memberships.remove }).first()
-        await expect(removeBtn).toBeAttached()
-        const region = removeBtn.locator('xpath=ancestor::*[@role="region"][1]')
-        const fadeRight = region.locator('xpath=..').getByTestId('table-scroll-fade-right')
-        const overflows = await region.evaluate((el) => el.scrollWidth > el.clientWidth + 1)
-        if (overflows) {
-          await expect(fadeRight, `members table overflows without scroll cue at ${width}px`).toBeVisible()
-        }
+        await expect(page.getByTestId('site-member-card')).toHaveCount(1)
         await removeBtn.scrollIntoViewIfNeeded()
         await expect(removeBtn).toBeVisible()
         const box = (await removeBtn.boundingBox())!

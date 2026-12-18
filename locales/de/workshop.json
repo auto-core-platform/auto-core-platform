@@ -783,6 +783,7 @@
       "duration": "Dauer",
       "durationHours": "{{hours}} h",
       "durationDay": "Ganzer Tag",
+      "durationNeedsStart": "Zuerst Startzeit wählen.",
       "durationMinutes": "{{minutes}} min"
     },
     "tyre": {
@@ -1675,13 +1676,15 @@
     }
   },
   "checkoutSummary": {
-    "title": "Rechnungsentwurf",
+    "title": "Abrechnung",
+    "titleDraft": "Rechnungsentwurf {{number}}",
+    "titleIssued": "Rechnung {{number}}",
+    "draftStale": "Auftrag geändert seit Entwurf",
     "infoLabel": "Hinweis zum Rechnungsentwurf",
     "infoText": "Nach Aufgaben gruppiert. Aufgabenrabatt (%) wirkt auf alle Unterzeilen.",
-    "invoiceLabel": "Rechnung: {{number}}",
     "createDraft": "Rechnungsentwurf anlegen",
     "issue": "Rechnung ausstellen",
-    "regenerateDraft": "Entwurf neu erzeugen",
+    "regenerateDraft": "Entwurf aus Auftrag neu erstellen",
     "discardDraft": "Entwurf verwerfen",
     "creatingDraft": "Entwurf wird erstellt…",
     "draftBlockedOpenTasks_one": "Erst möglich, wenn alle Aufgaben erledigt sind (1 offen)",
@@ -1699,7 +1702,7 @@
     "empty": "Keine abrechenbaren Zeilen in den Aufgaben.",
     "expand": "{{task}} aufklappen",
     "collapse": "{{task}} zuklappen",
-    "reopenTask": "Positionen bearbeiten",
+    "reopenTask": "Zu den Positionen",
     "taskDiscountCaption": "Rabatt % je Aufgabe",
     "taskDiscountFor": "Rabatt in % für {{task}}",
     "noDiscount": "Kein Rabatt",

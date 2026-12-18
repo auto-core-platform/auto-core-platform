@@ -253,6 +253,32 @@ test.describe('Online booking settings (AUT-1147)', () => {
     })
   }
 
+  for (const [openRequestCount, destructive] of [[2, true], [0, false]] as const) {
+    test(`AUT-2637: WHEN online booking is switched off with ${openRequestCount} open requests THEN the confirm button is ${destructive ? 'red' : 'not red'}`, async ({ page }, testInfo) => {
+      await setFlags(page, { enabled: true })
+      await mockSettingsBootstrap(page)
+      await mockOnlineBooking(page, { enabled: true, types: [type57a], openRequestCount })
+      await page.setViewportSize({ width: 375, height: 812 })
+      await page.goto('/settings/online-booking')
+      await page.getByRole('checkbox', { name: 'Online-Buchung aktiv' }).click()
+      const dialog = page.getByTestId('online-booking-disable-dialog')
+      const confirm = dialog.getByRole('button', { name: destructive ? 'Ausschalten und absagen' : 'Ausschalten', exact: true })
+      await expect(confirm).toBeVisible()
+      const background = await confirm.evaluate((node) => getComputedStyle(node).backgroundColor)
+      const reference = await page.evaluate(() => {
+        const probe = document.createElement('div')
+        probe.className = 'bg-destructive'
+        document.body.appendChild(probe)
+        const color = getComputedStyle(probe).backgroundColor
+        probe.remove()
+        return color
+      })
+      if (destructive) expect(background).toBe(reference)
+      else expect(background).not.toBe(reference)
+      await attach(page, testInfo, `online-booking-disable-${destructive ? 'destructive' : 'plain'}-de-375`)
+    })
+  }
+
   test('AUT-2183: WHEN "Autohaus Müller" is typed THEN it becomes a slug with preview, and changing it asks first', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true })
     await mockSettingsBootstrap(page)

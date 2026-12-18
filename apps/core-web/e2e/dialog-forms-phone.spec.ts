@@ -185,7 +185,7 @@ test.describe('Dialog forms on a phone (AUT-738)', () => {
     expect(box!.height).toBeGreaterThanOrEqual(44);
     // The footer is pinned to the bottom edge of the sheet, not floating above its padding.
     // AUT-2480: while the button is disabled its reason line sits directly under it, inside the pinned footer.
-    const reasonBox = await sheet.getByTestId('disabled-reason').filter({ visible: true }).boundingBox();
+    const reasonBox = await sheet.getByTestId('disabled-reason').filter({ visible: true, hasText: DE_WORKSHOP.planner.createSheet.reason.vehicle }).boundingBox();
     const footerBottom = Math.max(box!.y + box!.height, reasonBox ? reasonBox.y + reasonBox.height : 0);
     expect(footerBottom).toBeGreaterThanOrEqual(PHONE.height - 20);
     expect(footerBottom).toBeLessThanOrEqual(PHONE.height);

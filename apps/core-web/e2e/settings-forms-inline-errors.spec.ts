@@ -188,7 +188,7 @@ for (const width of [1280, 375]) {
 
       // AUT-2565: an empty form cannot be submitted; the reason under the button names what is missing.
       await expect(page.getByRole('button', { name: form.submit })).toBeDisabled()
-      await expect(page.getByTestId('disabled-reason')).toHaveText(ERRORS.missing.replace('{{fields}}', `${form.name}, Code`))
+      await expect(page.getByTestId('disabled-reason')).toHaveText(ERRORS.missing.replace('{{fields}}', `${form.name}, ${form.codeShort}`))
       expect(writes).toBe(0)
       expect(await nativeMessages(page.locator('form').first())).toEqual([])
       await attach(page, testInfo, 'location-empty-submit', width)

@@ -227,6 +227,7 @@ export default function InventoryCountDetail() {
       <LinesCard count={count} filter={lineFilter} onFilterChange={setLineFilter} />
       <InventoryCountCompleteDialog
         uncounted={uncountedLineCount(count.lines)}
+        total={count.lines.length}
         unfinished={unfinishedCounters(count).map((counter) => counter.name ?? t('inventoryCounts.detail.unknownCounter'))}
         open={dialogs.completeOpen}
         onOpenChange={dialogs.setCompleteOpen}

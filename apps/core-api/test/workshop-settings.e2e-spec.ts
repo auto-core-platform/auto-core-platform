@@ -300,6 +300,106 @@ describe('Workshop settings and holidays (e2e)', () => {
       .expect(409);
   });
 
+  it('holiday list rejects from after to and projects yearly holidays (AUT-2631)', async () => {
+    const isLeap = (y: number) =>
+      (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+    let leapYear = new Date().getUTCFullYear() + 1;
+    while (!isLeap(leapYear)) leapYear += 1;
+    const plainYear = leapYear + 1;
+    let nextLeapYear = leapYear + 1;
+    while (!isLeap(nextLeapYear)) nextLeapYear += 1;
+    const leap = await request(app.getHttpServer())
+      .post('/api/workshop/holidays')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        name: 'Schalttag',
+        observedOn: `${leapYear}-02-29`,
+        repeatsAnnually: true,
+      })
+      .expect(201);
+
+    const outside = await request(app.getHttpServer())
+      .get('/api/workshop/holidays')
+      .query({ from: `${plainYear}-01-01`, to: `${plainYear}-12-31` })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(outside.body.data).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: leap.body.id })]),
+    );
+
+    const nextOccurrence = await request(app.getHttpServer())
+      .get('/api/workshop/holidays')
+      .query({ from: `${nextLeapYear}-01-01`, to: `${nextLeapYear}-12-31` })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(nextOccurrence.body.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: leap.body.id,
+          observedOn: `${nextLeapYear}-02-29`,
+          originalDate: `${leapYear}-02-29`,
+        }),
+      ]),
+    );
+
+    const stored = await request(app.getHttpServer())
+      .get('/api/workshop/holidays')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    const storedRows = stored.body.data.filter(
+      (h: { id: string }) => h.id === leap.body.id,
+    );
+    expect(storedRows).toEqual([
+      expect.objectContaining({ observedOn: `${leapYear}-02-29` }),
+    ]);
+
+    const oneOff = await request(app.getHttpServer())
+      .post('/api/workshop/holidays')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ name: 'Einmalig', observedOn: `${plainYear}-03-03` })
+      .expect(201);
+    const otherYear = await request(app.getHttpServer())
+      .get('/api/workshop/holidays')
+      .query({ from: `${plainYear + 1}-01-01`, to: `${plainYear + 1}-12-31` })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(otherYear.body.data).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: oneOff.body.id })]),
+    );
+    await request(app.getHttpServer())
+      .delete(`/api/workshop/holidays/${oneOff.body.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    const tooLarge = await request(app.getHttpServer())
+      .get('/api/workshop/holidays')
+      .query({
+        from: `${plainYear - 20}-01-01`,
+        to: `${plainYear + 20}-12-31`,
+      })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(400);
+    expect(tooLarge.body.code).toBe('HOLIDAY_RANGE_TOO_LARGE');
+
+    const reversed = await request(app.getHttpServer())
+      .get('/api/workshop/holidays')
+      .query({ from: `${plainYear}-12-31`, to: `${plainYear}-01-01` })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(400);
+    expect(reversed.body.code).toBe('HOLIDAY_RANGE_INVALID');
+
+    await request(app.getHttpServer())
+      .get('/api/workshop/holidays')
+      .query({ from: `${plainYear}-01-01`, to: `${plainYear}-01-01` })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .delete(`/api/workshop/holidays/${leap.body.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+  });
+
   it('SALES can read settings but cannot write hours or holidays', async () => {
     const salesTenant = await createTestTenant(
       basePrisma,

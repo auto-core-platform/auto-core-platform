@@ -5031,6 +5031,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "open",
+                "all"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -34471,6 +34483,21 @@
             "nullable": true,
             "description": "Chain position of the first broken entry, null when OK"
           },
+          "anchorStatus": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "MISMATCH",
+              "NONE",
+              "UNAVAILABLE"
+            ],
+            "description": "Chain compared with the newest external anchor: OK matches, MISMATCH deviates (e.g. rechained), NONE no anchor yet, UNAVAILABLE anchor target not readable"
+          },
+          "anchoredAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "When the newest external anchor was written (ISO 8601)"
+          },
           "retentionYears": {
             "type": "number",
             "description": "Minimum retention of audit entries in years"
@@ -34480,6 +34507,8 @@
           "status",
           "checkedEntries",
           "checkedAt",
+          "anchorStatus",
+          "anchoredAt",
           "retentionYears"
         ]
       },
@@ -41075,7 +41104,8 @@
           },
           "address_country": {
             "type": "string",
-            "maxLength": 100
+            "maxLength": 2,
+            "example": "AT"
           },
           "preferred_language": {
             "nullable": true,
@@ -41795,7 +41825,8 @@
           },
           "address_country": {
             "type": "string",
-            "maxLength": 100
+            "maxLength": 2,
+            "example": "AT"
           },
           "preferred_language": {
             "nullable": true,
@@ -45785,6 +45816,11 @@
             "type": "string",
             "example": "2026-12-24"
           },
+          "originalDate": {
+            "type": "string",
+            "example": "2028-02-29",
+            "description": "Stored date of a yearly holiday; observedOn is its occurrence in the requested range."
+          },
           "repeatsAnnually": {
             "type": "boolean"
           },
@@ -45894,6 +45930,11 @@
           "observedOn": {
             "type": "string",
             "example": "2026-12-24"
+          },
+          "originalDate": {
+            "type": "string",
+            "example": "2028-02-29",
+            "description": "Stored date of a yearly holiday; observedOn is its occurrence in the requested range."
           },
           "repeatsAnnually": {
             "type": "boolean"
@@ -70220,7 +70261,8 @@
               "NONE",
               "ASSIGNED",
               "CONFLICT",
-              "SET_UNAVAILABLE"
+              "SET_UNAVAILABLE",
+              "FULFILLED"
             ]
           },
           "pickable": {

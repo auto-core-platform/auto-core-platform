@@ -115,7 +115,7 @@ export async function openWorkshopCheckout(page: Page, orderId: string) {
     .getByRole('button', { name: DE_FULLSTACK_WORKSHOP.checkout.primaryAction, exact: true })
     .click()
   await expect(
-    page.getByRole('heading', { name: DE_FULLSTACK_WORKSHOP.checkout.title, exact: true }),
+    page.getByRole('heading', { level: 2, name: DE_FULLSTACK_WORKSHOP.checkout.title, exact: true }),
   ).toBeVisible()
 }
 

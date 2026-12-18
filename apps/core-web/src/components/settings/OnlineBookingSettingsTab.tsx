@@ -25,7 +25,8 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
@@ -375,7 +376,10 @@ export function OnlineBookingSettingsTab() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="max-sm:min-h-11">{t('common:actions.cancel')}</AlertDialogCancel>
-            <AlertDialogAction className="max-sm:min-h-11" onClick={() => void saveEnabled(false)}>
+            <AlertDialogAction
+              className={cn('max-sm:min-h-11', settings.openRequestCount > 0 && buttonVariants({ variant: 'destructive' }))}
+              onClick={() => void saveEnabled(false)}
+            >
               {settings.openRequestCount > 0
                 ? t('settings:onlineBooking.disableConfirm')
                 : t('settings:onlineBooking.disableConfirmPlain')}

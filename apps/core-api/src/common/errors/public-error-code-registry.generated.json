@@ -1322,6 +1322,14 @@
       "public": true,
       "params": []
     },
+    "HOLIDAY_RANGE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "HOLIDAY_RANGE_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
     "HR_ATTENDANCE_INVALID_TRANSITION": {
       "public": true,
       "params": [
@@ -4130,6 +4138,10 @@
       "params": []
     },
     "TYRE_IMPORT_STATUS_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_LOCATION_TYPE_INVALID": {
       "public": true,
       "params": []
     },

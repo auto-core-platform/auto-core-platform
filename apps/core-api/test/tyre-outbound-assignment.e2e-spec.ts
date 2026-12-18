@@ -361,6 +361,81 @@ describe('Tyre outbound assignment (e2e)', () => {
     );
   });
 
+  async function checkOutSet(set: string, forOrder: string | null) {
+    await tenantPrisma.tyreSetEvent.create({
+      data: {
+        tenant_id: tenantId,
+        tyre_set_id: set,
+        event_type: 'CHECK_OUT',
+        occurred_at: new Date(),
+        workshop_order_id: forOrder,
+      },
+    });
+    await tenantPrisma.tyreSet.update({
+      where: { id: set },
+      data: { status: 'ON_VEHICLE' },
+    });
+  }
+
+  it('shows FULFILLED when the set was checked out for the same order', async () => {
+    const order = await createOrder();
+    const set = await createSet('Out for this order');
+    await assign(order, set).expect(200);
+    await checkOutSet(set, order);
+    expect((await stateOf(order).expect(200)).body).toMatchObject({
+      state: 'FULFILLED',
+      pickable: false,
+    });
+    expect(orderIds((await pickable(DAY).expect(200)).body)).not.toContain(
+      order,
+    );
+  });
+
+  it.each([
+    ['another order', true],
+    ['no order', false],
+  ])(
+    'keeps SET_UNAVAILABLE when the set was checked out for %s',
+    async (_name, otherOrder) => {
+      const order = await createOrder();
+      const set = await createSet('Out elsewhere');
+      await assign(order, set).expect(200);
+      await checkOutSet(set, otherOrder ? await createOrder() : null);
+      expect((await stateOf(order).expect(200)).body).toMatchObject({
+        state: 'SET_UNAVAILABLE',
+        pickable: false,
+      });
+    },
+  );
+
+  it('keeps SET_UNAVAILABLE when a check-out for this order is followed by check-in and disposal', async () => {
+    const order = await createOrder();
+    const set = await createSet('Out, back, disposed');
+    await assign(order, set).expect(200);
+    await checkOutSet(set, order);
+    for (const [eventType, status] of [
+      ['CHECK_IN', 'IN_STORAGE'],
+      ['DISPOSED', 'DISPOSED'],
+    ] as const) {
+      await tenantPrisma.tyreSetEvent.create({
+        data: {
+          tenant_id: tenantId,
+          tyre_set_id: set,
+          event_type: eventType,
+          occurred_at: new Date(Date.now() + 1000),
+        },
+      });
+      await tenantPrisma.tyreSet.update({
+        where: { id: set },
+        data: { status },
+      });
+    }
+    expect((await stateOf(order).expect(200)).body).toMatchObject({
+      state: 'SET_UNAVAILABLE',
+      pickable: false,
+    });
+  });
+
   it('rejects invalid vehicle, tenant, site, state and order combinations without a write', async () => {
     const order = await createOrder();
     const foreignVehicleSet = await createSet('Other vehicle', {

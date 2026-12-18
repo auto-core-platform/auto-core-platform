@@ -34,6 +34,7 @@ describe('parseGlobalSearchRecordRef', () => {
   it.each([
     ['/customers', 'customer'],
     ['/vehicles', 'vehicle'],
+    ['/settings/hours', 'workshop_holiday'],
   ])('uses the focused row on %s', (pathname, entity) => {
     expect(parseGlobalSearchRecordRef(pathname, 'record-1')).toEqual({ entity, id: 'record-1' })
   })

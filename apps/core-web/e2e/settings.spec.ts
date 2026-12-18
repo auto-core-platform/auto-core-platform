@@ -437,7 +437,7 @@ async function expectSingleSectionTitle(page: Page, testCase: SingleTitleCase) {
     await expect(page.getByText(testCase.paragraph, { exact: true })).toHaveCount(0);
   }
   if (testCase.action) {
-    await expect(page.getByRole('button', { name: testCase.action, exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: testCase.action, exact: true }).first()).toBeVisible();
   }
 }
 
