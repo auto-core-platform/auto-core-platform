@@ -4,6 +4,7 @@ import {
   escapeHtml,
 } from '../common/pdf/pdf-layout.js';
 import { DEFAULT_DISPLAY_LANGUAGE } from '../common/i18n/display-language.js';
+import { formatViennaDateTime } from '../common/i18n/vienna-date-time.js';
 import type { WarrantyClaimResponse } from './warranty-claim.mapper.js';
 
 const DEFAULT_PRIMARY = '#1d4ed8';
@@ -72,11 +73,7 @@ export function formatDeEuro(amount: string): string {
 }
 
 function formatDeDateTime(value: Date): string {
-  return new Intl.DateTimeFormat('de-AT', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-    timeZone: 'Europe/Vienna',
-  }).format(value);
+  return formatViennaDateTime(value);
 }
 
 function formatTimestamp(iso: string | null): string {

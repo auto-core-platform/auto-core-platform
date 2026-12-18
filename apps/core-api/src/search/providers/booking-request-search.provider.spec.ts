@@ -43,6 +43,7 @@ describe('BookingRequestSearchProvider', () => {
         title: 'Anna Alpin',
         href: '/workshop/booking-requests?q=IL-4WD1',
         siteId: 'site-a',
+        subtitle: expect.stringContaining('10.12.2026, 10:00'),
       }),
     ]);
     const where = findMany.mock.calls[0][0].where;

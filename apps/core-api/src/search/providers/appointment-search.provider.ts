@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
+import { formatViennaDateTime } from '../../common/i18n/vienna-date-time.js';
 import {
   collectSiteRanked,
   tierFilter,
@@ -31,11 +32,6 @@ const ORDER_BY: Prisma.WorkshopOrderOrderByWithRelationInput[] = [
   { scheduled_start_at: 'desc' },
   { id: 'asc' },
 ];
-const DATE_FORMAT = new Intl.DateTimeFormat('de-AT', {
-  dateStyle: 'short',
-  timeStyle: 'short',
-  timeZone: 'Europe/Vienna',
-});
 
 type AppointmentRow = {
   id: string;
@@ -70,7 +66,7 @@ function matchWhere(
 
 function toResult({ row, score }: ScoredRow<AppointmentRow>): SearchResult {
   const scheduled = row.scheduled_start_at
-    ? DATE_FORMAT.format(new Date(row.scheduled_start_at))
+    ? formatViennaDateTime(new Date(row.scheduled_start_at))
     : null;
   return {
     type: 'appointment',

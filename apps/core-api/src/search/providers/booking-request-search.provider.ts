@@ -1,5 +1,6 @@
 import { WorkshopBookingRequestStatus, type Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
+import { formatViennaDateTime } from '../../common/i18n/vienna-date-time.js';
 import {
   collectSiteRanked,
   tierFilter,
@@ -13,6 +14,7 @@ import type {
   SearchProvider,
   SearchResult,
 } from '../search.types.js';
+import { formatViennaDateTime } from '../../common/i18n/vienna-date-time.js';
 import { joinParts } from './search-format.js';
 
 const SELECT = {
@@ -26,11 +28,6 @@ const ORDER_BY: Prisma.WorkshopBookingRequestOrderByWithRelationInput[] = [
   { scheduled_start_at: 'asc' },
   { id: 'asc' },
 ];
-const DATE_FORMAT = new Intl.DateTimeFormat('de-AT', {
-  dateStyle: 'short',
-  timeStyle: 'short',
-  timeZone: 'Europe/Vienna',
-});
 
 type BookingRequestRow = {
   id: string;
@@ -100,7 +97,7 @@ function toResult({ row, score }: ScoredRow<BookingRequestRow>): SearchResult {
     subtitle: joinParts([
       row.plate,
       row.scheduled_start_at
-        ? DATE_FORMAT.format(new Date(row.scheduled_start_at))
+        ? formatViennaDateTime(new Date(row.scheduled_start_at))
         : null,
     ]),
     href: `/workshop/booking-requests?q=${encodeURIComponent(row.plate)}`,
