@@ -1,7 +1,8 @@
 substitutions:
-  # AUT-2750: Google front end + Firebase Hosting in front of core-api (req.ip = client).
-  # Verify with an X-Forwarded-For debug log on staging before relying on it.
-  _TRUSTED_PROXY_HOPS: "2"
+  # AUT-2750: one trusted hop (Google front end). Hosting is trusted only via
+  # TRUSTED_PROXY_CIDRS once its egress ranges are measured on staging; a plain
+  # hop count of 2 would let clients forge req.ip on the public direct URL.
+  _TRUSTED_PROXY_HOPS: "1"
   _BACKEND_PROJECT: auto-core-platform-vande
   _BACKEND_FIREBASE_PROJECT_ID: auto-core-platform-vande
   # AUT-760: bucket for browser-to-GCS import uploads and promoted import files.

@@ -36,9 +36,9 @@ variable "frontend_url" {
 }
 
 variable "trusted_proxy_hops" {
-  description = "Trusted proxy hops in front of core-api: Google front end plus Firebase Hosting."
+  description = "Trusted proxy hops in front of core-api: the Google front end only. Hosting is trusted via TRUSTED_PROXY_CIDRS, never via a larger hop count."
   type        = number
-  default     = 2
+  default     = 1
 }
 
 variable "firebase_project_id" {
