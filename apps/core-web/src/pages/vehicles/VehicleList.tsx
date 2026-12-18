@@ -34,6 +34,8 @@ import { canOpenVehicleStock } from '@/features/actions/action-role-predicates'
 import { useAccess } from '@/access/use-access'
 import { VehicleKindFilter } from './VehicleKindFilter'
 import { useVehicleKind } from './useVehicleKind'
+import { DEFAULT_VEHICLE_KIND } from '@/lib/vehicle-kind'
+import type { VehicleKind } from '@/api/vehicles'
 
 type VehicleRow = VehicleListRow & {
   year: number
@@ -203,6 +205,12 @@ function VehicleListEmptyAction() {
   )
 }
 
+/** "No vehicles yet" + create only for the default kind; another kind (stock, all) is a filter, so it keeps the generic no-results text. */
+function vehicleEmptyState(isError: boolean, kind: VehicleKind, message: string) {
+  if (isError || kind !== DEFAULT_VEHICLE_KIND) return undefined
+  return { message, action: <VehicleListEmptyAction /> }
+}
+
 export default function VehicleList() {
   const { t } = useTranslation('vehicles')
   useEffect(() => {
@@ -245,7 +253,7 @@ export default function VehicleList() {
         pageSizeOptions={VEHICLE_LIST_PAGE_SIZE_OPTIONS}
         searchPlaceholder={t('list.searchPlaceholder')}
         suggestionType="vehicle"
-        emptyState={list.isError ? undefined : { message: t('list.empty'), action: <VehicleListEmptyAction /> }}
+        emptyState={vehicleEmptyState(list.isError, kind, t('list.empty'))}
         rowBehaviour={rowBehaviour}
         {...tableState}
       />
