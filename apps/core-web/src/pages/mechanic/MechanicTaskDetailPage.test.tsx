@@ -1013,6 +1013,7 @@ describe('MechanicTaskDetailPage', () => {
       renderDetailPage()
 
       fireEvent.click(screen.getByRole('button', { name: /^Start$/i }))
+      fireEvent.click(screen.getByRole('radio', { name: /Waiting for parts/i }))
       fireEvent.click(screen.getByRole('button', { name: /Confirm Switch/i }))
 
       await waitFor(() => {
@@ -1054,6 +1055,7 @@ describe('MechanicTaskDetailPage', () => {
       renderDetailPage()
 
       fireEvent.click(screen.getByRole('button', { name: /^Start$/i }))
+      fireEvent.click(screen.getByRole('radio', { name: /Waiting for parts/i }))
       fireEvent.click(screen.getByRole('button', { name: /Confirm Switch/i }))
 
       await waitFor(() => {
@@ -1096,6 +1098,7 @@ describe('MechanicTaskDetailPage', () => {
       renderDetailPage()
 
       fireEvent.click(screen.getByRole('button', { name: /^Start$/i }))
+      fireEvent.click(screen.getByRole('radio', { name: /Waiting for parts/i }))
       fireEvent.click(screen.getByRole('button', { name: /Confirm Switch/i }))
 
       await waitFor(() => {
@@ -1133,6 +1136,7 @@ describe('MechanicTaskDetailPage', () => {
       renderDetailPage()
 
       fireEvent.click(screen.getByRole('button', { name: /^Start$/i }))
+      fireEvent.click(screen.getByRole('radio', { name: /Waiting for parts/i }))
       fireEvent.click(screen.getByRole('button', { name: /Confirm Switch/i }))
 
       await waitFor(() => {

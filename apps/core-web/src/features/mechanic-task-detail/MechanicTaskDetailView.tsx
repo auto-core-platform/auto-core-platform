@@ -24,7 +24,6 @@ import { useMediaUpload } from "./hooks/useMediaUpload";
 import { useReceivePartAction } from "./hooks/useReceivePartAction";
 import { useRequestPartForm } from "./hooks/useRequestPartForm";
 import { ClockInStartDialog } from "./components/ClockInStartDialog";
-import { useFocusFindingParam } from "./hooks/useFocusFindingParam";
 import { useTaskLifecycle } from "./hooks/useTaskLifecycle";
 import { useVoiceNote } from "./hooks/useVoiceNote";
 import { useSubmitMechanicFinding } from "./hooks/useSubmitMechanicFinding";
@@ -66,7 +65,6 @@ export function MechanicTaskDetailView({
     cancelPendingSave: diagnostics.cancelPendingSave,
     onCompleted: notesDraft.clear,
   });
-  useFocusFindingParam();
   const partRequest = useRequestPartForm(task.taskId);
   const partReceive = useReceivePartAction(task.taskId);
   const submitFinding = useSubmitMechanicFinding({

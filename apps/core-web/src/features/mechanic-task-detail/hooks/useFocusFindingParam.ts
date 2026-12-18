@@ -4,9 +4,9 @@ import { useSearchParams } from 'react-router-dom'
 import { focusFindingNotes } from '../focus-finding'
 
 /** The "+ Befund" entry (`?finding=1`) lands on the open task with the finding notes focused; the param is then dropped. */
-export function useFocusFindingParam() {
+export function useFocusFindingParam(ready: boolean) {
   const [params, setParams] = useSearchParams()
-  const wanted = params.get('finding') === '1'
+  const wanted = ready && params.get('finding') === '1'
 
   useEffect(() => {
     if (!wanted) return
