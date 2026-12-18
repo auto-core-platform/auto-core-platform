@@ -100,6 +100,10 @@
       "public": true,
       "params": []
     },
+    "ATTENDANCE_DAY_NOT_CLOSED": {
+      "public": true,
+      "params": []
+    },
     "ATTENDANCE_EMPLOYEE_NOT_FOUND": {
       "public": true,
       "params": []

@@ -632,6 +632,141 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       expect(res.body.state).toBe('CLOCKED_OUT');
     });
 
+    describe('AUT-2689 a past day ends with Gehen', () => {
+      const seed = async (name: string) => {
+        const id = await runWithTenantContext(tenantId, async () => {
+          const e = await seedTestEmployee(basePrisma, {
+            tenantId,
+            name,
+            role: 'MECHANIC',
+          });
+          return e.id;
+        });
+        const punch = (type: string, occurredAt: string) =>
+          post(ownerAuthToken, '/api/hr/attendance', {
+            employeeId: id,
+            type,
+            occurredAt,
+            note: 'Nachtrag',
+          });
+        return { id, punch };
+      };
+      const expectNotClosed = (res: { status: number; body: any }) => {
+        expect(res.status).toBe(409);
+        expect(res.body.code).toBe('ATTENDANCE_DAY_NOT_CLOSED');
+      };
+
+      it('WHEN a past Gehen is corrected to Pause THEN 409 ATTENDANCE_DAY_NOT_CLOSED and nothing is written', async () => {
+        const { id, punch } = await seed('Open Pause');
+        await punch('CLOCK_IN', day(-5, '07:00')).expect(201);
+        const out = await punch('CLOCK_OUT', day(-5, '15:00')).expect(201);
+        expectNotClosed(
+          await post(
+            ownerAuthToken,
+            `/api/hr/attendance/${out.body.event.id}/correct`,
+            { type: 'PAUSE', reason: 'Pause statt Gehen' },
+          ),
+        );
+        const listed = await request(app.getHttpServer())
+          .get(
+            `/api/hr/attendance?from=${day(-5, '00:00').slice(0, 10)}&to=${day(-5, '00:00').slice(0, 10)}&employeeId=${id}`,
+          )
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .expect(200);
+        expect(listed.body.some((e: { voided: boolean }) => e.voided)).toBe(
+          false,
+        );
+      });
+
+      it('WHEN a past Gehen is corrected to Pause while a later Kommen exists THEN 409 and nothing is written', async () => {
+        const { id, punch } = await seed('Open Pause Later');
+        await punch('CLOCK_IN', day(-5, '07:00')).expect(201);
+        const out = await punch('CLOCK_OUT', day(-5, '15:00')).expect(201);
+        await punch('CLOCK_IN', day(-4, '07:00')).expect(201);
+        expectNotClosed(
+          await post(
+            ownerAuthToken,
+            `/api/hr/attendance/${out.body.event.id}/correct`,
+            { type: 'PAUSE', reason: 'Pause statt Gehen' },
+          ),
+        );
+        const listed = await request(app.getHttpServer())
+          .get(
+            `/api/hr/attendance?from=${day(-5, '00:00').slice(0, 10)}&to=${day(-4, '00:00').slice(0, 10)}&employeeId=${id}`,
+          )
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .expect(200);
+        expect(listed.body.some((e: { voided: boolean }) => e.voided)).toBe(
+          false,
+        );
+      });
+
+      it('WHEN today\'s Gehen is corrected to Pause THEN it is allowed', async () => {
+        const { punch } = await seed('Today Gehen Pause');
+        const now = Date.now();
+        await punch('CLOCK_IN', new Date(now - 180_000).toISOString()).expect(
+          201,
+        );
+        const out = await punch(
+          'CLOCK_OUT',
+          new Date(now - 120_000).toISOString(),
+        ).expect(201);
+        const res = await post(
+          ownerAuthToken,
+          `/api/hr/attendance/${out.body.event.id}/correct`,
+          { type: 'PAUSE', reason: 'Pause statt Gehen' },
+        ).expect(200);
+        expect(res.body.state).toBe('PAUSED');
+      });
+
+      it('WHEN a past Gehen is cancelled and the day ends open THEN 409 ATTENDANCE_DAY_NOT_CLOSED', async () => {
+        const { id, punch } = await seed('Open Cancel');
+        await punch('CLOCK_IN', day(-5, '07:00')).expect(201);
+        const out = await punch('CLOCK_OUT', day(-5, '15:00')).expect(201);
+        expectNotClosed(
+          await post(
+            ownerAuthToken,
+            `/api/hr/attendance/${out.body.event.id}/cancel`,
+            { reason: 'Falsch' },
+          ),
+        );
+        const listed = await request(app.getHttpServer())
+          .get(
+            `/api/hr/attendance?from=${day(-5, '00:00').slice(0, 10)}&to=${day(-5, '00:00').slice(0, 10)}&employeeId=${id}`,
+          )
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .expect(200);
+        expect(listed.body.some((e: { voided: boolean }) => e.voided)).toBe(
+          false,
+        );
+      });
+
+      it('WHEN a correction keeps the past day closed with Gehen THEN 200', async () => {
+        const { punch } = await seed('Closed Correct');
+        await punch('CLOCK_IN', day(-5, '07:00')).expect(201);
+        const out = await punch('CLOCK_OUT', day(-5, '15:00')).expect(201);
+        const res = await post(
+          ownerAuthToken,
+          `/api/hr/attendance/${out.body.event.id}/correct`,
+          { occurredAt: day(-5, '16:00'), reason: 'Später gegangen' },
+        ).expect(200);
+        expect(res.body.state).toBe('CLOCKED_OUT');
+      });
+
+      it('WHEN a Pause is recorded in a running shift today THEN it is allowed and the shift is never rejected', async () => {
+        const { punch } = await seed('Running Today');
+        const now = Date.now();
+        await punch('CLOCK_IN', new Date(now - 120_000).toISOString()).expect(
+          201,
+        );
+        const res = await punch(
+          'PAUSE',
+          new Date(now - 60_000).toISOString(),
+        ).expect(201);
+        expect(res.body.state).toBe('PAUSED');
+      });
+    });
+
     it('corrects an auto-closed shift end although the employee is clocked in the next day', async () => {
       const clockIn = await post(ownerAuthToken, '/api/hr/attendance', {
         employeeId,
