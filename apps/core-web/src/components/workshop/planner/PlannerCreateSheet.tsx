@@ -12,10 +12,8 @@ import {
 } from '@/api/workshop'
 import { usePlannerCreateOrder } from '@/features/workshop/planner/usePlannerCreateOrder'
 import { PlannerSubmitButton } from '@/components/workshop/planner/PlannerSubmitButton'
-import { PlannerSelectedVehicle } from '@/components/workshop/planner/PlannerSelectedVehicle'
-import { PlannerSearchResultList } from '@/components/workshop/planner/PlannerSearchResultList'
-import { PlannerQuickRegisterSlot } from '@/components/workshop/planner/PlannerQuickRegisterSlot'
-import { plannerListedResults, type PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
+import { PlannerVehicleSearch } from '@/components/workshop/planner/PlannerVehicleSearch'
+import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
 import { plannerSubmitReason, usePlannerSlotChecks } from '@/features/workshop/planner/usePlannerSlotChecks'
 import {
   isTimeLockedOrder,
@@ -30,12 +28,10 @@ import { PlannerTimeFields } from '@/components/workshop/planner/PlannerTimeFiel
 import { PlannerScheduleNotes } from '@/components/workshop/planner/PlannerScheduleNotes'
 import { PlannerResourceFields } from '@/components/workshop/planner/PlannerResourceFields'
 import { PlannerDurationPicker } from '@/components/workshop/planner/PlannerDurationPicker'
-import { usePlannerSearch } from '@/features/workshop/planner/usePlannerSearch'
 import { MechanicAwayAlert } from '@/components/hr/MechanicAwayAlert'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import {
   Sheet,
   SheetContent,
@@ -149,10 +145,7 @@ export function PlannerCreateSheet({
     setScheduleError,
   )
 
-  const { searchResults, showResults, searchLoading } = usePlannerSearch(debouncedSearch, setSelectedVehicle)
-  const { listOpen, onPick, onSearchChange } = usePlannerHitList(showResults, setSelectedVehicle, setSearch)
   // The chosen vehicle is shown in its card; listing it again would show it twice.
-  const listedResults = plannerListedResults(searchResults, selectedVehicle)
 
   const { selectedMechanicAway, bayCollision, mechanicOverlap, outsideHours } = usePlannerSlotChecks({
     bookings,
@@ -225,33 +218,13 @@ export function PlannerCreateSheet({
 
         <div className="mt-6 space-y-4">
           {!scheduledOrderId && (
-          <div className="space-y-2">
-            <Label htmlFor="planner-search" className={REQUIRED_LABEL_CLASS}>{t('planner.createSheet.searchLabel')}</Label>
-            <Input
-              id="planner-search"
-              aria-required
-              value={search}
-              onChange={(event) => onSearchChange(event.target.value)}
-              placeholder={t('planner.createSheet.searchPlaceholder')}
-            />
-            {selectedVehicle && <PlannerSelectedVehicle vehicle={selectedVehicle} />}
-            {searchLoading && <p className="text-xs text-muted-foreground">{t('planner.createSheet.searching')}</p>}
-            {listOpen && (
-              <PlannerSearchResultList
-                results={listedResults}
-                selectedId={selectedVehicle?.id}
-                onSelect={onPick}
-              />
-            )}
-            <PlannerQuickRegisterSlot
-              showResults={showResults}
-              results={searchResults}
-              selectedVehicle={selectedVehicle}
-              searchTerm={debouncedSearch}
-              onSelect={setSelectedVehicle}
-              onSearch={setSearch}
-            />
-          </div>
+          <PlannerVehicleSearch
+            search={search}
+            debouncedSearch={debouncedSearch}
+            onSearch={setSearch}
+            selectedVehicle={selectedVehicle}
+            onSelectVehicle={setSelectedVehicle}
+          />
           )}
 
           <PlannerResourceFields
@@ -348,26 +321,6 @@ export function PlannerCreateSheet({
       </SheetContent>
     </Sheet>
   )
-}
-
-/** The hit list closes after a pick and reopens once the search text changes again. */
-function usePlannerHitList(
-  showResults: boolean,
-  select: (vehicle: PlannerSearchVehicle) => void,
-  setSearch: (value: string) => void,
-) {
-  const [picked, setPicked] = useState(false)
-  return {
-    listOpen: showResults && !picked,
-    onPick: (vehicle: PlannerSearchVehicle) => {
-      select(vehicle)
-      setPicked(true)
-    },
-    onSearchChange: (value: string) => {
-      setPicked(false)
-      setSearch(value)
-    },
-  }
 }
 
 /** A bay held by an online request shows the held-bay alert; every other failure is a toast. */
