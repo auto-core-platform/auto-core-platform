@@ -85,28 +85,42 @@ export async function attachEstimateListContact(
     const phone = row.customer_id
       ? (phoneByCustomer.get(row.customer_id)?.trim() ?? null)
       : null;
-    const state: PhoneContactState = row.customer_id
-      ? (stateByCustomer.get(row.customer_id) ?? 'UNKNOWN')
-      : 'BLOCKED';
-    const requestedByCustomer = requestedByVersion.get(row.version_id) ?? true;
-    const blockReason = estimateFollowUpCallBlockReason({
+    const call = followUpCallFields(
+      row,
+      row.customer_id ? stateByCustomer.get(row.customer_id) : 'BLOCKED',
+      requestedByVersion.get(row.version_id),
+      now,
+    );
+    return {
+      ...row,
+      customer_phone: phone || null,
+      ...call,
+      follow_up: entry ? toFollowUpEntryResponse(entry) : null,
+    };
+  });
+}
+
+/** Call permission fields of one row: an estimate the customer did not ask for is no follow-up purpose (AUT-2539). */
+function followUpCallFields(
+  row: Pick<WorkshopEstimateListBaseRow, 'valid_until' | 'created_at'>,
+  stateOrUndefined: PhoneContactState | undefined,
+  requestedOrUndefined: boolean | undefined,
+  now: Date,
+) {
+  const state = stateOrUndefined ?? 'UNKNOWN';
+  const requestedByCustomer = requestedOrUndefined ?? true;
+  return {
+    phone_consent_allowed: isPhoneCallAllowed(
+      state,
+      requestedByCustomer ? 'KVA_FOLLOW_UP' : 'OFFER',
+    ),
+    requested_by_customer: requestedByCustomer,
+    follow_up_call_block_reason: estimateFollowUpCallBlockReason({
       state,
       requestedByCustomer,
       valid_until: row.valid_until ? new Date(row.valid_until) : null,
       created_at: new Date(row.created_at),
       now,
-    });
-    return {
-      ...row,
-      customer_phone: phone || null,
-      // Same purpose rule as the call button: an estimate the customer did not ask for is no follow-up purpose.
-      phone_consent_allowed: isPhoneCallAllowed(
-        state,
-        requestedByCustomer ? 'KVA_FOLLOW_UP' : 'OFFER',
-      ),
-      requested_by_customer: requestedByCustomer,
-      follow_up_call_block_reason: blockReason,
-      follow_up: entry ? toFollowUpEntryResponse(entry) : null,
-    };
-  });
+    }),
+  };
 }

@@ -175,7 +175,7 @@ test.describe('Neuer Kostenvoranschlag (AUT-1918)', () => {
       await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}#estimate-version-${version}$`))
       await expect(card).toHaveClass(/ring-2/)
       await expect(card).toBeInViewport()
-      expect(posted).toEqual([{ customerId: CUSTOMER_ID, vehicleId: VEHICLE_ID }])
+      expect(posted).toEqual([{ customerId: CUSTOMER_ID, vehicleId: VEHICLE_ID, requested_by_customer: true }])
       await attach(testInfo, `estimate-new-toast-${kind}-${locale.lang}-1280`, page)
     })
   }
@@ -307,7 +307,7 @@ test.describe('Neuer Kostenvoranschlag (AUT-1918)', () => {
 
       await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}#estimate-version-1$`))
       await expect(page.getByTestId('estimate-version-1')).toBeVisible()
-      expect(posted).toEqual([{ customerId: CUSTOMER_ID, vehicleId: VEHICLE_ID }])
+      expect(posted).toEqual([{ customerId: CUSTOMER_ID, vehicleId: VEHICLE_ID, requested_by_customer: true }])
       await attach(testInfo, `estimate-new-customer-saved-de-${width}`, page)
     })
 
