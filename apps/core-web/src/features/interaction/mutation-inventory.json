@@ -927,6 +927,13 @@
       "serverConfirmedReason": "The server validates the base URL against the outbound policy, stores the key encrypted and refuses enabling without the AVV; the list shows only the confirmed result."
     },
     {
+      "operationId": "autosign.privacyTemplate.admin",
+      "owningHook": "usePrivacyMutation",
+      "sourceFile": "api/privacy-declaration-templates.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server reads the PDF fields, runs the publish check and keeps one published version per template; the list shows only the stored result."
+    },
+    {
       "operationId": "scanner.integration.admin",
       "owningHook": "useScannerMutation",
       "sourceFile": "api/scanner-integrations.ts",

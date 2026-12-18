@@ -7,6 +7,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { createCustomerPageActions, createPickerlExportAction, createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useDueTyreSets } from '@/api/tyre-storage'
 import { createAutosignPageActions } from '@/features/actions/autosign-connection-actions'
+import { createAutosignPrivacyPageActions } from '@/features/actions/autosign-privacy-actions'
 import { createDashboardAddWidgetAction } from '@/features/actions/dashboard-actions'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from '@/features/actions/entity-action'
 import { areHrLeavePageActionsHidden, createHrEmployeeActions, createHrLeavePageActions } from '@/features/actions/hr-actions'
@@ -117,7 +118,14 @@ const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> 
   },
   '/settings/autosign': (c) => {
     const [create] = createAutosignPageActions(c.settingsT)
-    return mapRegistryActionsToPalette([create], c.access, {}, { openCreate: () => openDialog(c, create.id) }, () => '')
+    const [upload] = createAutosignPrivacyPageActions(c.settingsT)
+    return mapRegistryActionsToPalette(
+      [create, upload],
+      c.access,
+      {},
+      { openCreate: () => openDialog(c, create.id), openUpload: () => openDialog(c, upload.id) },
+      () => '',
+    )
   },
   [APP_ROUTE_PATHS.receivables]: (c) => {
     const action = createReceivablesExportAction(c.translations.finance)

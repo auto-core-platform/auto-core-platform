@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -25,6 +24,10 @@ import { checkOutboundUrl } from '../../common/net/outbound-target-policy.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { CustomerCreateIdempotencyService } from '../../customer/customer-create-idempotency.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import {
+  recordSettingsAudit,
+  resolveSettingsActorUserId,
+} from '../settings-audit.js';
 import {
   SIGNATURE_PROVIDER,
   SignatureProviderError,
@@ -489,18 +492,13 @@ export class AutosignConnectionService {
     return this.tenantContext.getTenantId();
   }
 
-  private async actorUserId(tenantId: string): Promise<string> {
-    const user = this.tenantContext.getAuthenticatedUser();
-    const actor = user
-      ? await this.prisma.user.findFirst({
-          where: { firebaseUid: user.userId, active_tenant_id: tenantId },
-          select: { id: true },
-        })
-      : null;
-    if (!actor) {
-      throw new ForbiddenException(DENIED_MESSAGE);
-    }
-    return actor.id;
+  private actorUserId(tenantId: string): Promise<string> {
+    return resolveSettingsActorUserId(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+      DENIED_MESSAGE,
+    );
   }
 
   private recordAudit(
@@ -510,16 +508,14 @@ export class AutosignConnectionService {
     action: AuditLogAction,
     payload: { before?: object; after?: object },
   ) {
-    return this.audit.recordTenantMutation(
+    return recordSettingsAudit(
+      this.audit,
+      tx,
       {
         entityType: AUTOSIGN_CONNECTION_AUDIT_ENTITY_TYPE,
-        entityId,
-        action,
-        actorUserId,
         source: AUTOSIGN_CONNECTION_AUDIT_SOURCE,
-        ...payload,
       },
-      tx,
+      { entityId, actorUserId, action, ...payload },
     );
   }
 }

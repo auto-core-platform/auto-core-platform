@@ -97,6 +97,7 @@ async function mockAutosign(page: Page, initial: MockConnection[], opts: { testS
 }
 
 async function openAutosign(page: Page) {
+  await page.route(/\/api\/settings\/privacy-declaration-templates(\?.*)?$/, (route) => json(route, 200, { data: [] }));
   await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), (route) => json(route, 200, []));
   await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), (route) => json(route, 200, []));
   await mockSettingsBootstrap(page);

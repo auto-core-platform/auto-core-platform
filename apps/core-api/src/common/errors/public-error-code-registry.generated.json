@@ -3157,6 +3157,38 @@
       "public": true,
       "params": []
     },
+    "PRIVACY_TEMPLATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PRIVACY_TEMPLATE_LEGAL_ENTITY_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "PRIVACY_TEMPLATE_MANIFEST_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PRIVACY_TEMPLATE_PDF_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PRIVACY_TEMPLATE_PDF_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PRIVACY_TEMPLATE_PUBLISH_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "PRIVACY_TEMPLATE_VERSION_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "PRIVACY_TEMPLATE_VERSION_NOT_PUBLISHED": {
+      "public": true,
+      "params": []
+    },
     "PROVIDER_READ_FAILED": {
       "public": false,
       "params": []

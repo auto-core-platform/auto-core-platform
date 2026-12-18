@@ -42,6 +42,19 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'avv_confirmed_at',
     'retired_at',
   ],
+  /** AUT-2732: ids, text versions and the PDF hash; never the PDF bytes or the manifest texts. */
+  PrivacyDeclarationTemplateVersion: [
+    'template_id',
+    'version_number',
+    'status',
+    'requires_resign',
+    'notice_text_version',
+    'consent_text_version',
+    'pdf_file_name',
+    'pdf_sha256',
+    'published_at',
+    'retired_at',
+  ],
   LeaveRequest: [
     'start_on',
     'end_on',
