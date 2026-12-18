@@ -48,6 +48,8 @@ for (const width of [375, 1280]) {
       await page.getByRole('button', { name: deCommon.dataTable.loading.edit }).click()
       const dialog = page.getByRole('dialog')
       await expect(dialog.getByLabel(deFinance.columns.name)).toHaveValue('Nordteile')
+      await expect(dialog).toContainText(deFinance.vendors.dialog.title)
+      await expect(dialog.getByLabel(deFinance.columns.name)).toBeFocused()
       await expect(dialog.getByLabel(deFinance.columns.email)).toHaveValue('nord@example.test')
       await expect(dialog.getByLabel(deFinance.vendors.dialog.accountNumber)).toHaveValue('K-88')
       await expect(dialog.getByTestId('vendor-create-refused')).toBeVisible()

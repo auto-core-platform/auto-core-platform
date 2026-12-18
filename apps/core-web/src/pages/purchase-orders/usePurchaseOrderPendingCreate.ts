@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -89,12 +89,15 @@ export function usePurchaseOrderPendingCreate(serverRows: PurchaseOrder[], dataU
 
   /** "Bearbeiten": back to the vendor step with the refused vendor picked and the refusal shown there. */
   const { reopen } = pending
-  const edit = (localId: string) => {
-    const reopened = reopen(localId)
-    if (!reopened) return
-    const state: PurchaseOrderCreateErrorState = { createError: reopened.message }
-    navigate(`${APP_ROUTE_PATHS.purchaseOrderNew}?vendorId=${encodeURIComponent(reopened.payload.vendorId)}`, { state })
-  }
+  const edit = useCallback(
+    (localId: string) => {
+      const reopened = reopen(localId)
+      if (!reopened) return
+      const state: PurchaseOrderCreateErrorState = { createError: reopened.message }
+      navigate(`${APP_ROUTE_PATHS.purchaseOrderNew}?vendorId=${encodeURIComponent(reopened.payload.vendorId)}`, { state })
+    },
+    [navigate, reopen],
+  )
 
   return { ...pending, edit }
 }

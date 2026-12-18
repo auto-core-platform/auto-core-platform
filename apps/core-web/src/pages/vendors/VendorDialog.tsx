@@ -111,7 +111,7 @@ export function VendorDialog({ open, onOpenChange, onCreate, draft, onDraftConsu
         setRefusal({ message: draft.message, accountNumber: Boolean(parseAccountNumberTaken(error)) })
         onOpenChange(true)
         onDraftConsumed?.()
-    }, [draft, onDraftConsumed, onOpenChange, t])
+    }, [draft, onDraftConsumed, onOpenChange])
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
@@ -183,7 +183,10 @@ export function VendorDialog({ open, onOpenChange, onCreate, draft, onDraftConsu
                         <Input
                             id="accountNumber"
                             value={accountNumber}
-                            onChange={(e) => setAccountNumber(e.target.value)}
+                            onChange={(e) => {
+                                setAccountNumber(e.target.value)
+                                setRefusal((current) => (current?.accountNumber ? null : current))
+                            }}
                             maxLength={VENDOR_ACCOUNT_NUMBER_MAX_LENGTH}
                             aria-invalid={refusal?.accountNumber ? true : undefined}
                             aria-describedby={refusal?.accountNumber ? 'accountNumber-error' : undefined}
