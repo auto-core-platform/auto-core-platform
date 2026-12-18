@@ -150,15 +150,39 @@ describe('WorkshopCheckInInspectionChecklist save errors', () => {
 })
 
 describe('WorkshopCheckInInspectionChecklist required items', () => {
-  it('marks only required items without a verdict, inline at the item', () => {
-    items = [
-      { id: 'a', label_snapshot: 'Warnweste', passed: null, notes: null, is_required: true },
-      { id: 'b', label_snapshot: 'Radio', passed: null, notes: null, is_required: false },
-      { id: 'c', label_snapshot: 'Reserverad', passed: false, notes: null, is_required: true },
-    ]
+  const required = [
+    { id: 'a', label_snapshot: 'Warnweste', passed: null, notes: null, is_required: true },
+    { id: 'b', label_snapshot: 'Radio', passed: null, notes: null, is_required: false },
+    { id: 'c', label_snapshot: 'Reserverad', passed: false, notes: null, is_required: true },
+    { id: 'd', label_snapshot: 'Wagenheber', passed: null, notes: null, is_required: true },
+  ]
+
+  it('shows no required error when opened and focuses the first item', () => {
+    items = required
     renderChecklist()
+    expect(screen.queryAllByTestId('check-in-item-required-error')).toHaveLength(0)
+    expect(document.activeElement).toBe(
+      screen.getAllByRole('button', { name: 'checkIn.inspection.passAria' })[0],
+    )
+  })
+
+  it('marks only the required item without a verdict that the user left', () => {
+    items = required
+    renderChecklist()
+    const rows = screen.getAllByRole('listitem')
+    fireEvent.blur(rows[0], { relatedTarget: rows[3] })
     const errors = screen.getAllByTestId('check-in-item-required-error')
     expect(errors).toHaveLength(1)
     expect(errors[0]).toHaveTextContent('checkIn.inspection.requiredError')
+    expect(rows[0]).toContainElement(errors[0])
+  })
+
+  it('does not mark an optional or decided item when left', () => {
+    items = required
+    renderChecklist()
+    const rows = screen.getAllByRole('listitem')
+    fireEvent.blur(rows[1], { relatedTarget: rows[2] })
+    fireEvent.blur(rows[2], { relatedTarget: rows[3] })
+    expect(screen.queryAllByTestId('check-in-item-required-error')).toHaveLength(0)
   })
 })

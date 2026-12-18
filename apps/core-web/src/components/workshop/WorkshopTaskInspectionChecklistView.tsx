@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { INSPECTION_NOTES_MAX_LENGTH } from "@/constants/field-limits";
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,8 @@ type Props = {
   /** When true, pass/fail and note controls meet the 44px tablet touch target. */
   touchFriendly?: boolean;
   labels?: InspectionChecklistViewLabels;
+  /** Moves focus to the first item's first enabled control once, on mount. */
+  autoFocusFirst?: boolean;
   /** Sets every item without a verdict to OK; items already marked Mangel stay untouched. */
   onPassAll?: (itemIds: string[]) => Promise<void>;
   onSave: (
@@ -99,10 +101,16 @@ function InspectionItemRow({
     ? { size: "default" as const, className: "min-h-11" }
     : { size: "sm" as const, className: undefined };
   const savedNotes = item.notes ?? "";
-  const missingVerdict = isMissingVerdict(item, readOnly, labels.requiredError);
+  // The required error only appears after the user has left this item without a verdict.
+  const [left, setLeft] = useState(false);
+  const missingVerdict = left && isMissingVerdict(item, readOnly, labels.requiredError);
 
   return (
-    <li className="grid gap-2 rounded border p-2 sm:grid-cols-[1fr_auto] sm:items-center">
+    <li
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setLeft(true);
+      }}
+      className="grid gap-2 rounded border p-2 sm:grid-cols-[1fr_auto] sm:items-center">
       <ItemLabel label={item.label_snapshot} error={missingVerdict ? labels.requiredError : undefined} />
       <div className="flex gap-2">
         <Button
@@ -148,11 +156,23 @@ export function WorkshopTaskInspectionChecklistView({
   saving = false,
   touchFriendly = false,
   labels,
+  autoFocusFirst = false,
   onPassAll,
   onSave,
 }: Props) {
   const { t } = useTranslation("workshop");
   const [notesByItem, setNotesByItem] = useState<Record<string, string>>({});
+  const listRef = useRef<HTMLUListElement>(null);
+
+  const focusedRef = useRef(false);
+
+  useEffect(() => {
+    if (!autoFocusFirst || readOnly || focusedRef.current) return;
+    focusedRef.current = true;
+    listRef.current
+      ?.querySelector<HTMLButtonElement>("li button:not(:disabled)")
+      ?.focus({ preventScroll: true });
+  }, [autoFocusFirst, readOnly]);
 
   const defaultLabels = useMemo<InspectionChecklistViewLabels>(
     () => ({
@@ -196,7 +216,7 @@ export function WorkshopTaskInspectionChecklistView({
           {resolvedLabels.passAllButton}
         </Button>
       ) : null}
-      <ul className="space-y-2">
+      <ul ref={listRef} className="space-y-2">
         {checklist.items.map((item) => (
           <InspectionItemRow
             key={item.id}

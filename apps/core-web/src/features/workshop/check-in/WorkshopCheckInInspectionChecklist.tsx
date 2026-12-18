@@ -88,6 +88,7 @@ export function WorkshopCheckInInspectionChecklist({ orderId, onRevisionConflict
       labels={checklistLabels}
       readOnly={readOnly}
       touchFriendly
+      autoFocusFirst
       saving={updateInspection.isPending}
       onPassAll={(itemIds) => saveItems(itemIds.map((id) => ({ id, passed: true })))}
       onSave={(itemId, values) =>

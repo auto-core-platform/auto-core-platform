@@ -106,8 +106,23 @@ for (const width of [375, 1280]) {
       const next = page.getByTestId('check-in-next')
       await expect(next).toBeDisabled()
       await expect(page.getByTestId('check-in-footer-reason')).toBeVisible()
-      await expect(page.getByTestId('check-in-item-required-error')).toHaveCount(7)
+      await expect(page.getByTestId('check-in-item-required-error')).toHaveCount(0)
       await testInfo.attach(`check-in-next-blocked-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+
+      // Leaving an open item marks only that item.
+      const pass = (n: number) =>
+        page.getByRole('button', { name: deWorkshop.checkIn.inspection.passAria.replace('{{label}}', `Punkt ${n}`) })
+      await pass(2).focus()
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Tab')
+      await expect(pass(3)).toBeFocused()
+      await expect(page.getByTestId('check-in-item-required-error')).toHaveCount(1)
+      await expect(page.getByRole('listitem').filter({ hasText: 'Punkt 2' }).getByTestId('check-in-item-required-error')).toBeVisible()
+      await testInfo.attach(`check-in-item-left-error-de-${width}`, {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       })
@@ -126,6 +141,22 @@ for (const width of [375, 1280]) {
       await expect(page.getByTestId('check-in-checklist-summary')).not.toContainText('Punkt 2')
       await expect(page.getByRole('button', { name: deWorkshop.checkIn.inspection.passAll, exact: true })).toHaveCount(0)
       await testInfo.attach(`check-in-review-summary-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+
+    test('opening step 1 shows no item errors, keeps the reason line and focuses the first item', async ({ page }, testInfo) => {
+      await mockCheckIn(page, makeItems(Array<boolean | null>(8).fill(null)))
+      await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}/check-in`)
+
+      await expect(page.getByTestId('check-in-next')).toBeDisabled()
+      await expect(page.getByTestId('check-in-footer-reason')).toBeVisible()
+      await expect(page.getByTestId('check-in-item-required-error')).toHaveCount(0)
+      await expect(
+        page.getByRole('button', { name: deWorkshop.checkIn.inspection.passAria.replace('{{label}}', 'Punkt 1') }),
+      ).toBeFocused()
+      await testInfo.attach(`check-in-step1-open-no-errors-de-${width}`, {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       })
