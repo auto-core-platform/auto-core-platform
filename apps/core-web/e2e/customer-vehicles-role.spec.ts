@@ -3,6 +3,9 @@ import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockCustomerDetailResponse } from './utils/mock-factories';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import { trackErrors } from './utils/track-errors';
+import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents';
+
+test.beforeEach(async ({ page }) => { await mockNoLegacyDocuments(page); });
 
 const CUSTOMER_ID = 'cust-vehicles-role';
 const VEHICLE = { id: 'veh-role-1', make: 'Audi', model: 'A3', plate: 'W-123UA', vin: 'WAUZZZ8V1KA123456' };

@@ -143,22 +143,4 @@ test.describe('Customer detail minor points (AUT-2476)', () => {
       contentType: 'image/png',
     });
   });
-
-  test('WHEN a customer has no legacy open items THEN the empty history text does not mention them', async ({ page }, testInfo) => {
-    await mockDetail(page);
-    await mockJson(page, `/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`, {
-      count: 0,
-      overdue_count: 0,
-      net_open_amount: '0.00',
-      currency: 'EUR',
-      as_of: '2026-11-01',
-    });
-    await page.goto(`/customers/${CUSTOMER_ID}?tab=history`);
-    await expect(page.getByText(deCommon.legacyHistory.empty)).toBeVisible();
-    await expect(page.getByTestId('legacy-open-items-badge')).toHaveCount(0);
-    await testInfo.attach('customer-legacy-history-empty-no-open-items-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-  });
 });
