@@ -9,6 +9,12 @@ describe('formatViennaDateTime', () => {
     );
   });
 
+  it('uses the English form with a four-digit year', () => {
+    expect(
+      formatViennaDateTime(new Date('2026-12-21T08:00:00.000Z'), 'en'),
+    ).toBe('21/12/2026, 09:00');
+  });
+
   it('uses Vienna summer time', () => {
     expect(formatViennaDateTime(new Date('2026-07-01T07:05:00.000Z'))).toBe(
       '01.07.2026, 09:05',

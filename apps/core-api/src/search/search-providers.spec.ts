@@ -59,6 +59,7 @@ function ctx(
     authUser: { userId: 'uid-1', email: 'mech@example.test' },
     query: parseSearchQuery(q),
     limit: 5,
+    lang: 'de',
     getSiteScope: () => Promise.resolve(scope),
     ...rest,
   };
@@ -81,6 +82,15 @@ type ProviderFixture = {
   model: string;
   q: string;
   row: Record<string, unknown>;
+};
+
+const APPOINTMENT_ROW = {
+  id: 'app1',
+  order_number: 'WO-2026-1',
+  site_id: 'site-a',
+  scheduled_start_at: new Date('2026-10-24T09:00:00.000Z'),
+  customer: null,
+  vehicle: { make: 'VW', model: 'Golf', plate: 'W 12345 A' },
 };
 
 const PROVIDER_FIXTURES: Record<SearchResultType, ProviderFixture> = {
@@ -164,14 +174,7 @@ const PROVIDER_FIXTURES: Record<SearchResultType, ProviderFixture> = {
   appointment: {
     model: 'workshopOrder',
     q: 'WO-2026-1',
-    row: {
-      id: 'app1',
-      order_number: 'WO-2026-1',
-      site_id: 'site-a',
-      scheduled_start_at: new Date('2026-10-24T09:00:00.000Z'),
-      customer: null,
-      vehicle: { make: 'VW', model: 'Golf', plate: 'W 12345 A' },
-    },
+    row: APPOINTMENT_ROW,
   },
   booking_request: {
     model: 'workshopBookingRequest',
@@ -1874,6 +1877,27 @@ describe('external id (incadea) matching and new providers', () => {
     ).search(ctx('FZ-99'));
 
     expect(vehHits.map((h) => [h.id, h.score])).toEqual([['v1', 0.8]]);
+  });
+
+  it('shows the appointment start as TT.MM.JJJJ, HH:mm and never with a two-digit year', async () => {
+    const findMany = jest.fn().mockResolvedValue([APPOINTMENT_ROW]);
+    const providers = createSearchProviders({
+      workshopOrder: { findMany },
+    } as never);
+    const [de] = await provider(providers, 'appointment').search(
+      ctx('WO-2026-1', {
+        siteScope: { activeSiteId: 'site-a', siteIds: ['site-a'] },
+      }),
+    );
+    expect(de.subtitle).toContain('24.10.2026, 11:00');
+    expect(de.subtitle).not.toMatch(/\b\d{2}\.\d{2}\.\d{2},/);
+    const [en] = await provider(providers, 'appointment').search(
+      ctx('WO-2026-1', {
+        lang: 'en',
+        siteScope: { activeSiteId: 'site-a', siteIds: ['site-a'] },
+      }),
+    );
+    expect(en.subtitle).toContain('24/10/2026, 11:00');
   });
 
   it('filters appointments to scheduled orders and redacts TECH customer contact', async () => {

@@ -64,9 +64,12 @@ function matchWhere(
   return or.length > 0 ? { OR: or } : null;
 }
 
-function toResult({ row, score }: ScoredRow<AppointmentRow>): SearchResult {
+function toResult(
+  { row, score }: ScoredRow<AppointmentRow>,
+  lang: 'de' | 'en',
+): SearchResult {
   const scheduled = row.scheduled_start_at
-    ? formatViennaDateTime(new Date(row.scheduled_start_at))
+    ? formatViennaDateTime(new Date(row.scheduled_start_at), lang)
     : null;
   return {
     type: 'appointment',
@@ -111,6 +114,6 @@ export class AppointmentSearchProvider implements SearchProvider {
       },
       tiersFor(ctx.query),
     );
-    return rows.map(toResult);
+    return rows.map((scored) => toResult(scored, ctx.lang));
   }
 }

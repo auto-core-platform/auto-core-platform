@@ -22,6 +22,7 @@ function setup(rows: unknown[] = [ROW]) {
     authUser: null,
     query: parseSearchQuery(q),
     limit: 5,
+    lang: 'de',
     getSiteScope: () =>
       Promise.resolve({ activeSiteId: 'site-a', siteIds: ['site-a'] }),
   });

@@ -72,12 +72,8 @@ export function formatDeEuro(amount: string): string {
   return `${formatted} €`;
 }
 
-function formatDeDateTime(value: Date): string {
-  return formatViennaDateTime(value);
-}
-
 function formatTimestamp(iso: string | null): string {
-  return iso ? formatDeDateTime(new Date(iso)) : '–';
+  return iso ? formatViennaDateTime(new Date(iso)) : '–';
 }
 
 function formatDay(isoDay: string | null): string {
@@ -182,7 +178,7 @@ export function buildWarrantyClaimHtml(
 <body>
   <h1>${escapeHtml(TYPE_TITLES[claim.type])}</h1>
   <p class="meta">
-    Auftrag ${escapeHtml(order.orderNumber)} · Status: ${escapeHtml(STATUS_LABELS[claim.status])} · Stand ${escapeHtml(formatDeDateTime(content.generatedAt))}
+    Auftrag ${escapeHtml(order.orderNumber)} · Status: ${escapeHtml(STATUS_LABELS[claim.status])} · Stand ${escapeHtml(formatViennaDateTime(content.generatedAt))}
   </p>
 
   <div class="parties">
