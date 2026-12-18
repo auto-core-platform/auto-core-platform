@@ -45,6 +45,10 @@ function boardColumnClassName(state: { isUnassigned: boolean; isReassign: boolea
     .join(' ')
 }
 
+function shownOrderCount(orders: BoardOrder[], matchingIds: ReadonlySet<string> | null) {
+  return matchingIds ? orders.filter((order) => matchingIds.has(order.id)).length : orders.length
+}
+
 function ColumnOrderCards({
   orders,
   activeId,
@@ -180,7 +184,7 @@ export function WorkshopBoardColumn({
   const onLeave = presence?.presenceStatus === 'ON_LEAVE'
   const isMoveTarget = [...pendingMoves.values()].includes(id)
   // Non-matching cards are not rendered, so the count and the empty hint follow what is shown.
-  const shownCount = matchingIds ? orders.filter((order) => matchingIds.has(order.id)).length : orders.length
+  const shownCount = shownOrderCount(orders, matchingIds)
   return (
     <div
       ref={setNodeRef}
