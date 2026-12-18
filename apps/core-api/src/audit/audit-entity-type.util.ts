@@ -63,6 +63,7 @@ export const MANUALLY_AUDITED_ENTITY_TYPES: readonly string[] = [
   'LaborOperation',
   'LegacyDocument',
   'NotificationOutbox',
+  'AutosignConnection',
   'Payment',
   'ScannerIntegration',
   'TenantApiKey',

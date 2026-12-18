@@ -427,6 +427,7 @@ model User {
   workshopEstimateVersionsSent      WorkshopEstimateVersion[]    @relation("WorkshopEstimateVersionSentBy")
   workshopEstimateOverrunsNotified  WorkshopEstimateOverrun[]    @relation("WorkshopEstimateOverrunNotifiedBy")
   autosignConnectionsCreated        AutosignConnection[]           @relation("AutosignConnectionCreatedBy")
+  autosignConnectionsAvvConfirmed   AutosignConnection[]           @relation("AutosignConnectionAvvConfirmedBy")
   signatureRequestsCreated          SignatureRequest[]             @relation("SignatureRequestCreatedBy")
   signatureRequestEventsActed       SignatureRequestEvent[]        @relation("SignatureRequestEventActor")
   vehicleMediaCreated               VehicleMedia[]               @relation("VehicleMediaCreatedBy")
@@ -8126,6 +8127,10 @@ model AutosignConnection {
   retired_at                   DateTime?
   created_by_user_id           String?
   created_by_user              User?                  @relation("AutosignConnectionCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  api_key_changed_at           DateTime?
+  avv_confirmed_at             DateTime?
+  avv_confirmed_by_user_id     String?
+  avv_confirmed_by_user        User?                  @relation("AutosignConnectionAvvConfirmedBy", fields: [avv_confirmed_by_user_id], references: [id], onDelete: SetNull)
   created_at                   DateTime               @default(now())
   updated_at                   DateTime               @updatedAt
   signature_requests           SignatureRequest[]

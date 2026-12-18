@@ -26,6 +26,19 @@ const TIMESTAMPS = ['createdAt', 'updatedAt'] as const;
 export const AUDIT_FIELD_ALLOWLIST: Readonly<
   Record<string, readonly string[]>
 > = {
+  /** AUT-2729: setup values only. The key and its envelope are never part of an audit payload. */
+  AutosignConnection: [
+    'site_ids',
+    'base_url',
+    'api_key_changed_at',
+    'enabled',
+    'enabled_kinds',
+    'default_client_id_by_site',
+    'initiator_name',
+    'initiator_address',
+    'avv_confirmed_at',
+    'retired_at',
+  ],
   LeaveRequest: [
     'start_on',
     'end_on',
