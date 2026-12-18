@@ -59,8 +59,8 @@ async function leftoverLocalStorageKeys(page: Page): Promise<string[]> {
   )
 }
 
-/** Writes two check-in drafts into the app's offline database: one synced, one with unsynced changes. */
-async function seedCheckInDrafts(page: Page) {
+/** Writes one synced check-in draft into the app's offline database. */
+async function seedSyncedCheckInDraft(page: Page) {
   await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('auto-core-check-in-offline', 3)
@@ -80,20 +80,19 @@ async function seedCheckInDrafts(page: Page) {
       request.onsuccess = () => resolve(request.result)
       request.onerror = () => reject(request.error)
     })
-    const row = (orderId: string, unsynced: boolean) => ({
+    const row = (orderId: string) => ({
       scopeKey: `u/t/s/${orderId}/${orderId}`,
       scope: { userId: 'u', tenantId: 't', siteId: 's', orderId, checkInId: orderId },
       serverBaseRevision: 1,
       draft: {},
-      dirty: unsynced,
-      pendingServerSync: unsynced,
+      dirty: false,
+      pendingServerSync: false,
       pendingCreate: false,
       lastLocalSavedAt: Date.now(),
     })
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction('drafts', 'readwrite')
-      tx.objectStore('drafts').put(row('synced-order', false))
-      tx.objectStore('drafts').put(row('unsynced-order', true))
+      tx.objectStore('drafts').put(row('synced-order'))
       tx.oncomplete = () => resolve()
       tx.onerror = () => reject(tx.error)
     })
@@ -520,17 +519,19 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
     { width: 375, height: 812 },
     { width: 1280, height: 800 },
   ]) {
-    test(`AUT-2755: sign-out removes local business keys and synced check-in drafts at ${viewport.width}px`, async ({ page }, testInfo) => {
+    test(`AUT-2755: sign-out removes local business keys and the synced check-in draft at ${viewport.width}px`, async ({ page }, testInfo) => {
       const fixture = loadE2eFullstackFixture()
       const { email: userAEmail } = resolveE2ETestTokenIdentity(fixture.authToken)
       if (!userAEmail) throw new Error('The full-stack test token carries no e-mail claim.')
-      await page.setViewportSize(viewport)
       await page.route('**/api/auth/logout', (route) => route.fulfill({ status: 204 }))
 
+      // The ready check reads the tenant name, which the collapsed 375px sidebar hides: load wide, then resize.
       await gotoWithReadySession(page, '/customers')
+      await page.setViewportSize(viewport)
       await seedLeftoverLocalStorage(page)
-      await seedCheckInDrafts(page)
-      expect(await checkInDraftKeys(page)).toEqual(['u/t/s/synced-order/synced-order', 'u/t/s/unsynced-order/unsynced-order'])
+      // Only synced data: an unsynced draft makes the interactive sign-out ask first (unit-tested for forced sign-outs).
+      await seedSyncedCheckInDraft(page)
+      expect(await checkInDraftKeys(page)).toEqual(['u/t/s/synced-order/synced-order'])
 
       // Below the sidebar breakpoint the user menu sits in the sidebar sheet.
       if (viewport.width < 768) await page.locator('[data-sidebar="trigger"]').click()
@@ -539,8 +540,7 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
 
       await expect(page.getByRole('heading', { name: 'Anmelden', level: 2 })).toBeVisible()
       await expect.poll(() => leftoverLocalStorageKeys(page)).toEqual([])
-      // Only the synced draft is gone; unsynced work stays for the same user.
-      await expect.poll(() => checkInDraftKeys(page)).toEqual(['u/t/s/unsynced-order/unsynced-order'])
+      await expect.poll(() => checkInDraftKeys(page)).toEqual([])
       await testInfo.attach(`sign-out-local-data-cleared-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
