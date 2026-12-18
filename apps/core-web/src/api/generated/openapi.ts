@@ -26209,6 +26209,7 @@ export interface operations {
                 limit?: number;
                 page?: number;
                 siteId?: string;
+                status?: "open" | "all";
             };
             header?: never;
             path: {

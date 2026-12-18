@@ -352,14 +352,25 @@ describe('VendorDetail Price List & Articles integration', () => {
 
       expect(screen.queryByText(/offene Bestellung/)).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: 'Weiter' }))
-      expect(vendorsApi.useVendorOpenOrders).toHaveBeenLastCalledWith('vendor-1', 2, null)
+      expect(vendorsApi.useVendorOpenOrders).toHaveBeenLastCalledWith('vendor-1', 2, null, 'open')
     })
 
     it('WHEN the vendor has no open orders THEN the empty state is shown without a pager', () => {
       renderComponent()
 
-      expect(screen.getByText('Keine aktiven Bestellungen')).toBeInTheDocument()
+      expect(screen.getByText('Keine offenen Bestellungen')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Weiter' })).toBeNull()
+    })
+
+    it('AUT-2644: WHEN Alle is chosen THEN all orders are requested from page 1 and the empty text changes', () => {
+      renderComponent()
+
+      expect(screen.getByText('Keine offenen Bestellungen')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('radio', { name: 'Alle' }))
+      expect(vendorsApi.useVendorOpenOrders).toHaveBeenLastCalledWith('vendor-1', 1, null, 'all')
+      expect(screen.getByText('Keine Bestellungen')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('radio', { name: 'Offen' }))
+      expect(vendorsApi.useVendorOpenOrders).toHaveBeenLastCalledWith('vendor-1', 1, null, 'open')
     })
 
     it('WHEN loading the orders fails THEN an error row is shown', () => {
