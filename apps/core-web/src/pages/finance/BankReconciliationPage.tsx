@@ -119,6 +119,8 @@ export default function BankReconciliationPage() {
               type="file"
               accept=".xml,.053,application/xml,text/xml"
               className="sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
               aria-label={t('bankReconciliation.aria.uploadInput')}
               onChange={(event) => {
                 const file = event.target.files?.[0]
