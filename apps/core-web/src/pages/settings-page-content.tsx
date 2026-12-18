@@ -364,7 +364,7 @@ function LaborCategoriesSection() {
 // ─── Main Settings Page ────────────────────────────────────────────────────
 /** AUT-1165: these sections deliberately render no explanatory paragraph under the shell title. */
 const SECTIONS_WITHOUT_SHELL_DESCRIPTION: ReadonlySet<SettingsTab> = new Set<SettingsTab>([
-    'bays', 'employees', 'team', 'locations', 'revenue-groups', 'brands', 'notifications',
+    'bays', 'employees', 'team', 'locations', 'revenue-groups', 'brands', 'notifications', 'audit-logs',
 ])
 
 export default function SettingsPage() {

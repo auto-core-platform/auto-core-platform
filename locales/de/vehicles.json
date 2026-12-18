@@ -281,7 +281,8 @@
   },
   "gewaehrleistungDue": {
     "title": "Gewährleistung fällig",
-    "description": "Nur Verbraucherkäufe mit bald endender Gewährleistung. Ziel: Kunden vor Fristende zu einem Check einladen.",
+    "targetInfoAria": "Zielgruppe erklären",
+    "targetInfo": "Nur Verbraucherkäufe mit bald endender Gewährleistung. Ziel: Kunden vor Fristende zu einem Check einladen.",
     "warrantyEndsInfoAria": "Erklärung Basisfrist",
     "warrantyEndsInfo": "Basisfrist: gesetzliche Gewährleistungsfrist ab Übergabe. Bis dahin kann der Kunde Mängel melden.",
     "presumptionEndsInfoAria": "Erklärung Vermutungsfrist",

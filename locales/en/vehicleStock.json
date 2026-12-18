@@ -337,8 +337,6 @@
   },
   "reports": {
     "title": "Vehicle reports",
-    "description": "Stock age and gross margin for dealer inventory.",
-    "descriptionNoMargin": "Stock age of dealer inventory.",
     "stock": "Stock",
     "exportCsv": "Export CSV",
     "tabsAria": "Vehicle reports",

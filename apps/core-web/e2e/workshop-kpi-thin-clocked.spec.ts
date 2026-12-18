@@ -17,8 +17,8 @@ const report = {
   parts_turnover: kpiEmptyTurnover, open_labor_entries: [],
 }
 const LOCALES = [
-  { lang: 'de', texts: reportsDe.workshopKpi, hint: /Zu wenig gestempelte Zeit/, subtitle: 'Auslastung und Leistungsgrad.', presence: 'Gestempelt/Anwesend', note: '1 Tag ohne Stempelung', unit: 'Prozentpunkte' },
-  { lang: 'en', texts: reportsEn.workshopKpi, hint: /Too little clocked time/, subtitle: 'Utilisation and productivity.', presence: 'Clocked/present', note: '1 day without clock-in', unit: 'percentage points' },
+  { lang: 'de', texts: reportsDe.workshopKpi, hint: /Zu wenig gestempelte Zeit/, presence: 'Gestempelt/Anwesend', note: '1 Tag ohne Stempelung', unit: 'Prozentpunkte' },
+  { lang: 'en', texts: reportsEn.workshopKpi, hint: /Too little clocked time/, presence: 'Clocked/present', note: '1 day without clock-in', unit: 'percentage points' },
 ] as const
 
 test.use({ hasTouch: true })
@@ -42,9 +42,8 @@ for (const locale of LOCALES) {
       await trigger.tap()
       await expect(page.getByRole('dialog', { name: locale.hint })).toBeVisible()
       await expect(page.getByText(/\d{1,3}(\.\d{3})+,\d{2} %/)).toHaveCount(0)
-      await expect(page.getByText(locale.subtitle)).toBeVisible()
+      await expect(page.getByText(/^(Auslastung und Leistungsgrad|Utilisation and productivity)\.$/)).toHaveCount(0)
       await expect(page.getByTestId('kpi-missing-attendance')).toHaveText(locale.note)
-      expect(locale.texts.pageDescription).not.toMatch(/Lagerumschlag|turnover/i)
       expect(locale.texts.laborPerformance.columns.presenceUtilisation).toBe(locale.presence)
       expect(locale.texts.compare.ppUnit).toBe(locale.unit)
       await page.waitForLoadState('networkidle')
