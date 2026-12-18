@@ -90,7 +90,7 @@ describe('API validation field issues (e2e)', () => {
       .send({ phone: 'abc' })
       .expect(400);
     expect(refused.body).toMatchObject(phoneRefusal);
-    const stored = await tenant.prisma.customer.findUniqueOrThrow({
+    const stored = await tenant.prisma.customer.findFirstOrThrow({
       where: { id },
     });
     expect(stored.phone).toBe('+43 664 1234567');
