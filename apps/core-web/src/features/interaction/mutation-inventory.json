@@ -1025,6 +1025,13 @@
       "serverConfirmedReason": "The server queues the customer email after the consent check or writes the audit entry; the planner must not clear the open-case marker before it confirms."
     },
     {
+      "operationId": "workshop.order.vehicleHandover",
+      "owningHook": "useVehicleHandover",
+      "sourceFile": "components/workshop/use-vehicle-handover.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server accepts the handover only on a completed order and sets the time and user; the order shows \"Übergeben\" and the board drops the card only after it confirmed."
+    },
+    {
       "operationId": "inventory.location.update",
       "owningHook": "useUpdateLocation",
       "sourceFile": "api/locations.ts",

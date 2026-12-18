@@ -10,6 +10,7 @@ export function useVehicleHandover() {
   const { t } = useTranslation('workshop')
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: [...workshopKeys.all, 'vehicle-handover'],
     mutationFn: (orderId: string) => handOverWorkshopVehicle(orderId),
     onSuccess: async (_result, orderId) => {
       toast.success(t('handover.success'))
