@@ -2194,9 +2194,8 @@
     "reportedIssue": "Reported issue",
     "reportedIssuePlaceholder": "Customer reported issue...",
     "reportedIssueEmpty": "Add reported issue",
-    "priorityAria": "Order priority",
+    "priorityAria": "Priority",
     "priority": {
-      "none": "No priority",
       "NORMAL": "Normal",
       "HIGH": "High priority",
       "URGENT": "Urgent"

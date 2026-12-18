@@ -2196,7 +2196,6 @@
     "reportedIssueEmpty": "Gemeldetes Problem hinzufügen",
     "priorityAria": "Priorität",
     "priority": {
-      "none": "Keine Priorität",
       "NORMAL": "Normal",
       "HIGH": "Hohe Priorität",
       "URGENT": "Dringend"

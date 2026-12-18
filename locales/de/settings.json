@@ -1047,6 +1047,7 @@
       "7": "Sonntag"
     },
     "closed": "Geschlossen",
+    "closedAria": "{{day}} geschlossen",
     "saveHours": "Zeiten speichern",
     "holidays": {
       "title": "Feiertage",
@@ -1727,7 +1728,6 @@
       "countryInfo": "Das Land kann nach dem Anlegen nicht mehr geändert werden.",
       "countryInfoAria": "Hinweis zum Land anzeigen",
       "ready": "Bereit für die Rechnungsausstellung",
-      "incomplete": "Verkäuferidentität unvollständig",
       "missing": {
         "taxNumberOrVatId": "Steuernummer oder UID",
         "vatIdAt": "UID",
@@ -1775,7 +1775,6 @@
     "profile": {
       "title": "Buchhaltungsprofil",
       "ready": "Zuordnungskonfiguration vollständig",
-      "incomplete": "Buchhaltungszuordnungen unvollständig",
       "missing": {
         "advisorNumber": "Beraternummer",
         "clientNumber": "Mandantennummer",

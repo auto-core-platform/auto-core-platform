@@ -1047,6 +1047,7 @@
       "7": "Sunday"
     },
     "closed": "Closed",
+    "closedAria": "{{day}} closed",
     "saveHours": "Save hours",
     "holidays": {
       "title": "Holidays",
@@ -1727,7 +1728,6 @@
       "countryInfo": "The country cannot be changed after creation.",
       "countryInfoAria": "Show country info",
       "ready": "Ready for invoice issuance",
-      "incomplete": "Seller identity incomplete",
       "missing": {
         "taxNumberOrVatId": "Tax number or VAT ID",
         "vatIdAt": "UID (VAT ID)",
@@ -1775,7 +1775,6 @@
     "profile": {
       "title": "Accounting profile",
       "ready": "Mapping configuration complete",
-      "incomplete": "Accounting mappings incomplete",
       "missing": {
         "advisorNumber": "Advisor number (Beraternummer)",
         "clientNumber": "Client number (Mandantennummer)",
