@@ -60,6 +60,7 @@ export const LANDING_DEMO_EMAIL_LINK_PROVIDER_DISABLED_CODE =
 const LANDING_DEMO_EMAIL_LINK_PROVIDER_DISABLED_MESSAGE =
   'Der Demo-Zugang ist vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut.';
 
+const LANDING_DEMO_MIN_RESPONSE_MS = 800;
 const RATE_LIMIT_SCOPE_IP = 'landing_demo_ip';
 const RATE_LIMIT_SCOPE_EMAIL = 'landing_demo_email';
 
@@ -163,7 +164,23 @@ export class LandingDemoAccessService implements OnModuleInit {
     }
   }
 
+  /** Pads every outcome to a minimum duration so skip and provision paths are not distinguishable by timing. */
   async submit(
+    body: LandingDemoAccessRequestDto,
+    meta: LandingDemoSubmitMeta,
+  ): Promise<{ ok: true }> {
+    const startedAt = Date.now();
+    try {
+      return await this.submitUnpadded(body, meta);
+    } finally {
+      const remaining = LANDING_DEMO_MIN_RESPONSE_MS - (Date.now() - startedAt);
+      if (remaining > 0) {
+        await new Promise<void>((resolve) => setTimeout(resolve, remaining));
+      }
+    }
+  }
+
+  private async submitUnpadded(
     body: LandingDemoAccessRequestDto,
     meta: LandingDemoSubmitMeta,
   ): Promise<{ ok: true }> {
@@ -446,8 +463,7 @@ export class LandingDemoAccessService implements OnModuleInit {
   private async shouldSkipProvisioningForExistingAccount(
     normalizedEmail: string,
   ): Promise<boolean> {
-    const firebaseAuth = getFirebaseAdminAuth();
-    const firebaseUser = await firebaseAuth
+    const firebaseUser = await getFirebaseAdminAuth()
       .getUserByEmail(normalizedEmail)
       .catch(() => null);
 
@@ -458,35 +474,69 @@ export class LandingDemoAccessService implements OnModuleInit {
       return true;
     }
 
-    if (firebaseUser) {
-      const linkedByUid = await this.systemPrisma.user.findFirst({
-        where: { firebaseUid: firebaseUser.uid },
-        select: { id: true, email: true },
-      });
-      if (linkedByUid) {
-        if (normalizeDemoEmail(linkedByUid.email) !== normalizedEmail) {
-          return true;
-        }
-        if (
-          await this.demoGrants.userHasNonDemoActiveMembership(linkedByUid.id)
-        ) {
-          return true;
-        }
-      }
+    const linkedByUid = await this.findUserLinkedToFirebaseUid(
+      firebaseUser?.uid,
+    );
+    if (
+      linkedByUid &&
+      normalizeDemoEmail(linkedByUid.email) !== normalizedEmail
+    ) {
+      return true;
     }
 
     const existingUser = await this.systemPrisma.user.findFirst({
       where: { email: normalizedEmail },
       select: { id: true },
     });
-    if (
-      existingUser !== null &&
-      (await this.demoGrants.userHasNonDemoActiveMembership(existingUser.id))
-    ) {
+    const userIds = new Set(
+      [linkedByUid?.id, existingUser?.id].filter(
+        (id): id is string => id !== undefined,
+      ),
+    );
+
+    if (await this.anyUserHasProtectedRows(userIds)) {
       return true;
     }
+    return firebaseUser?.disabled
+      ? !(await this.isDisabledByDemoCleanup(userIds))
+      : false;
+  }
 
+  private async findUserLinkedToFirebaseUid(
+    firebaseUid: string | undefined,
+  ): Promise<{ id: string; email: string } | null> {
+    if (!firebaseUid) {
+      return null;
+    }
+    return this.systemPrisma.user.findFirst({
+      where: { firebaseUid },
+      select: { id: true, email: true },
+    });
+  }
+
+  private async anyUserHasProtectedRows(
+    userIds: ReadonlySet<string>,
+  ): Promise<boolean> {
+    for (const userId of userIds) {
+      if (await this.demoGrants.userHasProtectedAccountRows(userId)) {
+        return true;
+      }
+    }
     return false;
+  }
+
+  private async isDisabledByDemoCleanup(
+    userIds: ReadonlySet<string>,
+  ): Promise<boolean> {
+    if (userIds.size === 0) {
+      return false;
+    }
+    for (const userId of userIds) {
+      if (!(await this.demoGrants.wasDisabledByDemoCleanup(userId))) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private async assertRateLimits(
@@ -634,6 +684,7 @@ export class LandingDemoAccessService implements OnModuleInit {
           role: TenantMemberRole.DEMO,
           is_active: true,
           demo_access_expires_at: expiresAt,
+          demo_cleanup_disabled_at: null,
         },
         create: {
           tenant_id: input.demoTenantId,

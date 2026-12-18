@@ -14,11 +14,14 @@ const setCustomUserClaims =
   jest.fn<(uid: string, claims: unknown) => Promise<void>>();
 const generateSignInWithEmailLink =
   jest.fn<(email: string, settings: unknown) => Promise<string>>();
+const updateUser =
+  jest.fn<(uid: string, props: unknown) => Promise<unknown>>();
 const getAccessToken = jest.fn<() => Promise<{ access_token: string }>>();
 const getFirebaseAdminAuth = jest.fn(() => ({
   getUserByEmail,
   createUser,
   getUser,
+  updateUser,
   setCustomUserClaims,
   generateSignInWithEmailLink,
 }));
@@ -55,6 +58,8 @@ describe('LandingDemoAccessService account isolation', () => {
 
   const demoGrants = {
     userHasNonDemoActiveMembership: jest.fn(),
+    userHasProtectedAccountRows: jest.fn(),
+    wasDisabledByDemoCleanup: jest.fn(),
     assertDemoSignInGrantForSession: jest.fn(),
   } as unknown as LandingDemoSignInGrantService;
 
@@ -153,6 +158,14 @@ describe('LandingDemoAccessService account isolation', () => {
       .fn<LandingDemoSignInGrantService['userHasNonDemoActiveMembership']>()
       .mockResolvedValue(false);
 
+    demoGrants.userHasProtectedAccountRows = jest
+      .fn<LandingDemoSignInGrantService['userHasProtectedAccountRows']>()
+      .mockResolvedValue(false);
+    demoGrants.wasDisabledByDemoCleanup = jest
+      .fn<LandingDemoSignInGrantService['wasDisabledByDemoCleanup']>()
+      .mockResolvedValue(false);
+    updateUser.mockResolvedValue({ uid: 'fb-uid-1', disabled: false });
+
     outbox.enqueueInTx = jest
       .fn<NotificationOutboxService['enqueueInTx']>()
       .mockResolvedValue({ blocked: false, created: true, id: 'o1' });
@@ -171,9 +184,129 @@ describe('LandingDemoAccessService account isolation', () => {
     jest.restoreAllMocks();
   });
 
+  const demoBody = {
+    name: 'Maria',
+    betrieb: 'Werkstatt',
+    email: 'maria@example.com',
+    consent: true,
+  };
+
+  function mockExistingFirebaseAccount(disabled: boolean): void {
+    getUserByEmail.mockResolvedValue({
+      uid: 'fb-uid-1',
+      email: 'maria@example.com',
+      disabled,
+      customClaims: { platformRole: 'SUPER_ADMIN', tenantId: 'tenant-x' },
+    });
+    userFindFirst.mockResolvedValue({
+      id: 'user-1',
+      email: 'maria@example.com',
+      firebaseUid: 'fb-uid-1',
+    });
+  }
+
+  function expectNoProvisioning(): void {
+    expect(updateUser).not.toHaveBeenCalled();
+    expect(createUser).not.toHaveBeenCalled();
+    expect(setCustomUserClaims).not.toHaveBeenCalled();
+    expect(generateSignInWithEmailLink).not.toHaveBeenCalled();
+    expect(userUpdate).not.toHaveBeenCalled();
+    expect(tenantMemberUpsert).not.toHaveBeenCalled();
+    expect(grantCreate).not.toHaveBeenCalled();
+  }
+
+  // AUT-2740 scenario 1
+  it('keeps a manually disabled account disabled and sends no link', async () => {
+    mockExistingFirebaseAccount(true);
+
+    await expect(service.submit(demoBody, { ip: '127.0.0.1' })).resolves.toEqual(
+      { ok: true },
+    );
+
+    expectNoProvisioning();
+    expect(demoGrants.wasDisabledByDemoCleanup).toHaveBeenCalledWith('user-1');
+    expect(transaction).toHaveBeenCalledTimes(1);
+  });
+
+  // AUT-2740 scenario 2
+  it('leaves claims and active tenant of a platform admin without tenant untouched', async () => {
+    mockExistingFirebaseAccount(false);
+    demoGrants.userHasProtectedAccountRows = jest
+      .fn<LandingDemoSignInGrantService['userHasProtectedAccountRows']>()
+      .mockResolvedValue(true);
+
+    await expect(service.submit(demoBody, { ip: '127.0.0.1' })).resolves.toEqual(
+      { ok: true },
+    );
+
+    expectNoProvisioning();
+    expect(demoGrants.userHasProtectedAccountRows).toHaveBeenCalledWith(
+      'user-1',
+    );
+  });
+
+  it('skips a disabled platform admin even if the cleanup marker is set', async () => {
+    mockExistingFirebaseAccount(true);
+    demoGrants.userHasProtectedAccountRows = jest
+      .fn<LandingDemoSignInGrantService['userHasProtectedAccountRows']>()
+      .mockResolvedValue(true);
+    demoGrants.wasDisabledByDemoCleanup = jest
+      .fn<LandingDemoSignInGrantService['wasDisabledByDemoCleanup']>()
+      .mockResolvedValue(true);
+
+    await service.submit(demoBody, { ip: '127.0.0.1' });
+
+    expectNoProvisioning();
+  });
+
+  it('skips a disabled Firebase account without a linked user record', async () => {
+    getUserByEmail.mockResolvedValue({
+      uid: 'fb-uid-9',
+      email: 'maria@example.com',
+      disabled: true,
+    });
+
+    await service.submit(demoBody, { ip: '127.0.0.1' });
+
+    expectNoProvisioning();
+  });
+
+  // AUT-2740 scenario 3
+  it('re-enables a demo account that the demo cleanup disabled', async () => {
+    mockExistingFirebaseAccount(true);
+    demoGrants.wasDisabledByDemoCleanup = jest
+      .fn<LandingDemoSignInGrantService['wasDisabledByDemoCleanup']>()
+      .mockResolvedValue(true);
+
+    await expect(service.submit(demoBody, { ip: '127.0.0.1' })).resolves.toEqual(
+      { ok: true },
+    );
+
+    expect(updateUser).toHaveBeenCalledWith('fb-uid-1', { disabled: false });
+    expect(tenantMemberUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: expect.objectContaining({ demo_cleanup_disabled_at: null }),
+      }),
+    );
+    expect(grantCreate).toHaveBeenCalled();
+  });
+
+  it('answers skip and provision paths with the same minimum duration', async () => {
+    const startedSkip = Date.now();
+    mockExistingFirebaseAccount(true);
+    await service.submit(demoBody, { ip: '127.0.0.1' });
+    expect(Date.now() - startedSkip).toBeGreaterThanOrEqual(790);
+
+    getUserByEmail.mockRejectedValue(new Error('not found'));
+    userFindFirst.mockResolvedValue(null);
+    const startedProvision = Date.now();
+    await service.submit(demoBody, { ip: '127.0.0.1' });
+    expect(Date.now() - startedProvision).toBeGreaterThanOrEqual(790);
+  });
+
   it('returns ok without provisioning when the email already has non-demo memberships', async () => {
-    demoGrants.userHasNonDemoActiveMembership = jest
-      .fn<LandingDemoSignInGrantService['userHasNonDemoActiveMembership']>()
+    demoGrants.userHasProtectedAccountRows = jest
+      .fn<LandingDemoSignInGrantService['userHasProtectedAccountRows']>()
       .mockResolvedValue(true);
     userFindFirst.mockResolvedValue({ id: 'user-1' });
 
@@ -190,7 +323,7 @@ describe('LandingDemoAccessService account isolation', () => {
     expect(result).toEqual({ ok: true });
     expect(createAccessRequest).toHaveBeenCalled();
     expect(transaction).toHaveBeenCalledTimes(1);
-    expect(demoGrants.userHasNonDemoActiveMembership).toHaveBeenCalledWith(
+    expect(demoGrants.userHasProtectedAccountRows).toHaveBeenCalledWith(
       'user-1',
     );
   });

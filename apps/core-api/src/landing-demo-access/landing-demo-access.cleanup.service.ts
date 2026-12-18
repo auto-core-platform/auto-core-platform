@@ -86,6 +86,10 @@ export class LandingDemoAccessCleanupService {
         });
         try {
           await firebaseAuth.updateUser(uid, { disabled: true });
+          await this.systemPrisma.tenantMember.update({
+            where: { id: membership.id },
+            data: { demo_cleanup_disabled_at: new Date() },
+          });
         } catch (error) {
           this.logger.warn(
             `Could not disable Firebase user ${uid} after demo expiry: ${

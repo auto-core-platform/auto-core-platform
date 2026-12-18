@@ -468,6 +468,8 @@ model TenantMember {
   scope_epoch            BigInt           @default(0)
   /// AUT-547 self-service demo memberships expire automatically (enforced in auth session).
   demo_access_expires_at DateTime?
+  /// AUT-2740: set when the demo cleanup disabled the Firebase account; only then may a new demo request re-enable it.
+  demo_cleanup_disabled_at DateTime?
   /// ADR-0034 §3 (shadow only, authorization still reads `role`): protected OWNER baseline flag.
   is_owner               Boolean          @default(false)
   /// ADR-0034 §3 (shadow only): protected DEMO baseline flag; expiry stays in `demo_access_expires_at`.
