@@ -6,7 +6,7 @@ import type { AuditLog } from '@/api/audit'
 
 type AuditT = TFunction<'enums'>
 
-const TECHNICAL_FIELD = /^(id|updated_?at|created_?at|tenant_?id|.*_digits|.*_normalized|.*_snapshot|pdf_(archive|storage|sha256|render|generation).*)$/i
+const TECHNICAL_FIELD = /^(id|updated_?at|created_?at|tenant_?id|.*_digits|.*_normalized|.*_snapshot|pdf_.*|.*_sha256|.*_hash|.*_jti|.*_search|snapshot_json|line_items_version)$/i
 
 /** Normalises `phoneDigits` and `phone_digits` to `phone_digits`, the key form used in the locale files. */
 function toSnake(field: string): string {
@@ -20,13 +20,18 @@ export function isTechnicalAuditField(field: string): boolean {
   return TECHNICAL_FIELD.test(toSnake(field)) || TECHNICAL_FIELD.test(field)
 }
 
-/** Unmapped names are shown as-is (language-neutral) instead of invented English words. */
+/** Readable fallback for unmapped columns: `some_new_column` becomes `Some new column` (never empty, never snake_case). */
+function humanizeAuditField(field: string): string {
+  const words = toSnake(field).split('_').filter(Boolean).join(' ')
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : field
+}
+
 /** Entity-specific labels (`auditFieldByEntity`) win over the generic `auditField` ones. */
 export function auditFieldLabel(t: AuditT, field: string, entityType?: string): string {
   const key = toSnake(field)
   const entityKey = (entityType ?? '').replace(/[^A-Za-z0-9]/g, '').toLowerCase()
   const specific = entityKey ? t(`auditFieldByEntity.${entityKey}.${key}`, { defaultValue: '' }) : ''
-  return specific || t(`auditField.${key}`, { defaultValue: field })
+  return specific || t(`auditField.${key}`, { defaultValue: humanizeAuditField(field) })
 }
 
 export function auditActorTypeLabel(t: AuditT, actorType: string): string {

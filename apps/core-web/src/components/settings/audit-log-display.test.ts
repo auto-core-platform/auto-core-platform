@@ -22,7 +22,9 @@ describe('audit log display helpers', () => {
     expect(auditFieldLabel(t, 'firstName')).toBe('Vorname')
     expect(auditFieldLabel(t, 'address_street')).toBe('Straße')
     expect(auditFieldLabel(t, 'vat_id')).toBe('UID-Nummer')
-    expect(auditFieldLabel(t, 'brand_new_column')).toBe('brand_new_column')
+    expect(auditFieldLabel(t, 'brand_new_column')).toBe('Brand new column')
+    expect(auditFieldLabel(t, 'brandNewColumn')).toBe('Brand new column')
+    expect(auditFieldLabel(t, '_')).toBe('_')
   })
 
   it('translates fields in English too', () => {
@@ -46,6 +48,9 @@ describe('audit log display helpers', () => {
 
   it('marks technical fields', () => {
     for (const field of ['updatedAt', 'updated_at', 'phone_digits', 'name_normalized', 'cost_basis_snapshot']) {
+      expect(isTechnicalAuditField(field)).toBe(true)
+    }
+    for (const field of ['pdf_generated_at', 'pdf_render_input', 'pdf_storage_bucket', 'pdf_generation_error', 'pdf_sha256']) {
       expect(isTechnicalAuditField(field)).toBe(true)
     }
     expect(isTechnicalAuditField('phone')).toBe(false)
@@ -72,5 +77,35 @@ describe('audit log display helpers', () => {
   it('formats the time as dd.MM.yyyy, HH:mm in the workshop zone (de-AT)', () => {
     expect(formatAuditTimestamp('2026-12-06T09:36:58.000Z', 'Europe/Vienna')).toBe('06.12.2026, 10:36')
     expect(formatAuditTimestamp('nope', 'Europe/Vienna')).toBe('—')
+  })
+})
+
+const AUDITED_COLUMNS: Record<string, string[]> = {
+  WorkshopOrder: ['order_number', 'status', 'purpose', 'customer_id', 'bill_to_customer_id', 'vehicle_id', 'site_id', 'staging_location_id', 'mechanic_id', 'bay_id', 'online_booking_request_id', 'odometer', 'fuel_level', 'reported_issue', 'priority', 'notes', 'scheduled_start_at', 'scheduled_end_at', 'reschedule_notice_from_start_at', 'pickup_promised_at', 'callback_phone', 'approval_limit_cents', 'vehicle_handed_over_at', 'vehicle_handed_over_by', 'pdf_storage_bucket', 'pdf_storage_key', 'pdf_generated_at', 'pdf_generation_error', 'pdf_render_input'],
+  WorkshopTask: ['workshop_order_id', 'title', 'status', 'mechanic_notes', 'cost_bearer', 'warranty_claim_id', 'mechanic_id', 'bay_id', 'scheduled_date', 'sequence', 'line_items_version'],
+  WorkshopTaskLineItem: ['workshop_task_id', 'type', 'part_execution_status', 'item_no', 'item_no_search', 'description', 'requested_text', 'quantity', 'unit_price', 'gross_unit_price', 'catalog_item_id', 'source_system', 'external_operation_code', 'fitment_notes', 'cost_price_est', 'oem_numbers', 'labor_category_id', 'hourly_rate_snapshot', 'catalog_hit_jti', 'labor_operation_id', 'standard_aw', 'actual_hours', 'internal_cost_rate', 'deferred_part_reservation', 'package_version_id', 'package_group_id', 'cost_bearer', 'customer_share_pct'],
+  WorkshopCheckIn: ['workshop_order_id', 'status', 'revision', 'condition_json', 'damage_markers_json', 'items_left', 'key_count', 'odometer', 'fuel_level', 'snapshot_json', 'content_sha256', 'completed_at', 'completed_by_user_id', 'pdf_storage_bucket', 'pdf_storage_key', 'pdf_sha256', 'pdf_generated_at', 'inspection_id', 'signed_by_name', 'signed_at', 'acknowledgement_version', 'acknowledgement_text', 'device_hash', 'ip_hash'],
+}
+
+describe('workshop audit columns', () => {
+  for (const lng of ['de', 'en'] as const) {
+    it(`every column is hidden or has a readable ${lng} label`, () => {
+      const tl = instance.getFixedT(lng, 'enums')
+      for (const [entity, columns] of Object.entries(AUDITED_COLUMNS)) {
+        for (const column of columns) {
+          if (isTechnicalAuditField(column)) continue
+          const label = auditFieldLabel(tl, column, entity)
+          expect(label, `${entity}.${column}`).not.toMatch(/_/)
+          expect(tl('auditField.' + column, { defaultValue: '' }), `${entity}.${column}`).not.toBe('')
+        }
+      }
+    })
+  }
+
+  it('shows Mechaniker/Mechanic and hides pdf_* columns', () => {
+    expect(auditFieldLabel(t, 'mechanic_id', 'WorkshopOrder')).toBe('Mechaniker')
+    expect(auditFieldLabel(t, 'staging_location_id', 'WorkshopOrder')).toBe('Bereitstellungsplatz')
+    expect(auditFieldLabel(instance.getFixedT('en', 'enums'), 'mechanic_id', 'WorkshopOrder')).toBe('Mechanic')
+    expect(visibleChangedFields(['mechanic_id', 'pdf_generated_at', 'pdf_render_input', 'pdf_storage_bucket'])).toEqual(['mechanic_id'])
   })
 })
