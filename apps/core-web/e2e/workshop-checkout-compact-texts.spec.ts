@@ -42,6 +42,8 @@ test.describe('Abrechnungspanel: Aufgabenrabatt ohne wiederholte Beschriftung (A
       const labelOld = language === 'de' ? 'Gesamtrabatt Aufgabe' : 'Discount whole task'
       await expect(page.getByText(labelOld)).toHaveCount(0)
       await expect(page.getByText(/fiskalisier|fiscalis|fiscaliz/i)).toHaveCount(0)
+      await expect(page.getByTestId('checkout-task-discount-caption')).toHaveText(language === 'de' ? 'Rabatt % je Aufgabe' : 'Discount % per task')
+      await expect(page.getByTestId('checkout-task-discount-caption')).toBeVisible()
       await expect(page.getByRole('textbox', { name: /Batterie testen/ })).toBeVisible()
       await expect(page.getByRole('textbox', { name: /Bremsen prüfen/ })).toBeVisible()
       await page.getByTestId('checkout-summary-hint').click()

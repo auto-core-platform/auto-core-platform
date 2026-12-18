@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 import { createMockCreditNote, createMockInvoiceCreditContext } from './utils/mock-factories'
@@ -167,6 +168,21 @@ test.describe('Fiscal settlement off as ADMIN (AUT-1601)', () => {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
+    })
+  }
+})
+
+test.describe('Fiscal settlement off in English (AUT-2548)', () => {
+  for (const width of [1280, 375]) {
+    test(`WHEN the UI is English and an admin opens an issued invoice with rksvMode OFF at ${width}px THEN one English bank line shows and no fiscal wording`, async ({ page }, testInfo) => {
+      await page.addInitScript((key) => window.localStorage.setItem(key, 'en'), UI_LANGUAGE_STORAGE_KEY)
+      const { errors } = await openInvoice(page, 'ADMIN', rolePermissions.ADMIN, width, 'OFF')
+      await expect(page.getByText('Payment via bank reconciliation', { exact: true })).toHaveCount(1)
+      await expect(page.getByText('Payment via bank reconciliation', { exact: true })).toBeVisible()
+      await expect(page.getByText(/fiscal/i)).toHaveCount(0)
+      await page.waitForLoadState('networkidle')
+      expect(errors, 'console errors and failed API responses').toEqual([])
+      await testInfo.attach(`aut-2548-payment-via-bank-line-en-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 })
