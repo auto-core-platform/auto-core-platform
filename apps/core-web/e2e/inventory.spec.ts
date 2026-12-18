@@ -490,7 +490,7 @@ test.describe('Inventory — infinite list (AUT-890)', () => {
 
     test('WHEN the viewport is 375px and the list is blocked THEN "Liste aktualisieren" is visible with a ≥ 44 px target', async ({
       page,
-    }) => {
+    }, testInfo) => {
       let handshakePosts = 0;
       const items = Array.from({ length: 60 }, (_, index) => {
         const number = String(index).padStart(4, '0');
@@ -536,6 +536,7 @@ test.describe('Inventory — infinite list (AUT-890)', () => {
       await refresh.click();
       await expect(page.getByText('SKU-0000')).toBeVisible();
       expect(await pageOverflow(page)).toBe(0);
+      await testInfo.attach('list-blocked-refresh-de-375', { body: await page.screenshot(), contentType: 'image/png' });
     });
   });
 });
@@ -592,7 +593,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
 
     test('guarded price at 375px: WHEN the viewport is 375px THEN the preview, the states and the "mark not applied" action are visible with >= 44 px targets', async ({
       page,
-    }) => {
+    }, testInfo) => {
       const bulk = DE_INVENTORY.bulk.adjustPrice;
       const staleAcceptedAt = new Date(Date.now() - 5 * 60_000).toISOString();
       const opKey = '01930000-0000-7000-8000-000000000099';
@@ -743,11 +744,12 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
         expect((await newPreviewBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
         expect(await pageOverflow(page)).toBe(0);
       });
+      await testInfo.attach('guarded-price-375-de', { body: await page.screenshot(), contentType: 'image/png' });
     });
 
     test('AUT-1030: WHEN a single guarded price change is applied at 375px THEN the updated price is visible and readable without Liste aktualisieren', async ({
       page,
-    }) => {
+    }, testInfo) => {
       const bulk = DE_INVENTORY.bulk.adjustPrice;
       const selectRow = DE_COMMON.dataTable.selectRow;
       const rows = [
@@ -797,6 +799,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
       const box = (await updatedPrice.boundingBox())!;
       expect(box.x + box.width).toBeLessThanOrEqual(375);
       expect(await pageOverflow(page)).toBe(0);
+      await testInfo.attach('aut-1030-single-price-applied-de-375', { body: await page.screenshot(), contentType: 'image/png' });
     });
   });
 
@@ -931,7 +934,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
 
   test('AUT-1030: WHEN bulk guarded price changes apply with a conflict THEN applied rows show the new price without Liste aktualisieren and stay identical after refresh', async ({
     page,
-  }) => {
+  }, testInfo) => {
     const bulk = DE_INVENTORY.bulk.adjustPrice;
     const selectRow = DE_COMMON.dataTable.selectRow;
     const rows = [
@@ -1006,6 +1009,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
     await expect(tableRows.nth(0)).toContainText(/110,00/);
     await expect(tableRows.nth(1)).toContainText(/200,00/);
     await expect(tableRows.nth(2)).toContainText(/330,00/);
+    await testInfo.attach('aut-1030-bulk-price-conflict-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
 
