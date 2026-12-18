@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -41,9 +41,7 @@ import {
   invoiceVehicleLabel,
 } from './invoice-list-cells'
 import { NewInvoiceEntry } from './InvoiceOrderPickerDialog'
-import { InvoiceBacklogPanel } from './InvoiceBacklogPanel'
-import { InvoiceViewTabs, type InvoiceView } from './InvoiceViewTabs'
-import { useBillableOrders } from '@/api/invoice-backlog'
+import { InvoiceBacklogSwitch } from './InvoiceViewTabs'
 import { useInvoicePendingCreate } from './useInvoicePendingCreate'
 import { InvoiceStatusFilterChips, isStatusImpliedByFilter } from './InvoiceStatusBadge'
 
@@ -63,10 +61,6 @@ export default function InvoiceListPage() {
     void ensureNamespaceLoaded('sales')
   }, [])
   const navigate = useNavigate()
-  const [view, setView] = useState<InvoiceView>('list')
-  const billable = useBillableOrders()
-  const backlogTotal = billable.data?.total ?? 0
-  const showBacklog = view === 'backlog' && backlogTotal > 0
   const access = useActionAccess()
   const queryClient = useQueryClient()
   const { queryParams, ...tableState } = useDataTableQuery({
@@ -197,13 +191,9 @@ export default function InvoiceListPage() {
         <NewInvoiceEntry access={access} submit={pending.submit} draft={pending.draft} onDraftConsumed={pending.clearDraft} />
       </div>
 
-      <InvoiceViewTabs view={backlogTotal > 0 ? view : 'list'} onChange={setView} backlogTotal={backlogTotal} />
-
-      <InvoiceBacklogPanel showRows={showBacklog} />
-
+      <InvoiceBacklogSwitch>
       <UnknownStatusFilterNotice values={unknownStatuses} />
 
-      {!showBacklog && (
       <DataTable
         columns={columns}
         data={pending.rows}
@@ -247,7 +237,7 @@ export default function InvoiceListPage() {
         }}
         {...tableState}
       />
-      )}
+      </InvoiceBacklogSwitch>
     </>
   )
 }

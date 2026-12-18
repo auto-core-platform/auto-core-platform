@@ -1,4 +1,7 @@
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useBillableOrders } from '@/api/invoice-backlog'
+import { InvoiceBacklogPanel } from './InvoiceBacklogPanel'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 export type InvoiceView = 'list' | 'backlog'
@@ -26,5 +29,19 @@ export function InvoiceViewTabs({
         </TabsTrigger>
       </TabsList>
     </Tabs>
+  )
+}
+
+/** Tabs plus backlog panel; `children` (the invoice list) shows unless the backlog tab is open. */
+export function InvoiceBacklogSwitch({ children }: { children: ReactNode }) {
+  const [view, setView] = useState<InvoiceView>('list')
+  const backlogTotal = useBillableOrders().data?.total ?? 0
+  const showBacklog = view === 'backlog' && backlogTotal > 0
+  return (
+    <>
+      <InvoiceViewTabs view={showBacklog ? 'backlog' : 'list'} onChange={setView} backlogTotal={backlogTotal} />
+      <InvoiceBacklogPanel showRows={showBacklog} />
+      {showBacklog ? null : children}
+    </>
   )
 }
