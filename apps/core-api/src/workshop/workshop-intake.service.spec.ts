@@ -993,6 +993,61 @@ describe('WorkshopIntakeService', () => {
     expect(result.labor_summary.has_cost_data).toBe(true);
   });
 
+  it('shows clocked time as Ist unless actual hours were entered by hand (AUT-2468)', async () => {
+    const laborLine = (id: string, actual: number | null) => ({
+      id,
+      type: WorkshopLineItemType.LABOR,
+      item_no: 'LAB-001',
+      description: 'Labor',
+      quantity: new Prisma.Decimal(1),
+      unit_price: new Prisma.Decimal(100),
+      part_execution_status: null,
+      labor_operation_id: null,
+      standard_aw: null,
+      actual_hours: actual === null ? null : new Prisma.Decimal(actual),
+      internal_cost_rate: null,
+    });
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      id: 'wo-1',
+      status: WorkshopOrderStatus.IN_PROGRESS,
+      customer: { id: 'c-1' },
+      vehicle: { id: 'v-1' },
+      invoice: null,
+      tasks: [
+        {
+          id: 't-clocked',
+          status: WorkshopTaskStatus.DONE,
+          line_items: [laborLine('li-1', null)],
+        },
+        {
+          id: 't-manual',
+          status: WorkshopTaskStatus.DONE,
+          line_items: [laborLine('li-2', 2)],
+        },
+        {
+          id: 't-none',
+          status: WorkshopTaskStatus.NOT_STARTED,
+          line_items: [laborLine('li-3', null)],
+        },
+      ],
+    });
+    const at = (minutes: number) => new Date(Date.UTC(2026, 0, 5, 8, minutes));
+    mockPrisma.laborEntry.findMany.mockResolvedValue([
+      { workshop_task_id: 't-clocked', started_at: at(0), ended_at: at(30) },
+      { workshop_task_id: 't-manual', started_at: at(0), ended_at: at(45) },
+    ]);
+
+    const result = await service.findOne('wo-1');
+
+    expect(result.tasks.map((task) => task.trackedHours)).toEqual([
+      0.5, 0.75, 0,
+    ]);
+    // 0.5 clocked + 2 manual (manual wins over the 0.75 clocked) + 0 untouched.
+    expect(result.labor_summary.totals.actual_hours).toBe(2.5);
+    // Billing is untouched: revenue still comes from qty x unit price.
+    expect(result.labor_summary.totals.revenue).toBe(300);
+  });
+
   it('scopes workshop order lists to the active site', async () => {
     mockPrisma.workshopOrder.findMany.mockResolvedValue([]);
     mockPrisma.workshopOrder.count.mockResolvedValue(0);

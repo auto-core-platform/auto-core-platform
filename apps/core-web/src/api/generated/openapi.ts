@@ -15042,6 +15042,8 @@ export interface components {
             warranty_claim_id?: string | null;
             line_items?: components["schemas"]["WorkshopTaskLineItemResponseDto"][];
             lineItems: components["schemas"]["WorkshopTaskLineItemResponseDto"][];
+            /** @description Closed clocked time of the task in hours (AUT-2468). Order detail only; display, never billed. */
+            trackedHours?: number;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */

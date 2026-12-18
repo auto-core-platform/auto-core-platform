@@ -49222,6 +49222,10 @@
               "$ref": "#/components/schemas/WorkshopTaskLineItemResponseDto"
             }
           },
+          "trackedHours": {
+            "type": "number",
+            "description": "Closed clocked time of the task in hours (AUT-2468). Order detail only; display, never billed."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"

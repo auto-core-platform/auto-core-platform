@@ -30,6 +30,7 @@ interface E2eTask {
   status: 'DONE' | 'IN_PROGRESS'
   lineItems: E2eLine[]
   mechanicNotes: string
+  trackedHours?: number
 }
 
 type CustomerKind = 'confirmed' | 'unconfirmed' | 'none'
@@ -40,15 +41,16 @@ const CUSTOMERS = {
   none: { email: null, contact_email_ok: false },
 } as const
 
-function buildOrder(options: { withOpenPart?: boolean; lastTaskDone?: boolean; noBillable?: boolean; customer?: CustomerKind } = {}) {
+function buildOrder(options: { clocked?: boolean; withOpenPart?: boolean; lastTaskDone?: boolean; noBillable?: boolean; customer?: CustomerKind } = {}) {
   const tasks: E2eTask[] = [
     {
       id: 'TASK-0',
       title: 'Bremsen prüfen',
       done: true,
       status: 'DONE',
-      lineItems: [{ id: 'l-0', type: 'LABOR', itemNo: 'AW-1', description: 'Bremsen prüfen', qty: 1, unitPrice: options.noBillable ? 0 : 90, actualHours: 1.5 }],
+      lineItems: [{ id: 'l-0', type: 'LABOR', itemNo: 'AW-1', description: 'Bremsen prüfen', qty: 1, unitPrice: options.noBillable ? 0 : 90, ...(options.clocked ? {} : { actualHours: 1.5 }) }],
       mechanicNotes: '',
+      ...(options.clocked ? { trackedHours: 0.5 } : {}),
     },
     {
       id: 'TASK-1',
@@ -85,7 +87,7 @@ function draftEstimate() {
   }
 }
 
-async function mockOrder(page: Page, options: { withOpenPart?: boolean; estimate?: boolean; noBillable?: boolean; customer?: CustomerKind } = {}) {
+async function mockOrder(page: Page, options: { clocked?: boolean; withOpenPart?: boolean; estimate?: boolean; noBillable?: boolean; customer?: CustomerKind } = {}) {
   // The order reads as finished once the update went out, so a refetch keeps the end state.
   let finished = false
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
@@ -149,6 +151,18 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
     expect(patches).toHaveLength(0)
     expect(problems).toEqual([])
     await testInfo.attach('aut-2026-finish-dialog-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN a mechanic clocked 30 minutes and no hours were entered THEN the dialog shows Ist 0,50 h (AUT-2468)', async ({ page }, testInfo) => {
+    await mockOrder(page, { clocked: true })
+    await openOrder(page)
+    await page.getByRole('checkbox', { name: checkboxName }).click()
+
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog.getByText('Bremsen prüfen')).toBeVisible()
+    await expect(dialog.getByText('0,50 h').first()).toBeVisible()
+    await expect(dialog.getByText(/Keine Arbeitszeit gestempelt/)).toHaveCount(0)
+    await testInfo.attach('aut-2468-ist-from-clocked-time-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN the estimate is not approved and a part is open THEN both are listed as open items', async ({ page }, testInfo) => {

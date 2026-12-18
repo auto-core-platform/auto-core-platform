@@ -220,6 +220,13 @@ export class WorkshopTaskResponseDto {
   @ApiProperty({ type: [WorkshopTaskLineItemResponseDto] })
   lineItems!: WorkshopTaskLineItemResponseDto[];
 
+  @ApiProperty({
+    required: false,
+    description:
+      'Closed clocked time of the task in hours (AUT-2468). Order detail only; display, never billed.',
+  })
+  trackedHours?: number;
+
   @ApiProperty()
   createdAt!: Date;
 

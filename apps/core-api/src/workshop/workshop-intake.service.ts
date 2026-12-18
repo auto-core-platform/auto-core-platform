@@ -13,7 +13,10 @@ import { RequestContextService } from '../common/services/request-context.servic
 import { SiteContextService } from '../site/site-context.service.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { normalizeWorkshopOrder } from './workshop-order.helpers.js';
-import { computeWorkshopLaborSummary } from './workshop-labor-summary.helpers.js';
+import {
+  computeWorkshopLaborSummary,
+  sumTrackedHoursByTask,
+} from './workshop-labor-summary.helpers.js';
 import { WorkshopScheduleService } from './workshop-schedule.service.js';
 import { WorkshopOrderReadyEmailService } from './workshop-order-ready-email.service.js';
 import { WorkshopPositionPlanService } from './workshop-position-plan.service.js';
@@ -193,9 +196,25 @@ export class WorkshopIntakeService {
       siteId,
       id,
     );
+    // AUT-2468: clocked time is shown as "Ist" when no actual hours were entered by hand.
+    const trackedHours = sumTrackedHoursByTask(
+      await services.prisma.laborEntry.findMany({
+        where: {
+          tenant_id: tenantId,
+          workshop_task_id: { in: order.tasks.map((task) => task.id) },
+          ended_at: { not: null },
+        },
+        select: { workshop_task_id: true, started_at: true, ended_at: true },
+      }),
+    );
+    const tasks = order.tasks.map((task) => ({
+      ...task,
+      trackedHours: trackedHours.get(task.id) ?? 0,
+    }));
     return {
       ...order,
-      labor_summary: computeWorkshopLaborSummary(order.tasks),
+      tasks,
+      labor_summary: computeWorkshopLaborSummary(tasks),
       ready_email_notice,
     };
   }
