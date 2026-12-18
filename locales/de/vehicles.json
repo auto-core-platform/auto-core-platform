@@ -32,6 +32,7 @@
       "stock": "Bestand",
       "all": "Alle"
     },
+    "noPlate": "ohne Kennzeichen",
     "stockBadge": "Bestand",
     "stockBadgeAria": "Bestandsfahrzeug {{vehicle}} öffnen"
   },
