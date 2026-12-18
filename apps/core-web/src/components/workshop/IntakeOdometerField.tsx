@@ -26,7 +26,8 @@ export function IntakeOdometerField({ value, onChange, last, warning, confirmed 
   confirmed: boolean
 }) {
   const { t } = useTranslation('workshop')
-  const invalid = !parseOdometer(value).valid
+  const parsed = parseOdometer(value)
+  const invalid = !parsed.valid
   return (
     <div className="space-y-1.5">
       <Label htmlFor="order-intake-odometer" className={REQUIRED_LABEL_CLASS}>{t('orderIntake.odometerPlaceholder')}</Label>
@@ -44,7 +45,7 @@ export function IntakeOdometerField({ value, onChange, last, warning, confirmed 
       {last ? <LastKnownLine last={last} /> : null}
       {invalid ? (
         <span id="order-intake-odometer-error" className="text-destructive text-xs">
-          {t('orderIntake.odometerInvalid')}
+          {t(parsed.problem === 'negative' ? 'orderIntake.odometerNegative' : parsed.problem === 'too_large' ? 'orderIntake.odometerTooLarge' : 'orderIntake.odometerInvalid')}
         </span>
       ) : null}
       {warning ? (

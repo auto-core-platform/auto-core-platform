@@ -21,7 +21,7 @@ export interface IntakeCommitmentPayload {
   scheduledEndAt?: string
 }
 
-type CommitmentError = 'pickupPast' | 'pickupInvalid' | 'limitInvalid'
+type CommitmentError = 'pickupPast' | 'pickupInvalid' | 'appointmentInvalid' | 'limitInvalid'
 
 /** Pickup promise, callback number (prefilled from the customer) and approval limit of the intake dialog. */
 export function useIntakeCommitments(customerId: string) {
@@ -36,11 +36,13 @@ export function useIntakeCommitments(customerId: string) {
   const [error, setError] = useState<CommitmentError | null>(null)
   // The date or time text of the pickup is half typed or not real: the last valid pickup must not be sent instead.
   const [pickupTextInvalid, setPickupTextInvalid] = useState(false)
+  const [appointmentTextInvalid, setAppointmentTextInvalid] = useState(false)
   const phone = phoneInput ?? customer.data?.phone ?? ''
 
   /** Validated payload, or null (and an error shown) when a field is invalid. */
   const build = (now = new Date()): IntakeCommitmentPayload | null => {
     if (pickupTextInvalid) return fail('pickupInvalid')
+    if (appointmentTextInvalid) return fail('appointmentInvalid')
     const pickupIso = pickup ? fromLocalDateTimeValue(pickup, DEFAULT_TIME_ZONE) : null
     if (pickupIso && new Date(pickupIso) < now) return fail('pickupPast')
     const cents = eurosToCents(limit)
@@ -66,16 +68,17 @@ export function useIntakeCommitments(customerId: string) {
     setLimit('')
     setError(null)
     setPickupTextInvalid(false)
+    setAppointmentTextInvalid(false)
   }
 
-  return { appointment, setAppointment, pickup, setPickup, phone, setPhoneInput, limit, setLimit, error, build, reset, setPickupTextInvalid }
+  return { appointment, setAppointment, pickup, setPickup, phone, setPhoneInput, limit, setLimit, error, build, reset, setPickupTextInvalid, setAppointmentTextInvalid }
 }
 
 export type IntakeCommitments = ReturnType<typeof useIntakeCommitments>
 
 export function IntakeCommitmentFields({ commitments }: { commitments: IntakeCommitments }) {
   const { t } = useTranslation('workshop')
-  const { appointment, setAppointment, pickup, setPickup, phone, setPhoneInput, limit, setLimit, error, setPickupTextInvalid } = commitments
+  const { appointment, setAppointment, pickup, setPickup, phone, setPhoneInput, limit, setLimit, error, setPickupTextInvalid, setAppointmentTextInvalid } = commitments
   const pickupError = error === 'pickupPast' || error === 'pickupInvalid'
   const quick = pickupQuickValues(new Date(), DEFAULT_TIME_ZONE)
 
@@ -83,13 +86,20 @@ export function IntakeCommitmentFields({ commitments }: { commitments: IntakeCom
     <>
       <div className="space-y-2">
         <Label htmlFor="scheduledStartAt">{t('startService.appointment.label')}</Label>
-        <Input
+        <PickupDateTimeField
           id="scheduledStartAt"
-          type="datetime-local"
-          className="min-h-11"
           value={appointment}
-          onChange={(event) => setAppointment(event.target.value)}
+          onChange={setAppointment}
+          invalid={error === 'appointmentInvalid'}
+          describedBy={error === 'appointmentInvalid' ? 'scheduledStartAt-error' : undefined}
+          onTextInvalidChange={setAppointmentTextInvalid}
+          timeLabel={t('startService.appointment.timeLabel')}
         />
+        {error === 'appointmentInvalid' && (
+          <span id="scheduledStartAt-error" className="text-destructive text-xs">
+            {t('startService.pickup.invalid')}
+          </span>
+        )}
       </div>
       <div className="space-y-2">
         <Label htmlFor="pickupPromisedAt">{t('startService.pickup.label')}</Label>

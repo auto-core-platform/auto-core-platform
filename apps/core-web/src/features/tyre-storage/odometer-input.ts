@@ -3,12 +3,15 @@ const GROUPED = /^\d{1,3}(?:[.,\s]\d{3})+$/
 const PLAIN = /^\d+$/
 
 /** Whole kilometres from user text; grouping separators ("45.300", "45,300", "45 300") are allowed. */
-export function parseOdometer(raw: string): { valid: boolean; value?: number } {
+export type OdometerProblem = 'negative' | 'too_large' | 'format'
+
+export function parseOdometer(raw: string): { valid: boolean; value?: number; problem?: OdometerProblem } {
   const text = raw.trim()
   if (!text) return { valid: true }
-  if (!PLAIN.test(text) && !GROUPED.test(text)) return { valid: false }
+  if (text.startsWith('-')) return { valid: false, problem: 'negative' }
+  if (!PLAIN.test(text) && !GROUPED.test(text)) return { valid: false, problem: 'format' }
   const value = Number(text.replace(/\D/g, ''))
-  return value > MAX_ODOMETER ? { valid: false } : { valid: true, value }
+  return value > MAX_ODOMETER ? { valid: false, problem: 'too_large' } : { valid: true, value }
 }
 
 /** Digits with a thousands dot for display ("45300" -> "45.300"). */
