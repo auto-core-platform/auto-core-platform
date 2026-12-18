@@ -18,9 +18,8 @@ import {
 
 export const VEHICLE_HANDOVER_AUDIT_SOURCE = 'workshop-order-vehicle-handover';
 
-export const WORKSHOP_HANDOVER_ERROR_CODES = {
-  ORDER_NOT_COMPLETED: 'WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED',
-} as const;
+export const WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED =
+  'WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED';
 
 function toResult(order: {
   id: string;
@@ -80,7 +79,7 @@ export class WorkshopOrderHandoverService {
       if (!order) throw new NotFoundException('Workshop order not found');
       if (order.status !== WorkshopOrderStatus.COMPLETED) {
         throw new ConflictException({
-          code: WORKSHOP_HANDOVER_ERROR_CODES.ORDER_NOT_COMPLETED,
+          code: WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED,
           message: 'The vehicle can only be handed over on a completed order.',
         });
       }
@@ -116,7 +115,7 @@ export class WorkshopOrderHandoverService {
         });
         if (!current.vehicle_handed_over_at) {
           throw new ConflictException({
-            code: WORKSHOP_HANDOVER_ERROR_CODES.ORDER_NOT_COMPLETED,
+            code: WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED,
             message:
               'The vehicle can only be handed over on a completed order.',
           });

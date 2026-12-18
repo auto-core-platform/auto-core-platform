@@ -4844,7 +4844,7 @@
       "params": []
     },
     "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "WORKSHOP_ORDER_NOT_CANCELLABLE": {

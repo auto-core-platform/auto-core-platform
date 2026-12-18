@@ -100,12 +100,17 @@ for (const viewport of VIEWPORTS) {
       expect(state.handovers).toBe(1)
     })
 
-    test('WHEN the invoice is unpaid THEN the handover is not blocked and "Rechnung offen" shows', async ({ page }, testInfo) => {
-      const state = await mockOrder(page, { status: 'ISSUED' })
+    test('WHEN the invoice is an unpaid draft THEN the handover is not blocked and "Rechnung offen" shows', async ({ page }, testInfo) => {
+      const state = await mockOrder(page, { status: 'DRAFT' })
       await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 
+      const button = page.getByRole('button', { name: ACTION })
+      await expect(button).toBeEnabled()
       await expect(page.getByTestId('order-handover-invoice-open')).toHaveText('Rechnung offen')
-      await page.getByRole('button', { name: ACTION }).click()
+      await button.scrollIntoViewIfNeeded()
+      await testInfo.attach(`vehicle-handover-invoice-unpaid-open-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await button.click()
       await expect(page.getByTestId('order-handed-over')).toBeVisible()
       expect(state.handovers).toBe(1)
       await page.getByTestId('order-handed-over').scrollIntoViewIfNeeded()
@@ -116,9 +121,11 @@ for (const viewport of VIEWPORTS) {
       const state = await mockOrder(page, null)
       await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 
-      await openPalette(page)
+      const input = await openPalette(page)
+      await input.fill('übergeben')
       const entry = page.getByRole('option', { name: ACTION })
       await expect(entry).toBeVisible()
+      await entry.scrollIntoViewIfNeeded()
       await testInfo.attach(`vehicle-handover-palette-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await entry.click()
