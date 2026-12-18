@@ -518,7 +518,20 @@ test.describe('Blueprint: Workshop Planner', () => {
 
       const chip = page.getByTestId('planner-tyre-chip-0075')
       await chip.scrollIntoViewIfNeeded()
-      await expect(chip.locator('svg')).toBeVisible()
+      // scrollIntoView can leave the card under the sticky bay column: scroll the grid back so the icon is uncovered.
+      await chip.evaluate((el) => {
+        let scroller = el.parentElement
+        while (scroller && scroller.scrollWidth <= scroller.clientWidth) scroller = scroller.parentElement
+        scroller?.scrollBy({ left: -240 })
+      })
+      const icon = chip.locator('svg')
+      await expect(icon).toBeVisible()
+      const iconIsOnTop = await icon.evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+        return top !== null && el.closest('[data-testid^="planner-tyre-chip-"]')?.contains(top) === true
+      })
+      expect(iconIsOnTop, 'the tyre icon is not covered by the sticky bay column').toBe(true)
       await expect(chip).toHaveAttribute('title', /\+1 weiterer Satz/)
       await expect(chip).toHaveAttribute('aria-label', /\+1 weiterer Satz/)
       await testInfo.attach(`aut-2526-tyre-chip-two-sets-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
