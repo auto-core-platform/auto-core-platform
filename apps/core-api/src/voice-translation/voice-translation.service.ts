@@ -59,7 +59,19 @@ function toRecognitionEncoding(
   return undefined;
 }
 
-const SERVICE_ACCOUNT_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_CLIENT_EMAIL_LENGTH = 320;
+
+function isServiceAccountEmail(value: string): boolean {
+  if (value.length > MAX_CLIENT_EMAIL_LENGTH || /\s/.test(value)) return false;
+  const parts = value.split('@');
+  return (
+    parts.length === 2 &&
+    parts[0].length > 0 &&
+    parts[1].includes('.') &&
+    !parts[1].startsWith('.') &&
+    !parts[1].endsWith('.')
+  );
+}
 const PRIVATE_KEY_HEADER_PATTERN = /^\s*-----BEGIN (RSA )?PRIVATE KEY-----/;
 
 type GoogleServiceAccount = {
@@ -456,7 +468,7 @@ export class VoiceTranslationService {
       !record ||
       record.type !== 'service_account' ||
       typeof record.client_email !== 'string' ||
-      !SERVICE_ACCOUNT_EMAIL_PATTERN.test(record.client_email) ||
+      !isServiceAccountEmail(record.client_email) ||
       typeof record.private_key !== 'string' ||
       !PRIVATE_KEY_HEADER_PATTERN.test(record.private_key)
     ) {
