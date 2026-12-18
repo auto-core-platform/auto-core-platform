@@ -971,6 +971,7 @@
     "TYRE_FEE_ORDER_NOT_OPEN": "The fee can only be added to an open workshop order.",
     "TYRE_FEE_ORDER_REQUIRED": "A workshop order is required to bill the storage fee.",
     "TYRE_IMPORT_STATUS_MISSING": "The import is missing the status.",
+    "TYRE_LOCATION_TYPE_INVALID": "Only tyre storage locations are allowed.",
     "TYRE_LOCATION_WRONG_SITE": "The storage location does not belong to the active site.",
     "TYRE_MEASUREMENT_EVENT_INVALID": "Tread readings can only be recorded on check-in, check-out or inspection events.",
     "TYRE_MEASUREMENT_MEDIA_INVALID": "At least one photo cannot be linked to this tire measurement. Check the selection and upload the photo again if needed.",

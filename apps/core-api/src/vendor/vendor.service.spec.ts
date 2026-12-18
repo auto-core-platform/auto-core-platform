@@ -137,6 +137,34 @@ describe('VendorService', () => {
       expect(second[0].where.site_id).toEqual({ in: [] });
     });
 
+    it('lists every status with status=all without changing the open list or its meta (AUT-2644)', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1' });
+      mockPrisma.purchaseOrder.findMany.mockResolvedValue([{ id: 'po-1' }]);
+      mockPrisma.purchaseOrder.count.mockResolvedValueOnce(45);
+
+      const openBefore = await service.getOpenOrders('v-1', { page: 2, limit: 20 });
+      mockPrisma.purchaseOrder.count.mockResolvedValueOnce(60);
+      const all = await service.getOpenOrders('v-1', {
+        page: 1,
+        limit: 20,
+        status: 'all',
+      });
+      mockPrisma.purchaseOrder.count.mockResolvedValueOnce(45);
+      const openAfter = await service.getOpenOrders('v-1', { page: 2, limit: 20 });
+
+      const [, allCall] = mockPrisma.purchaseOrder.findMany.mock.calls;
+      expect(allCall[0].where).toEqual({
+        tenant_id: 'tenant-1',
+        vendor_id: 'v-1',
+        site_id: { in: ['site-1', 'site-2'] },
+      });
+      expect(all.meta.totalCount).toBe(60);
+      expect(openAfter.meta).toEqual(openBefore.meta);
+      expect(mockPrisma.purchaseOrder.findMany.mock.calls[2][0].where.status).toEqual({
+        notIn: ['COMPLETED', 'CANCELLED'],
+      });
+    });
+
     it('rejects a vendor of another tenant with 404', async () => {
       mockPrisma.vendor.findFirst.mockResolvedValue(null);
 

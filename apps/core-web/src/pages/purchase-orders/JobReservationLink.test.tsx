@@ -30,15 +30,25 @@ describe('receive target', () => {
     expect(receiveTargetOf(item({ ...job, status: 'CANCELLED' }))).toEqual({ kind: 'stock' })
   })
 
-  it('names no target for stock items: the default is not repeated on every row', () => {
-    const { container } = render(<ReceiveTarget item={item(null)} />)
+  it('AUT-2644: names the target warehouse under a stock item', () => {
+    render(<ReceiveTarget item={item(null)} warehouseName='Hauptlager' needsWarehouse={false} />)
+    expect(screen.getByTestId('receive-target')).toHaveTextContent('→ Hauptlager')
+  })
+
+  it('AUT-2644: asks to choose a warehouse while several exist and none is chosen', () => {
+    render(<ReceiveTarget item={item(null)} warehouseName={null} needsWarehouse />)
+    expect(screen.getByTestId('receive-target')).toHaveTextContent('→ Lager wählen')
+  })
+
+  it('names nothing for a stock item while no warehouse is known and none is needed', () => {
+    const { container } = render(<ReceiveTarget item={item(null)} warehouseName={null} needsWarehouse={false} />)
     expect(container).toBeEmptyDOMElement()
   })
 
   it('warns instead of naming the stock when a live reservation has no tote (the receipt would be rejected)', () => {
     const noTote = item({ ...job, toteId: null, toteCode: null })
     expect(receiveTargetOf(noTote)).toEqual({ kind: 'no-tote' })
-    render(<ReceiveTarget item={noTote} />)
+    render(<ReceiveTarget item={noTote} warehouseName='Hauptlager' needsWarehouse={false} />)
     expect(screen.getByTestId('receive-target')).toHaveTextContent('Keine Auftragskiste – Wareneingang nicht möglich')
   })
 })

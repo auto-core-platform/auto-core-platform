@@ -214,7 +214,7 @@ export function BankAccountingButton({
       {t('bankReconciliation.accounting.open')}
       {followUpCount > 0 ? (
         <span className="ml-1.5 tabular-nums text-muted-foreground" data-testid="bank-follow-up-count">
-          {followUpCount}
+          ({followUpCount})
         </span>
       ) : null}
     </Button>

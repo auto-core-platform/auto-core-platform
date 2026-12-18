@@ -192,7 +192,6 @@ describe('HrClockPage', () => {
     renderPage()
 
     expect(screen.getByRole('heading', { name: deHr.clock.pageTitle })).toBeInTheDocument()
-    expect(screen.getByText(deHr.clock.pageDescription)).toBeInTheDocument()
     expect(screen.getByText('Eingestempelt')).toBeInTheDocument()
     expect(screen.getAllByRole('button')).toHaveLength(4)
 

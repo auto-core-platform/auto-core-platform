@@ -38,6 +38,11 @@ export function isReadyEmailProblem(code: WorkshopReadyEmailNotice['code']): boo
   return code === 'BLOCKED_NO_CUSTOMER' || (PHONE_FALLBACK_CODES.has(code) && code !== 'SUPPRESSED')
 }
 
+/** AUT-2635: only a failed delivery is an error; missing or unconfirmed contact data is a task, not a fault. */
+export function isReadyEmailDeliveryError(code: WorkshopReadyEmailNotice['code']): boolean {
+  return code === 'FAILED'
+}
+
 /** Localized one-line state of the ready notice for an advisor. */
 export function noticeText(t: TFunction<'workshop'>, code: WorkshopReadyEmailNotice['code']): string {
   switch (code) {

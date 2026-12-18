@@ -4133,6 +4133,10 @@
       "public": true,
       "params": []
     },
+    "TYRE_LOCATION_TYPE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "TYRE_LOCATION_WRONG_SITE": {
       "public": true,
       "params": []

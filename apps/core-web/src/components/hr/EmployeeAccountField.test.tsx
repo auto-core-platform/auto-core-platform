@@ -170,4 +170,11 @@ describe('employee-account helpers', () => {
     expect(isMechanicWithoutAccount(employee({ role: 'PARTS_CLERK' }))).toBe(false)
     expect(isMechanicWithoutAccount(employee({ userId: 'u' }))).toBe(false)
   })
+
+  it('AUT-2593: the drawer keeps "Nicht verknüpft" for a non-mechanic without account, never a bare dash', () => {
+    renderField({ employee: employee({ role: 'SALES' }), canEdit: false })
+
+    expect(screen.getByText(deHr.employees.notLinked)).toBeInTheDocument()
+    expect(screen.queryByText('—')).not.toBeInTheDocument()
+  })
 })

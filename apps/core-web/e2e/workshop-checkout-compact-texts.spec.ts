@@ -12,7 +12,7 @@ test.describe('Abrechnungspanel ohne Hilfesatz (AUT-2437)', () => {
       await page.setViewportSize({ width, height: 812 })
       const copy = await openAbrechnung(page, 'de', [{ id: 'T1', title: 'Batterie testen', status: 'DONE' }], ids)
 
-      const heading = page.getByRole('heading', { name: copy.checkout.title, exact: true })
+      const heading = page.getByRole('heading', { level: 2, name: copy.checkout.title, exact: true })
       await expect(heading).toBeVisible()
       await expect(page.getByText('Rabatte prüfen und Rechnung stellen')).toHaveCount(0)
       // The second help paragraph sits behind an info icon next to "Rechnungsentwurf".
@@ -37,7 +37,7 @@ test.describe('Abrechnungspanel: Aufgabenrabatt ohne wiederholte Beschriftung (A
         { id: 'T2', title: 'Bremsen prüfen', status: 'DONE' as const },
       ]
       const copy = await openAbrechnung(page, language, tasks, ids)
-      const heading = page.getByRole('heading', { name: copy.checkout.title, exact: true })
+      const heading = page.getByRole('heading', { level: 2, name: copy.checkout.title, exact: true })
       await expect(heading).toBeVisible()
       const labelOld = language === 'de' ? 'Gesamtrabatt Aufgabe' : 'Discount whole task'
       await expect(page.getByText(labelOld)).toHaveCount(0)
