@@ -40,3 +40,12 @@ for (const width of [375, 1280] as const) {
     await testInfo.attach(`location-blank-fields-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
 }
+
+test('AUT-2637: WHEN the location form opens THEN the name has focus and the second field is called "Kürzel"', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 900 })
+    await openLocations(page)
+    await expect(page.getByLabel(FORM.name)).toBeFocused()
+    await expect(page.getByLabel('Kürzel', { exact: true })).toBeVisible()
+    await expect(page.getByText('Code (eindeutig)')).toHaveCount(0)
+    await testInfo.attach('location-create-focus-kuerzel-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+})

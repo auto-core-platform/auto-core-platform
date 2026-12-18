@@ -78,6 +78,7 @@ export function LocationCreateCard({ tree, refetch, initialType, returnTo }: Loc
                     <form onSubmit={form.handleCreate} noValidate className="space-y-4">
                         <LocationTextInput
                             id="location-name"
+                            focusOnMount
                             label={t('storageLocations.form.name')}
                             value={newItem.name}
                             errorCode={fieldErrors.name}

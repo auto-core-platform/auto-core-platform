@@ -350,7 +350,7 @@
     "form": {
       "name": "Name",
       "namePlaceholder": "z. B. Hauptlager",
-      "code": "Code (eindeutig)",
+      "code": "Kürzel",
       "codeShort": "Code",
       "codeInvalidReason": "Code: nur A–Z, 0–9 und „-“",
       "codePlaceholder": "z. B. WH-001",
@@ -1027,6 +1027,14 @@
     "loadFailed": "Werkstattzeiten konnten nicht geladen werden.",
     "title": "Werkstattzeiten",
     "timezone": "Zeitzone",
+    "timezoneOptions": {
+      "vienna": "Wien (MEZ/MESZ)",
+      "berlin": "Berlin (MEZ/MESZ)",
+      "zurich": "Zürich (MEZ/MESZ)",
+      "other": "Andere…"
+    },
+    "timezoneOtherLabel": "Andere Zeitzone",
+    "timezoneOtherPlaceholder": "z. B. Europe/London",
     "slotMinutes": "Slot-Größe (Minuten)",
     "slotMinutesOption": "{{minutes}} Minuten",
     "holidayCountry": "Feiertagsland",
@@ -1051,6 +1059,7 @@
       "import": "Gesetzliche Feiertage importieren",
       "importing": "Import läuft…",
       "createButton": "+ Feiertag",
+      "edit": "Bearbeiten",
       "noUpcoming": "Keine kommenden Feiertage.",
       "showPast": "Vergangene anzeigen",
       "searchPlaceholder": "Feiertage suchen…",

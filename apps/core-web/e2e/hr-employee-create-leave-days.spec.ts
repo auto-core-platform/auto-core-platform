@@ -175,7 +175,7 @@ for (const width of [1280, 375]) {
 }
 
 const INVALID_CREATE_CASES = [
-  { slug: 'sort-order', label: 'Reihenfolge im Planer', message: 'Reihenfolge im Planer muss eine nicht negative Ganzzahl sein' },
+  { slug: 'sort-order', label: 'Position im Planer', message: 'Position im Planer muss eine nicht negative Ganzzahl sein' },
   { slug: 'leave-days', label: 'Urlaub (Tage)', message: 'Urlaubstage müssen eine nicht negative Zahl sein' },
 ]
 for (const width of [1280, 375]) {
@@ -212,3 +212,16 @@ for (const width of [1280, 375]) {
     })
   }
 }
+
+test('AUT-2637: WHEN the create dialog opens THEN there is no subtitle and the planner field says "Position im Planer"', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const { problems } = await setupEmployeeCreateRoutes(page, created)
+  await new AutoCorePage(page, '').navigate('/hr/employees')
+  await page.getByRole('button', { name: '+ Mitarbeiter' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('Teammitglied der Werkstatt hinzufügen.')).toHaveCount(0)
+  await expect(dialog.getByText('Reihenfolge im Planer')).toHaveCount(0)
+  await expect(dialog.getByText('Position im Planer')).toBeVisible()
+  await testInfo.attach('hr-employee-create-dialog-labels-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  expect(problems).toEqual([])
+})

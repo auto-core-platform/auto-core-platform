@@ -21,7 +21,7 @@
       "DETAILER": "Aufbereitung",
       "OTHER": "Sonstige"
     },
-    "languageDefault": "Standard (Zielsprache)",
+    "languageDefault": "Standardsprache des Betriebs",
     "notSet": "Nicht gesetzt",
     "notLinked": "Nicht verknüpft",
     "yes": "Ja",
@@ -50,7 +50,7 @@
       "role": "Rolle",
       "motherLanguage": "Muttersprache",
       "active": "Aktiv",
-      "sortOrder": "Reihenfolge im Planer",
+      "sortOrder": "Position im Planer",
       "hireDate": "Eintrittsdatum",
       "leaveDays": "Urlaub (Tage)",
       "remainingDays": "Rest (Tage)",
@@ -61,7 +61,7 @@
       "name": "Name",
       "namePlaceholder": "Name des Mitarbeiters",
       "role": "Rolle",
-      "sortOrder": "Reihenfolge im Planer",
+      "sortOrder": "Position im Planer",
       "motherLanguage": "Muttersprache",
       "hireDate": "Eintrittsdatum",
       "leaveDays": "Urlaub (Tage)",
@@ -103,7 +103,7 @@
     },
     "validation": {
       "nameRequired": "Name des Mitarbeiters ist erforderlich",
-      "sortOrderNonNegative": "Reihenfolge im Planer muss eine nicht negative Ganzzahl sein",
+      "sortOrderNonNegative": "Position im Planer muss eine nicht negative Ganzzahl sein",
       "leaveDaysNonNegative": "Urlaubstage müssen eine nicht negative Zahl sein",
       "carryoverNonNegative": "Übertrag muss eine nicht negative Zahl (Tage) sein"
     },
