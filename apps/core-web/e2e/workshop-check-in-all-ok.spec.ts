@@ -128,7 +128,8 @@ for (const width of [375, 1280]) {
       })
 
       // Attempting Weiter marks every open item (7), not the decided one, and stays on step 1.
-      await next.click()
+      // aria-disabled buttons fail Playwright's enabled check, but users can still press them.
+      await next.click({ force: true })
       await expect(page.getByTestId('check-in-item-required-error')).toHaveCount(7)
       await expect(page.getByRole('listitem').filter({ hasText: 'Punkt 1' }).getByTestId('check-in-item-required-error')).toHaveCount(0)
       await expect(page.getByTestId('check-in-footer-reason')).toBeVisible()
