@@ -268,8 +268,8 @@ test.describe('Leave booking not in the past (AUT-1424)', () => {
 test.describe('AUT-2593 absence dialog: footer button, first-field focus, neutral title', () => {
   const noRefusal: RefusedCase = { name: 'none', status: 400, code: 'LEAVE_START_IN_PAST', params: {}, startOn: TODAY, endOn: TODAY, text: '' }
   const texts = {
-    de: { title: 'Abwesenheit buchen', description: 'Abwesenheit für einen Mitarbeiter buchen.', submit: 'Buchen', employee: 'Mitarbeiter' },
-    en: { title: 'Book absence', description: 'Book absence for an employee.', submit: 'Book', employee: 'Employee' },
+    de: { title: 'Abwesenheit buchen', description: 'Abwesenheit für einen Mitarbeiter buchen.', submit: 'Buchen', employee: 'Mitarbeiter', type: 'Art' },
+    en: { title: 'Book absence', description: 'Book absence for an employee.', submit: 'Book', employee: 'Employee', type: 'Type' },
   }
   for (const width of [375, 1280]) {
     for (const language of ['de', 'en'] as const) {
@@ -294,8 +294,43 @@ test.describe('AUT-2593 absence dialog: footer button, first-field focus, neutra
         expect(button.y).toBeGreaterThan(form.y + form.height - 1)
         expect(button.height).toBeGreaterThanOrEqual(44)
         await testInfo.attach(`hr-absence-dialog-footer-button-${language}-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+        // The title does not depend on the chosen type (R28).
+        await dialog.getByLabel(t.type, { exact: true }).selectOption('SICK')
+        await expect(dialog.getByRole('heading', { name: t.title })).toBeVisible()
+        await expect(dialog.getByText(t.description)).toBeVisible()
+        await testInfo.attach(`hr-absence-dialog-sick-${language}-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
         expect(problems).toEqual([])
       })
     }
+  }
+})
+
+test.describe('AUT-2593 absence dialog: disabled "Buchen" says why', () => {
+  const noRefusal: RefusedCase = { name: 'none', status: 400, code: 'LEAVE_START_IN_PAST', params: {}, startOn: TODAY, endOn: TODAY, text: '' }
+  for (const width of [375, 1280]) {
+    test(`WHEN the end is before the start THEN "Buchen" is disabled and the reason stands under it (${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      await asRole(page, 'ADMIN')
+      const problems = watchForErrors(page)
+      await page.clock.setFixedTime(new Date(`${TODAY}T08:00:00.000Z`))
+      await mockLeavePage(page, noRefusal)
+      await new AutoCorePage(page, '').navigate('/hr/leave')
+      await page.getByRole('button', { name: '+ Urlaub' }).first().click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByRole('textbox', { name: 'Beginn', exact: true }).fill('10.12.2026')
+      await dialog.getByRole('textbox', { name: 'Ende', exact: true }).fill('08.12.2026')
+      const submit = dialog.getByRole('button', { name: 'Buchen', exact: true })
+      await expect(submit).toBeDisabled()
+      const reason = dialog.getByTestId('disabled-reason')
+      await expect(reason).toHaveText('Ende liegt vor Beginn.')
+      await expect(submit).toHaveAttribute('aria-describedby', (await reason.getAttribute('id'))!)
+      await reason.scrollIntoViewIfNeeded()
+      await expect(reason).toBeInViewport()
+      const button = (await submit.boundingBox())!
+      expect((await reason.boundingBox())!.y).toBeGreaterThanOrEqual(button.y + button.height - 1)
+      await testInfo.attach(`hr-absence-dialog-disabled-reason-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
   }
 })

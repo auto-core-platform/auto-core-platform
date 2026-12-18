@@ -27,7 +27,11 @@ for (const width of [375, 1280]) {
       await page.getByLabel('Montag Beginn', { exact: true }).fill('18:00')
       await end.fill('08:00')
       await expect(end).toHaveAttribute('aria-invalid', 'true')
-      await expect(page.getByRole('alert').filter({ hasText: 'Ende muss nach Beginn liegen' })).toBeVisible()
+      const message = page.getByRole('alert').filter({ hasText: 'Ende muss nach Beginn liegen' })
+      await expect(message).toBeVisible()
+      await message.scrollIntoViewIfNeeded()
+      await expect(message).toBeInViewport()
+      await expect(end).toBeInViewport()
       await testInfo.attach(`hr-work-schedule-end-invalid-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems).toEqual([])
     })
@@ -42,12 +46,14 @@ for (const width of [375, 1280]) {
       await mockEmployeeSideEndpoints(page, MECHANIC_ID)
       await new AutoCorePage(page, '').navigate('/hr/employees')
       await expect(page.getByText('Eva Berger').first()).toBeVisible()
-      const rows = page.getByRole('row').filter({ hasText: /Markus Huber|Eva Berger/ })
-      if (await rows.count()) {
+      if (width >= 768) {
+        const rows = page.getByRole('row').filter({ hasText: /Markus Huber|Eva Berger/ })
+        await expect(rows).toHaveCount(2)
         await expect(rows.filter({ hasText: 'Aktiv' })).toHaveCount(0)
         await expect(rows.filter({ hasText: 'Eva Berger' }).getByText('Nicht verknüpft')).toHaveCount(0)
         await expect(rows.filter({ hasText: 'Markus Huber' }).getByText('Nicht verknüpft')).toHaveCount(1)
       } else {
+        // Phone cards have no account column: no badge of any kind per card.
         await expect(page.getByRole('listitem').filter({ hasText: 'Aktiv' })).toHaveCount(0)
         await expect(page.getByText('Nicht verknüpft')).toHaveCount(0)
       }

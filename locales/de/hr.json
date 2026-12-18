@@ -456,7 +456,6 @@
       "typeNoDeduction": "Zieht keinen Urlaub ab.",
       "submitBook": "Buchen",
       "blocked": {
-        "endBeforeStart": "Ende liegt vor dem Beginn",
         "range": "Zeitraum nicht buchbar"
       }
     },

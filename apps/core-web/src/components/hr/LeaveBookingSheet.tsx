@@ -198,7 +198,7 @@ function leaveSubmitLabel(isManager: boolean, requiresApproval: boolean | undefi
 }
 
 function leaveBlockReason(endBeforeStart: boolean, rangeBlocked: boolean, t: TFunction<'hr'>): string | null {
-  if (endBeforeStart) return t('leave.bookingSheet.blocked.endBeforeStart')
+  if (endBeforeStart) return t('leave.bookingSheet.endBeforeStart')
   return rangeBlocked ? t('leave.bookingSheet.blocked.range') : null
 }
 

@@ -297,7 +297,7 @@ describe('LeaveBookingSheet', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(deHr.leave.bookingSheet.endBeforeStart)
     const submit = screen.getByRole('button', { name: deHr.leave.bookingSheet.submitOwn })
     expect(submit).toBeDisabled()
-    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deHr.leave.bookingSheet.blocked.endBeforeStart)
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deHr.leave.bookingSheet.endBeforeStart)
     expect(submit).toHaveAttribute('aria-describedby', screen.getByTestId('disabled-reason').id)
     fireEvent.click(submit)
     expect(createLeave).not.toHaveBeenCalled()

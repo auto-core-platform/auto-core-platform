@@ -456,7 +456,6 @@
       "typeNoDeduction": "Does not reduce leave.",
       "submitBook": "Book",
       "blocked": {
-        "endBeforeStart": "End is before start",
         "range": "Range cannot be booked"
       }
     },
