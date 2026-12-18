@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   collectMatches,
+  documentShortFormFilter,
   tierFilter,
   type MatchTier,
   type ScoredRow,
@@ -48,6 +49,10 @@ function matchWhere(
       { invoice_number: tierFilter(tier, query.text) },
       { vendor_invoice_number: tierFilter(tier, query.text) },
     );
+  }
+  const short = documentShortFormFilter(tier, query);
+  if (short) {
+    or.push({ invoice_number: short }, { vendor_invoice_number: short });
   }
   if (query.kind === 'name' || query.kind === 'plate') {
     or.push({

@@ -2,6 +2,7 @@ import type { Prisma, StockTransferStatus } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   collectSiteRanked,
+  documentNumberFilters,
   tierFilter,
   tiersFor,
   type MatchTier,
@@ -45,20 +46,19 @@ function matchWhere(
   tier: MatchTier,
 ): Prisma.StockTransferWhereInput | null {
   if (query.kind === 'uuid') return { id: query.text.toLowerCase() };
-  if (query.kind === 'number') {
-    return { transfer_number: tierFilter(tier, query.text) };
-  }
+  const or: Prisma.StockTransferWhereInput[] = documentNumberFilters(
+    tier,
+    query,
+  ).map((filter) => ({ transfer_number: filter }));
   if (query.kind === 'name' || query.kind === 'plate') {
     // A site name finds the transfers that leave from or arrive at that site.
     const name = tierFilter(tier, query.text);
-    return {
-      OR: [
-        { from_site: { tenant_id: tenantId, name } },
-        { to_site: { tenant_id: tenantId, name } },
-      ],
-    };
+    or.push(
+      { from_site: { tenant_id: tenantId, name } },
+      { to_site: { tenant_id: tenantId, name } },
+    );
   }
-  return null;
+  return or.length > 1 ? { OR: or } : (or[0] ?? null);
 }
 
 /** Subtitle is `STATUS · From → To`; the web localizes the leading status value. */
