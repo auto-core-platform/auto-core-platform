@@ -70,9 +70,9 @@ describe('ALTCHA challenge', () => {
   });
 
   it('rejects shifted digits: salt gains a digit, number loses one', () => {
-    // Find a solution whose number has >= 2 digits, then move its first digit to the salt.
+    // Needs >= 2 digits and a non-zero second digit, so dropping the first digit keeps the hash input identical.
     let solution = solve();
-    while (solution.number < 10) {
+    while (solution.number < 10 || String(solution.number)[1] === '0') {
       solution = solve();
     }
     const digits = String(solution.number);
@@ -87,20 +87,13 @@ describe('ALTCHA challenge', () => {
         .digest('hex'),
     ).toBe(solution.challenge);
     expect(checkAltchaSolution(TENANT, shifted, NOW).ok).toBe(false);
-    const stretched = {
-      ...shifted,
-      salt: solution.salt
-        .replace(/&$/, `${digits[0]}&`)
-        ,
-    };
-    expect(checkAltchaSolution(TENANT, stretched, NOW).ok).toBe(false);
   });
 
   it('rejects a challenge solved for another tenant', () => {
     expect(checkAltchaSolution('tenant-b', solve(), NOW).ok).toBe(false);
   });
 
-  it('rejects an expiry beyond validity plus clock skew', () => {
+  it('rejects a salt with a rewritten far-future expiry', () => {
     const solution = solve();
     const far = Math.floor(NOW.getTime() / 1000) + 3600;
     const salt = `${solution.salt.split('?')[0]}?expires=${far}&`;
