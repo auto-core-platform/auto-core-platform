@@ -105,6 +105,18 @@ describe('workshop audit columns', () => {
     })
   }
 
+  it('labels the technical columns that stay in the fold in German and English', () => {
+    for (const lng of ['de', 'en'] as const) {
+      const tl = instance.getFixedT(lng, 'enums')
+      for (const column of ['id', 'createdAt', 'updatedAt', 'tenant_id', 'hourly_rate_snapshot', 'cost_basis_snapshot', 'phone_digits', 'name_normalized', 'item_no_search']) {
+        expect(isTechnicalAuditField(column), column).toBe(true)
+        expect(instance.exists(`auditField.${column.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase()}`, { lng }), `${lng} ${column}`).toBe(true)
+        expect(auditFieldLabel(tl, column)).not.toMatch(/_/)
+      }
+    }
+    expect(auditFieldLabel(t, 'updatedAt')).toBe('Geändert am')
+  })
+
   it('keeps workshop-only labels out of other entities', () => {
     expect(auditFieldLabel(t, 'purpose', 'WorkshopOrder')).toBe('Auftragsart')
     expect(auditFieldLabel(t, 'purpose', 'CustomerConsent')).not.toBe('Auftragsart')

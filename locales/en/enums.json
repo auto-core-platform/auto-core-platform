@@ -694,7 +694,16 @@
     "is_owner": "Owner",
     "is_demo": "Demo access",
     "demo_access_expires_at": "Demo access until",
-    "dunning_levels": "Dunning levels"
+    "dunning_levels": "Dunning levels",
+    "id": "ID",
+    "created_at": "Created at",
+    "updated_at": "Updated at",
+    "tenant_id": "Tenant",
+    "hourly_rate_snapshot": "Hourly rate (snapshot)",
+    "cost_basis_snapshot": "Cost basis (snapshot)",
+    "phone_digits": "Phone (digits)",
+    "name_normalized": "Name (normalized)",
+    "item_no_search": "Item number (search)"
   },
   "auditActorType": {
     "user": "User",

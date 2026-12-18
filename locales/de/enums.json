@@ -694,7 +694,16 @@
     "is_owner": "Inhaber",
     "is_demo": "Demo-Zugang",
     "demo_access_expires_at": "Demo-Zugang bis",
-    "dunning_levels": "Mahnstufen"
+    "dunning_levels": "Mahnstufen",
+    "id": "ID",
+    "created_at": "Erstellt am",
+    "updated_at": "Geändert am",
+    "tenant_id": "Mandant",
+    "hourly_rate_snapshot": "Stundensatz (Stand)",
+    "cost_basis_snapshot": "Einstandspreis (Stand)",
+    "phone_digits": "Telefon (Ziffern)",
+    "name_normalized": "Name (normalisiert)",
+    "item_no_search": "Artikelnummer (Suche)"
   },
   "auditActorType": {
     "user": "Benutzer",
