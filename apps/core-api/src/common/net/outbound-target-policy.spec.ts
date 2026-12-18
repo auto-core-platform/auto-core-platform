@@ -1,9 +1,9 @@
 import {
-  checkWebhookUrl,
-  isBlockedWebhookAddress,
-} from './webhook-target-policy.js';
+  checkOutboundUrl,
+  isBlockedOutboundAddress,
+} from './outbound-target-policy.js';
 
-describe('webhook target policy (SSRF)', () => {
+describe('outbound target policy (SSRF)', () => {
   it.each([
     '127.0.0.1',
     '127.255.0.9',
@@ -33,7 +33,7 @@ describe('webhook target policy (SSRF)', () => {
     '64:ff9b::7f00:1',
     'not-an-ip',
   ])('blocks %s', (address) => {
-    expect(isBlockedWebhookAddress(address)).toBe(true);
+    expect(isBlockedOutboundAddress(address)).toBe(true);
   });
 
   it.each([
@@ -43,7 +43,7 @@ describe('webhook target policy (SSRF)', () => {
     '100.128.0.1',
     '2606:4700:4700::1111',
   ])('allows public address %s', (address) => {
-    expect(isBlockedWebhookAddress(address)).toBe(false);
+    expect(isBlockedOutboundAddress(address)).toBe(false);
   });
 
   it.each([
@@ -65,7 +65,7 @@ describe('webhook target policy (SSRF)', () => {
     'not a url',
     '',
   ])('refuses %s', (url) => {
-    expect(checkWebhookUrl(url).ok).toBe(false);
+    expect(checkOutboundUrl(url).ok).toBe(false);
   });
 
   it.each([
@@ -73,6 +73,6 @@ describe('webhook target policy (SSRF)', () => {
     'https://example.com:443/a?b=1',
     'https://93.184.216.34/x',
   ])('accepts %s', (url) => {
-    expect(checkWebhookUrl(url).ok).toBe(true);
+    expect(checkOutboundUrl(url).ok).toBe(true);
   });
 });

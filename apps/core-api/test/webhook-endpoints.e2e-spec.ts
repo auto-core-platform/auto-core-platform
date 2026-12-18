@@ -7,14 +7,14 @@ import { createGlobalValidationPipe } from '../src/common/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { verifyWebhook } from '../src/public-api/webhooks/standard-webhooks.js';
 import {
-  WEBHOOK_NETWORK,
-  type WebhookNetwork,
-  type WebhookPostRequest,
-} from '../src/public-api/webhooks/webhook-network.js';
+  OUTBOUND_NETWORK,
+  type OutboundNetwork,
+  type OutboundPostRequest,
+} from '../src/common/net/outbound-network.js';
 import {
-  decryptWebhookSecret,
-  resolveWebhookKek,
-} from '../src/public-api/webhooks/webhook-secret-envelope.js';
+  decryptSecretEnvelope,
+  resolveSecretKek,
+} from '../src/common/crypto/secret-envelope.js';
 import {
   cleanupTestTenantGraph,
   createMemberBearer,
@@ -31,11 +31,11 @@ const URL_OK = 'https://hooks.partner.test/in';
 const network = {
   answers: new Map<string, string[]>(),
   status: 204,
-  posts: [] as WebhookPostRequest[],
+  posts: [] as OutboundPostRequest[],
   resolve(hostname: string) {
     return Promise.resolve(this.answers.get(hostname) ?? [PUBLIC_IP]);
   },
-  post(req: WebhookPostRequest) {
+  post(req: OutboundPostRequest) {
     this.posts.push(req);
     return Promise.resolve({ status: this.status });
   },
@@ -64,7 +64,7 @@ describe('Webhook endpoints (e2e, AUT-1156)', () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
-      .overrideProvider(WEBHOOK_NETWORK)
+      .overrideProvider(OUTBOUND_NETWORK)
       .useValue(network)
       .compile();
     app = moduleFixture.createNestApplication();
@@ -134,7 +134,7 @@ describe('Webhook endpoints (e2e, AUT-1156)', () => {
       .post(`/webhook-endpoints/${id}/test-ping`)
       .set('Authorization', bearer);
 
-  function lastPost(): WebhookPostRequest {
+  function lastPost(): OutboundPostRequest {
     return network.posts[network.posts.length - 1];
   }
 
@@ -159,9 +159,9 @@ describe('Webhook endpoints (e2e, AUT-1156)', () => {
       expect(stored).not.toMatch(/^\$(2[aby]|argon2)|^[0-9a-f]{64}$/);
 
       // Anti-criterion: the stored material still decrypts to the shown secret, so it can sign.
-      const kek = resolveWebhookKek() as Buffer;
+      const kek = resolveSecretKek() as Buffer;
       expect(
-        decryptWebhookSecret(
+        decryptSecretEnvelope(
           stored,
           `webhook-endpoint:${tenantA.tenantId}:${created.body.id}`,
           kek,

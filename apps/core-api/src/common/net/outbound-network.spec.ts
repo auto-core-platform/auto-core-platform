@@ -1,5 +1,5 @@
 import { createServer, type Server } from 'node:net';
-import { defaultWebhookNetwork } from './webhook-network.js';
+import { defaultOutboundNetwork } from './outbound-network.js';
 
 /** TLS record header announcing a 16383-byte record, then one byte every 40 ms: never finishes, never idles. */
 function slowDripServer(): Promise<{ server: Server; port: number }> {
@@ -20,13 +20,13 @@ function slowDripServer(): Promise<{ server: Server; port: number }> {
   });
 }
 
-describe('defaultWebhookNetwork deadline', () => {
+describe('defaultOutboundNetwork deadline', () => {
   it('aborts a slowly trickling TLS handshake at the hard deadline, although bytes keep arriving', async () => {
     const { server, port } = await slowDripServer();
     const started = Date.now();
     try {
       await expect(
-        defaultWebhookNetwork.post({
+        defaultOutboundNetwork.post({
           address: '127.0.0.1',
           hostname: '127.0.0.1',
           port,
@@ -35,7 +35,7 @@ describe('defaultWebhookNetwork deadline', () => {
           body: '{}',
           signal: AbortSignal.timeout(400),
         }),
-      ).rejects.toThrow('WEBHOOK_TIMEOUT');
+      ).rejects.toThrow('OUTBOUND_TIMEOUT');
       expect(Date.now() - started).toBeLessThan(2000);
     } finally {
       server.close();
@@ -45,10 +45,10 @@ describe('defaultWebhookNetwork deadline', () => {
   it('rejects at once when the deadline has already passed, for resolve and post', async () => {
     const signal = AbortSignal.abort();
     await expect(
-      defaultWebhookNetwork.resolve('example.com', signal),
-    ).rejects.toThrow('WEBHOOK_TIMEOUT');
+      defaultOutboundNetwork.resolve('example.com', signal),
+    ).rejects.toThrow('OUTBOUND_TIMEOUT');
     await expect(
-      defaultWebhookNetwork.post({
+      defaultOutboundNetwork.post({
         address: '127.0.0.1',
         hostname: 'example.com',
         port: 9,
@@ -57,6 +57,6 @@ describe('defaultWebhookNetwork deadline', () => {
         body: '{}',
         signal,
       }),
-    ).rejects.toThrow('WEBHOOK_TIMEOUT');
+    ).rejects.toThrow('OUTBOUND_TIMEOUT');
   });
 });
