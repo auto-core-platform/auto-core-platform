@@ -291,7 +291,20 @@ test.describe("Settings pages show no subtitle under the title (AUT-2617)", () =
     for (const [path, key] of sections) {
       test(`/settings/${path} has no subtitle at ${width}px`, async ({ page }, testInfo) => {
         await page.setViewportSize({ width, height: 900 });
-        await page.route(/\/api\//, (route) => route.fulfill(json([])));
+        await page.route(/\/api\//, (route) =>
+          route.fulfill(json({ data: [], items: [], nextCursor: null, meta: { total: 0, topLevelCount: 0, childCount: 0 } })),
+        );
+        await page.route(AutoCorePage.apiRouteMatcher("/api/workshop/settings"), (route) =>
+          route.fulfill(
+            json({
+              timezone: "Europe/Vienna",
+              slotMinutes: 60,
+              holidayCountryIso: "AT",
+              holidaySubdivisionCode: null,
+              openingHours: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, isClosed: weekday >= 6, openTime: "07:30", closeTime: "17:00" })),
+            }),
+          ),
+        );
         await openAs(page, "OWNER", `/settings/${path}`);
 
         await expect(page.getByRole("heading", { level: 1, name: DE_SETTINGS.tabs[key] })).toBeVisible();
