@@ -79,16 +79,17 @@ function toVehicleRow(vehicle: VehicleListApiRow): VehicleRow {
   }
 }
 
-/** Full FIN in the table; the phone card shows only the last 6 characters. */
 const VIN_CARD_TAIL = 6
 
-function VinCell({ vin }: { vin: string }) {
-  if (!vin) return <EmptyValue />
+/** Phone card line under the customer: Baujahr and the last 6 FIN characters. Inside the subtitle so a tap on it opens the row. */
+function VehicleCardMeta({ year, vin, t }: { year: number; vin: string; t: TFunction<'vehicles'> }) {
+  if (year <= 0 && !vin) return null
   return (
-    <span className="text-xs">
-      <span className="max-md:hidden">{vin}</span>
-      <span className="md:hidden" data-testid="vehicle-card-vin-tail">…{vin.slice(-VIN_CARD_TAIL)}</span>
-    </span>
+    <div className="mt-0.5 text-xs md:hidden" data-csv-skip>
+      {year > 0 ? <span>{t('list.columns.year')} {year}</span> : null}
+      {year > 0 && vin ? ' · ' : null}
+      {vin ? <span>{t('list.columns.vin')} <span data-testid="vehicle-card-vin-tail">…{vin.slice(-VIN_CARD_TAIL)}</span></span> : null}
+    </div>
   )
 }
 
@@ -139,7 +140,6 @@ function useVehicleListColumns(
       },
       {
         accessorKey: 'year',
-        meta: { mobile: 'additional', label: t('list.columns.year') },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('list.columns.year')} />
         ),
@@ -147,11 +147,10 @@ function useVehicleListColumns(
       },
       {
         accessorKey: 'vin',
-        meta: { mobile: 'additional', label: t('list.columns.vin') },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('list.columns.vin')} />
         ),
-        cell: ({ row }) => <VinCell vin={row.original.vin} />,
+        cell: ({ row }) => (row.original.vin ? <span className="text-xs">{row.original.vin}</span> : <EmptyValue />),
       },
       {
         accessorKey: 'plate',
@@ -168,12 +167,16 @@ function useVehicleListColumns(
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('list.columns.customer')} />
         ),
-        cell: ({ row }) =>
-          row.original.isStock ? (
-            <StockBadge id={row.original.id} vehicle={row.original.vehicle} linked={canOpenStock} t={t} />
-          ) : (
-            <ValueOrDash value={row.original.customer} />
-          ),
+        cell: ({ row }) => (
+          <>
+            {row.original.isStock ? (
+              <StockBadge id={row.original.id} vehicle={row.original.vehicle} linked={canOpenStock} t={t} />
+            ) : (
+              <ValueOrDash value={row.original.customer} />
+            )}
+            <VehicleCardMeta year={row.original.year} vin={row.original.vin} t={t} />
+          </>
+        ),
       },
       ...customColumns,
     ],
