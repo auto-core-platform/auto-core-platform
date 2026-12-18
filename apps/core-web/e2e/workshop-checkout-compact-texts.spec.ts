@@ -37,7 +37,7 @@ test.describe('Abrechnungspanel: Aufgabenrabatt ohne wiederholte Beschriftung (A
         { id: 'T2', title: 'Bremsen prüfen', status: 'DONE' as const },
       ]
       const copy = await openAbrechnung(page, language, tasks, ids)
-      const heading = page.getByRole('heading', { name: copy.checkout.title, exact: true })
+      const heading = page.getByRole('heading', { level: 2, name: copy.checkout.title, exact: true })
       await expect(heading).toBeVisible()
       const labelOld = language === 'de' ? 'Gesamtrabatt Aufgabe' : 'Discount whole task'
       await expect(page.getByText(labelOld)).toHaveCount(0)
