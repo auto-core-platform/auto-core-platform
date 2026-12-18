@@ -52,6 +52,7 @@ import {
 import { createInventoryBulkActions } from './inventory-bulk-actions'
 import { createInventoryLedgerActions } from './inventory-ledger-actions'
 import { createImportJobRowActions } from './import-job-row-actions'
+import { createWorkshopHolidayRowActions } from './workshop-holiday-row-actions'
 import {
   createOpenCampaignsBulkActions,
   createOpenCampaignsPagerActions,
@@ -269,6 +270,7 @@ describe('entity action registry helpers', () => {
       ...createStockTransferDetailActions(passthroughT as TFunction<['inventory', 'common']>),
       ...createStockTransferDocumentActions(passthroughT as TFunction<['inventory', 'common']>),
       ...createImportJobRowActions(passthroughT as TFunction<'settings'>),
+      ...createWorkshopHolidayRowActions(passthroughT as TFunction<'settings'>),
       ...createWorkshopCommandActions(passthroughT as TFunction<'workshop'>),
       ...createPlannerNavActions(passthroughT as TFunction<'workshop'>),
       createWorkOrderCreateAction(passthroughT as TFunction<'workshop'>),

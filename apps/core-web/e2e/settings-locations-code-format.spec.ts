@@ -30,7 +30,7 @@ for (const width of [375, 1280] as const) {
     test('leeres Formular: Anlegen deaktiviert, Grund steht darunter', async ({ page }, testInfo) => {
       await openLocations(page)
       await expect(submit(page)).toBeDisabled()
-      await expect(page.getByTestId('disabled-reason')).toHaveText('Fehlt: Name, Code')
+      await expect(page.getByTestId('disabled-reason')).toHaveText('Fehlt: Name, Kürzel')
       await testInfo.attach(`location-empty-form-disabled-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 

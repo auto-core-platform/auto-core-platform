@@ -47,5 +47,6 @@ test('AUT-2637: WHEN the location form opens THEN the name has focus and the sec
     await expect(page.getByLabel(FORM.name)).toBeFocused()
     await expect(page.getByLabel('Kürzel', { exact: true })).toBeVisible()
     await expect(page.getByText('Code (eindeutig)')).toHaveCount(0)
+    await expect(page.getByText('Fehlt: Name, Kürzel')).toBeVisible()
     await testInfo.attach('location-create-focus-kuerzel-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })

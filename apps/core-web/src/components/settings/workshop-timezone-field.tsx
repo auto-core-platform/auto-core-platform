@@ -64,7 +64,7 @@ export function WorkshopTimezoneField({ value, disabled, onChange }: WorkshopTim
       {showOther ? (
         <Input
           id='workshop-timezone-other'
-          value={isPreset ? '' : value}
+          value={value}
           disabled={disabled}
           aria-label={t('workshopHours.timezoneOtherLabel')}
           placeholder={t('workshopHours.timezoneOtherPlaceholder')}

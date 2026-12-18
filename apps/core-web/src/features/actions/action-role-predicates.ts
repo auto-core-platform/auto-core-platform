@@ -269,6 +269,11 @@ export function isWorkshopOrderLockedStatus(status: string | null | undefined): 
   return status === 'INVOICED'
 }
 
+/** Holiday edit/delete mirror the PATCH/DELETE gate of the workshop holidays API. */
+export function canManageWorkshopHolidays(access: Access | null | undefined): boolean {
+  return can(access, 'workshop.settings.update')
+}
+
 /** Import history and job actions mirror the tenant-admin gate on GET /api/imports (OWNER/ADMIN only). */
 export function canManageImportJobs(access: Access | null | undefined): boolean {
   return can(access, 'import.job.read')

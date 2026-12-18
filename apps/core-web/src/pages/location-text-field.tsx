@@ -36,7 +36,7 @@ interface LocationTextInputProps {
 export function LocationTextInput({ id, label, value, errorCode, placeholder, focusOnMount, onChange }: LocationTextInputProps) {
     const inputRef = useRef<HTMLInputElement>(null)
     useEffect(() => {
-        if (focusOnMount) inputRef.current?.focus()
+        if (focusOnMount) inputRef.current?.focus({ preventScroll: true })
     }, [focusOnMount])
     const error = errorCode ? getErrorMessage({ data: { code: errorCode } }) : null
     return (

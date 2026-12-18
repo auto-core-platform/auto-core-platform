@@ -53,6 +53,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useActionAccess } from '@/features/actions/use-action-access'
+import { useRegistryRowBehaviour } from '@/features/actions/use-registry-row-behaviour'
+import { createWorkshopHolidayRowActions } from '@/features/actions/workshop-holiday-row-actions'
 import { WorkshopTimezoneField } from '@/components/settings/workshop-timezone-field'
 import { HolidayRegionFields } from '@/components/settings/holiday-region-fields'
 
@@ -424,6 +427,41 @@ function WorkshopHolidaysSection({
     setEditingHoliday(holiday)
     setHolidayDialogOpen(true)
   }
+  const holidayActions = React.useMemo(() => createWorkshopHolidayRowActions(t), [t])
+  const holidayRunContext = React.useMemo(
+    () => ({ editHoliday: openEditHoliday }),
+    [],
+  )
+  const holidayTableBehaviour = React.useMemo(
+    () => ({ onRowClick: canManage ? openEditHoliday : undefined }),
+    [canManage],
+  )
+  const registryBehaviour = useRegistryRowBehaviour({
+    access: useActionAccess(),
+    definitions: holidayActions,
+    runContext: holidayRunContext,
+    tableBehaviour: holidayTableBehaviour,
+  })
+  const rowBehaviour = React.useMemo(
+    () => ({
+      ...registryBehaviour,
+      getRowContextActions: (row: WorkshopHoliday) => [
+        ...(registryBehaviour.getRowContextActions?.(row) ?? []),
+        ...(canManage
+          ? [
+              {
+                label: t('workshopHours.holidays.delete'),
+                destructive: true,
+                onClick: () => {
+                  void handleDeleteHoliday(row.id)
+                },
+              },
+            ]
+          : []),
+      ],
+    }),
+    [registryBehaviour, canManage, t, handleDeleteHoliday],
+  )
   const holidayColumns = React.useMemo(
     () => buildWorkshopHolidayColumns(t, closedLabel, countryIso),
     [closedLabel, countryIso, t],
@@ -486,25 +524,7 @@ function WorkshopHolidaysSection({
           isLoading={isLoadingHolidays}
           searchPlaceholder={t('workshopHours.holidays.searchPlaceholder')}
           setPagination={setPagination}
-          rowBehaviour={{
-            onRowClick: canManage ? openEditHoliday : undefined,
-            getRowContextActions: canManage
-              ? (row) => [
-                  {
-                    id: 'workshop-holiday-edit',
-                    label: t('workshopHours.holidays.edit'),
-                    onClick: openEditHoliday,
-                  },
-                  {
-                    label: t('workshopHours.holidays.delete'),
-                    destructive: true,
-                    onClick: () => {
-                      void handleDeleteHoliday(row.id)
-                    },
-                  },
-                ]
-              : undefined,
-          }}
+          rowBehaviour={rowBehaviour}
           {...tableState}
         />
       </SettingsTabPanel>
