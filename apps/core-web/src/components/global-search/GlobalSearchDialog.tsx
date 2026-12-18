@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { MessageSquareText } from 'lucide-react'
 
-import { isMechanicProfile, type Access } from '@/access/access'
+import type { Access } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import { useMySites } from '@/api/sites'
@@ -30,6 +30,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { prefetchMainListRoute, prefetchPermittedMainListRoutes } from '@/app/route-chunk-prefetch'
 
 import { GLOBAL_SEARCH_LAZY_NAMESPACES } from './global-search-namespaces'
+import { usePaletteCopy } from './use-palette-copy'
 import { GlobalSearchContextActionGroup } from './GlobalSearchContextActionGroup'
 import { QuickActionGroup } from './GlobalSearchResultGroups'
 import { PrefixHelp, RecentItemsGroup, SearchResults } from './GlobalSearchResultGroupsView'
@@ -402,7 +403,7 @@ function SearchPalette({
   onOpenCommand: () => void
 }) {
   const { t } = useTranslation(['nav', 'settings'])
-  const mechanic = isMechanicProfile(useAccess())
+  const copy = usePaletteCopy()
   const [search, setSearch] = React.useState(React.useContext(TypeAheadSeedContext))
   // Cmd/Ctrl+Enter or Cmd/Ctrl+click opens a new tab. cmdk's onSelect carries no event, so the modifier is read first.
   const newTabRef = React.useRef(false)
@@ -426,7 +427,7 @@ function SearchPalette({
     open,
     query,
     rootSection: paletteContext.contextSection,
-    defaultPlaceholder: t(mechanic ? 'globalSearch.placeholderMechanic' : 'globalSearch.placeholder'),
+    defaultPlaceholder: copy.placeholder,
     setSearch,
     onOpenChange,
   })
@@ -479,12 +480,12 @@ function SearchPalette({
       onOpenChange={onOpenChange}
       onEscapeKeyDown={subPage.handleEscapeKeyDown}
       title={t('globalSearch.title')}
-      description={t(mechanic ? 'globalSearch.descriptionMechanic' : 'globalSearch.description')}
+      description={copy.description}
       shouldFilter={false}
       {...selection.commandProps}
     >
       <CommandInput
-        aria-label={t(mechanic ? 'globalSearch.inputLabelMechanic' : 'globalSearch.inputLabel')}
+        aria-label={copy.inputLabel}
         placeholder={subPage.placeholder}
         value={search}
         onValueChange={setSearch}
