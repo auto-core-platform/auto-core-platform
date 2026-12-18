@@ -21,7 +21,7 @@ import { i18n } from '@/lib/i18n'
 import { primaryLocationLabel } from '@/lib/primary-location-label'
 import { formatStatusLabel, formatTyreSetStatusLabel, translateEnum } from '@/lib/i18n/enum-labels'
 import type { RecentSearchItem } from './global-search-recent'
-import { getSearchPrefixes, SEARCH_TYPE_REGISTRY } from './global-search-types'
+import { getSearchPrefixes, MECHANIC_SEARCH_TYPES, SEARCH_TYPE_REGISTRY } from './global-search-types'
 
 const TYRE_SET_STATUSES = new Set(['NEW', 'IN_STORAGE', 'ON_VEHICLE', 'RETURNED', 'DISPOSED'])
 
@@ -254,12 +254,13 @@ export function RecentItemsGroup({
 
 export function PrefixHelp() {
   const { t } = useTranslation('nav')
+  const mechanic = isMechanicProfile(useAccess())
 
   return (
     <div className="px-3 py-2 text-xs text-muted-foreground">
       <p className="font-medium">{t('globalSearch.prefixHelp')}</p>
       <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-        {getSearchPrefixes().map(({ prefix, type }) => (
+        {getSearchPrefixes(mechanic ? MECHANIC_SEARCH_TYPES : undefined).map(({ prefix, type }) => (
           <li key={prefix}>
             <code className="rounded bg-muted px-1">{prefix}:</code> {i18n.t(SEARCH_TYPE_REGISTRY[type].labelKey)}
           </li>

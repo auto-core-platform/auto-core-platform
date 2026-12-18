@@ -101,11 +101,17 @@ export function isSearchableQuery(q: string): boolean {
   return /^(\d+|.{2,})$/s.test(q)
 }
 
-/** One entry per distinct prefix, labelled by the first type that uses it. */
-export function getSearchPrefixes(): { prefix: string; type: SearchResultType }[] {
-  return SEARCH_TYPES.filter(
+/** The only type the server returns to a mechanic (TECH). */
+export const MECHANIC_SEARCH_TYPES: readonly SearchResultType[] = ['mechanic_task']
+
+/** One entry per distinct prefix, labelled by the first type that uses it; `allowed` limits it to those types. */
+export function getSearchPrefixes(
+  allowed: readonly SearchResultType[] = SEARCH_TYPES,
+): { prefix: string; type: SearchResultType }[] {
+  const types = SEARCH_TYPES.filter((type) => allowed.includes(type))
+  return types.filter(
     (type, index) =>
-      SEARCH_TYPES.findIndex((other) => SEARCH_TYPE_REGISTRY[other].prefix === SEARCH_TYPE_REGISTRY[type].prefix) ===
+      types.findIndex((other) => SEARCH_TYPE_REGISTRY[other].prefix === SEARCH_TYPE_REGISTRY[type].prefix) ===
       index,
   ).map((type) => ({ prefix: SEARCH_TYPE_REGISTRY[type].prefix, type }))
 }

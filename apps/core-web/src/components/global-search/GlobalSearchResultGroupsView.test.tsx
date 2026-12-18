@@ -430,4 +430,14 @@ describe('PrefixHelp', () => {
     for (const prefix of ['k:', 'fz:', 'a:', 'r:', 't:']) expect(screen.getByText(prefix)).toBeInTheDocument()
     expect(screen.getByText(/Werkstattaufträge/)).toBeInTheDocument()
   })
+
+  it('WHEN a mechanic opens the help THEN only "mt:" is offered, no office areas (AUT-2610)', () => {
+    mocks.role = 'TECH'
+    render(<PrefixHelp />)
+
+    expect(screen.getByText('mt:')).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+    for (const prefix of ['k:', 'r:', 'g:', 'op:', 'er:', 'm:', 'u:']) expect(screen.queryByText(prefix)).not.toBeInTheDocument()
+    mocks.role = 'OWNER'
+  })
 })

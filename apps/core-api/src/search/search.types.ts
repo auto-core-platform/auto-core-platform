@@ -40,6 +40,8 @@ export interface ParsedSearchQuery {
   plate: string | null;
   /** Upper-cased VIN fragment (6 to 17 VIN-charset characters), matched as prefix or suffix. */
   vin: string | null;
+  /** Letters-only document prefix such as "WO" or "RE-": matched as start of a document number. */
+  documentPrefix: string | null;
   /** Whitespace-separated words, capped like the workshop name search. */
   terms: string[];
 }

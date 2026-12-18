@@ -29,6 +29,15 @@ export interface ScoredRow<T> {
   fuzzy?: boolean;
 }
 
+/** Start-of-number filter for a bare document prefix (WO, RE-); null when the query is no prefix. */
+export function documentPrefixFilter(
+  prefix: string | null,
+): Prisma.StringFilter | null {
+  return prefix
+    ? { startsWith: `${escapeLike(prefix)}-`, mode: 'insensitive' }
+    : null;
+}
+
 export function tierFilter(tier: MatchTier, raw: string): Prisma.StringFilter {
   const value = escapeLike(raw);
   switch (tier) {
