@@ -308,6 +308,87 @@ describe('trusted proxy env validation', () => {
   });
 });
 
+describe('validateEnv NODE_ENV', () => {
+  it('rejects an unknown NODE_ENV instead of falling back to development', () => {
+    expect(expectEnvError({ NODE_ENV: 'staging' }).invalid).toContain(
+      'NODE_ENV',
+    );
+  });
+
+  it.each([undefined, '', '  '])('treats %j as development', (value) => {
+    expect(validateEnv(productionEnv({ NODE_ENV: value })).NODE_ENV).toBe(
+      'development',
+    );
+  });
+});
+
+describe('validateEnv production safety guards', () => {
+  const demoOn = { LANDING_DEMO_ACCESS_ENABLED: 'true' };
+
+  it('aborts when the demo is active and Turnstile is off', () => {
+    expect(expectEnvError(productionEnv(demoOn)).invalid).toContain(
+      'LANDING_DEMO_TURNSTILE_ENABLED',
+    );
+  });
+
+  it('aborts when Turnstile is on but the secret is missing', () => {
+    expect(
+      expectEnvError(
+        productionEnv({ ...demoOn, LANDING_DEMO_TURNSTILE_ENABLED: 'true' }),
+      ).missing,
+    ).toContain('LANDING_DEMO_TURNSTILE_SECRET');
+  });
+
+  it('accepts the demo with Turnstile and secret, and without the demo', () => {
+    expect(() =>
+      validateEnv(
+        productionEnv({
+          ...demoOn,
+          LANDING_DEMO_TURNSTILE_ENABLED: 'true',
+          LANDING_DEMO_TURNSTILE_SECRET: 'secret',
+        }),
+      ),
+    ).not.toThrow();
+    expect(() => validateEnv(productionEnv())).not.toThrow();
+  });
+
+  it('does not require Turnstile outside production', () => {
+    expect(() =>
+      validateEnv(productionEnv({ NODE_ENV: 'development', ...demoOn })),
+    ).not.toThrow();
+  });
+
+  it('rejects the fake DMS adapter in production only', () => {
+    expect(
+      expectEnvError(
+        productionEnv({ AUTOSCOUT24_DMS_USE_FAKE_ADAPTER: 'true' }),
+      ).invalid,
+    ).toContain('AUTOSCOUT24_DMS_USE_FAKE_ADAPTER');
+    expect(() =>
+      validateEnv(
+        productionEnv({
+          NODE_ENV: 'development',
+          AUTOSCOUT24_DMS_USE_FAKE_ADAPTER: 'true',
+        }),
+      ),
+    ).not.toThrow();
+  });
+
+  it('rejects local import storage in production only', () => {
+    expect(
+      expectEnvError(productionEnv({ IMPORT_UPLOAD_STORAGE: 'local' })).invalid,
+    ).toContain('IMPORT_UPLOAD_STORAGE');
+    expect(() =>
+      validateEnv(
+        productionEnv({
+          NODE_ENV: 'development',
+          IMPORT_UPLOAD_STORAGE: 'local',
+        }),
+      ),
+    ).not.toThrow();
+  });
+});
+
 describe('DOCUMENTED_ENV_KEYS', () => {
   it('matches keys documented in .env.example', () => {
     const examplePath = join(import.meta.dirname, '../../.env.example');

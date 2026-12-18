@@ -310,8 +310,7 @@ export class LandingDemoAccessService implements OnModuleInit {
           betrieb: accessRequest.betrieb,
           documentLocale: demoTenant.default_locale,
         });
-        const operatorDraft = renderLandingDemoOperatorAlertEmail({
-          operatorEmail: this.config.operatorEmail,
+        const operatorDraft = this.renderOperatorDraft({
           name: accessRequest.name,
           betrieb: accessRequest.betrieb,
           email: accessRequest.email,
@@ -334,22 +333,28 @@ export class LandingDemoAccessService implements OnModuleInit {
           },
         });
 
-        const operatorEnqueue = await this.outbox.enqueueInTx(outboxTx, {
-          tenantId: demoTenant.id,
-          eventType: 'LANDING_DEMO_OPERATOR_ALERT',
-          occurrenceId: accessRequest.id,
-          channel: NotificationChannel.EMAIL,
-          recipientKind: NotificationRecipientKind.INTERNAL_TEAM,
-          recipientKey: 'landing-demo-operator',
-          sourceEntityType: 'landing_demo_access_request',
-          sourceEntityId: accessRequest.id,
-          email: operatorDraft,
-        });
+        const operatorEnqueue = operatorDraft
+          ? await this.outbox.enqueueInTx(outboxTx, {
+              tenantId: demoTenant.id,
+              eventType: 'LANDING_DEMO_OPERATOR_ALERT',
+              occurrenceId: accessRequest.id,
+              channel: NotificationChannel.EMAIL,
+              recipientKind: NotificationRecipientKind.INTERNAL_TEAM,
+              recipientKey: 'landing-demo-operator',
+              sourceEntityType: 'landing_demo_access_request',
+              sourceEntityId: accessRequest.id,
+              email: operatorDraft,
+            })
+          : null;
 
         if (!magicEnqueue.blocked && magicEnqueue.created) {
           await this.wakeUpOutboxRow(magicEnqueue.id, demoTenant.id);
         }
-        if (!operatorEnqueue.blocked && operatorEnqueue.created) {
+        if (
+          operatorEnqueue &&
+          !operatorEnqueue.blocked &&
+          operatorEnqueue.created
+        ) {
           await this.wakeUpOutboxRow(operatorEnqueue.id, demoTenant.id);
         }
       });
@@ -404,6 +409,23 @@ export class LandingDemoAccessService implements OnModuleInit {
     );
   }
 
+  /** No operator address configured: no lead mail is built (no hard-coded fallback recipient). */
+  private renderOperatorDraft(
+    input: Omit<
+      Parameters<typeof renderLandingDemoOperatorAlertEmail>[0],
+      'operatorEmail'
+    >,
+  ): ReturnType<typeof renderLandingDemoOperatorAlertEmail> | null {
+    const operatorEmail = this.config.operatorEmail;
+    if (!operatorEmail) {
+      this.logger.warn(
+        'LANDING_DEMO_OPERATOR_EMAIL is not set; no operator alert mail is sent.',
+      );
+      return null;
+    }
+    return renderLandingDemoOperatorAlertEmail({ ...input, operatorEmail });
+  }
+
   private async enqueueOperatorAlertOnly(input: {
     demoTenantId: string;
     accessRequestId: string;
@@ -414,8 +436,7 @@ export class LandingDemoAccessService implements OnModuleInit {
     nachricht: string | null;
     existingAccountBlocked: boolean;
   }): Promise<void> {
-    const operatorDraft = renderLandingDemoOperatorAlertEmail({
-      operatorEmail: this.config.operatorEmail,
+    const operatorDraft = this.renderOperatorDraft({
       name: input.name,
       betrieb: input.betrieb,
       email: input.email,
@@ -423,6 +444,10 @@ export class LandingDemoAccessService implements OnModuleInit {
       nachricht: input.nachricht,
       existingAccountBlocked: input.existingAccountBlocked,
     });
+
+    if (!operatorDraft) {
+      return;
+    }
 
     await this.systemPrisma.$transaction(async (tx) => {
       const outboxTx = tx as unknown as NotificationOutboxTxClient;
