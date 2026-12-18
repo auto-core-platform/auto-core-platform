@@ -464,7 +464,7 @@ test.describe('Data import settings wizard', () => {
 
     const corePage = new AutoCorePage(page, DE_SETTINGS.page.title)
     await corePage.navigate('/settings/data-import')
-    await page.getByLabel(DE_SETTINGS.dataImport.source.sourceSystemLabel).click()
+    await page.getByRole('combobox', { name: DE_SETTINGS.dataImport.source.sourceSystemLabel }).click()
     await expect(page.getByRole('option', { name: 'incadea' })).toBeVisible()
     await expect(page.getByText(/fixture/i)).toHaveCount(0)
     await expect(page.getByText(/Entität|Probelauf/)).toHaveCount(0)
