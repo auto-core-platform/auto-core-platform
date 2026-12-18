@@ -56,6 +56,7 @@ import { createWorkOrderDetailActions, type WorkOrderNoticeTarget } from '@/feat
 import { createWorkOrderEstimateActions } from '@/features/actions/work-order-estimate-actions'
 import { createWorkOrderHandoverActions } from '@/features/actions/work-order-handover-actions'
 import { createWorkOrderReadyEmailActions } from '@/features/actions/work-order-ready-email-actions'
+import { pendingNoticeCode } from '@/components/workshop/ready-email-actions'
 import { createWorkOrderRescheduleNoticeActions } from '@/features/actions/work-order-reschedule-notice-actions'
 import { createWorkOrderMeasurementActions } from '@/features/actions/work-order-measurement-actions'
 import { createWarrantyClaimActions } from '@/features/actions/warranty-claim-actions'
@@ -226,7 +227,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
   const readyEmailItems = mapRegistryActionsToPalette(
     createWorkOrderReadyEmailActions(workshop),
     input.access,
-    { orderId: order.id, noticeCode: order.ready_email_notice?.code ?? null },
+    { orderId: order.id, noticeCode: pendingNoticeCode(order.ready_email_notice) },
     input.runContexts.workshop,
     describeOrder,
   )

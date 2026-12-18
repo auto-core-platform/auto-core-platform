@@ -19,7 +19,15 @@ import {
 import { getErrorMessage } from '@/lib/error-utils'
 import { useReadyPhoneInformed } from './use-ready-phone-informed'
 import { ReadyEmailConfirmDialog } from './ReadyEmailConfirmDialog'
-import { canRecordPhoneInformed, isReadyEmailProblem, noticeText, readyEmailFix } from './ready-email-actions'
+import {
+  canRecordPhoneInformed,
+  isPhoneInformed,
+  isReadyEmailProblem,
+  noticeText,
+  pendingNoticeCode,
+  phoneInformedText,
+  readyEmailFix,
+} from './ready-email-actions'
 
 export interface ReadyEmailCustomer {
   id: string
@@ -157,7 +165,7 @@ export function WorkshopReadyEmailNotice({
   const navigate = useNavigate()
   const actions = useMemo(() => createWorkOrderReadyEmailActions(t), [t])
   const actionRecord = useMemo<WorkOrderReadyEmailActionRecord | null>(
-    () => (notice ? { orderId, noticeCode: notice.code } : null),
+    () => (notice ? { orderId, noticeCode: pendingNoticeCode(notice) } : null),
     [notice, orderId],
   )
   const runContext = useMemo<WorkOrderReadyEmailActionContext>(
@@ -175,6 +183,18 @@ export function WorkshopReadyEmailNotice({
 
   if (!notice || notice.code === 'NOT_APPLICABLE') {
     return null
+  }
+
+  if (isPhoneInformed(notice) && notice.phone_informed_at) {
+    return (
+      <Alert>
+        <Mail className="h-4 w-4" />
+        <AlertTitle as="h3">{t('readyEmail.title')}</AlertTitle>
+        <AlertDescription>
+          <p>{phoneInformedText(t, notice.phone_informed_at)}</p>
+        </AlertDescription>
+      </Alert>
+    )
   }
 
   return (
