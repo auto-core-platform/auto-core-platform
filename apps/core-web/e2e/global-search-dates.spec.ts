@@ -31,7 +31,7 @@ async function mockDateSearch(page: Page, langs: string[]) {
       {
         type: 'booking_request',
         results: [
-          { type: 'booking_request', id: 'b0000000-0000-4000-8000-000000000002', title: 'Anna Alpin', subtitle: `W-123UA · ${dates.booking}`, href: '/workshop/booking-requests?q=W-123UA', score: 1 },
+          { type: 'booking_request', id: 'b0000000-0000-4000-8000-000000000002', title: 'Berta Beispiel', subtitle: `W-123UA · ${dates.booking}`, href: '/workshop/booking-requests?q=W-123UA', score: 1 },
         ],
       },
     ];
@@ -56,7 +56,7 @@ for (const lang of ['de', 'en'] as const) {
       await input.fill('W-123UA');
 
       const appointment = page.getByRole('option', { name: /WO-2026-0042/ });
-      const booking = page.getByRole('option', { name: /Anna Alpin/ });
+      const booking = page.getByRole('option', { name: /Berta Beispiel/ });
       await expect(appointment).toContainText(DATES[lang].appointment);
       await expect(booking).toContainText(DATES[lang].booking);
       // Anti-criterion: no date with a two-digit year anywhere in the palette results.
