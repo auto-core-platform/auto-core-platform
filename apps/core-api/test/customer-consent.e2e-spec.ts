@@ -225,7 +225,7 @@ describe('Customer consent ledger (e2e)', () => {
     expect(states).toBe(0);
   });
 
-  it('unsubscribe link withdraws again after a later grant', async () => {
+  it('replayed unsubscribe link keeps a consent granted after the link was issued (AUT-2743)', async () => {
     const fresh = await prisma.customer.create({
       data: {
         tenant_id: tenantId,
@@ -275,9 +275,11 @@ describe('Customer consent ledger (e2e)', () => {
       },
     });
 
-    await request(app.getHttpServer())
+    const firstUse = await request(app.getHttpServer())
       .post(`/api/public/consent-unsubscribe/${token.raw}`)
       .expect(200);
+    expect(firstUse.headers['cache-control']).toBe('no-store');
+    expect(firstUse.headers['referrer-policy']).toBe('no-referrer');
 
     const prefsAfterRevoke = await request(app.getHttpServer())
       .get(`/api/customers/${fresh.id}/communication-preferences`)
@@ -306,7 +308,7 @@ describe('Customer consent ledger (e2e)', () => {
       (row: { purpose: string; channel: string }) =>
         row.purpose === 'NEWSLETTER' && row.channel === 'EMAIL',
     );
-    expect(marketing.allowed).toBe(false);
+    expect(marketing.allowed).toBe(true);
   });
 
   describe('recordCommunicationEvent guards (AUT-1643)', () => {

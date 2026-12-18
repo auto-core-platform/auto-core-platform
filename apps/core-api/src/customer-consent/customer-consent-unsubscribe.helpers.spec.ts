@@ -49,4 +49,35 @@ describe('unsubscribe idempotency keys', () => {
       marketingPurposeNeedsUnsubscribe(events, 'NEWSLETTER', 'EMAIL').needed,
     ).toBe(false);
   });
+
+  it('does not need a withdraw for a grant recorded after the token was issued', () => {
+    const events = [
+      {
+        purpose: 'NEWSLETTER' as const,
+        channel: 'EMAIL' as const,
+        status: 'GRANTED' as const,
+        sequence: 2,
+        recorded_at: new Date('2026-03-01T00:00:00Z'),
+        basis: 'CONSENT' as const,
+        text_version: 'v1',
+        text_snapshot: 'text',
+      },
+    ];
+    expect(
+      marketingPurposeNeedsUnsubscribe(
+        events,
+        'NEWSLETTER',
+        'EMAIL',
+        new Date('2026-01-01T00:00:00Z'),
+      ),
+    ).toEqual({ needed: false, supersededSequence: 0 });
+    expect(
+      marketingPurposeNeedsUnsubscribe(
+        events,
+        'NEWSLETTER',
+        'EMAIL',
+        new Date('2026-03-01T00:00:00Z'),
+      ).needed,
+    ).toBe(true);
+  });
 });

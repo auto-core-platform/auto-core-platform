@@ -416,8 +416,10 @@ export class CustomerConsentService {
     const tokenRow =
       await this.systemPrisma.customerConsentUnsubscribeToken.findFirst({
         where: { token_sha256: tokenHash },
+        include: { tenant: { select: { is_active: true } } },
       });
-    if (!tokenRow) {
+    // Unknown token or inactive tenant: same neutral outcome, nothing changes.
+    if (!tokenRow || !tokenRow.tenant.is_active) {
       return;
     }
 
@@ -460,6 +462,7 @@ export class CustomerConsentService {
               channel: true,
               status: true,
               sequence: true,
+              recorded_at: true,
               basis: true,
               text_version: true,
               text_snapshot: true,
@@ -471,6 +474,7 @@ export class CustomerConsentService {
             channel: row.channel,
             status: row.status,
             sequence: row.sequence,
+            recorded_at: row.recorded_at,
             basis: row.basis,
             text_version: row.text_version,
             text_snapshot: row.text_snapshot,
@@ -478,7 +482,11 @@ export class CustomerConsentService {
           }));
 
           if (
-            !anyMarketingPurposeNeedsUnsubscribe(eventSlices, tokenRow.channel)
+            !anyMarketingPurposeNeedsUnsubscribe(
+              eventSlices,
+              tokenRow.channel,
+              tokenRow.created_at,
+            )
           ) {
             return;
           }
@@ -497,6 +505,7 @@ export class CustomerConsentService {
                 eventSlices,
                 purpose,
                 tokenRow.channel,
+                tokenRow.created_at,
               );
             if (!needed) {
               continue;
