@@ -150,6 +150,22 @@ function InspectionItemRow({
   );
 }
 
+/** Focuses the first enabled control of the list once, when enabled. */
+function useInitialFocus(enabled: boolean) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const focusedRef = useRef(false);
+
+  useEffect(() => {
+    if (!enabled || focusedRef.current) return;
+    focusedRef.current = true;
+    listRef.current
+      ?.querySelector<HTMLButtonElement>("li button:not(:disabled)")
+      ?.focus({ preventScroll: true });
+  }, [enabled]);
+
+  return listRef;
+}
+
 export function WorkshopTaskInspectionChecklistView({
   checklist,
   readOnly = false,
@@ -162,17 +178,7 @@ export function WorkshopTaskInspectionChecklistView({
 }: Props) {
   const { t } = useTranslation("workshop");
   const [notesByItem, setNotesByItem] = useState<Record<string, string>>({});
-  const listRef = useRef<HTMLUListElement>(null);
-
-  const focusedRef = useRef(false);
-
-  useEffect(() => {
-    if (!autoFocusFirst || readOnly || focusedRef.current) return;
-    focusedRef.current = true;
-    listRef.current
-      ?.querySelector<HTMLButtonElement>("li button:not(:disabled)")
-      ?.focus({ preventScroll: true });
-  }, [autoFocusFirst, readOnly]);
+  const listRef = useInitialFocus(autoFocusFirst && !readOnly);
 
   const defaultLabels = useMemo<InspectionChecklistViewLabels>(
     () => ({
