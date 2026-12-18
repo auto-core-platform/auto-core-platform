@@ -94,7 +94,7 @@ type MobileOrderCardProps = {
 const ROW_LINK_CLASS =
   'inline-flex min-h-11 items-center rounded-sm outline-none after:absolute after:inset-0 after:content-[""] focus-visible:ring-2 focus-visible:ring-ring'
 
-function MobileOrderCard({ to, ariaLabel, title, subtitle, status, total }: MobileOrderCardProps) {
+export function MobileOrderCard({ to, ariaLabel, title, subtitle, status, total }: MobileOrderCardProps) {
   return (
     <li className='relative'>
       <div className='flex min-h-14 items-center justify-between gap-3 px-3 py-2 text-left hover:bg-accent/50'>

@@ -674,6 +674,7 @@
     "readOnly": "Nur Ansicht",
     "title": "Altbeleg",
     "empty": "Keine Altbelege vorhanden",
+    "emptyCustomer": "Keine Altbelege (offene Posten siehe oben)",
     "loadError": "Altbelege konnten nicht geladen werden",
     "openAria": "Altbeleg {{number}} öffnen",
     "priorSystem": "Aus Vorsystem",
