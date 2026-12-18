@@ -474,8 +474,8 @@ describe('CustomerDetail characterization', () => {
       expect(screen.queryByText(detail.fields.companyName)).not.toBeInTheDocument()
     })
 
-    it('uses the breadcrumb fallback label when a company has no company name', () => {
-      renderDetail(baseCustomer({ type: 'COMPANY', company_name: null }))
+    it('uses the breadcrumb fallback label when a company has no company name and no person name', () => {
+      renderDetail(baseCustomer({ type: 'COMPANY', company_name: null, first_name: '', last_name: '' }))
 
       const trail = screen.getByRole('navigation', { name: 'Breadcrumb' })
       expect(within(trail).getByText(detail.breadcrumbFallback)).toHaveAttribute('aria-current', 'page')

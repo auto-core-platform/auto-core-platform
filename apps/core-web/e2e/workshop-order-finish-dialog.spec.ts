@@ -209,6 +209,12 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
       await expect(picker).not.toContainText('Erledigt')
       expect(patches).toHaveLength(0)
       await testInfo.attach(`aut-2654-task-status-before-confirm-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+      // The modal covers the task row: capture it with dialog and overlay hidden for the shot only (state is unchanged).
+      await testInfo.attach(`aut-2654-task-status-while-dialog-open-de-${viewport.name}`, {
+        body: await page.screenshot({ style: '[role="alertdialog"], div.fixed.inset-0[data-state="open"] { visibility: hidden !important }' }),
+        contentType: 'image/png',
+      })
+      await expect(dialog).toBeVisible()
 
       await dialog.getByRole('button', { name: 'Abbrechen' }).click()
       await expect(dialog).toHaveCount(0)

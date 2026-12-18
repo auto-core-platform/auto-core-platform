@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { getCustomerDisplayName } from '@/pages/customers/customer-detail-model'
 import { formatCustomerName } from './format-customer-name'
 
 describe('formatCustomerName', () => {
@@ -22,5 +23,11 @@ describe('formatCustomerName', () => {
     expect(formatCustomerName({ type: 'PRIVATE', first_name: null, last_name: 'Muster' })).toBe('Muster')
     expect(formatCustomerName(null)).toBe('')
     expect(formatCustomerName(undefined)).toBe('')
+  })
+
+  it('keeps the customer detail display name identical for company customer without company name', () => {
+    const noCompany = { type: 'COMPANY' as const, company_name: null, first_name: 'Max', last_name: 'Muster' }
+    expect(getCustomerDisplayName(noCompany)).toBe(formatCustomerName(noCompany))
+    expect(getCustomerDisplayName(noCompany)).toBe('Max Muster')
   })
 })
