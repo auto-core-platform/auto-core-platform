@@ -1,4 +1,3 @@
-import { PlannerSheetHeader, plannerSheetContentProps } from './PlannerSheetHeader'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -40,6 +39,9 @@ import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
   SheetFooter,
 } from '@/components/ui/sheet'
 import type { components } from '@/api/generated/openapi'
@@ -212,8 +214,13 @@ export function PlannerCreateSheet({
 
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
-      <SheetContent {...plannerSheetContentProps(labels.description)} className="w-full overflow-y-auto sm:max-w-lg max-sm:flex max-sm:flex-col max-sm:gap-0 max-sm:pb-0 max-sm:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] max-sm:[&>.sheet-close]:top-[calc(1rem+env(safe-area-inset-top,0px))] max-sm:[&_button]:min-h-11 max-sm:[&_input]:min-h-11">
-        <PlannerSheetHeader title={labels.title} description={labels.description} />
+      <SheetContent className="w-full overflow-y-auto sm:max-w-lg max-sm:flex max-sm:flex-col max-sm:gap-0 max-sm:pb-0 max-sm:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] max-sm:[&>.sheet-close]:top-[calc(1rem+env(safe-area-inset-top,0px))] max-sm:[&_button]:min-h-11 max-sm:[&_input]:min-h-11">
+        <SheetHeader className="space-y-0 sm:min-h-28 sm:pr-52">
+          <div>
+            <SheetTitle>{labels.title}</SheetTitle>
+            <SheetDescription>{labels.description}</SheetDescription>
+          </div>
+        </SheetHeader>
 
         <div className="mt-6 space-y-4">
           {!scheduledOrderId && (
