@@ -1,6 +1,6 @@
-import { partBrandDescription, stripLeadingNoBrand } from '@/lib/part-line-text'
 import { useEffect, useRef, useState } from 'react'
 import { withoutCancelledLineItems } from '@/lib/cancelled-line-item'
+import { partBrandDescription, stripLeadingNoBrand } from '@/lib/part-line-text'
 import { LineItemTableError, useLineItemFieldError } from './useLineItemFieldError'
 import type { KeyboardEvent } from 'react'
 import { motion } from 'framer-motion'

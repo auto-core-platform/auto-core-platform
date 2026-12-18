@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import { partBrandDescription, stripLeadingNoBrand } from './part-line-text'
 
-describe('part line text', () => {
-  it('joins brand and description only with a brand', () => {
-    expect(partBrandDescription('ZF', 'Bremsbelag')).toBe('ZF · Bremsbelag')
-    expect(partBrandDescription(null, 'Bremsbelag')).toBe('Bremsbelag')
-    expect(partBrandDescription('', 'Bremsbelag')).toBe('Bremsbelag')
+describe('partBrandDescription', () => {
+  it.each([
+    ['ZF', 'Bremsbelag', 'ZF · Bremsbelag'],
+    [null, 'Bremsbelag', 'Bremsbelag'],
+    ['', 'Bremsbelag', 'Bremsbelag'],
+  ])('brand %j gives %j', (brand, description, expected) => {
+    expect(partBrandDescription(brand, description)).toBe(expected)
   })
+})
 
-  it('strips only a leading "N/A · " prefix', () => {
-    expect(stripLeadingNoBrand('N/A · Bremsbelag')).toBe('Bremsbelag')
-    expect(stripLeadingNoBrand('Bremsbelag N/A · vorn')).toBe('Bremsbelag N/A · vorn')
-    expect(stripLeadingNoBrand('ZF · Bremsbelag')).toBe('ZF · Bremsbelag')
+describe('stripLeadingNoBrand', () => {
+  it.each([
+    ['N/A · Bremsbelag', 'Bremsbelag'],
+    ['Bremsbelag N/A · vorn', 'Bremsbelag N/A · vorn'],
+    ['ZF · Bremsbelag', 'ZF · Bremsbelag'],
+  ])('%j shows as %j', (stored, shown) => {
+    expect(stripLeadingNoBrand(stored)).toBe(shown)
   })
 })

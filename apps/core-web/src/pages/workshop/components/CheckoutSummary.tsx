@@ -1,3 +1,4 @@
+import { stripLeadingNoBrand } from '@/lib/part-line-text'
 import { Fragment, type ReactNode } from 'react'
 import { useFocusIssueAfterDraft } from './use-focus-issue-after-draft'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -394,7 +395,7 @@ export function CheckoutSummary({
                     {isExpanded && lines.map((line) => (
                       <TableRow key={line.rowKey}>
                         <TableCell className='max-md:basis-full'>
-                          <div className='text-sm font-medium'>{line.lineItem.description}</div>
+                          <div className='text-sm font-medium'>{stripLeadingNoBrand(line.lineItem.description)}</div>
                           <div className='text-xs text-muted-foreground'>
                             {t('checkoutSummary.lineMeta', {
                               type: t(`taskLineEditor.type.${line.lineItem.type}`),
