@@ -10,6 +10,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   cleanupTestTenantGraph,
   createMemberBearer,
+  createTenantAwarePrisma,
   createTestTenant,
   type TestTenantResult,
 } from './tenant-test-utils.js';
@@ -48,6 +49,7 @@ const network = {
 
 describe('autosign connections settings (e2e, AUT-2729)', () => {
   let app: INestApplication;
+  let basePrisma: PrismaService;
   let prisma: PrismaService;
   let tenantA: TestTenantResult;
   let tenantB: TestTenantResult;
@@ -66,15 +68,17 @@ describe('autosign connections settings (e2e, AUT-2729)', () => {
       (builder) => builder.overrideProvider(OUTBOUND_NETWORK).useValue(network),
       { productionErrorFilter: true },
     );
-    prisma = app.get(PrismaService);
+    basePrisma = app.get(PrismaService);
+    prisma = basePrisma;
     const authService = app.get(AuthService);
-    tenantA = await createTestTenant(prisma, 'autosign-a');
-    tenantB = await createTestTenant(prisma, 'autosign-b');
-    ownerA = await createMemberBearer(prisma, authService, tenantA, 'OWNER');
-    adminA = await createMemberBearer(prisma, authService, tenantA, 'ADMIN');
-    techA = await createMemberBearer(prisma, authService, tenantA, 'TECH');
-    salesA = await createMemberBearer(prisma, authService, tenantA, 'SALES');
-    ownerB = await createMemberBearer(prisma, authService, tenantB, 'OWNER');
+    tenantA = await createTestTenant(basePrisma, 'autosign-a');
+    tenantB = await createTestTenant(basePrisma, 'autosign-b');
+    ownerA = await createMemberBearer(basePrisma, authService, tenantA, 'OWNER');
+    adminA = await createMemberBearer(basePrisma, authService, tenantA, 'ADMIN');
+    techA = await createMemberBearer(basePrisma, authService, tenantA, 'TECH');
+    salesA = await createMemberBearer(basePrisma, authService, tenantA, 'SALES');
+    ownerB = await createMemberBearer(basePrisma, authService, tenantB, 'OWNER');
+    prisma = createTenantAwarePrisma(basePrisma, tenantA.tenantId);
     entityA = (
       await prisma.legalEntity.findFirstOrThrow({
         where: { tenant_id: tenantA.tenantId },
@@ -84,9 +88,9 @@ describe('autosign connections settings (e2e, AUT-2729)', () => {
   });
 
   afterAll(async () => {
-    await cleanupTestTenantGraph(prisma, tenantA.tenantId);
-    await cleanupTestTenantGraph(prisma, tenantB.tenantId);
-    await teardownTestApp(app, prisma);
+    await cleanupTestTenantGraph(basePrisma, tenantA.tenantId);
+    await cleanupTestTenantGraph(basePrisma, tenantB.tenantId);
+    await teardownTestApp(app, basePrisma);
     if (originalKey === undefined) {
       delete process.env.SECRET_ENCRYPTION_KEY;
     } else {

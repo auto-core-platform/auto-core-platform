@@ -16,6 +16,8 @@ const BASE = '/api/settings/integrations/autosign/connections'
 export const autosignKeys = {
   all: ['autosign-connections'] as const,
   list: () => [...autosignKeys.all, 'list'] as const,
+  mutate: () => [...autosignKeys.all, 'mutate'] as const,
+  clients: (id: string) => [...autosignKeys.all, 'clients', id] as const,
 }
 
 function jsonInit(method: string, body?: unknown, headers: Record<string, string> = {}): RequestInit {
@@ -51,7 +53,7 @@ function buildRequest(action: AutosignAction): { path: string; init: RequestInit
 export function useAutosignMutation<TResult>(fallback: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationKey: [...autosignKeys.all, 'mutate'],
+    mutationKey: autosignKeys.mutate(),
     mutationFn: (action: AutosignAction) => {
       const { path, init } = buildRequest(action)
       return fetchJsonWithAuth<TResult>(path, fallback, init)
@@ -64,7 +66,7 @@ export function useAutosignMutation<TResult>(fallback: string) {
 
 export function useAutosignClients(id: string, enabled: boolean) {
   return useQuery<{ data: AutosignClient[] }>({
-    queryKey: [...autosignKeys.all, 'clients', id],
+    queryKey: autosignKeys.clients(id),
     enabled,
     retry: false,
     queryFn: () => fetchJsonWithAuth(`${BASE}/${id}/clients`, 'Failed to load autosign tablets'),

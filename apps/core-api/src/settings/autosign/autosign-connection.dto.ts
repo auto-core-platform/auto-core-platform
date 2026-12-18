@@ -12,6 +12,7 @@ import {
   IsString,
   IsUUID,
   Length,
+  MaxLength,
 } from 'class-validator';
 import { SignatureRequestKind } from '@prisma/client';
 
@@ -72,6 +73,7 @@ export class CreateAutosignConnectionDto extends AutosignSettingsFieldsDto {
   })
   @Transform(trim)
   @IsString()
+  @MaxLength(2048)
   @Length(1, 2048)
   baseUrl!: string;
 
@@ -81,6 +83,7 @@ export class CreateAutosignConnectionDto extends AutosignSettingsFieldsDto {
   })
   @Transform(trim)
   @IsString()
+  @MaxLength(200)
   @Length(1, 200)
   apiUserId!: string;
 
@@ -91,6 +94,7 @@ export class CreateAutosignConnectionDto extends AutosignSettingsFieldsDto {
     description: 'Write-only. Never returned.',
   })
   @IsString()
+  @MaxLength(512)
   @Length(1, 512)
   apiKey!: string;
 
@@ -107,6 +111,7 @@ export class CreateAutosignConnectionDto extends AutosignSettingsFieldsDto {
   @IsOptional()
   @Transform(trim)
   @IsString()
+  @MaxLength(200)
   @Length(1, 200)
   initiatorName?: string;
 
@@ -114,6 +119,7 @@ export class CreateAutosignConnectionDto extends AutosignSettingsFieldsDto {
   @IsOptional()
   @Transform(trim)
   @IsString()
+  @MaxLength(400)
   @Length(1, 400)
   initiatorAddress?: string;
 }
@@ -127,6 +133,7 @@ export class UpdateAutosignConnectionDto extends AutosignSettingsFieldsDto {
   })
   @IsOptional()
   @IsString()
+  @MaxLength(512)
   @Length(1, 512)
   apiKey?: string;
 
@@ -139,6 +146,7 @@ export class UpdateAutosignConnectionDto extends AutosignSettingsFieldsDto {
   @IsOptional()
   @Transform(trim)
   @IsString()
+  @MaxLength(200)
   @Length(0, 200)
   initiatorName?: string | null;
 
@@ -146,6 +154,7 @@ export class UpdateAutosignConnectionDto extends AutosignSettingsFieldsDto {
   @IsOptional()
   @Transform(trim)
   @IsString()
+  @MaxLength(400)
   @Length(0, 400)
   initiatorAddress?: string | null;
 
