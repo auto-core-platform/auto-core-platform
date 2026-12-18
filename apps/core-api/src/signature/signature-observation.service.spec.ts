@@ -5,12 +5,14 @@ import { SignatureSubjectHandlerRegistry } from './signature-subject-handler.js'
 import type { SignatureSubjectHandler } from './signature-subject-handler.js';
 import { SignatureTransitionService } from './signature-transition.service.js';
 import {
+  FORBIDDEN_IN_LOGS,
   NOW,
   PDF_BYTES,
   REQUEST_ID,
   TENANT_ID,
   createFakePdfStorage,
   createFakeProvider,
+  captureLogs,
   createFakeSignatureDb,
   createTransitionHarness,
   freezeClock,
@@ -76,7 +78,10 @@ describe('SignatureObservationService', () => {
     else process.env.INVOICE_PDF_BUCKET = previousBucket;
   });
   beforeEach(() => freezeClock());
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
 
   describe('a signed folder', () => {
     it('stores the evidence, applies the subject once and acknowledges Success', async () => {
@@ -113,7 +118,8 @@ describe('SignatureObservationService', () => {
       );
     });
 
-    it('keeps names, emails, form values and signing URLs out of events and domain events', async () => {
+    it('keeps names, emails, form values and signing URLs out of events, domain events and logs', async () => {
+      const logs = captureLogs();
       const { db, domainEvents, process } = setup({
         ...SENT,
         channel: 'LINK_EMAIL',
@@ -128,19 +134,15 @@ describe('SignatureObservationService', () => {
         db.events,
         domainEvents.appendInTx.mock.calls,
       ]);
-      for (const secret of [
-        'Mustermann',
-        'erika@example.test',
-        'Privacy~Consent',
-        'env1:',
-        'https://',
-      ]) {
+      for (const secret of FORBIDDEN_IN_LOGS) {
         expect(written).not.toContain(secret);
+        expect(logs.text()).not.toContain(secret);
       }
       expect(db.request().signing_url_envelope).toBeNull();
     });
 
     it('chaos: a failed download leaves no APPLIED event; the next run applies it once', async () => {
+      const logs = captureLogs();
       const { db, provider, handler, process } = setup();
       provider.downloadSignedDocument.mockRejectedValueOnce(
         new SignatureProviderError('PROVIDER_UNAVAILABLE', 'HTTP_503', 503),
@@ -148,6 +150,9 @@ describe('SignatureObservationService', () => {
 
       await expect(process()).resolves.toBe('RETRY');
 
+      for (const secret of FORBIDDEN_IN_LOGS) {
+        expect(logs.text()).not.toContain(secret);
+      }
       expect(db.request().status).toBe('SENT');
       expect(types(db)).not.toContain('APPLIED');
       expect(handler.applySigned).not.toHaveBeenCalled();
@@ -171,10 +176,15 @@ describe('SignatureObservationService', () => {
     });
 
     it('chaos: a failed commit rolls everything back and acknowledges RecoverableError', async () => {
+      const logs = captureLogs();
       const { db, provider, handler, process } = setup();
       handler.applySigned = jest.fn().mockRejectedValueOnce(new Error('boom'));
 
       await expect(process()).resolves.toBe('RETRY');
+
+      for (const secret of FORBIDDEN_IN_LOGS) {
+        expect(logs.text()).not.toContain(secret);
+      }
 
       expect(db.request().status).toBe('SENT');
       expect(types(db)).not.toContain('APPLIED');
@@ -190,12 +200,16 @@ describe('SignatureObservationService', () => {
     });
 
     it('a failed acknowledgement after the commit only acknowledges again, with no second domain effect', async () => {
+      const logs = captureLogs();
       const { db, provider, handler, process } = setup();
       provider.acknowledge.mockRejectedValueOnce(
         new SignatureProviderError('PROVIDER_UNAVAILABLE', 'HTTP_503', 503),
       );
 
       await expect(process()).resolves.toBe('APPLIED');
+      for (const secret of FORBIDDEN_IN_LOGS) {
+        expect(logs.text()).not.toContain(secret);
+      }
       expect(db.request().status).toBe('SIGNED');
       expect(db.request().last_ack_status).toBeNull();
 
@@ -221,7 +235,9 @@ describe('SignatureObservationService', () => {
       expect(handler.applySigned).toHaveBeenCalledTimes(1);
       expect(types(db).filter((t) => t === 'APPLIED')).toHaveLength(1);
       expect(
-        db.events.filter((e) => e.type === 'OBSERVED' && e.to_status === 'SIGNED'),
+        db.events.filter(
+          (e) => e.type === 'OBSERVED' && e.to_status === 'SIGNED',
+        ),
       ).toHaveLength(1);
       expect(db.request().row_version).toBeGreaterThan(0);
       expect(provider.acknowledge).toHaveBeenCalledTimes(2);
@@ -242,9 +258,9 @@ describe('SignatureObservationService', () => {
           .filter((e) => e.type === 'DISPATCHED' || e.to_status != null)
           .map((e) => `${String(e.from_status)}>${String(e.to_status)}`),
       ).toEqual(['PREPARING>SENT', 'SENT>SIGNED']);
-      expect(db.events.find((e) => e.type === 'DISPATCHED')?.details).toMatchObject(
-        { adopted: true },
-      );
+      expect(
+        db.events.find((e) => e.type === 'DISPATCHED')?.details,
+      ).toMatchObject({ adopted: true });
       expect(handler.applySigned).toHaveBeenCalledTimes(1);
     });
 
@@ -415,7 +431,10 @@ describe('SignatureObservationService', () => {
     it.each([
       ['not a PDF', Buffer.from('<html>nope</html>')],
       ['empty', Buffer.alloc(0)],
-      ['over 25 MB', Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(26 * 1024 * 1024)])],
+      [
+        'over 25 MB',
+        Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(26 * 1024 * 1024)]),
+      ],
     ])('rejects a download that is %s', async (_name, bytes) => {
       const { db, provider, storage, handler, process } = setup();
       provider.downloadSignedDocument.mockResolvedValue(bytes);
@@ -433,7 +452,9 @@ describe('SignatureObservationService', () => {
 
     it('a retry adopts the objects an earlier attempt wrote instead of overwriting them', async () => {
       const { storage, handler, process } = setup();
-      handler.applySigned = jest.fn().mockRejectedValueOnce(new Error('commit failed'));
+      handler.applySigned = jest
+        .fn()
+        .mockRejectedValueOnce(new Error('commit failed'));
       await process();
       const written = new Map(storage.objects);
       await expect(process()).resolves.toBe('APPLIED');

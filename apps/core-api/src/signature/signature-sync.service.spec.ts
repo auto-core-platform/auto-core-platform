@@ -2,7 +2,6 @@ import { SignatureSyncService } from './signature-sync.service.js';
 import {
   CONNECTION_ID,
   NOW,
-  REQUEST_ID,
   TENANT_ID,
   createFakeProvider,
   createFakeSignatureDb,
@@ -29,7 +28,9 @@ function setup(
   };
   const dispatch = { requeueStale: jest.fn().mockResolvedValue(0) };
   const credentials = {
-    resolve: jest.fn().mockReturnValue({ baseUrl: 'b', userId: 'u', apiKey: 'k' }),
+    resolve: jest
+      .fn()
+      .mockReturnValue({ baseUrl: 'b', userId: 'u', apiKey: 'k' }),
   };
   const service = new SignatureSyncService(
     db.prisma as never,
@@ -110,7 +111,6 @@ describe('SignatureSyncService', () => {
     await expect(
       db.prisma.autosignConnection.findFirst({ where: { id: 'b' } }),
     ).resolves.toMatchObject({ last_sync_outcome: 'OK' });
-    expect(REQUEST_ID).toBeDefined();
   });
 
   it('does nothing for a tenant without connections', async () => {

@@ -50,7 +50,9 @@ describe('SignatureRequestService', () => {
     expect(created.status).toBe('PREPARING');
     expect(created.external_folder_id).toBe(created.id);
     expect(created.id).toBe(created.id.toLowerCase());
-    expect(created.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    expect(created.id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    );
     expect(db.events.map((e) => e.type)).toEqual(['CREATED']);
     expect(tasks.enqueue).toHaveBeenCalledWith({
       signatureRequestId: created.id,

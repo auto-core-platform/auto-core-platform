@@ -25,9 +25,9 @@ describe('observationKey', () => {
   });
 
   it('ignores the folder id case', () => {
-    expect(
-      observationKey(makeObservation({ folderId: 'ABC' })),
-    ).toBe(observationKey(makeObservation({ folderId: 'abc' })));
+    expect(observationKey(makeObservation({ folderId: 'ABC' }))).toBe(
+      observationKey(makeObservation({ folderId: 'abc' })),
+    );
   });
 });
 

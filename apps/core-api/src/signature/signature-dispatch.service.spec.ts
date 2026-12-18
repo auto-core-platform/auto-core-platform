@@ -4,11 +4,12 @@ import type { SignatureSubjectHandler } from './signature-subject-handler.js';
 import { SignatureTransitionService } from './signature-transition.service.js';
 import { SignatureProviderError } from './signature-provider.port.js';
 import {
-  CONNECTION_ID,
+  FORBIDDEN_IN_LOGS,
   NOW,
   PDF_BYTES,
   REQUEST_ID,
   TENANT_ID,
+  captureLogs,
   createFakeProvider,
   createFakeSignatureDb,
   freezeClock,
@@ -50,7 +51,9 @@ function setup(
   const registry = new SignatureSubjectHandlerRegistry();
   registry.register(handler);
   const domainEvents = { appendInTx: jest.fn().mockResolvedValue(null) };
-  const audit = { recordTenantMutation: jest.fn().mockResolvedValue(undefined) };
+  const audit = {
+    recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+  };
   const transitions = new SignatureTransitionService(
     domainEvents,
     audit as never,
@@ -82,9 +85,13 @@ const notFound = () => new SignatureProviderError('NOT_FOUND', 'HTTP_404', 404);
 
 describe('SignatureDispatchService', () => {
   beforeEach(() => freezeClock());
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
 
   it('link channel: PUT, then pins the returned versionId and stores the signing URL only encrypted', async () => {
+    const logs = captureLogs();
     const { db, provider, service, domainEvents } = setup({
       request: { channel: 'LINK_HANDOUT' },
     });
@@ -105,6 +112,9 @@ describe('SignatureDispatchService', () => {
     expect(provider.createRequest.mock.calls[0][1].folderId).toBe(REQUEST_ID);
     expect(db.events.map((e) => e.type)).toEqual(['DISPATCHED']);
     expect(JSON.stringify(db.events)).not.toContain('very-secret-token');
+    for (const secret of FORBIDDEN_IN_LOGS) {
+      expect(logs.text()).not.toContain(secret);
+    }
     expect(domainEvents.appendInTx).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
@@ -149,7 +159,9 @@ describe('SignatureDispatchService', () => {
       connection: { default_client_id_by_site: { 'site-1': 'site-tablet' } },
     });
     provider.pushToClient.mockResolvedValue(undefined);
-    provider.fetchStatus.mockResolvedValue(makeObservation({ status: 'PENDING' }));
+    provider.fetchStatus.mockResolvedValue(
+      makeObservation({ status: 'PENDING' }),
+    );
     await service.dispatch(REQUEST_ID, TENANT_ID);
     expect(provider.pushToClient).toHaveBeenCalledWith(
       expect.anything(),
@@ -250,7 +262,13 @@ describe('SignatureDispatchService', () => {
     concurrent.provider.fetchStatus.mockRejectedValue(notFound());
     await concurrent.service.dispatch(REQUEST_ID, TENANT_ID);
     expect(concurrent.db.request().status).toBe('PREPARING');
-    expect(concurrent.tasks.enqueue).toHaveBeenCalled();
+    expect(concurrent.tasks.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        signatureRequestId: REQUEST_ID,
+        tenantId: TENANT_ID,
+        delaySeconds: 30,
+      }),
+    );
   });
 
   it('a terminal provider rejection fails the request with the provider code only', async () => {
@@ -306,7 +324,9 @@ describe('SignatureDispatchService', () => {
   });
 
   it('fails a document that cannot be built, is too large, or changed since the request was created', async () => {
-    const failed = setup({ build: { state: 'FAILED', errorCode: 'ESTIMATE_PDF_FAILED' } });
+    const failed = setup({
+      build: { state: 'FAILED', errorCode: 'ESTIMATE_PDF_FAILED' },
+    });
     await failed.service.dispatch(REQUEST_ID, TENANT_ID);
     expect(failed.db.request().last_error_type).toBe('ESTIMATE_PDF_FAILED');
 
@@ -356,6 +376,5 @@ describe('SignatureDispatchService', () => {
       signatureRequestId: REQUEST_ID,
       tenantId: TENANT_ID,
     });
-    expect(CONNECTION_ID).toBeDefined();
   });
 });

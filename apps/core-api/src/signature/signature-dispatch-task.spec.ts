@@ -13,7 +13,10 @@ const claims = { signatureRequestId: REQUEST_ID, tenantId: TENANT_ID };
 describe('signature dispatch task payload', () => {
   it('verifies a signed payload', () => {
     expect(
-      verifySignatureDispatchTask(signSignatureDispatchTask(claims, SECRET), SECRET),
+      verifySignatureDispatchTask(
+        signSignatureDispatchTask(claims, SECRET),
+        SECRET,
+      ),
     ).toEqual(claims);
   });
 

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import type { AutosignConnection, SignatureRequest } from '@prisma/client';
@@ -15,63 +16,65 @@ type Row = Record<string, unknown>;
 const CREATED_AT = new Date('2026-12-18T10:00:00.000Z');
 
 const REQUEST_DEFAULTS = {
-    id: REQUEST_ID,
-    tenant_id: TENANT_ID,
-    site_id: 'site-1',
-    legal_entity_id: 'le-1',
-    provider: 'AUTOSIGN',
-    connection_id: CONNECTION_ID,
-    kind: 'WORKSHOP_ESTIMATE',
-    workshop_estimate_version_id: 'ev-1',
-    workshop_order_id: 'wo-1',
-    customer_id: 'cust-1',
-    privacy_template_version_id: null,
-    channel: 'TABLET',
-    target_client_id: null,
-    recipient_email: null,
-    status: 'PREPARING',
-    cancel_reason: null,
-    external_folder_id: REQUEST_ID,
-    external_version_id: null,
-    external_status: null,
-    document_sha256: createHash('sha256').update('%PDF-1.7 test document').digest('hex'),
-    signing_url_envelope: null,
-    sent_at: null,
-    last_observed_at: null,
-    signed_at: null,
-    signed_observed_at: null,
-    signing_client_time: null,
-    expired_at: null,
-    cancelled_at: null,
-    late_signature_at: null,
-    integrity_alert_at: null,
-    signee_name: null,
-    signee_email: null,
-    signing_location: null,
-    signing_client_id: null,
-    signing_client_name: null,
-    signing_client_time_zone: null,
-    signed_pdf_bucket: null,
-    signed_pdf_key: null,
-    signed_pdf_generation: null,
-    signed_pdf_sha256: null,
-    evidence_key: null,
-    evidence_sha256: null,
-    dispatch_attempts: 0,
-    next_dispatch_at: CREATED_AT,
-    last_error_code: null,
-    last_error_type: null,
-    last_ack_status: null,
-    last_acked_at: null,
-    remind_count: 0,
-    last_reminded_at: null,
-    client_request_key: null,
-    retain_until: null,
-    legal_hold: false,
-    row_version: 0,
-    created_by_user_id: null,
-    created_at: CREATED_AT,
-    updated_at: CREATED_AT,
+  id: REQUEST_ID,
+  tenant_id: TENANT_ID,
+  site_id: 'site-1',
+  legal_entity_id: 'le-1',
+  provider: 'AUTOSIGN',
+  connection_id: CONNECTION_ID,
+  kind: 'WORKSHOP_ESTIMATE',
+  workshop_estimate_version_id: 'ev-1',
+  workshop_order_id: 'wo-1',
+  customer_id: 'cust-1',
+  privacy_template_version_id: null,
+  channel: 'TABLET',
+  target_client_id: null,
+  recipient_email: null,
+  status: 'PREPARING',
+  cancel_reason: null,
+  external_folder_id: REQUEST_ID,
+  external_version_id: null,
+  external_status: null,
+  document_sha256: createHash('sha256')
+    .update('%PDF-1.7 test document')
+    .digest('hex'),
+  signing_url_envelope: null,
+  sent_at: null,
+  last_observed_at: null,
+  signed_at: null,
+  signed_observed_at: null,
+  signing_client_time: null,
+  expired_at: null,
+  cancelled_at: null,
+  late_signature_at: null,
+  integrity_alert_at: null,
+  signee_name: null,
+  signee_email: null,
+  signing_location: null,
+  signing_client_id: null,
+  signing_client_name: null,
+  signing_client_time_zone: null,
+  signed_pdf_bucket: null,
+  signed_pdf_key: null,
+  signed_pdf_generation: null,
+  signed_pdf_sha256: null,
+  evidence_key: null,
+  evidence_sha256: null,
+  dispatch_attempts: 0,
+  next_dispatch_at: CREATED_AT,
+  last_error_code: null,
+  last_error_type: null,
+  last_ack_status: null,
+  last_acked_at: null,
+  remind_count: 0,
+  last_reminded_at: null,
+  client_request_key: null,
+  retain_until: null,
+  legal_hold: false,
+  row_version: 0,
+  created_by_user_id: null,
+  created_at: CREATED_AT,
+  updated_at: CREATED_AT,
 };
 
 export function makeRequest(overrides: Partial<SignatureRequest> = {}) {
@@ -140,7 +143,11 @@ function matches(row: Row, where: Row | undefined): boolean {
   if (!where) return true;
   return Object.entries(where).every(([key, condition]) => {
     const value = row[key];
-    if (condition && typeof condition === 'object' && !(condition instanceof Date)) {
+    if (
+      condition &&
+      typeof condition === 'object' &&
+      !(condition instanceof Date)
+    ) {
       const c = condition as Row;
       if ('not' in c) return value !== c.not;
       if ('lte' in c) return value instanceof Date && value <= (c.lte as Date);
@@ -215,7 +222,9 @@ function keyedTable(rows: () => Map<string, Row>) {
           .map((row) => ({ ...row })),
       ),
     updateMany: (args: { where: Row; data: Row }) => {
-      const hit = [...rows().values()].filter((row) => matches(row, args.where));
+      const hit = [...rows().values()].filter((row) =>
+        matches(row, args.where),
+      );
       hit.forEach((row) => apply(row, args.data));
       return Promise.resolve({ count: hit.length });
     },
@@ -339,12 +348,16 @@ export function freezeClock(now: Date = NOW): void {
 
 export const PDF_BYTES = Buffer.from('%PDF-1.7 test document');
 
-export function createTransitionHarness(transitionsCtor: new (...args: never[]) => unknown) {
+export function createTransitionHarness(
+  transitionsCtor: new (...args: never[]) => unknown,
+) {
   const domainEvents = { appendInTx: jest.fn().mockResolvedValue(null) };
-  const audit = { recordTenantMutation: jest.fn().mockResolvedValue(undefined) };
-  const transitions = new (transitionsCtor as new (
-    ...args: unknown[]
-  ) => never)(domainEvents, audit, { getTraceId: () => 'trace-1' });
+  const audit = {
+    recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+  };
+  const transitions = new (
+    transitionsCtor as new (...args: unknown[]) => never
+  )(domainEvents, audit, { getTraceId: () => 'trace-1' });
   return { transitions, domainEvents, audit };
 }
 
@@ -354,8 +367,7 @@ export function createFakePdfStorage() {
     string,
     { body: Buffer; metadata: Record<string, string> }
   >();
-  const sha = (body: Buffer) =>
-    createHash('sha256').update(body).digest('hex');
+  const sha = (body: Buffer) => createHash('sha256').update(body).digest('hex');
   return {
     objects,
     publishImmutableObject: jest.fn(
@@ -366,7 +378,9 @@ export function createFakePdfStorage() {
         customMetadata: Record<string, string>;
       }) => {
         if (objects.has(params.key)) {
-          return Promise.reject(Object.assign(new Error('exists'), { code: 412 }));
+          return Promise.reject(
+            Object.assign(new Error('exists'), { code: 412 }),
+          );
         }
         objects.set(params.key, {
           body: params.body,
@@ -403,3 +417,22 @@ export function createFakePdfStorage() {
     ),
   };
 }
+
+/** Captures everything the services log (what reaches Sentry via logger errors) as one string. */
+export function captureLogs(): { text: () => string } {
+  const spies = (['log', 'warn', 'error'] as const).map((level) =>
+    jest.spyOn(Logger.prototype, level).mockImplementation(),
+  );
+  return {
+    text: () => JSON.stringify(spies.flatMap((spy) => spy.mock.calls)),
+  };
+}
+
+export const FORBIDDEN_IN_LOGS = [
+  'Mustermann',
+  'erika@example.test',
+  'Privacy~Consent',
+  'env1:',
+  'https://',
+  'very-secret-token',
+];
