@@ -1163,7 +1163,7 @@ export const createMockInventoryCountLine = (
   overrides: Partial<InventoryCountLine> = {},
 ): InventoryCountLine => ({
   id: 'count-line-1',
-  catalogItemId: 'catalog-1',
+  catalogItemId: 'e42e7a83-92a2-5de2-b885-8761da9bb952',
   sku: 'FILTER-01',
   itemName: 'Oil Filter',
   locationId: 'bin-1',

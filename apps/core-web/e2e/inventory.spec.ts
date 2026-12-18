@@ -150,8 +150,8 @@ test.describe('Inventory — Blueprint Validation (mocked)', () => {
     const requests = await mockCursorList(page, {
       path: '/api/inventory',
       rows: [
-        createMockInventoryItem({ id: 'item-of', sku: 'OF-1007-MAH', name: 'Oelfilter Mahle' }),
-        createMockInventoryItem({ id: 'item-other', sku: 'ZZ-9999-OTHER', name: 'Other part' }),
+        createMockInventoryItem({ id: '145f55ae-6b3c-5624-b25d-13401444be38', sku: 'OF-1007-MAH', name: 'Oelfilter Mahle' }),
+        createMockInventoryItem({ id: 'f11d434f-1f15-5f59-975d-212b466f48a9', sku: 'ZZ-9999-OTHER', name: 'Other part' }),
       ],
       filterRows: (rows, params) => {
         const needle = squash(params.get('search') ?? '');
@@ -190,7 +190,7 @@ test.describe('Inventory — empty location (AUT-1470)', () => {
       path: '/api/inventory',
       rows: [
         createMockInventoryItem({
-          id: 'item-hel',
+          id: '1305e8e3-a201-5d40-b7fb-6da76e320e44',
           sku: 'AF-1012-HEL',
           name: 'Luftfilter',
           quantity_available: 0,
@@ -862,7 +862,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
       ...priceOperation(skuA),
       partName: 'Filter A',
       key: 'op-applied',
-      itemId: 'item-a',
+      itemId: 'd4b5541c-2f85-5d8b-8353-ecfa22b591fe',
       retail_price: '115.00',
       basis_retail_price: '100.00',
       acceptedAt: recentAcceptedAt,
@@ -878,7 +878,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
           ...priceOperation(skuA),
           partName: 'Filter A',
           key: 'op-unresolved',
-          itemId: 'item-a',
+          itemId: 'd4b5541c-2f85-5d8b-8353-ecfa22b591fe',
           state: 'FENCED',
           retail_price: '112.00',
           basis_retail_price: '100.00',
@@ -893,7 +893,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
         ...priceOperation(skuA),
         partName: 'Filter A',
         key: 'op-unresolved',
-        itemId: 'item-a',
+        itemId: 'd4b5541c-2f85-5d8b-8353-ecfa22b591fe',
         state: fenced ? 'FENCED' : 'ACCEPTED',
         retail_price: '112.00',
         basis_retail_price: '100.00',
@@ -904,7 +904,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
     });
 
     await openParts(page, [
-      createMockInventoryItem({ id: 'item-a', sku: skuA, name: 'Filter A', price: 115, revision: 4 }),
+      createMockInventoryItem({ id: 'd4b5541c-2f85-5d8b-8353-ecfa22b591fe', sku: skuA, name: 'Filter A', price: 115, revision: 4 }),
     ]);
 
     const panel = page.getByRole('region', { name: bulk.discovery.panelHeading });
@@ -1015,7 +1015,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
 
 test.describe('Inventory ledger on a phone (AUT-973)', () => {
   const ledgerItem = createMockInventoryItem({
-    id: 'item-ledger-1',
+    id: 'f6af8f73-01d2-5110-adb8-09d649f1a0e5',
     sku: '06J-115-403-Q',
     name: 'Ölfilter Einsatz',
     brand: 'MANN-FILTER',
@@ -1372,7 +1372,7 @@ test.describe('Inventory — Lagerort column (AUT-2292)', () => {
       path: '/api/inventory',
       rows: [
         createMockInventoryItem({
-          id: 'item-two',
+          id: '80bab63b-c489-52e5-a167-4d049585765a',
           sku: 'BP-1026-HEL',
           name: 'Bremsbelag',
           quantity_available: 32,
@@ -1381,7 +1381,7 @@ test.describe('Inventory — Lagerort column (AUT-2292)', () => {
           warehouse_location_more: 1,
         }),
         createMockInventoryItem({
-          id: 'item-one',
+          id: '5f79c4d7-67b9-5504-a33b-43a124c68815',
           sku: 'AF-1006-BOS',
           name: 'Luftfilter',
           quantity_available: 4,
@@ -1423,10 +1423,10 @@ test.describe('Inventory — Lagerort column (AUT-2292)', () => {
           results: [
             {
               type: 'part',
-              id: 'item-two',
+              id: '80bab63b-c489-52e5-a167-4d049585765a',
               title: 'Bremsbelag',
               subtitle: 'BP-1026-HEL',
-              href: '/inventory/item-two/ledger?sku=BP-1026-HEL',
+              href: '/inventory/80bab63b-c489-52e5-a167-4d049585765a/ledger?sku=BP-1026-HEL',
               score: 1,
               availableQuantity: 32,
               binLocation: 'WH-VIE-01-A01 — Regal A',
@@ -1449,7 +1449,7 @@ test.describe('Inventory — Lagerort column (AUT-2292)', () => {
     const warehouseId = '11111111-1111-4111-8111-111111111111';
     const errors = trackErrors(page);
     const filtered = createMockInventoryItem({
-      id: 'item-two',
+      id: '80bab63b-c489-52e5-a167-4d049585765a',
       sku: 'BP-1026-HEL',
       name: 'Bremsbelag',
       quantity_available: 32,
@@ -1645,8 +1645,8 @@ test.describe('Inventory — unit of measure (AUT-1466)', () => {
     await page.setViewportSize({ width: 375, height: 812 });
     const errors = trackErrors(page);
     await openUnitList(page, [
-      createMockInventoryItem({ id: 'oil-1', sku: 'OIL-5W30', name: 'Motoröl 5W-30', quantity_available: 20, unit: 'l' }),
-      createMockInventoryItem({ id: 'flt-1', sku: 'OF-1007-MAH', name: 'Ölfilter', quantity_available: 14, unit: 'pcs' }),
+      createMockInventoryItem({ id: '90e04e28-5552-5e79-9294-cbc73c274fc6', sku: 'OIL-5W30', name: 'Motoröl 5W-30', quantity_available: 20, unit: 'l' }),
+      createMockInventoryItem({ id: 'a9a43cad-5fdf-5f75-b11c-00b6d113d190', sku: 'OF-1007-MAH', name: 'Ölfilter', quantity_available: 14, unit: 'pcs' }),
     ]);
     const oil = page.locator('li[data-table-row="true"]').filter({ hasText: 'OIL-5W30' });
     await expect(oil.getByText('20 l')).toBeVisible();
@@ -1658,7 +1658,7 @@ test.describe('Inventory — unit of measure (AUT-1466)', () => {
   });
 
   const oil = createMockInventoryItem({
-    id: 'oil-detail-1',
+    id: '93b66e13-94de-5010-92f2-2e695adb0bd5',
     sku: 'OIL-5W30',
     name: 'Motoröl 5W-30',
     brand: 'Castrol',

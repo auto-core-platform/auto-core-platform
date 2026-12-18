@@ -166,7 +166,7 @@ test.describe('AUT-1457: column menu on a tablet', () => {
     const errors = trackErrors(page);
     await page.setViewportSize({ width: 768, height: 1024 });
     // Closing the menu leaves the pointer on a row, which prefetches that part's detail.
-    await page.route(/\/api\/inventory\/item-\d+$/, (route) => route.fulfill({ json: createMockInventoryItem({ id: '00000000-0000-4000-8000-000000000000' }) }));
+    await page.route(/\/api\/inventory\/00000000-0000-4000-8000-\d+$/, (route) => route.fulfill({ json: createMockInventoryItem({ id: '00000000-0000-4000-8000-000000000000' }) }));
     await openParts(page, '/inventory?cols=name');
     const available = new RegExp(DE_INVENTORY.partsList.columns.defaultLocation);
     await page.getByRole('button', { name: DE_COMMON.dataTable.columns, exact: true }).click();

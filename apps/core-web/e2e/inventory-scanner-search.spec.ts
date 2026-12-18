@@ -10,10 +10,10 @@ import { watchForErrors } from './helpers/quick-register'
  * AUT-1448: the parts search also finds an article by EAN (barcode scanner) and OEM number. The API match is covered by
  * the core-api unit specs; here the list is mocked and filters by those codes like the server does.
  */
-const FILTER = createMockInventoryItem({ id: 'item-filter', sku: 'OF-1007-MAH', name: 'Ölfilter Mahle' })
+const FILTER = createMockInventoryItem({ id: '00000000-0000-4000-9000-000000000002', sku: 'OF-1007-MAH', name: 'Ölfilter Mahle' })
 const PADS = createMockInventoryItem({ id: '00000000-0000-4000-9000-000000000001', sku: 'BP-1026-HEL', name: 'Bremsbeläge vorne' })
 const CODES: Record<string, string[]> = {
-  'item-filter': ['4009026100071', '04E115561'],
+  '00000000-0000-4000-9000-000000000002': ['4009026100071', '04E115561'],
   '00000000-0000-4000-9000-000000000001': ['4009026100261', '5Q0698151A', '4009026100071'],
 }
 const norm = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, '')
@@ -107,7 +107,7 @@ for (const viewport of [
       await expect(page.getByText('Bremsbeläge vorne').first()).toBeVisible()
       await search.fill('04E115561')
       await search.press('Enter')
-      await expect(page).toHaveURL(/\/inventory\/item-filter\/ledger\?sku=OF-1007-MAH/)
+      await expect(page).toHaveURL(/\/inventory\/00000000-0000-4000-9000-000000000002\/ledger\?sku=OF-1007-MAH/)
       await expect(page.getByRole('heading', { name: DE_INVENTORY.ledger.stockLedgerTitle })).toBeVisible()
       await expect(page.getByText('Ölfilter Mahle').first()).toBeVisible()
       await expect(page.getByText('Bremsbeläge vorne')).toHaveCount(0)
