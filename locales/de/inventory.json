@@ -1167,6 +1167,7 @@
       "choose": "Satz wählen",
       "conflict": "Satz auch auf Auftrag {{orders}} gewählt",
       "unavailable": "Satz nicht mehr eingelagert",
+      "fulfilled": "Ausgelagert für diesen Auftrag",
       "remove": "Zuordnung entfernen",
       "saved": "Satz zugeordnet",
       "removed": "Zuordnung entfernt",
