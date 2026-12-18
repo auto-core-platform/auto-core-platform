@@ -288,6 +288,7 @@ VALUES
   ('audit_logs', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('autosign_connections', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('autosign_connections', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('autosign_connections', 'users', 'avv_confirmed_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('autosign_connections', 'users', 'created_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('bank_export_batches', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('bank_export_batches', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),

@@ -5,11 +5,16 @@ import {
   OnModuleInit,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { OnEvent } from '@nestjs/event-emitter';
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
+import {
+  SESSION_ENDED_EVENT,
+  type SessionEndedEvent,
+} from '../auth/scope-context/session-ended.event.js';
 import { McpAuthorization } from './mcp.authorization.js';
 import { MCP_MAX_OPEN_SESSIONS } from './mcp.constants.js';
 import {
@@ -154,6 +159,22 @@ export class McpSessionService implements OnModuleInit, OnModuleDestroy {
     session.lastActiveMs = Date.now();
     await this.recordInvalidWriteArguments(body, session.context);
     await session.transport.handleRequest(req, res, body);
+  }
+
+  /** AUT-2746: a logout closes the user's open MCP sessions in the tenants it ended. */
+  @OnEvent(SESSION_ENDED_EVENT)
+  closeSessionsOfEndedUser(event: SessionEndedEvent): void {
+    for (const [id, record] of this.sessions.entries()) {
+      if (
+        record.ownerUserId === event.userId &&
+        event.tenantIds.includes(record.ownerTenantId)
+      ) {
+        this.sessions.delete(id);
+        record.transport.close().catch((error) => {
+          this.logger.warn(`Failed to close MCP session ${id}: ${error}`);
+        });
+      }
+    }
   }
 
   purgeIdleSessions(maxIdleMs: number): void {

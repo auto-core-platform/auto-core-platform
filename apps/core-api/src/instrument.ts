@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import * as Sentry from '@sentry/node';
 import { redactEventPaths } from './common/logging/redact-request-path.js';
+import { scrubRequestBody } from './common/logging/scrub-sentry-event.js';
 
 const dsn = process.env.SENTRY_DSN;
 
@@ -27,7 +28,8 @@ if (dsn) {
         }
       }
       // The approval link token sits in the path (ADR-0025 §7). Redact it everywhere in the event.
-      return redactEventPaths(event);
+      // The autosign API key travels in the request body of the connection routes.
+      return redactEventPaths(scrubRequestBody(event));
     },
     beforeSendTransaction(event) {
       return redactEventPaths(event);

@@ -154,8 +154,8 @@ export class OnlineBookingRequestService {
     slug: string,
     now = new Date(),
   ): Promise<AltchaChallenge> {
-    await this.resolveSite(slug);
-    return createAltchaChallenge(now);
+    const site = await this.resolveSite(slug);
+    return createAltchaChallenge(site.tenantId, now);
   }
 
   async submit(
@@ -336,7 +336,9 @@ export class OnlineBookingRequestService {
     now: Date,
   ): Promise<void> {
     const solution = parseAltchaPayload(payload);
-    const check = solution ? checkAltchaSolution(solution, now) : null;
+    const check = solution
+      ? checkAltchaSolution(site.tenantId, solution, now)
+      : null;
     if (!check?.ok) {
       throw this.captchaInvalid();
     }

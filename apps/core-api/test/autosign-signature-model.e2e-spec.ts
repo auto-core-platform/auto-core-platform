@@ -96,6 +96,7 @@ describe('AUT-2727 autosign signature data model (e2e)', () => {
         api_user_id: 'acp-user',
         api_key_envelope: 'envelope:test',
         enabled: true,
+        avv_confirmed_at: new Date(),
       },
     });
     return {
@@ -255,6 +256,7 @@ describe('AUT-2727 autosign signature data model (e2e)', () => {
       api_user_id: 'acp-user-2',
       api_key_envelope: 'envelope:test-2',
       enabled,
+      avv_confirmed_at: new Date(),
     });
     await expect(
       a.prisma.autosignConnection.create({ data: connection(true) }),

@@ -6,6 +6,15 @@ import {
 const TOKEN = 'A'.repeat(43);
 
 describe('redactRequestPath', () => {
+  it('replaces the consent-unsubscribe token segment with a placeholder', () => {
+    expect(
+      redactRequestPath(`/api/public/consent-unsubscribe/${TOKEN}`),
+    ).toBe('/api/public/consent-unsubscribe/:token');
+    expect(
+      redactRequestPath(`/API/Public/Consent-Unsubscribe/${TOKEN}?x=1`),
+    ).toBe('/API/Public/Consent-Unsubscribe/:token?x=1');
+  });
+
   it('replaces the approval token segment with a placeholder', () => {
     expect(
       redactRequestPath(`/api/public/estimate-approvals/${TOKEN}`),

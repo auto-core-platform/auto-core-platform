@@ -7862,6 +7862,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/integrations/autosign/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AutosignConnectionController_list"];
+        put?: never;
+        post: operations["AutosignConnectionController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/integrations/autosign/connections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["AutosignConnectionController_update"];
+        trace?: never;
+    };
+    "/api/settings/integrations/autosign/connections/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AutosignConnectionController_test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/integrations/autosign/connections/{id}/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AutosignConnectionController_clients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/imports": {
         parameters: {
             query?: never;
@@ -20484,6 +20548,119 @@ export interface components {
             checks: components["schemas"]["CatalogAdapterTestCheckDto"][];
             /** Format: date-time */
             checkedAt: string;
+        };
+        AutosignConnectionResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            legalEntityId: string;
+            legalEntityName: string;
+            siteIds: string[];
+            baseUrl: string;
+            apiUserId: string;
+            /** @description The key itself is never returned; this only says that one is stored. */
+            apiKeyStored: boolean;
+            /** Format: date-time */
+            apiKeyChangedAt: string | null;
+            enabled: boolean;
+            enabledKinds: ("WORKSHOP_ESTIMATE" | "CUSTOMER_PRIVACY_DECLARATION")[];
+            defaultClientIdBySite: {
+                [key: string]: string;
+            };
+            initiatorName: string | null;
+            initiatorAddress: string | null;
+            /** Format: date-time */
+            avvConfirmedAt: string | null;
+            avvConfirmedByEmail: string | null;
+            /** Format: date-time */
+            lastSyncAt: string | null;
+            lastSyncOutcome: string | null;
+            /** Format: date-time */
+            pausedAt: string | null;
+            pausedReason: string | null;
+            /** Format: date-time */
+            retiredAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AutosignConnectionListResponseDto: {
+            data: components["schemas"]["AutosignConnectionResponseDto"][];
+        };
+        CreateAutosignConnectionDto: {
+            /** @description Site restriction; empty means all sites. */
+            siteIds?: string[];
+            enabledKinds?: ("WORKSHOP_ESTIMATE" | "CUSTOMER_PRIVACY_DECLARATION")[];
+            /** @description Site id to default tablet or group id. */
+            defaultClientIdBySite?: {
+                [key: string]: string;
+            };
+            /**
+             * Format: uuid
+             * @description Legal entity the installation belongs to.
+             */
+            legalEntityId: string;
+            /**
+             * @description HTTPS URL on port 443. Private, local and plain-HTTP targets are refused with `AUTOSIGN_BASE_URL_NOT_ALLOWED`.
+             * @example https://signing.dealer.example
+             */
+            baseUrl: string;
+            /** @description API user of this installation (one per ACP connection). */
+            apiUserId: string;
+            /** @description Write-only. Never returned. */
+            apiKey: string;
+            /**
+             * Format: uuid
+             * @description Existing connection of the same legal entity that this one replaces. It is retired in the same step.
+             */
+            replacesConnectionId?: string;
+            initiatorName?: string;
+            initiatorAddress?: string;
+        };
+        UpdateAutosignConnectionDto: {
+            /** @description Site restriction; empty means all sites. */
+            siteIds?: string[];
+            enabledKinds?: ("WORKSHOP_ESTIMATE" | "CUSTOMER_PRIVACY_DECLARATION")[];
+            /** @description Site id to default tablet or group id. */
+            defaultClientIdBySite?: {
+                [key: string]: string;
+            };
+            /** @description Replaces the stored key. Write-only. */
+            apiKey?: string;
+            /** @description Empty or null falls back to the legal entity name. */
+            initiatorName?: string | null;
+            initiatorAddress?: string | null;
+            /** @description Enabling needs the AVV confirmation (`AUTOSIGN_AVV_REQUIRED`). */
+            enabled?: boolean;
+            /**
+             * @description "AVV liegt vor": stored with user and time.
+             * @enum {boolean}
+             */
+            confirmAvv?: true;
+            /**
+             * @description Retires the connection (no new dispatches). Not reversible.
+             * @enum {boolean}
+             */
+            retire?: true;
+        };
+        AutosignClientDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description false: the tablet is registered but currently not active. */
+            active: boolean;
+            /** @enum {string} */
+            type: "CLIENT" | "GROUP";
+        };
+        AutosignConnectionTestResponseDto: {
+            /** @enum {string} */
+            status: "CONNECTED" | "CREDENTIALS_INVALID" | "UNREACHABLE";
+            /** Format: date-time */
+            checkedAt: string;
+            /** @description Tablets and groups; empty unless `status` is CONNECTED. */
+            clients: components["schemas"]["AutosignClientDto"][];
+        };
+        AutosignClientListResponseDto: {
+            data: components["schemas"]["AutosignClientDto"][];
         };
         /** @enum {string} */
         ImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "PART" | "VENDOR" | "STOCK_OPENING_BALANCE" | "OPEN_WORKSHOP_ORDER" | "LEGACY_SERVICE_ORDER" | "LEGACY_INVOICE" | "LEGACY_OPEN_ITEM" | "TYRE_SET" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LABOR_STANDARD_TIME" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE";
@@ -38227,6 +38404,118 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogProviderTestResponseDto"];
+                };
+            };
+        };
+    };
+    AutosignConnectionController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutosignConnectionListResponseDto"];
+                };
+            };
+        };
+    };
+    AutosignConnectionController_create: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. The same key with the same body returns the first response and creates no second connection. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAutosignConnectionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutosignConnectionResponseDto"];
+                };
+            };
+        };
+    };
+    AutosignConnectionController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAutosignConnectionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutosignConnectionResponseDto"];
+                };
+            };
+        };
+    };
+    AutosignConnectionController_test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutosignConnectionTestResponseDto"];
+                };
+            };
+        };
+    };
+    AutosignConnectionController_clients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutosignClientListResponseDto"];
                 };
             };
         };

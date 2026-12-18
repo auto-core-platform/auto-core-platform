@@ -180,6 +180,46 @@
       "public": false,
       "params": []
     },
+    "AUTOSIGN_AVV_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "AUTOSIGN_BASE_URL_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "AUTOSIGN_CONNECTION_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "AUTOSIGN_CONNECTION_RETIRED": {
+      "public": true,
+      "params": []
+    },
+    "AUTOSIGN_CREDENTIALS_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "AUTOSIGN_DEFAULT_CLIENT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "AUTOSIGN_LEGAL_ENTITY_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "AUTOSIGN_NOT_CONFIGURED": {
+      "public": true,
+      "params": []
+    },
+    "AUTOSIGN_SITE_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "AUTOSIGN_UNREACHABLE": {
+      "public": true,
+      "params": []
+    },
     "BANK_ALLOCATION_EXCEEDS_BALANCE": {
       "public": true,
       "params": []
