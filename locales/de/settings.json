@@ -968,6 +968,7 @@
       "title": "Integrität des Protokolls",
       "unavailable": "Integritätsprüfung nicht verfügbar",
       "broken": "Integrität verletzt ab Eintrag {{index}}",
+      "anchorMismatch": "Abweichung vom externen Anker",
       "retention": "Aufbewahrung: mind. {{years}} Jahre",
       "hintLabel": "Hinweis zu Aufbewahrung und Integrität",
       "info": "Jeder Eintrag ist per Prüfsumme mit dem vorherigen verkettet. Nachträgliche Änderungen oder Löschungen werden bei der Prüfung erkannt. Einträge werden nicht automatisch gelöscht."
