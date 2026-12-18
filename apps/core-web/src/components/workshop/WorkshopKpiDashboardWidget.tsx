@@ -68,6 +68,20 @@ type KpiLinks = { current: string; previous: string }
 
 const VALUE_LINK = 'inline-flex min-h-6 min-w-6 items-center underline-offset-4 hover:underline max-sm:min-h-11 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
 
+function KpiNextStep({ totals }: { totals: Parameters<typeof useKpiNextStep>[0] }) {
+  const nextStep = useKpiNextStep(totals)
+  if (!nextStep) return null
+  return (
+    <Link
+      to={nextStep.to}
+      data-testid="kpi-next-step"
+      className="mt-3 flex text-sm font-medium text-primary underline-offset-4 hover:underline max-sm:min-h-11 max-sm:items-center pointer-coarse:min-h-11 pointer-coarse:items-center"
+    >
+      {nextStep.label}
+    </Link>
+  )
+}
+
 function KpiMetric({
   label,
   value,
@@ -201,7 +215,6 @@ export function WorkshopKpiDashboardWidget() {
 
   const asOfLabel = useKpiAsOfLabel(ranges, current, previous)
 
-  const nextStep = useKpiNextStep(current.data?.totals)
   const targets = targetValues(useWorkshopKpiTargets(siteId, canReadReport).data)
   const links = {
     current: workshopKpiReportPath({ siteId, ...ranges.current, groupBy: 'mechanic' }),
@@ -225,15 +238,7 @@ export function WorkshopKpiDashboardWidget() {
         ) : null}
         <WorkshopKpiBody current={current} previous={previous} links={links} showRevenue={showRevenue} targets={targets} />
         {current.data ? <KpiTargetMissingHint targets={targets} siteId={siteId} className="mt-3" /> : null}
-        {nextStep ? (
-          <Link
-            to={nextStep.to}
-            data-testid="kpi-next-step"
-            className="mt-3 flex text-sm font-medium text-primary underline-offset-4 hover:underline max-sm:min-h-11 max-sm:items-center pointer-coarse:min-h-11 pointer-coarse:items-center"
-          >
-            {nextStep.label}
-          </Link>
-        ) : null}
+        <KpiNextStep totals={current.data?.totals} />
         <Link
           to={links.current}
           className="mt-4 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
