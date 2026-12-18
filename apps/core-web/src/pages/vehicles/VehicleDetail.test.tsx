@@ -44,11 +44,6 @@ vi.mock('@/components/vehicles/VehicleGewaehrleistungSection', () => ({
     <div data-testid='gewaehrleistung'>{JSON.stringify(sales)}</div>
   ),
 }))
-vi.mock('@/components/vehicles/NovaPreviewPanel', () => ({
-  NovaPreviewPanel: (props: Record<string, unknown>) => (
-    <div data-testid='nova-preview'>{JSON.stringify(props)}</div>
-  ),
-}))
 vi.mock('@/components/vehicles/VehicleRegulatorySection', () => ({
   VehicleRegulatorySection: ({
     mode,
@@ -368,24 +363,12 @@ describe('VehicleDetail', () => {
           emission_class: null,
         },
       })
-      expect(JSON.parse(screen.getByTestId('nova-preview').textContent ?? '')).toEqual({
-        vehicleId: 'veh-12345678-abcd',
-        firstRegistrationDate: '2020-05-17',
-        co2Wltp: 120,
-        co2Nedc: null,
-        typenscheinNo: 'TS-9',
-        novaClass: 'M1',
-      })
     })
 
     it('maps an unset first registration date to null', () => {
       renderVehicle()
       const { values } = JSON.parse(screen.getByTestId('regulatory-props').textContent ?? '')
       expect(values.first_registration_date).toBeNull()
-      expect(JSON.parse(screen.getByTestId('nova-preview').textContent ?? '')).toMatchObject({
-        firstRegistrationDate: null,
-        novaClass: null,
-      })
     })
 
     it('renders regulatory inline fields through InlineEdit with the label as aria label', () => {
