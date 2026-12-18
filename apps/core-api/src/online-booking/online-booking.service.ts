@@ -421,7 +421,9 @@ export class OnlineBookingService {
   ) {
     if (!type.isOnlineBookable || !type.isActive || !type.requiredBayKind)
       return;
-    const siteId = await this.siteContext.getSiteId();
+    // Without an active site there is nothing to compare with; saving a type must not need one.
+    const siteId = await this.siteContext.findSiteId();
+    if (!siteId) return;
     const bays = await this.prisma.bay.count({
       where: {
         tenant_id: tenantId,

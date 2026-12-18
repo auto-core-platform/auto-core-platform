@@ -372,7 +372,7 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
     const create = (body: object) =>
       request(app.getHttpServer())
         .post('/api/online-booking/appointment-types')
-        .set(asSales())
+        .set(asAdmin())
         .send(body);
 
     const rejected = await create({
@@ -391,14 +391,14 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
     }).expect(201);
     await request(app.getHttpServer())
       .patch(`/api/online-booking/appointment-types/${internal.body.id}`)
-      .set(asSales())
+      .set(asAdmin())
       .send({ isOnlineBookable: true })
       .expect(400);
 
     await db.bay.update({ where: { id: bay.id }, data: { kind: 'ALIGNMENT' } });
     const bookable = await request(app.getHttpServer())
       .patch(`/api/online-booking/appointment-types/${internal.body.id}`)
-      .set(asSales())
+      .set(asAdmin())
       .send({ isOnlineBookable: true })
       .expect(200);
     const settings = await request(app.getHttpServer())

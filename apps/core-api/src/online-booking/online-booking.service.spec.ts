@@ -231,6 +231,18 @@ describe('OnlineBookingService cross checks (AUT-2630)', () => {
       expect(prisma.workshopAppointmentType.update).not.toHaveBeenCalled();
     });
 
+    it('skips the bay check without an active site instead of failing the save', async () => {
+      siteContext.findSiteId.mockResolvedValue(null);
+      await service.createAppointmentType({
+        name: 'Achsvermessung',
+        defaultDurationMinutes: 60,
+        isOnlineBookable: true,
+        requiredBayKind: 'ALIGNMENT',
+      });
+      expect(prisma.bay.count).not.toHaveBeenCalled();
+      expect(prisma.workshopAppointmentType.create).toHaveBeenCalledTimes(1);
+    });
+
     it('lets a rename of a type pass without any bay check', async () => {
       prisma.bay.count.mockResolvedValue(0);
       prisma.workshopAppointmentType.findFirst
