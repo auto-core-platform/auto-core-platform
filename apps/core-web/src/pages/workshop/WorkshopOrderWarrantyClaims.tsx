@@ -12,10 +12,10 @@ import { WARRANTY_CLAIM_SEARCH_PARAM } from "@/features/actions/warranty-claim-a
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { CardSkeleton, DetailSkeleton } from "@/components/ui/skeleton-presets";
+import { DetailSkeleton } from "@/components/ui/skeleton-presets";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { WarrantyClaimEditor } from "@/features/workshop/warranty-claims/WarrantyClaimEditor";
-import { WarrantyClaimList } from "@/features/workshop/warranty-claims/WarrantyClaimList";
+import { WarrantyClaimsListPane } from "@/features/workshop/warranty-claims/WarrantyClaimsListPane";
 import {
   WARRANTY_CLAIM_STATUS_FILTER_VALUES,
   warrantyClaimStatusFilterOptions,
@@ -145,18 +145,14 @@ export function WorkshopOrderWarrantyClaims() {
             </SelectContent>
           </Select>
 
-          {claimsQuery.isError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {getErrorMessage(claimsQuery.error, t("warrantyClaimsPage.loadError"))}
-            </p>
-          ) : claimsQuery.isLoading ? (
-            <div role="status" aria-busy="true">
-              <span className="sr-only">{t("warrantyClaimsPage.loading")}</span>
-              <CardSkeleton />
-            </div>
-          ) : allClaims.length === 0 ? (
-            <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed p-4">
-              <p className="text-sm text-muted-foreground">{t("warrantyClaimsPage.emptyText")}</p>
+          <WarrantyClaimsListPane
+            isLoading={claimsQuery.isLoading}
+            error={claimsQuery.isError ? claimsQuery.error : null}
+            allClaims={allClaims}
+            visibleClaims={visibleClaims}
+            activeClaimId={activeClaimId}
+            onSelect={(claimId) => updateSearchParams({ [CLAIM_PARAM]: claimId })}
+            emptyAction={
               <CreateWarrantyClaimButton
                 secondary
                 order={order}
@@ -164,14 +160,8 @@ export function WorkshopOrderWarrantyClaims() {
                 pending={createFlow.isPending}
                 onCreate={createFlow.openDialog}
               />
-            </div>
-          ) : (
-            <WarrantyClaimList
-              claims={visibleClaims}
-              activeClaimId={activeClaimId}
-              onSelect={(claimId) => updateSearchParams({ [CLAIM_PARAM]: claimId })}
-            />
-          )}
+            }
+          />
         </div>
 
         <div className="lg:col-span-2">
