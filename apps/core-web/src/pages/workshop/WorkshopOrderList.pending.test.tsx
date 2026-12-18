@@ -292,7 +292,11 @@ describe('WorkshopOrderList infinite mode create (AUT-956)', () => {
 
     expect(await screen.findByRole('heading', { name: 'Order detail route' })).toBeInTheDocument()
     const cached = queryClient.getQueryCache().findAll({ queryKey: workshopKeys.orderCursorLists() })
+    expect(cached.length).toBeGreaterThan(0)
     expect(cached.every((query) => query.state.data === undefined)).toBe(true)
+    const counts = queryClient.getQueryCache().findAll({ queryKey: workshopKeys.orderCappedCounts() })
+    expect(counts.length).toBeGreaterThan(0)
+    expect(counts.every((query) => query.state.data === undefined)).toBe(true)
     expect(screen.queryByRole('button', { name: deCommon.dataTable.refreshList })).not.toBeInTheDocument()
   })
 })

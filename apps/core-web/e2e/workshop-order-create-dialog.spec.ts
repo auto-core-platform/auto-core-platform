@@ -4,6 +4,7 @@ import { mockJson } from './helpers/quick-register'
 import { mockWorkshopOrderPage } from './utils/workshop-order-page-mocks'
 import { mockEmptyLastOdometer } from './utils/start-service-mocks'
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
 /** AUT-2700: "+ Auftrag" on the order list waits for the server; a refused create keeps the dialog and its inputs. */
@@ -145,7 +146,8 @@ for (const viewport of VIEWPORTS) {
       await page.goBack()
       await expect(page).toHaveURL(/\/workshop\/orders$/)
       await expect(page.getByText('WO-2026-2700').first()).toBeVisible()
-      await expect(page.getByText('Liste aktualisieren')).toHaveCount(0)
+      await expect(page.getByText(deCommon.dataTable.infinite.count_one.replace('{{formatted}}', '1'), { exact: true })).toBeVisible()
+      await expect(page.getByText(deCommon.dataTable.refreshList)).toHaveCount(0)
       await testInfo.attach(`order-create-success-listed-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 

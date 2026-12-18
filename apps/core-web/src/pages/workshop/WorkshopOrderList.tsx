@@ -52,7 +52,7 @@ function WorkshopOrderListEmptyAction({ openCreate }: { openCreate: () => void }
 }
 
 /**
- * After a create the new order opens (AUT-2497); once this list has unmounted its cached cursor lists are reset, so the way back
+ * After a create the new order opens (AUT-2497); once this list has unmounted its cached cursor lists and counts are reset, so the way back
  * loads fresh rows and count. Resetting while the list is mounted would loop its refresh notice.
  */
 function useOpenCreatedOrder() {
@@ -62,7 +62,11 @@ function useOpenCreatedOrder() {
   useEffect(
     () => () => {
       if (!created.current) return
-      queueMicrotask(() => void queryClient.resetQueries({ queryKey: workshopKeys.orderCursorLists(), type: 'inactive' }))
+      queueMicrotask(() => {
+        for (const queryKey of [workshopKeys.orderCursorLists(), workshopKeys.orderCappedCounts()]) {
+          void queryClient.resetQueries({ queryKey, type: 'inactive' })
+        }
+      })
     },
     [queryClient],
   )
