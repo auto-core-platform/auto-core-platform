@@ -38,7 +38,7 @@ import {
   parseActivityTypesParam,
   toggleActivityChip,
 } from './customer-activity-model'
-import { auditChangedFieldNames, hasVisibleChange } from './customer-activity-fields'
+import { AUDIT_FIELD_LABEL_KEYS, auditChangedFieldNames, hasVisibleChange } from './customer-activity-fields'
 
 const ACTIVITY_TYPE_KEYS = {
   workshop_order: 'activity.types.workshop_order',
@@ -77,22 +77,6 @@ const TYPE_ICONS: Record<CustomerActivityType, typeof Wrench> = {
   audit: History,
 }
 
-const AUDIT_FIELD_LABEL_KEYS = {
-  company_name: 'detail.fieldLabels.company_name',
-  first_name: 'detail.fieldLabels.first_name',
-  last_name: 'detail.fieldLabels.last_name',
-  email: 'detail.fieldLabels.email',
-  phone: 'detail.fieldLabels.phone',
-  address_street: 'detail.fieldLabels.address_street',
-  address_zip: 'detail.fieldLabels.address_zip',
-  address_city: 'detail.fieldLabels.address_city',
-  address_country: 'detail.fieldLabels.address_country',
-  vat_id: 'detail.fieldLabels.vat_id',
-  title: 'detail.fieldLabels.title',
-  title_suffix: 'detail.fieldLabels.title_suffix',
-  letter_salutation: 'detail.fieldLabels.letter_salutation',
-} as const
-
 function ActivityStatusBadge({ status }: { status: unknown }) {
   useTranslation('enums')
   if (typeof status !== 'string' || status.length === 0) {
@@ -109,11 +93,7 @@ function ActivitySummaryText({ item }: { item: CustomerActivityItem }) {
   useTranslation('enums')
   const parts =
     item.type === 'audit'
-      ? auditChangedFieldNames(item.summary).map((field) =>
-          Object.hasOwn(AUDIT_FIELD_LABEL_KEYS, field)
-            ? t(AUDIT_FIELD_LABEL_KEYS[field as keyof typeof AUDIT_FIELD_LABEL_KEYS])
-            : formatStatusLabel(field),
-        )
+      ? auditChangedFieldNames(item.summary).map((field) => t(AUDIT_FIELD_LABEL_KEYS[field]))
       : buildActivitySummaryParts(
           item.summary,
           formatCurrency,

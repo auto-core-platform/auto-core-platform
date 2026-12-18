@@ -8,6 +8,15 @@ describe('customer activity audit fields (AUT-2676)', () => {
     expect(JSON.stringify(auditChangedFieldNames(summary))).not.toContain('old-secret')
   })
 
+  it('drops technical columns and unknown names, so a real phone edit reads "Telefon" (AUT-2676)', () => {
+    const summary = { action: 'UPDATE', changed_fields: ['phone', 'phone_digits', 'updatedAt', 'search_key', 'phonetic_codes', 'mystery'] }
+    expect(auditChangedFieldNames(summary)).toEqual(['phone'])
+  })
+
+  it('hides an update card with only technical changes', () => {
+    expect(hasVisibleChange({ type: 'audit', summary: { action: 'UPDATE', changed_fields: ['updatedAt', 'search_key'] } })).toBe(false)
+  })
+
   it('hides an update card without a recognisable change', () => {
     expect(hasVisibleChange({ type: 'audit', summary: { action: 'UPDATE', changed_fields: [] } })).toBe(false)
     expect(hasVisibleChange({ type: 'audit', summary: { action: 'UPDATE' } })).toBe(false)

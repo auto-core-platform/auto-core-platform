@@ -1,11 +1,48 @@
-/** Names of the fields an audit entry changed; values (old or new) are never read (AUT-2665). */
-export function auditChangedFieldNames(summary: Record<string, unknown>): string[] {
+/** Customer columns an audit entry can name, with the label key of the user-facing ones (AUT-2676). */
+export const AUDIT_FIELD_LABEL_KEYS = {
+  type: 'detail.fieldLabels.type',
+  company_name: 'detail.fieldLabels.company_name',
+  first_name: 'detail.fieldLabels.first_name',
+  last_name: 'detail.fieldLabels.last_name',
+  email: 'detail.fieldLabels.email',
+  phone: 'detail.fieldLabels.phone',
+  address_street: 'detail.fieldLabels.address_street',
+  address_zip: 'detail.fieldLabels.address_zip',
+  address_city: 'detail.fieldLabels.address_city',
+  address_country: 'detail.fieldLabels.address_country',
+  vat_id: 'detail.fieldLabels.vat_id',
+  title: 'detail.fieldLabels.title',
+  title_suffix: 'detail.fieldLabels.title_suffix',
+  letter_salutation: 'detail.fieldLabels.letter_salutation',
+  salutation: 'detail.fieldLabels.salutation',
+  contact_email_ok: 'detail.fieldLabels.contact_email_ok',
+  preferred_language: 'detail.fieldLabels.preferred_language',
+  block_level: 'detail.fieldLabels.block_level',
+  block_reason: 'detail.fieldLabels.block_reason',
+  payment_terms_days: 'detail.fieldLabels.payment_terms_days',
+  payment_terms_text: 'detail.fieldLabels.payment_terms_text',
+  default_bill_to_customer_id: 'detail.fieldLabels.default_bill_to_customer_id',
+  labor_price_group_id: 'detail.fieldLabels.labor_price_group_id',
+  custom_fields: 'detail.fieldLabels.custom_fields',
+  dunning_block: 'detail.fieldLabels.dunning_block',
+} as const
+
+export type AuditFieldName = keyof typeof AUDIT_FIELD_LABEL_KEYS
+
+const isLabelledField = (field: unknown): field is AuditFieldName =>
+  typeof field === 'string' && Object.hasOwn(AUDIT_FIELD_LABEL_KEYS, field)
+
+/**
+ * Names of the user-facing fields an audit entry changed. Technical columns (updatedAt, phone_digits, search_key …)
+ * and unknown names are dropped, never shown raw; values (old or new) are never read (AUT-2665).
+ */
+export function auditChangedFieldNames(summary: Record<string, unknown>): AuditFieldName[] {
   const fields = summary.changed_fields
   if (!Array.isArray(fields)) return []
-  return [...new Set(fields.filter((f): f is string => typeof f === 'string' && f.length > 0))]
+  return [...new Set(fields.filter(isLabelledField))]
 }
 
-/** An audit card without a recognisable change says nothing and is hidden. */
+/** An update card without a recognisable user-facing change says nothing and is hidden. */
 export function hasVisibleChange(item: { type: string; summary: Record<string, unknown> }): boolean {
   if (item.type !== 'audit') return true
   const action = item.summary.action

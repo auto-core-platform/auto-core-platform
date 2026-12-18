@@ -41,7 +41,7 @@ async function mockDetail(page: Page) {
         ref_link: null,
         summary: {
           action: 'UPDATE',
-          changed_fields: ['phone', 'address_country'],
+          changed_fields: ['phone', 'phone_digits', 'address_country', 'updatedAt'],
           diff: { phone: { before: OLD_VALUE, after: 'x' } },
         },
       },
@@ -52,7 +52,7 @@ async function mockDetail(page: Page) {
         title: 'UPDATE',
         ref_id: 'aud-2',
         ref_link: null,
-        summary: { action: 'UPDATE', changed_fields: [], diff: null },
+        summary: { action: 'UPDATE', changed_fields: ['updatedAt', 'search_key'], diff: null },
       },
     ],
     meta: { nextCursor: null, hasNextPage: false, limit: 25 },
@@ -82,9 +82,13 @@ for (const width of [375, 1280]) {
       }
       await expect(card.getByRole('button', { name: 'Österreich' })).toBeVisible();
       await expect(card.getByText('AT', { exact: true })).toHaveCount(0);
-      await card.scrollIntoViewIfNeeded();
+      // The fixed bottom nav covers the lower card at 375px: hide it for the shot only.
+      await page.addStyleTag({ content: 'nav[data-phone-nav] { visibility: hidden !important; }' });
+      const country = card.getByRole('button', { name: 'Österreich' });
+      await country.scrollIntoViewIfNeeded();
+      await page.evaluate(() => window.scrollBy(0, 120));
       await testInfo.attach(`customer-detail-labels-country-name-de-${width}`, {
-        body: await card.screenshot(),
+        body: await page.screenshot(),
         contentType: 'image/png',
       });
     });
@@ -94,11 +98,14 @@ for (const width of [375, 1280]) {
       await page.goto(`/customers/${CUSTOMER_ID}`);
 
       await expect(page.getByText('Telefon · Land', { exact: true })).toBeVisible();
+      await expect(page.getByText(/Unbekannt/)).toHaveCount(0);
       await expect(page.getByText(OLD_VALUE)).toHaveCount(0);
       // The filter chip carries the same text; count only the cards in the list.
       await expect(page.getByRole('listitem').filter({ hasText: deCustomers.activity.types.audit })).toHaveCount(1);
+      const card = page.getByRole('listitem').filter({ hasText: deCustomers.activity.types.audit });
+      await card.scrollIntoViewIfNeeded();
       await testInfo.attach(`customer-history-changed-fields-de-${width}`, {
-        body: await page.screenshot(),
+        body: await card.screenshot(),
         contentType: 'image/png',
       });
     });

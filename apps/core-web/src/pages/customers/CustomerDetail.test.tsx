@@ -1027,7 +1027,7 @@ describe('CustomerDetail characterization', () => {
                   title: 'UPDATE',
                   ref_id: 'aud-1',
                   ref_link: null,
-                  summary: { action: 'UPDATE', changed_fields: ['phone', 'address_country'], diff: { phone: { before: 'OLD-VALUE-X1', after: 'NEW-VALUE-X2' } } },
+                  summary: { action: 'UPDATE', changed_fields: ['phone', 'phone_digits', 'address_country', 'updatedAt'], diff: { phone: { before: 'OLD-VALUE-X1', after: 'NEW-VALUE-X2' } } },
                 },
                 {
                   id: 'mail-1',

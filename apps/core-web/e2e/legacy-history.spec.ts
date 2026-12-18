@@ -122,7 +122,9 @@ test.describe('AUT-629: legacy history tab', () => {
     await expect(page.getByRole('tab', { name: deCustomers.consent.tab })).toBeVisible()
     await expect(page.getByRole('tab', { name: legacy.tab })).toHaveCount(0)
     await expect(page.getByText(legacy.empty)).toHaveCount(0)
-    await shot(page, testInfo, 'legacy-history-tab-hidden-without-data-de-375')
+    const tabs = page.getByRole('tablist')
+    await tabs.scrollIntoViewIfNeeded()
+    await shot(tabs, testInfo, 'legacy-history-tab-hidden-without-data-de-375')
   })
 
   test('shows an error state when loading fails', async ({ page }, testInfo) => {
