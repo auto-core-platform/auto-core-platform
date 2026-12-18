@@ -62,7 +62,8 @@
     "onlineBooking": "Online appointments for customers.",
     "tyreStorage": "QR scan, prepare list, storage receipt.",
     "scanner": "Set up the autoscan scanner integration.",
-    "webhooks": "Manage webhook endpoints for events."
+    "webhooks": "Manage webhook endpoints for events.",
+    "autosign": "Set up e-signatures with autosign."
   },
   "keywords": {
     "finance": "Invoice number, Invoice numbers, Numbering, Lock date, Accounting, Export, DATEV, Payment terms, Discount, Dunning",
@@ -87,7 +88,8 @@
     "onlineBooking": "Appointment booking, Online appointment, Booking, Customer portal, Appointment",
     "tyreStorage": "Tires, Tyres, Tyre storage, Storage, Wheels, Wheel set, Tyre hotel, QR",
     "scanner": "autoscan, Barcode, Scan, Duplicates",
-    "webhooks": "Webhook, Event, Callback, URL, Interface"
+    "webhooks": "Webhook, Event, Callback, URL, Interface",
+    "autosign": "autosign, signature, tablet, AVV, estimate"
   },
   "tabs": {
     "finance": "Finance",
@@ -112,7 +114,8 @@
     "onlineBooking": "Online booking",
     "tyreStorage": "Tyre storage",
     "scanner": "Scanner (autoscan)",
-    "webhooks": "Webhooks"
+    "webhooks": "Webhooks",
+    "autosign": "autosign"
   },
   "employees": {
     "movedHint": "Manage employees under HR.",
@@ -799,6 +802,110 @@
         "users": "Users",
         "connected": "Connected"
       }
+    }
+  },
+  "autosign": {
+    "heading": "autosign – e-signature",
+    "infoLabel": "Notes on autosign",
+    "infoAvv": "Before enabling, a data processing agreement (AVV) with AUTOSCAN GmbH is required if its public endpoint or cloud processes customer data. Confirm it per connection.",
+    "infoApiUser": "Create a dedicated API user for ACP in autosign. Do not share it with other systems, or their signature folders disappear.",
+    "infoRecommended": "Recommended in autosign: ClientRegistrationExpiryInHours above 0, otherwise tablets disappear offline. Folder expiry times are a hint, not a requirement.",
+    "loadFailed": "autosign connections could not be loaded",
+    "retry": "Retry",
+    "emptyState": "No connection yet. Create one.",
+    "keyStored": "Key stored",
+    "keyStoredAt": "Key stored, last changed {{date}}",
+    "avvConfirmed": "AVV confirmed {{date}} by {{user}}",
+    "avvMissing": "AVV not confirmed yet",
+    "retiredAt": "Retired {{date}}",
+    "status": {
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "retired": "Retired"
+    },
+    "fields": {
+      "legalEntity": "Company",
+      "baseUrl": "Base URL",
+      "apiUser": "API user",
+      "apiKey": "API key",
+      "flows": "Enabled flows",
+      "sites": "Sites",
+      "defaultTablet": "Default tablet per site",
+      "initiatorName": "Initiator name",
+      "initiatorAddress": "Initiator address"
+    },
+    "kinds": {
+      "WORKSHOP_ESTIMATE": "Estimate",
+      "CUSTOMER_PRIVACY_DECLARATION": "Privacy declaration"
+    },
+    "actions": {
+      "create": "+ Connection",
+      "createPalette": "Create autosign connection",
+      "test": "Test connection",
+      "confirmAvv": "AVV in place",
+      "enable": "Enable",
+      "disable": "Disable",
+      "replaceKey": "Replace key",
+      "retire": "Retire",
+      "setup": "Settings"
+    },
+    "disabled": {
+      "avv": "Confirm AVV with AUTOSCAN",
+      "create": {
+        "entity": "Select a company",
+        "baseUrl": "Enter the base URL",
+        "apiUser": "Enter the API user",
+        "apiKey": "Enter the API key"
+      }
+    },
+    "test": {
+      "connected": "Connected",
+      "credentialsInvalid": "Wrong credentials",
+      "unreachable": "Not reachable",
+      "tablets": "Tablets",
+      "noTablets": "No tablets found.",
+      "active": "Active",
+      "inactive": "Inactive",
+      "group": "Group"
+    },
+    "createDialog": {
+      "title": "Create autosign connection",
+      "entityPlaceholder": "Select a company",
+      "baseUrlRejected": "Public HTTPS address on port 443 only.",
+      "replaces": "This company's existing connection will be retired.",
+      "submit": "Create",
+      "creating": "Creating …"
+    },
+    "keyDialog": {
+      "title": "Replace key",
+      "submit": "Replace"
+    },
+    "setupDialog": {
+      "title": "autosign settings",
+      "sitesHint": "With no selection the connection covers all sites of the company.",
+      "noTablet": "No default",
+      "tabletsUnavailable": "Tablets unavailable. Test the connection.",
+      "submit": "Save"
+    },
+    "avvDialog": {
+      "title": "Confirm AVV",
+      "description": "Confirm that an AVV with AUTOSCAN GmbH is in place. Your name and the time are stored.",
+      "confirm": "AVV in place"
+    },
+    "retireDialog": {
+      "title": "Retire connection?",
+      "description": "No new signatures are sent through this connection. This cannot be undone.",
+      "confirm": "Retire"
+    },
+    "toast": {
+      "created": "Connection created",
+      "saved": "Settings saved",
+      "keyReplaced": "Key replaced",
+      "avvConfirmed": "AVV confirmed",
+      "enabled": "Connection enabled",
+      "disabled": "Connection disabled",
+      "retired": "Connection retired",
+      "actionFailed": "Action failed"
     }
   },
   "auditLogs": {

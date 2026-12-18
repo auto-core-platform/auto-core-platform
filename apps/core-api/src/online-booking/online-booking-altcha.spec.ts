@@ -9,8 +9,10 @@ import {
 
 const NOW = new Date('2026-12-05T10:00:00.000Z');
 
+const TENANT = 'tenant-a';
+
 function solve(): AltchaSolution {
-  const challenge = createAltchaChallenge(NOW);
+  const challenge = createAltchaChallenge(TENANT, NOW);
   for (let number = 0; number <= ALTCHA_MAX_NUMBER; number += 1) {
     if (
       createHash('sha256')
@@ -31,31 +33,73 @@ function solve(): AltchaSolution {
 
 describe('ALTCHA challenge', () => {
   it('accepts a solved challenge once it is signed and fresh', () => {
-    const check = checkAltchaSolution(solve(), NOW);
+    const check = checkAltchaSolution(TENANT, solve(), NOW);
     expect(check.ok).toBe(true);
   });
 
   it('gives the same hash for the same solution, so single use can be enforced', () => {
     const solution = solve();
-    const first = checkAltchaSolution(solution, NOW);
-    const second = checkAltchaSolution(solution, NOW);
+    const first = checkAltchaSolution(TENANT, solution, NOW);
+    const second = checkAltchaSolution(TENANT, solution, NOW);
     expect(first).toEqual(second);
   });
 
   it('rejects a tampered signature, a wrong number and an expired challenge', () => {
     const solution = solve();
     expect(
-      checkAltchaSolution({ ...solution, signature: 'deadbeef' }, NOW).ok,
+      checkAltchaSolution(TENANT, { ...solution, signature: 'deadbeef' }, NOW)
+        .ok,
     ).toBe(false);
     expect(
-      checkAltchaSolution({ ...solution, number: solution.number + 1 }, NOW).ok,
+      checkAltchaSolution(
+        TENANT,
+        { ...solution, number: solution.number + 1 },
+        NOW,
+      ).ok,
     ).toBe(false);
     expect(
-      checkAltchaSolution(solution, new Date(NOW.getTime() + 6 * 60_000)).ok,
+      checkAltchaSolution(
+        TENANT,
+        solution,
+        new Date(NOW.getTime() + 6 * 60_000),
+      ).ok,
     ).toBe(false);
     expect(
-      checkAltchaSolution({ ...solution, algorithm: 'SHA-1' }, NOW).ok,
+      checkAltchaSolution(TENANT, { ...solution, algorithm: 'SHA-1' }, NOW).ok,
     ).toBe(false);
+  });
+
+  it('rejects shifted digits: salt gains a digit, number loses one', () => {
+    // Needs >= 2 digits and a non-zero second digit, so dropping the first digit keeps the hash input identical.
+    let solution = solve();
+    while (solution.number < 10 || String(solution.number)[1] === '0') {
+      solution = solve();
+    }
+    const digits = String(solution.number);
+    const shifted = {
+      ...solution,
+      salt: `${solution.salt}${digits[0]}`,
+      number: Number(digits.slice(1)),
+    };
+    expect(
+      createHash('sha256')
+        .update(`${shifted.salt}${shifted.number}`)
+        .digest('hex'),
+    ).toBe(solution.challenge);
+    expect(checkAltchaSolution(TENANT, shifted, NOW).ok).toBe(false);
+  });
+
+  it('rejects a challenge solved for another tenant', () => {
+    expect(checkAltchaSolution('tenant-b', solve(), NOW).ok).toBe(false);
+  });
+
+  it('rejects a salt with a rewritten far-future expiry', () => {
+    const solution = solve();
+    const far = Math.floor(NOW.getTime() / 1000) + 3600;
+    const salt = `${solution.salt.split('?')[0]}?expires=${far}&`;
+    expect(checkAltchaSolution(TENANT, { ...solution, salt }, NOW).ok).toBe(
+      false,
+    );
   });
 
   it('parses the widget payload and refuses malformed ones', () => {

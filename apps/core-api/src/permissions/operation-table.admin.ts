@@ -400,6 +400,31 @@ export const ADMIN_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'AutosignConnectionController.list': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'AutosignConnectionController.create': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'AutosignConnectionController.update': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'AutosignConnectionController.test': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'AutosignConnectionController.clients': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
   'AgentPolicyController.listRules': op('agent.policy.read', ADMINS, 'tenant'),
   'AgentPolicyController.upsertRule': op(
     'agent.policy.update',

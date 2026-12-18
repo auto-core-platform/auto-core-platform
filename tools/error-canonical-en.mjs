@@ -524,6 +524,26 @@ export const CANONICAL_EN_MESSAGES = {
     'The external ID is already linked to a fitment with another make, model, years or engine. Check the row.',
   LABOR_FITMENT_STANDARD_AW_INVALID:
     'The standard time must be greater than zero (max. 2 decimals).',
+  AUTOSIGN_AVV_REQUIRED:
+    "Confirm the AVV with AUTOSCAN first.",
+  AUTOSIGN_BASE_URL_NOT_ALLOWED:
+    "Only public HTTPS addresses on port 443 are allowed.",
+  AUTOSIGN_CONNECTION_EXISTS:
+    "This company already has a connection. Replace it instead.",
+  AUTOSIGN_CONNECTION_RETIRED:
+    "This connection is retired.",
+  AUTOSIGN_CREDENTIALS_INVALID:
+    "autosign rejects the credentials.",
+  AUTOSIGN_DEFAULT_CLIENT_INVALID:
+    "Default tablet: check the site and the tablet ID.",
+  AUTOSIGN_LEGAL_ENTITY_UNKNOWN:
+    "This company does not exist.",
+  AUTOSIGN_NOT_CONFIGURED:
+    "autosign is not set up in this environment.",
+  AUTOSIGN_SITE_UNKNOWN:
+    "At least one site does not exist.",
+  AUTOSIGN_UNREACHABLE:
+    "autosign is not reachable.",
   SCANNER_MAPPING_LOCATION_INVALID:
     'The warehouse root or receiving bin does not belong to the selected site.',
   LABOR_OPERATION_UNKNOWN:

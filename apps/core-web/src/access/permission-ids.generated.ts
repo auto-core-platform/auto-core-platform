@@ -232,6 +232,7 @@ export type PermissionId =
   | 'search.global'
   | 'settings.catalog_provider.read'
   | 'settings.catalog_provider.update'
+  | 'settings.integrations.autosign.manage'
   | 'site.create'
   | 'site.delete'
   | 'site.membership.manage'

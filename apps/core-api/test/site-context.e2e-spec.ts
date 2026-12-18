@@ -153,7 +153,11 @@ describe('SiteContext / session site (AUT-256, rulings 7-9, 47)', () => {
         select: { active_site_id: true },
       });
       expect(user.active_site_id).toBe(second.id);
-      expect(contextSpy).toHaveBeenCalledWith(tenantA.firebaseUid, second.id);
+      expect(contextSpy).toHaveBeenCalledWith(
+        tenantA.firebaseUid,
+        second.id,
+        tenantA.tenantId,
+      );
 
       const me = await request(app.getHttpServer())
         .get('/api/auth/me')
@@ -184,7 +188,11 @@ describe('SiteContext / session site (AUT-256, rulings 7-9, 47)', () => {
         select: { active_site_id: true },
       });
       expect(user.active_site_id).toBeNull();
-      expect(contextSpy).toHaveBeenCalledWith(tenantA.firebaseUid, null);
+      expect(contextSpy).toHaveBeenCalledWith(
+        tenantA.firebaseUid,
+        null,
+        tenantA.tenantId,
+      );
     });
 
     it('rejects an inactive site with 422', async () => {
@@ -360,7 +368,11 @@ describe('SiteContext / session site (AUT-256, rulings 7-9, 47)', () => {
         select: { active_site_id: true },
       });
       expect(after.active_site_id).toBeNull();
-      expect(contextSpy).toHaveBeenCalledWith(tenantA.firebaseUid, null);
+      expect(contextSpy).toHaveBeenCalledWith(
+        tenantA.firebaseUid,
+        null,
+        tenantA.tenantId,
+      );
       expect(scopeSpy).toHaveBeenCalledWith(tenantA.firebaseUid);
     });
   });
