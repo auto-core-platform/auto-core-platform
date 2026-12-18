@@ -503,6 +503,105 @@ test.describe('AUT-663: global search palette', () => {
     });
   });
 
+  test.describe('AUT-2451: estimate result opens its estimate card', () => {
+    const orderId = 'f0000000-0000-4000-8000-000000000003';
+    const estimateGroup = {
+      type: 'estimate',
+      results: [
+        { type: 'estimate', id: 'a1000000-0000-4000-8000-000000000007', title: 'KV-2026-0018', subtitle: 'Musterfrau · WO-2026-0042', href: `/workshop/orders/${orderId}#estimate-version-2`, score: 1, siteId: 'a0000000-0000-4000-8000-000000000009' },
+      ],
+    };
+    const version = (id: string, n: number) => ({
+      id, version: n, status: 'SENT', sent_at: '2026-12-01T08:00:00.000Z', sent_channel: 'EMAIL', valid_from: null, valid_until: '2026-12-30T08:00:00.000Z',
+      total_net: '180.00', total_tax: '36.00', total_gross: '216.00', snapshot_sha256: null, legal_text_version: null, retain_until: null, legal_hold: false,
+      pdf_generated_at: '2026-12-01T08:00:00.000Z', pdf_generation_error: null, approval: null,
+    });
+
+    async function mockOrderWithEstimate(page: Page) {
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}`), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockWorkshopOrder({ id: orderId, order_number: 'WO-2026-0042', status: 'INTAKE' })) }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}/estimates`), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: [{
+            id: 'a1000000-0000-4000-8000-000000000007', workshop_order_id: orderId, estimate_number: 'KV-2026-0018', year: 2026, created_at: '2026-12-01T07:00:00.000Z',
+            versions: [version('v1', 1), version('v2', 2)], overrun_warning: null, send_enabled: false, overrun_threshold_pct: '15.00',
+            current_total_gross: null, deviation_pct: null, deviates: false, customer_send_blockers: [],
+          }] }),
+        }),
+      );
+    }
+
+    for (const width of [375, 1280]) {
+      for (const via of ['click', 'keyboard'] as const) {
+        test(`WHEN the estimate hit is chosen by ${via} THEN the work order opens scrolled to the highlighted estimate card at ${width}px`, async ({ page }, testInfo) => {
+          await mockSearch(page, [], async () => [estimateGroup]);
+          await mockOrderWithEstimate(page);
+          await page.setViewportSize({ width, height: 812 });
+          await page.goto('/dashboard');
+
+          const input = await openPalette(page);
+          await input.fill('KV-2026-0018');
+          const option = page.getByRole('option', { name: /KV-2026-0018/ });
+          // The row names the order the estimate belongs to.
+          await expect(option).toContainText('WO-2026-0042');
+          await expect(option).toHaveAttribute('aria-selected', 'true');
+          if (via === 'click') await option.click();
+          else await page.keyboard.press('Enter');
+
+          await expect(page).toHaveURL(new RegExp(`/workshop/orders/${orderId}#estimate-version-2$`));
+          await expect(page.getByRole('heading', { level: 1, name: /WO-2026-0042/ })).toBeVisible();
+          const card = page.locator('#estimate-version-2');
+          await expect(card).toBeVisible();
+          await expect(card).toHaveClass(/ring-2/);
+          await expect(page.locator('#estimate-version-1')).not.toHaveClass(/ring-2/);
+          await expect(card).toBeInViewport();
+          await testInfo.attach(`palette-estimate-hit-${via}-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+        });
+      }
+    }
+
+    test('NEGATIVE: the estimate result never lands on an unrelated entity without the KV reference', async ({ page }, testInfo) => {
+      await mockSearch(page, [], async () => [estimateGroup]);
+      await mockOrderWithEstimate(page);
+      await page.goto('/dashboard');
+
+      const input = await openPalette(page);
+      await input.fill('KV-2026-0018');
+      const option = page.getByRole('option', { name: /KV-2026-0018/ });
+      await expect(option).toContainText('WO-2026-0042');
+      await option.click();
+
+      // The page shows the order the estimate belongs to AND the estimate card of the hit, never the bare order.
+      await expect(page.getByRole('heading', { level: 1, name: /WO-2026-0042/ })).toBeVisible();
+      await expect(page.locator('#estimate-version-2')).toHaveClass(/ring-2/);
+      await expect(page.getByText('KV-2026-0018').first()).toBeVisible();
+      await testInfo.attach('palette-estimate-hit-names-order-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    });
+
+    test('WHEN a work order hit is chosen THEN that work order opens with its number', async ({ page }, testInfo) => {
+      await mockSearch(page, [], async () => [SEARCH_RESPONSE.groups[4]]);
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}`), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockWorkshopOrder({ id: orderId, order_number: 'WO-2026-0042', status: 'INTAKE' })) }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}/estimates`), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '{"data":[]}' }),
+      );
+      for (const width of [375, 1280]) {
+        await page.setViewportSize({ width, height: 812 });
+        await page.goto('/dashboard');
+        const input = await openPalette(page);
+        await input.fill('WO-2026');
+        await page.getByRole('option', { name: /WO-2026-0042/ }).click();
+        await expect(page).toHaveURL(new RegExp(`/workshop/orders/${orderId}$`));
+        await expect(page.getByRole('heading', { level: 1, name: /WO-2026-0042/ })).toBeVisible();
+        await testInfo.attach(`palette-workorder-opened-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+      }
+    });
+  });
+
   test('AUT-1120: selects a tyre-set hit in Cmd+K and opens the detail route at 1280px and 375px', async ({ page }, testInfo) => {
     const tyreSetId = 'd0000000-0000-4000-8000-000000000005';
     await mockSearch(page, [], async () => [SEARCH_RESPONSE.groups[3]]);

@@ -192,6 +192,7 @@ const PROVIDER_FIXTURES: Record<SearchResultType, ProviderFixture> = {
       estimate_number: 'KV-2026-1',
       site_id: 'site-a',
       workshop_order_id: 'wo1',
+      versions: [{ version: 3 }],
       workshop_order: {
         order_number: 'WO-2026-1',
         customer: null,
@@ -832,6 +833,44 @@ describe('createSearchProviders (registry guards)', () => {
   });
 });
 
+describe('estimate provider (AUT-2451)', () => {
+  const { row } = PROVIDER_FIXTURES.estimate;
+  async function run(versions: { version: number }[]) {
+    const findMany = jest.fn().mockResolvedValue([{ ...row, versions }]);
+    const providers = createSearchProviders({
+      workshopEstimate: { findMany },
+    } as never);
+    const hits = await provider(providers, 'estimate').search(ctx('KV-2026-1'));
+    return { hits, findMany };
+  }
+
+  it.each([
+    [[{ version: 3 }], '/workshop/orders/wo1#estimate-version-3'],
+    [[], '/workshop/orders/wo1'],
+  ])(
+    'deep-links to the latest estimate version card of the work order (versions %j)',
+    async (versions, href) => {
+      const { hits, findMany } = await run(versions);
+      expect(hits[0]).toMatchObject({ type: 'estimate', id: 'est1', href });
+      const { select } = findMany.mock.calls[0][0];
+      expect(select.versions.where).toEqual({ is_latest: true });
+    },
+  );
+
+  it('keeps role and site filtering: no TECH, only authorized sites, tenant scoped', async () => {
+    const providers = createSearchProviders({} as never);
+    expect(provider(providers, 'estimate').allowedRoles).toEqual([
+      'OWNER',
+      'ADMIN',
+      'SALES',
+      'DEMO',
+    ]);
+    const { findMany } = await run([{ version: 1 }]);
+    const { where } = findMany.mock.calls[0][0];
+    expect(where.tenant_id).toBe('tenant-a');
+  });
+});
+
 describe('result mapping and ranking', () => {
   it('scores exact above prefix above contains and de-duplicates', async () => {
     const row = {
@@ -1377,6 +1416,7 @@ describe('site-aware providers', () => {
   it.each([
     ['workshop_order', 'workshopOrder', 'WO-2026-1'],
     ['invoice', 'invoice', 'RE-2026-1'],
+    ['estimate', 'workshopEstimate', 'KV-2026-1'],
   ] as const)(
     '%s queries the active site and the other authorized sites separately, never an unlisted site',
     async (type, model, q) => {
