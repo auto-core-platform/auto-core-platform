@@ -225,7 +225,8 @@ test.describe('Inventory — empty location (AUT-1470)', () => {
     const download = await downloadPromise;
     const csv = readFileSync((await download.path())!, 'utf8').replace(/^\uFEFF/, '');
     const [header, line] = csv.split('\r\n').filter(Boolean).map((record) => record.split(';'));
-    const empty = DE_INVENTORY.partsList.notAvailable;
+    // AUT-2562: the export follows the list: empty locations are empty cells.
+    const empty = '';
     expect(line[header.indexOf(DE_INVENTORY.partsList.columns.storageLocation)]).toBe(empty);
     expect(line[header.indexOf(DE_INVENTORY.partsList.columns.defaultLocation)]).toBe(empty);
     expect(csv).not.toContain('N/A');
