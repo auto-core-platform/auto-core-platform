@@ -55,8 +55,6 @@
     "components/workshop/EstimateSendDialog.tsx::key:estimateSend.description",
     "components/workshop/InspectionCatalogueReferencePicker.tsx::key:inspection.catalogueRef.description",
     "components/workshop/MechanicFindingAdvisorPanel.tsx::key:mechanicFinding.description",
-    "components/workshop/RecordEstimateDecisionDialog.tsx::dialog-description",
-    "components/workshop/RecordEstimateDecisionDialog.tsx::key:estimateDecision.record.description",
     "components/workshop/RecordOverrunNoticeDialog.tsx::dialog-description",
     "components/workshop/RecordOverrunNoticeDialog.tsx::key:estimateDecision.overrun.description",
     "components/workshop/ResumeWaitingTasksPanel.tsx::key:resumeWaitingTasks.description",

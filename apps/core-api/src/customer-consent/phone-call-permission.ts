@@ -11,7 +11,8 @@ export const PHONE_CALL_PURPOSES = [
 export type PhoneCallPurpose = (typeof PHONE_CALL_PURPOSES)[number];
 
 /** Three-valued phone contact state: no ledger entry is "unknown", which is not the same as "blocked". */
-export type PhoneContactState = 'GRANTED' | 'UNKNOWN' | 'BLOCKED';
+export const PHONE_CONTACT_STATES = ['GRANTED', 'UNKNOWN', 'BLOCKED'] as const;
+export type PhoneContactState = (typeof PHONE_CONTACT_STATES)[number];
 
 /**
  * Whether a call for `purpose` is allowed. BLOCKED always wins; UNKNOWN counts as allowed only for the follow-up
