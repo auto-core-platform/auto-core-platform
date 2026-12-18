@@ -19,6 +19,11 @@ import { AUTH_SERVICE_TOKEN } from '../auth/auth.tokens.js';
 import { Public } from '../common/decorators/public.decorator.js';
 import { resolveCorsOrigins } from '../common/http/cors-origins.js';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
+import {
+  DASHBOARD_SOCKET_LIMIT_MESSAGE,
+  DashboardSocketLimits,
+  resolveHandshakeIp,
+} from './dashboard-socket-limits.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
 import {
@@ -86,17 +91,38 @@ export function createSocketAuthMiddleware(
   logger: Logger,
   /** Runs after authentication and before the client counts as connected, so it never misses an early event. */
   prepareSocket?: (socket: Socket) => Promise<void>,
+  limits: DashboardSocketLimits = new DashboardSocketLimits(),
 ) {
   return (socket: Socket, next: (err?: Error) => void) => {
+    // The rate check runs before authentication: it is the only guard against token-checking floods.
+    if (!limits.allowHandshake(resolveHandshakeIp(socket))) {
+      next(new Error(DASHBOARD_SOCKET_LIMIT_MESSAGE));
+      return;
+    }
+    let acquired: { userId: string; socketId: string } | undefined;
+    const release = () => {
+      if (acquired) {
+        limits.release(acquired.userId, acquired.socketId);
+        acquired = undefined;
+      }
+    };
     authenticateSocketConnection(socket, authService)
       .then(async (user) => {
         const data = socket.data as { tenantId?: string; userId?: string };
         data.tenantId = user.tenantId;
         data.userId = user.userId;
+        if (user.userId) {
+          if (!limits.tryAcquire(user.userId, socket.id)) {
+            throw new Error(DASHBOARD_SOCKET_LIMIT_MESSAGE);
+          }
+          acquired = { userId: user.userId, socketId: socket.id };
+          socket.once('disconnect', release);
+        }
         await prepareSocket?.(socket);
         next();
       })
       .catch((error: unknown) => {
+        release();
         const message = error instanceof Error ? error.message : String(error);
         logger.debug(
           JSON.stringify({
@@ -105,7 +131,13 @@ export function createSocketAuthMiddleware(
             reason: message,
           }),
         );
-        next(new Error('Unauthorized'));
+        next(
+          new Error(
+            message === DASHBOARD_SOCKET_LIMIT_MESSAGE
+              ? DASHBOARD_SOCKET_LIMIT_MESSAGE
+              : 'Unauthorized',
+          ),
+        );
       });
   };
 }
