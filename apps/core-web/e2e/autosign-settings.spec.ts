@@ -132,7 +132,7 @@ for (const viewport of VIEWPORTS) {
       expect(errors).toEqual([]);
     });
 
-    test("WHEN the credentials are wrong or the installation is down THEN the page says so", async ({ page }, testInfo) => {
+    test("WHEN the credentials are wrong THEN the page says so", async ({ page }, testInfo) => {
       await mockAutosign(page, [seeded], { testStatus: "CREDENTIALS_INVALID" });
       await openAutosign(page);
       await page.getByRole("button", { name: S.actions.test }).click();

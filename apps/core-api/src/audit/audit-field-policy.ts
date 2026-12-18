@@ -30,6 +30,9 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
   AutosignConnection: [
     'site_ids',
     'base_url',
+    'api_user_id',
+    'legal_entity_id',
+    'avv_confirmed_by_user_id',
     'api_key_changed_at',
     'enabled',
     'enabled_kinds',

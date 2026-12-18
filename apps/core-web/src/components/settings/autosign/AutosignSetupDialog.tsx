@@ -91,7 +91,7 @@ export function AutosignSetupDialog({ connection, onClose }: Props) {
               <div key={site.id} className='space-y-1'>
                 <Label htmlFor={`autosign-tablet-${site.id}`}>{site.name}</Label>
                 <Select value={tablets[site.id] ?? NO_TABLET} onValueChange={(value) => setTablets((prev) => ({ ...prev, [site.id]: value === NO_TABLET ? '' : value }))}>
-                  <SelectTrigger id={`autosign-tablet-${site.id}`}><SelectValue /></SelectTrigger>
+                  <SelectTrigger id={`autosign-tablet-${site.id}`} className='min-h-11'><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value={NO_TABLET}>{t('autosign.setupDialog.noTablet')}</SelectItem>
                     {tabletOptions.map((tablet) => (

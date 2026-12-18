@@ -78,7 +78,7 @@ export function AutosignCreateDialog({ open, onOpenChange, connections }: Props)
           <div className='space-y-2'>
             <Label htmlFor='autosign-entity' className={REQUIRED_LABEL_CLASS}>{t('autosign.fields.legalEntity')}</Label>
             <Select value={form.legalEntityId} onValueChange={(value) => set({ legalEntityId: value })}>
-              <SelectTrigger id='autosign-entity' aria-required='true'><SelectValue placeholder={t('autosign.createDialog.entityPlaceholder')} /></SelectTrigger>
+              <SelectTrigger id='autosign-entity' aria-required='true' className='min-h-11'><SelectValue placeholder={t('autosign.createDialog.entityPlaceholder')} /></SelectTrigger>
               <SelectContent>
                 {(entities.data ?? []).filter((entity) => entity.is_active).map((entity) => (
                   <SelectItem key={entity.id} value={entity.id}>{entity.name}</SelectItem>

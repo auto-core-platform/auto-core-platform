@@ -229,8 +229,9 @@ export class AutosignConnectionService {
     const tenantId = await this.tenantId();
     const row = await this.findUsable(tenantId, id);
     const checkedAt = new Date().toISOString();
+    const apiKey = readApiKey(tenantId, row);
     try {
-      const clients = await this.fetchClients(tenantId, row);
+      const clients = await this.fetchClients(row, apiKey);
       return { status: 'CONNECTED', checkedAt, clients };
     } catch (error) {
       return { status: testStatusOf(error), checkedAt, clients: [] };
@@ -240,8 +241,9 @@ export class AutosignConnectionService {
   async clients(id: string): Promise<AutosignClientListResponseDto> {
     const tenantId = await this.tenantId();
     const row = await this.findUsable(tenantId, id);
+    const apiKey = readApiKey(tenantId, row);
     try {
-      return { data: await this.fetchClients(tenantId, row) };
+      return { data: await this.fetchClients(row, apiKey) };
     } catch (error) {
       const status = testStatusOf(error);
       throw new ServiceUnavailableException({
@@ -387,14 +389,9 @@ export class AutosignConnectionService {
   }
 
   private async fetchClients(
-    tenantId: string,
     row: AutosignConnection,
+    apiKey: string,
   ): Promise<SignatureClient[]> {
-    const apiKey = decryptSecretEnvelope(
-      row.api_key_envelope,
-      secretEnvelopeContext(AUTOSIGN_ENVELOPE_PREFIX, tenantId, row.id),
-      requireKek(),
-    );
     return this.provider.listClients({
       baseUrl: row.base_url,
       userId: row.api_user_id,
@@ -591,4 +588,13 @@ function statusData(
     data.enabled = dto.enabled;
   }
   return data;
+}
+
+/** Decrypts outside the network try-block: a missing KEK or broken envelope is a configuration fault, not "unreachable". */
+function readApiKey(tenantId: string, row: AutosignConnection): string {
+  return decryptSecretEnvelope(
+    row.api_key_envelope,
+    secretEnvelopeContext(AUTOSIGN_ENVELOPE_PREFIX, tenantId, row.id),
+    requireKek(),
+  );
 }
