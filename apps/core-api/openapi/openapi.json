@@ -70207,7 +70207,8 @@
               "NONE",
               "ASSIGNED",
               "CONFLICT",
-              "SET_UNAVAILABLE"
+              "SET_UNAVAILABLE",
+              "FULFILLED"
             ]
           },
           "pickable": {

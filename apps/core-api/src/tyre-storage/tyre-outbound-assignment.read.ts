@@ -14,7 +14,7 @@ import {
 } from './tyre-outbound-assignment.rules.js';
 import { localMidnightUtc } from './tyre-prepare-list.read.js';
 
-type Reader = Pick<PrismaService, 'tyreSetOutboundAssignment'>;
+type Reader = Pick<PrismaService, 'tyreSetOutboundAssignment' | 'tyreSetEvent'>;
 type Scope = { tenantId: string; siteId: string };
 
 const SET_SELECT = {
@@ -95,6 +95,24 @@ export async function loadCompetitors(
   return bySet;
 }
 
+/** Order the set's latest CHECK_OUT was booked for (null: none, or booked without an order). */
+async function lastCheckOutOrderId(
+  prisma: Reader,
+  scope: Scope,
+  tyreSetId: string,
+): Promise<string | null> {
+  const event = await prisma.tyreSetEvent.findFirst({
+    where: {
+      tenant_id: scope.tenantId,
+      tyre_set_id: tyreSetId,
+      event_type: 'CHECK_OUT',
+    },
+    orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
+    select: { workshop_order_id: true },
+  });
+  return event?.workshop_order_id ?? null;
+}
+
 /** State of the (single) open assignment of one order; `NONE` when it has none. */
 export async function loadOutboundAssignmentState(
   prisma: Reader,
@@ -127,6 +145,10 @@ export async function loadOutboundAssignmentState(
   const state = classifyOutboundAssignment({
     setStatus: row.tyre_set.status,
     competingOrders: competitors.length,
+    checkedOutForThisOrder:
+      row.tyre_set.status !== 'IN_STORAGE' &&
+      (await lastCheckOutOrderId(prisma, scope, row.tyre_set_id)) ===
+        workshopOrderId,
   });
   return {
     workshopOrderId,

@@ -21405,7 +21405,7 @@ export interface components {
         TyreOutboundAssignmentStateDto: {
             workshopOrderId: string;
             /** @enum {string} */
-            state: "NONE" | "ASSIGNED" | "CONFLICT" | "SET_UNAVAILABLE";
+            state: "NONE" | "ASSIGNED" | "CONFLICT" | "SET_UNAVAILABLE" | "FULFILLED";
             /** @description True only for an unambiguous assignment on a booked order. */
             pickable: boolean;
             set?: components["schemas"]["TyreOutboundSetDto"] | null;
