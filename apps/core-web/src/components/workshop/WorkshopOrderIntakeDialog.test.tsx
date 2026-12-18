@@ -564,7 +564,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     await waitFor(() => expect(onOrderCreated).toHaveBeenCalledWith('order-new'))
     expect(mutateAsync).toHaveBeenCalledTimes(2)
     expect(onOpenChange).toHaveBeenCalledWith(false)
-    expect(mockNavigate).toHaveBeenCalledWith('/workshop/orders/order-new')
+    expect(mockNavigate).not.toHaveBeenCalled()
   })
 
   it('says why the create button is locked while the server has not answered', () => {

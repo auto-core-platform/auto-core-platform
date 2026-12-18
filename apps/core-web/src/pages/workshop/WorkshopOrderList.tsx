@@ -52,11 +52,12 @@ function WorkshopOrderListEmptyAction({ openCreate }: { openCreate: () => void }
 }
 
 /**
- * After a create the new order opens; once this list has unmounted its cached cursor lists are reset, so the way back
+ * After a create the new order opens (AUT-2497); once this list has unmounted its cached cursor lists are reset, so the way back
  * loads fresh rows and count (AUT-2497). Resetting while the list is mounted would loop its refresh notice.
  */
-function useResetOrderListsAfterCreate() {
+function useOpenCreatedOrder() {
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const created = useRef(false)
   useEffect(
     () => () => {
@@ -65,8 +66,9 @@ function useResetOrderListsAfterCreate() {
     },
     [queryClient],
   )
-  return () => {
+  return (orderId: string) => {
     created.current = true
+    navigate(`/workshop/orders/${orderId}`)
   }
 }
 
@@ -83,7 +85,7 @@ export default function WorkshopOrderList() {
   const peek = usePeekSearchParam()
   const rows = useWorkshopOrderListRows(list.orders, list.isError)
   const mechanicNameById = useWorkshopMechanicNames()
-  const resetListAfterCreate = useResetOrderListsAfterCreate()
+  const openCreatedOrder = useOpenCreatedOrder()
   const columns = useWorkshopOrderListColumns(t, tCommon, mechanicNameById)
   const rowBehaviour = useWorkshopOrderListRowBehaviour(
     t,
@@ -120,7 +122,7 @@ export default function WorkshopOrderList() {
         rowBehaviour={rowBehaviour}
         {...tableState}
       />
-      <WorkshopOrderIntakeDialog open={createOpen} onOpenChange={setCreateOpen} listCreateMode onOrderCreated={resetListAfterCreate} />
+      <WorkshopOrderIntakeDialog open={createOpen} onOpenChange={setCreateOpen} listCreateMode onOrderCreated={openCreatedOrder} />
       <WorkshopOrderPeekSheet t={t} peekId={peek.peekId} isPeekOpen={peek.isPeekOpen} closePeek={peek.closePeek} />
     </div>
   )
