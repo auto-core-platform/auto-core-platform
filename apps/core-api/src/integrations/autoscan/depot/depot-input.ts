@@ -46,12 +46,6 @@ export function stringList(parent: Node, key: string): string[] {
     .filter((v) => v.length > 0);
 }
 
-/** xsd boolean: `true`/`1`; anything else is false. */
-export const readBoolean = (parent: Node, key: string): boolean => {
-  const value = text(parent, key)?.toLowerCase();
-  return value === 'true' || value === '1';
-};
-
 export type ConditionReading = {
   position: TyreWheelPosition;
   profileDepth: number;

@@ -1,7 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { BadRequestError } from '../../../common/errors/application-errors.js';
-import { TenantContextService } from '../../../common/services/tenant-context.service.js';
-import { PrismaService } from '../../../prisma/prisma.service.js';
 import type { CreateTyreWheelDto } from '../../../tyre-measurement/tyre-measurement.dto.js';
 import { TyreScannerReadingService } from '../../../tyre-storage/tyre-scanner-reading.service.js';
 import { parseTyreDot } from '../../../tyre-measurement/tyre-dot.js';
@@ -17,7 +15,6 @@ import {
 import { ScannerDepotReadService } from './depot-read.service.js';
 import type { DepotOrderView } from './depot-view.js';
 
-const OCCUPIED_BIN = 'A20602';
 const NO_VEHICLE = 'A20603';
 
 /** Position order of `dot_codes` (ADR-0044 section 9). */
@@ -31,20 +28,17 @@ const DOT_POSITIONS = ['FL', 'FR', 'RL', 'RR'] as const;
 @Injectable()
 export class ScannerDepotWriteService {
   constructor(
-    private readonly prisma: PrismaService,
-    private readonly tenantContext: TenantContextService,
     private readonly storage: TyreStorageService,
     private readonly readings: TyreScannerReadingService,
     private readonly read: ScannerDepotReadService,
     private readonly clock: TyreStorageClock,
   ) {}
 
-  /** `NEW` / `ON_VEHICLE` check in, `IN_STORAGE` moves. A bin that holds another set needs `Force`. */
+  /** `NEW` / `ON_VEHICLE` check in, `IN_STORAGE` moves. */
   async assign(
     input: {
       id: string | undefined;
       storageCode: string | undefined;
-      force: boolean;
     },
     target: ScannerSiteTarget,
   ): Promise<void> {
@@ -54,25 +48,6 @@ export class ScannerDepotWriteService {
     }
     const set = await this.read.findById(input.id, target);
     const location = await this.read.resolveStorage(code, target);
-    if (location.type === 'bin' && !input.force) {
-      const tenantId = await this.tenantContext.getTenantId();
-      const occupant = await this.prisma.tyreSet.findFirst({
-        where: {
-          tenant_id: tenantId,
-          site_id: target.siteId,
-          location_id: location.id,
-          status: 'IN_STORAGE',
-          id: { not: set.id },
-        },
-        select: { id: true },
-      });
-      if (occupant) {
-        throw new ScannerBusinessError(
-          OCCUPIED_BIN,
-          'The storage location already holds another set.',
-        );
-      }
-    }
     const dto = { locationId: location.id };
     if (set.status === 'IN_STORAGE') {
       await this.storage.move(set.id, dto);

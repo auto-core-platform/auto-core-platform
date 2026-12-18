@@ -1141,6 +1141,7 @@
   "TYRE_EVENT_IN_FUTURE": "Der Zeitpunkt darf nicht in der Zukunft liegen.",
   "TYRE_EVENT_BEFORE_LATEST": "Der Zeitpunkt darf nicht vor dem letzten Eintrag liegen.",
   "TYRE_LOCATION_WRONG_SITE": "Das Lagerfach gehört nicht zum aktiven Standort.",
+  "TYRE_LOCATION_TYPE_INVALID": "Nur Reifenlager-Plätze erlaubt.",
   "TYRE_MOVE_DESTINATION_SAME": "Das Ziel muss sich vom aktuellen Lagerfach unterscheiden.",
   "TYRE_MOVE_NOT_IN_STORAGE": "Umlagern ist nur für eingelagerte Sätze möglich.",
   "TYRE_IMPORT_STATUS_MISSING": "Dem Import fehlt der Status.",
