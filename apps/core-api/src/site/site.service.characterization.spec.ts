@@ -112,6 +112,7 @@ describe('SiteService characterization', () => {
       expect(harness.dashboardRealtime.emitSiteContextUpdated).toHaveBeenCalledWith(
         'fb-admin',
         null,
+        TENANT_ID,
       );
     });
 
@@ -144,6 +145,7 @@ describe('SiteService characterization', () => {
       expect(harness.dashboardRealtime.emitSiteContextUpdated).toHaveBeenCalledWith(
         'fb-admin',
         'site-2',
+        TENANT_ID,
       );
     });
 

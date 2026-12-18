@@ -920,6 +920,13 @@
       "serverConfirmedReason": "The server picks the version valid today for the vehicle and distributes the fixed price over the lines; the client cannot predict the lines."
     },
     {
+      "operationId": "autosign.connection.admin",
+      "owningHook": "useAutosignMutation",
+      "sourceFile": "api/autosign-connections.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server validates the base URL against the outbound policy, stores the key encrypted and refuses enabling without the AVV; the list shows only the confirmed result."
+    },
+    {
       "operationId": "scanner.integration.admin",
       "owningHook": "useScannerMutation",
       "sourceFile": "api/scanner-integrations.ts",

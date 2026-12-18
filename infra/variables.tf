@@ -213,3 +213,9 @@ variable "cron_scheduler_enabled" {
   type        = bool
   default     = false
 }
+
+variable "runtime_service_account_email" {
+  description = "Runtime service account of the Cloud Run service (created by infra/runtime-accounts). Empty keeps the current account."
+  type        = string
+  default     = ""
+}

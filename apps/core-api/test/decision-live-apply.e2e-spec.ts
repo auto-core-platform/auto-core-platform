@@ -597,7 +597,7 @@ describe('Decision live-apply (e2e)', () => {
       ).toBe('Kostenvoranschlag');
     });
 
-    it('live + HUMAN_ONLY: never applies or proposes', async () => {
+    it('live + HUMAN_ONLY: sends nothing, never applies or proposes', async () => {
       await setTenantTier(tenantA, 'decision.document_sort', 'HUMAN_ONLY');
       decide.mockResolvedValue(suggestion('Fahrzeugschein'));
       const asset = await createReadyAsset(tenantA);
@@ -620,7 +620,8 @@ describe('Decision live-apply (e2e)', () => {
       const logs = await tenantPrisma.agentActionLog.findMany({
         where: { entity_id: asset.id },
       });
-      expect(logs).toEqual([expect.objectContaining({ status: 'REFUSED', tier: 'HUMAN_ONLY' })]);
+      expect(logs).toEqual([]);
+      expect(decide).not.toHaveBeenCalled();
     });
 
     it('falls back on timeout and keeps the heuristic outcome', async () => {

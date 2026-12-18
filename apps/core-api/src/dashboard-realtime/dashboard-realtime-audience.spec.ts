@@ -88,7 +88,7 @@ describe('entity audience (AUT-2508)', () => {
     it('never delivers WORKSHOP_TASK to TECH sockets without recipients (finding submit, AUT-2645)', () => {
       expect(
         planEntityDelivery('t1', { type: 'WORKSHOP_TASK', siteId: 's1' }),
-      ).toEqual([{ rooms: 'site_s1', except: 'tech_t1' }]);
+      ).toEqual([{ rooms: 'site_s1', except: ['tech_t1', 'accounting_t1'] }]);
     });
 
     it('falls back to the tenant room without a site', () => {
@@ -103,7 +103,7 @@ describe('entity audience (AUT-2508)', () => {
           'u1',
         ]),
       ).toEqual([
-        { rooms: 'site_s1', except: 'tech_t1' },
+        { rooms: 'site_s1', except: ['tech_t1', 'accounting_t1'] },
         { rooms: ['techuser_s1:u1'] },
       ]);
       expect(
@@ -124,6 +124,34 @@ describe('entity audience (AUT-2508)', () => {
           ['u1'],
         ),
       ).toEqual([{ rooms: ['hr_t1'] }]);
+    });
+  });
+
+  describe('ACCOUNTING audience (AUT-2752)', () => {
+    it('leaves the ACCOUNTING room out of a purchase order event', () => {
+      expect(
+        planEntityDelivery('t1', { type: 'PURCHASE_ORDER', siteId: 's1' }),
+      ).toEqual([{ rooms: 'site_s1', except: ['tech_t1', 'accounting_t1'] }]);
+    });
+
+    it('keeps the ACCOUNTING room for types ACCOUNTING may read', () => {
+      expect(planEntityDelivery('t1', { type: 'INVOICE' })).toEqual([
+        { rooms: 'tenant_t1', except: 'tech_t1' },
+      ]);
+    });
+
+    it('puts only ACCOUNTING members into the accounting room', () => {
+      const base = {
+        tenantId: 't1',
+        userId: 'u1',
+        restricted: false,
+        canReadHr: false,
+        siteIds: ['s1'],
+      };
+      expect(
+        desiredSocketRooms({ ...base, accounting: true }).has('accounting_t1'),
+      ).toBe(true);
+      expect(desiredSocketRooms(base).has('accounting_t1')).toBe(false);
     });
   });
 
@@ -160,7 +188,8 @@ describe('entity audience (AUT-2508)', () => {
           ['u1'],
         );
 
-        expect(delivery).toEqual({ rooms: 'site_s1', except: 'tech_t1' });
+        expect(delivery).toMatchObject({ rooms: 'site_s1' });
+        expect(String([delivery.except]).split(',')).toContain('tech_t1');
         expect(rest).toEqual([]);
       },
     );

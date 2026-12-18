@@ -64,6 +64,7 @@ describe('OpenRouterJevClient', () => {
       state: request.state,
     });
 
+    expect(request.provider).toEqual({ data_collection: 'deny' });
     expect(question.instructions).toContain(baseInput.useCase);
     expect(question.criteria).toEqual({
       Rechnung: 'Option "Rechnung"',

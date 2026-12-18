@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { JwtModule, JwtService } from '@nestjs/jwt';
+import { SessionLineageGate } from './session-lineage-gate.service.js';
 import { EndedSessionLineageService } from './ended-session-lineage.service.js';
 import { ScopeContextEchoInterceptor } from './scope-context-echo.interceptor.js';
 import { ScopeContextResponseHeadersInterceptor } from './scope-context-response-headers.interceptor.js';
@@ -21,6 +22,7 @@ import { ScopeContextSnapshotService } from './scope-context-snapshot.service.js
     ScopeContextSnapshotService,
     ScopeContextLogoutService,
     EndedSessionLineageService,
+    SessionLineageGate,
     ScopeContextEchoInterceptor,
     ScopeContextResponseHeadersInterceptor,
     FirebaseScopeContextIdpAdapter,
@@ -40,6 +42,7 @@ import { ScopeContextSnapshotService } from './scope-context-snapshot.service.js
     ScopeContextService,
     ScopeContextLogoutService,
     ScopeContextSnapshotService,
+    SessionLineageGate,
   ],
 })
 export class ScopeContextModule {}

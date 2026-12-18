@@ -649,6 +649,11 @@ const DEFINITIONS = [
     'Katalog-Anbieter ändern',
     'Edit catalogue providers',
   ],
+  [
+    'settings.integrations.autosign.manage',
+    'autosign-Verbindungen verwalten',
+    'Manage autosign connections',
+  ],
   ['site.create', 'Standort anlegen', 'Create site'],
   ['site.delete', 'Standort löschen', 'Delete site'],
   ['site.membership.manage', 'Standortzugang verwalten', 'Manage site access'],
