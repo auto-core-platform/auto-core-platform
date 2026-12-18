@@ -53,15 +53,18 @@ for (const viewport of [
       await expect(page.getByRole('dialog').getByText(TERMS.daysPlaceholder)).toHaveCount(0);
       await expect(page.getByText('Leer: Standard der Firma')).toHaveCount(0);
       await expect(page.getByLabel(TERMS.text)).toBeVisible();
-      await testInfo.attach(`customer-email-checkbox-no-sentence-de-${viewport.width}`, {
+      // No sentence under the e-mail checkbox; the checkbox keeps its label.
+      const dialog = page.getByRole('dialog');
+      const checkbox = dialog.getByRole('checkbox', { name: DE_CUSTOMERS.dialog.contactEmailOkLabel });
+      await expect(checkbox).toBeVisible();
+      await expect(dialog.getByText(DE_CUSTOMERS.dialog.contactEmailOkDescriptionEstimate)).toHaveCount(0);
+      await testInfo.attach(`customer-payment-terms-placeholder-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
-      // No sentence under the e-mail checkbox; the checkbox keeps its label.
-      const dialog = page.getByRole('dialog');
-      await expect(dialog.getByRole('checkbox', { name: DE_CUSTOMERS.dialog.contactEmailOkLabel })).toBeVisible();
-      await expect(dialog.getByText(DE_CUSTOMERS.dialog.contactEmailOkDescriptionEstimate)).toHaveCount(0);
-      await testInfo.attach(`customer-payment-terms-placeholder-de-${viewport.width}`, {
+      await checkbox.scrollIntoViewIfNeeded();
+      await expect(checkbox).toBeInViewport();
+      await testInfo.attach(`customer-email-checkbox-no-sentence-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
