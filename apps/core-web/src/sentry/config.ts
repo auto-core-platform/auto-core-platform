@@ -1,6 +1,7 @@
 import type { BrowserOptions } from '@sentry/react'
 import { hasOnlyNonAppFrames } from '@/sentry/app-frame-before-send'
 import { applyChunkLoadRecoveryBeforeSend } from '@/sentry/chunk-load-before-send'
+import { scrubEmailLinkParams } from '@/sentry/email-link-scrub'
 import { isForceCloseDeleteOriginRejection } from '@/sentry/force-close-delete-origin'
 
 type SentryEnv = {
@@ -65,7 +66,9 @@ export function createSentryOptions(env: SentryEnv): BrowserOptions {
       if (isForceCloseDeleteOriginRejection(event) || hasOnlyNonAppFrames(event)) {
         return null
       }
-      return applyChunkLoadRecoveryBeforeSend(event, hint)
+      return scrubEmailLinkParams(applyChunkLoadRecoveryBeforeSend(event, hint))
     },
+    beforeSendTransaction: (event) => scrubEmailLinkParams(event),
+    beforeBreadcrumb: (breadcrumb) => scrubEmailLinkParams(breadcrumb),
   }
 }

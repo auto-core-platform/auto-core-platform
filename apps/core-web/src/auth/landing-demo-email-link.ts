@@ -66,7 +66,7 @@ export function isDemoGrantSessionErrorMessage(message: string): boolean {
   return isLandingDemoSignInGrantInvalidError(new Error(message))
 }
 
-const FIREBASE_EMAIL_LINK_QUERY_KEYS = [
+export const FIREBASE_EMAIL_LINK_QUERY_KEYS = [
   'mode',
   'oobCode',
   'apiKey',

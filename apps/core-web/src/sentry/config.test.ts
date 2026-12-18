@@ -117,12 +117,39 @@ describe('createSentryOptions', () => {
     expect(options.beforeSend?.(mixed, {})).toBe(mixed)
   })
 
-  it('AUT-2739: denies email-link login params and does not collect the referer', () => {
+  it('AUT-2739: no transaction, navigation breadcrumb or error contains the oobCode of an email-link login', () => {
     const options = createSentryOptions({ MODE: 'production', VITE_SENTRY_DSN: 'https://p@e.ingest.sentry.io/1' })
-    const collection = options.dataCollection
-    expect(collection?.urlQueryParams).toMatchObject({
-      deny: expect.arrayContaining(['oobCode', 'oobLink', 'continueUrl', 'apiKey', 'mode']),
-    })
-    expect(collection?.httpHeaders).toMatchObject({ request: { allow: ['user-agent'] } })
+    const url = '/login?mode=signIn&oobCode=SECRETX&apiKey=KEYY&continueUrl=https%3A%2F%2Fa.b%2F%3Fx%3D1&lang=de'
+
+    const transaction = options.beforeSendTransaction?.(
+      {
+        type: 'transaction',
+        transaction: url,
+        request: { url: `https://app.example${url}` },
+        spans: [{ data: { 'http.url': url } }],
+      } as never,
+      {},
+    )
+    const breadcrumb = options.beforeBreadcrumb?.(
+      { category: 'navigation', data: { from: '/', to: url } },
+      undefined,
+    )
+    const error = options.beforeSend?.(
+      { request: { url: `https://app.example${url}` } } as ErrorEvent,
+      {},
+    )
+
+    for (const out of [transaction, breadcrumb, error]) {
+      const json = JSON.stringify(out)
+      expect(json).not.toContain('SECRETX')
+      expect(json).not.toContain('KEYY')
+      expect(json).not.toContain('a.b')
+      expect(json).toContain('mode=[Filtered]')
+    }
+  })
+
+  it('AUT-2739: does not collect the referer', () => {
+    const options = createSentryOptions({ MODE: 'production' })
+    expect(options.dataCollection?.httpHeaders).toMatchObject({ request: { allow: ['user-agent'] } })
   })
 })
