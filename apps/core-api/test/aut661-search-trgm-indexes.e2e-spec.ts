@@ -126,6 +126,57 @@ describe('AUT-661 pg_trgm and GIN trigram indexes (e2e)', () => {
     expect(rows).toEqual([{ ok: 1 }]);
   });
 
+  it('AUT-2491: plate_after_district is a generated column with a btree index and no trigram index', async () => {
+    const [column] = await prisma.$queryRaw<{ is_generated: string }[]>(
+      Prisma.sql`
+        SELECT is_generated FROM information_schema.columns
+        WHERE table_name = 'vehicles' AND column_name = 'plate_after_district'
+      `,
+    );
+    expect(column.is_generated).toBe('ALWAYS');
+
+    const indexes = await prisma.$queryRaw<{ indexdef: string }[]>(
+      Prisma.sql`
+        SELECT indexdef FROM pg_indexes
+        WHERE schemaname = 'public' AND tablename = 'vehicles'
+          AND indexdef LIKE '%plate_after_district%'
+      `,
+    );
+    expect(indexes).toHaveLength(1);
+    expect(indexes[0].indexdef.toLowerCase()).toContain('using btree');
+    expect(indexes[0].indexdef).not.toContain('gin_trgm_ops');
+    expect(indexes[0].indexdef).not.toContain('gist_trgm_ops');
+  });
+
+  it('AUT-2491: plate_after_district stores the plate without district code and separators', async () => {
+    const own = await createTestTenant(prisma, 'plate-district');
+    try {
+      const plates = ['W-QA24B', 'W QA24B', 'W 12345 A', 'GÖ-AB 12', 'QA24B'];
+      for (const plate of plates) {
+        await prisma.$executeRaw(
+          Prisma.sql`INSERT INTO "vehicles" ("id", "tenant_id", "make", "model", "year", "plate", "updatedAt")
+            VALUES (gen_random_uuid()::text, ${own.tenantId}, 'Plate', 'District', 2020, ${plate}, NOW())`,
+        );
+      }
+      const rows = await prisma.$queryRaw<
+        { plate: string; plate_after_district: string | null }[]
+      >(
+        Prisma.sql`SELECT plate, plate_after_district FROM "vehicles" WHERE tenant_id = ${own.tenantId}`,
+      );
+      expect(rows.map((r) => [r.plate, r.plate_after_district])).toEqual(
+        expect.arrayContaining([
+          ['W-QA24B', 'QA24B'],
+          ['W QA24B', 'QA24B'],
+          ['W 12345 A', '12345A'],
+          ['GÖ-AB 12', 'AB12'],
+          ['QA24B', 'QA24B'],
+        ]),
+      );
+    } finally {
+      await cleanupTestTenantGraph(prisma, own.tenantId);
+    }
+  });
+
   it('has expected GIN gin_trgm_ops indexes in pg_indexes', async () => {
     const rows = await prisma.$queryRaw<
       { indexname: string; indexdef: string }[]
