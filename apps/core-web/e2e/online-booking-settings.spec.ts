@@ -303,6 +303,7 @@ test.describe('Online booking settings (AUT-1147)', () => {
       await expect(save).toBeDisabled()
       await expect(page.locator('#online-booking-slug-reason')).toHaveText('Mindestens 3 Zeichen')
       await expectNoOverflow(page)
+      await page.locator('#online-booking-slug-reason').scrollIntoViewIfNeeded()
       await attach(page, testInfo, `online-booking-slug-too-short-de-${width}`)
 
       await input.fill('A b')
@@ -313,9 +314,11 @@ test.describe('Online booking settings (AUT-1147)', () => {
       await expectNoOverflow(page)
       await attach(page, testInfo, `online-booking-slug-dialog-preview-de-${width}`)
       await dialog.getByRole('button', { name: 'Kennung ändern' }).click()
-      await expect(page.getByText('Link gespeichert: a-b')).toBeVisible()
-      expect(state.patches).toEqual([{ publicSlug: 'a-b' }])
+      const toast = page.getByText('Link gespeichert: a-b')
+      await expect(toast).toBeVisible()
+      await expect(toast.locator('xpath=ancestor::li[1]')).toHaveCSS('opacity', '1')
       await attach(page, testInfo, `online-booking-slug-saved-toast-de-${width}`)
+      expect(state.patches).toEqual([{ publicSlug: 'a-b' }])
     })
   }
 

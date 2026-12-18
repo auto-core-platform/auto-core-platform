@@ -149,18 +149,20 @@ function BookingLinkCard({
               </p>
             )}
           </div>
-          <Button
-            type="button"
-            className="max-sm:min-h-11"
-            disabled={updateMutation.isPending || !isChange || finalSlug.length < 3}
-            aria-describedby={disabledReasonDescribedBy('online-booking-slug-reason', slugReason)}
-            onClick={handleSaveSlug}
-          >
-            {t('settings:onlineBooking.link.save')}
-          </Button>
+          <div className="flex flex-col items-end gap-1">
+            <Button
+              type="button"
+              className="max-sm:min-h-11"
+              disabled={updateMutation.isPending || !isChange || finalSlug.length < 3}
+              aria-describedby={disabledReasonDescribedBy('online-booking-slug-reason', slugReason)}
+              onClick={handleSaveSlug}
+            >
+              {t('settings:onlineBooking.link.save')}
+            </Button>
+            <DisabledReason id="online-booking-slug-reason" reason={slugReason} className="break-words text-right" />
+          </div>
         </div>
       )}
-      {canManage && <DisabledReason id="online-booking-slug-reason" reason={slugReason} className="break-words" />}
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent data-testid="online-booking-slug-dialog">
           <AlertDialogHeader>
