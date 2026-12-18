@@ -100,7 +100,7 @@ for (const viewport of VIEWPORTS) {
       expect(state.handovers).toBe(1)
     })
 
-    test('WHEN the invoice is unpaid THEN the handover is not blocked and "Rechnung offen" shows', async ({ page }) => {
+    test('WHEN the invoice is unpaid THEN the handover is not blocked and "Rechnung offen" shows', async ({ page }, testInfo) => {
       const state = await mockOrder(page, { status: 'ISSUED' })
       await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 
@@ -108,6 +108,8 @@ for (const viewport of VIEWPORTS) {
       await page.getByRole('button', { name: ACTION }).click()
       await expect(page.getByTestId('order-handed-over')).toBeVisible()
       expect(state.handovers).toBe(1)
+      await page.getByTestId('order-handed-over').scrollIntoViewIfNeeded()
+      await testInfo.attach(`vehicle-handover-invoice-unpaid-done-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('WHEN the order is open THEN "Fahrzeug übergeben" is in Strg+K and records the handover', async ({ page }, testInfo) => {
