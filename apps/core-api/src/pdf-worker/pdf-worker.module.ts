@@ -3,6 +3,11 @@ import { AgentActionLogService } from '../agent-action-log/agent-action-log.serv
 import { AgentPolicyService } from '../agent-policy/agent-policy.service.js';
 import { AgentProposalService } from '../agent-proposal/agent-proposal.service.js';
 import { AuditService } from '../audit/audit.service.js';
+import { AuditAnchorService } from '../audit/audit-anchor.service.js';
+import {
+  AUDIT_ANCHOR_STORE,
+  createAuditAnchorStore,
+} from '../audit/audit-anchor.store.js';
 import { CommonModule } from '../common/common.module.js';
 import { EffectiveCapabilitiesService } from '../common/country-pack/effective-capabilities.guard.js';
 import { TenantContextMiddleware } from '../common/services/tenant-context.middleware.js';
@@ -96,6 +101,8 @@ import { WorkerPrismaModule } from './worker-prisma.module.js';
       useFactory: () => createDocumentBrandingExtractionProvider(),
     },
     AuditService,
+    AuditAnchorService,
+    { provide: AUDIT_ANCHOR_STORE, useFactory: () => createAuditAnchorStore() },
     AgentPolicyService,
     AgentActionLogService,
     decisionProviderFactory,

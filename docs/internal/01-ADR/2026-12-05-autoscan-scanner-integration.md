@@ -162,7 +162,7 @@ The scanner is not an ADR-0026 API key. Its writes must not go through ADR-0042'
 | `Article.DescriptiveNumber`                   | `sku` with formatting, or `external_article_id`                                                                                                                                           |
 | `Article.Codes[].Value`                       | `ean`, each `oem_numbers[]` entry, and `sku` (`QuantityPerUnit` 1)                                                                                                                        |
 | `GetArticles.Barcode`                         | Exact match on `sku`, then `ean`, then OEM number, then the successor of a superseded number (`superseded_by_id`). Several matches are all returned; autoscan lets the user pick.         |
-| `StorageCode`, `Storage.Code`                 | `StorageLocation.code` in the request's site and warehouse root. Parts modules accept stock-enabled types (`bin`, `staging_tote`); the tyre module accepts `customer_storage` and `bin`.  |
+| `StorageCode`, `Storage.Code`                 | `StorageLocation.code` in the request's site and warehouse root. Parts modules accept stock-enabled types (`bin`, `staging_tote`); the tyre module accepts `customer_storage` only (AUT-2662).  |
 | `*.Id` of containers, counts and depot orders | Our UUIDs                                                                                                                                                                                 |
 | `*.Number`                                    | Human document numbers: purchase, sales, workshop and stock transfer (`T:` prefixed) order numbers with the tenant's prefixes, stocktake `IV-YYYY-NNNN` (new), tyre set `TS-NNNNNN` (new) |
 | Quantities                                    | `decimal`, rounded to the 3 decimals of `Decimal(10,3)`. Units come from `CatalogItem.unit`.                                                                                              |
@@ -260,14 +260,14 @@ New prefixes avoid the existing ones: `RE-` is the default invoice prefix and `I
 
 ### 9. Tyre module (depot order = tyre set)
 
-- **Scannable number.** New `TyreSet.number`, sequential per tenant (`TS-NNNNNN`). The existing tag (`TyreSetPrintTag`) prints it as a QR code behind `tyre_qr_scan_enabled`. Storage codes are `StorageLocation.code` of the tyre racks (`customer_storage` and `bin`, section 4).
+- **Scannable number.** New `TyreSet.number`, sequential per tenant (`TS-NNNNNN`). The existing tag (`TyreSetPrintTag`) prints it as a QR code behind `tyre_qr_scan_enabled`. Storage codes are `StorageLocation.code` of the tyre racks (`customer_storage`, section 4).
 - **`GetDepotOrders`.**
   - It returns sets whose `Filter` matches the number, label, licence plate, VIN or customer name.
   - `Customer`, `Vehicle`, `StorageCode`, `StorageChangeDate` and `Wheels` come from the set and its latest `TyreMeasurement`.
   - `StoredRelatedDepotOrder` is the vehicle's other set that is `IN_STORAGE`, for the swap flow.
   - `AllowRemoveFromStorage = status IN_STORAGE`.
 - **`AssignStorageToDepotOrder`.** Status `NEW` or `ON_VEHICLE` → the existing **check-in**. Status `IN_STORAGE` → the existing **move**. Both write a `TyreSetEvent`.
-  - If the target bin already holds another set, the call is refused (type 2) unless `Force` is set.
+  - The target must be a tyre rack (`customer_storage`); a `bin` code is unknown to the tyre module (type 4). A rack holds many sets, so there is no occupancy check and `Force` is ignored (AUT-2662).
 - **`RemoveDepotOrderFromStorage`.** The existing **check-out**, which sets `ON_VEHICLE`. It works for sets without a vehicle too, as the web check-out does today; it only needs a vehicle when wheel readings are sent, and the scanner sends none here.
 - **`RecordTireConditionsForDepotOrder`.**
   - Creates a `TyreMeasurement` with the new source `SCANNER` (enum value added by migration) and four `TyreWheelReading`s (FL, FR, RL, RR). `ProfileDepth` is stored as the middle tread value, which is required: a nil `ProfileDepth` is a type-1 error.

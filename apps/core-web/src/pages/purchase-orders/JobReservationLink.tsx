@@ -31,18 +31,35 @@ export function JobReservationLink({ job }: { job: PurchaseOrderJobReservation }
   )
 }
 
-export function ReceiveTarget({ item }: { item: PurchaseOrderItem }) {
+export function ReceiveTarget({
+  item,
+  warehouseName,
+  needsWarehouse,
+}: {
+  item: PurchaseOrderItem
+  /** Chosen target warehouse; null while none is chosen. */
+  warehouseName: string | null
+  needsWarehouse: boolean
+}) {
   const { t } = useTranslation('finance')
   const target = receiveTargetOf(item)
-  // Stock is the default target: naming it on every row is noise; only the exceptions are shown.
-  if (target.kind === 'stock') return null
+  const tote = target.kind === 'tote' ? t('purchaseOrders.detail.receiveDialog.toTote', { code: target.code }) : null
+  const stock =
+    target.kind !== 'stock'
+      ? null
+      : warehouseName
+        ? t('purchaseOrders.detail.receiveDialog.toWarehouse', { warehouse: warehouseName })
+        : needsWarehouse
+          ? t('purchaseOrders.detail.receiveDialog.chooseWarehouse')
+          : null
+  const text = tote ?? stock ?? (target.kind === 'no-tote' ? t('purchaseOrders.detail.receiveDialog.noTote') : null)
+  if (!text) return null
   return (
     <div
       className={target.kind === 'no-tote' ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}
       data-testid="receive-target"
     >
-      {target.kind === 'tote' && t('purchaseOrders.detail.receiveDialog.toTote', { code: target.code })}
-      {target.kind === 'no-tote' && t('purchaseOrders.detail.receiveDialog.noTote')}
+      {text}
     </div>
   )
 }

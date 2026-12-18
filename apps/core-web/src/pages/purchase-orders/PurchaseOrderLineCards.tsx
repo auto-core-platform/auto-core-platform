@@ -7,6 +7,7 @@ import { UnitCostCell } from "./PurchaseOrderUnitCostCell";
 import {
   DeleteItemButton,
   ItemNameCell,
+  LineSku,
   QuantityCell,
   useLineLabels,
   type LineViewProps,
@@ -41,7 +42,9 @@ function LineCard({ orderId, item, highlighted, popped, editing, editable, onDel
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 text-sm">
-          <div className="text-xs text-muted-foreground">{sku}</div>
+          <div className="text-xs text-muted-foreground">
+            <LineSku item={item} sku={sku} />
+          </div>
           <ItemNameCell item={item} name={name} />
           <OverDeliveryNote item={item} />
         </div>

@@ -94,7 +94,9 @@
     "settings": "Settings",
     "openCampaigns": "Open campaigns",
     "legacyOpenItems": "Legacy open items",
-    "workshopBookingRequests": "Booking requests"
+    "workshopBookingRequests": "Booking requests",
+    "accountingExportSettings": "Accounting export",
+    "revenueGroups": "Revenue groups"
   },
   "navReportActions": {
     "age": "Open stock age report",
@@ -264,9 +266,18 @@
       },
       "planner": {
         "heading": "Workshop planner",
-        "today": { "label": "Planner: Today", "description": "Jump to today." },
-        "previous": { "label": "Planner: Previous", "description": "Back one day or week." },
-        "next": { "label": "Planner: Next", "description": "Forward one day or week." }
+        "today": {
+          "label": "Planner: Today",
+          "description": "Jump to today."
+        },
+        "previous": {
+          "label": "Planner: Previous",
+          "description": "Back one day or week."
+        },
+        "next": {
+          "label": "Planner: Next",
+          "description": "Forward one day or week."
+        }
       },
       "findFreeSlot": {
         "label": "Free slot 3 h",

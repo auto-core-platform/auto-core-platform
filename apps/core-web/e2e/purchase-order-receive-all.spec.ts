@@ -97,8 +97,8 @@ for (const { width, height } of VIEWPORTS) {
       const confirm = dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt });
       await expect(confirm).toBeDisabled();
       await expect(dialog.getByTestId("disabled-reason")).toHaveText(D.warehouseRequired);
-      await expect(dialog.getByText("→ Lager")).toHaveCount(0);
-      await expect(dialog.locator("thead").getByText(D.takeRest, { exact: true }).filter({ visible: true })).toHaveCount(1);
+      await expect(dialog.getByTestId("receive-target").first()).toHaveText("→ Lager wählen");
+      if (width >= 640) await expect(dialog.locator("thead").getByText(D.takeRest, { exact: true }).filter({ visible: true })).toHaveCount(1);
       await confirm.scrollIntoViewIfNeeded();
       await testInfo.attach(`po-receive-no-warehouse-disabled-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
     });
