@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing';
 import { Prisma } from '@prisma/client';
 import {
   AttendanceEventSource,
+  AttendanceEventType,
   AttendanceEventType as T,
 } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
@@ -14,7 +15,7 @@ const original = {
   id: 'evt-auto',
   tenant_id: 'tenant-1',
   employee_id: 'emp-1',
-  type: T.CLOCK_OUT,
+  type: T.CLOCK_OUT as AttendanceEventType,
   source: AttendanceEventSource.AUTO_SHIFT_CLOSE,
   occurred_at: new Date('2026-08-21T21:59:00Z'),
   note: null,
@@ -202,6 +203,35 @@ describe('HrAttendanceCorrectionService', () => {
         expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
       },
     );
+
+    it('allows correcting the Kommen of a closed night shift with a Pause before midnight', async () => {
+      const night = (
+        [
+          ['in-1', T.CLOCK_IN, '2026-12-07T20:30:00Z'],
+          ['pause', T.PAUSE, '2026-12-07T22:45:00Z'],
+          ['in-2', T.CLOCK_IN, '2026-12-07T23:15:00Z'],
+          ['out', T.CLOCK_OUT, '2026-12-08T05:00:00Z'],
+        ] as const
+      ).map(([id, type, at]) => ({
+        id,
+        type,
+        occurred_at: new Date(at),
+        createdAt: new Date(at),
+      }));
+      prisma.attendanceEvent.findMany.mockResolvedValue(night);
+      stubOriginal({
+        id: 'in-1',
+        type: T.CLOCK_IN,
+        occurred_at: night[0].occurred_at,
+      });
+
+      await service.correct('in-1', {
+        occurredAt: '2026-12-07T20:00:00Z',
+        reason: 'Früher gekommen',
+      });
+
+      expect(prisma.attendanceEvent.create).toHaveBeenCalledTimes(2);
+    });
 
     it('allows a correction that keeps the past day closed with Gehen', async () => {
       stubOriginal();
