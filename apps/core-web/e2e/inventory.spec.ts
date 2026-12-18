@@ -183,7 +183,7 @@ test.describe('Inventory — Blueprint Validation (mocked)', () => {
 });
 
 test.describe('Inventory — empty location (AUT-1470)', () => {
-  test('WHEN an item has no stock location THEN Lagerort and Standardplatz show the same empty value and no "N/A"', async ({ page }, testInfo) => {
+  test('WHEN an item has no stock location THEN Lagerort and Standardplatz stay blank, no "k. A."/"N/A", and 0 stock shows only "Nicht auf Lager"', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await mockCursorList(page, {
       path: '/api/inventory',
@@ -213,7 +213,10 @@ test.describe('Inventory — empty location (AUT-1470)', () => {
 
     const row = page.locator('[data-table-row="true"]').filter({ hasText: 'AF-1012-HEL' });
     await expect(row).toBeVisible();
-    await expect(row.getByText(DE_INVENTORY.partsList.notAvailable, { exact: true })).toHaveCount(2);
+    // AUT-2562: empty locations stay blank (no "k. A."); a 0-stock row says only "Nicht auf Lager".
+    await expect(row.getByText(DE_INVENTORY.partsList.notAvailable, { exact: true })).toHaveCount(0);
+    await expect(row.getByText('Nicht auf Lager', { exact: true })).toHaveCount(1);
+    await expect(row.getByText(/Niedriger Bestand/)).toHaveCount(0);
     await expect(row.getByText('N/A', { exact: true })).toHaveCount(0);
     await testInfo.attach('aut-1470-empty-location-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
 
@@ -1145,7 +1148,7 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
     });
   });
 
-  test('AUT-1455: WHEN a correction with note is booked THEN the ledger shows author, note and balance after', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
+  test('AUT-1455/AUT-2562: WHEN a correction with note is booked THEN the ledger shows author, note and balance after and no empty placeholders', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await mockLedger(page, [
       {
@@ -1174,7 +1177,8 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
     await expect(correction.getByTestId('ledger-balance-after')).toHaveText('Bestand 11 Stk.');
     const receipt = table.getByRole('row').filter({ hasText: 'PO-2026-0042' });
     await expect(receipt.getByTestId('ledger-author')).toHaveCount(0);
-    await testInfo.attach('inventory-ledger-no-empty-author-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    // AUT-2562: empty values are left out, never replaced by a dash.
+    await expect(table.getByRole('cell', { name: '—', exact: true })).toHaveCount(0);
     await expect(receipt.getByTestId('ledger-balance-after')).toHaveText('Bestand 12 Stk.');
     // The table fits the card: nothing is hidden behind a horizontal scroll.
     const overflow = await table.evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth);
@@ -1192,6 +1196,12 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
     await expect(card).toContainText(`${DE_INVENTORY.ledger.columns.by}: Anna Lager`);
     await expect(card).toContainText('Karton gerissen');
     await expect(card).toContainText(`${DE_INVENTORY.ledger.columns.balanceAfter}: 11`);
+    const receiptCard = list.getByRole('listitem').filter({ hasText: 'PO-2026-0042' });
+    await expect(receiptCard).not.toContainText(`${DE_INVENTORY.ledger.columns.reason}:`);
+    await expect(receiptCard).not.toContainText(`${DE_INVENTORY.ledger.columns.by}:`);
+    await expect(list.getByText('—', { exact: true })).toHaveCount(0);
+    await expect(list).not.toContainText(`${DE_INVENTORY.ledger.columns.value}: —`);
+    await expect(list).not.toContainText(`${DE_INVENTORY.ledger.systemUser}`);
     await expectNoPageScroll(page);
     expect(errors).toEqual([]);
     await testInfo.attach('aut-1455-ledger-author-note-balance-de-375', {

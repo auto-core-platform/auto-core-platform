@@ -418,7 +418,6 @@
       "progress": "Progress",
       "blindHintLabel": "Blind count hint",
       "blindHint": "On a blind count, expected quantities stay hidden until completion.",
-      "counterFinished": "Finished",
       "unknownCounter": "System",
       "lines": "Lines",
       "linesHintLabel": "Counting hint",

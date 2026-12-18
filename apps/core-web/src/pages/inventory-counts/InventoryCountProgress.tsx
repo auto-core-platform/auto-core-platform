@@ -28,7 +28,6 @@ export function InventoryCountProgress({ count }: { count: InventoryCount }) {
                 <span className="text-muted-foreground">
                   {`${t('inventoryCounts.detail.counterLines', { count: counter.lineCount })}, ${t('inventoryCounts.detail.counterEntries', { count: counter.entryCount })}`}
                 </span>
-                {counter.finished ? <span className="text-success">{t('inventoryCounts.detail.counterFinished')}</span> : null}
               </li>
             ))}
           </ul>

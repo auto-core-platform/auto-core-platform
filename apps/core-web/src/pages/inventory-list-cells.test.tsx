@@ -67,7 +67,7 @@ describe('InventoryQuantityCell (AUT-1439)', () => {
 describe('Location cells (AUT-1470)', () => {
   afterEach(cleanup)
 
-  it('WHEN neither a stock location nor a default location exists THEN both cells show the same empty value', () => {
+  it('WHEN neither a stock location nor a default location exists THEN both cells stay blank (no "k. A.")', () => {
     const empty = { ...item(0), warehouse_location: null, default_location: null }
     const { container } = render(
       <>
@@ -75,10 +75,8 @@ describe('Location cells (AUT-1470)', () => {
         <InventoryDefaultLocationCell item={empty} />
       </>,
     )
-    const texts = Array.from(container.querySelectorAll('span')).map((el) => el.textContent)
-    expect(texts).toHaveLength(2)
-    expect(texts[0]).toBe(texts[1])
-    expect(texts[0]).toBe(deInventory.partsList.notAvailable)
+    expect(container).toBeEmptyDOMElement()
+    expect(container.textContent).not.toContain(deInventory.partsList.notAvailable)
   })
 
   it('AUT-2292: WHEN a bin holds stock THEN the cell shows "Code — Name", its quantity and "+N" for further bins', () => {

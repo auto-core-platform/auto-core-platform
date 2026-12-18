@@ -105,3 +105,22 @@ describe('InventoryLedgerCard compact rows (AUT-2562)', () => {
     expect(screen.getAllByText('VIE-TOTE-03').length).toBeGreaterThan(0)
   })
 })
+
+describe('InventoryLedgerCard empty values (AUT-2562)', () => {
+  it('WHEN cost, value, reference, balance and location are missing THEN no dash placeholder renders', () => {
+    const bare = {
+      id: 'tx-bare',
+      quantity: '1',
+      type: 'ADJUSTMENT',
+      createdAt: '2026-01-01T10:00:00.000Z',
+      item: { sku: 'SKU', name: 'Part' },
+    } as InventoryTransaction
+    renderCard({ transactions: [bare] })
+    expect(screen.queryByText('—')).toBeNull()
+    const mobile = screen.getByTestId('inventory-ledger-mobile-list')
+    expect(mobile.textContent).not.toContain('—')
+    expect(mobile.textContent).not.toContain(`${deInventory.ledger.columns.cost}:`)
+    expect(mobile.textContent).not.toContain(`${deInventory.ledger.columns.location}:`)
+    expect(screen.queryByTestId('ledger-balance-after')).toBeNull()
+  })
+})

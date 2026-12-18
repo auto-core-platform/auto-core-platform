@@ -62,10 +62,9 @@ export function InventoryDescriptionCell({
 }
 
 export function InventoryLocationCell({ item }: { item: InventoryItem }) {
-  const { t } = useTranslation('inventory')
   const formatQuantity = useQuantityWithUnit()
   if (isDataTablePendingRow(item)) return null
-  if (!item.warehouse_location) return <span className="text-muted-foreground">{t('partsList.notAvailable')}</span>
+  if (!item.warehouse_location) return null
   const quantity = item.warehouse_location_quantity
   return (
     <span className="text-muted-foreground">
@@ -76,9 +75,9 @@ export function InventoryLocationCell({ item }: { item: InventoryItem }) {
 }
 
 export function InventoryDefaultLocationCell({ item }: { item: InventoryItem }) {
-  const { t } = useTranslation('inventory')
   if (isDataTablePendingRow(item)) return null
-  return <span className="text-muted-foreground">{item.default_location ?? t('partsList.notAvailable')}</span>
+  if (!item.default_location) return null
+  return <span className="text-muted-foreground">{item.default_location}</span>
 }
 
 /** Pending rows show no price. */
