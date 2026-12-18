@@ -69,6 +69,8 @@ async function open(
     plannerRange = url.search
     // Like the API: only bookings that start inside the requested range.
     const [from, to] = [Date.parse(url.searchParams.get('from') ?? ''), Date.parse(url.searchParams.get('to') ?? '')]
+    // Like the API (PLANNER_RANGE_TOO_LARGE): a window over 8 days is rejected.
+    if (to - from > 8 * 24 * HOUR) return route.fulfill({ status: 400, json: { code: 'PLANNER_RANGE_TOO_LARGE' } })
     const inRange = (b: unknown) => {
       const start = Date.parse((b as { scheduledStartAt: string }).scheduledStartAt)
       return start >= from && start < to

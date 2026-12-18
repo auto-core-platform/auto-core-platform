@@ -930,6 +930,7 @@ describe('WorkshopOrderIntakeDialog', () => {
       expect(await screen.findByRole('heading', { name: oi.titleTakeScheduled })).toBeInTheDocument()
       fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.separate }))
       expect(screen.getByRole('heading', { name: oi.title })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: oi.createOrder })).toBeInTheDocument()
     })
 
     it('opened from an appointment of another day takes that very order without a further choice (AUT-2626)', async () => {
@@ -940,7 +941,8 @@ describe('WorkshopOrderIntakeDialog', () => {
       fillIntakeValues()
       expect(await screen.findByRole('heading', { name: oi.titleTakeScheduled })).toBeInTheDocument()
       expect(screen.getByRole('radio', { name: oi.scheduled.take })).toBeChecked()
-      fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+      expect(screen.queryByRole('button', { name: oi.createOrder })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: oi.takeOrder }))
       await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
       expect(mutateAsync.mock.calls[0][0]).toMatchObject({ scheduledOrderId: 'wo-1' })
     })
@@ -960,7 +962,7 @@ describe('WorkshopOrderIntakeDialog', () => {
       const mutateAsync = create()
       pickVehicle()
       fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.take }))
-      fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+      fireEvent.click(screen.getByRole('button', { name: oi.takeOrder }))
       await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
       expect(mutateAsync.mock.calls[0][0]).toMatchObject({ scheduledOrderId: 'wo-1' })
       await waitFor(() =>

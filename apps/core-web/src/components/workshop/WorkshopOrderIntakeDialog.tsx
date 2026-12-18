@@ -67,9 +67,10 @@ import { IntakeCreateErrorAlert } from './IntakeCreateErrorAlert'
 type ExistingVehicle = Vehicle & { customer: Customer | null }
 type ExistingCustomer = Customer & { vehicles: Vehicle[] }
 
-function intakeSubmitLabel(pickerlMode: boolean, needsOdometerConfirmation: boolean) {
+function intakeSubmitLabel(pickerlMode: boolean, needsOdometerConfirmation: boolean, takesOver: boolean) {
   if (pickerlMode) return 'orderIntake.createPickerl'
-  return needsOdometerConfirmation ? 'orderIntake.confirmSubmit' : 'orderIntake.createOrder'
+  if (needsOdometerConfirmation) return 'orderIntake.confirmSubmit'
+  return takesOver ? 'orderIntake.takeOrder' : 'orderIntake.createOrder'
 }
 
 /** Only the §57a intake has a description; without one the content must not point at a missing description. */
@@ -532,7 +533,7 @@ export function WorkshopOrderIntakeDialog({
           pending={pending}
           submitDisabled={submitDisabled}
           submitReason={submitReason}
-          submitLabel={t(intakeSubmitLabel(pickerlMode, odometerConfirm.needsConfirm))}
+          submitLabel={t(intakeSubmitLabel(pickerlMode, odometerConfirm.needsConfirm, decision.takesOver))}
           onCancel={() => handleDialogOpenChange(false)}
           onCreate={() => handleCreateOrder(undefined, false, false)}
           onCheckInLater={() => handleCreateOrder(undefined, false, true)}

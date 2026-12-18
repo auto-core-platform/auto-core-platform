@@ -61,19 +61,19 @@ describe('IntakeTodayList (AUT-1956)', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('queries today and the open appointments of the 14 days before (AUT-2626)', () => {
+  it('queries today and the open appointments of the 7 days before (AUT-2626)', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-10T23:30:00Z')) // already 11 Dec in Vienna
     renderList()
     vi.useRealTimers()
     expect(mocks.ranges).toContainEqual(['2026-12-10T23:00:00.000Z', '2026-12-11T23:00:00.000Z'])
-    expect(mocks.ranges).toContainEqual(['2026-11-26T23:00:00.000Z', '2026-12-10T23:00:00.000Z'])
+    expect(mocks.ranges).toContainEqual(['2026-12-03T23:00:00.000Z', '2026-12-10T23:00:00.000Z'])
   })
 
   it('lists an open appointment of yesterday as overdue and an accepted one never', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-10T09:00:00Z'))
-    mocks.byFrom['2026-11-25T23:00:00.000Z'] = [
+    mocks.byFrom['2026-12-02T23:00:00.000Z'] = [
       booking('open', 'SCHEDULED', '2026-12-09T08:00:00Z'),
       booking('taken', 'INTAKE', '2026-12-09T09:00:00Z'),
     ]
@@ -94,5 +94,12 @@ describe('IntakeTodayList (AUT-1956)', () => {
     expect(mocks.ranges).toEqual([['2026-12-11T23:00:00.000Z', '2026-12-12T23:00:00.000Z'], ['', '']])
     expect(screen.getByRole('heading', { name: /^Erwartet \(0\)/ })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /Überfällig/ })).not.toBeInTheDocument()
+  })
+
+  it('keeps the date picker while the planner fails, so another day can be tried (AUT-2626)', () => {
+    mocks.planner = { data: undefined, isLoading: false, isError: true }
+    renderList()
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Datum' })).toBeInTheDocument()
   })
 })

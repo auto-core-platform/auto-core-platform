@@ -102,9 +102,11 @@ test.describe('AUT-2626: Fahrzeug annehmen auf geplantem Auftrag', () => {
     await expect(dialog.getByRole('radio', { name: oi.scheduled.take })).toBeChecked()
     await dialog.getByLabel('Kilometerstand (km)', { exact: true }).fill('45000')
     await dialog.getByLabel('Tankfüllung (%)', { exact: true }).fill('50')
+    await expect(dialog.getByRole('button', { name: oi.createOrder, exact: true })).toHaveCount(0)
+    await dialog.getByLabel(deWorkshop.startService.approvalLimit).scrollIntoViewIfNeeded()
     await testInfo.attach('aut2626-accept-dialog-title-and-texts-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
-    await dialog.getByRole('button', { name: oi.createOrder, exact: true }).click()
+    await dialog.getByRole('button', { name: oi.takeOrder, exact: true }).click()
     await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}/check-in$`))
     expect(posted).toHaveLength(1)
     expect(posted[0]).toMatchObject({ scheduledOrderId: ORDER_ID, vehicleId: vehicle.id })

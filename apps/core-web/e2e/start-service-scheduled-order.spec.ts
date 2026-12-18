@@ -120,7 +120,7 @@ test.describe('Service starten with an appointment (AUT-1955)', () => {
     })
 
     await dialog.getByRole('radio', { name: oi.scheduled.take }).check()
-    await dialog.getByRole('button', { name: oi.createOrder }).click()
+    await dialog.getByRole('button', { name: oi.takeOrder }).click()
     const takenText = oi.toastOrderTaken.replace('{{orderNumber}}', 'WO-2026-0001')
     await expect(page.getByRole('heading', { level: 1, name: 'WO-2026-0001' })).toBeVisible({ timeout: 20_000 })
     await settledToast(page, takenText)
@@ -150,7 +150,7 @@ test.describe('Service starten with an appointment (AUT-1955)', () => {
     await expect(dialog.getByRole('radio', { name: oi.scheduled.take })).toBeChecked()
     await dialog.getByRole('group', { name: /WO-2026-0001/ }).scrollIntoViewIfNeeded()
     await testInfo.attach('aut1955-scheduled-today-preselected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-    await dialog.getByRole('button', { name: oi.createOrder }).click()
+    await dialog.getByRole('button', { name: oi.takeOrder }).click()
     await expect(page.getByText(oi.toastOrderTaken.replace('{{orderNumber}}', 'WO-2026-0001'))).toBeVisible()
     expect(posted[0]).toMatchObject({ scheduledOrderId: 'order-0001' })
     expect(problems).toEqual([])
@@ -181,7 +181,7 @@ test.describe('Service starten with an appointment (AUT-1955)', () => {
         scheduledStartAt: new Date(Date.now() + 2 * DAY_MS).toISOString(),
       },
     })
-    await dialog.getByRole('button', { name: oi.createOrder }).click()
+    await dialog.getByRole('button', { name: oi.takeOrder }).click()
     const message = deErrors.codes.SCHEDULED_ORDER_DECISION_REQUIRED.replace('{{orderNumber}}', 'WO-2026-0001')
     await expect(dialog.getByTestId('intake-create-error')).toContainText(message)
     await expect(dialog).toBeVisible()

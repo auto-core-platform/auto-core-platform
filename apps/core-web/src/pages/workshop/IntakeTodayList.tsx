@@ -23,8 +23,8 @@ import {
 
 const DEFAULT_TIME_ZONE = 'Europe/Vienna'
 const NOW_REFRESH_MS = 60_000
-/** Open appointments of the last days stay on the list as overdue until they are accepted or moved. */
-const OVERDUE_LOOKBACK_DAYS = 14
+/** Open appointments of the last days (within the planner's 8-day range limit) stay on the list as overdue until they are accepted or moved. */
+const OVERDUE_LOOKBACK_DAYS = 7
 
 /** Wall clock that ticks every minute so open appointments turn overdue without a reload. */
 function useMinuteClock() {
@@ -172,29 +172,31 @@ function IntakeDayPicker({ date, isToday, onChange }: { date: string; isToday: b
   )
 }
 
+type IntakeDay = ReturnType<typeof useIntakeDay>
+
+/** Loading and error text, else the overdue, expected and accepted sections of the picked day. */
+function IntakeDaySections({ day, search, onAccept }: { day: IntakeDay; search: string; onAccept?: (row: IntakeTodayRow) => void }) {
+  const { t } = useTranslation('workshop')
+  if (day.isLoading) return <p className="text-sm text-muted-foreground">{t('intakeDashboard.today.loading')}</p>
+  if (day.isError) return <p role="alert" className="text-sm text-destructive">{t('intakeDashboard.today.loadError')}</p>
+  const searching = search.trim() !== ''
+  const suffix = day.isToday ? '' : 'Day'
+  return (
+    <>
+      <IntakeTodaySection title={t('intakeDashboard.today.overdueTitle')} rows={day.overdue} emptyText="" hideWhenEmpty showDate onAccept={onAccept} />
+      <IntakeTodaySection title={t(`intakeDashboard.today.expectedTitle${suffix}`)} rows={day.rows.filter((row) => row.state !== 'accepted')} emptyText={t('intakeDashboard.today.expectedEmpty')} hideWhenEmpty={searching} onAccept={onAccept} />
+      <IntakeTodaySection title={t(`intakeDashboard.today.acceptedTitle${suffix}`)} rows={day.rows.filter((row) => row.state === 'accepted')} emptyText={t('intakeDashboard.today.acceptedEmpty')} hideWhenEmpty={searching} />
+    </>
+  )
+}
+
 function IntakeTodayListBody({ search, canAccept }: { search: string; canAccept: boolean }) {
   const [accepting, setAccepting] = useState<IntakeTodayRow | null>(null)
-  const { t } = useTranslation('workshop')
-  const { date, isToday, setPickedDate, rows, overdue, isLoading, isError } = useIntakeDay(search)
-
-  if (isLoading) {
-    return <p className="text-sm text-muted-foreground">{t('intakeDashboard.today.loading')}</p>
-  }
-  if (isError) {
-    return <p role="alert" className="text-sm text-destructive">{t('intakeDashboard.today.loadError')}</p>
-  }
-
-  const searching = search.trim() !== ''
-  const expected = rows.filter((row) => row.state !== 'accepted')
-  const accepted = rows.filter((row) => row.state === 'accepted')
-  const onAccept = canAccept ? setAccepting : undefined
-  const suffix = isToday ? '' : 'Day'
+  const day = useIntakeDay(search)
   return (
     <div className="space-y-6">
-      <IntakeDayPicker date={date} isToday={isToday} onChange={setPickedDate} />
-      <IntakeTodaySection title={t('intakeDashboard.today.overdueTitle')} rows={overdue} emptyText="" hideWhenEmpty showDate onAccept={onAccept} />
-      <IntakeTodaySection title={t(`intakeDashboard.today.expectedTitle${suffix}`)} rows={expected} emptyText={t('intakeDashboard.today.expectedEmpty')} hideWhenEmpty={searching} onAccept={onAccept} />
-      <IntakeTodaySection title={t(`intakeDashboard.today.acceptedTitle${suffix}`)} rows={accepted} emptyText={t('intakeDashboard.today.acceptedEmpty')} hideWhenEmpty={searching} />
+      <IntakeDayPicker date={day.date} isToday={day.isToday} onChange={day.setPickedDate} />
+      <IntakeDaySections day={day} search={search} onAccept={canAccept ? setAccepting : undefined} />
       {accepting && accepting.customerId && (
         <WorkshopOrderIntakeDialog
           open
