@@ -204,6 +204,8 @@ describe('Customer notes & GDPR (e2e)', () => {
       .set('Authorization', `Bearer ${ownerTokenA}`)
       .expect(200);
 
+    expect(Array.isArray(art15Res.body.vehicle_roles)).toBe(true);
+    expect(Array.isArray(art15Res.body.change_history)).toBe(true);
     expect(art15Res.body.customer_notes.length).toBeGreaterThanOrEqual(2);
     expect(art15Res.body.customer_notes[0]).toEqual(
       expect.objectContaining({
@@ -220,6 +222,11 @@ describe('Customer notes & GDPR (e2e)', () => {
       .set('Authorization', `Bearer ${ownerTokenA}`)
       .expect(200);
 
+    expect(art20Res.headers['content-disposition']).toMatch(
+      new RegExp(
+        `^attachment; filename="art20-export-${customerAId}-\\d{4}-\\d{2}-\\d{2}\\.json"$`,
+      ),
+    );
     expect(art20Res.body.art20_subset).toBe(true);
     expect(art20Res.body).not.toHaveProperty('customer_notes');
     expect(JSON.stringify(art20Res.body)).not.toContain('First customer note');

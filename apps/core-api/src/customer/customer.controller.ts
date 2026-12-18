@@ -12,7 +12,9 @@ import {
   Delete,
   Headers,
   Query,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import {
   ApiOkResponse,
   ApiCreatedResponse,
@@ -113,6 +115,12 @@ async function findAllCustomersOffset(
       pageCount: Math.ceil(result.total / pageSizeApplied),
     },
   };
+}
+
+/** File name from customer ID and date only: never a name or contact data (AUT-2674). */
+export function buildArt20ExportFilename(customerId: string, now: Date) {
+  const safeId = customerId.replace(/[^A-Za-z0-9-]/g, '');
+  return `art20-export-${safeId}-${now.toISOString().slice(0, 10)}.json`;
 }
 
 @Controller('customers')
@@ -286,8 +294,16 @@ export class CustomerController {
   }
 
   @Get(':id/art20-export')
-  art20Export(@Param('id') id: string) {
-    return this.customFieldsGdpr.exportCustomerArt20Package(id);
+  async art20Export(
+    @Param('id') id: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const pkg = await this.customFieldsGdpr.exportCustomerArt20Package(id);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${buildArt20ExportFilename(id, new Date())}"`,
+    );
+    return pkg;
   }
 
   @Post(':id/erase')
