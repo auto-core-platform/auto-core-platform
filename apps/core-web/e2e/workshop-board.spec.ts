@@ -258,6 +258,8 @@ test.describe('Blueprint: Workshop Board', () => {
       }),
       statusOrder('st-6', 'WO-2026-0006', { status: 'COMPLETED' }),
       statusOrder('st-7', 'WO-2026-0007', { status: 'INVOICED', partsStatus: 'WAITING' }),
+      // COMPLETED with a draft invoice: not in the pickup section, so the lane keeps it (AUT-2648).
+      statusOrder('st-8', 'WO-2026-0008', { status: 'COMPLETED', hasDraftInvoice: true }),
     ]
 
     /**
@@ -278,7 +280,7 @@ test.describe('Blueprint: Workshop Board', () => {
         const includeDone = route.request().url().includes('includeDone=true')
         const data = empty
           ? []
-          : statusOrders.filter((order) => order.status !== 'COMPLETED' && (includeDone || order.status !== 'INVOICED'))
+          : statusOrders.filter((order) => (order.status === 'COMPLETED' ? includeDone : order.status !== 'INVOICED' || includeDone))
         const completed = empty
           ? []
           : [
@@ -318,12 +320,20 @@ test.describe('Blueprint: Workshop Board', () => {
       await expect(page.getByTestId('board-column-completed').getByText('WO-2026-0006')).toHaveCount(1)
       await expect(page.getByText('WO-2026-0006')).toHaveCount(1)
       await expect(page.getByTestId('board-column-completed').getByText('WO-2026-0007')).toHaveCount(0)
+      // Completed with a draft invoice is not "abholbereit", so it stays in the lane and never vanishes.
+      await expect(page.getByTestId('board-column-done').getByText('WO-2026-0008')).toHaveCount(1)
+      await expect(page.getByTestId('board-column-completed').getByText('WO-2026-0008')).toHaveCount(0)
       await expect(waiting.getByText('WO-2026-0007')).toHaveCount(0)
       expect(boardUrls.some((url) => url.includes('includeDone=true'))).toBe(true)
       await expect(page.getByTestId('board-column-unassigned')).toHaveCount(0)
       await waiting.scrollIntoViewIfNeeded()
       expect(errors).toEqual([])
       await testInfo.attach('status-view-waiting-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
+      await page.getByTestId('board-column-completed').scrollIntoViewIfNeeded()
+      await expect(page.getByTestId('board-column-completed').getByText('WO-2026-0006')).toBeVisible()
+      await testInfo.attach('status-view-pickup-section-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
+      await page.getByTestId('board-column-done').scrollIntoViewIfNeeded()
+      await testInfo.attach('status-view-done-lane-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('WHEN a card waits for picking THEN the badge says "Teile: nicht kommissioniert (1)" and lists the line (AUT-1873)', async ({ page }, testInfo) => {

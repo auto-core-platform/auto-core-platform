@@ -56,14 +56,6 @@ import {
   WORKSHOP_BOARD_ERROR_CODES,
 } from './workshop-board-handover.helpers.js';
 
-/**
- * Finished orders the status view lane "Fertig" shows. COMPLETED (not yet invoiced) orders are already listed in the
- * "ready for pickup" section (`getCompletedUninvoiced`), so the lane only adds INVOICED ones: no order appears twice.
- */
-const DONE_LANE_ORDER_STATUSES: WorkshopOrderStatus[] = [
-  WorkshopOrderStatus.INVOICED,
-];
-
 const ACTIVE_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.SCHEDULED,
   WorkshopOrderStatus.INTAKE,
@@ -233,7 +225,7 @@ export class WorkshopBoardService {
   /**
    * Orders for one board day: appointments up to the end of that day (today and overdue), everything already on the
    * floor and unplanned orders. Later appointments are left out. `includeDone` (status view) also returns orders
-   * invoiced on that day, never the history. Completed, uninvoiced orders come only via `completed` (pickup section).
+   * finished on that day, never the history, except completed orders without a live invoice: those come only via `completed` (pickup section).
    */
   async getBoardActive(date?: string, includeDone = false) {
     const day = date ?? formatLocalDate(new Date(), BOARD_TIME_ZONE);
@@ -259,7 +251,16 @@ export class WorkshopBoardService {
           OR: [
             activeScope,
             {
-              status: { in: DONE_LANE_ORDER_STATUSES },
+              // Pickup-section orders (COMPLETED, no live invoice) are excluded: they come via `completed`.
+              OR: [
+                { status: WorkshopOrderStatus.INVOICED },
+                {
+                  status: WorkshopOrderStatus.COMPLETED,
+                  invoices: {
+                    some: { status: { not: InvoiceStatus.CANCELLED } },
+                  },
+                },
+              ],
               updatedAt: {
                 gte: endOfBoardDayUtc(addIsoDays(day, -1)),
                 lt: dayEnd,
