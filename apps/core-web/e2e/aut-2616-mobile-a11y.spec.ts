@@ -7,6 +7,7 @@ import {
   createMockListResponse,
   createMockWorkshopOrder,
 } from './utils/mock-factories'
+import { mockCommonSettingsApi } from './utils/settings-api-mocks'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
@@ -151,5 +152,33 @@ for (const width of [375, 390]) {
     }
     await missing.scrollIntoViewIfNeeded()
     await testInfo.attach(`aut-2616-profile-box-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+  })
+}
+
+/** (a) seller identity box: same pattern, badge + "Fehlend: …" only, inside the box at 375/390 px. */
+for (const width of [375, 390]) {
+  test(`seller box keeps its text inside and shows badge plus missing list once (${width}px)`, async ({ page }, testInfo) => {
+    const entity = createMockLegalEntity({ id: 'le-seller-aut2616', name: 'Example GmbH' })
+    await page.setViewportSize({ width, height: 812 })
+    await mockCommonSettingsApi(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) => route.fulfill(json([entity])))
+    await page.goto(`/settings/legal-entities/${entity.id}/invoice-data`)
+
+    const box = page.locator('div.rounded-md.bg-muted\\/50').filter({ has: page.getByText(/^Fehlend:/) })
+    const badge = box.getByText(/^Unvollständig: \d+ Angaben? fehl(?:t|en)$/)
+    await expect(badge).toBeVisible()
+    const missing = box.getByText(/^Fehlend:/)
+    await expect(missing).toBeVisible()
+    await expect(page.getByText('Verkäuferidentität unvollständig')).toHaveCount(0)
+
+    const boxRect = (await box.boundingBox())!
+    for (const part of [badge, missing]) {
+      const rect = (await part.boundingBox())!
+      expect(rect.x).toBeGreaterThanOrEqual(boxRect.x)
+      expect(rect.x + rect.width).toBeLessThanOrEqual(boxRect.x + boxRect.width + 1)
+    }
+    await missing.scrollIntoViewIfNeeded()
+    await testInfo.attach(`aut-2616-seller-box-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
 }

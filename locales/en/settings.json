@@ -1715,7 +1715,6 @@
       "countryInfo": "The country cannot be changed after creation.",
       "countryInfoAria": "Show country info",
       "ready": "Ready for invoice issuance",
-      "incomplete": "Seller identity incomplete",
       "missing": {
         "taxNumberOrVatId": "Tax number or VAT ID",
         "vatIdAt": "UID (VAT ID)",

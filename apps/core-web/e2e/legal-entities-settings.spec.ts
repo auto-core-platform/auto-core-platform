@@ -149,7 +149,7 @@ test.describe('Legal entities seller settings', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: DE_SETTINGS.tabs.legalEntities })).toBeVisible();
     await expect(page.getByRole('cell', { name: 'Example GmbH' })).toBeVisible();
-    await expect(page.getByText(DE_SETTINGS.legalEntities.seller.incomplete)).toBeVisible();
+    await expect(page.getByText(/^Unvollständig: \d+ Angaben? fehl(?:t|en)$/).first()).toBeVisible();
 
     await page.getByLabel(DE_SETTINGS.legalEntities.seller.fields.vatIdAt).fill('ATU12345678');
     await page.getByLabel(DE_SETTINGS.legalEntities.seller.fields.paymentTermsDays).fill('14');

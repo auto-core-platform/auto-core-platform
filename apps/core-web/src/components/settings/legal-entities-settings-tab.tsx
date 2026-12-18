@@ -647,6 +647,37 @@ function ProfileReadinessBox({
   )
 }
 
+function SellerReadinessBox({
+  readiness,
+  countryIso,
+}: {
+  readiness: { is_ready: boolean; missing_fields: string[] }
+  countryIso: 'AT' | 'DE'
+}) {
+  const { t } = useTranslation('settings')
+  const row = 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1'
+  if (readiness.is_ready) {
+    return (
+      <div className={row}>
+        <span className="min-w-0 text-sm font-medium text-foreground">{t('legalEntities.seller.ready')}</span>
+      </div>
+    )
+  }
+  const missing = readiness.missing_fields.map((field) => formatMissingField(field, countryIso, t)).join(', ')
+  return (
+    <>
+      <div className={row}>
+        <ReadinessBadge
+          isReady={false}
+          incompleteLabel={t('legalEntities.table.incompleteBadge', { count: readiness.missing_fields.length })}
+          missingList={missing}
+        />
+      </div>
+      <p className="mt-2 break-words text-sm text-muted-foreground">{t('legalEntities.missingPrefix', { fields: missing })}</p>
+    </>
+  )
+}
+
 function formatProfileMissingFields(
   fields: readonly string[],
   unmappedCategories: readonly SourceCategoryDefinition[],
@@ -1385,29 +1416,7 @@ function LegalEntitySellerForm({
       ) : null}
 
       <div className="rounded-md border border-border bg-muted/50 p-4">
-        <div className="flex items-center gap-3">
-          {!readiness.is_ready ? (
-            <ReadinessBadge
-              isReady={false}
-              incompleteLabel={t('legalEntities.table.incompleteBadge', { count: readiness.missing_fields.length })}
-              missingList={readiness.missing_fields
-                .map((field) => formatMissingField(field, entity.country_iso, t))
-                .join(', ')}
-            />
-          ) : null}
-          <span className="text-sm font-medium text-foreground">
-            {readiness.is_ready ? t('legalEntities.seller.ready') : t('legalEntities.seller.incomplete')}
-          </span>
-        </div>
-        {!readiness.is_ready ? (
-          <p className="mt-2 text-sm text-muted-foreground">
-            {t('legalEntities.missingPrefix', {
-              fields: readiness.missing_fields
-                .map((field) => formatMissingField(field, entity.country_iso, t))
-                .join(', '),
-            })}
-          </p>
-        ) : null}
+        <SellerReadinessBox readiness={readiness} countryIso={entity.country_iso} />
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
