@@ -4,8 +4,7 @@
     "infoAria": "Show supervision mode note"
   },
   "header": {
-    "title": "Agent Supervision",
-    "subtitle": "Approve or reject queue for proposed agent actions and audit agent activities."
+    "title": "Agent Supervision"
   },
   "tabs": {
     "approvals": "Approvals",

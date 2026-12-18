@@ -310,10 +310,13 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
 
     const create = screen.getByRole('button', { name: deCustomers.dialog.createCustomer })
     expect(create).toBeDisabled()
-    const fields = [D_FIRST, D_LAST, D_STREET, D_ZIP, D_CITY].join(', ')
+    const fields = [D_FIRST, D_LAST].join(', ')
     expect(screen.getByText(deCustomers.dialog.blockedReason.replace('{{fields}}', fields))).toBeTruthy()
-    for (const label of [D_FIRST, D_LAST, D_STREET, D_ZIP, D_CITY]) {
+    for (const label of [D_FIRST, D_LAST]) {
       expect(screen.getByLabelText(label)).toHaveAttribute('aria-required', 'true')
+    }
+    for (const label of [D_STREET, D_ZIP, D_CITY]) {
+      expect(screen.getByLabelText(label)).not.toHaveAttribute('aria-required')
     }
     expect(createCustomer).not.toHaveBeenCalled()
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
@@ -388,16 +391,21 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
     ['street', 'address_street', deCustomers.dialog.street],
     ['zip', 'address_zip', deCustomers.dialog.zip],
     ['city', 'address_city', deCustomers.dialog.city],
-  ] as const)('blocks a company customer without %s (AUT-2479)', (_field, key, label) => {
-    mockMutations({ create: vi.fn() })
+  ] as const)('creates a company customer without %s and marks it as needed for orders (AUT-2711)', async (_field, key, label) => {
+    const createCustomer = vi.fn().mockResolvedValue({ id: 'cust-9' })
+    mockMutations({ create: createCustomer })
     const initialValues = { type: 'COMPANY' as const, company_name: 'Muster GmbH', ...ADDRESS, [key]: '' }
     render(
       <MemoryRouter>
         <CustomerDialog open={true} onOpenChange={vi.fn()} initialValues={initialValues} />
       </MemoryRouter>,
     )
-    expect(screen.getByRole('button', { name: deCustomers.dialog.createCustomer })).toBeDisabled()
-    expect(screen.getByText(/^Pflichtfelder fehlen: /).textContent).toContain(label)
+    expect(screen.getByLabelText(label)).toHaveAccessibleDescription(deCustomers.dialog.neededForOrders)
+    expect(screen.queryByText(/^Pflichtfelder fehlen: /)).toBeNull()
+    const create = screen.getByRole('button', { name: deCustomers.dialog.createCustomer })
+    expect(create).toBeEnabled()
+    fireEvent.click(create)
+    await waitFor(() => expect(createCustomer).toHaveBeenCalledTimes(1))
   })
 
   it('refuses a company without a company name', async () => {

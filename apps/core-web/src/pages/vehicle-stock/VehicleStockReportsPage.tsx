@@ -374,7 +374,6 @@ export default function VehicleStockReportsPage() {
       <div className="flex items-center justify-between max-sm:flex-wrap max-sm:gap-4 max-sm:[&_a]:min-h-11 max-sm:[&_button]:min-h-11">
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('reports.title')}</h1>
-          <p className="text-muted-foreground">{t(canViewMargin ? 'reports.description' : 'reports.descriptionNoMargin')}</p>
           <ReportSiteScopeLabel isAll={scope.isAll} name={scope.selectedName} allLabel={t('reports.scopeAll')} siteLabel={t('reports.scopeSite', { name: scope.selectedName })} />
         </div>
         <div className="flex gap-2 max-sm:flex-wrap">

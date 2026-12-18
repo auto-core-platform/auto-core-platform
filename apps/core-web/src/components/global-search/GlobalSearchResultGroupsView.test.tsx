@@ -243,8 +243,8 @@ describe('SearchResults', () => {
 
   it('shows the no-match message only when nothing else is on offer', () => {
     renderResults()
-    expect(screen.getByText(/Keine Teile, Kunden, Fahrzeuge, Aufträge oder Befehle passen zu „muster“/)).toBeInTheDocument()
-    expect(screen.getByText(/^Teilenummer, Bezeichnung, vollständigen Namen/)).toBeInTheDocument()
+    expect(screen.getByText('Keine Treffer für „muster“.')).toBeInTheDocument()
+    expect(screen.queryByText(/^Teilenummer, Bezeichnung, vollständigen Namen/)).not.toBeInTheDocument()
 
     cleanup()
     renderResults({ hasSections: true })
@@ -256,7 +256,7 @@ describe('SearchResults', () => {
     try {
       renderResults({ query: 'Bremsbeläge', groups: [{ type: 'mechanic_task', results: [] }] })
       expect(screen.getByText('Keine Ihrer Aufgaben passt zu „Bremsbeläge“.')).toBeInTheDocument()
-      expect(screen.getByText('Aufgabentitel, Kennzeichen oder Auftragsnummer versuchen.')).toBeInTheDocument()
+      expect(screen.queryByText('Aufgabentitel, Kennzeichen oder Auftragsnummer versuchen.')).not.toBeInTheDocument()
       expect(screen.queryByText(/Vollständigen Namen/)).not.toBeInTheDocument()
     } finally {
       mocks.role = 'OWNER'
@@ -429,6 +429,7 @@ describe('PrefixHelp', () => {
     render(<PrefixHelp />)
 
     for (const prefix of ['k:', 'fz:', 'a:', 'r:', 't:']) expect(screen.getByText(prefix)).toBeInTheDocument()
+    expect(screen.queryByText('Mit Präfix gezielt suchen:')).not.toBeInTheDocument()
     expect(screen.getByText(/Werkstattaufträge/)).toBeInTheDocument()
   })
 

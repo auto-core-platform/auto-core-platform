@@ -45,18 +45,27 @@ export function scheduledChoicePayload(
   return choice === 'take' ? { scheduledOrderId: order.id } : { createSeparate: true }
 }
 
-export function useVehicleScheduledOrder(vehicleId: string) {
+/** The appointment the advisor opened the intake from wins over the one closest to now. */
+export function pickPreferredScheduledOrder(orders: WorkshopOrder[], preferredOrderId: string | undefined, now: Date = new Date()): WorkshopOrder | null {
+  const preferred = preferredOrderId ? orders.find((order) => order.id === preferredOrderId && order.status === 'SCHEDULED') : undefined
+  return preferred ?? pickScheduledOrder(orders, now)
+}
+
+export function useVehicleScheduledOrder(vehicleId: string, preferredOrderId?: string) {
   const filters = useMemo(() => [{ field: 'vehicle_id', value: vehicleId }], [vehicleId])
   const query = useWorkshopOrders({ page: 1, pageSize: SCHEDULED_ORDERS_PAGE_SIZE, filters }, { enabled: Boolean(vehicleId) })
   const orders = query.data?.data
   // keepPreviousData can still hold the previous vehicle's list right after a switch.
-  const order = useMemo(() => pickScheduledOrder((orders ?? []).filter((o) => o.vehicle_id === vehicleId)), [orders, vehicleId])
+  const order = useMemo(
+    () => pickPreferredScheduledOrder((orders ?? []).filter((o) => o.vehicle_id === vehicleId), preferredOrderId),
+    [orders, vehicleId, preferredOrderId],
+  )
   return { order, isLoading: query.isLoading, refetch: query.refetch }
 }
 
 /** State of the appointment decision in the intake dialog (AUT-1955). */
-export function useScheduledOrderDecision(vehicleId: string) {
-  const scheduled = useVehicleScheduledOrder(vehicleId)
+export function useScheduledOrderDecision(vehicleId: string, preferredOrderId?: string) {
+  const scheduled = useVehicleScheduledOrder(vehicleId, preferredOrderId)
   // Keyed by vehicle, so a choice made for one vehicle never carries over to the next.
   const [state, setState] = useState<{ vehicleId: string; picked: ScheduledOrderChoice | null; missing: boolean }>({
     vehicleId,
@@ -66,11 +75,14 @@ export function useScheduledOrderDecision(vehicleId: string) {
   const own = state.vehicleId === vehicleId ? state : { vehicleId, picked: null, missing: false }
   const { picked, missing } = own
   const setMissing = (next: boolean) => setState({ ...own, missing: next })
-  // Today's appointment is pre-selected; another day stays open until the advisor chooses.
-  const choice = picked ?? defaultScheduledChoice(scheduled.order)
+  // Today's appointment is pre-selected; another day stays open until the advisor chooses, unless the intake starts from that appointment.
+  const fromAppointment = preferredOrderId !== undefined && scheduled.order?.id === preferredOrderId
+  const choice = picked ?? (fromAppointment ? 'take' : defaultScheduledChoice(scheduled.order))
   return {
     order: scheduled.order,
     choice,
+    /** The create takes over the appointment (SCHEDULED -> INTAKE) instead of opening a second order. */
+    takesOver: choice === 'take' && scheduled.order !== null,
     showMissing: missing && choice === null,
     choose: (next: ScheduledOrderChoice) => {
       setState({ vehicleId, picked: next, missing: false })

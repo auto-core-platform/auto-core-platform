@@ -869,7 +869,7 @@ test.describe('AUT-663: global search palette', () => {
     });
   });
 
-  test('AUT-1475: WHEN Cmd+K finds nothing on /inventory THEN the empty hint names part number and description', async ({ page }, testInfo) => {
+  test('AUT-2456: WHEN Cmd+K finds nothing on /inventory THEN one short line shows and no hint paragraph', async ({ page }, testInfo) => {
     const requests: SearchRequest[] = [];
     await mockSearch(page, requests, async () => [{ type: 'customer', results: [] }]);
     await page.goto('/inventory');
@@ -877,14 +877,35 @@ test.describe('AUT-663: global search palette', () => {
     const input = await openPalette(page);
     await page.keyboard.type('Ölfilter');
 
-    await expect(page.getByText(/Keine Teile, Kunden, Fahrzeuge, Aufträge oder Befehle passen zu „Ölfilter“/)).toBeVisible();
-    await expect(page.getByText('Teilenummer, Bezeichnung, vollständigen Namen, Kennzeichen, FIN oder Auftragsnummer versuchen.')).toBeVisible();
+    await expect(page.getByText('Keine Treffer für „Ölfilter“.')).toBeVisible();
+    await expect(page.getByText(/^Teilenummer, Bezeichnung/)).toHaveCount(0);
+    await expect(page.getByRole('dialog').locator('p')).toHaveCount(1);
     await expect(input).toBeInViewport();
-    await testInfo.attach('aut-1475-search-empty-hint-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    await testInfo.attach('aut-2456-search-empty-one-line-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
     await page.setViewportSize({ width: 375, height: 812 });
-    await expect(page.getByText(/^Teilenummer, Bezeichnung/)).toBeVisible();
-    await testInfo.attach('aut-1475-search-empty-hint-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await expect(page.getByText('Keine Treffer für „Ölfilter“.')).toBeVisible();
+    await testInfo.attach('aut-2456-search-empty-one-line-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
+
+  for (const { path, width } of [
+    { path: '/customers', width: 1280 },
+    { path: '/dashboard', width: 375 },
+  ]) {
+    test(`AUT-2456: WHEN Ctrl+K opens on ${path} (${width}px) THEN no subtitle or hint paragraph is shown and the search field stays`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 });
+      await mockSearch(page);
+      await page.goto(path);
+
+      const input = await openPalette(page);
+      await expect(page.getByText('Teil, Kunde, Fahrzeug, Auftrag oder Befehl aufrufen.')).toHaveCount(0);
+      await expect(page.getByText('Mit Präfix gezielt suchen:')).toHaveCount(0);
+      await expect(page.getByRole('dialog')).not.toHaveAttribute('aria-describedby', /.+/);
+      await expect(page.getByRole('dialog').locator('p')).toHaveCount(0);
+      await expect(input).toBeInViewport();
+      await expect(page.getByTestId('palette-prefix-help').getByText('k:', { exact: true })).toBeVisible();
+      await testInfo.attach(`aut-2456-palette-no-subtitle-${path.slice(1)}-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+    });
+  }
 
   // AUT-1163: Escape then Ctrl+K reopened only on the third press; one press must always be enough.
   for (const route of ['/dashboard', '/customers', '/workshop/board', '/inventory', '/settings']) {
@@ -961,7 +982,7 @@ test.describe('AUT-2610: office palette prefixes and document-prefix hits', () =
       await page.goto('/dashboard');
 
       await openPalette(page);
-      const help = page.getByText('Mit Präfix gezielt suchen:').locator('..');
+      const help = page.getByTestId('palette-prefix-help');
       for (const prefix of ['k:', 'oa:', 'rf:', 'iv:']) await expect(help.getByText(prefix, { exact: true })).toBeVisible();
       for (const prefix of ['m:', 'u:', 'f:', 's:', 'mt:']) await expect(help.getByText(prefix, { exact: true })).toHaveCount(0);
       await testInfo.attach(`office-palette-prefix-help-sales-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });

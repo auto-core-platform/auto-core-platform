@@ -37,7 +37,7 @@ type CommandDialogProps = DialogProps & {
 const CommandDialog = ({
   children,
   title = "Command palette",
-  description = "Search and navigate the app.",
+  description,
   shouldFilter,
   value,
   onValueChange,
@@ -50,10 +50,11 @@ const CommandDialog = ({
       <DialogContent
         className="overflow-hidden p-0 sm:max-w-2xl"
         onEscapeKeyDown={onEscapeKeyDown}
+        {...(description ? {} : { "aria-describedby": undefined })}
       >
         <DialogHeader className="sr-only">
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          {description ? <DialogDescription>{description}</DialogDescription> : null}
         </DialogHeader>
         <Command
           shouldFilter={shouldFilter}

@@ -44,7 +44,7 @@ describe('CustomerDialog core fields and "more details"', () => {
   })
   afterEach(cleanup)
 
-  it('creates with the extra section collapsed, the first name focused and names and address marked required', async () => {
+  it('creates with the extra section collapsed, the first name focused and names marked required and the address hinted as needed for orders', async () => {
     mockApi()
     renderDialog()
 
@@ -54,8 +54,9 @@ describe('CustomerDialog core fields and "more details"', () => {
     expect(screen.getByLabelText(dialog.lastName).getAttribute('aria-required')).toBe('true')
     expect(screen.getByLabelText(dialog.firstName).getAttribute('aria-required')).toBe('true')
     for (const label of [dialog.street, dialog.zip, dialog.city]) {
-      expect(screen.getByLabelText(label).getAttribute('aria-required')).toBe('true')
+      expect(screen.getByLabelText(label).getAttribute('aria-required')).toBeNull()
     }
+    expect(screen.getAllByText(dialog.neededForOrders)).toHaveLength(3)
     expect(screen.getByText(dialog.requiredHint)).toBeTruthy()
   })
 

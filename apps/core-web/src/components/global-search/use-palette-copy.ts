@@ -10,7 +10,6 @@ export function usePaletteCopy() {
 
   return {
     placeholder: t(mechanic ? 'globalSearch.placeholderMechanic' : 'globalSearch.placeholder'),
-    description: t(mechanic ? 'globalSearch.descriptionMechanic' : 'globalSearch.description'),
     inputLabel: t(mechanic ? 'globalSearch.inputLabelMechanic' : 'globalSearch.inputLabel'),
   }
 }

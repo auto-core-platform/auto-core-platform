@@ -16,3 +16,13 @@ export function latestReceiptEvent(tyreSet: TyreSet): TyreSetEvent | null {
   }
   return latest
 }
+
+/** Timeline actions only for older receipts: the newest one lives in the Einlagerungsschein card while stored. */
+export function showsTimelineReceiptActions(
+  event: Pick<TyreSetEvent, 'id' | 'eventType'>,
+  latestEventId: string | null,
+  cardShown: boolean,
+): boolean {
+  if (!isReceiptEvent(event)) return false
+  return !(cardShown && event.id === latestEventId)
+}

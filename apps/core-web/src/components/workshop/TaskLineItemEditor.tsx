@@ -238,8 +238,16 @@ function SuggestionList({
   onLabor,
   onPart,
 }: SuggestionListProps) {
+  const listRef = useRef<HTMLDivElement>(null)
+  // The list hangs below the input: keep it clear of the sticky totals bar and the phone nav.
+  useEffect(() => {
+    listRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [isSearchingCatalog, laborSuggestions.length, partSuggestions.length])
   return (
-    <div className='absolute left-0 top-full z-20 mt-1 w-max min-w-64 max-w-[calc(100vw-3rem)] rounded-md sm:w-full sm:max-w-none border bg-popover shadow-md'>
+    <div
+      ref={listRef}
+      className='scroll-mb-[calc(var(--sticky-bottom-chrome-h,0px)+var(--phone-nav-h,0px)+1rem)] absolute left-0 top-full z-20 mt-1 w-max min-w-64 max-w-[calc(100vw-3rem)] rounded-md sm:w-full sm:max-w-none border bg-popover shadow-md'
+    >
       <Command shouldFilter={false}>
         <CommandList className='max-h-64' aria-label={tw('taskLineEditor.suggestionsAria')}>
           {!isSearchingCatalog && !hasResults && (

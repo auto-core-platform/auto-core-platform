@@ -254,13 +254,11 @@ export function RecentItemsGroup({
 }
 
 export function PrefixHelp() {
-  const { t } = useTranslation('nav')
   const role = useAuthSession().data?.activeRole
 
   return (
-    <div className="px-3 py-2 text-xs text-muted-foreground">
-      <p className="font-medium">{t('globalSearch.prefixHelp')}</p>
-      <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+    <div className="px-3 py-2 text-xs text-muted-foreground" data-testid="palette-prefix-help">
+      <ul className="flex flex-wrap gap-x-4 gap-y-1">
         {getSearchPrefixes(searchTypesForRole(role)).map(({ prefix, type }) => (
           <li key={prefix}>
             <code className="rounded bg-muted px-1">{prefix}:</code> {i18n.t(SEARCH_TYPE_REGISTRY[type].labelKey)}
@@ -289,9 +287,6 @@ function SearchEmptyState({ query }: { query: string }) {
   return (
     <CommandEmpty>
       <p>{t(mechanic ? 'globalSearch.emptyMechanic' : 'globalSearch.emptyNoMatch', { query })}</p>
-      <p className="mt-1 text-xs text-muted-foreground">
-        {t(mechanic ? 'globalSearch.emptyMechanicHint' : 'globalSearch.emptyHint')}
-      </p>
     </CommandEmpty>
   )
 }

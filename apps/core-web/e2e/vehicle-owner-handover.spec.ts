@@ -23,6 +23,11 @@ function isoDay(offsetDays: number): string {
 
 const ownerStart = isoDay(-400)
 const handOverDay = isoDay(-21)
+const today = isoDay(0)
+
+/** `YYYY-MM-DD` as the dialog shows it (`TT.MM.JJJJ`). */
+const deDay = (iso: string) => iso.split('-').reverse().join('.')
+const beforeOwnerStartText = (start: string) => deVehicles.detail.changeCustomerDialog.dateBeforeOwnerStart.replace('{{date}}', deDay(start))
 
 function partyOf(customer: typeof previousOwner, validFrom: string, validTo: string | null) {
   return {
@@ -43,8 +48,8 @@ function partyOf(customer: typeof previousOwner, validFrom: string, validTo: str
 
 type Patch = { customer_id: string | null; owner_valid_from?: string }
 
-async function mockVehicle(page: Page, onPatch: (body: Patch) => { status: number; body: unknown }) {
-  let parties = [partyOf(previousOwner, ownerStart, null)]
+async function mockVehicle(page: Page, onPatch: (body: Patch) => { status: number; body: unknown }, currentOwnerStart = ownerStart) {
+  let parties = [partyOf(previousOwner, currentOwnerStart, null)]
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicle.id}/parties`), (route) =>
     route.fulfill(json({ data: parties, suggested_bill_to: null })),
@@ -126,7 +131,7 @@ test.describe('Owner hand-over with valid-from day (AUT-1753)', () => {
     const dialog = await openDialogWithNewOwner(page)
     await dialog.getByLabel(deVehicles.detail.changeCustomerDialog.validFrom).fill(isoDay(-500))
     await dialog.getByRole('button', { name: deVehicles.detail.changeCustomerDialog.save }).click()
-    await expect(dialog.getByRole('alert')).toHaveText(deVehicles.detail.changeCustomerDialog.dateBeforeOwnerStart)
+    await expect(dialog.getByRole('alert')).toHaveText(beforeOwnerStartText(ownerStart))
     expect(sent).toBe(false)
     await testInfo.attach('owner-handover-before-owner-start-error-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -139,7 +144,7 @@ test.describe('Owner hand-over with valid-from day (AUT-1753)', () => {
     const dialog = await openDialogWithNewOwner(page)
     await dialog.getByLabel(deVehicles.detail.changeCustomerDialog.validFrom).fill(handOverDay)
     await dialog.getByRole('button', { name: deVehicles.detail.changeCustomerDialog.save }).click()
-    await expect(dialog.getByRole('alert')).toHaveText(deVehicles.detail.changeCustomerDialog.dateBeforeOwnerStart)
+    await expect(dialog.getByRole('alert')).toHaveText(beforeOwnerStartText(ownerStart))
     await testInfo.attach('owner-handover-api-rejected-day-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
@@ -174,6 +179,69 @@ test.describe('Owner hand-over with valid-from day (AUT-1753)', () => {
     await expect(dialog.getByRole('button', { name: deVehicles.detail.changeCustomerDialog.save })).toBeDisabled()
     await expect(dialog.getByTestId('disabled-reason')).toHaveText(deVehicles.detail.changeCustomerDialog.sameOwner)
     await testInfo.attach('owner-change-same-owner-no-summary-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the current owner was assigned today THEN today is accepted, the hint says the owner is replaced and the PATCH carries today', async ({ page }, testInfo) => {
+    let sent: Patch | null = null
+    await mockVehicle(
+      page,
+      (body) => {
+        sent = body
+        return { status: 200, body: vehicle }
+      },
+      today,
+    )
+    const dialog = await openDialogWithNewOwner(page)
+    await expect(dialog.getByLabel(deVehicles.detail.changeCustomerDialog.validFrom)).toHaveValue(/.+/)
+    await expect(dialog.getByText(deVehicles.detail.changeCustomerDialog.replacesToday)).toBeVisible()
+    await expect(dialog.getByTestId('owner-handover-summary')).toHaveCount(0)
+    await testInfo.attach('owner-handover-same-day-replace-hint-de', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: deVehicles.detail.changeCustomerDialog.save }).click()
+    await expect(dialog).toBeHidden()
+    expect(sent).toEqual({ customer_id: 'cust-new', owner_valid_from: today })
+    await expect(page.getByText('Anna Alpin').first()).toBeVisible()
+    await testInfo.attach('owner-handover-same-day-saved-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the current owner was assigned today and an earlier day is picked THEN the error names the start day and nothing is sent', async ({ page }, testInfo) => {
+    let sent = false
+    await mockVehicle(
+      page,
+      () => {
+        sent = true
+        return { status: 200, body: vehicle }
+      },
+      today,
+    )
+    const dialog = await openDialogWithNewOwner(page)
+    await dialog.getByLabel(deVehicles.detail.changeCustomerDialog.validFrom).fill(isoDay(-1))
+    await dialog.getByRole('button', { name: deVehicles.detail.changeCustomerDialog.save }).click()
+    await expect(dialog.getByRole('alert')).toHaveText(deVehicles.detail.changeCustomerDialog.dateOnlyToday.replace('{{date}}', deDay(today)))
+    expect(sent).toBe(false)
+    await testInfo.attach('owner-handover-same-day-earlier-error-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the dialog opens THEN the customer search has the focus and, after typing and closing, it is empty again', async ({ page }, testInfo) => {
+    await mockVehicle(page, () => ({ status: 200, body: vehicle }))
+    await page.goto(`/vehicles/${vehicle.id}`)
+    await page.getByRole('button', { name: deVehicles.detail.changeCustomer }).first().click()
+    const dialog = page.getByRole('dialog', { name: deVehicles.detail.changeCustomerDialog.title })
+    const search = dialog.getByRole('combobox')
+    await expect(search).toBeFocused()
+    await testInfo.attach('owner-handover-search-focused-de', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.keyboard.type('Zzz')
+    await expect(page.locator('[cmdk-input]')).toHaveValue('Zzz')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeVisible()
+    await search.click()
+    await expect(page.locator('[cmdk-input]')).toHaveValue('')
+    await testInfo.attach('owner-handover-search-cleared-de', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.keyboard.type('Qqq')
+    await page.getByRole('option', { name: /Anna Alpin/ }).click()
+    await search.click()
+    await expect(page.locator('[cmdk-input]')).toHaveValue('')
   })
 
   test('375px: the dialog fits without page scroll and its controls are at least 44px high', async ({ page }, testInfo) => {

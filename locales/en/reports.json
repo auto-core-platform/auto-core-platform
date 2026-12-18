@@ -10,7 +10,6 @@
     "untilToday": "KPIs up to today ({{date}})",
     "pageTitle": "Workshop KPIs",
     "thinClocked": "Too little clocked time (under 1 h)",
-    "pageDescription": "Utilisation and productivity.",
     "exportCsv": "Export CSV",
     "exportWork": "Labor performance (CSV)",
     "exportStock": "Stock (CSV)",
