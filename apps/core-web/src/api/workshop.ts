@@ -60,8 +60,9 @@ export const workshopKeys = {
   orderCursorLists: () => [...workshopKeys.all, 'orders-cursor'] as const,
   orderCursorList: (params: Record<string, string | undefined>) =>
     [...workshopKeys.orderCursorLists(), params] as const,
+  orderCappedCounts: () => [...workshopKeys.all, 'orders-capped-count'] as const,
   orderCappedCount: (filters: Record<string, string | undefined>) =>
-    [...workshopKeys.all, 'orders-capped-count', filters] as const,
+    [...workshopKeys.orderCappedCounts(), filters] as const,
   pickList: () => [...workshopKeys.all, 'pick-list'] as const,
   partRequests: () => [...workshopKeys.all, 'part-requests'] as const,
   pickListPage: (queryParams?: DataTableQueryParams) => [...workshopKeys.pickList(), queryParams] as const,
