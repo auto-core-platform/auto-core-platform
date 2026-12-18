@@ -280,7 +280,9 @@ test.describe('Blueprint: Workshop Board', () => {
         const includeDone = route.request().url().includes('includeDone=true')
         const data = empty
           ? []
-          : statusOrders.filter((order) => (order.status === 'COMPLETED' ? includeDone : order.status !== 'INVOICED' || includeDone))
+          : statusOrders.filter((order) => (order.status === 'COMPLETED'
+              ? includeDone && order.hasDraftInvoice === true
+              : order.status !== 'INVOICED' || includeDone))
         const completed = empty
           ? []
           : [
