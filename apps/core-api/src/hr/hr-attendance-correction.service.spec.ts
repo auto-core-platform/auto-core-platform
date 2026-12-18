@@ -177,6 +177,32 @@ describe('HrAttendanceCorrectionService', () => {
       expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
     });
 
+    it.each([T.PAUSE, T.DOCTOR])(
+      'rejects correcting a past Gehen to %s although a later day has a Kommen',
+      async (type) => {
+        const nextIn = {
+          id: 'evt-next-in',
+          type: T.CLOCK_IN,
+          occurred_at: new Date('2026-08-22T05:00:00Z'),
+          createdAt: new Date('2026-08-22T05:00:00Z'),
+        };
+        prisma.attendanceEvent.findMany.mockResolvedValue([
+          clockIn,
+          autoOut,
+          nextIn,
+        ]);
+        stubOriginal();
+
+        await expect(
+          service.correct('evt-auto', { type, reason: 'Pause' }),
+        ).rejects.toMatchObject({
+          status: 409,
+          response: { code: 'ATTENDANCE_DAY_NOT_CLOSED' },
+        });
+        expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+      },
+    );
+
     it('allows a correction that keeps the past day closed with Gehen', async () => {
       stubOriginal();
 

@@ -128,9 +128,10 @@ function localDay(at: Date, timezone: string): string {
 }
 
 /**
- * 409 ATTENDANCE_DAY_NOT_CLOSED (AUT-2689) when the change (`touchedAt`: new, replaced or removed entries) leaves a
- * valid run open (Pause, Arzt or Kommen as last entry) on a day before today in the tenant time zone. Today may
- * stay open: a running shift is never rejected. An older open run the change does not touch never blocks.
+ * 409 ATTENDANCE_DAY_NOT_CLOSED (AUT-2689) when a past day (before today in the tenant time zone) that the change
+ * touched (`touchedAt`: new, replaced or removed entries) does not end with Gehen. Later entries of other days do not
+ * hide it. A day may end with Kommen only when a later entry continues the shift over midnight. Today may stay open:
+ * a running shift is never rejected. Past days the change does not touch never block.
  */
 export function assertPastDayClosed(
   events: readonly SequenceEvent[],
@@ -143,27 +144,29 @@ export function assertPastDayClosed(
       a.occurredAt.getTime() - b.occurredAt.getTime() ||
       (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0),
   );
-  const last = sorted.at(-1);
-  if (
-    !last ||
-    last.type === AttendanceEventType.CLOCK_OUT ||
-    localDay(last.occurredAt, timezone) >= localDay(now, timezone)
-  ) {
-    return;
-  }
-  const lastOut = sorted.findLastIndex(
-    (e) => e.type === AttendanceEventType.CLOCK_OUT,
+  const today = localDay(now, timezone);
+  const pastDays = new Set(
+    touchedAt.map((t) => localDay(t, timezone)).filter((d) => d < today),
   );
-  const runStart = sorted[lastOut + 1].occurredAt.getTime();
-  if (!touchedAt.some((t) => t.getTime() >= runStart)) {
+  const open = [...pastDays].some((day) => {
+    const index = sorted.findLastIndex(
+      (e) => localDay(e.occurredAt, timezone) === day,
+    );
+    if (index < 0) return false;
+    const { type } = sorted[index];
+    if (type === AttendanceEventType.CLOCK_OUT) return false;
+    return !(
+      type === AttendanceEventType.CLOCK_IN && index < sorted.length - 1
+    );
+  });
+  if (!open) {
     return;
   }
   throw new HttpException(
     {
       statusCode: HttpStatus.CONFLICT,
       code: ATTENDANCE_DAY_NOT_CLOSED,
-      message:
-        'Der Tag muss mit Gehen enden. Bitte Gehen eintragen, bevor die Pause oder der Tag offen bleibt.',
+      message: 'Der Tag muss mit Gehen enden.',
     },
     HttpStatus.CONFLICT,
   );
