@@ -43,6 +43,14 @@ export interface DocumentTotalsBarProps {
  * Sticky bottom bar of a document: net, VAT per rate, gross, a hint slot and the one primary action. Publishes its
  * height (`useStickyBottomChromeHeight`, `data-sticky-bottom-chrome`) so toasts and the phone action bar stay clear.
  */
+const PHONE_COMPACT_CLASSES = {
+  inner: 'max-md:py-1',
+  row: 'max-md:flex-nowrap max-md:items-center max-md:gap-x-3',
+  lines: 'max-md:hidden',
+  summary: 'max-md:flex-1',
+  action: 'max-md:w-auto max-md:shrink-0',
+}
+
 export function DocumentTotalsBar({
   id,
   net,
@@ -57,6 +65,7 @@ export function DocumentTotalsBar({
   className,
   compactOnPhone = false,
 }: DocumentTotalsBarProps) {
+  const compact = compactOnPhone ? PHONE_COMPACT_CLASSES : undefined
   const stickyChromeRef = useStickyBottomChromeHeight<HTMLDivElement>()
   return (
     <section
@@ -75,21 +84,21 @@ export function DocumentTotalsBar({
         data-sticky-bottom-chrome-measure=""
         className={cn(
           'border-t px-4 pt-3 pb-4 md:px-6 md:pb-[calc(1rem+env(safe-area-inset-bottom,0px))]',
-          compactOnPhone && 'max-md:py-1',
+          compact?.inner,
         )}
       >
-        <div className={cn('flex flex-wrap items-end justify-between gap-x-6 gap-y-3', compactOnPhone && 'max-md:flex-nowrap max-md:items-center max-md:gap-x-3')}>
-          <div className={cn('min-w-0 space-y-1', compactOnPhone && 'max-md:flex-1')}>
+        <div className={cn('flex flex-wrap items-end justify-between gap-x-6 gap-y-3', compact?.row)}>
+          <div className={cn('min-w-0 space-y-1', compact?.summary)}>
             <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-              <Line line={net} className={compactOnPhone ? 'max-md:hidden' : undefined} />
+              <Line line={net} className={compact?.lines} />
               {vat.map((line) => (
-                <Line key={line.id} line={line} className={compactOnPhone ? 'max-md:hidden' : undefined} />
+                <Line key={line.id} line={line} className={compact?.lines} />
               ))}
               <Line line={gross} strong />
             </dl>
             {hint}
           </div>
-          <div className={cn('flex min-w-0 flex-col items-end gap-1 max-md:w-full max-md:items-stretch', compactOnPhone && 'max-md:w-auto max-md:shrink-0')}>
+          <div className={cn('flex min-w-0 flex-col items-end gap-1 max-md:w-full max-md:items-stretch', compact?.action)}>
             {primaryAction}
             {disabledReason ? <DisabledReason id={disabledReason.id} reason={disabledReason.text} className="text-right max-md:text-left" /> : null}
           </div>
