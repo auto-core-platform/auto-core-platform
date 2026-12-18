@@ -24,6 +24,21 @@ interface RenderPageInput {
   logoDataUrl: string | null;
 }
 
+function buildInvoiceHtml(
+  snapshot: InvoiceSnapshot,
+  invoiceNumber: string,
+  options: { branded: boolean; fontFaceCss: string },
+): string {
+  return buildInvoiceHtmlDocumentForSnapshot(
+    snapshot,
+    invoiceNumber,
+    escapeHtml,
+    createInvoicePdfDateFormatter(snapshot),
+    resolveInvoicePdfLayoutContext(snapshot),
+    options,
+  );
+}
+
 @Injectable()
 export class InvoicePdfRenderer {
   private readonly logger = new Logger(InvoicePdfRenderer.name);
@@ -69,6 +84,18 @@ export class InvoicePdfRenderer {
     );
   }
 
+  /** The customer document as HTML, from the same layout as the PDF. No browser is involved. */
+  async renderHtml(
+    snapshot: InvoiceSnapshot,
+    invoiceNumber: string,
+  ): Promise<string> {
+    const branded = snapshot.template_version === 'invoice-brand-v1';
+    const fontFaceCss = branded
+      ? await loadInvoiceFontFaceCss(this.assetDirectory)
+      : '';
+    return buildInvoiceHtml(snapshot, invoiceNumber, { branded, fontFaceCss });
+  }
+
   private async renderPage(
     page: Page,
     { snapshot, branded, fontFaceCss, logoDataUrl }: RenderPageInput,
@@ -76,15 +103,10 @@ export class InvoicePdfRenderer {
     const invoiceNumber = snapshot.invoice_number ?? snapshot.id;
     await installPdfRendererRequestGuard(page);
 
-    const formatDate = createInvoicePdfDateFormatter(snapshot);
-    const html = buildInvoiceHtmlDocumentForSnapshot(
-      snapshot,
-      invoiceNumber,
-      escapeHtml,
-      formatDate,
-      resolveInvoicePdfLayoutContext(snapshot),
-      { branded, fontFaceCss },
-    );
+    const html = buildInvoiceHtml(snapshot, invoiceNumber, {
+      branded,
+      fontFaceCss,
+    });
     await page.setContent(html, { timeout: 10_000 });
 
     const pdf = await Sentry.startSpan(

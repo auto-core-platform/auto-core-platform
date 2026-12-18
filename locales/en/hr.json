@@ -471,6 +471,7 @@
       "insufficient": "Not enough leave left",
       "days_one": "{{count}} workday",
       "days_other": "{{count}} workdays",
+      "hoursMinutes": "{{hours}} h {{minutes}} min",
       "rest": "Left {{year}}: {{before}} → {{after}} days"
     },
     "grid": {

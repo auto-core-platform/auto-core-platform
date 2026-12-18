@@ -17,15 +17,17 @@ type CreateWarrantyClaimButtonProps = {
   access: Access
   pending: boolean
   onCreate: () => void
+  /** Empty-state copy of the button: same action, but only the header button reacts to `?action=`. */
+  secondary?: boolean
 }
 
 /** The create button of the Garantie/Kulanz tab; Cmd+K (`?action=workOrder.createWarrantyClaim`) runs the same action. */
-export function CreateWarrantyClaimButton({ order, access, pending, onCreate }: CreateWarrantyClaimButtonProps) {
+export function CreateWarrantyClaimButton({ order, access, pending, onCreate, secondary = false }: CreateWarrantyClaimButtonProps) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
   const action = useMemo(() => createWorkOrderCreateWarrantyClaimAction(t), [t])
   const runContext: WorkOrderDetailActionContext = { navigate, page: { createWarrantyClaim: onCreate } }
-  useRegistryActionParam([action], order, runContext, access)
+  useRegistryActionParam(secondary ? [] : [action], order, runContext, access)
 
   return (
     <RegistryActionButton
@@ -36,7 +38,7 @@ export function CreateWarrantyClaimButton({ order, access, pending, onCreate }: 
       variant='default'
       icon={Plus}
       iconClassName='mr-0'
-      label={t('warrantyClaimsPage.create')}
+      label={secondary ? t('warrantyClaimsPage.emptyAction') : t('warrantyClaimsPage.create')}
       disabled={pending}
       className='max-md:min-h-11'
     />
