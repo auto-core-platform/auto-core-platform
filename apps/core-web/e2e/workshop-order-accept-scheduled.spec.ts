@@ -67,6 +67,10 @@ async function openOrder(page: Page, status: string, viewport = VIEWPORTS[0], ro
     posted.push(route.request().postDataJSON() as Record<string, unknown>)
     return route.fulfill({ status: 201, json: createMockWorkshopOrder({ id: ORDER_ID, order_number: ORDER_NUMBER, status: 'INTAKE' }) })
   })
+  // Side reads of the loaded check-in page.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) => route.fulfill({ json: { data: { vehicles: [], customers: [] } } }))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in/media`), (route) => route.fulfill({ json: { data: [] } }))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop-check-ins/${checkIn.id}/tyre-measurements`), (route) => route.fulfill({ json: { data: [] } }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) =>
     route.fulfill({ status: route.request().method() === 'POST' ? 201 : 200, json: checkIn }),
   )
