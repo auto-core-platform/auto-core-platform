@@ -252,7 +252,8 @@ test.describe('Credit notes UI', () => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
 
-    const row = page.getByRole('row', { name: /Oil Filter/ });
+    // AUT-2549: at 375px the credited lines are a row list, not a table.
+    const row = page.getByTestId('credit-note-phone-line').filter({ hasText: 'Oil Filter' });
     await expect(row).toContainText('890,00');
     await expect(row).toContainText(/20\s%/);
     await expect(row).toContainText('222,50');

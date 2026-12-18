@@ -587,6 +587,26 @@ export class TenantMemberService {
       role: dto.role,
       isActive: true,
     });
+    await this.assertNoPendingInvitation(existing);
+  }
+
+  /**
+   * AUT-2604: only a member of the caller's own tenant (looked up by tenant id above) can trigger the
+   * hint, so other tenants' accounts and invitations stay indistinguishable. The role is never rewritten
+   * through an open invitation; "resend" is the action.
+   */
+  private async assertNoPendingInvitation(existing: {
+    id: string;
+    user: { firebaseUid: string | null };
+  }): Promise<void> {
+    const firebaseUid = existing.user.firebaseUid;
+    if (!firebaseUid) return;
+    if ((await this.readInvitationStatus(firebaseUid)) !== 'INVITED') return;
+    throw new ConflictException({
+      code: 'INVITATION_PENDING',
+      message: 'The invitation is still open. Use "Resend" instead.',
+      memberId: existing.id,
+    });
   }
 
   protected getFirebaseAuth() {

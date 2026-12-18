@@ -184,6 +184,10 @@ describe('getMechanicQueuePartsReadiness', () => {
     ).toEqual({ kind: 'open', count: 2 })
   })
 
+  it('counts one blocking line out of three as one open part', () => {
+    expect(getMechanicQueuePartsReadiness(withLines([line('PENDING_PICK'), line(null), line('STAGED', false)]))).toEqual({ kind: 'open', count: 1 })
+  })
+
   it('is ready when a status-less free-text line sits next to staged or consumed lines', () => {
     expect(getMechanicQueuePartsReadiness(withLines([line('STAGED', true), line(null), line('CONSUMED')]))).toEqual({
       kind: 'ready',

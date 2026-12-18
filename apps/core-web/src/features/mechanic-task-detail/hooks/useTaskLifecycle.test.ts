@@ -90,12 +90,12 @@ describe('useTaskLifecycle', () => {
       { wrapper },
     )
 
-  it('initializes with default dialog states and reasons', () => {
+  it('initializes with closed dialogs and no preselected switch reason (AUT-2612)', () => {
     const { result } = setupHook()
 
     expect(result.current.pauseDialogOpen).toBe(false)
     expect(result.current.switchDialogOpen).toBe(false)
-    expect(result.current.selectedSwitchReason).toBe('SWITCHED_TO_HIGHER_PRIORITY')
+    expect(result.current.selectedSwitchReason).toBeNull()
     expect(result.current.switchRetrying).toBe(false)
   })
 
@@ -423,6 +423,9 @@ describe('useTaskLifecycle', () => {
     it('opens the clock-in sheet instead of the retry-as-start toast when the switch is refused for attendance (AUT-1492)', async () => {
       mockSwitchMutateAsync.mockRejectedValueOnce(attendanceRequired)
       const { result } = setupHook(runningTask)
+      act(() => {
+        result.current.setSelectedSwitchReason('WAITING_PARTS')
+      })
 
       act(() => {
         result.current.setSwitchDialogOpen(true)
@@ -467,6 +470,9 @@ describe('useTaskLifecycle', () => {
       )
       mockStartMutateAsync.mockRejectedValueOnce(attendanceRequired)
       const { result } = setupHook()
+      act(() => {
+        result.current.setSelectedSwitchReason('WAITING_PARTS')
+      })
 
       await act(async () => {
         await result.current.handleSwitchConfirm()
@@ -494,6 +500,9 @@ describe('useTaskLifecycle', () => {
     it('displays error toast when switch fails with non-409 error', async () => {
       mockSwitchMutateAsync.mockRejectedValueOnce(new Error('Server unavailable'))
       const { result } = setupHook()
+      act(() => {
+        result.current.setSelectedSwitchReason('WAITING_PARTS')
+      })
 
       await act(async () => {
         await result.current.handleSwitchConfirm()
@@ -509,6 +518,9 @@ describe('useTaskLifecycle', () => {
       mockStartMutateAsync.mockResolvedValueOnce({})
 
       const { result } = setupHook()
+      act(() => {
+        result.current.setSelectedSwitchReason('WAITING_PARTS')
+      })
 
       act(() => {
         result.current.setSwitchDialogOpen(true)
@@ -531,6 +543,9 @@ describe('useTaskLifecycle', () => {
       mockStartMutateAsync.mockRejectedValueOnce(conflictError)
 
       const { result } = setupHook()
+      act(() => {
+        result.current.setSelectedSwitchReason('WAITING_PARTS')
+      })
 
       await act(async () => {
         await result.current.handleSwitchConfirm()
@@ -548,6 +563,9 @@ describe('useTaskLifecycle', () => {
       mockStartMutateAsync.mockRejectedValueOnce(new Error('Start failed after retry'))
 
       const { result } = setupHook()
+      act(() => {
+        result.current.setSelectedSwitchReason('WAITING_PARTS')
+      })
 
       await act(async () => {
         await result.current.handleSwitchConfirm()

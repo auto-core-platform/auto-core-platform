@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   collectSiteRanked,
+  documentPrefixFilter,
   tierFilter,
   tiersFor,
   type MatchTier,
@@ -60,6 +61,11 @@ function matchWhere(
   if (NUMBER_FRAGMENT_RE.test(query.text) && /\d/.test(query.text)) {
     or.push({ invoice_number: tierFilter(tier, query.text) });
     or.push({ draft_number: tierFilter(tier, query.text) });
+  }
+  const prefix = documentPrefixFilter(query.documentPrefix);
+  if (prefix) {
+    or.push({ invoice_number: prefix });
+    or.push({ draft_number: prefix });
   }
   const vehicle = vehicleMatchWhere(query, tier);
   if (vehicle) {

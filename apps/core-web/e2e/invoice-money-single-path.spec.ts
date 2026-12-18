@@ -108,13 +108,17 @@ for (const width of [375, 1280] as const) {
       await page.goto(`/sales/invoices/${INVOICE_ID}`)
       await expect(page.getByRole('heading', { level: 1, name: 'RE-2026-0078' })).toBeVisible()
 
-      const subtotalRow = page.getByRole('row').filter({ hasText: 'Aufgabensumme' })
+      // AUT-2549: below 640px the lines are a row list, so the subtotal is a flex row, not a table row.
+      const isPhone = width < 640
+      const subtotalRow = isPhone
+        ? page.locator('div.flex.justify-between').filter({ hasText: 'Aufgabensumme' })
+        : page.getByRole('row').filter({ hasText: 'Aufgabensumme' })
       await expect(subtotalRow).toContainText(euro('185,86'))
       await expect(subtotalRow).not.toContainText(euro('185,85'))
       const netRow = page.locator('div.flex.justify-between', { hasText: /^Netto/ }).first()
       await expect(netRow).toContainText(euro('185,86'))
       // The table scrolls sideways on a phone: bring the amount cell, and with it the right-aligned label, into view.
-      await subtotalRow.getByRole('cell').last().scrollIntoViewIfNeeded()
+      await (isPhone ? subtotalRow : subtotalRow.getByRole('cell').last()).scrollIntoViewIfNeeded()
       await expect(subtotalRow.getByText('Aufgabensumme')).toBeInViewport()
       await expect(subtotalRow.getByText(euro('185,86'))).toBeInViewport()
       await testInfo.attach(`invoice-task-subtotal-185-86-de-${width}`, {

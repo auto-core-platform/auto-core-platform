@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { MechanicTaskDetail } from "@/api/mechanic";
 import { formatQuantityLocalized } from "@/lib/format";
 import { stripLeadingNoBrand } from "@/lib/part-line-text";
+import { cn } from "@/lib/utils";
 
 type PartLine = MechanicTaskDetail["lineItems"][number];
 
@@ -122,32 +123,22 @@ function PartLineStatus({
   isDone,
 }: Pick<PartLineRowProps, "lineItem" | "isDone">) {
   const { t, i18n } = useTranslation("workshop");
-  // A staged line is waiting for the handover, not for the parts desk: never show "Open" next to "Staged".
-  const showOpen =
-    lineItem.blocksCompletion &&
-    !isDone &&
-    lineItem.partExecutionStatus !== "STAGED";
+  const status = lineItem.partExecutionStatus;
+  // One status per line; "blocks completion" is shown by the warning tone, not by a second word. No status, no chip.
+  const blocking =
+    lineItem.blocksCompletion && !isDone && status !== "STAGED";
   return (
     <>
       <span className="text-sm text-muted-foreground">
         {t("mechanic.taskDetail.parts.qty", { qty: formatQuantityLocalized(lineItem.qty, i18n.language) })}
       </span>
-      {showOpen ? (
-        <span className="text-xs font-medium text-warning">
-          {t("mechanic.taskDetail.parts.open")}
-        </span>
+      {status ? (
+        <StatusBadge
+          status={blocking ? "WAITING_PARTS" : status}
+          label={t(`mechanic.taskDetail.parts.status.${status}`)}
+          className={cn("whitespace-nowrap", status === "CANCELLED" && "line-through")}
+        />
       ) : null}
-      <StatusBadge
-        status={lineItem.partExecutionStatus ?? "NO_PARTS"}
-        label={t(
-          `mechanic.taskDetail.parts.status.${lineItem.partExecutionStatus ?? "NONE"}`,
-        )}
-        className={
-          lineItem.partExecutionStatus === "CANCELLED"
-            ? "line-through"
-            : undefined
-        }
-      />
     </>
   );
 }

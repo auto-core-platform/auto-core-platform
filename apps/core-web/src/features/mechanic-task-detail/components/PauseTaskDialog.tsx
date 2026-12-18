@@ -9,7 +9,6 @@ import {
   AlertDialog,
   AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
@@ -54,12 +53,9 @@ function PauseTaskDialogBody({ open, pending, onOpenChange, onConfirm }: PauseTa
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent aria-describedby={undefined}>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('mechanic.taskDetail.pause.title')}</AlertDialogTitle>
-          {otherOpen ? null : (
-            <AlertDialogDescription>{t('mechanic.taskDetail.pause.description')}</AlertDialogDescription>
-          )}
         </AlertDialogHeader>
 
         <div className="flex flex-col gap-2 py-2">
