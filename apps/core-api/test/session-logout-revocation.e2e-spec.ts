@@ -3,6 +3,7 @@ import { HttpStatus, INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { io, type Socket } from 'socket.io-client';
 import request from 'supertest';
+import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/sdk/types.js';
 import { AppModule } from '../src/app.module.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { getFirebaseAdminAuth } from '../src/auth/firebase-admin.js';
@@ -27,7 +28,7 @@ const MCP_INITIALIZE = {
   id: 1,
   method: 'initialize',
   params: {
-    protocolVersion: '2025-03-26',
+    protocolVersion: LATEST_PROTOCOL_VERSION,
     capabilities: {},
     clientInfo: { name: 'aut-2746-e2e', version: '1.0.0' },
   },

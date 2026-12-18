@@ -1,5 +1,10 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  Inject,
+  Optional,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { SystemPrismaService } from '../../prisma/system-prisma.service.js';
 import type { TenantAuthenticatedUser } from '../types/authenticated-user.js';
 import { buildContinuityDigest } from './scope-context-token.js';
@@ -22,7 +27,9 @@ export class ScopeContextLogoutService {
     private readonly endedLineages: EndedSessionLineageService,
     private readonly systemPrisma: SystemPrismaService,
     private readonly lineageGate: SessionLineageGate,
-    private readonly events: EventEmitter2,
+    @Optional()
+    @Inject(EventEmitter2)
+    private readonly events: EventEmitter2 | undefined,
     @Inject(SCOPE_CONTEXT_IDP_PORT)
     private readonly idpPort: ScopeContextIdpPort,
   ) {}
@@ -93,6 +100,6 @@ export class ScopeContextLogoutService {
       userId: verified.sub,
       tenantIds: membershipSites.map((row) => row.tenantId),
     };
-    await this.events.emitAsync(SESSION_ENDED_EVENT, ended);
+    await this.events?.emitAsync(SESSION_ENDED_EVENT, ended);
   }
 }
