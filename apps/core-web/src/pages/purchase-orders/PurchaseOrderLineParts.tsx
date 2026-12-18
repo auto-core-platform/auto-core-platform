@@ -127,7 +127,7 @@ export function LineSku({ item, sku, className }: { item: PurchaseOrderItem; sku
   return (
     <Link
       to={`/inventory/${encodeURIComponent(item.catalog_item_id)}`}
-      className={`inline-flex min-h-11 items-center hover:underline ${classes}`}
+      className={`inline-flex min-h-11 items-center text-primary underline underline-offset-4 hover:no-underline ${classes}`}
       data-testid="po-line-sku-link"
     >
       {sku}

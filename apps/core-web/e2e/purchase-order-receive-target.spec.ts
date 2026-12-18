@@ -113,6 +113,7 @@ for (const { width, height } of [
       const link = page.getByTestId("po-line-sku-link").first();
       await expect(link).toHaveAttribute("href", "/inventory/cat-i1");
       await expect(link).toHaveText(LONG_SKU);
+      await link.scrollIntoViewIfNeeded();
       await testInfo.attach(`po-line-sku-link-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
     });
 
@@ -120,6 +121,7 @@ for (const { width, height } of [
       await openOrder(page, ONE_WAREHOUSE, true);
       await expect(page.getByText(LONG_SKU, { exact: true }).first()).toBeVisible();
       await expect(page.getByTestId("po-line-sku-link")).toHaveCount(0);
+      await page.getByText(LONG_SKU, { exact: true }).first().scrollIntoViewIfNeeded();
       await testInfo.attach(`po-line-sku-no-link-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
     });
   });
