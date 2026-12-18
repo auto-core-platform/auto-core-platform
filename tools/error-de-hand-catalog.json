@@ -14,6 +14,8 @@
   "ANNAHME_CHECK": "Annahme-Check.",
   "API_KEYS_NOT_CONFIGURED": "API-Schlüssel sind für diese Umgebung nicht konfiguriert.",
   "BAY_NOT_FOUND": "Arbeitsplatz nicht gefunden.",
+  "EVIDENCE_DOWNLOAD_FAILED": "Der Signaturnachweis konnte nicht abgerufen werden.",
+  "EVIDENCE_INVALID": "Der Signaturnachweis ist ungültig.",
   "FORBIDDEN_PERMISSION": "Dafür fehlt Ihnen die Berechtigung.",
   "INVOICE_ALREADY_PAID": "Die Rechnung ist bereits bezahlt.",
   "INVOICE_NOT_ISSUED": "Die Rechnung ist nicht ausgestellt.",

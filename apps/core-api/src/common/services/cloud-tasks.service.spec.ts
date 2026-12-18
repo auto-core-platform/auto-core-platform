@@ -1,4 +1,5 @@
 import { CloudTasksService } from './cloud-tasks.service.js';
+import { verifySignatureDispatchTask } from '../../signature/signature-dispatch-task.js';
 import { verifyPdfTaskPayload } from '../pdf/pdf-task-payload.js';
 import { verifyDocumentBrandingUploadTask } from '../../document-branding/document-branding-upload-task.js';
 import { verifyDocumentBrandingExtractionTask } from '../../document-branding/document-branding-extraction-task.js';
@@ -262,7 +263,9 @@ describe('CloudTasksService', () => {
         targetBaseUrl: 'https://app.example.com/api',
       }),
     ).resolves.toMatchObject({
-      taskId: expect.stringMatching(/^document-branding-extraction-[a-f0-9]{40}$/),
+      taskId: expect.stringMatching(
+        /^document-branding-extraction-[a-f0-9]{40}$/,
+      ),
     });
 
     const activeTaskName = createTask.mock.calls[0][0].task.name;
@@ -281,7 +284,9 @@ describe('CloudTasksService', () => {
           name: 'projects/test/locations/europe-west3/queues/pdf-queue/tasks/fresh-dispatch',
         },
       ]);
-    getTask.mockRejectedValueOnce(Object.assign(new Error('missing'), { code: 5 }));
+    getTask.mockRejectedValueOnce(
+      Object.assign(new Error('missing'), { code: 5 }),
+    );
 
     await expect(
       service.enqueueDocumentBrandingExtraction({
@@ -311,5 +316,36 @@ describe('CloudTasksService', () => {
         tenantId: 'tenant-1',
       }),
     ).rejects.toThrow(/Cloud Tasks is not enabled or not configured/);
+  });
+
+  it('queues a signature dispatch wake-up with a signed payload for exactly this request and tenant', async () => {
+    const { service, createTask } = createService();
+    createTask.mockResolvedValue([
+      {
+        name: 'projects/test-project/locations/europe-west3/queues/pdf-queue/tasks/signature-task',
+      },
+    ]);
+
+    await expect(
+      service.enqueueSignatureDispatch({
+        signatureRequestId: 'request-1',
+        tenantId: 'tenant-1',
+        targetBaseUrl: 'https://app.example.com/api',
+        delaySeconds: 60,
+      }),
+    ).resolves.toEqual({ taskId: 'signature-task' });
+
+    const request = createTask.mock.calls[0][0];
+    expect(request.task.httpRequest.url).toBe(
+      'https://app.example.com/api/signature/requests/request-1/dispatch/worker',
+    );
+    expect(request.task.httpRequest.headers['x-tenant-id']).toBe('tenant-1');
+    expect(request.task.httpRequest.headers['x-cloud-tasks-secret']).toBe(
+      workerSecret,
+    );
+    expect(request.task.scheduleTime).toBeDefined();
+    expect(
+      verifySignatureDispatchTask(decodeTaskBody(createTask), workerSecret),
+    ).toEqual({ signatureRequestId: 'request-1', tenantId: 'tenant-1' });
   });
 });
