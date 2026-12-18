@@ -812,3 +812,32 @@ describe("calculateTaskRawTotals rounds each line (AUT-2632)", () => {
     expect(calculateTaskRawTotals(task).parts).toBe(20);
   });
 });
+
+describe("calculateTaskRawTotals actual hours (AUT-2468)", () => {
+  const taskWith = (actualHours: number | null, trackedHours?: number) =>
+    ({
+      id: "t1",
+      title: "Brakes",
+      trackedHours,
+      lineItems: [{ ...laborLine, actualHours }],
+    }) as unknown as WorkshopTask;
+
+  it("shows the clocked time when no actual hours were entered", () => {
+    expect(calculateTaskRawTotals(taskWith(null, 0.5)).laborActualHours).toBe(0.5);
+  });
+
+  it("keeps manually entered hours over clocked time", () => {
+    expect(calculateTaskRawTotals(taskWith(0.75, 0.5)).laborActualHours).toBe(0.75);
+  });
+
+  it("shows 0 when nothing was clocked or entered", () => {
+    expect(calculateTaskRawTotals(taskWith(null)).laborActualHours).toBe(0);
+  });
+
+  it("does not change amounts or internal cost", () => {
+    const withTime = calculateTaskRawTotals(taskWith(null, 3));
+    const without = calculateTaskRawTotals(taskWith(null));
+    expect(withTime.total).toBe(without.total);
+    expect(withTime.laborInternalCost).toBe(without.laborInternalCost);
+  });
+});

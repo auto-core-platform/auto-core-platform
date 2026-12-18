@@ -103,10 +103,11 @@ export function calculateTaskRawTotals(task: WorkshopTask): TaskTotals {
     (sum, li) => sum + (lineStandardHours(li) ?? 0),
     0,
   )
-  const laborActualHours = laborLines.reduce(
-    (sum, li) => sum + (li.actualHours ?? 0),
-    0,
-  )
+  // AUT-2468: hours entered by hand win; without any, the clocked time of the task is shown.
+  const hasManualActualHours = laborLines.some((li) => li.actualHours != null)
+  const laborActualHours = hasManualActualHours
+    ? laborLines.reduce((sum, li) => sum + (li.actualHours ?? 0), 0)
+    : (task.trackedHours ?? 0)
   const laborInternalCost = laborLines.reduce((sum, li) => {
     if (li.internalCostRate == null) return sum
     const costHours = li.actualHours ?? li.qty
