@@ -28,7 +28,6 @@
       "SOFT_OPT_IN_INCOMPLETE": "Opt-in unvollständig"
     },
     "textRequired": "Bitte den dem Kunden gezeigten Einwilligungstext eingeben.",
-    "textVersion": "Textversion",
     "textShown": "Dem Kunden gezeigter Einwilligungstext",
     "grantDialogTitle": "Marketing-Einwilligung erfassen",
     "revokeDialogTitle": "Marketing-Einwilligung widerrufen",
