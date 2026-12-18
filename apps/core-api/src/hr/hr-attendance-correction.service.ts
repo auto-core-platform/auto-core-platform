@@ -357,7 +357,16 @@ export class HrAttendanceCorrectionService {
       ...(next ? [next.occurredAt] : []),
     ];
     assertShiftsNotTooLong(remaining, touchedAt);
-    assertPastDayClosed(remaining, touchedAt, timezone);
+    assertPastDayClosed(
+      remaining,
+      {
+        touchedAt,
+        removedClockOuts: removed
+          .filter((e) => e.type === AttendanceEventType.CLOCK_OUT)
+          .map((e) => e.occurred_at),
+      },
+      timezone,
+    );
     return remaining;
   }
 

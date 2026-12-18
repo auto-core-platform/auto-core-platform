@@ -232,13 +232,43 @@ describe('HrAttendanceCorrectionService', () => {
       expect(prisma.attendanceEvent.create).toHaveBeenCalledTimes(2);
     });
 
+    it.each(['correct', 'cancel'] as const)(
+      "rejects %s of yesterday's Gehen at 06:30 today although the shift started less than 24 h ago",
+      async (action) => {
+        setToday('2026-12-08T05:30:00Z'); // 06:30 Vienna
+        const yesterday = [
+          ['in-1', T.CLOCK_IN, '2026-12-07T06:00:00Z'],
+          ['out', T.CLOCK_OUT, '2026-12-07T14:00:00Z'],
+        ] as const;
+        const rows = yesterday.map(([id, type, at]) => ({
+          id,
+          type,
+          occurred_at: new Date(at),
+          createdAt: new Date(at),
+        }));
+        prisma.attendanceEvent.findMany.mockResolvedValue(rows);
+        stubOriginal({ id: 'out', occurred_at: rows[1].occurred_at });
+
+        const result =
+          action === 'correct'
+            ? service.correct('out', { type: T.PAUSE, reason: 'Pause' })
+            : service.cancel('out', { reason: 'Falsch' });
+
+        await expect(result).rejects.toMatchObject({
+          status: 409,
+          response: { code: 'ATTENDANCE_DAY_NOT_CLOSED' },
+        });
+        expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+      },
+    );
+
     it.each<[string, string | null]>([
       ['closed 13 h night shift', '2026-12-08T08:00:00Z'],
       ['running night shift', null],
     ])(
       'allows correcting the first-day Kommen of a %s',
       async (_name, outAt) => {
-        setToday('2026-12-08T02:00:00Z');
+        setToday(outAt ? '2026-12-08T09:00:00Z' : '2026-12-08T02:00:00Z');
         const rows = [
           ['in-1', T.CLOCK_IN, '2026-12-07T19:00:00Z'],
           ['pause', T.PAUSE, '2026-12-07T23:30:00Z'],

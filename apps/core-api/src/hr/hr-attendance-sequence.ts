@@ -136,6 +136,7 @@ function continuesOverMidnight(
   sorted: readonly SequenceEvent[],
   index: number,
   now: Date,
+  removedClockOuts: readonly Date[],
 ): boolean {
   let start = index;
   while (
@@ -148,6 +149,10 @@ function continuesOverMidnight(
   const end = sorted
     .slice(index + 1)
     .find((e) => e.type === AttendanceEventType.CLOCK_OUT);
+  // The change itself removed the Gehen that closed this run: it did not run on, it was opened.
+  if (!end && removedClockOuts.some((t) => t.getTime() >= startMs)) {
+    return false;
+  }
   return (
     (end ? end.occurredAt.getTime() : now.getTime()) - startMs <=
     ATTENDANCE_SHIFT_MAX_MS
@@ -158,15 +163,16 @@ function continuesOverMidnight(
  * 409 ATTENDANCE_DAY_NOT_CLOSED (AUT-2689) when a past day (before today in the tenant time zone) that the change
  * touched (`touchedAt`: new, replaced or removed entries) does not end with Gehen. Later entries of other days do not
  * hide it. A day may end with Kommen, Pause or Arzt only when the shift continues over midnight and a Gehen closes
- * it (or a still running shift) within 24 hours. Today may stay open:
+ * it (or a still running shift) within 24 hours. A run whose Gehen the change itself removed is never "still running". Today may stay open:
  * a running shift is never rejected. Past days the change does not touch never block.
  */
 export function assertPastDayClosed(
   events: readonly SequenceEvent[],
-  touchedAt: readonly Date[],
+  change: { touchedAt: readonly Date[]; removedClockOuts: readonly Date[] },
   timezone: string,
   now: Date = new Date(),
 ): void {
+  const { touchedAt, removedClockOuts } = change;
   const sorted = [...events].sort(
     (a, b) =>
       a.occurredAt.getTime() - b.occurredAt.getTime() ||
@@ -183,7 +189,7 @@ export function assertPastDayClosed(
     if (index < 0) return false;
     return (
       sorted[index].type !== AttendanceEventType.CLOCK_OUT &&
-      !continuesOverMidnight(sorted, index, now)
+      !continuesOverMidnight(sorted, index, now, removedClockOuts)
     );
   });
   if (!open) {
