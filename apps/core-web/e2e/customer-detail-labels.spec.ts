@@ -95,7 +95,8 @@ for (const width of [375, 1280]) {
 
       await expect(page.getByText('Telefon · Land', { exact: true })).toBeVisible();
       await expect(page.getByText(OLD_VALUE)).toHaveCount(0);
-      await expect(page.getByText(deCustomers.activity.types.audit, { exact: true })).toHaveCount(1);
+      // The filter chip carries the same text; count only the cards in the list.
+      await expect(page.getByRole('listitem').filter({ hasText: deCustomers.activity.types.audit })).toHaveCount(1);
       await testInfo.attach(`customer-history-changed-fields-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
