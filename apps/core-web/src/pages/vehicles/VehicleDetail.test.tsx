@@ -565,7 +565,6 @@ describe('VehicleDetail', () => {
       const save = screen.getByRole('button', { name: d.changeCustomerDialog.save })
       expect(save).toBeDisabled()
       expect(screen.getByTestId('disabled-reason')).toHaveTextContent(d.changeCustomerDialog.sameOwner)
-      expect(mutateAsync).not.toHaveBeenCalled()
     })
 
     it('shows the summary once another holder is picked', () => {

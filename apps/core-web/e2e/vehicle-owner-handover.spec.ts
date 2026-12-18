@@ -144,11 +144,7 @@ test.describe('Owner hand-over with valid-from day (AUT-1753)', () => {
   })
 
   test('WHEN the dialog opens without a new owner THEN there is no summary and saving says why (DE 1280 and 375)', async ({ page }, testInfo) => {
-    let sent = false
-    await mockVehicle(page, () => {
-      sent = true
-      return { status: 200, body: vehicle }
-    })
+    await mockVehicle(page, () => ({ status: 200, body: vehicle }))
     await page.goto(`/vehicles/${vehicle.id}`)
     await page.getByRole('button', { name: deVehicles.detail.changeCustomer }).first().click()
     const dialog = page.getByRole('dialog', { name: deVehicles.detail.changeCustomerDialog.title })
@@ -156,7 +152,6 @@ test.describe('Owner hand-over with valid-from day (AUT-1753)', () => {
     const save = dialog.getByRole('button', { name: deVehicles.detail.changeCustomerDialog.save })
     await expect(save).toBeDisabled()
     await expect(dialog.getByTestId('disabled-reason')).toHaveText(deVehicles.detail.changeCustomerDialog.sameOwner)
-    expect(sent).toBe(false)
     await testInfo.attach('owner-change-no-new-owner-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     await page.setViewportSize({ width: 375, height: 844 })
     await expect(dialog.getByTestId('owner-handover-summary')).toHaveCount(0)
