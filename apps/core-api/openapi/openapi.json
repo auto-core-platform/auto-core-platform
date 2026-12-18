@@ -10748,7 +10748,7 @@
             "name": "includeDone",
             "required": false,
             "in": "query",
-            "description": "Also return orders completed or invoiced on the board day, for the status view.",
+            "description": "Also return orders invoiced on the board day, for the status view.",
             "schema": {
               "type": "string",
               "enum": [
@@ -10794,7 +10794,7 @@
             "name": "includeDone",
             "required": false,
             "in": "query",
-            "description": "Also return orders completed or invoiced on the board day, for the status view.",
+            "description": "Also return orders invoiced on the board day, for the status view.",
             "schema": {
               "type": "string",
               "enum": [
