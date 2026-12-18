@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import { mockCursorList } from './utils/cursor-list-mock'
@@ -52,9 +52,6 @@ async function setup(page: Page, width: number) {
   )
 }
 
-const attach = async (testInfo: TestInfo, name: string, page: Page) =>
-  testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
-
 /** True when the text sits on a single line (its box is no taller than one line box). */
 async function isOneLine(locator: ReturnType<Page['getByText']>) {
   return locator.evaluate((node) => {
@@ -92,7 +89,7 @@ for (const width of [375, 390]) {
     await expect(page.getByText('Falsche Menge verrechnet')).toBeVisible()
     await expectNoPageScroll(page)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
-    await attach(testInfo, `invoice-detail-phone-lines-credit-de-${width}`, page)
+    await testInfo.attach(`invoice-detail-phone-lines-credit-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 }
 
@@ -110,7 +107,7 @@ test('WHEN the invoice list opens at 375px THEN each invoice number stays on one
   expect(await isOneLine(number)).toBe(true)
   expect(await isOneLine(page.getByText('RE-2026-0077', { exact: true }))).toBe(true)
   await expectNoPageScroll(page)
-  await attach(testInfo, 'invoice-list-numbers-de-375', page)
+  await testInfo.attach('invoice-list-numbers-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })
 
 test('WHEN the invoice detail opens at 1280px THEN the Positionen table keeps all seven columns', async ({ page }, testInfo) => {
@@ -124,5 +121,5 @@ test('WHEN the invoice detail opens at 1280px THEN the Positionen table keeps al
   }
   await expect(page.getByTestId('invoice-phone-line')).toHaveCount(0)
   await expectNoPageScroll(page)
-  await attach(testInfo, 'invoice-detail-table-de-1280', page)
+  await testInfo.attach('invoice-detail-table-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })
