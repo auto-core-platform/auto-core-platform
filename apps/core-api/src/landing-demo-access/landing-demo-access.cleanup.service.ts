@@ -7,6 +7,10 @@ import { acquireTenantAuthorizationLock } from '../permissions/authorization-loc
 import { syncActivatedMemberShadow } from '../permissions/shadow-roles.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 
+function describeError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 @Injectable()
 export class LandingDemoAccessCleanupService {
   private readonly logger = new Logger(LandingDemoAccessCleanupService.name);
@@ -48,7 +52,6 @@ export class LandingDemoAccessCleanupService {
       return;
     }
 
-    const firebaseAuth = getFirebaseAdminAuth();
     for (const membership of expired) {
       await this.systemPrisma.$transaction(async (tx) => {
         await acquireTenantAuthorizationLock(tx, membership.tenant_id);
@@ -84,28 +87,7 @@ export class LandingDemoAccessCleanupService {
             userId: membership.user.id,
           });
         });
-        try {
-          await firebaseAuth.updateUser(uid, { disabled: true });
-        } catch (error) {
-          this.logger.warn(
-            `Could not disable Firebase user ${uid} after demo expiry: ${
-              error instanceof Error ? error.message : String(error)
-            }`,
-          );
-          continue;
-        }
-        try {
-          await this.systemPrisma.tenantMember.update({
-            where: { id: membership.id },
-            data: { demo_cleanup_disabled_at: new Date() },
-          });
-        } catch (error) {
-          this.logger.warn(
-            `Could not mark demo membership ${membership.id} as cleanup-disabled: ${
-              error instanceof Error ? error.message : String(error)
-            }`,
-          );
-        }
+        await this.disableFirebaseUserAndMark(uid, membership.id);
       }
     }
 
@@ -114,5 +96,29 @@ export class LandingDemoAccessCleanupService {
     });
 
     this.logger.log(`Deactivated ${expired.length} expired demo memberships.`);
+  }
+
+  private async disableFirebaseUserAndMark(
+    uid: string,
+    membershipId: string,
+  ): Promise<void> {
+    try {
+      await getFirebaseAdminAuth().updateUser(uid, { disabled: true });
+    } catch (error) {
+      this.logger.warn(
+        `Could not disable Firebase user ${uid} after demo expiry: ${describeError(error)}`,
+      );
+      return;
+    }
+    try {
+      await this.systemPrisma.tenantMember.update({
+        where: { id: membershipId },
+        data: { demo_cleanup_disabled_at: new Date() },
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Could not mark demo membership ${membershipId} as cleanup-disabled: ${describeError(error)}`,
+      );
+    }
   }
 }

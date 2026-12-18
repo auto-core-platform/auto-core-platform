@@ -16,7 +16,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { acquireTenantAuthorizationLock } from '../permissions/authorization-lock.js';
 import { syncActivatedMemberShadow } from '../permissions/shadow-roles.js';
-import type { ActionCodeSettings } from 'firebase-admin/auth';
+import type { ActionCodeSettings, UserRecord } from 'firebase-admin/auth';
 import {
   getFirebaseAdminApp,
   getFirebaseAdminAuth,
@@ -602,50 +602,43 @@ export class LandingDemoAccessService implements OnModuleInit {
     }
   }
 
+  private async ensureFirebaseUser(input: {
+    email: string;
+    allowReenable: boolean;
+  }): Promise<UserRecord> {
+    const firebaseAuth = getFirebaseAdminAuth();
+    const existing = await firebaseAuth
+      .getUserByEmail(input.email)
+      .catch(() => null);
+    if (!existing) {
+      return firebaseAuth.createUser({
+        email: input.email,
+        emailVerified: false,
+      });
+    }
+
+    const linked = await this.findUserLinkedToFirebaseUid(existing.uid);
+    const conflicting =
+      (linked && normalizeDemoEmail(linked.email) !== input.email) ||
+      (existing.disabled && !input.allowReenable);
+    if (conflicting) {
+      throw new UnprocessableEntityException({
+        code: 'LANDING_DEMO_ACCOUNT_CONFLICT',
+        message: 'Demo access cannot be provisioned for this email.',
+      });
+    }
+    return existing.disabled
+      ? firebaseAuth.updateUser(existing.uid, { disabled: false })
+      : existing;
+  }
+
   private async provisionDemoUser(input: {
     email: string;
     demoTenantId: string;
     now: Date;
     allowReenable: boolean;
   }): Promise<{ userId: string; firebaseUid: string }> {
-    const firebaseAuth = getFirebaseAdminAuth();
-    let firebaseUser = await firebaseAuth
-      .getUserByEmail(input.email)
-      .catch(() => null);
-
-    const linkedBeforeCreate = firebaseUser
-      ? await this.systemPrisma.user.findFirst({
-          where: { firebaseUid: firebaseUser.uid },
-          select: { id: true, email: true },
-        })
-      : null;
-
-    if (
-      linkedBeforeCreate &&
-      normalizeDemoEmail(linkedBeforeCreate.email) !== input.email
-    ) {
-      throw new UnprocessableEntityException({
-        code: 'LANDING_DEMO_ACCOUNT_CONFLICT',
-        message: 'Demo access cannot be provisioned for this email.',
-      });
-    }
-
-    if (!firebaseUser) {
-      firebaseUser = await firebaseAuth.createUser({
-        email: input.email,
-        emailVerified: false,
-      });
-    } else if (firebaseUser.disabled) {
-      if (!input.allowReenable) {
-        throw new UnprocessableEntityException({
-          code: 'LANDING_DEMO_ACCOUNT_CONFLICT',
-          message: 'Demo access cannot be provisioned for this email.',
-        });
-      }
-      firebaseUser = await firebaseAuth.updateUser(firebaseUser.uid, {
-        disabled: false,
-      });
-    }
+    const firebaseUser = await this.ensureFirebaseUser(input);
 
     const expiresAt = demoAccessExpiresAt(input.now);
 
