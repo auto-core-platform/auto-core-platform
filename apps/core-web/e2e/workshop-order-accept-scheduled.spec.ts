@@ -108,10 +108,14 @@ test.describe('AUT-2626: Fahrzeug annehmen auf geplantem Auftrag', () => {
 
     await dialog.getByRole('button', { name: oi.takeOrder, exact: true }).click()
     await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}/check-in$`))
+    // The loaded check-in (not its skeleton) is the THEN state of the screenshot.
+    await expect(page.getByTestId('check-in-step-vehicle')).toBeVisible()
     expect(posted).toHaveLength(1)
     expect(posted[0]).toMatchObject({ scheduledOrderId: ORDER_ID, vehicleId: vehicle.id })
     expect(posted[0]).not.toHaveProperty('createSeparate')
     expect(errors).toEqual([])
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: oi.toastOrderTaken.replace('{{orderNumber}}', ORDER_NUMBER) })
+    await expect(toast).toHaveCSS('opacity', '1')
     await testInfo.attach('aut2626-accept-opens-check-in-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
