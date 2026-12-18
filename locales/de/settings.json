@@ -829,6 +829,8 @@
     },
     "searchPlaceholder": "Name, Nr., Akteur, Request-ID",
     "entityDeleted": "gelöscht",
+    "changedFieldsMore": "+{{count}} weitere",
+    "entityUnknown": "unbekannt",
     "columns": {
       "timestamp": "Zeitstempel",
       "action": "Aktion",

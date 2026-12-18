@@ -829,6 +829,8 @@
     },
     "searchPlaceholder": "Name, no., actor, request ID",
     "entityDeleted": "deleted",
+    "changedFieldsMore": "+{{count}} more",
+    "entityUnknown": "unknown",
     "columns": {
       "timestamp": "Timestamp",
       "action": "Action",
