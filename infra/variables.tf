@@ -35,6 +35,12 @@ variable "frontend_url" {
   type        = string
 }
 
+variable "trusted_proxy_hops" {
+  description = "Trusted proxy hops in front of core-api: Google front end plus Firebase Hosting."
+  type        = number
+  default     = 2
+}
+
 variable "firebase_project_id" {
   description = "Firebase project used to verify browser ID tokens."
   type        = string

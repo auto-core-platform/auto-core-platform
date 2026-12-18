@@ -187,3 +187,21 @@ describe('production build output', () => {
     }
   }, 180_000)
 })
+
+describe('firebase.json hosting security (AUT-2750)', () => {
+  const ignore = (JSON.parse(readFileSync(join(repoRoot, 'firebase.json'), 'utf8')) as { hosting: { ignore: string[] } })
+    .hosting.ignore
+
+  it('never deploys source maps', () => {
+    expect(ignore).toContain('**/*.map')
+  })
+
+  it('sets a Permissions-Policy that keeps camera and microphone for self only', () => {
+    const value = headerValue('**', 'Permissions-Policy') ?? ''
+    expect(value).toContain('camera=(self)')
+    expect(value).toContain('microphone=(self)')
+    for (const feature of ['geolocation', 'payment', 'usb']) {
+      expect(value).toContain(`${feature}=()`)
+    }
+  })
+})
