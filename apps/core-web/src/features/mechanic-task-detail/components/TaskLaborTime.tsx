@@ -5,8 +5,10 @@ import type { MechanicTaskDetail } from '@/api/mechanic'
 import { focusFindingNotes } from '../focus-finding'
 import {
   formatClockTime,
+  formatLaborActual,
   formatLaborHours,
   isLaborMinutesDisplay,
+  laborTotalKey,
   isLaborOverrun,
   liveLaborMinutes,
   plannedLaborHours,
@@ -36,15 +38,8 @@ export function TaskLaborTime({ task, isDone }: { task: MechanicTaskDetail; isDo
   const minutes = liveLaborMinutes(task.laborMinutesTotal, running, fetchedAt, now)
   if (!running && minutes === 0) return null
 
-  const inMinutes = isLaborMinutesDisplay(minutes)
-  const actual = inMinutes ? String(minutes) : formatLaborHours(minutes / 60, i18n.language)
-  const totalKey = inMinutes
-    ? plannedHours > 0
-      ? ('mechanic.taskDetail.header.labor.totalMinOf' as const)
-      : ('mechanic.taskDetail.header.labor.totalMin' as const)
-    : plannedHours > 0
-      ? ('mechanic.taskDetail.header.labor.totalOf' as const)
-      : ('mechanic.taskDetail.header.labor.total' as const)
+  const actual = formatLaborActual(minutes, i18n.language)
+  const totalKey = laborTotalKey(isLaborMinutesDisplay(minutes), plannedHours > 0)
   const parts = [
     running && task.laborStartedAt
       ? t('mechanic.taskDetail.header.labor.runningSince', {
