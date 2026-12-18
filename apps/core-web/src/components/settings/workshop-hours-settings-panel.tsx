@@ -54,6 +54,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useActionAccess } from '@/features/actions/use-action-access'
+import { usePublishMountedRecordActions } from '@/features/actions/use-current-record-actions'
 import { useRegistryRowBehaviour } from '@/features/actions/use-registry-row-behaviour'
 import { createWorkshopHolidayRowActions } from '@/features/actions/workshop-holiday-row-actions'
 import { WorkshopTimezoneField } from '@/components/settings/workshop-timezone-field'
@@ -436,8 +437,17 @@ function WorkshopHolidaysSection({
     () => ({ onRowClick: canManage ? openEditHoliday : undefined }),
     [canManage],
   )
+  const access = useActionAccess()
+  usePublishMountedRecordActions(
+    'workshop_holiday',
+    rows,
+    holidayActions,
+    holidayRunContext,
+    access,
+    t('workshopHours.holidays.title'),
+  )
   const registryBehaviour = useRegistryRowBehaviour({
-    access: useActionAccess(),
+    access,
     definitions: holidayActions,
     runContext: holidayRunContext,
     tableBehaviour: holidayTableBehaviour,
