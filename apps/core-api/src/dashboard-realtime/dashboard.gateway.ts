@@ -486,7 +486,11 @@ export class DashboardGateway
     return {
       restricted: isRestrictedRealtimeAccess(access),
       canReadHr: access?.permissions.has('hr.attendance.read') ?? false,
-      accounting: access?.role === 'ACCOUNTING',
+      // Office members without catalog and purchase-order read (the ACCOUNTING profile) are left out of those events.
+      accounting:
+        !isRestrictedRealtimeAccess(access) &&
+        !access?.permissions.has('catalog.read') &&
+        !access?.permissions.has('purchase.order.read'),
       siteIds: await resolveSocketAuthorizedSiteIds(socket, this.siteContext),
     };
   }
