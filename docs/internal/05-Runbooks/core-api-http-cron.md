@@ -11,6 +11,7 @@ Source: `CORE_API_CRON_SCHEDULER_SCHEDULES` in `apps/core-api/src/scheduler/core
 | Scheduler job | Schedule | Time zone |
 | --- | --- | --- |
 | `cron-autoscout24-dms-deactivation-retry` | `*/20 * * * *` | Europe/Vienna |
+| `cron-autosign-signature-sync` | `*/2 * * * *` | Europe/Vienna (not yet created on QA, added with AUT-2730) |
 | `cron-customer-consent-proof-purge` | `23 3 * * *` | Europe/Vienna |
 | `cron-customer-note-retention-purge` | `29 3 * * *` | Europe/Vienna (not yet created on QA, added after 2026-11-02) |
 | `cron-document-branding-extraction-recovery` | `*/20 * * * *` | Europe/Vienna |
@@ -33,9 +34,9 @@ Source: `CORE_API_CRON_SCHEDULER_SCHEDULES` in `apps/core-api/src/scheduler/core
 | `cron-workshop-check-in-orphan-upload-cleanup` | `*/20 * * * *` | Europe/Vienna |
 | `cron-workshop-command-session-purge` | `0 * * * *` | Europe/Vienna |
 
-The registry holds 20 names; QA runs 18 Scheduler jobs. The two rows marked "not yet created on QA" were added to the registry after QA moved to Cloud Scheduler on 2026-11-02 (`inventory-price-ops-job` in AUT-931, `customer-note-retention-purge` in AUT-1040). They are listed in `CORE_API_CRON_SCHEDULER_PENDING_ON_QA`; their schedules are the intended ones, not live ones.
+The registry holds 23 names; QA runs 18 Scheduler jobs. The rows marked "not yet created on QA" were added to the registry after QA moved to Cloud Scheduler on 2026-11-02 (`inventory-price-ops-job` in AUT-931, `customer-note-retention-purge` in AUT-1040, `autosign-signature-sync` in AUT-2730). They are listed in `CORE_API_CRON_SCHEDULER_PENDING_ON_QA`; their schedules are the intended ones, not live ones.
 
-**Action for Infra:** create `cron-inventory-price-ops-job` (`0 * * * *`) and `cron-customer-note-retention-purge` (`29 3 * * *`), or confirm in the PR that they are intentionally excluded (then set the entry to `null`). After creation, remove the job from `CORE_API_CRON_SCHEDULER_PENDING_ON_QA` and the "not yet created" mark.
+**Action for Infra:** create `cron-inventory-price-ops-job` (`0 * * * *`) `cron-customer-note-retention-purge` (`29 3 * * *`) and `cron-autosign-signature-sync` (`*/2 * * * *`), or confirm in the PR that they are intentionally excluded (then set the entry to `null`). After creation, remove the job from `CORE_API_CRON_SCHEDULER_PENDING_ON_QA` and the "not yet created" mark.
 
 ## Add a Scheduler job for a new registry job
 
@@ -54,3 +55,14 @@ The registry holds 20 names; QA runs 18 Scheduler jobs. The two rows marked "not
 Time zone: the in-process `@Cron` decorators set no `timeZone`, so they run in container time (UTC on Cloud Run), while the Scheduler jobs run in `Europe/Vienna`. Daily jobs such as `hr-shift-close` (`59 23 * * *`) therefore fire at a different absolute time after a rollback.
 
 To go back to HTTP mode, set `_SCHEDULER_MODE: http` and resume the Scheduler jobs.
+
+## autosign-signature-sync (AUT-2730, ADR-0049 §5.2)
+
+Polls every enabled, unpaused, non-retired autosign connection (`GET /api/signature-folder-infos?acknowledgement-pending=true`) and applies each folder once. Runs every 2 minutes under `withCronJobLock('autosign-signature-sync')`, once per tenant (`runForEachTenant`). No public endpoint, no `SystemPrismaService` allowlist entry.
+
+- **Per run:** at most 50 folders per connection. The rest is the backlog: the log line `autosign sync: pending_backlog=<n> processed=<n> {...}` carries it; after acknowledgement the pending list shrinks. `autosign_connections.last_sync_at` and `last_sync_outcome` (`OK` or `ERROR:<error name>`) show the last run per connection.
+- **Acknowledgement:** `Pending` is never acknowledged. Foreign folders get `Ignored`; a folder of another connection of the same tenant is skipped. A failed download or commit is acknowledged `RecoverableError`, so the folder stays pending and the next run retries. `Error` is only sent for an integrity alert (`integrity_alert_at` set, event `INTEGRITY_ALERT`).
+- **Stuck dispatch:** the same run re-enqueues `PREPARING` requests whose `signature-dispatch` Cloud Task was lost or never queued (`next_dispatch_at` older than 2 minutes). Cloud Tasks off (`CLOUD_TASKS_ENABLED`, `CLOUD_TASKS_TARGET_BASE_URL` unset): requests stay `PREPARING` until it is on.
+- **`signature-dispatch` worker:** `POST /api/signature/requests/:id/dispatch/worker` on core-api (`CLOUD_TASKS_TARGET_BASE_URL`), guarded by `x-cloud-tasks-secret` and an HMAC-signed payload. Backoff 30 s → 10 min; after 24 h or 8 attempts the request becomes `FAILED` (`PROVIDER_UNAVAILABLE`). A retry of an unknown outcome reads the folder first and never sends a second `PUT` while it exists.
+- **Evidence:** `signatures/<tenantId>/<requestId>/signed.pdf` and `evidence.json`, create-only. A retry adopts the objects an earlier attempt wrote.
+- **Not here:** pause/resume of a connection, the hourly reconcile job and the failed-requests list (AUT-2731).

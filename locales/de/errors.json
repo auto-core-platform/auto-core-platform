@@ -293,6 +293,7 @@
     "ESTIMATE_VERSION_NOT_SENT": "Nur ein gesendeter Kostenvoranschlag kann bestätigt werden.",
     "ESTIMATE_VERSION_SUPERSEDED": "Diese Version wurde durch eine neuere ersetzt. Bestätigen Sie die aktuelle Version.",
     "EVENT_NOT_PUSHABLE": "Für dieses Ereignis gibt es keine Push-Nachricht.",
+    "EVIDENCE_DOWNLOAD_FAILED": "Der Signaturnachweis konnte nicht abgerufen werden.",
     "EXCHANGE_NOT_CONFIGURED": "Wechselkurs ist nicht konfiguriert.",
     "EXPORT_BLOCKED": "Der Export enthält blockierende Belege.",
     "EXPORT_EMPTY_PERIOD": "Für den gewählten Zeitraum liegen keine Buchungszeilen vor.",

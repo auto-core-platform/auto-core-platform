@@ -1224,6 +1224,10 @@
       "public": false,
       "params": []
     },
+    "EVIDENCE_DOWNLOAD_FAILED": {
+      "public": false,
+      "params": []
+    },
     "EXCHANGE_NOT_CONFIGURED": {
       "public": false,
       "params": []

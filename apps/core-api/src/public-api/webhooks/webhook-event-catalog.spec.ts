@@ -12,6 +12,7 @@ describe('unknownWebhookEventTypes', () => {
       'workshop_order.status_changed.v1',
       'workshop_order.rescheduled.v1',
       'workshop_order.cancelled.v1',
+      'signature_request.status_changed.v1',
     ]);
   });
 

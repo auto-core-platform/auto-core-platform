@@ -618,6 +618,8 @@ All new buttons are registered actions (`RegistryActionButton` / `RegistryAction
 
 Slice 0 progress and the prepared asks are tracked in [autosign-slice-0-prerequisites](../05-Runbooks/autosign-slice-0-prerequisites.md) (AUT-2725). No AUTOSCAN, PO or legal answer is recorded yet.
 
+**Slice 0b (AUT-2737), verification on the demo installation:** the manual script `apps/core-api/scripts/autosign-demo-verify.ts` (not in CI; runbook section 6 of the slice 0 tracker) checks O19, `1003`/O10, the tablet push, O20, O6, O7 and O3 through the `AutosignAdapter`. **No result is recorded here yet:** it needs the QA API user from AUT-2725, which did not exist when the script was written. Until a run is entered, every assumption above stays marked as an assumption, and the **Upload vs. `fileTemplateId` decision is open**: the design keeps uploaded forms (section 6.1) with `fileTemplateId` as the documented fallback. After the run, update P3/P7 and O3, O6, O7, O10, O19, O20, remove the assumption marks that are confirmed, record the decision in section 6.1 and comment it on AUT-2732 and AUT-2734.
+
 ### 13. Implementation plan (vertical slices)
 
 Every slice ships behind a per-tenant flag (`autosign_estimates_enabled`, `autosign_privacy_enabled`) and the connection's `enabled_kinds`. Migrations are expand-only (ADR-0025 §11). OpenAPI and web types are regenerated per slice.

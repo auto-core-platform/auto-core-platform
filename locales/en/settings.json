@@ -3005,6 +3005,10 @@
       "workshop_order_cancelled_v1": {
         "name": "Order cancelled",
         "description": "A workshop order was cancelled before work started."
+      },
+      "signature_request_status_changed_v1": {
+        "name": "Signature request changed",
+        "description": "The status of a signature request changed (IDs only, no personal data)."
       }
     },
     "deliveries": {

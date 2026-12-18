@@ -1,4 +1,5 @@
 import { AutosignModule } from './integrations/autosign/autosign.module.js';
+import { SignatureModule } from './signature/signature.module.js';
 import {
   MiddlewareConsumer,
   Module,
@@ -180,6 +181,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     PublicApiModule,
     ScannerModule,
     AutosignModule,
+    SignatureModule,
     LandingDemoAccessModule,
     SchedulerModule,
   ],
