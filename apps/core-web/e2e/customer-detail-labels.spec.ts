@@ -84,11 +84,9 @@ for (const width of [375, 1280]) {
       await expect(card.getByText('AT', { exact: true })).toHaveCount(0);
       // The fixed bottom nav covers the lower card at 375px: hide it for the shot only.
       await page.addStyleTag({ content: 'nav[data-phone-nav] { visibility: hidden !important; }' });
-      const country = card.getByRole('button', { name: 'Österreich' });
-      await country.scrollIntoViewIfNeeded();
-      await page.evaluate(() => window.scrollBy(0, 120));
+      await card.scrollIntoViewIfNeeded();
       await testInfo.attach(`customer-detail-labels-country-name-de-${width}`, {
-        body: await page.screenshot(),
+        body: await card.screenshot(),
         contentType: 'image/png',
       });
     });

@@ -124,6 +124,9 @@ test.describe('AUT-629: legacy history tab', () => {
     await expect(page.getByText(legacy.empty)).toHaveCount(0)
     const tabs = page.getByRole('tablist')
     await tabs.scrollIntoViewIfNeeded()
+    // At 375px the tab list scrolls sideways: show its end, where the last tab is the consent tab.
+    await tabs.evaluate((el) => { el.scrollLeft = el.scrollWidth })
+    await expect(page.getByRole('tab', { name: deCustomers.consent.tab })).toBeInViewport()
     await shot(tabs, testInfo, 'legacy-history-tab-hidden-without-data-de-375')
   })
 
