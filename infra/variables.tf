@@ -41,6 +41,12 @@ variable "trusted_proxy_hops" {
   default     = 1
 }
 
+variable "trusted_proxy_cidrs" {
+  description = "Firebase Hosting egress ranges trusted as proxies, separated by \";\". Empty until measured on staging."
+  type        = string
+  default     = ""
+}
+
 variable "firebase_project_id" {
   description = "Firebase project used to verify browser ID tokens."
   type        = string
