@@ -15,10 +15,12 @@ export function useCustomerPickerSearch(open: boolean, excludeId?: string) {
     return () => clearTimeout(timeout)
   }, [input])
 
-  const { data, isLoading } = useCustomers(
+  const { data, isLoading, isPlaceholderData } = useCustomers(
     { page: 1, pageSize: PICKER_PAGE_SIZE, search: search || undefined, filters: [] },
     { enabled: open },
   )
   const customers = (data?.data ?? []).filter((customer) => customer.id !== excludeId)
-  return { input, setInput, customers, isLoading }
+  // The list belongs to the typed term (no pending debounce, no previous list shown as placeholder).
+  const settled = input.trim() === search && !isPlaceholderData
+  return { input, setInput, customers, isLoading, settled }
 }

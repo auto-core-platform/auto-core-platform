@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchHitKeys } from '@/components/ui/use-search-hits'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
@@ -22,6 +23,12 @@ export function PlannerVehicleSearch({ search, debouncedSearch, onSearch, select
   const { t } = useTranslation('workshop')
   const [picked, setPicked] = useState(false)
   const { searchResults, showResults, searchLoading } = usePlannerSearch(debouncedSearch, onSelectVehicle)
+  const shown = showResults && !picked ? plannerListedResults(searchResults, selectedVehicle) : null
+  const listed = shown ? shown.customers.flatMap((c) => c.vehicles).concat(shown.vehicles) : []
+  const keys = useSearchHitKeys<PlannerSearchVehicle, HTMLUListElement>(listed, (vehicle) => {
+    onSelectVehicle(vehicle)
+    setPicked(true)
+  }, search === debouncedSearch && !searchLoading)
   return (
     <div className="space-y-2">
       <Label htmlFor="planner-search" className={REQUIRED_LABEL_CLASS}>{t('planner.createSheet.searchLabel')}</Label>
@@ -33,13 +40,15 @@ export function PlannerVehicleSearch({ search, debouncedSearch, onSearch, select
           setPicked(false)
           onSearch(event.target.value)
         }}
+        onKeyDown={keys.onInputKeyDown}
         placeholder={t('planner.createSheet.searchPlaceholder')}
       />
       {selectedVehicle && <PlannerSelectedVehicle vehicle={selectedVehicle} />}
       {searchLoading && <p className="text-xs text-muted-foreground">{t('planner.createSheet.searching')}</p>}
       {showResults && !picked && (
         <PlannerSearchResultList
-          results={plannerListedResults(searchResults, selectedVehicle)}
+          listRef={keys.listRef}
+          results={shown}
           selectedId={selectedVehicle?.id}
           onSelect={(vehicle) => {
             onSelectVehicle(vehicle)

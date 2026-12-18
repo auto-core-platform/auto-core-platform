@@ -1,3 +1,4 @@
+import type { RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import {
@@ -12,6 +13,7 @@ type PlannerSearchResultListProps = {
   results: PlannerSearchResults | null
   selectedId: string | undefined
   onSelect: (vehicle: PlannerSearchVehicle) => void
+  listRef?: RefObject<HTMLUListElement | null>
 }
 
 const rowClass = (selected: boolean) =>
@@ -55,6 +57,7 @@ export function PlannerSearchResultList({
   results,
   selectedId,
   onSelect,
+  listRef,
 }: PlannerSearchResultListProps) {
   const { t } = useTranslation('workshop')
   if (!results) return null
@@ -66,7 +69,7 @@ export function PlannerSearchResultList({
     )
   }
   return (
-    <ul className="max-h-60 divide-y overflow-y-auto rounded-md border border-border">
+    <ul ref={listRef} className="max-h-60 divide-y overflow-y-auto rounded-md border border-border">
       {results.customers.map(({ customer, vehicles }) => {
         const name = plannerCustomerDisplayName(customer, t('planner.createSheet.customerUnnamed'))
         return (

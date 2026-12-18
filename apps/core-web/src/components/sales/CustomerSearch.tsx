@@ -20,6 +20,7 @@ import {
 import { useCustomers } from "@/api/customers"
 import type { Customer } from "@/api/types"
 import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
+import { useCommandFirstHit } from '@/components/ui/use-search-hits'
 import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
 
 const CUSTOMER_NAMESPACES = ['customers'] as const
@@ -96,7 +97,7 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
     // A reopened list starts empty, never with the last typed text.
     if (!next) setSearch('')
   }
-  const { data: customersResponse } = useCustomers({
+  const { data: customersResponse, isPlaceholderData } = useCustomers({
     page: 1,
     pageSize: 10,
     search: search || undefined,
@@ -105,6 +106,7 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
     enabled: open,
   })
   const customers = customersOf(customersResponse)
+  const firstHit = useCommandFirstHit(customers.map((customer: Customer) => customer.id), !isPlaceholderData)
 
   return (
     <Popover open={open} onOpenChange={changeOpen}>
@@ -147,7 +149,7 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
           input.setSelectionRange(input.value.length, input.value.length)
         }}
       >
-        <Command shouldFilter={false}>
+        <Command shouldFilter={false} {...firstHit}>
           <CommandInput placeholder={t('search.searchPlaceholder')} value={search} onValueChange={setSearch} />
           <CommandList>
             <CommandEmpty>{t('search.empty')}</CommandEmpty>
