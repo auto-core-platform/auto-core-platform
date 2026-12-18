@@ -288,11 +288,11 @@ describe('autoscan depot orders (e2e, AUT-1200)', () => {
     expect(await eventTypes(set.id)).toEqual(['CHECK_IN']);
   });
 
-  it('3: a set assigned to a parts bin is refused (type 2) and stays unchanged (AUT-2662)', async () => {
+  it('3: a parts bin is not a tyre rack: assigning to it is type 4 and the set stays unchanged (AUT-2662)', async () => {
     const other = await createSet({ locationId: loc['T-2'] });
 
-    const refused = await assign(other.id, 'B-1', true);
-    expect(refused['StatusCode']).toBe('A20601');
+    const refused = await assign(other.id, 'B-1');
+    expect(refused['StatusCode']).toBe('A40601');
     expect(refused['DisplayMessage']).not.toBe('');
     expect(await setRow(other.id)).toMatchObject({
       status: 'IN_STORAGE',
