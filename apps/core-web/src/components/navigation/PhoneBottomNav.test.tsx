@@ -9,7 +9,7 @@ import { MechanicPhoneNav } from './MechanicPhoneNav'
 
 registerGermanUiForTests()
 
-const accessMock = vi.hoisted(() => ({ role: 'OWNER' as 'OWNER' | 'SALES' }))
+const accessMock = vi.hoisted(() => ({ role: 'OWNER' as 'OWNER' | 'SALES' | 'ADMIN' | 'DEMO' | 'ACCOUNTING' | null }))
 vi.mock('@/access/use-access', async () => {
   const { accessForRole: forRole } = await import('@/access/test-access')
   return { useAccess: () => forRole(accessMock.role) }
@@ -50,7 +50,7 @@ function MobileSidebarProbe() {
   return <output aria-label="mobile-sidebar">{openMobile ? 'open' : 'closed'}</output>
 }
 
-function renderAdmin(role: 'OWNER' | 'SALES', onOpenSearch = vi.fn()) {
+function renderAdmin(role: typeof accessMock.role, onOpenSearch = vi.fn()) {
   accessMock.role = role
   render(
     <MemoryRouter initialEntries={['/workshop/orders']}>
@@ -103,6 +103,26 @@ describe('admin phone bottom navigation', () => {
     expect(barLabels()).toEqual(['Dashboard', 'Aufträge', 'Neu anlegen', 'Suche', 'Mehr'])
     expect(screen.getByRole('link', { name: 'Aufträge' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('prints the short label "Neu" under the + and keeps the full accessible name', () => {
+    renderAdmin('OWNER')
+
+    const create = screen.getByRole('button', { name: 'Neu anlegen' })
+    expect(create).toHaveTextContent('Neu')
+  })
+
+  it.each(['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'] as const)('shows the + for %s, who has create entries', (role) => {
+    renderAdmin(role)
+
+    expect(screen.getByRole('button', { name: 'Neu anlegen' })).toBeInTheDocument()
+  })
+
+  it('never shows the + for a role without any create action', () => {
+    renderAdmin(null)
+
+    expect(screen.queryByRole('button', { name: 'Neu anlegen' })).not.toBeInTheDocument()
+    expect(barLabels()).not.toContain('Neu anlegen')
   })
 
   it('is hidden from md, fixed, safe-area aware, with 44px targets', () => {
