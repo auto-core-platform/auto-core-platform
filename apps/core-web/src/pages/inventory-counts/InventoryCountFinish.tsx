@@ -43,7 +43,7 @@ export function InventoryCountFinish({ count, filter, onShowUncounted }: Props) 
 
   return (
     <>
-      <RegistryActionButton action={action} record={count} runContext={context} access={access} variant="outline" showIcon={false} className="max-sm:min-h-11" />
+      <RegistryActionButton action={action} record={count} runContext={context} access={access} variant="secondary" showIcon={false} className="max-sm:min-h-11" />
       <InventoryCountFinishDialog
         uncounted={uncounted}
         open={askOpen}
