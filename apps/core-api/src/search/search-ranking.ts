@@ -38,6 +38,43 @@ export function documentPrefixFilter(
     : null;
 }
 
+/** Digits with optional letters/dashes: a full or partial document number such as 2026-0012 or RE-D-13. */
+const NUMBER_FRAGMENT_RE = /^[\w-]+$/;
+// Prefix plus running number ("WO 106", "RE-84"): checked against the start and the end of the number.
+const PREFIX_SHORT_RE = /^([A-Za-z]{2,3})[ -](\d{1,8})$/;
+const NUMBER_FRAGMENT_KINDS = new Set(['number', 'name', 'plate']);
+
+/** True when the input may be a (partial) document number: also "2026-0106" or "26-0106" without a prefix. */
+export function isDocumentNumberFragment(query: ParsedSearchQuery): boolean {
+  return (
+    NUMBER_FRAGMENT_KINDS.has(query.kind) &&
+    NUMBER_FRAGMENT_RE.test(query.text.replace(' ', '-')) &&
+    /\d/.test(query.text)
+  );
+}
+
+/**
+ * Filters for a document number column, OR them: the fragment itself (a prefix with a space is normalised,
+ * "WO 106" -> "WO-106") and, in the contains tier, the short form prefix + running number
+ * ("WO 106" finds WO-2026-0106 by its start and end).
+ */
+export function documentNumberFilters(
+  tier: MatchTier,
+  query: ParsedSearchQuery,
+): Prisma.StringFilter[] {
+  if (!isDocumentNumberFragment(query)) return [];
+  const filters = [tierFilter(tier, query.text.replace(' ', '-'))];
+  const short = PREFIX_SHORT_RE.exec(query.text);
+  if (short && tier === 'contains') {
+    filters.push({
+      startsWith: `${short[1]}-`,
+      endsWith: short[2],
+      mode: 'insensitive',
+    });
+  }
+  return filters;
+}
+
 export function tierFilter(tier: MatchTier, raw: string): Prisma.StringFilter {
   const value = escapeLike(raw);
   switch (tier) {

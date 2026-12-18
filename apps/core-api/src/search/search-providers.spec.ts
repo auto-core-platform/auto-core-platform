@@ -1724,9 +1724,28 @@ describe('invoice and part providers', () => {
     });
 
     it.each([
-      ['two bins', [['b', 10, 0], ['a', 4, 0]]],
-      ['tie on available stock', [['b', 5, 0], ['a', 5, 0], ['c', 5, 0]]],
-      ['no bin has available stock', [['b', 2, 2], ['a', 0, 0]]],
+      [
+        'two bins',
+        [
+          ['b', 10, 0],
+          ['a', 4, 0],
+        ],
+      ],
+      [
+        'tie on available stock',
+        [
+          ['b', 5, 0],
+          ['a', 5, 0],
+          ['c', 5, 0],
+        ],
+      ],
+      [
+        'no bin has available stock',
+        [
+          ['b', 2, 2],
+          ['a', 0, 0],
+        ],
+      ],
       ['single bin', [['a', 3, 1]]],
     ] as const)(
       'AUT-2292: list and Ctrl+K show the same Lagerort and +N (%s)',
@@ -2722,5 +2741,81 @@ describe('VehicleNoticeSearchProvider (AUT-1798)', () => {
       throw new Error('expected a protected operation');
     expect(operation.permissions).toEqual(['vehicle.notice.plan']);
     expect([...p.allowedRoles].sort()).toEqual([...operation.legacy].sort());
+  });
+});
+
+describe('document numbers without prefix (AUT-2679)', () => {
+  const NUMBER_TYPES: readonly SearchResultType[] = [
+    'workshop_order',
+    'invoice',
+    'estimate',
+    'credit_note',
+    'sales_order',
+    'purchase_order',
+    'purchase_invoice',
+    'vehicle_sale',
+    'stock_transfer',
+    'inventory_count',
+    'tyre_set',
+    'appointment',
+    'mechanic_task',
+  ];
+
+  async function whereJson(type: SearchResultType, q: string) {
+    const { prisma, calls } = createPrismaMock();
+    await provider(createSearchProviders(prisma), type).search(ctx(q));
+    return calls
+      .filter((c) => c.model === PROVIDER_FIXTURES[type].model)
+      .map((c) => JSON.stringify(c.args.where));
+  }
+
+  it.each(NUMBER_TYPES)(
+    'WHEN "2026-0106" is typed THEN %s searches the number as a fragment',
+    async (type) => {
+      const wheres = await whereJson(type, '2026-0106');
+      expect(wheres.some((w) => w.includes('"2026-0106"'))).toBe(true);
+    },
+  );
+
+  it.each(NUMBER_TYPES)(
+    'WHEN "WO 106" is typed THEN %s normalises the prefix and checks the number end',
+    async (type) => {
+      const wheres = await whereJson(type, 'WO 106');
+      expect(wheres.some((w) => w.includes('"WO-106"'))).toBe(true);
+      expect(
+        wheres.some(
+          (w) =>
+            w.includes('"startsWith":"WO-"') && w.includes('"endsWith":"106"'),
+        ),
+      ).toBe(true);
+    },
+  );
+
+  it('WHEN "RE 84" is typed THEN invoices match start RE- and end 84', async () => {
+    const wheres = await whereJson('invoice', 'RE 84');
+    expect(
+      wheres.some((w) =>
+        w.includes('"invoice_number":{"startsWith":"RE-","endsWith":"84"'),
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps the plate and name clauses next to the number clauses (never displaced)', async () => {
+    const plate = await whereJson('workshop_order', 'W 12345 A');
+    expect(plate.some((w) => w.includes('"vehicle"'))).toBe(true);
+    const name = await whereJson('workshop_order', 'Meier');
+    expect(name.some((w) => w.includes('"customer"'))).toBe(true);
+    expect(name.every((w) => !w.includes('"order_number"'))).toBe(true);
+  });
+
+  it('does not treat phone numbers or plain names as document numbers', async () => {
+    for (const q of ['+43 664 1234567', 'Meier']) {
+      const wheres = await whereJson('credit_note', q);
+      expect(
+        wheres.some((w) =>
+          /"credit_number":\{"(equals|startsWith|contains|endsWith)"/.test(w),
+        ),
+      ).toBe(false);
+    }
   });
 });
