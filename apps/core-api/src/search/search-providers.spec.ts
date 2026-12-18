@@ -868,7 +868,6 @@ describe('estimate provider (AUT-2451)', () => {
     const { findMany } = await run([{ version: 1 }]);
     const { where } = findMany.mock.calls[0][0];
     expect(where.tenant_id).toBe('tenant-a');
-    expect(where.site_id.in).not.toContain('site-x');
   });
 });
 

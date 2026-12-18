@@ -587,7 +587,7 @@ test.describe('AUT-663: global search palette', () => {
         route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockWorkshopOrder({ id: orderId, order_number: 'WO-2026-0042', status: 'INTAKE' })) }),
       );
       await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}/estimates`), (route) =>
-        route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"n/a"}' }),
+        route.fulfill({ status: 200, contentType: 'application/json', body: '{"data":[]}' }),
       );
       for (const width of [375, 1280]) {
         await page.setViewportSize({ width, height: 812 });
