@@ -16,6 +16,9 @@ export const ATTENDANCE_EVENT_ALREADY_CORRECTED =
 export const ATTENDANCE_CANCEL_BREAKS_SEQUENCE =
   'ATTENDANCE_CANCEL_BREAKS_SEQUENCE';
 
+/** AUT-2689: a past day must end with Gehen; only today may stay in Pause or Arzt. */
+export const ATTENDANCE_DAY_NOT_CLOSED = 'ATTENDANCE_DAY_NOT_CLOSED';
+
 /** AUT-2589: a shift (Kommen to Gehen) longer than 24 hours is rejected with 400. */
 export const ATTENDANCE_SHIFT_TOO_LONG = 'ATTENDANCE_SHIFT_TOO_LONG';
 export const ATTENDANCE_SHIFT_MAX_MS = 24 * 60 * 60 * 1000;
@@ -113,6 +116,57 @@ export function findSequenceViolation(
     previous = event.occurredAt;
   }
   return null;
+}
+
+function localDay(at: Date, timezone: string): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(at);
+}
+
+/**
+ * 409 ATTENDANCE_DAY_NOT_CLOSED (AUT-2689) when the change (`touchedAt`: new, replaced or removed entries) leaves a
+ * valid run open (Pause, Arzt or Kommen as last entry) on a day before today in the tenant time zone. Today may
+ * stay open: a running shift is never rejected. An older open run the change does not touch never blocks.
+ */
+export function assertPastDayClosed(
+  events: readonly SequenceEvent[],
+  touchedAt: readonly Date[],
+  timezone: string,
+  now: Date = new Date(),
+): void {
+  const sorted = [...events].sort(
+    (a, b) =>
+      a.occurredAt.getTime() - b.occurredAt.getTime() ||
+      (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0),
+  );
+  const last = sorted.at(-1);
+  if (
+    !last ||
+    last.type === AttendanceEventType.CLOCK_OUT ||
+    localDay(last.occurredAt, timezone) >= localDay(now, timezone)
+  ) {
+    return;
+  }
+  const lastOut = sorted.findLastIndex(
+    (e) => e.type === AttendanceEventType.CLOCK_OUT,
+  );
+  const runStart = sorted[lastOut + 1].occurredAt.getTime();
+  if (!touchedAt.some((t) => t.getTime() >= runStart)) {
+    return;
+  }
+  throw new HttpException(
+    {
+      statusCode: HttpStatus.CONFLICT,
+      code: ATTENDANCE_DAY_NOT_CLOSED,
+      message:
+        'Der Tag muss mit Gehen enden. Bitte Gehen eintragen, bevor die Pause oder der Tag offen bleibt.',
+    },
+    HttpStatus.CONFLICT,
+  );
 }
 
 /** "dd.MM. HH:mm" in the tenant time zone, for error texts that name an entry. */

@@ -274,28 +274,31 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       // keep every event inside that Vienna day in summer and winter.
       const summaryDay = utcDateOnly(-30);
       const at = (hhmm: string) => new Date(`${summaryDay}T${hhmm}:00Z`);
-      const summaryEmployeeId = await runWithTenantContext(tenantId, async () => {
-        const employee = await seedTestEmployee(basePrisma, {
-          tenantId,
-          name: 'Summary Employee',
-          role: 'MECHANIC',
-        });
-        await basePrisma.attendanceEvent.createMany({
-          data: [
-            ['CLOCK_IN', '06:20'],
-            ['PAUSE', '11:00'],
-            ['CLOCK_IN', '11:30'],
-            ['CLOCK_OUT', '16:00'],
-          ].map(([type, time]) => ({
-            tenant_id: tenantId,
-            employee_id: employee.id,
-            type: type as 'CLOCK_IN' | 'PAUSE' | 'CLOCK_OUT',
-            source: 'MANAGER' as const,
-            occurred_at: at(time),
-          })),
-        });
-        return employee.id;
-      });
+      const summaryEmployeeId = await runWithTenantContext(
+        tenantId,
+        async () => {
+          const employee = await seedTestEmployee(basePrisma, {
+            tenantId,
+            name: 'Summary Employee',
+            role: 'MECHANIC',
+          });
+          await basePrisma.attendanceEvent.createMany({
+            data: [
+              ['CLOCK_IN', '06:20'],
+              ['PAUSE', '11:00'],
+              ['CLOCK_IN', '11:30'],
+              ['CLOCK_OUT', '16:00'],
+            ].map(([type, time]) => ({
+              tenant_id: tenantId,
+              employee_id: employee.id,
+              type: type as 'CLOCK_IN' | 'PAUSE' | 'CLOCK_OUT',
+              source: 'MANAGER' as const,
+              occurred_at: at(time),
+            })),
+          });
+          return employee.id;
+        },
+      );
 
       const res = await request(app.getHttpServer())
         .get(
@@ -527,7 +530,9 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       );
 
       // The missing Gehen of an earlier day, next to the stored 27 h shift.
-      await clockOut(employeeId, `${utcDateOnly(-50)}T14:00:00.000Z`).expect(201);
+      await clockOut(employeeId, `${utcDateOnly(-50)}T14:00:00.000Z`).expect(
+        201,
+      );
     });
 
     it.each([
@@ -570,7 +575,9 @@ describe('HR Attendance Clock & Management (e2e)', () => {
     const listDay = (offset: number) => {
       const date = day(offset, '00:00').slice(0, 10);
       return request(app.getHttpServer())
-        .get(`/api/hr/attendance?from=${date}&to=${date}&employeeId=${employeeId}`)
+        .get(
+          `/api/hr/attendance?from=${date}&to=${date}&employeeId=${employeeId}`,
+        )
         .set('Authorization', `Bearer ${ownerAuthToken}`)
         .expect(200);
     };
@@ -632,6 +639,91 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       expect(res.body.state).toBe('CLOCKED_OUT');
     });
 
+    describe('AUT-2689 a past day ends with Gehen', () => {
+      const seed = async (name: string) => {
+        const id = await runWithTenantContext(tenantId, async () => {
+          const e = await seedTestEmployee(basePrisma, {
+            tenantId,
+            name,
+            role: 'MECHANIC',
+          });
+          return e.id;
+        });
+        const punch = (type: string, occurredAt: string) =>
+          post(ownerAuthToken, '/api/hr/attendance', {
+            employeeId: id,
+            type,
+            occurredAt,
+            note: 'Nachtrag',
+          });
+        return { id, punch };
+      };
+      const expectNotClosed = (res: { status: number; body: any }) => {
+        expect(res.status).toBe(409);
+        expect(res.body.code).toBe('ATTENDANCE_DAY_NOT_CLOSED');
+      };
+
+      it('WHEN a past Gehen is corrected to Pause THEN 409 ATTENDANCE_DAY_NOT_CLOSED and nothing is written', async () => {
+        const { id, punch } = await seed('Open Pause');
+        await punch('CLOCK_IN', day(-5, '07:00')).expect(201);
+        const out = await punch('CLOCK_OUT', day(-5, '15:00')).expect(201);
+        expectNotClosed(
+          await post(
+            ownerAuthToken,
+            `/api/hr/attendance/${out.body.event.id}/correct`,
+            { type: 'PAUSE', reason: 'Pause statt Gehen' },
+          ),
+        );
+        const listed = await request(app.getHttpServer())
+          .get(
+            `/api/hr/attendance?from=${day(-5, '00:00').slice(0, 10)}&to=${day(-5, '00:00').slice(0, 10)}&employeeId=${id}`,
+          )
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .expect(200);
+        expect(listed.body.some((e: { voided: boolean }) => e.voided)).toBe(
+          false,
+        );
+      });
+
+      it('WHEN a past Gehen is cancelled and the day ends open THEN 409 ATTENDANCE_DAY_NOT_CLOSED', async () => {
+        const { punch } = await seed('Open Cancel');
+        await punch('CLOCK_IN', day(-5, '07:00')).expect(201);
+        const out = await punch('CLOCK_OUT', day(-5, '15:00')).expect(201);
+        expectNotClosed(
+          await post(
+            ownerAuthToken,
+            `/api/hr/attendance/${out.body.event.id}/cancel`,
+            { reason: 'Falsch' },
+          ),
+        );
+      });
+
+      it('WHEN a correction keeps the past day closed with Gehen THEN 200', async () => {
+        const { punch } = await seed('Closed Correct');
+        await punch('CLOCK_IN', day(-5, '07:00')).expect(201);
+        const out = await punch('CLOCK_OUT', day(-5, '15:00')).expect(201);
+        const res = await post(
+          ownerAuthToken,
+          `/api/hr/attendance/${out.body.event.id}/correct`,
+          { occurredAt: day(-5, '16:00'), reason: 'Später gegangen' },
+        ).expect(200);
+        expect(res.body.state).toBe('CLOCKED_OUT');
+      });
+
+      it('WHEN a Pause is recorded in a running shift today THEN it is allowed and the shift is never rejected', async () => {
+        const { punch } = await seed('Running Today');
+        const now = Date.now();
+        await punch('CLOCK_IN', new Date(now - 120_000).toISOString()).expect(
+          201,
+        );
+        const res = await punch(
+          'PAUSE',
+          new Date(now - 60_000).toISOString(),
+        ).expect(201);
+        expect(res.body.state).toBe('PAUSED');
+      });
+    });
+
     it('corrects an auto-closed shift end although the employee is clocked in the next day', async () => {
       const clockIn = await post(ownerAuthToken, '/api/hr/attendance', {
         employeeId,
@@ -660,7 +752,9 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       }).expect(201);
 
       const listed = await listDay(-2);
-      const flagged = listed.body.find((e: { id: string }) => e.id === autoCloseId);
+      const flagged = listed.body.find(
+        (e: { id: string }) => e.id === autoCloseId,
+      );
       expect(flagged.needsReview).toBe(true);
 
       const res = await post(
@@ -673,11 +767,15 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       expect(res.body.state).toBe('CLOCKED_IN');
 
       const after = await listDay(-2);
-      const original = after.body.find((e: { id: string }) => e.id === autoCloseId);
+      const original = after.body.find(
+        (e: { id: string }) => e.id === autoCloseId,
+      );
       expect(original.voided).toBe(true);
       expect(original.voidReason).toBe('Gegangen um 16:30');
       expect(original.needsReview).toBe(false);
-      expect(after.body.some((e: { source: string }) => e.source === 'CORRECTION')).toBe(true);
+      expect(
+        after.body.some((e: { source: string }) => e.source === 'CORRECTION'),
+      ).toBe(true);
     });
 
     it('rejects an invalid correction with ATTENDANCE_SEQUENCE_INVALID', async () => {
@@ -723,13 +821,17 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       );
       expect(original.voided).toBe(false);
       expect(
-        after.dayOfFuture.some((e: { source: string }) => e.source === 'CORRECTION'),
+        after.dayOfFuture.some(
+          (e: { source: string }) => e.source === 'CORRECTION',
+        ),
       ).toBe(false);
     });
 
     it('cancels an entry with a reason and answers a second cancel idempotently with 200 (AUT-2690)', async () => {
       const list = await listDay(-1);
-      const todayIn = list.body.find((e: { type: string }) => e.type === 'CLOCK_IN');
+      const todayIn = list.body.find(
+        (e: { type: string }) => e.type === 'CLOCK_IN',
+      );
       const res = await post(
         ownerAuthToken,
         `/api/hr/attendance/${todayIn.id}/cancel`,
@@ -836,7 +938,9 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         ).toISOString(),
       }));
       for (const next of following) {
-        await post(ownerAuthToken, '/api/hr/attendance/shift', next).expect(201);
+        await post(ownerAuthToken, '/api/hr/attendance/shift', next).expect(
+          201,
+        );
       }
 
       const from = shift.clockInAt.slice(0, 10);
@@ -886,9 +990,13 @@ describe('HR Attendance Clock & Management (e2e)', () => {
     );
 
     it('returns 404 ATTENDANCE_EVENT_NOT_FOUND for an event of another tenant', async () => {
-      await post(ownerAuthToken, `/api/hr/attendance/${crossTenantEventId}/cancel`, {
-        reason: 'fremd',
-      })
+      await post(
+        ownerAuthToken,
+        `/api/hr/attendance/${crossTenantEventId}/cancel`,
+        {
+          reason: 'fremd',
+        },
+      )
         .expect(404)
         .expect((res) => {
           expect(res.body.code).toBe('ATTENDANCE_EVENT_NOT_FOUND');

@@ -87,6 +87,28 @@ describe('HrAttendanceCorrectionService', () => {
     service = module.get(HrAttendanceCorrectionService);
   });
 
+  /** Freezes only `Date`, so a fixture day counts as "today" (AUT-2689) while promises and timers stay real. */
+  function setToday(iso: string) {
+    jest.useFakeTimers({
+      now: new Date(iso),
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'clearImmediate',
+        'setInterval',
+        'clearInterval',
+        'setTimeout',
+        'clearTimeout',
+        'queueMicrotask',
+        'performance',
+      ],
+    });
+  }
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   function stubOriginal(extra: Partial<typeof original> = {}) {
     // 1st findFirst: original; 2nd: anchor; 3rd: last effective event after the change
     prisma.attendanceEvent.findFirst
@@ -97,9 +119,20 @@ describe('HrAttendanceCorrectionService', () => {
 
   it('cancel keeps the original and appends a marker row with the reason', async () => {
     stubOriginal();
-    prisma.attendanceEvent.findMany.mockResolvedValue([clockIn, autoOut]);
-
-    // cancelling the CLOCK_OUT leaves a lone CLOCK_IN, which is a valid open shift
+    // cancelling today's Gehen leaves a running shift, which is allowed (AUT-2689)
+    const now = Date.now();
+    prisma.attendanceEvent.findMany.mockResolvedValue([
+      {
+        ...clockIn,
+        occurred_at: new Date(now - 120_000),
+        createdAt: new Date(now - 120_000),
+      },
+      {
+        ...autoOut,
+        occurred_at: new Date(now - 60_000),
+        createdAt: new Date(now - 60_000),
+      },
+    ]);
     const result = await service.cancel('evt-auto', { reason: ' Falsch ' });
 
     expect(identity.assertOwnerAdmin).toHaveBeenCalled();
@@ -114,6 +147,64 @@ describe('HrAttendanceCorrectionService', () => {
       }),
     });
     expect(result.event.id).toBe('evt-auto');
+  });
+
+  describe('past day must end with Gehen (AUT-2689)', () => {
+    it('rejects correcting a past Gehen to Pause with ATTENDANCE_DAY_NOT_CLOSED', async () => {
+      stubOriginal();
+
+      await expect(
+        service.correct('evt-auto', { type: T.PAUSE, reason: 'Pause' }),
+      ).rejects.toMatchObject({
+        status: 409,
+        response: {
+          code: 'ATTENDANCE_DAY_NOT_CLOSED',
+          message: expect.stringContaining('Gehen'),
+        },
+      });
+      expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects cancelling a past Gehen that leaves the day open', async () => {
+      stubOriginal();
+
+      await expect(
+        service.cancel('evt-auto', { reason: 'Falsch' }),
+      ).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'ATTENDANCE_DAY_NOT_CLOSED' },
+      });
+      expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+    });
+
+    it('allows a correction that keeps the past day closed with Gehen', async () => {
+      stubOriginal();
+
+      await service.correct('evt-auto', {
+        occurredAt: '2026-08-21T14:30:00Z',
+        reason: 'Gegangen um 16:30',
+      });
+
+      expect(prisma.attendanceEvent.create).toHaveBeenCalledTimes(2);
+    });
+
+    it('allows an open Pause today: a running shift is never rejected', async () => {
+      const now = Date.now();
+      const rows = [
+        { id: 'in', type: T.CLOCK_IN, occurred_at: new Date(now - 600_000) },
+        { id: 'out', type: T.CLOCK_OUT, occurred_at: new Date(now - 300_000) },
+      ].map((e) => ({ ...e, createdAt: e.occurred_at }));
+      prisma.attendanceEvent.findMany.mockResolvedValue(rows);
+      stubOriginal({
+        id: 'out',
+        occurred_at: rows[1].occurred_at,
+        createdAt: rows[1].occurred_at,
+      });
+
+      await service.correct('out', { type: T.PAUSE, reason: 'Pause' });
+
+      expect(prisma.attendanceEvent.create).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('correct moves an auto-closed CLOCK_OUT as marker plus replacement row', async () => {
@@ -286,6 +377,7 @@ describe('HrAttendanceCorrectionService', () => {
   });
 
   it('writes an audit entry with old value, new value and reason for a cancel and a correction (AUT-2399)', async () => {
+    setToday('2026-08-21T21:59:30Z');
     stubOriginal();
     await service.cancel('evt-auto', { reason: 'Falsch' });
     expect(audit.recordTenantMutation).toHaveBeenCalledWith(
@@ -362,6 +454,7 @@ describe('HrAttendanceCorrectionService', () => {
     });
 
     it('cancels the Pause and the following Kommen in one transaction with one reason', async () => {
+      setToday('2026-12-08T13:00:00Z');
       stubDay();
 
       await service.cancel('pause', {
@@ -490,6 +583,7 @@ describe('HrAttendanceCorrectionService', () => {
     }
 
     it('cancel retries after P2034 and succeeds', async () => {
+      setToday('2026-08-21T21:59:30Z');
       stubOriginal();
       failTransaction(1);
 

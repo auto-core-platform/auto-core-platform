@@ -23,6 +23,7 @@ import {
   ATTENDANCE_PARTNER_MISMATCH,
   deriveAttendanceState,
   assertNotInFuture,
+  assertPastDayClosed,
   assertShiftsNotTooLong,
   EFFECTIVE_ATTENDANCE_WHERE,
   findCancelPartner,
@@ -346,15 +347,17 @@ export class HrAttendanceCorrectionService {
     if (next) {
       remaining.push(next);
     }
+    const timezone = await loadAttendanceTimezone(tx, tenantId);
     const violation = findSequenceViolation(remaining);
     if (violation) {
-      const timezone = await loadAttendanceTimezone(tx, tenantId);
       throw sequenceInvalid(violation, timezone, next === null);
     }
-    assertShiftsNotTooLong(remaining, [
+    const touchedAt = [
       ...removed.map((e) => e.occurred_at),
       ...(next ? [next.occurredAt] : []),
-    ]);
+    ];
+    assertPastDayClosed(remaining, touchedAt, timezone);
+    assertShiftsNotTooLong(remaining, touchedAt);
     return remaining;
   }
 

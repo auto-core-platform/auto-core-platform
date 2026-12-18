@@ -27,6 +27,7 @@
     "APPOINTMENT_TYPE_NO_MATCHING_BAY": "There is no active bay of this kind. Add a bay or pick another kind.",
     "ATTENDANCE_CANCEL_BREAKS_SEQUENCE": "Cannot cancel: \"$t(enums:attendanceEventType.{{conflictingType}}) {{conflictingAt}}\" would be left without its counterpart. Cancel that entry too.",
     "ATTENDANCE_DAY_INVALID": "Invalid day. Enter a real date as YYYY-MM-DD.",
+    "ATTENDANCE_DAY_NOT_CLOSED": "The day must end with clock-out.",
     "ATTENDANCE_EMPLOYEE_NOT_FOUND": "Employee not found.",
     "ATTENDANCE_EVENT_ALREADY_CANCELLED": "This time entry is already cancelled.",
     "ATTENDANCE_EVENT_ALREADY_CORRECTED": "This entry was already corrected. Correct the new entry instead.",
