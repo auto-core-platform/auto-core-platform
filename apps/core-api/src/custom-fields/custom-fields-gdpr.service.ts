@@ -7,6 +7,7 @@ import {
 import { AuditService } from '../audit/audit.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { auditEntityTypeSpellings } from '../audit/audit-entity-type.util.js';
 import { assertTenantAdmin } from '../site/site.authorization.js';
 import { withPhoneDigits } from '../customer/customer-phone.util.js';
 import { asPlainRecord } from './custom-fields.validation.js';
@@ -72,7 +73,7 @@ export class CustomFieldsGdprService {
     const rows = await this.prisma.auditLog.findMany({
       where: {
         tenant_id: tenantId,
-        entity_type: { in: ['Customer', 'CUSTOMER'] },
+        entity_type: { in: auditEntityTypeSpellings('Customer') },
         entity_id: customerId,
       },
       select: { occurred_at: true, action: true, changed_fields: true },

@@ -466,6 +466,11 @@ describe('Customer notes & GDPR (e2e)', () => {
       finalizedInvoice!.date.getUTCFullYear() + 3,
     );
 
+    const beforeErase = await prismaA.customer.findFirstOrThrow({
+      where: { id: customerAId, tenant_id: tenantAId },
+      select: { first_name: true, last_name: true, email: true, phone: true },
+    });
+
     await request(app.getHttpServer())
       .post(`/api/customers/${customerAId}/erase`)
       .set('Authorization', `Bearer ${ownerTokenA}`)
@@ -511,5 +516,44 @@ describe('Customer notes & GDPR (e2e)', () => {
           n.erasure_restricted === true,
       ),
     ).toBe(true);
+
+    // AUT-2674 scenario 3: history after erasure has the erasure entry, only date/action/field names, no old values
+    const history = art15AfterErase.body.change_history as Array<
+      Record<string, unknown>
+    >;
+    expect(history.length).toBeGreaterThanOrEqual(1);
+    expect(history[history.length - 1].action).toBe('UPDATE');
+    for (const entry of history) {
+      expect(Object.keys(entry).sort()).toEqual([
+        'action',
+        'changed_fields',
+        'occurred_at',
+      ]);
+    }
+    const serializedHistory = JSON.stringify(history);
+    for (const oldValue of [
+      beforeErase.first_name,
+      beforeErase.last_name,
+      beforeErase.email,
+      beforeErase.phone,
+    ]) {
+      if (oldValue) expect(serializedHistory).not.toContain(oldValue);
+    }
   });
+
+  it.each([
+    ['SALES', () => salesTokenA],
+    ['ACCOUNTING', () => accountingTokenA],
+  ])(
+    'AUT-2674 role matrix: %s gets 403 on art15-export and art20-export without download header',
+    async (_role, token) => {
+      for (const path of ['art15-export', 'art20-export']) {
+        const res = await request(app.getHttpServer())
+          .get(`/api/customers/${customerAId}/${path}`)
+          .set('Authorization', `Bearer ${token()}`)
+          .expect(403);
+        expect(res.headers['content-disposition']).toBeUndefined();
+      }
+    },
+  );
 });
