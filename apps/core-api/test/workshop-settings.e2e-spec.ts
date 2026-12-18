@@ -342,6 +342,45 @@ describe('Workshop settings and holidays (e2e)', () => {
       ]),
     );
 
+    const stored = await request(app.getHttpServer())
+      .get('/api/workshop/holidays')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    const storedRows = stored.body.data.filter(
+      (h: { id: string }) => h.id === leap.body.id,
+    );
+    expect(storedRows).toEqual([
+      expect.objectContaining({ observedOn: `${leapYear}-02-29` }),
+    ]);
+
+    const oneOff = await request(app.getHttpServer())
+      .post('/api/workshop/holidays')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ name: 'Einmalig', observedOn: `${plainYear}-03-03` })
+      .expect(201);
+    const otherYear = await request(app.getHttpServer())
+      .get('/api/workshop/holidays')
+      .query({ from: `${plainYear + 1}-01-01`, to: `${plainYear + 1}-12-31` })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(otherYear.body.data).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: oneOff.body.id })]),
+    );
+    await request(app.getHttpServer())
+      .delete(`/api/workshop/holidays/${oneOff.body.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    const tooLarge = await request(app.getHttpServer())
+      .get('/api/workshop/holidays')
+      .query({
+        from: `${plainYear - 20}-01-01`,
+        to: `${plainYear + 20}-12-31`,
+      })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(400);
+    expect(tooLarge.body.code).toBe('HOLIDAY_RANGE_TOO_LARGE');
+
     const reversed = await request(app.getHttpServer())
       .get('/api/workshop/holidays')
       .query({ from: `${plainYear}-12-31`, to: `${plainYear}-01-01` })
