@@ -17,16 +17,54 @@ type HorizontalScrollAreaProps = {
   layout?: 'default' | 'workshop-board'
 }
 
-export function HorizontalScrollArea({
-  children,
-  className,
-  contentClassName,
-  scrollStep = 320,
-  ariaLabel,
-  layout = 'default',
-}: HorizontalScrollAreaProps) {
+function WorkshopScrollControls({
+  canScrollLeft,
+  canScrollRight,
+  onScroll,
+  step,
+}: {
+  canScrollLeft: boolean
+  canScrollRight: boolean
+  onScroll: (delta: number) => void
+  step: number
+}) {
   const { t } = useTranslation('common')
-  const scrollRef = React.useRef<HTMLDivElement>(null)
+  const buttonClass = 'h-11 w-11 min-h-11 min-w-11 rounded-full shadow-sm'
+  return (
+    <div className="mb-2 hidden items-center justify-end gap-2 lg:flex" data-testid="workshop-board-scroll-controls">
+      <div className="flex shrink-0 items-center gap-1">
+        {canScrollLeft && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className={buttonClass}
+            aria-label={t('scroll.left')}
+            data-testid="workshop-board-scroll-left"
+            onClick={() => onScroll(-step)}
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </Button>
+        )}
+        {canScrollRight && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className={buttonClass}
+            aria-label={t('scroll.right')}
+            data-testid="workshop-board-scroll-right"
+            onClick={() => onScroll(step)}
+          >
+            <ChevronRight className="h-5 w-5" />
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function useScrollState(scrollRef: React.RefObject<HTMLDivElement | null>, children: React.ReactNode) {
   const [canScrollLeft, setCanScrollLeft] = React.useState(false)
   const [canScrollRight, setCanScrollRight] = React.useState(false)
 
@@ -38,7 +76,7 @@ export function HorizontalScrollArea({
     const overflow = scrollWidth > clientWidth + 1
     setCanScrollLeft(overflow && scrollLeft > 1)
     setCanScrollRight(overflow && scrollLeft + clientWidth < scrollWidth - 1)
-  }, [])
+  }, [scrollRef])
 
   React.useEffect(() => {
     const el = scrollRef.current
@@ -58,7 +96,22 @@ export function HorizontalScrollArea({
       el.removeEventListener('scroll', updateScrollState)
       resizeObserver.disconnect()
     }
-  }, [updateScrollState, children])
+  }, [scrollRef, updateScrollState, children])
+
+  return { canScrollLeft, canScrollRight }
+}
+
+export function HorizontalScrollArea({
+  children,
+  className,
+  contentClassName,
+  scrollStep = 320,
+  ariaLabel,
+  layout = 'default',
+}: HorizontalScrollAreaProps) {
+  const { t } = useTranslation('common')
+  const scrollRef = React.useRef<HTMLDivElement>(null)
+  const { canScrollLeft, canScrollRight } = useScrollState(scrollRef, children)
 
   function scrollBy(delta: number) {
     scrollRef.current?.scrollBy({ left: delta, behavior: 'smooth' })
@@ -71,43 +124,12 @@ export function HorizontalScrollArea({
   return (
     <div className={cn('relative w-full min-w-0', className)} data-testid="horizontal-scroll-area">
       {workshopScrollControls && (
-        <div
-          className="mb-2 hidden items-center justify-between gap-2 lg:flex"
-          data-testid="workshop-board-scroll-hint"
-        >
-          <p className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-            <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />
-            {t('scroll.workshopHint')}
-          </p>
-          <div className="flex shrink-0 items-center gap-1">
-            {canScrollLeft && (
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="h-11 w-11 min-h-11 min-w-11 rounded-full shadow-sm"
-                aria-label={t('scroll.left')}
-                data-testid="workshop-board-scroll-left"
-                onClick={() => scrollBy(-scrollStep)}
-              >
-                <ChevronLeft className="h-5 w-5" />
-              </Button>
-            )}
-            {canScrollRight && (
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="h-11 w-11 min-h-11 min-w-11 rounded-full shadow-sm"
-                aria-label={t('scroll.right')}
-                data-testid="workshop-board-scroll-right"
-                onClick={() => scrollBy(scrollStep)}
-              >
-                <ChevronRight className="h-5 w-5" />
-              </Button>
-            )}
-          </div>
-        </div>
+        <WorkshopScrollControls
+          canScrollLeft={canScrollLeft}
+          canScrollRight={canScrollRight}
+          onScroll={scrollBy}
+          step={scrollStep}
+        />
       )}
 
       {showHorizontalChrome && canScrollLeft && (

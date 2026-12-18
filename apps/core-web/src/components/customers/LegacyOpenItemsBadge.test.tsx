@@ -55,11 +55,23 @@ describe('LegacyOpenItemsBadge', () => {
     expect(fetchWithAuth).not.toHaveBeenCalledWith(expect.stringContaining('/overdue-flag'))
   })
 
-  it('links to the customer-filtered list and names count, overdue count and as-of date', async () => {
+  it('shows a short badge (max 60 chars) linking to the filtered list, details in title and accessible name', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(summary({ count: 3, overdue_count: 2, as_of: '2026-11-30' }))))
     renderBadge()
     const badge = await screen.findByRole('link', { name: /3 Posten, davon 2 überfällig, Stand .*30/ })
     expect(badge).toHaveAttribute('href', '/finance/legacy-open-items?customerId=c1')
+    expect(badge).toHaveAttribute('title', expect.stringMatching(/3 Posten, davon 2 überfällig, Stand .*30/))
+    const visible = badge.querySelector('span:not(.sr-only)')?.textContent ?? ''
+    expect(visible).toMatch(/^Vorsystem offen: .*58.* \(2 überfällig\)$/)
+    expect(visible.length).toBeLessThanOrEqual(60)
+  })
+
+  it('omits the overdue hint and uses the neutral style when nothing is overdue', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(summary({ overdue_count: 0 }))))
+    renderBadge()
+    const badge = await screen.findByTestId('legacy-open-items-badge')
+    expect(badge).toHaveClass('bg-secondary')
+    expect(badge.querySelector('span:not(.sr-only)')?.textContent).not.toMatch(/überfällig/)
   })
 
   it('renders nothing when the customer has no legacy items', async () => {
