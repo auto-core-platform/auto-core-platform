@@ -239,7 +239,8 @@
       "title_suffix": "Titel nachgestellt",
       "letter_salutation": "Briefanrede"
     },
-    "legacyOpenItems": "Offene Posten Vorsystem: {{amount}}",
+    "legacyOpenItems": "Vorsystem offen: {{amount}}",
+    "legacyOpenItemsOverdue": "({{overdue}} überfällig)",
     "legacyOpenItemsDetail_one": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
     "legacyOpenItemsDetail_other": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
     "legacyOverdueFlag": "Vorsystem: überfällige Posten – Buchhaltung klären",
