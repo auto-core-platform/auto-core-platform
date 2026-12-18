@@ -104,7 +104,7 @@ for (const width of [375, 1280]) {
       await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}/check-in`)
 
       const next = page.getByTestId('check-in-next')
-      await expect(next).toBeDisabled()
+      await expect(next).toHaveAttribute('aria-disabled', 'true')
       await expect(page.getByTestId('check-in-footer-reason')).toBeVisible()
       await expect(page.getByTestId('check-in-item-required-error')).toHaveCount(0)
       await testInfo.attach(`check-in-next-blocked-de-${width}`, {
@@ -127,8 +127,19 @@ for (const width of [375, 1280]) {
         contentType: 'image/png',
       })
 
+      // Attempting Weiter marks every open item (7), not the decided one, and stays on step 1.
+      await next.click()
+      await expect(page.getByTestId('check-in-item-required-error')).toHaveCount(7)
+      await expect(page.getByRole('listitem').filter({ hasText: 'Punkt 1' }).getByTestId('check-in-item-required-error')).toHaveCount(0)
+      await expect(page.getByTestId('check-in-footer-reason')).toBeVisible()
+      await expect(page.getByTestId('check-in-step-vehicle')).toBeVisible()
+      await testInfo.attach(`check-in-next-attempted-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+
       await page.getByRole('button', { name: deWorkshop.checkIn.inspection.passAll, exact: true }).click()
-      await expect(next).toBeEnabled()
+      await expect(next).not.toHaveAttribute('aria-disabled', 'true')
       await expect(page.getByTestId('check-in-footer-reason')).toHaveCount(0)
       await expect(page.getByTestId('check-in-item-required-error')).toHaveCount(0)
 
@@ -150,13 +161,31 @@ for (const width of [375, 1280]) {
       await mockCheckIn(page, makeItems(Array<boolean | null>(8).fill(null)))
       await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}/check-in`)
 
-      await expect(page.getByTestId('check-in-next')).toBeDisabled()
+      await expect(page.getByTestId('check-in-next')).toHaveAttribute('aria-disabled', 'true')
       await expect(page.getByTestId('check-in-footer-reason')).toBeVisible()
       await expect(page.getByTestId('check-in-item-required-error')).toHaveCount(0)
       await expect(
         page.getByRole('button', { name: deWorkshop.checkIn.inspection.passAria.replace('{{label}}', 'Punkt 1') }),
       ).toBeFocused()
       await testInfo.attach(`check-in-step1-open-no-errors-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+
+    test('working elsewhere on step 1 does not mark untouched items', async ({ page }, testInfo) => {
+      await mockCheckIn(page, makeItems(Array<boolean | null>(8).fill(null)))
+      await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}/check-in`)
+
+      const errors = page.getByTestId('check-in-item-required-error')
+      await page.locator('#check-in-odometer').click()
+      await expect(page.locator('#check-in-odometer')).toBeFocused()
+      await expect(errors).toHaveCount(0)
+      await page.locator('#check-in-key-count').click()
+      await expect(errors).toHaveCount(0)
+      await page.getByRole('button', { name: deWorkshop.checkIn.inspection.passAll, exact: true }).click()
+      await expect(errors).toHaveCount(0)
+      await testInfo.attach(`check-in-elsewhere-no-errors-de-${width}`, {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       })

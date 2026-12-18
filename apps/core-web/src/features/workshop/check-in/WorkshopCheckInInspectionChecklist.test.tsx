@@ -49,13 +49,14 @@ beforeEach(() => {
   items = [{ id: 'item-1', label_snapshot: 'Warnweste', passed: null, notes: null }]
 })
 
-function renderChecklist(onRevisionConflict?: () => void) {
+function renderChecklist(onRevisionConflict?: () => void, showRequiredErrors?: boolean) {
   const queryClient = new QueryClient()
   return render(
     <QueryClientProvider client={queryClient}>
       <WorkshopCheckInInspectionChecklist
         orderId="order-1"
         onRevisionConflict={onRevisionConflict}
+        showRequiredErrors={showRequiredErrors}
       />
     </QueryClientProvider>,
   )
@@ -166,10 +167,22 @@ describe('WorkshopCheckInInspectionChecklist required items', () => {
     )
   })
 
-  it('marks only the required item without a verdict that the user left', () => {
+  it('does not mark an item left without use (programmatic focus, tap elsewhere, window blur)', () => {
     items = required
     renderChecklist()
     const rows = screen.getAllByRole('listitem')
+    fireEvent.blur(rows[0], { relatedTarget: document.body })
+    fireEvent.blur(rows[0], { relatedTarget: null })
+    fireEvent.pointerDown(rows[0])
+    fireEvent.blur(rows[0], { relatedTarget: null })
+    expect(screen.queryAllByTestId('check-in-item-required-error')).toHaveLength(0)
+  })
+
+  it('marks only the required item without a verdict that the user used and left', () => {
+    items = required
+    renderChecklist()
+    const rows = screen.getAllByRole('listitem')
+    fireEvent.keyDown(rows[0], { key: 'Tab' })
     fireEvent.blur(rows[0], { relatedTarget: rows[3] })
     const errors = screen.getAllByTestId('check-in-item-required-error')
     expect(errors).toHaveLength(1)
@@ -181,8 +194,26 @@ describe('WorkshopCheckInInspectionChecklist required items', () => {
     items = required
     renderChecklist()
     const rows = screen.getAllByRole('listitem')
+    fireEvent.keyDown(rows[1], { key: 'Tab' })
+    fireEvent.keyDown(rows[2], { key: 'Tab' })
     fireEvent.blur(rows[1], { relatedTarget: rows[2] })
     fireEvent.blur(rows[2], { relatedTarget: rows[3] })
     expect(screen.queryAllByTestId('check-in-item-required-error')).toHaveLength(0)
+  })
+
+  it('marks every open required item once Weiter was attempted', () => {
+    items = required
+    renderChecklist(undefined, true)
+    expect(screen.getAllByTestId('check-in-item-required-error')).toHaveLength(2)
+  })
+
+  it('does not steal focus from a field the user already works in', () => {
+    items = required
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    input.focus()
+    renderChecklist()
+    expect(document.activeElement).toBe(input)
+    input.remove()
   })
 })
