@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import { CustomerType, type Prisma } from '@prisma/client';
 import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
 import { confirmationAfterEmailWrite } from './customer-contact-email.js';
 import { normalizeCustomerVatId } from './customer-vat-id.validation.js';
@@ -6,7 +6,7 @@ import type { UpdateCustomerDto } from './dto/update-customer.dto.js';
 
 /** The Prisma update payload of a customer edit: the DTO, the block change, custom fields, normalized VAT ID and email confirmation. */
 export function buildCustomerUpdateData(
-  existingEmail: string | null,
+  existing: { email: string | null; type: CustomerType },
   dto: UpdateCustomerDto,
   blockUpdate: Prisma.CustomerUncheckedUpdateInput,
   validatedCustomFields: Prisma.InputJsonValue | undefined,
@@ -21,7 +21,15 @@ export function buildCustomerUpdateData(
   if (dto.vat_id !== undefined) {
     data.vat_id = normalizeCustomerVatId(dto.vat_id);
   }
-  if (confirmationAfterEmailWrite(existingEmail, dto) === false) {
+  // AUT-2672: a customer turned private keeps no company data (list and MCP show the person name).
+  if (
+    dto.type === CustomerType.PRIVATE &&
+    existing.type === CustomerType.COMPANY
+  ) {
+    data.company_name = null;
+    data.vat_id = null;
+  }
+  if (confirmationAfterEmailWrite(existing.email, dto) === false) {
     data.contact_email_ok = false;
   }
   return data;
