@@ -92,6 +92,46 @@ function einlagernStep(page: Page, step: 'set' | 'measurement' | 'storage'): Loc
   return page.getByRole('navigation', { name: EINLAGERN.stepsAria }).getByRole('button', { name: EINLAGERN.steps[step] })
 }
 
+/** AUT-2463: a returned set, one rack, a slow occupancy lookup (R-01 is taken when `occupied`) and a counted check-in. */
+async function mockBinCheckIn(page: Page, { occupied }: { occupied: boolean }) {
+  const checkIns: unknown[] = []
+  await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), async (route) => {
+    if (route.request().method() !== 'GET') { await route.continue(); return }
+    const stored = checkIns.length > 0
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stored ? mockTyreSet : { ...mockTyreSet, status: 'RETURNED', locationId: null }) })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 'loc-1', code: 'RACK-A', name: 'Rack A', type: 'customer_storage' }]) }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/bays'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/bin-occupancy'), async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2500))
+    const occupants = occupied ? [{ id: 'set-4', number: 'TS-000004', customerName: 'Max Mustermann' }] : []
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ occupants, suggestedBinLabel: 'R-02' }) })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1/check-in'), async (route) => {
+    checkIns.push(route.request().postDataJSON())
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mockTyreSet) })
+  })
+  return checkIns
+}
+
+/** Opens Re-Einlagern, fills treads and rack, then types the bin so its occupancy check starts. */
+async function openReEinlagernWithBin(page: Page, bin: string): Promise<Locator> {
+  await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage/tyre-set-1')
+  await waitForDeNamespace(page, 'inventory')
+  await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
+  const dialog = page.getByRole('dialog', { name: EINLAGERN.titleExisting })
+  await fillEinlagernTreads(page)
+  await einlagernStep(page, 'storage').click()
+  await page.getByRole('combobox', { name: EINLAGERN.rack }).click()
+  await page.getByRole('option', { name: /RACK-A/ }).click()
+  await dialog.getByLabel(EINLAGERN.bin, { exact: true }).fill(bin)
+  return dialog
+}
+
 /** Document-relative vertical position, independent of the current scroll offset. */
 async function documentTop(locator: Locator): Promise<number> {
   return locator.evaluate((element) => element.getBoundingClientRect().top + window.scrollY)
@@ -493,6 +533,42 @@ test.describe('Reifenlager', () => {
     expect(flowErrors.consoleErrors).toEqual([])
     expect(flowErrors.failedResponses).toEqual([])
   })
+
+  for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 800 }]) {
+    test(`AUT-2463: WHEN the bin check is still running THEN the reason shows under Einlagern, and the set is stored once when the bin is free (${viewport.width})`, async ({ page }, testInfo) => {
+      const flowErrors = trackFlowErrors(page)
+      await page.setViewportSize(viewport)
+      const checkIns = await mockBinCheckIn(page, { occupied: false })
+      const dialog = await openReEinlagernWithBin(page, 'R-05')
+      const submit = dialog.getByRole('button', { name: EINLAGERN.submit })
+      await expect(submit).toBeDisabled()
+      await expect(dialog.getByTestId('disabled-reason')).toHaveText(EINLAGERN.reason.binPending)
+      await testInfo.attach(`aut-2463-einlagern-bin-check-pending-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await expect(submit).toBeEnabled({ timeout: 10_000 })
+      await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
+      await testInfo.attach(`aut-2463-einlagern-bin-free-ready-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await submit.dblclick()
+      await expect(page.locator('[data-sonner-toast]').filter({ hasText: EINLAGERN.success })).toBeVisible()
+      await expect(dialog).toBeHidden()
+      await expect(page.getByText(DE_STATUS.IN_STORAGE).first()).toBeVisible()
+      expect(checkIns).toHaveLength(1)
+      await testInfo.attach(`aut-2463-einlagern-stored-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(flowErrors.consoleErrors).toEqual([])
+    })
+
+    test(`AUT-2463: WHEN the bin turns out occupied THEN the reason asks to confirm and nothing is stored (${viewport.width})`, async ({ page }, testInfo) => {
+      const flowErrors = trackFlowErrors(page)
+      await page.setViewportSize(viewport)
+      const checkIns = await mockBinCheckIn(page, { occupied: true })
+      const dialog = await openReEinlagernWithBin(page, 'R-01')
+      await expect(dialog.getByRole('checkbox', { name: DE_INVENTORY.tyreStorage.binOccupancy.confirm })).toBeVisible({ timeout: 10_000 })
+      await expect(dialog.getByTestId('disabled-reason')).toHaveText(EINLAGERN.reason.binOccupied)
+      await expect(dialog.getByRole('button', { name: EINLAGERN.submit })).toBeDisabled()
+      expect(checkIns).toHaveLength(0)
+      await testInfo.attach(`aut-2463-einlagern-bin-occupied-reason-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(flowErrors.consoleErrors).toEqual([])
+    })
+  }
 
   test('check-in requires a rack and shows the stored result on 409 TYRE_SET_STATE_CHANGED instead of an error (AUT-1130)', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, 'Reifenlager')

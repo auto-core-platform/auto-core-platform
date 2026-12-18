@@ -75,6 +75,7 @@ const WRITER_MODELS = [
   'customerConsentUnsubscribeToken',
   'customerCommunicationState',
   'customerDunningBlock',
+  'httpIdempotencyKey',
   'vendorArticle',
 ] as const;
 

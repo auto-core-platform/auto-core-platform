@@ -3,11 +3,11 @@ import {
   Controller,
   Get,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiCreatedResponse,
   ApiOkResponse,
@@ -64,7 +64,7 @@ export class OnlineBookingController {
   @ApiOperation({ summary: 'Update an appointment type' })
   @ApiOkResponse({ type: WorkshopAppointmentTypeResponseDto })
   updateAppointmentType(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: UpdateWorkshopAppointmentTypeDto,
   ) {
     return this.onlineBookingService.updateAppointmentType(id, dto);

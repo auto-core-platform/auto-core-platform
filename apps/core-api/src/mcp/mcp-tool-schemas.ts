@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import { ImportEntityType } from '@prisma/client';
+import {
+  AUDIT_ENTITY_TYPE_ALIASES,
+  MANUALLY_AUDITED_ENTITY_TYPES,
+} from '../audit/audit-entity-type.util.js';
+import { AUDITED_MODELS } from '../prisma/prisma-audit.extension.js';
 import {
   AGENT_ACTION_STATUSES,
   AGENT_ACTION_TIERS,
@@ -286,6 +292,19 @@ const auditEntityTypeSchema = z
     'entity_type must be a model name such as Customer',
   );
 
+/** Known audit types only: an unknown type is an input error, not an empty history (AUT-2621). */
+const historyEntityTypeSchema = z.enum(
+  [
+    ...new Set([
+      ...AUDITED_MODELS,
+      ...MANUALLY_AUDITED_ENTITY_TYPES,
+      ...AUDIT_ENTITY_TYPE_ALIASES,
+      // Import undo records its DELETE rows under the job's import entity type.
+      ...Object.values(ImportEntityType),
+    ]),
+  ].sort() as [string, ...string[]],
+);
+
 const auditEntityIdSchema = z.string().trim().min(1).max(128);
 
 const orderedRangeOptions = {
@@ -322,7 +341,7 @@ export const listAuditEventsInputSchema = listAuditEventsBaseSchema.refine(
 );
 
 export const getEntityHistoryInputSchema = z.object({
-  entity_type: auditEntityTypeSchema,
+  entity_type: historyEntityTypeSchema,
   entity_id: auditEntityIdSchema,
   pageSize: pageSizeCamelSchema,
   cursor: keysetCursorSchema.optional(),

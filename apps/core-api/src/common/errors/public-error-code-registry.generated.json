@@ -1394,6 +1394,14 @@
       "public": true,
       "params": []
     },
+    "IDEMPOTENCY_KEY_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "IDEMPOTENCY_KEY_IN_PROGRESS": {
+      "public": true,
+      "params": []
+    },
     "IDEMPOTENCY_KEY_REQUIRED": {
       "public": true,
       "params": []
@@ -3514,6 +3522,10 @@
       "public": true,
       "params": []
     },
+    "RESOURCE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "RESULT_UNCONFIRMED": {
       "public": false,
       "params": []
@@ -4220,6 +4232,10 @@
       "params": []
     },
     "UNSUPPORTED_GRAMMAR": {
+      "public": true,
+      "params": []
+    },
+    "UNSUPPORTED_MEDIA_TYPE": {
       "public": true,
       "params": []
     },

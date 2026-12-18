@@ -1232,15 +1232,46 @@ describe('vehicle providers and the shared plate normaliser', () => {
     ).search(ctx('w-12345.a'));
     const plateFilters = findMany.mock.calls
       .slice(0, 3)
-      .map(([{ where }]) => where.OR.find((c: any) => c.plate_normalized));
+      .map(([{ where }]) =>
+        where.OR.filter(
+          (c: any) => c.plate_normalized || c.plate_after_district,
+        ),
+      );
     expect(plateFilters).toEqual([
-      { plate_normalized: { equals: 'W12345A' } },
-      { plate_normalized: { startsWith: 'W12345A' } },
-      undefined, // contains tier has no plate predicate
+      [
+        { plate_normalized: { equals: 'W12345A' } },
+        { plate_after_district: { equals: 'W12345A' } },
+      ],
+      [
+        { plate_normalized: { startsWith: 'W12345A' } },
+        { plate_after_district: { startsWith: 'W12345A' } },
+      ],
+      [], // contains tier has no plate predicate
     ]);
     for (const [{ where }] of findMany.mock.calls.slice(0, 3)) {
       expect(JSON.stringify(where)).not.toContain('"plate":');
     }
+  });
+
+  it('AUT-2491: matches the part after the district code as exact and prefix, never contains', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({
+        vehicle: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
+      'vehicle',
+    ).search(ctx('qa24'));
+    const afterDistrict = findMany.mock.calls
+      .slice(0, 3)
+      .map(([{ where }]) =>
+        where.OR.filter((c: any) => c.plate_after_district),
+      );
+    expect(afterDistrict).toEqual([
+      [{ plate_after_district: { equals: 'QA24' } }],
+      [{ plate_after_district: { startsWith: 'QA24' } }],
+      [],
+    ]);
   });
 
   it('matches a VIN fragment of 6+ characters as prefix and suffix', async () => {
@@ -1473,6 +1504,7 @@ describe('invoice and part providers', () => {
       findMany.mock.calls as [{ where: { AND: [{ OR: unknown[] }] } }][]
     ).flatMap(([args]) => args.where.AND[0].OR);
     const plate = { plate_normalized: { equals: 'W90UA' } };
+    // plate_after_district sits next to it as a separate OR clause (AUT-2491)
     expect(clauses).toContainEqual({
       vehicle: expect.objectContaining({
         tenant_id: 'tenant-a',
