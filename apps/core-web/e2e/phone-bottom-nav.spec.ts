@@ -67,6 +67,7 @@ test.describe('Phone bottom navigation (AUT-736)', () => {
 
     await create.click();
     await expect(page.getByRole('dialog').getByText(deNav.phoneNav.createTitle).first()).toBeVisible();
+    await testInfo.attach('advisor-create-sheet-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('More opens the full navigation, Search opens the Cmd+K palette', async ({ page }) => {

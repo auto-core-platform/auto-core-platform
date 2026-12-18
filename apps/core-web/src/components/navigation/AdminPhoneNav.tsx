@@ -6,6 +6,7 @@ import { useLocation } from 'react-router-dom'
 import { useAccess } from '@/access/use-access'
 import { prefetchMainListRoute } from '@/app/route-chunk-prefetch'
 import { useSidebar } from '@/components/ui/sidebar'
+import { getGlobalSearchQuickActionSections } from '@/components/global-search/global-search-quick-actions-data'
 import { PhoneBottomNav } from './PhoneBottomNav'
 import { PhoneCreateSheet } from './PhoneCreateSheet'
 import { getPhoneNavDestinations } from './phone-nav-config'
@@ -22,6 +23,7 @@ export function AdminPhoneNav({ platformRole, onOpenSearch }: AdminPhoneNavProps
   const { setOpenMobile } = useSidebar()
   const [createOpen, setCreateOpen] = useState(false)
   const access = useAccess()
+  const canCreate = getGlobalSearchQuickActionSections(null, access).some((section) => section.items.length > 0)
   const destinations = getPhoneNavDestinations({ platformRole, access })
 
   return (
@@ -35,12 +37,16 @@ export function AdminPhoneNav({ platformRole, onOpenSearch }: AdminPhoneNavProps
           active: item.isActive(pathname, search),
           onPrefetch: () => prefetchMainListRoute(item.to, { platformRole, access }),
         }))}
-        create={{
-          label: t('phoneNav.createShort'),
-          ariaLabel: t('phoneNav.create'),
-          showLabel: true,
-          onSelect: () => setCreateOpen(true),
-        }}
+        create={
+          canCreate
+            ? {
+                label: t('phoneNav.createShort'),
+                ariaLabel: t('phoneNav.create'),
+                showLabel: true,
+                onSelect: () => setCreateOpen(true),
+              }
+            : undefined
+        }
         end={[
           { id: 'search', label: t('phoneNav.search'), icon: Search, onSelect: onOpenSearch },
           { id: 'more', label: t('phoneNav.more'), icon: Menu, onSelect: () => setOpenMobile(true) },
