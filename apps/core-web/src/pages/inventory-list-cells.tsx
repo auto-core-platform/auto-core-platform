@@ -11,10 +11,11 @@ import { primaryLocationLabel } from '@/lib/primary-location-label'
 
 export function InventoryStatusCell({ item }: { item: InventoryItem }) {
   if (isDataTablePendingRow(item) || item.status === 'IN_STOCK') return null
+  // "Ersetzt durch X" already says it: one element, no extra "Ersetzt" badge.
+  if (item.superseded_by) return <SupersededByLink item={item} />
   return (
     <div className="flex flex-col items-start">
       <StatusBadge status={item.status} />
-      <SupersededByLink item={item} />
     </div>
   )
 }
@@ -95,10 +96,12 @@ export function InventoryQuantityCell({ item }: { item: InventoryItem }) {
   const formatQuantity = useQuantityWithUnit()
   if (isDataTablePendingRow(item) || !Number.isFinite(item.quantity_available)) return null
   const low = item.quantity_available <= LOW_STOCK_MAX
+  // At 0 the status column already says "Nicht auf Lager"; the low-stock label only applies above 0.
+  const labelLow = low && item.quantity_available > 0
   return (
     <span data-low-stock={low} className={low ? 'font-semibold text-destructive' : 'font-medium'}>
       {formatQuantity(item.quantity_available, item.unit)}
-      {low ? <span className="sr-only"> ({t('partsList.lowStock')})</span> : null}
+      {labelLow ? <span className="sr-only"> ({t('partsList.lowStock')})</span> : null}
     </span>
   )
 }

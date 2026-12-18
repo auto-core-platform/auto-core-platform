@@ -117,9 +117,6 @@ export function AdjustQuantityField(props: {
   const { mode, quantityText, onQuantityChange, quantityError, reason, countPreview } = props
   const { t } = useTranslation('inventory')
   const isCount = mode === 'count'
-  const hintKey = isCount
-    ? 'dialogs.adjustStock.countedQuantityHint'
-    : 'dialogs.adjustStock.signedQuantityHint'
   return (
     <div className="grid gap-2">
       <Label htmlFor="adjust-quantity" className={REQUIRED_LABEL_CLASS}>
@@ -138,9 +135,7 @@ export function AdjustQuantityField(props: {
         <p id="adjust-quantity-error" role="alert" className="text-xs text-destructive">
           {quantityError}
         </p>
-      ) : (
-        <p className="text-xs text-muted-foreground">{t(hintKey)}</p>
-      )}
+      ) : null}
       {countPreview ? <CountSummary preview={countPreview} /> : null}
     </div>
   )

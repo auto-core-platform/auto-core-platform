@@ -88,3 +88,20 @@ describe('InventoryLedgerCard currency format (AUT-1453)', () => {
     expect(document.body.textContent).not.toMatch(/€/)
   })
 })
+
+describe('InventoryLedgerCard compact rows (AUT-2562)', () => {
+  it('WHEN an entry has no reason and no author THEN no "Grund"/"Von" line and no placeholder renders', () => {
+    renderCard({ transactions: [makeTransaction(1)] })
+    const mobile = screen.getByTestId('inventory-ledger-mobile-list')
+    expect(mobile.textContent).not.toContain(`${deInventory.ledger.columns.reason}:`)
+    expect(mobile.textContent).not.toContain(`${deInventory.ledger.columns.by}:`)
+    expect(screen.queryByText(deInventory.ledger.systemUser)).toBeNull()
+  })
+
+  it('WHEN a location name already contains its code THEN the code is shown once', () => {
+    const tx = { ...makeTransaction(2), location: { code: 'VIE-TOTE-03', name: 'VIE-TOTE-03' } } as InventoryTransaction
+    renderCard({ transactions: [tx] })
+    expect(screen.queryByText(/VIE-TOTE-03 — VIE-TOTE-03/)).toBeNull()
+    expect(screen.getAllByText('VIE-TOTE-03').length).toBeGreaterThan(0)
+  })
+})

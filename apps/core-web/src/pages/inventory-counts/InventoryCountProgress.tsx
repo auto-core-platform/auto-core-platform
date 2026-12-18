@@ -20,9 +20,7 @@ export function InventoryCountProgress({ count }: { count: InventoryCount }) {
         <p data-testid="inventory-count-progress">
           {t('inventoryCounts.progress', { counted: count.countedLineCount, total: count.lineCount })}
         </p>
-        {counters.length === 0 ? (
-          <p className="text-muted-foreground">{t('inventoryCounts.detail.noCounters')}</p>
-        ) : (
+        {counters.length === 0 ? null : (
           <ul className="space-y-1">
             {counters.map((counter) => (
               <li key={counter.key} className="flex flex-wrap gap-x-3" data-testid="inventory-count-counter">

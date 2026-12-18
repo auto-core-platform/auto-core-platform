@@ -105,7 +105,8 @@ function LinesNotice({ count, canEnter }: { count: InventoryCount; canEnter: boo
   if (withoutStock.length > 0) return <InventoryCountItemsWithoutStock itemIds={withoutStock} />
   if (count.lines.length > 0) return null
   const key = emptyLinesKey(count.status, canEnter)
-  const text = key === 'draft' ? t('inventoryCounts.detail.emptyDraft') : key === 'open' ? t('inventoryCounts.detail.emptyOpen') : t('inventoryCounts.detail.emptyLines')
+  if (key === 'draft') return null
+  const text = key === 'open' ? t('inventoryCounts.detail.emptyOpen') : t('inventoryCounts.detail.emptyLines')
   return (
     <p className="text-sm text-muted-foreground" data-testid="inventory-count-empty">
       {text}

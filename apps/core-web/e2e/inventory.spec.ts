@@ -1173,7 +1173,9 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
     await expect(correction.getByText(/Karton gerissen/)).toBeVisible();
     await expect(correction.getByTestId('ledger-balance-after')).toHaveText('Bestand 11 Stk.');
     const receipt = table.getByRole('row').filter({ hasText: 'PO-2026-0042' });
-    await expect(receipt.getByText(DE_INVENTORY.ledger.systemUser)).toBeVisible();
+    await expect(receipt.getByTestId('ledger-author')).toHaveCount(0);
+    await expect(receipt).not.toContainText('—');
+    await testInfo.attach('inventory-ledger-no-empty-author-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
     await expect(receipt.getByTestId('ledger-balance-after')).toHaveText('Bestand 12 Stk.');
     // The table fits the card: nothing is hidden behind a horizontal scroll.
     const overflow = await table.evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth);

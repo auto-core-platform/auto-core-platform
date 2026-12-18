@@ -57,12 +57,14 @@ function formatLedgerLocation(
   emDash: string,
 ): string {
   if (!location) return emDash
-  return location.code ? formatLocationLabel(location.code, location.name) : location.name
+  if (!location.code || location.name.includes(location.code)) return location.name
+  return formatLocationLabel(location.code, location.name)
 }
 
-function formatReasonCell(transaction: InventoryTransaction, emDash: string): string {
+/** Reason plus note; null when both are empty so no label or placeholder is rendered. */
+function formatReasonCell(transaction: InventoryTransaction): string | null {
   if (!transaction.reason) {
-    return transaction.note ? transaction.note : emDash
+    return transaction.note ? transaction.note : null
   }
   const label = formatStockAdjustmentReason(transaction.reason)
   return transaction.note ? `${label} — ${transaction.note}` : label
@@ -175,14 +177,17 @@ function InventoryLedgerMobileList({
               </span>
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-              <span>
-                {t('ledger.columns.reason')}:{' '}
-                <span className="text-foreground">{formatReasonCell(transaction, emDash)}</span>
-              </span>
-              <span>
-                {t('ledger.columns.by')}:{' '}
-                <span className="text-foreground">{transaction.created_by_name ?? t('ledger.systemUser')}</span>
-              </span>
+              {formatReasonCell(transaction) ? (
+                <span>
+                  {t('ledger.columns.reason')}:{' '}
+                  <span className="text-foreground">{formatReasonCell(transaction)}</span>
+                </span>
+              ) : null}
+              {transaction.created_by_name ? (
+                <span>
+                  {t('ledger.columns.by')}: <span className="text-foreground">{transaction.created_by_name}</span>
+                </span>
+              ) : null}
               <span>
                 {t('ledger.columns.balanceAfter')}:{' '}
                 <span className="text-foreground tabular-nums">{formatBalanceAfter(transaction, emDash, formatQuantity)}</span>
@@ -269,9 +274,11 @@ function InventoryLedgerTable({
                 <TableRow key={transaction.id} {...highlightProps(transaction.id, highlightId)}>
                   <TableCell className="max-w-24 whitespace-normal break-words">
                     <div>{formatDateTime(transaction.createdAt)}</div>
-                    <div className="text-xs text-muted-foreground" data-testid="ledger-author">
-                      {transaction.created_by_name ?? t('ledger.systemUser')}
-                    </div>
+                    {transaction.created_by_name ? (
+                      <div className="text-xs text-muted-foreground" data-testid="ledger-author">
+                        {transaction.created_by_name}
+                      </div>
+                    ) : null}
                   </TableCell>
                   <TableCell className="max-w-28 whitespace-normal">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -304,7 +311,7 @@ function InventoryLedgerTable({
                   <TableCell className="text-right tabular-nums">
                     {formatExtendedValue(transaction.extended_value, emDash)}
                   </TableCell>
-                  <TableCell className="max-w-40 whitespace-normal break-words">{formatReasonCell(transaction, emDash)}</TableCell>
+                  <TableCell className="max-w-40 whitespace-normal break-words">{formatReasonCell(transaction)}</TableCell>
                   {showActions ? (
                     <TableCell className="text-right">
                       {reversible ? (

@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { InventoryItem } from '@/api/types'
 import deInventory from '../../../../locales/de/inventory.json'
@@ -8,6 +9,7 @@ import {
   InventoryLocationCell,
   InventoryPartCell,
   InventoryQuantityCell,
+  InventoryStatusCell,
 } from './inventory-list-cells'
 
 const item = (quantity_available: number): InventoryItem => ({
@@ -52,7 +54,8 @@ describe('InventoryQuantityCell (AUT-1439)', () => {
     const cell = screen.getByText(`${qty} Stk.`)
     expect(cell).toHaveAttribute('data-low-stock', String(low))
     expect(cell.classList.contains('text-destructive')).toBe(low)
-    expect(screen.queryByText('(Niedriger Bestand)') !== null).toBe(low)
+    // At 0 the status column says "Nicht auf Lager"; the low-stock label needs stock above 0.
+    expect(screen.queryByText('(Niedriger Bestand)') !== null).toBe(low && qty > 0)
   })
 
   it('WHEN the quantity is missing THEN nothing is rendered', () => {
@@ -103,5 +106,23 @@ describe('InventoryPartCell brand (AUT-2563)', () => {
   it('WHEN the brand is missing THEN no empty brand line is rendered', () => {
     const { container } = render(<InventoryPartCell item={{ ...item(1), brand: '' }} />)
     expect(container.querySelectorAll('span')).toHaveLength(1)
+  })
+})
+
+describe('InventoryStatusCell (AUT-2562)', () => {
+  afterEach(cleanup)
+
+  it('WHEN a part is superseded THEN "Ersetzt durch X" shows once and no extra "Ersetzt" badge', () => {
+    const superseded = { ...item(0), status: 'SUPERSEDED', superseded_by: { id: 'n1', sku: 'NEW-1' } } as InventoryItem
+    render(<MemoryRouter><InventoryStatusCell item={superseded} /></MemoryRouter>)
+    expect(screen.getAllByText(/Ersetzt/)).toHaveLength(1)
+    expect(screen.getByText('Ersetzt durch NEW-1')).toBeInTheDocument()
+  })
+
+  it('WHEN a part is out of stock THEN only "Nicht auf Lager" shows, no low-stock label', () => {
+    const out = { ...item(0), status: 'OUT_OF_STOCK' } as InventoryItem
+    render(<><InventoryStatusCell item={out} /><InventoryQuantityCell item={out} /></>)
+    expect(screen.getByText('Nicht auf Lager')).toBeInTheDocument()
+    expect(screen.queryByText(/Niedriger Bestand/)).toBeNull()
   })
 })

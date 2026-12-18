@@ -45,9 +45,11 @@ export function LocationTreeItem({ location, level = 0, renderActions }: Locatio
 
                     <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:gap-2">
                         <span className="max-w-full break-normal font-medium text-sm">{location.name}</span>
-                        <Badge variant="outline" className="h-5 shrink-0 whitespace-nowrap font-mono text-xs text-muted-foreground transition-colors group-hover:text-foreground sm:ml-2">
-                            {location.code}
-                        </Badge>
+                        {location.name.includes(location.code) ? null : (
+                            <Badge variant="outline" className="h-5 shrink-0 whitespace-nowrap font-mono text-xs text-muted-foreground transition-colors group-hover:text-foreground sm:ml-2">
+                                {location.code}
+                            </Badge>
+                        )}
                         {inactive && (
                             <Badge variant="secondary" className="h-5 shrink-0 whitespace-nowrap text-xs">{t('storageLocations.inactive')}</Badge>
                         )}
