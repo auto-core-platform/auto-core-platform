@@ -209,6 +209,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'TENANT_INACTIVE',
   // AUT-2620: global throttler answer (429) with Retry-After.
   'RATE_LIMITED',
+  // AUT-2753: per-user and per-tenant MCP session cap (429).
+  'MCP_SESSION_LIMIT_REACHED',
   // AUT-2621: API hardening answers.
   'UNSUPPORTED_MEDIA_TYPE',
   'RESOURCE_NOT_FOUND',

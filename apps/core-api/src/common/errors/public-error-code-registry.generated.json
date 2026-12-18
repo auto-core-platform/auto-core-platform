@@ -2740,6 +2740,10 @@
       "public": true,
       "params": []
     },
+    "MCP_SESSION_LIMIT_REACHED": {
+      "public": true,
+      "params": []
+    },
     "MEASUREMENT_CONFLICT": {
       "public": true,
       "params": []

@@ -652,6 +652,7 @@
     "MCP_ARGUMENT_CONFLICT": "Teile-ID und SKU gehören zu verschiedenen Teilen. Nur eines senden oder passende Werte.",
     "MCP_COMMAND_IDEMPOTENCY_CONFLICT": "Dieser Wiederholschutz-Schlüssel wurde bereits mit anderen Daten verwendet.",
     "MCP_COMMAND_IN_FLIGHT": "Dieser Befehl wird noch ausgeführt. Bitte versuchen Sie es in Kürze erneut.",
+    "MCP_SESSION_LIMIT_REACHED": "Zu viele offene MCP-Sitzungen. Bitte eine Sitzung schließen.",
     "MEASUREMENT_CONFLICT": "Messkonflikt.",
     "MECHANIC_ATTENDANCE_REQUIRED": "Nicht eingestempelt. Zuerst „Kommen“ buchen.",
     "MECHANIC_TASK_PARTS_OPEN": "Abschließen nicht möglich: Teile noch nicht ausgegeben ({{parts}}). Teiledienst informieren.",
