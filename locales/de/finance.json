@@ -433,6 +433,7 @@
       "createUnconfirmed": "Bestellung nicht bestätigt. Bitte prüfen Sie die Bestellliste, bevor Sie sie erneut anlegen.",
       "created": "Bestellung angelegt",
       "searchLabel": "Lieferant",
+      "listLabel": "Lieferanten",
       "searchPlaceholder": "Name, Kontonummer oder Marke",
       "recent": "Zuletzt genutzt",
       "allVendors": "Alle Lieferanten",

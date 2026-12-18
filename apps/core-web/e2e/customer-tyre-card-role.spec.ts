@@ -4,6 +4,9 @@ import { createMockCustomerDetailResponse } from './utils/mock-factories'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import deInventory from '../../../locales/de/inventory.json' with { type: 'json' }
+import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
+
+test.beforeEach(async ({ page }) => { await mockNoLegacyDocuments(page) })
 
 const CUSTOMER_ID = 'cust-tyre-role'
 

@@ -1,5 +1,6 @@
 import { Phone, Mail, MapPin } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { formatCountryName } from './customer-country'
 import { useUpdateCustomer } from '@/api/customers'
 import { CUSTOMER_FIELD_MAX_LENGTH, type CustomerField } from '@/constants/field-limits'
 import { ContactValue } from '@/components/contact/ContactValue'
@@ -47,7 +48,7 @@ const describeFieldError = (field: CustomerField) => (error: unknown) =>
   error instanceof ClientValidationError ? error.userMessage : describeCustomerFieldError(error, field)
 
 export function CustomerContactCard({ customer }: { customer: CustomerDetailResponse }) {
-  const { t } = useTranslation('customers')
+  const { t, i18n } = useTranslation('customers')
   const updateCustomer = useUpdateCustomer()
   const { saveField, failures, retry, dismiss } = useSaveCustomerField(customer.id)
   // A private customer's names cannot be cleared (both are required): say so at the field before sending, as the create dialog does.
@@ -158,6 +159,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
           {/* w-full keeps the same flex basis the button has on its own; min-w-0 then lets it shrink below the
               address, so the text truncates instead of breaking inside `grok-bot`. */}
           <div className='w-full min-w-0'>
+            <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.email')}</div>
             <ContactValue
               kind='email'
               value={customer.email}
@@ -172,6 +174,8 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
         </div>
         <div className='flex items-center gap-2'>
           <Phone className='h-4 w-4 text-muted-foreground' />
+          <div className='w-full min-w-0'>
+            <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.phone')}</div>
           <ContactValue
             kind='phone'
             value={customer.phone}
@@ -181,10 +185,12 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
             emptyText={t('detail.empty.phone')}
             ariaLabel={t('detail.aria.phone')}
           />
+          </div>
         </div>
         <div className='flex items-start gap-2'>
           <MapPin className='h-4 w-4 text-muted-foreground mt-1' />
           <div className='w-full space-y-1'>
+            <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.street')}</div>
             <InlineEdit
               value={customer.address_street}
               onSave={(nextValue) => handleSaveCustomerField('address_street', nextValue)}
@@ -197,6 +203,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
             <NeededForOrdersHint field='address_street' missing={missingAddress} />
             <div className='grid grid-cols-1 sm:grid-cols-2 gap-2'>
               <div>
+                <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.zip')}</div>
                 <InlineEdit
                   value={customer.address_zip}
                   onSave={(nextValue) => handleSaveCustomerField('address_zip', nextValue)}
@@ -209,6 +216,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                 <NeededForOrdersHint field='address_zip' missing={missingAddress} />
               </div>
               <div>
+                <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.city')}</div>
                 <InlineEdit
                   value={customer.address_city}
                   onSave={(nextValue) => handleSaveCustomerField('address_city', nextValue)}
@@ -221,8 +229,10 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                 <NeededForOrdersHint field='address_city' missing={missingAddress} />
               </div>
             </div>
+            <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.country')}</div>
             <InlineEdit
               value={customer.address_country}
+              formatDisplay={(value) => formatCountryName(value, i18n.language)}
               onSave={(nextValue) => handleSaveCustomerField('address_country', nextValue)}
               describeSaveError={describeFieldError('address_country')}
               maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_country}

@@ -764,7 +764,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
 
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByRole('heading', { name: T.complete.title })).toBeVisible()
-    await expect(dialog.getByTestId('inventory-count-complete-uncounted')).toHaveText(T.complete.uncounted_one.replace('{{count}}', '1'))
+    await expect(dialog.getByTestId('inventory-count-complete-uncounted')).toHaveText(T.complete.uncounted.replace('{{count}}', '1').replace('{{total}}', String(countIn('COUNTING').lines.length)))
     expect(mock.calls).not.toContain(`POST /${COUNT_ID}/complete`)
     await attach(page, testInfo, 'inventory-count-complete-uncounted-prompt-de-1280')
 
@@ -1996,6 +1996,48 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
     await item.click()
     await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).not.toContainText('Fertig')
     expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
+  })
+
+  test('AUT-2683 scenario 1: "Meine Zählung abgeben" is secondary and "Inventur abschließen" primary; handing in never changes the status', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const counted = allCounted(countIn('COUNTING').lines)
+    const mock = await mockCounts(page, countIn('COUNTING', { lines: counted, countedLineCount: 2 }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    const finish = page.getByRole('button', { name: 'Meine Zählung abgeben', exact: true })
+    const complete = page.getByRole('button', { name: 'Inventur abschließen', exact: true })
+    await expect(finish).toHaveClass(/bg-secondary/)
+    await expect(complete).toHaveClass(/bg-primary/)
+    await attach(page, testInfo, 'inventory-count-finish-secondary-complete-primary-de-1280')
+
+    await finish.click()
+    expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
+    expect(mock.calls).not.toContain(`POST /${COUNT_ID}/complete`)
+    await expect(page.getByText(DE_STATUS.COUNTING, { exact: true })).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-finish-status-unchanged-de-1280')
+  })
+
+  test('AUT-2683 scenario 2: "Inventur abschließen" with uncounted lines names "N von M ungezählt" at 375 px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const count = countIn('COUNTING')
+    await mockCounts(page, count)
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: 'Inventur abschließen', exact: true }).click()
+    await expect(page.getByTestId('inventory-count-complete-uncounted')).toHaveText(`1 von ${count.lines.length} ungezählt. Als 0 gezählt, wird der Bestand beim Buchen auf 0 gesetzt.`)
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await attach(page, testInfo, 'inventory-count-complete-n-von-m-de-375')
+  })
+
+  test('AUT-2683 scenario 3: the same in EN', async ({ page }, testInfo) => {
+    await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const count = countIn('COUNTING')
+    await mockCounts(page, count)
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByRole('button', { name: 'Submit my count', exact: true })).toHaveClass(/bg-secondary/)
+    await expect(page.getByRole('button', { name: 'Complete stocktake', exact: true })).toHaveClass(/bg-primary/)
+    await page.getByRole('button', { name: 'Complete stocktake', exact: true }).click()
+    await expect(page.getByTestId('inventory-count-complete-uncounted')).toContainText(`1 of ${count.lines.length} uncounted`)
+    await attach(page, testInfo, 'inventory-count-complete-n-of-m-en-1280')
   })
 
   test('AUT-2124: ACCOUNTING exports the count report as de-AT CSV with all lines (beyond page 1) and totals', async ({ page }, testInfo) => {

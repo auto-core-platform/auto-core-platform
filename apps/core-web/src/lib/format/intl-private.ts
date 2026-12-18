@@ -76,3 +76,12 @@ export function formatWithIntlDateTimeInLocale(
 export function formatWithIntlNumberInLocale(value: number, locale: string, options: Intl.NumberFormatOptions): string {
   return new Intl.NumberFormat(locale, options).format(value)
 }
+
+/** Country name for an ISO 3166-1 alpha-2 code in the given UI language; null when the code is unknown. */
+export function regionNameInLocale(code: string, locale: string): string | null {
+  try {
+    return new Intl.DisplayNames([locale], { type: 'region' }).of(code) ?? null
+  } catch {
+    return null
+  }
+}
