@@ -16,6 +16,7 @@ export const CANONICAL_EN_MESSAGES = {
   PURCHASE_INVOICE_NOT_CANCELLABLE: "Only posted, unpaid bills can be cancelled.",
   PURCHASE_INVOICE_NOT_COPYABLE: "Only cancelled bills can be copied as a draft.",
   VALIDATION_FAILED: 'Some fields are invalid.',
+  CUSTOMER_VALIDATION_FAILED: 'Some fields are invalid.',
   LEGAL_ENTITY_VALIDATION_FAILED: "Some fields are invalid.",
   LEGAL_ENTITY_IBAN_INVALID: "Invalid IBAN (check digits).",
   LEGAL_ENTITY_BIC_INVALID: "Invalid BIC, e.g. BKAUATWW.",
@@ -544,6 +545,7 @@ export const CANONICAL_EN_MESSAGES = {
   LABOR_PACKAGE_FITMENT_INVALID:
     "The validity or vehicle limit of the package version is invalid.",
   WORKSHOP_SCHEDULE_DAY_CLOSED: 'Workshop closed on this day.',
+  WORKSHOP_SCHEDULE_FIELDS_REQUIRED: 'Bay, start and end are required.',
   WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED:
     'Running order: only the end can be extended.',
   WORKSHOP_PACKAGE_NO_VALID_VERSION:
@@ -553,6 +555,7 @@ export const CANONICAL_EN_MESSAGES = {
   API_KEY_SCOPE_EXCEEDS_CREATOR:
     'You can only grant rights you hold yourself at every active site.',
   API_KEY_NOT_RENEWABLE: 'Only active API keys can be renewed.',
+  CATALOG_ADAPTER_UNKNOWN: 'Unknown adapter. Pick one from the list.',
   PURCHASE_RECEIPT_EXCEEDS_REMAINING:
     'At most {{remaining}} of {{sku}} still open.',
   STOCK_TRANSFER_INSUFFICIENT_STOCK:

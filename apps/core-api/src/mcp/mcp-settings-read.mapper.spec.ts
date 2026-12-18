@@ -547,6 +547,13 @@ describe('toMcpTenantSettings', () => {
     expect(serialized).not.toContain('secret');
   });
 
+  it('never outputs an unknown stored adapter id as free text (AUT-2603)', () => {
+    const result = settings();
+
+    expect(result.feature_flags.catalog.identity_adapter_id).toBeNull();
+    expect(JSON.stringify(result)).not.toContain('identity-adapter');
+  });
+
   it('reports voice translation as not configured when the secret material is missing', () => {
     expect(
       settings({

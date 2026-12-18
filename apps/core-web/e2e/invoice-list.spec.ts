@@ -471,7 +471,7 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
         const requests = await mockStatusList(page);
         await openList(page, `?search=DRAFT${sort.query}`);
 
-        await expect(page.getByText(dataTable.noResults, { exact: true })).toBeVisible();
+        await expect(page.getByText(dataTable.noMatches.replace('{{term}}', 'DRAFT'), { exact: true })).toBeVisible();
         await expect(page.getByText('RE-D-1', { exact: true })).toHaveCount(0);
         if (sort.mode === 'cursor') await expect(page.getByTestId('data-table-count')).toHaveText('0 Treffer');
         const isCursor = (url: URL) => url.searchParams.get('pagination') === 'cursor';
@@ -480,7 +480,7 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
         await testInfo.attach(`aut-1589-search-raw-status-${sort.mode}-de-1280`, { body: await page.screenshot(), contentType: 'image/png' });
 
         await page.setViewportSize({ width: 375, height: 812 });
-        await expect(page.getByText(dataTable.noResults, { exact: true })).toBeVisible();
+        await expect(page.getByText(dataTable.noMatches.replace('{{term}}', 'DRAFT'), { exact: true })).toBeVisible();
         expect(await pageOverflow(page)).toBe(0);
         await testInfo.attach(`aut-1589-search-raw-status-${sort.mode}-de-375`, { body: await page.screenshot(), contentType: 'image/png' });
         expect(problems).toEqual([]);

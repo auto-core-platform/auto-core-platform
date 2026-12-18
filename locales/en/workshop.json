@@ -1074,11 +1074,11 @@
     "decisionDialog": {
       "approveTitle": "Record approval",
       "rejectTitle": "Record rejection",
-      "description": "Enter the decision date from the OEM. The date is required for both outcomes.",
+      "description": "Enter the decision date from the manufacturer. The date is required for both outcomes.",
       "date": "Decision date",
       "note": "Decision note",
       "approvePlaceholder": "For example: 80% goodwill share",
-      "rejectPlaceholder": "Reason given by the OEM",
+      "rejectPlaceholder": "Reason given by the manufacturer",
       "cancel": "Cancel",
       "approve": "Mark approved",
       "reject": "Mark rejected"
@@ -1105,7 +1105,10 @@
       "print": "Print",
       "markSubmitted": "Mark submitted",
       "removeCancelledLine": "Remove the cancelled line from the claim first",
-      "submitRequirements": "Needs a complaint, a claimed amount above zero and at least one line",
+      "submitMissing": "Missing: {{items}}",
+      "missingComplaint": "complaint",
+      "missingAmount": "amount above 0",
+      "missingLine": "a line",
       "recordApproval": "Record approval",
       "recordRejection": "Record rejection",
       "closeClaim": "Close claim",
@@ -1126,8 +1129,8 @@
       "cancelledOnOrder": "Cancelled on the order. Uncheck to remove it from the claim.",
       "alreadyOn": "Already on {{claim}}",
       "selectedLinesNet": "Selected lines (net):",
-      "oemReference": "Reference at the OEM",
-      "oemReferencePlaceholder": "Claim number from the OEM portal",
+      "oemReference": "Reference at the manufacturer",
+      "oemReferencePlaceholder": "Claim number from the manufacturer portal",
       "decisionDate": "Decision date",
       "decisionNote": "Decision note",
       "decisionSaving": "The decision is still being saved.",
@@ -1339,7 +1342,8 @@
   },
   "startService": {
     "appointment": {
-      "label": "Appointment from (optional)"
+      "label": "Appointment from (optional)",
+      "timeLabel": "Appointment from: time"
     },
     "pickup": {
       "label": "Pickup promised",
@@ -1650,7 +1654,19 @@
     "claimLoadError": "Failed to load the warranty claim",
     "selectOrCreate": "Select a claim, or create one for this order.",
     "created": "Warranty claim created",
-    "createFailed": "Failed to create the warranty claim"
+    "createFailed": "Failed to create the warranty claim",
+    "emptyText": "No warranty claim for this order yet.",
+    "emptyAction": "Create warranty claim",
+    "dialog": {
+      "title": "Create warranty claim",
+      "type": "Type",
+      "typeAria": "Claim type",
+      "complaint": "Complaint",
+      "complaintPlaceholder": "What is defective or should be covered?",
+      "save": "Create",
+      "cancel": "Cancel",
+      "missingComplaint": "Enter the complaint to save."
+    }
   },
   "checkoutSummary": {
     "title": "Draft invoice",
@@ -1891,6 +1907,8 @@
     "description": "Manage fleet, schedule bookings, and document handover and return.",
     "overdueBadge": "{{count}} overdue",
     "addVehicle": "Loaner vehicle",
+    "emptyAction": "Add loaner vehicle",
+    "empty": "No loaner vehicles yet.",
     "searchPlaceholder": "Search loaner vehicles…",
     "rowAria": "Loaner vehicle {{name}}",
     "handOverBlockedPreparation": "Being prepared. Hand-over after “Available again”.",
@@ -2468,6 +2486,10 @@
     "lastKnown": "Last: {{km}} km on {{date}} ({{source}})",
     "lastKnownNoDate": "Last: {{km}} km",
     "odometerInvalid": "Invalid odometer",
+    "odometerNegative": "Odometer must not be negative",
+    "odometerTooLarge": "Odometer too high (max. 9,999,999)",
+    "fuelRange": "Fuel level must be between 0 and 100 %",
+    "fuelWhole": "Fuel level must be a whole number",
     "odometerLower": "Lower than last reading – please check.",
     "odometerJump": "Unusually large jump – please check.",
     "odometerConfirmed": "Confirmed.",
@@ -2481,6 +2503,8 @@
       "noCustomer": "Customer missing",
       "names": "Enter first and last name",
       "odometer": "Enter the odometer",
+      "odometerInvalid": "Check odometer",
+      "fuelRange": "Fuel level 0–100 %",
       "fuel": "Enter the fuel level (%)",
       "override": "Customer block: enter a reason",
       "creating": "Creating…"
@@ -2529,7 +2553,7 @@
     },
     "retryCreate": "Try again",
     "errors": {
-      "fuelLevel": "Fuel level max. 100 %"
+      "fuelLevel": "Fuel level: whole number 0–100 %"
     }
   },
   "registrationIntake": {
@@ -3338,5 +3362,26 @@
     "blockedBody": "Open parts on “{{title}}”.",
     "resolvedBody": "All parts done. “{{title}}” can be checked off now.",
     "close": "Close"
+  },
+  "statusMenu": {
+    "trigger": "Change status",
+    "billing": "Go to billing",
+    "cancel": "Cancel order",
+    "reason": {
+      "WORK_STARTED": "Work has started",
+      "INVOICED": "Already invoiced",
+      "STOCK_PREP": "Stock preparation"
+    },
+    "dialog": {
+      "title": "Cancel order?",
+      "body": "Reserved parts are released.",
+      "keep": "Keep",
+      "confirm": "Cancel order",
+      "cancelling": "Cancelling …"
+    },
+    "toast": {
+      "cancelled": "Order cancelled",
+      "failed": "Cancelling failed"
+    }
   }
 }

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockWorkshopOrder } from './utils/mock-factories'
+import { mockWorkshopOrderDetail } from './utils/workshop-order-page-mocks'
 import { trackErrors } from './utils/track-errors'
 
 /**
@@ -64,48 +64,17 @@ interface Scenario {
 }
 
 async function mockOrder(page: Page, scenario: Scenario) {
-  const empty = { data: [] }
-  const stubs: Array<[string | RegExp, unknown]> = [
-    ['/api/me/sites', []],
-    ['/api/workshop/resources', { mechanics: [], bays: [] }],
-    ['/api/settings/catalog-providers', empty],
-    [/\/api\/vehicles\/[^/]+\/notices/, empty],
-    ['/api/purchase-orders/capped-count', { count: 0, isCapped: false }],
-    [/\/api\/workshop-orders\/[^/]+\/(tyre-measurements|measurements)/, empty],
-    ['/api/vehicles/pickerl-due', empty],
-    ['/api/vehicle-stock/gewaehrleistung-due', empty],
-  ]
-  for (const [matcher, body] of stubs) {
-    await page.route(AutoCorePage.apiRouteMatcher(matcher), (route) => route.fulfill({ status: 200, json: body }))
-  }
-  for (const matcher of [
-    /\/api\/workshop-orders\/inspection-device-sources/,
-    /\/api\/workshop\/orders\/[^/]+\/mechanic-findings/,
-    /\/api\/finance\/settings/,
-    /\/api\/vehicles\/[^/]+\/inspection-records/,
-    /\/api\/tyre-sets\/by-vehicle\//,
-    /\/api\/saved-views/,
-    /\/api\/vehicles\/[^/]+(\?.*)?$/,
-    /\/api\/workshop\/orders\/[^/]+\/communications/,
-  ]) {
-    await page.route(matcher, (route) => route.fulfill({ status: 200, json: { data: [] } }))
-  }
   const checkIn = scenario.checkInCompleted
     ? { id: 'ci-1', workshop_order_id: ORDER_ID, status: 'COMPLETED', completed_at: '2026-12-16T07:45:00.000Z' }
     : null
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(checkIn) }),
-  )
-  const order = createMockWorkshopOrder({
+  await mockWorkshopOrderDetail(page, {
     id: ORDER_ID,
-    order_number: 'WO-2026-0007',
+    orderNumber: 'WO-2026-0007',
     status: scenario.status,
     tasks: tasks(scenario.taskStatus),
+    checkIn,
+    estimates: scenario.estimates,
   })
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) => route.fulfill({ status: 200, json: order }))
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/estimates`), (route) =>
-    route.fulfill({ status: 200, json: { data: scenario.estimates ?? [] } }),
-  )
   await page.route(/\/api\/workshop\/estimates\/v\d+(\?.*)?$/, (route) => route.fulfill({ status: 200, json: version(new Date().toISOString()) }))
 }
 

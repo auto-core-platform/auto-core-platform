@@ -14,7 +14,6 @@ import { ContactValue } from '@/components/contact/ContactValue'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { LegacyNumbers } from '@/components/LegacyNumbers'
-import { NovaPreviewPanel } from '@/components/vehicles/NovaPreviewPanel'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { VehicleGewaehrleistungSection } from '@/components/vehicles/VehicleGewaehrleistungSection'
 import { VehiclePickerlSection } from '@/components/vehicles/VehiclePickerlSection'
@@ -263,17 +262,6 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
             </div>
           )}
         />
-
-        <CapabilityGate capability="nova">
-          <NovaPreviewPanel
-            vehicleId={vehicle.id}
-            firstRegistrationDate={firstRegistrationDate}
-            co2Wltp={vehicle.co2_wltp_g_km ?? null}
-            co2Nedc={vehicle.co2_nedc_g_km ?? null}
-            typenscheinNo={vehicle.typenschein_no ?? null}
-            novaClass={vehicle.nova_class ?? null}
-          />
-        </CapabilityGate>
 
         <VehicleCustomerAssignment vehicle={vehicle} />
 

@@ -270,6 +270,6 @@ describe('StockTransferList create behind a pending row (ADR-0036 R1)', () => {
     fireEvent.change(screen.getByPlaceholderText(copy.list.searchPlaceholder), { target: { value: 'zzz-none' } })
 
     await waitFor(() => expect(screen.queryByText('TR-9')).not.toBeInTheDocument())
-    expect(screen.getByText(deCommon.dataTable.noResults)).toBeInTheDocument()
+    expect(screen.getByText(deCommon.dataTable.noMatches.replace('{{term}}', 'zzz-none'))).toBeInTheDocument()
   })
 })

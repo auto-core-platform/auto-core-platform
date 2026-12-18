@@ -61,7 +61,7 @@ function handOverDayErrorText(t: TFunction<'vehicles'>, key: HandOverDayErrorKey
   return t('detail.changeCustomerDialog.dateBeforeOwnerStart')
 }
 
-/** State and save flow of the owner hand-over dialog; closes only on success or when nothing changed. */
+/** State and save flow of the owner hand-over dialog; closes only on success; saving is blocked while the holder is unchanged. */
 export function useChangeCustomer(vehicle: VehicleDetailResponse) {
   const { t } = useTranslation('vehicles')
   const updateVehicle = useUpdateVehicle()
@@ -129,6 +129,7 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
       maxDate: todayIsoDay(),
       currentOwner: owner ? formatPartyCustomerName(owner.customer) : vehicle.customer ? getCustomerName(vehicle.customer) : null,
       pending: updateVehicle.isPending,
+      unchanged,
       // Only a real holder change leaves open orders with the previous holder.
       openOrders: unchanged ? [] : getOpenOrdersForHolderChange(vehicle),
       currentHolderName: vehicle.customer ? getCustomerName(vehicle.customer) : '',

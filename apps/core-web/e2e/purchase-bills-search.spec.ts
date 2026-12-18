@@ -181,7 +181,7 @@ for (const viewport of [
       expect(errors).toEqual([])
       await attach(testInfo, `purchase-bills-search-empty-de-${viewport.width}`, page)
 
-      await page.getByRole('button', { name: 'Zurücksetzen' }).click()
+      await page.getByRole('button', { name: 'Zurücksetzen', exact: true }).click()
       await expect(rowLocator(page, viewport.width)).toHaveCount(ROWS.length)
       await expect(page.getByTestId('data-table-count')).toHaveText(`${ROWS.length} Treffer`)
       expect(errors).toEqual([])

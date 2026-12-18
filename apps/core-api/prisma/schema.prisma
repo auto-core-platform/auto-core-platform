@@ -2906,6 +2906,8 @@ model Vehicle {
   plate                           String?
   /// AUT-662: normalizePlate(plate), kept in sync by every plate write path; backs plate search.
   plate_normalized                String?
+  /// AUT-2491: generated, plate without the district prefix and separators ("W-QA24B" -> "QA24B"); never written by the app; backs prefix search.
+  plate_after_district            String?                         @default(dbgenerated())
   make_brand_id                   Int?                            @map("make_brand_id")
   makeBrand                       Brand?                          @relation("VehicleMakeBrand", fields: [tenant_id, make_brand_id], references: [tenant_id, id], onDelete: SetNull)
   hsn                             String?
@@ -2999,6 +3001,7 @@ model Vehicle {
   @@index([make_brand_id])
   @@index([tenant_id, vin])
   @@index([tenant_id, plate_normalized])
+  @@index([tenant_id, plate_after_district(ops: raw("text_pattern_ops"))], map: "vehicles_tenant_id_plate_after_district_idx")
   @@index([tenant_id, createdAt, id])
   @@index([tenant_id, site_id, year, id])
   @@index([tenant_id, site_id, updatedAt, id])

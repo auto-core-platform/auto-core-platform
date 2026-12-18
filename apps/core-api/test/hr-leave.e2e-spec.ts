@@ -460,10 +460,12 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
 
       const salesBookingId = salesBookingRes.body.id;
 
-      await request(app.getHttpServer())
+      const res = await request(app.getHttpServer())
         .post(`/api/hr/leave/${salesBookingId}/cancel`)
         .set('Authorization', `Bearer ${techAuthToken}`)
-        .expect(403);
+        .expect(404);
+      expect(res.body.employee).toBeUndefined();
+      expect(res.body.employeeId).toBeUndefined();
     });
   });
 

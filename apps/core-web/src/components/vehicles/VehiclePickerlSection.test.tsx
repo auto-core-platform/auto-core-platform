@@ -124,7 +124,7 @@ describe('VehiclePickerlSection', () => {
     expect(screen.queryByText('Manuell')).not.toBeInTheDocument()
   })
 
-  it('shows the server warnings in German, and an unknown warning as the server sent it', () => {
+  it('shows the user-relevant server warnings in German, an unknown warning as the server sent it, and never the developer notes', () => {
     render(
       <MemoryRouter>
         <VehiclePickerlSection
@@ -149,12 +149,34 @@ describe('VehiclePickerlSection', () => {
     const warningsTrigger = screen.getByRole('button', { name: 'Hinweise zur §57a-Berechnung anzeigen' })
     expect(warningsTrigger.className).toContain('text-warning')
     fireEvent.click(warningsTrigger)
-    expect(screen.getByText(/Die Fahrzeugklasse ist nicht gespeichert/)).toBeInTheDocument()
-    expect(screen.getByText(/Intervall- und Toleranztabellen folgen den WKO-Hinweisseiten/)).toBeInTheDocument()
     expect(screen.getByText(/Übergang 2027/)).toBeInTheDocument()
     expect(screen.getByText(/Lochung 03\/2027/)).toBeInTheDocument()
     expect(screen.getByText('Neue Meldung vom Server.')).toBeInTheDocument()
     expect(screen.queryByText(/Vehicle class is not stored|Interval and tolerance|2027 transition|punching hint/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/M1|RIS|WKO|Engine|Fahrzeugklasse ist nicht gespeichert/)).not.toBeInTheDocument()
+  })
+
+  it('AUT-2487: WHEN only the developer notes (assumed vehicle class, WKO source) come THEN there is no info icon', () => {
+    render(
+      <MemoryRouter>
+        <VehiclePickerlSection
+          vehicleId='vehicle-1'
+          pickerlDue={{
+            due_month: '2027-03',
+            status: 'OK',
+            rule_id: 'm1-legacy-pre-2027',
+            warnings: [
+              { code: 'VEHICLE_CLASS_ASSUMED_M1', message: 'Vehicle class is not stored; §57a computation assumes ordinary M1 (Pkw) intervals.' },
+              { code: 'WKO_GUIDANCE_NOT_RIS_VERIFIED', message: 'Interval and tolerance tables follow WKO guidance pages; they are not individually cross-checked against RIS §57a in this engine.' },
+            ],
+            last_inspected_on: null,
+          }}
+        />
+      </MemoryRouter>,
+    )
+
+    expect(screen.queryByRole('button', { name: 'Hinweise zur §57a-Berechnung anzeigen' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/M1|RIS|WKO|Engine/)).not.toBeInTheDocument()
   })
 
   it('AUT-1818 offers the sticker action as a verb and opens its dialog with the same title', async () => {

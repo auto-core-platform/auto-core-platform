@@ -30,9 +30,11 @@ import { WorkshopOrderSaveFailures } from "./components/WorkshopOrderSaveFailure
 import { WorkshopOrderUndoNotesAction } from "./components/WorkshopOrderUndoNotesAction";
 import { CheckoutFooter } from "./components/CheckoutFooter";
 import { DeleteTaskDialog } from "./components/DeleteTaskDialog";
+import { CancelOrderDialog } from "./components/CancelOrderDialog";
 import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialog";
 import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
 import { useWorkshopFitmentSearch } from "./hooks/useWorkshopFitmentSearch";
+import { useWorkshopOrderCancel } from "./hooks/useWorkshopOrderCancel";
 import { useWorkshopOrderActions } from "./hooks/useWorkshopOrderActions";
 import { useWorkshopPickerlPrompt } from "./hooks/useWorkshopPickerlPrompt";
 import { useWorkshopTaskActions } from "./hooks/useWorkshopTaskActions";
@@ -108,6 +110,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   });
   const pickerl = useWorkshopPickerlPrompt(order, checkout.tasks);
   const orderActions = useWorkshopOrderActions(order, isLocked);
+  const cancel = useWorkshopOrderCancel(order.id);
   const tech = useWorkshopTechAssignment(order);
   const schedule = useWorkshopOrderSchedule(order);
   const fitment = useWorkshopFitmentSearch(order);
@@ -132,6 +135,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
       requestPackagePicker(taskId);
     },
     requestDeleteTask: taskActions.requestDeleteTask,
+    requestCancel: cancel.request,
   });
 
   return (
@@ -144,6 +148,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
               catalogSearchSession={fitment.catalogSearchSession}
               oemConcernCode={fitment.oemConcernCode}
               checkInHref={checkInHref}
+              onRequestCancel={cancel.request}
             />
           }
           facts={<OrderFactsBar order={order} />}
@@ -196,7 +201,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
         />
       </div>
 
-      <OrderDialogs order={order} fitment={fitment} pickerl={pickerl} checkout={checkout} taskActions={taskActions} />
+      <OrderDialogs order={order} fitment={fitment} pickerl={pickerl} checkout={checkout} taskActions={taskActions} cancel={cancel} />
     </div>
   );
 }
@@ -260,12 +265,14 @@ function OrderDialogs({
   pickerl,
   checkout,
   taskActions,
+  cancel,
 }: {
   order: WorkshopOrder;
   fitment: ReturnType<typeof useWorkshopFitmentSearch>;
   pickerl: ReturnType<typeof useWorkshopPickerlPrompt>;
   checkout: ReturnType<typeof useWorkshopCheckout>;
   taskActions: ReturnType<typeof useWorkshopTaskActions>;
+  cancel: ReturnType<typeof useWorkshopOrderCancel>;
 }) {
   return (
     <>
@@ -274,6 +281,8 @@ function OrderDialogs({
         <RecordPickerlDialog vehicleId={order.vehicle.id} {...pickerl.dialogProps} />
 
         <IssueInvoiceConfirmDialog {...checkout.issueDialogProps} />
+
+        <CancelOrderDialog open={cancel.open} isCancelling={cancel.isCancelling} onClose={cancel.close} onConfirm={() => void cancel.confirm()} />
 
         <DeleteTaskDialog
           task={taskActions.taskPendingDelete}

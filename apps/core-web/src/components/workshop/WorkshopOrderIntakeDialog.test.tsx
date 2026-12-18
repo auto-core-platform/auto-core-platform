@@ -211,6 +211,43 @@ describe('WorkshopOrderIntakeDialog', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('names a negative odometer (AUT-2464)', () => {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    const input = screen.getByLabelText(oi.odometerPlaceholder)
+    fireEvent.change(input, { target: { value: '-5' } })
+    expect(input).toHaveAccessibleDescription(oi.odometerNegative)
+    expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.odometerInvalid)
+  })
+
+  it('names a decimal fuel level as not whole and keeps the button disabled (AUT-2464)', () => {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    const fuel = document.getElementById('order-intake-fuel') as HTMLInputElement
+    fireEvent.change(fuel, { target: { value: '50.5' } })
+    expect(fuel).toHaveAccessibleDescription(oi.fuelWhole)
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.fuelRange)
+    expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+  })
+
+  it('rejects a fuel level above 100 at the field and never sends it (AUT-2464)', () => {
+    const createOrder = vi.fn().mockResolvedValue({ id: 'o-1' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    const fuel = document.getElementById('order-intake-fuel') as HTMLInputElement
+    fireEvent.change(fuel, { target: { value: '999' } })
+    expect(fuel.value).toBe('999')
+    expect(fuel).toHaveAccessibleDescription(oi.fuelRange)
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.fuelRange)
+    expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+    expect(createOrder).not.toHaveBeenCalled()
+  })
+
   it('shows the backend error message when workshop order creation fails', async () => {
     render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
 
@@ -269,7 +306,9 @@ describe('WorkshopOrderIntakeDialog', () => {
     render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
 
     fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
-    fireEvent.change(await screen.findByLabelText(ss.appointment.label), { target: { value: '2099-12-10T09:00' } })
+    expect(screen.getAllByText(/Kunde: /).length).toBeGreaterThan(0)
+    fireEvent.change(await screen.findByLabelText(ss.appointment.label), { target: { value: '10.12.2099' } })
+    fireEvent.change(screen.getByLabelText(ss.appointment.timeLabel), { target: { value: '09:00' } })
     fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
 
@@ -510,7 +549,7 @@ describe('WorkshopOrderIntakeDialog', () => {
   it('shows the fuel level reason at the field, focuses it and keeps the inputs after a 400', async () => {
     const onOpenChange = vi.fn()
     const mutateAsync = vi.fn().mockRejectedValue(
-      Object.assign(new Error('bad'), { status: 400, data: { message: ['fuelLevel must not be greater than 100'] } }),
+      Object.assign(new Error('bad'), { status: 400, data: { message: ['fuelLevel must be an integer number'] } }),
     )
     vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync, isPending: false } as never)
 
@@ -518,12 +557,12 @@ describe('WorkshopOrderIntakeDialog', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
     fillIntakeValues()
-    fireEvent.change(document.getElementById('order-intake-fuel') as HTMLInputElement, { target: { value: '150' } })
+    fireEvent.change(document.getElementById('order-intake-fuel') as HTMLInputElement, { target: { value: '50' } })
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
 
     expect(await screen.findByText(oi.errors.fuelLevel)).toBeInTheDocument()
     const fuel = document.getElementById('order-intake-fuel') as HTMLInputElement
-    expect(fuel.value).toBe('150')
+    expect(fuel.value).toBe('50')
     await waitFor(() => expect(document.activeElement).toBe(fuel))
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
     expect(screen.queryByRole('button', { name: oi.retryCreate })).not.toBeInTheDocument()

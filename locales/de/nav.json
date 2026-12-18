@@ -218,7 +218,7 @@
       "create": "Anlegen",
       "createKeywords": "neu neue neuer neues neuen anlegen erstellen erfassen hinzufügen",
       "createWorkOrder": {
-        "label": "Annahme: Werkstattauftrag anlegen",
+        "label": "Neuer Auftrag",
         "description": "Annahme für einen neuen Werkstattauftrag öffnen."
       },
       "createCustomer": {
