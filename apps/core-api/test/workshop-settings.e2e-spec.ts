@@ -306,6 +306,8 @@ describe('Workshop settings and holidays (e2e)', () => {
     let leapYear = new Date().getUTCFullYear() + 1;
     while (!isLeap(leapYear)) leapYear += 1;
     const plainYear = leapYear + 1;
+    let nextLeapYear = leapYear + 1;
+    while (!isLeap(nextLeapYear)) nextLeapYear += 1;
     const leap = await request(app.getHttpServer())
       .post('/api/workshop/holidays')
       .set('Authorization', `Bearer ${authToken}`)
@@ -325,15 +327,15 @@ describe('Workshop settings and holidays (e2e)', () => {
       expect.arrayContaining([expect.objectContaining({ id: leap.body.id })]),
     );
 
-    const leapYear = await request(app.getHttpServer())
+    const nextOccurrence = await request(app.getHttpServer())
       .get('/api/workshop/holidays')
-      .query({ from: `${leapYear + 4}-01-01`, to: `${leapYear + 4}-12-31` })
+      .query({ from: `${nextLeapYear}-01-01`, to: `${nextLeapYear}-12-31` })
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
-    expect(leapYear.body.data).toEqual([
+    expect(nextOccurrence.body.data).toEqual([
       expect.objectContaining({
         id: leap.body.id,
-        observedOn: `${leapYear + 4}-02-29`,
+        observedOn: `${nextLeapYear}-02-29`,
         originalDate: `${leapYear}-02-29`,
       }),
     ]);
