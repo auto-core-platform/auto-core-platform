@@ -1069,7 +1069,7 @@
   "bankReconciliation": {
     "title": "Bankabgleich",
     "uploadStatement": "Kontoauszug hochladen",
-    "uploadFormatHint": "Format: camt.053 (XML) – im Online-Banking unter „Kontoauszug exportieren“",
+    "uploadFormatHint": "Kontoauszug als XML-Datei – im Online-Banking unter „Kontoauszug exportieren“",
     "uploading": "Wird hochgeladen…",
     "uploadCredits_one": "{{count}} Zahlungseingang zum Abgleich",
     "uploadCredits_other": "{{count}} Zahlungseingänge zum Abgleich",
