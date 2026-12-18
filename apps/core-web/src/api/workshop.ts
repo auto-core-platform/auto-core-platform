@@ -963,7 +963,7 @@ export function useWorkshopPickAvailability(orderId: string | null, enabled: boo
 }
 
 /** Orders of the visible queue page that have a Fehlmenge: one request for the whole page. */
-export function useWorkshopPickShortages(orderIds: string[]) {
+export function useWorkshopPickShortages(orderIds: string[], allowed = true) {
   return useQuery<{ shortageOrderIds: string[] }>({
     queryKey: workshopKeys.pickShortages(orderIds),
     queryFn: async () => {
@@ -971,7 +971,7 @@ export function useWorkshopPickShortages(orderIds: string[]) {
       if (!response.ok) throw new Error('Failed to fetch pick shortages')
       return response.json()
     },
-    enabled: orderIds.length > 0,
+    enabled: allowed && orderIds.length > 0,
     retry: false,
   })
 }

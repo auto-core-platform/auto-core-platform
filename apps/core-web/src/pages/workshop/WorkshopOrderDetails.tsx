@@ -13,7 +13,7 @@ import { TyreSetsSummary } from "@/features/tyre-storage/TyreSetsSummary";
 import type { SwapOrder } from "@/features/tyre-storage/use-tyre-swap";
 import { useWorkshopOrder } from "@/api/workshop";
 import { useAccess } from "@/access/use-access";
-import type { Access } from "@/access/access";
+import { can, type Access } from "@/access/access";
 import type { WorkshopOrder } from "@/api/types";
 import {
   canAcceptWorkshopOrder,
@@ -97,7 +97,8 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   const isLocked = isWorkshopOrderLockedStatus(order.status);
   const access = useAccess();
   const taskWriteBlocked = isLocked || !canManageWorkshopTasks(access);
-  const checkInHref = orderCheckInHref(order);
+  // The check-in read is back office only (AUT-2748): without it no check-in request is sent.
+  const checkInHref = can(access, "workshop.check_in.read") ? orderCheckInHref(order) : null;
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
 
   const {

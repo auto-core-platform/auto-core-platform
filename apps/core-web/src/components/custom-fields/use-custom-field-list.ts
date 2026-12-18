@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
 import { useCustomFieldDefinitions, type CustomFieldDefinition, type CustomFieldEntity } from '@/api/custom-fields'
 import { useDataTableUrl } from '@/hooks/use-data-table-url'
@@ -15,7 +17,8 @@ function ownsFilter(name: string, definition: CustomFieldDefinition) {
 
 export function useCustomFieldList<Row extends { custom_fields?: Record<string, unknown> }>(entity: CustomFieldEntity) {
   const { data: session } = useAuthSession()
-  const enabled = session?.customFieldsEnabled === true
+  const mayReadDefinitions = can(useAccess(), 'custom_field.definition.read')
+  const enabled = session?.customFieldsEnabled === true && mayReadDefinitions
   const { data } = useCustomFieldDefinitions(entity, { enabled })
   const definitions = useMemo(() => enabled && data ? data.filter((definition) => !definition.archived) : NO_DEFINITIONS, [enabled, data])
   const { t } = useTranslation('common')
