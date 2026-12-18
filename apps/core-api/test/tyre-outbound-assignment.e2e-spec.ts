@@ -408,6 +408,34 @@ describe('Tyre outbound assignment (e2e)', () => {
     },
   );
 
+  it('keeps SET_UNAVAILABLE when a check-out for this order is followed by check-in and disposal', async () => {
+    const order = await createOrder();
+    const set = await createSet('Out, back, disposed');
+    await assign(order, set).expect(200);
+    await checkOutSet(set, order);
+    for (const [eventType, status] of [
+      ['CHECK_IN', 'IN_STORAGE'],
+      ['DISPOSED', 'DISPOSED'],
+    ] as const) {
+      await tenantPrisma.tyreSetEvent.create({
+        data: {
+          tenant_id: tenantId,
+          tyre_set_id: set,
+          event_type: eventType,
+          occurred_at: new Date(Date.now() + 1000),
+        },
+      });
+      await tenantPrisma.tyreSet.update({
+        where: { id: set },
+        data: { status },
+      });
+    }
+    expect((await stateOf(order).expect(200)).body).toMatchObject({
+      state: 'SET_UNAVAILABLE',
+      pickable: false,
+    });
+  });
+
   it('rejects invalid vehicle, tenant, site, state and order combinations without a write', async () => {
     const order = await createOrder();
     const foreignVehicleSet = await createSet('Other vehicle', {

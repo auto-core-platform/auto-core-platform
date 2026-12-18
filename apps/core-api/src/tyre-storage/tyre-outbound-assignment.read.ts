@@ -95,7 +95,10 @@ export async function loadCompetitors(
   return bySet;
 }
 
-/** Order the set's latest CHECK_OUT was booked for (null: none, or booked without an order). */
+/**
+ * Order of the set's newest status-changing event, only when that event is a CHECK_OUT (null: otherwise, or booked
+ * without an order). A later CHECK_IN or DISPOSED therefore never counts as fulfilled.
+ */
 async function lastCheckOutOrderId(
   prisma: Reader,
   scope: Scope,
@@ -105,12 +108,12 @@ async function lastCheckOutOrderId(
     where: {
       tenant_id: scope.tenantId,
       tyre_set_id: tyreSetId,
-      event_type: 'CHECK_OUT',
+      event_type: { not: 'INSPECTED' },
     },
     orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
-    select: { workshop_order_id: true },
+    select: { event_type: true, workshop_order_id: true },
   });
-  return event?.workshop_order_id ?? null;
+  return event?.event_type === 'CHECK_OUT' ? event.workshop_order_id : null;
 }
 
 /** State of the (single) open assignment of one order; `NONE` when it has none. */
