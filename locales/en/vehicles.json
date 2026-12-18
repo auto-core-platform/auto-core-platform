@@ -32,6 +32,7 @@
       "stock": "Stock",
       "all": "All"
     },
+    "noPlate": "No plate",
     "stockBadge": "Stock",
     "stockBadgeAria": "Open stock vehicle {{vehicle}}"
   },
