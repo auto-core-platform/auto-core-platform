@@ -26,6 +26,8 @@ import { MAX_VEHICLE_LIST_PAGE_SIZE, VEHICLE_LIST_PAGE_SIZE_OPTIONS } from '@/li
 import type { VehicleListRow } from '@/features/actions/vehicle-row-actions'
 import { VehiclePeekSheet } from '@/features/peek/VehiclePeekSheet'
 import { usePeekSearchParam } from '@/features/peek/use-peek-search-param'
+import { useIsMobile } from '@/hooks/use-mobile'
+import { vehiclePlateLabel } from './vehicle-plate-label'
 import { useVehicleCreated } from './useVehicleCreated'
 import { useVehicleListRowBehaviour } from './useVehicleListRowBehaviour'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
@@ -93,6 +95,13 @@ function StockBadge({ id, vehicle, linked, t }: { id: string; vehicle: string; l
   )
 }
 
+/** The holder; an empty one is a dash in the table and left out on phone cards. */
+function CustomerCell({ value }: { value: string }) {
+  const isMobile = useIsMobile()
+  if (!value && isMobile) return null
+  return <ValueOrDash value={value} />
+}
+
 function useVehicleListColumns(
   t: TFunction<'vehicles'>,
   canSortCustomer: boolean,
@@ -144,7 +153,7 @@ function useVehicleListColumns(
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('list.columns.plate')} />
         ),
-        cell: ({ row }) => <ValueOrDash value={row.original.plate} />,
+        cell: ({ row }) => vehiclePlateLabel(row.original.plate, row.original.vin, t('list.noPlate')),
       },
       {
         accessorKey: 'customer',
@@ -157,7 +166,7 @@ function useVehicleListColumns(
           row.original.isStock ? (
             <StockBadge id={row.original.id} vehicle={row.original.vehicle} linked={canOpenStock} t={t} />
           ) : (
-            <ValueOrDash value={row.original.customer} />
+            <CustomerCell value={row.original.customer} />
           ),
       },
       ...customColumns,

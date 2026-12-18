@@ -4,6 +4,8 @@ import { DE_CUSTOMERS } from './helpers/de-customers'
 import { createMockCustomerDetailResponse, createMockVehicleListItem } from './utils/mock-factories'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 
+const VEHICLE_VIN = createMockVehicleListItem({ id: 'veh-vin', make: 'VW', model: 'Golf', vin: 'WVWZZZ1KZAW000002', plate: null, customer: null })
+
 /** AUT-1763: an empty VIN, plate and customer show the same muted dash in the vehicle list, the peek and the customer tab. */
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 const VEHICLE = createMockVehicleListItem({ id: 'veh-empty', make: 'Fiat', model: 'Panda', vin: null, plate: null, customer: null })
@@ -30,13 +32,13 @@ function collectProblems(page: Page) {
   return problems
 }
 
-async function mockVehicleList(page: Page) {
+async function mockVehicleList(page: Page, vehicle = VEHICLE) {
   await mockJson(page, '/api/me/sites', [])
   await mockJson(page, '/api/saved-views', [])
   await mockJson(page, '/api/vehicles/capped-count', { count: 1, isCapped: false })
   await mockJson(page, '/api/vehicles/veh-empty', VEHICLE)
   await mockJson(page, '/api/vehicles/veh-empty/notices', { data: [], open_count: 0 })
-  await mockJson(page, '/api/vehicles', { data: [VEHICLE], meta: { total: 1, page: 1, limit: 10, pageCount: 1 } })
+  await mockJson(page, '/api/vehicles', { data: [vehicle], meta: { total: 1, page: 1, limit: 10, pageCount: 1 } })
   await ensureDefaultScopeContextHandshake(page)
 }
 
@@ -44,18 +46,36 @@ for (const width of [375, 1280]) {
   test.describe(`Empty values at ${width}px`, () => {
     test.use({ viewport: { width, height: 812 } })
 
-    test('WHEN VIN, plate and customer are empty THEN the list row shows dashes and no "k. A."', async ({ page }, testInfo) => {
+    test('WHEN VIN, plate and customer are empty THEN the list row shows "ohne Kennzeichen", no dash pair and no "k. A."', async ({ page }, testInfo) => {
       const problems = collectProblems(page)
       await mockVehicleList(page)
       await new AutoCorePage(page, '').navigate('/vehicles')
 
       const row = page.locator('[data-table-row="true"]').first()
       await expect(row).toContainText('Fiat Panda')
-      await expect(row.getByText('—').first()).toBeVisible()
+      await expect(row).toContainText('ohne Kennzeichen')
+      await expect(row).not.toContainText('…')
+      // Anti-criterion: never "— —" as vehicle title; phone cards leave empty cells out.
+      if (width === 375) await expect(row).not.toContainText('—')
+      else await expect(row.getByText('—')).toHaveCount(2)
       await expect(row).not.toContainText('k. A.')
       await expect(page.getByText('Anzahl nicht verfügbar')).toHaveCount(0)
 
       await testInfo.attach(`vehicles-empty-values-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems, 'console and network errors').toEqual([])
+    })
+
+    test('WHEN a vehicle has a VIN but no plate THEN the list shows "ohne Kennzeichen" and the last 6 VIN characters', async ({ page }, testInfo) => {
+      const problems = collectProblems(page)
+      await mockVehicleList(page, VEHICLE_VIN)
+      await new AutoCorePage(page, '').navigate('/vehicles')
+
+      const row = page.locator('[data-table-row="true"]').first()
+      await expect(row).toContainText('VW Golf')
+      await expect(row).toContainText('ohne Kennzeichen · …000002')
+      await expect(row).not.toContainText('— —')
+
+      await testInfo.attach(`vehicles-no-plate-vin-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems, 'console and network errors').toEqual([])
     })
 
