@@ -15,7 +15,6 @@ import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -368,10 +367,9 @@ export function BaySettingsTab() {
           setNameError(null)
         }}
       >
-        <DialogContent>
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>{t('bays.dialog.title')}</DialogTitle>
-            <DialogDescription>{t('bays.dialog.description')}</DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleCreate} noValidate className='space-y-4'>

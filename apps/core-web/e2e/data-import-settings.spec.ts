@@ -445,6 +445,33 @@ test.describe('Data import settings wizard', () => {
     expect(failedImportCalls).toEqual([])
   })
 
+  test('AUT-2617: no raw fixture source and no Entität/Probelauf wording on the import page', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await installSettingsShellMocks(page)
+    await installImportMocks(page, {})
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports/sources'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [
+            { id: 'source-fixture', key: 'synthetic_dms:synth_fixture', label: 'Synthetic DMS (fixture)', is_default: true, created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z' },
+            { id: 'source-incadea', key: 'incadea', label: 'incadea', is_default: false, created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z' },
+          ],
+        }),
+      })
+    })
+
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title)
+    await corePage.navigate('/settings/data-import')
+    await page.getByLabel(DE_SETTINGS.dataImport.source.sourceSystemLabel).click()
+    await expect(page.getByRole('option', { name: 'incadea' })).toBeVisible()
+    await expect(page.getByText(/fixture/i)).toHaveCount(0)
+    await expect(page.getByText(/Entität|Probelauf/)).toHaveCount(0)
+    await expect(page.getByText(DE_SETTINGS.dataImport.source.entityLabel, { exact: true })).toBeVisible()
+    await testInfo.attach('data-import-compact-wording-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('AUT-2210: template hint lists required fields and allowed values at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     await installSettingsShellMocks(page)

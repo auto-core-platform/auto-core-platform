@@ -143,7 +143,7 @@ export function AppointmentTypeDialog({ open, onOpenChange, editing, slotMinutes
                     min: MIN_DURATION_MINUTES,
                     max: MAX_DURATION_MINUTES,
                   })
-                : slotMinutes && customerMinutes !== null
+                : slotMinutes && customerMinutes !== null && customerMinutes !== minutes
                   ? t('settings:onlineBooking.types.customerDuration', {
                       minutes: customerMinutes,
                       slot: slotMinutes,

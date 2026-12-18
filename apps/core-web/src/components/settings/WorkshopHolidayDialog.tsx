@@ -16,7 +16,6 @@ import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -182,12 +181,9 @@ export function WorkshopHolidayDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{isEditing ? t('workshopHours.holidayDialog.editTitle') : t('workshopHours.holidayDialog.createTitle')}</DialogTitle>
-          <DialogDescription>
-            {t('workshopHours.holidayDialog.description')}
-          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} noValidate className='space-y-4'>

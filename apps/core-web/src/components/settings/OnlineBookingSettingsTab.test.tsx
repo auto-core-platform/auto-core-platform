@@ -180,9 +180,12 @@ describe('OnlineBookingSettingsTab', () => {
     expect(screen.getByText('Kunden: 60 Min.')).toBeVisible()
 
     fireEvent.click(screen.getByRole('button', { name: 'Terminart' }))
-    expect(await screen.findByText('Kunden sehen 60 Min. (Raster 30 Min.)')).toBeVisible()
-    fireEvent.change(screen.getByLabelText('Dauer (Min.)'), { target: { value: '30' } })
-    expect(screen.getByText('Kunden sehen 30 Min. (Raster 30 Min.)')).toBeVisible()
+    const duration = await screen.findByLabelText('Dauer (Min.)')
+    expect(screen.queryByText(/Kunden sehen/)).not.toBeInTheDocument()
+    fireEvent.change(duration, { target: { value: '45' } })
+    expect(screen.getByText('Kunden sehen 60 Min. (Raster 30 Min.)')).toBeVisible()
+    fireEvent.change(duration, { target: { value: '30' } })
+    expect(screen.queryByText(/Kunden sehen/)).not.toBeInTheDocument()
   })
 
   it('explains an invalid duration with the allowed range', async () => {

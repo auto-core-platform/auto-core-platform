@@ -86,3 +86,12 @@ for (const width of [1280, 375]) {
     })
   })
 }
+
+test('AUT-2617: the bay dialog shows no subtitle under the title', async ({ page }, testInfo) => {
+  await mockBays(page)
+  const dialog = await openCreateDialog(page)
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByText('Einen physischen Werkstatt-Arbeitsplatz hinzufügen.')).toHaveCount(0)
+  await expect(dialog.getByLabel(DE_SETTINGS.bays.dialog.name)).toBeVisible()
+  await testInfo.attach('bay-dialog-no-subtitle-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+})

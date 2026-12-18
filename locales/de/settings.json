@@ -553,7 +553,6 @@
     "revoke": "Schlüssel widerrufen…",
     "createDialog": {
       "title": "Neuer API-Schlüssel",
-      "description": "Wählen Sie einen Namen und die Lesebereiche, die dieser Schlüssel nutzen darf.",
       "name": "Name",
       "namePlaceholder": "Lager-Dashboard",
       "scopeLocked": "Nicht freigeschaltet. Support kontaktieren.",
@@ -570,33 +569,27 @@
     },
     "revokeDialog": {
       "title": "API-Schlüssel widerrufen?",
-      "description": "„{{name}}“ funktioniert sofort nicht mehr. Integrationen, die ihn verwenden, erhalten bei der nächsten Anfrage den Fehler 401. Das kann nicht rückgängig gemacht werden.",
+      "description": "„{{name}}“ funktioniert sofort nicht mehr. Integrationen, die ihn verwenden, werden abgewiesen. Das kann nicht rückgängig gemacht werden.",
       "confirm": "Schlüssel widerrufen"
     },
     "scopes": {
       "customers_read": {
-        "label": "Kunden",
-        "description": "Namen, Kontaktdaten und Adressen."
+        "label": "Kunden"
       },
       "vehicles_read": {
-        "label": "Fahrzeuge",
-        "description": "Fahrzeugidentität: Marke, Modell, FIN und Kennzeichen."
+        "label": "Fahrzeuge"
       },
       "invoices_read": {
-        "label": "Rechnungen",
-        "description": "Rechnungsköpfe und Summen."
+        "label": "Rechnungen"
       },
       "workshop_orders_read": {
-        "label": "Werkstattaufträge",
-        "description": "Status und Terminierung von Werkstattaufträgen."
+        "label": "Werkstattaufträge"
       },
       "stock_read": {
-        "label": "Teilebestand",
-        "description": "Teilemengen je Lagerort."
+        "label": "Teilebestand"
       },
       "appointments_write": {
-        "label": "Termine (schreiben)",
-        "description": "Termine anfragen."
+        "label": "Termine (schreiben)"
       }
     },
     "toast": {
@@ -1085,7 +1078,6 @@
     "holidayDialog": {
       "editTitle": "Feiertag bearbeiten",
       "createTitle": "Feiertag anlegen",
-      "description": "Überschreiben Sie die Wochentagszeiten für ein bestimmtes Datum. Geschlossene Tage sperren das Raster, verkürzte Tage verwenden eigene Zeiten.",
       "name": "Name",
       "namePlaceholder": "Nationalfeiertag",
       "date": "Datum",
@@ -1516,8 +1508,7 @@
       "countryDe": "Deutschland",
       "cancel": "Abbrechen",
       "create": "Anlegen",
-      "save": "Speichern",
-      "srSummary": "Danach Mitglieder zuordnen."
+      "save": "Speichern"
     },
     "deactivateDialog": {
       "title": "{{name}} deaktivieren?",
@@ -1544,7 +1535,6 @@
     "delete": "Löschen",
     "dialog": {
       "title": "Arbeitsplatz anlegen",
-      "description": "Einen physischen Werkstatt-Arbeitsplatz hinzufügen.",
       "name": "Name",
       "namePlaceholder": "Name des Arbeitsplatzes",
       "saving": "Wird gespeichert…",
@@ -2052,7 +2042,7 @@
       "source": "Quelle",
       "upload": "Upload",
       "mapping": "Zuordnung",
-      "dryRun": "Probelauf",
+      "dryRun": "Testlauf",
       "apply": "Import"
     },
     "consent": {
@@ -2061,9 +2051,9 @@
       "infoAria": "Hinweis zur Marketing-Einwilligung anzeigen"
     },
     "source": {
-      "title": "1. Entität & Quelle",
-      "entityLabel": "Entität",
-      "entityTypesLoadFailed": "Die Entitäten konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
+      "title": "1. Datenart & Quelle",
+      "entityLabel": "Datenart",
+      "entityTypesLoadFailed": "Die Datenarten konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
       "entityCustomer": "Kunden",
       "entityVehicle": "Fahrzeuge",
       "entitySupplierPriceList": "Lieferanten-Preisliste",
@@ -2113,7 +2103,7 @@
       "title": "2. CSV hochladen",
       "fileLabel": "CSV-Datei",
       "fileSummary": "{{name}} ({{columns}} Spalten)",
-      "directUploadHint": "Dateien über 30 MiB werden beim Probelauf direkt in den Speicher übertragen; der Fortschritt wird dort angezeigt.",
+      "directUploadHint": "Dateien über 30 MiB werden beim Testlauf direkt in den Speicher übertragen; der Fortschritt wird dort angezeigt.",
       "encodingConverted": "Datei war Windows-1252, Umlaute wurden umgewandelt.",
       "tooLarge": "Die Datei ist zu groß. Maximal {{max}} MiB sind möglich.",
       "back": "Zurück",
@@ -2141,7 +2131,7 @@
       "previewTitle": "Vorschau (erste 20 Zeilen)",
       "uploadProgress": "CSV wird hochgeladen… {{percent}} %",
       "back": "Zurück",
-      "runDryRun": "Probelauf starten",
+      "runDryRun": "Testlauf starten",
       "customFields": {
         "title": "Nicht zugeordnete Spalten → Eigenes Feld",
         "columnHeader": "CSV-Spalte",
@@ -2167,10 +2157,10 @@
       "resume": "Fortsetzen"
     },
     "dryRun": {
-      "title": "4. Probelauf-Bericht",
+      "title": "4. Testlauf-Bericht",
       "stale": {
-        "title": "Veralteter Probelauf",
-        "description": "Datei, Zuordnung oder Optionen wurden nach dem letzten Probelauf geändert. Starten Sie den Probelauf erneut, bevor Sie den Import anwenden."
+        "title": "Veralteter Testlauf",
+        "description": "Datei, Zuordnung oder Optionen wurden nach dem letzten Testlauf geändert. Starten Sie den Testlauf erneut, bevor Sie den Import anwenden."
       },
       "totals": {
         "rows": "Zeilen: {{value}}",
@@ -2183,7 +2173,7 @@
         "title": "Zugeordnete eigene Felder",
         "entry": "{{field}}: {{count}}"
       },
-      "rerunRequired": "(Probelauf erneut starten erforderlich)",
+      "rerunRequired": "(Testlauf erneut starten erforderlich)",
       "priceJumps": {
         "accept": "Preissprünge akzeptieren",
         "acceptedAll": "(Alle Preissprünge akzeptiert)",
@@ -2218,8 +2208,8 @@
       "applyImport": "Import anwenden",
       "uploadAgain": "Erneut hochladen",
       "expired": {
-        "title": "Probelauf abgelaufen",
-        "description": "Probelauf abgelaufen, bitte erneut hochladen"
+        "title": "Testlauf abgelaufen",
+        "description": "Testlauf abgelaufen, bitte erneut hochladen"
       },
       "purged": {
         "title": "Importdaten bereinigt",
@@ -2240,7 +2230,7 @@
     },
     "confirm": {
       "title": "Import anwenden?",
-      "description": "Schreibt Daten in Ihren Mandanten. Zahlen aus dem letzten Probelauf:",
+      "description": "Schreibt Daten in Ihren Mandanten. Zahlen aus dem letzten Testlauf:",
       "create": "Neu: {{value}}",
       "update": "Aktualisiert: {{value}}",
       "skip": "Übersprungen: {{value}}",
@@ -2257,8 +2247,8 @@
       "profileSaved": "Zuordnung gespeichert",
       "profileSaveFailed": "Profil konnte nicht gespeichert werden",
       "selectCsv": "Zuerst eine CSV-Datei auswählen",
-      "mapRequired": "Pflichtfelder zuordnen, bevor der Probelauf startet",
-      "dryRunFailed": "Probelauf fehlgeschlagen",
+      "mapRequired": "Pflichtfelder zuordnen, bevor der Testlauf startet",
+      "dryRunFailed": "Testlauf fehlgeschlagen",
       "applied": "Import erfolgreich angewendet",
       "applyFailed": "Import fehlgeschlagen",
       "pollFailed": "Importstatus konnte nicht geladen werden",
@@ -2281,7 +2271,7 @@
       "totals": "Neu {{create}} · Aktualisiert {{update}} · Übersprungen {{skip}} · Fehler {{error}}",
       "columns": {
         "status": "Status",
-        "entityType": "Entität",
+        "entityType": "Datenart",
         "source": "Quelle",
         "fileName": "Datei",
         "totals": "Ergebnis",

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 
 import { SettingsSubsectionHeading } from './SettingsSectionHeading'
 import { SettingsTabLoadingState } from './settings-tab-shared'
-import { ReadinessBadge } from './readiness-badge'
+import { ReadinessBadge, ReadyMark } from './readiness-badge'
 import { getAccountingProfileEditPath } from './legal-entity-sections'
 
 /** Read-only status of the accounting profile; editing happens in Finance → Accounting export. */
@@ -35,10 +35,10 @@ export function LegalEntityAccountingSummary({ entity }: { entity: LegalEntityRe
             })}
           />
         ) : null}
-        {isError || isReady ? (
-          <span className="min-w-0 text-sm font-medium">
-            {isError ? t('legalEntities.detail.accounting.loadFailed') : t('legalEntities.profile.ready')}
-          </span>
+        {isError ? (
+          <span className="min-w-0 text-sm font-medium">{t('legalEntities.detail.accounting.loadFailed')}</span>
+        ) : isReady ? (
+          <ReadyMark label={t('legalEntities.profile.ready')} />
         ) : null}
       </div>
       <Button asChild variant="outline" className="min-h-11">
