@@ -49,6 +49,7 @@ resource "google_cloud_run_v2_service" "core_api" {
   ingress  = "INGRESS_TRAFFIC_ALL"
 
   template {
+    service_account                  = google_service_account.core_api.email
     max_instance_request_concurrency = var.max_instance_request_concurrency
     session_affinity                 = true
 

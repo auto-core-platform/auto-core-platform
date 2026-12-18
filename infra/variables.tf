@@ -207,3 +207,42 @@ variable "cron_scheduler_enabled" {
   type        = bool
   default     = false
 }
+
+variable "core_api_extra_secret_names" {
+  description = "GSM secrets mounted by Cloud Build on core-api beyond the Terraform-managed env (see cloudbuild.yaml --set-secrets)."
+  type        = list(string)
+  default = [
+    "CATALOG_HIT_HMAC_SECRET",
+    "BANK_RECONCILIATION_IBAN_HMAC_SECRET",
+    "API_KEY_PEPPER",
+    "scope-context-hmac-secret",
+  ]
+}
+
+variable "pdf_worker_secret_names" {
+  description = "GSM secrets mounted on the PDF worker (cloudbuild.yaml deploy-pdf-worker --set-secrets)."
+  type        = list(string)
+  default = [
+    "DATABASE_URL_UAT",
+    "acp-core-api-sentry-dsn",
+    "INVOICE_PDF_BUCKET",
+    "DOCUMENT_BRANDING_BUCKET",
+    "SECRET_ENCRYPTION_KEY",
+    "CLOUD_TASKS_WORKER_SECRET",
+    "CATALOG_HIT_HMAC_SECRET",
+    "BANK_RECONCILIATION_IBAN_HMAC_SECRET",
+    "OPENROUTER_API_KEY",
+  ]
+}
+
+variable "core_api_storage_bucket_names" {
+  description = "Real GCS bucket names (not the GSM secret names) core-api reads and writes: invoice PDFs, document branding, workshop media, import uploads."
+  type        = list(string)
+  default     = []
+}
+
+variable "pdf_worker_storage_bucket_names" {
+  description = "Real GCS bucket names the PDF worker reads and writes: invoice PDFs and document branding."
+  type        = list(string)
+  default     = []
+}

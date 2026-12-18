@@ -27,3 +27,8 @@ output "cron_invoker_sa_email" {
   description = "Invoker service account for CRON_INVOKER_SA_EMAIL on the core-api deploy."
   value       = google_service_account.cron_invoker.email
 }
+
+output "core_api_service_account_email" {
+  description = "Runtime service account of core-api; cloudbuild passes it with --service-account."
+  value       = google_service_account.core_api.email
+}

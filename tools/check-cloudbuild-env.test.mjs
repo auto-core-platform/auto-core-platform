@@ -453,3 +453,46 @@ steps:
   assert.equal(res.ok, true);
 });
 
+
+// AUT-2749: runtime hardening of the deployed containers.
+const repoRoot = path.join(import.meta.dirname, '..');
+
+async function readRepoFile(relativePath) {
+  const { readFile } = await import('node:fs/promises');
+  return readFile(path.join(repoRoot, relativePath), 'utf8');
+}
+
+test('AUT-2749: every Cloud Run deploy step sets a dedicated --service-account', async () => {
+  for (const file of ['cloudbuild.yaml', 'cloudbuild.staging.yaml']) {
+    const content = await readRepoFile(file);
+    const deploys = content.match(/gcloud run deploy /g) ?? [];
+    const accounts = content.match(/--service-account "[a-z0-9-]+@\$\{_BACKEND_PROJECT\}\.iam\.gserviceaccount\.com"/g) ?? [];
+    assert.ok(deploys.length > 0, `${file} has deploy steps`);
+    assert.equal(accounts.length, deploys.length, `${file}: one --service-account per deploy`);
+    assert.doesNotMatch(content, /compute@developer\.gserviceaccount\.com/);
+  }
+});
+
+test('AUT-2749: pdf-worker and core-api use different service accounts', async () => {
+  const content = await readRepoFile('cloudbuild.yaml');
+  const accounts = [...content.matchAll(/--service-account "([a-z0-9-]+)@/g)].map((m) => m[1]);
+  assert.deepEqual(accounts.sort(), ['core-api-pdf-worker', 'core-api-runtime']);
+});
+
+test('AUT-2749: runtime stages of the Dockerfile drop root', async () => {
+  const dockerfile = await readRepoFile('apps/core-api/Dockerfile');
+  const stages = dockerfile.split(/^FROM /m).slice(1);
+  for (const stage of stages.filter((s) => /\sAS (worker|api)\b/.test(s.split('\n')[0]))) {
+    const users = stage.match(/^USER (\S+)/gm) ?? [];
+    assert.ok(users.length > 0, `stage "${stage.split('\n')[0]}" sets USER`);
+    assert.notEqual(users.at(-1), 'USER root');
+    assert.notEqual(users.at(-1), 'USER 0');
+  }
+});
+
+test('AUT-2749: Terraform runs core-api under its own service account', async () => {
+  const main = await readRepoFile('infra/main.tf');
+  assert.match(main, /service_account\s*=\s*google_service_account\.core_api\.email/);
+  const accounts = await readRepoFile('infra/service_accounts.tf');
+  assert.doesNotMatch(accounts, /roles\/(editor|owner)/);
+});
