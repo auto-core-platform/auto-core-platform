@@ -94,7 +94,7 @@ export const PROVIDER_CASES: Case[] = [
       [
         `/api/tyre-sets/${uid(4)}`,
         {
-          id: uid(4), customerId: uid(1), vehicleId: uid(2), siteId: SITE, locationId: 'loc-1', locationCode: 'R1', label: 'Winterräder T-1130QA', status: 'IN_STORAGE',
+          id: uid(4), number: 'TS-000042', tyreCount: 4, rimType: 'ALLOY', dotCodes: [], customerId: uid(1), vehicleId: uid(2), siteId: SITE, locationId: 'loc-1', locationCode: 'R1', label: 'Winterräder T-1130QA', status: 'IN_STORAGE',
           customerName: 'Erika Musterfrau', vehiclePlate: 'W-1130QA', vehicleLabel: 'VW Golf', size: '205/55 R16', season: 'WINTER', notes: null,
           createdAt: '2026-10-01T08:00:00.000Z', updatedAt: '2026-10-01T08:00:00.000Z', history: [],
         },

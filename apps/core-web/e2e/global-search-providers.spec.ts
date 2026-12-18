@@ -36,7 +36,11 @@ test.describe('AUT-2451: every search provider opens its own entity', () => {
       await expect.poll(() => new URL(page.url()).pathname).toBe(hit.path);
       if (hit.query) expect(new URL(page.url()).searchParams.toString()).toBe(hit.query);
       // The opened page shows this entity's number or name, not a loading state or another record.
-      await expect(hit.shows(page)).toBeVisible();
+      const entity = hit.shows(page);
+      await expect(entity).toBeVisible();
+      // The screenshot must show the entity: scroll it in and check it is inside the viewport.
+      await entity.scrollIntoViewIfNeeded();
+      await expect(entity).toBeInViewport();
       await testInfo.attach(`palette-provider-${hit.type}-opened-de-1280`, { body: await page.screenshot(), contentType: 'image/png' });
     });
   }
