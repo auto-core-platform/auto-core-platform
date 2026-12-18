@@ -28,7 +28,7 @@ async function mockJson(page: Page, path: string | RegExp, body: unknown) {
   })
 }
 
-async function openOrder(page: Page, code: string) {
+async function openOrder(page: Page, code: string, phoneInformedAt?: string) {
   // Everything the order view loads besides the mocked order data: empty lists, so no request reaches a missing backend.
   await page.route(AutoCorePage.apiRouteMatcher(/^https?:\/\/[^/]+\/api\//), (route) => {
     if (route.request().method() !== 'GET') return route.fallback()
@@ -42,7 +42,7 @@ async function openOrder(page: Page, code: string) {
       customer: createMockCustomer({ id: 'cust-unconfirmed', first_name: 'Max', last_name: 'Muster' }),
     }),
     customer_id: 'cust-unconfirmed',
-    ready_email_notice: { code, message: BACKEND_MESSAGE },
+    ready_email_notice: { code, message: BACKEND_MESSAGE, ...(phoneInformedAt ? { phone_informed_at: phoneInformedAt } : {}) },
   }
   await mockJson(page, `/api/workshop/orders/${ORDER_ID}`, order)
   await mockJson(page, `/api/workshop/orders/${ORDER_ID}/estimates`, { data: [] })
@@ -103,6 +103,20 @@ test.describe('Ready-email notice on the workshop order (AUT-2027)', () => {
       await expect(card).toHaveClass(/text-destructive/)
       await card.scrollIntoViewIfNeeded()
       await testInfo.attach(`ready-email-failed-error-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test(`${viewport.width}px: phone-informed FAILED notice is not shown in error color`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      await openOrder(page, 'FAILED', new Date().toISOString())
+      const card = page.getByRole('alert').filter({ hasText: 'Telefonisch informiert, ' })
+      await expect(card).toBeVisible()
+      await expect(card).not.toHaveClass(/text-destructive/)
+      await expect(page.getByText(deWorkshop.readyEmail.notice.FAILED)).toHaveCount(0)
+      await card.scrollIntoViewIfNeeded()
+      await testInfo.attach(`ready-email-phone-informed-neutral-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
