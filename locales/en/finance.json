@@ -273,7 +273,9 @@
     },
     "createDialog": {
       "title": "Credit note",
-      "description": "Create a commercial correction for invoice {{invoiceNumber}}. This does not return stock or issue a refund.",
+      "description": "Correction for {{invoiceNumber}}",
+      "infoLabel": "Credit note info",
+      "infoText": "Commercial correction. No stock return and no refund.",
       "creditDate": "Credit date",
       "beforeInvoiceDateHint": "Date is before the invoice date {{date}}",
       "futureDateHint": "Date is in the future",
@@ -346,10 +348,9 @@
       "reverse": "Reverse",
       "reversalReason": "Reason: {{reason}}"
     },
-    "fiscalOff": "Payment can't be recorded (fiscal off)",
+    "fiscalOff": "Payment via bank reconciliation",
     "adminOnly": "Payment by cashier/admin",
     "fiscalOffNext": "Book via bank reconciliation",
-    "fiscalOffSettings": "Enable fiscalisation",
     "outstanding": "Outstanding: {{amount}}",
     "nothingOutstanding": "Nothing outstanding",
     "openReceiptHint": "The same provider receipt id is read with GET before any new sign. Use Reconcile to finish this attempt.",

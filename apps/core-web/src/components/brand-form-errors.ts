@@ -5,6 +5,7 @@ const BRAND_NAME_EXISTS = 'BRAND_NAME_EXISTS'
 export type BrandFormErrors = {
     name?: string
     logoUrl?: string
+    types?: string
     form?: string
 }
 

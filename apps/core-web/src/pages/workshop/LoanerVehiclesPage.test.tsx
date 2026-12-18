@@ -777,26 +777,11 @@ describe('LoanerVehiclesPage', () => {
     })
   })
 
-  it('WHEN a vehicle is free in the range THEN Buchen opens the booking with vehicle and range prefilled', async () => {
+  it('AUT-2522: WHEN the page loads THEN each vehicle shows once, in the table, with no second availability list', () => {
     renderPage('/workshop/loaner-vehicles')
-    const row = screen.getByTestId('availability-row-loaner-1')
-    expect(within(row).getByText('Frei')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Golf Ersatz buchen' }))
-    expect(await screen.findByTestId('booking-vehicle')).toHaveTextContent('2021 VW Golf · W-LOAN 1')
-    fireEvent.click(screen.getByTestId('customer-search'))
-    fireEvent.click(screen.getByRole('button', { name: 'Buchung anlegen' }))
-
-    await waitFor(() => {
-      expect(createBookingMutate).toHaveBeenCalledWith(
-        expect.objectContaining({ loanerVehicleId: 'loaner-1', customerId: 'cust-1' }),
-      )
-    })
-    const payload = createBookingMutate.mock.calls[0][0] as { plannedFrom: string; plannedTo: string }
-    const [from, to] = [new Date(payload.plannedFrom), new Date(payload.plannedTo)]
-    expect(from.getHours()).toBe(8)
-    expect(to.getHours()).toBe(17)
-    expect(to.getDate()).toBe(from.getDate())
+    expect(screen.queryByTestId('availability-row-loaner-1')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Verfügbarkeit')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Golf Ersatz')).toHaveLength(1)
   })
 
   it('WHEN the booking opens THEN the dialog names vehicle and plate and shows the vehicle is free', async () => {
@@ -860,66 +845,6 @@ describe('LoanerVehiclesPage', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Buchung' })[0])
     expect(await screen.findByText('Kein Wagen frei in diesem Zeitraum')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Buchung anlegen' })).toBeDisabled()
-  })
-
-  it('WHEN a vehicle is booked in the range THEN the row names who and until when and has no Buchen button', () => {
-    vi.mocked(loanerApi.useLoanerAvailability).mockReturnValue({
-      data: {
-        from: '2026-10-11T07:00:00.000Z',
-        to: '2026-10-11T16:00:00.000Z',
-        asOf: '2026-10-05T10:00:00.000Z',
-        data: [{ vehicle: mockFleetVehicle, available: false }],
-      },
-      isLoading: false,
-      isError: false,
-    } as unknown as ReturnType<typeof loanerApi.useLoanerAvailability>)
-    renderPage('/workshop/loaner-vehicles')
-
-    const row = screen.getByTestId('availability-row-loaner-1')
-    expect(within(row).getByText(/Belegt: Kunde bis/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Golf Ersatz buchen' })).not.toBeInTheDocument()
-  })
-
-  it('WHEN a handed-over loan is overdue THEN the row says overdue since, not a past end date as free', () => {
-    vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
-      data: { data: [{ ...handedOverBooking, plannedFrom: '2026-10-01T08:00:00.000Z', plannedTo: '2026-10-04T18:00:00.000Z' }] },
-      isLoading: false,
-    } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
-    vi.mocked(loanerApi.useLoanerAvailability).mockReturnValue({
-      data: {
-        from: '2026-10-11T07:00:00.000Z',
-        to: '2026-10-11T16:00:00.000Z',
-        asOf: '2026-10-05T10:00:00.000Z',
-        data: [{ vehicle: mockFleetVehicle, available: false }],
-      },
-      isLoading: false,
-      isError: false,
-    } as unknown as ReturnType<typeof loanerApi.useLoanerAvailability>)
-    renderPage('/workshop/loaner-vehicles')
-
-    const row = screen.getByTestId('availability-row-loaner-1')
-    expect(within(row).getByText(/Überfällig bei Kunde seit/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Golf Ersatz buchen' })).not.toBeInTheDocument()
-  })
-
-  it('WHEN the availability request fails THEN an error is shown instead of free vehicles', () => {
-    vi.mocked(loanerApi.useLoanerAvailability).mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      isError: true,
-    } as unknown as ReturnType<typeof loanerApi.useLoanerAvailability>)
-    renderPage('/workshop/loaner-vehicles')
-    expect(screen.getByRole('alert')).toHaveTextContent('Verfügbarkeit konnte nicht geladen werden.')
-  })
-
-  it('WHEN the fleet is empty THEN the availability shows the empty state', () => {
-    vi.mocked(loanerApi.useLoanerAvailability).mockReturnValue({
-      data: { from: '', to: '', data: [] },
-      isLoading: false,
-      isError: false,
-    } as unknown as ReturnType<typeof loanerApi.useLoanerAvailability>)
-    renderPage('/workshop/loaner-vehicles')
-    expect(screen.getByText('Keine Ersatzfahrzeuge.')).toBeInTheDocument()
   })
 
   function openReturnDialog() {
@@ -1054,9 +979,10 @@ describe('LoanerVehiclesPage', () => {
       data: { ...returnCostPreview, splitInvoicingEnabled: false },
     } as unknown as ReturnType<typeof loanerApi.useLoanerReturnCostPreview>)
     openReturnDialog()
-    fireEvent.click(screen.getByLabelText('Kostenträger'))
-    expect(screen.getByRole('option', { name: 'Kunde' })).toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: /Kulanz/ })).not.toBeInTheDocument()
+    // AUT-2522: a single choice is plain text, so "Kunde" shows once (no select with the same value).
+    expect(screen.queryByRole('combobox', { name: 'Kostenträger' })).not.toBeInTheDocument()
+    expect(screen.getAllByText('Kunde').filter((node) => node.closest('#return-cost-bearer'))).toHaveLength(1)
+    expect(screen.queryByText(/Kulanz/)).not.toBeInTheDocument()
   })
 
   it('WHEN the cost preview fails THEN saving is blocked with a message', () => {
@@ -1139,7 +1065,7 @@ describe('LoanerVehiclesPage', () => {
 
   it('WHEN the booking dialog opens without a customer THEN no order list is requested', () => {
     renderPage()
-    fireEvent.click(screen.getByRole('button', { name: 'Golf Ersatz buchen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Buchung' }))
 
     expect(vi.mocked(workshopApi.useWorkshopOrders)).toHaveBeenLastCalledWith(undefined, { enabled: false })
     fireEvent.click(screen.getByTestId('customer-search'))

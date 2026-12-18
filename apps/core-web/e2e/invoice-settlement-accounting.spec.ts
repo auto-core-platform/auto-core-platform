@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 import { createMockCreditNote, createMockInvoiceCreditContext } from './utils/mock-factories'
@@ -150,25 +151,38 @@ test.describe('Invoice settlement as SALES (AUT-1353)', () => {
 
 test.describe('Fiscal settlement off as ADMIN (AUT-1601)', () => {
   for (const width of [1280, 375]) {
-    test(`WHEN an admin opens an issued invoice with rksvMode OFF at ${width}px THEN the notice names the next step and links to the setting`, async ({ page }, testInfo) => {
+    test(`WHEN an admin opens an issued invoice with rksvMode OFF at ${width}px THEN exactly one bank line shows, without the word Fiskalisierung`, async ({ page }, testInfo) => {
       const { errors } = await openInvoice(
         page, 'ADMIN',
         rolePermissions.ADMIN,
         width, 'OFF',
       )
-      await expect(page.getByText('Zahlung hier nicht erfassbar (Fiskalisierung aus)')).toBeVisible()
-      await expect(page.getByText('Über Bankabgleich verbuchen')).toBeVisible()
-      const link = page.getByRole('link', { name: 'Fiskalisierung aktivieren' })
-      await expect(link).toBeVisible()
-      await expect(link).toHaveAttribute('href', /legal-entities/)
-      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect(page.getByText('Zahlung über Bankabgleich', { exact: true })).toHaveCount(1)
+      await expect(page.getByText('Zahlung über Bankabgleich', { exact: true })).toBeVisible()
+      await expect(page.getByText(/fiskalisier/i)).toHaveCount(0)
+      await expect(page.getByRole('link', { name: /fiskalisier/i })).toHaveCount(0)
       await page.waitForLoadState('networkidle')
       expect(errors, 'console errors and failed API responses').toEqual([])
 
-      await testInfo.attach(`aut-1601-fiscal-off-admin-notice-de-${width}`, {
+      await testInfo.attach(`aut-2548-payment-via-bank-line-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
+    })
+  }
+})
+
+test.describe('Fiscal settlement off in English (AUT-2548)', () => {
+  for (const width of [1280, 375]) {
+    test(`WHEN the UI is English and an admin opens an issued invoice with rksvMode OFF at ${width}px THEN one English bank line shows and no fiscal wording`, async ({ page }, testInfo) => {
+      await page.addInitScript((key) => window.localStorage.setItem(key, 'en'), UI_LANGUAGE_STORAGE_KEY)
+      const { errors } = await openInvoice(page, 'ADMIN', rolePermissions.ADMIN, width, 'OFF')
+      await expect(page.getByText('Payment via bank reconciliation', { exact: true })).toHaveCount(1)
+      await expect(page.getByText('Payment via bank reconciliation', { exact: true })).toBeVisible()
+      await expect(page.getByText(/fiscal/i)).toHaveCount(0)
+      await page.waitForLoadState('networkidle')
+      expect(errors, 'console errors and failed API responses').toEqual([])
+      await testInfo.attach(`aut-2548-payment-via-bank-line-en-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 })
@@ -228,7 +242,7 @@ test.describe('Receipt date prefilled with today (AUT-2382)', () => {
 })
 
 const WIDTHS = [1280, 375]
-const NOT_RECORDABLE = 'Zahlung hier nicht erfassbar (Fiskalisierung aus)'
+const NOT_RECORDABLE = 'Zahlung über Bankabgleich'
 const BANK_LINK = 'Über Bankabgleich verbuchen'
 const bankPayment = (id: string, amount: string, bookingDate: string, reference: string, status = 'SETTLED') => ({
   id, method: 'BANK_TRANSFER', status, amount, currency: 'EUR', bookingDate, reference,

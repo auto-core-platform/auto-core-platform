@@ -79,7 +79,8 @@
       "open": "Open customer"
     },
     "filters": {
-      "restricted": "Restricted"
+      "restricted": "Legacy (GDPR-restricted)",
+      "hidden": "{{count}} hidden"
     }
   },
   "peek": {
@@ -239,6 +240,7 @@
       "letter_salutation": "Letter greeting"
     },
     "legacyOpenItems": "Legacy open items: {{amount}}",
+    "legacyOpenItemsOverdue": "({{overdue}} overdue)",
     "legacyOpenItemsDetail_one": "{{count}} item, {{overdue}} overdue, as of {{date}}",
     "legacyOpenItemsDetail_other": "{{count}} items, {{overdue}} overdue, as of {{date}}",
     "legacyOverdueFlag": "Legacy system: overdue items – check with accounting",

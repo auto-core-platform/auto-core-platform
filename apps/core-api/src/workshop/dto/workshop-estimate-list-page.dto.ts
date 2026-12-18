@@ -4,6 +4,10 @@ import {
   ESTIMATE_FOLLOW_UP_CALL_BLOCK_REASONS,
   type EstimateFollowUpCallBlockReason,
 } from '../workshop-estimate-follow-up-call.js';
+import {
+  PHONE_CONTACT_STATES,
+  type PhoneContactState,
+} from '../../customer-consent/phone-call-permission.js';
 import { FollowUpEntryResponseDto } from '../../follow-up/follow-up.dto.js';
 
 /** Row fields that come from the version itself; contact and follow-up are attached per page. */
@@ -11,6 +15,7 @@ export type WorkshopEstimateListBaseRow = Omit<
   WorkshopEstimateListRowDto,
   | 'customer_phone'
   | 'phone_consent_allowed'
+  | 'phone_contact'
   | 'requested_by_customer'
   | 'follow_up_call_block_reason'
   | 'follow_up'
@@ -97,6 +102,10 @@ export class WorkshopEstimateListRowDto {
    */
   @ApiProperty()
   phone_consent_allowed!: boolean;
+
+  /** Contact state of the customer; the "do not call" badge shows for BLOCKED only, "unknown" shows nothing (AUT-2534). */
+  @ApiProperty({ enum: PHONE_CONTACT_STATES, enumName: 'PhoneContactState' })
+  phone_contact!: PhoneContactState;
 
   /** AUT-2539: the customer asked for this estimate; false means no follow-up call is possible. */
   @ApiProperty()

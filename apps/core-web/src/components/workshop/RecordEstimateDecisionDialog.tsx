@@ -122,6 +122,11 @@ function DecisionForm({
     )
   }
 
+  const title = t('estimateDecision.record.title', {
+    version: version.version,
+    total: formatEstimateMoney(version.total_gross),
+  })
+
   return (
     <form
       className="space-y-4"
@@ -131,13 +136,8 @@ function DecisionForm({
       }}
     >
       <DialogHeader>
-        <DialogTitle>{t('estimateDecision.record.title')}</DialogTitle>
-        <DialogDescription>
-          {t('estimateDecision.record.description', {
-            version: version.version,
-            total: formatEstimateMoney(version.total_gross),
-          })}
-        </DialogDescription>
+        <DialogTitle>{title}</DialogTitle>
+        <DialogDescription className="sr-only">{title}</DialogDescription>
       </DialogHeader>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -179,7 +179,6 @@ function DecisionForm({
             onChange={(event) => setAmount(event.target.value)}
             aria-invalid={amount !== '' && !amountMatches}
           />
-          <p className="text-xs text-muted-foreground">{t('estimateDecision.record.amountHint')}</p>
         </div>
 
         <div className="space-y-2">
@@ -207,7 +206,6 @@ function DecisionForm({
           value={decidedAt}
           onChange={(event) => setDecidedAt(event.target.value)}
         />
-        <p className="text-xs text-muted-foreground">{t('estimateDecision.record.decidedAtHint')}</p>
       </div>
 
       <CounterConfirmation

@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { WorkshopReadyEmailNotice } from '@/api/workshop-ready-email'
+import { formatDateTime } from '@/lib/format/display'
 
 /** The one fix that unblocks the ready notice for a given notice code (AUT-2028). */
 export type ReadyEmailFix = 'CONFIRM_EMAIL' | 'ADD_EMAIL' | 'SELLER_SETTINGS' | 'RESEND' | 'NONE'
@@ -65,4 +66,20 @@ export function noticeText(t: TFunction<'workshop'>, code: WorkshopReadyEmailNot
     default:
       return t('readyEmail.notice.unknown')
   }
+}
+
+/** AUT-2509: an advisor recorded a phone call, so the blocked hint is resolved. */
+export function isPhoneInformed(notice: Pick<WorkshopReadyEmailNotice, 'phone_informed_at'>): boolean {
+  return Boolean(notice.phone_informed_at)
+}
+
+/** Notice code that still needs an action; null once the customer was informed by phone. */
+export function pendingNoticeCode(notice: WorkshopReadyEmailNotice | null | undefined): WorkshopReadyEmailNotice['code'] | null {
+  if (!notice || isPhoneInformed(notice)) return null
+  return notice.code
+}
+
+/** "Telefonisch informiert, <Zeit>" */
+export function phoneInformedText(t: TFunction<'workshop'>, at: string): string {
+  return t('readyEmail.phoneInformedAt', { time: formatDateTime(at) })
 }

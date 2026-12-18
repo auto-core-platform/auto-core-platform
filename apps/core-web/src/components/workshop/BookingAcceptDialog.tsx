@@ -11,7 +11,7 @@ import { BillToCustomerPicker } from '@/components/customers/BillToCustomerPicke
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { RescheduleSlotPicker } from '@/features/workshop/booking-requests/RescheduleSlotPicker'
 import type { RescheduleSlot } from '@/features/workshop/booking-requests/reschedule-slot'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -255,11 +255,10 @@ export function BookingAcceptDialog({
   const attachTo = reschedule ? null : (target?.openOrder ?? null)
   return (
     <Dialog open={target !== undefined} onOpenChange={(open) => (open ? undefined : onCancel())}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto" aria-describedby="booking-accept-label">
         <DialogHeader>
           <DialogTitle>{t(dialogTitleKey(reschedule, attachTo))}</DialogTitle>
-          <DialogDescription className="sr-only">{label}</DialogDescription>
-          <p aria-hidden="true" className="text-sm font-medium">
+          <p id="booking-accept-label" className="text-sm font-medium">
             {label}
           </p>
         </DialogHeader>

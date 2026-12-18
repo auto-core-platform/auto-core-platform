@@ -82,10 +82,8 @@ export function SaveCurrentViewButton({ title, getHref }: SaveCurrentViewButtonP
               runContext={runContext}
               access={access}
               icon={Bookmark}
-              iconClassName="mr-0"
-              labelClassName="max-md:sr-only"
               size="sm"
-              className="gap-2 max-md:size-11 max-md:px-0"
+              className="max-md:min-h-11"
               aria-label={t('savedViews.saveAria', { title })}
             />
           </span>

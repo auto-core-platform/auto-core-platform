@@ -107,7 +107,6 @@ function OrderJobCardPdfButton({ order }: { order: WorkshopOrder }) {
       record={listRow}
       runContext={runContext}
       access={access}
-      label={t('orderHeader.printJobCard')}
       loading={generatePdf.isPending || isPollingPdf}
       className="min-h-11"
     />

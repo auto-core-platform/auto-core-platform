@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   collectSiteRanked,
+  documentNumberFilters,
   tierFilter,
   tiersFor,
   type MatchTier,
@@ -39,8 +40,8 @@ function matchWhere(
 ): Prisma.PurchaseOrderWhereInput | null {
   if (query.kind === 'uuid') return { id: query.text.toLowerCase() };
   const or: Prisma.PurchaseOrderWhereInput[] = [];
-  if (query.kind === 'number') {
-    or.push({ order_number: tierFilter(tier, query.text) });
+  for (const filter of documentNumberFilters(tier, query)) {
+    or.push({ order_number: filter });
   }
   if (query.kind === 'name' || query.kind === 'plate') {
     or.push({

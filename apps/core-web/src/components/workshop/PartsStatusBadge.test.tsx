@@ -15,11 +15,15 @@ describe('PartsStatusBadge', () => {
     expect(await screen.findByText(/Motoröl/)).toBeInTheDocument()
   })
 
-  it('shows "Teile: fehlen (1)" for a shortage and "Teile: bereit" when ready', () => {
-    const { rerender } = render(<PartsStatusBadge order={order({ partsStatus: 'SHORTAGE' })} />)
+  it('shows "Teile: fehlen (1)" for a shortage', () => {
+    render(<PartsStatusBadge order={order({ partsStatus: 'SHORTAGE' })} />)
     expect(screen.getByText('Teile: fehlen (1)')).toBeInTheDocument()
-    rerender(<PartsStatusBadge order={order({ partsStatus: 'READY', partsAffectedLineItemIds: [] })} />)
-    expect(screen.getByText('Teile: bereit')).toBeInTheDocument()
+  })
+
+  it('AUT-2522: renders no badge and no text when the parts are ready (the OK state needs no text)', () => {
+    const { container } = render(<PartsStatusBadge order={order({ partsStatus: 'READY', partsAffectedLineItemIds: [] })} />)
+    expect(container).toBeEmptyDOMElement()
+    expect(screen.queryByText('Teile: bereit')).not.toBeInTheDocument()
   })
 
   it('renders nothing without parts', () => {

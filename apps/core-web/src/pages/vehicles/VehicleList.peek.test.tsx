@@ -52,6 +52,7 @@ vi.mock('@/api/customers', async (importOriginal) => {
 })
 vi.mock('@/api/customer-list', () => ({
   useCustomerListState: vi.fn(),
+  useRestrictedCustomerCount: vi.fn(() => undefined),
 }))
 vi.mock('@/api/sales', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/sales')>()

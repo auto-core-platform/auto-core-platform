@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
@@ -286,6 +286,17 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     expect(returnBody).toMatchObject({ costBearer: 'CUSTOMER', fuelIn: 25 })
     expect(returnBody).not.toHaveProperty('feeCents')
     expect(handedOver.id).toBe('booking-1')
+  })
+
+  test('AUT-2522: WHEN the return dialog is open without split invoicing THEN "Kunde" shows once as the cost bearer (de, 1280)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await setupReturnRoutes(page, { ...costPreview, splitInvoicingEnabled: false }, () => ({ status: 201, body: mockBookings.data[0] }))
+    const bearer = page.locator('#return-cost-bearer')
+    await expect(bearer).toHaveCount(1)
+    await expect(bearer).toHaveText('Kunde')
+    await expect(page.getByRole('combobox', { name: 'Kostenträger' })).toHaveCount(0)
+    await bearer.scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-return-bearer-once-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('AUT-2352: return amount 1.250 is sent as 1.250,00 EUR and a malformed amount is flagged at the field (de, 375px)', async ({ page }, testInfo) => {
@@ -1015,7 +1026,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       contentType: 'image/png',
     })
 
-    await page.getByRole('button', { name: 'Golf Ersatz buchen' }).click()
+    await page.getByRole('button', { name: 'Buchung', exact: true }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
     expect(orderRequests).toEqual([])
     expect(problems).toEqual([])
@@ -1401,78 +1412,22 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     { name: 'de-1280', width: 1280, height: 800 },
     { name: 'de-375', width: 375, height: 812 },
   ]) {
-    test(`free vehicle is booked from the availability view in 5 clicks (${viewport.name})`, async ({ page }, testInfo) => {
-      let bookingBody: Record<string, unknown> | undefined
-      let clicks = 0
-      const click = async (locator: Locator) => {
-        clicks += 1
-        await locator.click()
-      }
+    test(`AUT-2522: WHEN the page loads THEN each vehicle shows exactly once and no second availability list exists (${viewport.name})`, async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
-      const customer = createMockCustomer({ id: 'cust-pilot', first_name: 'Max', last_name: 'Mustermann' })
       await setupLoanerRoutes(page)
-      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
-        if (route.request().method() !== 'POST') {
-          await route.fallback()
-          return
-        }
-        bookingBody = route.request().postDataJSON() as Record<string, unknown>
-        await route.fulfill({
-          status: 201,
-          contentType: 'application/json',
-          body: JSON.stringify({ ...mockBookings.data[0], id: 'booking-new' }),
-        })
-      })
-      await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(createMockListResponse([customer])),
-        })
-      })
-      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(createMockListResponse([])),
-        })
-      })
       await page.goto('/workshop/loaner-vehicles')
 
-      await click(page.getByRole('radio', { name: 'Morgen' }))
-      const row = page.getByTestId('availability-row-loaner-1')
-      await expect(row.getByText('Frei', { exact: true })).toBeVisible()
-      await testInfo.attach(`loaner-availability-free-${viewport.name}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-
-      await click(page.getByRole('button', { name: 'Golf Ersatz buchen' }))
-      const dialog = page.getByRole('dialog')
-      await expect(dialog).toBeVisible()
-      await expect(dialog.getByTestId('booking-vehicle')).toContainText('2021 VW Golf · W-LOAN 1')
-      expect((await dialog.getByLabel('Geplant von').inputValue()).endsWith('T08:00')).toBe(true)
-      expect((await dialog.getByLabel('Geplant bis').inputValue()).endsWith('T17:00')).toBe(true)
-      expect(bookingBody).toBeUndefined()
-      await testInfo.attach(`loaner-availability-booking-prefilled-${viewport.name}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-
-      await click(dialog.getByRole('combobox').first())
-      await click(page.getByRole('option', { name: /Max Mustermann/ }))
-      await click(dialog.getByRole('button', { name: 'Buchung anlegen' }))
-
-      await expect.poll(() => bookingBody?.loanerVehicleId).toBe('loaner-1')
-      expect(bookingBody?.customerId).toBe('cust-pilot')
-      // Local hours in the browser's time zone, the same one the date inputs use.
-      const localHours = (iso: unknown) => page.evaluate((value) => new Date(value).getHours(), String(iso))
-      expect(await localHours(bookingBody?.plannedFrom)).toBe(8)
-      expect(await localHours(bookingBody?.plannedTo)).toBe(17)
-      expect(clicks).toBeLessThanOrEqual(6)
-      await expect(page.getByText('Buchung angelegt')).toBeVisible()
-      await testInfo.attach(`loaner-availability-booked-${viewport.name}`, {
+      // Desktop: table rows; phone: the same rows as cards. Either way one element per vehicle.
+      const rows = page.locator('[data-table-row="true"]')
+      await expect(rows).toHaveCount(1)
+      await expect(rows.first()).toContainText('Golf Ersatz')
+      await expect(page.getByText('Golf Ersatz', { exact: false }).locator('visible=true')).toHaveCount(1)
+      // Anti-criterion: no second representation of the fleet.
+      await expect(page.getByTestId('availability-row-loaner-1')).toHaveCount(0)
+      await expect(page.getByRole('heading', { name: 'Verfügbarkeit' })).toHaveCount(0)
+      await expect(page.getByRole('radio', { name: 'Morgen' })).toHaveCount(0)
+      await testInfo.attach(`loaner-fleet-once-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
@@ -1480,26 +1435,40 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     })
   }
 
-  test.describe('Availability quick range on a touch tablet (AUT-2353)', () => {
-    test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true })
+  test('AUT-2522: WHEN the page loads on a 768px tablet THEN each vehicle shows once and has no Heute/Morgen quick range', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await setupLoanerRoutes(page)
+    await page.goto('/workshop/loaner-vehicles')
+    await expect(page.locator('[data-table-row="true"]')).toHaveCount(1)
+    await expect(page.getByRole('radio', { name: 'Heute' })).toHaveCount(0)
+    await expect(page.getByRole('radio', { name: 'Morgen' })).toHaveCount(0)
+    await testInfo.attach('loaner-fleet-once-de-768', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
 
-    test('WHEN Heute/Morgen are measured on a 768×1024 touch tablet THEN both are at least 44px high', async ({ page }, testInfo) => {
-      const errors = trackErrors(page)
-      await setupLoanerRoutes(page)
-      await page.goto('/workshop/loaner-vehicles')
-      expect(await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches), 'coarse pointer').toBe(true)
-      for (const name of ['Heute', 'Morgen']) {
-        const radio = page.getByRole('radio', { name })
-        await expect(radio).toBeVisible()
-        expect((await radio.boundingBox())!.height, name).toBeGreaterThanOrEqual(44)
-      }
-      await expect(page.getByTestId('availability-row-loaner-1')).toBeVisible()
-      await testInfo.attach('loaner-availability-quick-range-de-768-touch', {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-      expect(errors).toEqual([])
-    })
+  test('AUT-2522: WHEN the page loads THEN no vehicle name repeats outside the table or its cards (negative text count, de, 1280)', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await setupLoanerRoutes(page)
+    await page.goto('/workshop/loaner-vehicles')
+    const row = page.locator('[data-table-row="true"]').first()
+    await expect(row).toContainText('Golf Ersatz')
+    await expect(page.locator('main').getByText('Golf Ersatz').locator('visible=true')).toHaveCount(1)
+    await testInfo.attach('loaner-vehicle-name-once-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
+  test('AUT-2522: WHEN a vehicle has no daily rate THEN the table shows a dash, not "Kein Tagessatz" (de, 1280)', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await setupLoanerRoutes(page)
+    await page.goto('/workshop/loaner-vehicles')
+    await expect(page.locator('[data-table-row="true"]').first()).toBeVisible()
+    await expect(page.locator('[data-table-row="true"]').first()).toContainText('–')
+    await expect(page.getByText('Kein Tagessatz')).toHaveCount(0)
+    await testInfo.attach('loaner-no-daily-rate-dash-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
   })
 
   /** Two vehicles: the first is blocked by `blocking` (any day), the second is free. Opens the table booking for the first one for tomorrow. */
@@ -2654,8 +2623,6 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
         const requests = await mockManagedFleet(page, { bookings: mockBookings.data })
         await page.goto('/workshop/loaner-vehicles')
         await test.step('in workshop dialog lists the affected reservations and blocks booking', async () => {
-          const availabilityRow = page.getByTestId('availability-row-loaner-1')
-          await expect(availabilityRow.getByRole('button', { name: 'Buchen' })).toBeVisible()
           await openRowMenu(page)
           await page.getByRole('menuitem', { name: 'In Werkstatt' }).click()
           const dialog = page.getByRole('dialog', { name: 'In Werkstatt: Golf Ersatz' })
@@ -2667,8 +2634,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
           await dialog.getByRole('button', { name: 'In Werkstatt setzen' }).click()
           await expect.poll(() => requests.patch[0]).toEqual({ status: 'MAINTENANCE' })
           await expect(page.getByText('Wartung', { exact: true }).first()).toBeVisible()
-          // Not bookable afterwards: no Buchen button in the availability view, no booking action for the vehicle.
-          await expect(availabilityRow.getByRole('button', { name: 'Buchen' })).toHaveCount(0)
+          // Not bookable afterwards: no booking action for the vehicle.
           await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
           await expect(page.getByText('Buchungen · Golf Ersatz')).toBeVisible()
           await expect(page.getByRole('button', { name: 'Buchung', exact: true })).toHaveCount(0)
@@ -3330,35 +3296,6 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await mockBookingsList(page, bookings)
     }
 
-    const cardRow = (page: Page) => page.getByTestId('availability-row-loaner-1')
-
-    test('AUT-2714: the card of a not overdue issued car offers Rückgabe and Verlängern (de, 375px)', async ({ page }, testInfo) => {
-      await page.setViewportSize({ width: 375, height: 812 })
-      await setupIssued(page)
-      await page.goto('/workshop/loaner-vehicles')
-      const returnButton = cardRow(page).getByRole('button', { name: 'Rückgabe' })
-      const extendButton = cardRow(page).getByRole('button', { name: 'Verlängern' })
-      await expect(returnButton).toBeVisible()
-      await expect(extendButton).toBeVisible()
-      for (const button of [returnButton, extendButton]) {
-        expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
-      }
-      await testInfo.attach('aut2714-card-return-extend-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-      await returnButton.click()
-      await expect(page.getByRole('dialog')).toBeVisible()
-    })
-
-    test('AUT-2714: the card Verlängern opens the extend dialog (en, 1280px)', async ({ page }, testInfo) => {
-      await page.setViewportSize({ width: 1280, height: 900 })
-      await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
-      await setupIssued(page)
-      await page.goto('/workshop/loaner-vehicles')
-      await expect(cardRow(page).getByRole('button', { name: 'Return' })).toBeVisible()
-      await cardRow(page).getByRole('button', { name: 'Extend' }).click()
-      await expect(page.getByRole('dialog')).toBeVisible()
-      await testInfo.attach('aut2714-card-extend-dialog-en-1280', { body: await page.screenshot(), contentType: 'image/png' })
-    })
-
     test('AUT-2714: the table row menu offers Rückgabe and Verlängern for the issued car (de, 1280px)', async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await setupIssued(page)
@@ -3386,7 +3323,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await testInfo.attach('aut2714-palette-return-extend-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('AUT-2714: a role without the permissions sees neither action on card nor row (de, 375px)', async ({ page }, testInfo) => {
+    test('AUT-2714: a role without the permissions sees neither action on the row (de, 375px)', async ({ page }, testInfo) => {
       await page.addInitScript(() =>
         window.localStorage.setItem(
           'e2e-permissions-override',
@@ -3396,7 +3333,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await page.setViewportSize({ width: 375, height: 812 })
       await setupIssued(page)
       await page.goto('/workshop/loaner-vehicles')
-      await expect(cardRow(page)).toBeVisible()
+      await expect(page.locator('[data-table-row="true"]').filter({ hasText: 'Golf Ersatz' })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Rückgabe' })).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'Verlängern' })).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'Aktionen für Ersatzfahrzeug Golf Ersatz' })).toHaveCount(0)
@@ -3404,19 +3341,21 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await testInfo.attach('aut2714-read-only-no-return-extend-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('AUT-2714: an issued car is never without a way to return it, a reserved one has none (anti-criterion, de, 375px)', async ({ page }, testInfo) => {
-      await page.setViewportSize({ width: 375, height: 812 })
+    test('AUT-2714: an issued car is never without a way to return it, a reserved one has none (anti-criterion, de, 1280px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
       await setupIssued(page)
       await page.goto('/workshop/loaner-vehicles')
-      await expect(cardRow(page).getByRole('button', { name: 'Rückgabe' })).toBeVisible()
-      await testInfo.attach('aut2714-issued-has-return-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      await page.getByRole('button', { name: 'Aktionen für Ersatzfahrzeug Golf Ersatz' }).click()
+      await expect(page.getByRole('menuitem', { name: 'Rückgabe' })).toBeVisible()
+      await testInfo.attach('aut2714-issued-has-return-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+      await page.keyboard.press('Escape')
 
       await page.unroute(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'))
       await mockBookingsList(page, mockBookings.data)
       await page.reload()
-      await expect(cardRow(page)).toBeVisible()
-      await expect(cardRow(page).getByRole('button', { name: 'Rückgabe' })).toHaveCount(0)
-      await testInfo.attach('aut2714-reserved-no-return-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      await page.getByRole('button', { name: 'Aktionen für Ersatzfahrzeug Golf Ersatz' }).click()
+      await expect(page.getByRole('menuitem', { name: 'Rückgabe' })).toHaveCount(0)
+      await testInfo.attach('aut2714-reserved-no-return-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
 
