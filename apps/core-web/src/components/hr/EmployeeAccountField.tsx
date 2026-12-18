@@ -36,11 +36,11 @@ export function isMechanicWithoutAccount(employee: Pick<Employee, 'role' | 'user
 }
 
 function accountText(
-  employee: Pick<Employee, 'userId' | 'userEmail' | 'userDisplayName'>,
+  employee: Pick<Employee, 'userId' | 'userEmail' | 'userDisplayName' | 'role' | 'isActive'>,
   accountLabels: Map<string, string>,
   t: TFunction<'hr'>,
 ): string {
-  if (!employee.userId) return t('employees.notLinked')
+  if (!employee.userId) return isMechanicWithoutAccount(employee) ? t('employees.notLinked') : '—'
   return employeeAccountLabel(employee, accountLabels) ?? t('employees.account.linked')
 }
 

@@ -143,7 +143,7 @@ describe('LeaveBookingSheet', () => {
       session.role = 'ADMIN'
       renderSheet({ initialEmployeeId: 'employee-2' })
 
-      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookingSheet.submitBook }))
 
       await waitFor(() => expect(plannerMocks.toastSuccess).toHaveBeenCalledTimes(1))
       expect(plannerMocks.toastSuccess.mock.calls[0][0]).toBe('Krankenstand gebucht: Grace Hopper, 21.12.2026–31.12.2026')
@@ -158,7 +158,7 @@ describe('LeaveBookingSheet', () => {
       session.role = 'ADMIN'
       renderSheet({ initialEmployeeId: 'employee-2', onShowMonth })
 
-      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookingSheet.submitBook }))
 
       await waitFor(() => expect(plannerMocks.toastSuccess).toHaveBeenCalledTimes(1))
       const [message, options] = plannerMocks.toastSuccess.mock.calls[0] as [
@@ -182,7 +182,7 @@ describe('LeaveBookingSheet', () => {
       const average462 = { ...employees[1], averageWorkdayMinutes: 462 }
       renderSheet({ employee: average462, employees: [average462], initialEmployeeId: 'employee-2' })
 
-      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookingSheet.submitBook }))
 
       await waitFor(() => expect(plannerMocks.toastSuccess).toHaveBeenCalledTimes(1))
       expect(plannerMocks.toastSuccess.mock.calls[0][0]).toBe('Urlaub gebucht: Grace Hopper, 21.12.2026–31.12.2026 (2,2 Tage)')
@@ -213,14 +213,14 @@ describe('LeaveBookingSheet', () => {
       session.role = 'ADMIN'
       renderSheet({ initialEmployeeId: 'employee-2' })
 
-      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookingSheet.submitBook }))
 
       await screen.findByRole('alert')
       expect(plannerMocks.toastSuccess).not.toHaveBeenCalled()
     })
   })
 
-  it('AUT-2396: self-booking shows own texts, no employee field and no header "+ Urlaub"', () => {
+  it('AUT-2396: self-booking shows own texts, no employee field and no "Buchen" button', () => {
     setupMutations()
     session.role = 'TECH'
     renderSheet()
@@ -229,19 +229,21 @@ describe('LeaveBookingSheet', () => {
     expect(screen.getByText(deHr.leave.bookingSheet.bookOwnDescription)).toBeInTheDocument()
     expect(screen.queryByText(deHr.leave.bookingSheet.bookDescription)).not.toBeInTheDocument()
     expect(screen.queryByLabelText(deHr.leave.bookingSheet.employee)).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: deHr.leave.bookLeave })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deHr.leave.bookingSheet.submitBook })).not.toBeInTheDocument()
     expect(screen.getByLabelText(deHr.leave.bookingSheet.start)).toHaveFocus()
   })
 
-  it('AUT-2396: office booking keeps the employee text, field and header button', () => {
+  it('AUT-2593: office booking: title "Abwesenheit buchen", first field focused, "Buchen" in the footer, not the header', () => {
     setupMutations()
     session.role = 'ADMIN'
     renderSheet()
 
-    expect(screen.getByText(deHr.leave.bookingSheet.bookDescription)).toBeInTheDocument()
-    expect(screen.getByLabelText(deHr.leave.bookingSheet.employee)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: deHr.leave.bookLeave })).toBeInTheDocument()
-    expect(screen.getByLabelText(deHr.leave.bookingSheet.start)).not.toHaveFocus()
+    expect(screen.getByText('Abwesenheit buchen')).toBeInTheDocument()
+    expect(screen.getByText('Abwesenheit für einen Mitarbeiter buchen.')).toBeInTheDocument()
+    expect(screen.getByLabelText(deHr.leave.bookingSheet.employee)).toHaveFocus()
+    const submit = screen.getByRole('button', { name: deHr.leave.bookingSheet.submitBook })
+    const form = document.getElementById('leave-booking-form')!
+    expect(form.compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('AUT-2396: self-booking with approval is labelled as a request', () => {
@@ -295,6 +297,8 @@ describe('LeaveBookingSheet', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(deHr.leave.bookingSheet.endBeforeStart)
     const submit = screen.getByRole('button', { name: deHr.leave.bookingSheet.submitOwn })
     expect(submit).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deHr.leave.bookingSheet.blocked.endBeforeStart)
+    expect(submit).toHaveAttribute('aria-describedby', screen.getByTestId('disabled-reason').id)
     fireEvent.click(submit)
     expect(createLeave).not.toHaveBeenCalled()
   })
@@ -357,7 +361,7 @@ describe('LeaveBookingSheet', () => {
     session.role = 'ADMIN'
     renderSheet({ initialEmployeeId: 'employee-2', initialStartOn: '2026-09-01', initialEndOn: '2026-09-01' })
 
-    fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+    fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookingSheet.submitBook }))
 
     await waitFor(() => {
       expect(createEmployeeLeave).toHaveBeenCalledWith({
@@ -376,7 +380,7 @@ describe('LeaveBookingSheet', () => {
       renderSheet({ initialEmployeeId: 'employee-2', initialStartOn: '2026-12-24', initialEndOn: '2026-12-24' })
 
       fireEvent.change(screen.getByLabelText(deHr.leave.dayPart.label), { target: { value: 'MORNING' } })
-      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookingSheet.submitBook }))
 
       await waitFor(() => {
         expect(createEmployeeLeave).toHaveBeenCalledWith({
@@ -420,7 +424,7 @@ describe('LeaveBookingSheet', () => {
       expect(screen.getByText(deHr.leave.bookingSheet.typeNoDeduction)).toBeInTheDocument()
       expect(apiMocks.useLeavePreview).toHaveBeenLastCalledWith(expect.anything(), false)
 
-      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookingSheet.submitBook }))
 
       await waitFor(() => {
         expect(createEmployeeLeave).toHaveBeenCalledWith({
@@ -566,7 +570,7 @@ describe('LeaveBookingSheet', () => {
         { employeeId: 'employee-2', startOn: '2026-12-21', endOn: '2026-12-31' },
         true,
       )
-      expect(screen.getByRole('button', { name: deHr.leave.bookLeave })).toBeEnabled()
+      expect(screen.getByRole('button', { name: deHr.leave.bookingSheet.submitBook })).toBeEnabled()
     })
 
     it('divides by the employee model average (462), not by the booked range: 11550 min, 1022 booked -> 25 → 22,8 Tage', () => {
@@ -608,7 +612,7 @@ describe('LeaveBookingSheet', () => {
 
       // preview: before 25, after 22,8
       expect(screen.getByTestId('leave-preview')).toHaveTextContent('Rest 2026: 25 → 22,8 Tage')
-      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookingSheet.submitBook }))
       await waitFor(() => expect(plannerMocks.toastSuccess).toHaveBeenCalledTimes(1))
       // toast
       expect(plannerMocks.toastSuccess.mock.calls[0][0]).toContain('(2,2 Tage)')
@@ -700,7 +704,7 @@ describe('LeaveBookingSheet', () => {
       renderSheet()
 
       expect(screen.getByTestId('leave-preview')).toHaveTextContent('Nicht genug Resturlaub')
-      expect(screen.getByRole('button', { name: deHr.leave.bookLeave })).toBeDisabled()
+      expect(screen.getByRole('button', { name: deHr.leave.bookingSheet.submitBook })).toBeDisabled()
     })
 
     it('says so and blocks the booking button when the range has no workday', () => {
@@ -714,7 +718,7 @@ describe('LeaveBookingSheet', () => {
       renderSheet()
 
       expect(screen.getByTestId('leave-preview')).toHaveTextContent('Keine Arbeitstage im Zeitraum')
-      expect(screen.getByRole('button', { name: deHr.leave.bookLeave })).toBeDisabled()
+      expect(screen.getByRole('button', { name: deHr.leave.bookingSheet.submitBook })).toBeDisabled()
     })
 
     it('keeps booking possible and shows a short note when the preview fails', () => {
@@ -725,7 +729,7 @@ describe('LeaveBookingSheet', () => {
       renderSheet()
 
       expect(screen.getByTestId('leave-preview-error')).toHaveTextContent('Vorschau nicht verfügbar')
-      expect(screen.getByRole('button', { name: deHr.leave.bookLeave })).toBeEnabled()
+      expect(screen.getByRole('button', { name: deHr.leave.bookingSheet.submitBook })).toBeEnabled()
     })
 
     it.each([
@@ -934,7 +938,7 @@ describe('LeaveBookingSheet', () => {
         </MemoryRouter>,
       )
 
-      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookingSheet.submitBook }))
 
       await waitFor(() =>
         expect(createEmployeeLeave).toHaveBeenCalledWith({ employeeId: 'employee-2', leaveType: 'VACATION', startOn: '2026-12-07', endOn: '2026-12-08' }),
@@ -955,7 +959,7 @@ describe('LeaveBookingSheet', () => {
       renderSheet()
       expect(screen.queryByTestId('leave-planned-orders')).not.toBeInTheDocument()
 
-      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookingSheet.submitBook }))
       await waitFor(() => expect(createEmployeeLeave).toHaveBeenCalledWith(expect.objectContaining({ employeeId: employees[0].id })))
       expect(plannerMocks.toastWarning).not.toHaveBeenCalled()
     })

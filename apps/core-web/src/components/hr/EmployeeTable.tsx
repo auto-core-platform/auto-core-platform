@@ -439,7 +439,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       {
         accessorKey: 'isActive',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.active')} compact />,
-        cell: ({ row }) => <StatusBadge status={row.original.isActive ? 'ACTIVE' : 'INACTIVE'} />,
+        cell: ({ row }) => (row.original.isActive ? null : <StatusBadge status='INACTIVE' />),
         meta: { mobile: 'status' },
       },
       {
