@@ -153,7 +153,9 @@ function useVehicleListColumns(
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('list.columns.plate')} />
         ),
-        cell: ({ row }) => vehiclePlateLabel(row.original.plate, row.original.vin, t('list.noPlate')),
+        cell: ({ row }) => (
+          <span className="md:whitespace-nowrap">{vehiclePlateLabel(row.original.plate, row.original.vin, t('list.noPlate'))}</span>
+        ),
       },
       {
         accessorKey: 'customer',
