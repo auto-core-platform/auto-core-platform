@@ -1663,7 +1663,17 @@
       "sitesFailed": "Sites could not be updated"
     },
     "status": {
+      "active": "Active",
       "invited": "Invited"
+    },
+    "roleHints": {
+      "title": "What can the role do?",
+      "OWNER": "Full access incl. billing and owner rights.",
+      "ADMIN": "Manages team, settings and all workshop data.",
+      "TECH": "Works on orders and books time.",
+      "SALES": "Handles customers, vehicles and quotes.",
+      "ACCOUNTING": "Handles invoices, payments and bookkeeping.",
+      "DEMO": "Sees sample data without edit rights."
     },
     "inviteSuccess": {
       "sent": "Invitation sent to {{email}}.",

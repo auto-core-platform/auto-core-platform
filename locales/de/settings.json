@@ -1663,7 +1663,17 @@
       "sitesFailed": "Standorte konnten nicht aktualisiert werden"
     },
     "status": {
+      "active": "Aktiv",
       "invited": "Eingeladen"
+    },
+    "roleHints": {
+      "title": "Was darf die Rolle?",
+      "OWNER": "Voller Zugriff inkl. Abrechnung und Inhaberrechte.",
+      "ADMIN": "Verwaltet Team, Einstellungen und alle Werkstattdaten.",
+      "TECH": "Arbeitet Aufträge ab und bucht Zeiten.",
+      "SALES": "Betreut Kunden, Fahrzeuge und Angebote.",
+      "ACCOUNTING": "Bearbeitet Rechnungen, Zahlungen und Buchhaltung.",
+      "DEMO": "Sieht Beispieldaten ohne Änderungsrechte."
     },
     "inviteSuccess": {
       "sent": "Einladung an {{email}} gesendet.",
