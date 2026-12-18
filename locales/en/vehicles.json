@@ -121,6 +121,8 @@
       "dateRequired": "Pick a date",
       "dateInFuture": "Today or earlier only.",
       "dateBeforeOwnerStart": "Must be after the current owner started ({{date}}).",
+      "dateOnlyToday": "Only today ({{date}}) is possible.",
+      "dateBeforeOwnerStartNoDate": "Must be after the current owner started.",
       "replacesToday": "The owner assigned today is replaced.",
       "openOrders_one": "{{name}}: 1 open order stays with the previous holder",
       "openOrders_other": "{{name}}: {{count}} open orders stay with the previous holder"

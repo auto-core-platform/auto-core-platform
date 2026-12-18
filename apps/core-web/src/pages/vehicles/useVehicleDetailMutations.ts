@@ -59,7 +59,10 @@ export function useVehicleFieldSaves(vehicleId: string) {
 function handOverDayErrorText(t: TFunction<'vehicles'>, key: HandOverDayErrorKey, ownerStart: string | null): string {
   if (key === 'dateRequired') return t('detail.changeCustomerDialog.dateRequired')
   if (key === 'dateInFuture') return t('detail.changeCustomerDialog.dateInFuture')
-  return t('detail.changeCustomerDialog.dateBeforeOwnerStart', { date: ownerStart ? formatIsoDateOnly(ownerStart) : '' })
+  if (!ownerStart) return t('detail.changeCustomerDialog.dateBeforeOwnerStartNoDate')
+  const date = formatIsoDateOnly(ownerStart)
+  if (key === 'dateOnlyToday') return t('detail.changeCustomerDialog.dateOnlyToday', { date })
+  return t('detail.changeCustomerDialog.dateBeforeOwnerStart', { date })
 }
 
 /** State and save flow of the owner hand-over dialog; closes only on success; saving is blocked while the holder is unchanged. */
@@ -128,7 +131,7 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
       dateError,
       minDate: ownerStart,
       // The holder assigned today is replaced, not ended (the API corrects the same-day row).
-      replacesToday: replacesHolderToday(unchanged, ownerStart),
+      replacesToday: replacesHolderToday(unchanged, ownerStart, validFrom, selected !== null, owner?.source === 'MANUAL'),
       maxDate: todayIsoDay(),
       currentOwner: owner ? formatPartyCustomerName(owner.customer) : vehicle.customer ? getCustomerName(vehicle.customer) : null,
       pending: updateVehicle.isPending,

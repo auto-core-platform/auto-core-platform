@@ -154,7 +154,7 @@ export function ChangeCustomerDialog({
         <div className='space-y-4'>
           <CustomerSearch value={selected} onChange={(customerValue) => onSelect(customerValue)} labelledBy='change-customer-title' initialFocus />
           <ValidFromField value={validFrom} onChange={onValidFromChange} error={dateError} min={minDate} max={maxDate} />
-          <HandOverSummary currentOwner={currentOwner} next={selected} validFrom={validFrom} unchanged={unchanged} />
+          <HandOverSummary currentOwner={currentOwner} next={selected} validFrom={validFrom} unchanged={unchanged || replacesToday} />
           <ReplacesTodayNotice show={replacesToday} />
           <OpenOrdersNotice orders={openOrders} holderName={currentHolderName} />
           <DialogFooter className='flex-row flex-wrap justify-end gap-2'>

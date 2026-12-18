@@ -194,6 +194,7 @@ test.describe('Owner hand-over with valid-from day (AUT-1753)', () => {
     const dialog = await openDialogWithNewOwner(page)
     await expect(dialog.getByLabel(deVehicles.detail.changeCustomerDialog.validFrom)).toHaveValue(/.+/)
     await expect(dialog.getByText(deVehicles.detail.changeCustomerDialog.replacesToday)).toBeVisible()
+    await expect(dialog.getByTestId('owner-handover-summary')).toHaveCount(0)
     await testInfo.attach('owner-handover-same-day-replace-hint-de', { body: await page.screenshot(), contentType: 'image/png' })
     await dialog.getByRole('button', { name: deVehicles.detail.changeCustomerDialog.save }).click()
     await expect(dialog).toBeHidden()
@@ -215,7 +216,7 @@ test.describe('Owner hand-over with valid-from day (AUT-1753)', () => {
     const dialog = await openDialogWithNewOwner(page)
     await dialog.getByLabel(deVehicles.detail.changeCustomerDialog.validFrom).fill(isoDay(-1))
     await dialog.getByRole('button', { name: deVehicles.detail.changeCustomerDialog.save }).click()
-    await expect(dialog.getByRole('alert')).toHaveText(beforeOwnerStartText(today))
+    await expect(dialog.getByRole('alert')).toHaveText(deVehicles.detail.changeCustomerDialog.dateOnlyToday.replace('{{date}}', deDay(today)))
     expect(sent).toBe(false)
     await testInfo.attach('owner-handover-same-day-earlier-error-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -230,14 +231,17 @@ test.describe('Owner hand-over with valid-from day (AUT-1753)', () => {
     await testInfo.attach('owner-handover-search-focused-de', { body: await page.screenshot(), contentType: 'image/png' })
 
     await page.keyboard.type('Zzz')
-    const input = page.getByPlaceholder(/.+/).filter({ visible: true }).last()
-    await expect(input).toHaveValue('Zzz')
+    await expect(page.locator('[cmdk-input]')).toHaveValue('Zzz')
     await page.keyboard.press('Escape')
     await expect(dialog).toBeVisible()
     await search.click()
-    await expect(page.getByRole('dialog').getByRole('combobox').first()).toBeVisible()
     await expect(page.locator('[cmdk-input]')).toHaveValue('')
     await testInfo.attach('owner-handover-search-cleared-de', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.keyboard.type('Qqq')
+    await page.getByRole('option', { name: /Anna Alpin/ }).click()
+    await search.click()
+    await expect(page.locator('[cmdk-input]')).toHaveValue('')
   })
 
   test('375px: the dialog fits without page scroll and its controls are at least 44px high', async ({ page }, testInfo) => {
