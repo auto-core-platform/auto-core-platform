@@ -866,7 +866,9 @@ export class TyreStorageService {
       dto.binLabel,
     );
     if (toLocationId) {
-      await this.assertLocationOnSite(tenantId, set.site_id, toLocationId);
+      await this.assertLocationOnSite(tenantId, set.site_id, toLocationId, {
+        checkType: eventType !== 'INSPECTED',
+      });
     }
     return { set, toLocationId };
   }
@@ -1098,6 +1100,7 @@ export class TyreStorageService {
     tenantId: string,
     siteId: string,
     locationId: string,
+    options: { checkType: boolean } = { checkType: true },
   ) {
     const location = await this.prisma.storageLocation.findFirst({
       where: {
@@ -1106,11 +1109,16 @@ export class TyreStorageService {
         site_id: siteId,
         deletedAt: null,
       },
-      select: { id: true },
+      select: { id: true, type: true },
     });
     if (!location) {
       throw new UnprocessableEntityException({
         code: 'TYRE_LOCATION_WRONG_SITE',
+      });
+    }
+    if (options.checkType && location.type !== 'customer_storage') {
+      throw new UnprocessableEntityException({
+        code: 'TYRE_LOCATION_TYPE_INVALID',
       });
     }
   }

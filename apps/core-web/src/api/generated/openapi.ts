@@ -10624,6 +10624,13 @@ export interface components {
             checkedAt: string | null;
             /** @description Chain position of the first broken entry, null when OK */
             firstBrokenIndex?: number | null;
+            /**
+             * @description Chain compared with the newest external anchor: OK matches, MISMATCH deviates (e.g. rechained), NONE no anchor yet, UNAVAILABLE anchor target not readable
+             * @enum {string}
+             */
+            anchorStatus: "OK" | "MISMATCH" | "NONE" | "UNAVAILABLE";
+            /** @description When the newest external anchor was written (ISO 8601) */
+            anchoredAt: string | null;
             /** @description Minimum retention of audit entries in years */
             retentionYears: number;
         };
@@ -12644,6 +12651,7 @@ export interface components {
             address_street?: string;
             address_city?: string;
             address_zip?: string;
+            /** @example AT */
             address_country?: string;
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
             salutation?: components["schemas"]["CustomerSalutation"] | null;
@@ -12826,6 +12834,7 @@ export interface components {
             address_street?: string;
             address_city?: string;
             address_zip?: string;
+            /** @example AT */
             address_country?: string;
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
             salutation?: components["schemas"]["CustomerSalutation"] | null;
@@ -26209,6 +26218,7 @@ export interface operations {
                 limit?: number;
                 page?: number;
                 siteId?: string;
+                status?: "open" | "all";
             };
             header?: never;
             path: {

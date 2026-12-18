@@ -9,13 +9,15 @@ export function AuditIntegrityStatus() {
   const { t } = useTranslation('settings')
   const { data, isError } = useAuditIntegrity()
   const { state, Icon } = auditIntegrityView(data, isError)
-  const broken = state === 'BROKEN'
+  const broken = state === 'BROKEN' || state === 'ANCHOR_MISMATCH'
   const message =
     state === 'BROKEN'
       ? t('auditLogs.integrity.broken', { index: data?.firstBrokenIndex ?? 0 })
-      : state === 'error'
-        ? t('auditLogs.integrity.unavailable')
-        : null
+      : state === 'ANCHOR_MISMATCH'
+        ? t('auditLogs.integrity.anchorMismatch')
+        : state === 'error'
+          ? t('auditLogs.integrity.unavailable')
+          : null
 
   return (
     <section

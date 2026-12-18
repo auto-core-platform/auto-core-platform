@@ -192,10 +192,9 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
           <div className='w-full space-y-1'>
             <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.street')}</div>
             <InlineEdit
-              mode='textarea'
-              rows={3}
               value={customer.address_street}
               onSave={(nextValue) => handleSaveCustomerField('address_street', nextValue)}
+              describeSaveError={describeFieldError('address_street')}
               maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_street}
               placeholder={t('detail.placeholders.street')}
               emptyText={t('detail.empty.street')}
@@ -208,6 +207,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                 <InlineEdit
                   value={customer.address_zip}
                   onSave={(nextValue) => handleSaveCustomerField('address_zip', nextValue)}
+                  describeSaveError={describeFieldError('address_zip')}
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_zip}
                   placeholder={t('detail.placeholders.zip')}
                   emptyText={t('detail.empty.zip')}
@@ -220,6 +220,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                 <InlineEdit
                   value={customer.address_city}
                   onSave={(nextValue) => handleSaveCustomerField('address_city', nextValue)}
+                  describeSaveError={describeFieldError('address_city')}
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_city}
                   placeholder={t('detail.placeholders.city')}
                   emptyText={t('detail.empty.city')}
@@ -233,6 +234,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
               value={customer.address_country}
               formatDisplay={(value) => formatCountryName(value, i18n.language)}
               onSave={(nextValue) => handleSaveCustomerField('address_country', nextValue)}
+              describeSaveError={describeFieldError('address_country')}
               maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_country}
               placeholder={t('detail.placeholders.country')}
               emptyText={t('detail.empty.country')}

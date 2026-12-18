@@ -4,6 +4,7 @@ import { DataTableRowDetailLink } from '@/components/data-table/data-table-row-l
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { PageNav } from '@/components/ui/page-nav'
 import { Card, CardContent } from '@/components/ui/card'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useMySites } from '@/api/sites'
@@ -65,6 +66,25 @@ function OrderSiteFilter({ value, onChange }: { value: string; onChange: (value:
   )
 }
 
+type OrderScope = 'open' | 'all'
+
+function OrderScopeToggle({ value, onChange }: { value: OrderScope; onChange: (value: OrderScope) => void }) {
+  const { t } = useTranslation('finance')
+  return (
+    <ToggleGroup
+      type='single'
+      variant='outline'
+      value={value}
+      // Radix reports '' when the active item is pressed again: keep the current scope.
+      onValueChange={(next) => next && onChange(next as OrderScope)}
+      aria-label={t('vendors.detail.ordersScopeAria')}
+    >
+      <ToggleGroupItem value='open'>{t('vendors.detail.ordersScopeOpen')}</ToggleGroupItem>
+      <ToggleGroupItem value='all'>{t('vendors.detail.ordersScopeAll')}</ToggleGroupItem>
+    </ToggleGroup>
+  )
+}
+
 function OrderPager({
   page,
   pageCount,
@@ -86,7 +106,8 @@ export function VendorOpenOrdersTab({ vendorId }: { vendorId: string }) {
   const { t } = useTranslation(['finance', 'common'])
   const [page, setPage] = useState(1)
   const [siteId, setSiteId] = useState(ALL_SITES)
-  const { data, isLoading, error } = useVendorOpenOrders(vendorId, page, siteId === ALL_SITES ? null : siteId)
+  const [scope, setScope] = useState<OrderScope>('open')
+  const { data, isLoading, error } = useVendorOpenOrders(vendorId, page, siteId === ALL_SITES ? null : siteId, scope)
   const orders = data?.data ?? []
   const pageCount = data?.meta.pageCount ?? 0
 
@@ -100,10 +121,16 @@ export function VendorOpenOrdersTab({ vendorId }: { vendorId: string }) {
     setPage(1)
   }
 
+  const changeScope = (value: OrderScope) => {
+    setScope(value)
+    setPage(1)
+  }
+
   return (
     <Card data-testid='vendor-open-orders'>
       <CardContent className='p-0'>
-        <div className='p-3'>
+        <div className='flex flex-wrap items-center gap-2 p-3'>
+          <OrderScopeToggle value={scope} onChange={changeScope} />
           <OrderSiteFilter value={siteId} onChange={changeSite} />
         </div>
         <Table>
@@ -123,7 +150,7 @@ export function VendorOpenOrdersTab({ vendorId }: { vendorId: string }) {
             {error && <EmptyRow colSpan={5}>{t('vendors.detail.ordersLoadFailed', { ns: 'finance' })}</EmptyRow>}
             {!error && isLoading && <EmptyRow colSpan={5}>{t('shared.loading', { ns: 'finance' })}</EmptyRow>}
             {!error && !isLoading && orders.length === 0 && (
-              <EmptyRow colSpan={5}>{t('vendors.detail.noActiveOrders', { ns: 'finance' })}</EmptyRow>
+              <EmptyRow colSpan={5}>{t(scope === 'all' ? 'vendors.detail.noOrdersAll' : 'vendors.detail.noActiveOrders', { ns: 'finance' })}</EmptyRow>
             )}
           </TableBody>
         </Table>

@@ -139,7 +139,7 @@ test.describe('Halber Urlaubstag (AUT-1436)', () => {
     expect(new URLSearchParams(preview.requests.at(-1)).get('dayPart')).toBe('MORNING')
     await attach(page, testInfo, 'leave-half-day-preview-de-375')
 
-    await dialog.getByRole('button', { name: '+ Urlaub' }).click()
+    await dialog.getByRole('button', { name: 'Buchen', exact: true }).click()
     await expect.poll(() => posted.length).toBe(1)
     expect(posted[0]).toMatchObject({ startOn: DAY, endOn: DAY, dayPart: 'MORNING' })
     expect(errors, 'console and network errors').toEqual([])

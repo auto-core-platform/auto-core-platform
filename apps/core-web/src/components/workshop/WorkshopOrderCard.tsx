@@ -25,6 +25,7 @@ import {
   splitOverdueDuration,
 } from '@/pages/workshop/workshop-board-schedule'
 import { WorkshopOrderProgress } from './WorkshopOrderProgress'
+import { formatCustomerName } from '@/lib/format-customer-name'
 import { EstimateStateBadge } from './EstimateStateBadge'
 import { PartsBorderText, PartsStatusBadge } from './PartsStatusBadge'
 import type {
@@ -63,11 +64,7 @@ const partsStatusBorder: Record<PartsStatus, string> = {
 }
 
 function getCustomerName(order: BoardOrder, dealerStockLabel: string): string {
-  if (!order.customer) return dealerStockLabel
-  if (order.customer.type === 'COMPANY' && order.customer.companyName) {
-    return order.customer.companyName
-  }
-  return `${order.customer.firstName ?? ''} ${order.customer.lastName ?? ''}`.trim()
+  return order.customer ? formatCustomerName(order.customer) : dealerStockLabel
 }
 
 // The mouse and touch sensors start a drag from any element inside the card, so the Assign

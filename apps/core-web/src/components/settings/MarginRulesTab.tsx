@@ -99,12 +99,16 @@ const DEFAULT_FORM_DATA: RuleFormData = {
 }
 
 /** Loading and empty text of the rules card: a block of its own, so it is not centred inside the wide table (off screen on a phone). */
-function MarginRulesPlaceholder({ loading }: { loading: boolean }) {
+function MarginRulesPlaceholder({ loading, onCreate }: { loading: boolean; onCreate: () => void }) {
   const { t } = useTranslation('settings')
   if (loading) return <SettingsTabLoadingState className="px-4" label={t('marginRules.loading')} />
   return (
     <Empty className="p-6 md:p-6">
       <EmptyDescription>{t('marginRules.empty')}</EmptyDescription>
+      <Button variant="outline" className="min-h-11 sm:min-h-9" onClick={onCreate}>
+        <Plus className="mr-2 h-4 w-4" />
+        {t('marginRules.createButton')}
+      </Button>
     </Empty>
   )
 }
@@ -371,7 +375,7 @@ export function MarginRulesTab() {
         </CardHeader>
         <CardContent className="p-0">
           {isLoadingRules || sortedRules.length === 0 ? (
-            <MarginRulesPlaceholder loading={isLoadingRules} />
+            <MarginRulesPlaceholder loading={isLoadingRules} onCreate={openCreateDialog} />
           ) : (
             <MarginRuleList
               rules={sortedRules}

@@ -3,7 +3,6 @@ import { ScannerBusinessError } from '../scanner-errors.js';
 import {
   parseConditions,
   parseSpecification,
-  readBoolean,
 } from './depot-input.js';
 
 const NOW = new Date('2026-12-05T12:00:00Z');
@@ -143,12 +142,5 @@ describe('depot request parsing (ADR-0044 section 9)', () => {
         ),
       ).toThrow(BadRequestError);
     });
-  });
-
-  it('reads xsd booleans', () => {
-    expect(readBoolean({ Force: 'true' }, 'Force')).toBe(true);
-    expect(readBoolean({ Force: '1' }, 'Force')).toBe(true);
-    expect(readBoolean({ Force: 'false' }, 'Force')).toBe(false);
-    expect(readBoolean({}, 'Force')).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
@@ -51,6 +52,9 @@ export function PlannerDurationPicker({
       : t('planner.createSheet.durationHours', { hours: preset / 60 })
   }
 
+  const durationReason = startAt ? null : t('planner.createSheet.durationNeedsStart')
+  const durationReasonId = 'planner-duration-reason'
+
   return (
     <div className="space-y-3">
       {types.length > 0 && (
@@ -86,6 +90,7 @@ export function PlannerDurationPicker({
               aria-pressed={active === preset}
               className="min-h-11 sm:min-h-9"
               disabled={!startAt}
+              aria-describedby={disabledReasonDescribedBy(durationReasonId, durationReason)}
               onClick={() => {
                 const end = endForPreset(preset, startAt, openings, holidays, timezone)
                 if (!end) return
@@ -98,6 +103,7 @@ export function PlannerDurationPicker({
             </Button>
           ))}
         </div>
+        <DisabledReason id={durationReasonId} reason={durationReason} />
       </div>
     </div>
   )

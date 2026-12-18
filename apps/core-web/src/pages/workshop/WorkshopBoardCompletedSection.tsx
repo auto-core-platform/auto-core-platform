@@ -11,14 +11,12 @@ import {
 } from '@/features/actions/work-order-handover-actions'
 import { InfoHint } from '@/components/ui/info-hint'
 import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplete/vehicle-incomplete'
+import { formatCustomerName } from '@/lib/format-customer-name'
 import { workshopBoardColumnClassName } from './workshop-board-column-styles'
 import { formatBoardCompletedAt } from './workshop-board-schedule'
 
 function customerName(order: BoardCompletedOrder): string | null {
-  const customer = order.customer
-  if (!customer) return null
-  if (customer.type === 'COMPANY' && customer.companyName) return customer.companyName
-  return `${customer.firstName ?? ''} ${customer.lastName ?? ''}`.trim() || null
+  return formatCustomerName(order.customer) || null
 }
 
 /** "Done – ready for pickup": completed, uninvoiced orders. Not a drop target and not draggable. */

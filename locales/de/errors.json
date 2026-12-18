@@ -971,6 +971,7 @@
     "TYRE_FEE_ORDER_NOT_OPEN": "Die Gebühr kann nur zu einem offenen Werkstattauftrag hinzugefügt werden.",
     "TYRE_FEE_ORDER_REQUIRED": "Für die Einlagerungsgebühr wird ein Werkstattauftrag benötigt.",
     "TYRE_IMPORT_STATUS_MISSING": "Dem Import fehlt der Status.",
+    "TYRE_LOCATION_TYPE_INVALID": "Nur Reifenlager-Plätze erlaubt.",
     "TYRE_LOCATION_WRONG_SITE": "Das Lagerfach gehört nicht zum aktiven Standort.",
     "TYRE_MEASUREMENT_EVENT_INVALID": "Messwerte können nur bei Einlagerung, Auslagerung oder Prüfung erfasst werden.",
     "TYRE_MEASUREMENT_MEDIA_INVALID": "Mindestens ein Foto kann dieser Reifenmessung nicht zugeordnet werden. Bitte prüfen Sie die Auswahl und laden Sie das Foto bei Bedarf erneut hoch.",
