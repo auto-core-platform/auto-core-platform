@@ -4,12 +4,12 @@ import {
   Get,
   HttpCode,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiConflictResponse,
   ApiCreatedResponse,
@@ -58,7 +58,7 @@ export class LoanerBookingsController {
 
   @Get(':id')
   @ApiOkResponse({ type: LoanerBookingResponseDto })
-  getOne(@Param('id', ParseUUIDPipe) id: string) {
+  getOne(@Param('id', ResourceIdPipe) id: string) {
     return this.loanerService.getBooking(id);
   }
 
@@ -73,7 +73,7 @@ export class LoanerBookingsController {
   @ApiOkResponse({ type: LoanerBookingResponseDto })
   @ApiConflictResponse({ description: 'Overlapping active booking' })
   update(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: UpdateLoanerBookingDto,
   ) {
     return this.loanerService.updateBooking(id, dto);
@@ -82,14 +82,14 @@ export class LoanerBookingsController {
   @Post(':id/cancel')
   @HttpCode(201)
   @ApiCreatedResponse({ type: LoanerBookingResponseDto })
-  cancel(@Param('id', ParseUUIDPipe) id: string) {
+  cancel(@Param('id', ResourceIdPipe) id: string) {
     return this.loanerService.cancelBooking(id);
   }
 
   @Post(':id/no-show')
   @HttpCode(201)
   @ApiCreatedResponse({ type: LoanerBookingResponseDto })
-  markNoShow(@Param('id', ParseUUIDPipe) id: string) {
+  markNoShow(@Param('id', ResourceIdPipe) id: string) {
     return this.loanerService.markNoShow(id);
   }
 
@@ -97,7 +97,7 @@ export class LoanerBookingsController {
   @HttpCode(201)
   @ApiCreatedResponse({ type: LoanerBookingResponseDto })
   handOver(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: HandOverLoanerBookingDto,
   ) {
     return this.loanerService.handOverBooking(id, dto);
@@ -105,7 +105,7 @@ export class LoanerBookingsController {
 
   @Get(':id/return-cost-preview')
   @ApiOkResponse({ type: LoanerReturnCostPreviewDto })
-  returnCostPreview(@Param('id', ParseUUIDPipe) id: string) {
+  returnCostPreview(@Param('id', ResourceIdPipe) id: string) {
     return this.loanerService.getReturnCostPreview(id);
   }
 
@@ -113,7 +113,7 @@ export class LoanerBookingsController {
   @HttpCode(201)
   @ApiCreatedResponse({ type: LoanerBookingResponseDto })
   returnBooking(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: ReturnLoanerBookingDto,
   ) {
     return this.loanerService.returnBooking(id, dto);

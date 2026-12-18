@@ -9,6 +9,7 @@ import { useAccess } from '@/access/use-access'
 import {
   isOpenBankTransaction,
   useBankTransactions,
+  useBankTransactionsKey,
   useBankTransactionSuggestions,
   useConfirmBankTransaction,
   useIgnoreBankTransaction,
@@ -726,6 +727,7 @@ function useBankTransactionData(
   }, [])
 
   const transactionsQuery = useBankTransactions(statusFilter, filters, enabled, ignoredKind)
+  const transactionsQueryKey = useBankTransactionsKey(statusFilter, filters, ignoredKind)
   const transactions = useMemo(
     () =>
       transactionsQuery.isPlaceholderData
@@ -763,6 +765,7 @@ function useBankTransactionData(
     setIgnoredKind,
     transactions,
     transactionsQuery,
+    transactionsQueryKey,
     selectedTx,
     suggestions,
     suggestionsQuery,

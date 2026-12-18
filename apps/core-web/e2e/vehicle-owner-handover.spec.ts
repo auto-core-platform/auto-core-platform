@@ -64,7 +64,7 @@ async function mockVehicle(page: Page, onPatch: (body: Patch) => { status: numbe
     return route.fulfill(json(vehicle))
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
-    route.fulfill(json({ data: [newOwner], meta: { total: 1, page: 1, pageSize: 10, totalPages: 1 } })),
+    route.fulfill(json({ data: [newOwner, previousOwner], meta: { total: 2, page: 1, pageSize: 10, totalPages: 1 } })),
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicle.id}/inspection-records`), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicle.id}/pickerl-open-order`), (route) => route.fulfill(json(null)))
@@ -141,6 +141,39 @@ test.describe('Owner hand-over with valid-from day (AUT-1753)', () => {
     await dialog.getByRole('button', { name: deVehicles.detail.changeCustomerDialog.save }).click()
     await expect(dialog.getByRole('alert')).toHaveText(deVehicles.detail.changeCustomerDialog.dateBeforeOwnerStart)
     await testInfo.attach('owner-handover-api-rejected-day-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the dialog opens without a new owner THEN there is no summary and saving says why (DE 1280 and 375)', async ({ page }, testInfo) => {
+    await mockVehicle(page, () => ({ status: 200, body: vehicle }))
+    await page.goto(`/vehicles/${vehicle.id}`)
+    await page.getByRole('button', { name: deVehicles.detail.changeCustomer }).first().click()
+    const dialog = page.getByRole('dialog', { name: deVehicles.detail.changeCustomerDialog.title })
+    await expect(dialog.getByTestId('owner-handover-summary')).toHaveCount(0)
+    const save = dialog.getByRole('button', { name: deVehicles.detail.changeCustomerDialog.save })
+    await expect(save).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(deVehicles.detail.changeCustomerDialog.sameOwner)
+    await testInfo.attach('owner-change-no-new-owner-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.setViewportSize({ width: 375, height: 844 })
+    await expect(dialog.getByTestId('owner-handover-summary')).toHaveCount(0)
+    await expect(dialog.getByTestId('disabled-reason')).toBeVisible()
+    await testInfo.attach('owner-change-no-new-owner-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN another owner is picked THEN the summary shows old and new, and picking the same owner again removes it', async ({ page }, testInfo) => {
+    await mockVehicle(page, () => ({ status: 200, body: vehicle }))
+    const dialog = await openDialogWithNewOwner(page)
+    const summary = dialog.getByTestId('owner-handover-summary')
+    await expect(summary).toContainText('Elisabeth Wagner')
+    await expect(summary).toContainText('Anna Alpin')
+    await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
+    await testInfo.attach('owner-change-other-owner-summary-de', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByRole('combobox').click()
+    await page.getByRole('option', { name: /Elisabeth Wagner/ }).click()
+    await expect(dialog.getByTestId('owner-handover-summary')).toHaveCount(0)
+    await expect(dialog.getByRole('button', { name: deVehicles.detail.changeCustomerDialog.save })).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(deVehicles.detail.changeCustomerDialog.sameOwner)
+    await testInfo.attach('owner-change-same-owner-no-summary-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('375px: the dialog fits without page scroll and its controls are at least 44px high', async ({ page }, testInfo) => {

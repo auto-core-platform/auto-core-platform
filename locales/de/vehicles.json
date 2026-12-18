@@ -116,6 +116,7 @@
       "validFrom": "Gültig ab",
       "summary": "{{from}} bis {{date}} → {{to}} ab {{date}}",
       "summaryNoPrevious": "{{to}} ab {{date}}",
+      "sameOwner": "Anderen Halter wählen",
       "noOwner": "kein Halter",
       "dateRequired": "Datum wählen",
       "dateInFuture": "Nicht in der Zukunft",

@@ -39,6 +39,7 @@ VALUES
   ('employees'),
   ('ended_session_lineages'),
   ('finance_settings'),
+  ('http_idempotency_keys'),
   ('import_mapping_profiles'),
   ('import_sources'),
   ('inspection_catalogue_versions'),
@@ -403,6 +404,7 @@ VALUES
   ('follow_up_entries', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('follow_up_entries', 'vehicle_sales', 'tenant_id,vehicle_sale_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('follow_up_entries', 'workshop_estimate_versions', 'tenant_id,workshop_estimate_version_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('http_idempotency_keys', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('import_job_rows', 'import_jobs', 'tenant_id,import_job_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('import_job_rows', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('import_jobs', 'migration_runs', 'tenant_id,migration_run_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -1508,6 +1510,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."import_sources"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."import_mapping_profiles"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."http_idempotency_keys"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."finance_settings"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
