@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -18,7 +19,7 @@ import type { SwitchReason } from '../types'
 
 type SwitchTaskDialogProps = {
   open: boolean
-  selectedReason: SwitchReason
+  selectedReason: SwitchReason | null
   runningTask: MechanicTaskDetail['runningTask']
   retrying: boolean
   pending: boolean
@@ -46,6 +47,7 @@ export function SwitchTaskDialog({
         time: formatTimeInZone(runningTask.startedAt, DEFAULT_TIME_ZONE) ?? '—',
       })
     : t('mechanic.taskDetail.switch.description')
+  const reasonRequired = selectedReason ? null : t('mechanic.taskDetail.switch.reasonRequired')
   const reasonLabel = (reason: SwitchReason) => t(`mechanic.taskDetail.switch.reasons.${reason}`)
 
   return (
@@ -53,14 +55,16 @@ export function SwitchTaskDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('mechanic.taskDetail.switch.title')}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
+          <AlertDialogDescription id="switch-reason-question">{description}</AlertDialogDescription>
         </AlertDialogHeader>
 
-        <div className="flex flex-col gap-2 py-2">
+        <div role="radiogroup" aria-labelledby="switch-reason-question" className="flex flex-col gap-2 py-2">
           {SWITCH_REASONS.map((value) => (
             <button
               key={value}
               type="button"
+              role="radio"
+              aria-checked={selectedReason === value}
               onClick={() => onSelectReason(value)}
               className={`flex min-h-[48px] items-center rounded-lg border px-4 py-3 text-sm font-medium text-left transition-colors ${
                 selectedReason === value
@@ -82,11 +86,17 @@ export function SwitchTaskDialog({
 
         <AlertDialogFooter>
           <AlertDialogCancel className="min-h-11" disabled={pending}>{t('actions.cancel')}</AlertDialogCancel>
-          <Button className="min-h-11" onClick={onConfirm} disabled={pending}>
+          <Button
+            className="min-h-11"
+            onClick={onConfirm}
+            disabled={pending || !selectedReason}
+            aria-describedby={disabledReasonDescribedBy('switch-reason-required', reasonRequired)}
+          >
             {pending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
             {t('mechanic.taskDetail.switch.confirm')}
           </Button>
         </AlertDialogFooter>
+        <DisabledReason id="switch-reason-required" reason={reasonRequired} className="text-right" />
       </AlertDialogContent>
     </AlertDialog>
   )

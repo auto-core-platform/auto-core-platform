@@ -484,14 +484,15 @@
       },
       "switch": {
         "title": "Zu dieser Aufgabe wechseln",
-        "description": "Wie ist der Status der Aufgabe, die Sie verlassen?",
-        "descriptionRunning": "„{{title}}“ ({{orderNumber}}{{plate}}) läuft seit {{time}}. Wie geht es dort weiter?",
+        "description": "Warum pausieren Sie die laufende Aufgabe?",
+        "descriptionRunning": "„{{title}}“ ({{orderNumber}}{{plate}}) läuft seit {{time}}. Warum pausieren Sie sie?",
         "retrying": "Keine aktive Aufgabe zum Wechseln — Start wird versucht…",
         "confirm": "Wechsel bestätigen",
+        "reasonRequired": "Grund wählen, um zu wechseln",
         "reasons": {
-          "WAITING_PARTS": "Vorherige Aufgabe — Wartet auf Teile",
-          "WAITING_CUSTOMER": "Vorherige Aufgabe — Wartet auf Kunde",
-          "SWITCHED_TO_HIGHER_PRIORITY": "Zu höherer Priorität gewechselt"
+          "WAITING_PARTS": "Wartet auf Teile",
+          "WAITING_CUSTOMER": "Wartet auf Kunde",
+          "SWITCHED_TO_HIGHER_PRIORITY": "Andere Aufgabe hat Vorrang"
         }
       },
       "checklist": {
