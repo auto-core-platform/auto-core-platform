@@ -229,6 +229,17 @@ function CheckoutInvoiceActions({
   )
 }
 
+/** Up-front hint that the order changed after the draft was created. */
+function DraftStaleNote({ groups, invoice }: { groups: GroupedCheckoutTask[]; invoice: Invoice | null | undefined }) {
+  const { t } = useTranslation('workshop')
+  if (!isDraftStale(groups, invoice)) return null
+  return (
+    <p role='status' className='text-sm text-muted-foreground' data-testid='checkout-draft-stale'>
+      {t('checkoutSummary.draftStale')}
+    </p>
+  )
+}
+
 /** Title by state: the billing step, the draft with its number, or the issued invoice with its number. */
 function checkoutTitle(
   t: TFunction<'workshop'>,
@@ -301,11 +312,7 @@ export function CheckoutSummary({
         </div>
       </CardHeader>
       <CardContent className='space-y-4'>
-        {isDraftStale(groupedCheckoutTasks, fetchedInvoice) && (
-          <p role='status' className='text-sm text-muted-foreground' data-testid='checkout-draft-stale'>
-            {t('checkoutSummary.draftStale')}
-          </p>
-        )}
+        <DraftStaleNote groups={groupedCheckoutTasks} invoice={fetchedInvoice} />
         {invoiceWarning}
         <div className='rounded-xl border overflow-hidden'>
           <Table className='max-md:block max-md:[&_thead]:hidden max-md:[&_tbody]:block max-md:[&_tr]:flex max-md:[&_tr]:flex-wrap max-md:[&_tr]:items-center max-md:[&_tr]:gap-x-4 max-md:[&_tr]:px-3 max-md:[&_tr]:py-2 max-md:[&_td]:p-0 max-md:[&_td]:py-1'>

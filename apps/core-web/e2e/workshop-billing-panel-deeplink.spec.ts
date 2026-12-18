@@ -122,13 +122,14 @@ for (const width of [375, 1280]) {
       await testInfo.attach(`aut-2634-deeplink-customer-blocked-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('WHEN the draft page opens THEN it sends no issue request', async ({ page }) => {
+    test('WHEN the draft page opens THEN it sends no issue request', async ({ page }, testInfo) => {
       const issueCalls: string[] = []
       await page.setViewportSize({ width, height: 812 })
       await mockWorld(page, issueCalls)
       await page.goto(`/sales/invoices/${invoiceId}`)
       await expect(page.getByRole('button', { name: deSales.invoices.detail.issueInOrder })).toBeVisible()
       expect(issueCalls).toEqual([])
+      await testInfo.attach(`aut-2634-draft-page-no-issue-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
 }
