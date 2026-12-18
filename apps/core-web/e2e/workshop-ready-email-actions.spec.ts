@@ -251,7 +251,11 @@ test.describe('Workshop order: ready notice actions', () => {
     const errors = trackFlowErrors(page)
     await mockOrder(page, NOT_CONFIRMED)
     await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+    const hint = page.getByText('Confirm the customer email for order communication.', { exact: true })
+    await expect(hint).toBeVisible()
+    await expect(page.getByText(NOT_CONFIRMED.message)).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Informed by phone' })).toBeVisible()
+    await hint.scrollIntoViewIfNeeded()
     await testInfo.attach('ready-email-not-confirmed-en-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
