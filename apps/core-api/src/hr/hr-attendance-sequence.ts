@@ -128,13 +128,14 @@ function localDay(at: Date, timezone: string): string {
 }
 
 /**
- * True when the open entry at `index` belongs to a normal night shift: a later Gehen closes the shift and it stays
- * within the review threshold (12 h), e.g. Kommen 22:00, Pause 23:45, Kommen 00:15, Gehen 06:00. A shift that never
- * closes or runs longer is a past day left open.
+ * True when the open entry at `index` belongs to a normal night shift: a later Gehen closes it, or it is the latest
+ * shift and still running, and it started less than 24 h (ATTENDANCE_SHIFT_MAX_MS) ago, e.g. Kommen 22:00, Pause 23:45,
+ * Kommen 00:15, Gehen 06:00. A shift that never closes and started longer ago is a past day left open.
  */
 function continuesOverMidnight(
   sorted: readonly SequenceEvent[],
   index: number,
+  now: Date,
 ): boolean {
   let start = index;
   while (
@@ -143,13 +144,13 @@ function continuesOverMidnight(
   ) {
     start -= 1;
   }
+  const startMs = sorted[start].occurredAt.getTime();
   const end = sorted
     .slice(index + 1)
     .find((e) => e.type === AttendanceEventType.CLOCK_OUT);
   return (
-    !!end &&
-    end.occurredAt.getTime() - sorted[start].occurredAt.getTime() <=
-      attendanceReviewThresholdMs()
+    (end ? end.occurredAt.getTime() : now.getTime()) - startMs <=
+    ATTENDANCE_SHIFT_MAX_MS
   );
 }
 
@@ -157,7 +158,7 @@ function continuesOverMidnight(
  * 409 ATTENDANCE_DAY_NOT_CLOSED (AUT-2689) when a past day (before today in the tenant time zone) that the change
  * touched (`touchedAt`: new, replaced or removed entries) does not end with Gehen. Later entries of other days do not
  * hide it. A day may end with Kommen, Pause or Arzt only when the shift continues over midnight and a Gehen closes
- * it within the review threshold. Today may stay open:
+ * it (or a still running shift) within 24 hours. Today may stay open:
  * a running shift is never rejected. Past days the change does not touch never block.
  */
 export function assertPastDayClosed(
@@ -182,7 +183,7 @@ export function assertPastDayClosed(
     if (index < 0) return false;
     return (
       sorted[index].type !== AttendanceEventType.CLOCK_OUT &&
-      !continuesOverMidnight(sorted, index)
+      !continuesOverMidnight(sorted, index, now)
     );
   });
   if (!open) {
