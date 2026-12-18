@@ -1,10 +1,12 @@
 import type { Access } from '@/access/access'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Invoice } from '@/api/types'
 import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { InvoiceSettlementActions } from '@/components/finance/InvoiceSettlementActions'
 import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { InvoicePreviewDialog } from './InvoicePreviewDialog'
 import { InvoiceStatusBadge } from './InvoiceStatusBadge'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { AuditHistoryLink } from '@/components/audit/AuditHistoryLink'
@@ -67,6 +69,54 @@ function InvoiceDetailTitle({ invoice, coverageStatus }: { invoice: Invoice; cov
   )
 }
 
+interface InvoiceActionContext {
+  onCreateCreditNote: () => void
+  onDownloadPdf: () => Promise<unknown>
+  onOpenPreview: () => void
+}
+
+/** Credit note, preview and PDF. A draft has no PDF: its preview is the primary action. */
+function InvoiceActionButtons({
+  invoice,
+  record,
+  context,
+  access,
+  isDownloadingPdf,
+}: {
+  invoice: Invoice
+  record: Invoice & { coverageStatus?: CoverageStatus }
+  context: InvoiceActionContext
+  access: Access
+  isDownloadingPdf: boolean
+}) {
+  const { t } = useTranslation('sales')
+  const { createCreditNote, downloadPdf, preview } = invoiceDetailActions(t)
+  const isDraft = invoice.status === 'DRAFT'
+  return (
+    <>
+      <RegistryActionButton action={createCreditNote} record={record} runContext={context} access={access} />
+      <RegistryActionButton
+        action={preview}
+        record={record}
+        runContext={context}
+        access={access}
+        variant={isDraft ? 'default' : 'outline'}
+      />
+      {isDraft ? null : (
+        <RegistryActionButton
+          action={downloadPdf}
+          record={record}
+          runContext={context}
+          access={access}
+          variant="default"
+          loading={isDownloadingPdf}
+          label={isDownloadingPdf ? t('invoices.detail.generatingPdf') : undefined}
+        />
+      )}
+    </>
+  )
+}
+
 function InvoiceDetailActions({
   invoice,
   coverageStatus,
@@ -79,10 +129,13 @@ function InvoiceDetailActions({
 }: InvoiceDetailActionsProps) {
   const { t } = useTranslation('sales')
   const record = { ...invoice, coverageStatus }
-  const context = { onCreateCreditNote, onDownloadPdf }
-  const { createCreditNote, downloadPdf } = invoiceDetailActions(t)
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const context = { onCreateCreditNote, onDownloadPdf, onOpenPreview: () => setPreviewOpen(true) }
+  const { createCreditNote, downloadPdf, preview } = invoiceDetailActions(t)
+  // A draft has no PDF (its preview is the customer document); a running PDF download hides the PDF action.
+  const withPdf = invoice.status !== 'DRAFT' && !isDownloadingPdf
   usePublishCurrentRecordActions(
-    'invoice', record, isDownloadingPdf ? [createCreditNote] : [createCreditNote, downloadPdf],
+    'invoice', record, withPdf ? [createCreditNote, preview, downloadPdf] : [createCreditNote, preview],
     context, access, invoice.invoice_number ?? invoice.id,
   )
   const showCreditNoteGuidance = isInvoiceCreditEligible(invoice) && !canManageCreditNote
@@ -103,17 +156,15 @@ function InvoiceDetailActions({
           />
         ) : null}
         <AuditHistoryLink record="invoice" id={invoice.id} />
-        <RegistryActionButton action={createCreditNote} record={record} runContext={context} access={access} />
-        <RegistryActionButton
-          action={downloadPdf}
+        <InvoiceActionButtons
+          invoice={invoice}
           record={record}
-          runContext={context}
+          context={context}
           access={access}
-          variant="default"
-          loading={isDownloadingPdf}
-          label={isDownloadingPdf ? t('invoices.detail.generatingPdf') : undefined}
+          isDownloadingPdf={isDownloadingPdf}
         />
       </div>
+      <InvoicePreviewDialog invoiceId={invoice.id} open={previewOpen} onClose={() => setPreviewOpen(false)} />
     </div>
   )
 }

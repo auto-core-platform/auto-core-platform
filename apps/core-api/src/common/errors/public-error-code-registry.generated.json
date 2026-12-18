@@ -561,6 +561,10 @@
       "public": true,
       "params": []
     },
+    "CATALOG_ADAPTER_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
     "CATALOG_ITEM_NAME_BLANK": {
       "public": true,
       "params": []

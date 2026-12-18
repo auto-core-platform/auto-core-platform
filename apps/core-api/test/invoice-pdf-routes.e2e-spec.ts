@@ -19,6 +19,7 @@ import {
 import { teardownTestApp } from './test-lifecycle.js';
 import {
   cleanupTestTenantGraph,
+  createMemberBearer,
   createTestAuthToken,
   createTestTenant,
   resolveTestMainSiteId,
@@ -144,12 +145,12 @@ describe('Invoice PDF routes (e2e)', () => {
     });
 
     afterEach(async () => {
-    if (tenantId) {
-      await cleanupTestTenantGraph(prisma, tenantId);
-      tenantId = '';
-    }
-    await teardownTestApp(app, prisma);
-  });
+      if (tenantId) {
+        await cleanupTestTenantGraph(prisma, tenantId);
+        tenantId = '';
+      }
+      await teardownTestApp(app, prisma);
+    });
 
     const auth = () => ({ Authorization: `Bearer ${authToken}` });
 
@@ -407,5 +408,98 @@ describe('Credit note PDF routes (e2e)', () => {
     expect(mockCreditNotePdfService.requestGeneration).not.toHaveBeenCalled();
     expect(mockCreditNotePdfService.getPdf).not.toHaveBeenCalled();
     expect(mockCreditNotePdfService.generateNow).not.toHaveBeenCalled();
+  });
+  describe('GET /api/invoices/:id/preview role matrix (AUT-2551)', () => {
+    let app: INestApplication;
+    let basePrisma: PrismaService;
+    let tenantId: string;
+    let otherTenantId: string;
+    let otherPrisma: PrismaService;
+    let bearers: Record<
+      'TECH' | 'ADMIN' | 'ACCOUNTING' | 'SALES' | 'OWNER',
+      string
+    >;
+    let foreignInvoiceId: string;
+
+    beforeEach(async () => {
+      const boot = await bootstrapE2eApp();
+      app = boot.app;
+      basePrisma = boot.basePrisma;
+      const tenant = await createTestTenant(
+        basePrisma,
+        'invoice-preview-roles',
+      );
+      tenantId = tenant.tenantId;
+      bearers = {
+        TECH: '',
+        ADMIN: '',
+        ACCOUNTING: '',
+        SALES: '',
+        OWNER: '',
+      };
+      for (const role of Object.keys(bearers) as Array<keyof typeof bearers>) {
+        bearers[role] = await createMemberBearer(
+          basePrisma,
+          app.get(AuthService),
+          tenant,
+          role,
+        );
+      }
+      const other = await createE2eTenant(
+        app,
+        basePrisma,
+        'invoice-preview-other',
+      );
+      otherTenantId = other.tenantId;
+      otherPrisma = other.prisma;
+      foreignInvoiceId = await createIssuedInvoiceWithCachedPdf(
+        app,
+        other.prisma,
+        other.tenantId,
+      );
+    });
+
+    afterEach(async () => {
+      if (otherTenantId) {
+        await deleteDocumentBrandRows(basePrisma, otherPrisma, otherTenantId);
+        await cleanupTestTenantGraph(basePrisma, otherTenantId);
+        otherTenantId = '';
+      }
+      if (tenantId) {
+        await cleanupTestTenantGraph(basePrisma, tenantId);
+        tenantId = '';
+      }
+      await teardownTestApp(app, basePrisma);
+    });
+
+    it('returns 401 without a token', async () => {
+      await request(app.getHttpServer())
+        .get(`/api/invoices/${MISSING_INVOICE_ID}/preview`)
+        .expect(401);
+    });
+
+    it('returns 403 for TECH, who has no invoice read right', async () => {
+      await request(app.getHttpServer())
+        .get(`/api/invoices/${MISSING_INVOICE_ID}/preview`)
+        .set('Authorization', bearers.TECH)
+        .expect(403);
+    });
+
+    it.each(['OWNER', 'ADMIN', 'ACCOUNTING', 'SALES'] as const)(
+      '%s passes the permission gate (unknown invoice is 404, not 403)',
+      async (role) => {
+        await request(app.getHttpServer())
+          .get(`/api/invoices/${MISSING_INVOICE_ID}/preview`)
+          .set('Authorization', bearers[role])
+          .expect(404);
+      },
+    );
+
+    it('returns 404 for an invoice of another tenant', async () => {
+      await request(app.getHttpServer())
+        .get(`/api/invoices/${foreignInvoiceId}/preview`)
+        .set('Authorization', bearers.ADMIN)
+        .expect(404);
+    });
   });
 });

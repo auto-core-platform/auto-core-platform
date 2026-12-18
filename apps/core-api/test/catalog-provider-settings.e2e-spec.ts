@@ -114,14 +114,10 @@ describe('Catalog provider settings (e2e)', () => {
       (concern: { code: string }) => concern.code === 'STELLANTIS',
     );
     expect(stellantis).toBeDefined();
-    expect(stellantis.memberMakes.map((make: { name: string }) => make.name)).toEqual(
-      expect.arrayContaining([
-        'Peugeot',
-        'Citroën',
-        'Opel',
-        'Fiat',
-        'Jeep',
-      ]),
+    expect(
+      stellantis.memberMakes.map((make: { name: string }) => make.name),
+    ).toEqual(
+      expect.arrayContaining(['Peugeot', 'Citroën', 'Opel', 'Fiat', 'Jeep']),
     );
   });
 
@@ -167,6 +163,35 @@ describe('Catalog provider settings (e2e)', () => {
     expect(rowCount).toBe(1);
   });
 
+  it('PATCH /settings/catalog-providers validates adapter ids against the registry (AUT-2603)', async () => {
+    const patch = (body: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .patch('/api/settings/catalog-providers')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(body);
+
+    const known = await patch({
+      defaultPartsAftermarketAdapterId: 'sandbox-aftermarket-parts',
+    }).expect(200);
+    expect(known.body.defaultPartsAftermarketAdapterId).toBe(
+      'sandbox-aftermarket-parts',
+    );
+
+    const unknown = await patch({
+      defaultPartsAftermarketAdapterId: 'does-not-exist',
+    }).expect(400);
+    expect(unknown.body.code).toBe('CATALOG_ADAPTER_UNKNOWN');
+
+    await patch({ defaultIdentityAdapterId: 'bad id<>' }).expect(400);
+    await patch({ defaultIdentityAdapterId: 'a'.repeat(65) }).expect(400);
+
+    const cleared = await patch({ defaultIdentityAdapterId: '' }).expect(200);
+    expect(cleared.body.defaultIdentityAdapterId).toBeNull();
+    expect(cleared.body.defaultPartsAftermarketAdapterId).toBe(
+      'sandbox-aftermarket-parts',
+    );
+  });
+
   it('PATCH /settings/catalog-providers saves Stellantis member makes', async () => {
     const brands = await prisma.brand.findMany({
       where: {
@@ -193,7 +218,9 @@ describe('Catalog provider settings (e2e)', () => {
       (concern: { code: string }) => concern.code === 'STELLANTIS',
     );
     expect(stellantis.memberMakes).toHaveLength(brands.length);
-    expect(stellantis.memberMakes.map((make: { name: string }) => make.name)).toEqual(
+    expect(
+      stellantis.memberMakes.map((make: { name: string }) => make.name),
+    ).toEqual(
       expect.arrayContaining(['Peugeot', 'Citroën', 'Opel', 'Fiat', 'Jeep']),
     );
   });
