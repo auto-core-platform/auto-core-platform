@@ -168,6 +168,18 @@ describe('WorkshopHolidayService', () => {
       expect(mockPrisma.workshopHoliday.update).not.toHaveBeenCalled();
     });
 
+    it('AUT-2637: editing a holiday updates the row in place and never creates a second one', async () => {
+      mockPrisma.workshopHoliday.findFirst.mockResolvedValue(existing);
+      mockPrisma.workshopHoliday.update.mockResolvedValue({
+        ...existing,
+        name: 'Umbenannt',
+      });
+      const result = await service.updateHoliday('h-1', { name: 'Umbenannt' });
+      expect(result.name).toBe('Umbenannt');
+      expect(mockPrisma.workshopHoliday.update).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.workshopHoliday.create).not.toHaveBeenCalled();
+    });
+
     it('update keeps 29.02. in a leap year valid', async () => {
       mockPrisma.workshopHoliday.findFirst.mockResolvedValue(existing);
       mockPrisma.workshopHoliday.update.mockResolvedValue({
