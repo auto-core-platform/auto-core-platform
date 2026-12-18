@@ -415,7 +415,7 @@ interface ReportedIssueCardProps {
   onSavePriority: (value: WorkshopOrder['priority']) => void
 }
 
-const NO_PRIORITY = 'NONE'
+const DEFAULT_PRIORITY = 'NORMAL'
 
 function ReportedIssueCard({ order, isLocked, onSave, onSavePriority }: ReportedIssueCardProps) {
   const { t } = useTranslation('workshop')
@@ -423,25 +423,27 @@ function ReportedIssueCard({ order, isLocked, onSave, onSavePriority }: Reported
   return (
     <Card>
       <CardHeader className='pb-3'>
-        <div className='flex items-center justify-between'>
+        <div className='flex flex-col gap-2 md:flex-row md:items-center md:justify-between'>
           <CardTitle className='text-base font-semibold'>{t('taskList.reportedIssue')}</CardTitle>
-          <Select
-            value={order.priority ?? NO_PRIORITY}
-            disabled={isLocked}
-            onValueChange={(value) =>
-              onSavePriority(value === NO_PRIORITY ? null : (value as NonNullable<WorkshopOrder['priority']>))
-            }
-          >
-            <SelectTrigger className='h-8 w-auto min-w-36 max-md:h-11' aria-label={t('taskList.priorityAria')}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_PRIORITY}>{t('taskList.priority.none')}</SelectItem>
-              <SelectItem value='NORMAL'>{t('taskList.priority.NORMAL')}</SelectItem>
-              <SelectItem value='HIGH'>{t('taskList.priority.HIGH')}</SelectItem>
-              <SelectItem value='URGENT'>{t('taskList.priority.URGENT')}</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className='flex items-center gap-2'>
+            <Label htmlFor='order-priority' className='text-sm text-muted-foreground'>
+              {t('taskList.priorityAria')}
+            </Label>
+            <Select
+              value={order.priority ?? DEFAULT_PRIORITY}
+              disabled={isLocked}
+              onValueChange={(value) => onSavePriority(value as NonNullable<WorkshopOrder['priority']>)}
+            >
+              <SelectTrigger id='order-priority' className='h-8 w-auto min-w-32 max-md:h-11'>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value='NORMAL'>{t('taskList.priority.NORMAL')}</SelectItem>
+                <SelectItem value='HIGH'>{t('taskList.priority.HIGH')}</SelectItem>
+                <SelectItem value='URGENT'>{t('taskList.priority.URGENT')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </CardHeader>
       <CardContent className='text-sm leading-relaxed'>

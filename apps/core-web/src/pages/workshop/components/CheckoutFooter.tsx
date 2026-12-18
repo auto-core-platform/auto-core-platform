@@ -138,6 +138,7 @@ export function CheckoutFooter({
       id="order-checkout"
       label={t('checkout.totals.label')}
       expanded={isCheckoutOpen}
+      compactOnPhone
       net={totals.net}
       vat={totals.vat}
       gross={totals.gross}

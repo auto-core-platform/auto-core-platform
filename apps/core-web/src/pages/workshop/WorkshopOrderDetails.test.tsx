@@ -2610,7 +2610,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       renderComponent();
 
       const trigger = screen.getAllByRole("combobox", { name: "Priorität" })[0];
-      expect(trigger).toHaveTextContent("Keine Priorität");
+      expect(trigger).toHaveTextContent("Normal");
       fireEvent.keyDown(trigger, { key: "ArrowDown" });
       fireEvent.click(await screen.findByRole("option", { name: "Dringend" }));
 

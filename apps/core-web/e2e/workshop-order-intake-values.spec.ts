@@ -102,7 +102,7 @@ test.describe('Workshop order km and fuel (AUT-1815)', () => {
     })
 
     const picker = page.getByRole('combobox', { name: deWorkshopLocale.taskList.priorityAria })
-    await expect(picker).toContainText(deWorkshopLocale.taskList.priority.none)
+    await expect(picker).toContainText(deWorkshopLocale.taskList.priority.NORMAL)
     await picker.click()
     const refetch = page.waitForResponse(
       (response) => response.request().method() === 'GET' && response.url().endsWith(`/api/workshop/orders/${ORDER_ID}`) && savedPriority === 'HIGH',

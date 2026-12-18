@@ -736,22 +736,19 @@ export function LegalEntityAccountingProfileForm({
       </div>
 
       <div className="rounded-md border border-border bg-muted/50 p-4">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           {!readiness.is_ready ? (
             <ReadinessBadge
               isReady={false}
               incompleteLabel={t('legalEntities.table.incompleteBadge', { count: readiness.missing_fields.length })}
               missingList={readiness.missing_fields.map((field) => formatProfileMissingField(field, t)).join(', ')}
             />
-          ) : null}
-          <span className="text-sm font-medium text-foreground">
-            {readiness.is_ready
-              ? t('legalEntities.profile.ready')
-              : t('legalEntities.profile.incomplete')}
-          </span>
+          ) : (
+            <span className="min-w-0 text-sm font-medium text-foreground">{t('legalEntities.profile.ready')}</span>
+          )}
         </div>
         {!readiness.is_ready ? (
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p className="mt-2 break-words text-sm text-muted-foreground">
             {t('legalEntities.missingPrefix', {
               fields: readiness.missing_fields
                 .map((field) =>

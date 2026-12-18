@@ -1045,6 +1045,7 @@
       "7": "Sunday"
     },
     "closed": "Closed",
+    "closedAria": "{{day}} closed",
     "saveHours": "Save hours",
     "holidays": {
       "title": "Holidays",
@@ -1762,7 +1763,6 @@
     "profile": {
       "title": "Accounting profile",
       "ready": "Mapping configuration complete",
-      "incomplete": "Accounting mappings incomplete",
       "missing": {
         "advisorNumber": "Advisor number (Beraternummer)",
         "clientNumber": "Client number (Mandantennummer)",

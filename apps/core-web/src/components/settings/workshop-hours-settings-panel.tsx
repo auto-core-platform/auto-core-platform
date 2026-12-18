@@ -310,6 +310,7 @@ export function WorkshopHoursSettingsPanel() {
                   <Label className='flex max-sm:min-h-11 cursor-pointer items-center gap-2'>
                     <Checkbox
                       id={`weekday-closed-${hour.weekday}`}
+                      aria-label={t('workshopHours.closedAria', { day: t(`workshopHours.weekdays.${hour.weekday as WeekdayNumber}`) })}
                       checked={hour.isClosed}
                       disabled={!canManage}
                       onCheckedChange={(checked) => {

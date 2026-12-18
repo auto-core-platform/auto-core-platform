@@ -35,6 +35,8 @@ export interface DocumentTotalsBarProps {
   /** Translated accessible name of the totals. */
   label?: string
   className?: string
+  /** Phone: one row (gross + action), net and VAT only on the larger screens. */
+  compactOnPhone?: boolean
 }
 
 /**
@@ -53,6 +55,7 @@ export function DocumentTotalsBar({
   expanded = false,
   label,
   className,
+  compactOnPhone = false,
 }: DocumentTotalsBarProps) {
   const stickyChromeRef = useStickyBottomChromeHeight<HTMLDivElement>()
   return (
@@ -70,20 +73,23 @@ export function DocumentTotalsBar({
       <div
         ref={stickyChromeRef}
         data-sticky-bottom-chrome-measure=""
-        className="border-t px-4 pt-3 pb-4 md:px-6 md:pb-[calc(1rem+env(safe-area-inset-bottom,0px))]"
+        className={cn(
+          'border-t px-4 pt-3 pb-4 md:px-6 md:pb-[calc(1rem+env(safe-area-inset-bottom,0px))]',
+          compactOnPhone && 'max-md:py-1',
+        )}
       >
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-          <div className="min-w-0 space-y-1">
+        <div className={cn('flex flex-wrap items-end justify-between gap-x-6 gap-y-3', compactOnPhone && 'max-md:flex-nowrap max-md:items-center max-md:gap-x-3')}>
+          <div className={cn('min-w-0 space-y-1', compactOnPhone && 'max-md:flex-1')}>
             <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-              <Line line={net} />
+              <Line line={net} className={compactOnPhone ? 'max-md:hidden' : undefined} />
               {vat.map((line) => (
-                <Line key={line.id} line={line} />
+                <Line key={line.id} line={line} className={compactOnPhone ? 'max-md:hidden' : undefined} />
               ))}
               <Line line={gross} strong />
             </dl>
             {hint}
           </div>
-          <div className="flex min-w-0 flex-col items-end gap-1 max-md:w-full max-md:items-stretch">
+          <div className={cn('flex min-w-0 flex-col items-end gap-1 max-md:w-full max-md:items-stretch', compactOnPhone && 'max-md:w-auto max-md:shrink-0')}>
             {primaryAction}
             {disabledReason ? <DisabledReason id={disabledReason.id} reason={disabledReason.text} className="text-right max-md:text-left" /> : null}
           </div>
@@ -94,9 +100,9 @@ export function DocumentTotalsBar({
   )
 }
 
-function Line({ line, strong = false }: { line: DocumentTotalLine; strong?: boolean }) {
+function Line({ line, strong = false, className }: { line: DocumentTotalLine; strong?: boolean; className?: string }) {
   return (
-    <div className="flex items-baseline gap-2" data-testid={line.testId}>
+    <div className={cn('flex items-baseline gap-2', className)} data-testid={line.testId}>
       <dt className={cn('whitespace-nowrap text-xs uppercase tracking-wide text-muted-foreground', strong && 'font-medium')}>
         {line.label}
       </dt>

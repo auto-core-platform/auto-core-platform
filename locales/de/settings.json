@@ -1045,6 +1045,7 @@
       "7": "Sonntag"
     },
     "closed": "Geschlossen",
+    "closedAria": "{{day}} geschlossen",
     "saveHours": "Zeiten speichern",
     "holidays": {
       "title": "Feiertage",
@@ -1762,7 +1763,6 @@
     "profile": {
       "title": "Buchhaltungsprofil",
       "ready": "Zuordnungskonfiguration vollständig",
-      "incomplete": "Buchhaltungszuordnungen unvollständig",
       "missing": {
         "advisorNumber": "Beraternummer",
         "clientNumber": "Mandantennummer",

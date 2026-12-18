@@ -1,0 +1,155 @@
+import { expect, test, type Page } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import {
+  createMockAccountingProfile,
+  createMockFinanceSettings,
+  createMockLegalEntity,
+  createMockListResponse,
+  createMockWorkshopOrder,
+} from './utils/mock-factories'
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
+import deNav from '../../../locales/de/nav.json' with { type: 'json' }
+import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+
+/** AUT-2616 (QA24-R14): labelled priority, one-row totals bar, no Strg K on phones, named "closed" checkboxes. */
+
+const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+const ORDER_ID = 'order-aut2616'
+
+async function openOrder(page: Page) {
+  const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-2616' })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) => route.fulfill(json(order)))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) => route.fulfill({ json: null }))
+  await page.route(/\/api\/tyre-sets\/by-vehicle\//, (route) => route.fulfill(json([])))
+  for (const sub of ['estimates', 'mechanic-findings', 'communications']) {
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/${sub}`), (route) => route.fulfill(json([])))
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+    route.fulfill(json(createMockListResponse([]))),
+  )
+  await page.goto(`/workshop/orders/${ORDER_ID}`)
+}
+
+test.describe('AUT-2616 order detail on phone', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('priority select has a visible label, default Normal, sits under the title; totals bar is one row of at most 56px', async ({
+    page,
+  }, testInfo) => {
+    await openOrder(page)
+    const title = page.getByText(deWorkshop.taskList.reportedIssue, { exact: true }).first()
+    await expect(title).toBeVisible()
+
+    const label = page.locator('label[for="order-priority"]')
+    await expect(label).toBeVisible()
+    await expect(label).toHaveText(deWorkshop.taskList.priorityAria)
+    const select = page.getByRole('combobox', { name: deWorkshop.taskList.priorityAria })
+    await expect(select).toContainText(deWorkshop.taskList.priority.NORMAL)
+    expect((await select.boundingBox())!.y).toBeGreaterThan((await title.boundingBox())!.y)
+    await title.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-2616-priority-label-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    const totals = page.getByTestId('document-totals')
+    await expect(totals).toBeVisible()
+    expect((await totals.boundingBox())!.height).toBeLessThanOrEqual(56)
+    await testInfo.attach('aut-2616-totals-bar-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
+test.describe('AUT-2616 Strg K hint', () => {
+  test('phone menu sheet shows no shortcut hint', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ADMIN'))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => route.fulfill(json(createMockListResponse([]))))
+    await new AutoCorePage(page, '').navigate('/workshop/orders')
+    await page.getByRole('navigation', { name: deNav.phoneNav.aria }).getByRole('button', { name: deNav.phoneNav.more }).click()
+    const sheet = page.getByRole('dialog')
+    await expect(sheet.getByRole('navigation', { name: deNav.aria.mainNavigation })).toBeVisible()
+    await expect(sheet.locator('kbd')).toBeHidden()
+    await testInfo.attach('aut-2616-menu-sheet-no-shortcut-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('desktop sidebar keeps the shortcut hint', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ADMIN'))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => route.fulfill(json(createMockListResponse([]))))
+    await new AutoCorePage(page, '').navigate('/workshop/orders')
+    await expect(page.locator('kbd').first()).toBeVisible()
+    await testInfo.attach('aut-2616-sidebar-shortcut-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
+test.describe('AUT-2616 opening hours', () => {
+  test('every "closed" checkbox is named with its weekday', async ({ page }, testInfo) => {
+    const hours = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+      weekday, isClosed: weekday === 7, openTime: '07:30', closeTime: '17:00', breakStart: null, breakEnd: null,
+    }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), (route) => route.fulfill(json(createMockFinanceSettings())))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/holidays'), (route) => route.fulfill(json({ data: [] })))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/holidays/impact'), (route) => route.fulfill(json({ total: 0, conflicts: [] })))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) =>
+      route.fulfill(json({ timezone: 'Europe/Vienna', slotMinutes: 30, holidayCountryIso: 'AT', holidaySubdivisionCode: null, openingHours: hours })),
+    )
+    await page.setViewportSize({ width: 375, height: 900 })
+    await page.goto('/settings/hours')
+
+    const weekdays = Object.values(deSettings.workshopHours.weekdays)
+    for (const day of weekdays) {
+      await expect(page.getByRole('checkbox', { name: deSettings.workshopHours.closedAria.replace('{{day}}', day) })).toBeVisible()
+    }
+    const names = await page.getByRole('checkbox').evaluateAll((boxes) => boxes.map((box) => box.getAttribute('aria-label')))
+    const closedNames = names.filter((name) => name?.endsWith('geschlossen'))
+    expect(new Set(closedNames).size).toBe(closedNames.length)
+    expect(closedNames).toHaveLength(7)
+    await testInfo.attach('aut-2616-closed-checkboxes-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
+/** (a): the grey profile box stays inside at 375/390 px and says the state once: badge + "Fehlend: …". */
+const ENTITY = createMockLegalEntity({ id: 'legal-entity-aut2616', name: 'Erste GmbH', country_iso: 'AT' })
+
+for (const width of [375, 390]) {
+  test(`profile box keeps its text inside and shows badge plus missing list once (${width}px)`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 812 })
+    await ensureDefaultScopeContextHandshake(page)
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/revenue-groups']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) => route.fulfill(json([ENTITY])))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/legal-entities/${ENTITY.id}/accounting-profile`), (route) =>
+      route.fulfill(
+        json(
+          createMockAccountingProfile({
+            legal_entity_id: ENTITY.id,
+            mapping_readiness: { is_ready: false, missing_fields: ['mapping_rules'], unmapped_categories: ['labor'] },
+          }),
+        ),
+      ),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), (route) =>
+      route.fulfill(json(createMockFinanceSettings({ lock_date: null }))),
+    )
+    for (const path of ['/api/brands', '/api/tenant-members', '/api/finance/accounting-exports']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json(createMockListResponse([]))))
+    }
+    await page.goto(`/settings/finance?subtab=accounting-export&legalEntityId=${ENTITY.id}`)
+
+    const badge = page.getByText(/^Unvollständig: \d+ Angaben? fehl(?:t|en)$/)
+    await expect(badge).toBeVisible()
+    const box = badge.locator('xpath=ancestor::div[contains(@class,"bg-muted")][1]')
+    const missing = box.getByText(/^Fehlend:/)
+    await expect(missing).toBeVisible()
+    // Anti-criterion: no third statement for the same state.
+    await expect(page.getByText('Buchhaltungszuordnungen unvollständig')).toHaveCount(0)
+
+    const boxRect = (await box.boundingBox())!
+    for (const part of [badge, missing]) {
+      const rect = (await part.boundingBox())!
+      expect(rect.x).toBeGreaterThanOrEqual(boxRect.x)
+      expect(rect.x + rect.width).toBeLessThanOrEqual(boxRect.x + boxRect.width + 1)
+    }
+    await missing.scrollIntoViewIfNeeded()
+    await testInfo.attach(`aut-2616-profile-box-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+  })
+}
