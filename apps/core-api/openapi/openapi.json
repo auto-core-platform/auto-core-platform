@@ -52234,6 +52234,14 @@
           "SUPERSEDED"
         ]
       },
+      "PhoneContactState": {
+        "type": "string",
+        "enum": [
+          "GRANTED",
+          "UNKNOWN",
+          "BLOCKED"
+        ]
+      },
       "EstimateFollowUpCallBlockReason": {
         "type": "string",
         "enum": [
@@ -52384,6 +52392,13 @@
           "phone_consent_allowed": {
             "type": "boolean"
           },
+          "phone_contact": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhoneContactState"
+              }
+            ]
+          },
           "requested_by_customer": {
             "type": "boolean"
           },
@@ -52427,6 +52442,7 @@
           "draft_line_count",
           "customer_phone",
           "phone_consent_allowed",
+          "phone_contact",
           "requested_by_customer",
           "follow_up_call_block_reason",
           "follow_up"

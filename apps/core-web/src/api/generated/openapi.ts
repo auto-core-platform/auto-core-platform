@@ -15921,6 +15921,8 @@ export interface components {
         /** @enum {string} */
         WorkshopEstimateStatus: "DRAFT" | "SENT" | "APPROVED" | "DECLINED" | "EXPIRED" | "SUPERSEDED";
         /** @enum {string} */
+        PhoneContactState: "GRANTED" | "UNKNOWN" | "BLOCKED";
+        /** @enum {string} */
         EstimateFollowUpCallBlockReason: "CONTACT_BLOCKED" | "NOT_REQUESTED" | "WINDOW_PASSED";
         FollowUpEntryResponseDto: {
             id: string;
@@ -15964,6 +15966,7 @@ export interface components {
             draft_line_count: number | null;
             customer_phone: string | null;
             phone_consent_allowed: boolean;
+            phone_contact: components["schemas"]["PhoneContactState"];
             requested_by_customer: boolean;
             follow_up_call_block_reason: components["schemas"]["EstimateFollowUpCallBlockReason"] | null;
             follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;

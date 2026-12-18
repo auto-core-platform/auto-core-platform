@@ -60,6 +60,7 @@ export function createEstimateListColumns(
         <CustomerPhoneCell
           phone={row.original.customer_phone}
           phoneConsentAllowed={row.original.phone_consent_allowed}
+          showNoCallBadge={row.original.phone_contact === 'BLOCKED'}
           emDash={EMPTY_CELL}
         />
       ),
