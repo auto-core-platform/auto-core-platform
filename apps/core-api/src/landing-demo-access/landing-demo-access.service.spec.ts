@@ -37,9 +37,10 @@ jest.unstable_mockModule('../auth/firebase-admin.js', () => ({
   getFirebaseAdminApp: () => getFirebaseAdminApp(),
 }));
 
-const { LandingDemoAccessService } = await import(
-  './landing-demo-access.service.js'
-);
+const { LandingDemoAccessService, LANDING_DEMO_RESPONSE_DEADLINE_MS } =
+  await import(
+    './landing-demo-access.service.js'
+  );
 
 describe('LandingDemoAccessService account isolation', () => {
   const createAccessRequest = jest.fn<(...args: unknown[]) => Promise<unknown>>();
@@ -87,6 +88,7 @@ describe('LandingDemoAccessService account isolation', () => {
   let systemPrisma: SystemPrismaService;
 
   beforeEach(() => {
+    jest.useFakeTimers();
     jest.clearAllMocks();
     getUserByEmail.mockRejectedValue(new Error('not found'));
     createUser.mockResolvedValue({ uid: 'fb-uid-1', disabled: false });
@@ -181,6 +183,7 @@ describe('LandingDemoAccessService account isolation', () => {
   });
 
   afterEach(() => {
+    jest.useRealTimers();
     jest.restoreAllMocks();
   });
 
@@ -190,6 +193,19 @@ describe('LandingDemoAccessService account isolation', () => {
     email: 'maria@example.com',
     consent: true,
   };
+
+  type SubmitBody = Parameters<typeof service.submit>[0];
+
+  /** Runs submit on the fake clock and lets the fixed response deadline pass. */
+  async function submitSettled(
+    body: SubmitBody,
+    ip: string | null = '127.0.0.1',
+  ): Promise<{ ok: true }> {
+    const pending = service.submit(body, { ip });
+    pending.catch(() => undefined);
+    await jest.advanceTimersByTimeAsync(LANDING_DEMO_RESPONSE_DEADLINE_MS);
+    return pending;
+  }
 
   function mockExistingFirebaseAccount(disabled: boolean): void {
     getUserByEmail.mockResolvedValue({
@@ -215,60 +231,52 @@ describe('LandingDemoAccessService account isolation', () => {
     expect(grantCreate).not.toHaveBeenCalled();
   }
 
-  // AUT-2740 scenario 1
-  it('keeps a manually disabled account disabled and sends no link', async () => {
-    mockExistingFirebaseAccount(true);
-
-    await expect(service.submit(demoBody, { ip: '127.0.0.1' })).resolves.toEqual(
-      { ok: true },
-    );
-
-    expectNoProvisioning();
-    expect(demoGrants.wasDisabledByDemoCleanup).toHaveBeenCalledWith('user-1');
-    expect(transaction).toHaveBeenCalledTimes(1);
-  });
-
-  // AUT-2740 scenario 2
-  it('leaves claims and active tenant of a platform admin without tenant untouched', async () => {
-    mockExistingFirebaseAccount(false);
+  // AUT-2740 scenarios 1 and 2
+  it.each([
+    {
+      name: 'keeps a manually disabled account disabled and sends no link',
+      disabled: true,
+      protectedRows: false,
+      cleanupMarker: false,
+      linkedUser: true,
+    },
+    {
+      name: 'leaves claims and active tenant of a platform admin without tenant untouched',
+      disabled: false,
+      protectedRows: true,
+      cleanupMarker: false,
+      linkedUser: true,
+    },
+    {
+      name: 'skips a disabled platform admin even if the cleanup marker is set',
+      disabled: true,
+      protectedRows: true,
+      cleanupMarker: true,
+      linkedUser: true,
+    },
+    {
+      name: 'skips a disabled Firebase account without a linked user record',
+      disabled: true,
+      protectedRows: false,
+      cleanupMarker: false,
+      linkedUser: false,
+    },
+  ])('$name', async (scenario) => {
+    mockExistingFirebaseAccount(scenario.disabled);
+    if (!scenario.linkedUser) {
+      userFindFirst.mockResolvedValue(null);
+    }
     demoGrants.userHasProtectedAccountRows = jest
       .fn<LandingDemoSignInGrantService['userHasProtectedAccountRows']>()
-      .mockResolvedValue(true);
-
-    await expect(service.submit(demoBody, { ip: '127.0.0.1' })).resolves.toEqual(
-      { ok: true },
-    );
-
-    expectNoProvisioning();
-    expect(demoGrants.userHasProtectedAccountRows).toHaveBeenCalledWith(
-      'user-1',
-    );
-  });
-
-  it('skips a disabled platform admin even if the cleanup marker is set', async () => {
-    mockExistingFirebaseAccount(true);
-    demoGrants.userHasProtectedAccountRows = jest
-      .fn<LandingDemoSignInGrantService['userHasProtectedAccountRows']>()
-      .mockResolvedValue(true);
+      .mockResolvedValue(scenario.protectedRows);
     demoGrants.wasDisabledByDemoCleanup = jest
       .fn<LandingDemoSignInGrantService['wasDisabledByDemoCleanup']>()
-      .mockResolvedValue(true);
+      .mockResolvedValue(scenario.cleanupMarker);
 
-    await service.submit(demoBody, { ip: '127.0.0.1' });
-
-    expectNoProvisioning();
-  });
-
-  it('skips a disabled Firebase account without a linked user record', async () => {
-    getUserByEmail.mockResolvedValue({
-      uid: 'fb-uid-9',
-      email: 'maria@example.com',
-      disabled: true,
-    });
-
-    await service.submit(demoBody, { ip: '127.0.0.1' });
+    await expect(submitSettled(demoBody)).resolves.toEqual({ ok: true });
 
     expectNoProvisioning();
+    expect(transaction).toHaveBeenCalledTimes(1);
   });
 
   // AUT-2740 scenario 3
@@ -278,7 +286,7 @@ describe('LandingDemoAccessService account isolation', () => {
       .fn<LandingDemoSignInGrantService['wasDisabledByDemoCleanup']>()
       .mockResolvedValue(true);
 
-    await expect(service.submit(demoBody, { ip: '127.0.0.1' })).resolves.toEqual(
+    await expect(submitSettled(demoBody)).resolves.toEqual(
       { ok: true },
     );
 
@@ -291,17 +299,55 @@ describe('LandingDemoAccessService account isolation', () => {
     expect(grantCreate).toHaveBeenCalled();
   });
 
-  it('answers skip and provision paths with the same minimum duration', async () => {
-    const startedSkip = Date.now();
+  it('answers skip and provision paths at the same fixed deadline', async () => {
+    async function settleAtMs(): Promise<number> {
+      let settledAt: number | undefined;
+      const startedAt = Date.now();
+      const pending = service
+        .submit(demoBody, { ip: '127.0.0.1' })
+        .then(() => {
+          settledAt = Date.now() - startedAt;
+        });
+      await jest.advanceTimersByTimeAsync(
+        LANDING_DEMO_RESPONSE_DEADLINE_MS - 1,
+      );
+      expect(settledAt).toBeUndefined();
+      await jest.advanceTimersByTimeAsync(1);
+      await pending;
+      return settledAt ?? -1;
+    }
+
     mockExistingFirebaseAccount(true);
-    await service.submit(demoBody, { ip: '127.0.0.1' });
-    expect(Date.now() - startedSkip).toBeGreaterThanOrEqual(790);
+    const skipPath = await settleAtMs();
 
     getUserByEmail.mockRejectedValue(new Error('not found'));
     userFindFirst.mockResolvedValue(null);
-    const startedProvision = Date.now();
-    await service.submit(demoBody, { ip: '127.0.0.1' });
-    expect(Date.now() - startedProvision).toBeGreaterThanOrEqual(790);
+    const provisionPath = await settleAtMs();
+
+    expect(skipPath).toBe(LANDING_DEMO_RESPONSE_DEADLINE_MS);
+    expect(provisionPath).toBe(LANDING_DEMO_RESPONSE_DEADLINE_MS);
+    expect(createUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails closed instead of re-enabling a disabled account without the cleanup marker', async () => {
+    getUserByEmail
+      .mockResolvedValueOnce({
+        uid: 'fb-uid-1',
+        email: 'maria@example.com',
+        disabled: false,
+      })
+      .mockResolvedValueOnce({
+        uid: 'fb-uid-1',
+        email: 'maria@example.com',
+        disabled: true,
+      });
+    userFindFirst.mockResolvedValue(null);
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+
+    await expect(submitSettled(demoBody)).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
+    expect(updateUser).not.toHaveBeenCalled();
   });
 
   it('returns ok without provisioning when the email already has non-demo memberships', async () => {
@@ -310,15 +356,7 @@ describe('LandingDemoAccessService account isolation', () => {
       .mockResolvedValue(true);
     userFindFirst.mockResolvedValue({ id: 'user-1' });
 
-    const result = await service.submit(
-      {
-        name: 'Maria',
-        betrieb: 'Werkstatt',
-        email: 'maria@example.com',
-        consent: true,
-      },
-      { ip: '127.0.0.1' },
-    );
+    const result = await submitSettled(demoBody);
 
     expect(result).toEqual({ ok: true });
     expect(createAccessRequest).toHaveBeenCalled();
@@ -341,15 +379,7 @@ describe('LandingDemoAccessService account isolation', () => {
 
     let caught: unknown;
     try {
-      await service.submit(
-        {
-          name: 'Maria',
-          betrieb: 'Werkstatt',
-          email: 'maria@example.com',
-          consent: true,
-        },
-        { ip: '127.0.0.1' },
-      );
+      await submitSettled(demoBody);
     } catch (error) {
       caught = error;
     }

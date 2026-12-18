@@ -86,13 +86,22 @@ export class LandingDemoAccessCleanupService {
         });
         try {
           await firebaseAuth.updateUser(uid, { disabled: true });
+        } catch (error) {
+          this.logger.warn(
+            `Could not disable Firebase user ${uid} after demo expiry: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          );
+          continue;
+        }
+        try {
           await this.systemPrisma.tenantMember.update({
             where: { id: membership.id },
             data: { demo_cleanup_disabled_at: new Date() },
           });
         } catch (error) {
           this.logger.warn(
-            `Could not disable Firebase user ${uid} after demo expiry: ${
+            `Could not mark demo membership ${membership.id} as cleanup-disabled: ${
               error instanceof Error ? error.message : String(error)
             }`,
           );
