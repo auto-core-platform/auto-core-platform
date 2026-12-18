@@ -3,6 +3,9 @@ import { test, expect, type Page } from '@playwright/test';
 import { mockScopeContextHandshake } from './utils/scope-context-handshake';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { mockCursorList } from './utils/cursor-list-mock';
+import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants';
+import enSales from '../../../locales/en/sales.json' with { type: 'json' };
+import enFinance from '../../../locales/en/finance.json' with { type: 'json' };
 import { DE_COMMON } from './helpers/de-common';
 import { DE_SALES } from './helpers/de-sales';
 import { DE_FINANCE } from './helpers/de-finance';
@@ -194,7 +197,39 @@ test.describe('Credit notes UI', () => {
       const dialog = page.getByRole('dialog');
       await expect(dialog.getByLabel(DE_FINANCE.creditNotes.createDialog.creditDate)).not.toHaveValue('');
       await expect(dialog.getByLabel(DE_FINANCE.columns.reason)).toBeFocused();
+      await expect(dialog.getByText(/^Korrektur zu /)).toHaveCount(1);
+      await expect(dialog.getByText('Kein Lager-Rücklauf')).toHaveCount(0);
       await testInfo.attach(`aut-2533-credit-note-dialog-focus-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await dialog.getByTestId('credit-note-dialog-hint').click();
+      await expect(page.getByText(DE_FINANCE.creditNotes.createDialog.infoText).last()).toBeVisible();
+      await testInfo.attach(`aut-2548-credit-note-dialog-one-line-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+
+    test(`AUT-2548 WHEN the UI is English and the credit note dialog opens (${width}px) THEN one subtitle line shows and the hint explains`, async ({ page }, testInfo) => {
+      await page.addInitScript((key) => window.localStorage.setItem(key, 'en'), UI_LANGUAGE_STORAGE_KEY);
+      await page.setViewportSize({ width, height: 900 });
+      await mockShellApis(page);
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+        route.fulfill({ json: finalizedInvoice }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+        route.fulfill({ json: createMockInvoiceCreditContext() }),
+      );
+      await page.goto(`/sales/invoices/${INVOICE_ID}`);
+      await page.getByRole('button', { name: enSales.invoices.detail.creditNote }).click();
+
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByText(/^Correction for /)).toHaveCount(1);
+      await expect(dialog.getByText('No stock return')).toHaveCount(0);
+      await dialog.getByTestId('credit-note-dialog-hint').click();
+      await expect(page.getByText(enFinance.creditNotes.createDialog.infoText).last()).toBeVisible();
+      await testInfo.attach(`aut-2548-credit-note-dialog-one-line-en-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
@@ -1970,6 +2005,11 @@ test.describe('Credit notes amount credit (AUT-1348)', () => {
     const main = page.getByRole('main');
     await expect(main.getByRole('cell', { name: 'Preisnachlass: Oil Filter' })).toBeVisible();
     await expect(main.locator(`#credit-line-quantity-${INVOICE_ITEM_ID}`)).toHaveCount(0);
+    // AUT-2643: the remaining quantity of the original line (2) does not belong to a price reduction: Menge and Rest read "—".
+    const reductionRow = main.getByRole('row').filter({ hasText: 'Preisnachlass: Oil Filter' });
+    await expect(reductionRow.getByRole('cell').nth(1)).toHaveText('—');
+    await expect(reductionRow.getByRole('cell').nth(2)).toHaveText('—');
+    await testInfo.attach('aut-2643-credit-note-price-reduction-rest-dash-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
 
     const patched = page.waitForRequest((request) => request.method() === 'PATCH');
     await main.getByLabel(DE_FINANCE.columns.reason).fill('Neuer Grund');

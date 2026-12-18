@@ -266,6 +266,7 @@ describe('AccountingExportSettingsPanel', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: deSettings.accountingExport.actions.preview }))
 
+    fireEvent.click(await screen.findByRole('button', { name: deSettings.accountingExport.overlap.infoAria }))
     const warning = await screen.findByText(
       'Vollständiger Neu-Export inkl. Bestandsveränderung. Import beider Dateien kann Buchungen in RZL doppelt anlegen. Importstatus unbekannt.',
     )

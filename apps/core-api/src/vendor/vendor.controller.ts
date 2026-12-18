@@ -360,17 +360,20 @@ export class VendorController {
     schema: { type: 'integer', minimum: 1 },
   })
   @ApiQuery({ name: 'siteId', required: false, type: String })
+  @ApiQuery({ name: 'status', required: false, enum: ['open', 'all'] })
   @ApiOkResponse({ type: VendorOpenOrdersResponseDto })
   async getOpenOrders(
     @Param('id', ResourceIdPipe) id: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
     @Query('siteId') siteId?: string,
+    @Query('status') status?: string,
   ) {
     return this.vendorService.getOpenOrders(id, {
       page: positiveInt(page),
       limit: positiveInt(limit),
       siteId: siteId || undefined,
+      status: status === 'all' ? 'all' : 'open',
     });
   }
 

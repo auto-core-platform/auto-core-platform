@@ -50,6 +50,14 @@ export class SearchQueryDto {
   q!: string;
 
   @ApiPropertyOptional({
+    enum: ['de', 'en'],
+    description: 'Language of dates in hit subtitles. Defaults to de.',
+  })
+  @IsOptional()
+  @IsIn(['de', 'en'])
+  lang?: 'de' | 'en';
+
+  @ApiPropertyOptional({
     type: String,
     description:
       'Comma-separated result types. Defaults to every type the session role may see.',

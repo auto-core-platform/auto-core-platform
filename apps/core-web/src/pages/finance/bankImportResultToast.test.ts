@@ -35,13 +35,13 @@ const CASES: ReadonlyArray<{
     name: 'separates credits and skipped debits',
     lng: 'de',
     result: base,
-    expected: { kind: 'success', message: '7 Gutschriften zum Abgleich, 1 Abbuchung übersprungen.', showOpen: true },
+    expected: { kind: 'success', message: '7 Zahlungseingänge zum Abgleich, 1 Zahlungsausgang übersprungen.', showOpen: true },
   },
   {
     name: 'uses singular forms and duplicates',
     lng: 'en',
     result: { ...base, importedCount: 3, importedCreditCount: 1, importedDebitCount: 2, duplicateCount: 1 },
-    expected: { kind: 'success', message: '1 credit to reconcile, 2 debits skipped, 1 duplicate skipped.', showOpen: true },
+    expected: { kind: 'success', message: '1 incoming payment to reconcile, 2 outgoing payments skipped, 1 duplicate skipped.', showOpen: true },
   },
   {
     name: 'counts only new entries for a partial overlap (7 credits + 1 debit, 3 duplicates)',
@@ -49,7 +49,7 @@ const CASES: ReadonlyArray<{
     result: { ...base, importedCount: 5, importedCreditCount: 4, importedDebitCount: 1, duplicateCount: 3 },
     expected: {
       kind: 'success',
-      message: '4 Gutschriften zum Abgleich, 1 Abbuchung übersprungen, 3 Duplikate übersprungen.',
+      message: '4 Zahlungseingänge zum Abgleich, 1 Zahlungsausgang übersprungen, 3 Duplikate übersprungen.',
       showOpen: true,
     },
   },
@@ -57,7 +57,7 @@ const CASES: ReadonlyArray<{
     name: 'hides the open action when no new credit landed',
     lng: 'de',
     result: { ...base, importedCount: 1, importedCreditCount: 0, importedDebitCount: 1, duplicateCount: 7 },
-    expected: { kind: 'success', message: '1 Abbuchung übersprungen, 7 Duplikate übersprungen.', showOpen: false },
+    expected: { kind: 'success', message: '1 Zahlungsausgang übersprungen, 7 Duplikate übersprungen.', showOpen: false },
   },
   {
     name: 'adds the 0 € and future-dated counts in one line (AUT-2544)',
@@ -65,7 +65,7 @@ const CASES: ReadonlyArray<{
     result: { ...base, importedCount: 3, importedCreditCount: 3, importedDebitCount: 0, skippedZeroCount: 1, rejectedFutureCount: 2 },
     expected: {
       kind: 'success',
-      message: '3 Gutschriften zum Abgleich, 1 0-€-Buchung übersprungen, 2 Buchungen mit Zukunftsdatum abgelehnt.',
+      message: '3 Zahlungseingänge zum Abgleich, 1 0-€-Buchung übersprungen, 2 Buchungen mit Zukunftsdatum abgelehnt.',
       showOpen: true,
     },
   },

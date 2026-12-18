@@ -226,6 +226,22 @@ for (const size of SIZES) {
       await testInfo.attach(`korrigieren-unreadable-reason-de-${size.name}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
+    test('AUT-2562: WHEN Korrigieren is open in either mode THEN no help text sits under the quantity field', async ({ page }, testInfo) => {
+      await openLedger(page, 'l')
+      await page.getByRole('button', { name: DE_INVENTORY.actions.adjust }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByLabel(DE_INVENTORY.dialogs.adjustStock.signedQuantity)).toBeVisible()
+      await expect(dialog.getByText(/Negative Werte entfernen Bestand/)).toHaveCount(0)
+      await expect(dialog.locator('p.text-muted-foreground').filter({ hasText: /Bestand darf nicht/ })).toHaveCount(0)
+      await testInfo.attach(`korrigieren-no-hint-delta-de-${size.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await dialog.getByText(DE_INVENTORY.dialogs.adjustStock.modeCount, { exact: true }).first().click()
+      await expect(dialog.getByLabel(DE_INVENTORY.dialogs.adjustStock.countedQuantity)).toBeVisible()
+      await expect(dialog.getByText(/Ist-Menge am Lagerplatz/)).toHaveCount(0)
+      expect(await pageOverflow(page)).toBe(0)
+      await testInfo.attach(`korrigieren-no-hint-count-de-${size.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
     test('WHEN a price is empty or negative THEN Speichern is disabled with the reason under it and no bubble shows', async ({ page }, testInfo) => {
       await openLedger(page, 'l')
       await page.getByRole('button', { name: DE_INVENTORY.actions.edit }).first().click()

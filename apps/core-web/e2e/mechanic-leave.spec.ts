@@ -103,7 +103,7 @@ for (const viewport of [
       await expect(dialog.getByText(deHr.leave.bookingSheet.bookOwnDescription)).toBeVisible()
       await expect(dialog.getByText(deHr.leave.bookingSheet.bookDescription)).toHaveCount(0)
       await expect(dialog.getByText(deHr.leave.bookingSheet.employee, { exact: true })).toHaveCount(0)
-      await expect(dialog.getByRole('button', { name: deHr.leave.bookLeave })).toHaveCount(0)
+      await expect(dialog.getByRole('button', { name: deHr.leave.bookingSheet.submitBook })).toHaveCount(0)
       await expect(page.getByRole('textbox', { name: deHr.leave.bookingSheet.start, exact: true })).toBeFocused()
       await testInfo.attach(`mechanic-leave-dialog-own-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
       await page.getByRole('textbox', { name: deHr.leave.bookingSheet.start, exact: true }).fill(`${YEAR + 1}-04-06`)

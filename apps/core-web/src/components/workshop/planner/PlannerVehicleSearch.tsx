@@ -1,0 +1,60 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
+import { PlannerQuickRegisterSlot } from '@/components/workshop/planner/PlannerQuickRegisterSlot'
+import { PlannerSearchResultList } from '@/components/workshop/planner/PlannerSearchResultList'
+import { PlannerSelectedVehicle } from '@/components/workshop/planner/PlannerSelectedVehicle'
+import { plannerListedResults, type PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
+import { usePlannerSearch } from '@/features/workshop/planner/usePlannerSearch'
+
+type Props = {
+  search: string
+  debouncedSearch: string
+  onSearch: (value: string) => void
+  selectedVehicle: PlannerSearchVehicle | null
+  onSelectVehicle: (vehicle: PlannerSearchVehicle) => void
+}
+
+/** Vehicle/customer search of the create sheet. The hit list closes after a pick and reopens when the text changes. */
+export function PlannerVehicleSearch({ search, debouncedSearch, onSearch, selectedVehicle, onSelectVehicle }: Props) {
+  const { t } = useTranslation('workshop')
+  const [picked, setPicked] = useState(false)
+  const { searchResults, showResults, searchLoading } = usePlannerSearch(debouncedSearch, onSelectVehicle)
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="planner-search" className={REQUIRED_LABEL_CLASS}>{t('planner.createSheet.searchLabel')}</Label>
+      <Input
+        id="planner-search"
+        aria-required
+        value={search}
+        onChange={(event) => {
+          setPicked(false)
+          onSearch(event.target.value)
+        }}
+        placeholder={t('planner.createSheet.searchPlaceholder')}
+      />
+      {selectedVehicle && <PlannerSelectedVehicle vehicle={selectedVehicle} />}
+      {searchLoading && <p className="text-xs text-muted-foreground">{t('planner.createSheet.searching')}</p>}
+      {showResults && !picked && (
+        <PlannerSearchResultList
+          results={plannerListedResults(searchResults, selectedVehicle)}
+          selectedId={selectedVehicle?.id}
+          onSelect={(vehicle) => {
+            onSelectVehicle(vehicle)
+            setPicked(true)
+          }}
+        />
+      )}
+      <PlannerQuickRegisterSlot
+        showResults={showResults}
+        results={searchResults}
+        selectedVehicle={selectedVehicle}
+        searchTerm={debouncedSearch}
+        onSelect={onSelectVehicle}
+        onSearch={onSearch}
+      />
+    </div>
+  )
+}

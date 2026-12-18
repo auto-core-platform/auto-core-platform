@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { buildFleetRows, fleetVehicleLabel, type FleetRow } from './loaner-fleet-rows'
 import { Plus } from 'lucide-react'
-import { LoanerAvailabilityCard } from './LoanerAvailabilityCard'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { useLoanerSelectedVehicle } from './use-loaner-selected-vehicle'
@@ -33,7 +32,7 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { Badge } from '@/components/ui/badge'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { LoanerReturnDialog } from './LoanerReturnDialog'
-import { loanerFleetEmptyState, showLoanerAvailability } from './loaner-fleet-empty'
+import { loanerFleetEmptyState } from './loaner-fleet-empty'
 
 export default function LoanerVehiclesPage() {
   const { t } = useTranslation('workshop')
@@ -135,11 +134,6 @@ export default function LoanerVehiclesPage() {
     setReturnBooking(booking)
   }
 
-  function bookFromAvailability(vehicleId: string, range: { from: string; to: string }) {
-    selectVehicle(vehicleId)
-    setBookingTarget({ kind: 'create', vehicleId, range })
-  }
-
 
   const { fleetButtonProps, bookingButtonProps, getFleetRowActions, getLoanRowActions } = useLoanerPageActions({
     bookingsData,
@@ -181,11 +175,6 @@ export default function LoanerVehiclesPage() {
           label={t('loaner.addVehicle')}
         />
       </div>
-
-      {/* An empty fleet is explained once, by the table below. */}
-      {showLoanerAvailability({ loading: fleetLoading, error: fleetError, rowCount: rows.length }) ? (
-        <LoanerAvailabilityCard onBook={bookFromAvailability} buttonProps={bookingButtonProps} />
-      ) : null}
 
       <DataTable
         columns={columns}

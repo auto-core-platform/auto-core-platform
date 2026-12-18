@@ -54,7 +54,7 @@ export function buildDemoWorkshopAccountingMappingRules(
   return [
     {
       sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.MANUAL_LINE,
-      sourceCategoryLabel: 'Manual invoice lines',
+      sourceCategoryLabel: 'Manuelle Positionen',
       taxMode: 'STANDARD',
       taxRate: standardTaxRate,
       revenueAccount: '8400',
@@ -62,7 +62,7 @@ export function buildDemoWorkshopAccountingMappingRules(
     },
     {
       sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.LABOR,
-      sourceCategoryLabel: 'Labor / workshop services',
+      sourceCategoryLabel: 'Arbeit/Werkstattleistungen',
       taxMode: 'STANDARD',
       taxRate: standardTaxRate,
       revenueAccount: '8500',
@@ -70,7 +70,7 @@ export function buildDemoWorkshopAccountingMappingRules(
     },
     {
       sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.VEHICLE_MARGIN,
-      sourceCategoryLabel: 'Vehicle margin scheme',
+      sourceCategoryLabel: 'Fahrzeug (Differenzbesteuerung)',
       taxMode: 'MARGIN_SCHEME',
       taxRate: '0.00',
       revenueAccount: '8600',

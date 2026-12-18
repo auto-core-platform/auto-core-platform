@@ -271,8 +271,8 @@
       "placeholder": "Plate, customer, order",
       "partsWaiting": "Parts waiting",
       "overdue": "Overdue",
-      "clear": "Reset",
-      "noMatches": "No matches",
+      "clear": "Reset search",
+      "noMatches": "No matches for search or filter",
       "matches_one": "{{count}} match",
       "matches_other": "{{count}} matches"
     }
@@ -618,7 +618,6 @@
       "DONE": "Done"
     },
     "parts": {
-      "READY": "Parts: ready",
       "WAITING": "Parts: not picked ({{count}})",
       "SHORTAGE": "Parts: missing ({{count}})",
       "detailsAria": "{{label}}, show lines",
@@ -730,11 +729,12 @@
       "scheduleTitle": "Plan appointment",
       "scheduleDescription": "Set the appointment for order {{orderNumber}}.",
       "scheduleButton": "Save appointment",
-      "createButton": "Create appointment",
+      "createButton": "Create workshop order",
       "searchLabel": "Search vehicle or customer",
       "searchPlaceholder": "VIN, plate, or customer name",
       "searching": "Searching…",
       "noResults": "No results",
+      "customerUnnamed": "Unnamed customer",
       "customerNoVehicle": "No vehicle",
       "bay": "Bay",
       "selectBay": "Select bay",
@@ -788,7 +788,10 @@
     },
     "tyre": {
       "urgent": "Urgent",
-      "open": "Open tyre set {{label}}"
+      "open": "Open tyre set {{label}}",
+      "shelf": "Tyre set on shelf: {{shelf}}",
+      "more_one": "+{{count}} more set",
+      "more_other": "+{{count}} more sets"
     },
     "bookingMenu": {
       "open": "Actions for {{orderNumber}}",
@@ -1557,7 +1560,7 @@
       "MERCEDES": "Mercedes-Benz"
     },
     "identity": {
-      "noKeys": "No identity keys"
+      "noKeys": "No vehicle features"
     },
     "banner": {
       "oem": "{{concern}}: OEM catalog{{suffix}}",
@@ -1699,7 +1702,8 @@
     "expand": "Expand {{task}}",
     "collapse": "Collapse {{task}}",
     "reopenTask": "Edit items",
-    "taskDiscount": "Discount whole task (%)",
+    "taskDiscountCaption": "Discount % per task",
+    "taskDiscountFor": "Discount % for {{task}}",
     "noDiscount": "No discount",
     "discountNone": "None",
     "subtotal": "Subtotal",
@@ -1778,19 +1782,16 @@
       }
     },
     "record": {
-      "title": "Record confirmation",
-      "description": "Version {{version}} · gross total {{total}}. The customer responded by phone, in person, or email.",
+      "title": "Record confirmation · Version {{version}} · {{total}}",
       "decision": "Decision",
       "decisionApproved": "Approved",
       "decisionDeclined": "Declined",
       "channel": "Channel",
       "channelPlaceholder": "Select channel",
       "amount": "Gross amount (EUR)",
-      "amountHint": "Must match the version total.",
       "reaction": "Customer reaction (optional)",
       "reactionPlaceholder": "Not specified",
       "decidedAt": "Decision time (optional)",
-      "decidedAtHint": "Leave empty if the decision was just now.",
       "note": "Note (required)",
       "notePlaceholder": "What the customer said, e.g. appointment or questions",
       "cancel": "Cancel",
@@ -1825,7 +1826,6 @@
     "loading": "Loading vehicle identity...",
     "title": "Vehicle identity",
     "staleBadge": "Stale",
-    "resolvedBadge": "Resolved",
     "oemBadge": "OEM {{label}}",
     "keys": "Keys: {{keys}}",
     "resolvedAt": "Resolved {{date}}",
@@ -2088,22 +2088,12 @@
       "returnOrderInvoiced": "Returned, order already invoiced: cost not booked"
     },
     "availability": {
-      "title": "Availability",
-      "today": "Today",
-      "tomorrow": "Tomorrow",
       "free": "Free",
-      "busyBy": "Booked: {{customer}} until {{date}}",
       "busy": "Booked",
       "maintenance": "In maintenance",
-      "book": "Book",
-      "bookAria": "Book {{name}}",
-      "returnAria": "Return: {{name}}",
-      "extendAria": "Extend: {{name}}",
       "invalidRange": "End must be after start.",
       "loadFailed": "Could not load availability.",
       "loading": "Loading…",
-      "empty": "No loaner vehicles.",
-      "quickRange": "Quick range",
       "overdueAt": "Overdue at {{customer}} since {{date}}"
     },
     "extend": "Extend",

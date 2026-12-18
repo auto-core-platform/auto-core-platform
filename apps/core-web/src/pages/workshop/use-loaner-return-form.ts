@@ -11,7 +11,7 @@ import { computeLoanerReturnDiff, type LoanerReturnTarget } from './loaner-retur
 export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview: LoanerReturnCostPreview | undefined) {
   const { t } = useTranslation('workshop')
   const [odometer, setOdometerValue] = useState('')
-  const [fuel, setFuel] = useState(booking?.fuelOut != null ? String(booking.fuelOut) : '')
+  const [fuel, setFuelValue] = useState(booking?.fuelOut != null ? String(booking.fuelOut) : '')
   const [damageNotes, setDamageNotes] = useState('')
   const [damageDrafts, setDamageDrafts] = useState<LoanerDamageDraft[]>([])
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
@@ -20,8 +20,14 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
   const [costForm, setCostFormValue] = useState<LoanerReturnCostForm | null>(null)
 
   function setOdometer(value: string) {
+    setErrors((prev) => ({ ...prev, odometer: undefined }))
     setServerOdometerError(null)
     setOdometerValue(value)
+  }
+
+  function setFuel(value: string) {
+    setErrors((prev) => ({ ...prev, fuel: undefined }))
+    setFuelValue(value)
   }
 
   function setCostForm(value: LoanerReturnCostForm | null) {

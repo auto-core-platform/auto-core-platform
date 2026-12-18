@@ -18,6 +18,7 @@ import type { HrLeaveSheetCancel } from '@/features/actions/hr-actions'
 import { LeaveStatusBadge } from '@/components/hr/LeaveStatusBadge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Label } from '@/components/ui/label'
 import {
   Sheet,
@@ -107,23 +108,27 @@ function focusFirstField(event: Event) {
   first.focus()
 }
 
-function sheetContentProps(booking: LeaveRequest | null | undefined, isManager: boolean) {
+function sheetContentProps(booking: LeaveRequest | null | undefined) {
   if (booking) return { 'data-table-row': 'true', 'data-row-id': booking.id }
-  return isManager ? {} : { onOpenAutoFocus: focusFirstField }
+  return { onOpenAutoFocus: focusFirstField }
 }
 
-/** Managers keep the submit button in the header; a self-booking has it in the footer. */
-function LeaveBookHeader({ isManager, action, t }: { isManager: boolean; action: React.ReactNode; t: TFunction<'hr'> }) {
+function LeaveBookHeader({ isManager, t }: { isManager: boolean; t: TFunction<'hr'> }) {
   return (
     <SheetHeader className='mb-6 flex-row items-start justify-between text-left'>
       <LeaveSheetTitles scope={isManager ? 'book' : 'bookOwn'} t={t} />
-      {isManager ? action : null}
     </SheetHeader>
   )
 }
 
-function LeaveBookFooter({ isManager, action }: { isManager: boolean; action: React.ReactNode }) {
-  return isManager ? null : <SheetFooter className='mt-6'>{action}</SheetFooter>
+/** The submit button sits in the footer; while it is disabled one line under it says why. */
+function LeaveBookFooter({ action, reason }: { action: React.ReactNode; reason: string | null }) {
+  return (
+    <SheetFooter className='mt-6 flex-col items-stretch gap-1 sm:flex-col sm:items-end sm:space-x-0'>
+      {action}
+      <DisabledReason id={LEAVE_BLOCK_REASON_ID} reason={reason} />
+    </SheetFooter>
+  )
 }
 
 function getToday(timezone: string): string {
@@ -188,13 +193,20 @@ function LeaveSheetTitles({ scope, t }: { scope: 'view' | 'book' | 'bookOwn' | '
 }
 
 function leaveSubmitLabel(isManager: boolean, requiresApproval: boolean | undefined, t: TFunction<'hr'>): string {
-  if (isManager) return t('leave.bookLeave')
+  if (isManager) return t('leave.bookingSheet.submitBook')
   return requiresApproval ? t('leave.bookingSheet.submitOwnRequest') : t('leave.bookingSheet.submitOwn')
 }
 
-function LeaveSheetAction({ isPending, invalid, isManager, requiresApproval, t }: { isPending: boolean; invalid: boolean; isManager: boolean; requiresApproval?: boolean; t: TFunction<'hr'> }) {
+function leaveBlockReason(endBeforeStart: boolean, rangeBlocked: boolean, t: TFunction<'hr'>): string | null {
+  if (endBeforeStart) return t('leave.bookingSheet.endBeforeStart')
+  return rangeBlocked ? t('leave.bookingSheet.blocked.range') : null
+}
+
+const LEAVE_BLOCK_REASON_ID = 'leave-block-reason'
+
+function LeaveSheetAction({ isPending, invalid, reason, isManager, requiresApproval, t }: { isPending: boolean; invalid: boolean; reason: string | null; isManager: boolean; requiresApproval?: boolean; t: TFunction<'hr'> }) {
   return (
-    <Button type='submit' form='leave-booking-form' disabled={isPending || invalid} className='min-h-11'>
+    <Button type='submit' form='leave-booking-form' disabled={isPending || invalid} aria-describedby={disabledReasonDescribedBy(LEAVE_BLOCK_REASON_ID, reason)} className='min-h-11'>
       {isPending ? t('leave.bookingSheet.saving') : leaveSubmitLabel(isManager, requiresApproval, t)}
     </Button>
   )
@@ -574,8 +586,9 @@ export function LeaveBookingSheet({
     t,
   })
 
+  const blockReason = leaveBlockReason(endBeforeStart, previewState.blocked, t)
   const action = (
-    <LeaveSheetAction isPending={isPending} invalid={endBeforeStart || previewState.blocked} isManager={isManager} requiresApproval={requiresApproval} t={t} />
+    <LeaveSheetAction isPending={isPending} invalid={endBeforeStart || previewState.blocked} reason={blockReason} isManager={isManager} requiresApproval={requiresApproval} t={t} />
   )
 
   return (
@@ -583,7 +596,7 @@ export function LeaveBookingSheet({
       <SheetContent
         side='right'
         className='w-full overflow-y-auto sm:max-w-xl'
-        {...sheetContentProps(booking, isManager)}
+        {...sheetContentProps(booking)}
       >
         {booking ? (
           <LeaveBookingView
@@ -596,7 +609,7 @@ export function LeaveBookingSheet({
             t={t}
           />
         ) : (
-          <LeaveBookHeader isManager={isManager} action={action} t={t} />
+          <LeaveBookHeader isManager={isManager} t={t} />
         )}
 
         {booking ? null : (
@@ -614,7 +627,7 @@ export function LeaveBookingSheet({
             t={t}
           />
         )}
-        {booking ? null : <LeaveBookFooter isManager={isManager} action={action} />}
+        {booking ? null : <LeaveBookFooter action={action} reason={blockReason} />}
       </SheetContent>
     </Sheet>
   )

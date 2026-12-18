@@ -80,6 +80,8 @@ export interface SearchContext {
   authUser: { userId: string; email: string } | null;
   query: ParsedSearchQuery;
   limit: number;
+  /** Language of dates in hit subtitles. */
+  lang: 'de' | 'en';
   /** Resolved on first call only, so providers without a site rule cost no site queries. */
   getSiteScope: () => Promise<SiteScope>;
 }

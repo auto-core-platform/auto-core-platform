@@ -316,6 +316,24 @@ describe('EmployeeTable', () => {
     expect(screen.queryByText(/Ohne Konto: keine Warteschlange/)).not.toBeInTheDocument()
   })
 
+  it('AUT-2593: active rows carry no "Aktiv" badge and a non-mechanic without account no "Nicht verknüpft"', () => {
+    vi.mocked(useEmployees).mockReturnValue({
+      data: {
+        data: [
+          { ...employeeFixture, id: 'e-office', name: 'Office Person', role: 'SALES', userId: null },
+        ],
+        meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
+      },
+      isLoading: false,
+    } as ReturnType<typeof useEmployees>)
+
+    renderEmployeeTable('OWNER')
+
+    expect(screen.getByText('Office Person')).toBeInTheDocument()
+    expect(screen.queryByText(deHr.employees.notLinked)).not.toBeInTheDocument()
+    expect(within(screen.getAllByRole('row').find((row) => row.textContent?.includes('Office Person'))!).queryByText('Aktiv')).not.toBeInTheDocument()
+  })
+
   it('does not load accounts for roles without employee.update and never shows a UUID', () => {
     vi.mocked(useTenantMembers).mockReturnValue({
       data: undefined,

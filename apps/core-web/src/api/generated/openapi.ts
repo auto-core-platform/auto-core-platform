@@ -15926,6 +15926,8 @@ export interface components {
         /** @enum {string} */
         WorkshopEstimateStatus: "DRAFT" | "SENT" | "APPROVED" | "DECLINED" | "EXPIRED" | "SUPERSEDED";
         /** @enum {string} */
+        PhoneContactState: "GRANTED" | "UNKNOWN" | "BLOCKED";
+        /** @enum {string} */
         EstimateFollowUpCallBlockReason: "CONTACT_BLOCKED" | "NOT_REQUESTED" | "WINDOW_PASSED";
         FollowUpEntryResponseDto: {
             id: string;
@@ -15969,6 +15971,7 @@ export interface components {
             draft_line_count: number | null;
             customer_phone: string | null;
             phone_consent_allowed: boolean;
+            phone_contact: components["schemas"]["PhoneContactState"];
             requested_by_customer: boolean;
             follow_up_call_block_reason: components["schemas"]["EstimateFollowUpCallBlockReason"] | null;
             follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
@@ -21827,6 +21830,11 @@ export interface components {
              */
             q: string;
             /**
+             * @description Language of dates in hit subtitles. Defaults to de.
+             * @enum {string}
+             */
+            lang?: "de" | "en";
+            /**
              * @description Comma-separated result types. Defaults to every type the session role may see.
              * @example customer,vehicle
              */
@@ -26201,6 +26209,7 @@ export interface operations {
                 limit?: number;
                 page?: number;
                 siteId?: string;
+                status?: "open" | "all";
             };
             header?: never;
             path: {
@@ -40048,6 +40057,8 @@ export interface operations {
     SearchController_search: {
         parameters: {
             query: {
+                /** @description Language of dates in hit subtitles. Defaults to de. */
+                lang?: "de" | "en";
                 /** @description Maximum results per type. */
                 limit?: number;
                 /** @description Search text. At least 2 characters; a purely numeric input may be 1 character. */

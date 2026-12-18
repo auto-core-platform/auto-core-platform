@@ -13,6 +13,7 @@ import type {
   SearchProvider,
   SearchResult,
 } from '../search.types.js';
+import { formatViennaDateTime } from '../../common/i18n/vienna-date-time.js';
 import { joinParts } from './search-format.js';
 
 const SELECT = {
@@ -26,11 +27,6 @@ const ORDER_BY: Prisma.WorkshopBookingRequestOrderByWithRelationInput[] = [
   { scheduled_start_at: 'asc' },
   { id: 'asc' },
 ];
-const DATE_FORMAT = new Intl.DateTimeFormat('de-AT', {
-  dateStyle: 'short',
-  timeStyle: 'short',
-  timeZone: 'Europe/Vienna',
-});
 
 type BookingRequestRow = {
   id: string;
@@ -92,7 +88,10 @@ function matchWhere(
   return or.length > 0 ? { OR: or } : null;
 }
 
-function toResult({ row, score }: ScoredRow<BookingRequestRow>): SearchResult {
+function toResult(
+  { row, score }: ScoredRow<BookingRequestRow>,
+  lang: 'de' | 'en',
+): SearchResult {
   return {
     type: 'booking_request',
     id: row.id,
@@ -100,7 +99,7 @@ function toResult({ row, score }: ScoredRow<BookingRequestRow>): SearchResult {
     subtitle: joinParts([
       row.plate,
       row.scheduled_start_at
-        ? DATE_FORMAT.format(new Date(row.scheduled_start_at))
+        ? formatViennaDateTime(new Date(row.scheduled_start_at), lang)
         : null,
     ]),
     href: `/workshop/booking-requests?q=${encodeURIComponent(row.plate)}`,
@@ -148,6 +147,6 @@ export class BookingRequestSearchProvider implements SearchProvider {
       },
       tiersFor(ctx.query),
     );
-    return rows.map(toResult);
+    return rows.map((scored) => toResult(scored, ctx.lang));
   }
 }

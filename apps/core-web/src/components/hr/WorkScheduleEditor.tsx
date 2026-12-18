@@ -22,6 +22,7 @@ import {
   daysFromVersion,
   normalizeDaysForSubmit,
   type ScheduleDayFormState,
+  isEndNotAfterStart,
   validateDays,
   weekdaysMissingBreak,
   weekdayLabel,
@@ -64,7 +65,10 @@ function ScheduleDayRow({
     )
   }
 
+  const endInvalid = isEndNotAfterStart(day)
+  const endErrorId = `schedule-end-error-${day.weekday}`
   return (
+    <>
     <TableRow>
       <TableCell className='text-sm'>
         <span aria-hidden className='sm:hidden'>{dayName.slice(0, 2)}</span>
@@ -100,6 +104,8 @@ function ScheduleDayRow({
       <TableCell>
         <TimeField
           aria-label={t('workSchedule.endAria', { day: dayName })}
+          invalid={endInvalid}
+          aria-describedby={endInvalid ? endErrorId : undefined}
           value={day.endTime ?? ''}
           disabled={!day.isWorking}
           onChange={(time) => onChange(day.weekday, { endTime: time })}
@@ -120,6 +126,14 @@ function ScheduleDayRow({
         />
       </TableCell>
     </TableRow>
+    {endInvalid ? (
+      <TableRow>
+        <TableCell colSpan={5} className='py-1 text-sm text-destructive'>
+          <p id={endErrorId} role='alert'>{dayName}: {t('workSchedule.validation.endAfterStartField')}</p>
+        </TableCell>
+      </TableRow>
+    ) : null}
+    </>
   )
 }
 

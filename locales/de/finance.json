@@ -7,7 +7,6 @@
     "backToBills": "Zurück zu Eingangsrechnungen",
     "backToVendors": "Zurück zu Lieferanten",
     "openSettings": "Einstellungen öffnen",
-    "createExport": "Export erstellen",
     "createDraft": "Entwurf anlegen",
     "postBill": "Rechnung buchen",
     "markAsPaid": "Zahlung erfassen",
@@ -22,7 +21,8 @@
     "saveAsDraft": "Als Entwurf speichern",
     "send": "Per E-Mail senden",
     "cancelOrder": "Bestellung stornieren",
-    "cancelRest": "Rest stornieren"
+    "cancelRest": "Rest stornieren",
+    "openExportSettings": "Zu den Exporteinstellungen"
   },
   "shared": {
     "draftLabel": "Entwurf vom {{date}}",
@@ -273,7 +273,9 @@
     },
     "createDialog": {
       "title": "Gutschrift",
-      "description": "Kaufmännische Korrektur für Rechnung {{invoiceNumber}} anlegen. Kein Lager-Rücklauf und keine Erstattung.",
+      "description": "Korrektur zu {{invoiceNumber}}",
+      "infoLabel": "Hinweis zur Gutschrift",
+      "infoText": "Kaufmännische Korrektur. Kein Lager-Rücklauf und keine Erstattung.",
       "creditDate": "Gutschriftsdatum",
       "beforeInvoiceDateHint": "Datum liegt vor dem Rechnungsdatum {{date}}",
       "futureDateHint": "Datum liegt in der Zukunft",
@@ -346,10 +348,9 @@
       "reverse": "Stornieren",
       "reversalReason": "Grund: {{reason}}"
     },
-    "fiscalOff": "Zahlung hier nicht erfassbar (Fiskalisierung aus)",
+    "fiscalOff": "Zahlung über Bankabgleich",
     "adminOnly": "Zahlung durch Kassa/Admin",
     "fiscalOffNext": "Über Bankabgleich verbuchen",
-    "fiscalOffSettings": "Fiskalisierung aktivieren",
     "outstanding": "Offen: {{amount}}",
     "nothingOutstanding": "Nichts offen",
     "openReceiptHint": "Dieselbe Kassen-Beleg-ID wird vor jeder neuen Signierung per GET gelesen. Nutzen Sie „Abgleichen“, um diesen Versuch abzuschließen.",
@@ -547,6 +548,8 @@
         "warehouseRequired": "Ziellager wählen",
         "warehouseSpecial": "Spezial-Lager",
         "toTote": "→ Auftragskiste {{code}}",
+        "toWarehouse": "→ {{warehouse}}",
+        "chooseWarehouse": "→ Lager wählen",
         "noTote": "Keine Auftragskiste – Wareneingang nicht möglich",
         "receiveAll": "Alles erhalten",
         "quantityLabel": "Empfangsmenge {{item}}",
@@ -909,14 +912,18 @@
         "own_customer_number": "Unsere Kundennummer"
       },
       "tabs": {
-        "activeOrders": "Bestellungen",
+        "activeOrders": "Offene Bestellungen",
         "invoiceHistory": "Rechnungen",
         "supportedBrands": "Marken",
         "vendorArticles": "Artikel"
       },
       "openOrderAria": "Bestellung {{number}} öffnen",
       "openInvoiceAria": "Eingangsrechnung {{number}} öffnen",
-      "noActiveOrders": "Keine aktiven Bestellungen",
+      "noActiveOrders": "Keine offenen Bestellungen",
+      "noOrdersAll": "Keine Bestellungen",
+      "ordersScopeAria": "Bestellungen anzeigen",
+      "ordersScopeOpen": "Offen",
+      "ordersScopeAll": "Alle",
       "allSites": "Alle Standorte",
       "siteFilterAria": "Nach Standort filtern",
       "ordersLoadFailed": "Bestellungen konnten nicht geladen werden",
@@ -1063,10 +1070,10 @@
     "uploadStatement": "Kontoauszug hochladen",
     "uploadFormatHint": "Format: camt.053 (XML) – im Online-Banking unter „Kontoauszug exportieren“",
     "uploading": "Wird hochgeladen…",
-    "uploadCredits_one": "{{count}} Gutschrift zum Abgleich",
-    "uploadCredits_other": "{{count}} Gutschriften zum Abgleich",
-    "uploadDebitsSkipped_one": "{{count}} Abbuchung übersprungen",
-    "uploadDebitsSkipped_other": "{{count}} Abbuchungen übersprungen",
+    "uploadCredits_one": "{{count}} Zahlungseingang zum Abgleich",
+    "uploadCredits_other": "{{count}} Zahlungseingänge zum Abgleich",
+    "uploadDebitsSkipped_one": "{{count}} Zahlungsausgang übersprungen",
+    "uploadDebitsSkipped_other": "{{count}} Zahlungsausgänge übersprungen",
     "uploadDuplicatesSkipped_one": "{{count}} Duplikat übersprungen",
     "uploadDuplicatesSkipped_other": "{{count}} Duplikate übersprungen",
     "uploadZeroSkipped_one": "{{count}} 0-€-Buchung übersprungen",
@@ -1088,12 +1095,12 @@
     "emptyIgnoredDescription": "Ignorierte Umsätze erscheinen hier.",
     "ignored": {
       "filterLabel": "Art",
-      "credits": "Gutschriften",
-      "debits": "Abbuchungen",
+      "credits": "Zahlungseingänge",
+      "debits": "Zahlungsausgänge",
       "reason": "Grund",
       "by": "Von",
       "at": "Am",
-      "debitNote": "Abbuchung – wird nicht abgeglichen",
+      "debitNote": "Zahlungsausgang – wird nicht abgeglichen",
       "noReason": "Kein Grund erfasst"
     },
     "filters": {
@@ -1107,7 +1114,6 @@
     "ibanMask": "IBAN •••• {{last4}}",
     "referenceLabel": "Verwendungszweck",
     "bankRefLabel": "Bankreferenz",
-    "bankRefChip": "Bankref. {{value}}",
     "bookingDateLabel": "Buchungstag",
     "suggestionsHeading": "Vorschläge",
     "noSuggestions": "Kein passender Rechnungsvorschlag gefunden.",
@@ -1200,7 +1206,8 @@
       "toggle": "Leertaste Markieren",
       "confirm": "Enter Bestätigen",
       "ignore": "I Ignorieren",
-      "search": "/ Rechnung suchen"
+      "search": "/ Rechnung suchen",
+      "infoAria": "Tastenkürzel anzeigen"
     },
     "aria": {
       "transactionsList": "Offene Bankumsätze",
@@ -1273,9 +1280,9 @@
       "account": "Konto {{iban}}"
     },
     "accounting": {
-      "open": "Buchhaltung",
-      "title": "Buchhaltung",
-      "exportHeading": "Abgleich-Export",
+      "open": "Abgleich-Export",
+      "title": "Abgleich-Export",
+      "exportHeading": "Exporte",
       "exportHintLabel": "Hinweis zum Abgleich-Export",
       "exportHint": "Jeder Export enthält alle neuen Zuordnungen und Rücknahmen seit dem letzten Export dieses Rechtsträgers. Ein Eintrag wird genau einmal exportiert. Alte Dateien bleiben unverändert abrufbar.",
       "account": "Konto {{iban}}",
@@ -1307,7 +1314,8 @@
       "batchReversals_one": "{{count}} Rücknahme",
       "batchReversals_other": "{{count}} Rücknahmen",
       "loadMore": "Mehr laden"
-    }
+    },
+    "uploadFormatHintLabel": "Hinweis zum Dateiformat"
   },
   "legacyOpenItems": {
     "title": "Offene Posten Vorsystem",
