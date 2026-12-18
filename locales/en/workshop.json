@@ -2204,6 +2204,7 @@
     },
     "reportedIssueAria": "Workshop order reported issue",
     "repairTasks": "Repair tasks",
+    "newTaskLabel": "New task",
     "newTaskPlaceholder": "New task title *",
     "addTask": "Task",
     "noTasks": "No tasks yet.",

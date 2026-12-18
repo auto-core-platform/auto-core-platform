@@ -151,7 +151,7 @@ for (const viewport of viewports) {
       await price.press('Enter');
       await expect.poll(() => saves.length).toBe(1);
       expect(saves[0]).toEqual([expect.objectContaining({ itemNo: 'P-100', unitPrice: 95.5 })]);
-      await expect(price).toHaveValue('95,5');
+      await expect(price).toHaveValue('95,50');
       await attachInView(page, testInfo, 'aut-2500-price-saved-de', price);
     });
 

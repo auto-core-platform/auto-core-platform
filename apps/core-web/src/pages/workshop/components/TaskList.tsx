@@ -504,7 +504,7 @@ function TaskQuickAddForm({
             }
           }}
           placeholder={t('taskList.newTaskPlaceholder')}
-          aria-label={t('taskList.newTaskPlaceholder')}
+          aria-label={t('taskList.newTaskLabel')}
           aria-required={true}
           aria-describedby={disabledReasonDescribedBy(ADD_TASK_REASON_ID, addReason)}
           className='h-11 sm:h-8 min-w-0 flex-1'

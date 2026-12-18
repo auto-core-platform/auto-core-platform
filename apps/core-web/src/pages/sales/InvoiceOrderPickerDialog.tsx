@@ -9,7 +9,6 @@ import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
@@ -60,10 +59,9 @@ function InvoiceOrderPickerDialog({ open, onOpenChange, onCreate, onOpenDraft }:
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{t('invoices.picker.title')}</DialogTitle>
-          <DialogDescription className="sr-only">{t('invoices.picker.dialogLabel')}</DialogDescription>
         </DialogHeader>
         <Input
           type="search"

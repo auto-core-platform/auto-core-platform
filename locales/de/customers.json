@@ -59,7 +59,7 @@
   "list": {
     "title": "Kunden",
     "description": "Kundenstamm und CRM verwalten.",
-    "addCustomer": "Kunde",
+    "addCustomer": "Neuer Kunde",
     "searchPlaceholder": "Name, Telefon, Kennzeichen oder FIN…",
     "empty": "Noch keine Kunden angelegt.",
     "emptyAction": "Kunde anlegen",
@@ -102,7 +102,7 @@
     "liftRestrictionFailed": "Einschränkung konnte nicht aufgehoben werden",
     "updated": "Kunde aktualisiert",
     "updateFailed": "Kunde konnte nicht aktualisiert werden",
-    "addVehicle": "Fahrzeug",
+    "addVehicle": "Neues Fahrzeug",
     "addVehiclePalette": "Fahrzeug anlegen",
     "addVehicleKeywords": "anlegen neu neues hinzufügen hinzu erfassen",
     "noVehicleForService": "Kein Fahrzeug vorhanden. Ihre Rolle darf keine Fahrzeuge anlegen.",

@@ -2204,6 +2204,7 @@
     },
     "reportedIssueAria": "Gemeldetes Problem des Werkstattauftrags",
     "repairTasks": "Reparaturaufgaben",
+    "newTaskLabel": "Neue Aufgabe",
     "newTaskPlaceholder": "Neue Aufgabe *",
     "addTask": "Aufgabe",
     "noTasks": "Noch keine Aufgaben.",

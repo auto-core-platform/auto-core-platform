@@ -59,7 +59,7 @@
   "list": {
     "title": "Customers",
     "description": "Manage your customer database and CRM.",
-    "addCustomer": "Customer",
+    "addCustomer": "New customer",
     "searchPlaceholder": "Name, phone, plate or VIN…",
     "empty": "No customers yet.",
     "emptyAction": "New customer",
@@ -102,7 +102,7 @@
     "liftRestrictionFailed": "Could not lift restriction",
     "updated": "Customer updated",
     "updateFailed": "Failed to update customer",
-    "addVehicle": "Vehicle",
+    "addVehicle": "New vehicle",
     "addVehiclePalette": "Add vehicle",
     "addVehicleKeywords": "add new create register",
     "noVehicleForService": "No vehicle yet. Your role can't add vehicles.",

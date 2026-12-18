@@ -869,9 +869,9 @@ describe('GlobalSearch context actions', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/dashboard?action=dashboard.addWidget', { replace: true })
   })
 
-  it('offers "Bill an order" on the invoice list and opens the order picker through ?action= (AUT-1593)', () => {
+  it('offers "New invoice" on the invoice list and opens the order picker through ?action= (AUT-1593)', () => {
     renderOnRoute('/sales/invoices')
-    fireEvent.click(screen.getByRole('option', { name: /Bill an order/ }))
+    fireEvent.click(screen.getByRole('option', { name: /New invoice/ }))
     expect(mockNavigate).toHaveBeenCalledWith('/sales/invoices?action=invoice.createFromOrder', { replace: true })
   })
 
