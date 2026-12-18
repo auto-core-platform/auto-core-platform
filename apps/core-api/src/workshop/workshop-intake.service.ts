@@ -196,21 +196,7 @@ export class WorkshopIntakeService {
       siteId,
       id,
     );
-    // AUT-2468: clocked time is shown as "Ist" when no actual hours were entered by hand.
-    const trackedHours = sumTrackedHoursByTask(
-      await services.prisma.laborEntry.findMany({
-        where: {
-          tenant_id: tenantId,
-          workshop_task_id: { in: order.tasks.map((task) => task.id) },
-          ended_at: { not: null },
-        },
-        select: { workshop_task_id: true, started_at: true, ended_at: true },
-      }),
-    );
-    const tasks = order.tasks.map((task) => ({
-      ...task,
-      trackedHours: trackedHours.get(task.id) ?? 0,
-    }));
+    const { tasks } = await this.withTrackedHours(order);
     return {
       ...order,
       tasks,
@@ -219,9 +205,43 @@ export class WorkshopIntakeService {
     };
   }
 
+  /**
+   * AUT-2468: clocked time is shown as "Ist" when no actual hours were entered by hand. Every
+   * endpoint whose response the web writes into the order detail cache adds it, so an edit
+   * never drops it.
+   */
+  private async withTrackedHours<T extends { tasks?: Array<{ id: string }> }>(
+    order: T,
+  ): Promise<
+    Omit<T, 'tasks'> & {
+      tasks: Array<NonNullable<T['tasks']>[number] & { trackedHours: number }>;
+    }
+  > {
+    const services = this.getServices();
+    const tenantId = await services.tenantContext.getTenantId();
+    const orderTasks = order.tasks ?? [];
+    const trackedHours = sumTrackedHoursByTask(
+      await services.prisma.laborEntry.findMany({
+        where: {
+          tenant_id: tenantId,
+          workshop_task_id: { in: orderTasks.map((task) => task.id) },
+          ended_at: { not: null },
+        },
+        select: { workshop_task_id: true, started_at: true, ended_at: true },
+      }),
+    );
+    return {
+      ...order,
+      tasks: orderTasks.map((task) => ({
+        ...task,
+        trackedHours: trackedHours.get(task.id) ?? 0,
+      })),
+    };
+  }
+
   async updateOrder(id: string, dto: UpdateWorkshopOrderDto) {
     const updated = await executeUpdateOrder(this.getServices(), id, dto);
-    return normalizeWorkshopOrder(updated);
+    return this.withTrackedHours(normalizeWorkshopOrder(updated));
   }
 
   async undoOrderNotes(id: string, dto: UndoWorkshopOrderNotesDto) {
@@ -230,13 +250,13 @@ export class WorkshopIntakeService {
       id,
       dto,
     );
-    return normalizeWorkshopOrder(updated);
+    return this.withTrackedHours(normalizeWorkshopOrder(updated));
   }
 
   /** AUT-1159: SCHEDULED or INTAKE order without started work; writes `workshop_order.cancelled.v1`. */
   async cancelOrder(id: string) {
     const cancelled = await executeCancelWorkshopOrder(this.getServices(), id);
-    return normalizeWorkshopOrder(cancelled);
+    return this.withTrackedHours(normalizeWorkshopOrder(cancelled));
   }
 
   async search(query: string) {

@@ -15042,7 +15042,7 @@ export interface components {
             warranty_claim_id?: string | null;
             line_items?: components["schemas"]["WorkshopTaskLineItemResponseDto"][];
             lineItems: components["schemas"]["WorkshopTaskLineItemResponseDto"][];
-            /** @description Closed clocked time of the task in hours (AUT-2468). Order detail only; display, never billed. */
+            /** @description Closed clocked time of the task in hours (AUT-2468). Order and order-edit responses; display, never billed. Feeds labor_summary.totals.actual_hours when no actual hours were entered; efficiency and cost use manual hours only. */
             trackedHours?: number;
             /** Format: date-time */
             createdAt: string;

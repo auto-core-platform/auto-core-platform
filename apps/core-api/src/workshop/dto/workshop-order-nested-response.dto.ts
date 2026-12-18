@@ -223,7 +223,7 @@ export class WorkshopTaskResponseDto {
   @ApiProperty({
     required: false,
     description:
-      'Closed clocked time of the task in hours (AUT-2468). Order detail only; display, never billed.',
+      'Closed clocked time of the task in hours (AUT-2468). Order and order-edit responses; display, never billed. Feeds labor_summary.totals.actual_hours when no actual hours were entered; efficiency and cost use manual hours only.',
   })
   trackedHours?: number;
 

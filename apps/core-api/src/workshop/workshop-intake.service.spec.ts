@@ -1048,6 +1048,41 @@ describe('WorkshopIntakeService', () => {
     expect(result.labor_summary.totals.revenue).toBe(300);
   });
 
+  it('keeps trackedHours on the order returned by an order edit (AUT-2468)', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      id: 'wo-1',
+      status: WorkshopOrderStatus.SCHEDULED,
+      customer: { id: 'c-1' },
+      vehicle: { id: 'v-1' },
+      site_id: 'site-1',
+      vehicle_id: 'v-1',
+      bay_id: 'bay-1',
+      mechanic_id: null,
+      tasks: [],
+    });
+    mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.workshopOrder.findFirstOrThrow.mockResolvedValue({
+      id: 'wo-1',
+      status: WorkshopOrderStatus.SCHEDULED,
+      customer: { id: 'c-1' },
+      vehicle: { id: 'v-1' },
+      invoice: null,
+      tasks: [{ id: 't-1', status: WorkshopTaskStatus.DONE, line_items: [] }],
+    });
+    const start = new Date(Date.UTC(2026, 0, 5, 8, 0));
+    mockPrisma.laborEntry.findMany.mockResolvedValue([
+      {
+        workshop_task_id: 't-1',
+        started_at: start,
+        ended_at: new Date(start.getTime() + 30 * 60_000),
+      },
+    ]);
+
+    const result = await service.updateOrder('wo-1', { notes: 'Rückruf' });
+
+    expect(result.tasks[0].trackedHours).toBe(0.5);
+  });
+
   it('scopes workshop order lists to the active site', async () => {
     mockPrisma.workshopOrder.findMany.mockResolvedValue([]);
     mockPrisma.workshopOrder.count.mockResolvedValue(0);
