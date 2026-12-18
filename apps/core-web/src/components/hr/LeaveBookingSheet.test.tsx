@@ -10,6 +10,8 @@ import type { TFunction } from 'i18next'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { createHrLeaveCancelAction, createHrLeaveEditAction } from '@/features/actions/hr-actions'
 import { i18n } from '@/lib/i18n'
+import { LeaveMinutesSummary } from './LeaveMinutesSummary'
+import { useRemainingLeaveLabel } from './useRemainingLeaveLabel'
 import { LeaveBookingSheet } from './LeaveBookingSheet'
 
 registerGermanUiForTests()
@@ -171,6 +173,19 @@ describe('LeaveBookingSheet', () => {
       options.cancel.onClick()
       await waitFor(() => expect(cancelLeave).toHaveBeenCalledWith({ id: 'leave-77' }))
       await waitFor(() => expect(plannerMocks.toastSuccess).toHaveBeenCalledWith(deHr.leave.bookedToast.undone))
+    })
+
+    it('AUT-2591: 1022 min at average 462 toast "(2,2 Tage)", same as the preview, list and detail', async () => {
+      const { createEmployeeLeave } = setupMutations()
+      createEmployeeLeave.mockResolvedValue({ ...booked, minutesCharged: 1022 })
+      session.role = 'ADMIN'
+      const average462 = { ...employees[1], averageWorkdayMinutes: 462 }
+      renderSheet({ employee: average462, employees: [average462], initialEmployeeId: 'employee-2' })
+
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+
+      await waitFor(() => expect(plannerMocks.toastSuccess).toHaveBeenCalledTimes(1))
+      expect(plannerMocks.toastSuccess.mock.calls[0][0]).toBe('Urlaub gebucht: Grace Hopper, 21.12.2026–31.12.2026 (2,2 Tage)')
     })
 
     it('reports a failed undo and offers no month action without onShowMonth', async () => {
@@ -572,6 +587,65 @@ describe('LeaveBookingSheet', () => {
       renderSheet({ employee: average462, employees: [average462], initialEmployeeId: 'employee-2' })
 
       expect(screen.getByTestId('leave-preview')).toHaveTextContent('2 Arbeitstage · 17 h 02 min · Rest 2026: 25 → 22,8 Tage')
+    })
+
+    it('AUT-2591 contract: the same 1022 min at average 462 show 2,2 Tage in preview, toast, list and detail', async () => {
+      const { createEmployeeLeave } = setupMutations()
+      createEmployeeLeave.mockResolvedValue({ ...foreignBooking, minutesCharged: 1022 })
+      apiMocks.useLeavePreview.mockReturnValue({
+        data: {
+          workdays: 2,
+          leaveType: 'VACATION' as const,
+          minutesCharged: 1022,
+          bookable: true,
+          parts: [{ ...okPart, workdays: 2, minutesCharged: 1022, remainingBeforeMinutes: 11550, remainingAfterMinutes: 10528 }],
+        },
+        isError: false,
+      })
+      session.role = 'ADMIN'
+      const average462 = { ...employees[1], averageWorkdayMinutes: 462 }
+      renderSheet({ employee: average462, employees: [average462], initialEmployeeId: 'employee-2' })
+
+      // preview: before 25, after 22,8
+      expect(screen.getByTestId('leave-preview')).toHaveTextContent('Rest 2026: 25 → 22,8 Tage')
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+      await waitFor(() => expect(plannerMocks.toastSuccess).toHaveBeenCalledTimes(1))
+      // toast
+      expect(plannerMocks.toastSuccess.mock.calls[0][0]).toContain('(2,2 Tage)')
+      // list (remaining after booking) and detail (charged minutes) use the same function and divisor
+      function Shared() {
+        const { label } = useRemainingLeaveLabel(10528, 462, 2026)
+        return (
+          <>
+            <span data-testid='list'>{label}</span>
+            <span data-testid='detail'>
+              <LeaveMinutesSummary minutes={1022} avgMinutesPerWorkday={462} />
+            </span>
+          </>
+        )
+      }
+      render(<Shared />)
+      expect(screen.getByTestId('list')).toHaveTextContent('≈ 22,8 Tage')
+      expect(screen.getByTestId('detail')).toHaveTextContent('2,2 Tage')
+    })
+
+    it('AUT-2591: without a work-time model (average 0) the preview days use the 480 fallback', () => {
+      setupMutations()
+      apiMocks.useLeavePreview.mockReturnValue({
+        data: {
+          workdays: 2,
+          leaveType: 'VACATION' as const,
+          minutesCharged: 960,
+          bookable: true,
+          parts: [{ ...okPart, workdays: 2, minutesCharged: 960, remainingBeforeMinutes: 12000, remainingAfterMinutes: 11040 }],
+        },
+        isError: false,
+      })
+      session.role = 'ADMIN'
+      const noModel = { ...employees[1], averageWorkdayMinutes: 0 }
+      renderSheet({ employee: noModel, employees: [noModel], initialEmployeeId: 'employee-2' })
+
+      expect(screen.getByTestId('leave-preview')).toHaveTextContent('2 Arbeitstage · 16 h 00 min · Rest 2026: 25 → 23 Tage')
     })
 
     it('requests and shows the preview of a range over New Year with one rest per year', () => {

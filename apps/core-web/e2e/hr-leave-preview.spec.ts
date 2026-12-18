@@ -41,7 +41,7 @@ const schedule = {
   },
   history: [],
 }
-async function mockLeave(page: Page, preview: PreviewMock) {
+async function mockLeave(page: Page, preview: PreviewMock, averageWorkdayMinutes = 510) {
   await mockEmptyPlanner(page)
   const holidays = [{ id: 'h-1', name: 'Neujahr', observedOn: '2026-01-01', repeatsAnnually: true, isClosed: true, openTime: null, closeTime: null, source: 'IMPORTED' }]
   const site = { id: 'site-1', code: 'WIE', name: 'Wien', legalEntityId: 'entity-1', legalEntityName: 'Demo GmbH' }
@@ -53,6 +53,7 @@ async function mockLeave(page: Page, preview: PreviewMock) {
         employee: { id: EMPLOYEE_ID, name: 'Max Mechaniker', role: 'MECHANIC', hiredOn: '2020-01-01', annualLeaveMinutes: 12875 },
         clockState: 'CLOCKED_OUT',
         remainingLeaveMinutes: 12875,
+        averageWorkdayMinutes,
         timezone: 'Europe/Vienna',
       }),
     ),
@@ -67,7 +68,7 @@ async function mockLeave(page: Page, preview: PreviewMock) {
     return preview.respond(route)
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
-    route.fulfill(json({ data: [{ id: EMPLOYEE_ID, name: 'Max Mechaniker', role: 'MECHANIC', isActive: true }], meta: { total: 1, page: 1, limit: 100, pageCount: 1 } })),
+    route.fulfill(json({ data: [{ id: EMPLOYEE_ID, name: 'Max Mechaniker', role: 'MECHANIC', isActive: true, averageWorkdayMinutes }], meta: { total: 1, page: 1, limit: 100, pageCount: 1 } })),
   )
   await page.route(new RegExp(`/api/hr/employees/${EMPLOYEE_ID}/work-schedule`), (route) => route.fulfill(json(schedule)))
   await page.route(/\/api\/workshop\/holidays(\?.*)?$/, (route) => route.fulfill(json({ data: holidays })))
@@ -99,7 +100,7 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
 }
 
 test.describe('Urlaub buchen: Vorschau (AUT-1421)', () => {
-  for (const width of [375]) {
+  for (const width of [375, 1280]) {
     test(`WHEN the range is valid THEN workdays and remaining days before and after show at ${width}px`, async ({ page }, testInfo) => {
       const errors = collectErrors(page)
       const preview = previewMock((route) => route.fulfill(json(previewBody({}))))
@@ -107,7 +108,7 @@ test.describe('Urlaub buchen: Vorschau (AUT-1421)', () => {
       await openSheet(page, width)
 
       const dialog = page.getByRole('dialog')
-      await expect(dialog.getByTestId('leave-preview')).toHaveText('8 Arbeitstage · 72 h 00 min · Rest 2026: 28,1 → 19,1 Tage')
+      await expect(dialog.getByTestId('leave-preview')).toHaveText('8 Arbeitstage · 72 h 00 min · Rest 2026: 26,5 → 18 Tage')
       await expect(dialog.getByRole('button', { name: '+ Urlaub' })).toBeEnabled()
       const params = new URLSearchParams(preview.requests.at(-1))
       expect(params.get('employeeId')).toBe(EMPLOYEE_ID)
@@ -117,4 +118,29 @@ test.describe('Urlaub buchen: Vorschau (AUT-1421)', () => {
       expect(errors, 'console and network errors').toEqual([])
     })
   }
+  for (const width of [375, 1280]) {
+    test(`AUT-2591: WHEN 1022 of 11550 min are booked at average 462 THEN the preview shows 25 → 22,8 Tage at ${width}px`, async ({ page }, testInfo) => {
+      const errors = collectErrors(page)
+      const body = previewBody({ workdays: 2, minutesCharged: 1022, remainingBeforeMinutes: 11550, remainingAfterMinutes: 10528 })
+      const preview = previewMock((route) => route.fulfill(json(body)))
+      await mockLeave(page, preview, 462)
+      await openSheet(page, width, '2026-12-15', '2026-12-16')
+
+      await expect(page.getByRole('dialog').getByTestId('leave-preview')).toHaveText('2 Arbeitstage · 17 h 02 min · Rest 2026: 25 → 22,8 Tage')
+      await attach(page, testInfo, `leave-preview-avg462-de-${width}`)
+      expect(errors, 'console and network errors').toEqual([])
+    })
+  }
+
+  test('AUT-2591: WHEN the employee has no work-time model (average 0) THEN the preview uses 480 per day at 375px', async ({ page }, testInfo) => {
+    const errors = collectErrors(page)
+    const body = previewBody({ workdays: 2, minutesCharged: 960, remainingBeforeMinutes: 12000, remainingAfterMinutes: 11040 })
+    const preview = previewMock((route) => route.fulfill(json(body)))
+    await mockLeave(page, preview, 0)
+    await openSheet(page, 375, '2026-12-15', '2026-12-16')
+
+    await expect(page.getByRole('dialog').getByTestId('leave-preview')).toHaveText('2 Arbeitstage · 16 h 00 min · Rest 2026: 25 → 23 Tage')
+    await attach(page, testInfo, 'leave-preview-no-model-de-375')
+    expect(errors, 'console and network errors').toEqual([])
+  })
 })
