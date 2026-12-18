@@ -1699,7 +1699,7 @@
     "expand": "Expand {{task}}",
     "collapse": "Collapse {{task}}",
     "reopenTask": "Edit items",
-    "taskDiscount": "Discount whole task (%)",
+    "taskDiscountFor": "Discount % for {{task}}",
     "noDiscount": "No discount",
     "discountNone": "None",
     "subtotal": "Subtotal",

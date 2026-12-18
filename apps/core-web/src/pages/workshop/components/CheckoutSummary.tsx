@@ -373,15 +373,13 @@ export function CheckoutSummary({
                       <TableCell>
                         <div className='flex justify-end'>
                           <div className='flex items-center gap-2'>
-                            <span className='text-xs text-muted-foreground whitespace-nowrap'>
-                              {t('checkoutSummary.taskDiscount')}
-                            </span>
                             <Input
                               value={taskDiscountPercent}
                               onChange={(e) => onTaskDiscountValueChange(task.id, e.target.value)}
                               className='h-8 w-full min-w-0 text-right max-md:h-11 md:w-[110px]'
                               inputMode='decimal'
                               placeholder='0'
+                              aria-label={t('checkoutSummary.taskDiscountFor', { task: task.title })}
                               disabled={isLocked || lines.length === 0}
                             />
                           </div>

@@ -1699,7 +1699,7 @@
     "expand": "{{task}} aufklappen",
     "collapse": "{{task}} zuklappen",
     "reopenTask": "Positionen bearbeiten",
-    "taskDiscount": "Gesamtrabatt Aufgabe (%)",
+    "taskDiscountFor": "Rabatt in % für {{task}}",
     "noDiscount": "Kein Rabatt",
     "discountNone": "Keiner",
     "subtotal": "Zwischensumme",

@@ -194,6 +194,14 @@ test.describe('Credit notes UI', () => {
       const dialog = page.getByRole('dialog');
       await expect(dialog.getByLabel(DE_FINANCE.creditNotes.createDialog.creditDate)).not.toHaveValue('');
       await expect(dialog.getByLabel(DE_FINANCE.columns.reason)).toBeFocused();
+      await expect(dialog.getByText(/^Korrektur zu /)).toHaveCount(1);
+      await expect(dialog.getByText('Kein Lager-Rücklauf')).toHaveCount(0);
+      await dialog.getByTestId('credit-note-dialog-hint').click();
+      await expect(page.getByText(DE_FINANCE.creditNotes.createDialog.infoText).last()).toBeVisible();
+      await testInfo.attach(`aut-2548-credit-note-dialog-one-line-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
       await testInfo.attach(`aut-2533-credit-note-dialog-focus-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
