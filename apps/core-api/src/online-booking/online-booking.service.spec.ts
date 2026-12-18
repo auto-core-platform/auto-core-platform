@@ -180,7 +180,12 @@ describe('OnlineBookingService cross checks (AUT-2630)', () => {
         response: { code: APPOINTMENT_TYPE_NO_MATCHING_BAY_CODE },
       });
       expect(prisma.bay.count).toHaveBeenCalledWith({
-        where: { tenant_id: 'tenant', is_active: true, kind: 'ALIGNMENT' },
+        where: {
+          tenant_id: 'tenant',
+          site_id: 'site',
+          is_active: true,
+          kind: 'ALIGNMENT',
+        },
       });
       expect(prisma.workshopAppointmentType.create).not.toHaveBeenCalled();
     });

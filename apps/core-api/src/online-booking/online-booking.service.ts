@@ -410,7 +410,7 @@ export class OnlineBookingService {
     }
   }
 
-  /** An online bookable, active type needs an active bay of its required kind, else customers pick it and see no slot. */
+  /** An online bookable, active type needs an active bay of its required kind at the active site, else customers pick it and see no slot. */
   private async assertBayForType(
     tenantId: string,
     type: {
@@ -421,9 +421,11 @@ export class OnlineBookingService {
   ) {
     if (!type.isOnlineBookable || !type.isActive || !type.requiredBayKind)
       return;
+    const siteId = await this.siteContext.getSiteId();
     const bays = await this.prisma.bay.count({
       where: {
         tenant_id: tenantId,
+        site_id: siteId,
         is_active: true,
         kind: type.requiredBayKind,
       },
