@@ -155,7 +155,7 @@ describe('WorkshopKpiDashboardWidget', () => {
       vi.mocked(useWorkshopKpiTargets).mockReturnValue({ data: { siteId: 'site-1', utilisationTargetPercent: '85.00', productivityTargetPercent: '100.00' } } as never)
       render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
       expect(screen.getByTestId('kpi-target-utilisation')).toHaveAttribute('data-state', 'below')
-      expect(screen.getByTestId('kpi-target-utilisation')).toHaveTextContent('Unter Ziel · −40,9 Pp')
+      expect(screen.getByTestId('kpi-target-utilisation')).toHaveTextContent('Unter Ziel · −40,9 Prozentpunkte')
       expect(screen.getByTestId('kpi-target-productivity')).toHaveAttribute('data-state', 'met')
       expect(screen.queryByTestId('kpi-target-missing')).not.toBeInTheDocument()
     })

@@ -37,7 +37,7 @@ for (const [name, width] of [['375', 375], ['desktop', 1280]] as const) {
 
     const light = page.getByTestId('kpi-target-utilisation')
     await expect(light).toHaveAttribute('data-state', 'below')
-    await expect(light).toContainText('Unter Ziel · −40,9 Pp')
+    await expect(light).toContainText('Unter Ziel · −40,9 Prozentpunkte')
     await expect(page.getByTestId('kpi-target-productivity')).toHaveAttribute('data-state', 'met')
     await expect(page.getByTestId('kpi-target-missing')).toHaveCount(0)
     await light.scrollIntoViewIfNeeded()
