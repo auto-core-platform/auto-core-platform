@@ -2013,6 +2013,12 @@
       "public": true,
       "params": []
     },
+    "INVITATION_PENDING": {
+      "public": true,
+      "params": [
+        "memberId"
+      ]
+    },
     "INVOICE_ALREADY_PAID": {
       "public": true,
       "params": []

@@ -286,7 +286,6 @@
     "queue": {
       "notifications": "Benachrichtigungen",
       "title": "Meine Warteschlange",
-      "description": "Ihre aktiven Aufträge. Tippen Sie auf eine Aufgabe, um sie zu öffnen.",
       "refreshAria": "Warteschlange aktualisieren",
       "searchPlaceholder": "Aufgaben, Kennzeichen, Auftragsnr.…",
       "searchAria": "Mechaniker-Warteschlange durchsuchen",
@@ -398,7 +397,6 @@
         "request": "Teil anfordern",
         "empty": "Noch keine Teile angefordert.",
         "qty": "Menge {{qty}}",
-        "open": "Offen",
         "blockedHintLabel": "Hinweis zu offenen Teilen",
         "blockedHint": "Abschließen erst möglich, wenn alle Teile ausgegeben sind. Teiledienst informieren.",
         "stagedHint": "Bereitgelegte Teile mit „Teile erhalten“ bestätigen, dann ist Abschließen möglich.",
@@ -419,8 +417,7 @@
           "PENDING_PICK": "Angefordert",
           "STAGED": "Bereitgelegt",
           "CONSUMED": "Ausgegeben",
-          "CANCELLED": "Storniert",
-          "NONE": "Ohne Status"
+          "CANCELLED": "Storniert"
         }
       },
       "media": {
@@ -453,7 +450,6 @@
       },
       "voiceNote": {
         "unsupported": "Sprachnotizen sind in diesem Browser nicht verfügbar.",
-        "idleHint": "Aufnahme starten, um eine Sprachnotiz zu diktieren. Entwurf prüfen und bearbeiten, bevor er übernommen wird.",
         "recording": "Aufnahme läuft…",
         "draftReady": "Entwurf bereit. Vor Übernahme in die Diagnose prüfen und bearbeiten.",
         "accepted": "Entwurf in Diagnose-Notizen übernommen.",
@@ -471,7 +467,6 @@
       },
       "pause": {
         "title": "Aufgabe pausieren",
-        "description": "Grund antippen, um zu pausieren.",
         "confirm": "Pause bestätigen",
         "reasons": {
           "WAITING_PARTS": "Wartet auf Teile",
@@ -484,14 +479,15 @@
       },
       "switch": {
         "title": "Zu dieser Aufgabe wechseln",
-        "description": "Wie ist der Status der Aufgabe, die Sie verlassen?",
-        "descriptionRunning": "„{{title}}“ ({{orderNumber}}{{plate}}) läuft seit {{time}}. Wie geht es dort weiter?",
+        "description": "Warum pausieren Sie die laufende Aufgabe?",
+        "descriptionRunning": "„{{title}}“ ({{orderNumber}}{{plate}}) läuft seit {{time}}. Warum pausieren Sie sie?",
         "retrying": "Keine aktive Aufgabe zum Wechseln — Start wird versucht…",
         "confirm": "Wechsel bestätigen",
+        "reasonRequired": "Grund wählen, um zu wechseln",
         "reasons": {
-          "WAITING_PARTS": "Vorherige Aufgabe — Wartet auf Teile",
-          "WAITING_CUSTOMER": "Vorherige Aufgabe — Wartet auf Kunde",
-          "SWITCHED_TO_HIGHER_PRIORITY": "Zu höherer Priorität gewechselt"
+          "WAITING_PARTS": "Wartet auf Teile",
+          "WAITING_CUSTOMER": "Wartet auf Kunde",
+          "SWITCHED_TO_HIGHER_PRIORITY": "Andere Aufgabe hat Vorrang"
         }
       },
       "checklist": {

@@ -101,11 +101,55 @@ export function isSearchableQuery(q: string): boolean {
   return /^(\d+|.{2,})$/s.test(q)
 }
 
-/** One entry per distinct prefix, labelled by the first type that uses it. */
-export function getSearchPrefixes(): { prefix: string; type: SearchResultType }[] {
-  return SEARCH_TYPES.filter(
+type SearchRole = 'OWNER' | 'ADMIN' | 'SALES' | 'DEMO' | 'ACCOUNTING' | 'TECH'
+
+const ALL_OFFICE: readonly SearchRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO']
+const OWNER_ADMIN: readonly SearchRole[] = ['OWNER', 'ADMIN']
+const WITHOUT_DEMO: readonly SearchRole[] = ['OWNER', 'ADMIN', 'SALES']
+
+/** Mirrors `allowedRoles` of the API search providers (core-api/src/search): who may search which type. */
+const SEARCH_TYPE_ROLES: Record<SearchResultType, readonly SearchRole[]> = {
+  customer: ALL_OFFICE,
+  vehicle: ALL_OFFICE,
+  stock_vehicle: ALL_OFFICE,
+  tyre_set: WITHOUT_DEMO,
+  workshop_order: ALL_OFFICE,
+  mechanic_task: ['TECH'],
+  appointment: ALL_OFFICE,
+  booking_request: WITHOUT_DEMO,
+  estimate: ALL_OFFICE,
+  sales_order: ALL_OFFICE,
+  vehicle_sale: ALL_OFFICE,
+  invoice: ALL_OFFICE,
+  credit_note: ALL_OFFICE,
+  legacy_open_item: ['OWNER', 'ADMIN', 'ACCOUNTING'],
+  part: ALL_OFFICE,
+  labor_operation: ALL_OFFICE,
+  vendor: ALL_OFFICE,
+  purchase_order: ALL_OFFICE,
+  purchase_invoice: ALL_OFFICE,
+  stock_transfer: ALL_OFFICE,
+  inventory_count: ['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING'],
+  vehicle_notice: ALL_OFFICE,
+  employee: OWNER_ADMIN,
+  user: OWNER_ADMIN,
+  legal_entity: OWNER_ADMIN,
+  site: OWNER_ADMIN,
+}
+
+/** Search types the server returns for a role; nothing for an unknown role. */
+export function searchTypesForRole(role: string | null | undefined): SearchResultType[] {
+  return SEARCH_TYPES.filter((type) => (SEARCH_TYPE_ROLES[type] as readonly string[]).includes(role ?? ''))
+}
+
+/** One entry per distinct prefix, labelled by the first type that uses it; `allowed` limits it to those types. */
+export function getSearchPrefixes(
+  allowed: readonly SearchResultType[] = SEARCH_TYPES,
+): { prefix: string; type: SearchResultType }[] {
+  const types = SEARCH_TYPES.filter((type) => allowed.includes(type))
+  return types.filter(
     (type, index) =>
-      SEARCH_TYPES.findIndex((other) => SEARCH_TYPE_REGISTRY[other].prefix === SEARCH_TYPE_REGISTRY[type].prefix) ===
+      types.findIndex((other) => SEARCH_TYPE_REGISTRY[other].prefix === SEARCH_TYPE_REGISTRY[type].prefix) ===
       index,
   ).map((type) => ({ prefix: SEARCH_TYPE_REGISTRY[type].prefix, type }))
 }

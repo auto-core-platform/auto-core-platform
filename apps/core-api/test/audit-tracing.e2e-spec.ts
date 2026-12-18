@@ -1058,6 +1058,30 @@ describe('Audit Tracing and Governance (e2e)', () => {
     ).toEqual({ before: true, after: false });
   });
 
+  it('AUT-2604: re-inviting an open invitation answers 409 INVITATION_PENDING with the member id', async () => {
+    stubFirebaseAdminAuthForCustomClaimsE2e();
+    const { user, membership } = await seedTenantMember(
+      TenantMemberRole.TECH,
+      true,
+    );
+    const firebaseAuth = getFirebaseAdminAuth();
+    jest.spyOn(firebaseAuth, 'getUser').mockResolvedValue({
+      uid: user.firebaseUid,
+      customClaims: {},
+      metadata: {},
+    } as unknown as UserRecord);
+
+    const res = await request(app.getHttpServer())
+      .post('/tenant-members/invite')
+      .set('Authorization', authHeaderA)
+      .send({ email: user.email, role: TenantMemberRole.ADMIN })
+      .expect(409);
+
+    expect(res.body.code).toBe('INVITATION_PENDING');
+    // This app has no global filter: the raw exception body carries the field at top level.
+    expect(res.body.memberId).toBe(membership.id);
+  });
+
   it('AUT-1010: re-inviting an inactive member with another role writes one audit diff', async () => {
     stubFirebaseAdminAuthForCustomClaimsE2e();
     const { user, membership } = await seedTenantMember(
@@ -1070,6 +1094,12 @@ describe('Audit Tracing and Governance (e2e)', () => {
       email: user.email,
       emailVerified: true,
     } as UserRecord);
+    // AUT-2604: a member who has signed in is re-invited; an open invitation answers 409 instead.
+    jest.spyOn(firebaseAuth, 'getUser').mockResolvedValue({
+      uid: user.firebaseUid,
+      customClaims: {},
+      metadata: { lastSignInTime: 'Mon, 01 Jun 2026 10:00:00 GMT' },
+    } as unknown as UserRecord);
 
     await request(app.getHttpServer())
       .post('/tenant-members/invite')

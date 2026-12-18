@@ -102,12 +102,34 @@ for (const viewport of [
       // Visible without hover, so it also reads on a touch viewport.
       await expect(page.getByTestId('disabled-reason')).toHaveText(taskDetailText.header.completeBlocked)
       await expect(completeButton(page)).toHaveAccessibleDescription(taskDetailText.header.completeBlocked)
-      await expect(page.getByText(taskDetailText.parts.open, { exact: true })).toHaveCount(1)
+      await expect(page.getByText(taskDetailText.parts.status.PENDING_PICK, { exact: true })).toHaveCount(1)
       await expect(page.getByRole('button', { name: taskDetailText.parts.blockedHintLabel })).toBeVisible()
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       expect(overflow).toBeLessThanOrEqual(0)
       expect(problems, 'console, page and request errors').toEqual([])
       await testInfo.attach(`mechanic-parts-open-disabled-de-${viewport.name}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+
+    test('office-planned line without status gets no chip; requested line shows only one status (AUT-2611)', async ({ page }, testInfo) => {
+      const problems = collectProblems(page)
+      const plannedLine = { id: 'line-3', type: 'PART', description: 'Bremsscheibe vorn', qty: 1, partExecutionStatus: null, blocksCompletion: false }
+      await mockApis(page, () => detail([plannedLine, openLine], true))
+      await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
+
+      const planned = page.getByRole('listitem').filter({ hasText: plannedLine.description })
+      const requested = page.getByRole('listitem').filter({ hasText: openLine.description })
+      await expect(planned).toBeVisible()
+      await expect(planned.getByText(taskDetailText.parts.status.REQUESTED)).toHaveCount(0)
+      await expect(planned.getByText('Ohne Status')).toHaveCount(0)
+      await expect(requested.getByText(taskDetailText.parts.status.PENDING_PICK, { exact: true })).toHaveCount(1)
+      await expect(requested.getByText('Offen', { exact: true })).toHaveCount(0)
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+      expect(overflow).toBeLessThanOrEqual(0)
+      expect(problems, 'console, page and request errors').toEqual([])
+      await testInfo.attach(`mechanic-parts-one-status-de-${viewport.name}`, {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       })
@@ -121,7 +143,6 @@ for (const viewport of [
       await expect(page.getByText('Engine oil 5W-30')).toBeVisible()
       await expect(completeButton(page)).toBeEnabled()
       await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
-      await expect(page.getByText(taskDetailText.parts.open, { exact: true })).toHaveCount(0)
       expect(problems, 'console, page and request errors').toEqual([])
       await testInfo.attach(`mechanic-parts-issued-enabled-de-${viewport.name}`, {
         body: await page.screenshot({ fullPage: true }),
@@ -164,7 +185,7 @@ test.describe('Mechanic task completion refused by the server (AUT-1479)', () =>
     await expect(toast).toHaveAttribute('data-mounted', 'true')
     await expect(toast).toHaveCSS('opacity', '1')
     await expect(completeButton(page)).toBeDisabled()
-    await expect(page.getByText(taskDetailText.parts.open, { exact: true })).toHaveCount(1)
+    await expect(page.getByText(taskDetailText.parts.status.PENDING_PICK, { exact: true })).toHaveCount(1)
     expect(problems, 'only the intended 409 on complete is allowed').toEqual([])
     await testInfo.attach('mechanic-parts-open-409-toast-only-de-375', {
       body: await toast.screenshot(),
@@ -200,14 +221,13 @@ for (const viewport of [
   test.describe(`Mechanic hands over staged parts (AUT-2039, ${viewport.name}px)`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } })
 
-    test('staged part: no "Offen", receive button shown, Abschließen disabled', async ({ page }, testInfo) => {
+    test('staged part: one status, receive button shown, Abschließen disabled', async ({ page }, testInfo) => {
       const problems = collectProblems(page)
       await mockApis(page, () => detail([stagedLine], true))
       await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
 
       await expect(page.getByText(stagedLine.description)).toBeVisible()
       await expect(page.getByText(taskDetailText.parts.status.STAGED, { exact: true })).toBeVisible()
-      await expect(page.getByText(taskDetailText.parts.open, { exact: true })).toHaveCount(0)
       await expect(receiveButton(page)).toBeVisible()
       expect((await receiveButton(page).boundingBox())?.height).toBeGreaterThanOrEqual(44)
       await expect(completeButton(page)).toBeDisabled()
@@ -234,7 +254,6 @@ for (const viewport of [
 
       await expect(page.getByText(taskDetailText.parts.status.CONSUMED, { exact: true })).toBeVisible()
       await expect(receiveButton(page)).toHaveCount(0)
-      await expect(page.getByText(taskDetailText.parts.open, { exact: true })).toHaveCount(0)
       await expect(completeButton(page)).toBeEnabled()
       expect(problems, 'console, page and request errors').toEqual([])
       await testInfo.attach(`mechanic-parts-received-enabled-de-${viewport.name}`, {

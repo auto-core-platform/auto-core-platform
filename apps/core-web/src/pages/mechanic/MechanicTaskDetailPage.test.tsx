@@ -394,7 +394,8 @@ describe('MechanicTaskDetailPage', () => {
       renderDetailPage()
 
       expect(screen.getByRole('button', { name: /^Complete$/i })).toBeDisabled()
-      expect(screen.getAllByText('Open')).toHaveLength(1)
+      expect(screen.queryByText('Open')).not.toBeInTheDocument()
+      expect(screen.getAllByText('Requested')).toHaveLength(1)
       expect(screen.getByRole('button', { name: 'Note on open parts' })).toBeInTheDocument()
     })
 
@@ -1013,6 +1014,7 @@ describe('MechanicTaskDetailPage', () => {
       renderDetailPage()
 
       fireEvent.click(screen.getByRole('button', { name: /^Start$/i }))
+      fireEvent.click(screen.getByRole('radio', { name: /Waiting for parts/i }))
       fireEvent.click(screen.getByRole('button', { name: /Confirm Switch/i }))
 
       await waitFor(() => {
@@ -1054,6 +1056,7 @@ describe('MechanicTaskDetailPage', () => {
       renderDetailPage()
 
       fireEvent.click(screen.getByRole('button', { name: /^Start$/i }))
+      fireEvent.click(screen.getByRole('radio', { name: /Waiting for parts/i }))
       fireEvent.click(screen.getByRole('button', { name: /Confirm Switch/i }))
 
       await waitFor(() => {
@@ -1096,6 +1099,7 @@ describe('MechanicTaskDetailPage', () => {
       renderDetailPage()
 
       fireEvent.click(screen.getByRole('button', { name: /^Start$/i }))
+      fireEvent.click(screen.getByRole('radio', { name: /Waiting for parts/i }))
       fireEvent.click(screen.getByRole('button', { name: /Confirm Switch/i }))
 
       await waitFor(() => {
@@ -1133,6 +1137,7 @@ describe('MechanicTaskDetailPage', () => {
       renderDetailPage()
 
       fireEvent.click(screen.getByRole('button', { name: /^Start$/i }))
+      fireEvent.click(screen.getByRole('radio', { name: /Waiting for parts/i }))
       fireEvent.click(screen.getByRole('button', { name: /Confirm Switch/i }))
 
       await waitFor(() => {

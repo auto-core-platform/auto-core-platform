@@ -83,3 +83,19 @@ describe('MediaSection photo finding', () => {
     expect(screen.queryByRole('list', { name: 'Attached files' })).not.toBeInTheDocument()
   })
 })
+
+describe('MediaSection file types (AUT-2611)', () => {
+  const types = 'Erlaubt: JPEG, PNG, WebP, MP4, MOV'
+
+  it.each(['idle', 'uploading', 'done'] as const)('hides the allowed file types while %s', async (uploadState) => {
+    await changeUiLanguage('de')
+    renderSection({ uploadState })
+    expect(screen.queryByText(types)).toBeNull()
+  })
+
+  it('shows the allowed file types only after a failed upload', async () => {
+    await changeUiLanguage('de')
+    renderSection({ uploadState: 'error' })
+    expect(screen.getByText(types)).toBeInTheDocument()
+  })
+})
