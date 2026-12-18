@@ -18,7 +18,8 @@ import {
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import type { RescheduleNoticeTarget } from './planner-reschedule-notice'
 
-const NOT_PENDING_CODE = 'RESCHEDULE_NOTICE_NOT_PENDING'
+// Both mean there is nothing left to tell the customer: a refresh drops the marker.
+const SETTLED_CODES = ['RESCHEDULE_NOTICE_NOT_PENDING', 'RESCHEDULE_NOTICE_NOT_SCHEDULED']
 
 const OPTIONS = [
   { decision: 'EMAIL', icon: Mail, labelKey: 'planner.rescheduleNotice.email' },
@@ -55,7 +56,7 @@ export function PlannerRescheduleNoticeDialog({
       await refresh(target.orderId)
       onClose()
     } catch (failure: unknown) {
-      if (getErrorCode(failure) === NOT_PENDING_CODE) {
+      if (SETTLED_CODES.includes(getErrorCode(failure) ?? '')) {
         await refresh(target.orderId)
         onClose()
         return

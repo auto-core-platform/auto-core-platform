@@ -232,7 +232,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
   const rescheduleNoticeItems = mapRegistryActionsToPalette(
     createWorkOrderRescheduleNoticeActions(workshop),
     input.access,
-    { orderId: order.id, customerNotInformed: order.reschedule_notice_from_start_at != null },
+    { orderId: order.id, customerNotInformed: order.status === 'SCHEDULED' && order.reschedule_notice_from_start_at != null },
     input.runContexts.workshop,
     describeOrder,
   )

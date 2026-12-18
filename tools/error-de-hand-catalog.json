@@ -656,6 +656,7 @@
   "RESCHEDULE_NOTICE_CONTACT_CONSENT_BLOCKED": "Der Kunde kann nicht per E-Mail informiert werden, weil die Kontakterlaubnis fehlt oder widerrufen wurde.",
   "RESCHEDULE_NOTICE_EMAIL_BLOCKED": "Der Kunde kann nicht per E-Mail informiert werden: Kontakt- oder Werkstattdaten sind unvollständig.",
   "RESCHEDULE_NOTICE_NOT_PENDING": "Der Kunde wurde zu diesem Termin bereits informiert.",
+  "RESCHEDULE_NOTICE_NOT_SCHEDULED": "Der Auftrag ist kein geplanter Termin mehr.",
   "READY_EMAIL_BLOCKED": "Die Abholbenachrichtigung kann erst gesendet werden, wenn die Kundenkontaktdaten vollständig sind.",
   "READY_EMAIL_CONTACT_CONSENT_BLOCKED": "Die Abholbenachrichtigung kann nicht gesendet werden, weil die Kontakterlaubnis fehlt oder widerrufen wurde.",
   "READY_EMAIL_INCOMPLETE": "Für die Abholbenachrichtigung benötigt das Fahrzeug Marke und Modell.",
