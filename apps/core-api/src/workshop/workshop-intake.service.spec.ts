@@ -783,6 +783,7 @@ describe('WorkshopIntakeService', () => {
       },
       data: {
         status: WorkshopOrderStatus.INTAKE,
+        reschedule_notice_from_start_at: null,
         odometer: 12000,
         fuel_level: 60,
         reported_issue: 'Brake noise',
