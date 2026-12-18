@@ -2031,7 +2031,7 @@
       "previewFirst": "Run preview before generating an export.",
       "profileSaving": "Wait until accounting profile changes finish saving.",
       "blocked": "Export is blocked. Resolve all blockers or enable the DATEV profile before generating.",
-      "generated": "DATEV export generated",
+      "generated": "Export generated",
       "generatedDescription": "{{documents}} documents · SHA-256 {{hash}}",
       "generateFailed": "Generate failed"
     },

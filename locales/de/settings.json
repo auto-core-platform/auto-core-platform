@@ -2031,7 +2031,7 @@
       "previewFirst": "Führen Sie die Vorschau aus, bevor Sie einen Export erstellen.",
       "profileSaving": "Warten Sie, bis die Änderungen am Buchhaltungsprofil gespeichert sind.",
       "blocked": "Der Export ist blockiert. Beheben Sie alle Blocker oder aktivieren Sie das DATEV-Profil, bevor Sie ihn erstellen.",
-      "generated": "DATEV-Export erstellt",
+      "generated": "Export erstellt",
       "generatedDescription": "{{documents}} Belege · SHA-256 {{hash}}",
       "generateFailed": "Erstellung fehlgeschlagen"
     },

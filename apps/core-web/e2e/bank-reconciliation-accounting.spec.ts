@@ -157,7 +157,11 @@ test.describe('Bank reconciliation labels (AUT-2599)', () => {
       await expect(page.getByRole('button', { name: 'Zahlungsausgänge' })).toBeVisible()
       await expect(page.getByRole('main').getByText(/Gutschrift/)).toHaveCount(0)
       // Real credit notes (invoice corrections) keep their name.
-      if (viewport.width >= 1024) await expect(page.getByRole('link', { name: 'Gutschriften' })).toBeVisible()
+      if (viewport.width >= 1024) {
+        const creditNotes = page.getByRole('link', { name: 'Gutschriften' })
+        await creditNotes.scrollIntoViewIfNeeded()
+        await expect(creditNotes).toBeInViewport()
+      }
       await testInfo.attach(`aut-2599-bank-export-button-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

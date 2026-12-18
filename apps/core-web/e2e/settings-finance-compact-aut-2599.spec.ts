@@ -47,9 +47,13 @@ for (const width of [375, 1280] as const) {
     await expect(page.getByText(/Erstellen Sie eine neue Regel/)).toHaveCount(0)
     const create = page.getByRole('button', { name: DE_SETTINGS.marginRules.createButton })
     await expect(create).toHaveCount(2)
+    await testInfo.attach(`aut-2599-margin-rules-empty-de-${width}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
     await create.last().click()
     await expect(page.getByText(DE_SETTINGS.marginRules.dialog.createTitle)).toBeVisible()
-    await testInfo.attach(`aut-2599-margin-rules-empty-de-${width}`, {
+    await testInfo.attach(`aut-2599-margin-rules-create-dialog-de-${width}`, {
       body: await page.screenshot(),
       contentType: 'image/png',
     })

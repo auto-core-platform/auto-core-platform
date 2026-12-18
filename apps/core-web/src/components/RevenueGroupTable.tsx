@@ -45,7 +45,7 @@ function AssignmentCell({ assignment }: { assignment: RevenueGroupAssignment | u
                     <Link
                         to={accountingProfilePath(entity.id)}
                         aria-label={t('revenueGroups.table.openMappingAria', { entity: entity.name })}
-                        className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline sm:min-h-0"
+                        className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 sm:min-h-0"
                     >
                         {t('revenueGroups.table.openMapping')}
                     </Link>

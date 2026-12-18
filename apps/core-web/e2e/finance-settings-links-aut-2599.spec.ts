@@ -11,8 +11,11 @@ test.describe('Finance settings links (AUT-2599)', () => {
   }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/dashboard')
-    await expect(page.locator(`a[href="${EXPORT_HREF}"]`)).toContainText(deNav.modules.accountingExportSettings)
+    const exportLink = page.locator(`a[href="${EXPORT_HREF}"]`)
+    await expect(exportLink).toContainText(deNav.modules.accountingExportSettings)
     await expect(page.locator(`a[href="${GROUPS_HREF}"]`)).toContainText(deNav.modules.revenueGroups)
+    await exportLink.scrollIntoViewIfNeeded()
+    await expect(exportLink).toBeInViewport()
     await testInfo.attach('aut-2599-finance-nav-links-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -30,16 +33,17 @@ test.describe('Finance settings links (AUT-2599)', () => {
       await page.keyboard.press('Control+k')
       const searchInput = page.getByPlaceholder(deNav.globalSearch.placeholder)
       await expect(searchInput).toBeVisible()
-      await searchInput.fill(deNav.modules.revenueGroups)
-      await expect(page.getByRole('option', { name: new RegExp(deNav.modules.revenueGroups) }).first()).toBeVisible()
-      await searchInput.fill(deNav.modules.accountingExportSettings)
-      await expect(
-        page.getByRole('option', { name: new RegExp(deNav.modules.accountingExportSettings) }).first(),
-      ).toBeVisible()
-      await testInfo.attach(`aut-2599-cmdk-finance-links-de-${viewport.width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
+      for (const [name, label] of [
+        ['revenue-groups', deNav.modules.revenueGroups],
+        ['accounting-export', deNav.modules.accountingExportSettings],
+      ] as const) {
+        await searchInput.fill(label)
+        await expect(page.getByRole('option', { name: new RegExp(label) }).first()).toBeVisible()
+        await testInfo.attach(`aut-2599-cmdk-${name}-de-${viewport.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+      }
     })
   }
 })
