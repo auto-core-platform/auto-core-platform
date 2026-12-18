@@ -134,7 +134,7 @@ test.describe('Halber Urlaubstag (AUT-1436)', () => {
 
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Tagesanteil').selectOption('MORNING')
-    await expect(dialog.getByTestId('leave-preview')).toHaveText('Halber Tag · Rest 2026: 25 → 24,5 Tage')
+    await expect(dialog.getByTestId('leave-preview')).toHaveText('Halber Tag · 4 h 15 min · Rest 2026: 26,6 → 26 Tage')
     expect(new URLSearchParams(preview.requests.at(-1)).get('dayPart')).toBe('MORNING')
     await attach(page, testInfo, 'leave-half-day-preview-de-375')
 
@@ -153,7 +153,7 @@ test.describe('Halber Urlaubstag (AUT-1436)', () => {
 
     await expect(page.getByRole('dialog').getByLabel('Beginn', { exact: true })).toBeVisible()
     await expect(page.getByRole('dialog').getByLabel('Tagesanteil')).toHaveCount(0)
-    await expect(page.getByRole('dialog').getByTestId('leave-preview')).toHaveText('2 Arbeitstage · 17 h 00 min · Rest 2026: 25 → 23 Tage')
+    await expect(page.getByRole('dialog').getByTestId('leave-preview')).toHaveText('2 Arbeitstage · 17 h 00 min · Rest 2026: 26,6 → 24,4 Tage')
     await attach(page, testInfo, 'leave-range-no-day-part-de-375')
     expect(errors, 'console and network errors').toEqual([])
   })
