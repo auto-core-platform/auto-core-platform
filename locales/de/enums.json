@@ -577,6 +577,11 @@
     "generic": "Unbekannt"
   },
   "auditField": {
+    "dunning_enabled": "Mahnwesen aktiv",
+    "dunning_b2b_flat_fee_enabled": "B2B-Mahnpauschale",
+    "dunning_block": "Mahnsperre",
+    "dunning_state": "Mahnstatus",
+    "pdf_generated_at": "PDF erstellt am",
     "first_name": "Vorname",
     "last_name": "Nachname",
     "name": "Name",

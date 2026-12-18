@@ -577,6 +577,11 @@
     "generic": "Unknown"
   },
   "auditField": {
+    "dunning_enabled": "Dunning enabled",
+    "dunning_b2b_flat_fee_enabled": "B2B dunning flat fee",
+    "dunning_block": "Dunning block",
+    "dunning_state": "Dunning state",
+    "pdf_generated_at": "PDF generated at",
     "first_name": "First name",
     "last_name": "Last name",
     "name": "Name",

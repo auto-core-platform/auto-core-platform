@@ -22,6 +22,7 @@ import {
 } from './audit-field-policy.js';
 import { findAuditNoiseRowIds } from './audit-noise.query.js';
 import { AuditQueryBuilder } from './audit-query.builder.js';
+import { resolveAuditEntityLabels } from './audit-entity-label.resolver.js';
 
 const SEARCH_RESOLVE_LIMIT = 50;
 export type RecordTenantAuditParams = {
@@ -100,12 +101,19 @@ export class AuditService {
 
     const deleted = await this.findDeletedEntityKeys(tenantId, records);
     const actorNames = await this.resolveActorNames(tenantId, records);
+    const entityLabels = await resolveAuditEntityLabels(
+      this.prisma,
+      tenantId,
+      await this.siteContext.listAuthorizedSiteIds(),
+      records,
+    );
     return AuditQueryBuilder.buildPaginatedResponse(
       records,
       total,
       pagination,
       deleted,
       actorNames,
+      entityLabels,
     );
   }
 
