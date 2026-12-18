@@ -33,6 +33,7 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { Badge } from '@/components/ui/badge'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { LoanerReturnDialog } from './LoanerReturnDialog'
+import { loanerFleetEmptyState, showLoanerAvailability } from './loaner-fleet-empty'
 
 export default function LoanerVehiclesPage() {
   const { t } = useTranslation('workshop')
@@ -40,7 +41,7 @@ export default function LoanerVehiclesPage() {
     defaultPageSize: 25,
   })
   const fleetManagement = useLoanerFleetManagement()
-  const { data: fleetData, isLoading: fleetLoading } = useLoanerFleet(fleetManagement.fleetOptions)
+  const { data: fleetData, isLoading: fleetLoading, isError: fleetError } = useLoanerFleet(fleetManagement.fleetOptions)
   const { data: overdueData } = useOverdueLoanerBookings()
   const { data: notPickedUpData } = useNotPickedUpLoanerBookings()
   const { data: bookingsData } = useLoanerBookings()
@@ -181,7 +182,10 @@ export default function LoanerVehiclesPage() {
         />
       </div>
 
-      <LoanerAvailabilityCard onBook={bookFromAvailability} buttonProps={bookingButtonProps} />
+      {/* An empty fleet is explained once, by the table below. */}
+      {showLoanerAvailability({ loading: fleetLoading, error: fleetError, rowCount: rows.length }) ? (
+        <LoanerAvailabilityCard onBook={bookFromAvailability} buttonProps={bookingButtonProps} />
+      ) : null}
 
       <DataTable
         columns={columns}
@@ -190,6 +194,7 @@ export default function LoanerVehiclesPage() {
         pageCount={1}
         pageSizeOptions={[]}
         searchPlaceholder={t('loaner.searchPlaceholder')}
+        emptyState={loanerFleetEmptyState(t, fleetError, fleetButtonProps)}
         toolbarFilters={
           <LoanerInactiveFilter checked={fleetManagement.showInactive} onChange={fleetManagement.setShowInactive} />
         }

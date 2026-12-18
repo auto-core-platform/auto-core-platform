@@ -153,7 +153,7 @@ test.describe('Mitglied einladen (AUT-1646)', () => {
 
   for (const width of [375, 1280]) {
     test(`an open invitation answers 409 with a German hint and "Erneut senden" (AUT-2604, ${width}px)`, async ({ page }, testInfo) => {
-      const problems = await openTeam(page, [member('m2', 'Neu', 'INVITED')])
+      const problems = await openTeam(page, [{ ...member('m2', 'Neu', 'INVITED'), email: 'neu.mechaniker@example.at' }])
       await page.setViewportSize({ width, height: 812 })
       const resends: string[] = []
       await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/invite'), (route) =>
@@ -163,7 +163,7 @@ test.describe('Mitglied einladen (AUT-1646)', () => {
       )
       await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/m2/resend-invite'), (route) => {
         resends.push(route.request().url())
-        return route.fulfill(json({ ...member('m2', 'Neu', 'INVITED'), inviteLink: LINK, emailSent: true }, 201))
+        return route.fulfill(json({ ...member('m2', 'Neu', 'INVITED'), email: 'neu.mechaniker@example.at', inviteLink: LINK, emailSent: true }, 201))
       })
 
       await fillInvite(page)
@@ -175,7 +175,7 @@ test.describe('Mitglied einladen (AUT-1646)', () => {
       await testInfo.attach(`team-invite-pending-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await resend.click()
-      await expect(page.getByTestId('team-invite-success')).toContainText('Einladung an neu@werkstatt.example gesendet.')
+      await expect(page.getByTestId('team-invite-success')).toContainText('Einladung an neu.mechaniker@example.at gesendet.')
       expect(resends).toHaveLength(1)
       await testInfo.attach(`team-invite-pending-resent-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       // The intended 409 is the only tenant-members failure.

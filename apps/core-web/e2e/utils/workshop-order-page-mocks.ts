@@ -29,3 +29,63 @@ export async function mockWorkshopOrderPage(page: Page, id: string, orderNumber:
   await mockJson(page, '/api/inventory', { data: [] })
   await mockJson(page, /\/api\/tyre-sets\/by-(vehicle|customer)\/.*/, [])
 }
+
+export interface WorkshopOrderDetailMockOptions {
+  id: string
+  orderNumber: string
+  status: string
+  tasks: unknown[]
+  /** Check-in body; `null` while the check-in is open. */
+  checkIn?: unknown
+  estimates?: unknown[]
+  /** Answer of `POST /orders/:id/cancel`; by default the order becomes CANCELLED. */
+  cancel?: { status: number; body: unknown }
+}
+
+/** The work order detail page with its side requests stubbed; the order, its check-in and its estimates are configurable. */
+export async function mockWorkshopOrderDetail(page: Page, options: WorkshopOrderDetailMockOptions) {
+  const { id, orderNumber, status, tasks } = options
+  const empty = { data: [] }
+  const stubs: Array<[string | RegExp, unknown]> = [
+    ['/api/me/sites', []],
+    ['/api/workshop/resources', { mechanics: [], bays: [] }],
+    ['/api/settings/catalog-providers', empty],
+    [/\/api\/vehicles\/[^/]+\/notices/, empty],
+    ['/api/purchase-orders/capped-count', { count: 0, isCapped: false }],
+    [/\/api\/workshop-orders\/[^/]+\/(tyre-measurements|measurements)/, empty],
+    ['/api/vehicles/pickerl-due', empty],
+    ['/api/vehicle-stock/gewaehrleistung-due', empty],
+  ]
+  for (const [matcher, body] of stubs) {
+    await page.route(AutoCorePage.apiRouteMatcher(matcher), (route) => route.fulfill({ status: 200, json: body }))
+  }
+  for (const matcher of [
+    /\/api\/workshop-orders\/inspection-device-sources/,
+    /\/api\/workshop\/orders\/[^/]+\/mechanic-findings/,
+    /\/api\/finance\/settings/,
+    /\/api\/vehicles\/[^/]+\/inspection-records/,
+    /\/api\/tyre-sets\/by-vehicle\//,
+    /\/api\/saved-views/,
+    /\/api\/vehicles\/[^/]+(\?.*)?$/,
+    /\/api\/workshop\/orders\/[^/]+\/communications/,
+  ]) {
+    await page.route(matcher, (route) => route.fulfill({ status: 200, json: empty }))
+  }
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${id}/check-in`), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(options.checkIn ?? null) }),
+  )
+  const build = (next: string) => createMockWorkshopOrder({ id, order_number: orderNumber, status: next, tasks })
+  let current = build(status)
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${id}`), (route) => route.fulfill({ status: 200, json: current }))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${id}/estimates`), (route) =>
+    route.fulfill({ status: 200, json: { data: options.estimates ?? [] } }),
+  )
+  const cancelCalls: string[] = []
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${id}/cancel`), (route) => {
+    cancelCalls.push(route.request().method())
+    if (options.cancel) return route.fulfill({ status: options.cancel.status, json: options.cancel.body })
+    current = build('CANCELLED')
+    return route.fulfill({ status: 200, json: current })
+  })
+  return { cancelCalls }
+}

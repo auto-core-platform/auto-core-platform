@@ -561,6 +561,10 @@
       "public": true,
       "params": []
     },
+    "CATALOG_ADAPTER_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
     "CATALOG_ITEM_NAME_BLANK": {
       "public": true,
       "params": []
@@ -810,6 +814,10 @@
     },
     "CUSTOMER_STALE_PROPOSAL": {
       "public": false,
+      "params": []
+    },
+    "CUSTOMER_VALIDATION_FAILED": {
+      "public": true,
       "params": []
     },
     "CUSTOMER_VAT_ID_INVALID": {
@@ -4986,6 +4994,10 @@
       "params": []
     },
     "WORKSHOP_SCHEDULE_END_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_SCHEDULE_FIELDS_REQUIRED": {
       "public": true,
       "params": []
     },

@@ -681,7 +681,8 @@ describe('TenantMemberService', () => {
         .invite({ email: 'pending@autocore.com', role: TenantMemberRole.TECH })
         .catch((e: unknown) => e);
 
-      expect(error).not.toBeInstanceOf(ConflictException);
+      // The unverified-account check still applies after the pending check.
+      expect(error).toBeInstanceOf(UnprocessableEntityException);
     });
   });
 

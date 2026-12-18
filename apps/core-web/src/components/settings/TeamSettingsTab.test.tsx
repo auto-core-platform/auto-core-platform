@@ -302,7 +302,8 @@ describe('TeamSettingsTab', () => {
 
     await submitInvite()
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Die Anfrage konnte nicht verarbeitet werden.'))
+    expect(toast.error).toHaveBeenCalledTimes(1)
     expect(screen.queryByTestId('team-invite-pending')).not.toBeInTheDocument()
   })
 
