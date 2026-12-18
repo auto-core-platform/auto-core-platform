@@ -228,7 +228,7 @@ for (const viewport of [
 
       await expect(page.getByText(stagedLine.description)).toBeVisible()
       await expect(page.getByText(taskDetailText.parts.status.STAGED, { exact: true })).toBeVisible()
-            await expect(receiveButton(page)).toBeVisible()
+      await expect(receiveButton(page)).toBeVisible()
       expect((await receiveButton(page).boundingBox())?.height).toBeGreaterThanOrEqual(44)
       await expect(completeButton(page)).toBeDisabled()
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
@@ -254,7 +254,7 @@ for (const viewport of [
 
       await expect(page.getByText(taskDetailText.parts.status.CONSUMED, { exact: true })).toBeVisible()
       await expect(receiveButton(page)).toHaveCount(0)
-            await expect(completeButton(page)).toBeEnabled()
+      await expect(completeButton(page)).toBeEnabled()
       expect(problems, 'console, page and request errors').toEqual([])
       await testInfo.attach(`mechanic-parts-received-enabled-de-${viewport.name}`, {
         body: await page.screenshot({ fullPage: true }),

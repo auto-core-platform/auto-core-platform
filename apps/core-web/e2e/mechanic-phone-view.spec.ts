@@ -206,6 +206,7 @@ test.describe('Mechanic phone view (AUT-739)', () => {
       const overlaps = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
         a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
       expect(overlaps(headingBox!, badgeBox!)).toBe(false);
+      await expect(main.getByText('Ihre aktiven Aufträge. Tippen Sie auf eine Aufgabe, um sie zu öffnen.')).toHaveCount(0);
       await expectPhoneLayout(page);
       await testInfo.attach(`mechanic-queue-head-wrap-de-${viewport.width}x${viewport.height}`, {
         body: await page.screenshot(),

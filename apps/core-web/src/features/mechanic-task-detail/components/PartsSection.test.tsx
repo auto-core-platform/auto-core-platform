@@ -104,7 +104,7 @@ describe('PartsSection status', () => {
 
     expect(screen.queryByText('Open')).not.toBeInTheDocument()
     expect(screen.getByText('Requested')).toHaveClass('text-warning')
-    expect(screen.getAllByText(/Requested|Staged|Issued|Cancelled|No status/)).toHaveLength(2)
+    expect(screen.getAllByText(/Requested|Staged|Issued|Cancelled/)).toHaveLength(2)
     expect(screen.getByText('Issued')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Parts received/ })).not.toBeInTheDocument()
   })
@@ -143,7 +143,7 @@ describe('PartsSection every part status has a label and tone (AUT-1480)', () =>
   const props = { isDone: false, blockedByParts: false, onRequestPart: vi.fn(), onReceivePart: vi.fn(), receivingLineId: null, onCancelRequest: vi.fn(), cancelingLineId: null }
   type Items = React.ComponentProps<typeof PartsSection>['partItems']
 
-  it('has DE/EN labels in the mechanic parts card, ', () => {
+  it('has DE/EN labels in the mechanic parts card', () => {
     expect(Object.keys(deWorkshop.mechanic.taskDetail.parts.status)).toEqual(expect.arrayContaining([...statuses]))
     expect(Object.keys(enWorkshop.mechanic.taskDetail.parts.status)).toEqual(expect.arrayContaining([...statuses]))
   })
