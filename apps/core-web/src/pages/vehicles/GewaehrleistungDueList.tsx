@@ -6,6 +6,7 @@ import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { useGewaehrleistungDueListState } from '@/api/gewaehrleistung-due-list'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { InfoHint } from '@/components/ui/info-hint'
 import { useAccess } from '@/access/use-access'
 import { canAll } from '@/access/access'
 import type { GewaehrleistungFollowUpStand } from '@/api/vehicle-stock'
@@ -51,7 +52,7 @@ export default function GewaehrleistungDueList() {
 
   return (
     <div className="space-y-6">
-      <PageHeader className="mb-0" title={t('gewaehrleistungDue.title')} description={t('gewaehrleistungDue.description')}>
+      <PageHeader className="mb-0" title={t('gewaehrleistungDue.title')} badge={<InfoHint label={t('gewaehrleistungDue.targetInfoAria')}>{t('gewaehrleistungDue.targetInfo')}</InfoHint>}>
         <DueScopeLine name={scope.scopeName} />
       </PageHeader>
       <SiteFilter sites={scope.sites} activeSiteId={scope.activeSiteId} value={scope.siteFilter} onChange={scope.setSiteFilter} />

@@ -284,7 +284,8 @@
   },
   "gewaehrleistungDue": {
     "title": "Warranty due",
-    "description": "Consumer sales only, with warranty ending soon. Goal: invite customers for a check before the deadline.",
+    "targetInfoAria": "Explain target group",
+    "targetInfo": "Consumer sales only, with warranty ending soon. Goal: invite customers for a check before the deadline.",
     "warrantyEndsInfoAria": "Explain base period",
     "warrantyEndsInfo": "Base period: statutory warranty period from handover. Until then the customer can report defects.",
     "presumptionEndsInfoAria": "Explain presumption period",

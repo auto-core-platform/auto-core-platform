@@ -4,8 +4,7 @@
     "infoAria": "Hinweis zum Überwachungsmodus anzeigen"
   },
   "header": {
-    "title": "Agentenüberwachung",
-    "subtitle": "Genehmigungswarteschlange für vorgeschlagene Agenten-Aktionen und Aktivitätenprotokoll."
+    "title": "Agentenüberwachung"
   },
   "tabs": {
     "approvals": "Genehmigungen",
