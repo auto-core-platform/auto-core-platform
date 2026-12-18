@@ -96,6 +96,7 @@ describe('autoscan depot orders (e2e, AUT-1200)', () => {
       ['T-3', 'customer_storage'],
       ['RACK', 'customer_storage'],
       ['W-1', 'warehouse'],
+      ['B-1', 'bin'],
     ] as const) {
       const row = await tp().storageLocation.create({
         data: {
@@ -287,17 +288,20 @@ describe('autoscan depot orders (e2e, AUT-1200)', () => {
     expect(await eventTypes(set.id)).toEqual(['CHECK_IN']);
   });
 
-  it('3: an IN_STORAGE set assigned to an occupied bin is type 2 unless Force is set', async () => {
-    await createSet({ locationId: loc['T-3'] });
+  it('3: a set assigned to a parts bin is refused (type 2) and stays unchanged (AUT-2662)', async () => {
     const other = await createSet({ locationId: loc['T-2'] });
 
-    const refused = await assign(other.id, 'T-3');
-    expect(refused['StatusCode']).toBe('A20602');
+    const refused = await assign(other.id, 'B-1', true);
+    expect(refused['StatusCode']).toBe('A20601');
     expect(refused['DisplayMessage']).not.toBe('');
-    expect((await setRow(other.id)).location_id).toBe(loc['T-2']);
+    expect(await setRow(other.id)).toMatchObject({
+      status: 'IN_STORAGE',
+      location_id: loc['T-2'],
+    });
+    expect(await eventTypes(other.id)).toEqual(['CHECK_IN']);
 
-    const forced = await assign(other.id, 'T-3', true);
-    expect(forced['StatusCode']).toBe('0');
+    const moved = await assign(other.id, 'T-3');
+    expect(moved['StatusCode']).toBe('0');
     expect(await eventTypes(other.id)).toEqual(['CHECK_IN', 'MOVED']);
   });
 
