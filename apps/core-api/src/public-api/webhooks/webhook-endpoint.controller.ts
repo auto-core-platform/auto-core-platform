@@ -4,10 +4,10 @@ import {
   Get,
   HttpCode,
   Param,
-  ParseUUIDPipe,
   Post,
   Query,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
   CreateWebhookEndpointDto,
@@ -49,7 +49,7 @@ export class WebhookEndpointController {
   @Post(':id/rotate')
   @ApiCreatedResponse({ type: WebhookEndpointWithSecretResponseDto })
   rotate(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
   ): Promise<WebhookEndpointWithSecretResponseDto> {
     return this.endpoints.rotate(id);
   }
@@ -58,7 +58,7 @@ export class WebhookEndpointController {
   @HttpCode(200)
   @ApiOkResponse({ type: WebhookTestPingResponseDto })
   testPing(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
   ): Promise<WebhookTestPingResponseDto> {
     return this.endpoints.testPing(id);
   }
@@ -67,7 +67,7 @@ export class WebhookEndpointController {
   @HttpCode(200)
   @ApiOkResponse({ type: WebhookEndpointResponseDto })
   enable(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
   ): Promise<WebhookEndpointResponseDto> {
     return this.endpoints.enable(id);
   }
@@ -75,7 +75,7 @@ export class WebhookEndpointController {
   @Get(':id/deliveries')
   @ApiOkResponse({ type: WebhookDeliveryListResponseDto })
   listDeliveries(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Query() query: ListWebhookDeliveriesQueryDto,
   ): Promise<WebhookDeliveryListResponseDto> {
     return this.endpoints.listDeliveries(id, query);
@@ -85,7 +85,7 @@ export class WebhookEndpointController {
   @HttpCode(200)
   @ApiOkResponse({ type: WebhookReplayResponseDto })
   replay(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: ReplayWebhookDeliveriesDto,
   ): Promise<WebhookReplayResponseDto> {
     return this.endpoints.replay(id, dto);
@@ -95,7 +95,7 @@ export class WebhookEndpointController {
   @HttpCode(200)
   @ApiOkResponse({ type: WebhookEndpointResponseDto })
   revoke(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
   ): Promise<WebhookEndpointResponseDto> {
     return this.endpoints.revoke(id);
   }

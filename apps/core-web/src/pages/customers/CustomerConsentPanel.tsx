@@ -135,8 +135,6 @@ export function CustomerConsentPanel({
     setRevokeOpen,
     purpose,
     setPurpose,
-    textVersion,
-    setTextVersion,
     textSnapshot,
     setTextSnapshot,
     isPending,
@@ -189,8 +187,6 @@ export function CustomerConsentPanel({
         onOpenChange={setGrantOpen}
         purpose={purpose}
         onPurposeChange={setPurpose}
-        textVersion={textVersion}
-        onTextVersionChange={setTextVersion}
         textSnapshot={textSnapshot}
         onTextSnapshotChange={setTextSnapshot}
         pending={isPending}

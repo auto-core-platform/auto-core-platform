@@ -691,6 +691,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   { table: 'vendors', clean: (p) => p.vendor.deleteMany() },
   { table: 'brands', clean: (p) => p.brand.deleteMany() },
   {
+    table: 'http_idempotency_keys',
+    clean: (p) => p.httpIdempotencyKey.deleteMany(),
+  },
+  {
     table: 'workshop_booking_request_idempotency',
     clean: (p) => p.workshopBookingRequestIdempotency.deleteMany(),
   },

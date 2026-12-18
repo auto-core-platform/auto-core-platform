@@ -68,13 +68,13 @@ afterEach(() => {
 })
 
 describe('VehicleInfoCard country-specific sections (AUT-686)', () => {
-  it('shows the Pickerl section and NoVA preview when both capabilities are on', () => {
+  it('shows the Pickerl section but never the NoVA preview when both capabilities are on (AUT-2488)', () => {
     mocks.capabilities = { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true }
 
     renderCard()
 
     expect(screen.getByText('Pickerl section')).toBeInTheDocument()
-    expect(screen.getByText('NoVA preview')).toBeInTheDocument()
+    expect(screen.queryByText('NoVA preview')).not.toBeInTheDocument()
   })
 
   // Regression guard: the card used to render these sections regardless of the capability.

@@ -55,6 +55,8 @@ function findBlockingWindow(
 }
 
 export const WORKSHOP_SCHEDULE_DAY_CLOSED_CODE = 'WORKSHOP_SCHEDULE_DAY_CLOSED';
+export const WORKSHOP_SCHEDULE_FIELDS_REQUIRED_CODE =
+  'WORKSHOP_SCHEDULE_FIELDS_REQUIRED';
 export const WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED_CODE =
   'WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED';
 
@@ -271,9 +273,10 @@ function resolveRescheduleTarget(
     : existing.scheduled_end_at;
 
   if (!bayId || !start || !end) {
-    throw new BadRequestException(
-      'Reschedule requires bayId, scheduledStartAt, and scheduledEndAt',
-    );
+    throw new BadRequestException({
+      code: WORKSHOP_SCHEDULE_FIELDS_REQUIRED_CODE,
+      message: WORKSHOP_SCHEDULE_FIELDS_REQUIRED_CODE,
+    });
   }
 
   const mechanicId =

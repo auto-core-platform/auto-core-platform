@@ -19,6 +19,7 @@ import {
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { resolveHistoryPagination } from '../common/utils/history-pagination.util.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { CUSTOMER_CREATE_IDEMPOTENCY_SCOPE } from './customer-create-idempotency.service.js';
 import { buildCustomerDetailInclude } from './customer-detail.query.js';
 import { projectCustomerDetail } from './customer-detail.projection.js';
 import { CreateCustomerDto } from './dto/create-customer.dto.js';
@@ -289,6 +290,18 @@ export class CustomerService {
       createCustomerDto.email,
     );
     return this.maskCustomerCustomFields(created);
+  }
+
+  /** The create response for an `Idempotency-Key` replay; a deleted customer answers 404. */
+  async findCreated(id: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const customer = await this.prisma.customer.findFirst({
+      where: { id, tenant_id: tenantId },
+    });
+    if (!customer) {
+      throw customerNotFound();
+    }
+    return this.maskCustomerCustomFields(customer);
   }
 
   async findAll(
@@ -600,6 +613,13 @@ export class CustomerService {
           tenant_id: tenantId,
           customer_id: id,
           OR: [{ retain_until: { lt: now } }, { deleted_at: { not: null } }],
+        },
+      });
+      await tx.httpIdempotencyKey.deleteMany({
+        where: {
+          tenant_id: tenantId,
+          scope: CUSTOMER_CREATE_IDEMPOTENCY_SCOPE,
+          resource_id: id,
         },
       });
       return tx.customer.deleteMany({

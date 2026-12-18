@@ -8,7 +8,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -69,6 +68,7 @@ export function ConsentControllerSelect({
 }
 
 function PurposeSelect({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
+  useTranslation('enums')
   return (
     <select
       id={id}
@@ -78,7 +78,7 @@ function PurposeSelect({ id, value, onChange }: { id: string; value: string; onC
     >
       {Array.from(MARKETING_PURPOSES).map((purpose) => (
         <option key={purpose} value={purpose}>
-          {purpose}
+          {translateEnumWithGenericFallback('consentPurpose', purpose)}
         </option>
       ))}
     </select>
@@ -247,8 +247,6 @@ type GrantDialogProps = {
   onOpenChange: (open: boolean) => void
   purpose: string
   onPurposeChange: (value: string) => void
-  textVersion: string
-  onTextVersionChange: (value: string) => void
   textSnapshot: string
   onTextSnapshotChange: (value: string) => void
   pending: boolean
@@ -268,14 +266,6 @@ export function ConsentGrantDialog(props: GrantDialogProps) {
           <div>
             <Label htmlFor='consent-purpose'>{t('consent.purpose')}</Label>
             <PurposeSelect id='consent-purpose' value={props.purpose} onChange={props.onPurposeChange} />
-          </div>
-          <div>
-            <Label htmlFor='consent-text-version'>{t('consent.textVersion')}</Label>
-            <Input
-              id='consent-text-version'
-              value={props.textVersion}
-              onChange={(event) => props.onTextVersionChange(event.target.value)}
-            />
           </div>
           <div>
             <Label htmlFor='consent-text'>{t('consent.textShown')}</Label>

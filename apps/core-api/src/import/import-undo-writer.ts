@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { withPhoneDigits } from '../customer/customer-phone.util.js';
+import { CUSTOMER_CREATE_IDEMPOTENCY_SCOPE } from '../customer/customer-create-idempotency.service.js';
 
 function parseDateOrNull(value: unknown): Date | null {
   return value ? new Date(value as string) : null;
@@ -97,6 +98,13 @@ export async function deleteCreatedEntity(
       });
       await tx.customerDunningBlock.deleteMany({
         where: { tenant_id: tenantId, customer_id: entityId },
+      });
+      await tx.httpIdempotencyKey.deleteMany({
+        where: {
+          tenant_id: tenantId,
+          scope: CUSTOMER_CREATE_IDEMPOTENCY_SCOPE,
+          resource_id: entityId,
+        },
       });
       await tx.customer.deleteMany({
         where: { tenant_id: tenantId, id: entityId },

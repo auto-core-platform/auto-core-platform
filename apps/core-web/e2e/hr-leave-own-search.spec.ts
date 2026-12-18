@@ -28,7 +28,7 @@ for (const width of [375, 1280]) {
     await testInfo.attach(`hr-leave-search-displayed-found-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
     await search(page).fill('BOOKED')
-    await expect(section(page)).toContainText('Keine Ergebnisse')
+    await expect(section(page)).toContainText('Keine Treffer für „BOOKED“')
     await expect(section(page)).not.toContainText(shownStart())
     await testInfo.attach(`hr-leave-search-enum-no-match-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])

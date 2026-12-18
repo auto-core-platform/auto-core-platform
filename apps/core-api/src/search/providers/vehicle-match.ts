@@ -13,16 +13,17 @@ function makeModelWhere(
   };
 }
 
-/** Exact and prefix on the normalised plate; no contains. The index (tenant_id, plate_normalized) narrows to the tenant and serves equality. */
+/**
+ * Exact and prefix on the normalised plate, and on the part after the district code (`plate_after_district`, "QA24B" for
+ * "W-QA24B"); no contains. Both columns have a btree index (tenant_id first), so no trigram index is needed.
+ */
 function plateWhere(
   tier: MatchTier,
   plate: string,
-): Prisma.VehicleWhereInput | null {
-  if (tier === 'contains') return null;
-  return {
-    plate_normalized:
-      tier === 'exact' ? { equals: plate } : { startsWith: plate },
-  };
+): Prisma.VehicleWhereInput[] {
+  if (tier === 'contains') return [];
+  const filter = tier === 'exact' ? { equals: plate } : { startsWith: plate };
+  return [{ plate_normalized: filter }, { plate_after_district: filter }];
 }
 
 /** A VIN fragment of 6+ characters matches as prefix or suffix (exact for a full VIN). */
@@ -41,8 +42,7 @@ export function vehicleMatchWhere(
 ): Prisma.VehicleWhereInput | null {
   if (query.kind === 'uuid') return { id: query.text.toLowerCase() };
   const or: Prisma.VehicleWhereInput[] = [];
-  const plate = query.plate ? plateWhere(tier, query.plate) : null;
-  if (plate) or.push(plate);
+  if (query.plate) or.push(...plateWhere(tier, query.plate));
   if (query.vin) or.push(vinWhere(tier, query.vin));
   // Model names like "X5" or "Q7" look like plates, so plate-shaped input searches make/model too.
   if (query.kind === 'name' || query.kind === 'plate') {

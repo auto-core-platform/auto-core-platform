@@ -4,9 +4,9 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Post,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
 import { ApiCreatedResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   Autoscout24DmsPushRequestDto,
@@ -27,7 +27,7 @@ export class Autoscout24DmsPushController {
   })
   @ApiCreatedResponse({ type: Autoscout24DmsPushResponseDto })
   push(
-    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
     @Body() dto: Autoscout24DmsPushRequestDto,
   ): Promise<Autoscout24DmsPushResponseDto> {
     return this.pushService.pushListing(vehicleId, {

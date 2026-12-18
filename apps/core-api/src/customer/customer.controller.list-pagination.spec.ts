@@ -17,6 +17,7 @@ describe('CustomerController offset list pagination (AUT-1581)', () => {
       { assertNoOffsetCustomFieldFilters } as unknown as CustomerListService,
       {} as never,
       {} as never,
+      {} as never,
     );
   });
 

@@ -126,7 +126,7 @@ describe('admin phone bottom navigation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Neu anlegen' }))
 
     const sheet = await screen.findByRole('dialog')
-    for (const label of ['Annahme: Werkstattauftrag anlegen', 'Termin anlegen', 'Kundenauftrag anlegen']) {
+    for (const label of ['Neuer Auftrag', 'Termin anlegen', 'Kundenauftrag anlegen']) {
       expect(within(sheet).getByRole('button', { name: new RegExp(label) })).toBeInTheDocument()
     }
   })

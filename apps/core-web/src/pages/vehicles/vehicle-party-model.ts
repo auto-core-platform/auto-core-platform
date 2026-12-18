@@ -58,3 +58,13 @@ export function formatPartyCustomerName(customer: VehiclePartyResponse['customer
   }
   return `${customer.first_name} ${customer.last_name}`.trim()
 }
+
+/** True when the parties card would be empty: nothing to list, no load error and no add action. */
+export function isPartiesCardEmpty(state: {
+  canManage: boolean
+  isError: boolean
+  activeCount: number
+  historyCount: number
+}): boolean {
+  return !state.canManage && !state.isError && state.activeCount === 0 && state.historyCount === 0
+}

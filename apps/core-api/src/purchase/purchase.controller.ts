@@ -11,8 +11,8 @@ import {
   Headers,
   UseGuards,
   StreamableFile,
-  ParseUUIDPipe,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiCreatedResponse,
   ApiExtraModels,
@@ -107,7 +107,7 @@ export class PurchaseController {
   })
   @ApiOkResponse({ type: PurchaseOrderResponseDto })
   cancel(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: CancelPurchaseOrderDto,
   ) {
     return this.purchaseService.cancel(id, dto.reason);
@@ -120,7 +120,7 @@ export class PurchaseController {
   })
   @ApiOkResponse({ type: PurchaseOrderResponseDto })
   send(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: SendPurchaseOrderDto,
   ) {
     return this.dispatch.send(id, dto);
@@ -131,7 +131,7 @@ export class PurchaseController {
   @ApiQuery({ name: 'language', required: false, enum: ['de', 'en'] })
   @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
   async getPdf(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Query('language') language?: string,
   ) {
     const { pdf, filename } = await this.dispatch.renderPdf(

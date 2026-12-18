@@ -8,7 +8,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -16,6 +15,7 @@ import {
   UseGuards,
   BadRequestException,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import type { Request } from 'express';
 import {
   ApiBody,
@@ -131,7 +131,7 @@ export class InventoryController {
   })
   @ApiOkResponse({ type: [InventorySiteItemStockDto] })
   async stockAtSite(
-    @Query('siteId', ParseUUIDPipe) siteId: string,
+    @Query('siteId', ResourceIdPipe) siteId: string,
     @Query('itemIds') itemIds: string,
   ) {
     const ids = [
@@ -198,7 +198,7 @@ export class InventoryController {
   })
   @ApiOkResponse({ type: InventoryTransactionPageResponseDto })
   async getHistory(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Query('movement') movement?: string,
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: string,
@@ -226,26 +226,26 @@ export class InventoryController {
 
   @Get(':id/stock-by-location')
   @ApiOkResponse({ type: [InventoryStockByLocationDto] })
-  async getStockByLocation(@Param('id', ParseUUIDPipe) id: string) {
+  async getStockByLocation(@Param('id', ResourceIdPipe) id: string) {
     return await this.inventoryService.findStockByLocation(id);
   }
 
   @Get(':id/stock-other-sites')
   @ApiOkResponse({ type: [InventoryOtherSiteStockDto] })
-  async getStockAtOtherSites(@Param('id', ParseUUIDPipe) id: string) {
+  async getStockAtOtherSites(@Param('id', ResourceIdPipe) id: string) {
     return await this.inventoryService.findStockAtOtherSites(id);
   }
 
   @Get(':id')
   @ApiOkResponse({ type: InventoryItemDetailResponseDto })
-  async findOne(@Param('id', ParseUUIDPipe) id: string) {
+  async findOne(@Param('id', ResourceIdPipe) id: string) {
     return await this.inventoryService.findOne(id);
   }
 
   @Post(':id/receive')
   @HttpCode(HttpStatus.NO_CONTENT)
   async receiveStock(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: ReceiveInventoryStockDto,
   ) {
     await this.inventoryItemMutations.receiveStock(id, dto);
@@ -259,8 +259,8 @@ export class InventoryController {
   })
   @ApiOkResponse({ type: AdjustmentValuationResponseDto })
   async getAdjustmentValuation(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Query('locationId', ParseUUIDPipe) locationId: string,
+    @Param('id', ResourceIdPipe) id: string,
+    @Query('locationId', ResourceIdPipe) locationId: string,
   ) {
     return await this.inventoryItemMutations.getAdjustmentValuation(
       id,
@@ -271,7 +271,7 @@ export class InventoryController {
   @Post('transactions/:transactionId/reverse')
   @ApiCreatedResponse({ type: InventoryTransactionResponseDto })
   async reverseTransaction(
-    @Param('transactionId', ParseUUIDPipe) transactionId: string,
+    @Param('transactionId', ResourceIdPipe) transactionId: string,
   ) {
     return await this.inventoryItemMutations.reverseTransaction(transactionId);
   }
@@ -279,7 +279,7 @@ export class InventoryController {
   @Post(':id/adjust')
   @HttpCode(HttpStatus.NO_CONTENT)
   async adjustStock(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: AdjustInventoryStockDto,
   ) {
     await this.inventoryItemMutations.adjustStock(id, dto);
@@ -289,7 +289,7 @@ export class InventoryController {
   @UseGuards(PermissionGuard)
   @ApiCreatedResponse({ type: MoveInventoryStockResponseDto })
   async moveStock(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: MoveInventoryStockDto,
   ): Promise<MoveInventoryStockResponseDto> {
     return await this.stockMove.moveWithinSite({
@@ -310,7 +310,7 @@ export class InventoryController {
     schema: { type: 'string', format: 'uuid' },
   })
   async clearDefaultLocation(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Query('warehouseRootId') warehouseRootId?: string,
   ) {
     await this.defaultLocations.clearForActiveSite(id, warehouseRootId ?? null);
@@ -346,7 +346,7 @@ export class InventoryController {
     description: 'Fallback for Idempotency-Key when a proxy strips the header',
   })
   async updateItem(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Req() req: Request,
     @Query('operationKey') operationKey?: string,
   ) {

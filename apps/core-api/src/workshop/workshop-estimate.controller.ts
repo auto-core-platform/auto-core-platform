@@ -6,12 +6,12 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Post,
   Query,
   Res,
   UseGuards,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiBody,
   ApiCreatedResponse,
@@ -212,14 +212,14 @@ export class WorkshopEstimateController {
   /** Follow-up history of a sent estimate version (who, when, result, note), newest first (AUT-1929). */
   @Get('estimates/:versionId/follow-ups')
   @ApiOkResponse({ type: FollowUpHistoryResponseDto })
-  followUpHistory(@Param('versionId', ParseUUIDPipe) versionId: string) {
+  followUpHistory(@Param('versionId', ResourceIdPipe) versionId: string) {
     return this.followUps.historyForEstimateVersion(versionId);
   }
 
   @Post('estimates/:versionId/follow-ups')
   @ApiCreatedResponse({ type: FollowUpEntryResponseDto })
   async recordFollowUp(
-    @Param('versionId', ParseUUIDPipe) versionId: string,
+    @Param('versionId', ResourceIdPipe) versionId: string,
     @Body() body: RecordEstimateFollowUpDto,
   ) {
     await this.followUpCalls.assertCallAllowed(versionId);
@@ -230,7 +230,7 @@ export class WorkshopEstimateController {
   @Post('estimates/:versionId/no-calls')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: EstimateNoCallsResponseDto })
-  blockCalls(@Param('versionId', ParseUUIDPipe) versionId: string) {
+  blockCalls(@Param('versionId', ResourceIdPipe) versionId: string) {
     return this.followUpCalls.blockCustomerCalls(versionId);
   }
 
@@ -239,7 +239,7 @@ export class WorkshopEstimateController {
   @ApiBody({ type: SendWorkshopEstimateVersionDto, required: false })
   @ApiOkResponse({ type: WorkshopEstimateVersionDetailDto })
   send(
-    @Param('versionId', ParseUUIDPipe) versionId: string,
+    @Param('versionId', ResourceIdPipe) versionId: string,
     @Body() body?: SendWorkshopEstimateVersionDto,
   ) {
     return this.estimates.sendVersion(versionId, {
@@ -251,7 +251,7 @@ export class WorkshopEstimateController {
   @Post('estimates/:versionId/approve-advisor')
   @ApiCreatedResponse({ type: WorkshopEstimateVersionDetailDto })
   recordAdvisorDecision(
-    @Param('versionId', ParseUUIDPipe) versionId: string,
+    @Param('versionId', ResourceIdPipe) versionId: string,
     @Body() body: RecordWorkshopEstimateDecisionDto,
   ) {
     return this.approvals.recordAdvisorDecision(versionId, body);
@@ -261,7 +261,7 @@ export class WorkshopEstimateController {
   @Post('orders/:id/overrun/notify')
   @ApiCreatedResponse({ type: WorkshopOverrunNoticeDto })
   recordOverrunNotice(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() body: RecordWorkshopOverrunNoticeDto,
   ) {
     return this.overrunNotices.recordNotice(id, body);
@@ -269,7 +269,7 @@ export class WorkshopEstimateController {
 
   @Post('estimates/:versionId/pdf')
   @ApiCreatedResponse({ type: WorkshopPdfGenerationResponseDto })
-  async requestPdf(@Param('versionId', ParseUUIDPipe) versionId: string) {
+  async requestPdf(@Param('versionId', ResourceIdPipe) versionId: string) {
     const result = await this.estimates.requestVersionPdf(versionId);
     if (result.mode === 'enqueued') {
       return {
@@ -290,14 +290,14 @@ export class WorkshopEstimateController {
    */
   @Post('estimates/:id/pdf/worker')
   @PdfWorker('workshop-estimate')
-  async generatePdfWorker(@Param('id', ParseUUIDPipe) id: string) {
+  async generatePdfWorker(@Param('id', ResourceIdPipe) id: string) {
     await this.pdfService.generateNow(id);
   }
 
   @Get('estimates/:versionId/pdf')
   @ApiProduces('application/pdf')
   async getPdf(
-    @Param('versionId', ParseUUIDPipe) versionId: string,
+    @Param('versionId', ResourceIdPipe) versionId: string,
     @Res() res: Response,
   ) {
     await servePdfDownload(this.estimates, versionId, res);
@@ -307,7 +307,7 @@ export class WorkshopEstimateController {
   @Get('estimates/:versionId/preview')
   @UseGuards(WorkshopEstimatePreviewThrottlerGuard)
   @ApiOkResponse({ type: WorkshopEstimatePreviewDto })
-  getPreview(@Param('versionId', ParseUUIDPipe) versionId: string) {
+  getPreview(@Param('versionId', ResourceIdPipe) versionId: string) {
     return this.estimates.getDraftPreview(versionId);
   }
 }

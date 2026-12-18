@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button'
 import { InlineEditCommandPicker } from '@/components/inline-edit/InlineEditCommandPicker'
 import type { InlineEditPickerOption } from '@/components/inline-edit/InlineEditCommandPicker'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { OrderStatusMenu } from './OrderStatusMenu'
 import { CatalogSourceBanner } from '@/components/workshop/CatalogSourceBanner'
 import type { CatalogProviderOemConcern, WorkshopOrder } from '@/api/types'
 import { isWorkshopOrderLockedStatus, isWorkshopTechAssignableStatus } from '@/features/actions/action-role-predicates'
@@ -117,13 +118,15 @@ export interface OrderTopBarProps {
   catalogSearchSession?: CatalogSearchSession
   oemConcernCode?: CatalogProviderOemConcern['code'] | null
   checkInHref?: string | null
+  /** Opens the cancel confirmation of the page (status menu). */
+  onRequestCancel: () => void
 }
 
 /**
  * Header of the work order: number and status, "Kunde · Fahrzeug · Kennzeichen", the order progress and only secondary
  * actions. The main action (check-in, then billing) sits in the footer. The breadcrumb trail comes from the page shell.
  */
-export function OrderTopBar({ order, catalogSearchSession, oemConcernCode, checkInHref }: OrderTopBarProps) {
+export function OrderTopBar({ order, catalogSearchSession, oemConcernCode, checkInHref, onRequestCancel }: OrderTopBarProps) {
   const { t } = useTranslation('workshop')
   const customerName = getCustomerName(order, t('orderHeader.dealerStock'))
   const plate = order.vehicle.plate || t('orderHeader.noPlate')
@@ -131,7 +134,7 @@ export function OrderTopBar({ order, catalogSearchSession, oemConcernCode, check
   return (
     <DocumentHeader
       title={order.order_number ?? `#${order.id}`}
-      badge={<StatusBadge className='shrink-0' status={order.status} />}
+      badge={<OrderStatusMenu order={order} checkInHref={checkInHref ?? null} onRequestCancel={onRequestCancel} />}
       subtitle={
         <>
           {joinLabelParts([customerName, getVehicleLabel(order)]) ? `${joinLabelParts([customerName, getVehicleLabel(order)])} · ` : null}
