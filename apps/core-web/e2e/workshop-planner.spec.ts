@@ -2192,6 +2192,33 @@ test.describe('Blueprint: Workshop Planner', () => {
     await testInfo.attach('aut-2077-duration-full-day-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
+  for (const width of [1280, 375]) {
+    test(`AUT-2654: WHEN no start time is chosen THEN the locked duration buttons say why (${width})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: width === 375 ? 800 : 900 })
+      await openCreateWithVehicle(page, 'SALES', appointmentTypes)
+      const dialog = page.getByRole('dialog')
+      const reason = dialog.getByTestId('disabled-reason').filter({ hasText: P.createSheet.durationNeedsStart })
+      await expect(reason).toHaveCount(0)
+      await expect(page.getByRole('button', { name: P.createSheet.durationDay })).toBeEnabled()
+
+      await dialog.locator('#planner-start').fill('')
+      await dialog.locator('#planner-start-time').fill('')
+
+      await expect(reason).toHaveCount(1)
+      await expect(reason).toBeVisible()
+      for (const name of [P.createSheet.durationDay, P.createSheet.durationHours.replace('{{hours}}', '4')]) {
+        const button = page.getByRole('button', { name })
+        await expect(button).toBeDisabled()
+        await expect(button).toHaveAttribute('aria-describedby', 'planner-duration-reason')
+      }
+      await testInfo.attach(`aut-2654-duration-needs-start-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await fillPlannerWindow(dialog, 'start', '2026-08-21T09:30')
+      await expect(reason).toHaveCount(0)
+      await expect(page.getByRole('button', { name: P.createSheet.durationDay })).toBeEnabled()
+    })
+  }
+
   test('AUT-2077: WHEN the tenant has no appointment types THEN only the quick durations show', async ({ page }, testInfo) => {
     await openCreateWithVehicle(page, 'SALES', [])
     await expect(page.locator('#planner-appointment-type')).toHaveCount(0)
@@ -2568,8 +2595,11 @@ test.describe('Blueprint: Workshop Planner', () => {
       await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21&action=create')
       const dialog = page.getByRole('dialog')
       const submit = dialog.getByRole('button', { name: P.createSheet.createButton, exact: true }).filter({ visible: true })
-      await expectReasonUnderButton(submit, dialog.getByTestId('disabled-reason').filter({ visible: true }), P.createSheet.reason.vehicle)
-      await expect(dialog.getByTestId('disabled-reason').filter({ visible: true })).toHaveCount(1)
+      const reasons = dialog.getByTestId('disabled-reason').filter({ visible: true })
+      await expectReasonUnderButton(submit, reasons.filter({ hasText: P.createSheet.reason.vehicle }), P.createSheet.reason.vehicle)
+      // One line for the submit button, one for the locked duration group (AUT-2654), none per button.
+      await expect(reasons).toHaveCount(2)
+      await expect(reasons.filter({ hasText: P.createSheet.durationNeedsStart })).toHaveCount(1)
     })
   }
 
