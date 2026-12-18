@@ -235,8 +235,10 @@ test.describe("Blueprint: API keys settings", () => {
 
     const toast = page.getByText(DE_SETTINGS.apiKeys.toast.revokeFailed);
     await expect(toast.first()).toBeVisible();
+    await expect(toast.first()).toBeInViewport({ ratio: 1 });
     await expect(page.getByText(/401/)).toHaveCount(0);
     await testInfo.attach("api-keys-revoke-failed-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+    await testInfo.attach("api-keys-revoke-failed-toast-de-1280", { body: await toast.first().screenshot(), contentType: "image/png" });
   });
 
   test("OWNER/ADMIN creates a key, sees the token once, then revokes it", async ({ page }, testInfo) => {

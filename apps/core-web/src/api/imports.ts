@@ -437,11 +437,6 @@ export async function downloadImportErrorRowsCsv(jobId: string, language?: strin
   return response.blob()
 }
 
-/** Synthetic rehearsal sources (`…:synth_fixture`) are test data and never offered to users. */
-function isFixtureImportSource(key: string): boolean {
-  return /fixture/i.test(key)
-}
-
 export function useImportSources() {
   return useQuery({
     queryKey: importKeys.sources(),
@@ -450,8 +445,7 @@ export function useImportSources() {
       if (!response.ok) {
         return throwImportResponseError(response, i18n.t('common:apiErrors.dataImport.sourcesLoadFailed'))
       }
-      const body = (await response.json()) as ImportSourceListResponse
-      return { ...body, data: body.data.filter((source) => !isFixtureImportSource(source.key)) }
+      return response.json() as Promise<ImportSourceListResponse>
     },
   })
 }

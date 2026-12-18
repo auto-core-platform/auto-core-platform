@@ -859,6 +859,7 @@ test.describe('Legal entities seller settings', () => {
       await new AutoCorePage(page, 'Legal Entity').navigate('/settings/legal-entities/le-a/accounting');
       await expect(page.getByText(DE_SETTINGS.legalEntities.detail.accounting.loadFailed)).toBeVisible();
       await expect(page.getByRole('link', { name: DE_SETTINGS.legalEntities.detail.accounting.open })).toBeVisible();
+      await expect(page.getByRole('img', { name: DE_SETTINGS.legalEntities.profile.ready })).toHaveCount(0);
       await testInfo.attach('legal-entity-accounting-error-de-1280', {
         body: await page.screenshot(),
         contentType: 'image/png',
