@@ -151,6 +151,33 @@ test.describe('Mitglied einladen (AUT-1646)', () => {
     expect(problems).toEqual([])
   })
 
+  for (const [width, height] of [[375, 812], [1280, 800]] as const) {
+    test(`AUT-2613: status Aktiv/Eingeladen/Inaktiv and one sentence per role at ${width}px`, async ({ page }, testInfo) => {
+      const problems = await openTeam(page, [
+        member('m1', 'Anna', 'ACCEPTED'),
+        member('m2', 'Neu', 'INVITED'),
+        { ...member('m3', 'Karl', 'ACCEPTED'), isActive: false },
+      ])
+      await page.setViewportSize({ width, height })
+      const rows = page.locator('[data-table-row="true"]')
+      await expect(rows).toHaveCount(3)
+      await expect(rows.nth(0)).toContainText('Aktiv')
+      await expect(rows.nth(1)).toContainText('Eingeladen')
+      await expect(rows.nth(2)).toContainText('Inaktiv')
+      await testInfo.attach(`team-list-status-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: '+ Mitglied' }).click()
+      const hints = page.getByTestId('team-invite-role-hints')
+      await expect(hints.locator('li')).toHaveCount(4)
+      await expect(hints).toContainText('Arbeitet Aufträge ab und bucht Zeiten.')
+      await expect(hints).toContainText('Verwaltet Team, Einstellungen und alle Werkstattdaten.')
+      const box = (await hints.boundingBox())!
+      expect(box.x + box.width, 'no horizontal overflow').toBeLessThanOrEqual(width)
+      await testInfo.attach(`team-invite-role-hints-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
+  }
+
   test('invites with two sites, the active one preselected (AUT-1647)', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     const problems = await openTeam(page, [])
     const posts: unknown[] = []
