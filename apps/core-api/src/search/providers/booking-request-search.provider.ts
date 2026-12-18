@@ -1,6 +1,5 @@
 import { WorkshopBookingRequestStatus, type Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
-import { formatViennaDateTime } from '../../common/i18n/vienna-date-time.js';
 import {
   collectSiteRanked,
   tierFilter,
