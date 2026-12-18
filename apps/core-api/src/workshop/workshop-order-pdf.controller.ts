@@ -1,12 +1,5 @@
-import {
-  Controller,
-  Get,
-  Logger,
-  Param,
-  ParseUUIDPipe,
-  Post,
-  Res,
-} from '@nestjs/common';
+import { Controller, Get, Logger, Param, Post, Res } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { ApiCreatedResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { PdfWorker } from '../common/pdf/index.js';
@@ -35,14 +28,14 @@ export class WorkshopOrderPdfController {
     description: 'Workshop PDF generation status.',
     type: WorkshopPdfGenerationResponseDto,
   })
-  async generatePdf(@Param('id', ParseUUIDPipe) id: string) {
+  async generatePdf(@Param('id', ResourceIdPipe) id: string) {
     this.logAction('generatePdf');
     return enqueueWorkshopPdfGeneration(this.pdfService, id);
   }
 
   @Post('orders/:id/pdf/worker')
   @PdfWorker('workshop-order')
-  async generatePdfWorker(@Param('id', ParseUUIDPipe) id: string) {
+  async generatePdfWorker(@Param('id', ResourceIdPipe) id: string) {
     this.logAction('generatePdfWorker');
     await this.pdfService.generateNow(id);
   }
@@ -50,7 +43,7 @@ export class WorkshopOrderPdfController {
   @Get('orders/:id/pdf')
   @ApiOperation({ operationId: 'WorkshopController_getPdf' })
   @ApiWorkshopOrderPdfDownload()
-  async getPdf(@Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
+  async getPdf(@Param('id', ResourceIdPipe) id: string, @Res() res: Response) {
     this.logAction('getPdf');
     await serveWorkshopPdfDownload(this.pdfService, id, res);
   }

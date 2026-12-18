@@ -1090,7 +1090,9 @@
       },
       "reason": {
         "set": "Satz-Angaben ergänzen",
-        "storage": "Lagerort und Fach prüfen"
+        "storage": "Lagerort und Fach prüfen",
+        "binPending": "Fach wird geprüft …",
+        "binOccupied": "Fach belegt: bitte bestätigen"
       },
       "title": "Reifensatz einlagern",
       "titleExisting": "Einlagern",

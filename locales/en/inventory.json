@@ -1090,7 +1090,9 @@
       },
       "reason": {
         "set": "Complete the set details",
-        "storage": "Check storage location and bin"
+        "storage": "Check storage location and bin",
+        "binPending": "Checking bin …",
+        "binOccupied": "Bin occupied: please confirm"
       },
       "title": "Store tyre set",
       "titleExisting": "Check in",

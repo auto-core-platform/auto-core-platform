@@ -6,13 +6,13 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Post,
   Put,
   UploadedFile,
   UseInterceptors,
   UseGuards,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
 import {
   ApiConsumes,
   ApiCreatedResponse,
@@ -39,7 +39,7 @@ export class VehicleMediaController {
   @Get()
   @ApiOperation({ summary: 'List vehicle stock photos in display order' })
   @ApiOkResponse({ type: [VehicleMediaDto] })
-  list(@Param('vehicleId', ParseUUIDPipe) vehicleId: string) {
+  list(@Param('vehicleId', ResourceIdPipe) vehicleId: string) {
     return this.photos.list(vehicleId);
   }
 
@@ -56,7 +56,7 @@ export class VehicleMediaController {
   })
   @ApiCreatedResponse({ type: VehicleMediaDto })
   upload(
-    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
     @UploadedFile() file: Express.Multer.File | undefined,
   ) {
     return this.photos.upload(vehicleId, file);
@@ -66,7 +66,7 @@ export class VehicleMediaController {
   @ApiOperation({ summary: 'Reorder all photos for a vehicle' })
   @ApiOkResponse({ type: [VehicleMediaDto] })
   reorder(
-    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
     @Body() dto: ReorderVehicleMediaDto,
   ) {
     return this.photos.reorder(vehicleId, dto.mediaIds);
@@ -77,8 +77,8 @@ export class VehicleMediaController {
   @ApiOperation({ summary: 'Set the cover photo for a vehicle' })
   @ApiOkResponse({ type: VehicleMediaDto })
   setCover(
-    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
-    @Param('photoId', ParseUUIDPipe) photoId: string,
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
+    @Param('photoId', ResourceIdPipe) photoId: string,
   ) {
     return this.photos.setCover(vehicleId, photoId);
   }
@@ -88,8 +88,8 @@ export class VehicleMediaController {
   @ApiOperation({ summary: 'Delete a vehicle stock photo' })
   @ApiNoContentResponse()
   async remove(
-    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
-    @Param('photoId', ParseUUIDPipe) photoId: string,
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
+    @Param('photoId', ResourceIdPipe) photoId: string,
   ) {
     await this.photos.remove(vehicleId, photoId);
   }

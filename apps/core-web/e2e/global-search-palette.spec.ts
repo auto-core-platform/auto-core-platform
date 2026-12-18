@@ -825,3 +825,29 @@ test.describe('AUT-663: global search palette', () => {
     });
   }
 });
+
+test.describe('AUT-2491: partial plate match', () => {
+  const PLATE_HIT = {
+    type: 'vehicle',
+    id: 'e0000000-0000-4000-8000-000000000491',
+    title: 'W-QA24B',
+    subtitle: '2021 VW Golf',
+    href: '/vehicles/e0000000-0000-4000-8000-000000000491',
+    score: 0.8,
+  };
+  for (const query of ['QA24', 'qa24b']) {
+    for (const width of [375, 1280]) {
+      test(`WHEN "${query}" is typed THEN W-QA24B is a direct hit under Fahrzeuge, not a suggestion, at ${width}px`, async ({ page }, testInfo) => {
+        await mockSearch(page, [], async () => [{ type: 'vehicle', results: [PLATE_HIT] }]);
+        await page.setViewportSize({ width, height: 812 });
+        await page.goto('/dashboard');
+
+        const input = await openPalette(page);
+        await input.fill(query);
+        await expect(page.getByRole('option', { name: /W-QA24B/ })).toBeVisible();
+        await expect(page.getByText('Meinten Sie', { exact: false })).toHaveCount(0);
+        await testInfo.attach(`palette-plate-part-${query}-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+      });
+    }
+  }
+});
