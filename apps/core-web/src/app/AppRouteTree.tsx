@@ -76,11 +76,13 @@ export function AppRoutes() {
               />
               <Route element={<LazyNamespaceLayout namespaces={['inventory']} />}>
                 <Route path={APP_ROUTE_PATHS.inventory} element={<Lazy.InventoryList />} />
-                <Route
-                  path={INVENTORY_ITEM_ALIAS_PATH}
-                  element={<Navigate to={{ pathname: 'ledger', search, hash }} replace />}
-                />
-                <Route path={APP_ROUTE_PATHS.inventoryLedger} element={<Lazy.InventoryLedgerPage />} />
+                <Route element={<Lazy.InventoryItemIdGuard />}>
+                  <Route
+                    path={INVENTORY_ITEM_ALIAS_PATH}
+                    element={<Navigate to={{ pathname: 'ledger', search, hash }} replace />}
+                  />
+                  <Route path={APP_ROUTE_PATHS.inventoryLedger} element={<Lazy.InventoryLedgerPage />} />
+                </Route>
                 <Route path={APP_ROUTE_PATHS.inventoryCounts} element={<Lazy.InventoryCountList />} />
                 <Route path={APP_ROUTE_PATHS.inventoryCountDetail} element={<Lazy.InventoryCountDetail />} />
                 <Route path={APP_ROUTE_PATHS.stockTransfers} element={<Lazy.StockTransferList />} />

@@ -12,7 +12,7 @@ import { pageOverflow } from './utils/phone-layout'
 
 // AUT-2560: quantity validation in the stock dialogs is visible, German and never a browser bubble.
 const reasons = deInventory.quantityField
-const ITEM_ID = 'catalog-demo-1'
+const ITEM_ID = 'ca741728-ea90-55d8-a2e3-91ee29520c58'
 const BIN_ID = 'bin-demo-1'
 const SIZES = [
   { name: '375', width: 375, height: 812, phone: true },
@@ -106,11 +106,11 @@ for (const size of SIZES) {
     test.use({ viewport: { width: size.width, height: size.height }, locale: 'en-US' })
 
     test('WHEN the quantity is empty or -1 THEN Umlagern is disabled with the reason under the button', async ({ page }, testInfo) => {
-      const rows = [{ ...createMockInventoryItem({ id: 'item-0001', sku: 'SKU-0001', name: 'Bremsscheibe vorn' }), unit: 'l' }]
+      const rows = [{ ...createMockInventoryItem({ id: '00000000-0000-4000-8000-000000000001', sku: 'SKU-0001', name: 'Bremsscheibe vorn' }), unit: 'l' }]
       await mockCursorList(page, { path: '/api/inventory', rows })
-      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001'), (route) => route.fulfill(json(rows[0])))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000000001'), (route) => route.fulfill(json(rows[0])))
       await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill(json([])))
-      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/stock-by-location'), (route) => route.fulfill(json([])))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000000001/stock-by-location'), (route) => route.fulfill(json([])))
       await new AutoCorePage(page, 'Artikel').navigate('/inventory')
       const selectRow = DE_COMMON.dataTable.selectRow
       const first = size.phone

@@ -7,7 +7,7 @@ import { createMockInventoryItem } from './utils/mock-factories';
 import { mockInventoryPageChrome } from './utils/inventory-chrome-mock';
 import { trackErrors } from './utils/track-errors';
 
-const ITEM_ID = 'item-af-1018';
+const ITEM_ID = '355ddc7d-e0d9-59c3-8eba-23870290f101';
 const BIN_ID = 'bin-a-01';
 const OUT_OF_STOCK = 'Nicht auf Lager';
 const BIN_NAME = 'Regal A, Fach 01';

@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { InventoryLedgerCard } from './InventoryLedgerCard'
-import { NotFoundCard } from '@/pages/not-found/NotFoundCard'
+import { InventoryItemNotFound } from './InventoryItemNotFound'
 import { getErrorStatus } from '@/lib/error-utils'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
@@ -287,7 +287,7 @@ export default function InventoryLedgerPage() {
   useMovePaletteEntry(canMove && Boolean(item), openMove)
 
   if (!isItemLoading && getErrorStatus(detailError) === 404) {
-    return <NotFoundCard />
+    return <InventoryItemNotFound />
   }
 
   return (

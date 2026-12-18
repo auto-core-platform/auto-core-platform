@@ -251,7 +251,7 @@ test.describe('Stock history shows names only, no System placeholder (AUT-2558, 
       await page.setViewportSize({ width, height: 900 })
       const flow = collectFlowErrors(page)
       await mockCounts(page, null)
-      const item = createMockInventoryItem({ id: 'catalog-1', sku: 'FILTER-01', name: 'Oil Filter' })
+      const item = createMockInventoryItem({ id: 'e42e7a83-92a2-5de2-b885-8761da9bb952', sku: 'FILTER-01', name: 'Oil Filter' })
       const base = { quantity: '1', type: 'ADJUSTMENT', reference_id: null, reference: null, cost_basis: '5', extended_value: '5', item: { sku: item.sku, name: item.name }, location: { name: 'BIN-A1' } }
       const rows = [
         { ...base, id: 't1', createdAt: '2026-12-07T10:15:00.000Z', created_by_name: 'Anna Huber' },
@@ -259,8 +259,8 @@ test.describe('Stock history shows names only, no System placeholder (AUT-2558, 
       ]
       await page.route(/\/api\/inventory\/[^/]+\/history/, (route) => route.fulfill({ json: inventoryHistoryPage(rows) }))
       await page.route(/\/api\/inventory\/[^/]+\/(stock-by-location|stock-other-sites)/, (route) => route.fulfill({ json: [] }))
-      await page.route(/\/api\/inventory\/catalog-1(\?.*)?$/, (route) => route.fulfill({ json: { ...item, cost_price: 5 } }))
-      await page.goto('/inventory/catalog-1/ledger')
+      await page.route(/\/api\/inventory\/e42e7a83-92a2-5de2-b885-8761da9bb952(\?.*)?$/, (route) => route.fulfill({ json: { ...item, cost_price: 5 } }))
+      await page.goto('/inventory/e42e7a83-92a2-5de2-b885-8761da9bb952/ledger')
 
       await expect(page.getByText('Anna Huber').locator('visible=true').first()).toBeVisible()
       // The system-booked row shows no author line and no "System" placeholder.
@@ -646,12 +646,12 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await link.scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'inventory-count-posted-ledger-link-de-375')
 
-    const item = createMockInventoryItem({ id: 'catalog-1', sku: 'FILTER-01', name: 'Oil Filter' })
+    const item = createMockInventoryItem({ id: 'e42e7a83-92a2-5de2-b885-8761da9bb952', sku: 'FILTER-01', name: 'Oil Filter' })
     const reference = { kind: 'INVENTORY_COUNT', number: 'IV-2026-0001', document_id: COUNT_ID }
     const row = { id: 't1', quantity: '-1', type: 'ADJUSTMENT', reference_id: 'IV-2026-0001', reference, cost_basis: '5', extended_value: '-5', createdAt: '2026-12-07T10:15:00.000Z', item: { sku: item.sku, name: item.name }, location: { name: 'BIN-A1' } }
     await page.route(/\/api\/inventory\/[^/]+\/history/, (route) => route.fulfill({ json: inventoryHistoryPage([row]) }))
     await page.route(/\/api\/inventory\/[^/]+\/(stock-by-location|stock-other-sites)/, (route) => route.fulfill({ json: [] }))
-    await page.route(/\/api\/inventory\/catalog-1(\?.*)?$/, (route) => route.fulfill({ json: { ...item, cost_price: 5 } }))
+    await page.route(/\/api\/inventory\/e42e7a83-92a2-5de2-b885-8761da9bb952(\?.*)?$/, (route) => route.fulfill({ json: { ...item, cost_price: 5 } }))
     await link.click()
     const back = page.getByRole('link', { name: 'Inventur IV-2026-0001' }).first()
     await expect(back).toHaveAttribute('href', `/inventory-counts/${COUNT_ID}`)

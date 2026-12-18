@@ -7,9 +7,9 @@ import { mockInventoryPageChrome } from './utils/inventory-chrome-mock';
 import { pageOverflow } from './utils/phone-layout';
 import { trackErrors } from './utils/track-errors';
 
-const OLD_ID = 'item-old';
-const NEXT_ID = 'item-next';
-const END_ID = 'item-end';
+const OLD_ID = '52f6d82e-ed1b-5fc5-a44b-268e7e6a5d81';
+const NEXT_ID = '7f75dd47-8981-532b-bb32-6f975918e62a';
+const END_ID = '101c9278-8154-5c3f-a925-828b677b4da2';
 const successor = { id: NEXT_ID, sku: '06J-115-403-Q' };
 const old = {
   ...createMockInventoryItem({ id: OLD_ID, sku: '06J-115-403-C', name: 'Oil Filter (Legacy)', status: 'SUPERSEDED', quantity_available: 0 }),
