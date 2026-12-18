@@ -271,8 +271,8 @@
       "placeholder": "Kennzeichen, Kunde, Auftrag",
       "partsWaiting": "Teile wartend",
       "overdue": "Überfällig",
-      "clear": "Zurücksetzen",
-      "noMatches": "Keine Treffer",
+      "clear": "Suche zurücksetzen",
+      "noMatches": "Keine Treffer für Suche oder Filter",
       "matches_one": "{{count}} Treffer",
       "matches_other": "{{count}} Treffer"
     }
@@ -729,11 +729,12 @@
       "scheduleTitle": "Termin planen",
       "scheduleDescription": "Termin für Auftrag {{orderNumber}} festlegen.",
       "scheduleButton": "Termin speichern",
-      "createButton": "Termin anlegen",
+      "createButton": "Werkstattauftrag anlegen",
       "searchLabel": "Fahrzeug oder Kunde suchen",
       "searchPlaceholder": "FIN, Kennzeichen oder Kundenname",
       "searching": "Suche…",
       "noResults": "Keine Treffer",
+      "customerUnnamed": "Kunde ohne Namen",
       "customerNoVehicle": "Kein Fahrzeug",
       "bay": "Arbeitsplatz",
       "selectBay": "Arbeitsplatz wählen",
@@ -787,7 +788,10 @@
     },
     "tyre": {
       "urgent": "Dringend",
-      "open": "Reifensatz {{label}} öffnen"
+      "open": "Reifensatz {{label}} öffnen",
+      "shelf": "Reifensatz im Regal: {{shelf}}",
+      "more_one": "+{{count}} weiterer Satz",
+      "more_other": "+{{count}} weitere Sätze"
     },
     "bookingMenu": {
       "open": "Aktionen für {{orderNumber}}",
