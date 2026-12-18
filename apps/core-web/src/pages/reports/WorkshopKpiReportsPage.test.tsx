@@ -9,6 +9,7 @@ import { useWorkshopKpiTargets } from '@/api/workshop-kpi-targets'
 import { i18n } from '@/lib/i18n'
 import deReports from '../../../../../locales/de/reports.json'
 import enReports from '../../../../../locales/en/reports.json'
+import enReports from '../../../../../locales/en/reports.json'
 import WorkshopKpiReportsPage, { serializeWorkshopKpiCsv, serializeWorkshopKpiMatrixCsv, serializeWorkshopKpiStockCsv } from './WorkshopKpiReportsPage'
 import { formatKpiPeriod, splitKpiRows } from './workshop-kpi-format'
 import { useWorkshopKpiUrlState } from './workshop-kpi-url'
@@ -457,11 +458,21 @@ describe('WorkshopKpiReportsPage tiles and cards (AUT-1977)', () => {
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
 
     expect(screen.getByTestId('kpi-tile-productivity')).toHaveTextContent('Leistungsgrad—')
-    expect(screen.getAllByLabelText(/— – Zu wenig gestempelte Zeit/).length).toBeGreaterThan(0)
-    expect(document.body.textContent).not.toMatch(/\d{2}\.\d{3},\d{2} %/)
+    expect(screen.getAllByLabelText(/— – Zu wenig gestempelte Zeit/)).toHaveLength(3)
+    expect(document.body.textContent).not.toMatch(/\d{1,3}(\.\d{3})+,\d{2} %/)
     expect(deReports.workshopKpi.pageDescription).not.toContain('Lagerumschlag')
     expect(deReports.workshopKpi.laborPerformance.columns.presenceUtilisation).toBe('Gestempelt/Anwesend')
     expect(deReports.workshopKpi.compare.ppUnit).toBe('Prozentpunkte')
+  })
+
+  it('WHEN the page is read in English THEN the new terms and subtitle are used, no "pp" (AUT-2592)', () => {
+    const en = enReports.workshopKpi
+    expect(en.pageDescription).toBe('Utilisation and productivity.')
+    expect(en.laborPerformance.columns.presenceUtilisation).toBe('Clocked/present')
+    expect(en.laborPerformance.columns.missingDays).toBe('Days without clock-in')
+    expect(en.compare.ppUnit).toBe('percentage points')
+    expect(en.thinClocked).toBe('Too little clocked time (under 1 h)')
+    expect(JSON.stringify(en)).not.toMatch(/\bpp\b/i)
   })
 
   it('WHEN the report is loaded THEN the five core tiles show the totals', () => {

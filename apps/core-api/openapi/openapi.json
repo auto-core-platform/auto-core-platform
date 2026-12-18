@@ -50590,7 +50590,8 @@
           },
           "productivity_percent": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Sold / clocked hours in percent; null under 1 clocked hour."
           },
           "presence_utilisation_percent": {
             "type": "string",
@@ -50617,7 +50618,7 @@
           "revenue_per_clocked_hour": {
             "type": "string",
             "nullable": true,
-            "description": "Labour net revenue / clocked hours; null at 0 hours."
+            "description": "Labour net revenue / clocked hours; null under 1 clocked hour."
           },
           "open_labor_entry_count": {
             "type": "number"
