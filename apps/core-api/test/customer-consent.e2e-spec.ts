@@ -286,6 +286,12 @@ describe('Customer consent ledger (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
 
+    const afterFirstUse = prefsAfterRevoke.body.preferences.find(
+      (row: { purpose: string; channel: string }) =>
+        row.purpose === 'NEWSLETTER' && row.channel === 'EMAIL',
+    );
+    expect(afterFirstUse.allowed).toBe(false);
+
     await request(app.getHttpServer())
       .post(`/api/customers/${fresh.id}/communication-events`)
       .set('Authorization', `Bearer ${authToken}`)
