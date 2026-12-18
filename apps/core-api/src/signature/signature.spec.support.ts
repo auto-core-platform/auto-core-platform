@@ -69,6 +69,8 @@ const REQUEST_DEFAULTS = {
   remind_count: 0,
   last_reminded_at: null,
   client_request_key: null,
+  last_refresh_requested_at: null,
+  replaces_request_id: null,
   retain_until: null,
   legal_hold: false,
   row_version: 0,
@@ -102,6 +104,8 @@ export function makeConnection(overrides: Partial<AutosignConnection> = {}) {
     paused_at: null,
     paused_reason: null,
     next_probe_at: null,
+    consecutive_sync_failures: 0,
+    probe_attempts: 0,
     retired_at: null,
     created_by_user_id: null,
     created_at: new Date('2026-12-01T00:00:00.000Z'),
@@ -142,6 +146,9 @@ export function makeObservation(
 function matches(row: Row, where: Row | undefined): boolean {
   if (!where) return true;
   return Object.entries(where).every(([key, condition]) => {
+    if (key === 'OR') {
+      return (condition as Row[]).some((branch) => matches(row, branch));
+    }
     const value = row[key];
     if (
       condition &&
@@ -151,6 +158,7 @@ function matches(row: Row, where: Row | undefined): boolean {
       const c = condition as Row;
       if ('not' in c) return value !== c.not;
       if ('lte' in c) return value instanceof Date && value <= (c.lte as Date);
+      if ('lt' in c) return value instanceof Date && value < (c.lt as Date);
       if ('in' in c) return (c.in as unknown[]).includes(value);
     }
     return value === condition;

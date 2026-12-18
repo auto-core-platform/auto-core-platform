@@ -14,7 +14,11 @@ import {
   Length,
   MaxLength,
 } from 'class-validator';
-import { SignatureRequestKind } from '@prisma/client';
+import {
+  SignatureRequestChannel,
+  SignatureRequestKind,
+  SignatureRequestStatus,
+} from '@prisma/client';
 
 export const AUTOSIGN_CONNECTION_KINDS = Object.values(SignatureRequestKind);
 export const AUTOSIGN_TEST_STATUSES = [
@@ -289,4 +293,53 @@ export class AutosignConnectionTestResponseDto {
     description: 'Tablets and groups; empty unless `status` is CONNECTED.',
   })
   clients!: AutosignClientDto[];
+}
+
+/** One dead-letter entry (ADR-0049 §5.5): ids, kinds and error codes only, no customer or document data. */
+export class AutosignFailedRequestDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ enum: SignatureRequestKind })
+  kind!: SignatureRequestKind;
+
+  @ApiProperty({ enum: SignatureRequestChannel })
+  channel!: SignatureRequestChannel;
+
+  @ApiProperty({ format: 'uuid' })
+  siteId!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  createdAt!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  failedAt!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  errorType!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  errorCode!: string | null;
+
+  @ApiProperty()
+  attempts!: number;
+}
+
+export class AutosignFailedRequestListResponseDto {
+  @ApiProperty({ type: [AutosignFailedRequestDto] })
+  data!: AutosignFailedRequestDto[];
+}
+
+export class AutosignRetryResponseDto {
+  @ApiProperty({ format: 'uuid', description: 'The new request.' })
+  id!: string;
+
+  @ApiProperty({
+    format: 'uuid',
+    description: 'The failed request it replaces.',
+  })
+  replacesId!: string;
+
+  @ApiProperty({ enum: SignatureRequestStatus })
+  status!: SignatureRequestStatus;
 }

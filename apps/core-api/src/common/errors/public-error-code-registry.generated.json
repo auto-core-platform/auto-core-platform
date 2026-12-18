@@ -192,6 +192,10 @@
       "public": true,
       "params": []
     },
+    "AUTOSIGN_CONNECTION_PAUSED": {
+      "public": true,
+      "params": []
+    },
     "AUTOSIGN_CONNECTION_RETIRED": {
       "public": true,
       "params": []
@@ -3809,6 +3813,14 @@
       "params": []
     },
     "SETTLEMENT_NOT_IN_SLICE": {
+      "public": true,
+      "params": []
+    },
+    "SIGNATURE_REFRESH_THROTTLED": {
+      "public": true,
+      "params": []
+    },
+    "SIGNATURE_REQUEST_NOT_FAILED": {
       "public": true,
       "params": []
     },

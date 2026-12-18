@@ -10,6 +10,7 @@ locals {
 
   cron_jobs = {
     "autoscout24-dms-deactivation-retry"      = { schedule = var.cron_recovery_schedule }
+    "autosign-signature-reconcile"            = { schedule = "7 * * * *", time_zone = "Europe/Vienna" }
     "autosign-signature-sync"                 = { schedule = "*/2 * * * *", time_zone = "Europe/Vienna" }
     "customer-consent-proof-purge"            = { schedule = "23 3 * * *" }
     "customer-note-retention-purge"           = { schedule = "29 3 * * *" }

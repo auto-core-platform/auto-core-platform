@@ -1,8 +1,8 @@
-import { Settings2 } from 'lucide-react'
+import { PauseCircle, Settings2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import type { Access } from '@/access/access'
-import type { AutosignConnection, AutosignTestResult } from '@/api/autosign-connections'
+import type { AutosignConnection, AutosignFailedRequest, AutosignTestResult } from '@/api/autosign-connections'
 import { autosignEnableBlockedReason, createAutosignConnectionActions, type AutosignConnectionContext } from '@/features/actions/autosign-connection-actions'
 import { ENTITY_ACTION_IDS as ids } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
@@ -10,18 +10,36 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { formatDateTime } from '@/lib/format'
-import { TEST_STATUS_COPY } from './autosign-view'
+import { AutosignFailedRequests } from './AutosignFailedRequests'
+import { pausedReasonKey, TEST_STATUS_COPY } from './autosign-view'
 
 type Props = {
   connection: AutosignConnection
   access: Access
   context: AutosignConnectionContext
   onOpenSetup: (connection: AutosignConnection) => void
+  onRetryFailed: (connection: AutosignConnection, request: AutosignFailedRequest) => void
   testResult: AutosignTestResult | undefined
   busy: boolean
 }
 
 const ROW_ACTIONS = [ids.autosignConnectionTest, ids.autosignConnectionConfirmAvv, ids.autosignConnectionEnable, ids.autosignConnectionDisable, ids.autosignConnectionReplaceKey, ids.autosignConnectionRetire]
+
+function PausedNotice({ connection }: { connection: AutosignConnection }) {
+  const { t } = useTranslation('settings')
+  return (
+    <div role='status' className='flex items-start gap-2 rounded-md border p-3 text-sm' data-testid='autosign-paused'>
+      <PauseCircle className='mt-0.5 h-4 w-4 shrink-0 text-destructive' aria-hidden='true' />
+      <div className='min-w-0 space-y-1'>
+        <p className='font-medium text-destructive'>{t('autosign.paused.title')}</p>
+        <p className='text-muted-foreground'>
+          {t('autosign.paused.since', { date: formatDateTime(connection.pausedAt ?? '') })} {t(`autosign.paused.reason.${pausedReasonKey(connection.pausedReason)}`)}
+        </p>
+        <p className='text-muted-foreground'>{t('autosign.paused.auto')}</p>
+      </div>
+    </div>
+  )
+}
 
 function TestResult({ result }: { result: AutosignTestResult }) {
   const { t } = useTranslation('settings')
@@ -47,7 +65,7 @@ function TestResult({ result }: { result: AutosignTestResult }) {
   )
 }
 
-export function AutosignConnectionCard({ connection, access, context, onOpenSetup, testResult, busy }: Props) {
+export function AutosignConnectionCard({ connection, access, context, onOpenSetup, onRetryFailed, testResult, busy }: Props) {
   const { t } = useTranslation('settings')
   const actions = createAutosignConnectionActions(t)
   const retired = connection.retiredAt !== null
@@ -74,6 +92,7 @@ export function AutosignConnectionCard({ connection, access, context, onOpenSetu
           {retired ? t('autosign.status.retired') : connection.enabled ? t('autosign.status.enabled') : t('autosign.status.disabled')}
         </Badge>
       </div>
+      {!retired && connection.pausedAt ? <PausedNotice connection={connection} /> : null}
       {retired ? (
         <p className='text-sm text-muted-foreground'>{t('autosign.retiredAt', { date: formatDateTime(connection.retiredAt ?? '') })}</p>
       ) : (
@@ -102,6 +121,7 @@ export function AutosignConnectionCard({ connection, access, context, onOpenSetu
         </>
       )}
       {testResult ? <TestResult result={testResult} /> : null}
+      {retired ? null : <AutosignFailedRequests connection={connection} access={access} onRetry={(request) => onRetryFailed(connection, request)} />}
     </section>
   )
 }

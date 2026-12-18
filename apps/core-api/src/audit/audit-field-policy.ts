@@ -41,6 +41,9 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'initiator_address',
     'avv_confirmed_at',
     'retired_at',
+    // AUT-2731: pause and resume by the health service; reasons are stable codes.
+    'paused_at',
+    'paused_reason',
   ],
   LeaveRequest: [
     'start_on',
