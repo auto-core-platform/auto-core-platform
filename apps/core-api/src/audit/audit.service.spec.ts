@@ -1,5 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuditService } from './audit.service.js';
+import { AuditAnchorService } from './audit-anchor.service.js';
+
+const anchorNone = { anchorStatus: 'NONE', anchoredAt: null };
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -10,6 +13,7 @@ const ci = (value: string) => ({ contains: value, mode: 'insensitive' });
 
 describe('AuditService', () => {
   let service: AuditService;
+  let moduleRef: TestingModule;
   let prisma: {
     auditLog: {
       findMany: jest.Mock;
@@ -90,6 +94,13 @@ describe('AuditService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuditService,
+        {
+          provide: AuditAnchorService,
+          useValue: {
+            compare: jest.fn().mockResolvedValue(anchorNone),
+            anchorVerifiedHead: jest.fn().mockResolvedValue(anchorNone),
+          },
+        },
         { provide: PrismaService, useValue: prisma },
         { provide: TenantContextService, useValue: tenantContext },
         {
@@ -102,6 +113,7 @@ describe('AuditService', () => {
     }).compile();
 
     service = module.get<AuditService>(AuditService);
+    moduleRef = module;
   });
 
   it('should be defined', () => {
@@ -573,6 +585,8 @@ describe('AuditService', () => {
         checkedEntries: 193,
         checkedAt: checkedAt.toISOString(),
         firstBrokenIndex: null,
+        anchorStatus: 'NONE',
+        anchoredAt: null,
         retentionYears: 7,
       });
       expect(prisma.auditIntegrityCheck.findFirst).toHaveBeenCalledWith({
@@ -589,6 +603,36 @@ describe('AuditService', () => {
         checkedAt: null,
         retentionYears: 7,
       });
+    });
+
+    it('returns the anchor state with the check and anchors the verified head', async () => {
+      const anchors = moduleRef.get(AuditAnchorService);
+      const mismatch = {
+        anchorStatus: 'MISMATCH',
+        anchoredAt: checkedAt.toISOString(),
+      };
+      (anchors.anchorVerifiedHead as jest.Mock).mockResolvedValue(mismatch);
+      prisma.auditIntegrityCheck.upsert.mockResolvedValue({
+        ...row('OK', 3, null),
+        verified_index: 3,
+        verified_hash: 'h3',
+      });
+
+      await expect(service.runIntegrityCheck()).resolves.toMatchObject(mismatch);
+      expect(anchors.anchorVerifiedHead).toHaveBeenCalledWith('tenant-123', {
+        index: 3,
+        hash: 'h3',
+      });
+    });
+
+    it('does not advance the anchor for a broken chain', async () => {
+      const anchors = moduleRef.get(AuditAnchorService);
+      prisma.auditIntegrityCheck.upsert.mockResolvedValue(row('BROKEN', 1, 2));
+
+      await service.runIntegrityCheck();
+
+      expect(anchors.anchorVerifiedHead).not.toHaveBeenCalled();
+      expect(anchors.compare).toHaveBeenCalledWith('tenant-123');
     });
 
     it.each([
@@ -632,7 +676,7 @@ describe('AuditService', () => {
           auditCorrelationId: traceId,
           source: 'API',
         });
-        await service.recordTenantMutation(mutation, client as never);
+        await service.recordTenantMutation(mutation, client);
       });
 
       expect(client.auditLog.create).toHaveBeenCalledWith({
@@ -652,7 +696,7 @@ describe('AuditService', () => {
           after: { id: 'lr-1', note: 'Operation' },
           diff: { note: { before: 'Chemotherapie', after: 'Operation' } },
         },
-        client as never,
+        client,
       );
 
       const data = client.auditLog.create.mock.calls[0][0].data;
@@ -679,7 +723,7 @@ describe('AuditService', () => {
             status: { before: 'NOT_STARTED', after: 'IN_PROGRESS' },
           },
         },
-        client as never,
+        client,
       );
 
       const data = client.auditLog.create.mock.calls[0][0].data;
@@ -700,7 +744,7 @@ describe('AuditService', () => {
           traceId,
           source: 'API',
         });
-        await service.recordTenantMutation(mutation, client as never);
+        await service.recordTenantMutation(mutation, client);
       });
 
       expect(client.auditLog.create).toHaveBeenCalledWith({
@@ -711,7 +755,7 @@ describe('AuditService', () => {
     it('leaves request_id null without a request context', async () => {
       const client = { auditLog: { create: jest.fn().mockResolvedValue({}) } };
 
-      await service.recordTenantMutation(mutation, client as never);
+      await service.recordTenantMutation(mutation, client);
 
       expect(client.auditLog.create).toHaveBeenCalledWith({
         data: expect.objectContaining({ request_id: null }),
@@ -736,7 +780,7 @@ describe('AuditService', () => {
         const call = () =>
           service.recordTenantMutation(
             { ...mutation, ...params },
-            client as never,
+            client,
           );
         if (withContext) {
           await TenantContextStorage.run(async () => {

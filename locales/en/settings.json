@@ -964,6 +964,7 @@
       "title": "Log integrity",
       "unavailable": "Integrity check unavailable",
       "broken": "Integrity broken from entry {{index}}",
+      "anchorMismatch": "Deviation from external anchor",
       "retention": "Retention: min. {{years}} years",
       "hintLabel": "Note on retention and integrity",
       "info": "Each entry is chained to the previous one by a checksum. Later changes or deletions are detected by the check. Entries are not deleted automatically."

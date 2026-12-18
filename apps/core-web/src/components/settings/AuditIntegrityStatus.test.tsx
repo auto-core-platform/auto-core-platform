@@ -6,7 +6,7 @@ import { AuditIntegrityStatus } from './AuditIntegrityStatus'
 const state = vi.hoisted(() => ({ value: {} as Record<string, unknown> }))
 vi.mock('@/api/audit-integrity', () => ({ useAuditIntegrity: () => state.value }))
 
-const base = { checkedAt: '2026-12-14T10:00:00.000Z', retentionYears: 7 }
+const base = { checkedAt: '2026-12-14T10:00:00.000Z', retentionYears: 7, anchorStatus: 'OK', anchoredAt: '2026-12-14T09:00:00.000Z' }
 
 afterEach(cleanup)
 
@@ -29,6 +29,23 @@ describe('AuditIntegrityStatus (AUT-2197, AUT-2456)', () => {
 
     expect(screen.getAllByRole('alert')).toHaveLength(1)
     expect(screen.getByRole('alert')).toHaveTextContent(deSettings.auditLogs.integrity.broken.replace('{{index}}', '5'))
+  })
+
+  it('announces a chain that deviates from its external anchor as one alert (AUT-2668)', () => {
+    state.value = { isLoading: false, isError: false, data: { ...base, status: 'OK', checkedEntries: 4, firstBrokenIndex: null, anchorStatus: 'MISMATCH' } }
+    render(<AuditIntegrityStatus />)
+
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.getByRole('alert')).toHaveTextContent(deSettings.auditLogs.integrity.anchorMismatch)
+    expect(screen.getByTestId('audit-integrity')).toHaveAttribute('data-status', 'ANCHOR_MISMATCH')
+  })
+
+  it.each(['NONE', 'UNAVAILABLE'])('shows no text while the anchor is %s', (anchorStatus) => {
+    state.value = { isLoading: false, isError: false, data: { ...base, status: 'OK', checkedEntries: 4, firstBrokenIndex: null, anchorStatus } }
+    render(<AuditIntegrityStatus />)
+
+    expect(screen.getByTestId('audit-integrity')).toHaveTextContent('')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('shows one message when the check fails', () => {
