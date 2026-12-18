@@ -64,39 +64,36 @@ describe('API validation field issues (e2e)', () => {
   };
 
   it('WHEN a customer is created with phone "abc" only THEN 400 and no customer is stored (AUT-2470)', async () => {
-    const count = async () =>
-      (
-        await request(app.getHttpServer())
-          .get('/api/customers/capped-count')
-          .set('Authorization', `Bearer ${tenant.authToken}`)
-          .expect(200)
-      ).body.count as number;
-    const before = await count();
     const response = await send('/api/customers', {
+      first_name: 'Tel',
       last_name: 'Telefontest',
       phone: 'abc',
     }).expect(400);
     expect(response.body).toMatchObject(phoneRefusal);
-    expect(await count()).toBe(before);
+    expect(
+      await tenant.prisma.customer.count({
+        where: { last_name: 'Telefontest' },
+      }),
+    ).toBe(0);
   });
 
   it('WHEN a customer phone is patched to "abc" THEN 400 and the stored phone is unchanged (AUT-2470)', async () => {
     const created = await send('/api/customers', {
+      first_name: 'Tel',
       last_name: 'Telefontest',
       phone: '+43 664 1234567',
     }).expect(201);
-    const url = `/api/customers/${created.body.id as string}`;
+    const id = created.body.id as string;
     const refused = await request(app.getHttpServer())
-      .patch(url)
+      .patch(`/api/customers/${id}`)
       .set('Authorization', `Bearer ${tenant.authToken}`)
       .send({ phone: 'abc' })
       .expect(400);
     expect(refused.body).toMatchObject(phoneRefusal);
-    const stored = await request(app.getHttpServer())
-      .get(url)
-      .set('Authorization', `Bearer ${tenant.authToken}`)
-      .expect(200);
-    expect(stored.body.phone).toBe('+43 664 1234567');
+    const stored = await tenant.prisma.customer.findUniqueOrThrow({
+      where: { id },
+    });
+    expect(stored.phone).toBe('+43 664 1234567');
   });
 
   it('WHEN a vehicle sale has no price THEN VEHICLE_SALE_PRICE_REQUIRED, not too large', async () => {
