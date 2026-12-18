@@ -274,6 +274,38 @@ describe('TeamSettingsTab', () => {
     expect(screen.getByLabelText(deSettings.team.inviteDialog.email)).toBeInTheDocument()
   })
 
+  it('shows the German pending hint with "Erneut senden" and resends the open invitation (AUT-2604)', async () => {
+    inviteMutateAsync.mockRejectedValueOnce({
+      response: {
+        status: 409,
+        data: { statusCode: 409, code: 'INVITATION_PENDING', message: 'x', params: { memberId: 'member-2' } },
+      },
+    })
+    resendMutateAsync.mockResolvedValueOnce({ ...invited, emailSent: true })
+
+    await submitInvite()
+
+    const hint = await screen.findByTestId('team-invite-pending')
+    expect(hint).toHaveTextContent('Einladung läuft noch')
+    expect(toast.error).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteDialog.resend }))
+
+    await waitFor(() => expect(resendMutateAsync).toHaveBeenCalledWith('member-2'))
+    expect(await screen.findByTestId('team-invite-success')).toBeInTheDocument()
+    expect(screen.queryByTestId('team-invite-pending')).not.toBeInTheDocument()
+  })
+
+  it('keeps the plain error toast for other invite failures, without the resend hint (AUT-2604)', async () => {
+    inviteMutateAsync.mockRejectedValueOnce({
+      response: { status: 422, data: { statusCode: 422, message: 'unverified' } },
+    })
+
+    await submitInvite()
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(screen.queryByTestId('team-invite-pending')).not.toBeInTheDocument()
+  })
+
   it('shows an empty state in the invite dialog when the tenant has no sites (AUT-1647)', async () => {
     siteState.sites = []
     render(

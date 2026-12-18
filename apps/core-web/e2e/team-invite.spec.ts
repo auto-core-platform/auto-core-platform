@@ -151,6 +151,38 @@ test.describe('Mitglied einladen (AUT-1646)', () => {
     expect(problems).toEqual([])
   })
 
+  for (const width of [375, 1280]) {
+    test(`an open invitation answers 409 with a German hint and "Erneut senden" (AUT-2604, ${width}px)`, async ({ page }, testInfo) => {
+      const problems = await openTeam(page, [member('m2', 'Neu', 'INVITED')])
+      await page.setViewportSize({ width, height: 812 })
+      const resends: string[] = []
+      await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/invite'), (route) =>
+        route.fulfill(
+          json({ statusCode: 409, code: 'INVITATION_PENDING', message: 'x', params: { memberId: 'm2' } }, 409),
+        ),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/m2/resend-invite'), (route) => {
+        resends.push(route.request().url())
+        return route.fulfill(json({ ...member('m2', 'Neu', 'INVITED'), inviteLink: LINK, emailSent: true }, 201))
+      })
+
+      await fillInvite(page)
+
+      const hint = page.getByTestId('team-invite-pending')
+      await expect(hint).toContainText('Einladung läuft noch')
+      const resend = hint.getByRole('button', { name: 'Erneut senden' })
+      expect((await resend.boundingBox())!.height, 'touch target').toBeGreaterThanOrEqual(44)
+      await testInfo.attach(`team-invite-pending-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await resend.click()
+      await expect(page.getByTestId('team-invite-success')).toContainText('Einladung an neu@werkstatt.example gesendet.')
+      expect(resends).toHaveLength(1)
+      await testInfo.attach(`team-invite-pending-resent-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      // The intended 409 is the only tenant-members failure.
+      expect(problems.filter((problem) => !problem.startsWith('http 409'))).toEqual([])
+    })
+  }
+
   test('invites with two sites, the active one preselected (AUT-1647)', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     const problems = await openTeam(page, [])
     const posts: unknown[] = []

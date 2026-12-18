@@ -480,6 +480,7 @@
     "INVENTORY_MUTATION_FORBIDDEN": "Dafür fehlt Ihnen die Berechtigung.",
     "INVENTORY_REVISION_CONFLICT": "Der Teilstand hat sich geändert. Bitte Vorschau aktualisieren.",
     "INVENTORY_UNIT_INVALID": "Bitte eine gültige Einheit wählen: Stk., l, m, kg oder Satz.",
+    "INVITATION_PENDING": "Einladung läuft noch – bitte „Erneut senden“ nutzen.",
     "INVOICE_ALREADY_PAID": "Die Rechnung ist bereits bezahlt.",
     "INVOICE_BILL_TO_CHANGED": "Der Rechnungsempfänger des Auftrags wurde nach dem Entwurf geändert. Bitte erstellen Sie den Entwurf neu.",
     "INVOICE_BRANDING_WRITER_DISABLED": "Rechnungen mit Briefpapier sind in dieser Umgebung noch nicht aktiviert. Das Ausstellen ist möglich, sobald die Funktion freigeschaltet ist.",

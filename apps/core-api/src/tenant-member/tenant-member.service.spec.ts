@@ -608,6 +608,83 @@ describe('TenantMemberService', () => {
     expect(mockSystemPrisma.tenantMember.upsert).not.toHaveBeenCalled();
   });
 
+  describe('re-invite of an open invitation (AUT-2604)', () => {
+    const ownMember = (firebaseUid: string | null) => ({
+      id: 'membership-pending',
+      tenant_id: 'tenant-a',
+      user_id: 'user-pending',
+      role: TenantMemberRole.TECH,
+      is_active: true,
+      user: { id: 'user-pending', email: 'pending@autocore.com', firebaseUid },
+    });
+
+    it('answers 409 INVITATION_PENDING with the member id when the own tenant has an open invitation', async () => {
+      mockSystemPrisma.tenantMember.findFirst.mockResolvedValueOnce(
+        ownMember('pending-uid'),
+      );
+      mockFirebaseAuth.getUser.mockResolvedValue({
+        uid: 'pending-uid',
+        metadata: {},
+      });
+
+      const error = await service
+        .invite({ email: 'pending@autocore.com', role: TenantMemberRole.SALES })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'INVITATION_PENDING',
+        memberId: 'membership-pending',
+      });
+      expect(mockFirebaseAuth.getUserByEmail).not.toHaveBeenCalled();
+      expect(mockSystemPrisma.tenantMember.upsert).not.toHaveBeenCalled();
+      expect(mockInvitations.deliver).not.toHaveBeenCalled();
+    });
+
+    it('keeps the unverified-account answer for an address without an own open invitation (foreign account, other tenant)', async () => {
+      // The membership lookup is scoped to the caller's tenant: an invitation elsewhere is not found.
+      mockSystemPrisma.tenantMember.findFirst.mockResolvedValueOnce(null);
+      mockFirebaseAuth.getUserByEmail.mockResolvedValue({
+        uid: 'foreign-uid',
+        email: 'foreign@autocore.com',
+        emailVerified: false,
+      });
+
+      const error = await service
+        .invite({ email: 'foreign@autocore.com', role: TenantMemberRole.TECH })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(UnprocessableEntityException);
+      expect(mockSystemPrisma.tenantMember.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: 'tenant-a' }),
+        }),
+      );
+      expect(mockFirebaseAuth.getUser).not.toHaveBeenCalled();
+      expect(mockFirebaseAuth.createUser).not.toHaveBeenCalled();
+    });
+
+    it('does not answer 409 for a member who already signed in', async () => {
+      mockSystemPrisma.tenantMember.findFirst.mockResolvedValueOnce(
+        ownMember('pending-uid'),
+      );
+      mockFirebaseAuth.getUser.mockResolvedValue({
+        uid: 'pending-uid',
+        metadata: { lastSignInTime: 'Tue, 01 Dec 2026 10:00:00 GMT' },
+      });
+      mockFirebaseAuth.getUserByEmail.mockResolvedValue({
+        uid: 'pending-uid',
+        emailVerified: false,
+      });
+
+      const error = await service
+        .invite({ email: 'pending@autocore.com', role: TenantMemberRole.TECH })
+        .catch((e: unknown) => e);
+
+      expect(error).not.toBeInstanceOf(ConflictException);
+    });
+  });
+
   it('invites a tenant member when existing Firebase account has emailVerified: true', async () => {
     mockFirebaseAuth.getUserByEmail.mockResolvedValue({
       uid: 'verified-uid-2',
