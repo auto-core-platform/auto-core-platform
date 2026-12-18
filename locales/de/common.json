@@ -305,6 +305,9 @@
       }
     }
   },
+  "commandInput": {
+    "label": "Suchen"
+  },
   "scroll": {
     "left": "Nach links scrollen",
     "right": "Nach rechts scrollen"

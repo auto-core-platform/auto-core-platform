@@ -305,6 +305,9 @@
       }
     }
   },
+  "commandInput": {
+    "label": "Search"
+  },
   "scroll": {
     "left": "Scroll left",
     "right": "Scroll right"

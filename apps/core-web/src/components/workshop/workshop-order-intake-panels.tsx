@@ -7,9 +7,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import type { TFunction } from 'i18next'
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import type { IntakeCustomerMode, NewCustomerForm, NewVehicleForm } from '@/features/workshop/intake-form'
 import { fuelLevelProblem } from '@/features/workshop/intake-form'
+import { useSearchHitKeys } from '@/components/ui/use-search-hits'
 import { Textarea } from '@/components/ui/textarea'
 import { RequiredField } from './IntakeRequiredField'
 
@@ -38,6 +39,7 @@ export function IntakeExistingVehiclePanel({
   onSelectVehicle,
   onAssignOwner,
 }: IntakeExistingVehiclePanelProps) {
+  const keys = useSearchHitKeys<Vehicle, HTMLDivElement>(isLoading ? [] : vehicles, (vehicle) => onSelectVehicle(vehicle as ExistingVehicle))
   return (
     <>
       <div className="space-y-1.5">
@@ -46,6 +48,7 @@ export function IntakeExistingVehiclePanel({
           id="order-intake-vehicle-search"
           value={search}
           onChange={(event) => onSearchChange(event.target.value)}
+          onKeyDown={keys.onInputKeyDown}
           placeholder={t('orderIntake.searchPlaceholder')}
         />
       </div>
@@ -56,6 +59,7 @@ export function IntakeExistingVehiclePanel({
           vehicles={vehicles}
           selectedVehicleId={selectedVehicle?.id}
           onSelectVehicle={onSelectVehicle}
+          listRef={keys.listRef}
         />
         <IntakeSelectedVehicle t={t} selectedVehicle={selectedVehicle} onAssignOwner={onAssignOwner} />
       </div>
@@ -69,17 +73,19 @@ function IntakeVehicleList({
   vehicles,
   selectedVehicleId,
   onSelectVehicle,
+  listRef,
 }: {
   t: TFunction<'workshop'>
   isLoading: boolean
   vehicles: Vehicle[]
   selectedVehicleId?: string
   onSelectVehicle: (vehicle: ExistingVehicle) => void
+  listRef: RefObject<HTMLDivElement | null>
 }) {
   return (
     <div className="border rounded-lg">
       <div className="px-3 py-2 border-b text-sm font-medium">{t('orderIntake.vehicles')}</div>
-      <div className="max-h-56 overflow-auto">
+      <div ref={listRef} className="max-h-56 overflow-auto">
         {isLoading && <div className="p-3 text-sm text-muted-foreground">{t('orderIntake.searching')}</div>}
         {!isLoading && vehicles.length === 0 && (
           <div className="p-3 text-sm text-muted-foreground">{t('orderIntake.noVehicles')}</div>
