@@ -145,8 +145,6 @@ export function PlannerCreateSheet({
     setScheduleError,
   )
 
-  // The chosen vehicle is shown in its card; listing it again would show it twice.
-
   const { selectedMechanicAway, bayCollision, mechanicOverlap, outsideHours } = usePlannerSlotChecks({
     bookings,
     employeesAway,

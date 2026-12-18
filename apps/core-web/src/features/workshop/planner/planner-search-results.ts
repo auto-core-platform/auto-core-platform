@@ -71,12 +71,13 @@ export function plannerListedResults(
   return isPlannerSearchEmpty(rest) ? null : rest
 }
 
-/** Customer list rule (company before person), then the company name of a typeless hit, then the phone number. */
-export function plannerCustomerDisplayName(customer: Customer): string {
+/** Customer list rule (company before person), then company name of a typeless hit, phone, e-mail, `fallback`; never empty. */
+export function plannerCustomerDisplayName(customer: Customer, fallback: string): string {
   return (
     getCustomerListRowLabel(customer).trim() ||
     customer.company_name?.trim() ||
     customer.phone?.trim() ||
-    ''
+    customer.email?.trim() ||
+    fallback
   )
 }

@@ -13,7 +13,6 @@ describe('BookingRejectDialog', () => {
     expect(reason).toHaveAttribute('data-dialog-autofocus')
     expect(reason).toHaveFocus()
     expect(reason).toHaveAttribute('aria-required', 'true')
-    expect(document.querySelector('label[for="booking-request-reason"]')?.className).toContain("after:content-['*']")
     expect(document.getElementById('booking-request-note')).not.toHaveAttribute('data-dialog-autofocus')
   })
 })

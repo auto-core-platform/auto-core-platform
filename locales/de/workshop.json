@@ -735,6 +735,7 @@
       "searchPlaceholder": "FIN, Kennzeichen oder Kundenname",
       "searching": "Suche…",
       "noResults": "Keine Treffer",
+      "customerUnnamed": "Kunde ohne Namen",
       "customerNoVehicle": "Kein Fahrzeug",
       "bay": "Arbeitsplatz",
       "selectBay": "Arbeitsplatz wählen",

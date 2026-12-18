@@ -17,7 +17,7 @@ export function PlannerSelectedVehicle({ vehicle }: { vehicle: PlannerSearchVehi
       )}
       <span className="block text-xs text-muted-foreground">
         {vehicle.customer
-          ? plannerCustomerDisplayName(vehicle.customer)
+          ? plannerCustomerDisplayName(vehicle.customer, t('planner.createSheet.customerUnnamed'))
           : t('planner.createSheet.vehicleNoCustomer')}
       </span>
     </p>

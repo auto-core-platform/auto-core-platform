@@ -10,22 +10,23 @@ const person = { id: 'c3', type: 'PRIVATE', first_name: 'Max', last_name: 'Muste
 
 describe('plannerCustomerDisplayName', () => {
   it('uses company before person, then the phone number', () => {
-    expect(plannerCustomerDisplayName(company)).toBe('Muster GmbH')
-    expect(plannerCustomerDisplayName(person)).toBe('Max Mustermann')
-    expect(plannerCustomerDisplayName(phoneOnly)).toBe('+43 664 7770002')
-    expect(plannerCustomerDisplayName({ ...phoneOnly, phone: null } as unknown as Customer)).toBe('')
+    expect(plannerCustomerDisplayName(company, 'Kunde ohne Namen')).toBe('Muster GmbH')
+    expect(plannerCustomerDisplayName(person, 'Kunde ohne Namen')).toBe('Max Mustermann')
+    expect(plannerCustomerDisplayName(phoneOnly, 'Kunde ohne Namen')).toBe('+43 664 7770002')
+    expect(plannerCustomerDisplayName({ ...phoneOnly, phone: null } as unknown as Customer, 'Kunde ohne Namen')).toBe('Kunde ohne Namen')
   })
 })
 
 describe('PlannerSearchResultList', () => {
   it('titles company and phone-only hits with a name', () => {
     const results: PlannerSearchResults = {
-      customers: [{ customer: company, vehicles: [] }, { customer: phoneOnly, vehicles: [] }],
+      customers: [{ customer: company, vehicles: [] }, { customer: phoneOnly, vehicles: [] }, { customer: { ...phoneOnly, id: 'c4', phone: null } as unknown as Customer, vehicles: [] }],
       vehicles: [],
     }
     render(<PlannerSearchResultList results={results} selectedId={undefined} onSelect={vi.fn()} />)
     const rows = screen.getAllByTestId('planner-search-customer')
     expect(rows[0]).toHaveTextContent('Muster GmbH')
     expect(rows[1].querySelector('p')?.textContent?.trim()).toBe('+43 664 7770002')
+    expect(rows[2].querySelector('p')?.textContent?.trim()).toBe('Kunde ohne Namen')
   })
 })

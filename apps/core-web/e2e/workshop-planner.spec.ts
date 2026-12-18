@@ -324,6 +324,8 @@ test.describe('Blueprint: Workshop Planner', () => {
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByText(P.createSheet.description)).toBeVisible()
     await expect(dialog.getByRole('button', { name: P.createSheet.createButton, exact: true })).toBeVisible()
+    // AUT-2526: label and object must match; the sheet creates an order, so no "Termin anlegen" button.
+    await expect(dialog.getByRole('button', { name: 'Termin anlegen', exact: true })).toHaveCount(0)
     await expect(dialog.getByRole('button', { name: P.page.createOrder, exact: true })).toHaveCount(0)
     await expect(dialog.getByText('Slot', { exact: false })).toHaveCount(0)
     await testInfo.attach('aut-2086-create-sheet-de-375', { body: await page.screenshot(), contentType: 'image/png' })
@@ -505,6 +507,21 @@ test.describe('Blueprint: Workshop Planner', () => {
       ])
       expect(markerBox.y + markerBox.height).toBeLessThanOrEqual(cardBox.y + cardBox.height + 0.5)
       await testInfo.attach(`aut-2067-${mode}-away-tyre-chip-375`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2526: WHEN a booking has two tyre sets THEN the chip has an icon and explains the extra set at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const summerSet = { ...tyreSet, id: 'set-summer', label: 'Sommer QA', season: 'SUMMER' as const, worstStatus: 'OK' as const }
+      await openLayout(page, 'day', [{ ...layoutBooking('0075', monday, '05:30', '07:00'), tyreSets: [tyreSet, summerSet] }])
+
+      const chip = page.getByTestId('planner-tyre-chip-0075')
+      await chip.scrollIntoViewIfNeeded()
+      await expect(chip.locator('svg')).toBeVisible()
+      await expect(chip).toHaveAttribute('title', /\+1 weiterer Satz/)
+      await expect(chip).toHaveAttribute('aria-label', /\+1 weiterer Satz/)
+      await testInfo.attach(`aut-2526-tyre-chip-two-sets-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 
@@ -1320,9 +1337,10 @@ test.describe('Blueprint: Workshop Planner', () => {
               customers: [
                 { id: 'cust-co', type: 'COMPANY', company_name: 'Muster GmbH', first_name: '', last_name: '', phone: '+43 1 5550001', vehicles: [] },
                 { id: 'cust-ph', type: 'PRIVATE', first_name: '', last_name: '', phone: '+43 664 7770002', vehicles: [] },
+                { id: 'cust-none', type: 'PRIVATE', first_name: '', last_name: '', phone: null, vehicles: [] },
               ],
             },
-            meta: { total: 2, page: 1, limit: 20, totalPages: 1 },
+            meta: { total: 3, page: 1, limit: 20, totalPages: 1 },
           }),
         }),
       )
@@ -1331,9 +1349,10 @@ test.describe('Blueprint: Workshop Planner', () => {
       await page.locator('#planner-search').fill('GmbH')
 
       const rows = page.getByTestId('planner-search-customer')
-      await expect(rows).toHaveCount(2)
+      await expect(rows).toHaveCount(3)
       await expect(rows.nth(0)).toContainText('Muster GmbH')
       await expect(rows.nth(1)).toContainText('+43 664 7770002')
+      await expect(rows.nth(2).locator('p').first()).toHaveText(P.createSheet.customerUnnamed)
       for (const row of await rows.all()) {
         expect((await row.locator('p').first().innerText()).trim().length).toBeGreaterThan(0)
       }
@@ -2375,7 +2394,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     await testInfo.attach('aut-2072-no-unassigned-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  // AUT-2480: a blocked "Termin anlegen" says why, directly under the button (375 and 1280 px).
+  // AUT-2480: a blocked "Werkstattauftrag anlegen" says why, directly under the button (375 and 1280 px).
   for (const width of [375, 1280]) {
     const vehicle = (customer: { id: string; first_name: string; last_name: string } | null) => ({
       id: 'veh-reason', make: 'VW', model: 'Golf', year: 2020, plate: 'DEMO-GW-2Y', customer,
@@ -2398,7 +2417,7 @@ test.describe('Blueprint: Workshop Planner', () => {
       return { dialog, submit, reason }
     }
 
-    test(`AUT-2480: WHEN the end is before the start THEN "Termin anlegen" is disabled with the reason below it at ${width}px`, async ({ page }, testInfo) => {
+    test(`AUT-2480: WHEN the end is before the start THEN "Werkstattauftrag anlegen" is disabled with the reason below it at ${width}px`, async ({ page }, testInfo) => {
       const problems = watchForErrors(page)
       const { dialog, submit, reason } = await openCreateSheet(page, { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' })
       await expect(submit).toBeEnabled()
@@ -2413,7 +2432,7 @@ test.describe('Blueprint: Workshop Planner', () => {
       expect(problems).toEqual([])
     })
 
-    test(`AUT-2694: WHEN the sheet is tabbed through THEN "Termin anlegen" comes after the fields at ${width}px`, async ({ page }, testInfo) => {
+    test(`AUT-2694: WHEN the sheet is tabbed through THEN "Werkstattauftrag anlegen" comes after the fields at ${width}px`, async ({ page }, testInfo) => {
       const { dialog } = await openCreateSheet(page, { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' })
       const order = await dialog.evaluate((root) => {
         const nodes = Array.from(root.querySelectorAll<HTMLElement>('#planner-search, #planner-end-time, #planner-issue, button'))
@@ -2517,7 +2536,7 @@ test.describe('Blueprint: Workshop Planner', () => {
       expect(posts[0]).toMatchObject({ scheduledStartAt: '2026-12-20T07:00:00.000Z', scheduledEndAt: '2026-12-20T09:00:00.000Z' })
     })
 
-    test(`AUT-2480: WHEN the vehicle has no customer THEN the reason sits directly under "Termin anlegen" at ${width}px`, async ({ page }, testInfo) => {
+    test(`AUT-2480: WHEN the vehicle has no customer THEN the reason sits directly under "Werkstattauftrag anlegen" at ${width}px`, async ({ page }, testInfo) => {
       const problems = watchForErrors(page)
       const { submit, reason } = await openCreateSheet(page, null)
       await expectReasonUnderButton(submit, reason, P.createSheet.reason.noCustomer)
