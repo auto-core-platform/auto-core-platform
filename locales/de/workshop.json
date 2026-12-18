@@ -1825,7 +1825,6 @@
     "loading": "Fahrzeugidentität wird geladen…",
     "title": "Fahrzeugidentität",
     "staleBadge": "Veraltet",
-    "resolvedBadge": "Aufgelöst",
     "oemBadge": "OEM {{label}}",
     "keys": "Schlüssel: {{keys}}",
     "resolvedAt": "Aufgelöst {{date}}",

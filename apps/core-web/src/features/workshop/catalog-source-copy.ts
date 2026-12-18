@@ -67,7 +67,7 @@ export function isVehicleIdentityStale(vehicle: Vehicle | undefined): boolean {
   )
 }
 
-export type VehicleIdentityDisplayState = 'no-vin' | 'stale' | 'resolved'
+type VehicleIdentityDisplayState = 'no-vin' | 'stale' | 'resolved'
 
 /** Without a VIN a resolution is never possible, so "stale" only applies to vehicles that have one (AUT-2627). */
 export function getVehicleIdentityDisplayState(vehicle: Vehicle): VehicleIdentityDisplayState {

@@ -15,7 +15,6 @@ import {
   formatIdentityKeys,
   getOemConcernLabel,
   getVehicleIdentityDisplayState,
-  type VehicleIdentityDisplayState,
 } from '@/features/workshop/catalog-source-copy'
 import { formatDateTime } from '@/lib/format'
 
@@ -32,11 +31,11 @@ function usePermittedIdentityData(vehicleId: string) {
   return { vehicle, isVehicleLoading, catalogSettings }
 }
 
-function IdentityStateBadge({ state }: { state: VehicleIdentityDisplayState }) {
+/** Only the stale state is a hint; a current resolution shows no text (AUT-2627). */
+function IdentityStateBadge({ stale }: { stale: boolean }) {
   const { t } = useTranslation('workshop')
-  if (state === 'stale') return <Badge variant='destructive'>{t('vehicleIdentity.staleBadge')}</Badge>
-  if (state === 'resolved') return <Badge variant='secondary'>{t('vehicleIdentity.resolvedBadge')}</Badge>
-  return null
+  if (!stale) return null
+  return <Badge variant='destructive'>{t('vehicleIdentity.staleBadge')}</Badge>
 }
 
 function IdentityDetailLine({ vehicle, hasVin }: { vehicle: Vehicle; hasVin: boolean }) {
@@ -70,9 +69,6 @@ export function VehicleIdentityBanner({
     vehicle?.make_brand_id,
     catalogSettings?.oemConcerns,
   )
-  const identityState = vehicle ? getVehicleIdentityDisplayState(vehicle) : 'resolved'
-  const identityStale = identityState === 'stale'
-  const hasVin = identityState !== 'no-vin'
   const isResolving = resolveIdentity.isPending
 
   async function handleResolveIdentity() {
@@ -100,6 +96,10 @@ export function VehicleIdentityBanner({
     return null
   }
 
+  const identityState = getVehicleIdentityDisplayState(vehicle)
+  const identityStale = identityState === 'stale'
+  const hasVin = identityState !== 'no-vin'
+
   return (
     <div
       className='rounded-lg border bg-muted/30 px-3 py-2.5'
@@ -109,7 +109,7 @@ export function VehicleIdentityBanner({
         <div className='space-y-2 min-w-0'>
           <div className='flex flex-wrap items-center gap-2'>
             <span className='text-sm font-medium'>{t('vehicleIdentity.title')}</span>
-            <IdentityStateBadge state={identityState} />
+            <IdentityStateBadge stale={identityStale} />
             {oemConcern && (
               <Badge variant='outline'>
                 {t('vehicleIdentity.oemBadge', { label: getOemConcernLabel(oemConcern.code) })}

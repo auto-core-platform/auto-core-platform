@@ -1825,7 +1825,6 @@
     "loading": "Loading vehicle identity...",
     "title": "Vehicle identity",
     "staleBadge": "Stale",
-    "resolvedBadge": "Resolved",
     "oemBadge": "OEM {{label}}",
     "keys": "Keys: {{keys}}",
     "resolvedAt": "Resolved {{date}}",
