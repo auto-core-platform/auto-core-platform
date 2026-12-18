@@ -7,7 +7,22 @@ import deInventory from '../../../locales/de/inventory.json' with { type: 'json'
 
 const CUSTOMER_ID = 'cust-tyre-role'
 
-async function openCustomerAs(page: Page, role: 'ACCOUNTING' | 'ADMIN', withoutAddress = false) {
+const STORED_TYRE_SET = {
+  id: 'tyre-set-1',
+  number: 'RS-1',
+  customerId: CUSTOMER_ID,
+  siteId: 'site-1',
+  label: 'Winterreifen Satz 1',
+  season: 'WINTER',
+  tyreCount: 4,
+  rimType: 'ALLOY',
+  dotCodes: [],
+  status: 'IN_STORAGE',
+  locationCode: 'L1',
+  binLabel: 'A-1',
+}
+
+async function openCustomerAs(page: Page, role: 'ACCOUNTING' | 'ADMIN', withoutAddress = false, withTyreSet = false) {
   const tyreRequests: string[] = []
   await ensureDefaultScopeContextHandshake(page)
   await page.addInitScript((r) => window.localStorage.setItem('e2e-active-role', r), role)
@@ -19,7 +34,7 @@ async function openCustomerAs(page: Page, role: 'ACCOUNTING' | 'ADMIN', withoutA
   }
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) => {
     tyreRequests.push(route.request().url())
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: withTyreSet ? [STORED_TYRE_SET] : [] }) })
   })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
     route.fulfill({ json: createMockCustomerDetailResponse(
@@ -41,7 +56,8 @@ test.describe('Customer page tyre card by role (AUT-2233)', () => {
     await expect(page.getByRole('heading', { name: deInventory.tyreStorage.summary.title })).toHaveCount(0)
     expect(tyreRequests).toEqual([])
     expect(errors).toEqual([])
-    await testInfo.attach('customer-tyre-card-accounting-hidden-de', { body: await page.screenshot(), contentType: 'image/png' })
+    await expect(page.getByRole('button', { name: /UID hinzufügen/ }).first()).toBeVisible()
+    await testInfo.attach('customer-tyre-card-accounting-hidden-de', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
   test('WHEN ADMIN opens a customer THEN the tyre card is requested and shown', async ({ page }, testInfo) => {
@@ -50,13 +66,13 @@ test.describe('Customer page tyre card by role (AUT-2233)', () => {
     await expect(page.getByRole('heading', { name: deInventory.tyreStorage.summary.title }).first()).toBeVisible()
     expect(tyreRequests.length).toBeGreaterThan(0)
     expect(errors).toEqual([])
-    await testInfo.attach('customer-tyre-card-admin-visible-de', { body: await page.screenshot(), contentType: 'image/png' })
+    await testInfo.attach('customer-tyre-card-admin-visible-de', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
   for (const width of [375, 1280]) {
     test(`WHEN a customer without address is opened at ${width}px THEN the address prompts precede the tyre heading (AUT-2467)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 })
-      await openCustomerAs(page, 'ADMIN', true)
+      await openCustomerAs(page, 'ADMIN', true, true)
       const heading = page.getByRole('heading', { name: deInventory.tyreStorage.summary.title }).first()
       await expect(heading).toBeVisible()
       const street = page.getByRole('button', { name: /Straße hinzufügen/ }).first()
@@ -64,6 +80,11 @@ test.describe('Customer page tyre card by role (AUT-2233)', () => {
       const headingBox = await heading.boundingBox()
       const streetBox = await street.boundingBox()
       expect(streetBox!.y).toBeLessThan(headingBox!.y)
+      const uid = page.getByRole('button', { name: /UID hinzufügen/ }).first()
+      const chip = page.getByRole('link', { name: /Winterreifen Satz 1/ })
+      await expect(chip).toBeVisible()
+      expect((await uid.boundingBox())!.y).toBeLessThan((await chip.boundingBox())!.y)
+      expect(headingBox!.y).toBeLessThan((await chip.boundingBox())!.y)
       await testInfo.attach(`customer-address-before-tyre-de-${width}`, {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
