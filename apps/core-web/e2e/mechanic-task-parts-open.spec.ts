@@ -143,7 +143,7 @@ for (const viewport of [
       await expect(page.getByText('Engine oil 5W-30')).toBeVisible()
       await expect(completeButton(page)).toBeEnabled()
       await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
-            expect(problems, 'console, page and request errors').toEqual([])
+      expect(problems, 'console, page and request errors').toEqual([])
       await testInfo.attach(`mechanic-parts-issued-enabled-de-${viewport.name}`, {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
