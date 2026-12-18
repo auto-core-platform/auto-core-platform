@@ -80,7 +80,7 @@ describe('API validation field issues (e2e)', () => {
   it('WHEN a customer phone is patched to "abc" THEN 400 and the stored phone is unchanged (AUT-2470)', async () => {
     const created = await send('/api/customers', {
       first_name: 'Tel',
-      last_name: 'Telefontest',
+      last_name: 'Telefon-Patch',
       phone: '+43 664 1234567',
     }).expect(201);
     const id = created.body.id as string;
