@@ -4,7 +4,7 @@ import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { InfoHint } from '@/components/ui/info-hint'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import type { EstimateListRow } from '@/features/actions/estimate-row-actions'
+import { isEstimateFollowUpStatus, type EstimateListRow } from '@/features/actions/estimate-row-actions'
 import { estimateStatusTone, estimateVersionStatusLabel } from '@/features/workshop/workshop-estimate-decision'
 import { CustomerNameLink, CustomerPhoneCell } from '@/components/customers/customer-contact-cells'
 import { EstimateDeviationCell } from './EstimateDeviationCell'
@@ -98,6 +98,8 @@ export function createEstimateListColumns(
     },
     {
       id: 'followUp',
+      // An empty string hides the empty "Nachfassen" line of a draft in the phone list (AUT-2534).
+      accessorFn: (row) => (isEstimateFollowUpStatus(row.status) ? row.version_id : ''),
       enableSorting: false,
       meta: { mobile: 'additional', label: t('estimateList.columns.followUp') },
       header: () => (

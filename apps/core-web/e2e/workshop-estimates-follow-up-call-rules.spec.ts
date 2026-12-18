@@ -164,6 +164,7 @@ test.describe('Kostenvoranschläge: Nachfass-Anruf-Regeln (AUT-2539)', () => {
         ).toHaveCount(0)
       }
       if (width < 768) await expectNoPageScroll(page)
+      await page.getByTestId('customer-no-call-badge').scrollIntoViewIfNeeded()
       await attach(testInfo, `estimates-no-call-badge-blocked-only-de-${width}`, page)
     })
   }

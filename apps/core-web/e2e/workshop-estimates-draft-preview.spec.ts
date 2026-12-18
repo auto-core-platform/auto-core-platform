@@ -131,6 +131,7 @@ test.describe("Estimates list drafts (AUT-1933)", () => {
 
       await expect(page.getByTestId("estimate-draft-preview")).toBeVisible();
       await expect(page.getByRole("button", { name: "Nachfassen" })).toHaveCount(0);
+      await expect(page.getByText("Nachfassen", { exact: true })).toHaveCount(0);
       await expect(page.getByText("Offen", { exact: true })).toHaveCount(0);
       await expect(page.getByTestId("customer-no-call-badge")).toHaveCount(0);
       if (width < 768) await expectNoPageScroll(page);
