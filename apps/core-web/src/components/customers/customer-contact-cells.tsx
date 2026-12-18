@@ -28,10 +28,13 @@ export function CustomerNameLink({ customerId, name }: { customerId: string | nu
 export function CustomerPhoneCell({
   phone,
   phoneConsentAllowed,
+  showNoCallBadge = true,
   emDash,
 }: {
   phone: string | null
   phoneConsentAllowed: boolean
+  /** False when the call is not allowed but also not blocked ("unknown"): plain number, no badge (AUT-2534). */
+  showNoCallBadge?: boolean
   emDash: string
 }) {
   const { t } = useTranslation('vehicles')
@@ -44,6 +47,7 @@ export function CustomerPhoneCell({
       </a>
     )
   }
+  if (!showNoCallBadge) return <span className="text-muted-foreground">{phone}</span>
   return (
     <div className="space-y-1">
       <div className="text-muted-foreground">{phone}</div>

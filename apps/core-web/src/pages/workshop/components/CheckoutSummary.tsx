@@ -314,6 +314,9 @@ export function CheckoutSummary({
       <CardContent className='space-y-4'>
         <DraftStaleNote groups={groupedCheckoutTasks} invoice={fetchedInvoice} />
         {invoiceWarning}
+        <p className='text-xs text-muted-foreground md:hidden' data-testid='checkout-task-discount-caption'>
+          {t('checkoutSummary.taskDiscountCaption')}
+        </p>
         <div className='rounded-xl border overflow-hidden'>
           <Table className='max-md:block max-md:[&_thead]:hidden max-md:[&_tbody]:block max-md:[&_tr]:flex max-md:[&_tr]:flex-wrap max-md:[&_tr]:items-center max-md:[&_tr]:gap-x-4 max-md:[&_tr]:px-3 max-md:[&_tr]:py-2 max-md:[&_td]:p-0 max-md:[&_td]:py-1'>
             <TableHeader>
@@ -388,17 +391,18 @@ export function CheckoutSummary({
                       <TableCell>
                         <div className='flex justify-end'>
                           <div className='flex items-center gap-2'>
-                            <span className='text-xs text-muted-foreground whitespace-nowrap'>
-                              {t('checkoutSummary.taskDiscount')}
-                            </span>
+                            <span className='relative'>
                             <Input
                               value={taskDiscountPercent}
                               onChange={(e) => onTaskDiscountValueChange(task.id, e.target.value)}
-                              className='h-8 w-full min-w-0 text-right max-md:h-11 md:w-[110px]'
+                              className='h-8 w-full min-w-0 pr-6 text-right max-md:h-11 md:w-[110px]'
                               inputMode='decimal'
                               placeholder='0'
+                              aria-label={t('checkoutSummary.taskDiscountFor', { task: task.title })}
                               disabled={isLocked || lines.length === 0}
                             />
+                            <span aria-hidden='true' className='pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-muted-foreground'>%</span>
+                            </span>
                           </div>
                         </div>
                       </TableCell>

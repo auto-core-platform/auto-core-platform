@@ -306,7 +306,6 @@
     }
   },
   "scroll": {
-    "workshopHint": "Scroll or use the arrows to see more columns",
     "left": "Scroll left",
     "right": "Scroll right"
   },
