@@ -20,8 +20,8 @@ const SEARCH_RESULT = {
 }
 
 const COPY = {
-  de: { search: 'FIN, Kennzeichen, Kunde', start: 'Annehmen', odometer: 'Kilometerstand (km)', fuel: 'Tankfüllung (%)', later: 'Check-in später', toast: 'Auftrag WO-2026-0010 angelegt. Check-in später am Tablet.', open: 'Öffnen', old: 'Service gestartet' },
-  en: { search: 'VIN, plate, customer', start: 'Accept', odometer: 'Odometer (km)', fuel: 'Fuel level (%)', later: 'Check-in later', toast: 'Order WO-2026-0010 created. Check-in later on tablet.', open: 'Open', old: 'Service started' },
+  de: { search: 'FIN, Kennzeichen, Kunde', start: 'Annehmen', odometer: 'Kilometerstand (km)', fuel: 'Tankfüllung (%)', later: 'Später am Tablet', toast: 'Auftrag WO-2026-0010 angelegt. Check-in später am Tablet.', open: 'Öffnen', old: 'Service gestartet' },
+  en: { search: 'VIN, plate, customer', start: 'Accept', odometer: 'Odometer (km)', fuel: 'Fuel level (%)', later: 'Later on tablet', toast: 'Order WO-2026-0010 created. Check-in later on tablet.', open: 'Open', old: 'Service started' },
 } as const
 type Locale = keyof typeof COPY
 
