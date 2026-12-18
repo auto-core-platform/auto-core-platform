@@ -22,7 +22,7 @@ export const vendorKeys = {
         [...purchaseInvoiceKeys.all, 'vendor-invoices', vendorId, params] as const,
     duplicates: (name: string, email: string) => [...vendorKeys.all, 'duplicates', name, email] as const,
     articles: (vendorId: string) => [...vendorKeys.all, 'articles', vendorId] as const,
-    openOrders: (vendorId: string, page: number, siteId: string | null) =>
-        [...vendorKeys.all, 'open-orders', vendorId, page, siteId] as const,
+    openOrders: (vendorId: string, page: number, siteId: string | null, scope: 'open' | 'all') =>
+        [...vendorKeys.all, 'open-orders', vendorId, page, siteId, scope] as const,
     bankHistory: (vendorId: string) => [...vendorKeys.all, 'bank-history', vendorId] as const,
 }

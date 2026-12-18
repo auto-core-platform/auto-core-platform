@@ -1,7 +1,10 @@
 import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
+import { Link } from "react-router-dom";
 import { Trash2 } from "lucide-react";
 import type { PurchaseOrderItem } from "@/api/types";
+import { can } from "@/access/access";
+import { useAccess } from "@/access/use-access";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -111,6 +114,24 @@ export function DeleteItemButton({
     >
       <Trash2 className="h-4 w-4 text-destructive" />
     </Button>
+  );
+}
+
+/** SKU of a line: a link to the part for members with stock access, plain text otherwise. */
+export function LineSku({ item, sku, className }: { item: PurchaseOrderItem; sku: string; className?: string }) {
+  const access = useAccess();
+  const classes = `whitespace-nowrap ${className ?? ""}`;
+  if (!item.catalog_item_id || !can(access, "catalog.read")) {
+    return <span className={classes}>{sku}</span>;
+  }
+  return (
+    <Link
+      to={`/inventory/${encodeURIComponent(item.catalog_item_id)}`}
+      className={`inline-flex min-h-11 items-center hover:underline ${classes}`}
+      data-testid="po-line-sku-link"
+    >
+      {sku}
+    </Link>
   );
 }
 
