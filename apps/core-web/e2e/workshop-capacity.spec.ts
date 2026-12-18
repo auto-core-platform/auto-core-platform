@@ -1375,7 +1375,10 @@ test.describe('Workshop capacity: missing holidays hint (AUT-1913)', () => {
       await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
 
       const hint = page.getByTestId('holidays-missing')
-      await expect(hint).toContainText('Für 2026 sind keine Feiertage hinterlegt')
+      await expect(hint).toContainText('Keine Feiertage für 2026')
+      // AUT-2522: one short line; the consequence sits behind the info icon.
+      await expect(hint).not.toContainText('Öffnungstage')
+      await expect(hint.getByRole('button', { name: 'Keine Feiertage für 2026' })).toBeVisible()
       const link = hint.getByRole('link', { name: 'Feiertage einrichten' })
       await expect(link).toHaveAttribute('href', '/settings/hours')
       expect((await link.boundingBox())!.height, 'link height').toBeGreaterThanOrEqual(44)

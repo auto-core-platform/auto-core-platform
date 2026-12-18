@@ -1083,7 +1083,7 @@ test.describe('Booking requests (AUT-1153)', () => {
     expect(summaryCalls).toEqual([])
   })
 
-  test('AUT-1893: WHEN holds differ THEN cards show the remaining time, red under 4 h, sorted by expiry, with weekday and one date', async ({ page }, testInfo) => {
+  test('AUT-1893: WHEN holds differ THEN only the card under 4 h shows the remaining time (red), sorted by expiry, with weekday and one date', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
     const at = (hours: number) => new Date(Date.parse(SPEC_NOW) + hours * 3_600_000).toISOString()
     await mockRequests(page, {
@@ -1101,7 +1101,8 @@ test.describe('Booking requests (AUT-1153)', () => {
       await expect(cards.first()).toContainText('Bald Kunde')
       await expect(cards.first()).toContainText(de.expiresIn.replace('{{duration}}', '2 h 15 min'))
       await expect(cards.first().locator('[data-urgent="true"]')).toBeVisible()
-      await expect(cards.last()).toContainText(de.expiresIn.replace('{{duration}}', '10 h'))
+      await expect(cards.last()).not.toContainText(de.expiresIn.replace('{{duration}}', '10 h'))
+      await expect(cards.last()).not.toContainText('Läuft in')
       await expect(cards.last().locator('[data-urgent="true"]')).toHaveCount(0)
       await expect(cards.first()).toContainText(/Do\.?, 10\.12\., 10:00–11:00/)
       await expectNoOverflow(page)

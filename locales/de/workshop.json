@@ -618,7 +618,6 @@
       "DONE": "Erledigt"
     },
     "parts": {
-      "READY": "Teile: bereit",
       "WAITING": "Teile: nicht kommissioniert ({{count}})",
       "SHORTAGE": "Teile: fehlen ({{count}})",
       "detailsAria": "{{label}}, Positionen anzeigen",
@@ -2088,22 +2087,12 @@
       "returnOrderInvoiced": "Rückgabe gespeichert, Auftrag schon abgerechnet: Kosten nicht gebucht"
     },
     "availability": {
-      "title": "Verfügbarkeit",
-      "today": "Heute",
-      "tomorrow": "Morgen",
       "free": "Frei",
-      "busyBy": "Belegt: {{customer}} bis {{date}}",
       "busy": "Belegt",
       "maintenance": "In Wartung",
-      "book": "Buchen",
-      "bookAria": "{{name}} buchen",
-      "returnAria": "Rückgabe: {{name}}",
-      "extendAria": "Verlängern: {{name}}",
       "invalidRange": "Ende muss nach dem Beginn liegen.",
       "loadFailed": "Verfügbarkeit konnte nicht geladen werden.",
       "loading": "Lädt…",
-      "empty": "Keine Ersatzfahrzeuge.",
-      "quickRange": "Schnellwahl",
       "overdueAt": "Überfällig bei {{customer}} seit {{date}}"
     },
     "extend": "Verlängern",

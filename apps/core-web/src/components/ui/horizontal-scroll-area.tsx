@@ -72,13 +72,9 @@ export function HorizontalScrollArea({
     <div className={cn('relative w-full min-w-0', className)} data-testid="horizontal-scroll-area">
       {workshopScrollControls && (
         <div
-          className="mb-2 hidden items-center justify-between gap-2 lg:flex"
-          data-testid="workshop-board-scroll-hint"
+          className="mb-2 hidden items-center justify-end gap-2 lg:flex"
+          data-testid="workshop-board-scroll-controls"
         >
-          <p className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-            <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />
-            {t('scroll.workshopHint')}
-          </p>
           <div className="flex shrink-0 items-center gap-1">
             {canScrollLeft && (
               <Button

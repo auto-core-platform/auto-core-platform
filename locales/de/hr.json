@@ -399,7 +399,8 @@
       "loadProfileFailed": "HR-Profil konnte nicht geladen werden",
       "cancelFailed": "Urlaubsbuchung konnte nicht storniert werden"
     },
-    "holidaysMissingOpenDays": "Für {{year}} sind keine Feiertage hinterlegt – Feiertage zählen als Öffnungstage.",
+    "holidaysMissingOpenDays": "Keine Feiertage für {{year}}",
+    "holidaysMissingOpenDaysHint": "Ohne hinterlegte Feiertage zählen sie als Öffnungstage.",
     "bookedToast": {
       "requested": "Urlaub beantragt: {{name}}, {{range}} ({{charged}})",
       "message": "Urlaub gebucht: {{name}}, {{range}} ({{charged}})",

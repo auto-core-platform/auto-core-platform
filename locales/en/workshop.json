@@ -618,7 +618,6 @@
       "DONE": "Done"
     },
     "parts": {
-      "READY": "Parts: ready",
       "WAITING": "Parts: not picked ({{count}})",
       "SHORTAGE": "Parts: missing ({{count}})",
       "detailsAria": "{{label}}, show lines",
@@ -2088,22 +2087,12 @@
       "returnOrderInvoiced": "Returned, order already invoiced: cost not booked"
     },
     "availability": {
-      "title": "Availability",
-      "today": "Today",
-      "tomorrow": "Tomorrow",
       "free": "Free",
-      "busyBy": "Booked: {{customer}} until {{date}}",
       "busy": "Booked",
       "maintenance": "In maintenance",
-      "book": "Book",
-      "bookAria": "Book {{name}}",
-      "returnAria": "Return: {{name}}",
-      "extendAria": "Extend: {{name}}",
       "invalidRange": "End must be after start.",
       "loadFailed": "Could not load availability.",
       "loading": "Loading…",
-      "empty": "No loaner vehicles.",
-      "quickRange": "Quick range",
       "overdueAt": "Overdue at {{customer}} since {{date}}"
     },
     "extend": "Extend",

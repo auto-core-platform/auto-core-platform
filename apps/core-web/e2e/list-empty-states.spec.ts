@@ -167,7 +167,6 @@ for (const viewport of VIEWPORTS) {
       await page.goto('/workshop/loaner-vehicles')
 
       await expect(page.getByText(deWorkshop.loaner.empty)).toBeVisible()
-      await expect(page.getByText(deWorkshop.loaner.availability.empty)).toHaveCount(0)
       await expect(page.getByText(deCommon.dataTable.noResults)).toHaveCount(0)
       await expect(page.getByRole('button', { name: deWorkshop.loaner.emptyAction })).toBeVisible()
       expect(errors).toEqual([])

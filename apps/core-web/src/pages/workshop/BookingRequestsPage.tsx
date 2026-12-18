@@ -83,11 +83,23 @@ function HoldRemaining({ request, now }: { request: BookingRequestItem; now: num
   if (isBookingRequestHoldExpired(request, now)) {
     return <span className="font-medium">{t('bookingRequests.expired')}</span>
   }
-  const urgent = isBookingRequestHoldUrgent(request, now)
+  // The remaining time only matters when the deadline is close; the date above already states it.
+  if (!isBookingRequestHoldUrgent(request, now)) return null
   return (
-    <span className={urgent ? 'font-medium text-destructive' : undefined} data-urgent={urgent}>
+    <span className='font-medium text-destructive' data-urgent='true'>
       {t('bookingRequests.expiresIn', { duration: formatHoldRemaining(bookingRequestHoldRemainingMs(request, now)) })}
     </span>
+  )
+}
+
+function HoldDeadline({ request, now }: { request: BookingRequestItem; now: number }) {
+  const remaining = <HoldRemaining request={request} now={now} />
+  const showRemaining = isBookingRequestHoldExpired(request, now) || isBookingRequestHoldUrgent(request, now)
+  return (
+    <>
+      {formatDateTime(request.holdExpiresAt)}
+      {showRemaining ? <> · {remaining}</> : null}
+    </>
   )
 }
 
@@ -134,7 +146,7 @@ function RequestCard({
           <div className="flex flex-wrap gap-x-2">
             <dt className="text-muted-foreground">{t('bookingRequests.holdUntil')}</dt>
             <dd>
-              {formatDateTime(request.holdExpiresAt)} · <HoldRemaining request={request} now={now} />
+              <HoldDeadline request={request} now={now} />
             </dd>
           </div>
           {request.message ? <dd className="break-words">{request.message}</dd> : null}

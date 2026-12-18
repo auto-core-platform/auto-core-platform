@@ -52,7 +52,7 @@ export function buildFleetRows(
       displayName: vehicle.displayName,
       vehicleLabel: fleetVehicleLabel(vehicle),
       status: vehicle.status,
-      dailyRate: formatLoanerDailyRate(vehicle.dailyRateCents, t('loaner.cost.noRate')),
+      dailyRate: formatLoanerDailyRate(vehicle.dailyRateCents, '–'),
       active: vehicle.active,
       customerId: current?.customerId ?? '',
       customerName: current ? getLoanerBookingCustomerLabel(current) : '',

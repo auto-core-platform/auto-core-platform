@@ -934,7 +934,7 @@ describe('WorkshopCapacityPage', () => {
     mockHolidays(0)
     renderPage()
 
-    expect(screen.getByTestId('holidays-missing')).toHaveTextContent('Für 2026 sind keine Feiertage hinterlegt')
+    expect(screen.getByTestId('holidays-missing')).toHaveTextContent('Keine Feiertage für 2026')
     expect(screen.getByRole('link', { name: deHr.leave.bookingSheet.holidaysSetup })).toHaveAttribute(
       'href',
       '/settings/hours',
