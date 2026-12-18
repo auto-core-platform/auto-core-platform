@@ -106,7 +106,6 @@ export function IssueInvoiceConfirmDialog({
           </AlertDialogCancel>
           <Button
             type='button'
-            variant='destructive'
             className='max-sm:min-h-11'
             disabled={isIssuing}
             aria-busy={isIssuing}
