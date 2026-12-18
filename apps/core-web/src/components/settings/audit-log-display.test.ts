@@ -96,11 +96,30 @@ describe('workshop audit columns', () => {
           if (isTechnicalAuditField(column)) continue
           const label = auditFieldLabel(tl, column, entity)
           expect(label, `${entity}.${column}`).not.toMatch(/_/)
-          expect(tl('auditField.' + column, { defaultValue: '' }), `${entity}.${column}`).not.toBe('')
+          expect(label, `${entity}.${column}`).not.toBe('')
+          const key = column.toLowerCase()
+          const mapped = instance.exists(`auditFieldByEntity.${entity.toLowerCase()}.${key}`, { lng }) || instance.exists(`auditField.${key}`, { lng })
+          expect(mapped, `${entity}.${column} has a ${lng} label`).toBe(true)
         }
       }
     })
   }
+
+  it('keeps workshop-only labels out of other entities', () => {
+    expect(auditFieldLabel(t, 'purpose', 'WorkshopOrder')).toBe('Auftragsart')
+    expect(auditFieldLabel(t, 'purpose', 'CustomerConsent')).not.toBe('Auftragsart')
+  })
+
+  it('drops hidden columns from the diff rows entirely', () => {
+    const { rows, technical } = buildAuditDiffRows({
+      diff: { pdf_generated_at: { before: null, after: 'x' }, pdf_render_input: { before: null, after: {} }, mechanic_id: { before: 'a', after: 'b' } },
+      before: null,
+      after: null,
+      changedFields: ['pdf_storage_bucket'],
+    })
+    expect(rows.map((r) => r.field)).toEqual(['mechanic_id'])
+    expect(technical).toEqual([])
+  })
 
   it('shows Mechaniker/Mechanic and hides pdf_* columns', () => {
     expect(auditFieldLabel(t, 'mechanic_id', 'WorkshopOrder')).toBe('Mechaniker')

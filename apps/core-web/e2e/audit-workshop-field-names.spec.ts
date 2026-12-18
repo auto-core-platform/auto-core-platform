@@ -45,6 +45,12 @@ const rows = [
 ];
 rows.push({
   ...rows[0],
+  id: "w3",
+  entityLabel: "WO-2026-0073",
+  changedFields: ["pdf_generated_at", "pdf_render_input", "pdf_storage_bucket"],
+});
+rows.push({
+  ...rows[0],
   id: "w2",
   entityLabel: "WO-2026-0072",
   changedFields: ["brand_new_column"],
@@ -120,12 +126,21 @@ const EXPECTED = {
 } as const;
 
 async function openRow(page: Page, width: number, label: string) {
-  if (width >= 768) return page.locator("main");
-  await page
-    .getByRole("button", { name: new RegExp(`^${label}`) })
-    .first()
-    .click();
-  return page.getByRole("dialog");
+  if (width >= 768) {
+    await page
+      .getByRole("row")
+      .filter({ hasText: label })
+      .locator("button:has(svg.lucide-eye)")
+      .click();
+  } else {
+    await page
+      .getByRole("button", { name: new RegExp(`^${label}`) })
+      .first()
+      .click();
+  }
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  return dialog;
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string) {
@@ -147,7 +162,7 @@ for (const language of ["de", "en"] as const) {
         const errors = trackErrors(page);
         await installApi(page, language);
         await page.goto("/settings/audit-logs");
-        await expect(page.getByTestId("audit-entity-cell")).toHaveCount(2);
+        await expect(page.getByTestId("audit-entity-cell")).toHaveCount(3);
         const scope = await openRow(page, width, "WO-2026-0071");
         for (const label of EXPECTED[language]) {
           await expect(
@@ -167,13 +182,18 @@ for (const language of ["de", "en"] as const) {
       }, testInfo) => {
         await installApi(page, language);
         await page.goto("/settings/audit-logs");
-        await expect(page.getByTestId("audit-entity-cell")).toHaveCount(2);
+        await expect(page.getByTestId("audit-entity-cell")).toHaveCount(3);
         const scope = await openRow(page, width, "WO-2026-0071");
         await expect(
           scope.getByText(EXPECTED[language][0]).first(),
         ).toBeVisible();
-        const text = (await scope.innerText()).replace(/\s+/g, " ");
-        expect(text).not.toMatch(/pdf|storage_bucket/i);
+        await scope
+          .locator("details")
+          .evaluateAll((all) => all.forEach((d) => d.setAttribute("open", "")));
+        const text =
+          ((await scope.textContent()) ?? "") +
+          (await page.locator("main").textContent());
+        expect(text).not.toMatch(/pdf|storage_bucket|render input/i);
         expect(text).not.toMatch(/\b[a-z]+_[a-z_]+\b/);
         await shot(
           page,
@@ -187,7 +207,7 @@ for (const language of ["de", "en"] as const) {
       }, testInfo) => {
         await installApi(page, language);
         await page.goto("/settings/audit-logs");
-        await expect(page.getByTestId("audit-entity-cell")).toHaveCount(2);
+        await expect(page.getByTestId("audit-entity-cell")).toHaveCount(3);
         const scope = await openRow(page, width, "WO-2026-0072");
         await expect(scope.getByText("Brand new column").first()).toBeVisible();
         expect((await scope.innerText()).includes("brand_new_column")).toBe(

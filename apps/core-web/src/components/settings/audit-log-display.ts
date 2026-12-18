@@ -6,7 +6,10 @@ import type { AuditLog } from '@/api/audit'
 
 type AuditT = TFunction<'enums'>
 
-const TECHNICAL_FIELD = /^(id|updated_?at|created_?at|tenant_?id|.*_digits|.*_normalized|.*_snapshot|pdf_.*|.*_sha256|.*_hash|.*_jti|.*_search|snapshot_json|line_items_version)$/i
+const TECHNICAL_FIELD = /^(id|updated_?at|created_?at|tenant_?id|.*_digits|.*_normalized|.*_snapshot|.*_search)$/i
+
+/** Internal columns that never reach the UI, not even in the folded technical table. */
+const HIDDEN_FIELD = /^(pdf_.*|.*_sha256|.*_hash|.*_jti|snapshot_json|line_items_version)$/i
 
 /** Normalises `phoneDigits` and `phone_digits` to `phone_digits`, the key form used in the locale files. */
 function toSnake(field: string): string {
@@ -16,8 +19,12 @@ function toSnake(field: string): string {
     .toLowerCase()
 }
 
+function isHiddenAuditField(field: string): boolean {
+  return HIDDEN_FIELD.test(toSnake(field)) || HIDDEN_FIELD.test(field)
+}
+
 export function isTechnicalAuditField(field: string): boolean {
-  return TECHNICAL_FIELD.test(toSnake(field)) || TECHNICAL_FIELD.test(field)
+  return isHiddenAuditField(field) || TECHNICAL_FIELD.test(toSnake(field)) || TECHNICAL_FIELD.test(field)
 }
 
 /** Readable fallback for unmapped columns: `some_new_column` becomes `Some new column` (never empty, never snake_case). */
@@ -64,6 +71,7 @@ export function buildAuditDiffRows(log: Pick<AuditLog, 'diff' | 'before' | 'afte
   const rows: AuditDiffRow[] = []
   const technical: AuditDiffRow[] = []
   for (const field of fields) {
+    if (isHiddenAuditField(field)) continue
     const entry = diff[field]
     const row: AuditDiffRow = isChange(entry)
       ? { field, before: entry.before, after: entry.after }
