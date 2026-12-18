@@ -53,10 +53,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { useActionAccess } from '@/features/actions/use-action-access'
-import { usePublishMountedRecordActions } from '@/features/actions/use-current-record-actions'
-import { useRegistryRowBehaviour } from '@/features/actions/use-registry-row-behaviour'
-import { createWorkshopHolidayRowActions } from '@/features/actions/workshop-holiday-row-actions'
+import { useHolidayRowBehaviour } from '@/components/settings/use-holiday-row-behaviour'
 import { WorkshopTimezoneField } from '@/components/settings/workshop-timezone-field'
 import { HolidayRegionFields } from '@/components/settings/holiday-region-fields'
 
@@ -424,54 +421,17 @@ function WorkshopHolidaysSection({
     setHolidayDialogOpen(true)
   }
 
-  const openEditHoliday = (holiday: WorkshopHoliday) => {
+  const openEditHoliday = React.useCallback((holiday: WorkshopHoliday) => {
     setEditingHoliday(holiday)
     setHolidayDialogOpen(true)
-  }
-  const holidayActions = React.useMemo(() => createWorkshopHolidayRowActions(t), [t])
-  const holidayRunContext = React.useMemo(
-    () => ({ editHoliday: openEditHoliday }),
-    [],
-  )
-  const holidayTableBehaviour = React.useMemo(
-    () => ({ onRowClick: canManage ? openEditHoliday : undefined }),
-    [canManage],
-  )
-  const access = useActionAccess()
-  usePublishMountedRecordActions(
-    'workshop_holiday',
+  }, [])
+  const rowBehaviour = useHolidayRowBehaviour({
     rows,
-    holidayActions,
-    holidayRunContext,
-    access,
-    t('workshopHours.holidays.title'),
-  )
-  const registryBehaviour = useRegistryRowBehaviour({
-    access,
-    definitions: holidayActions,
-    runContext: holidayRunContext,
-    tableBehaviour: holidayTableBehaviour,
+    canManage,
+    t,
+    onEdit: openEditHoliday,
+    onDelete: (id) => void handleDeleteHoliday(id),
   })
-  const rowBehaviour = React.useMemo(
-    () => ({
-      ...registryBehaviour,
-      getRowContextActions: (row: WorkshopHoliday) => [
-        ...(registryBehaviour.getRowContextActions?.(row) ?? []),
-        ...(canManage
-          ? [
-              {
-                label: t('workshopHours.holidays.delete'),
-                destructive: true,
-                onClick: () => {
-                  void handleDeleteHoliday(row.id)
-                },
-              },
-            ]
-          : []),
-      ],
-    }),
-    [registryBehaviour, canManage, t, handleDeleteHoliday],
-  )
   const holidayColumns = React.useMemo(
     () => buildWorkshopHolidayColumns(t, closedLabel, countryIso),
     [closedLabel, countryIso, t],
