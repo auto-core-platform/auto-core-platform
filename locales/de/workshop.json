@@ -2938,7 +2938,8 @@
     },
     "actions": {
       "open": "Kostenvoranschlag öffnen",
-      "followUp": "Nachfassen"
+      "followUp": "Nachfassen",
+      "noCalls": "Kunde will keine Anrufe"
     },
     "rowAria": "Kostenvoranschlag {{number}} Version {{version}} öffnen",
     "empty": "Keine Kostenvoranschläge für diese Auswahl.",
@@ -2953,7 +2954,19 @@
       "tomorrow": "läuft morgen ab",
       "inDays": "läuft in {{count}} Tagen ab"
     },
-    "newEstimate": "Neuer Kostenvoranschlag"
+    "newEstimate": "Neuer Kostenvoranschlag",
+    "followUpBlocked": {
+      "CONTACT_BLOCKED": "Kunde ist für Anrufe gesperrt.",
+      "NOT_REQUESTED": "KVA nicht vom Kunden angefragt.",
+      "WINDOW_PASSED": "Nachfassfrist des KVA abgelaufen."
+    },
+    "followUpPurposeHint": "Nur zu diesem Kostenvoranschlag – keine weiteren Angebote.",
+    "followUpPurposeHintLabel": "Hinweis zum Nachfass-Anruf",
+    "noCalls": {
+      "saved": "Kunde ist für Anrufe gesperrt.",
+      "error": "Sperre konnte nicht gespeichert werden.",
+      "saving": "Wird gesperrt…"
+    }
   },
   "orderPicker": {
     "label": "Werkstattauftrag",
@@ -3303,7 +3316,8 @@
     "defaultTaskTitle": "Kostenvoranschlag",
     "created": "Kostenvoranschlag {{number}} angelegt",
     "reused": "Kostenvoranschlag {{number}} in Auftrag {{order}} angelegt",
-    "failed": "Kostenvoranschlag konnte nicht angelegt werden."
+    "failed": "Kostenvoranschlag konnte nicht angelegt werden.",
+    "requestedByCustomer": "Vom Kunden angefragt"
   },
   "orderLoaner": {
     "title": "Ersatzwagen buchen",

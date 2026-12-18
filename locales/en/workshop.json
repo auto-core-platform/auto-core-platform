@@ -2938,7 +2938,8 @@
     },
     "actions": {
       "open": "Open estimate",
-      "followUp": "Follow up"
+      "followUp": "Follow up",
+      "noCalls": "Customer wants no calls"
     },
     "rowAria": "Open estimate {{number}} version {{version}}",
     "empty": "No estimates for this selection.",
@@ -2953,7 +2954,19 @@
       "tomorrow": "expires tomorrow",
       "inDays": "expires in {{count}} days"
     },
-    "newEstimate": "New estimate"
+    "newEstimate": "New estimate",
+    "followUpBlocked": {
+      "CONTACT_BLOCKED": "Customer is blocked for calls.",
+      "NOT_REQUESTED": "Estimate not requested by customer.",
+      "WINDOW_PASSED": "Follow-up period of the estimate is over."
+    },
+    "followUpPurposeHint": "Only about this estimate – no further offers.",
+    "followUpPurposeHintLabel": "Note on the follow-up call",
+    "noCalls": {
+      "saved": "Customer is blocked for calls.",
+      "error": "Could not save the block.",
+      "saving": "Blocking…"
+    }
   },
   "orderPicker": {
     "label": "Workshop order",
@@ -3303,7 +3316,8 @@
     "defaultTaskTitle": "Estimate",
     "created": "Estimate {{number}} created",
     "reused": "Estimate {{number}} created in order {{order}}",
-    "failed": "Could not create the estimate."
+    "failed": "Could not create the estimate.",
+    "requestedByCustomer": "Requested by customer"
   },
   "orderLoaner": {
     "title": "Book loaner",

@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
+import { InfoHint } from '@/components/ui/info-hint'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { EstimateListRow } from '@/features/actions/estimate-row-actions'
 import { estimateStatusTone, estimateVersionStatusLabel } from '@/features/workshop/workshop-estimate-decision'
@@ -98,7 +99,12 @@ export function createEstimateListColumns(
       id: 'followUp',
       enableSorting: false,
       meta: { mobile: 'additional', label: t('estimateList.columns.followUp') },
-      header: t('estimateList.columns.followUp'),
+      header: () => (
+        <span className="inline-flex items-center gap-1">
+          {t('estimateList.columns.followUp')}
+          <InfoHint label={t('estimateList.followUpPurposeHintLabel')}>{t('estimateList.followUpPurposeHint')}</InfoHint>
+        </span>
+      ),
       cell: ({ row }) => (
         <EstimateFollowUpCell
           row={row.original}

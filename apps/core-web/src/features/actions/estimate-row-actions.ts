@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { ExternalLink, Phone, Plus } from 'lucide-react'
+import { ExternalLink, Phone, PhoneOff, Plus } from 'lucide-react'
 
 import type { WorkshopEstimateListRow, WorkshopEstimateVersionDetail } from '@/api/workshop-estimates'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -10,9 +10,10 @@ import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 import { buildActionDialogHref } from './use-action-dialog-param'
 
 /** What the registry actions read of an estimate version: shared by list rows and the command palette. */
-export type EstimateActionRecord = Pick<WorkshopEstimateListRow, 'version_id' | 'estimate_number' | 'version' | 'order_id' | 'status'> & {
-  id: string
-}
+export type EstimateActionRecord = Pick<WorkshopEstimateListRow, 'version_id' | 'estimate_number' | 'version' | 'order_id' | 'status'> &
+  Partial<Pick<WorkshopEstimateListRow, 'follow_up_call_block_reason'>> & {
+    id: string
+  }
 
 /** A list row keyed by the estimate version, which is the id the registry and the table use. */
 export type EstimateListRow = WorkshopEstimateListRow & { id: string }
@@ -75,6 +76,19 @@ export function createEstimateRowActions<TRecord extends EstimateActionRecord>(
       kind: 'dialog',
       label: t('estimateList.actions.followUp'),
       icon: Phone,
+      isAllowed: canFollowUpEstimate,
+      isEnabled: (row) => isEstimateFollowUpStatus(row.status) && !row.follow_up_call_block_reason,
+      run: (row, { navigate, onFollowUp }) => {
+        if (onFollowUp) onFollowUp(row)
+        else navigate(getEstimateFollowUpHref(row))
+      },
+    },
+    {
+      // AUT-2539: the click itself sits in the follow-up dialog; the palette opens that dialog.
+      id: ENTITY_ACTION_IDS.estimateNoCalls,
+      kind: 'dialog',
+      label: t('estimateList.actions.noCalls'),
+      icon: PhoneOff,
       isAllowed: canFollowUpEstimate,
       isEnabled: (row) => isEstimateFollowUpStatus(row.status),
       run: (row, { navigate, onFollowUp }) => {

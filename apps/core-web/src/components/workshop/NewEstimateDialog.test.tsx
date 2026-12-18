@@ -76,8 +76,21 @@ describe('NewEstimateDialog (AUT-1918)', () => {
 
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/workshop/orders/o1?focusTask=t1#estimate-version-1'))
     expect(toast.success).toHaveBeenCalledWith('Kostenvoranschlag KV-1 angelegt')
-    expect(api.createQuote).toHaveBeenCalledWith({ customerId: CUSTOMER, vehicleId: VEHICLE })
+    expect(api.createQuote).toHaveBeenCalledWith({ customerId: CUSTOMER, vehicleId: VEHICLE, requested_by_customer: true })
     expect(api.createTask).toHaveBeenCalledWith({ orderId: 'o1', title: text.defaultTaskTitle })
+  })
+
+  it('sends "vom Kunden angefragt" as set by default and as unset when the box is cleared (AUT-2539)', async () => {
+    open({ customerId: CUSTOMER, vehicleId: VEHICLE })
+
+    const box = await screen.findByRole('checkbox', { name: text.requestedByCustomer })
+    expect(box.getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(box)
+    fireEvent.click(screen.getByRole('button', { name: text.submit }))
+
+    await waitFor(() =>
+      expect(api.createQuote).toHaveBeenCalledWith({ customerId: CUSTOMER, vehicleId: VEHICLE, requested_by_customer: false }),
+    )
   })
 
   it('opens an already open order without adding a second task', async () => {
