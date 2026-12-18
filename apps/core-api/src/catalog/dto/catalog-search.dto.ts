@@ -57,8 +57,8 @@ export class CatalogPartSearchItemDto {
   @ApiProperty()
   description!: string;
 
-  @ApiProperty()
-  brand!: string;
+  @ApiProperty({ type: String, nullable: true })
+  brand!: string | null;
 
   @ApiProperty()
   quantityOnHand!: number;

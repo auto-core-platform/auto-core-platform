@@ -348,6 +348,33 @@ test.describe('Online booking settings (AUT-1147)', () => {
     await attach(page, testInfo, 'online-booking-rules-invalid-de-375')
   })
 
+  for (const width of [375, 1280]) {
+    test(`AUT-2630: WHEN the stored rules are valid THEN "Buchbar ab … bis …" shows; WHEN lead exceeds the horizon THEN field error and visible reason (${width})`, async ({ page }, testInfo) => {
+      await setFlags(page, { enabled: true })
+      await mockSettingsBootstrap(page)
+      const state = await mockOnlineBooking(page, { enabled: true, types: [type57a] })
+
+      await page.setViewportSize({ width, height: 812 })
+      await page.goto('/settings/online-booking')
+      const window = page.getByTestId('online-booking-window')
+      await expect(window).toContainText('Buchbar ab')
+      await window.scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `online-booking-window-valid-de-${width}`)
+
+      await page.getByLabel('Vorlauf (Std.)').fill('720')
+      await page.getByLabel('Horizont (Tage)').fill('7')
+      await expect(page.getByLabel('Vorlauf (Std.)')).toHaveAttribute('aria-invalid', 'true')
+      await expect(page.getByText('Vorlauf liegt jenseits des Horizonts')).toBeVisible()
+      await expect(window).toHaveCount(0)
+      await expect(page.getByTestId('disabled-reason')).toHaveText('Vorlauf größer als Horizont')
+      await expect(page.getByRole('button', { name: 'Regeln speichern' })).toBeDisabled()
+      expect(state.patches).toEqual([])
+      await expectNoOverflow(page)
+      await page.getByTestId('disabled-reason').scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `online-booking-window-empty-de-${width}`)
+    })
+  }
+
   test('Scenario 1: WHEN an advisor creates a type "§57a" with 60 minutes THEN it is listed', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
     await mockSettingsBootstrap(page)

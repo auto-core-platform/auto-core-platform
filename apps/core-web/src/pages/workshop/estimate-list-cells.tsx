@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { isEstimateFollowUpStatus, type EstimateListRow } from '@/features/actions/estimate-row-actions'
@@ -62,21 +63,27 @@ export function EstimateFollowUpCell({
   canFollowUp: boolean
   onFollowUp: (row: EstimateListRow) => void
 }) {
-  const { t } = useTranslation('vehicles')
+  const { t } = useTranslation(['vehicles', 'workshop'])
+  const blockReason = row.follow_up_call_block_reason
+  const reason = blockReason ? t(`workshop:estimateList.followUpBlocked.${blockReason}`) : null
+  const reasonId = `estimate-follow-up-reason-${row.version_id}`
   return (
     <div className="space-y-2">
       <FollowUpStandCell followUp={row.follow_up} workOrder={null} />
       {canFollowUp && isEstimateFollowUpStatus(row.status) ? (
-        <div role="presentation" onClick={(event) => event.stopPropagation()}>
+        <div role="presentation" className="space-y-1" onClick={(event) => event.stopPropagation()}>
           <Button
             variant="outline"
             size="sm"
             className="max-sm:min-h-11"
+            disabled={reason !== null}
+            aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
             data-action-id={ENTITY_ACTION_IDS.estimateFollowUp}
             onClick={() => onFollowUp(row)}
           >
-            {t('followUp.action')}
+            {t('vehicles:followUp.action')}
           </Button>
+          <DisabledReason id={reasonId} reason={reason} />
         </div>
       ) : null}
     </div>

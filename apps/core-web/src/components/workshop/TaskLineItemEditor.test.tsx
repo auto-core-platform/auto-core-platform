@@ -222,6 +222,58 @@ describe('TaskLineItemEditor labor metadata', () => {
     expect(items.at(-1)).toMatchObject({ itemNo: 'BP-1014-ZF', catalogItemId: 'cat-1' })
   })
 
+  it('stages a part without brand as plain description and keeps the brand when present', async () => {
+    vi.useFakeTimers()
+    await changeUiLanguage('de')
+    const onLineItemsChange = vi.fn()
+    ;(workshopApi.useCatalogSearch as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+      (query: string) => ({
+        data: {
+          labor: [],
+          parts: query.length >= 2
+            ? [
+                { id: 'c1', catalogItemId: 'c1', supplierPartNumber: 'NB-1', brand: null, description: 'Dichtung', retailPrice: 5, quantityOnHand: 3 },
+                { id: 'c2', catalogItemId: 'c2', supplierPartNumber: 'WB-2', brand: 'ZF', description: 'Filter', retailPrice: 9, quantityOnHand: 3 },
+              ]
+            : [],
+        },
+        isFetching: false,
+      }),
+    )
+    render(
+      <TaskLineItemEditor workshopOrderId='wo-1' taskId='task-1' lineItems={[]} readOnly={false} onLineItemsChange={onLineItemsChange} />,
+    )
+    fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), { target: { value: 'NB-1' } })
+    await act(async () => {
+      vi.advanceTimersByTime(400)
+    })
+    expect(screen.queryByText(/N\/A/)).toBeNull()
+    expect(screen.getByText('ZF · Filter')).toBeTruthy()
+    fireEvent.click(screen.getByText('NB-1'))
+    fireEvent.click(screen.getByRole('button', { name: tle.add }))
+    expect(onLineItemsChange.mock.calls[0][0][0]).toMatchObject({ itemNo: 'NB-1', description: 'Dichtung' })
+  })
+
+  it('hides a leading "N/A · " on saved lines without touching other text', () => {
+    render(
+      <TaskLineItemEditor
+        workshopOrderId='wo-1'
+        taskId='task-1'
+        lineItems={[
+          { id: 'a', type: 'PART', itemNo: 'A', description: 'N/A · Dichtung', qty: 1, unitPrice: 5 },
+          { id: 'b', type: 'PART', itemNo: 'B', description: 'Filter N/A · vorn', qty: 1, unitPrice: 5 },
+          { id: 'c', type: 'PART', itemNo: 'C', description: 'ZF · Bremse', qty: 1, unitPrice: 5 },
+        ]}
+        readOnly
+        onLineItemsChange={vi.fn()}
+      />,
+    )
+    expect(screen.getByText('Dichtung')).toBeTruthy()
+    expect(screen.queryByText('N/A · Dichtung')).toBeNull()
+    expect(screen.getByText('Filter N/A · vorn')).toBeTruthy()
+    expect(screen.getByText('ZF · Bremse')).toBeTruthy()
+  })
+
   it('stages a master-part hit without a stock link so it stays free text', async () => {
     vi.useFakeTimers()
     await changeUiLanguage('de')

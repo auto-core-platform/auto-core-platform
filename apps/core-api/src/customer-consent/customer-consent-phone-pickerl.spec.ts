@@ -666,3 +666,68 @@ describe('CustomerConsentService.grantPhonePickerlConsents', () => {
     expect(tx.customerConsent.create).not.toHaveBeenCalled();
   });
 });
+
+describe('CustomerConsentService.loadPhoneContactStateByCustomerIds (AUT-2539)', () => {
+  const customer = (id: string) => ({
+    id,
+    legacy_restricted_at: null,
+    custom_fields: null,
+  });
+  const event = (customerId: string, status: 'GRANTED' | 'REVOKED') => ({
+    customer_id: customerId,
+    controller_legal_entity_id: 'le-1',
+    purpose: 'SERVICE_REMINDER',
+    channel: 'PHONE',
+    status,
+    sequence: 1,
+    basis: 'CONSENT',
+    text_version: 'v1',
+    text_snapshot: 'Wording',
+    evidence: null,
+  });
+
+  it('tells "no entry" (UNKNOWN) apart from "revoked" and "restricted" (BLOCKED)', async () => {
+    const prisma = {
+      customer: {
+        findMany: jest.fn().mockResolvedValue([
+          customer('none'),
+          customer('granted'),
+          customer('revoked'),
+          {
+            id: 'restricted',
+            legacy_restricted_at: new Date('2026-01-01T00:00:00Z'),
+            custom_fields: null,
+          },
+        ]),
+      },
+      legalEntity: { findMany: jest.fn().mockResolvedValue([{ id: 'le-1' }]) },
+      customerCommunicationState: { findMany: jest.fn().mockResolvedValue([]) },
+      customerConsent: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            event('granted', 'GRANTED'),
+            event('revoked', 'REVOKED'),
+          ]),
+      },
+    };
+    const service = new CustomerConsentService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    const result = await service.loadPhoneContactStateByCustomerIds(
+      'tenant-1',
+      ['none', 'granted', 'revoked', 'restricted'],
+    );
+
+    expect(Object.fromEntries(result)).toEqual({
+      none: 'UNKNOWN',
+      granted: 'GRANTED',
+      revoked: 'BLOCKED',
+      restricted: 'BLOCKED',
+    });
+  });
+});

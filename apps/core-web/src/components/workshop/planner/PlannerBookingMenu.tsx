@@ -37,7 +37,9 @@ export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
   if (!context) return null
 
   const canInformCustomer =
-    booking.customerNotInformed === true && openRescheduleNotice !== undefined && can(access, 'workshop.order.update')
+    booking.customerNotInformed === true &&
+    booking.status === 'SCHEDULED' &&
+    openRescheduleNotice !== undefined && can(access, 'workshop.order.update')
   const date = formatLocalDate(new Date(booking.scheduledStartAt), context.timezone)
   const options = canAssign
     ? buildContextMechanicOptions(resources, context, date)

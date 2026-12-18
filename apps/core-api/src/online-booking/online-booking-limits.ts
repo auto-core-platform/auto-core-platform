@@ -52,6 +52,13 @@ export function isInsideBookingWindow(
   );
 }
 
+/** True when the lead time swallows the whole horizon: no start can ever be booked (AUT-2630). */
+export function isBookingWindowEmpty(
+  limits: Pick<PublicBookingSite, 'minLeadHours' | 'maxDaysAhead'>,
+): boolean {
+  return limits.minLeadHours * HOUR_MS > limits.maxDaysAhead * DAY_MS;
+}
+
 export type CapacityContext = {
   tx: Prisma.TransactionClient;
   site: PublicBookingSite;

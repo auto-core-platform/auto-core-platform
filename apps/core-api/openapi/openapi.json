@@ -13086,6 +13086,36 @@
         ]
       }
     },
+    "/api/workshop/estimates/{versionId}/no-calls": {
+      "post": {
+        "operationId": "WorkshopEstimateController_blockCalls",
+        "parameters": [
+          {
+            "name": "versionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstimateNoCallsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/estimates/{versionId}/send": {
       "post": {
         "operationId": "WorkshopEstimateController_send",
@@ -13365,6 +13395,37 @@
             "description": "Phone notification recorded in the timeline."
           }
         },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/handover": {
+      "post": {
+        "operationId": "WorkshopController_handOverVehicle",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderHandoverDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
         "tags": [
           "Workshop"
         ]
@@ -49551,6 +49612,15 @@
             "type": "string",
             "nullable": true
           },
+          "vehicle_handed_over_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "When the vehicle was handed to the customer; null = not handed over (AUT-2650)."
+          },
+          "vehicle_handed_over_by": {
+            "type": "string",
+            "nullable": true
+          },
           "mechanic_id": {
             "type": "string",
             "nullable": true
@@ -51236,6 +51306,10 @@
           "vehicleId": {
             "type": "string",
             "format": "uuid"
+          },
+          "requested_by_customer": {
+            "type": "boolean",
+            "default": true
           }
         },
         "required": [
@@ -52156,6 +52230,14 @@
           "SUPERSEDED"
         ]
       },
+      "EstimateFollowUpCallBlockReason": {
+        "type": "string",
+        "enum": [
+          "CONTACT_BLOCKED",
+          "NOT_REQUESTED",
+          "WINDOW_PASSED"
+        ]
+      },
       "FollowUpEntryResponseDto": {
         "type": "object",
         "properties": {
@@ -52298,6 +52380,17 @@
           "phone_consent_allowed": {
             "type": "boolean"
           },
+          "requested_by_customer": {
+            "type": "boolean"
+          },
+          "follow_up_call_block_reason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EstimateFollowUpCallBlockReason"
+              }
+            ]
+          },
           "follow_up": {
             "nullable": true,
             "type": "object",
@@ -52330,6 +52423,8 @@
           "draft_line_count",
           "customer_phone",
           "phone_consent_allowed",
+          "requested_by_customer",
+          "follow_up_call_block_reason",
           "follow_up"
         ]
       },
@@ -52407,6 +52502,29 @@
         },
         "required": [
           "outcome"
+        ]
+      },
+      "EstimateNoCallsResponseDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "blocked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "blocked_by_member_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "customer_id",
+          "blocked_at",
+          "blocked_by_member_id"
         ]
       },
       "SendWorkshopEstimateVersionDto": {
@@ -52594,6 +52712,27 @@
         },
         "required": [
           "resumed_task_ids"
+        ]
+      },
+      "WorkshopOrderHandoverDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "vehicleHandedOverAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "vehicleHandedOverBy": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "orderId",
+          "vehicleHandedOverAt",
+          "vehicleHandedOverBy"
         ]
       },
       "RecordRescheduleNoticeDto": {
@@ -59967,7 +60106,8 @@
             "type": "string"
           },
           "brand": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "quantityOnHand": {
             "type": "number"

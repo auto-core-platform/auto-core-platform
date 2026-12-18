@@ -83,7 +83,7 @@ function AppSidebarSearchItem({ onOpenSearch }: { onOpenSearch: () => void }) {
         >
           <Search aria-hidden="true" />
           <span>{t('search.label')}</span>
-          <kbd className="ml-auto rounded border border-sidebar-border px-1.5 font-sans text-xs text-sidebar-foreground group-data-[collapsible=icon]:hidden">
+          <kbd className="ml-auto max-md:hidden pointer-coarse:hidden rounded border border-sidebar-border px-1.5 font-sans text-xs text-sidebar-foreground group-data-[collapsible=icon]:hidden">
             {isMac ? t('search.shortcutMac') : t('search.shortcut')}
           </kbd>
         </SidebarMenuButton>

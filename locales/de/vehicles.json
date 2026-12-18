@@ -119,8 +119,11 @@
       "sameOwner": "Anderen Halter wählen",
       "noOwner": "kein Halter",
       "dateRequired": "Datum wählen",
-      "dateInFuture": "Nicht in der Zukunft",
-      "dateBeforeOwnerStart": "Nach dem Beginn des bisherigen Halters",
+      "dateInFuture": "Nur heute oder früher.",
+      "dateBeforeOwnerStart": "Muss nach dem Beginn des bisherigen Halters ({{date}}) liegen.",
+      "dateOnlyToday": "Nur heute ({{date}}) möglich.",
+      "dateBeforeOwnerStartNoDate": "Muss nach dem Beginn des bisherigen Halters liegen.",
+      "replacesToday": "Der heute zugeordnete Halter wird ersetzt.",
       "openOrders_one": "{{name}}: 1 offener Vorgang bleibt beim bisherigen Halter",
       "openOrders_other": "{{name}}: {{count}} offene Vorgänge bleiben beim bisherigen Halter"
     },

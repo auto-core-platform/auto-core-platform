@@ -5260,6 +5260,10 @@ model WorkshopOrder {
   callback_phone                  String?
   /// AUT-1962: extra work up to this amount (cents) may proceed without a callback.
   approval_limit_cents            Int?
+  /// AUT-2650: the vehicle was handed to the customer (date field, not a status; independent of invoice and payment).
+  vehicle_handed_over_at          DateTime?
+  /// AUT-2650: user id of the advisor who recorded the handover.
+  vehicle_handed_over_by          String?
   inspections                     WorkshopInspection[]
   media                           WorkshopMedia[]
   check_in                        WorkshopCheckIn?
@@ -5340,6 +5344,8 @@ model WorkshopEstimate {
   workshop_order    WorkshopOrder             @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict)
   estimate_number   String
   year              Int
+  /// AUT-2539: the customer asked for this estimate; only then may the follow-up call run on "unknown" contact consent.
+  requested_by_customer Boolean               @default(true)
   versions          WorkshopEstimateVersion[]
   createdAt         DateTime                  @default(now())
   updatedAt         DateTime                  @updatedAt

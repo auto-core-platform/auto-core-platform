@@ -1,4 +1,4 @@
-import type { WorkshopOrderStatus } from '@prisma/client';
+import { WorkshopOrderStatus } from '@prisma/client';
 import type {
   PlannerBookingDto,
   PlannerUnassignedOrderDto,
@@ -150,7 +150,8 @@ function toPlannerBooking(
     customer: toPlannerCustomer(order.customer),
     vehicle: toPlannerVehicle(order.vehicle),
     ...extra,
-    ...(order.reschedule_notice_from_start_at
+    ...(order.reschedule_notice_from_start_at &&
+    order.status === WorkshopOrderStatus.SCHEDULED
       ? { customerNotInformed: true }
       : {}),
     ...(order.reported_issue?.trim()

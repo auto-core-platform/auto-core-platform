@@ -85,7 +85,7 @@ test.describe('Neuer Kostenvoranschlag ohne Fahrzeug (AUT-2475)', () => {
 
       await submit.click()
       await expect.poll(() => estimateBodies.length).toBe(1)
-      expect(estimateBodies[0]).toEqual({ customerId: CUSTOMER_ID, vehicleId: NEW_VEHICLE_ID })
+      expect(estimateBodies[0]).toEqual({ customerId: CUSTOMER_ID, vehicleId: NEW_VEHICLE_ID, requested_by_customer: true })
     })
   }
 

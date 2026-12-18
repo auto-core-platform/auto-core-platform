@@ -41,6 +41,8 @@ import { WorkshopEstimatePreviewDto } from './dto/workshop-estimate-preview.dto.
 import { WorkshopEstimatePreviewThrottlerGuard } from './workshop-estimate-preview.throttling.js';
 import { WorkshopEstimateListPageResponseDto } from './dto/workshop-estimate-list-page.dto.js';
 import { toEstimateListRowDto } from './workshop-estimate-list-page.mapper.js';
+import { EstimateNoCallsResponseDto } from './dto/estimate-no-calls.dto.js';
+import { WorkshopEstimateFollowUpCallService } from './workshop-estimate-follow-up-call.service.js';
 import { FollowUpService } from '../follow-up/follow-up.service.js';
 import {
   FollowUpEntryResponseDto,
@@ -103,6 +105,7 @@ export class WorkshopEstimateController {
     private readonly siteVersionList: WorkshopEstimateSiteVersionListService,
     private readonly estimateList: WorkshopEstimateListService,
     private readonly followUps: FollowUpService,
+    private readonly followUpCalls: WorkshopEstimateFollowUpCallService,
   ) {}
 
   @Get('orders/:id/mechanic-findings')
@@ -215,11 +218,20 @@ export class WorkshopEstimateController {
 
   @Post('estimates/:versionId/follow-ups')
   @ApiCreatedResponse({ type: FollowUpEntryResponseDto })
-  recordFollowUp(
+  async recordFollowUp(
     @Param('versionId', ResourceIdPipe) versionId: string,
     @Body() body: RecordEstimateFollowUpDto,
   ) {
+    await this.followUpCalls.assertCallAllowed(versionId);
     return this.followUps.recordForEstimateVersion(versionId, body);
+  }
+
+  /** "Kunde will keine Anrufe" (AUT-2539): blocks the phone contact at once, with date and member in the audit. */
+  @Post('estimates/:versionId/no-calls')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: EstimateNoCallsResponseDto })
+  blockCalls(@Param('versionId', ResourceIdPipe) versionId: string) {
+    return this.followUpCalls.blockCustomerCalls(versionId);
   }
 
   @Post('estimates/:versionId/send')

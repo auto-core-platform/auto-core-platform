@@ -98,7 +98,7 @@ const searchPartsCatalogPart = z.object({
   supplierPartNumber: z.string(),
   oemNumber: nullableString,
   description: z.string(),
-  brand: z.string(),
+  brand: z.string().nullable(),
   quantityOnHand: z.number(),
   binLocation: nullableString,
   costPrice: z.number().nullable(),

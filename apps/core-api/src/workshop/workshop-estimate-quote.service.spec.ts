@@ -62,7 +62,21 @@ describe('WorkshopEstimateQuoteService', () => {
         where: expect.objectContaining({ tenant_id: 't1', site_id: 's1' }),
       }),
     );
-    expect(estimates.createForOrder).toHaveBeenCalledWith('o1', dto);
+    expect(estimates.createForOrder).toHaveBeenCalledWith('o1', dto, undefined);
+  });
+
+  it('AUT-2539: passes "vom Kunden angefragt" on to the estimate create', async () => {
+    const { service, prisma, estimates } = build();
+    prisma.workshopOrder.findFirst.mockResolvedValue(null);
+    const unrequested = { ...dto, requested_by_customer: false };
+
+    await service.create(unrequested);
+
+    expect(estimates.createForOrder).toHaveBeenCalledWith(
+      'o1',
+      unrequested,
+      false,
+    );
   });
 
   it('AUT-2531: creates with a customer that is not the holder and warns (no block)', async () => {
@@ -108,7 +122,7 @@ describe('WorkshopEstimateQuoteService', () => {
       reused: true,
     });
     expect(intake.createForEstimate).not.toHaveBeenCalled();
-    expect(estimates.createForOrder).toHaveBeenCalledWith('o9', dto);
+    expect(estimates.createForOrder).toHaveBeenCalledWith('o9', dto, undefined);
   });
 
   it('returns the existing estimate of a reused order without creating another', async () => {

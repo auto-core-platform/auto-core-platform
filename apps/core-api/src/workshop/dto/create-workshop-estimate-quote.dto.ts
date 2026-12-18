@@ -1,5 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsUUID } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsBoolean, IsNotEmpty, IsOptional, IsUUID } from 'class-validator';
 import { CustomerBlockOverrideDto } from '../../common/dto/customer-block-override.dto.js';
 
 /** AUT-1918: customer and vehicle of a new Kostenvoranschlag. No odometer or fuel level: nothing is measured yet. */
@@ -13,6 +13,12 @@ export class CreateWorkshopEstimateQuoteDto extends CustomerBlockOverrideDto {
   @IsUUID()
   @IsNotEmpty()
   vehicleId!: string;
+
+  /** AUT-2539: the customer asked for this estimate (default true). Without it no follow-up call is possible. */
+  @ApiPropertyOptional({ default: true })
+  @IsOptional()
+  @IsBoolean()
+  requested_by_customer?: boolean;
 }
 
 export class WorkshopEstimateQuoteResponseDto {

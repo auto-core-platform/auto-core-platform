@@ -251,6 +251,16 @@ export function isWorkshopCheckInOpenStatus(status: string | null | undefined): 
   return status === 'INTAKE' || status === 'IN_PROGRESS'
 }
 
+/** A planned appointment is accepted (SCHEDULED -> INTAKE) with "Fahrzeug annehmen" (AUT-2626). */
+export function isWorkshopAcceptOpenStatus(status: string | null | undefined): boolean {
+  return status === 'SCHEDULED'
+}
+
+/** Mirrors backend `workshop.order.create`: the acceptance posts the order with `scheduledOrderId`. */
+export function canAcceptWorkshopOrder(access: Access | null | undefined): boolean {
+  return can(access, 'workshop.order.create')
+}
+
 export function isWorkshopTechAssignableStatus(status: string | null | undefined): boolean {
   return status === 'SCHEDULED' || status === 'INTAKE' || status === 'IN_PROGRESS'
 }

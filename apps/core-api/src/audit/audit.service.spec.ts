@@ -25,6 +25,9 @@ describe('AuditService', () => {
     vehicle: { findMany: jest.Mock };
     customer: { findMany: jest.Mock };
     tenantMember: { findMany: jest.Mock };
+    workshopTask: { findMany: jest.Mock };
+    workshopTaskLineItem: { findMany: jest.Mock };
+    laborEntry: { findMany: jest.Mock };
   };
   let tenantContext: {
     getTenantId: jest.Mock;
@@ -74,6 +77,9 @@ describe('AuditService', () => {
       vehicle: { findMany: jest.fn().mockResolvedValue([]) },
       customer: { findMany: jest.fn().mockResolvedValue([]) },
       tenantMember: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopTask: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
+      laborEntry: { findMany: jest.fn().mockResolvedValue([]) },
     };
 
     tenantContext = {
@@ -191,6 +197,68 @@ describe('AuditService', () => {
       'before.identity_resolution_token',
       'diff.identity_resolution_token',
     ]);
+  });
+
+  it('AUT-2656: resolves the label of an old row without entity_label at read time, tenant- and site-scoped, never writing', async () => {
+    prisma.auditLog.findMany.mockImplementation(
+      ({ where }: { where: { action?: unknown } }) =>
+        Promise.resolve(
+          where.action === AuditLogAction.DELETE
+            ? []
+            : [
+                {
+                  ...sampleAuditLog,
+                  entity_type: 'WorkshopTask',
+                  entity_id: 'task-1',
+                  entity_label: null,
+                },
+              ],
+        ),
+    );
+    prisma.workshopTask.findMany.mockResolvedValue([
+      {
+        id: 'task-1',
+        title: 'Bremsen prüfen',
+        workshop_order: { order_number: 'WO-2026-0101' },
+      },
+    ]);
+
+    const result = await service.findAll({});
+
+    expect(result.data[0].entityLabel).toBe('Bremsen prüfen · WO-2026-0101');
+    expect(prisma.workshopTask.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 'tenant-123',
+          id: { in: ['task-1'] },
+          workshop_order: { site_id: { in: ['site-1'] } },
+        },
+      }),
+    );
+    expect(prisma.auditLog.update).not.toHaveBeenCalled();
+    expect(prisma.auditLog.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('AUT-2656: leaves the label null when the record is deleted or outside the reader scope', async () => {
+    prisma.auditLog.findMany.mockImplementation(
+      ({ where }: { where: { action?: unknown } }) =>
+        Promise.resolve(
+          where.action === AuditLogAction.DELETE
+            ? []
+            : [
+                {
+                  ...sampleAuditLog,
+                  entity_type: 'LaborEntry',
+                  entity_id: 'entry-1',
+                  entity_label: null,
+                },
+              ],
+        ),
+    );
+
+    const result = await service.findAll({});
+
+    expect(result.data[0].entityLabel).toBeNull();
   });
 
   it('flags rows of a deleted entity from one batched DELETE lookup, whatever the page or action filter', async () => {
@@ -593,6 +661,34 @@ describe('AuditService', () => {
         note: { before: '[OMITTED]', after: '[OMITTED]' },
       });
       expect(JSON.stringify(data)).not.toMatch(/Chemo|Operation/);
+    });
+
+    it('AUT-2656: a task title with a name never reaches the row, only IDs and state', async () => {
+      const client = { auditLog: { create: jest.fn().mockResolvedValue({}) } };
+      const title = 'Bremse für Anna Huber prüfen';
+
+      await service.recordTenantMutation(
+        {
+          entityType: 'WorkshopTask',
+          entityId: 'task-1',
+          action: AuditLogAction.UPDATE,
+          before: { id: 'task-1', title, status: 'NOT_STARTED' },
+          after: { id: 'task-1', title: `${title}!`, status: 'IN_PROGRESS' },
+          diff: {
+            title: { before: title, after: `${title}!` },
+            status: { before: 'NOT_STARTED', after: 'IN_PROGRESS' },
+          },
+        },
+        client as never,
+      );
+
+      const data = client.auditLog.create.mock.calls[0][0].data;
+      expect(JSON.stringify(data)).not.toMatch(/Anna|Huber|Bremse/);
+      expect(data.after).toEqual({
+        id: 'task-1',
+        title: '[OMITTED]',
+        status: 'IN_PROGRESS',
+      });
     });
 
     it('falls back to the request ID outside an agent action', async () => {

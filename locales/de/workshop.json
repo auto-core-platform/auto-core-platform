@@ -1006,6 +1006,7 @@
       "actions": {
         "open": "Auftrag öffnen",
         "checkIn": "Fahrzeugannahme",
+        "accept": "Fahrzeug annehmen",
         "jobCardPdf": "Werkstattkarte als PDF",
         "assignMechanic": "Mechaniker zuweisen",
         "taskState": "Aufgabenstatus",
@@ -1175,7 +1176,7 @@
       "saveFailed": "Abholzeit konnte nicht gespeichert werden"
     },
     "callbackPhone": "Rückruf unter",
-    "approvalLimit": "Freigabe ohne Rückruf bis",
+    "approvalLimit": "Freigabegrenze ohne Rückruf",
     "times": {
       "edit": "Zeit ändern",
       "invalid": "Ende muss nach dem Start liegen",
@@ -1310,7 +1311,10 @@
     "laborRevenue": "Arbeit netto",
     "soldHours": "Fakturierte Stunden",
     "closedOrders": "Abgerechnete Aufträge",
-    "previousMonth": "(Vormonat 1.–{{day}}.: {{value}})",
+    "previousValue": "vs. {{value}}",
+    "comparisonPeriod": "Vergleich: Vormonat 1.–{{day}}.",
+    "nextStepTime": "Zeit erfassen",
+    "nextStepPlanner": "Zum Planer",
     "asOfYesterday": "Stand: bis gestern ({{date}})",
     "asOfToday": "Stand: heute, {{time}}",
     "previousMonthFailed": "Vormonat konnte nicht geladen werden",
@@ -1350,7 +1354,7 @@
       "past": "Zeitpunkt liegt in der Vergangenheit"
     },
     "callbackPhone": "Rückruf unter",
-    "approvalLimit": "Freigabe ohne Rückruf bis (€)",
+    "approvalLimit": "Freigabegrenze ohne Rückruf (€)",
     "limitInvalid": "Betrag ungültig"
   },
   "inspection": {
@@ -1621,6 +1625,11 @@
     "today": {
       "expectedTitle": "Heute erwartet",
       "acceptedTitle": "Heute angenommen",
+      "expectedTitleDay": "Erwartet",
+      "acceptedTitleDay": "Angenommen",
+      "overdueTitle": "Überfällig",
+      "dateLabel": "Datum",
+      "backToToday": "Heute",
       "expectedEmpty": "Keine offenen Termine.",
       "acceptedEmpty": "Noch nichts angenommen.",
       "loading": "Termine laden…",
@@ -2196,7 +2205,6 @@
     "reportedIssueEmpty": "Gemeldetes Problem hinzufügen",
     "priorityAria": "Priorität",
     "priority": {
-      "none": "Keine Priorität",
       "NORMAL": "Normal",
       "HIGH": "Hohe Priorität",
       "URGENT": "Dringend"
@@ -2445,6 +2453,7 @@
       "bookFailed": "Auftrag angelegt, Ersatzwagen nicht gebucht"
     },
     "title": "Werkstattauftrag anlegen",
+    "titleTakeScheduled": "Fahrzeug annehmen",
     "descriptionPickerl": "§57a-Werkstattauftrag für das gewählte Fahrzeug anlegen.",
     "tabExisting": "Bestand suchen",
     "tabNewVehicle": "Fahrzeug anlegen",
@@ -2514,9 +2523,10 @@
     "createPickerl": "§57a-Auftrag anlegen",
     "pickerlNotesDefault": "§57a Begutachtung",
     "createOrder": "Auftrag anlegen",
-    "checkInLater": "Check-in später",
-    "successCheckInLater": "Auftrag {{orderNumber}} angelegt. Check-in später am Tablet.",
-    "successCheckInLaterNoNumber": "Auftrag angelegt. Check-in später am Tablet.",
+    "takeOrder": "Fahrzeug annehmen",
+    "checkInLater": "Später am Tablet",
+    "successCheckInLater": "Auftrag {{orderNumber}} angelegt. Später am Tablet.",
+    "successCheckInLaterNoNumber": "Auftrag angelegt. Später am Tablet.",
     "openOrder": "Öffnen",
     "toastSelectVehicle": "Fahrzeug mit verknüpftem Kunden wählen.",
     "toastPickerlOpened": "§57a-Werkstattauftrag geöffnet",
@@ -2958,7 +2968,8 @@
     },
     "actions": {
       "open": "Kostenvoranschlag öffnen",
-      "followUp": "Nachfassen"
+      "followUp": "Nachfassen",
+      "noCalls": "Kunde will keine Anrufe"
     },
     "rowAria": "Kostenvoranschlag {{number}} Version {{version}} öffnen",
     "empty": "Keine Kostenvoranschläge für diese Auswahl.",
@@ -2973,7 +2984,19 @@
       "tomorrow": "läuft morgen ab",
       "inDays": "läuft in {{count}} Tagen ab"
     },
-    "newEstimate": "Neuer Kostenvoranschlag"
+    "newEstimate": "Neuer Kostenvoranschlag",
+    "followUpBlocked": {
+      "CONTACT_BLOCKED": "Kunde ist für Anrufe gesperrt.",
+      "NOT_REQUESTED": "KVA nicht vom Kunden angefragt.",
+      "WINDOW_PASSED": "Nachfassfrist des KVA abgelaufen."
+    },
+    "followUpPurposeHint": "Nur zu diesem Kostenvoranschlag – keine weiteren Angebote.",
+    "followUpPurposeHintLabel": "Hinweis zum Nachfass-Anruf",
+    "noCalls": {
+      "saved": "Kunde ist für Anrufe gesperrt.",
+      "error": "Sperre konnte nicht gespeichert werden.",
+      "saving": "Wird gesperrt…"
+    }
   },
   "orderPicker": {
     "label": "Werkstattauftrag",
@@ -3323,7 +3346,8 @@
     "defaultTaskTitle": "Kostenvoranschlag",
     "created": "Kostenvoranschlag {{number}} angelegt",
     "reused": "Kostenvoranschlag {{number}} in Auftrag {{order}} angelegt",
-    "failed": "Kostenvoranschlag konnte nicht angelegt werden."
+    "failed": "Kostenvoranschlag konnte nicht angelegt werden.",
+    "requestedByCustomer": "Vom Kunden angefragt"
   },
   "orderLoaner": {
     "title": "Ersatzwagen buchen",
@@ -3379,5 +3403,12 @@
       "cancelled": "Auftrag storniert",
       "failed": "Stornieren fehlgeschlagen"
     }
+  },
+  "handover": {
+    "action": "Fahrzeug übergeben",
+    "done": "Übergeben {{when}}",
+    "invoiceOpen": "Rechnung offen",
+    "success": "Fahrzeug als übergeben vermerkt.",
+    "error": "Übergabe konnte nicht gespeichert werden."
   }
 }

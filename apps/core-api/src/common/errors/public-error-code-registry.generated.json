@@ -84,6 +84,10 @@
       "public": true,
       "params": []
     },
+    "APPOINTMENT_TYPE_NO_MATCHING_BAY": {
+      "public": true,
+      "params": []
+    },
     "ATTENDANCE_CANCEL_BREAKS_SEQUENCE": {
       "public": true,
       "params": [
@@ -1076,6 +1080,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_FOLLOW_UP_CALL_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_FOLLOW_UP_NOT_SENT": {
       "public": true,
       "params": []
@@ -1089,6 +1097,10 @@
       "params": []
     },
     "ESTIMATE_NOT_DRAFT": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_NO_CUSTOMER": {
       "public": true,
       "params": []
     },
@@ -2905,6 +2917,10 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_WINDOW_EMPTY": {
+      "public": true,
+      "params": []
+    },
     "OPERATION_FENCED": {
       "public": true,
       "params": []
@@ -3525,6 +3541,10 @@
       "params": []
     },
     "RESCHEDULE_NOTICE_NOT_PENDING": {
+      "public": true,
+      "params": []
+    },
+    "RESCHEDULE_NOTICE_NOT_SCHEDULED": {
       "public": true,
       "params": []
     },
@@ -4846,6 +4866,10 @@
       "params": []
     },
     "WORKSHOP_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": {
       "public": true,
       "params": []
     },

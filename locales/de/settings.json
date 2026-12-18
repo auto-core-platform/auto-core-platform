@@ -829,6 +829,8 @@
     },
     "searchPlaceholder": "Name, Nr., Akteur, Request-ID",
     "entityDeleted": "gelöscht",
+    "changedFieldsMore": "+{{count}} weitere",
+    "entityUnknown": "unbekannt",
     "columns": {
       "timestamp": "Zeitstempel",
       "action": "Aktion",
@@ -1042,6 +1044,7 @@
       "7": "Sonntag"
     },
     "closed": "Geschlossen",
+    "closedAria": "{{day}} geschlossen",
     "saveHours": "Zeiten speichern",
     "holidays": {
       "title": "Feiertage",
@@ -1658,7 +1661,17 @@
       "sitesFailed": "Standorte konnten nicht aktualisiert werden"
     },
     "status": {
+      "active": "Aktiv",
       "invited": "Eingeladen"
+    },
+    "roleHints": {
+      "title": "Was darf die Rolle?",
+      "OWNER": "Voller Zugriff inkl. Abrechnung und Inhaberrechte.",
+      "ADMIN": "Verwaltet Team, Einstellungen und alle Werkstattdaten.",
+      "TECH": "Arbeitet Aufträge ab und bucht Zeiten.",
+      "SALES": "Betreut Kunden, Fahrzeuge und Angebote.",
+      "ACCOUNTING": "Bearbeitet Rechnungen, Zahlungen und Buchhaltung.",
+      "DEMO": "Sieht Beispieldaten ohne Änderungsrechte."
     },
     "inviteSuccess": {
       "sent": "Einladung an {{email}} gesendet.",
@@ -1712,7 +1725,6 @@
       "countryInfo": "Das Land kann nach dem Anlegen nicht mehr geändert werden.",
       "countryInfoAria": "Hinweis zum Land anzeigen",
       "ready": "Bereit für die Rechnungsausstellung",
-      "incomplete": "Verkäuferidentität unvollständig",
       "missing": {
         "taxNumberOrVatId": "Steuernummer oder UID",
         "vatIdAt": "UID",
@@ -1760,7 +1772,6 @@
     "profile": {
       "title": "Buchhaltungsprofil",
       "ready": "Zuordnungskonfiguration vollständig",
-      "incomplete": "Buchhaltungszuordnungen unvollständig",
       "missing": {
         "advisorNumber": "Beraternummer",
         "clientNumber": "Mandantennummer",
@@ -2750,6 +2761,11 @@
       "onlineSharePercent": "Kapazitätsanteil (%)",
       "holdTtlHours": "Reservierung (Std.)",
       "range": "{{min}}–{{max}}",
+      "windowEmpty": "Vorlauf liegt jenseits des Horizonts",
+      "window": "Buchbar ab {{from}} bis {{to}}",
+      "reasonInvalid": "Werte im roten Feld prüfen",
+      "reasonWindow": "Vorlauf größer als Horizont",
+      "reasonUnchanged": "Noch nichts geändert",
       "save": "Regeln speichern",
       "saved": "Regeln gespeichert"
     },
