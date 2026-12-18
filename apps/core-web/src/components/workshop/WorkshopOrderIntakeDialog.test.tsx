@@ -922,6 +922,29 @@ describe('WorkshopOrderIntakeDialog', () => {
       fillIntakeValues()
     }
 
+    it('titles the dialog "Fahrzeug annehmen" once an appointment is taken over (AUT-2626)', async () => {
+      mockScheduledOrders([scheduledOrder(2 * DAY_MS)])
+      pickVehicle()
+      expect(screen.getByRole('heading', { name: oi.title })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.take }))
+      expect(await screen.findByRole('heading', { name: oi.titleTakeScheduled })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.separate }))
+      expect(screen.getByRole('heading', { name: oi.title })).toBeInTheDocument()
+    })
+
+    it('opened from an appointment of another day takes that very order without a further choice (AUT-2626)', async () => {
+      mockScheduledOrders([scheduledOrder(2 * DAY_MS)])
+      const mutateAsync = create()
+      render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} scheduledOrderId="wo-1" />)
+      fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+      fillIntakeValues()
+      expect(await screen.findByRole('heading', { name: oi.titleTakeScheduled })).toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: oi.scheduled.take })).toBeChecked()
+      fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+      expect(mutateAsync.mock.calls[0][0]).toMatchObject({ scheduledOrderId: 'wo-1' })
+    })
+
     it('blocks the create for an appointment of another day until a choice is made', async () => {
       mockScheduledOrders([scheduledOrder(2 * DAY_MS)])
       const mutateAsync = create()

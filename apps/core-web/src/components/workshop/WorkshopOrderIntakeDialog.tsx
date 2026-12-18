@@ -77,6 +77,12 @@ function contentDescriptionProps(pickerlMode: boolean): { 'aria-describedby'?: u
   return pickerlMode ? {} : { 'aria-describedby': undefined }
 }
 
+/** "Fahrzeug annehmen" while an existing appointment is taken over, else "Werkstattauftrag anlegen" (AUT-2626). */
+function IntakeDialogTitle({ takesOver }: { takesOver: boolean }) {
+  const { t } = useTranslation('workshop')
+  return <DialogTitle>{t(takesOver ? 'orderIntake.titleTakeScheduled' : 'orderIntake.title')}</DialogTitle>
+}
+
 function IntakeDialogDescription({ pickerlMode }: { pickerlMode: boolean }) {
   const { t } = useTranslation('workshop')
   return pickerlMode ? <DialogDescription>{t('orderIntake.descriptionPickerl')}</DialogDescription> : null
@@ -92,6 +98,8 @@ interface WorkshopOrderIntakeDialogProps {
   /** With the new-vehicle tab: register the vehicle for this existing customer (AUT-1944). */
   initialCustomerId?: string
   pickerlMode?: boolean
+  /** Opened from this appointment (SCHEDULED order): it is taken over, never a second order (AUT-2626). */
+  scheduledOrderId?: string
   /** Annahme page: a created order opens the vehicle check-in; "Check-in später" keeps the page (AUT-1952). */
   offerCheckIn?: boolean
   /** Order list: a created order keeps the list open (no navigation) and `onOrderCreated` refreshes it. */
@@ -107,6 +115,7 @@ export function WorkshopOrderIntakeDialog({
   initialSearch,
   initialCustomerId,
   pickerlMode = false,
+  scheduledOrderId,
   offerCheckIn = false,
   listCreateMode = false,
   onOrderCreated,
@@ -149,7 +158,7 @@ export function WorkshopOrderIntakeDialog({
   const commitments = useIntakeCommitments(commitmentCustomerId)
   // Only an existing vehicle can have an appointment to take over; the §57a intake needs the same decision (AUT-1955).
   const existingVehicleId = activeTab === 'existing' ? (selectedVehicle?.id ?? '') : ''
-  const decision = useScheduledOrderDecision(existingVehicleId)
+  const decision = useScheduledOrderDecision(existingVehicleId, scheduledOrderId)
   const odometerConfirm = useOdometerConfirm(odometer, open && !pickerlMode ? existingVehicleId : '')
   const blockOverride = useIntakeOrderBlockOverride({
     activeTab,
@@ -306,7 +315,7 @@ export function WorkshopOrderIntakeDialog({
       newCustomer,
       orderPayload: { ...orderPayload, ...scheduledDecision, ...commitment },
       acceptedOrderMessage: (orderNumber) =>
-        decision.choice === 'take' && decision.order ? t('orderIntake.toastOrderTaken', { orderNumber }) : undefined,
+        decision.takesOver ? t('orderIntake.toastOrderTaken', { orderNumber }) : undefined,
       pickerlMode,
       isCurrentAttempt: () => attempt === attemptRef.current,
       formSignature,
@@ -389,7 +398,7 @@ export function WorkshopOrderIntakeDialog({
         ) : (
           <>
         <DialogHeader className="shrink-0">
-          <DialogTitle>{t('orderIntake.title')}</DialogTitle>
+          <IntakeDialogTitle takesOver={decision.takesOver} />
           <IntakeDialogDescription pickerlMode={pickerlMode} />
         </DialogHeader>
 

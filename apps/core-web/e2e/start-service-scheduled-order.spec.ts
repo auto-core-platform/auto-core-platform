@@ -83,7 +83,8 @@ async function openDialog(page: Page, orders: unknown[], create: { status: numbe
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto(`/vehicles/${vehicle.id}`)
   await page.getByRole('button', { name: deVehicles.detail.serviceOrder }).first().click()
-  const dialog = page.getByRole('dialog', { name: oi.title })
+  // The title turns into "Fahrzeug annehmen" once the appointment is taken over (AUT-2626), so the dialog is found by role only.
+  const dialog = page.getByRole('dialog')
   await expect(dialog.getByText(/VW Golf/).first()).toBeVisible()
   await dialog.getByLabel(oi.odometerPlaceholder).fill('45000')
   await dialog.getByLabel(oi.fuelPlaceholder).fill('50')

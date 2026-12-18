@@ -15,7 +15,9 @@ import { useWorkshopOrder } from "@/api/workshop";
 import { useAccess } from "@/access/use-access";
 import type { WorkshopOrder } from "@/api/types";
 import {
+  canAcceptWorkshopOrder,
   canManageWorkshopTasks,
+  isWorkshopAcceptOpenStatus,
   isWorkshopCheckInOpenStatus,
   isWorkshopOrderLockedStatus,
 } from "@/features/actions/action-role-predicates";
@@ -29,6 +31,7 @@ import { InternalNotesCard, TaskList } from "./components/TaskList";
 import { WorkshopOrderSaveFailures } from "./components/WorkshopOrderSaveFailures";
 import { WorkshopOrderUndoNotesAction } from "./components/WorkshopOrderUndoNotesAction";
 import { CheckoutFooter } from "./components/CheckoutFooter";
+import { OrderAcceptAction } from "./components/OrderAcceptAction";
 import { DeleteTaskDialog } from "./components/DeleteTaskDialog";
 import { CancelOrderDialog } from "./components/CancelOrderDialog";
 import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialog";
@@ -89,6 +92,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   const access = useAccess();
   const taskWriteBlocked = isLocked || !canManageWorkshopTasks(access);
   const checkInHref = orderCheckInHref(order);
+  const acceptable = isWorkshopAcceptOpenStatus(order.status) && canAcceptWorkshopOrder(access);
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
 
   const {
@@ -196,6 +200,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           {...checkout.footerProps}
           actionBinding={actionBinding}
           checkInHref={footerCheckInHref(order, checkInHref)}
+          acceptAction={acceptable ? <OrderAcceptAction order={order} /> : undefined}
           isLocked={isLocked}
           invoiceWarning={<InvoiceOverrunWarning orderId={order.id} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />}
         />

@@ -1010,6 +1010,7 @@
       "actions": {
         "open": "Open order",
         "checkIn": "Vehicle check-in",
+        "accept": "Accept vehicle",
         "jobCardPdf": "Job card PDF",
         "assignMechanic": "Assign mechanic",
         "taskState": "Task status",
@@ -1176,7 +1177,7 @@
       "saveFailed": "Could not save pickup time"
     },
     "callbackPhone": "Call back at",
-    "approvalLimit": "Approve without call up to",
+    "approvalLimit": "Approval limit without call",
     "times": {
       "edit": "Change time",
       "invalid": "End must be after start",
@@ -1351,7 +1352,7 @@
       "past": "Time is in the past"
     },
     "callbackPhone": "Call back at",
-    "approvalLimit": "Approve without call up to (€)",
+    "approvalLimit": "Approval limit without call (€)",
     "limitInvalid": "Invalid amount"
   },
   "inspection": {
@@ -1622,6 +1623,11 @@
     "today": {
       "expectedTitle": "Expected today",
       "acceptedTitle": "Accepted today",
+      "expectedTitleDay": "Expected",
+      "acceptedTitleDay": "Accepted",
+      "overdueTitle": "Overdue",
+      "dateLabel": "Date",
+      "backToToday": "Today",
       "expectedEmpty": "No open appointments.",
       "acceptedEmpty": "Nothing accepted yet.",
       "loading": "Loading appointments…",
@@ -2434,6 +2440,7 @@
       "bookFailed": "Order created, loaner not booked"
     },
     "title": "Create Workshop Order",
+    "titleTakeScheduled": "Accept vehicle",
     "descriptionPickerl": "Create a §57a workshop order for the selected vehicle.",
     "tabExisting": "Search Existing",
     "tabNewVehicle": "Create Vehicle",
@@ -2503,7 +2510,7 @@
     "createPickerl": "Create §57a order",
     "pickerlNotesDefault": "§57a inspection",
     "createOrder": "Create Order",
-    "checkInLater": "Check-in later",
+    "checkInLater": "Later on tablet",
     "successCheckInLater": "Order {{orderNumber}} created. Check-in later on tablet.",
     "successCheckInLaterNoNumber": "Order created. Check-in later on tablet.",
     "openOrder": "Open",

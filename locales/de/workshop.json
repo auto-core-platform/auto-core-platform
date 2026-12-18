@@ -1010,6 +1010,7 @@
       "actions": {
         "open": "Auftrag öffnen",
         "checkIn": "Fahrzeugannahme",
+        "accept": "Fahrzeug annehmen",
         "jobCardPdf": "Werkstattkarte als PDF",
         "assignMechanic": "Mechaniker zuweisen",
         "taskState": "Aufgabenstatus",
@@ -1176,7 +1177,7 @@
       "saveFailed": "Abholzeit konnte nicht gespeichert werden"
     },
     "callbackPhone": "Rückruf unter",
-    "approvalLimit": "Freigabe ohne Rückruf bis",
+    "approvalLimit": "Freigabegrenze ohne Rückruf",
     "times": {
       "edit": "Zeit ändern",
       "invalid": "Ende muss nach dem Start liegen",
@@ -1351,7 +1352,7 @@
       "past": "Zeitpunkt liegt in der Vergangenheit"
     },
     "callbackPhone": "Rückruf unter",
-    "approvalLimit": "Freigabe ohne Rückruf bis (€)",
+    "approvalLimit": "Freigabegrenze ohne Rückruf (€)",
     "limitInvalid": "Betrag ungültig"
   },
   "inspection": {
@@ -1622,6 +1623,11 @@
     "today": {
       "expectedTitle": "Heute erwartet",
       "acceptedTitle": "Heute angenommen",
+      "expectedTitleDay": "Erwartet",
+      "acceptedTitleDay": "Angenommen",
+      "overdueTitle": "Überfällig",
+      "dateLabel": "Datum",
+      "backToToday": "Heute",
       "expectedEmpty": "Keine offenen Termine.",
       "acceptedEmpty": "Noch nichts angenommen.",
       "loading": "Termine laden…",
@@ -2434,6 +2440,7 @@
       "bookFailed": "Auftrag angelegt, Ersatzwagen nicht gebucht"
     },
     "title": "Werkstattauftrag anlegen",
+    "titleTakeScheduled": "Fahrzeug annehmen",
     "descriptionPickerl": "§57a-Werkstattauftrag für das gewählte Fahrzeug anlegen.",
     "tabExisting": "Bestand suchen",
     "tabNewVehicle": "Fahrzeug anlegen",
@@ -2503,7 +2510,7 @@
     "createPickerl": "§57a-Auftrag anlegen",
     "pickerlNotesDefault": "§57a Begutachtung",
     "createOrder": "Auftrag anlegen",
-    "checkInLater": "Check-in später",
+    "checkInLater": "Später am Tablet",
     "successCheckInLater": "Auftrag {{orderNumber}} angelegt. Check-in später am Tablet.",
     "successCheckInLaterNoNumber": "Auftrag angelegt. Check-in später am Tablet.",
     "openOrder": "Öffnen",
