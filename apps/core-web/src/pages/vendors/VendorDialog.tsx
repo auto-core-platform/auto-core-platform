@@ -56,6 +56,23 @@ function VendorTextField({ id, label, value, onChange, maxLength, error }: Vendo
     )
 }
 
+type Refusal = { message: string; accountNumber: boolean }
+
+/** The refusal of a create taken back with "Bearbeiten": at the account number field when it names it, else above the button. */
+function RefusalNote({ refusal, onAccountNumber = false }: { refusal: Refusal | null; onAccountNumber?: boolean }) {
+    if (!refusal || refusal.accountNumber !== onAccountNumber) return null
+    return (
+        <p
+            id={onAccountNumber ? 'accountNumber-error' : undefined}
+            role="alert"
+            className="text-sm text-destructive"
+            data-testid={onAccountNumber ? undefined : 'vendor-create-refused'}
+        >
+            {refusal.message}
+        </p>
+    )
+}
+
 interface VendorDialogProps {
     open: boolean
     onOpenChange: (open: boolean) => void
@@ -77,7 +94,7 @@ export function VendorDialog({ open, onOpenChange, onCreate, draft, onDraftConsu
     const [selectedBrandIds, setSelectedBrandIds] = useState<number[]>([])
     const [showErrors, setShowErrors] = useState(false)
     const submitted = useRef(false)
-    const [refusal, setRefusal] = useState<{ message: string; accountNumber: boolean } | null>(null)
+    const [refusal, setRefusal] = useState<Refusal | null>(null)
     const nameError = blankFieldError(showErrors, name, t('vendors.dialog.errors.nameRequired'))
 
     useEffect(() => {
@@ -171,11 +188,7 @@ export function VendorDialog({ open, onOpenChange, onCreate, draft, onDraftConsu
                             aria-invalid={refusal?.accountNumber ? true : undefined}
                             aria-describedby={refusal?.accountNumber ? 'accountNumber-error' : undefined}
                         />
-                        {refusal?.accountNumber ? (
-                            <p id="accountNumber-error" role="alert" className="text-sm text-destructive">
-                                {refusal.message}
-                            </p>
-                        ) : null}
+                        <RefusalNote refusal={refusal} onAccountNumber />
                     </div>
                     <div className="grid gap-2">
                         <Label>{t('columns.supportedBrands')}</Label>
@@ -185,11 +198,7 @@ export function VendorDialog({ open, onOpenChange, onCreate, draft, onDraftConsu
                             ariaLabel={t('vendors.dialog.supportedBrandsAria')}
                         />
                     </div>
-                    {refusal && !refusal.accountNumber ? (
-                        <p role="alert" className="text-sm text-destructive" data-testid="vendor-create-refused">
-                            {refusal.message}
-                        </p>
-                    ) : null}
+                    <RefusalNote refusal={refusal} />
                     <DialogFooter>
                         <Button type="submit" className="max-sm:min-h-11">
                             {t('vendors.dialog.saveVendor')}

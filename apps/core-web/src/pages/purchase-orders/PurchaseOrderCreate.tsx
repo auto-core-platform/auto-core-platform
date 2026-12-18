@@ -58,6 +58,17 @@ function useVendorsWithPreset(listed: Vendor[], vendorId: string) {
     return { vendors: missing ? [presetVendor, ...listed] : listed, presetVendor, presetLoading: isLoading }
 }
 
+/** The refusal of the create that "Bearbeiten" came from, if any. */
+function CreateRefusal() {
+    const state = useLocation().state as Partial<PurchaseOrderCreateErrorState> | null
+    if (!state?.createError) return null
+    return (
+        <p role="alert" className="text-sm text-destructive" data-testid="po-create-refused">
+            {state.createError}
+        </p>
+    )
+}
+
 export default function PurchaseOrderCreate() {
     const { t } = useTranslation('finance')
     useEffect(() => {
@@ -65,7 +76,6 @@ export default function PurchaseOrderCreate() {
     }, [])
 
     const [searchParams] = useSearchParams()
-    const createError = (useLocation().state as Partial<PurchaseOrderCreateErrorState> | null)?.createError
     const { data: vendorsResponse, isLoading } = useVendors()
     const { vendors, presetVendor, presetLoading } = useVendorsWithPreset(vendorsResponse?.data ?? [], searchParams.get('vendorId') ?? '')
     const [chosenVendorId, setSelectedVendorId] = useState<string>('')
@@ -87,11 +97,7 @@ export default function PurchaseOrderCreate() {
         <div className="space-y-6">
             <PageHeader title={t('purchaseOrders.create.title')} actions={<DocumentSaveIndicator status={saveStatus} />} />
 
-            {createError ? (
-                <p role="alert" className="text-sm text-destructive" data-testid="po-create-refused">
-                    {createError}
-                </p>
-            ) : null}
+            <CreateRefusal />
 
             {isLoading || presetLoading ? (
                 <VendorsSkeleton />

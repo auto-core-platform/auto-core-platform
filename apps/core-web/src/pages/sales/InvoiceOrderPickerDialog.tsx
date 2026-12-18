@@ -37,22 +37,35 @@ type Props = {
   refusal?: { message: string; search: string } | null
 }
 
-/** Completed sales orders waiting for an invoice. A pick creates (or reopens) the draft. */
-function InvoiceOrderPickerDialog({ open, onOpenChange, onCreate, onOpenDraft, refusal }: Props) {
-  const { t } = useTranslation('sales')
+/** Search text with its debounce; a refused create starts it on that customer. */
+function usePickerSearch(startWith: string | undefined) {
   const [search, setSearch] = useState('')
   const [debounced, setDebounced] = useState('')
-  const refusedSearch = refusal?.search
   useEffect(() => {
-    if (refusedSearch === undefined) return
-    setSearch(refusedSearch)
-    setDebounced(refusedSearch.trim())
-  }, [refusedSearch])
-
+    if (startWith === undefined) return
+    setSearch(startWith)
+    setDebounced(startWith.trim())
+  }, [startWith])
   useEffect(() => {
     const handle = window.setTimeout(() => setDebounced(search.trim()), SEARCH_DEBOUNCE_MS)
     return () => window.clearTimeout(handle)
   }, [search])
+  return { search, setSearch, debounced }
+}
+
+function PickerRefusal({ message }: { message?: string }) {
+  if (!message) return null
+  return (
+    <p role="alert" className="text-sm text-destructive" data-testid="invoice-picker-refused">
+      {message}
+    </p>
+  )
+}
+
+/** Completed sales orders waiting for an invoice. A pick creates (or reopens) the draft. */
+function InvoiceOrderPickerDialog({ open, onOpenChange, onCreate, onOpenDraft, refusal }: Props) {
+  const { t } = useTranslation('sales')
+  const { search, setSearch, debounced } = usePickerSearch(refusal?.search)
 
   const query = useSalesOrders(
     {
@@ -74,11 +87,7 @@ function InvoiceOrderPickerDialog({ open, onOpenChange, onCreate, onOpenDraft, r
           <DialogTitle>{t('invoices.picker.title')}</DialogTitle>
           <DialogDescription className="sr-only">{t('invoices.picker.dialogLabel')}</DialogDescription>
         </DialogHeader>
-        {refusal ? (
-          <p role="alert" className="text-sm text-destructive" data-testid="invoice-picker-refused">
-            {refusal.message}
-          </p>
-        ) : null}
+        <PickerRefusal message={refusal?.message} />
         <Input
           type="search"
           value={search}

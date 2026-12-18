@@ -67,6 +67,23 @@ function useTransferSiteState(open: boolean, initialFromSiteId: string, defaultT
   return { fromSiteId, setFromSiteId, toSiteId, setToSiteId, swapSites, restoreSites, forgetRestoredSites }
 }
 
+function useRestoreTransferDraft(
+  restoreSites: (from: string, to: string) => void,
+  setSearchQuery: (query: string) => void,
+  setLines: (lines: DraftLine[]) => void,
+  setContext: (context: TransferContextDraft) => void,
+) {
+  return useCallback(
+    (draft: StockTransferCreateDraft) => {
+      restoreSites(draft.fromSiteId, draft.toSiteId)
+      setSearchQuery('')
+      setLines(draft.lines)
+      setContext(draft.context)
+    },
+    [restoreSites, setSearchQuery, setLines, setContext],
+  )
+}
+
 /** Sites, part search and draft lines of the new stock transfer dialog. */
 export function useStockTransferCreateForm(open: boolean, prefill?: StockTransferCreatePrefill) {
   const { t } = useTranslation(['inventory', 'common'])
@@ -112,15 +129,7 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
   }
 
   /** Takes a refused request back: sites, lines and context as entered. */
-  const restore = useCallback(
-    (draft: StockTransferCreateDraft) => {
-      restoreSites(draft.fromSiteId, draft.toSiteId)
-      setSearchQuery('')
-      setLines(draft.lines)
-      setContext(draft.context)
-    },
-    [restoreSites],
-  )
+  const restore = useRestoreTransferDraft(restoreSites, setSearchQuery, setLines, setContext)
 
   const addLine = (item: { id: string; sku: string; name: string; unit?: string }) => {
     if (lines.some((line) => line.catalogItemId === item.id)) {
