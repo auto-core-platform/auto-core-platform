@@ -107,7 +107,7 @@ test.describe('Urlaub buchen: Vorschau (AUT-1421)', () => {
       await openSheet(page, width)
 
       const dialog = page.getByRole('dialog')
-      await expect(dialog.getByTestId('leave-preview')).toHaveText('8 Arbeitstage · Rest 2026: 25 → 17 Tage')
+      await expect(dialog.getByTestId('leave-preview')).toHaveText('8 Arbeitstage · 72 h 00 min · Rest 2026: 26,5 → 18 Tage')
       await expect(dialog.getByRole('button', { name: '+ Urlaub' })).toBeEnabled()
       const params = new URLSearchParams(preview.requests.at(-1))
       expect(params.get('employeeId')).toBe(EMPLOYEE_ID)

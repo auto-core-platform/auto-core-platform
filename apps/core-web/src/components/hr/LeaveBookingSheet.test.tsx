@@ -546,12 +546,32 @@ describe('LeaveBookingSheet', () => {
       session.role = 'ADMIN'
       renderSheet({ initialEmployeeId: 'employee-2' })
 
-      expect(screen.getByTestId('leave-preview')).toHaveTextContent('8 Arbeitstage · Rest 2026: 25 → 17 Tage')
+      expect(screen.getByTestId('leave-preview')).toHaveTextContent('8 Arbeitstage · 72 h 00 min · Rest 2026: 27 → 18,4 Tage')
       expect(apiMocks.useLeavePreview).toHaveBeenLastCalledWith(
         { employeeId: 'employee-2', startOn: '2026-12-21', endOn: '2026-12-31' },
         true,
       )
       expect(screen.getByRole('button', { name: deHr.leave.bookLeave })).toBeEnabled()
+    })
+
+    it('divides by the employee model average (462), not by the booked range: 11550 min, 1022 booked -> 25 → 22,8 Tage', () => {
+      setupMutations()
+      const average462 = { ...employees[1], averageWorkdayMinutes: 462 }
+      apiMocks.useLeavePreview.mockReturnValue({
+        data: {
+          workdays: 2,
+          leaveType: 'VACATION' as const,
+          minutesCharged: 1022,
+          bookable: true,
+          parts: [{ ...okPart, workdays: 2, minutesCharged: 1022, remainingBeforeMinutes: 11550, remainingAfterMinutes: 10528 }],
+        },
+        isError: false,
+      })
+
+      session.role = 'ADMIN'
+      renderSheet({ employee: average462, employees: [average462], initialEmployeeId: 'employee-2' })
+
+      expect(screen.getByTestId('leave-preview')).toHaveTextContent('2 Arbeitstage · 17 h 02 min · Rest 2026: 25 → 22,8 Tage')
     })
 
     it('requests and shows the preview of a range over New Year with one rest per year', () => {
@@ -574,7 +594,7 @@ describe('LeaveBookingSheet', () => {
       renderSheet({ initialStartOn: '2026-12-28', initialEndOn: '2027-01-08' })
 
       expect(apiMocks.useLeavePreview).toHaveBeenLastCalledWith(expect.objectContaining({ startOn: '2026-12-28', endOn: '2027-01-08' }), true)
-      expect(screen.getByTestId('leave-preview')).toHaveTextContent('8 Arbeitstage · Rest 2026: 25 → 23 Tage · Rest 2027: 25 → 19 Tage')
+      expect(screen.getByTestId('leave-preview')).toHaveTextContent('8 Arbeitstage · 72 h 00 min · Rest 2026: 28,1 → 25,9 Tage · Rest 2027: 28,1 → 21,4 Tage')
     })
 
     it('previews for the own employee without an employee id for non-managers', () => {

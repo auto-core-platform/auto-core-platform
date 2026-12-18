@@ -153,7 +153,7 @@ test.describe('Halber Urlaubstag (AUT-1436)', () => {
 
     await expect(page.getByRole('dialog').getByLabel('Beginn', { exact: true })).toBeVisible()
     await expect(page.getByRole('dialog').getByLabel('Tagesanteil')).toHaveCount(0)
-    await expect(page.getByRole('dialog').getByTestId('leave-preview')).toHaveText('2 Arbeitstage · Rest 2026: 25 → 23 Tage')
+    await expect(page.getByRole('dialog').getByTestId('leave-preview')).toHaveText('2 Arbeitstage · 17 h 00 min · Rest 2026: 25 → 23 Tage')
     await attach(page, testInfo, 'leave-range-no-day-part-de-375')
     expect(errors, 'console and network errors').toEqual([])
   })
