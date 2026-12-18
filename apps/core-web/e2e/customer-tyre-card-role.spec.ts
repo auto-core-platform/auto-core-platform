@@ -7,7 +7,7 @@ import deInventory from '../../../locales/de/inventory.json' with { type: 'json'
 
 const CUSTOMER_ID = 'cust-tyre-role'
 
-async function openCustomerAs(page: Page, role: 'ACCOUNTING' | 'ADMIN') {
+async function openCustomerAs(page: Page, role: 'ACCOUNTING' | 'ADMIN', withoutAddress = false) {
   const tyreRequests: string[] = []
   await ensureDefaultScopeContextHandshake(page)
   await page.addInitScript((r) => window.localStorage.setItem('e2e-active-role', r), role)
@@ -22,7 +22,9 @@ async function openCustomerAs(page: Page, role: 'ACCOUNTING' | 'ADMIN') {
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })
   })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
-    route.fulfill({ json: createMockCustomerDetailResponse({ id: CUSTOMER_ID }) }),
+    route.fulfill({ json: createMockCustomerDetailResponse(
+        withoutAddress ? { id: CUSTOMER_ID, address_street: null, address_zip: null, address_city: null } : { id: CUSTOMER_ID },
+      ) }),
   )
   await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
     route.fulfill({ json: { data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } } }),
@@ -50,4 +52,22 @@ test.describe('Customer page tyre card by role (AUT-2233)', () => {
     expect(errors).toEqual([])
     await testInfo.attach('customer-tyre-card-admin-visible-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
+
+  for (const width of [375, 1280]) {
+    test(`WHEN a customer without address is opened at ${width}px THEN the address prompts precede the tyre heading (AUT-2467)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      await openCustomerAs(page, 'ADMIN', true)
+      const heading = page.getByRole('heading', { name: deInventory.tyreStorage.summary.title }).first()
+      await expect(heading).toBeVisible()
+      const street = page.getByRole('button', { name: /Straße hinzufügen/ }).first()
+      await expect(street).toBeVisible()
+      const headingBox = await heading.boundingBox()
+      const streetBox = await street.boundingBox()
+      expect(streetBox!.y).toBeLessThan(headingBox!.y)
+      await testInfo.attach(`customer-address-before-tyre-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
 })

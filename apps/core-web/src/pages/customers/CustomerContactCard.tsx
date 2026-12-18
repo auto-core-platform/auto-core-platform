@@ -176,9 +176,6 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
             ariaLabel={t('detail.aria.phone')}
           />
         </div>
-        <LazyNamespaceContentGate namespaces={['inventory']}>
-          <TyreSetsSummary customerId={customer.id} />
-        </LazyNamespaceContentGate>
         <div className='flex items-start gap-2'>
           <MapPin className='h-4 w-4 text-muted-foreground mt-1' />
           <div className='w-full space-y-1'>
@@ -234,6 +231,9 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
             />
           </div>
         </div>
+        <LazyNamespaceContentGate namespaces={['inventory']}>
+          <TyreSetsSummary customerId={customer.id} />
+        </LazyNamespaceContentGate>
         <CustomerBillToField customer={customer} />
         <CustomFieldsSection
           entity='CUSTOMER'

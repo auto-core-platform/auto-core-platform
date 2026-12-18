@@ -103,6 +103,27 @@ describe('CustomerContactCard', () => {
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { phone: '+43 1 5550000' } }))
   })
 
+  it('keeps the address directly after the contact data and the tyre section behind the address (AUT-2467)', () => {
+    render(
+      <CustomerContactCard
+        customer={{ ...CUSTOMER, address_street: '', address_zip: '', address_city: '' } as never}
+      />,
+    )
+
+    const tyre = screen.getByTestId('tyre-sets')
+    const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    const phone = screen.getByRole('link', { name: /\+43 660 1234567/ })
+    for (const empty of [
+      deCustomers.detail.empty.street,
+      deCustomers.detail.empty.zip,
+      deCustomers.detail.empty.city,
+    ]) {
+      const prompt = screen.getByRole('button', { name: empty })
+      expect(follows(phone, prompt)).toBe(true)
+      expect(follows(prompt, tyre)).toBe(true)
+    }
+  })
+
   it('shows the add prompt for an empty phone', () => {
     render(<CustomerContactCard customer={{ ...CUSTOMER, phone: '' } as never} />)
 
