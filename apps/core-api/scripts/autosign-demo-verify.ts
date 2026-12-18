@@ -110,14 +110,14 @@ export async function runVerification(
     results.push(form.result);
     results.push(await checkTabletPush(context));
     results.push(await checkErrorBodies(context));
-    results.push(await checkPendingBehaviour(context, form.pendingFolderId));
-    if (form.pendingFolderId !== null) {
+    results.push(await checkPendingBehaviour(context, form.probeFolderId));
+    if (form.signFolderId !== null) {
       results.push({
         id: 'next-step',
         question: 'O10',
         state: 'observed',
         facts: {
-          signFolderId: form.pendingFolderId,
+          signFolderId: form.signFolderId,
           then: 'sign it in the demo UI, then rerun with --signed <folderId>',
         },
       });

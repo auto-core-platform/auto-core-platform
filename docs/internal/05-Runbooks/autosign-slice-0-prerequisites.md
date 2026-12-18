@@ -55,7 +55,7 @@ Manual, never in CI. Needs the QA secret from section 1 (`AUTOSIGN_DEMO_USER_ID`
 1. `cd apps/core-api && npx tsx scripts/autosign-demo-verify.ts [--tablet-client-id <uuid>]` runs about 15 calls with test data (O19 folder ids, O10/`1003` upload variants, O20 error bodies, O6/O7 on a pending folder, optional tablet push) and prints a protocol without keys, URLs, field texts or PDF content. It prints the id of one form folder to sign.
 2. Sign that folder in the demo UI (the script never prints signing links).
 3. `npx tsx scripts/autosign-demo-verify.ts --signed <folderId>` reads the returned form field values (O10), acknowledges twice (O7) and sends a `PUT` to the signed folder (O3).
-4. Paste the protocol into the PR that updates ADR-0049 (P3, P7, O3, O6, O7, O10, O19, O20, decision upload vs. `fileTemplateId`). The script acknowledges only folders it created itself.
+4. Paste the protocol into the PR that updates ADR-0049 (P3, P7, O3, O6, O7, O10, O19, O20, decision upload vs. `fileTemplateId`). The script acknowledges only folders it created itself: `--signed` skips any folder whose reference is not its own, and phase 1 probes `3004` on a second pending folder, not on the one to sign.
 
 ## Definition of done (AUT-2725)
 

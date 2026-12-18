@@ -54,7 +54,7 @@ export function folderInput(
   const readonly = options.form === 'fields-readonly';
   return {
     folderId,
-    referenceId: `ACP-QA-${folderId.slice(0, 8)}`,
+    referenceId: ownReferenceId(folderId),
     name: 'ACP QA verification (test data)',
     initiator: { name: 'ACP QA', address: 'Musterstrasse 1, 1010 Wien' },
     signatoryParties: [{ id: 'customer', name: 'Pilot Customer' }],
@@ -109,7 +109,17 @@ export async function checkFolderId(
   return { id: 'folder-id', question: 'O19', state: 'observed', facts };
 }
 
-export type FormCheck = { result: CheckResult; pendingFolderId: string | null };
+export type FormCheck = {
+  result: CheckResult;
+  /** Accepted folder for the human to sign: the design path (editable checkboxes, no prefill) when accepted. */
+  signFolderId: string | null;
+  /** A different accepted folder that stays pending, for the O6/O7 probes. */
+  probeFolderId: string | null;
+};
+
+/** The id `folderInput` derives for the reference, so the script can recognise folders it created itself. */
+export const ownReferenceId = (folderId: string) =>
+  `ACP-QA-${folderId.slice(0, 8)}`;
 
 /** O10 / `1003`: editable fields via upload, via `formFields` without `readonly`, and a read-only control. */
 export async function checkEditableFields(
@@ -121,7 +131,7 @@ export async function checkEditableFields(
     ['formFieldsReadonly', 'fields-readonly'],
   ] as const;
   const facts: Facts = {};
-  let pendingFolderId: string | null = null;
+  const accepted: { form: string; folderId: string }[] = [];
   for (const [name, form] of variants) {
     const folderId = randomUUID();
     const result = await attempt(() =>
@@ -133,11 +143,16 @@ export async function checkEditableFields(
     for (const [key, value] of Object.entries(outcome(result))) {
       facts[`${name}.${key}`] = value;
     }
-    if (result.ok && pendingFolderId === null && form === 'fields') {
-      pendingFolderId = folderId;
+    if (result.ok) {
+      accepted.push({ form, folderId });
     }
   }
-  facts['uploadAllowed'] = facts['formFieldsNotReadonly.accepted'] === true;
+  // The design sends no formFields entry for optional checkboxes, so the upload variant decides.
+  facts['uploadAllowed'] =
+    facts['uploadEditableNoFormFields.accepted'] === true;
+  const signFolder =
+    accepted.find((entry) => entry.form === 'upload') ?? accepted[0];
+  const probeFolder = accepted.find((entry) => entry !== signFolder);
   return {
     result: {
       id: 'editable-fields',
@@ -145,7 +160,8 @@ export async function checkEditableFields(
       state: 'observed',
       facts,
     },
-    pendingFolderId,
+    signFolderId: signFolder?.folderId ?? null,
+    probeFolderId: probeFolder?.folderId ?? null,
   };
 }
 
@@ -270,6 +286,16 @@ export async function checkSignedFolder(
       facts: { fetch: before.type, httpStatus: before.status },
     };
   }
+  if (before.value.referenceId !== ownReferenceId(folderId)) {
+    return {
+      id: 'signed-folder',
+      question: 'O10, O7, O3',
+      state: 'skipped',
+      facts: {
+        reason: 'folder was not created by this script; nothing was sent to it',
+      },
+    };
+  }
   const facts: Facts = {
     status: before.value.status,
     versionsBefore: before.value.versions.length,
@@ -296,7 +322,7 @@ export async function checkSignedFolder(
   const put = await attempt(() =>
     context.adapter.createRequest(
       context.connection,
-      folderInput(folderId, { form: 'fields' }),
+      folderInput(folderId, { form: 'upload' }),
     ),
   );
   for (const [key, value] of Object.entries(outcome(put))) {

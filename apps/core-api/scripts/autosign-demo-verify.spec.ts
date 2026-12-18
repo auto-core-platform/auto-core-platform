@@ -21,9 +21,10 @@ const PRIVATE_VALUE = 'private form value 4711 with spaces';
 const json = (value: unknown) => Buffer.from(JSON.stringify(value));
 
 /** Fake demo installation: records every request; shapes follow the adapter's contract fixtures. */
-function fakeDemo() {
+function fakeDemo(options: { rejectNonReadonlyFormFields?: boolean } = {}) {
   const requests: OutboundHttpRequest[] = [];
-  const known = new Set<string>();
+  const known = new Map<string, string>();
+  known.set('11111111-1111-4111-8111-111111111111', 'SOMEONE-ELSE');
   const network: OutboundHttpNetwork = {
     resolve: () => Promise.resolve(['93.184.216.34']),
     post: () => Promise.resolve({ status: 200 }),
@@ -32,7 +33,10 @@ function fakeDemo() {
       const folderId =
         /signature-folders?(?:-info)?\/([^/?]+)/.exec(req.path)?.[1] ?? '';
       if (req.method === 'PUT') {
-        const body = JSON.parse(req.body ?? '{}') as { documents: unknown[] };
+        const body = JSON.parse(req.body ?? '{}') as {
+          referenceId: string;
+          documents: { formFields?: { readonly?: boolean }[] }[];
+        };
         if (body.documents.length === 0) {
           return Promise.resolve({
             status: 400,
@@ -45,7 +49,17 @@ function fakeDemo() {
             body: json({ code: 1004, type: 'x', message: 'm' }),
           });
         }
-        known.add(folderId);
+        const formFields = body.documents[0]?.formFields ?? [];
+        if (
+          options.rejectNonReadonlyFormFields &&
+          formFields.some((field) => field.readonly !== true)
+        ) {
+          return Promise.resolve({
+            status: 400,
+            body: json({ code: 1003, type: 'x', message: 'm' }),
+          });
+        }
+        known.set(folderId, body.referenceId);
         return Promise.resolve({
           status: 200,
           body: json({ versionId: 'v1', signingExternalUrl: SIGNING_URL }),
@@ -59,6 +73,7 @@ function fakeDemo() {
           status: 200,
           body: json({
             id: folderId,
+            referenceId: known.get(folderId),
             status: 1,
             version: { id: 'v1', number: 1, time: '2026-12-18T10:00:00Z' },
             versions: [{ id: 'v1', number: 1, time: '2026-12-18T10:00:00Z' }],
@@ -171,6 +186,40 @@ describe('runVerification', () => {
     expect(requests.every((req) => req.hostname === 'demo.autosign.app')).toBe(
       true,
     );
+    const puts = requests.filter(
+      (req) => req.method === 'PUT' && req.path.includes('/signature-folders/'),
+    );
+    expect(puts.length).toBeGreaterThan(0);
+    for (const put of puts) {
+      const sent = JSON.parse(put.body ?? '{}') as Record<string, unknown>;
+      expect(sent['name']).toBe('ACP QA verification (test data)');
+      expect(sent['initiator']).toEqual({
+        name: 'ACP QA',
+        address: 'Musterstrasse 1, 1010 Wien',
+      });
+      expect(sent['signatoryParties']).toEqual([
+        { id: 'customer', name: 'Pilot Customer' },
+      ]);
+    }
+  });
+
+  it('reports upload as allowed when only non-readonly formFields are refused (1003)', async () => {
+    const { network } = fakeDemo({ rejectNonReadonlyFormFields: true });
+    const report = await runVerification(config, new AutosignAdapter(network));
+    expect(report).toContain('uploadEditableNoFormFields.accepted: true');
+    expect(report).toContain('formFieldsNotReadonly.accepted: false');
+    expect(report).toContain('formFieldsNotReadonly.autosignCode: 1003');
+    expect(report).toContain('uploadAllowed: true');
+  });
+
+  it('signed phase leaves a folder it did not create untouched', async () => {
+    const { network, requests } = fakeDemo();
+    const report = await runVerification(
+      { ...config, signedFolderId: '11111111-1111-4111-8111-111111111111' },
+      new AutosignAdapter(network),
+    );
+    expect(report).toContain('## signed-folder (O10, O7, O3): skipped');
+    expect(requests.filter((req) => req.method !== 'GET')).toEqual([]);
   });
 
   it('skips the tablet push without a client id and pushes once with one', async () => {
