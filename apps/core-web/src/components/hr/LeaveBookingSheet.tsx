@@ -554,7 +554,12 @@ export function LeaveBookingSheet({
   const endBeforeStart = isEndBeforeStart(formState)
   const planned = useLeavePlannedOrders(formState.employeeId, formState.startOn, formState.endOn, timezone, open && !booking)
 
-  const previewState = useLeaveBookingPreview(formState, { isManager, active: open && !booking })
+  const previewOwner = [employee, ...employees].find((candidate) => candidate.id === formState.employeeId)
+  const previewState = useLeaveBookingPreview(formState, {
+    isManager,
+    active: open && !booking,
+    averageWorkdayMinutes: previewOwner?.averageWorkdayMinutes,
+  })
   const notifyBooked = useLeaveBookedToast([employee, ...employees], onShowMonth)
   const { isPending, handleSubmit } = useLeaveSubmit({
     formState,
