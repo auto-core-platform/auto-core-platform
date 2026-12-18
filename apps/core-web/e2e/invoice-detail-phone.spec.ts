@@ -544,31 +544,14 @@ test.describe('Invoice detail Positionen table overflow (AUT-1109)', () => {
       })
 
       await page.goto(`/sales/invoices/${INVOICE_ID}`)
-      const region = page.getByRole('region', { name: deCommon.dataTable.scrollRegion })
-      await expect(region).toBeVisible()
-      await expect(region.getByText('Bremsscheiben & Beläge vorne komplett')).toBeVisible()
-      await expectNoPageScroll(page)
-
-      const fadeRight = page.getByTestId('table-scroll-fade-right')
-      const fadeLeft = page.getByTestId('table-scroll-fade-left')
-      await expect(fadeRight).toBeVisible()
-      await expect(fadeLeft).toHaveCount(0)
-
-      await region.scrollIntoViewIfNeeded()
-      await region.evaluate((node) => node.scrollTo({ left: node.scrollWidth }))
-      await expect(fadeLeft).toBeVisible()
-      await expect(fadeRight).toHaveCount(0)
-
-      for (const columnHeader of [
-        deSales.invoices.detail.columns.discount,
-        deSales.invoices.detail.columns.tax,
-        deSales.invoices.detail.columns.total,
-      ]) {
-        await expect(region.getByRole('columnheader', { name: columnHeader })).toBeInViewport()
-      }
-      await expect(region.getByText(/10\s*%/)).toBeInViewport()
-      await expect(region.getByText(/20\s*%/)).toBeInViewport()
-      await expect(region.getByText(/€\s*144,00/).first()).toBeInViewport()
+      // AUT-2549: below 640px the lines are a list: Rabatt and Summe are visible without any inner scroll.
+      const line = page.getByTestId('invoice-phone-line')
+      await expect(line).toContainText('Bremsscheiben & Beläge vorne komplett')
+      await expect(page.getByRole('table')).toHaveCount(0)
+      await expect(page.getByTestId('table-scroll-fade-right')).toHaveCount(0)
+      await expect(line).toContainText(deSales.invoices.detail.columns.discount)
+      await line.scrollIntoViewIfNeeded()
+      await expect(line.getByText(/€\s*144,00/)).toBeInViewport()
       await expectNoPageScroll(page)
 
       await testInfo.attach(`invoice-detail-positionen-de-${width}`, {
@@ -791,10 +774,11 @@ test.describe('Invoice detail margin scheme lines (AUT-1709)', () => {
           ],
         })
 
-        const table = page.getByRole('table')
-        await expect(table.getByText('2021 Volvo V60')).toBeVisible()
-        await expect(table.getByText('20%')).toHaveCount(0)
-        await expect(table.getByRole('columnheader', { name: 'USt.' })).toHaveCount(0)
+        // AUT-2549: the phone list replaces the table below 640px; both show no VAT rate for margin-scheme lines.
+        const lines = viewport.width < 640 ? page.getByTestId('invoice-phone-line') : page.getByRole('table')
+        await expect(lines.getByText('2021 Volvo V60')).toBeVisible()
+        await expect(lines.getByText('20%')).toHaveCount(0)
+        await expect(page.getByRole('columnheader', { name: 'USt.' })).toHaveCount(0)
         await expect(page.getByText('Differenzbesteuerung gemäß § 24 UStG 1994')).toBeVisible()
         expect(errors).toEqual([])
 

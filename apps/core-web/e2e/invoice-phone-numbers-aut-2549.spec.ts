@@ -1,0 +1,128 @@
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import deSales from '../../../locales/de/sales.json' with { type: 'json' }
+import { mockCursorList } from './utils/cursor-list-mock'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
+import { createMockCreditNote, createMockInvoiceCreditContext } from './utils/mock-factories'
+import { expectNoPageScroll } from './utils/phone-layout'
+
+/** AUT-2549: invoices on a phone show lines as rows, and invoice and credit note numbers never break. */
+const INVOICE_ID = 'inv-2549'
+const INVOICE_NUMBER = 'RE-2026-0076'
+const CREDIT_NUMBER = 'CN-2026-0004'
+
+const customer = { id: 'cust-2549', type: 'PRIVATE', first_name: 'Jane', last_name: 'Doe', company_name: null, email: null, phone: null }
+const invoice = {
+  id: INVOICE_ID,
+  invoice_number: INVOICE_NUMBER,
+  status: 'FINALIZED',
+  date: '2026-09-21T00:00:00.000Z',
+  due_date: '2026-10-05T00:00:00.000Z',
+  total_net: '144.00',
+  total_tax: '28.80',
+  total_gross: '172.80',
+  tax_mode: 'STANDARD',
+  customer_id: customer.id,
+  customer,
+  vehicle: { id: 'veh-2549', make: 'VW', model: 'Golf', year: 2019, plate: 'W-12345A' },
+  workshop_order_id: null,
+  sales_order_id: null,
+  items: [
+    { id: 'it-1', description: 'Bremsscheiben & Beläge vorne komplett', quantity: '2', unit_price: '80.00', line_discount_type: 'PERCENTAGE', line_discount_value: '10', tax_rate: 20 },
+    { id: 'it-2', description: 'Reifenmontage', quantity: '1', unit_price: '10.00', tax_rate: 10 },
+  ],
+}
+
+async function setup(page: Page, width: number) {
+  await page.setViewportSize({ width, height: 812 })
+  await mockScopeContextHandshake(page)
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+  }
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) => route.fulfill({ json: invoice }))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/settlement`), (route) =>
+    route.fulfill({ json: { invoiceId: INVOICE_ID, invoiceStatus: 'FINALIZED', rksvMode: 'REQUIRED_EXTERNAL_KASSE', payment: null } }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+    route.fulfill({
+      json: createMockInvoiceCreditContext({
+        creditNotes: [createMockCreditNote({ id: 'cn-2549', originalInvoiceId: INVOICE_ID, status: 'FINALIZED', creditNumber: CREDIT_NUMBER, reason: 'Falsche Menge verrechnet, Gutschrift nach Rücksprache mit dem Kunden' })],
+      }),
+    }),
+  )
+}
+
+const attach = async (testInfo: TestInfo, name: string, page: Page) =>
+  testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+/** True when the text sits on a single line (its box is no taller than one line box). */
+async function isOneLine(locator: ReturnType<Page['getByText']>) {
+  return locator.evaluate((node) => {
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    return range.getClientRects().length === 1
+  })
+}
+
+for (const width of [375, 390]) {
+  test(`WHEN the invoice detail opens at ${width}px THEN there is no horizontal scroll, every line shows its sum and the credit note number stays on one line`, async ({ page }, testInfo) => {
+    await setup(page, width)
+    await page.goto(`/sales/invoices/${INVOICE_ID}`)
+    await expect(page.getByRole('heading', { level: 1, name: INVOICE_NUMBER })).toBeVisible()
+
+    await expect(page.getByRole('table')).toHaveCount(0)
+    const lines = page.getByTestId('invoice-phone-line')
+    await expect(lines).toHaveCount(2)
+    await expect(lines.first()).toContainText('Bremsscheiben & Beläge vorne komplett')
+    await expect(lines.first()).toContainText(/2\s×\s€\s80,00/)
+    await expect(lines.first()).toContainText(/€\s144,00/)
+    await expect(lines.nth(1)).toContainText(/€\s10,00/)
+    // Rabatt appears only for the discounted line, USt only for the line off the standard rate.
+    await expect(lines.first()).toContainText(deSales.invoices.detail.columns.discount)
+    await expect(lines.first()).not.toContainText(deSales.invoices.detail.columns.tax)
+    await expect(lines.nth(1)).toContainText(`${deSales.invoices.detail.columns.tax} 10%`)
+    for (const index of [0, 1]) {
+      const box = (await lines.nth(index).boundingBox())!
+      expect(box.x + box.width).toBeLessThanOrEqual(width)
+    }
+
+    const creditLink = page.getByRole('link', { name: CREDIT_NUMBER })
+    await creditLink.scrollIntoViewIfNeeded()
+    expect(await isOneLine(creditLink)).toBe(true)
+    await expect(page.getByText('Falsche Menge verrechnet')).toBeVisible()
+    await expectNoPageScroll(page)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+    await attach(testInfo, `invoice-detail-phone-lines-credit-de-${width}`, page)
+  })
+}
+
+test('WHEN the invoice list opens at 375px THEN each invoice number stays on one line', async ({ page }, testInfo) => {
+  await setup(page, 375)
+  await mockCursorList(page, {
+    path: '/api/sales/invoices',
+    rows: [invoice, { ...invoice, id: 'inv-2549-b', invoice_number: 'RE-2026-0077' }],
+    unpaged: 'array',
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/credit-notes'), (route) => route.fulfill({ json: { data: [], meta: {} } }))
+  await page.goto('/sales/invoices')
+  const number = page.getByText(INVOICE_NUMBER, { exact: true })
+  await expect(number).toBeVisible()
+  expect(await isOneLine(number)).toBe(true)
+  expect(await isOneLine(page.getByText('RE-2026-0077', { exact: true }))).toBe(true)
+  await expectNoPageScroll(page)
+  await attach(testInfo, 'invoice-list-numbers-de-375', page)
+})
+
+test('WHEN the invoice detail opens at 1280px THEN the Positionen table keeps all seven columns', async ({ page }, testInfo) => {
+  await setup(page, 1280)
+  await page.goto(`/sales/invoices/${INVOICE_ID}`)
+  await expect(page.getByRole('heading', { level: 1, name: INVOICE_NUMBER })).toBeVisible()
+  const table = page.getByRole('table')
+  const { description, qty, remaining, unitPrice, discount, tax, total } = deSales.invoices.detail.columns
+  for (const name of [description, qty, remaining, unitPrice, discount, tax, total]) {
+    await expect(table.getByRole('columnheader', { name })).toBeVisible()
+  }
+  await expect(page.getByTestId('invoice-phone-line')).toHaveCount(0)
+  await expectNoPageScroll(page)
+  await attach(testInfo, 'invoice-detail-table-de-1280', page)
+})
