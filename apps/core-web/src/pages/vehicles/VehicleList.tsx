@@ -79,6 +79,19 @@ function toVehicleRow(vehicle: VehicleListApiRow): VehicleRow {
   }
 }
 
+/** Full FIN in the table; the phone card shows only the last 6 characters. */
+const VIN_CARD_TAIL = 6
+
+function VinCell({ vin }: { vin: string }) {
+  if (!vin) return <EmptyValue />
+  return (
+    <span className="text-xs">
+      <span className="max-md:hidden">{vin}</span>
+      <span className="md:hidden" data-testid="vehicle-card-vin-tail">…{vin.slice(-VIN_CARD_TAIL)}</span>
+    </span>
+  )
+}
+
 function StockBadge({ id, vehicle, linked, t }: { id: string; vehicle: string; linked: boolean; t: TFunction<'vehicles'> }) {
   const badge = <Badge variant="secondary">{t('list.stockBadge')}</Badge>
   if (!linked) return badge
@@ -126,6 +139,7 @@ function useVehicleListColumns(
       },
       {
         accessorKey: 'year',
+        meta: { mobile: 'additional', label: t('list.columns.year') },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('list.columns.year')} />
         ),
@@ -133,10 +147,11 @@ function useVehicleListColumns(
       },
       {
         accessorKey: 'vin',
+        meta: { mobile: 'additional', label: t('list.columns.vin') },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('list.columns.vin')} />
         ),
-        cell: ({ row }) => (row.original.vin ? <span className="text-xs">{row.original.vin}</span> : <EmptyValue />),
+        cell: ({ row }) => <VinCell vin={row.original.vin} />,
       },
       {
         accessorKey: 'plate',
