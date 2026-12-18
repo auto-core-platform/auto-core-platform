@@ -56,6 +56,7 @@ export class WorkshopEstimateService {
   async createForOrder(
     orderId: string,
     override?: CustomerBlockOverrideDto,
+    requestedByCustomer?: boolean,
   ): Promise<WorkshopEstimateResponseDto> {
     const scope = await this.resolveScope();
     const authUser = this.tenantContext.getAuthenticatedUser();
@@ -66,6 +67,7 @@ export class WorkshopEstimateService {
           userRole: authUser?.role,
           userId: authUser?.userId,
           auditService: this.auditService,
+          requestedByCustomer,
         }),
       )
       .catch(mapEstimateWriteError);

@@ -1076,6 +1076,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_FOLLOW_UP_CALL_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_FOLLOW_UP_NOT_SENT": {
       "public": true,
       "params": []
@@ -1089,6 +1093,10 @@
       "params": []
     },
     "ESTIMATE_NOT_DRAFT": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_NO_CUSTOMER": {
       "public": true,
       "params": []
     },

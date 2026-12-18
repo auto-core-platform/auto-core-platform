@@ -78,7 +78,11 @@ export class WorkshopEstimateQuoteService {
       overrideCustomerBlock: dto.overrideCustomerBlock,
       blockOverrideReason: dto.blockOverrideReason,
     });
-    const estimate = await this.estimates.createForOrder(order.id, dto);
+    const estimate = await this.estimates.createForOrder(
+      order.id,
+      dto,
+      dto.requested_by_customer,
+    );
     return {
       orderId: order.id,
       orderNumber: order.order_number,
@@ -137,7 +141,11 @@ export class WorkshopEstimateQuoteService {
     const existing = order.estimates[0];
     const created = existing
       ? undefined
-      : await this.estimates.createForOrder(live.id, dto);
+      : await this.estimates.createForOrder(
+          live.id,
+          dto,
+          dto.requested_by_customer,
+        );
     return {
       orderId: live.id,
       orderNumber: live.order_number,

@@ -85,7 +85,7 @@ test.describe('Kunde nicht Halter des Fahrzeugs (AUT-2531)', () => {
       await attach(testInfo, `estimate-new-not-holder-hint-${lang}-${width}`, page)
 
       await submit.click()
-      await expect.poll(() => posted).toEqual([{ customerId: CUSTOMER_ID, vehicleId: VEHICLE_ID }])
+      await expect.poll(() => posted).toEqual([{ customerId: CUSTOMER_ID, vehicleId: VEHICLE_ID, requested_by_customer: true }])
     })
   }
 

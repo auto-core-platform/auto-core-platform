@@ -383,6 +383,13 @@
       "serverConfirmedReason": "Recording a follow-up entry validates the resubmission day, makes it the current entry of the case (a partial unique index allows one current entry per case; a concurrent second save gets a 409) and writes an audit entry on the server."
     },
     {
+      "operationId": "follow-up.estimateNoCalls",
+      "owningHook": "useBlockEstimateCalls",
+      "sourceFile": "api/follow-up.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Blocking a customer for calls writes revoked phone entries with time and member plus audit entries on the server; the list rows change only after the server confirmed."
+    },
+    {
       "operationId": "vehicle.pickerl.hide",
       "owningHook": "useHidePickerlVehicle",
       "classification": "server-confirmed",

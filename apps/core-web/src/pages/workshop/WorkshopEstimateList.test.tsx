@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,6 +17,8 @@ import WorkshopEstimateList from './WorkshopEstimateList'
 const text = deWorkshop.estimateList
 
 const authState = vi.hoisted(() => ({ role: 'SALES' as FixtureRole }))
+
+const blockCalls = vi.hoisted(() => vi.fn().mockResolvedValue({}))
 
 vi.mock('@/access/use-access', () => ({
   useAccess: () => accessForRole(authState.role),
@@ -37,6 +39,7 @@ vi.mock('@/api/follow-up', async (importOriginal) => ({
     isError: false,
   }),
   useRecordFollowUp: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useBlockEstimateCalls: () => ({ mutateAsync: blockCalls, isPending: false }),
 }))
 vi.mock('@/api/customers', () => ({
   useCustomers: () => ({ data: { data: [] }, isLoading: false }),
@@ -67,6 +70,8 @@ function row(overrides: Partial<WorkshopEstimateListRow>): WorkshopEstimateListR
     draft_line_count: null,
     customer_phone: null,
     phone_consent_allowed: false,
+    requested_by_customer: true,
+    follow_up_call_block_reason: null,
     follow_up: null,
     ...overrides,
   }
@@ -529,6 +534,39 @@ describe('WorkshopEstimateList', () => {
       renderList('/workshop/estimates?action=estimate.followUp&version=ver-9&number=KV-2026-0099')
 
       expect(screen.getByRole('dialog')).toHaveTextContent(`${deVehicles.followUp.title} · KV-2026-0099`)
+    })
+
+    it.each(['CONTACT_BLOCKED', 'NOT_REQUESTED', 'WINDOW_PASSED'] as const)(
+      'GIVEN the call is blocked (%s) THEN "Nachfassen" is disabled and the reason stands visibly under it (AUT-2539)',
+      (reason) => {
+        mockList([row({ follow_up_call_block_reason: reason })])
+        renderList()
+
+        const button = screen.getByRole('button', { name: deVehicles.followUp.action })
+        expect(button).toBeDisabled()
+        const line = screen.getByTestId('disabled-reason')
+        expect(line).toHaveTextContent(text.followUpBlocked[reason])
+        expect(button).toHaveAttribute('aria-describedby', line.id)
+      },
+    )
+
+    it('GIVEN the call is allowed THEN "Nachfassen" is enabled and no reason line shows (AUT-2539)', () => {
+      mockList([row({})])
+      renderList()
+
+      expect(screen.getByRole('button', { name: deVehicles.followUp.action })).toBeEnabled()
+      expect(screen.queryByTestId('disabled-reason')).toBeNull()
+    })
+
+    it('WHEN "Kunde will keine Anrufe" is clicked in the dialog THEN the customer is blocked once and the dialog closes (AUT-2539)', async () => {
+      mockList([row({})])
+      renderList()
+
+      fireEvent.click(screen.getByRole('button', { name: deVehicles.followUp.action }))
+      fireEvent.click(screen.getByRole('button', { name: text.actions.noCalls }))
+
+      await waitFor(() => expect(blockCalls).toHaveBeenCalledWith('ver-1'))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     })
 
     it('GIVEN a role without estimate access THEN there is no follow-up button', () => {
