@@ -94,6 +94,12 @@ function ValidFromField({
   )
 }
 
+function ReplacesTodayNotice({ show }: { show: boolean }) {
+  const { t } = useTranslation('vehicles')
+  if (!show) return null
+  return <p role='status' className='text-sm text-muted-foreground'>{t('detail.changeCustomerDialog.replacesToday')}</p>
+}
+
 function OpenOrdersNotice({ orders, holderName }: { orders: ActiveOrderRow[]; holderName: string }) {
   const { t } = useTranslation('vehicles')
   if (orders.length === 0) return null
@@ -147,7 +153,7 @@ export function ChangeCustomerDialog({
           <CustomerSearch value={selected} onChange={(customerValue) => onSelect(customerValue)} labelledBy='change-customer-title' initialFocus />
           <ValidFromField value={validFrom} onChange={onValidFromChange} error={dateError} min={minDate} max={maxDate} />
           {unchanged ? null : <HandOverSummary currentOwner={currentOwner} next={selected} validFrom={validFrom} />}
-          {replacesToday ? <p role='status' className='text-sm text-muted-foreground'>{t('detail.changeCustomerDialog.replacesToday')}</p> : null}
+          <ReplacesTodayNotice show={replacesToday} />
           <OpenOrdersNotice orders={openOrders} holderName={currentHolderName} />
           <DialogFooter className='flex-row flex-wrap justify-end gap-2'>
             <Button variant='outline' className='min-h-11' onClick={() => onSelect(null)} disabled={!selected}>

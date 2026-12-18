@@ -11,7 +11,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { formatIsoDateOnly } from '@/lib/format'
 import type { VehicleRegulatoryValues } from '@/components/vehicles/VehicleRegulatorySection'
 import { getCustomerName, getOpenOrdersForHolderChange, type VehicleDetailResponse } from './vehicle-detail-model'
-import { handOverDayErrorKey, todayIsoDay, type HandOverDayErrorKey, validateHandOverDay } from './vehicle-owner-handover'
+import { handOverDayErrorKey, replacesHolderToday, todayIsoDay, type HandOverDayErrorKey, validateHandOverDay } from './vehicle-owner-handover'
 import { findActiveOwner, formatPartyCustomerName } from './vehicle-party-model'
 
 export type EditableVehicleField = 'make' | 'model' | 'year' | 'engine_code' | 'vin' | 'plate'
@@ -128,7 +128,7 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
       dateError,
       minDate: ownerStart,
       // The holder assigned today is replaced, not ended (the API corrects the same-day row).
-      replacesToday: !unchanged && ownerStart === todayIsoDay(),
+      replacesToday: replacesHolderToday(unchanged, ownerStart),
       maxDate: todayIsoDay(),
       currentOwner: owner ? formatPartyCustomerName(owner.customer) : vehicle.customer ? getCustomerName(vehicle.customer) : null,
       pending: updateVehicle.isPending,

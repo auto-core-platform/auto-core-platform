@@ -29,3 +29,8 @@ export function todayIsoDay(now: Date = new Date()): string {
   const pad = (value: number) => String(value).padStart(2, '0')
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
+
+/** The holder assigned today is replaced (not ended) when another holder is picked. */
+export function replacesHolderToday(unchanged: boolean, ownerStart: string | null): boolean {
+  return !unchanged && ownerStart === todayIsoDay()
+}
