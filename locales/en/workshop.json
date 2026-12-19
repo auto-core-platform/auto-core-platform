@@ -892,7 +892,7 @@
       "progressValue": "{{open}} / {{total}}",
       "title": "Parts pick queue",
       "openRequests": "Requests ({{count}})",
-      "orderShortages": "Shortages",
+      "orderShortages": "Parts demand",
       "manageContainers": "Containers",
       "saveViewTitle": "Parts pick queue",
       "searchPlaceholder": "Search parts pick queue...",

@@ -63,7 +63,7 @@ test.describe('AUT-475: navigation and breadcrumbs', () => {
       await expectNoCriticalA11yViolations(page);
       await expectNoHeadingOrderViolations(page);
 
-      await breadcrumbTrail(page).getByRole('link', { name: 'Rechnungen' }).click();
+      await breadcrumbTrail(page).getByRole('link', { name: 'Verkaufsrechnungen' }).click();
 
       await expect(page).toHaveURL('/sales/invoices');
       await expect(breadcrumbTrail(page)).toHaveCount(0);

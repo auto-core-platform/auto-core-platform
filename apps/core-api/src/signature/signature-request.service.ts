@@ -1,10 +1,15 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import type {
-  Prisma,
   SignatureRequest,
   SignatureRequestChannel,
   SignatureRequestKind,
 } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SignatureDispatchTaskService } from './signature-dispatch-task.service.js';
@@ -29,6 +34,8 @@ export type CreateSignatureRequestInput = {
   recipientEmail?: string;
   documentSha256: string;
   clientRequestKey?: string;
+  /** The request this one replaces ("Neu senden", "Erneut versuchen"); a request is replaced at most once. */
+  replacesRequestId?: string;
   createdByUserId?: string | null;
 };
 
@@ -39,6 +46,19 @@ export type SignatureCancelReason =
   | 'ESTIMATE_DECIDED'
   | 'ESTIMATE_EXPIRED'
   | 'TEMPLATE_SUPERSEDED';
+
+/** The optional columns of a new request, `null` where the input leaves them out. */
+function optionalLinks(input: CreateSignatureRequestInput) {
+  return {
+    workshop_estimate_version_id: input.workshopEstimateVersionId ?? null,
+    workshop_order_id: input.workshopOrderId ?? null,
+    privacy_template_version_id: input.privacyTemplateVersionId ?? null,
+    target_client_id: input.targetClientId ?? null,
+    recipient_email: input.recipientEmail ?? null,
+    client_request_key: input.clientRequestKey ?? null,
+    replaces_request_id: input.replacesRequestId ?? null,
+  };
+}
 
 /**
  * Creates requests in `PREPARING` and moves them through the ACP-only transitions (ADR-0049 §3.2, §4). autosign has
@@ -69,17 +89,12 @@ export class SignatureRequestService {
         legal_entity_id: input.legalEntityId,
         connection_id: input.connectionId,
         kind: input.kind,
-        workshop_estimate_version_id: input.workshopEstimateVersionId ?? null,
-        workshop_order_id: input.workshopOrderId ?? null,
         customer_id: input.customerId,
-        privacy_template_version_id: input.privacyTemplateVersionId ?? null,
         channel: input.channel,
-        target_client_id: input.targetClientId ?? null,
-        recipient_email: input.recipientEmail ?? null,
+        ...optionalLinks(input),
         status: 'PREPARING',
         external_folder_id: canonicalFolderId(id),
         document_sha256: input.documentSha256,
-        client_request_key: input.clientRequestKey ?? null,
         next_dispatch_at: now,
         created_by_user_id: input.createdByUserId ?? null,
       },
@@ -184,11 +199,60 @@ export class SignatureRequestService {
           overrides.recipientEmail ?? old.recipient_email ?? undefined,
         documentSha256: old.document_sha256,
         clientRequestKey: overrides.clientRequestKey,
+        replacesRequestId: old.id,
         createdByUserId: actorUserId,
       });
     });
     await this.enqueueDispatch(created);
     return created;
+  }
+
+  /**
+   * "Erneut versuchen" for a `FAILED` request of one connection: a new request replaces it (new folder), the old one
+   * stays `FAILED`. A request is replaced at most once; a second call returns the first replacement.
+   */
+  async retryFailed(
+    signatureRequestId: string,
+    connectionId: string,
+    actorUserId: string,
+    tenantId: string,
+    clientRequestKey?: string,
+  ): Promise<SignatureRequest> {
+    const old = await this.prisma.signatureRequest.findFirst({
+      where: {
+        id: signatureRequestId,
+        tenant_id: tenantId,
+        connection_id: connectionId,
+      },
+    });
+    if (!old) throw new NotFoundException('Signature request not found');
+    if (old.status !== 'FAILED') {
+      throw new ConflictException({
+        code: 'SIGNATURE_REQUEST_NOT_FAILED',
+        message: 'Only a failed request can be retried.',
+      });
+    }
+    const existing = await this.findReplacement(old);
+    if (existing) return existing;
+    try {
+      return await this.replace(old.id, actorUserId, tenantId, {
+        clientRequestKey,
+      });
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      // A concurrent click replaced it first (unique `replaces_request_id`): that request is the answer.
+      const winner = await this.findReplacement(old);
+      if (winner) return winner;
+      throw error;
+    }
+  }
+
+  private findReplacement(
+    old: SignatureRequest,
+  ): Promise<SignatureRequest | null> {
+    return this.prisma.signatureRequest.findFirst({
+      where: { tenant_id: old.tenant_id, replaces_request_id: old.id },
+    });
   }
 
   private async load(
@@ -202,4 +266,11 @@ export class SignatureRequestService {
     if (!request) throw new NotFoundException('Signature request not found');
     return request;
   }
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2002'
+  );
 }

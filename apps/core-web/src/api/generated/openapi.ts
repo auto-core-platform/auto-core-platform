@@ -7926,6 +7926,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/integrations/autosign/connections/{id}/failed-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AutosignConnectionController_failedRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/integrations/autosign/connections/{id}/failed-requests/{requestId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AutosignConnectionController_retryFailedRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/privacy-declaration-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PrivacyDeclarationTemplateController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/privacy-declaration-templates/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PrivacyDeclarationTemplateController_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/privacy-declaration-templates/versions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PrivacyDeclarationTemplateController_update"];
+        trace?: never;
+    };
+    "/api/settings/privacy-declaration-templates/versions/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PrivacyDeclarationTemplateController_validate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/privacy-declaration-templates/versions/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PrivacyDeclarationTemplateController_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/privacy-declaration-templates/versions/{id}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PrivacyDeclarationTemplateController_retire"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signature-requests/{id}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SignatureRequestController_refresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/imports": {
         parameters: {
             query?: never;
@@ -20661,6 +20805,137 @@ export interface components {
         };
         AutosignClientListResponseDto: {
             data: components["schemas"]["AutosignClientDto"][];
+        };
+        AutosignFailedRequestDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "WORKSHOP_ESTIMATE" | "CUSTOMER_PRIVACY_DECLARATION";
+            /** @enum {string} */
+            channel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
+            /** Format: uuid */
+            siteId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            failedAt: string;
+            errorType: string | null;
+            errorCode: string | null;
+            attempts: number;
+        };
+        AutosignFailedRequestListResponseDto: {
+            data: components["schemas"]["AutosignFailedRequestDto"][];
+        };
+        AutosignRetryResponseDto: {
+            /**
+             * Format: uuid
+             * @description The new request.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The failed request it replaces.
+             */
+            replacesId: string;
+            /** @enum {string} */
+            status: "PREPARING" | "SENT" | "PARTIALLY_SIGNED" | "SIGNED" | "EXPIRED" | "CANCELLED" | "FAILED";
+        };
+        PrivacyManifestEntryDto: {
+            /** @example consent_email */
+            pdfField: string;
+            /** @enum {string} */
+            kind: "NOTICE" | "CONSENT" | "CONTROL" | "PREFILL";
+            /**
+             * @description Only for CONSENT.
+             * @enum {string}
+             */
+            purpose?: "ORDER_COMMUNICATION" | "INVOICE_DELIVERY" | "PICKERL_REMINDER" | "SERVICE_REMINDER" | "REVIEW_REQUEST" | "SEASONAL_OFFERS" | "NEWSLETTER";
+            /**
+             * @description Only for CONSENT.
+             * @enum {string}
+             */
+            channel?: "EMAIL" | "SMS" | "PHONE" | "POST";
+            required: boolean;
+            /** @description Exact text next to the field, kept as evidence. */
+            textSnapshot: string;
+        };
+        PrivacyCheckIssueDto: {
+            /** @enum {string} */
+            rule: "PDF_FIELD_MISSING" | "PDF_FIELD_WRONG_TYPE" | "CHECKBOX_PRESELECTED" | "CONTROL_FIELD_MISSING" | "CONTROL_FIELD_NOT_HIDDEN" | "CONSENT_TEXT_EMPTY";
+            /** @description PDF field the issue is about. */
+            field: string;
+            /** @description English reason. */
+            message: string;
+        };
+        PrivacyPdfFieldDto: {
+            name: string;
+            /** @enum {string} */
+            type: "CHECKBOX" | "RADIO" | "BUTTON" | "TEXT" | "CHOICE" | "SIGNATURE" | "OTHER";
+            checked: boolean;
+            hidden: boolean;
+        };
+        PrivacyCheckResultDto: {
+            ok: boolean;
+            /** Format: date-time */
+            checkedAt: string;
+            issues: components["schemas"]["PrivacyCheckIssueDto"][];
+            /** @description Form fields found in the PDF. */
+            fields: components["schemas"]["PrivacyPdfFieldDto"][];
+        };
+        PrivacyTemplateVersionDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            templateId: string;
+            versionNumber: number;
+            /** @enum {string} */
+            status: "DRAFT" | "PUBLISHED" | "RETIRED";
+            requiresResign: boolean;
+            noticeTextVersion: string;
+            consentTextVersion: string;
+            pdfFileName: string;
+            pdfSizeBytes: number;
+            /** @description SHA-256 of the stored PDF, lower-case hex. */
+            pdfSha256: string;
+            fieldManifest: components["schemas"]["PrivacyManifestEntryDto"][];
+            check: components["schemas"]["PrivacyCheckResultDto"] | null;
+            /** Format: date-time */
+            publishedAt: string | null;
+            /** Format: date-time */
+            retiredAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PrivacyTemplateDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            legalEntityId: string;
+            legalEntityName: string;
+            /** @enum {string} */
+            customerType: "PRIVATE" | "COMPANY";
+            /** @description Newest version first. */
+            versions: components["schemas"]["PrivacyTemplateVersionDto"][];
+        };
+        PrivacyTemplateListResponseDto: {
+            data: components["schemas"]["PrivacyTemplateDto"][];
+        };
+        UpdatePrivacyTemplateVersionDto: {
+            noticeTextVersion?: string;
+            consentTextVersion?: string;
+            requiresResign?: boolean;
+            /** @description Replaces the whole manifest. */
+            fieldManifest?: components["schemas"]["PrivacyManifestEntryDto"][];
+        };
+        SignatureRefreshResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "PREPARING" | "SENT" | "PARTIALLY_SIGNED" | "SIGNED" | "EXPIRED" | "CANCELLED" | "FAILED";
+            /** Format: date-time */
+            lastObservedAt: string | null;
+            /** @description False when the request was already final, so autosign was not asked. */
+            refreshed: boolean;
         };
         /** @enum {string} */
         ImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "PART" | "VENDOR" | "STOCK_OPENING_BALANCE" | "OPEN_WORKSHOP_ORDER" | "LEGACY_SERVICE_ORDER" | "LEGACY_INVOICE" | "LEGACY_OPEN_ITEM" | "TYRE_SET" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LABOR_STANDARD_TIME" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE";
@@ -38517,6 +38792,237 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AutosignClientListResponseDto"];
                 };
+            };
+        };
+    };
+    AutosignConnectionController_failedRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutosignFailedRequestListResponseDto"];
+                };
+            };
+        };
+    };
+    AutosignConnectionController_retryFailedRequest: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. A repeated call returns the same new request. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutosignRetryResponseDto"];
+                };
+            };
+        };
+    };
+    PrivacyDeclarationTemplateController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyTemplateListResponseDto"];
+                };
+            };
+        };
+    };
+    PrivacyDeclarationTemplateController_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /** Format: uuid */
+                    legalEntityId: string;
+                    /** @enum {string} */
+                    customerType: "PRIVATE" | "COMPANY";
+                    noticeTextVersion: string;
+                    consentTextVersion: string;
+                    requiresResign?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description A new DRAFT version with the first check result. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyTemplateVersionDto"];
+                };
+            };
+        };
+    };
+    PrivacyDeclarationTemplateController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePrivacyTemplateVersionDto"];
+            };
+        };
+        responses: {
+            /** @description Draft only; a published or retired version answers 409. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyTemplateVersionDto"];
+                };
+            };
+        };
+    };
+    PrivacyDeclarationTemplateController_validate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyTemplateVersionDto"];
+                };
+            };
+        };
+    };
+    PrivacyDeclarationTemplateController_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Publishes a checked draft and retires the previous published version. 422 names the failing field. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyTemplateVersionDto"];
+                };
+            };
+        };
+    };
+    PrivacyDeclarationTemplateController_retire: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyTemplateVersionDto"];
+                };
+            };
+        };
+    };
+    SignatureRequestController_refresh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureRefreshResponseDto"];
+                };
+            };
+            /** @description The connection is paused or retired. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refreshed less than 30 s ago. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description autosign is unreachable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -50,8 +50,6 @@ const UNGATED_ROUTES = [
   '/sales/invoices',
   '/workshop/intake',
   '/workshop/orders',
-  '/inventory',
-  '/stock-transfers',
   '/settings',
   '/settings/finance',
   '/settings/revenue-groups',
@@ -81,6 +79,9 @@ const PAYABLES = '/finance/payables'
 const LEGACY_OPEN_ITEMS = '/finance/legacy-open-items'
 const PLATFORM = '/platform/tenants'
 const INVENTORY_COUNTS = '/inventory-counts'
+/** `/inventory` follows `stock.read`, `/stock-transfers` follows `stock.transfer.read`: ACCOUNTING and TECH lack them (AUT-2748). */
+const STOCK_READ_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO']
+const STOCK_READ_ROUTES = ['/inventory', '/stock-transfers']
 /** Follows `purchase.order.read`: ACCOUNTING and TECH do not hold it (AUT-1554). */
 const PURCHASE_ORDERS = '/purchase-orders'
 /** Follows `purchase.invoice.read`: back office, DEMO and ACCOUNTING hold it, TECH does not (AUT-1521). */
@@ -274,8 +275,9 @@ describe('nav config: visibility per role (ticket table)', () => {
     const stock = STOCK_ROLES.includes(roleCase.role) ? STOCK_ROUTES : []
     const vendors = VENDOR_ROLES.includes(roleCase.role) ? ['/vendors'] : []
     const pick = PICK_ROLES.includes(roleCase.role) ? [PICK_LIST] : []
+    const stockRead = STOCK_READ_ROLES.includes(roleCase.role) ? STOCK_READ_ROUTES : []
     expect([...visible].sort()).toEqual(
-      [...UNGATED_ROUTES, ...loaner, ...vehicles, ...board, ...pickerl, ...stock, ...vendors, ...pick, ...roleCase.gated].sort(),
+      [...UNGATED_ROUTES, ...loaner, ...vehicles, ...board, ...pickerl, ...stock, ...vendors, ...pick, ...stockRead, ...roleCase.gated].sort(),
     )
   })
 

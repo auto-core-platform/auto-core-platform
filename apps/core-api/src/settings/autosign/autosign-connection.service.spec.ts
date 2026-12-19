@@ -56,13 +56,23 @@ describe('AutosignConnectionService.test', () => {
   };
   const prisma = {
     autosignConnection: { findFirst: jest.fn() },
+    user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+  };
+  const health = {
+    resume: jest.fn().mockResolvedValue('RESUMED'),
+    recordProbeFailure: jest.fn().mockResolvedValue('STILL_DOWN'),
+    probe: jest.fn(),
   };
   const service = new AutosignConnectionService(
     prisma as never,
-    { getTenantId: () => Promise.resolve(TENANT) } as never,
+    {
+      getTenantId: () => Promise.resolve(TENANT),
+      getAuthenticatedUser: () => ({ userId: 'firebase-1' }),
+    } as never,
     {} as never,
     {} as never,
     { listClients } as never,
+    health as never,
   );
 
   beforeAll(() => {
@@ -80,6 +90,8 @@ describe('AutosignConnectionService.test', () => {
   beforeEach(() => {
     prisma.autosignConnection.findFirst.mockResolvedValue(row);
     listClients.mockReset();
+    health.resume.mockClear();
+    health.recordProbeFailure.mockClear();
   });
 
   it('decrypts the key only for the provider call and reports the tablets', async () => {
@@ -108,5 +120,41 @@ describe('AutosignConnectionService.test', () => {
     expect((await service.test('conn-1')).status).toBe('UNREACHABLE');
     listClients.mockRejectedValueOnce(new Error('boom'));
     expect((await service.test('conn-1')).status).toBe('UNREACHABLE');
+  });
+
+  it('"Verbindung testen" is the health probe: a paused connection resumes on a good answer', async () => {
+    const pausedAt = new Date('2026-12-18T09:00:00.000Z');
+    prisma.autosignConnection.findFirst.mockResolvedValue({
+      ...row,
+      paused_at: pausedAt,
+    });
+    listClients.mockResolvedValue([]);
+    await service.test('conn-1');
+    expect(health.resume).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'conn-1' }),
+      expect.any(Date),
+      'user-1',
+    );
+    expect(health.recordProbeFailure).not.toHaveBeenCalled();
+  });
+
+  it('a failed test of a paused connection takes the next backoff step and does not resume', async () => {
+    prisma.autosignConnection.findFirst.mockResolvedValue({
+      ...row,
+      paused_at: new Date('2026-12-18T09:00:00.000Z'),
+    });
+    listClients.mockRejectedValue(
+      new SignatureProviderError('UNAUTHORIZED', 'HTTP_401', 401),
+    );
+    expect((await service.test('conn-1')).status).toBe('CREDENTIALS_INVALID');
+    expect(health.recordProbeFailure).toHaveBeenCalledTimes(1);
+    expect(health.resume).not.toHaveBeenCalled();
+  });
+
+  it('a connection that is not paused is left to the sync: no health call', async () => {
+    listClients.mockResolvedValue([]);
+    await service.test('conn-1');
+    expect(health.resume).not.toHaveBeenCalled();
+    expect(health.recordProbeFailure).not.toHaveBeenCalled();
   });
 });

@@ -25999,6 +25999,337 @@
         ]
       }
     },
+    "/api/settings/integrations/autosign/connections/{id}/failed-requests": {
+      "get": {
+        "operationId": "AutosignConnectionController_failedRequests",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutosignFailedRequestListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/integrations/autosign/connections/{id}/failed-requests/{requestId}/retry": {
+      "post": {
+        "operationId": "AutosignConnectionController_retryFailedRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "description": "Optional. A repeated call returns the same new request.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutosignRetryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/privacy-declaration-templates": {
+      "get": {
+        "operationId": "PrivacyDeclarationTemplateController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyTemplateListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/privacy-declaration-templates/versions": {
+      "post": {
+        "operationId": "PrivacyDeclarationTemplateController_upload",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "legalEntityId",
+                  "customerType",
+                  "noticeTextVersion",
+                  "consentTextVersion"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "legalEntityId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "customerType": {
+                    "type": "string",
+                    "enum": [
+                      "PRIVATE",
+                      "COMPANY"
+                    ]
+                  },
+                  "noticeTextVersion": {
+                    "type": "string"
+                  },
+                  "consentTextVersion": {
+                    "type": "string"
+                  },
+                  "requiresResign": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "A new DRAFT version with the first check result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyTemplateVersionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/privacy-declaration-templates/versions/{id}": {
+      "patch": {
+        "operationId": "PrivacyDeclarationTemplateController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePrivacyTemplateVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Draft only; a published or retired version answers 409.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyTemplateVersionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/privacy-declaration-templates/versions/{id}/validate": {
+      "post": {
+        "operationId": "PrivacyDeclarationTemplateController_validate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyTemplateVersionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/privacy-declaration-templates/versions/{id}/publish": {
+      "post": {
+        "operationId": "PrivacyDeclarationTemplateController_publish",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Publishes a checked draft and retires the previous published version. 422 names the failing field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyTemplateVersionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/privacy-declaration-templates/versions/{id}/retire": {
+      "post": {
+        "operationId": "PrivacyDeclarationTemplateController_retire",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyTemplateVersionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/signature-requests/{id}/refresh": {
+      "post": {
+        "operationId": "SignatureRequestController_refresh",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignatureRefreshResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The connection is paused or retired."
+          },
+          "429": {
+            "description": "Refreshed less than 30 s ago."
+          },
+          "503": {
+            "description": "autosign is unreachable."
+          }
+        },
+        "tags": [
+          "signature"
+        ]
+      }
+    },
     "/api/imports": {
       "post": {
         "operationId": "ImportController_createDryRun",
@@ -67838,6 +68169,458 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "AutosignFailedRequestDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "WORKSHOP_ESTIMATE",
+              "CUSTOMER_PRIVACY_DECLARATION"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "TABLET",
+              "LINK_EMAIL",
+              "LINK_HANDOUT"
+            ]
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "failedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "errorType": {
+            "type": "string",
+            "nullable": true
+          },
+          "errorCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "attempts": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "channel",
+          "siteId",
+          "createdAt",
+          "failedAt",
+          "errorType",
+          "errorCode",
+          "attempts"
+        ]
+      },
+      "AutosignFailedRequestListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutosignFailedRequestDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AutosignRetryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The new request."
+          },
+          "replacesId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The failed request it replaces."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PREPARING",
+              "SENT",
+              "PARTIALLY_SIGNED",
+              "SIGNED",
+              "EXPIRED",
+              "CANCELLED",
+              "FAILED"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "replacesId",
+          "status"
+        ]
+      },
+      "PrivacyManifestEntryDto": {
+        "type": "object",
+        "properties": {
+          "pdfField": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "consent_email"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "NOTICE",
+              "CONSENT",
+              "CONTROL",
+              "PREFILL"
+            ]
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "ORDER_COMMUNICATION",
+              "INVOICE_DELIVERY",
+              "PICKERL_REMINDER",
+              "SERVICE_REMINDER",
+              "REVIEW_REQUEST",
+              "SEASONAL_OFFERS",
+              "NEWSLETTER"
+            ],
+            "description": "Only for CONSENT."
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "SMS",
+              "PHONE",
+              "POST"
+            ],
+            "description": "Only for CONSENT."
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "textSnapshot": {
+            "type": "string",
+            "maxLength": 5000,
+            "description": "Exact text next to the field, kept as evidence."
+          }
+        },
+        "required": [
+          "pdfField",
+          "kind",
+          "required",
+          "textSnapshot"
+        ]
+      },
+      "PrivacyCheckIssueDto": {
+        "type": "object",
+        "properties": {
+          "rule": {
+            "type": "string",
+            "enum": [
+              "PDF_FIELD_MISSING",
+              "PDF_FIELD_WRONG_TYPE",
+              "CHECKBOX_PRESELECTED",
+              "CONTROL_FIELD_MISSING",
+              "CONTROL_FIELD_NOT_HIDDEN",
+              "CONSENT_TEXT_EMPTY"
+            ]
+          },
+          "field": {
+            "type": "string",
+            "description": "PDF field the issue is about."
+          },
+          "message": {
+            "type": "string",
+            "description": "English reason."
+          }
+        },
+        "required": [
+          "rule",
+          "field",
+          "message"
+        ]
+      },
+      "PrivacyPdfFieldDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "CHECKBOX",
+              "RADIO",
+              "BUTTON",
+              "TEXT",
+              "CHOICE",
+              "SIGNATURE",
+              "OTHER"
+            ]
+          },
+          "checked": {
+            "type": "boolean"
+          },
+          "hidden": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "checked",
+          "hidden"
+        ]
+      },
+      "PrivacyCheckResultDto": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyCheckIssueDto"
+            }
+          },
+          "fields": {
+            "description": "Form fields found in the PDF.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyPdfFieldDto"
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "checkedAt",
+          "issues",
+          "fields"
+        ]
+      },
+      "PrivacyTemplateVersionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "templateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versionNumber": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED",
+              "RETIRED"
+            ]
+          },
+          "requiresResign": {
+            "type": "boolean"
+          },
+          "noticeTextVersion": {
+            "type": "string"
+          },
+          "consentTextVersion": {
+            "type": "string"
+          },
+          "pdfFileName": {
+            "type": "string"
+          },
+          "pdfSizeBytes": {
+            "type": "number"
+          },
+          "pdfSha256": {
+            "type": "string",
+            "description": "SHA-256 of the stored PDF, lower-case hex."
+          },
+          "fieldManifest": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyManifestEntryDto"
+            }
+          },
+          "check": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PrivacyCheckResultDto"
+              }
+            ]
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "retiredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "templateId",
+          "versionNumber",
+          "status",
+          "requiresResign",
+          "noticeTextVersion",
+          "consentTextVersion",
+          "pdfFileName",
+          "pdfSizeBytes",
+          "pdfSha256",
+          "fieldManifest",
+          "check",
+          "publishedAt",
+          "retiredAt",
+          "createdAt"
+        ]
+      },
+      "PrivacyTemplateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "legalEntityName": {
+            "type": "string"
+          },
+          "customerType": {
+            "type": "string",
+            "enum": [
+              "PRIVATE",
+              "COMPANY"
+            ]
+          },
+          "versions": {
+            "description": "Newest version first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyTemplateVersionDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "legalEntityId",
+          "legalEntityName",
+          "customerType",
+          "versions"
+        ]
+      },
+      "PrivacyTemplateListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyTemplateDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "UpdatePrivacyTemplateVersionDto": {
+        "type": "object",
+        "properties": {
+          "noticeTextVersion": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "consentTextVersion": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "requiresResign": {
+            "type": "boolean"
+          },
+          "fieldManifest": {
+            "maxItems": 100,
+            "description": "Replaces the whole manifest.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyManifestEntryDto"
+            }
+          }
+        }
+      },
+      "SignatureRefreshResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PREPARING",
+              "SENT",
+              "PARTIALLY_SIGNED",
+              "SIGNED",
+              "EXPIRED",
+              "CANCELLED",
+              "FAILED"
+            ]
+          },
+          "lastObservedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "refreshed": {
+            "type": "boolean",
+            "description": "False when the request was already final, so autosign was not asked."
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "lastObservedAt",
+          "refreshed"
         ]
       },
       "ImportEntityType": {

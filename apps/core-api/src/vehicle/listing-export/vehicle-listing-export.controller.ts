@@ -1,4 +1,5 @@
 import {
+  UseGuards,
   Controller,
   Get,
   Header,
@@ -19,9 +20,11 @@ import {
 import { VehicleListingExportService } from './vehicle-listing-export.service.js';
 import { VehicleListingExportValidationResponseDto } from './dto/vehicle-listing-export-validation.dto.js';
 import { RequireCapability } from '../../common/country-pack/effective-capabilities.guard.js';
+import { PermissionGuard } from '../../permissions/permission.guard.js';
 
 @ApiTags('vehicle-stock')
 @Controller('vehicle-stock/:vehicleId/listing/export')
+@UseGuards(PermissionGuard)
 export class VehicleListingExportController {
   constructor(private readonly listingExports: VehicleListingExportService) {}
 

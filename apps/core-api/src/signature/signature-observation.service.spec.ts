@@ -53,16 +53,18 @@ function setup(request: Parameters<typeof makeRequest>[0] = SENT) {
   const { transitions, domainEvents } = createTransitionHarness(
     SignatureTransitionService,
   );
+  const telemetry = { metric: jest.fn(), alert: jest.fn() };
   const service = new SignatureObservationService(
     db.prisma as never,
     provider,
     registry,
     transitions,
     new SignatureEvidenceService(storage as never, provider),
+    telemetry as never,
   );
   const process = (observation = makeObservation(), now = NOW) =>
     service.process({ connection, credentials, observation, now });
-  return { db, provider, storage, handler, domainEvents, process };
+  return { db, provider, storage, handler, domainEvents, process, telemetry };
 }
 
 const types = (db: ReturnType<typeof setup>['db']) =>
@@ -85,9 +87,14 @@ describe('SignatureObservationService', () => {
 
   describe('a signed folder', () => {
     it('stores the evidence, applies the subject once and acknowledges Success', async () => {
-      const { db, provider, storage, handler, process } = setup();
+      const { db, provider, storage, handler, process, telemetry } = setup();
 
       await expect(process()).resolves.toBe('APPLIED');
+      expect(telemetry.metric).toHaveBeenCalledWith(
+        'signed_applied',
+        'conn-1',
+        1,
+      );
 
       const request = db.request();
       expect(request.status).toBe('SIGNED');
@@ -354,11 +361,16 @@ describe('SignatureObservationService', () => {
     it.each(['CANCELLED', 'FAILED'] as const)(
       'a signature on a %s request is a late signature: evidence stored, no domain effect, Success',
       async (status) => {
-        const { db, provider, handler, storage, process } = setup({
+        const { db, provider, handler, storage, process, telemetry } = setup({
           ...SENT,
           status,
         });
         await process();
+        expect(telemetry.metric).toHaveBeenCalledWith(
+          'late_signatures',
+          'conn-1',
+          1,
+        );
         expect(db.request().status).toBe(status);
         expect(db.request().late_signature_at).toEqual(NOW);
         expect(db.request().signed_at).toBeNull();
@@ -376,10 +388,16 @@ describe('SignatureObservationService', () => {
     );
 
     it('a version that differs from the pinned one raises an integrity alert, acknowledges Error and applies nothing', async () => {
-      const { db, provider, handler, process } = setup();
+      const { db, provider, handler, process, telemetry } = setup();
       await process(
         makeObservation({ version: { id: 'v2', number: 2, time: 't' } }),
       );
+      expect(telemetry.metric).toHaveBeenCalledWith(
+        'integrity_alerts',
+        'conn-1',
+        1,
+      );
+      expect(telemetry.alert).toHaveBeenCalledWith('INTEGRITY_ALERT', 'conn-1');
       expect(db.request().status).toBe('SENT');
       expect(db.request().integrity_alert_at).toEqual(NOW);
       expect(types(db)).toContain('INTEGRITY_ALERT');

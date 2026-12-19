@@ -624,6 +624,8 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.signatureRequestEvent.deleteMany({});
   await tenantPrisma.signatureRequest.deleteMany({});
   await tenantPrisma.autosignConnection.deleteMany({});
+  await tenantPrisma.privacyDeclarationTemplateVersion.deleteMany({});
+  await tenantPrisma.privacyDeclarationTemplate.deleteMany({});
   await tenantPrisma.workshopEstimateOverrun.deleteMany({});
   await tenantPrisma.workshopEstimateBrandAssetReference.deleteMany({});
   await tenantPrisma.workshopEstimateApprovalToken.deleteMany({});

@@ -41,7 +41,7 @@ import {
   invoiceVehicleLabel,
 } from './invoice-list-cells'
 import { NewInvoiceEntry } from './InvoiceOrderPickerDialog'
-import { InvoiceBacklogPanel } from './InvoiceBacklogPanel'
+import { InvoiceBacklogSwitch } from './InvoiceViewTabs'
 import { useInvoicePendingCreate } from './useInvoicePendingCreate'
 import { InvoiceStatusFilterChips, isStatusImpliedByFilter } from './InvoiceStatusBadge'
 
@@ -191,8 +191,7 @@ export default function InvoiceListPage() {
         <NewInvoiceEntry access={access} submit={pending.submit} draft={pending.draft} onDraftConsumed={pending.clearDraft} />
       </div>
 
-      <InvoiceBacklogPanel />
-
+      <InvoiceBacklogSwitch>
       <UnknownStatusFilterNotice values={unknownStatuses} />
 
       <DataTable
@@ -238,6 +237,7 @@ export default function InvoiceListPage() {
         }}
         {...tableState}
       />
+      </InvoiceBacklogSwitch>
     </>
   )
 }

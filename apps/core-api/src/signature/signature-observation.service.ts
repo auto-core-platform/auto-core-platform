@@ -30,6 +30,7 @@ import {
   SignatureSubjectHandlerRegistry,
   type SignatureEvidence,
 } from './signature-subject-handler.js';
+import { SignatureTelemetry } from './signature-telemetry.js';
 import {
   SignatureConcurrentChangeError,
   SignatureTransitionService,
@@ -70,6 +71,7 @@ export class SignatureObservationService {
     private readonly handlers: SignatureSubjectHandlerRegistry,
     private readonly transitions: SignatureTransitionService,
     private readonly evidence: SignatureEvidenceService,
+    private readonly telemetry: SignatureTelemetry,
   ) {}
 
   async process(input: ObservationInput): Promise<ObservationResult> {
@@ -141,6 +143,7 @@ export class SignatureObservationService {
       if (error instanceof SignatureConcurrentChangeError) return 'CONFLICT';
       return this.retry(request, credentials, error, now);
     }
+    this.count(request, plan.action);
     await this.acknowledge(
       request,
       credentials,
@@ -149,6 +152,19 @@ export class SignatureObservationService {
       now,
     );
     return 'APPLIED';
+  }
+
+  /** Metrics and the integrity alert, after the commit. Connection id and counts only, no PII. */
+  private count(request: SignatureRequest, action: ObservationAction): void {
+    const connectionId = request.connection_id;
+    if (action === 'SIGN') {
+      this.telemetry.metric('signed_applied', connectionId, 1);
+    } else if (action === 'LATE') {
+      this.telemetry.metric('late_signatures', connectionId, 1);
+    } else if (action === 'INTEGRITY') {
+      this.telemetry.metric('integrity_alerts', connectionId, 1);
+      this.telemetry.alert('INTEGRITY_ALERT', connectionId);
+    }
   }
 
   private storeEvidence(

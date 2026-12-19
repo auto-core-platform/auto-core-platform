@@ -117,3 +117,74 @@ describe('SignatureRequestService', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 });
+
+describe('SignatureRequestService.retryFailed', () => {
+  const connectionId = 'conn-1';
+
+  function setupRetry(status: 'FAILED' | 'SENT' = 'FAILED') {
+    const db = createFakeSignatureDb({
+      requests: [makeRequest({ status, last_error_type: 'PROVIDER_REJECTED' })],
+    });
+    const { transitions } = createTransitionHarness(SignatureTransitionService);
+    const tasks = { enqueue: jest.fn().mockResolvedValue(true) };
+    const service = new SignatureRequestService(
+      db.prisma as never,
+      transitions,
+      tasks as never,
+    );
+    return { db, tasks, service };
+  }
+
+  it('WHEN a failed request is retried THEN a new request is created and the old one stays FAILED', async () => {
+    const { db, tasks, service } = setupRetry();
+    const created = await service.retryFailed(
+      REQUEST_ID,
+      connectionId,
+      'user-1',
+      TENANT_ID,
+    );
+    expect(created.id).not.toBe(REQUEST_ID);
+    expect(created).toMatchObject({
+      status: 'PREPARING',
+      replaces_request_id: REQUEST_ID,
+      created_by_user_id: 'user-1',
+    });
+    expect(db.request(REQUEST_ID).status).toBe('FAILED');
+    expect(tasks.enqueue).toHaveBeenCalledWith({
+      signatureRequestId: created.id,
+      tenantId: TENANT_ID,
+    });
+  });
+
+  it('a second click returns the first replacement and creates no third request', async () => {
+    const { db, service } = setupRetry();
+    const first = await service.retryFailed(
+      REQUEST_ID,
+      connectionId,
+      'u',
+      TENANT_ID,
+    );
+    const second = await service.retryFailed(
+      REQUEST_ID,
+      connectionId,
+      'u',
+      TENANT_ID,
+    );
+    expect(second.id).toBe(first.id);
+    expect(db.requests.size).toBe(2);
+  });
+
+  it('only a failed request of that connection can be retried', async () => {
+    const open = setupRetry('SENT');
+    await expect(
+      open.service.retryFailed(REQUEST_ID, connectionId, 'u', TENANT_ID),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'SIGNATURE_REQUEST_NOT_FAILED' },
+    });
+    const foreign = setupRetry();
+    await expect(
+      foreign.service.retryFailed(REQUEST_ID, 'other-conn', 'u', TENANT_ID),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+});

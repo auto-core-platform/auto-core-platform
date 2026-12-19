@@ -192,6 +192,10 @@
       "public": true,
       "params": []
     },
+    "AUTOSIGN_CONNECTION_PAUSED": {
+      "public": true,
+      "params": []
+    },
     "AUTOSIGN_CONNECTION_RETIRED": {
       "public": true,
       "params": []
@@ -3161,6 +3165,38 @@
       "public": true,
       "params": []
     },
+    "PRIVACY_TEMPLATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PRIVACY_TEMPLATE_LEGAL_ENTITY_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "PRIVACY_TEMPLATE_MANIFEST_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PRIVACY_TEMPLATE_PDF_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PRIVACY_TEMPLATE_PDF_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PRIVACY_TEMPLATE_PUBLISH_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "PRIVACY_TEMPLATE_VERSION_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "PRIVACY_TEMPLATE_VERSION_NOT_PUBLISHED": {
+      "public": true,
+      "params": []
+    },
     "PROVIDER_READ_FAILED": {
       "public": false,
       "params": []
@@ -3813,6 +3849,14 @@
       "params": []
     },
     "SETTLEMENT_NOT_IN_SLICE": {
+      "public": true,
+      "params": []
+    },
+    "SIGNATURE_REFRESH_THROTTLED": {
+      "public": true,
+      "params": []
+    },
+    "SIGNATURE_REQUEST_NOT_FAILED": {
       "public": true,
       "params": []
     },

@@ -423,7 +423,7 @@
       "deleteConfirm": "Diese Bestellung wirklich löschen?",
       "deleted": "Bestellung gelöscht",
       "deleteFailed": "Bestellung konnte nicht gelöscht werden",
-      "shortages": "Fehlteile",
+      "shortages": "Teilebedarf",
       "otherStatusHint_one": "{{count}} Treffer in anderen Status – Filter zurücksetzen",
       "otherStatusHint_other": "{{count}} Treffer in anderen Status – Filter zurücksetzen"
     },
@@ -1459,7 +1459,7 @@
     "note": "Betrag, der über Rechnung minus Gutschriften hinaus bezahlt wurde. Rückzahlung oder Verrechnung außerhalb von ACP erfassen."
   },
   "shortages": {
-    "title": "Offene Teileanforderungen",
+    "title": "Teilebedarf",
     "loadFailed": "Teileanforderungen konnten nicht geladen werden.",
     "empty": "Keine offenen Teileanforderungen.",
     "noPlate": "ohne Kennzeichen",

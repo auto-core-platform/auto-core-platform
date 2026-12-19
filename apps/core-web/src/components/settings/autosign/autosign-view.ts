@@ -43,3 +43,25 @@ export function toggleValue<T>(values: readonly T[], value: T, on: boolean): T[]
   const without = values.filter((entry) => entry !== value)
   return on ? [...without, value] : without
 }
+
+/** Error types the failed-request list names in plain words; every other type shows the generic line plus its code. */
+const FAILED_REASON_TYPES = [
+  'PROVIDER_REJECTED',
+  'CLIENT_UNKNOWN',
+  'DOCUMENT_TOO_LARGE',
+  'EXTERNAL_LINKS_DISABLED',
+  'PROVIDER_EMAIL_FAILED',
+  'PROVIDER_UNAVAILABLE',
+  'CONNECTION_UNAVAILABLE',
+] as const
+export type FailedReasonKey = (typeof FAILED_REASON_TYPES)[number] | 'OTHER'
+
+export function failedReasonKey(errorType: string | null): FailedReasonKey {
+  return FAILED_REASON_TYPES.find((type) => type === errorType) ?? 'OTHER'
+}
+
+export type PausedReasonKey = 'UNAUTHORIZED' | 'SYNC_FAILURES' | 'OTHER'
+
+export function pausedReasonKey(reason: string | null): PausedReasonKey {
+  return reason === 'UNAUTHORIZED' || reason === 'SYNC_FAILURES' ? reason : 'OTHER'
+}

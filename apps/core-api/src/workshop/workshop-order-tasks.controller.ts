@@ -1,4 +1,5 @@
 import {
+  UseGuards,
   Body,
   Controller,
   Delete,
@@ -50,9 +51,11 @@ import {
   ApiWorkshopDeleteTaskResponses,
   ApiWorkshopOrderOkResponse,
 } from './workshop-orders.openapi-decorators.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 
 @ApiTags('Workshop')
 @Controller('workshop')
+@UseGuards(PermissionGuard)
 export class WorkshopOrderTasksController {
   private readonly logger = new Logger(WorkshopOrderTasksController.name);
 

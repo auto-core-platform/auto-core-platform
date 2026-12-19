@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { WorkshopMediaUrlStrategy, WorkshopTaskStatus } from '@prisma/client';
 import { MechanicMediaService } from './mechanic-media.service.js';
+import { MAX_IMAGE_BYTES } from './dto/media.dto.js';
 import {
   MECHANIC_ID,
   ORDER_ID,
@@ -114,8 +115,9 @@ describe('MechanicMediaService', () => {
   });
 
   describe('saveMediaMetadata()', () => {
+    const MEDIA_UUID = '3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b';
     const MEDIA_BUCKET = 'workshop-media-bucket';
-    const validStorageKey = `tenants/${TENANT_ID}/orders/${ORDER_ID}/tasks/${TASK_ID}/uuid.jpg`;
+    const validStorageKey = `tenants/${TENANT_ID}/orders/${ORDER_ID}/tasks/${TASK_ID}/${MEDIA_UUID}.jpg`;
 
     const makeTaskForMedia = (overrides = {}) => ({
       id: TASK_ID,
@@ -191,6 +193,56 @@ describe('MechanicMediaService', () => {
         }),
       ).rejects.toThrow(BadRequestException);
     });
+
+    it.each([
+      [
+        'path traversal',
+        `tenants/${TENANT_ID}/orders/${ORDER_ID}/tasks/${TASK_ID}/../../x/${MEDIA_UUID}.jpg`,
+      ],
+      [
+        'non-UUID name',
+        `tenants/${TENANT_ID}/orders/${ORDER_ID}/tasks/${TASK_ID}/uuid.jpg`,
+      ],
+      [
+        'nested path',
+        `tenants/${TENANT_ID}/orders/${ORDER_ID}/tasks/${TASK_ID}/a/${MEDIA_UUID}.jpg`,
+      ],
+    ])(
+      'rejects a storageKey with %s under the correct prefix',
+      async (_label, storageKey) => {
+        (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+          makeTaskForMedia(),
+        );
+
+        await expect(
+          service.saveMediaMetadata(MECHANIC_ID, TASK_ID, {
+            storageKey,
+            storageBucket: MEDIA_BUCKET,
+            mimeType: 'image/jpeg',
+            sizeBytes: 1024,
+          }),
+        ).rejects.toThrow(BadRequestException);
+        expect(mockPrisma.workshopMedia.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(['image/heic'] as const)(
+      'applies the image size cap to %s',
+      async (mimeType) => {
+        (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+          makeTaskForMedia(),
+        );
+
+        await expect(
+          service.saveMediaMetadata(MECHANIC_ID, TASK_ID, {
+            storageKey: `tenants/${TENANT_ID}/orders/${ORDER_ID}/tasks/${TASK_ID}/${MEDIA_UUID}`,
+            storageBucket: MEDIA_BUCKET,
+            mimeType,
+            sizeBytes: MAX_IMAGE_BYTES + 1,
+          }),
+        ).rejects.toThrow(BadRequestException);
+      },
+    );
 
     it('persists WorkshopMedia without manual realtime emit (extension handles it)', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(

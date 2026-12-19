@@ -31,6 +31,8 @@ export default defineConfig(({ mode }) => {
               org: process.env.SENTRY_ORG!,
               project: process.env.SENTRY_PROJECT!,
               authToken: process.env.SENTRY_AUTH_TOKEN!,
+              // AUT-2750: maps must not be served publicly; Hosting also ignores **/*.map.
+              sourcemaps: { filesToDeleteAfterUpload: ['dist/**/*.map'] },
             }),
           ]
         : []),

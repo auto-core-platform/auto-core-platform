@@ -57,7 +57,7 @@
     "customFields": "Benutzerdefinierte Felder für Datensätze.",
     "team": "Benutzer, Rollen und Zugriffsrechte verwalten.",
     "apiKeys": "API-Schlüssel für Integrationen verwalten.",
-    "auditLogs": "Änderungsprotokoll und Aktivitäten einsehen.",
+    "auditLogs": "Änderungsverlauf und Aktivitäten einsehen.",
     "notifications": "E-Mail- und Systembenachrichtigungen steuern.",
     "onlineBooking": "Online-Termine für Kunden.",
     "tyreStorage": "QR-Scan, Vorbereiten, Einlagerungsschein.",
@@ -905,7 +905,185 @@
       "enabled": "Verbindung aktiviert",
       "disabled": "Verbindung deaktiviert",
       "retired": "Verbindung ausgemustert",
-      "actionFailed": "Aktion fehlgeschlagen"
+      "actionFailed": "Aktion fehlgeschlagen",
+      "retried": "Neue Anfrage erstellt"
+    },
+    "paused": {
+      "title": "autosign-Verbindung unterbrochen",
+      "since": "Seit {{date}}.",
+      "auto": "Läuft von selbst weiter, sobald autosign antwortet.",
+      "reason": {
+        "UNAUTHORIZED": "Zugangsdaten abgelehnt.",
+        "SYNC_FAILURES": "Mehrere Abrufe fehlgeschlagen.",
+        "OTHER": "Verbindung gestört."
+      }
+    },
+    "failed": {
+      "heading": "Fehlgeschlagene Anfragen",
+      "infoLabel": "Hinweis zu fehlgeschlagenen Anfragen",
+      "info": "„Erneut versuchen“ erzeugt eine neue Anfrage. Die alte bleibt als fehlgeschlagen gespeichert.",
+      "empty": "Keine fehlgeschlagenen Anfragen.",
+      "loadFailed": "Liste konnte nicht geladen werden",
+      "retry": "Erneut versuchen",
+      "failedAt": "Fehlgeschlagen am {{date}}",
+      "kind": {
+        "WORKSHOP_ESTIMATE": "Kostenvoranschlag",
+        "CUSTOMER_PRIVACY_DECLARATION": "Datenschutzerklärung"
+      },
+      "channel": {
+        "TABLET": "Tablet",
+        "LINK_EMAIL": "Link per E-Mail",
+        "LINK_HANDOUT": "Link zum Weitergeben"
+      },
+      "reason": {
+        "PROVIDER_REJECTED": "autosign hat abgelehnt.",
+        "CLIENT_UNKNOWN": "Tablet nicht mehr registriert.",
+        "DOCUMENT_TOO_LARGE": "Dokument zu groß.",
+        "EXTERNAL_LINKS_DISABLED": "Links in autosign ausgeschaltet.",
+        "PROVIDER_EMAIL_FAILED": "E-Mail über autosign fehlgeschlagen.",
+        "PROVIDER_UNAVAILABLE": "autosign nicht erreichbar.",
+        "CONNECTION_UNAVAILABLE": "Verbindung nicht verfügbar.",
+        "OTHER": "Senden fehlgeschlagen."
+      }
+    },
+    "privacy": {
+      "heading": "Datenschutzerklärung",
+      "infoLabel": "Hinweise zur Datenschutzerklärung",
+      "infoImmutable": "Eine veröffentlichte Version ist unveränderlich. Änderungen brauchen eine neue Version; die bisherige wird ausgemustert.",
+      "infoConsent": "Einwilligungen dürfen im PDF nicht vorab angekreuzt sein. Der Text neben jedem Feld wird als Nachweis gespeichert.",
+      "infoControl": "Das PDF braucht die versteckten Felder ACP~RequestId, ACP~TemplateVersionId und ACP~ControllerLegalEntityId.",
+      "loadFailed": "Datenschutzerklärungen konnten nicht geladen werden.",
+      "emptyState": "Legen Sie zuerst eine autosign-Verbindung an.",
+      "emptyType": "Noch keine Version.",
+      "version": "Version {{number}}",
+      "yes": "Ja",
+      "no": "Nein",
+      "consentCount": "Einwilligungsfelder: {{count}}",
+      "publishedAt": "Veröffentlicht: {{date}}",
+      "retiredAt": "Ausgemustert: {{date}}",
+      "status": {
+        "DRAFT": "Entwurf",
+        "PUBLISHED": "Veröffentlicht",
+        "RETIRED": "Ausgemustert"
+      },
+      "customerTypes": {
+        "PRIVATE": "Privatkunden",
+        "COMPANY": "Firmenkunden"
+      },
+      "kinds": {
+        "NONE": "Nicht verwendet",
+        "NOTICE": "Hinweis",
+        "CONSENT": "Einwilligung",
+        "CONTROL": "Steuerfeld",
+        "PREFILL": "Vorbefüllt"
+      },
+      "pdfTypes": {
+        "CHECKBOX": "Checkbox",
+        "RADIO": "Auswahl",
+        "BUTTON": "Schaltfläche",
+        "TEXT": "Text",
+        "CHOICE": "Liste",
+        "SIGNATURE": "Signatur",
+        "OTHER": "Sonstiges",
+        "MISSING": "Fehlt im PDF"
+      },
+      "purposes": {
+        "ORDER_COMMUNICATION": "Auftragskommunikation",
+        "INVOICE_DELIVERY": "Rechnungsversand",
+        "PICKERL_REMINDER": "Pickerl-Erinnerung",
+        "SERVICE_REMINDER": "Service-Erinnerung",
+        "REVIEW_REQUEST": "Bewertungsanfrage",
+        "SEASONAL_OFFERS": "Saisonangebote",
+        "NEWSLETTER": "Newsletter"
+      },
+      "channels": {
+        "EMAIL": "E-Mail",
+        "SMS": "SMS",
+        "PHONE": "Telefon",
+        "POST": "Post"
+      },
+      "fields": {
+        "customerType": "Kundenart",
+        "file": "PDF-Datei",
+        "noticeVersion": "Version Hinweistext",
+        "consentVersion": "Version Einwilligungstext",
+        "requiresResign": "Neu unterschreiben erforderlich",
+        "sha": "SHA-256",
+        "kind": "Verwendung",
+        "purpose": "Zweck",
+        "channel": "Kanal",
+        "textSnapshot": "Text im PDF",
+        "required": "Pflichtfeld",
+        "choose": "Wählen"
+      },
+      "check": {
+        "none": "Noch nicht geprüft.",
+        "ok": "Prüfung bestanden.",
+        "failed_one": "Prüfung fehlgeschlagen: {{count}} Fehler",
+        "failed_other": "Prüfung fehlgeschlagen: {{count}} Fehler"
+      },
+      "rules": {
+        "PDF_FIELD_MISSING": "Feld fehlt im PDF.",
+        "PDF_FIELD_WRONG_TYPE": "Falscher Feldtyp im PDF.",
+        "CHECKBOX_PRESELECTED": "Checkbox ist vorab angekreuzt.",
+        "CONTROL_FIELD_MISSING": "Steuerfeld fehlt im PDF.",
+        "CONTROL_FIELD_NOT_HIDDEN": "Steuerfeld muss versteckt sein.",
+        "CONSENT_TEXT_EMPTY": "Text der Einwilligung fehlt."
+      },
+      "actions": {
+        "upload": "+ Datenschutzerklärung",
+        "uploadPalette": "Datenschutzerklärung hochladen",
+        "validate": "Prüfen",
+        "editManifest": "Manifest bearbeiten",
+        "publish": "Veröffentlichen",
+        "retire": "Ausmustern"
+      },
+      "disabled": {
+        "notChecked": "Zuerst prüfen",
+        "checkFailed": "Prüfung zuerst bestehen",
+        "upload": {
+          "entity": "Firma wählen",
+          "file": "PDF-Datei wählen",
+          "noticeVersion": "Version Hinweistext eingeben",
+          "consentVersion": "Version Einwilligungstext eingeben",
+          "tooLarge": "PDF ist größer als 2 MB"
+        },
+        "manifest": {
+          "purpose": "Zweck der Einwilligung wählen",
+          "channel": "Kanal der Einwilligung wählen",
+          "pair": "Zweck und Kanal nur einmal verwenden",
+          "version": "Beide Textversionen eingeben"
+        }
+      },
+      "uploadDialog": {
+        "title": "Datenschutzerklärung hochladen",
+        "submit": "Hochladen",
+        "uploading": "Wird hochgeladen …"
+      },
+      "manifestDialog": {
+        "title": "Feld-Manifest",
+        "save": "Speichern",
+        "saving": "Wird gespeichert …",
+        "noFields": "Das PDF hat keine Formularfelder."
+      },
+      "publishDialog": {
+        "title": "Version veröffentlichen?",
+        "description": "Die Version ist danach unveränderlich. Eine bisher veröffentlichte Version wird ausgemustert.",
+        "confirm": "Veröffentlichen"
+      },
+      "retireDialog": {
+        "title": "Version ausmustern?",
+        "description": "Die Version kann danach nicht mehr verwendet werden.",
+        "confirm": "Ausmustern"
+      },
+      "toast": {
+        "uploaded": "Entwurf angelegt",
+        "saved": "Manifest gespeichert",
+        "checked": "Prüfung abgeschlossen",
+        "published": "Version veröffentlicht",
+        "retired": "Version ausgemustert",
+        "failed": "Aktion fehlgeschlagen"
+      }
     }
   },
   "auditLogs": {

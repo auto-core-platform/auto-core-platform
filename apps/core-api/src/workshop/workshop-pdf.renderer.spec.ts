@@ -85,6 +85,7 @@ describe('WorkshopPdfRenderer', () => {
 
   it('requests the browser lazily and closes the page when rendering fails', async () => {
     const page = {
+      route: jest.fn().mockResolvedValue(undefined),
       setContent: jest.fn().mockRejectedValue(new Error('setContent failed')),
       close: jest.fn().mockResolvedValue(undefined),
     };
@@ -100,9 +101,7 @@ describe('WorkshopPdfRenderer', () => {
     expect(browserService.getBrowser).not.toHaveBeenCalled();
     await expect(
       renderer.render(createOrder(), { documentLocale: 'de' }),
-    ).rejects.toThrow(
-      'setContent failed',
-    );
+    ).rejects.toThrow('setContent failed');
     expect(browserService.getBrowser).toHaveBeenCalledTimes(1);
     expect(page.close).toHaveBeenCalledTimes(1);
   });
@@ -165,7 +164,9 @@ describe('WorkshopPdfRenderer', () => {
       margin: { top: string };
     };
     expect(withLogoCall.margin.top).toBe('32mm');
-    expect(withLogoCall.headerTemplate).toContain('<img alt="" src="data:image/png;base64,');
+    expect(withLogoCall.headerTemplate).toContain(
+      '<img alt="" src="data:image/png;base64,',
+    );
     expect(withLogoCall.headerTemplate).toContain('Autohaus Alpha GmbH');
 
     pdfMock.mockClear();

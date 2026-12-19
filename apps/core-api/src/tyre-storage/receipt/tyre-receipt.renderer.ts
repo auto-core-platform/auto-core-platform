@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 import * as Sentry from '@sentry/node';
 import type { DisplayLanguage } from '../../common/i18n/display-language.js';
 import { PlaywrightBrowserService } from '../../common/index.js';
-import { installPdfRendererRequestGuard } from '../../common/pdf/pdf-page-request-guard.js';
 import {
   buildPdfFooterTemplate,
   escapeHtml,
@@ -18,6 +17,7 @@ import {
   buildTyreReceiptHtmlDocument,
   type TyreReceiptData,
 } from './tyre-receipt.html.js';
+import { openGuardedPdfPage } from '../../common/pdf/pdf-page-factory.js';
 
 @Injectable()
 export class TyreReceiptRenderer {
@@ -59,9 +59,8 @@ export class TyreReceiptRenderer {
       { name: 'Render Tyre Receipt PDF', op: 'pdf.render' },
       async () => {
         const browser = await this.browserService.getBrowser();
-        const page = await browser.newPage();
+        const page = await openGuardedPdfPage(browser);
         try {
-          await installPdfRendererRequestGuard(page);
           await page.setContent(
             buildTyreReceiptHtmlDocument(
               data,

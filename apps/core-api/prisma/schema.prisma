@@ -147,6 +147,8 @@ model Tenant {
   estimateApprovalTokens           WorkshopEstimateApprovalToken[]
   estimateApprovals                WorkshopEstimateApproval[]
   autosignConnections              AutosignConnection[]
+  privacyTemplates                 PrivacyDeclarationTemplate[]
+  privacyTemplateVersions          PrivacyDeclarationTemplateVersion[]
   signatureRequests                SignatureRequest[]
   signatureRequestEvents           SignatureRequestEvent[]
   workshopEstimateOverruns         WorkshopEstimateOverrun[]
@@ -428,6 +430,8 @@ model User {
   workshopEstimateOverrunsNotified  WorkshopEstimateOverrun[]    @relation("WorkshopEstimateOverrunNotifiedBy")
   autosignConnectionsCreated        AutosignConnection[]           @relation("AutosignConnectionCreatedBy")
   autosignConnectionsAvvConfirmed   AutosignConnection[]           @relation("AutosignConnectionAvvConfirmedBy")
+  privacyVersionsCreated            PrivacyDeclarationTemplateVersion[] @relation("PrivacyTemplateVersionCreatedBy")
+  privacyVersionsPublished          PrivacyDeclarationTemplateVersion[] @relation("PrivacyTemplateVersionPublishedBy")
   signatureRequestsCreated          SignatureRequest[]             @relation("SignatureRequestCreatedBy")
   signatureRequestEventsActed       SignatureRequestEvent[]        @relation("SignatureRequestEventActor")
   vehicleMediaCreated               VehicleMedia[]               @relation("VehicleMediaCreatedBy")
@@ -713,6 +717,7 @@ model LegalEntity {
   migrationRuns                    MigrationRun[]
   legacyDocuments                  LegacyDocument[]
   autosignConnections              AutosignConnection[]
+  privacyTemplates                 PrivacyDeclarationTemplate[]
   signatureRequests                SignatureRequest[]
   customerConsents                 CustomerConsent[]
   customerCommunicationStates      CustomerCommunicationState[]
@@ -5629,6 +5634,10 @@ enum NotificationEventType {
   WORKSHOP_PARTS_READY
   /// AUT-2100: season-swap reminder mailed to the customer of a stored tyre set that is due for the swap.
   TYRE_SWAP_REMINDER
+  /// AUT-2731: an autosign connection was paused (3 sync failures or 401/403); in-app notice to OWNER and ADMIN.
+  AUTOSIGN_CONNECTION_PAUSED
+  /// AUT-2731: the health probe resumed a paused autosign connection.
+  AUTOSIGN_CONNECTION_RESUMED
 }
 
 enum NotificationChannel {
@@ -8126,6 +8135,10 @@ model AutosignConnection {
   paused_at                    DateTime?
   paused_reason                String?
   next_probe_at                DateTime?
+  /// Consecutive failed sync runs; the third one pauses the connection (ADR-0049 §5.5). Reset by a good run.
+  consecutive_sync_failures    Int                    @default(0)
+  /// Failed health probes since the pause; picks the backoff step (5, 15, 30 min, then hourly).
+  probe_attempts               Int                    @default(0)
   retired_at                   DateTime?
   created_by_user_id           String?
   created_by_user              User?                  @relation("AutosignConnectionCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
@@ -8163,8 +8176,9 @@ model SignatureRequest {
   workshop_order               WorkshopOrder?             @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_order_fkey")
   customer_id                  String
   customer                     Customer                   @relation(fields: [tenant_id, customer_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_customer_fkey")
-  /// FK to PrivacyDeclarationTemplateVersion and the matching CHECK follow with the DSGVO issues (ADR-0049 §13).
+  /// FK (tenant_id, privacy_template_version_id) and CHECK "signature_requests_privacy_subject_chk" (AUT-2732).
   privacy_template_version_id  String?
+  privacy_template_version     PrivacyDeclarationTemplateVersion? @relation(fields: [tenant_id, privacy_template_version_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_privacy_version_fkey")
   channel                      SignatureRequestChannel
   target_client_id             String?                    @db.Uuid
   recipient_email              String?
@@ -8206,6 +8220,12 @@ model SignatureRequest {
   remind_count                 Int                        @default(0)
   last_reminded_at             DateTime?
   client_request_key           String?
+  /// Last accepted manual refresh ("Status aktualisieren"); throttles to one per 30 s.
+  last_refresh_requested_at    DateTime?
+  /// The failed request this one replaces ("Erneut versuchen", "Neu senden"). Unique: replaced at most once.
+  replaces_request_id          String?
+  replaces                     SignatureRequest?          @relation("SignatureRequestReplacement", fields: [tenant_id, replaces_request_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_replaces_fkey")
+  replaced_by                  SignatureRequest?          @relation("SignatureRequestReplacement")
   retain_until                 DateTime?
   legal_hold                   Boolean                    @default(false)
   row_version                  Int                        @default(0)
@@ -8220,6 +8240,7 @@ model SignatureRequest {
   @@unique([tenant_id, id], map: "signature_requests_tenant_id_uq")
   @@unique([tenant_id, connection_id, external_folder_id], map: "signature_requests_folder_uq")
   @@unique([tenant_id, client_request_key], map: "signature_requests_client_key_uq")
+  @@unique([tenant_id, replaces_request_id], map: "signature_requests_replaces_uq")
   @@index([tenant_id, workshop_estimate_version_id, created_at], map: "signature_requests_version_idx")
   @@index([tenant_id, customer_id, kind, created_at], map: "signature_requests_customer_idx")
   @@index([tenant_id, connection_id, status, last_observed_at], map: "signature_requests_sync_idx")
@@ -8250,4 +8271,70 @@ model SignatureRequestEvent {
   @@unique([tenant_id, signature_request_id, observation_key], map: "signature_request_events_observation_uq")
   @@index([tenant_id, signature_request_id, occurred_at], map: "signature_request_events_request_idx")
   @@map("signature_request_events")
+}
+
+// ---------------------------------------------------------------------------
+// DSGVO templates (ADR-0049 §6.1, §6.2, §9, AUT-2732). Expand-only. The partial unique index (one PUBLISHED version
+// per template), the status CHECKs and the immutability trigger live in the migration.
+// ---------------------------------------------------------------------------
+
+enum PrivacyTemplateVersionStatus {
+  DRAFT
+  PUBLISHED
+  RETIRED
+}
+
+/// One privacy declaration per controller legal entity and customer type (ADR-0049 §6.1).
+model PrivacyDeclarationTemplate {
+  id              String                              @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant                              @relation(fields: [tenant_id], references: [id], onDelete: Restrict, map: "privacy_templates_tenant_fkey")
+  legal_entity_id String
+  legal_entity    LegalEntity                         @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict, map: "privacy_templates_entity_fkey")
+  customer_type   CustomerType
+  created_at      DateTime                            @default(now())
+  updated_at      DateTime                            @updatedAt
+  versions        PrivacyDeclarationTemplateVersion[]
+
+  @@unique([tenant_id, id], map: "privacy_templates_tenant_id_uq")
+  @@unique([tenant_id, legal_entity_id, customer_type], map: "privacy_templates_entity_type_uq")
+  @@map("privacy_declaration_templates")
+}
+
+/// A fillable PDF with its field manifest. DRAFT is editable; PUBLISHED and RETIRED never change (trigger in the
+/// migration). pdf_bytes plus pdf_sha256 prove the exact text; pdf_file_name is kept so a fileTemplateId upload named
+/// ACP-DSE-<id>.pdf stays possible without a schema change (ADR-0049 §6.1).
+model PrivacyDeclarationTemplateVersion {
+  id                   String                       @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant                       @relation(fields: [tenant_id], references: [id], onDelete: Restrict, map: "privacy_template_versions_tenant_fkey")
+  template_id          String
+  template             PrivacyDeclarationTemplate   @relation(fields: [tenant_id, template_id], references: [tenant_id, id], onDelete: Restrict, map: "privacy_template_versions_template_fkey")
+  version_number       Int
+  status               PrivacyTemplateVersionStatus @default(DRAFT)
+  requires_resign      Boolean                      @default(false)
+  notice_text_version  String
+  consent_text_version String
+  pdf_file_name        String
+  pdf_size_bytes       Int
+  pdf_sha256           String
+  pdf_bytes            Bytes
+  /// [{ pdf_field, kind: NOTICE | CONSENT | CONTROL | PREFILL, purpose?, channel?, required, text_snapshot }]
+  field_manifest       Json                         @default("[]")
+  /// Result of the last check: { ok, checked_at, issues: [{ code, field, message }] }
+  validation_result    Json?
+  published_at         DateTime?
+  published_by_user_id String?
+  published_by_user    User?                        @relation("PrivacyTemplateVersionPublishedBy", fields: [published_by_user_id], references: [id], onDelete: SetNull)
+  retired_at           DateTime?
+  created_by_user_id   String?
+  created_by_user      User?                        @relation("PrivacyTemplateVersionCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  created_at           DateTime                     @default(now())
+  updated_at           DateTime                     @updatedAt
+  signature_requests   SignatureRequest[]
+
+  @@unique([tenant_id, id], map: "privacy_template_versions_tenant_id_uq")
+  @@unique([template_id, version_number], map: "privacy_template_versions_number_uq")
+  @@index([tenant_id, template_id, status], map: "privacy_template_versions_status_idx")
+  @@map("privacy_declaration_template_versions")
 }

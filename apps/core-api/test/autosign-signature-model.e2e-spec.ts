@@ -18,6 +18,7 @@ type TenantFixture = {
   prisma: PrismaService;
   siteId: string;
   legalEntityId: string;
+  privacyVersionId: string;
   customerId: string;
   orderId: string;
   connectionId: string;
@@ -99,10 +100,32 @@ describe('AUT-2727 autosign signature data model (e2e)', () => {
         avv_confirmed_at: new Date(),
       },
     });
+    const template = await prisma.privacyDeclarationTemplate.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        legal_entity_id: legalEntity.id,
+        customer_type: 'PRIVATE',
+      },
+    });
+    const privacyVersion =
+      await prisma.privacyDeclarationTemplateVersion.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          template_id: template.id,
+          version_number: 1,
+          notice_text_version: '2026-12',
+          consent_text_version: '2026-12',
+          pdf_file_name: 'dse.pdf',
+          pdf_size_bytes: 4,
+          pdf_sha256: 'a'.repeat(64),
+          pdf_bytes: Buffer.from('%PDF'),
+        },
+      });
     return {
       tenant,
       prisma,
       siteId,
+      privacyVersionId: privacyVersion.id,
       legalEntityId: legalEntity.id,
       customerId: customer.id,
       orderId: order.id,
@@ -200,12 +223,48 @@ describe('AUT-2727 autosign signature data model (e2e)', () => {
     ).rejects.toThrow(/signature_requests_estimate_subject_chk/);
   });
 
+  it('rejects a CUSTOMER_PRIVACY_DECLARATION request without template version (CHECK, AUT-2732)', async () => {
+    await expect(
+      a.prisma.signatureRequest.create({
+        data: requestData(a, {
+          kind: 'CUSTOMER_PRIVACY_DECLARATION',
+          workshop_estimate_version_id: null,
+          workshop_order_id: null,
+        }),
+      }),
+    ).rejects.toThrow(/signature_requests_privacy_subject_chk/);
+  });
+
+  it('rejects a template version on a WORKSHOP_ESTIMATE request (CHECK, AUT-2732)', async () => {
+    await expect(
+      a.prisma.signatureRequest.create({
+        data: requestData(a, {
+          privacy_template_version_id: a.privacyVersionId,
+        }),
+      }),
+    ).rejects.toThrow(/signature_requests_privacy_subject_chk/);
+  });
+
+  it('rejects a template version of another tenant (tenant-scoped FK, AUT-2732)', async () => {
+    await expect(
+      a.prisma.signatureRequest.create({
+        data: requestData(a, {
+          kind: 'CUSTOMER_PRIVACY_DECLARATION',
+          workshop_estimate_version_id: null,
+          workshop_order_id: null,
+          privacy_template_version_id: b.privacyVersionId,
+        }),
+      }),
+    ).rejects.toThrow(/signature_requests_privacy_version_fkey/);
+  });
+
   it('allows one open privacy request per customer and legal entity', async () => {
     const privacy = (): Prisma.SignatureRequestUncheckedCreateInput =>
       requestData(a, {
         kind: 'CUSTOMER_PRIVACY_DECLARATION',
         workshop_estimate_version_id: null,
         workshop_order_id: null,
+        privacy_template_version_id: a.privacyVersionId,
       });
     await a.prisma.signatureRequest.create({ data: privacy() });
     await expect(

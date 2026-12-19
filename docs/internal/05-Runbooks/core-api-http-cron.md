@@ -33,10 +33,11 @@ Source: `CORE_API_CRON_SCHEDULER_SCHEDULES` in `apps/core-api/src/scheduler/core
 | `cron-webhook-delivery-runner` | `* * * * *` | Europe/Vienna |
 | `cron-workshop-check-in-orphan-upload-cleanup` | `*/20 * * * *` | Europe/Vienna |
 | `cron-workshop-command-session-purge` | `0 * * * *` | Europe/Vienna |
+| `cron-autosign-signature-reconcile` | `7 * * * *` | Europe/Vienna (not yet created on QA) |
 
-The registry holds 23 names; QA runs 18 Scheduler jobs. The rows marked "not yet created on QA" were added to the registry after QA moved to Cloud Scheduler on 2026-11-02 (`inventory-price-ops-job` in AUT-931, `customer-note-retention-purge` in AUT-1040, `autosign-signature-sync` in AUT-2730). They are listed in `CORE_API_CRON_SCHEDULER_PENDING_ON_QA`; their schedules are the intended ones, not live ones.
+The registry holds 24 names; QA runs 18 Scheduler jobs. The rows marked "not yet created on QA" were added to the registry after QA moved to Cloud Scheduler on 2026-11-02 (`inventory-price-ops-job` in AUT-931, `customer-note-retention-purge` in AUT-1040, `autosign-signature-sync` in AUT-2730, `autosign-signature-reconcile` in AUT-2731). They are listed in `CORE_API_CRON_SCHEDULER_PENDING_ON_QA`; their schedules are the intended ones, not live ones.
 
-**Action for Infra:** create `cron-inventory-price-ops-job` (`0 * * * *`) `cron-customer-note-retention-purge` (`29 3 * * *`) and `cron-autosign-signature-sync` (`*/2 * * * *`), or confirm in the PR that they are intentionally excluded (then set the entry to `null`). After creation, remove the job from `CORE_API_CRON_SCHEDULER_PENDING_ON_QA` and the "not yet created" mark.
+**Action for Infra:** create `cron-inventory-price-ops-job` (`0 * * * *`) `cron-customer-note-retention-purge` (`29 3 * * *`) and `cron-autosign-signature-sync` (`*/2 * * * *`) and `cron-autosign-signature-reconcile` (`7 * * * *`), or confirm in the PR that they are intentionally excluded (then set the entry to `null`). After creation, remove the job from `CORE_API_CRON_SCHEDULER_PENDING_ON_QA` and the "not yet created" mark.
 
 ## Add a Scheduler job for a new registry job
 
@@ -65,4 +66,11 @@ Polls every enabled, unpaused, non-retired autosign connection (`GET /api/signat
 - **Stuck dispatch:** the same run re-enqueues `PREPARING` requests whose `signature-dispatch` Cloud Task was lost or never queued (`next_dispatch_at` older than 2 minutes). Cloud Tasks off (`CLOUD_TASKS_ENABLED`, `CLOUD_TASKS_TARGET_BASE_URL` unset): requests stay `PREPARING` until it is on.
 - **`signature-dispatch` worker:** `POST /api/signature/requests/:id/dispatch/worker` on core-api (`CLOUD_TASKS_TARGET_BASE_URL`), guarded by `x-cloud-tasks-secret` and an HMAC-signed payload. Backoff 30 s → 10 min; after 24 h or 8 attempts the request becomes `FAILED` (`PROVIDER_UNAVAILABLE`). A retry of an unknown outcome reads the folder first and never sends a second `PUT` while it exists.
 - **Evidence:** `signatures/<tenantId>/<requestId>/signed.pdf` and `evidence.json`, create-only. A retry adopts the objects an earlier attempt wrote.
-- **Not here:** pause/resume of a connection, the hourly reconcile job and the failed-requests list (AUT-2731).
+## autosign health, reconcile and failed requests (AUT-2731, ADR-0049 §5.4/5.5/8.1)
+
+- **Reconcile** (`autosign-signature-reconcile`, hourly `7 * * * *`, under `withCronJobLock`): reads `GET signature-folder-info/{id}` for requests in `PREPARING`/`SENT`/`PARTIALLY_SIGNED` whose `last_observed_at` is empty or older than 30 min (max 200 per connection) and processes them like a poll entry. `Pending` is never acknowledged. It retries incomplete evidence downloads and checks the pinned version. A subject handler may implement `afterRefresh` to cancel a still-open request.
+- **Manual refresh:** `POST /api/signature-requests/:id/refresh`, at most once per 30 s per request (`429 SIGNATURE_REFRESH_THROTTLED`). A paused connection answers `409 AUTOSIGN_CONNECTION_PAUSED`.
+- **Pause:** 3 consecutive sync failures or any 401/403 set `paused_at`/`paused_reason` (`SYNC_FAILURES` or `UNAUTHORIZED`). OWNER/ADMIN get a web push (ADR-0033, `PUSH_ENABLED`) (`AUTOSIGN_CONNECTION_PAUSED`); Sentry alert `CONNECTION_PAUSED`.
+- **Health probe:** `GET /api/clients` at 5, 15, 30 min, then hourly (`next_probe_at`, run by the sync job). On 200 `paused_at` is cleared, audited and notified (`AUTOSIGN_CONNECTION_RESUMED`). "Verbindung testen" and "Schlüssel ersetzen" probe at once. Stuck paused: check the key in Settings → autosign, then "Verbindung testen".
+- **Failed requests:** `GET /api/settings/integrations/autosign/connections/:id/failed-requests`; "Erneut versuchen" creates a new request (`replaces_request_id`), the old one stays `FAILED`.
+- **Metrics** (log lines `autosign_metric`, per connection id, no PII): `sync_duration`, `pending_backlog`, `signed_applied`, `late_signatures`, `integrity_alerts`, `dispatch_failures` (by code). Sentry alerts: integrity alert, `PROVIDER_REJECTED` (1003/1004), paused connection.

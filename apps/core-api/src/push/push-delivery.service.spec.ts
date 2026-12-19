@@ -213,6 +213,33 @@ describe('PushDeliveryService', () => {
     expect(prisma.pushPreference.findFirst).not.toHaveBeenCalled();
   });
 
+  it('sends an autosign connection alert to an admin regardless of the event choice and the quiet hours', async () => {
+    const { service, prisma, gateway } = setup();
+    prisma.pushPreference.findFirst.mockResolvedValue({
+      enabled_events: [],
+      quiet_start_min: 0,
+      quiet_end_min: 1439,
+    });
+
+    const outcome = await service.deliver(
+      row({
+        eventType: NotificationEventType.AUTOSIGN_CONNECTION_PAUSED,
+        workshopOrderId: null,
+        payload: null,
+      }),
+      NOW,
+      ENV_ON,
+    );
+
+    expect(outcome).toEqual({ kind: 'accepted', acceptedDevices: 2 });
+    expect(gateway.sent[0].message).toMatchObject({
+      title: 'autosign-Verbindung unterbrochen',
+      eventType: 'AUTOSIGN_CONNECTION_PAUSED',
+      url: '/settings',
+    });
+    expect(prisma.pushPreference.findFirst).not.toHaveBeenCalled();
+  });
+
   it('suppresses when the user has no active device', async () => {
     const { service, prisma } = setup();
     prisma.pushDevice.findMany.mockResolvedValue([]);

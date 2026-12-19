@@ -9,7 +9,7 @@
   "tabs": {
     "approvals": "Genehmigungen",
     "activity": "Aktivitäten",
-    "decisionShadow": "Entscheidungs-Schatten"
+    "decisionShadow": "Simulierte Läufe"
   },
   "approvals": {
     "pendingOnly": "Nur ausstehend",
