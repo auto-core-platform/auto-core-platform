@@ -581,6 +581,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'ended_session_lineages',
     clean: (p) => p.endedSessionLineage.deleteMany(),
   },
+  {
+    table: 'dashboard_widget_defaults_offers',
+    clean: (p) => p.dashboardWidgetDefaultsOffer.deleteMany(),
+  },
   { table: 'dashboard_widgets', clean: (p) => p.dashboardWidget.deleteMany() },
   { table: 'saved_views', clean: (p) => p.savedView.deleteMany() },
   { table: 'saved_view_imports', clean: (p) => p.savedViewImport.deleteMany() },
@@ -601,6 +605,30 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'workshop_estimate_approvals',
     clean: (p) => p.workshopEstimateApproval.deleteMany(),
+  },
+  {
+    table: 'customer_privacy_notice_receipts',
+    clean: (p) => p.customerPrivacyNoticeReceipt.deleteMany(),
+  },
+  {
+    table: 'signature_request_events',
+    clean: (p) => p.signatureRequestEvent.deleteMany(),
+  },
+  {
+    table: 'signature_requests',
+    clean: (p) => p.signatureRequest.deleteMany(),
+  },
+  {
+    table: 'privacy_declaration_template_versions',
+    clean: (p) => p.privacyDeclarationTemplateVersion.deleteMany(),
+  },
+  {
+    table: 'privacy_declaration_templates',
+    clean: (p) => p.privacyDeclarationTemplate.deleteMany(),
+  },
+  {
+    table: 'autosign_connections',
+    clean: (p) => p.autosignConnection.deleteMany(),
   },
   {
     table: 'workshop_estimate_approval_tokens',
@@ -686,6 +714,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'vendors', clean: (p) => p.vendor.deleteMany() },
   { table: 'brands', clean: (p) => p.brand.deleteMany() },
+  {
+    table: 'http_idempotency_keys',
+    clean: (p) => p.httpIdempotencyKey.deleteMany(),
+  },
   {
     table: 'workshop_booking_request_idempotency',
     clean: (p) => p.workshopBookingRequestIdempotency.deleteMany(),

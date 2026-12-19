@@ -175,3 +175,27 @@ describe('shared shadcn primitives', () => {
     expect(container.firstElementChild).toHaveClass('animate-pulse', 'h-4', 'w-20')
   })
 })
+
+describe('AttendancePunchBar booked leave (AUT-2685)', () => {
+  it('disables Kommen and shows the reason under the bar while clocked out', () => {
+    const onPunch = vi.fn()
+    render(<AttendancePunchBar state='CLOCKED_OUT' clockInBlockedByLeave onPunch={onPunch} />)
+
+    const clockIn = getActionButton(deHr.punchBar.clockIn)
+    expect(clockIn).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deHr.punchBar.clockInOnLeave)
+    expect(clockIn).toHaveAttribute('aria-describedby', screen.getByTestId('disabled-reason').id)
+    fireEvent.click(clockIn)
+    expect(onPunch).not.toHaveBeenCalled()
+  })
+
+  it('keeps Kommen enabled without booked leave and Gehen enabled while clocked in', () => {
+    const { rerender } = render(<AttendancePunchBar state='CLOCKED_OUT' onPunch={vi.fn()} />)
+    expect(getActionButton(deHr.punchBar.clockIn)).toBeEnabled()
+    expect(screen.queryByTestId('disabled-reason')).toBeNull()
+
+    rerender(<AttendancePunchBar state='CLOCKED_IN' clockInBlockedByLeave onPunch={vi.fn()} />)
+    expect(getActionButton(deHr.punchBar.clockOut)).toBeEnabled()
+    expect(screen.queryByTestId('disabled-reason')).toBeNull()
+  })
+})

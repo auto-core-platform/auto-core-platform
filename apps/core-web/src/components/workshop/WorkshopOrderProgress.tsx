@@ -21,6 +21,7 @@ function usePauseReasonLabel() {
     switch (reason) {
       case 'WAITING_PARTS': return t('orderCard.pauseReasons.WAITING_PARTS')
       case 'WAITING_CUSTOMER': return t('orderCard.pauseReasons.WAITING_CUSTOMER')
+      case 'ATTENDANCE_PUNCH': return t('orderCard.pauseReasons.ATTENDANCE_PUNCH')
       case 'AUTO_SHIFT_CLOSE': return t('orderCard.pauseReasons.AUTO_SHIFT_CLOSE')
       case 'SWITCHED_TO_HIGHER_PRIORITY': return t('orderCard.pauseReasons.SWITCHED_TO_HIGHER_PRIORITY')
       default: return t('orderCard.pauseReasons.OTHER')

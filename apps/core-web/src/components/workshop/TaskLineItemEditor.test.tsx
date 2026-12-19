@@ -222,6 +222,58 @@ describe('TaskLineItemEditor labor metadata', () => {
     expect(items.at(-1)).toMatchObject({ itemNo: 'BP-1014-ZF', catalogItemId: 'cat-1' })
   })
 
+  it('stages a part without brand as plain description and keeps the brand when present', async () => {
+    vi.useFakeTimers()
+    await changeUiLanguage('de')
+    const onLineItemsChange = vi.fn()
+    ;(workshopApi.useCatalogSearch as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+      (query: string) => ({
+        data: {
+          labor: [],
+          parts: query.length >= 2
+            ? [
+                { id: 'c1', catalogItemId: 'c1', supplierPartNumber: 'NB-1', brand: null, description: 'Dichtung', retailPrice: 5, quantityOnHand: 3 },
+                { id: 'c2', catalogItemId: 'c2', supplierPartNumber: 'WB-2', brand: 'ZF', description: 'Filter', retailPrice: 9, quantityOnHand: 3 },
+              ]
+            : [],
+        },
+        isFetching: false,
+      }),
+    )
+    render(
+      <TaskLineItemEditor workshopOrderId='wo-1' taskId='task-1' lineItems={[]} readOnly={false} onLineItemsChange={onLineItemsChange} />,
+    )
+    fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), { target: { value: 'NB-1' } })
+    await act(async () => {
+      vi.advanceTimersByTime(400)
+    })
+    expect(screen.queryByText(/N\/A/)).toBeNull()
+    expect(screen.getByText('ZF · Filter')).toBeTruthy()
+    fireEvent.click(screen.getByText('NB-1'))
+    fireEvent.click(screen.getByRole('button', { name: tle.add }))
+    expect(onLineItemsChange.mock.calls[0][0][0]).toMatchObject({ itemNo: 'NB-1', description: 'Dichtung' })
+  })
+
+  it('hides a leading "N/A · " on saved lines without touching other text', () => {
+    render(
+      <TaskLineItemEditor
+        workshopOrderId='wo-1'
+        taskId='task-1'
+        lineItems={[
+          { id: 'a', type: 'PART', itemNo: 'A', description: 'N/A · Dichtung', qty: 1, unitPrice: 5 },
+          { id: 'b', type: 'PART', itemNo: 'B', description: 'Filter N/A · vorn', qty: 1, unitPrice: 5 },
+          { id: 'c', type: 'PART', itemNo: 'C', description: 'ZF · Bremse', qty: 1, unitPrice: 5 },
+        ]}
+        readOnly
+        onLineItemsChange={vi.fn()}
+      />,
+    )
+    expect(screen.getByText('Dichtung')).toBeTruthy()
+    expect(screen.queryByText('N/A · Dichtung')).toBeNull()
+    expect(screen.getByText('Filter N/A · vorn')).toBeTruthy()
+    expect(screen.getByText('ZF · Bremse')).toBeTruthy()
+  })
+
   it('stages a master-part hit without a stock link so it stays free text', async () => {
     vi.useFakeTimers()
     await changeUiLanguage('de')
@@ -263,7 +315,7 @@ describe('TaskLineItemEditor labor metadata', () => {
     await act(async () => {
       vi.advanceTimersByTime(400)
     })
-    fireEvent.click(screen.getByText(/MP-77/))
+    fireEvent.click(screen.getByText('MP-77'))
     fireEvent.click(screen.getByRole('button', { name: tle.add }))
 
     const items = onLineItemsChange.mock.calls[0][0]
@@ -431,6 +483,250 @@ describe('TaskLineItemEditor labor metadata', () => {
       expect(onLineItemsChange).toHaveBeenCalledWith([
         expect.objectContaining({ qty: 0.5, unitPrice: 95 }),
       ])
+    })
+  })
+
+  it('offers the typed text as free-text labor, part or fee without a catalog match and adds a line without stock link', async () => {
+    vi.useFakeTimers()
+    const onLineItemsChange = vi.fn()
+    render(
+      <TaskLineItemEditor
+        workshopOrderId='wo-1'
+        taskId='task-1'
+        lineItems={[]}
+        readOnly={false}
+        onLineItemsChange={onLineItemsChange}
+      />,
+    )
+
+    fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), {
+      target: { value: 'Ölwechsel' },
+    })
+    act(() => {
+      vi.advanceTimersByTime(300)
+    })
+
+    expect(screen.getByText(tle.noResults)).toBeInTheDocument()
+    expect(screen.getByText('„Ölwechsel“ als Teil hinzufügen')).toBeInTheDocument()
+    expect(screen.getByText('„Ölwechsel“ als Gebühr hinzufügen')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('„Ölwechsel“ als Arbeit hinzufügen'))
+    fireEvent.click(screen.getByRole('button', { name: tle.add }))
+
+    expect(onLineItemsChange).toHaveBeenCalledTimes(1)
+    const [items] = onLineItemsChange.mock.calls[0] as [Array<Record<string, unknown>>]
+    expect(items[0]).toMatchObject({
+      type: 'LABOR',
+      description: 'Ölwechsel',
+      qty: 1,
+      catalogItemId: null,
+    })
+    expect(items[0].laborOperationId).toBeUndefined()
+  })
+
+  it('shows the free-text badge on a free-text labor line but not on a catalog labor line', () => {
+    render(
+      <TaskLineItemEditor
+        workshopOrderId='wo-1'
+        taskId='task-1'
+        lineItems={[
+          { id: 'a', type: 'LABOR', itemNo: 'Diagnose', description: 'Diagnose', qty: 1, unitPrice: 90 },
+          {
+            id: 'b',
+            type: 'LABOR',
+            itemNo: 'ENG-001',
+            description: 'Ölwechsel',
+            qty: 1,
+            unitPrice: 95,
+            laborOperationId: 'op-1',
+          },
+        ]}
+        readOnly={false}
+        onLineItemsChange={vi.fn()}
+      />,
+    )
+    expect(screen.getAllByText(tle.freeText)).toHaveLength(1)
+  })
+
+  describe('AUT-2500 silent input errors', () => {
+    const item = { id: 'li-1', type: 'PART' as const, itemNo: 'P-1', description: 'Filter', qty: 2, unitPrice: 10 }
+
+    function renderLine(onLineItemsChange = vi.fn()) {
+      render(
+        <TaskLineItemEditor
+          workshopOrderId='wo-1'
+          taskId='task-1'
+          lineItems={[item]}
+          readOnly={false}
+          onLineItemsChange={onLineItemsChange}
+        />,
+      )
+      return {
+        onLineItemsChange,
+        qty: screen.getByRole('textbox', { name: tle.quantityAria.replace('{{name}}', 'Filter') }),
+        price: screen.getByRole('textbox', { name: tle.unitPriceAria.replace('{{name}}', 'Filter') }),
+      }
+    }
+
+    it.each(['0', 'abc', '-3'])('keeps %s in the quantity field with an error and sends nothing', (value) => {
+      const { qty, onLineItemsChange } = renderLine()
+      fireEvent.change(qty, { target: { value } })
+      fireEvent.blur(qty)
+
+      expect(qty).toHaveValue(value)
+      expect(qty).toHaveAttribute('aria-invalid', 'true')
+      expect(screen.getByRole('alert')).toBeVisible()
+      expect(onLineItemsChange).not.toHaveBeenCalled()
+    })
+
+    it('accepts 0,5 and 1,25 as quantities without an error and shows them with a comma', () => {
+      const { qty, onLineItemsChange } = renderLine()
+      fireEvent.change(qty, { target: { value: '0,5' } })
+      fireEvent.blur(qty)
+      expect(qty).not.toHaveAttribute('aria-invalid')
+      expect(onLineItemsChange).toHaveBeenLastCalledWith([expect.objectContaining({ qty: 0.5 })])
+      fireEvent.change(qty, { target: { value: '1,25' } })
+      fireEvent.blur(qty)
+      expect(onLineItemsChange).toHaveBeenLastCalledWith([expect.objectContaining({ qty: 1.25 })])
+    })
+
+    it('removes a line with its delete button', () => {
+      const { onLineItemsChange } = renderLine()
+      fireEvent.click(screen.getByRole('button', { name: tle.deleteLineAria.replace('{{name}}', 'Filter') }))
+      expect(onLineItemsChange).toHaveBeenCalledWith([])
+    })
+
+    it('saves the actual hours of a labor line', () => {
+      const onLineItemsChange = vi.fn()
+      render(
+        <TaskLineItemEditor
+          workshopOrderId='wo-1'
+          taskId='task-1'
+          lineItems={[{ id: 'a', type: 'LABOR', itemNo: 'L-1', description: 'Diagnose', qty: 1, unitPrice: 90, actualHours: 1 }]}
+          readOnly={false}
+          onLineItemsChange={onLineItemsChange}
+        />,
+      )
+      const hours = screen.getByRole('textbox', { name: tle.actualHoursAria })
+      fireEvent.change(hours, { target: { value: '2' } })
+      fireEvent.blur(hours)
+      expect(onLineItemsChange).toHaveBeenCalledWith([expect.objectContaining({ actualHours: 2 })])
+    })
+
+    it('hides a cancelled line and keeps it out of the total (AUT-2706)', () => {
+      render(
+        <TaskLineItemEditor
+          workshopOrderId='wo-1'
+          taskId='task-1'
+          lineItems={[
+            item,
+            { id: 'gone', type: 'PART', itemNo: 'GONE-1', description: 'Gone', qty: 5, unitPrice: 100, partExecutionStatus: 'CANCELLED' },
+          ]}
+          readOnly={false}
+          onLineItemsChange={vi.fn()}
+        />,
+      )
+      expect(screen.queryByText('GONE-1')).toBeNull()
+      expect(screen.getByText('P-1')).toBeInTheDocument()
+      expect(screen.queryByText(/500/)).toBeNull()
+    })
+
+    it('shows the quantities read-only', () => {
+      render(
+        <TaskLineItemEditor workshopOrderId='wo-1' taskId='task-1' lineItems={[item]} readOnly onLineItemsChange={vi.fn()} />,
+      )
+      expect(screen.queryByRole('textbox', { name: tle.quantityAria.replace('{{name}}', 'Filter') })).toBeNull()
+    })
+
+    it('gives every input of the line table and the quick-entry row an accessible name', () => {
+      renderLine()
+      const textboxes = screen.getAllByRole('textbox')
+      expect(textboxes.length).toBeGreaterThanOrEqual(4)
+      textboxes.forEach((box) => expect(box).toHaveAccessibleName())
+      expect(screen.getByRole('textbox', { name: tle.quantityAria.replace('{{name}}', 'Filter') })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: tle.deleteLineAria.replace('{{name}}', 'Filter') })).toBeInTheDocument()
+    })
+
+    it('keeps -3 in the quantity field with an error and sends nothing', () => {
+      const { qty, onLineItemsChange } = renderLine()
+      fireEvent.change(qty, { target: { value: '-3' } })
+      fireEvent.blur(qty)
+
+      expect(qty).toHaveValue('-3')
+      expect(qty).toHaveAttribute('aria-invalid', 'true')
+      expect(screen.getByRole('alert')).toHaveTextContent(tle.error.qtyPositive)
+      expect(onLineItemsChange).not.toHaveBeenCalled()
+    })
+
+    it('clears the error and saves once the value is corrected', () => {
+      const { qty, onLineItemsChange } = renderLine()
+      fireEvent.change(qty, { target: { value: '0' } })
+      fireEvent.blur(qty)
+      expect(qty).toHaveAttribute('aria-invalid', 'true')
+
+      fireEvent.change(qty, { target: { value: '4' } })
+      expect(qty).not.toHaveAttribute('aria-invalid')
+      fireEvent.blur(qty)
+      expect(onLineItemsChange).toHaveBeenCalledWith([expect.objectContaining({ qty: 4 })])
+    })
+
+    it('saves a quantity with a decimal comma on blur', () => {
+      const { qty, onLineItemsChange } = renderLine()
+      fireEvent.change(qty, { target: { value: '2,5' } })
+      fireEvent.blur(qty)
+      expect(onLineItemsChange).toHaveBeenCalledWith([expect.objectContaining({ qty: 2.5 })])
+    })
+
+    it('saves a price with a decimal comma on Enter', () => {
+      const { price, onLineItemsChange } = renderLine()
+      fireEvent.change(price, { target: { value: '95,50' } })
+      price.focus()
+      fireEvent.keyDown(price, { key: 'Enter' })
+      expect(price).not.toHaveFocus()
+      expect(onLineItemsChange).toHaveBeenCalledWith([expect.objectContaining({ unitPrice: 95.5 })])
+    })
+
+    it('flags text and too many decimals in the price and keeps the input', () => {
+      const { price, onLineItemsChange } = renderLine()
+      fireEvent.change(price, { target: { value: '12,345' } })
+      fireEvent.blur(price)
+      expect(price).toHaveValue('12,345')
+      expect(screen.getByRole('alert')).toHaveTextContent(tle.error.tooManyDecimals)
+
+      fireEvent.change(price, { target: { value: 'abc' } })
+      fireEvent.blur(price)
+      expect(price).toHaveAttribute('aria-invalid', 'true')
+      expect(onLineItemsChange).not.toHaveBeenCalled()
+    })
+
+    it('says why the add button is disabled and that a picked position is not added yet', async () => {
+      vi.useFakeTimers()
+      ;(workshopApi.useCatalogSearch as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+        data: {
+          labor: [],
+          parts: [{ id: 'p1', catalogItemId: 'c1', supplierPartNumber: 'SP-1', brand: 'Bosch', description: 'Filter', retailPrice: 5, quantityOnHand: 3 }],
+        },
+        isFetching: false,
+      })
+      render(
+        <TaskLineItemEditor workshopOrderId='wo-1' taskId='task-1' lineItems={[]} readOnly={false} onLineItemsChange={vi.fn()} />,
+      )
+      expect(screen.getByRole('button', { name: tle.add })).toHaveAttribute('aria-disabled', 'true')
+      expect(screen.getByText(tle.addNeedsItem)).toBeVisible()
+
+      fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), { target: { value: 'SP' } })
+      await act(async () => {
+        vi.advanceTimersByTime(400)
+      })
+      fireEvent.click(screen.getByText('SP-1'))
+
+      expect(screen.getByText(tle.notAddedYet)).toBeVisible()
+      expect(screen.queryByText(tle.addNeedsItem)).not.toBeInTheDocument()
+
+      fireEvent.change(screen.getByRole('textbox', { name: tle.newQtyAria }), { target: { value: '-3' } })
+      fireEvent.click(screen.getByRole('button', { name: tle.add }))
+      expect(screen.getByRole('textbox', { name: tle.newQtyAria })).toHaveValue('-3')
+      expect(screen.getByRole('alert')).toHaveTextContent(tle.error.qtyPositive)
     })
   })
 })

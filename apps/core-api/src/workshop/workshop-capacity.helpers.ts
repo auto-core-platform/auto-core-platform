@@ -4,6 +4,7 @@ import type {
   WorkshopCapacityCellDto,
   WorkshopCapacityDayDto,
   WorkshopCapacityHoursSource,
+  WorkshopCapacityOccupancyKind,
   WorkshopCapacityOrderDto,
   WorkshopCapacityOrderStatus,
   WorkshopCapacityTotalsDto,
@@ -24,7 +25,7 @@ export type CapacityOrderRow = {
   orderId: string;
   orderNumber: string;
   status: WorkshopCapacityOrderStatus;
-  occupancyKind: 'BOOKING' | 'UNSCHEDULED_ON_FLOOR';
+  occupancyKind: WorkshopCapacityOccupancyKind;
   /** Null when the order has no bay yet. */
   bayId: string | null;
   /** Null when the order has no mechanic yet. */
@@ -77,6 +78,8 @@ export type CapacitySourceOrder = {
     company_name: string | null;
   } | null;
   mechanic?: { name: string } | null;
+  /** AUT-2515: a verified online request that holds the bay (no order behind it). */
+  onlineHold?: boolean;
   /** LABOR line items only; the query filters the type. */
   tasks: { title?: string; line_items: { quantity: Prisma.Decimal }[] }[];
 };
@@ -287,7 +290,13 @@ export function buildUnassignedCells(input: {
       date,
       capacity: ZERO,
       orders: input.orders
-        .filter((order) => order[resource] === null && order.localDate === date)
+        .filter(
+          (order) =>
+            order[resource] === null &&
+            order.localDate === date &&
+            // A hold needs no mechanic (AUT-2515): it must not read like an order still to staff.
+            !(input.by === 'mechanic' && order.occupancyKind === 'ONLINE_HOLD'),
+        )
         .sort(compareOrders),
     }),
     isOverbooked: false,
@@ -376,7 +385,9 @@ export function toCapacityOrderRows(
   // Active orders whose last planned day has passed (still on the floor, or
   // overdue) are carried over to today while the shown week contains it.
   const carriedOver =
-    dates[dates.length - 1] < week.today && week.dates.includes(week.today);
+    !order.onlineHold &&
+    dates[dates.length - 1] < week.today &&
+    week.dates.includes(week.today);
   const shares = carriedOver
     ? [{ date: week.today, hours: total }]
     : (perDay ?? spreadAcrossDays(total, dates, week));
@@ -387,7 +398,7 @@ export function toCapacityOrderRows(
       orderId: order.id,
       orderNumber: order.order_number,
       status: order.status as WorkshopCapacityOrderStatus,
-      occupancyKind: scheduled ? 'BOOKING' : 'UNSCHEDULED_ON_FLOOR',
+      occupancyKind: occupancyKindOf(order),
       bayId: order.bay_id ?? null,
       mechanicId: order.mechanic_id ?? null,
       localDate: share.date,
@@ -400,6 +411,40 @@ export function toCapacityOrderRows(
       scheduledStartAt: scheduled,
       carriedOverFrom: carriedOver ? startDate : null,
     }));
+}
+
+function occupancyKindOf(
+  order: CapacitySourceOrder,
+): WorkshopCapacityOccupancyKind {
+  if (order.onlineHold) {
+    return 'ONLINE_HOLD';
+  }
+  return order.scheduled_start_at ? 'BOOKING' : 'UNSCHEDULED_ON_FLOOR';
+}
+
+/** AUT-2515: an occupying online hold as a capacity source row (same source as planner and MCP). */
+export function holdToCapacitySource(hold: {
+  id: string;
+  bayId: string;
+  start: Date;
+  end: Date;
+  customerName: string | null;
+}): CapacitySourceOrder {
+  return {
+    id: hold.id,
+    order_number: '',
+    status: 'SCHEDULED',
+    bay_id: hold.bayId,
+    mechanic_id: null,
+    scheduled_start_at: hold.start,
+    scheduled_end_at: hold.end,
+    vehicle: { plate: null },
+    customer: hold.customerName
+      ? { first_name: '', last_name: hold.customerName, company_name: null }
+      : null,
+    onlineHold: true,
+    tasks: [],
+  };
 }
 
 /** Display labels of an order for the chip: vehicle, customer, mechanic and task titles. */

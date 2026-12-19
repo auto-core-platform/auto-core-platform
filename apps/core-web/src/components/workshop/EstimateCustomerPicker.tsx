@@ -7,6 +7,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { getCustomerListRowLabel } from '@/features/actions/customer-row-actions'
 import { useCustomerPickerSearch } from '@/components/customers/use-customer-picker-search'
+import { useCommandFirstHit } from '@/components/ui/use-search-hits'
 import { cn } from '@/lib/utils'
 
 type EstimateCustomerPickerProps = {
@@ -21,7 +22,8 @@ type EstimateCustomerPickerProps = {
 export function EstimateCustomerPicker({ customerId, customerName, onChange, emptyLabel }: EstimateCustomerPickerProps) {
   const { t } = useTranslation('workshop')
   const [open, setOpen] = useState(false)
-  const { input, setInput, customers, isLoading } = useCustomerPickerSearch(open)
+  const { input, setInput, customers, isLoading, settled } = useCustomerPickerSearch(open)
+  const firstHit = useCommandFirstHit(customers.map((customer) => customer.id), settled)
 
   return (
     <div className="flex min-w-0 items-center gap-1">
@@ -39,7 +41,7 @@ export function EstimateCustomerPicker({ customerId, customerName, onChange, emp
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-[min(20rem,calc(100vw-2rem))] p-0" align="start">
-          <Command shouldFilter={false}>
+          <Command shouldFilter={false} {...firstHit}>
             <CommandInput
               value={input}
               onValueChange={setInput}
@@ -70,10 +72,11 @@ export function EstimateCustomerPicker({ customerId, customerName, onChange, emp
       </Popover>
       {customerId ? (
         <Button
+          type="button"
           variant="ghost"
           size="icon"
           className="shrink-0"
-          aria-label={t('estimateList.filters.customerClear')}
+          aria-label={t('estimateQuote.customerRemove')}
           onClick={() => onChange(null)}
         >
           <X className="h-4 w-4" />

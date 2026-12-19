@@ -29,6 +29,7 @@ vi.mock('@/api/client', () => ({
 }))
 // The legacy open items badge has its own spec; here it must not add a request.
 vi.mock('@/components/customers/LegacyOpenItemsBadge', () => ({ LegacyOpenItemsBadge: () => null }))
+vi.mock('@/api/useLegacyOpenItems', () => ({ useLegacyOpenItemCustomerSummary: () => ({ data: undefined }) }))
 vi.mock('@/components/customers/ReceivablesBadge', () => ({ ReceivablesBadge: () => null }))
 vi.mock('@/components/finance/CustomerCreditNotice', () => ({ CustomerReceivablesCredit: () => null }))
 vi.mock('@/api/customers', async (importOriginal) => {
@@ -212,6 +213,7 @@ describe('CustomerDetail', () => {
 
     expect(fetchWithAuth).toHaveBeenCalledTimes(1)
     expect(fetchWithAuth).toHaveBeenCalledWith('/api/customers/cust-100')
+    const customerCalls = () => vi.mocked(fetchWithAuth).mock.calls.filter(([url]) => url === '/api/customers/cust-100')
 
     render(
       <QueryClientProvider client={queryClient}>
@@ -226,7 +228,7 @@ describe('CustomerDetail', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(screen.queryByText(deCustomers.detail.loading)).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'John Doe' })).toBeInTheDocument()
-    expect(fetchWithAuth).toHaveBeenCalledTimes(1)
+    expect(customerCalls()).toHaveLength(1)
   })
 
   it('renders loading state when fetching customer', async () => {
@@ -473,8 +475,8 @@ describe('CustomerDetail characterization', () => {
       expect(screen.queryByText(detail.fields.companyName)).not.toBeInTheDocument()
     })
 
-    it('uses the breadcrumb fallback label when a company has no company name', () => {
-      renderDetail(baseCustomer({ type: 'COMPANY', company_name: null }))
+    it('uses the breadcrumb fallback label when a company has no company name and no person name', () => {
+      renderDetail(baseCustomer({ type: 'COMPANY', company_name: null, first_name: '', last_name: '' }))
 
       const trail = screen.getByRole('navigation', { name: 'Breadcrumb' })
       expect(within(trail).getByText(detail.breadcrumbFallback)).toHaveAttribute('aria-current', 'page')
@@ -487,6 +489,39 @@ describe('CustomerDetail characterization', () => {
         'href',
         '/sales-orders/new?customerId=12345678-aaaa-bbbb',
       )
+    })
+  })
+
+  describe('header action variants (AUT-2482)', () => {
+    it('makes Werkstattauftrag primary and Kundenauftrag and Neuer Kostenvoranschlag secondary', () => {
+      renderDetail(baseCustomer())
+
+      const primary = screen.getByRole('button', { name: detail.startService })
+      expect(primary).toHaveClass('bg-primary')
+      expect(primary).not.toHaveClass('bg-secondary')
+      const salesOrder = screen.getByRole('link', { name: detail.newSalesOrder })
+      expect(salesOrder).toHaveClass('bg-secondary')
+      expect(salesOrder).not.toHaveClass('bg-primary')
+      const estimate = screen.getByRole('button', { name: detail.newEstimate })
+      expect(estimate).toHaveClass('bg-secondary')
+    })
+  })
+
+  describe('header actions per role (AUT-2482)', () => {
+    it.each([
+      ['OWNER', true],
+      ['ADMIN', true],
+      ['SALES', true],
+      ['TECH', false],
+      ['ACCOUNTING', false],
+      ['DEMO', false],
+    ] as const)('%s sees Werkstattauftrag (primary) and Kundenauftrag; Neuer Kostenvoranschlag: %s', (role, hasEstimate) => {
+      mockRole = role
+      renderDetail(baseCustomer())
+
+      expect(screen.getByRole('button', { name: detail.startService })).toHaveClass('bg-primary')
+      expect(screen.getByRole('link', { name: detail.newSalesOrder })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: detail.newEstimate }) !== null).toBe(hasEstimate)
     })
   })
 
@@ -766,6 +801,16 @@ describe('CustomerDetail characterization', () => {
       expect(mockNavigate).toHaveBeenCalledWith('/vehicles/veh-1')
     })
 
+    it('shows vehicle rows as plain display without vehicle.read (ACCOUNTING)', () => {
+      mockRole = 'ACCOUNTING'
+      renderDetail(baseCustomer({ vehicle_parties: [audiOwner] }))
+      openTab(detail.tabs.vehicles)
+
+      const panel = within(screen.getByRole('tabpanel'))
+      expect(panel.queryByRole('button', { name: fill(detail.aria.openVehicle, { make: 'Audi', model: 'A3' }) })).not.toBeInTheDocument()
+      expect(panel.getByText('Audi A3')).toBeInTheDocument()
+    })
+
     it('shows the empty state without vehicles', () => {
       renderDetail(baseCustomer())
       openTab(detail.tabs.vehicles)
@@ -982,7 +1027,7 @@ describe('CustomerDetail characterization', () => {
                   title: 'UPDATE',
                   ref_id: 'aud-1',
                   ref_link: null,
-                  summary: { action: 'UPDATE', actor_email: 'admin@example.com' },
+                  summary: { action: 'UPDATE', changed_fields: ['phone', 'phone_digits', 'address_country', 'updatedAt'], diff: { phone: { before: 'OLD-VALUE-X1', after: 'NEW-VALUE-X2' } } },
                 },
                 {
                   id: 'mail-1',
@@ -1017,6 +1062,8 @@ describe('CustomerDetail characterization', () => {
 
       expect(screen.getByText('Aktualisiert')).toBeInTheDocument()
       expect(screen.queryByText('UPDATE')).not.toBeInTheDocument()
+      expect(screen.getByText('Telefon · Land')).toBeInTheDocument()
+      expect(screen.queryByText(/VALUE-X/)).not.toBeInTheDocument()
 
       expect(screen.getByText('Auftrag abholbereit')).toBeInTheDocument()
       expect(screen.queryByText('customer.order_ready')).not.toBeInTheDocument()

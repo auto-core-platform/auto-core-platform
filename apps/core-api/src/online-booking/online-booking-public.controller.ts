@@ -8,9 +8,9 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Post,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiAcceptedResponse,
   ApiBadRequestResponse,
@@ -116,7 +116,7 @@ export class OnlineBookingPublicController {
   @ApiTooManyRequestsResponse({ description: 'Too many requests.' })
   verify(
     @Param('slug') slug: string,
-    @Param('requestId', ParseUUIDPipe) requestId: string,
+    @Param('requestId', ResourceIdPipe) requestId: string,
     @Body() dto: VerifyBookingRequestDto,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
   ): Promise<BookingHoldResponseDto> {
@@ -143,7 +143,7 @@ export class OnlineBookingPublicController {
   })
   async resendCode(
     @Param('slug') slug: string,
-    @Param('requestId', ParseUUIDPipe) requestId: string,
+    @Param('requestId', ResourceIdPipe) requestId: string,
   ): Promise<void> {
     await this.requests.resendCode(slug, requestId);
   }

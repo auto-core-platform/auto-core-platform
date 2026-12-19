@@ -65,7 +65,7 @@ test.describe('Vehicle purchase identity validation (AUT-1692)', () => {
     await test.step('VIN 123, blank make and year 2099 show field errors and nothing is saved', async () => {
       await openNewAndFill(page, { vin: '123', make: '   ', model: 'Golf VII', year: '2099' });
 
-      await expect(page.getByRole('alert').filter({ hasText: p.vinInvalid })).toBeVisible();
+      await expect(page.getByRole('alert').filter({ hasText: p.vinLength })).toBeVisible();
       await expect(page.getByRole('alert').filter({ hasText: p.makeRequired })).toBeVisible();
       await expect(
         page.getByRole('alert').filter({ hasText: p.yearTooLate.replace('{{max}}', String(nextYear)) }),
@@ -152,7 +152,7 @@ test.describe('Vehicle purchase identity validation (AUT-1692)', () => {
     );
     await new AutoCorePage(page, p.title).navigate(`/vehicle-stock/purchases/${PURCHASE_ID}`);
 
-    await expect(page.getByRole('alert').filter({ hasText: p.vinInvalid })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: p.vinLength })).toBeVisible();
     await page.getByRole('button', { name: p.receive }).click();
     const toast = page.getByText(deErrors.codes.VEHICLE_PURCHASE_VIN_INVALID).first();
     await expect(toast).toBeVisible();

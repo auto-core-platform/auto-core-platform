@@ -1,21 +1,21 @@
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { toast } from "sonner";
 import type { WarrantyClaimStatus } from "@/api/types";
-import { useCreateWarrantyClaim, useWarrantyClaim, useWarrantyClaims } from "@/api/warranty-claims";
+import { useWarrantyClaim, useWarrantyClaims } from "@/api/warranty-claims";
 import { useWorkshopOrder } from "@/api/workshop";
 import { useActionAccess } from "@/features/actions/use-action-access";
+import { CreateWarrantyClaimDialog } from "@/features/workshop/warranty-claims/CreateWarrantyClaimDialog";
+import { useCreateWarrantyClaimFlow } from "@/features/workshop/warranty-claims/use-create-warranty-claim-flow";
 import { CreateWarrantyClaimButton } from "@/features/workshop/warranty-claims/CreateWarrantyClaimButton";
 import { WARRANTY_CLAIM_SEARCH_PARAM } from "@/features/actions/warranty-claim-actions";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { CardSkeleton, DetailSkeleton } from "@/components/ui/skeleton-presets";
+import { DetailSkeleton } from "@/components/ui/skeleton-presets";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { WarrantyClaimEditor } from "@/features/workshop/warranty-claims/WarrantyClaimEditor";
-import { WarrantyClaimList } from "@/features/workshop/warranty-claims/WarrantyClaimList";
+import { WarrantyClaimsListPane } from "@/features/workshop/warranty-claims/WarrantyClaimsListPane";
 import {
   WARRANTY_CLAIM_STATUS_FILTER_VALUES,
   warrantyClaimStatusFilterOptions,
@@ -33,7 +33,6 @@ export function WorkshopOrderWarrantyClaims() {
   const orderQuery = useWorkshopOrder(id);
   const order = orderQuery.data;
   const claimsQuery = useWarrantyClaims(id);
-  const createClaim = useCreateWarrantyClaim();
 
   const statusParam = searchParams.get(STATUS_PARAM);
   const statusFilterOptions = warrantyClaimStatusFilterOptions();
@@ -67,25 +66,9 @@ export function WorkshopOrderWarrantyClaims() {
     );
   };
 
-  const isMounted = useRef(true);
-  useEffect(() => {
-    isMounted.current = true;
-    return () => {
-      isMounted.current = false;
-    };
-  }, []);
-
-  const handleCreate = async () => {
-    try {
-      const created = await createClaim.mutateAsync({ orderId: id, payload: { type: "GARANTIE" } });
-      if (isMounted.current) {
-        updateSearchParams({ [STATUS_PARAM]: null, [CLAIM_PARAM]: created.id });
-      }
-      toast.success(t("warrantyClaimsPage.created"));
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t("warrantyClaimsPage.createFailed")));
-    }
-  };
+  const createFlow = useCreateWarrantyClaimFlow(id, (claimId) =>
+    updateSearchParams({ [STATUS_PARAM]: null, [CLAIM_PARAM]: claimId }),
+  );
 
   const access = useActionAccess();
 
@@ -133,8 +116,8 @@ export function WorkshopOrderWarrantyClaims() {
           <CreateWarrantyClaimButton
             order={order}
             access={access}
-            pending={createClaim.isPending}
-            onCreate={() => void handleCreate()}
+            pending={createFlow.isPending}
+            onCreate={createFlow.openDialog}
           />
         }
       />
@@ -162,22 +145,23 @@ export function WorkshopOrderWarrantyClaims() {
             </SelectContent>
           </Select>
 
-          {claimsQuery.isError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {getErrorMessage(claimsQuery.error, t("warrantyClaimsPage.loadError"))}
-            </p>
-          ) : claimsQuery.isLoading ? (
-            <div role="status" aria-busy="true">
-              <span className="sr-only">{t("warrantyClaimsPage.loading")}</span>
-              <CardSkeleton />
-            </div>
-          ) : (
-            <WarrantyClaimList
-              claims={visibleClaims}
-              activeClaimId={activeClaimId}
-              onSelect={(claimId) => updateSearchParams({ [CLAIM_PARAM]: claimId })}
-            />
-          )}
+          <WarrantyClaimsListPane
+            isLoading={claimsQuery.isLoading}
+            error={claimsQuery.isError ? claimsQuery.error : null}
+            allClaims={allClaims}
+            visibleClaims={visibleClaims}
+            activeClaimId={activeClaimId}
+            onSelect={(claimId) => updateSearchParams({ [CLAIM_PARAM]: claimId })}
+            emptyAction={
+              <CreateWarrantyClaimButton
+                secondary
+                order={order}
+                access={access}
+                pending={createFlow.isPending}
+                onCreate={createFlow.openDialog}
+              />
+            }
+          />
         </div>
 
         <div className="lg:col-span-2">
@@ -198,6 +182,13 @@ export function WorkshopOrderWarrantyClaims() {
           ) : null}
         </div>
       </div>
+      <CreateWarrantyClaimDialog
+        key={createFlow.dialogKey}
+        open={createFlow.open}
+        isSubmitting={createFlow.isPending}
+        onOpenChange={createFlow.setOpen}
+        onCreate={(values) => void createFlow.create(values)}
+      />
     </div>
   );
 }

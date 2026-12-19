@@ -1,6 +1,10 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useCancelWorkshopPartRequest, useIssueWorkshopPartLine } from '@/api/workshop-part-lines'
+import {
+  useCancelWorkshopPartRequest,
+  useIssueWorkshopPartLine,
+  useUndoIssueWorkshopPartLine,
+} from '@/api/workshop-part-lines'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { Button } from '@/components/ui/button'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -19,8 +23,9 @@ interface PartBlockerListProps {
 export function PartBlockerList({ orderId, taskId, lines, onNavigate }: PartBlockerListProps) {
   const { t } = useTranslation('workshop')
   const issue = useIssueWorkshopPartLine()
+  const undoIssue = useUndoIssueWorkshopPartLine()
   const cancel = useCancelWorkshopPartRequest()
-  const busy = issue.isPending || cancel.isPending
+  const busy = issue.isPending || undoIssue.isPending || cancel.isPending
 
   return (
     <ul className='mt-1 space-y-2' data-testid='part-blocker-list'>
@@ -63,6 +68,14 @@ export function PartBlockerList({ orderId, taskId, lines, onNavigate }: PartBloc
                       : () => cancel.mutateAsync({ lineItemId: line.id }),
                     t(action === 'ISSUE' ? 'partBlockers.issued' : 'partBlockers.cancelled'),
                     t(action === 'ISSUE' ? 'partBlockers.issueFailed' : 'partBlockers.cancelFailed'),
+                    action === 'ISSUE'
+                      ? {
+                          label: t('partBlockers.undo'),
+                          run: () => undoIssue.mutateAsync({ orderId, taskId, lineItemId: line.id }),
+                          done: t('partBlockers.undone'),
+                          failed: t('partBlockers.undoFailed'),
+                        }
+                      : undefined,
                   )
                 }
               >

@@ -13,6 +13,7 @@ describe('withdrawMarketingByUnsubscribeToken transaction ordering', () => {
     findMany: jest.Mock;
     lock: jest.Mock;
     countryIso?: string;
+    tokenRow?: Record<string, unknown>;
   }) {
     const auditService = {
       recordTenantMutation: jest.fn().mockResolvedValue(undefined),
@@ -24,6 +25,7 @@ describe('withdrawMarketingByUnsubscribeToken transaction ordering', () => {
       },
       $transaction: jest.fn(async (callback: (tx: unknown) => Promise<void>) => {
         const tx = {
+          customerPrivacyNoticeReceipt: { findMany: jest.fn().mockResolvedValue([]) },
           customerConsent: {
             findMany: mocks.findMany,
             findFirst: jest
@@ -75,6 +77,9 @@ describe('withdrawMarketingByUnsubscribeToken transaction ordering', () => {
           token_sha256: tokenHash,
           retain_until: new Date('2099-01-01'),
           used_at: null,
+          created_at: new Date('2026-01-01T00:00:00Z'),
+          tenant: { is_active: true },
+          ...mocks.tokenRow,
         }),
       },
     };
@@ -97,7 +102,7 @@ describe('withdrawMarketingByUnsubscribeToken transaction ordering', () => {
       .spyOn(serviceInternals, 'ensureCommunicationStateRow')
       .mockResolvedValue(undefined);
 
-    return { service, prisma, auditService, updateMany };
+    return { service, prisma, auditService, updateMany, systemPrisma };
   }
 
   it('locks communication state before loading the ledger', async () => {
@@ -175,6 +180,66 @@ describe('withdrawMarketingByUnsubscribeToken transaction ordering', () => {
 
     expect(findMany).toHaveBeenCalled();
     expect(auditService.recordTenantMutation).toHaveBeenCalled();
+  });
+
+  const lockOk = () =>
+    jest.fn(async () => ({
+      id: 'state-1',
+      revision: 1,
+      processing_status: 'ACTIVE' as const,
+    }));
+  const grant = (recordedAt: Date, sequence: number) => ({
+    purpose: 'NEWSLETTER' as const,
+    channel: 'EMAIL' as const,
+    status: 'GRANTED' as const,
+    sequence,
+    recorded_at: recordedAt,
+    basis: 'CONSENT',
+    text_version: 'v1',
+    text_snapshot: 'Wording',
+    evidence: null,
+  });
+
+  it('keeps a consent granted after the link was issued (replay of an old link)', async () => {
+    const { service, auditService, prisma } = buildService({
+      lock: lockOk(),
+      tokenRow: { created_at: new Date('2026-01-01T00:00:00Z') },
+      findMany: jest.fn(async () => [
+        grant(new Date('2026-03-01T00:00:00Z'), 3),
+      ]),
+    });
+
+    await service.withdrawMarketingByUnsubscribeToken(rawToken);
+
+    expect(auditService.recordTenantMutation).not.toHaveBeenCalled();
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('still revokes a consent that existed when the link was issued', async () => {
+    const { service, auditService } = buildService({
+      lock: lockOk(),
+      tokenRow: { created_at: new Date('2026-01-01T00:00:00Z') },
+      findMany: jest.fn(async () => [
+        grant(new Date('2025-12-01T00:00:00Z'), 1),
+      ]),
+    });
+
+    await service.withdrawMarketingByUnsubscribeToken(rawToken);
+
+    expect(auditService.recordTenantMutation).toHaveBeenCalledTimes(1);
+  });
+
+  it('changes nothing for an inactive tenant', async () => {
+    const { service, auditService, prisma } = buildService({
+      lock: lockOk(),
+      tokenRow: { tenant: { is_active: false } },
+      findMany: jest.fn(async () => [grant(new Date('2025-12-01T00:00:00Z'), 1)]),
+    });
+
+    await service.withdrawMarketingByUnsubscribeToken(rawToken);
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(auditService.recordTenantMutation).not.toHaveBeenCalled();
   });
 
   it('stamps 5-year retain_until when controller legal entity is in DE', async () => {

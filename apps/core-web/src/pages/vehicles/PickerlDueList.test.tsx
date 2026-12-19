@@ -197,7 +197,7 @@ describe("PickerlDueList", () => {
     } as unknown as ReturnType<typeof vehiclesApi.usePickerlDueList>);
     renderList();
     expect(await screen.findByTestId("pickerl-unknown-hint")).toHaveTextContent("17 Fahrzeuge ohne Pickerl-Daten");
-    fireEvent.click(screen.getByRole("button", { name: "Nachpflegen" }));
+    fireEvent.click(screen.getByRole("button", { name: "Daten ergänzen" }));
     await waitFor(() => {
       expect(vehiclesApi.usePickerlDueList).toHaveBeenCalledWith(expect.objectContaining({ status: "UNKNOWN" }));
       expect(screen.queryByTestId("pickerl-unknown-hint")).not.toBeInTheDocument();

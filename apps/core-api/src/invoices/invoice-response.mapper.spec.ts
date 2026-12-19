@@ -325,6 +325,39 @@ describe('omitInvoiceSnapshot', () => {
     },
   );
 
+  it('AUT-2660 derives payment_state OVERPAID and the credit 82.00 without changing the status', () => {
+    const response = omitInvoiceSnapshot({
+      id: 'invoice-overpaid',
+      status: InvoiceStatus.ISSUED,
+      total_gross: '288.00',
+      snapshot: null,
+      credit_notes: [
+        { status: CreditNoteStatus.FINALIZED, total_gross: '120.00' },
+      ],
+      payments: [{ status: PaymentStatus.SETTLED, amount: '250.00' }],
+    });
+
+    expect(response.status).toBe(InvoiceStatus.ISSUED);
+    expect(response.payment_state).toBe('OVERPAID');
+    expect(response.customer_credit_amount).toBe('82.00');
+  });
+
+  it.each([InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED])(
+    'omits payment_state for %s invoices',
+    (status) => {
+      const response = omitInvoiceSnapshot({
+        id: 'invoice-no-state',
+        status,
+        total_gross: '120.00',
+        snapshot: null,
+        credit_notes: [],
+        payments: [],
+      });
+
+      expect(response).not.toHaveProperty('payment_state');
+    },
+  );
+
   it.each([InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED])(
     'omits paid_amount and outstanding_amount for %s invoices so no false outstanding is shown',
     (status) => {
@@ -514,4 +547,79 @@ describe('omitInvoiceSnapshot', () => {
 
     expect(response.tax_breakdown).toBeUndefined();
   });
+
+  describe('item net_amount (AUT-2632)', () => {
+    const draft = (
+      items: Array<Record<string, unknown>>,
+      extra: Record<string, unknown> = {},
+    ) => ({
+      snapshot: null,
+      status: InvoiceStatus.DRAFT,
+      total_net: '185.86',
+      total_gross: '223.03',
+      items: items.map((item, index) => ({
+        id: `l${index + 1}`,
+        tax_rate: '20',
+        ...item,
+      })),
+      ...extra,
+    });
+
+    it('rounds each line half-up so the lines add up to the stored net total', () => {
+      const response = omitInvoiceSnapshot(
+        draft([
+          { quantity: '1.5', unit_price: '96.33' },
+          { quantity: '0.35', unit_price: '118.17' },
+        ]) as never,
+      ) as { items: Array<{ net_amount: string }>; total_net: string };
+
+      expect(response.items.map((item) => item.net_amount)).toEqual([
+        '144.50',
+        '41.36',
+      ]);
+      expect(response.total_net).toBe('185.86');
+    });
+
+    it('applies line discounts (percent and fixed) and the global discount', () => {
+      const response = omitInvoiceSnapshot(
+        draft(
+          [
+            {
+              quantity: '2',
+              unit_price: '50.00',
+              line_discount_type: 'PERCENTAGE',
+              line_discount_value: '10',
+            },
+            {
+              quantity: '1',
+              unit_price: '40.00',
+              line_discount_type: 'FLAT_AMOUNT',
+              line_discount_value: '5.00',
+            },
+          ],
+          { global_discount_type: 'FLAT_AMOUNT', global_discount_value: '10.00' },
+        ) as never,
+      ) as { items: Array<{ net_amount: string }> };
+
+      expect(response.items.map((item) => item.net_amount)).toEqual([
+        '82.80',
+        '32.20',
+      ]);
+    });
+
+    it('leaves amounts without a rounding remainder exactly as they are', () => {
+      const response = omitInvoiceSnapshot(
+        draft([
+          { quantity: '2', unit_price: '10.00' },
+          { quantity: '1', unit_price: '5.50' },
+        ]) as never,
+      ) as { items: Array<{ net_amount: string }> };
+
+      expect(response.items.map((item) => item.net_amount)).toEqual([
+        '20.00',
+        '5.50',
+      ]);
+    });
+  });
 });
+

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { purchaseOrderLineTotal, purchaseOrderOpenValue, purchaseOrderTotal } from './purchase-order-total'
+import { formatLineTotal, purchaseOrderLineTotal, purchaseOrderOpenValue, purchaseOrderTotal } from './purchase-order-total'
 
 const lines = [
   { quantity: 8, quantity_received: 3, unit_cost: '67.00' },
@@ -20,8 +20,15 @@ describe('purchase order value', () => {
     expect(purchaseOrderOpenValue(lines)).toBe(335)
   })
 
-  it('treats a missing cost and an empty order as zero', () => {
-    expect(purchaseOrderLineTotal({ quantity: 3, quantity_received: 0, unit_cost: null })).toBe(0)
+  it('never values a missing cost as 0 and shows a dash', () => {
+    expect(purchaseOrderLineTotal({ quantity: 3, quantity_received: 0, unit_cost: null })).toBeNull()
+    expect(purchaseOrderLineTotal({ quantity: 3, quantity_received: 0 })).toBeNull()
+    expect(formatLineTotal(null)).toBe('—')
+    expect(formatLineTotal(0)).not.toBe('—')
+    expect(purchaseOrderLineTotal({ quantity: 3, quantity_received: 0, unit_cost: 0 })).toBe(0)
+  })
+
+  it('treats an empty order as zero', () => {
     expect(purchaseOrderTotal([])).toBe(0)
     expect(purchaseOrderOpenValue([])).toBe(0)
   })

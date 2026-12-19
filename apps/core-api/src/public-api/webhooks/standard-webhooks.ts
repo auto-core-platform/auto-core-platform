@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { WEBHOOK_SECRET_PREFIX } from './webhook-secret-envelope.js';
+import { WEBHOOK_SECRET_PREFIX } from './webhook-secret.js';
 
 /** Standard Webhooks replay window: timestamps further than 5 minutes from "now" are rejected. */
 export const WEBHOOK_TOLERANCE_SECONDS = 5 * 60;

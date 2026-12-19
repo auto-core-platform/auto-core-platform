@@ -1,4 +1,11 @@
-import { DiscountType, InvoiceStatus, Prisma } from '@prisma/client';
+import { readFileSync } from 'node:fs';
+import {
+  CreditNoteStatus,
+  DiscountType,
+  InvoiceStatus,
+  PaymentStatus,
+  Prisma,
+} from '@prisma/client';
 import { buildInvoiceSnapshotV2 } from '../invoices/invoice-snapshot-v2.js';
 import {
   mcpCustomerName,
@@ -52,6 +59,7 @@ function draftWithItems(
           : new Prisma.Decimal(item.line_discount_value),
     })),
     credit_notes: [],
+    payments: [],
   };
 }
 
@@ -111,6 +119,8 @@ describe('toMcpInvoiceListRow', () => {
         first_name: 'Erika',
         last_name: 'Beispiel',
       },
+      credit_notes: [],
+      payments: [],
     });
 
     expect(row).toEqual({
@@ -121,7 +131,165 @@ describe('toMcpInvoiceListRow', () => {
       issued_at: '2026-09-20T00:00:00.000Z',
       total_gross: '1234.50',
       currency: 'EUR',
+      payment: {
+        payment_state: 'OPEN',
+        paid: '0.00',
+        credited: '0.00',
+        outstanding: '1234.50',
+        customer_credit: '0.00',
+      },
     });
+  });
+});
+
+describe('derived payment block (AUT-2660)', () => {
+  const base = {
+    id: INVOICE_ID,
+    invoice_number: 'RE-2026-0083',
+    status: InvoiceStatus.ISSUED as InvoiceStatus,
+    date: new Date('2026-09-20T00:00:00.000Z'),
+    currency: 'EUR',
+    total_gross: new Prisma.Decimal('288.00'),
+    snapshot: null,
+    customer: {
+      id: CUSTOMER_ID,
+      type: 'PRIVATE' as const,
+      company_name: null,
+      first_name: 'Erika',
+      last_name: 'Beispiel',
+    },
+  };
+  const settled = (amount: string) => ({
+    status: PaymentStatus.SETTLED,
+    amount: new Prisma.Decimal(amount),
+  });
+  const finalized = (total: string) => ({
+    status: CreditNoteStatus.FINALIZED,
+    total_gross: new Prisma.Decimal(total),
+  });
+
+  it('reports OVERPAID and the customer credit after paid 250 and credited 120 of 288', () => {
+    const row = toMcpInvoiceListRow({
+      ...base,
+      credit_notes: [finalized('120.00')],
+      payments: [settled('250.00')],
+    });
+
+    expect(row.status).toBe('ISSUED');
+    expect(row.payment).toEqual({
+      payment_state: 'OVERPAID',
+      paid: '250.00',
+      credited: '120.00',
+      outstanding: '0.00',
+      customer_credit: '82.00',
+    });
+  });
+
+  it.each([
+    ['OPEN', [], [], '288.00'],
+    ['PARTIAL', [], ['100.00'], '188.00'],
+    ['PAID', [], ['288.00'], '0.00'],
+    ['CREDITED', ['288.00'], [], '0.00'],
+  ] as const)('reports %s', (state, credits, payments, outstanding) => {
+    const row = toMcpInvoiceListRow({
+      ...base,
+      credit_notes: credits.map(finalized),
+      payments: payments.map(settled),
+    });
+
+    expect(row.payment).toMatchObject({
+      payment_state: state,
+      outstanding,
+      customer_credit: '0.00',
+    });
+  });
+
+  it('reports paid 80.00, credited 66.00 and open 292.18 of 438.18 for a partly paid and credited invoice (AUT-2545)', () => {
+    const row = toMcpInvoiceListRow({
+      ...base,
+      total_gross: new Prisma.Decimal('438.18'),
+      credit_notes: [finalized('66.00')],
+      payments: [settled('80.00')],
+    });
+
+    expect(row.status).toBe('ISSUED');
+    expect(row.payment).toEqual({
+      payment_state: 'PARTIAL',
+      paid: '80.00',
+      credited: '66.00',
+      outstanding: '292.18',
+      customer_credit: '0.00',
+    });
+  });
+
+  it('does not count reversed, rejected or pending payments (AUT-2545)', () => {
+    const row = toMcpInvoiceListRow({
+      ...base,
+      total_gross: new Prisma.Decimal('438.18'),
+      credit_notes: [],
+      payments: [
+        settled('60.00'),
+        {
+          status: PaymentStatus.REVERSED,
+          amount: new Prisma.Decimal('312.18'),
+        },
+        {
+          status: PaymentStatus.REJECTED,
+          amount: new Prisma.Decimal('10.00'),
+        },
+        {
+          status: PaymentStatus.PENDING,
+          amount: new Prisma.Decimal('5.00'),
+        },
+      ],
+    });
+
+    expect(row.payment).toMatchObject({
+      payment_state: 'PARTIAL',
+      paid: '60.00',
+      outstanding: '378.18',
+    });
+  });
+
+  it('adds no customer data beyond id and name to the list row (AUT-2545)', () => {
+    const row = toMcpInvoiceListRow({
+      ...base,
+      credit_notes: [],
+      payments: [],
+    });
+
+    expect(Object.keys(row.customer).sort()).toEqual(['id', 'name']);
+    expect(Object.keys(row).sort()).toEqual([
+      'currency',
+      'customer',
+      'id',
+      'issued_at',
+      'number',
+      'payment',
+      'status',
+      'total_gross',
+    ]);
+  });
+
+  it('ignores a draft credit note and reports no payment block for a draft or cancelled invoice', () => {
+    const open = toMcpInvoiceListRow({
+      ...base,
+      credit_notes: [
+        {
+          status: CreditNoteStatus.DRAFT,
+          total_gross: new Prisma.Decimal('50'),
+        },
+      ],
+      payments: [],
+    });
+    expect(open.payment?.payment_state).toBe('OPEN');
+
+    for (const status of [InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED]) {
+      expect(
+        toMcpInvoiceListRow({ ...base, status, credit_notes: [], payments: [] })
+          .payment,
+      ).toBeNull();
+    }
   });
 });
 
@@ -159,13 +327,17 @@ describe('list total for committed and draft invoices', () => {
         first_name: 'Erika',
         last_name: 'Beispiel',
       },
+      credit_notes: [],
+      payments: [],
     };
   }
 
   it('shows the snapshot total for an issued invoice, the figure the PDF prints', () => {
-    expect(toMcpInvoiceListRow(listRecord(InvoiceStatus.ISSUED))).toMatchObject({
-      total_gross: '1.80',
-    });
+    expect(toMcpInvoiceListRow(listRecord(InvoiceStatus.ISSUED))).toMatchObject(
+      {
+        total_gross: '1.80',
+      },
+    );
   });
 
   it('shows the snapshot total for finalized, paid, and cancelled invoices', () => {
@@ -236,7 +408,10 @@ describe('list total for committed and draft invoices', () => {
 
   it('shows the stored total for a committed invoice without a usable snapshot', () => {
     expect(
-      toMcpInvoiceListRow({ ...listRecord(InvoiceStatus.ISSUED), snapshot: null }),
+      toMcpInvoiceListRow({
+        ...listRecord(InvoiceStatus.ISSUED),
+        snapshot: null,
+      }),
     ).toMatchObject({ total_gross: '1.79' });
   });
 });
@@ -326,7 +501,10 @@ describe('stored lines against the snapshot builder', () => {
   };
 
   /** Net and gross that the snapshot builder, the PDF source, gives for the same lines. */
-  function builderLines(items: LineInput[], taxMode: 'STANDARD' | 'MARGIN_SCHEME') {
+  function builderLines(
+    items: LineInput[],
+    taxMode: 'STANDARD' | 'MARGIN_SCHEME',
+  ) {
     const snapshot = buildInvoiceSnapshotV2({
       invoice: {
         id: INVOICE_ID,
@@ -339,7 +517,11 @@ describe('stored lines against the snapshot builder', () => {
         supply_date_to: null,
         notes: null,
         total_gross: new Prisma.Decimal('0'),
-        customer: { type: 'PRIVATE', first_name: 'Erika', last_name: 'Beispiel' },
+        customer: {
+          type: 'PRIVATE',
+          first_name: 'Erika',
+          last_name: 'Beispiel',
+        },
         vehicle: null,
       } as never,
       seller: SELLER as never,
@@ -436,5 +618,56 @@ describe('toMcpInvoiceDetail source labelling', () => {
     );
 
     expect(detail.workshop_order).toEqual({ id: orderId, order_number: null });
+  });
+});
+
+describe('get_invoice payment block (AUT-2545)', () => {
+  it('reports paid 80.00, credited 66.00 and open 292.18 of 438.18', () => {
+    const detail = toMcpInvoiceDetail(
+      {
+        ...draftWithItems([]),
+        status: InvoiceStatus.ISSUED,
+        total_gross: new Prisma.Decimal('438.18'),
+        credit_notes: [
+          {
+            id: '00000000-0000-4000-8000-0000000000c1',
+            credit_number: 'GS-2026-0001',
+            status: CreditNoteStatus.FINALIZED,
+            total_gross: new Prisma.Decimal('66.00'),
+            finalized_at: new Date('2026-09-21T00:00:00.000Z'),
+          },
+        ],
+        payments: [
+          {
+            status: PaymentStatus.SETTLED,
+            amount: new Prisma.Decimal('80.00'),
+          },
+        ],
+      },
+      new Map(),
+    );
+
+    expect(detail.status).toBe('ISSUED');
+    expect(detail.payment).toEqual({
+      payment_state: 'PARTIAL',
+      paid: '80.00',
+      credited: '66.00',
+      outstanding: '292.18',
+      customer_credit: '0.00',
+    });
+  });
+});
+
+describe('single halfUpTax (AUT-2632)', () => {
+  it('MCP get_invoice and the draft proposal import halfUpTax instead of defining a copy', () => {
+    const read = (relative: string) =>
+      readFileSync(new URL(relative, import.meta.url), 'utf8');
+    for (const source of [
+      read('./mcp-invoice-read.mapper.ts'),
+      read('../invoices/invoice-workshop-draft-propose.service.ts'),
+    ]) {
+      expect(source).not.toMatch(/function halfUpTax\(/);
+      expect(source).toMatch(/halfUpTax[\s\S]*invoice-snapshot-v2\.js/);
+    }
   });
 });

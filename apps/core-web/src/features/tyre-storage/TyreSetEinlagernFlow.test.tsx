@@ -16,11 +16,13 @@ type Measurement = components['schemas']['TyreMeasurementResponseDto']
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
+  createLocation: vi.fn(),
   upload: vi.fn(),
   action: vi.fn(),
   vehicleSets: { data: [] as unknown[] },
   fee: { cents: null as number | null },
   orders: [] as unknown[],
+  fetching: { current: false },
   occupancy: { occupants: [] as Array<{ id: string; number: string; customerName: string }>, suggestedBinLabel: 'R-02' },
   locations: [] as Array<{ id: string; code: string; name?: string; type: string }>,
   customer: {
@@ -36,7 +38,7 @@ vi.mock('@/api/tyre-storage', () => ({
   useCreateTyreSet: () => ({ mutateAsync: mocks.create, isPending: false }),
   useTyreSetAction: () => ({ mutateAsync: mocks.action, isPending: false }),
   useTyreSetsByVehicle: () => ({ data: mocks.vehicleSets }),
-  useTyreBinOccupancy: () => ({ data: mocks.occupancy }),
+  useTyreBinOccupancy: () => ({ data: mocks.occupancy, isFetching: mocks.fetching.current }),
   useTyreStorageSettings: () => ({
     data: { winterSwapMonth: 10, winterSwapDay: 15, summerSwapMonth: 4, summerSwapDay: 15, storageFeeCents: mocks.fee.cents, storageFeeCurrentPeriod: '2026-W' },
   }),
@@ -49,8 +51,13 @@ vi.mock('@/api/tyre-measurements', async (importOriginal) => ({
 vi.mock('@/api/customers', () => ({
   useCustomer: (id: string) => ({ data: id ? mocks.customer : undefined }),
 }))
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('ADMIN') }
+})
 vi.mock('@/api/locations', () => ({
   useLocations: () => ({ data: mocks.locations }),
+  useCreateLocation: () => ({ mutate: mocks.createLocation, isPending: false, isError: false }),
 }))
 vi.mock('@/api/workshop', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/workshop')>()),
@@ -100,12 +107,14 @@ beforeEach(() => {
     hasPointerCapture: () => false, setPointerCapture: () => undefined, releasePointerCapture: () => undefined, scrollIntoView: () => undefined,
   })
   mocks.create.mockReset().mockResolvedValue({ id: 'new-1' })
+  mocks.createLocation.mockReset()
   mocks.upload.mockReset().mockResolvedValue({ id: 'photo-1', preview_url: 'https://example.test/fl.jpg' })
   mocks.action.mockReset().mockResolvedValue({ id: 'set-1' })
   mocks.vehicleSets = { data: [] }
   mocks.fee.cents = null
   mocks.orders = []
   mocks.occupancy = { occupants: [], suggestedBinLabel: 'R-02' }
+  mocks.fetching.current = false
   mocks.locations = [
     { id: 'rack-1', code: 'R1', name: 'Halle A/B & "x"', type: 'customer_storage' },
     { id: 'rack-2', code: 'R2', type: 'customer_storage' },
@@ -144,7 +153,15 @@ describe('TyreSetEinlagernFlow', () => {
     renderFlow({ customerId: 'cust-1' })
     await screen.findByRole('combobox', { name: e.rack })
     expect(Boolean(screen.queryByTestId('no-rack-hint'))).toBe(shown)
-    if (shown) expect(screen.getByRole('link', { name: deInventory.tyreStorage.actionDialog.noRackLink })).toHaveAttribute('href', '/settings/locations')
+    if (shown) expect(screen.getByTestId('rack-create-open')).toBeVisible()
+  })
+
+  it('shows the Lagerorte link when no warehouse exists to put a rack under', async () => {
+    mocks.locations = []
+    renderFlow({ customerId: 'cust-1' })
+    await screen.findByRole('combobox', { name: e.rack })
+    expect(screen.getByRole('link', { name: deInventory.tyreStorage.actionDialog.noRackLink })).toHaveAttribute('href', '/settings/locations')
+    expect(screen.queryByTestId('rack-create-open')).toBeNull()
   })
 
   it('creates, measures and stores the set with one request and opens the detail', async () => {
@@ -538,6 +555,49 @@ describe('TyreSetEinlagernFlow', () => {
       expect(mocks.create).not.toHaveBeenCalled()
       expect(await screen.findByRole('checkbox', { name: occ.confirm })).toBeInTheDocument()
       expect(mocks.create).not.toHaveBeenCalled()
+    })
+
+    it('names the running bin check under the button, then stores once when the bin is free', async () => {
+      renderFlow({ customerId: 'cust-1' })
+      await fillStorage('R-01')
+      const submit = screen.getByRole('button', { name: e.submit })
+      expect(submit).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(e.reason.binPending)
+      expect(submit).toHaveAccessibleDescription(e.reason.binPending)
+      await waitFor(() => expect(screen.getByRole('button', { name: e.submit })).toBeEnabled())
+      expect(screen.queryByTestId('disabled-reason')).toBeNull()
+      const done = screen.getByRole('button', { name: e.submit })
+      fireEvent.click(done)
+      fireEvent.click(done)
+      await waitFor(() => expect(mocks.create).toHaveBeenCalled())
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(e.success))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(mocks.create).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps naming the check while the occupancy response is still on its way', async () => {
+      mocks.fetching.current = true
+      renderFlow({ customerId: 'cust-1' })
+      await fillStorage('R-01')
+      await new Promise((resolve) => setTimeout(resolve, 400))
+      expect(screen.getByRole('button', { name: e.submit })).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(e.reason.binPending)
+      expect(mocks.create).not.toHaveBeenCalled()
+    })
+
+    it('names the occupied bin under the button and stores nothing until it is confirmed', async () => {
+      mocks.occupancy = { occupants: [occupiedBy], suggestedBinLabel: 'R-02' }
+      renderFlow({ customerId: 'cust-1' })
+      await fillStorage('R-01')
+      await screen.findByRole('checkbox', { name: occ.confirm })
+      await waitFor(() => expect(screen.getByTestId('disabled-reason')).toHaveTextContent(e.reason.binOccupied))
+      expect(screen.getByRole('button', { name: e.submit })).toBeDisabled()
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      expect(mocks.create).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('checkbox', { name: occ.confirm }))
+      await waitFor(() => expect(screen.getByRole('button', { name: e.submit })).toBeEnabled())
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
     })
 
     it('asks again when the bin changes after the confirmation', async () => {

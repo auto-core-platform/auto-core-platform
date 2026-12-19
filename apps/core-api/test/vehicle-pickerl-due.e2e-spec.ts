@@ -67,7 +67,6 @@ describe('Pickerl Due (e2e)', () => {
   let tenantId: string;
   let otherTenantId: string;
   let adminFirebaseUid: string;
-  let adminEmail: string;
   let adminToken: string;
   let otherTenantToken: string;
   let techToken: string;
@@ -79,7 +78,6 @@ describe('Pickerl Due (e2e)', () => {
     const testTenant = await createTestTenant(basePrisma, 'aut-380-fix');
     tenantId = testTenant.tenantId;
     adminFirebaseUid = testTenant.firebaseUid;
-    adminEmail = testTenant.email;
 
     const authService = app.get(AuthService);
     adminToken = createTestAuthToken(authService, testTenant);
@@ -842,7 +840,7 @@ describe('Pickerl Due (e2e)', () => {
       expect(auditEntry).toBeTruthy();
       expect(auditEntry?.occurred_at).toBeTruthy();
       expect(auditEntry?.actor_user_id).toBe(adminFirebaseUid);
-      expect(auditEntry?.actor_email).toBe(adminEmail);
+      expect(auditEntry?.actor_email).toBeNull();
     });
 
     it('rejects a contact time in the future with PICKERL_CONTACT_IN_FUTURE (AUT-1806)', async () => {
@@ -1108,7 +1106,7 @@ describe('Pickerl Due (e2e)', () => {
       );
       expect(auditEntry?.source).toBe('PICKERL_MARKETING_CALL_WITHOUT_CONSENT');
       expect(auditEntry?.actor_user_id).toBe(adminFirebaseUid);
-      expect(auditEntry?.actor_email).toBe(adminEmail);
+      expect(auditEntry?.actor_email).toBeNull();
     });
 
     it('treats EMAIL-only consent as phone_consent_allowed=false (Scenario 6c & Anti-criterion 3)', async () => {
@@ -1153,7 +1151,7 @@ describe('Pickerl Due (e2e)', () => {
         }),
       );
       expect(revokeAudit?.actor_user_id).toBe(adminFirebaseUid);
-      expect(revokeAudit?.actor_email).toBe(adminEmail);
+      expect(revokeAudit?.actor_email).toBeNull();
     });
 
     it('returns 404 when another tenant posts a contact for this vehicle (Scenario 8)', async () => {

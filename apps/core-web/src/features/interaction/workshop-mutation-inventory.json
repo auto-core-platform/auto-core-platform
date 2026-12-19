@@ -78,6 +78,12 @@
       "serverConfirmedReason": "Issuing a staged part consumes reservations and books stock out on the ledger; the server decides what was staged."
     },
     {
+      "operationId": "workshop.order.line.undo-issue-part",
+      "owningHook": "useUndoIssueWorkshopPartLine",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Undoing an issue posts a counter-booking on the ledger once; the server refuses a second undo."
+    },
+    {
       "operationId": "workshop.order.create-invoice",
       "owningHook": "useCreateInvoiceFromWorkshopOrder",
       "classification": "server-confirmed",
@@ -259,6 +265,12 @@
       "serverConfirmedReason": "Receiving books staged stock out of the job tote on the ledger; the server decides what was staged."
     },
     {
+      "operationId": "mechanic.task.part.receive-all",
+      "owningHook": "useReceiveAllParts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Receiving all staged lines books stock out of the job tote on the ledger in one transaction; the server decides what was staged."
+    },
+    {
       "operationId": "mechanic.task.part.cancel",
       "owningHook": "useCancelPartRequest",
       "classification": "server-confirmed",
@@ -281,6 +293,12 @@
       "owningHook": "useUploadVoiceNote",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Voice-note upload and transcription is an external side effect."
+    },
+    {
+      "operationId": "workshop.order.cancel",
+      "owningHook": "useCancelWorkshopOrder",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling releases part reservations and checks that no work, invoice or loaner started; the server decides."
     },
     {
       "operationId": "workshop.order.notes.undo",

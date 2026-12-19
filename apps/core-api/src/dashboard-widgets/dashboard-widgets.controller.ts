@@ -5,10 +5,10 @@ import {
   Get,
   HttpCode,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiCreatedResponse,
   ApiNoContentResponse,
@@ -22,6 +22,8 @@ import {
   DashboardWidgetsListResponseDto,
   ImportDashboardWidgetsDto,
   ImportDashboardWidgetsResponseDto,
+  OfferDashboardWidgetDefaultsDto,
+  OfferDashboardWidgetDefaultsResponseDto,
   SwapDashboardWidgetsDto,
   UpdateDashboardWidgetDto,
 } from './dto/dashboard-widgets.dto.js';
@@ -48,6 +50,15 @@ export class DashboardWidgetsController {
     return this.widgetsService.importWidgets(dto);
   }
 
+  @Post('defaults')
+  @HttpCode(200)
+  @ApiOkResponse({ type: OfferDashboardWidgetDefaultsResponseDto })
+  offerDefaults(
+    @Body() dto: OfferDashboardWidgetDefaultsDto,
+  ): Promise<OfferDashboardWidgetDefaultsResponseDto> {
+    return this.widgetsService.offerDefaults(dto);
+  }
+
   @Post()
   @ApiCreatedResponse({ type: DashboardWidgetDto })
   create(@Body() dto: CreateDashboardWidgetDto): Promise<DashboardWidgetDto> {
@@ -64,7 +75,7 @@ export class DashboardWidgetsController {
   @Patch(':id')
   @ApiOkResponse({ type: DashboardWidgetDto })
   update(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: UpdateDashboardWidgetDto,
   ): Promise<DashboardWidgetDto> {
     return this.widgetsService.update(id, dto);
@@ -73,7 +84,7 @@ export class DashboardWidgetsController {
   @Delete(':id')
   @HttpCode(204)
   @ApiNoContentResponse()
-  remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+  remove(@Param('id', ResourceIdPipe) id: string): Promise<void> {
     return this.widgetsService.remove(id);
   }
 }

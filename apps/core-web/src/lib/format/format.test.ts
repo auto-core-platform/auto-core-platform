@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatCurrency, formatDate, formatInvoiceNumber, formatIsoDateOnly, formatIsoMonth, formatNumber, formatQuantity, formatQuantityInput, formatSlotRange, formatTaxRatePercent } from '@/lib/format'
+import { formatCurrency, formatDate, formatInvoiceNumber, formatIsoDateOnly, formatIsoMonth, formatNumber, formatQuantity, formatQuantityInput, formatQuantityLocalized, formatSlotRange, formatTaxRatePercent } from '@/lib/format'
 import { zonedWallClockToUtc } from '@/lib/format/timezone'
 
 describe('lib/format (de-AT)', () => {
@@ -93,5 +93,15 @@ describe('formatTaxRatePercent', () => {
     ['abc', 'de', 'abc'],
   ])('%s (%s) -> %s', (rate, language, expected) => {
     expect(formatTaxRatePercent(rate, language)).toBe(expected)
+  })
+})
+
+describe('formatQuantityLocalized (AUT-2321)', () => {
+  it('DE comma, EN point, whole numbers without decimals', () => {
+    expect(formatQuantityLocalized('4.500', 'de')).toBe('4,5')
+    expect(formatQuantityLocalized(4.5, 'en')).toBe('4.5')
+    expect(formatQuantityLocalized(2, 'en')).toBe('2')
+    expect(formatQuantityLocalized(2, 'de')).toBe('2')
+    expect(formatQuantityLocalized(1000, 'en')).toBe('1,000')
   })
 })

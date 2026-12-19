@@ -249,6 +249,45 @@ describe('NotificationOutboxWorkerService', () => {
     expect(provider.send).not.toHaveBeenCalled();
   });
 
+  describe('landing-demo tenant (AUT-2741)', () => {
+    const live = { ...LIVE_OFF, mode: 'live' as const, allowlist: [] };
+
+    beforeEach(() => {
+      systemPrisma.tenant.findFirst.mockResolvedValue({
+        is_active: true,
+        is_landing_demo_tenant: true,
+      });
+    });
+
+    it('suppresses a customer email, also in live mode', async () => {
+      arrange(makeRow({ event_type: 'WORKSHOP_ORDER_READY' }));
+
+      await service.deliver('outbox-1', 'tenant-1', NOW, {
+        ...live,
+        allowlist: ['*'],
+      });
+
+      expect(outcome()).toMatchObject({
+        status: 'SUPPRESSED',
+        suppressed_reason: 'LANDING_DEMO_TENANT',
+      });
+      expect(providers.resolve).not.toHaveBeenCalled();
+      expect(provider.send).not.toHaveBeenCalled();
+    });
+
+    it('still delivers the demo magic link', async () => {
+      arrange(makeRow({ event_type: 'LANDING_DEMO_MAGIC_LINK' }));
+
+      await service.deliver('outbox-1', 'tenant-1', NOW, {
+        ...LIVE_OFF,
+        mode: 'fake',
+      });
+
+      expect(provider.send).toHaveBeenCalledTimes(1);
+      expect(outcome()).toMatchObject({ status: 'ACCEPTED' });
+    });
+  });
+
   it('schedules a retry with backoff after a transient failure', async () => {
     arrange(makeRow({ attempts: 1 }));
     provider.send.mockRejectedValueOnce(
@@ -602,7 +641,7 @@ describe('NotificationOutboxWorkerService', () => {
 
       expect(systemPrisma.tenant.findFirst).toHaveBeenCalledWith({
         where: { id: 'tenant-1' },
-        select: { is_active: true },
+        select: { is_active: true, is_landing_demo_tenant: true },
       });
       expect(prisma.notificationOutbox.updateMany).not.toHaveBeenCalled();
       expect(providers.resolve).not.toHaveBeenCalled();

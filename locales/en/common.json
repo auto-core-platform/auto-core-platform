@@ -43,6 +43,8 @@
     "didYouMean": "Did you mean:",
     "didYouMeanLabel": "Suggestions",
     "noResults": "No results.",
+    "noMatches": "No matches for “{{term}}”",
+    "resetFilters": "Reset filters",
     "rowsPerPage": "Rows per page",
     "rowsPerPageAria": "Rows per page",
     "previous": "Previous",
@@ -93,6 +95,7 @@
       "refreshing": "Refreshing…",
       "retry": "Try again",
       "dismiss": "Dismiss",
+      "edit": "Edit",
       "loadFailed": "The table could not be loaded.",
       "scopeFailed": "Access scope could not be loaded",
       "noPermission": "No permission",
@@ -140,11 +143,13 @@
     "widgetAdded": "Widget added to dashboard.",
     "defaultWidgetName": "{{sourceLabel}} widget",
     "builtInWidgetTitle": {
-      "list": "{{sourceLabel}} List",
-      "donut": "{{sourceLabel}} Donut",
-      "metricCount": "{{sourceLabel}} Total",
+      "list": "{{sourceLabel}}",
+      "vehiclesList": "Recently added vehicles",
+      "donut": "{{sourceLabel}} by {{groupLabel}}",
+      "metricCount": "{{sourceLabel}} total",
       "metricSum": "{{sourceLabel}} Sum"
     },
+    "openFullList": "Show all",
     "openSourceTitle": "Open list",
     "editWidgetTitle": "Edit widget",
     "editWidgetDescription": "Change the name and display of this widget.",
@@ -222,7 +227,8 @@
       "year": "Year",
       "vehicle": "Vehicle",
       "dueMonth": "Due month"
-    }
+    },
+    "removeWidgetAction": "Remove dashboard widget"
   },
   "savedViews": {
     "saveButton": "Save as sidebar view",
@@ -300,8 +306,10 @@
       }
     }
   },
+  "commandInput": {
+    "label": "Search"
+  },
   "scroll": {
-    "workshopHint": "Scroll or use the arrows to see more columns",
     "left": "Scroll left",
     "right": "Scroll right"
   },
@@ -316,6 +324,15 @@
     "hoursAgo_other": "{{count}} hours ago",
     "daysAgo_one": "{{count}} day ago",
     "daysAgo_other": "{{count}} days ago"
+  },
+  "nextStep": {
+    "since": "{{duration}} ago",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "hours_one": "{{count}} h",
+    "hours_other": "{{count}} h",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days"
   },
   "profile": {
     "menuLabel": "Profile menu",
@@ -553,7 +570,8 @@
       "deleteFailed": "Failed to delete purchase order",
       "sendFailed": "Purchase order could not be e-mailed",
       "pdfFailed": "Purchase order PDF could not be loaded",
-      "updateDeliveryFailed": "Failed to save the delivery date"
+      "updateDeliveryFailed": "Failed to save the delivery date",
+      "cancelFailed": "Failed to cancel PO"
     },
     "sales": {
       "fetchInvoiceFailed": "Failed to fetch invoice",
@@ -659,6 +677,7 @@
     "readOnly": "View only",
     "title": "Legacy document",
     "empty": "No legacy documents",
+    "emptyCustomer": "No legacy documents (open items: see above)",
     "loadError": "Could not load legacy documents",
     "openAria": "Open legacy document {{number}}",
     "priorSystem": "From prior system",

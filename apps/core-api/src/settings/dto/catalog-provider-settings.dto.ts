@@ -5,6 +5,7 @@ import {
 } from '../../common/dto/integration-test-result.dto.js';
 import { CatalogOemConcernCode } from '@prisma/client';
 import { Type } from 'class-transformer';
+import { IsInt32 } from '../../common/decorators/is-int32.decorator.js';
 import {
   IsArray,
   IsEnum,
@@ -12,9 +13,16 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
+  MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import {
+  CATALOG_ADAPTER_ID_MAX_LENGTH,
+  CATALOG_ADAPTER_ID_PATTERN,
+} from '../../catalog/catalog-adapter-ids.js';
 
 export class CatalogProviderMemberMakeDto {
   @ApiProperty({ example: 42 })
@@ -182,10 +190,11 @@ export class UpdateCatalogProviderOemConcernDto {
     nullable: true,
     type: Number,
     example: 5,
+    minimum: 1,
+    maximum: 120,
   })
   @IsOptional()
-  @IsInt()
-  @Min(1)
+  @IsInt32(1, 120)
   awMinutes?: number | null;
 }
 
@@ -197,6 +206,9 @@ export class UpdateCatalogProviderSettingsDto {
   })
   @IsOptional()
   @IsString()
+  @MaxLength(CATALOG_ADAPTER_ID_MAX_LENGTH)
+  @ValidateIf((_, value: unknown) => value !== '')
+  @Matches(CATALOG_ADAPTER_ID_PATTERN)
   defaultIdentityAdapterId?: string | null;
 
   @ApiPropertyOptional({
@@ -206,6 +218,9 @@ export class UpdateCatalogProviderSettingsDto {
   })
   @IsOptional()
   @IsString()
+  @MaxLength(CATALOG_ADAPTER_ID_MAX_LENGTH)
+  @ValidateIf((_, value: unknown) => value !== '')
+  @Matches(CATALOG_ADAPTER_ID_PATTERN)
   defaultPartsAftermarketAdapterId?: string | null;
 
   @ApiPropertyOptional({
@@ -215,6 +230,9 @@ export class UpdateCatalogProviderSettingsDto {
   })
   @IsOptional()
   @IsString()
+  @MaxLength(CATALOG_ADAPTER_ID_MAX_LENGTH)
+  @ValidateIf((_, value: unknown) => value !== '')
+  @Matches(CATALOG_ADAPTER_ID_PATTERN)
   defaultLaborAftermarketAdapterId?: string | null;
 
   @ApiPropertyOptional({
@@ -228,12 +246,13 @@ export class UpdateCatalogProviderSettingsDto {
   defaultLaborCategoryId?: string | null;
 
   @ApiPropertyOptional({
-    description: 'Minutes per AW (Arbeitswert). Must be a positive integer.',
+    description: 'Minutes per AW (Arbeitswert), 1 to 120.',
     example: 6,
+    minimum: 1,
+    maximum: 120,
   })
   @IsOptional()
-  @IsInt()
-  @Min(1)
+  @IsInt32(1, 120)
   awMinutes?: number;
 
   @ApiPropertyOptional({

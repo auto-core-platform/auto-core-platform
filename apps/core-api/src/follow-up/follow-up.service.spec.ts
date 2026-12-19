@@ -1,7 +1,8 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it } from '@jest/globals';
-import { FollowUpSubjectType } from '@prisma/client';
+import { FollowUpSubjectType, WorkshopEstimateStatus } from '@prisma/client';
 import {
+  assertEstimateFollowUpAllowed,
   assertPlausibleFollowUpDay,
   FollowUpService,
 } from './follow-up.service.js';
@@ -56,5 +57,31 @@ describe('FollowUpService generic route (AUT-1929)', () => {
         subject_id: '00000000-0000-4000-8000-000000000001',
       }),
     ).rejects.toThrow(BadRequestException);
+  });
+});
+
+describe('assertEstimateFollowUpAllowed (AUT-2529)', () => {
+  it.each([WorkshopEstimateStatus.SENT, WorkshopEstimateStatus.EXPIRED])(
+    'allows %s',
+    (status) => {
+      expect(() => assertEstimateFollowUpAllowed(status)).not.toThrow();
+    },
+  );
+
+  it.each([
+    WorkshopEstimateStatus.DRAFT,
+    WorkshopEstimateStatus.APPROVED,
+    WorkshopEstimateStatus.DECLINED,
+    WorkshopEstimateStatus.SUPERSEDED,
+  ])('rejects %s with ESTIMATE_FOLLOW_UP_NOT_SENT', (status) => {
+    expect.assertions(2);
+    try {
+      assertEstimateFollowUpAllowed(status);
+    } catch (error) {
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'ESTIMATE_FOLLOW_UP_NOT_SENT',
+      });
+    }
   });
 });

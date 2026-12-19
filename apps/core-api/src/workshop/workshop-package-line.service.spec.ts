@@ -198,13 +198,16 @@ describe('WorkshopPackageLineService', () => {
     });
   });
 
-  it('books nothing for a package part line when stock is short (no partial reservation)', async () => {
+  it('reserves only the free stock for a package part line when stock is short', async () => {
     const { service, tx, atp } = build({ freeStock: 3 });
 
     await service.addPackage('order-1', 'task-1', 'pkg-1');
 
-    expect(atp.reserveOnHand).not.toHaveBeenCalled();
-    expect(tx.partsReservation.create).not.toHaveBeenCalled();
+    expect(atp.reserveOnHand).toHaveBeenCalledWith(
+      expect.objectContaining({ quantity: dec('3') }),
+      tx,
+    );
+    expect(tx.partsReservation.create).toHaveBeenCalledTimes(1);
   });
 
   it('prices the lines at the fixed package price', async () => {
@@ -277,7 +280,10 @@ describe('WorkshopPackageLineService', () => {
   it('refuses an invoiced order and a role without task write access', async () => {
     await expect(
       build({ status: 'INVOICED' }).service.addPackage('o', 't', 'p'),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'WORKSHOP_ORDER_ALREADY_INVOICED' },
+    });
     await expect(
       build({ role: 'TECH' }).service.addPackage('o', 't', 'p'),
     ).rejects.toBeInstanceOf(ForbiddenException);

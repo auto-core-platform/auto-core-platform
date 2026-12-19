@@ -12,6 +12,7 @@ import { getFirebaseAdminAuth } from '../src/auth/firebase-admin.js';
 import {
   ensureActiveSiteMembershipWithMemberEpoch,
   upsertActiveTenantMemberWithMemberEpoch,
+  type ScopeEpochMemberWriteTx,
 } from '../src/auth/scope-epoch-access-writes.js';
 
 type FirebaseUserRecord = {
@@ -132,6 +133,9 @@ type SeedTenantMemberDependencies = {
       }>;
     };
     userAccessProjection: (userId: string) => Promise<UserAccessProjection | null>;
+    $transaction: <T>(
+      callback: (tx: ScopeEpochMemberWriteTx) => Promise<T>,
+    ) => Promise<T>;
     $disconnect?: () => Promise<void>;
   };
   grantSiteMemberships?: (
@@ -436,6 +440,7 @@ export async function runSeedTenantMemberCli(
             },
           },
         }) as never,
+      $transaction: prisma.$transaction.bind(prisma),
       $disconnect: () => prisma.$disconnect(),
     },
     grantSiteMemberships: (tenantId, userId) =>

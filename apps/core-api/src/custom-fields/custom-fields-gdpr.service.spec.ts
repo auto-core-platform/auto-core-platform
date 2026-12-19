@@ -138,6 +138,27 @@ describe('CustomFieldsGdprService', () => {
           },
         ]),
       },
+      vehicleParty: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'vp-1', vehicle_id: 'veh-1', role: 'OWNER', source: 'MANUAL' },
+        ]),
+      },
+      auditLog: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            occurred_at: new Date('2026-11-25T10:00:00.000Z'),
+            action: 'UPDATE',
+            changed_fields: ['email', 42],
+            before: { email: 'old-secret@example.com' },
+            after: { email: 'new-secret@example.com' },
+          },
+          {
+            occurred_at: new Date('2026-11-26T10:00:00.000Z'),
+            action: 'UPDATE',
+            changed_fields: null,
+          },
+        ]),
+      },
       site: {
         findMany: jest.fn().mockResolvedValue([{ id: 'site-1' }]),
       },
@@ -188,7 +209,31 @@ describe('CustomFieldsGdprService', () => {
       author_role: 'SALES',
     });
 
+    expect(pkg.vehicle_roles).toEqual([
+      expect.objectContaining({ vehicle_id: 'veh-1', role: 'OWNER' }),
+    ]);
+    expect(prisma.vehicleParty.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenant_id: tenantId, customer_id: customerId },
+      }),
+    );
+    // history: date, action and field names only, never values
+    expect(pkg.change_history).toEqual([
+      {
+        occurred_at: new Date('2026-11-25T10:00:00.000Z'),
+        action: 'UPDATE',
+        changed_fields: ['email'],
+      },
+      {
+        occurred_at: new Date('2026-11-26T10:00:00.000Z'),
+        action: 'UPDATE',
+        changed_fields: [],
+      },
+    ]);
+    expect(JSON.stringify(pkg)).not.toContain('secret@example.com');
+
     const art20 = await service.exportCustomerArt20Package(customerId);
+    expect(art20).not.toHaveProperty('change_history');
     expect(art20.art20_subset).toBe(true);
     expect(art20).not.toHaveProperty('customer_notes');
     expect(JSON.stringify(art20)).not.toContain(
@@ -372,6 +417,8 @@ describe('CustomFieldsGdprService', () => {
       workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       invoice: { findMany: jest.fn().mockResolvedValue([]) },
       customerNote: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
+      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
       site: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const service = new CustomFieldsGdprService(

@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RevenueGroupTable } from './RevenueGroupTable'
 import type { RevenueGroup } from '@/api/types'
@@ -35,5 +36,31 @@ describe('RevenueGroupTable tax rate', () => {
     render(<RevenueGroupTable groups={[group(1, rate)]} />)
     const cell = screen.getAllByRole('row')[1].querySelectorAll('td')[1]
     expect(cell.textContent).toBe(`${text} ${deSettings.revenueGroups.table.invalidRate}`)
+  })
+})
+
+describe('RevenueGroupTable missing assignment (AUT-2599)', () => {
+  it('shows the red "Fehlt bei" line with a "Zuordnung öffnen" link to the accounting profile', () => {
+    const assignments = new Map([[1, { missing: [{ id: 'le-1', name: 'Werkstatt Nord' }] }]])
+    render(
+      <MemoryRouter>
+        <RevenueGroupTable groups={[group(1, 20)]} assignments={assignments as never} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Fehlt bei Werkstatt Nord')).toBeInTheDocument()
+    const link = screen.getByRole('link', { name: 'Zuordnung öffnen: Werkstatt Nord' })
+    expect(link).toHaveTextContent(deSettings.revenueGroups.table.openMapping)
+    expect(link).toHaveAttribute('href', '/settings/finance?subtab=accounting-export&legalEntityId=le-1')
+  })
+
+  it('shows no text and no link for an assigned group', () => {
+    const assignments = new Map([[1, { missing: [] }]])
+    render(
+      <MemoryRouter>
+        <RevenueGroupTable groups={[group(1, 20)]} assignments={assignments as never} />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('link', { name: /Zuordnung öffnen/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Fehlt bei/)).not.toBeInTheDocument()
   })
 })

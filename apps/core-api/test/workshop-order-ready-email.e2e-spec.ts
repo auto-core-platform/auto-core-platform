@@ -38,7 +38,10 @@ describe('Workshop order ready email (AUT-357 e2e)', () => {
     });
   }
 
-  async function completeCustomerOrder(forCustomerId: string) {
+  async function completeCustomerOrder(
+    forCustomerId: string,
+    notifyCustomer: boolean | 'omit' = true,
+  ) {
     const vehicle = await prisma.vehicle.create({
       data: {
         tenant_id: tenantId,
@@ -68,7 +71,10 @@ describe('Workshop order ready email (AUT-357 e2e)', () => {
     await api()
       .patch(`/api/workshop/orders/${orderId}/tasks/${task.body.id}`)
       .set(adminAuth())
-      .send({ status: 'DONE' })
+      .send({
+        status: 'DONE',
+        ...(notifyCustomer === 'omit' ? {} : { notifyCustomer }),
+      })
       .expect(200);
     return orderId;
   }
@@ -173,7 +179,7 @@ describe('Workshop order ready email (AUT-357 e2e)', () => {
     ).toBe(1);
   });
 
-  it('shows a blocked notice and writes no outbox row when contact_email_ok is false', async () => {
+  it('refuses an explicit choice with 422 and writes no outbox row when contact_email_ok is false', async () => {
     const blocked = await prisma.customer.create({
       data: {
         address_street: 'Teststraße 1',
@@ -188,14 +194,44 @@ describe('Workshop order ready email (AUT-357 e2e)', () => {
         contact_email_ok: false,
       },
     });
-    const orderId = await completeCustomerOrder(blocked.id);
+    // AUT-2624: an explicit choice without a confirmed address is refused and the order stays open.
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: 'Skoda',
+        model: 'Fabia',
+        year: 2020,
+        vin: `VIN-RDY-${randomUUID()}`,
+        customer_id: blocked.id,
+      },
+    });
+    const order = await api()
+      .post('/api/workshop/orders')
+      .set(adminAuth())
+      .send({
+        customerId: blocked.id,
+        vehicleId: vehicle.id,
+        odometer: 1000,
+        fuelLevel: 50,
+      })
+      .expect(201);
+    const orderId = order.body.id as string;
+    const task = await api()
+      .post(`/api/workshop/orders/${orderId}/tasks`)
+      .set(adminAuth())
+      .send({ title: 'Service' })
+      .expect(201);
+    const refused = await api()
+      .patch(`/api/workshop/orders/${orderId}/tasks/${task.body.id}`)
+      .set(adminAuth())
+      .send({ status: 'DONE', notifyCustomer: true })
+      .expect(422);
+    expect(refused.body.code).toBe('READY_EMAIL_BLOCKED');
     const detail = await api()
       .get(`/api/workshop/orders/${orderId}`)
       .set(adminAuth())
       .expect(200);
-    expect(detail.body.ready_email_notice?.code).toBe(
-      'BLOCKED_EMAIL_NOT_CONFIRMED',
-    );
+    expect(detail.body.status).not.toBe('COMPLETED');
     expect(
       await prisma.notificationOutbox.count({
         where: {
@@ -204,6 +240,91 @@ describe('Workshop order ready email (AUT-357 e2e)', () => {
         },
       }),
     ).toBe(0);
+  });
+
+  it('ends the blocked notice after "phone-informed" and writes one audit row for repeated calls (AUT-2509)', async () => {
+    const unconfirmed = await prisma.customer.create({
+      data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
+        tenant_id: tenantId,
+        first_name: 'Hanna',
+        last_name: 'Phone',
+        email: 'phone@example.at',
+        type: 'PRIVATE',
+        contact_email_ok: false,
+      },
+    });
+    const orderId = await completeCustomerOrder(unconfirmed.id, 'omit');
+    const before = await api()
+      .get(`/api/workshop/orders/${orderId}`)
+      .set(adminAuth())
+      .expect(200);
+    expect(before.body.ready_email_notice.code).toBe(
+      'BLOCKED_EMAIL_NOT_CONFIRMED',
+    );
+    expect(before.body.ready_email_notice.phone_informed_at ?? null).toBeNull();
+
+    await api()
+      .post(`/api/workshop/orders/${orderId}/ready-email/phone-informed`)
+      .set(adminAuth())
+      .expect(204);
+    await api()
+      .post(`/api/workshop/orders/${orderId}/ready-email/phone-informed`)
+      .set(adminAuth())
+      .expect(204);
+
+    const after = await api()
+      .get(`/api/workshop/orders/${orderId}`)
+      .set(adminAuth())
+      .expect(200);
+    expect(typeof after.body.ready_email_notice.phone_informed_at).toBe(
+      'string',
+    );
+    expect(
+      await prisma.auditLog.count({
+        where: {
+          entity_type: 'WorkshopOrder',
+          entity_id: orderId,
+          source: 'workshop-order-ready-phone',
+        },
+      }),
+    ).toBe(1);
+  });
+
+  it('queues no email when the request has no explicit choice (AUT-2624)', async () => {
+    const orderId = await completeCustomerOrder(customerId, 'omit');
+    const detail = await api()
+      .get(`/api/workshop/orders/${orderId}`)
+      .set(adminAuth())
+      .expect(200);
+    expect(detail.body.status).toBe('COMPLETED');
+    expect(
+      await prisma.notificationOutbox.count({
+        where: {
+          workshop_order_id: orderId,
+          event_type: 'WORKSHOP_ORDER_READY',
+        },
+      }),
+    ).toBe(0);
+  });
+
+  it('audits who triggered the email on an explicit choice (AUT-2624)', async () => {
+    const orderId = await completeCustomerOrder(customerId);
+    const outbox = await prisma.notificationOutbox.findFirstOrThrow({
+      where: { workshop_order_id: orderId, event_type: 'WORKSHOP_ORDER_READY' },
+      select: { id: true },
+    });
+    const audit = await prisma.auditLog.findFirst({
+      where: {
+        entity_type: 'NotificationOutbox',
+        entity_id: outbox.id,
+        source: 'workshop-order-ready-completion',
+      },
+    });
+    expect(audit?.actor_user_id).toBe(adminUserId);
   });
 
   it('allows advisor resend with audit and a second outbox occurrence', async () => {

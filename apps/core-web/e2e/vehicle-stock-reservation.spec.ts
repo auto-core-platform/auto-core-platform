@@ -39,7 +39,7 @@ const reservedVehicle = (until: string) => ({
   reserved_by: { id: 'u-1', firstName: 'Anna', lastName: 'Verkauf', email: 'anna@example.com' },
   reservation_history: [
     {
-      id: 'h-1', occurred_at: `${isoDay(-3)}T09:00:00.000Z`, event: 'RESERVED', actor_email: 'anna@example.com',
+      id: 'h-1', occurred_at: `${isoDay(-3)}T09:00:00.000Z`, event: 'RESERVED', actor_name: 'Anna Huber',
       customer_name: 'Susi Sorglos', previous_customer_name: null, reserved_until: until, note: 'Finanzierung in Prüfung',
     },
   ],
@@ -126,7 +126,7 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
           reservation_deposit: body.reservation_deposit === null ? null : Number(body.reservation_deposit).toFixed(2),
           reservation_history: [
             {
-              id: 'h-2', occurred_at: new Date().toISOString(), event: 'RESERVATION_CHANGED', actor_email: 'anna@example.com',
+              id: 'h-2', occurred_at: new Date().toISOString(), event: 'RESERVATION_CHANGED', actor_name: 'Anna Huber',
               customer_name: 'Max Muster', previous_customer_name: 'Susi Sorglos', reserved_until: body.reserved_until, note: null,
             },
             ...before.reservation_history,

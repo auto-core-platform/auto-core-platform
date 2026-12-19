@@ -1,5 +1,6 @@
 import { InvoiceStatus, InvoiceTaxMode } from '@prisma/client';
 import { z } from 'zod';
+import { INVOICE_PAYMENT_STATES } from '../finance/receivables/invoice-balance.js';
 import {
   idString,
   nonEmptyString,
@@ -16,6 +17,19 @@ import {
 
 const invoiceCustomer = z.object({ id: idString, name: nonEmptyString });
 
+/** AUT-2660: derived, never stored; null for drafts and cancelled invoices. */
+const invoicePayment = z
+  .object({
+    payment_state: z.enum(INVOICE_PAYMENT_STATES),
+    paid: decimalString,
+    credited: decimalString,
+    outstanding: decimalString,
+    customer_credit: decimalString.describe(
+      'Paid beyond the gross minus finalized credit notes (Kundenguthaben)',
+    ),
+  })
+  .nullable();
+
 const invoiceListRow = z.object({
   id: idString,
   number: nullableString,
@@ -24,6 +38,7 @@ const invoiceListRow = z.object({
   issued_at: isoDateTime,
   total_gross: decimalString,
   currency: nonEmptyString,
+  payment: invoicePayment,
 });
 
 const orderLink = z
@@ -40,6 +55,7 @@ const invoiceDetailShape = {
   due_date: isoDateTime,
   amount_source: z.enum(['snapshot', 'stored']),
   customer: invoiceCustomer,
+  payment: invoicePayment,
   workshop_order: orderLink,
   sales_order: orderLink,
   seller: z
@@ -101,6 +117,7 @@ export const mcpFinanceOutputSchemas = {
     ),
     by_revenue_group: z.array(
       z.object({
+        revenue_group_id: z.number().int().nullable(),
         name: nonEmptyString,
         net: decimalString,
         vat: decimalString,
@@ -139,6 +156,7 @@ export const mcpFinanceOutputSchemas = {
         ),
         by_revenue_group: z.array(
           z.object({
+            revenue_group_id: z.number().int().nullable(),
             name: nonEmptyString,
             net: decimalString,
             vat: decimalString,

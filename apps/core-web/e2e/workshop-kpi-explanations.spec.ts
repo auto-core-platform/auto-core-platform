@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { collectFlowErrors } from './helpers/flow-errors'
 import { kpiEmptyTurnover, kpiRow, openMockedKpiReport } from './helpers/workshop-kpi-mock'
 
-/** AUT-1985: every KPI column and tile explains itself (formula + source), "Gebucht" is "Gestempelt (Aufträge)", page description shown. */
+/** AUT-1985: every KPI column and tile explains itself (formula + source), "Gebucht" is "Gestempelt (Aufträge)", page description removed (AUT-2456). */
 const totals = kpiRow('total', null, { fees_net_revenue: '0.00' })
 const report = {
   data: [kpiRow('m1', 'Florian Brandl', { fees_net_revenue: '0.00' })],
@@ -12,19 +12,19 @@ const report = {
 }
 
 test.describe('AUT-1985: KPI explanations', () => {
-  test('WHEN the report opens THEN the description is visible and "Gebucht" is renamed (1280)', async ({ page }, testInfo) => {
+  test('WHEN the report opens THEN no subtitle is shown and "Gebucht" is renamed (1280)', async ({ page }, testInfo) => {
     const errors = collectFlowErrors(page)
     await page.setViewportSize({ width: 1280, height: 900 })
     await openMockedKpiReport(page, report)
 
-    await expect(page.getByText(/Auslastung, Leistungsgrad und Lagerumschlag\./)).toBeVisible()
+    await expect(page.getByText(/Auslastung und Leistungsgrad\./)).toHaveCount(0)
     const header = page.getByRole('columnheader', { name: /Gestempelt \(Aufträge\)/ })
     await header.scrollIntoViewIfNeeded()
     await expect(header).toBeInViewport()
     await expect(page.getByRole('table').first().getByText('Gebucht')).toHaveCount(0)
     await page.waitForLoadState('networkidle')
     expect(errors, 'no console, page or API errors').toEqual([])
-    await testInfo.attach('aut1985-kpi-description-renamed-column-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await testInfo.attach('aut1985-kpi-no-subtitle-renamed-column-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN keyboard focus reaches a tile info icon THEN the formula shows (375)', async ({ page }, testInfo) => {
@@ -56,7 +56,7 @@ test.describe('AUT-1985: KPI explanations', () => {
     await page.getByTestId('kpi-cards-hint').scrollIntoViewIfNeeded()
     await page.getByTestId('kpi-cards-hint').click()
     const dialog = page.getByRole('dialog', { name: /Erklärung: Kennzahlen/ })
-    await expect(dialog).toContainText('Leistungsgrad = fakturierte Stunden ÷ gestempelte Zeit.')
+    await expect(dialog).toContainText('Leistungsgrad = fakturierte Stunden ÷ gestempelte Zeit, ab 1 h gestempelt.')
     await expect(dialog).toContainText('Arbeit + Teile + Gebühren')
     await expect(dialog).toContainText('ohne Stempel-Ende')
     await page.waitForLoadState('networkidle')
@@ -74,7 +74,7 @@ test.describe('AUT-1985: KPI explanations', () => {
     await expect(page.getByRole('dialog', { name: /Erklärung: Auslastung/ })).toContainText('gestempelte Zeit ÷ verfügbare Zeit')
     await page.keyboard.press('Escape')
     await page.getByTestId('kpi-hint-productivity').click()
-    await expect(page.getByText('Leistungsgrad = fakturierte Stunden ÷ gestempelte Zeit.')).toBeVisible()
+    await expect(page.getByText('Leistungsgrad = fakturierte Stunden ÷ gestempelte Zeit, ab 1 h gestempelt.')).toBeVisible()
     await testInfo.attach('aut1985-kpi-productivity-formula-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     await page.keyboard.press('Escape')
     await page.getByTestId('kpi-hint-turnover').click()

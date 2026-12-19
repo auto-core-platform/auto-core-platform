@@ -13,7 +13,16 @@ export function usePunchConfirmation(timezone: string | undefined) {
   return useCallback(
     (response: PunchResponse, employeeName?: string) => {
       const time = formatTimeInZone(response.event.occurredAt, timezone ?? DEFAULT_TIME_ZONE) ?? ''
-      const message = t(`punchConfirm.${response.event.type}`, { time })
+      const base = t(`punchConfirm.${response.event.type}`, { time })
+      const paused = response.pausedTasks ?? []
+      // AUT-2319: name the order tasks this punch paused; they are not resumed by "Kommen".
+      const message = paused.length
+        ? t('punchConfirm.withPausedTasks', {
+            message: base,
+            title: paused[0].title,
+            count: paused.length,
+          })
+        : base
       toast.success(employeeName ? t('punchConfirm.forEmployee', { name: employeeName, message }) : message)
     },
     [t, timezone],

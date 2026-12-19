@@ -51,6 +51,7 @@ vi.mock('@/api/vehicles', async () => {
   return { ...actual, useVehicle: () => ({ data: undefined, isLoading: false }) }
 })
 vi.mock('@/api/workshop-estimates', () => ({
+  workshopEstimateKeys: { all: ['workshop', 'estimates'] },
   draftPreviewState: () => ({ total: null, hasNoLines: false }),
   useWorkshopOrderEstimate: () => ({ data: undefined, isLoading: false }),
   useWorkshopEstimateVersion: () => ({ data: undefined, isLoading: false }),
@@ -75,6 +76,7 @@ vi.mock('@/api/sales-orders', async () => {
 })
 
 const PLACEHOLDER = 'Search parts, customers, vehicles, jobs…'
+const MECHANIC_PLACEHOLDER = 'Tasks, plates, jobs…'
 const customer = {
   type: 'customer' as const,
   id: 'cust-123',
@@ -113,7 +115,7 @@ function renderPalette(onOpenChange = vi.fn()) {
       <GlobalSearch open={true} onOpenChange={onOpenChange} />
     </MemoryRouter>,
   )
-  return { onOpenChange, input: screen.getByPlaceholderText(PLACEHOLDER) }
+  return { onOpenChange, input: screen.getByPlaceholderText(accessState.role === 'TECH' ? MECHANIC_PLACEHOLDER : PLACEHOLDER) }
 }
 
 describe('GlobalSearch', () => {
@@ -129,11 +131,11 @@ describe('GlobalSearch', () => {
 
   afterEach(cleanup)
 
-  it('renders the placeholder and the dialog description', () => {
+  it('renders the placeholder and no dialog description (AUT-2456)', () => {
     renderPalette()
 
     expect(screen.getByPlaceholderText(PLACEHOLDER)).toBeInTheDocument()
-    expect(screen.getByText('Jump to a part, customer, vehicle, job, or command.')).toBeInTheDocument()
+    expect(screen.queryByText('Jump to a part, customer, vehicle, job, or command.')).not.toBeInTheDocument()
   })
 
   it.each(['TECH', 'ADMIN'])(
@@ -156,10 +158,10 @@ describe('GlobalSearch', () => {
     },
   )
 
-  it('explains the prefix filters while the input is empty', () => {
+  it('lists the prefix filters without a paragraph while the input is empty', () => {
     renderPalette()
 
-    expect(screen.getByText('Search one type with a prefix:')).toBeInTheDocument()
+    expect(screen.queryByText('Search one type with a prefix:')).not.toBeInTheDocument()
     expect(screen.getByText('fz:')).toBeInTheDocument()
   })
 
@@ -257,13 +259,21 @@ describe('GlobalSearch', () => {
     expect(screen.queryByText('Create Sales Order')).not.toBeInTheDocument()
   })
 
-  it('shows a hint when nothing matches', () => {
+  it('shows no subtitle or hint paragraph under the search field (AUT-2456)', () => {
+    renderPalette()
+
+    expect(screen.queryByText(/Jump to a part, customer/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Search one type with a prefix/)).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog')).not.toHaveAttribute('aria-describedby')
+  })
+
+  it('shows one short line when nothing matches (AUT-2456)', () => {
     const { input } = renderPalette()
 
     fireEvent.change(input, { target: { value: 'zzz unknown' } })
 
-    expect(screen.getByText(/No parts, customers, vehicles, jobs, or commands match “zzz unknown”/)).toBeInTheDocument()
-    expect(screen.getByText(/Try a part number, a description, a full name/)).toBeInTheDocument()
+    expect(screen.getByText('No results for “zzz unknown”.')).toBeInTheDocument()
+    expect(screen.queryByText(/Try a part number/)).not.toBeInTheDocument()
   })
 
   it('lists similarity hits under "Did you mean" instead of the empty hint', () => {
@@ -291,7 +301,7 @@ describe('GlobalSearch', () => {
     const group = screen.getByTestId('global-search-did-you-mean')
     expect(group).toHaveTextContent('Did you mean …')
     expect(group).toHaveTextContent('Max Mustermann')
-    expect(screen.queryByText(/No parts, customers/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/No results for/)).not.toBeInTheDocument()
   })
 
   it('keeps exact hits in their type group and shows no "Did you mean" group without similarity hits', () => {
@@ -316,14 +326,14 @@ describe('GlobalSearch', () => {
     mockSearch({ isLoading: true, isSearching: true })
     const { input } = renderPalette()
     fireEvent.change(input, { target: { value: 'zzz unknown' } })
-    expect(screen.queryByText(/No parts, customers/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/No results for/)).not.toBeInTheDocument()
 
     cleanup()
     mockSearch({ error: new Error('Network error') })
     const second = renderPalette()
     fireEvent.change(second.input, { target: { value: 'zzz unknown' } })
     expect(screen.getByText('Search is temporarily unavailable.')).toBeInTheDocument()
-    expect(screen.queryByText(/No parts, customers/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/No results for/)).not.toBeInTheDocument()
   })
 
   it('opens the workshop command mode from the palette and returns to search', () => {

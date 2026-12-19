@@ -1,14 +1,24 @@
 import {
+  CreditNoteStatus,
   DiscountType,
   InvoiceStatus,
+  PaymentStatus,
   Prisma,
   type CustomerType,
   type InvoiceTaxMode,
 } from '@prisma/client';
 import type { InvoiceSnapshot } from '../invoices/invoice-snapshot.js';
 import { isInvoiceSnapshot } from '../invoices/invoice-snapshot.validation.js';
-import type { InvoiceSnapshotV2 } from '../invoices/invoice-snapshot-v2.js';
+import {
+  halfUpTax,
+  type InvoiceSnapshotV2,
+} from '../invoices/invoice-snapshot-v2.js';
 import { isInvoiceSnapshotV2 } from '../invoices/invoice-snapshot-v2.validation.js';
+import {
+  computeInvoiceBalance,
+  computeInvoiceCredit,
+  derivePaymentState,
+} from '../finance/receivables/invoice-balance.js';
 import { fitMcpRowsToCap } from './mcp-output.util.js';
 
 /** Statuses whose amounts were frozen into a snapshot when the invoice was committed. */
@@ -27,6 +37,19 @@ export type McpInvoiceCustomer = {
   last_name: string;
 };
 
+export type McpBalancePayment = {
+  status: PaymentStatus;
+  amount: Prisma.Decimal;
+};
+
+export type McpCreditNoteRecord = {
+  id: string;
+  credit_number: string | null;
+  status: CreditNoteStatus;
+  total_gross: Prisma.Decimal;
+  finalized_at: Date | null;
+};
+
 export type McpInvoiceListRecord = {
   id: string;
   invoice_number: string | null;
@@ -36,6 +59,8 @@ export type McpInvoiceListRecord = {
   total_gross: Prisma.Decimal;
   snapshot: unknown;
   customer: McpInvoiceCustomer;
+  credit_notes: Array<Pick<McpCreditNoteRecord, 'status' | 'total_gross'>>;
+  payments: McpBalancePayment[];
 };
 
 export type McpInvoiceLine = {
@@ -51,15 +76,11 @@ export type McpInvoiceSeller = InvoiceSnapshotV2['seller'];
 
 export type McpInvoiceTotals = { net: string; tax: string; gross: string };
 
-export type McpCreditNoteRecord = {
-  id: string;
-  credit_number: string | null;
-  status: string;
-  total_gross: Prisma.Decimal;
-  finalized_at: Date | null;
-};
-
-export type McpInvoiceDetailRecord = McpInvoiceListRecord & {
+export type McpInvoiceDetailRecord = Omit<
+  McpInvoiceListRecord,
+  'credit_notes'
+> & {
+  credit_notes: McpCreditNoteRecord[];
   tax_mode: InvoiceTaxMode;
   due_date: Date;
   total_net: Prisma.Decimal;
@@ -76,7 +97,6 @@ export type McpInvoiceDetailRecord = McpInvoiceListRecord & {
     line_discount_type: DiscountType | null;
     line_discount_value: Prisma.Decimal | null;
   }>;
-  credit_notes: McpCreditNoteRecord[];
 };
 
 /**
@@ -116,6 +136,34 @@ export function listGrossTotal(
   return record.total_gross.toFixed(2);
 }
 
+const RECEIVABLE_STATUSES = new Set<InvoiceStatus>([
+  InvoiceStatus.ISSUED,
+  InvoiceStatus.FINALIZED,
+  InvoiceStatus.PAID,
+]);
+
+/**
+ * Derived payment block (AUT-2660): the same balance as REST (`computeInvoiceBalance` on the stored gross),
+ * never stored. `customer_credit` is what was paid beyond gross minus finalized credit notes.
+ * Null for drafts and cancelled invoices.
+ */
+export function toMcpPayment(
+  record: Pick<
+    McpInvoiceListRecord,
+    'status' | 'total_gross' | 'credit_notes' | 'payments'
+  >,
+) {
+  if (!RECEIVABLE_STATUSES.has(record.status)) return null;
+  const balance = computeInvoiceBalance(record);
+  return {
+    payment_state: derivePaymentState(balance),
+    paid: balance.paid.toFixed(2),
+    credited: balance.credited.toFixed(2),
+    outstanding: balance.outstanding.toFixed(2),
+    customer_credit: computeInvoiceCredit(balance).toFixed(2),
+  };
+}
+
 export function toMcpInvoiceListRow(record: McpInvoiceListRecord) {
   return {
     id: record.id,
@@ -128,6 +176,7 @@ export function toMcpInvoiceListRow(record: McpInvoiceListRecord) {
     issued_at: record.date.toISOString(),
     total_gross: listGrossTotal(record),
     currency: record.currency ?? 'EUR',
+    payment: toMcpPayment(record),
   };
 }
 
@@ -170,6 +219,7 @@ export function toMcpInvoiceDetail(
     seller: amounts.seller,
     totals: amounts.totals,
     credit_notes: invoice.credit_notes.map(toMcpCreditNote),
+    payment: toMcpPayment(invoice),
   };
 
   const withLines = (lines: readonly McpInvoiceLine[]) => ({
@@ -301,13 +351,6 @@ function storedLineNet(item: McpInvoiceDetailRecord['items'][number]) {
     grossLine.sub(item.line_discount_value),
     new Prisma.Decimal(0),
   );
-}
-
-function halfUpTax(net: Prisma.Decimal, rate: Prisma.Decimal): Prisma.Decimal {
-  return net
-    .mul(rate)
-    .div(100)
-    .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 }
 
 function orderLink(

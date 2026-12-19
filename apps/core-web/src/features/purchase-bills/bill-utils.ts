@@ -54,17 +54,14 @@ export function parseNumber(value: string, fallback = 0) {
   return Number.isFinite(parsed) ? parsed : fallback
 }
 
+/** The calendar day (`YYYY-MM-DD`) the API takes for bill dates; a date-only input is passed on as typed, never shifted by a time zone. */
 export function toLocalDateIsoString(dateInput: string) {
-  const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateInput)
-  if (dateOnlyMatch) {
-    const year = Number(dateOnlyMatch[1])
-    const month = Number(dateOnlyMatch[2])
-    const day = Number(dateOnlyMatch[3])
-    return new Date(year, month - 1, day).toISOString()
-  }
-
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateInput)) return dateInput
   const parsed = new Date(dateInput)
-  return Number.isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString()
+  const day = Number.isNaN(parsed.getTime()) ? new Date() : parsed
+  const month = String(day.getMonth() + 1).padStart(2, '0')
+  const date = String(day.getDate()).padStart(2, '0')
+  return `${day.getFullYear()}-${month}-${date}`
 }
 
 export interface BillTotals {

@@ -31,7 +31,6 @@ function maskNamedFields(
 
 export function buildRedactedAuditSummary(record: {
   action: string;
-  actor_email: string | null;
   actor_role: string | null;
   changed_fields: unknown;
   redacted_fields: unknown;
@@ -51,7 +50,6 @@ export function buildRedactedAuditSummary(record: {
 
   return {
     action: record.action,
-    actor_email: record.actor_email,
     actor_role: record.actor_role,
     changed_fields: Array.isArray(record.changed_fields)
       ? record.changed_fields
@@ -66,12 +64,10 @@ export function buildRedactedAuditSummary(record: {
 /** Summary of an audit row of an erased customer: who and what kind of change, never a field or a value. */
 export function buildErasedAuditSummary(record: {
   action: string;
-  actor_email: string | null;
   actor_role: string | null;
 }): Record<string, unknown> {
   return {
     action: record.action,
-    actor_email: record.actor_email,
     actor_role: record.actor_role,
     changed_fields: [],
     redacted_fields: [],

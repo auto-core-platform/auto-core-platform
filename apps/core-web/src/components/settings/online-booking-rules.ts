@@ -32,3 +32,23 @@ export function changedRules(rules: OnlineBookingRules, draft: Record<RuleKey, s
   }
   return payload
 }
+
+const HOUR_MS = 3_600_000
+const DAY_MS = 24 * HOUR_MS
+
+/** Booking window of a draft: `[now + lead, now + horizon]`, or null while a value is invalid or the lead swallows the horizon (the API answers ONLINE_BOOKING_WINDOW_EMPTY). */
+export function bookableWindow(draft: Record<RuleKey, string>, now: Date): { from: Date; to: Date } | null {
+  if (!isRuleValid('minLeadHours', draft.minLeadHours) || !isRuleValid('maxDaysAhead', draft.maxDaysAhead)) return null
+  const from = new Date(now.getTime() + Number(draft.minLeadHours) * HOUR_MS)
+  const to = new Date(now.getTime() + Number(draft.maxDaysAhead) * DAY_MS)
+  return from.getTime() > to.getTime() ? null : { from, to }
+}
+
+/** Both fields are valid on their own, yet together they leave no bookable time. */
+export function isWindowEmpty(draft: Record<RuleKey, string>, now: Date): boolean {
+  return (
+    isRuleValid('minLeadHours', draft.minLeadHours) &&
+    isRuleValid('maxDaysAhead', draft.maxDaysAhead) &&
+    bookableWindow(draft, now) === null
+  )
+}

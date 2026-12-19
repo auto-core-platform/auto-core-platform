@@ -66,9 +66,12 @@ describe('MechanicController', () => {
     createdAt: new Date(),
     updatedAt: new Date(),
   };
-  const mockPartHandover = { receiveStagedPart: jest.fn() };
+  const mockPartHandover = {
+    receiveStagedPart: jest.fn(),
+    receiveAllStagedParts: jest.fn(),
+  };
   const mockInspectionService = {
-    getTaskChecklist: jest.fn(),
+    getTaskChecklistForMechanic: jest.fn(),
     updateTaskChecklistForMechanic: jest.fn(),
   };
   const mockPartSuggestions = { search: jest.fn() };
@@ -88,7 +91,10 @@ describe('MechanicController', () => {
         { provide: WorkshopInspectionService, useValue: mockInspectionService },
         { provide: MechanicFindingService, useValue: mockFindingService },
         { provide: MechanicPartHandoverService, useValue: mockPartHandover },
-        { provide: MechanicPartSuggestionService, useValue: mockPartSuggestions },
+        {
+          provide: MechanicPartSuggestionService,
+          useValue: mockPartSuggestions,
+        },
       ],
     }).compile();
 
@@ -124,7 +130,7 @@ describe('MechanicController', () => {
 
   it('scopes mechanic checklist reads through the assigned task detail', async () => {
     mockMechanicService.getMechanicTaskDetail.mockResolvedValue(baseDetail);
-    mockInspectionService.getTaskChecklist.mockResolvedValue({
+    mockInspectionService.getTaskChecklistForMechanic.mockResolvedValue({
       id: 'inspection-1',
     });
 
@@ -135,10 +141,9 @@ describe('MechanicController', () => {
       MECHANIC_ID,
       TASK_ID,
     );
-    expect(mockInspectionService.getTaskChecklist).toHaveBeenCalledWith(
-      'order-1',
-      TASK_ID,
-    );
+    expect(
+      mockInspectionService.getTaskChecklistForMechanic,
+    ).toHaveBeenCalledWith('order-1', TASK_ID);
   });
 
   it('scopes mechanic checklist updates through the assigned task detail', async () => {
@@ -278,8 +283,25 @@ describe('MechanicController', () => {
 
     const result = await controller.suggestParts(TASK_ID, 'öl');
 
-    expect(mockPartSuggestions.search).toHaveBeenCalledWith(MECHANIC_ID, TASK_ID, 'öl');
+    expect(mockPartSuggestions.search).toHaveBeenCalledWith(
+      MECHANIC_ID,
+      TASK_ID,
+      'öl',
+    );
     expect(result).toEqual({ data });
+  });
+
+  it('receiveAllParts books all staged lines out, then returns the refreshed detail', async () => {
+    mockPartHandover.receiveAllStagedParts.mockResolvedValue(undefined);
+    mockMechanicService.getMechanicTaskDetail.mockResolvedValue(baseDetail);
+
+    const result = await controller.receiveAllParts(TASK_ID);
+
+    expect(mockPartHandover.receiveAllStagedParts).toHaveBeenCalledWith(
+      MECHANIC_ID,
+      TASK_ID,
+    );
+    expect(result).toBe(baseDetail);
   });
 
   it('receivePart books the staged line out, then returns the refreshed detail', async () => {

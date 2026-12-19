@@ -110,7 +110,11 @@ export class SiteMembershipService {
     if (user?.firebaseUid) {
       this.dashboardRealtime.emitSiteAccessScopeUpdated(user.firebaseUid);
       if (user.active_site_id === null) {
-        this.dashboardRealtime.emitSiteContextUpdated(user.firebaseUid, null);
+        this.dashboardRealtime.emitSiteContextUpdated(
+          user.firebaseUid,
+          null,
+          tenantId,
+        );
       }
     }
 

@@ -53,6 +53,7 @@ export function toWorkshopOrderSummary(
     vehicle_registration: order.vehicle.plate?.trim() || null,
     vehicle_description: vehicleDescription || null,
     site_name: order.site?.name ?? null,
+    site_id: order.site_id ?? null,
     in_active_site: !order.site_id || order.site_id === activeSiteId,
     is_locked: isOrderLocked(order),
   };

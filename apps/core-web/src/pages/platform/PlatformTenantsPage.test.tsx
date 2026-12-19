@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { toast } from 'sonner'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthSession } from '@/api/auth-session'
@@ -39,6 +40,7 @@ const platformTenantsResult = {
   refetch: vi.fn(),
 }
 
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: vi.fn(),
 }))
@@ -354,6 +356,46 @@ describe('PlatformTenantsPage', () => {
     )
     expect(await screen.findByText(dePlatform.tenants.editSheet.title)).toBeInTheDocument()
     expect(screen.getByTestId('platform-tenant-invite')).toBeInTheDocument()
+  })
+
+  it('shows one toast naming tenant created and failed invitation when the invite fails', async () => {
+    vi.mocked(useAuthSession).mockReturnValue({
+      data: { platformRole: 'SUPER_ADMIN' },
+      isLoading: false,
+    } as ReturnType<typeof useAuthSession>)
+    createMutateAsync.mockResolvedValue({
+      ...platformTenantsResult.data.data[0],
+      id: 'tenant-2',
+      name: 'South Branch',
+      slug: 'south-branch',
+      memberCount: 0,
+    })
+    inviteMutateAsync.mockRejectedValue(new Error('Failed to resolve Firebase user'))
+    vi.mocked(toast.error).mockClear()
+    vi.mocked(toast.success).mockClear()
+
+    render(
+      <MemoryRouter initialEntries={['/platform/tenants']}>
+        <Routes>
+          <Route path='/platform/tenants' element={<PlatformTenantsPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: dePlatform.tenants.createButton }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText(dePlatform.tenants.form.name), { target: { value: 'South Branch' } })
+    fireEvent.change(within(dialog).getByLabelText(dePlatform.tenants.form.slug), { target: { value: 'south-branch' } })
+    fireEvent.change(within(dialog).getByLabelText(dePlatform.tenants.createDialog.adminEmail), {
+      target: { value: 'chef@example.com' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: dePlatform.tenants.createDialog.submit }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+    expect(toast.error).toHaveBeenCalledWith(
+      dePlatform.tenants.toast.createdInviteFailed.replace('{{email}}', 'chef@example.com'),
+    )
+    expect(toast.success).not.toHaveBeenCalled()
   })
 
   it('invites an admin from the detail and hides the empty hint once a member exists', async () => {

@@ -5,7 +5,6 @@ import type { DisplayLanguage } from '@prisma/client';
 import type { PdfRenderMode } from '../common/i18n/pdf-render-mode.js';
 import * as Sentry from '@sentry/node';
 import { PlaywrightBrowserService } from '../common/index.js';
-import { installPdfRendererRequestGuard } from '../common/pdf/pdf-page-request-guard.js';
 import { escapeHtml } from '../common/pdf/pdf-layout.js';
 import { loadBundledBrandFontCss } from '../document-branding/bundled-brand-font-css.js';
 import { resolveBrandingLogoDataUrl } from '../invoices/invoice-pdf-render-inputs.helpers.js';
@@ -16,6 +15,7 @@ import {
   buildWorkshopFooterTemplate,
   buildWorkshopHtmlDocument,
 } from './workshop-pdf.layout.js';
+import { openGuardedPdfPage } from '../common/pdf/pdf-page-factory.js';
 
 @Injectable()
 export class WorkshopPdfRenderer {
@@ -57,12 +57,9 @@ export class WorkshopPdfRenderer {
       async () => {
         const orderNumber = order.order_number ?? order.id;
         const browser = await this.browserService.getBrowser();
-        const page = await browser.newPage();
+        const page = await openGuardedPdfPage(browser);
 
         try {
-          if (branding) {
-            await installPdfRendererRequestGuard(page);
-          }
           const html = this.generateHtml(
             order,
             orderNumber,

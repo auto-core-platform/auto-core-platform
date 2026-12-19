@@ -85,7 +85,7 @@ test.describe('Bank reconciliation split across invoices (AUT-1315)', () => {
     await expect(page.getByText(deFinance.bankReconciliation.emptyTitle)).toBeVisible()
     expect(confirmBodies).toEqual([
       {
-        transactionVersion: 1,
+        expectedVersion: 1,
         allocations: [
           { invoiceId: 'inv-6', amount: '204.00' },
           { invoiceId: 'inv-8', amount: '47.40' },
@@ -94,6 +94,40 @@ test.describe('Bank reconciliation split across invoices (AUT-1315)', () => {
       },
     ])
     await attach(page, testInfo, 'bank-split-confirmed-de-1280')
+    expect(problems).toEqual([])
+  })
+
+  test('Enter after clicking an invoice checkbox confirms with one request (AUT-2305)', async ({ page }, testInfo) => {
+    const confirmBodies: unknown[] = []
+    const problems = watchBankErrors(page)
+    await mockBankReconciliationApis(page, {
+      transaction: TX,
+      suggestions: SUGGESTIONS,
+      confirmResponse: SPLIT_RESPONSE,
+      onConfirm: (_url, body) => confirmBodies.push(body),
+      transactionsFor: (status) => (confirmBodies.length > 0 || status !== 'UNMATCHED' ? [] : [TX]),
+    })
+
+    await page.goto('/finance/bank-reconciliation')
+    await expect(page.locator('[data-selection-summary]')).toContainText(fullSum)
+    // Toggle off and on again by mouse: the checkbox keeps focus, selection stays complete.
+    const checkbox = page.getByRole('checkbox').nth(1)
+    await checkbox.click()
+    await checkbox.click()
+    await expect(checkbox).toBeFocused()
+    await expect(page.locator('[data-selection-summary]')).toContainText(fullSum)
+    await attach(page, testInfo, 'bank-split-checkbox-focused-before-enter-de-1280')
+
+    await page.keyboard.press('Enter')
+    await expect(page.getByText(deFinance.bankReconciliation.emptyTitle)).toBeVisible()
+    expect(confirmBodies).toHaveLength(1)
+    expect(confirmBodies[0]).toMatchObject({
+      allocations: [
+        { invoiceId: 'inv-6', amount: '204.00' },
+        { invoiceId: 'inv-8', amount: '47.40' },
+      ],
+    })
+    await attach(page, testInfo, 'bank-split-enter-on-checkbox-confirmed-de-1280')
     expect(problems).toEqual([])
   })
 

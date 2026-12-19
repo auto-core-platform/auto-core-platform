@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/lib/error-utils'
 import { PlannerHeldBayAlert } from '@/components/workshop/planner/PlannerHeldBayAlert'
+import { scheduleFieldErrorMessage } from '@/features/workshop/planner/planner-schedule-field-error'
 import { heldByOnlineRequestId } from '@/features/workshop/online-request-conflict'
 import {
   type PlannerBooking,
@@ -11,10 +12,8 @@ import {
 } from '@/api/workshop'
 import { usePlannerCreateOrder } from '@/features/workshop/planner/usePlannerCreateOrder'
 import { PlannerSubmitButton } from '@/components/workshop/planner/PlannerSubmitButton'
-import { PlannerSelectedVehicle } from '@/components/workshop/planner/PlannerSelectedVehicle'
-import { PlannerSearchResultList } from '@/components/workshop/planner/PlannerSearchResultList'
-import { PlannerQuickRegisterSlot } from '@/components/workshop/planner/PlannerQuickRegisterSlot'
-import { type PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
+import { PlannerVehicleSearch } from '@/components/workshop/planner/PlannerVehicleSearch'
+import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
 import { plannerSubmitReason, usePlannerSlotChecks } from '@/features/workshop/planner/usePlannerSlotChecks'
 import {
   isTimeLockedOrder,
@@ -29,19 +28,17 @@ import { PlannerTimeFields } from '@/components/workshop/planner/PlannerTimeFiel
 import { PlannerScheduleNotes } from '@/components/workshop/planner/PlannerScheduleNotes'
 import { PlannerResourceFields } from '@/components/workshop/planner/PlannerResourceFields'
 import { PlannerDurationPicker } from '@/components/workshop/planner/PlannerDurationPicker'
-import { usePlannerSearch } from '@/features/workshop/planner/usePlannerSearch'
 import { MechanicAwayAlert } from '@/components/hr/MechanicAwayAlert'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import {
   Sheet,
   SheetContent,
   SheetDescription,
-  SheetFooter,
   SheetHeader,
   SheetTitle,
+  SheetFooter,
 } from '@/components/ui/sheet'
 import type { components } from '@/api/generated/openapi'
 import { bookablePlannerBays, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
@@ -148,8 +145,6 @@ export function PlannerCreateSheet({
     setScheduleError,
   )
 
-  const { searchResults, showResults, searchLoading } = usePlannerSearch(debouncedSearch, setSelectedVehicle)
-
   const { selectedMechanicAway, bayCollision, mechanicOverlap, outsideHours } = usePlannerSlotChecks({
     bookings,
     employeesAway,
@@ -185,6 +180,7 @@ export function PlannerCreateSheet({
     }
 
     setHeldBay(null)
+    setScheduleError(null)
     try {
       const order = await createOrder.mutateAsync({
         customerId: selectedVehicle.customer.id,
@@ -202,7 +198,7 @@ export function PlannerCreateSheet({
       handleOpenChange(false)
       navigate(`/workshop/orders/${order.id}`)
     } catch (error) {
-      reportCreateFailure(error, t('planner.createSheet.toastCreateFailed'), setHeldBay)
+      reportCreateFailure(error, t('planner.createSheet.toastCreateFailed'), setHeldBay, setScheduleError)
     }
   }
 
@@ -210,45 +206,23 @@ export function PlannerCreateSheet({
 
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-lg max-sm:flex max-sm:flex-col max-sm:gap-0 max-sm:pb-0 max-sm:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] max-sm:[&>button:first-of-type]:top-[calc(1rem+env(safe-area-inset-top,0px))] max-sm:[&_button]:min-h-11 max-sm:[&_input]:min-h-11">
-        <SheetHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
+      <SheetContent className="w-full overflow-y-auto sm:max-w-lg max-sm:flex max-sm:flex-col max-sm:gap-0 max-sm:pb-0 max-sm:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] max-sm:[&>.sheet-close]:top-[calc(1rem+env(safe-area-inset-top,0px))] max-sm:[&_button]:min-h-11 max-sm:[&_input]:min-h-11">
+        <SheetHeader className="space-y-0 sm:min-h-28 sm:pr-72">
           <div>
             <SheetTitle>{labels.title}</SheetTitle>
             <SheetDescription>{labels.description}</SheetDescription>
           </div>
-          <PlannerSubmitButton id="planner-submit-reason" wrapperClassName="max-w-44 shrink-0 max-sm:hidden" label={labels.submit}
-            reason={submitReason} pending={submitPending} onClick={handleCreate} />
         </SheetHeader>
 
         <div className="mt-6 space-y-4">
           {!scheduledOrderId && (
-          <div className="space-y-2">
-            <Label htmlFor="planner-search" className={REQUIRED_LABEL_CLASS}>{t('planner.createSheet.searchLabel')}</Label>
-            <Input
-              id="planner-search"
-              aria-required
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder={t('planner.createSheet.searchPlaceholder')}
-            />
-            {selectedVehicle && <PlannerSelectedVehicle vehicle={selectedVehicle} />}
-            {searchLoading && <p className="text-xs text-muted-foreground">{t('planner.createSheet.searching')}</p>}
-            {showResults && (
-              <PlannerSearchResultList
-                results={searchResults}
-                selectedId={selectedVehicle?.id}
-                onSelect={setSelectedVehicle}
-              />
-            )}
-            <PlannerQuickRegisterSlot
-              showResults={showResults}
-              results={searchResults}
-              selectedVehicle={selectedVehicle}
-              searchTerm={debouncedSearch}
-              onSelect={setSelectedVehicle}
-              onSearch={setSearch}
-            />
-          </div>
+          <PlannerVehicleSearch
+            search={search}
+            debouncedSearch={debouncedSearch}
+            onSearch={setSearch}
+            selectedVehicle={selectedVehicle}
+            onSelectVehicle={setSelectedVehicle}
+          />
           )}
 
           <PlannerResourceFields
@@ -333,6 +307,10 @@ export function PlannerCreateSheet({
           )}
         </div>
 
+        {/* Last in tab order (after the fields), pinned to the header's top right on desktop. */}
+        <PlannerSubmitButton id="planner-submit-reason" wrapperClassName="absolute right-16 top-6 w-56 max-sm:hidden" label={labels.submit}
+          reason={submitReason} pending={submitPending} onClick={handleCreate} />
+
         {/* Phone: the primary action moves from the header to a pinned, safe-area aware footer. */}
         <SheetFooter className="sticky bottom-0 -mx-6 mt-auto border-t bg-background px-6 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-3 sm:hidden">
           <PlannerSubmitButton id="planner-submit-reason-mobile" wrapperClassName="flex flex-col" className="min-h-11" label={labels.submit}
@@ -348,7 +326,13 @@ function reportCreateFailure(
   error: unknown,
   fallback: string,
   setHeldBay: (held: { requestId: string; message: string }) => void,
+  setScheduleError: (message: string) => void,
 ) {
+  const fieldMessage = scheduleFieldErrorMessage(error, fallback)
+  if (fieldMessage) {
+    setScheduleError(fieldMessage)
+    return
+  }
   const message = getErrorMessage(error, fallback)
   const requestId = heldByOnlineRequestId(error)
   if (requestId) setHeldBay({ requestId, message })

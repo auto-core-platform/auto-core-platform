@@ -315,7 +315,31 @@ export class PlatformAdminService {
         take: PLATFORM_TENANT_HISTORY_LIMIT,
       }),
     );
-    return { data: rows.map((row) => mapPlatformTenantHistoryEntry(row)) };
+    // The log stores only actor_user_id (AUT-2669): the platform actor's email is resolved at read time.
+    const actorIds = [
+      ...new Set(
+        rows
+          .map((row) => row.actor_user_id)
+          .filter((value): value is string => Boolean(value)),
+      ),
+    ];
+    const actors = actorIds.length
+      ? await this.systemPrisma.user.findMany({
+          where: { firebaseUid: { in: actorIds } },
+          select: { firebaseUid: true, email: true },
+        })
+      : [];
+    const emailById = new Map(
+      actors.map((actor) => [actor.firebaseUid, actor.email]),
+    );
+    return {
+      data: rows.map((row) =>
+        mapPlatformTenantHistoryEntry(
+          row,
+          row.actor_user_id ? (emailById.get(row.actor_user_id) ?? null) : null,
+        ),
+      ),
+    };
   }
 
   private buildTenantOrderBy(
@@ -438,6 +462,15 @@ export class PlatformAdminService {
     rawSlug: string | undefined,
     excludeTenantId?: string,
   ): Promise<Error> {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2025'
+    ) {
+      return new NotFoundException({
+        code: PLATFORM_TENANT_NOT_FOUND_CODE,
+        message: 'Tenant not found.',
+      });
+    }
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === 'P2002' &&

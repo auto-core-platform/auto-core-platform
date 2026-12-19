@@ -63,6 +63,11 @@ export function AttendanceDaySummary({ summary, timezone, t }: AttendanceDaySumm
           })}
         </p>
       ) : null}
+      {summary.leaveConflict ? (
+        <p className='text-sm font-medium text-destructive' role='status' data-testid='summary-leave-conflict'>
+          {t('clock.summary.leaveConflict')}
+        </p>
+      ) : null}
       {summary.breakMissing ? (
         <p className='text-sm font-medium text-destructive' role='status' data-testid='summary-break-missing'>
           {t('clock.summary.breakMissing')}

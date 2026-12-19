@@ -28,7 +28,6 @@
       "SOFT_OPT_IN_INCOMPLETE": "Opt-in unvollständig"
     },
     "textRequired": "Bitte den dem Kunden gezeigten Einwilligungstext eingeben.",
-    "textVersion": "Textversion",
     "textShown": "Dem Kunden gezeigter Einwilligungstext",
     "grantDialogTitle": "Marketing-Einwilligung erfassen",
     "revokeDialogTitle": "Marketing-Einwilligung widerrufen",
@@ -60,7 +59,7 @@
   "list": {
     "title": "Kunden",
     "description": "Kundenstamm und CRM verwalten.",
-    "addCustomer": "Kunde",
+    "addCustomer": "Neuer Kunde",
     "searchPlaceholder": "Name, Telefon, Kennzeichen oder FIN…",
     "empty": "Noch keine Kunden angelegt.",
     "emptyAction": "Kunde anlegen",
@@ -80,7 +79,9 @@
       "open": "Kunde öffnen"
     },
     "filters": {
-      "restricted": "Eingeschränkt"
+      "restricted": "Altbestand (DSGVO-eingeschränkt)",
+      "hidden": "{{count}} ausgeblendet",
+      "privacyStale": "DSGVO veraltet"
     }
   },
   "peek": {
@@ -102,7 +103,7 @@
     "liftRestrictionFailed": "Einschränkung konnte nicht aufgehoben werden",
     "updated": "Kunde aktualisiert",
     "updateFailed": "Kunde konnte nicht aktualisiert werden",
-    "addVehicle": "Fahrzeug",
+    "addVehicle": "Neues Fahrzeug",
     "addVehiclePalette": "Fahrzeug anlegen",
     "addVehicleKeywords": "anlegen neu neues hinzufügen hinzu erfassen",
     "noVehicleForService": "Kein Fahrzeug vorhanden. Ihre Rolle darf keine Fahrzeuge anlegen.",
@@ -110,12 +111,14 @@
       "activity": "Verlauf",
       "overview": "Übersicht",
       "orders": "Aufträge",
-      "activeOrders": "Aktive Aufträge",
+      "activeOrders": "Offene Aufträge",
       "invoices": "Rechnungsverlauf",
       "vehicles": "Fahrzeuge",
       "consent": "Kontaktpräferenzen"
     },
     "contactInformation": "Kontaktdaten",
+    "neededForOrders": "Für Aufträge nötig",
+    "addressIncomplete": "Unvollständig",
     "invoiceHint": "Rechnungen werden aus Kundenaufträgen erstellt.",
     "phoneLabel": "Tel.: {{phone}}",
     "notAvailable": "k. A.",
@@ -125,7 +128,7 @@
     "address": "Adresse",
     "startService": "Werkstattauftrag",
     "newSalesOrder": "Kundenauftrag",
-    "activeOrders": "Aktive Aufträge",
+    "activeOrders": "Offene Aufträge",
     "orderHistory": "Auftragshistorie",
     "vehicles": "Fahrzeuge",
     "noVehicles": "Keine Fahrzeuge verknüpft",
@@ -199,7 +202,7 @@
       "status": "Status",
       "total": "Summe",
       "invoiceNumber": "Rechnung Nr.",
-      "noActiveOrders": "Keine aktiven Aufträge",
+      "noActiveOrders": "Keine offenen Aufträge",
       "noOrders": "Keine Aufträge",
       "noInvoices": "Keine Rechnungen",
       "noRecentInvoices": "Keine aktuellen Rechnungen",
@@ -235,9 +238,22 @@
       "vat_id": "UID-Nummer",
       "title": "Titel",
       "title_suffix": "Titel nachgestellt",
-      "letter_salutation": "Briefanrede"
+      "letter_salutation": "Briefanrede",
+      "type": "Kundenart",
+      "contact_email_ok": "E-Mail-Kontakt erlaubt",
+      "preferred_language": "Sprache",
+      "block_level": "Sperre",
+      "block_reason": "Sperrgrund",
+      "salutation": "Anrede",
+      "payment_terms_days": "Zahlungsziel",
+      "payment_terms_text": "Zahlungsbedingungen",
+      "default_bill_to_customer_id": "Standard-Rechnungsempfänger",
+      "labor_price_group_id": "Preisgruppe Arbeit",
+      "custom_fields": "Zusatzfelder",
+      "dunning_block": "Mahnsperre"
     },
-    "legacyOpenItems": "Offene Posten Vorsystem: {{amount}}",
+    "legacyOpenItems": "Vorsystem offen: {{amount}}",
+    "legacyOpenItemsOverdue": "({{overdue}} überfällig)",
     "legacyOpenItemsDetail_one": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
     "legacyOpenItemsDetail_other": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
     "legacyOverdueFlag": "Vorsystem: überfällige Posten – Buchhaltung klären",
@@ -252,18 +268,17 @@
     "created": "Kunde angelegt",
     "saveFailed": "Kunde konnte nicht gespeichert werden",
     "openExisting": "Kunden öffnen",
-    "editEntries": "Bearbeiten",
-    "createUnconfirmed": "Kunde nicht bestätigt. Bitte prüfen Sie die Kundenliste, bevor Sie ihn erneut anlegen.",
-    "checkFields": "Bitte die markierten Felder prüfen.",
     "moreDetails": "Weitere Angaben",
     "requiredHint": "* Pflichtfeld",
     "errors": {
       "email": "Bitte eine gültige E-Mail-Adresse eingeben oder das Feld leer lassen.",
+      "phone": "Bitte eine gültige Telefonnummer eingeben (mind. 6 Ziffern).",
+      "vatId": "Bitte eine gültige UID eingeben, z. B. ATU12345678.",
       "invalid": "Bitte diese Angabe prüfen.",
       "nameRequired": "Bitte Nachnamen eingeben.",
+      "namesRequired": "Bitte Vor- und Nachnamen eingeben.",
       "companyNameRequired": "Bitte Firmennamen eingeben.",
-      "firstNameRequired": "Bitte Vornamen eingeben.",
-      "required": "Pflichtfeld"
+      "firstNameRequired": "Bitte Vornamen eingeben."
     },
     "type": "Typ",
     "selectType": "Typ wählen",
@@ -277,7 +292,9 @@
     "contactEmailOkLabel": "E-Mail-Adresse für Auftragskommunikation bestätigt",
     "contactEmailOkDescription": "Der Kunde hat die Nutzung dieser E-Mail für Auftragskommunikation bestätigt.",
     "contactEmailOkDescriptionEstimate": "Ohne diese Bestätigung kann der Kostenvoranschlag nicht per E-Mail gesendet werden.",
+    "contactEmailOkInfoAria": "Hinweis zur E-Mail-Bestätigung anzeigen",
     "addressSection": "Adresse",
+    "neededForOrders": "Für Aufträge nötig",
     "saveChanges": "Änderungen speichern",
     "createCustomer": "Kunde anlegen",
     "createAndOpen": "Anlegen und öffnen",
@@ -292,7 +309,7 @@
     "paymentTerms": {
       "section": "Zahlungsbedingungen",
       "days": "Zahlungsziel (Tage)",
-      "daysHint": "Leer: Standard der Firma",
+      "daysPlaceholder": "Standard der Firma",
       "text": "Zahlungstext",
       "errors": {
         "integer": "Bitte eine ganze Zahl eingeben.",
@@ -325,7 +342,7 @@
       "vehicleNotices": "Fahrzeughinweise",
       "loanerBookings": "Leihwagen",
       "notes": "Notiz",
-      "audit": "Änderungsprotokoll"
+      "audit": "Änderungsverlauf"
     },
     "types": {
       "workshop_order": "Werkstattauftrag",
@@ -337,7 +354,7 @@
       "vehicle_notice": "Fahrzeughinweis",
       "loaner_booking": "Leihwagen",
       "customer_note": "Notiz",
-      "audit": "Änderungsprotokoll"
+      "audit": "Änderungsverlauf"
     }
   },
   "notes": {
@@ -356,7 +373,7 @@
     "unpinAction": "Lösen",
     "pinnedBadge": "Angeheftet",
     "deleteConfirmTitle": "Notiz löschen?",
-    "deleteConfirmDescription": "Die Notiz wird unwiderruflich gelöscht. Im Änderungsprotokoll bleibt kein Notiztext gespeichert.",
+    "deleteConfirmDescription": "Die Notiz wird unwiderruflich gelöscht. Im Änderungsverlauf bleibt kein Notiztext gespeichert.",
     "legalHint": "Hinweis: Erfassen Sie keine besonderen Kategorien personenbezogener Daten (z. B. Gesundheitsdaten gemäß Art. 9 DSGVO) und keine beleidigenden, abwertenden oder rein privaten Bemerkungen. Der Kunde kann den Wortlaut im Rahmen einer Auskunft einsehen.",
     "privacyInfoAria": "Hinweis zum Datenschutz",
     "createSuccess": "Notiz gespeichert.",
@@ -400,5 +417,75 @@
     "saved": "Rechnungsempfänger gespeichert",
     "saveFailed": "Rechnungsempfänger nicht gespeichert",
     "change": "Ändern"
+  },
+  "privacy": {
+    "title": "Datenschutzerklärung",
+    "hintLabel": "Hinweis zur Datenschutzerklärung",
+    "infoText": "Der Datenschutzhinweis informiert, er ist keine Einwilligung. Einwilligungen sind freiwillig und jederzeit widerrufbar.",
+    "status": {
+      "current": "Aktuell: Fassung {{version}} unterschrieben am {{date}}",
+      "newVersionOpen": "Neue Fassung offen",
+      "lastSigned": "Zuletzt: Fassung {{version}} am {{date}}",
+      "requestOpen": "Anfrage offen seit {{date}}",
+      "never": "Noch nie unterschrieben"
+    },
+    "actions": {
+      "open": "Datenschutzerklärung öffnen",
+      "tablet": "DSGVO unterschreiben (Tablet)",
+      "linkEmail": "DSGVO unterschreiben (Link per E-Mail)",
+      "handout": "DSGVO unterschreiben (Link übergeben)",
+      "showLink": "Link anzeigen",
+      "refresh": "Status aktualisieren",
+      "withdraw": "Anfrage zurückziehen",
+      "signedPdf": "Nachweis-PDF"
+    },
+    "reasons": {
+      "noTemplate": "Keine veröffentlichte Vorlage für diesen Kundentyp",
+      "noConnection": "Keine autosign-Verbindung für diese Firma",
+      "paused": "autosign-Verbindung pausiert",
+      "noTablet": "Kein Tablet aktiv",
+      "noEmail": "Kunde hat keine bestätigte E-Mail-Adresse",
+      "linkPreparing": "Link wird noch vorbereitet"
+    },
+    "confirm": {
+      "withdrawTitle": "Anfrage zurückziehen?",
+      "withdrawBody": "Der Kunde kann dann nicht mehr unterschreiben."
+    },
+    "toast": {
+      "tabletSent": "An das Tablet gesendet",
+      "linkEmailSent": "Link per E-Mail gesendet",
+      "handoutCreated": "Link wird vorbereitet",
+      "refreshed": "Status aktualisiert",
+      "withdrawn": "Anfrage zurückgezogen"
+    },
+    "errors": {
+      "generic": "Aktion nicht möglich. Bitte erneut versuchen.",
+      "PRIVACY_TEMPLATE_NOT_PUBLISHED": "Keine veröffentlichte Vorlage für diesen Kundentyp.",
+      "PRIVACY_RECIPIENT_EMAIL_REQUIRED": "Für den Link per E-Mail fehlt die Adresse.",
+      "AUTOSIGN_NOT_CONFIGURED": "autosign ist für diese Firma nicht eingerichtet.",
+      "SIGNATURE_REFRESH_THROTTLED": "Bitte 30 Sekunden warten.",
+      "SIGNATURE_REQUEST_SIGNED": "Die Anfrage ist schon unterschrieben.",
+      "SIGNATURE_REQUEST_BUSY": "Die Anfrage wird gerade bearbeitet.",
+      "SIGNATURE_LINK_NOT_AVAILABLE": "Der Link ist nicht mehr verfügbar.",
+      "SIGNED_DOCUMENT_NOT_AVAILABLE": "Kein unterschriebenes PDF vorhanden.",
+      "AUTOSIGN_UNREACHABLE": "autosign ist nicht erreichbar.",
+      "AUTOSIGN_CONNECTION_PAUSED": "Die autosign-Verbindung ist pausiert."
+    },
+    "notApplied": {
+      "title": "Nicht übernommene Angaben",
+      "line": "{{purpose}} ({{channel}}): {{reason}}",
+      "NOT_APPLIED_NEWER_CHOICE": "neuere Entscheidung des Kunden gilt",
+      "NOT_APPLIED_NO_CONTACT": "kein Kontaktweg hinterlegt"
+    },
+    "source": {
+      "signature": "Unterschrift (autosign)",
+      "line": "Quelle: {{source}} vom {{date}} – {{purposes}}"
+    },
+    "timeline": {
+      "receipt": "Datenschutzerklärung Fassung {{version}} unterschrieben",
+      "receiptNote": "Hinweis zur Kenntnis genommen, keine Einwilligung.",
+      "version": "Fassung {{version}}",
+      "showText": "Gezeigten Text anzeigen"
+    }
   }
 }

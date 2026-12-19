@@ -1,8 +1,5 @@
-import {
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { forbiddenPermission } from '../permissions/forbidden-permission.js';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { AgentPolicyTier } from '@prisma/client';
 import { MCP_WRITE_POLICY_ACTION_TYPES } from '../agent-policy/agent-policy.constants.js';
 import { MCP_WRITE_POLICY_ACTION_TYPES_AUT596 } from './mcp-write-policy-action-types.aut596.js';
@@ -88,7 +85,7 @@ export class McpCapabilitiesService {
   async whoami(session: { agentId?: string }): Promise<McpWhoami> {
     const user = this.tenantContext.getAuthenticatedUser();
     if (!user?.tenantId) {
-      throw new ForbiddenException('MCP requires an active tenant membership');
+      throw forbiddenPermission();
     }
     const tenantId = user.tenantId;
     const [caller, tenant, site, mode, userLocale] = await Promise.all([

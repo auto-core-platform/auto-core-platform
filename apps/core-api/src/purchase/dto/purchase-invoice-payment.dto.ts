@@ -1,12 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
-  IsDateString,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   MaxLength,
-  Min,
 } from 'class-validator';
 
 export class RecordPurchaseInvoicePaymentDto {
@@ -15,22 +13,21 @@ export class RecordPurchaseInvoicePaymentDto {
     example: '2026-12-06',
   })
   @IsOptional()
-  @IsDateString()
+  @IsString()
   paidAt?: string;
 
   @ApiPropertyOptional({
-    description: 'Money paid. Defaults to the open amount.',
+    description:
+      'Money paid. Required (greater than 0) for a bill with a total above 0.',
     example: 100,
   })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
   amount?: number;
 
   @ApiPropertyOptional({ description: 'Skonto deducted.', example: 2 })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
   discountAmount?: number;
 
   @ApiPropertyOptional()
@@ -41,11 +38,14 @@ export class RecordPurchaseInvoicePaymentDto {
 }
 
 export class CancelPurchaseInvoicePaymentDto {
-  @ApiProperty()
+  @ApiProperty({
+    required: true,
+    description: 'Blank values are rejected with a specific error code.',
+  })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @MaxLength(500)
-  reason!: string;
+  reason?: string;
 }
 
 export class CancelPurchaseInvoiceDto {

@@ -598,6 +598,7 @@ describe('SiteService behavior', () => {
       expect(harness.dashboardRealtime.emitSiteContextUpdated).toHaveBeenCalledWith(
         'uid-1',
         null,
+        TENANT_ID,
       );
     });
 

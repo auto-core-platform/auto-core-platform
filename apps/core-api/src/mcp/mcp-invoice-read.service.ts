@@ -1,3 +1,4 @@
+import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
 import { escapeLike } from '../common/utils/like-escape.util.js';
 import {
   BadRequestException,
@@ -8,6 +9,7 @@ import type { Prisma } from '@prisma/client';
 import type { z } from 'zod';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { invoiceBalanceSelect } from '../finance/receivables/invoice-balance.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { MCP_DEFAULT_PAGE_SIZE } from './mcp.constants.js';
 import { buildMcpKeysetPage, keysetCursorOf } from './mcp-audit-read.mapper.js';
@@ -42,7 +44,7 @@ const CUSTOMER_SELECT = {
   last_name: true,
 } as const;
 
-const LIST_SELECT = {
+const LIST_SELECT = (tenantId: string) => ({
   id: true,
   invoice_number: true,
   status: true,
@@ -51,7 +53,9 @@ const LIST_SELECT = {
   total_gross: true,
   snapshot: true,
   customer: { select: CUSTOMER_SELECT },
-} as const;
+  credit_notes: invoiceBalanceSelect(tenantId).credit_notes,
+  payments: invoiceBalanceSelect(tenantId).payments,
+});
 
 function decodeCursorOrThrow(cursor: string): McpKeysetCursor {
   const decoded = decodeMcpKeysetCursor(cursor);
@@ -135,7 +139,7 @@ export class McpInvoiceReadService {
       where,
       orderBy: INVOICES_NEWEST_FIRST,
       take: pageSize + 1,
-      select: LIST_SELECT,
+      select: LIST_SELECT(tenantId),
     });
     return buildMcpKeysetPage({
       records,
@@ -165,9 +169,10 @@ export class McpInvoiceReadService {
         workshop_order_id: true,
         sales_order_id: true,
         customer: { select: CUSTOMER_SELECT },
+        payments: invoiceBalanceSelect(tenantId).payments,
         items: {
           where: { tenant_id: tenantId },
-          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          orderBy: [...INVOICE_ITEM_LINE_ORDER],
           select: {
             description: true,
             quantity: true,

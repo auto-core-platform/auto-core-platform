@@ -5,6 +5,7 @@ import { accessForRole } from '@/access/test-access'
 import * as consentApi from '@/api/customer-consent'
 import * as authSessionApi from '@/api/auth-session'
 import * as sitesApi from '@/api/sites'
+import * as privacyApi from '@/api/customer-privacy-declarations'
 import { CustomerConsentPanel } from './CustomerConsentPanel'
 
 vi.mock('@/api/customer-consent')
@@ -12,6 +13,7 @@ vi.mock('@/api/auth-session')
 const access = vi.hoisted(() => ({ role: null as 'OWNER' | null }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(access.role) }))
 vi.mock('@/api/sites')
+vi.mock('@/api/customer-privacy-declarations')
 
 const LE_1 = { id: 'site-1', code: 'S1', name: 'Site 1', legalEntityId: 'le-1', legalEntityName: 'Autohaus Nord GmbH' }
 const LE_2 = { id: 'site-2', code: 'S2', name: 'Site 2', legalEntityId: 'le-2', legalEntityName: 'Autohaus Süd GmbH' }
@@ -38,6 +40,16 @@ function mockQueries(
     history as unknown as ReturnType<typeof consentApi.useCustomerCommunicationHistory>,
   )
 }
+
+beforeEach(() => {
+  vi.mocked(privacyApi.usePrivacyDeclarations).mockReturnValue(
+    { data: [], isLoading: false } as unknown as ReturnType<typeof privacyApi.usePrivacyDeclarations>,
+  )
+  vi.mocked(privacyApi.usePrivacySignatureOptionsByController).mockReturnValue(new Map())
+  vi.mocked(privacyApi.usePrivacyCommand).mockReturnValue(
+    { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof privacyApi.usePrivacyCommand>,
+  )
+})
 
 describe('CustomerConsentPanel loading states (AUT-659)', () => {
   beforeEach(() => {
@@ -261,9 +273,9 @@ describe('CustomerConsentPanel grant and revoke (AUT-2447 regression)', () => {
   })
 
   it.each([
-    { name: 'grant', open: 'Marketing-Einwilligung erfassen', confirm: 'Bestätigen und speichern', status: 'GRANTED' },
-    { name: 'revoke', open: 'Marketing widerrufen', confirm: 'Widerruf bestätigen', status: 'REVOKED' },
-  ])('WHEN a user records a $name THEN the event is sent for channel, purpose and controller', async ({ open, confirm, status }) => {
+    { name: 'grant', open: 'Marketing-Einwilligung erfassen', confirm: 'Bestätigen und speichern', status: 'GRANTED', extra: { text_version: 'mkt-v1' } },
+    { name: 'revoke', open: 'Marketing widerrufen', confirm: 'Widerruf bestätigen', status: 'REVOKED', extra: {} },
+  ])('WHEN a user records a $name THEN the event is sent for channel, purpose and controller', async ({ open, confirm, status, extra }) => {
     mockQueries({ data: blocked, isLoading: false }, { data: [], isLoading: false })
     render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' contactEmail='a@example.com' /></MemoryRouter>)
 
@@ -281,8 +293,25 @@ describe('CustomerConsentPanel grant and revoke (AUT-2447 regression)', () => {
         channel: 'EMAIL',
         purpose: 'NEWSLETTER',
         status,
+        ...extra,
       }),
     )
+  })
+
+  it('WHEN the grant dialog opens THEN purposes show labels, no raw enum and no text version control', async () => {
+    mockQueries({ data: blocked, isLoading: false }, { data: [], isLoading: false })
+    render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' /></MemoryRouter>)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Marketing-Einwilligung erfassen' }))
+    const select = await screen.findByLabelText('Zweck')
+    const labels = within(select).getAllByRole('option').map((o) => o.textContent)
+    expect(labels).toHaveLength(5)
+    for (const raw of ['PICKERL_REMINDER', 'SERVICE_REMINDER', 'REVIEW_REQUEST', 'SEASONAL_OFFERS', 'NEWSLETTER']) {
+      expect(labels).not.toContain(raw)
+    }
+    expect(labels).toContain('Pickerl-Erinnerung')
+    expect(screen.queryByText(/Textversion|mkt-v1/)).toBeNull()
+    expect(screen.queryByDisplayValue('mkt-v1')).toBeNull()
   })
 
   it('WHEN the refreshed preferences arrive THEN the matrix shows the updated state', async () => {

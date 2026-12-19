@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { formatWeekdayShort } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { TeamLeaveRest, type EmployeeRemainingLeave } from './TeamLeaveRest'
-import { TeamLeaveCell, type TeamLeaveCellProps, type TeamLeaveDay } from './TeamLeaveCell'
+import { TeamLeaveCell, getBarForDay, type TeamLeaveCellProps, type TeamLeaveDay } from './TeamLeaveCell'
 
 type WeekViewEmployee = { id: string; name: string; averageWorkdayMinutes?: number; remainingLeave?: EmployeeRemainingLeave }
 
@@ -36,6 +36,13 @@ export function getMonthWeeks(month: string): Array<Array<string | null>> {
 export function getInitialWeekIndex(weeks: Array<Array<string | null>>, today: string): number {
   const index = weeks.findIndex((week) => week.includes(today))
   return index === -1 ? 0 : index
+}
+
+/** One bar per period; a single-day booking or one with a single day in the shown week keeps the labelled cell. */
+function multiDayBar(booking: TeamLeaveCellProps['booking'], days: string[], date: string): TeamLeaveCellProps['bar'] {
+  if (!booking) return undefined
+  const visibleDays = days.filter((day) => day >= booking.startOn && day <= booking.endOn).length
+  return visibleDays >= 2 ? getBarForDay(booking, days, date) : undefined
 }
 
 export function TeamLeaveWeekView({ month, today, days, employees, getBooking, ...cellHandlers }: TeamLeaveWeekViewProps) {
@@ -117,6 +124,7 @@ export function TeamLeaveWeekView({ month, today, days, employees, getBooking, .
               </div>
               {week.map((date, index) => {
                 const day = date ? dayByDate.get(date) : undefined
+                const booking = day ? getBooking(employee.id, day.date) : undefined
                 return day ? (
                   <TeamLeaveCell
                     key={date}
@@ -124,7 +132,8 @@ export function TeamLeaveWeekView({ month, today, days, employees, getBooking, .
                     employeeName={employee.name}
                     day={day}
                     today={today}
-                    booking={getBooking(employee.id, day.date)}
+                    booking={booking}
+                    bar={multiDayBar(booking, inMonth, day.date)}
                     touch
                     {...cellHandlers}
                   />

@@ -26,7 +26,6 @@ describe('recordPurchaseCreateAudit', () => {
       entity_id: 'po-1',
       action: 'CREATE',
       actor_user_id: 'u1',
-      actor_email: 'lead@example.test',
     });
     expect(data[0].after).toEqual({ id: 'po-1', order_number: 'PO-1' });
   });

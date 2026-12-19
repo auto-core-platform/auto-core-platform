@@ -6,7 +6,7 @@
     "cancel": "Cancel",
     "draftLabel": "Draft {{id}}",
     "invoiceDraftTitle": "Draft {{number}}",
-    "creditDraftLabel": "Draft {{id}}",
+    "creditDraftLabel": "Credit note draft of {{date}}",
     "breadcrumbInvoice": "Invoice",
     "breadcrumbSalesOrder": "Sales order"
   },
@@ -14,7 +14,11 @@
     "list": {
       "title": "Sales Invoices",
       "description": "Finalized and draft customer invoices across sales channels.",
-      "newInvoice": "Invoice",
+      "tabs": {
+        "label": "Invoice list",
+        "invoices": "List"
+      },
+      "newInvoice": "New invoice",
       "saveViewTitle": "Invoices",
       "backlog": {
         "title": "To bill ({{count}})",
@@ -62,15 +66,13 @@
       "credited": "Credited"
     },
     "picker": {
-      "title": "Bill an order",
-      "dialogLabel": "Pick a completed sales order.",
+      "title": "New invoice",
       "searchPlaceholder": "Customer or order no.",
       "loading": "Loading orders…",
       "loadFailed": "Could not load orders.",
       "empty": "No billable orders.",
       "create": "Create invoice",
       "openDraft": "Open draft",
-      "workshopHint": "Bill workshop orders on the order itself.",
       "workshopLink": "Open workshop orders",
       "openOrders": "Open sales orders"
     },
@@ -89,6 +91,10 @@
       "creditNoteGuidance": "Credit notes are issued by owner, admin or accounting.",
       "creditNote": "Credit Note",
       "generatingPdf": "Generating...",
+      "preview": "Preview",
+      "previewLoading": "Loading preview…",
+      "previewError": "Preview could not be created.",
+      "previewTitle": "Invoice preview",
       "downloadPdf": "Download PDF",
       "pdfSuccess": "Invoice PDF downloaded successfully",
       "pdfError": "Failed to generate invoice PDF",
@@ -104,6 +110,8 @@
         "description": "Description",
         "qty": "Qty",
         "remaining": "Remaining",
+        "remainingHint": "Quantity still available to credit",
+        "remainingHintLabel": "About Remaining",
         "unitPrice": "Unit Price",
         "discount": "Discount",
         "tax": "Tax",
@@ -191,6 +199,8 @@
       "title": "Sales Orders",
       "description": "Manage your sales pipeline and job cards.",
       "newOrder": "New order",
+      "emptyAction": "Add order",
+      "empty": "No customer orders yet.",
       "searchPlaceholder": "Search orders...",
       "quickFilters": {
         "label": "Status filter",
@@ -325,7 +335,9 @@
       },
       "subtotal": "Subtotal",
       "discountTotal": "Total discount",
-      "taxRateAria": "VAT rate line {{index}}"
+      "taxRateAria": "VAT rate line {{index}}",
+      "removeLineAction": "Remove line item",
+      "lineOption": "Line {{index}}: {{label}}"
     },
     "totals": {
       "net": "Net",

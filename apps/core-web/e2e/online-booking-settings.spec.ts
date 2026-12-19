@@ -104,6 +104,14 @@ async function mockOnlineBooking(
       await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) })
       return
     }
+    if (!state.enabled) {
+      await route.fulfill({
+        status: 403,
+        contentType: 'application/json',
+        body: JSON.stringify({ message: 'Online booking is not enabled for this tenant.', code: 'ONLINE_BOOKING_DISABLED' }),
+      })
+      return
+    }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(state.types) })
   })
   return state
@@ -179,6 +187,7 @@ test.describe('Online booking settings (AUT-1147)', () => {
 
       await toggle.click()
       await expect(page.getByTestId('online-booking-link-value')).toContainText(`/book/${SLUG}`)
+      await expect(page.getByText('Online-Buchung eingeschaltet.')).toBeVisible()
       await expect(page.getByText('§57a-Begutachtung')).toBeVisible()
       const openLink = page.getByRole('link', { name: 'Buchungsseite öffnen' })
       await expect(openLink).toHaveAttribute('href', new RegExp(`/book/${SLUG}$`))
@@ -196,15 +205,19 @@ test.describe('Online booking settings (AUT-1147)', () => {
       await page.getByRole('button', { name: 'Ausschalten', exact: true }).click()
       await expect(page.getByTestId('online-booking-link')).toHaveCount(0)
       await expect(page.getByTestId('online-booking-types')).toHaveCount(0)
+      await expect(page.getByText('Online-Buchung ausgeschaltet.', { exact: true })).toBeVisible()
+      await expect(page.getByText('Online-Buchung eingeschaltet.')).toHaveCount(0)
       await attach(page, testInfo, `online-booking-toggled-off-de-${width}`)
     }
   })
 
-  for (const [lang, width, title, confirm, cancel] of [
-    ['de', 375, 'Online-Buchung ausschalten?', 'Ausschalten und absagen', 'Abbrechen'],
+  for (const [lang, width, title, confirm, cancel, toastText] of [
+    ['de', 375, 'Online-Buchung ausschalten?', 'Ausschalten und absagen', 'Abbrechen', 'Online-Buchung ausgeschaltet. 2 Anfragen abgesagt.'],
+    ['en', 375, 'Turn off online booking?', 'Turn off and cancel', 'Cancel', 'Online booking turned off. 2 requests cancelled.'],
   ] as const) {
     test(`AUT-1877: WHEN online booking is switched off with open requests THEN the count is asked first (${lang})`, async ({ page }, testInfo) => {
       await setFlags(page, { enabled: true })
+      if (lang === 'en') await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
       await mockSettingsBootstrap(page)
       await mockOnlineBooking(page, { enabled: true, types: [type57a], openRequestCount: 2 })
       const errors = watchBrowserErrors(page)
@@ -225,11 +238,44 @@ test.describe('Online booking settings (AUT-1147)', () => {
       await toggle.click()
       const confirmButton = dialog.getByRole('button', { name: confirm })
       if (width === 375) await expectTapTarget(confirmButton)
+      const typeRequestsAfterConfirm: string[] = []
+      page.on('request', (request) => {
+        if (request.url().includes('/api/online-booking/appointment-types')) typeRequestsAfterConfirm.push(request.url())
+      })
       await confirmButton.click()
       await expect(page.getByTestId('online-booking-link')).toHaveCount(0)
       await expect(toggle).not.toBeChecked()
+      await expect(page.getByText(toastText)).toBeVisible()
+      await page.waitForLoadState('networkidle')
+      expect(typeRequestsAfterConfirm).toEqual([])
       expect(errors).toEqual([])
       await attach(page, testInfo, `online-booking-disabled-after-confirm-${lang}-${width}`)
+    })
+  }
+
+  for (const [openRequestCount, destructive] of [[2, true], [0, false]] as const) {
+    test(`AUT-2637: WHEN online booking is switched off with ${openRequestCount} open requests THEN the confirm button is ${destructive ? 'red' : 'not red'}`, async ({ page }, testInfo) => {
+      await setFlags(page, { enabled: true })
+      await mockSettingsBootstrap(page)
+      await mockOnlineBooking(page, { enabled: true, types: [type57a], openRequestCount })
+      await page.setViewportSize({ width: 375, height: 812 })
+      await page.goto('/settings/online-booking')
+      await page.getByRole('checkbox', { name: 'Online-Buchung aktiv' }).click()
+      const dialog = page.getByTestId('online-booking-disable-dialog')
+      const confirm = dialog.getByRole('button', { name: destructive ? 'Ausschalten und absagen' : 'Ausschalten', exact: true })
+      await expect(confirm).toBeVisible()
+      const background = await confirm.evaluate((node) => getComputedStyle(node).backgroundColor)
+      const reference = await page.evaluate(() => {
+        const probe = document.createElement('div')
+        probe.className = 'bg-destructive'
+        document.body.appendChild(probe)
+        const color = getComputedStyle(probe).backgroundColor
+        probe.remove()
+        return color
+      })
+      if (destructive) expect(background).toBe(reference)
+      else expect(background).not.toBe(reference)
+      await attach(page, testInfo, `online-booking-disable-${destructive ? 'destructive' : 'plain'}-de-375`)
     })
   }
 
@@ -266,6 +312,41 @@ test.describe('Online booking settings (AUT-1147)', () => {
     expect(errors).toEqual([])
     await attach(page, testInfo, 'online-booking-slug-changed-de-375')
   })
+
+  for (const width of [375, 1280]) {
+    test(`AUT-2606: WHEN "A b" is saved THEN the dialog names /book/a-b and the toast the saved value; WHEN 2 characters THEN the reason shows under the button (${width})`, async ({ page }, testInfo) => {
+      await setFlags(page, { enabled: true })
+      await mockSettingsBootstrap(page)
+      const state = await mockOnlineBooking(page, { enabled: true, types: [type57a] })
+
+      await page.setViewportSize({ width, height: 812 })
+      await page.goto('/settings/online-booking')
+      const input = page.getByLabel('Kennung')
+      const save = page.getByRole('button', { name: 'Speichern', exact: true })
+      await expect(page.locator('#online-booking-slug-reason')).toHaveCount(0)
+
+      await input.fill('ab')
+      await expect(save).toBeDisabled()
+      await expect(page.locator('#online-booking-slug-reason')).toHaveText('Mindestens 3 Zeichen')
+      await expectNoOverflow(page)
+      await page.locator('#online-booking-slug-reason').scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `online-booking-slug-too-short-de-${width}`)
+
+      await input.fill('A b')
+      await expect(input).toHaveValue('a-b')
+      await save.click()
+      const dialog = page.getByTestId('online-booking-slug-dialog')
+      await expect(page.getByTestId('online-booking-slug-dialog-preview')).toContainText('/book/a-b')
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `online-booking-slug-dialog-preview-de-${width}`)
+      await dialog.getByRole('button', { name: 'Kennung ändern' }).click()
+      const toast = page.getByText('Link gespeichert: a-b')
+      await expect(toast).toBeVisible()
+      await expect(toast.locator('xpath=ancestor::li[1]')).toHaveCSS('opacity', '1')
+      await attach(page, testInfo, `online-booking-slug-saved-toast-de-${width}`)
+      expect(state.patches).toEqual([{ publicSlug: 'a-b' }])
+    })
+  }
 
   test('AUT-2183: WHEN the slug is already taken THEN a field error shows the specific text', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true })
@@ -327,6 +408,33 @@ test.describe('Online booking settings (AUT-1147)', () => {
     await save.scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'online-booking-rules-invalid-de-375')
   })
+
+  for (const width of [375, 1280]) {
+    test(`AUT-2630: WHEN the stored rules are valid THEN "Buchbar ab … bis …" shows; WHEN lead exceeds the horizon THEN field error and visible reason (${width})`, async ({ page }, testInfo) => {
+      await setFlags(page, { enabled: true })
+      await mockSettingsBootstrap(page)
+      const state = await mockOnlineBooking(page, { enabled: true, types: [type57a] })
+
+      await page.setViewportSize({ width, height: 812 })
+      await page.goto('/settings/online-booking')
+      const window = page.getByTestId('online-booking-window')
+      await expect(window).toContainText('Buchbar ab')
+      await window.scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `online-booking-window-valid-de-${width}`)
+
+      await page.getByLabel('Vorlauf (Std.)').fill('720')
+      await page.getByLabel('Horizont (Tage)').fill('7')
+      await expect(page.getByLabel('Vorlauf (Std.)')).toHaveAttribute('aria-invalid', 'true')
+      await expect(page.getByText('Vorlauf liegt jenseits des Horizonts')).toBeVisible()
+      await expect(window).toHaveCount(0)
+      await expect(page.getByTestId('disabled-reason')).toHaveText('Vorlauf größer als Horizont')
+      await expect(page.getByRole('button', { name: 'Regeln speichern' })).toBeDisabled()
+      expect(state.patches).toEqual([])
+      await expectNoOverflow(page)
+      await page.getByTestId('disabled-reason').scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `online-booking-window-empty-de-${width}`)
+    })
+  }
 
   test('Scenario 1: WHEN an advisor creates a type "§57a" with 60 minutes THEN it is listed', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
@@ -412,6 +520,22 @@ test.describe('Online booking settings (AUT-1147)', () => {
     await attach(page, testInfo, 'appointment-type-customer-duration-dialog-de-375')
   })
 
+  test('AUT-2617: WHEN the duration matches the grid THEN the dialog shows no grid hint', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockSettingsBootstrap(page)
+    await mockOnlineBooking(page, {
+      enabled: true,
+      types: [{ ...type57a, id: 'type-grid', name: 'Ölwechsel', defaultDurationMinutes: 60 }],
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings/online-booking')
+    await page.getByRole('button', { name: 'Bearbeiten' }).click()
+    await expect(page.getByLabel('Dauer (Min.)')).toHaveValue('60')
+    await expect(page.getByText(/Kunden sehen/)).toHaveCount(0)
+    await attach(page, testInfo, 'appointment-type-grid-hint-hidden-de-375')
+  })
+
   test('AUT-2184: WHEN the duration is 0 THEN a field hint names the allowed range', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
     await mockSettingsBootstrap(page)
@@ -423,7 +547,9 @@ test.describe('Online booking settings (AUT-1147)', () => {
     await page.getByLabel('Name').fill('Test')
     await page.getByLabel('Dauer (Min.)').fill('0')
     await expect(page.getByText('Erlaubt: 1–600 Min.')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    await page.getByRole('button', { name: 'Speichern' }).click()
+    await expect(page.getByText('Erlaubt: 1–600 Min.')).toBeVisible()
+    await expect(page.getByLabel('Dauer (Min.)')).toHaveAttribute('aria-invalid', 'true')
     await attach(page, testInfo, 'appointment-type-duration-invalid-de-375')
   })
 

@@ -489,6 +489,120 @@ describe('Dashboard widgets (AUT-1256)', () => {
     expect(list.body.data).toHaveLength(1);
   });
 
+  describe('role templates are offered once (AUT-2339)', () => {
+    const offerDefaults = (token: string, names: string[]) =>
+      request(app.getHttpServer())
+        .post('/api/dashboard-widgets/defaults')
+        .set(auth(token))
+        .send({ widgets: names.map(importItem) })
+        .expect(200);
+
+    const namesOf = async (token: string) =>
+      (await listWidgets(token)).body.data.map((w: { name: string }) => w.name);
+
+    it('creates the templates in the given order, exactly once, and reports the offer', async () => {
+      const tenant = await createTestTenant(prisma, 'dw-defaults-once');
+      tenantIds.push(tenant.tenantId);
+      const member = await createMember(
+        tenant.tenantId,
+        'ADMIN',
+        'dw-def-once',
+      );
+      expect((await listWidgets(member.token)).body.defaultsOffered).toBe(
+        false,
+      );
+
+      const names = ['A', 'B', 'C', 'D', 'E'];
+      const first = await offerDefaults(member.token, names);
+      expect(first.body).toEqual({ created: 5 });
+      const second = await offerDefaults(member.token, names);
+      expect(second.body).toEqual({ created: 0 });
+
+      const list = await listWidgets(member.token);
+      expect(list.body.defaultsOffered).toBe(true);
+      expect(await namesOf(member.token)).toEqual(names);
+    });
+
+    it('keeps a dashboard emptied on purpose empty, also on a new device', async () => {
+      const tenant = await createTestTenant(prisma, 'dw-defaults-empty');
+      tenantIds.push(tenant.tenantId);
+      const member = await createMember(
+        tenant.tenantId,
+        'ADMIN',
+        'dw-def-empty',
+      );
+      await offerDefaults(member.token, ['A', 'B']);
+      for (const widget of (await listWidgets(member.token)).body.data) {
+        await request(app.getHttpServer())
+          .delete(`/api/dashboard-widgets/${widget.id}`)
+          .set(auth(member.token))
+          .expect(204);
+      }
+
+      const tablet = member.tokenFor(tenant.tenantId);
+      const offered = await offerDefaults(tablet, ['A', 'B']);
+      expect(offered.body).toEqual({ created: 0 });
+      const list = await listWidgets(tablet);
+      expect(list.body).toEqual({ data: [], defaultsOffered: true });
+    });
+
+    it('creates no duplicates when two devices offer at the same time', async () => {
+      const tenant = await createTestTenant(prisma, 'dw-defaults-race');
+      tenantIds.push(tenant.tenantId);
+      const member = await createMember(
+        tenant.tenantId,
+        'ADMIN',
+        'dw-def-race',
+      );
+      const names = ['A', 'B', 'C'];
+      await Promise.all([
+        offerDefaults(member.token, names),
+        offerDefaults(member.tokenFor(tenant.tenantId), names),
+      ]);
+      expect(await namesOf(member.token)).toEqual(names);
+    });
+
+    it('only records the offer for a user who already has widgets, and scopes it per user and tenant', async () => {
+      const tenantA = await createTestTenant(prisma, 'dw-defaults-a');
+      const tenantB = await createTestTenant(prisma, 'dw-defaults-b');
+      tenantIds.push(tenantA.tenantId, tenantB.tenantId);
+      const member = await createMember(tenantA.tenantId, 'ADMIN', 'dw-def-a');
+      await addMembership(tenantB.tenantId, member.user.id, 'ADMIN');
+      const other = await createMember(tenantA.tenantId, 'SALES', 'dw-def-o');
+
+      await postWidget(member.token, widgetBody('Eigenes'));
+      expect((await offerDefaults(member.token, ['A'])).body).toEqual({
+        created: 0,
+      });
+      expect(await namesOf(member.token)).toEqual(['Eigenes']);
+
+      // Another user of the same tenant is not affected by the first user's offer.
+      expect((await listWidgets(other.token)).body.defaultsOffered).toBe(false);
+
+      // The same user in another tenant has not been offered yet.
+      await prisma.user.update({
+        where: { id: member.user.id },
+        data: { active_tenant_id: tenantB.tenantId },
+      });
+      expect((await listWidgets(member.token)).body.defaultsOffered).toBe(
+        false,
+      );
+    });
+
+    it('rejects more than 30 templates with 400', async () => {
+      const tenant = await createTestTenant(prisma, 'dw-defaults-max');
+      tenantIds.push(tenant.tenantId);
+      const member = await createMember(tenant.tenantId, 'ADMIN', 'dw-def-max');
+      await request(app.getHttpServer())
+        .post('/api/dashboard-widgets/defaults')
+        .set(auth(member.token))
+        .send({
+          widgets: Array.from({ length: 31 }, (_, i) => importItem(`W${i}`)),
+        })
+        .expect(400);
+    });
+  });
+
   it('lets the read-only DEMO role read its widgets', async () => {
     const tenant = await createTestTenant(prisma, 'dw-demo-read');
     tenantIds.push(tenant.tenantId);
@@ -519,6 +633,11 @@ describe('Dashboard widgets (AUT-1256)', () => {
     ],
     ['PATCH /api/dashboard-widgets/:id', 'patch', '/api/dashboard-widgets/:id'],
     ['POST /api/dashboard-widgets/swap', 'post', '/api/dashboard-widgets/swap'],
+    [
+      'POST /api/dashboard-widgets/defaults',
+      'post',
+      '/api/dashboard-widgets/defaults',
+    ],
   ] as const)(
     'answers 403 to the read-only DEMO role on %s',
     async (_label, method, path) => {
@@ -543,6 +662,7 @@ describe('Dashboard widgets (AUT-1256)', () => {
         const bodies: Record<string, object> = {
           '/api/dashboard-widgets': widgetBody('Demo'),
           '/api/dashboard-widgets/import': { widgets: [importItem('Demo')] },
+          '/api/dashboard-widgets/defaults': { widgets: [importItem('Demo')] },
           '/api/dashboard-widgets/:id': { name: 'Demo', displayType: 'list' },
           '/api/dashboard-widgets/swap': {
             firstId: seeded.id,

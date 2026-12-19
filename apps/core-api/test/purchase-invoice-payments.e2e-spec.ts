@@ -21,12 +21,20 @@ describe('PurchaseInvoice payments (e2e)', () => {
   let tenantId: string;
   let bearer: string;
   let techBearer: string;
+  let accountingBearer: string;
   let vendorId: string;
   let counter = 0;
 
   const auth = (token: string) => `Bearer ${token}`;
 
-  async function postedInvoice(total = 100) {
+  const DAY = 86_400_000;
+  const dayOf = (offsetDays: number) =>
+    new Date(Date.now() + offsetDays * DAY).toISOString().slice(0, 10);
+
+  async function postedInvoice(
+    total = 100,
+    terms: { skontoPercent?: number; skontoDeadlineInDays?: number } = {},
+  ) {
     counter += 1;
     return prisma.purchaseInvoice.create({
       data: {
@@ -37,6 +45,12 @@ describe('PurchaseInvoice payments (e2e)', () => {
         invoice_date: new Date(),
         due_date: new Date(),
         total_amount: total,
+        ...(terms.skontoPercent !== undefined && {
+          skonto_percent: terms.skontoPercent,
+          skonto_deadline: new Date(
+            `${dayOf(terms.skontoDeadlineInDays ?? 7)}T00:00:00.000Z`,
+          ),
+        }),
       },
     });
   }
@@ -59,6 +73,12 @@ describe('PurchaseInvoice payments (e2e)', () => {
       app.get(AuthService),
       tenant,
       'TECH',
+    );
+    accountingBearer = await createMemberBearer(
+      basePrisma,
+      app.get(AuthService),
+      tenant,
+      'ACCOUNTING',
     );
     const vendor = await prisma.vendor.create({
       data: {
@@ -102,7 +122,7 @@ describe('PurchaseInvoice payments (e2e)', () => {
   });
 
   it('marks the bill PAID when payment plus Skonto settles it', async () => {
-    const invoice = await postedInvoice(100);
+    const invoice = await postedInvoice(100, { skontoPercent: 2 });
 
     const res = await request(app.getHttpServer())
       .patch(`/purchase-invoices/${invoice.id}/pay`)
@@ -114,12 +134,134 @@ describe('PurchaseInvoice payments (e2e)', () => {
     expect(res.body.open_amount).toBe('0.00');
   });
 
+  describe('integrity of payments (AUT-2573)', () => {
+    const pay = (id: string, token: string, body: object) =>
+      request(app.getHttpServer())
+        .patch(`/purchase-invoices/${id}/pay`)
+        .set('Authorization', token)
+        .send(body);
+    const statusOf = async (id: string) =>
+      (await prisma.purchaseInvoice.findFirstOrThrow({ where: { id } })).status;
+
+    it('rejects a Skonto above the rate (50 on 2 % of 100) with 409', async () => {
+      const invoice = await postedInvoice(100, { skontoPercent: 2 });
+      const res = await pay(invoice.id, accountingBearer, {
+        amount: 50,
+        discountAmount: 50,
+      }).expect(409);
+      expect(res.body.code).toBe('PURCHASE_PAYMENT_SKONTO_NOT_ALLOWED');
+      expect(await statusOf(invoice.id)).toBe('POSTED');
+    });
+
+    it('accepts the maximum Skonto and rejects one cent more than the slack', async () => {
+      const invoice = await postedInvoice(100, { skontoPercent: 2 });
+      await pay(invoice.id, accountingBearer, {
+        amount: 10,
+        discountAmount: 2,
+      }).expect(200);
+      const over = await pay(invoice.id, accountingBearer, {
+        amount: 10,
+        discountAmount: 0.02,
+      }).expect(409);
+      expect(over.body.code).toBe('PURCHASE_PAYMENT_SKONTO_NOT_ALLOWED');
+    });
+
+    it('rejects Skonto after the Skonto deadline', async () => {
+      const invoice = await postedInvoice(100, {
+        skontoPercent: 2,
+        skontoDeadlineInDays: -3,
+      });
+      const res = await pay(invoice.id, accountingBearer, {
+        amount: 98,
+        discountAmount: 2,
+      }).expect(409);
+      expect(res.body.code).toBe('PURCHASE_PAYMENT_SKONTO_NOT_ALLOWED');
+    });
+
+    it('lets OWNER deviate with a note and writes an audit entry; without note it is 400', async () => {
+      const invoice = await postedInvoice(100, { skontoPercent: 2 });
+      const noNote = await pay(invoice.id, bearer, {
+        amount: 50,
+        discountAmount: 50,
+      }).expect(400);
+      expect(noNote.body.code).toBe('PURCHASE_PAYMENT_SKONTO_NOTE_REQUIRED');
+
+      const ok = await pay(invoice.id, bearer, {
+        amount: 50,
+        discountAmount: 50,
+        note: 'Kulanz vereinbart',
+      }).expect(200);
+      expect(ok.body.status).toBe('PAID');
+      const entries = await prisma.auditLog.findMany({
+        where: {
+          tenant_id: tenantId,
+          entity_type: 'PurchaseInvoice',
+          entity_id: invoice.id,
+          source: 'purchase-invoice-payment-skonto-override',
+        },
+      });
+      expect(entries).toHaveLength(1);
+      expect(entries[0].actor_user_id).toBeTruthy();
+      expect(JSON.stringify(entries[0].diff)).toContain('Kulanz vereinbart');
+    });
+
+    it('rejects amount 0 with Skonto equal to the open amount; the bill stays POSTED', async () => {
+      const invoice = await postedInvoice(100, { skontoPercent: 100 });
+      const res = await pay(invoice.id, bearer, {
+        amount: 0,
+        discountAmount: 100,
+        note: 'x',
+      }).expect(400);
+      expect(res.body).toMatchObject({
+        code: 'PURCHASE_PAYMENT_AMOUNT_INVALID',
+      });
+      expect(await statusOf(invoice.id)).toBe('POSTED');
+      expect(
+        await prisma.purchaseInvoicePayment.count({
+          where: { purchase_invoice_id: invoice.id },
+        }),
+      ).toBe(0);
+    });
+
+    it('rejects pay {} without an amount on a positive bill', async () => {
+      const invoice = await postedInvoice(100);
+      for (const dto of [{}, { amount: null }]) {
+        const res = await pay(invoice.id, bearer, dto).expect(400);
+        expect(res.body).toMatchObject({
+          code: 'PURCHASE_PAYMENT_AMOUNT_INVALID',
+        });
+      }
+      expect(await statusOf(invoice.id)).toBe('POSTED');
+    });
+
+    it('rejects pay {} on a negative bill and never sets PAID', async () => {
+      const invoice = await postedInvoice(-36);
+      const res = await pay(invoice.id, bearer, {}).expect(400);
+      expect(res.body).toMatchObject({
+        code: 'PURCHASE_PAYMENT_AMOUNT_INVALID',
+      });
+      expect(await statusOf(invoice.id)).toBe('POSTED');
+    });
+
+    it('rejects a payment date before the invoice date, accepts the same day', async () => {
+      const invoice = await postedInvoice(100);
+      const before = await pay(invoice.id, bearer, {
+        amount: 10,
+        paidAt: dayOf(-1),
+      }).expect(400);
+      expect(before.body.code).toBe('PURCHASE_PAYMENT_DATE_INVALID');
+      await pay(invoice.id, bearer, { amount: 10, paidAt: dayOf(0) }).expect(
+        200,
+      );
+    });
+  });
+
   it('cancels a payment with a reason and reopens the bill', async () => {
     const invoice = await postedInvoice(50);
     const paid = await request(app.getHttpServer())
       .patch(`/purchase-invoices/${invoice.id}/pay`)
       .set('Authorization', bearer)
-      .send({})
+      .send({ amount: 50 })
       .expect(200);
     expect(paid.body.status).toBe('PAID');
 
@@ -154,18 +296,62 @@ describe('PurchaseInvoice payments (e2e)', () => {
       .expect(400);
   });
 
+  it('rejects invalid amount, date and blank cancel reason with own codes (AUT-2347)', async () => {
+    const invoice = await postedInvoice(100);
+    const pay = (body: object) =>
+      request(app.getHttpServer())
+        .patch(`/purchase-invoices/${invoice.id}/pay`)
+        .set('Authorization', bearer)
+        .send(body)
+        .expect(400);
+
+    expect((await pay({ amount: -5 })).body.code).toBe(
+      'PURCHASE_PAYMENT_AMOUNT_INVALID',
+    );
+    expect((await pay({ amount: 10, paidAt: 'abc' })).body.code).toBe(
+      'PURCHASE_PAYMENT_DATE_INVALID',
+    );
+
+    const paid = await request(app.getHttpServer())
+      .patch(`/purchase-invoices/${invoice.id}/pay`)
+      .set('Authorization', bearer)
+      .send({ amount: 10 })
+      .expect(200);
+    const cancelUrl = `/purchase-invoices/${invoice.id}/payments/${paid.body.payments[0].id}/cancel`;
+    for (const reason of ['', '   ']) {
+      const res = await request(app.getHttpServer())
+        .patch(cancelUrl)
+        .set('Authorization', bearer)
+        .send({ reason })
+        .expect(400);
+      expect(res.body.code).toBe('PURCHASE_PAYMENT_CANCEL_REASON_REQUIRED');
+    }
+    const after = await request(app.getHttpServer())
+      .get(`/purchase-invoices/${invoice.id}`)
+      .set('Authorization', bearer)
+      .expect(200);
+    expect(after.body.payments[0].cancelled_at).toBeNull();
+
+    const ok = await request(app.getHttpServer())
+      .patch(cancelUrl)
+      .set('Authorization', bearer)
+      .send({ reason: '  Fehlbuchung  ' })
+      .expect(200);
+    expect(ok.body.payments[0].cancel_reason).toBe('Fehlbuchung');
+  });
+
   it('rejects payments on a bill that is already PAID', async () => {
     const invoice = await postedInvoice(10);
     await request(app.getHttpServer())
       .patch(`/purchase-invoices/${invoice.id}/pay`)
       .set('Authorization', bearer)
-      .send({})
+      .send({ amount: 10 })
       .expect(200);
 
     const again = await request(app.getHttpServer())
       .patch(`/purchase-invoices/${invoice.id}/pay`)
       .set('Authorization', bearer)
-      .send({})
+      .send({ amount: 10 })
       .expect(400);
     expect(again.body.code).toBe('PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE');
   });

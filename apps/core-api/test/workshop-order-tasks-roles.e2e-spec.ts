@@ -623,6 +623,130 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
         true,
       );
     });
+
+    async function editQuantity(
+      line: { orderId: string; taskId: string; lineId: string },
+      version: number,
+      quantity: number,
+    ) {
+      await api()
+        .patch(
+          `/api/workshop/orders/${line.orderId}/tasks/${line.taskId}/line-items`,
+        )
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          expectedLineItemsVersion: version,
+          items: [
+            {
+              id: line.lineId,
+              type: 'PART',
+              itemNo: 'RES',
+              description: 'Test brake pad',
+              qty: quantity,
+              unitPrice: 25,
+            },
+          ],
+        })
+        .expect(200);
+    }
+
+    const availabilityOf = async (orderId: string, lineId: string) => {
+      const res = await api()
+        .get(`/api/workshop/orders/${orderId}/pick-availability`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      return (
+        res.body.lines as {
+          workshopTaskLineItemId: string;
+          reserved: string;
+          available: string;
+          shortage: string;
+        }[]
+      ).find((entry) => entry.workshopTaskLineItemId === lineId);
+    };
+
+    const addStock = (catalogItemId: string, binId: string, onHand: number) =>
+      prisma.inventoryStock.create({
+        data: {
+          tenant_id: tenantId,
+          catalog_item_id: catalogItemId,
+          site_id: siteId,
+          location_id: binId,
+          quantity_on_hand: onHand,
+          quantity_reserved: 0,
+        },
+      });
+
+    it('reserves an unreserved pending-pick line on a quantity edit once stock exists (AUT-2678)', async () => {
+      const articleNumber = `RESD${Date.now()}`;
+      const stock = await arrangeCatalogStock(articleNumber, 0);
+      const line = await addCatalogLine(articleNumber);
+      expect(await reservationsOf(line.lineId)).toHaveLength(0);
+      await addStock(stock.catalogItemId, stock.binId, 3);
+
+      await editQuantity(line, line.version, 2);
+
+      const reservations = await reservationsOf(line.lineId);
+      expect(reservations).toHaveLength(1);
+      expect(reservations[0]).toMatchObject({
+        kind: 'ON_HAND',
+        status: 'OPEN',
+        location_id: stock.binId,
+      });
+      expect(Number(reservations[0]?.quantity)).toBe(2);
+      expect(await reservedAt(stock.catalogItemId)).toBe(2);
+    });
+
+    it('reserves only the free stock when the quantity exceeds it; the rest stays a Fehlmenge (AUT-2678)', async () => {
+      const articleNumber = `RESE${Date.now()}`;
+      const stock = await arrangeCatalogStock(articleNumber, 0);
+      const line = await addCatalogLine(articleNumber);
+      await addStock(stock.catalogItemId, stock.binId, 2);
+
+      await editQuantity(line, line.version, 5);
+
+      expect(await reservedAt(stock.catalogItemId)).toBe(2);
+      expect(await availabilityOf(line.orderId, line.lineId)).toMatchObject({
+        reserved: '2',
+        shortage: '3',
+      });
+    });
+
+    it('keeps the reservation and adds at most the free stock when the quantity grows past stock (AUT-2678)', async () => {
+      const articleNumber = `RESF${Date.now()}`;
+      const stock = await arrangeCatalogStock(articleNumber, 2);
+      const line = await addCatalogLine(articleNumber);
+      const [original] = await reservationsOf(line.lineId);
+      expect(Number(original?.quantity)).toBe(1);
+
+      await editQuantity(line, line.version, 6);
+
+      expect(await reservedAt(stock.catalogItemId)).toBe(2);
+      const after = await reservationsOf(line.lineId);
+      const kept = after.find((entry) => entry.id === original?.id);
+      expect(kept).toMatchObject({ status: 'OPEN' });
+      expect(Number(kept?.quantity)).toBe(1);
+      const total = after.reduce(
+        (sum, entry) => sum + Number(entry.quantity),
+        0,
+      );
+      expect(total).toBe(2);
+    });
+
+    it('shows a partly reserved article as reserved to another order (AUT-2678)', async () => {
+      const articleNumber = `RESG${Date.now()}`;
+      const stock = await arrangeCatalogStock(articleNumber, 0);
+      const first = await addCatalogLine(articleNumber);
+      await addStock(stock.catalogItemId, stock.binId, 2);
+      await editQuantity(first, first.version, 4);
+
+      const second = await addCatalogLine(articleNumber);
+
+      expect(await reservationsOf(second.lineId)).toHaveLength(0);
+      expect(await availabilityOf(second.orderId, second.lineId)).toMatchObject(
+        { reserved: '0', available: '0', shortage: '1' },
+      );
+    });
   });
 
   describe('GET /api/workshop/orders/:id/staging-totes (AUT-2045)', () => {

@@ -4,8 +4,11 @@ import {
   buildAuditChangeSet,
   normalizeAuditValue,
 } from '../audit/audit-diff.util.js';
-import type { AuditJsonValue } from '../audit/audit.types.js';
 import { redactAuditSecrets } from '../audit/audit-redaction.util.js';
+import {
+  applyAuditFieldPolicy,
+  applyAuditFieldPolicyToDiff,
+} from '../audit/audit-field-policy.js';
 import {
   PUBLIC_ESTIMATE_APPROVAL_ROLE,
   PUBLIC_ONLINE_BOOKING_ROLE,
@@ -17,10 +20,6 @@ import { resolvePrismaModelDelegate } from './prisma-delegate.js';
 import { PrismaTransactionContext } from './prisma-transaction-context.js';
 import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
 import { deriveAuditEntityLabel } from '../audit/audit-entity-label.util.js';
-import {
-  hasAuditFieldPolicy,
-  maskAuditSnapshot,
-} from '../audit/audit-field-policy.js';
 import { DryRunStorage } from '../dry-run/dry-run.storage.js';
 import { runWithDeferredVehicleMediaPurges } from '../vehicle-stock/vehicle-media/vehicle-media-purge.extension.js';
 import { runWithDeferredDashboardRealtimeEmits } from './prisma-dashboard-realtime.extension.js';
@@ -75,6 +74,7 @@ interface AuditBatchContext {
 
 interface PreparedSingleContext {
   actor: AuditActorContext;
+  modelDelegate?: PrismaModelDelegate;
   auditLogDelegate?: AuditLogDelegate;
   beforeRaw: unknown;
 }
@@ -474,7 +474,6 @@ function buildAuditLogData(
     entity_label: payload.entityLabel,
     action: payload.action,
     actor_user_id: actor.user.userId ?? null,
-    actor_email: actor.user.email ?? null,
     actor_role: actor.user.role ?? null,
     actor_type: resolveActorType(actor.user, actor.requestMeta),
     request_id:
@@ -622,41 +621,21 @@ async function writeAuditLogBatch(
   }
 }
 
-/** AUT-2665: models with a field policy store no name-based label; it is resolved when the log is read. */
-function auditEntityLabel(model: string, ...records: unknown[]): string | null {
-  return hasAuditFieldPolicy(model)
-    ? null
-    : deriveAuditEntityLabel(model, ...records);
-}
-
-function maskedSnapshot(
-  model: string,
-  redacted: { value: AuditJsonValue; redactedPaths: string[] },
-): { value: AuditJsonValue; redactedPaths: string[] } {
-  const masked = maskAuditSnapshot(model, redacted.value);
-  return {
-    value: masked.value,
-    redactedPaths: [
-      ...new Set([...redacted.redactedPaths, ...masked.maskedFields]),
-    ].sort(),
-  };
-}
-
 function createUpdateRecord(
   model: string,
   entityId: string,
   beforeRaw: unknown,
   afterRaw: unknown,
 ): AuditRecordPayload {
-  const changeSet = buildAuditChangeSet(beforeRaw, afterRaw, model);
+  const changeSet = buildAuditChangeSet(beforeRaw, afterRaw);
   return {
     model,
     entityId,
-    entityLabel: auditEntityLabel(model, afterRaw, beforeRaw),
+    entityLabel: deriveAuditEntityLabel(model, afterRaw, beforeRaw),
     action: 'UPDATE',
-    before: changeSet.before,
-    after: changeSet.after,
-    diff: changeSet.diff,
+    before: applyAuditFieldPolicy(model, changeSet.before),
+    after: applyAuditFieldPolicy(model, changeSet.after),
+    diff: applyAuditFieldPolicyToDiff(model, changeSet.diff),
     changedFields: changeSet.changedFields,
     redactedFields: changeSet.redactedFields,
   };
@@ -668,16 +647,13 @@ function createDeleteRecord(
   beforeRaw: unknown,
 ): AuditRecordPayload {
   const normalizedBefore = normalizeAuditValue(beforeRaw);
-  const redactedBefore = maskedSnapshot(
-    model,
-    redactAuditSecrets(normalizedBefore),
-  );
+  const redactedBefore = redactAuditSecrets(normalizedBefore);
   return {
     model,
     entityId,
-    entityLabel: auditEntityLabel(model, beforeRaw),
+    entityLabel: deriveAuditEntityLabel(model, beforeRaw),
     action: 'DELETE',
-    before: redactedBefore.value,
+    before: applyAuditFieldPolicy(model, redactedBefore.value),
     after: null,
     diff: null,
     changedFields: [],
@@ -763,17 +739,14 @@ function createCreateRecord(
   afterRaw: unknown,
 ): AuditRecordPayload {
   const normalizedAfter = normalizeAuditValue(afterRaw);
-  const redactedAfter = maskedSnapshot(
-    model,
-    redactAuditSecrets(normalizedAfter),
-  );
+  const redactedAfter = redactAuditSecrets(normalizedAfter);
   return {
     model,
     entityId,
-    entityLabel: auditEntityLabel(model, afterRaw),
+    entityLabel: deriveAuditEntityLabel(model, afterRaw),
     action: 'CREATE',
     before: null,
-    after: redactedAfter.value,
+    after: applyAuditFieldPolicy(model, redactedAfter.value),
     diff: null,
     changedFields: [],
     redactedFields: redactedAfter.redactedPaths,
@@ -864,6 +837,43 @@ async function withAuditTransaction(
   );
 }
 
+/**
+ * A write with `select`/`include` returns only part of the row, while the
+ * before snapshot is the full row. Comparing them would report every unselected
+ * column as changed. Re-read the full row (inside the write transaction) so both
+ * sides cover the same columns; the stored diff is still built from fields only.
+ */
+async function resolveAuditAfterRow(
+  prepared: PreparedSingleContext,
+  args: PrismaQueryArgs,
+  afterRaw: unknown,
+): Promise<unknown> {
+  if (!args.select && !args.include) {
+    return afterRaw;
+  }
+  // Raw id value (not the stringified entity id): Int-keyed models such as
+  // Brand and RevenueGroup reject a string in `where`.
+  const id = asRecord(afterRaw)?.id ?? asRecord(prepared.beforeRaw)?.id;
+  return (await readFullRow(prepared.modelDelegate, id)) ?? afterRaw;
+}
+
+async function readFullRow(
+  delegate: PrismaModelDelegate | undefined,
+  id: unknown,
+): Promise<unknown> {
+  if (typeof delegate?.findFirst !== 'function' || id == null) {
+    return null;
+  }
+  try {
+    return await delegate.findFirst({ where: { id } });
+  } catch (error) {
+    logger.debug(
+      `[AuditExtension] Failed to re-read after row: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return null;
+  }
+}
+
 async function prepareSingleOperation(
   interceptorCtx: AuditInterceptorContext,
   actor: AuditActorContext,
@@ -880,7 +890,7 @@ async function prepareSingleOperation(
     interceptorCtx.args?.where,
   );
 
-  return { actor, auditLogDelegate, beforeRaw };
+  return { actor, modelDelegate, auditLogDelegate, beforeRaw };
 }
 
 async function prepareBatchOperation(
@@ -931,11 +941,12 @@ export async function applyAuditUpdate(
       return afterRaw;
     }
     const entityId = resolveEntityId(afterRaw, prepared.beforeRaw, ctx.args);
+    const auditAfter = await resolveAuditAfterRow(prepared, ctx.args, afterRaw);
     const payload = createUpdateRecord(
       ctx.model,
       entityId,
       prepared.beforeRaw,
-      afterRaw,
+      auditAfter,
     );
 
     await writeAuditLog(prepared.auditLogDelegate, prepared.actor, payload);
@@ -984,11 +995,12 @@ export async function applyAuditUpsert(
     if (isNoOpUpdateData(ctx.args.update)) {
       return afterRaw;
     }
+    const auditAfter = await resolveAuditAfterRow(prepared, ctx.args, afterRaw);
     const payload = createUpdateRecord(
       ctx.model,
       entityId,
       prepared.beforeRaw ?? {},
-      afterRaw,
+      auditAfter,
     );
     await writeAuditLog(prepared.auditLogDelegate, prepared.actor, payload);
     return afterRaw;

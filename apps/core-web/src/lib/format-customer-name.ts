@@ -1,0 +1,20 @@
+/** Customer name fields as the REST DTOs (snake_case) and the board DTOs (camelCase) deliver them. */
+export type CustomerNameParts = {
+  type?: string | null
+  company_name?: string | null
+  companyName?: string | null
+  first_name?: string | null
+  firstName?: string | null
+  last_name?: string | null
+  lastName?: string | null
+}
+
+/** One customer name everywhere: company name for business customers, otherwise "Vorname Nachname". '' when unknown. */
+export function formatCustomerName(customer: CustomerNameParts | null | undefined): string {
+  if (!customer) return ''
+  const company = customer.company_name ?? customer.companyName
+  if (customer.type === 'COMPANY' && company) return company
+  const first = customer.first_name ?? customer.firstName ?? ''
+  const last = customer.last_name ?? customer.lastName ?? ''
+  return `${first} ${last}`.trim()
+}

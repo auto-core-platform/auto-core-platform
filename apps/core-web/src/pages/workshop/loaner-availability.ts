@@ -1,24 +1,5 @@
 import type { LoanerBooking } from '@/api/loaner-vehicles'
-import { toLocalDateTimeInput } from './loaner-datetime'
-
-export type LoanerQuickRange = 'today' | 'tomorrow'
-
-function atHour(base: Date, dayOffset: number, hour: number) {
-  const date = new Date(base)
-  date.setDate(date.getDate() + dayOffset)
-  date.setHours(hour, 0, 0, 0)
-  return date
-}
-
-/** Counter hours 08:00–17:00 of today or tomorrow; "today" starts now once 08:00 has passed. */
-export function loanerQuickRange(kind: LoanerQuickRange, now: Date = new Date()) {
-  const dayOffset = kind === 'tomorrow' ? 1 : 0
-  const opening = atHour(now, dayOffset, 8)
-  const closing = atHour(now, dayOffset, 17)
-  const from = kind === 'today' && now > opening ? now : opening
-  const to = closing > from ? closing : new Date(from.getTime() + 60 * 60_000)
-  return { from: toLocalDateTimeInput(from.toISOString()), to: toLocalDateTimeInput(to.toISOString()) }
-}
+import { occupancyOf } from './loaner-fleet-occupancy'
 
 /**
  * The booking that blocks a vehicle in the window, using the same rule as the booking check:
@@ -68,7 +49,7 @@ type AvailabilityData<T extends AvailabilityItemLike> = {
   data: T[]
 }
 
-/** Each vehicle with the booking that blocks it; the window and "as of" come from the response. */
+/** Each vehicle with the booking that blocks it and its loan in progress; the window and "as of" come from the response. */
 export function buildAvailabilityRows<T extends AvailabilityItemLike>(
   data: AvailabilityData<T> | undefined,
   bookings: LoanerBooking[],
@@ -81,7 +62,9 @@ export function buildAvailabilityRows<T extends AvailabilityItemLike>(
   }
   return (data?.data ?? []).map((item) => {
     const blocker = item.available ? undefined : findBlockingBooking(bookings, item.vehicle.id, window, asOf)
-    return { item, blocker, asOf }
+    // The loan in progress, whatever the window: an issued car always keeps its way back.
+    const loan = occupancyOf(bookings, item.vehicle.id, asOf).current
+    return { item, blocker, loan, asOf }
   })
 }
 

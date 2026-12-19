@@ -1,11 +1,5 @@
-import {
-  Controller,
-  HttpCode,
-  HttpStatus,
-  Param,
-  ParseUUIDPipe,
-  Post,
-} from '@nestjs/common';
+import { Controller, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { WorkshopReadyEmailNoticeDto } from './dto/workshop-ready-email-notice.dto.js';
 import { WorkshopOrderReadyEmailService } from './workshop-order-ready-email.service.js';
@@ -19,7 +13,7 @@ export class WorkshopOrderReadyEmailController {
   @Post('orders/:id/ready-email/resend')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: WorkshopReadyEmailNoticeDto })
-  resend(@Param('id', ParseUUIDPipe) id: string) {
+  resend(@Param('id', ResourceIdPipe) id: string) {
     return this.readyEmail.resend(id);
   }
 
@@ -30,7 +24,7 @@ export class WorkshopOrderReadyEmailController {
     description: 'Phone notification recorded in the timeline.',
   })
   async recordPhoneInformed(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
   ): Promise<void> {
     await this.readyEmail.recordPhoneInformed(id);
   }

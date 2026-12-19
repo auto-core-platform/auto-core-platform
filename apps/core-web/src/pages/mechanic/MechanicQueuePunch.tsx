@@ -27,6 +27,7 @@ export function MechanicQueuePunch({
     <div className="max-lg:hidden">
       <AttendancePunchBar
         state={clockResponse.state}
+        clockInBlockedByLeave={clockResponse.leaveBlocksClockIn === true}
         pending={isPunchPending}
         touchFriendly
         onPunch={onPunch}

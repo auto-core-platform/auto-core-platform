@@ -89,7 +89,7 @@ const RECOVERY_TARGETS: (ListTarget & { rowText: string })[] = [
     entity: 'Artikel',
     route: '/inventory',
     path: '/api/inventory',
-    rows: [createMockInventoryItem({ id: 'item-1', name: 'Bremsscheibe Vorne' })],
+    rows: [createMockInventoryItem({ id: '00000000-0000-4000-8000-000000000001', name: 'Bremsscheibe Vorne' })],
     rowText: 'Bremsscheibe Vorne',
   },
 ];

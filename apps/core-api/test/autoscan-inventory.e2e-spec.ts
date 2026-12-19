@@ -374,6 +374,11 @@ describe('autoscan inventory acquisition (e2e, AUT-1198)', () => {
 
   it('2b: a line is found by article and bin when the scanner has no line id', async () => {
     const f = await openCount();
+    // A decimal comma count needs a unit that is not counted in whole pieces.
+    await tp().catalogItem.updateMany({
+      where: { sku: f.sku },
+      data: { unit: 'l' },
+    });
 
     const result = await call(counterA, 'UpdateInventoryAcquisitionLineItem', {
       InventoryAcquisitionNumber: f.number,

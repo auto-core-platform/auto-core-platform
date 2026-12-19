@@ -8,6 +8,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { GDPR_ERASURE_AUDIT_SOURCE } from '../audit/audit-erased-customers.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { auditEntityTypeSpellings } from '../audit/audit-entity-type.util.js';
 import { assertTenantAdmin } from '../site/site.authorization.js';
 import { withPhoneDigits } from '../customer/customer-phone.util.js';
 import { asPlainRecord } from './custom-fields.validation.js';
@@ -87,6 +88,29 @@ export class CustomFieldsGdprService {
       });
     }
     return entries;
+  }
+
+  /**
+   * Change history of the customer record: date, action and field names only.
+   * Never before/after/diff values, so erased personal data cannot resurface.
+   */
+  private async fetchChangeHistory(tenantId: string, customerId: string) {
+    const rows = await this.prisma.auditLog.findMany({
+      where: {
+        tenant_id: tenantId,
+        entity_type: { in: auditEntityTypeSpellings('Customer') },
+        entity_id: customerId,
+      },
+      select: { occurred_at: true, action: true, changed_fields: true },
+      orderBy: { occurred_at: 'asc' },
+    });
+    return rows.map((row) => ({
+      occurred_at: row.occurred_at,
+      action: row.action,
+      changed_fields: Array.isArray(row.changed_fields)
+        ? row.changed_fields.filter((f): f is string => typeof f === 'string')
+        : [],
+    }));
   }
 
   private async fetchPortableCustomerData(
@@ -185,85 +209,106 @@ export class CustomFieldsGdprService {
     });
     const tenantSiteIds = tenantSites.map((s) => s.id);
 
-    const [portable, salesOrders, workshopOrders, invoices, customerNotes] =
-      await Promise.all([
-        this.fetchPortableCustomerData(tenantId, customerId),
-        this.prisma.salesOrder.findMany({
-          where: {
-            tenant_id: tenantId,
-            customer_id: customerId,
-            OR: [{ site_id: { in: tenantSiteIds } }, { site_id: null }],
-          },
-          select: {
-            id: true,
-            order_number: true,
-            status: true,
-            total_amount: true,
-            notes: true,
-            vehicle_id: true,
-            createdAt: true,
-            updatedAt: true,
-          },
-          orderBy: { createdAt: 'asc' },
-        }),
-        this.prisma.workshopOrder.findMany({
-          where: {
-            tenant_id: tenantId,
-            customer_id: customerId,
-            OR: [{ site_id: { in: tenantSiteIds } }, { site_id: null }],
-          },
-          select: {
-            id: true,
-            order_number: true,
-            status: true,
-            purpose: true,
-            vehicle_id: true,
-            odometer: true,
-            reported_issue: true,
-            notes: true,
-            createdAt: true,
-            updatedAt: true,
-          },
-          orderBy: { createdAt: 'asc' },
-        }),
-        this.prisma.invoice.findMany({
-          where: { tenant_id: tenantId, customer_id: customerId },
-          select: {
-            id: true,
-            invoice_number: true,
-            draft_number: true,
-            status: true,
-            date: true,
-            due_date: true,
-            currency: true,
-            total_net: true,
-            total_tax: true,
-            total_gross: true,
-            notes: true,
-            vehicle_id: true,
-            sales_order_id: true,
-            workshop_order_id: true,
-          },
-          orderBy: { date: 'asc' },
-        }),
-        this.prisma.customerNote.findMany({
-          where: { tenant_id: tenantId, customer_id: customerId },
-          select: {
-            id: true,
-            body: true,
-            pinned: true,
-            author_role: true,
-            retention_class: true,
-            retain_until: true,
-            legal_hold: true,
-            erasure_restricted: true,
-            created_at: true,
-            updated_at: true,
-            deleted_at: true,
-          },
-          orderBy: { created_at: 'asc' },
-        }),
-      ]);
+    const [
+      portable,
+      salesOrders,
+      workshopOrders,
+      invoices,
+      customerNotes,
+      vehicleRoles,
+      changeHistory,
+    ] = await Promise.all([
+      this.fetchPortableCustomerData(tenantId, customerId),
+      this.prisma.salesOrder.findMany({
+        where: {
+          tenant_id: tenantId,
+          customer_id: customerId,
+          OR: [{ site_id: { in: tenantSiteIds } }, { site_id: null }],
+        },
+        select: {
+          id: true,
+          order_number: true,
+          status: true,
+          total_amount: true,
+          notes: true,
+          vehicle_id: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.workshopOrder.findMany({
+        where: {
+          tenant_id: tenantId,
+          customer_id: customerId,
+          OR: [{ site_id: { in: tenantSiteIds } }, { site_id: null }],
+        },
+        select: {
+          id: true,
+          order_number: true,
+          status: true,
+          purpose: true,
+          vehicle_id: true,
+          odometer: true,
+          reported_issue: true,
+          notes: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.invoice.findMany({
+        where: { tenant_id: tenantId, customer_id: customerId },
+        select: {
+          id: true,
+          invoice_number: true,
+          draft_number: true,
+          status: true,
+          date: true,
+          due_date: true,
+          currency: true,
+          total_net: true,
+          total_tax: true,
+          total_gross: true,
+          notes: true,
+          vehicle_id: true,
+          sales_order_id: true,
+          workshop_order_id: true,
+        },
+        orderBy: { date: 'asc' },
+      }),
+      this.prisma.customerNote.findMany({
+        where: { tenant_id: tenantId, customer_id: customerId },
+        select: {
+          id: true,
+          body: true,
+          pinned: true,
+          author_role: true,
+          retention_class: true,
+          retain_until: true,
+          legal_hold: true,
+          erasure_restricted: true,
+          created_at: true,
+          updated_at: true,
+          deleted_at: true,
+        },
+        orderBy: { created_at: 'asc' },
+      }),
+      this.prisma.vehicleParty.findMany({
+        where: { tenant_id: tenantId, customer_id: customerId },
+        select: {
+          id: true,
+          vehicle_id: true,
+          role: true,
+          valid_from: true,
+          valid_to: true,
+          source: true,
+          createdAt: true,
+        },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.fetchChangeHistory(tenantId, customerId),
+    ]);
 
     const { customer, customerDefs } = portable;
 
@@ -308,6 +353,8 @@ export class CustomFieldsGdprService {
       workshop_orders: workshopOrders,
       invoices,
       customer_notes: customerNotes,
+      vehicle_roles: vehicleRoles,
+      change_history: changeHistory,
     };
   }
 

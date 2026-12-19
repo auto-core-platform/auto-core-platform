@@ -154,6 +154,10 @@ try {
     INVOICE_BRANDING_WRITER_ENABLED: 'true',
     INVOICE_PDF_BUCKET: 'e2e-fullstack-invoice-pdf',
     E2E_FULLSTACK_IN_MEMORY_PDF: 'true',
+    // Check-in uploads need a bucket name; the in-memory seam keeps the bytes (AUT-2718).
+    WORKSHOP_MEDIA_BUCKET: 'e2e-fullstack-workshop-media',
+    // Check-in completion hashes device evidence with this key (fixed test value, no secret).
+    SECRET_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
     FRONTEND_URL: `http://127.0.0.1:${webPort}`,
     // Fake sender mode: the booking page offers the code step; no mail leaves the system.
     NOTIFICATION_EMAIL_MODE: 'fake',

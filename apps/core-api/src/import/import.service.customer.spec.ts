@@ -1,3 +1,4 @@
+import { AUDIT_OMITTED_MARKER } from '../audit/audit-field-policy.js';
 import {
   AuditLogAction,
   ImportEntityType,
@@ -8,7 +9,6 @@ import {
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import {
   ACTOR_DB_ID,
-  ACTOR_EMAIL,
   JOB_ID,
   SOURCE_SYSTEM,
   TENANT_ID,
@@ -604,23 +604,23 @@ describe('ImportService customer import (characterization)', () => {
           entity_id: 'cust-new',
           action: AuditLogAction.CREATE,
           actor_user_id: ACTOR_DB_ID,
-          actor_email: ACTOR_EMAIL,
           actor_role: 'ADMIN',
           actor_type: 'USER',
           source: 'import',
           before: Prisma.JsonNull,
+          // AUT-2665: personal customer fields keep their name and a marker, never a value.
           after: {
             type: 'COMPANY',
-            company_name: 'Autohaus Muster',
-            first_name: 'Autohaus Muster',
-            last_name: 'Autohaus Muster',
-            email: 'info@muster.at',
-            phone: null,
-            vat_id: null,
-            address_street: null,
-            address_zip: null,
-            address_city: null,
-            address_country: 'AT',
+            company_name: AUDIT_OMITTED_MARKER,
+            first_name: AUDIT_OMITTED_MARKER,
+            last_name: AUDIT_OMITTED_MARKER,
+            email: AUDIT_OMITTED_MARKER,
+            phone: AUDIT_OMITTED_MARKER,
+            vat_id: AUDIT_OMITTED_MARKER,
+            address_street: AUDIT_OMITTED_MARKER,
+            address_zip: AUDIT_OMITTED_MARKER,
+            address_city: AUDIT_OMITTED_MARKER,
+            address_country: AUDIT_OMITTED_MARKER,
             importJobId: JOB_ID,
           },
           diff: Prisma.JsonNull,
@@ -700,7 +700,12 @@ describe('ImportService customer import (characterization)', () => {
           entity_type: 'Customer',
           entity_id: 'cust-1',
           action: AuditLogAction.UPDATE,
-          diff: { phone: { before: null, after: '555' } },
+          diff: {
+            phone: {
+              before: AUDIT_OMITTED_MARKER,
+              after: AUDIT_OMITTED_MARKER,
+            },
+          },
         }),
       });
     });

@@ -7,12 +7,12 @@ import {
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { assertVendorActiveForOrdering } from './purchase-order-guards.helpers.js';
 import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import { AuditLogAction, PurchaseOrderStatus } from '@prisma/client';
 import * as Sentry from '@sentry/node';
 import { AuditService } from '../audit/audit.service.js';
 import { PlaywrightBrowserService } from '../common/index.js';
-import { installPdfRendererRequestGuard } from '../common/pdf/pdf-page-request-guard.js';
 import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
 import { isPlainEmailAddress } from '../notifications/email/email-address.js';
 import { EmailProviderResolver } from '../notifications/email/email-provider.resolver.js';
@@ -32,6 +32,7 @@ import {
 } from './purchase-order-document.layout.js';
 import { PURCHASE_ORDER_SEND_ERROR_CODES as CODES } from './purchase-order-send.constants.js';
 import { PurchaseService } from './purchase.service.js';
+import { openGuardedPdfPage } from '../common/pdf/pdf-page-factory.js';
 
 const RENDER_TIMEOUT_MS = 15_000;
 
@@ -82,6 +83,7 @@ export class PurchaseOrderDispatchService {
         'Only DRAFT purchase orders can be marked as sent',
       );
     }
+    await this.assertVendorActive(id);
     const loaded = await this.loadDocumentData(id);
     if (loaded.lines.length === 0) {
       throw new UnprocessableEntityException({
@@ -179,6 +181,15 @@ export class PurchaseOrderDispatchService {
     ]);
   }
 
+  private async assertVendorActive(id: string): Promise<void> {
+    const [tenantId, siteId] = await this.scope();
+    const order = await this.prisma.purchaseOrder.findFirst({
+      where: { id, tenant_id: tenantId, site_id: siteId },
+      select: { vendor: { select: { is_active: true } } },
+    });
+    if (order) assertVendorActiveForOrdering(order.vendor);
+  }
+
   private async loadDocumentData(
     id: string,
   ): Promise<PurchaseOrderDocumentData> {
@@ -217,9 +228,8 @@ export class PurchaseOrderDispatchService {
         { name: 'Render purchase order PDF', op: 'pdf.render' },
         async () => {
           const browser = await this.browserService.getBrowser();
-          const page = await browser.newPage();
+          const page = await openGuardedPdfPage(browser);
           try {
-            await installPdfRendererRequestGuard(page);
             await page.setContent(html, { timeout: 10_000 });
             const pdf = await this.browserService.withTimeout(
               page.pdf({

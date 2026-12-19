@@ -431,6 +431,23 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       expect(getRes.body.remainingMinutes).toBe(HR_TEST_ANNUAL_LEAVE_MINUTES);
     });
 
+    it('answers a repeated cancel by the owner with 200 and the same body (AUT-2690)', async () => {
+      const cancel = () =>
+        request(app.getHttpServer())
+          .post(`/api/hr/leave/${createdBookingId}/cancel`)
+          .set('Authorization', `Bearer ${techAuthToken}`)
+          .expect(200);
+      const first = await cancel();
+      const again = await cancel();
+
+      expect(again.body).toEqual(first.body);
+      const getRes = await request(app.getHttpServer())
+        .get(`/api/hr/me/leave?year=${bookingYear}`)
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .expect(200);
+      expect(getRes.body.remainingMinutes).toBe(HR_TEST_ANNUAL_LEAVE_MINUTES);
+    });
+
     it('employee cannot cancel another employee leave booking', async () => {
       const salesBookingRes = await request(app.getHttpServer())
         .post('/api/hr/me/leave')
@@ -443,10 +460,12 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
 
       const salesBookingId = salesBookingRes.body.id;
 
-      await request(app.getHttpServer())
+      const res = await request(app.getHttpServer())
         .post(`/api/hr/leave/${salesBookingId}/cancel`)
         .set('Authorization', `Bearer ${techAuthToken}`)
-        .expect(403);
+        .expect(404);
+      expect(res.body.employee).toBeUndefined();
+      expect(res.body.employeeId).toBeUndefined();
     });
   });
 
@@ -540,6 +559,31 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       expect(res.body.note).toBe('Shortened trip');
       deskBookingStart = res.body.startOn;
       deskBookingEnd = res.body.endOn;
+    });
+
+    it('writes the audit rows of a leave booking and its edit without the note text (AUT-2667)', async () => {
+      const rows = await runWithTenantContext(tenantId, () =>
+        basePrisma.auditLog.findMany({
+          where: {
+            tenant_id: tenantId,
+            entity_type: 'LeaveRequest',
+            entity_id: deskBookingId,
+          },
+        }),
+      );
+
+      expect(rows.map((row) => row.action)).toEqual(
+        expect.arrayContaining(['UPDATE']),
+      );
+      for (const row of rows) {
+        expect(row.entity_label).toBeNull();
+        expect(JSON.stringify([row.before, row.after, row.diff])).not.toMatch(
+          /Booked by manager|Shortened trip/,
+        );
+      }
+      const update = rows.find((row) => row.action === 'UPDATE');
+      expect(update?.changed_fields).toContain('note');
+      expect(update?.after).toMatchObject({ note: '[OMITTED]' });
     });
 
     it('books SICK leave that SALES sees only as ABSENT while OWNER sees the type (AUT-1433)', async () => {

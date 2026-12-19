@@ -143,7 +143,9 @@ export function CheckInReviewStep({
           {t('checkIn.steps.review.title')}
         </h2>
         <p className="text-sm text-muted-foreground">
-          {t('checkIn.steps.review.subtitle', { orderNumber, vehicle: vehicleLabel })}
+          {vehicleLabel
+            ? t('checkIn.steps.review.subtitle', { orderNumber, vehicle: vehicleLabel })
+            : t('checkIn.steps.review.subtitleNoVehicle', { orderNumber })}
         </p>
         <VehicleFacts draft={draft} />
         <DamageList draft={draft} media={media} localPreviewUrls={localPreviewUrls} />

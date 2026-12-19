@@ -2,7 +2,7 @@ import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomp
 import { useEffect } from 'react'
 import { formatTimeInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
-import { formatQueueReadyBy, formatQueueSchedule } from './mechanic-queue-schedule'
+import { formatQueueReadyBy, formatQueueSchedule, isQueueReadyByOverdueToday } from './mechanic-queue-schedule'
 import {
   cancelIntentPrefetch,
   scheduleIntentPrefetch,
@@ -10,9 +10,12 @@ import {
 } from '@/lib/intent-prefetch'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { getErrorMessage } from '@/lib/error-utils'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Card } from '@/components/ui/card'
-import type { MechanicQueueItem } from '@/api/mechanic'
+import { useStartTask, type MechanicQueueItem } from '@/api/mechanic'
 import { getMechanicQueuePartsReadiness } from './mechanic-queue-view'
 
 interface MechanicQueueCardProps {
@@ -65,6 +68,28 @@ function PartsIndicator({ item }: { item: MechanicQueueItem }) {
   return <span className="text-sm text-muted-foreground">{t('mechanic.queue.parts.none')}</span>
 }
 
+/** AUT-2319: one-tap resume for a paused task, e.g. after "Kommen". Never triggered automatically. */
+function MechanicQueueResume({ item }: { item: MechanicQueueItem }) {
+  const { t } = useTranslation('workshop')
+  const { mutate, isPending } = useStartTask()
+  if (item.taskStatus !== 'PAUSED') return null
+  return (
+    <Button
+      type="button"
+      className="mt-2 min-h-11"
+      disabled={isPending}
+      onClick={() =>
+        mutate(
+          { taskId: item.taskId },
+          { onError: (error) => toast.error(getErrorMessage(error, t('mechanic.queue.resumeFailed'))) },
+        )
+      }
+    >
+      {t('mechanic.queue.resume')}
+    </Button>
+  )
+}
+
 export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueCardProps) {
   const { t } = useTranslation('workshop')
   const hoverIntentKey = `mechanic-task-hover:${item.taskId}`
@@ -83,6 +108,7 @@ export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueC
   const isRunning = item.hasOpenLaborEntry
 
   return (
+    <div>
     <Link
       to={`/mechanic/tasks/${item.taskId}`}
       className="block min-h-11 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -114,13 +140,15 @@ export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueC
       >
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex min-w-0 items-baseline gap-2" data-testid="mechanic-queue-card-title-row">
               {item.sequence > 0 ? (
-                <span className="font-mono text-sm font-semibold text-muted-foreground">
+                <span className="shrink-0 font-mono text-sm font-semibold text-muted-foreground">
                   {t('mechanic.queue.taskSequence', { sequence: item.sequence })}
                 </span>
               ) : null}
-              <h2 className="truncate font-semibold text-foreground">{item.taskTitle}</h2>
+              <h2 className="min-w-0 truncate font-semibold text-foreground">{item.taskTitle}</h2>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={item.taskStatus} />
               <MechanicQueueRunBadge item={item} timeZone={timeZone} />
             </div>
@@ -135,10 +163,14 @@ export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueC
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground md:shrink-0 md:justify-end">
             {item.bay ? <span>{t('mechanic.queue.bay', { name: item.bay.name })}</span> : null}
             {scheduleLabel ? <span className="font-medium text-foreground">{scheduleLabel}</span> : null}
-            {readyByLabel ? <span>{readyByLabel}</span> : null}
+            {readyByLabel ? (
+              <span className={isQueueReadyByOverdueToday(item) ? 'font-medium text-destructive' : undefined}>{readyByLabel}</span>
+            ) : null}
           </div>
         </div>
       </Card>
     </Link>
+    <MechanicQueueResume item={item} />
+    </div>
   )
 }

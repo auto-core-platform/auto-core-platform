@@ -117,7 +117,7 @@ test.describe('Mechanic phone view (AUT-739)', () => {
 
       const nav = page.getByRole('navigation', { name: 'Schnellzugriff' });
       await expect(nav).toBeVisible();
-      for (const name of ['Aufgaben', 'Stempeln', 'Befund erfassen', 'Suche']) {
+      for (const name of ['Aufgaben', 'Stempeln', 'Befund', 'Suche']) {
         const target = nav.getByRole(name === 'Aufgaben' ? 'link' : 'button', { name });
         await expect(target).toBeVisible();
         expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
@@ -178,6 +178,107 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     expect(errors).toEqual([]);
   });
 
+  for (const viewport of [
+    { width: 1024, height: 700 },
+    { width: 1100, height: 800 },
+    { width: 1280, height: 800 },
+  ]) {
+    test(`queue: head wraps, title visible, punch bar kept, no overlap at ${viewport.width}x${viewport.height} (AUT-2608)`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport);
+      const errors = collectFlowErrors(page);
+      await mockMechanicApis(page);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])));
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })));
+      await new AutoCorePage(page, '').navigate('/mechanic/queue');
+
+      const heading = page.getByRole('heading', { name: deWorkshop.mechanic.queue.title });
+      await expect(heading).toBeVisible();
+      const headingBox = await heading.boundingBox();
+      expect(headingBox!.width).toBeGreaterThan(100);
+      expect(headingBox!.height).toBeLessThan(80);
+
+      // The full punch bar stays in the head from lg up and its state badge is not covered.
+      const main = page.locator('main');
+      const badge = main.getByText('Eingestempelt', { exact: true }).first();
+      await expect(badge).toBeVisible();
+      await expect(main.getByRole('button', { name: 'Pause' })).toBeVisible();
+      const badgeBox = await badge.boundingBox();
+      const overlaps = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
+        a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+      expect(overlaps(headingBox!, badgeBox!)).toBe(false);
+      await expect(main.getByText('Ihre aktiven Aufträge. Tippen Sie auf eine Aufgabe, um sie zu öffnen.')).toHaveCount(0);
+      await expectPhoneLayout(page);
+      await testInfo.attach(`mechanic-queue-head-wrap-de-${viewport.width}x${viewport.height}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test('queue: scan button and punch bar fit together at 1024x700 (AUT-2608)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await page.addInitScript(() => window.localStorage.setItem('e2e-tyre-qr-scan-enabled', 'true'));
+    await mockMechanicApis(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })));
+    await new AutoCorePage(page, '').navigate('/mechanic/queue');
+
+    await expect(page.getByRole('button', { name: deWorkshop.mechanic.queue.scanLabel })).toBeVisible();
+    await expect(page.locator('main').getByRole('button', { name: 'Pause' })).toBeVisible();
+    expect((await page.getByRole('heading', { name: deWorkshop.mechanic.queue.title }).boundingBox())!.width).toBeGreaterThan(100);
+    await expectPhoneLayout(page);
+    await testInfo.attach('mechanic-queue-head-scan-de-1024x700', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('queue 375x812: full title, one-line shell head, same card layout (AUT-2608)', async ({ page }, testInfo) => {
+    await page.setViewportSize(PHONE);
+    const errors = collectFlowErrors(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
+      route.fulfill(
+        json({
+          data: [
+            queueItem,
+            { ...queueItem, taskId: 'task-2', sequence: 2, taskTitle: 'Replace front brake pads and discs incl. road test' },
+            { ...queueItem, taskId: 'task-3', sequence: 0, taskTitle: 'Short' },
+          ],
+        }),
+      ),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+      route.fulfill(json({ state: 'CLOCKED_IN', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] })),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })));
+    await new AutoCorePage(page, '').navigate('/mechanic/queue');
+
+    const heading = page.getByRole('heading', { name: deWorkshop.mechanic.queue.title });
+    await expect(heading).toBeVisible();
+    expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+    // Shell head: brand and "Abmelden" share one row.
+    const brand = await page.getByText('ACP', { exact: true }).boundingBox();
+    const signOut = await page.getByRole('button', { name: 'Abmelden' }).boundingBox();
+    expect(Math.abs(brand!.y + brand!.height / 2 - (signOut!.y + signOut!.height / 2))).toBeLessThan(12);
+
+    // Every card: number (if any) and title on the same row, title right of the number.
+    const rows = page.getByTestId('mechanic-queue-card-title-row');
+    await expect(rows).toHaveCount(3);
+    for (let i = 0; i < 3; i++) {
+      const row = rows.nth(i);
+      const title = await row.getByRole('heading').boundingBox();
+      const number = row.locator('span').first();
+      if (await number.count()) {
+        const n = await number.boundingBox();
+        expect(n!.x + n!.width).toBeLessThanOrEqual(title!.x + 1);
+        expect(Math.abs(n!.y + n!.height / 2 - (title!.y + title!.height / 2))).toBeLessThan(12);
+      }
+    }
+    await expectPhoneLayout(page);
+    await testInfo.attach('mechanic-queue-head-cards-de-375x812', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
+  });
+
   test('queue: tablet head keeps the title on one line (AUT-1494)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 768, height: 1024 });
     const errors = collectFlowErrors(page);
@@ -222,6 +323,31 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     await expect(page.getByText('€')).toHaveCount(0);
     await expectPhoneLayout(page);
     await testInfo.attach('mechanic-parts-requested-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+  });
+
+  test('request a part: server PART_REQUEST_DESCRIPTION_TOO_LONG shows at the description field (AUT-2318)', async ({ page }, testInfo) => {
+    await mockMechanicApis(page);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/part-suggestions`), (route) => route.fulfill(json({ data: [] })));
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/parts`), (route) =>
+      route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 'PART_REQUEST_VALIDATION_FAILED',
+          message: ['description must be at most 500 characters'],
+          field_issues: [{ field: 'description', code: 'PART_REQUEST_DESCRIPTION_TOO_LONG' }],
+        }),
+      }),
+    );
+    await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`);
+
+    const copy = deWorkshop.mechanic.taskDetail.requestPart;
+    await page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.parts.request }).click();
+    await page.getByRole('combobox', { name: new RegExp(copy.search) }).fill('x'.repeat(501));
+    await page.getByRole('button', { name: copy.submit }).click();
+
+    await expect(page.getByText(deWorkshop.mechanic.taskDetail.partRequest.validation.descriptionTooLong)).toBeVisible();
+    await testInfo.attach('mechanic-part-request-description-too-long-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('request a part by free text only, no part number (AUT-1483, AUT-1484)', async ({ page }, testInfo) => {

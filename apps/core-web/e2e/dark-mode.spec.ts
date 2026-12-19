@@ -5,6 +5,9 @@ import { expectNoPageScroll } from './utils/phone-layout'
 import { createMockCustomer, createMockCustomerDetailResponse } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { trackErrors } from './utils/track-errors'
+import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
+
+test.beforeEach(async ({ page }) => { await mockNoLegacyDocuments(page) })
 
 /**
  * AUT-659: the theme switch in the account menu (Hell / Dunkel / System). The choice is stored in

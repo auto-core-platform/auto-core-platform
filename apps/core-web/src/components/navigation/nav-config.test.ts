@@ -50,11 +50,9 @@ const UNGATED_ROUTES = [
   '/sales/invoices',
   '/workshop/intake',
   '/workshop/orders',
-  '/workshop/tyre-storage',
-  '/inventory',
-  '/stock-transfers',
   '/settings',
   '/settings/finance',
+  '/settings/revenue-groups',
 ]
 
 /** Loaner vehicles follow `loaner.vehicle.read`: TECH does not hold it (AUT-2493). */
@@ -65,17 +63,25 @@ const LOANER_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO',
 const PICK_LIST = '/workshop/pick-list'
 const PICK_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING']
 
+/** Follows `tyre.set.read`: ACCOUNTING, DEMO and TECH do not hold it (AUT-2314). */
+const TYRE_STORAGE = '/workshop/tyre-storage'
 const AGENT = '/agent/supervision'
 const CAMPAIGNS = '/vehicles/open-campaigns'
 const KPI = '/workshop/reports/kpis'
 const ESTIMATES = '/workshop/estimates'
 const HR = '/hr/employees'
 const CREDIT_NOTES = '/finance/credit-notes'
+/** Follows the accounting_export.* permissions of the export tab; same roles as the readiness page. */
+const EXPORT_SETTINGS = '/settings/finance?subtab=accounting-export'
 const EXPORT_READINESS = '/finance/accounting-export-readiness'
 const RECEIVABLES = '/finance/receivables'
+const PAYABLES = '/finance/payables'
 const LEGACY_OPEN_ITEMS = '/finance/legacy-open-items'
 const PLATFORM = '/platform/tenants'
 const INVENTORY_COUNTS = '/inventory-counts'
+/** `/inventory` follows `stock.read`, `/stock-transfers` follows `stock.transfer.read`: ACCOUNTING and TECH lack them (AUT-2748). */
+const STOCK_READ_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO']
+const STOCK_READ_ROUTES = ['/inventory', '/stock-transfers']
 /** Follows `purchase.order.read`: ACCOUNTING and TECH do not hold it (AUT-1554). */
 const PURCHASE_ORDERS = '/purchase-orders'
 /** Follows `purchase.invoice.read`: back office, DEMO and ACCOUNTING hold it, TECH does not (AUT-1521). */
@@ -109,35 +115,35 @@ const ROLE_CASES: RoleCase[] = [
     role: 'OWNER',
     platformRole: null,
     agentFlag: true,
-    gated: [PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, AGENT, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
+    gated: [TYRE_STORAGE, PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, AGENT, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, EXPORT_SETTINGS, RECEIVABLES, PAYABLES, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'OWNER, agent flag off',
     role: 'OWNER',
     platformRole: null,
     agentFlag: false,
-    gated: [PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
+    gated: [TYRE_STORAGE, PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, EXPORT_SETTINGS, RECEIVABLES, PAYABLES, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'ADMIN, agent flag on',
     role: 'ADMIN',
     platformRole: null,
     agentFlag: true,
-    gated: [PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, AGENT, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
+    gated: [TYRE_STORAGE, PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, AGENT, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, EXPORT_SETTINGS, RECEIVABLES, PAYABLES, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'ADMIN, agent flag off',
     role: 'ADMIN',
     platformRole: null,
     agentFlag: false,
-    gated: [PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
+    gated: [TYRE_STORAGE, PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, EXPORT_SETTINGS, RECEIVABLES, PAYABLES, LEGACY_OPEN_ITEMS],
   },
-  { name: 'SALES, agent flag on', role: 'SALES', platformRole: null, agentFlag: true, gated: [PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES] },
-  { name: 'SALES, agent flag off', role: 'SALES', platformRole: null, agentFlag: false, gated: [PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES] },
-  { name: 'DEMO, agent flag on', role: 'DEMO', platformRole: null, agentFlag: true, gated: [PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, HR] },
-  { name: 'DEMO, agent flag off', role: 'DEMO', platformRole: null, agentFlag: false, gated: [PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, HR] },
-  { name: 'ACCOUNTING, agent flag on', role: 'ACCOUNTING', platformRole: null, agentFlag: true, gated: [PURCHASE_BILLS, INVENTORY_COUNTS, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS] },
-  { name: 'ACCOUNTING, agent flag off', role: 'ACCOUNTING', platformRole: null, agentFlag: false, gated: [PURCHASE_BILLS, INVENTORY_COUNTS, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS] },
+  { name: 'SALES, agent flag on', role: 'SALES', platformRole: null, agentFlag: true, gated: [TYRE_STORAGE, PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, PAYABLES] },
+  { name: 'SALES, agent flag off', role: 'SALES', platformRole: null, agentFlag: false, gated: [TYRE_STORAGE, PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, PAYABLES] },
+  { name: 'DEMO, agent flag on', role: 'DEMO', platformRole: null, agentFlag: true, gated: [PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, HR, PAYABLES] },
+  { name: 'DEMO, agent flag off', role: 'DEMO', platformRole: null, agentFlag: false, gated: [PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, HR, PAYABLES] },
+  { name: 'ACCOUNTING, agent flag on', role: 'ACCOUNTING', platformRole: null, agentFlag: true, gated: [PURCHASE_BILLS, INVENTORY_COUNTS, CREDIT_NOTES, EXPORT_READINESS, EXPORT_SETTINGS, RECEIVABLES, PAYABLES, LEGACY_OPEN_ITEMS] },
+  { name: 'ACCOUNTING, agent flag off', role: 'ACCOUNTING', platformRole: null, agentFlag: false, gated: [PURCHASE_BILLS, INVENTORY_COUNTS, CREDIT_NOTES, EXPORT_READINESS, EXPORT_SETTINGS, RECEIVABLES, PAYABLES, LEGACY_OPEN_ITEMS] },
   { name: 'TECH, agent flag on', role: 'TECH', platformRole: null, agentFlag: true, gated: [] },
   { name: 'TECH, agent flag off', role: 'TECH', platformRole: null, agentFlag: false, gated: [] },
   {
@@ -145,14 +151,14 @@ const ROLE_CASES: RoleCase[] = [
     role: 'ADMIN',
     platformRole: 'SUPER_ADMIN',
     agentFlag: true,
-    gated: [PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, PLATFORM, AGENT, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
+    gated: [TYRE_STORAGE, PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, PLATFORM, AGENT, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, EXPORT_SETTINGS, RECEIVABLES, PAYABLES, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'SUPER_ADMIN (tenant ADMIN), agent flag off',
     role: 'ADMIN',
     platformRole: 'SUPER_ADMIN',
     agentFlag: false,
-    gated: [PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, PLATFORM, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
+    gated: [TYRE_STORAGE, PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, PLATFORM, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, EXPORT_SETTINGS, RECEIVABLES, PAYABLES, LEGACY_OPEN_ITEMS],
   },
 ]
 
@@ -182,11 +188,30 @@ describe('nav config: no route lost', () => {
     expect(routes).toContain('/workshop/estimates')
     expect(routes).toContain('/finance/bank-reconciliation')
     expect(routes).toContain(RECEIVABLES)
+    expect(routes).toContain(PAYABLES)
     expect(routes).toContain('/workshop/booking-requests')
     expect(routes).toContain(CAMPAIGNS)
     expect(routes).toContain(INVENTORY_COUNTS)
     expect(new Set(routes).size).toBe(routes.length)
-    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 9)
+    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 12)
+  })
+})
+
+describe('nav config: finance settings links (AUT-2599)', () => {
+  it('lists Buchhaltungsexport and Erlösgruppen under Finanzen with their labels', () => {
+    const finance = NAV_GROUPS.find((group) => group.id === 'finance')
+    const links = finance?.items.filter((item) => ['accounting-export-settings', 'revenue-groups'].includes(item.id)) ?? []
+    expect(links.map((item) => item.to)).toEqual([EXPORT_SETTINGS, '/settings/revenue-groups'])
+    expect(links.map((item) => deNav.modules[item.labelKey.replace('modules.', '') as keyof typeof deNav.modules])).toEqual([
+      'Buchhaltungsexport',
+      'Erlösgruppen',
+    ])
+  })
+
+  it('marks only the export entry active on the export sub-tab and keeps Finanzeinstellungen for the rest', () => {
+    expect(activeItemIds('/settings/finance', '?subtab=accounting-export')).toEqual(['accounting-export-settings'])
+    expect(activeItemIds('/settings/finance')).toEqual(['finance'])
+    expect(activeItemIds('/settings/revenue-groups')).toEqual(['revenue-groups'])
   })
 })
 
@@ -250,8 +275,9 @@ describe('nav config: visibility per role (ticket table)', () => {
     const stock = STOCK_ROLES.includes(roleCase.role) ? STOCK_ROUTES : []
     const vendors = VENDOR_ROLES.includes(roleCase.role) ? ['/vendors'] : []
     const pick = PICK_ROLES.includes(roleCase.role) ? [PICK_LIST] : []
+    const stockRead = STOCK_READ_ROLES.includes(roleCase.role) ? STOCK_READ_ROUTES : []
     expect([...visible].sort()).toEqual(
-      [...UNGATED_ROUTES, ...loaner, ...vehicles, ...board, ...pickerl, ...stock, ...vendors, ...pick, ...roleCase.gated].sort(),
+      [...UNGATED_ROUTES, ...loaner, ...vehicles, ...board, ...pickerl, ...stock, ...vendors, ...pick, ...stockRead, ...roleCase.gated].sort(),
     )
   })
 

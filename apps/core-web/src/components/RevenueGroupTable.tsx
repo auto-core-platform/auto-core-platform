@@ -40,12 +40,14 @@ function AssignmentCell({ assignment }: { assignment: RevenueGroupAssignment | u
     return (
         <ul className="space-y-1 text-sm">
             {assignment.missing.map((entity) => (
-                <li key={entity.id}>
+                <li key={entity.id} className="flex flex-wrap items-center gap-x-2">
+                    <span className="text-destructive">{t('revenueGroups.table.missingAt', { entity: entity.name })}</span>
                     <Link
                         to={accountingProfilePath(entity.id)}
-                        className="inline-flex min-h-11 items-center text-destructive underline-offset-4 hover:underline sm:min-h-0"
+                        aria-label={t('revenueGroups.table.openMappingAria', { entity: entity.name })}
+                        className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 sm:min-h-0"
                     >
-                        {t('revenueGroups.table.missingAt', { entity: entity.name })}
+                        {t('revenueGroups.table.openMapping')}
                     </Link>
                 </li>
             ))}

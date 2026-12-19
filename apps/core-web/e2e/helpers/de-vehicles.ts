@@ -20,7 +20,8 @@ export const DE_VEHICLES = {
     moreDetails: vehiclesDe.dialog.moreDetails,
     co2OutOfRange: vehiclesDe.dialog.co2OutOfRange,
     vin: vehiclesDe.dialog.vin,
-    vinInvalid: vehiclesDe.dialog.vinInvalid,
+    vinLength: vehiclesDe.dialog.vinLength,
+    vinCharset: vehiclesDe.dialog.vinCharset,
     create: vehiclesDe.dialog.create,
     saveFailed: vehiclesDe.dialog.saveFailed,
     created: vehiclesDe.dialog.created,
@@ -55,10 +56,15 @@ export const DE_VEHICLES = {
   gewaehrleistungDue: {
     title: vehiclesDe.gewaehrleistungDue.title,
   },
+  recordPickerlDialog: {
+    firstRegistrationLink: vehiclesDe.recordPickerlDialog.firstRegistrationLink,
+  },
   pickerlSection: {
     warningsInfoAria: vehiclesDe.pickerlSection.warningsInfoAria,
-    unknownMonth: vehiclesDe.pickerlSection.unknownMonth,
     missingFirstRegistration: vehiclesDe.pickerlSection.missingFirstRegistration,
+    noInspectionRecorded: vehiclesDe.pickerlSection.noInspectionRecorded,
+    dueLabel: vehiclesDe.pickerlSection.dueLabel,
+    columns: vehiclesDe.pickerlSection.columns,
     createOrder: vehiclesDe.pickerlSection.createOrder,
     openOrder: vehiclesDe.pickerlSection.openOrder,
     checkingOrder: vehiclesDe.pickerlSection.checkingOrder,

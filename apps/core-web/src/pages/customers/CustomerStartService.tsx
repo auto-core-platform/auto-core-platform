@@ -78,7 +78,7 @@ export function CustomerStartService({ customer, vehicles }: CustomerStartServic
 
   return (
     <>
-      <RegistryActionButton action={actions.startService} record={{ id: customerId }} runContext={actionNavigation} access={access} />
+      <RegistryActionButton variant='default' className='max-sm:min-h-11' action={actions.startService} record={{ id: customerId }} runContext={actionNavigation} access={access} />
 
       <VehicleDialog
         open={vehicleDialogOpen}

@@ -34,6 +34,7 @@ type Row = {
   lastPaymentDate: string | null;
   paymentUnderReview: boolean;
   overpayment: boolean;
+  customerCredit: string;
 };
 
 const BASE = '/api/finance/receivables';
@@ -94,7 +95,7 @@ describe('Receivables API (e2e)', () => {
     invoiceId: string,
     amount: number,
     status: PaymentStatus = PaymentStatus.SETTLED,
-    extra: { external_receipt_date?: Date } = {},
+    extra: { external_receipt_date?: Date; transfer_date?: Date } = {},
   ) =>
     prisma.payment.create({
       data: {
@@ -213,6 +214,30 @@ describe('Receivables API (e2e)', () => {
     });
   });
 
+  it('AUT-2640 lastPaymentDate uses the value date of a manual transfer, not the day it was recorded', async () => {
+    const invoice = await createInvoice({ gross: 1000, number: 'RE-RCV-TRANSFER' });
+    await pay(invoice.id, 300, PaymentStatus.SETTLED, {
+      transfer_date: new Date(`${offsetDay(40)}T00:00:00.000Z`),
+    });
+    const row = (await rows()).find((r) => r.invoiceNumber === 'RE-RCV-TRANSFER');
+    expect(row).toMatchObject({ lastPaymentDate: offsetDay(40) });
+  });
+
+  it('AUT-2542 lastPaymentDate ignores a newer REVERSED payment', async () => {
+    const invoice = await createInvoice({ gross: 1000, number: 'RE-RCV-LAST' });
+    await pay(invoice.id, 300, PaymentStatus.SETTLED, {
+      external_receipt_date: new Date(`${offsetDay(40)}T00:00:00.000Z`),
+    });
+    await pay(invoice.id, 200, PaymentStatus.REVERSED, {
+      external_receipt_date: new Date(`${offsetDay(10)}T00:00:00.000Z`),
+    });
+    const row = (await rows()).find((r) => r.invoiceNumber === 'RE-RCV-LAST');
+    expect(row).toMatchObject({
+      outstanding: '700.00',
+      lastPaymentDate: offsetDay(40),
+    });
+  });
+
   it('hides an invoice fully credited by a finalized credit note; a draft credit note does not count', async () => {
     const credited = await createInvoice({ gross: 1000, number: 'RE-RCV-CN' });
     await creditNote(credited.id, 1000, CreditNoteStatus.FINALIZED);
@@ -285,10 +310,88 @@ describe('Receivables API (e2e)', () => {
       list.find((r) => r.invoiceNumber === 'RE-RCV-PENDING')
         ?.paymentUnderReview,
     ).toBe(true);
-    expect(list.find((r) => r.invoiceNumber === 'RE-RCV-OVER')).toMatchObject({
-      overpayment: true,
-      outstanding: '0.00',
+    // An overpaid row is a credit row: not in the open list, only under the credit filter.
+    expect(numbers(list)).not.toContain('RE-RCV-OVER');
+    expect(
+      (await rows({ creditOnly: true })).find(
+        (r) => r.invoiceNumber === 'RE-RCV-OVER',
+      ),
+    ).toMatchObject({ overpayment: true, outstanding: '0.00' });
+  });
+
+  it('AUT-2660 shows the customer credit after payment and credit note as an amount, not as an open item, and leaves the status alone', async () => {
+    const creditCustomer = await prisma.customer.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        type: 'PRIVATE',
+        first_name: 'Guthaben',
+        last_name: 'Zeile',
+      },
     });
+    const invoice = await createInvoice({
+      gross: 288,
+      number: 'RE-RCV-GUTHABEN',
+      customerId: creditCustomer.id,
+    });
+    await pay(invoice.id, 250);
+    await creditNote(invoice.id, 120, CreditNoteStatus.FINALIZED);
+
+    // Not an open item: absent from the default list and its hit count.
+    const defaultList = await get('', {
+      limit: 100,
+      customerId: creditCustomer.id,
+    }).expect(200);
+    expect(defaultList.body.data).toEqual([]);
+    expect(defaultList.body.meta.totalCount).toBe(0);
+
+    const creditList = await get('', {
+      limit: 100,
+      customerId: creditCustomer.id,
+      creditOnly: true,
+    }).expect(200);
+    expect(creditList.body.meta.totalCount).toBe(1);
+    const row = (creditList.body.data as Row[]).find(
+      (r) => r.invoiceNumber === 'RE-RCV-GUTHABEN',
+    );
+    expect(row).toMatchObject({
+      outstanding: '0.00',
+      overpayment: true,
+      customerCredit: '82.00',
+    });
+
+    const summary = (
+      await get('/summary', { customerId: creditCustomer.id }).expect(200)
+    ).body;
+    expect(summary).toMatchObject({
+      invoiceCount: 0,
+      totalOutstanding: '0.00',
+      totalCustomerCredit: '82.00',
+      creditInvoiceCount: 1,
+    });
+    const customers = (
+      await get('/customers', { customerId: creditCustomer.id }).expect(200)
+    ).body.data;
+    expect(customers).toEqual([]);
+
+    const creditRows = await rows({ creditOnly: true });
+    expect(creditRows.length).toBeGreaterThan(0);
+    expect(creditRows.every((r) => Number(r.customerCredit) > 0)).toBe(true);
+    expect(numbers(creditRows)).toContain('RE-RCV-GUTHABEN');
+    expect(numbers(creditRows)).not.toContain('RE-RCV-PART');
+
+    const csv = (
+      await get('/export.csv', {
+        customerId: creditCustomer.id,
+        creditOnly: true,
+      }).expect(200)
+    ).text;
+    expect(csv).toContain(';nein;ja;82,00');
+
+    const stored = await prisma.invoice.findFirstOrThrow({
+      where: { id: invoice.id, tenant_id: tenant.tenantId },
+      select: { status: true },
+    });
+    expect(stored.status).toBe('ISSUED');
   });
 
   it('assigns buckets at the boundaries 0/1/30/31/60/61/90/91 days overdue', async () => {
@@ -412,6 +515,37 @@ describe('Receivables API (e2e)', () => {
     expect(single.every((r) => r.customerId === companyCustomerId)).toBe(true);
   });
 
+  it('AUT-2594: rejects impossible days and a reversed due range, a real filter keeps list and sum equal', async () => {
+    const isoDay = (y: number, m: number, d: number) =>
+      [y, String(m).padStart(2, '0'), String(d).padStart(2, '0')].join('-');
+    for (const day of [
+      isoDay(2026, 2, 30),
+      isoDay(2026, 4, 31),
+      isoDay(2027, 2, 29),
+    ]) {
+      const invalid = await get('', { dueFrom: day }).expect(400);
+      expect(invalid.body.code).toBe('DATE_INVALID');
+      await get('/summary', { dueTo: day }).expect(400);
+    }
+    const reversed = await get('', {
+      dueFrom: offsetDay(0),
+      dueTo: offsetDay(30),
+    }).expect(400);
+    expect(reversed.body.code).toBe('DATE_RANGE_REVERSED');
+
+    const window = { dueFrom: offsetDay(30), dueTo: offsetDay(12) };
+    const filtered = await rows(window);
+    expect(filtered.length).toBeGreaterThan(0);
+    expect(
+      filtered.every((r) => r.daysOverdue >= 12 && r.daysOverdue <= 30),
+    ).toBe(true);
+    const summary = (await get('/summary', window).expect(200)).body;
+    const listed = filtered
+      .filter((r) => !r.overpayment)
+      .reduce((sum, r) => sum + Number(r.outstanding), 0);
+    expect(Number(summary.totalOutstanding)).toBeCloseTo(listed, 2);
+  });
+
   it('keeps other currencies out of the sums and counts them apart', async () => {
     await createInvoice({ gross: 999, currency: 'CHF', number: 'RE-RCV-CHF' });
     const summary = (await get('/summary').expect(200)).body;
@@ -424,7 +558,10 @@ describe('Receivables API (e2e)', () => {
   });
 
   it('customer aggregate equals the sum of its invoice rows', async () => {
-    const list = (await rows()).filter((r) => r.invoiceNumber !== 'RE-RCV-CHF');
+    // Credit rows (overpayment) are never open items, so the aggregate leaves them out.
+    const list = (await rows()).filter(
+      (r) => r.invoiceNumber !== 'RE-RCV-CHF' && !r.overpayment,
+    );
     const response = await get('/customers', { limit: 100 }).expect(200);
     const byCustomer = new Map<string, { total: number; count: number }>();
     for (const row of list) {
@@ -507,10 +644,10 @@ describe('Receivables API (e2e)', () => {
     expect(response.text.startsWith('\ufeff')).toBe(true);
     const [header, first] = response.text.slice(1).split('\r\n');
     expect(header).toBe(
-      'Rechnungsnr.;Rechnungsdatum;Fällig am;Kunde;Rechtsträger;Standort;Währung;Brutto;Gutgeschrieben;Bezahlt;Offen;Tage überfällig;Bucket;Letzte Zahlung;Zahlung in Prüfung;Überzahlung',
+      'Rechnungsnr.;Rechnungsdatum;Fällig am;Kunde;Rechtsträger;Standort;Währung;Brutto;Gutgeschrieben;Bezahlt;Offen;Tage überfällig;Alter;Letzte Zahlung;Zahlung in Prüfung;Überzahlung;Guthaben',
     );
     expect(first).toMatch(
-      /;Muster GmbH;.*;EUR;\d+,\d{2};0,00;0,00;\d+,\d{2};\d+;[A-Z_0-9]+;;nein;nein$/,
+      /;Muster GmbH;.*;EUR;\d+,\d{2};0,00;0,00;\d+,\d{2};\d+;(?:Nicht fällig|[^;]+ Tage);;nein;nein;0,00$/,
     );
   });
 

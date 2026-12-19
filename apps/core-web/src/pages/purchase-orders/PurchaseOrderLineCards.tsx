@@ -1,13 +1,13 @@
 import { useTranslation } from "react-i18next";
 import type { PurchaseOrder } from "@/api/types";
 import { motionDurationClass } from "@/lib/motion-tokens";
-import { formatCurrency } from "@/lib/utils";
 import { OverDeliveryNote } from "./ReceiveOverDelivery";
-import { purchaseOrderLineTotal } from "./purchase-order-total";
+import { formatLineTotal, purchaseOrderLineTotal } from "./purchase-order-total";
 import { UnitCostCell } from "./PurchaseOrderUnitCostCell";
 import {
   DeleteItemButton,
   ItemNameCell,
+  LineSku,
   QuantityCell,
   useLineLabels,
   type LineViewProps,
@@ -42,7 +42,9 @@ function LineCard({ orderId, item, highlighted, popped, editing, editable, onDel
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 text-sm">
-          <div className="text-xs text-muted-foreground">{sku}</div>
+          <div className="text-xs text-muted-foreground">
+            <LineSku item={item} sku={sku} />
+          </div>
           <ItemNameCell item={item} name={name} />
           <OverDeliveryNote item={item} />
         </div>
@@ -70,7 +72,7 @@ function LineCard({ orderId, item, highlighted, popped, editing, editable, onDel
           <UnitCostCell orderId={orderId} item={item} editable={editable} />
         </Figure>
         <Figure label={t("columns.total")} className="font-medium">
-          <span data-testid="po-line-total">{formatCurrency(purchaseOrderLineTotal(item))}</span>
+          <span data-testid="po-line-total">{formatLineTotal(purchaseOrderLineTotal(item))}</span>
         </Figure>
       </dl>
     </li>

@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { omitDocumentStorage } from './purchase-invoice-document.helpers.js';
+import { isISO8601 } from 'class-validator';
 import { Prisma } from '@prisma/client';
 import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-payment.dto.js';
 
@@ -12,6 +13,9 @@ export const PURCHASE_PAYMENT_ERROR_CODES = {
   NOT_FOUND: 'PURCHASE_PAYMENT_NOT_FOUND',
   ALREADY_CANCELLED: 'PURCHASE_PAYMENT_ALREADY_CANCELLED',
   DATE_INVALID: 'PURCHASE_PAYMENT_DATE_INVALID',
+  CANCEL_REASON_REQUIRED: 'PURCHASE_PAYMENT_CANCEL_REASON_REQUIRED',
+  SKONTO_NOT_ALLOWED: 'PURCHASE_PAYMENT_SKONTO_NOT_ALLOWED',
+  SKONTO_NOTE_REQUIRED: 'PURCHASE_PAYMENT_SKONTO_NOTE_REQUIRED',
 } as const;
 
 type PaymentAmounts = {
@@ -77,22 +81,94 @@ export function toPaymentDate(value: string | undefined, now: Date): Date {
   return new Date(`${day}T00:00:00.000Z`);
 }
 
+/** Trimmed cancel reason; blank values are rejected so no empty reason is stored. */
+export function requireCancelReason(reason: string | undefined): string {
+  const trimmed = (reason ?? '').trim();
+  if (!trimmed) {
+    reject(
+      PURCHASE_PAYMENT_ERROR_CODES.CANCEL_REASON_REQUIRED,
+      'A cancel reason is required.',
+    );
+  }
+  return trimmed;
+}
+
+/** Strict ISO-8601 value that starts with a full calendar day (YYYY-MM-DD, optionally with time). */
+function isFullIsoDay(value: string): boolean {
+  return (
+    /^\d{4}-\d{2}-\d{2}(T|$)/.test(value) && isISO8601(value, { strict: true })
+  );
+}
+
 function reject(code: string, message: string): never {
   throw new BadRequestException({ code, message });
 }
 
-/** Defaults (open amount, today) and validation of a payment request against the open amount. */
+type InvoicePaymentTerms = {
+  invoice_date: Date;
+  skonto_percent?: Prisma.Decimal.Value | null;
+  skonto_deadline?: Date | null;
+};
+
+/** Largest Skonto the terms of the bill allow: total x percent, rounded to cents, plus 0.01 rounding slack. */
+export function maxSkonto(
+  total: Prisma.Decimal.Value,
+  percent: Prisma.Decimal.Value | null | undefined,
+): Decimal {
+  if (percent == null) return new Decimal(0);
+  return new Decimal(total)
+    .times(percent)
+    .div(100)
+    .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+    .plus('0.01');
+}
+
+/** True when the Skonto of this payment goes beyond rate or deadline of the bill (earlier Skonto counts). */
+export function skontoViolatesTerms(
+  invoice: InvoicePaymentTerms & { total_amount: Prisma.Decimal.Value },
+  earlierDiscount: Decimal,
+  discount: Decimal,
+  paidAt: Date,
+): boolean {
+  if (discount.lte(0)) return false;
+  if (invoice.skonto_percent == null) return true;
+  const afterDeadline =
+    invoice.skonto_deadline != null &&
+    paidAt.getTime() > invoice.skonto_deadline.getTime();
+  return (
+    afterDeadline ||
+    earlierDiscount
+      .plus(discount)
+      .gt(maxSkonto(invoice.total_amount, invoice.skonto_percent))
+  );
+}
+
+/** Defaults (open amount, today) and validation of a payment request against the bill and its open amount. */
 export function resolvePaymentInput(
   dto: RecordPurchaseInvoicePaymentDto,
+  invoice: InvoicePaymentTerms,
   open: Decimal,
   now: Date,
 ): { amount: Decimal; discount: Decimal; paidAt: Date } {
-  const amount = new Decimal(dto.amount ?? open);
+  if (dto.amount == null) {
+    reject(
+      PURCHASE_PAYMENT_ERROR_CODES.AMOUNT_INVALID,
+      'The payment amount is required.',
+    );
+  }
+  const amount = new Decimal(dto.amount);
   const discount = new Decimal(dto.discountAmount ?? 0);
-  if (amount.plus(discount).lte(0)) {
+  if (amount.lt(0) || discount.lt(0) || amount.plus(discount).lte(0)) {
     reject(
       PURCHASE_PAYMENT_ERROR_CODES.AMOUNT_INVALID,
       'The payment amount must be positive.',
+    );
+  }
+  // Skonto never closes a bill without money flowing.
+  if (amount.lte(0)) {
+    reject(
+      PURCHASE_PAYMENT_ERROR_CODES.AMOUNT_INVALID,
+      'A payment with Skonto needs an amount greater than 0.',
     );
   }
   if (amount.plus(discount).gt(open)) {
@@ -101,12 +177,31 @@ export function resolvePaymentInput(
       'The payment exceeds the open amount of the bill.',
     );
   }
+  if (dto.paidAt !== undefined && !isFullIsoDay(dto.paidAt)) {
+    reject(
+      PURCHASE_PAYMENT_ERROR_CODES.DATE_INVALID,
+      'The payment date is invalid.',
+    );
+  }
   const paidAt = toPaymentDate(dto.paidAt, now);
+  if (Number.isNaN(paidAt.getTime())) {
+    reject(
+      PURCHASE_PAYMENT_ERROR_CODES.DATE_INVALID,
+      'The payment date is invalid.',
+    );
+  }
   // One day of slack: a client ahead of UTC may already be on the next calendar day.
   if (paidAt.getTime() > toPaymentDate(undefined, now).getTime() + 86_400_000) {
     reject(
       PURCHASE_PAYMENT_ERROR_CODES.DATE_INVALID,
       'The payment date must not be in the future.',
+    );
+  }
+  const invoiceDay = toPaymentDate(invoice.invoice_date.toISOString(), now);
+  if (paidAt.getTime() < invoiceDay.getTime()) {
+    reject(
+      PURCHASE_PAYMENT_ERROR_CODES.DATE_INVALID,
+      'The payment date must not be before the invoice date.',
     );
   }
   return { amount, discount, paidAt };

@@ -20,6 +20,7 @@ import type {
   ReturnStockTransferDto,
   ShipStockTransferDto,
 } from './dto/stock-transfer.dto.js';
+import { assertNeededByNotPast } from './stock-transfer-needed-by.js';
 import { assertStockTransferQtysWithinLimit } from './stock-transfer-quantity.js';
 import type { CallerAccess } from './stock-transfer-access.types.js';
 import { StockTransferAccessService } from './stock-transfer-access.service.js';
@@ -29,10 +30,12 @@ import { StockTransferLedgerPostingService } from './stock-transfer-ledger-posti
 import {
   assertDestBinsValid,
   assertShipAvailability,
+  assertRequestedBinsOnSite,
   assertSourceBinsValid,
   assertUniqueLineIds,
 } from './stock-transfer-line-validation.helpers.js';
 import {
+  assertLineQuantityWhole,
   lineSku,
   loadLocationCodes,
   transferError,
@@ -43,6 +46,7 @@ import { attachLineBins, attachWorkshopOrders } from './stock-transfer-bins.js';
 import { TRANSFER_INCLUDE } from './stock-transfer-include.js';
 import { SerializedStockTransfer } from './stock-transfer-serializer.js';
 
+import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import Decimal = Prisma.Decimal;
 
 @Injectable()
@@ -95,6 +99,8 @@ export class StockTransferMutationService {
           );
         }
 
+        assertNeededByNotPast(dto.neededBy, toSite.timezone);
+
         if (dto.workshopOrderId) {
           const order = await tx.workshopOrder.findFirst({
             where: {
@@ -119,13 +125,14 @@ export class StockTransferMutationService {
         ];
         const items = await tx.catalogItem.findMany({
           where: { tenant_id: access.tenantId, id: { in: catalogItemIds } },
-          select: { id: true },
+          select: { id: true, unit: true },
         });
         if (items.length !== catalogItemIds.length) {
           throw new BadRequestException(
             'One or more catalog items do not exist in this tenant.',
           );
         }
+        assertTransferLinesWhole(dto.lines, items);
 
         const sourceLocationIds = [
           ...new Set(
@@ -419,6 +426,14 @@ export class StockTransferMutationService {
         const linesById = new Map(
           transfer.lines.map((line) => [line.id, line]),
         );
+        await assertRequestedBinsOnSite(
+          tx,
+          access.tenantId,
+          transfer.from_site_id,
+          dto.lines.flatMap((line) =>
+            line.sourceLocationId ? [line.sourceLocationId] : [],
+          ),
+        );
         const frozenSourceByLine = resolveShipSources(
           transfer.lines,
           dto.lines,
@@ -550,6 +565,7 @@ export class StockTransferMutationService {
                 { lineId: update.id },
               );
             }
+            assertLineQuantityWhole(line, update.receiveQty);
             if (line.shipped_qty.eq(0)) {
               throw transferError(
                 'STOCK_TRANSFER_NOTHING_SHIPPED',
@@ -932,6 +948,19 @@ async function updateTransferLines(
   }
 }
 
+function assertTransferLinesWhole(
+  lines: ReadonlyArray<{ catalogItemId: string; requestedQty: number }>,
+  items: ReadonlyArray<{ id: string; unit: string | null }>,
+): void {
+  const unitById = new Map(items.map((item) => [item.id, item.unit]));
+  for (const line of lines) {
+    assertStockQuantityValid({
+      unit: unitById.get(line.catalogItemId),
+      quantity: line.requestedQty,
+    });
+  }
+}
+
 function assertApprovalLines(
   updates: ApproveStockTransferLineDto[],
   linesById: ReadonlyMap<
@@ -940,7 +969,7 @@ function assertApprovalLines(
       id: string;
       requested_qty: Decimal;
       source_location_id: string | null;
-      catalog_item?: { sku: string } | null;
+      catalog_item?: { sku: string; unit?: string | null } | null;
     }
   >,
 ): void {
@@ -956,6 +985,7 @@ function assertApprovalLines(
     const approvedQty = new Decimal(
       update.approvedQty ?? line.requested_qty.toNumber(),
     );
+    assertLineQuantityWhole(line, approvedQty);
     if (approvedQty.lt(0) || approvedQty.gt(line.requested_qty)) {
       throw transferError(
         'STOCK_TRANSFER_APPROVED_QTY_INVALID',

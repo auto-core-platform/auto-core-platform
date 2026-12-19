@@ -3,6 +3,7 @@ import type { PickerlHideReason } from '@/api/vehicles'
 import type { ColumnFiltersState } from '@tanstack/react-table'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { TFunction } from 'i18next'
+import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -16,6 +17,7 @@ import {
   type PickerlContactChannel,
   type PickerlContactOutcome,
 } from './PickerlContactCell'
+import { formatCustomerName } from '@/lib/format-customer-name'
 import { DEFAULT_OLDER_THAN_DAYS, WINDOW_ALL, type ContactedFilter } from './PickerlDueFilters'
 
 export type PickerlDueRow = {
@@ -25,6 +27,8 @@ export type PickerlDueRow = {
   customer: string
   dueMonth: string
   status: string
+  /** Why the status is UNKNOWN (from `pickerl_due.warnings`); null for every other status. */
+  unknownReason: PickerlUnknownReason | null
   latestValidUntil: string | null
   daysRemaining: number | null
   lastInspection: string | null
@@ -46,6 +50,8 @@ export type PickerlDueRow = {
   } | null
   hidden: PickerlHiddenInfo | null
 }
+
+export type PickerlUnknownReason = 'FIRST_REGISTRATION_MISSING' | 'NO_INSPECTION_RECORDS'
 
 export type PickerlHiddenInfo = {
   reason: PickerlHideReason
@@ -122,16 +128,6 @@ function readPhoneConsentFilter(columnFilters: ColumnFiltersState): 'yes' | 'no'
   return value === 'yes' || value === 'no' ? value : undefined
 }
 
-export function formatCustomerName(
-  customer: components['schemas']['VehicleResponseDto']['customer'],
-): string {
-  if (!customer) return ''
-  if (customer.type === 'COMPANY' && customer.company_name) {
-    return customer.company_name
-  }
-  return `${customer.first_name ?? ''} ${customer.last_name ?? ''}`.trim()
-}
-
 function mapLastContact(vehicle: components['schemas']['VehicleResponseDto']) {
   return {
     lastContactedAt: vehicle.last_contacted_at ?? null,
@@ -156,6 +152,36 @@ function mapHiddenInfo(
   }
 }
 
+function mapUnknownReason(status: string, warnings: unknown): PickerlUnknownReason | null {
+  if (status !== 'UNKNOWN') return null
+  const codes = Array.isArray(warnings) ? warnings.map((w) => (w as { code?: string }).code) : []
+  return codes.includes('NO_INSPECTION_RECORDS') ? 'NO_INSPECTION_RECORDS' : 'FIRST_REGISTRATION_MISSING'
+}
+
+/** Status badge; an unknown status adds its reason and a link to the vehicle, where the Erstzulassung can be entered. */
+function PickerlStatusCell({ row, t }: { row: PickerlDueRow; t: TFunction<'vehicles'> }) {
+  const { status, unknownReason, id } = row
+  if (!unknownReason) return <PickerlStatusBadge status={status} />
+  const missingRegistration = unknownReason === 'FIRST_REGISTRATION_MISSING'
+  return (
+    <div className="space-y-1" data-testid="pickerl-unknown-reason">
+      <PickerlStatusBadge status={status} />
+      <p className="text-xs text-muted-foreground">
+        {t(missingRegistration ? 'pickerlSection.missingFirstRegistration' : 'pickerlSection.noInspectionRecorded')}
+      </p>
+      {missingRegistration ? (
+        <Link
+          to={`/vehicles/${encodeURIComponent(id)}`}
+          className="inline-flex min-h-11 items-center text-xs underline"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {t('recordPickerlDialog.firstRegistrationLink')}
+        </Link>
+      ) : null}
+    </div>
+  )
+}
+
 export function mapPickerlDueRow(
   vehicle: components['schemas']['VehicleResponseDto'],
   emDash: string,
@@ -167,13 +193,16 @@ export function mapPickerlDueRow(
   const latestValidUntil = pickerlDue.latest_valid_until as string | null | undefined
   const daysRemaining = pickerlDue.days_remaining as number | null | undefined
 
+  const status = (pickerlDue.status as string) || 'UNKNOWN'
+
   return {
     id: vehicle.id,
     plate: vehicle.plate || '',
     vehicle: `${vehicle.make} ${vehicle.model}`,
     customer: formatCustomerName(vehicle.customer),
     dueMonth: dueMonthRaw ? formatIsoMonth(String(dueMonthRaw)) : emDash,
-    status: (pickerlDue.status as string) || 'UNKNOWN',
+    status,
+    unknownReason: mapUnknownReason(status, pickerlDue.warnings),
     latestValidUntil: latestValidUntil ?? null,
     daysRemaining: daysRemaining ?? null,
     lastInspection: lastInspectedOn ? formatIsoDateOnlyLocalized(lastInspectedOn, language) : null,
@@ -299,7 +328,7 @@ export function buildPickerlDueColumns({
           <InfoHint label={t('pickerlDue.statusInfoAria')}>{t('pickerlDue.statusInfo')}</InfoHint>
         </div>
       ),
-      cell: ({ row }) => <PickerlStatusBadge status={row.original.status} />,
+      cell: ({ row }) => <PickerlStatusCell row={row.original} t={t} />,
     },
     {
       accessorKey: 'lastInspection',

@@ -33,7 +33,9 @@ import {
   canManageWorkshopTasks,
   canOpenWorkshopOrder,
   canRecordTyreMeasurement,
+  isWorkshopAcceptOpenStatus,
   isWorkshopCheckInOpenStatus,
+  canAcceptWorkshopOrder,
   isWorkshopOrderLockedStatus,
   isWorkshopTechAssignableStatus,
 } from './action-role-predicates'
@@ -214,7 +216,7 @@ export async function runUpdateWorkshopOrderTaskStatus(
     taskId: string
     status: WorkshopTaskStatus
     estimateOverrideReason?: string
-    notifyCustomer?: false
+    notifyCustomer?: true
   }) => Promise<unknown>,
   t: TFunction<'workshop'>,
   previousStatus?: WorkshopTaskStatus,
@@ -223,8 +225,8 @@ export async function runUpdateWorkshopOrderTaskStatus(
     /** Called instead of the error toast while the estimate was not approved (AUT-2023). */
     onNotApproved: (estimateNumber: string) => void
   },
-  /** False when the advisor chose not to send the ready email of the completion (AUT-2026). */
-  notifyCustomer?: false,
+  /** True only when the advisor explicitly chose the ready email of the completion (AUT-2624). */
+  notifyCustomer?: true,
 ) {
   try {
     await mutateTask({ orderId, taskId, status, estimateOverrideReason: estimateGate?.reason, notifyCustomer })
@@ -512,6 +514,17 @@ export function createWorkshopOrderRowActions(
       isEnabled: (row) => isWorkshopCheckInOpenStatus(row.status),
       run: (row, { navigate }) => {
         navigate(workshopOrderCheckInPath(row.id))
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.workOrderAccept,
+      kind: 'navigate',
+      label: t('orders.list.actions.accept'),
+      icon: LogIn,
+      isAllowed: canAcceptWorkshopOrder,
+      isEnabled: (row) => isWorkshopAcceptOpenStatus(row.status),
+      run: (row, { navigate }) => {
+        navigate(`${workshopOrderDetailPath(row.id)}?action=${ENTITY_ACTION_IDS.workOrderAccept}`)
       },
     },
     createWorkshopOrderJobCardPdfAction(t),

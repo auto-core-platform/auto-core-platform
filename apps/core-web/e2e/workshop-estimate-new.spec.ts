@@ -4,6 +4,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockCustomer, createMockCustomerDetailResponse, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
+import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 
 /** AUT-1918: "Neuer Kostenvoranschlag" from the list, Cmd+K and customer/vehicle context, without intake values. */
 const CUSTOMER_ID = '11111111-1111-4111-8111-111111111111'
@@ -175,7 +176,7 @@ test.describe('Neuer Kostenvoranschlag (AUT-1918)', () => {
       await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}#estimate-version-${version}$`))
       await expect(card).toHaveClass(/ring-2/)
       await expect(card).toBeInViewport()
-      expect(posted).toEqual([{ customerId: CUSTOMER_ID, vehicleId: VEHICLE_ID }])
+      expect(posted).toEqual([{ customerId: CUSTOMER_ID, vehicleId: VEHICLE_ID, requested_by_customer: true }])
       await attach(testInfo, `estimate-new-toast-${kind}-${locale.lang}-1280`, page)
     })
   }
@@ -252,30 +253,79 @@ test.describe('Neuer Kostenvoranschlag (AUT-1918)', () => {
       await mockVehicleDetail(page)
       await new AutoCorePage(page, '').navigate(`/vehicles/${VEHICLE_ID}`)
 
-      const button = page.getByRole('button', { name: 'Neuer Kostenvoranschlag' })
-      await expect(button).toBeVisible()
-      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44 - (width > 600 ? 8 : 0))
+      // AUT-2492: below sm the action sits in the "..." menu.
+      await page.getByRole('button', { name: deVehicles.detail.moreActions }).click()
+      const item = page.getByRole('menuitem', { name: 'Neuer Kostenvoranschlag' })
+      await expect(item).toBeVisible()
+      expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44 - (width > 600 ? 8 : 0))
       await attach(testInfo, `estimate-new-vehicle-detail-de-${width}`, page)
-      await button.click()
+      await item.click()
 
       await expectPrefilledDialog(page)
       await attach(testInfo, `estimate-new-vehicle-dialog-de-${width}`, page)
     })
   }
 
-  for (const width of [375]) {
-    test(`customer detail offers Neuer Kostenvoranschlag and opens the prefilled dialog at ${width}px`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width, height: 844 })
-      await mockQuoteApis(page, { status: 201, body: {} })
-      await new AutoCorePage(page, '').navigate(`/customers/${CUSTOMER_ID}`)
+  const CUSTOMER_PATH = `/customers/${CUSTOMER_ID}`
+  const CREATED = { orderId: ORDER_ID, orderNumber: 'WO-2026-0900', estimateId: 'est-1', estimateNumber: 'KV-2026-0011', version: 1, reused: false }
 
-      const button = page.getByRole('button', { name: 'Neuer Kostenvoranschlag' })
-      await expect(button).toBeVisible()
-      await attach(testInfo, `estimate-new-customer-detail-de-${width}`, page)
-      await button.click()
+  async function openFromCustomer(page: Page, width: number, body: unknown = CREATED) {
+    await page.setViewportSize({ width, height: width === 375 ? 844 : 800 })
+    const posted = await mockQuoteApis(page, { status: 201, body })
+    await new AutoCorePage(page, '').navigate(CUSTOMER_PATH)
+    const button = page.getByRole('button', { name: 'Neuer Kostenvoranschlag' })
+    await expect(button).toBeVisible()
+    await button.click()
+    const dialog = page.getByRole('dialog', { name: 'Neuer Kostenvoranschlag' })
+    await expect(dialog.getByText('Max Mustermann')).toBeVisible()
+    await expect(dialog.getByRole('combobox', { name: 'Fahrzeug' })).toContainText('W-12345AB')
+    return { dialog, posted }
+  }
 
-      await expectPrefilledDialog(page)
+  for (const width of [375, 1280]) {
+    test(`customer detail opens the dialog over the customer page without a URL change at ${width}px`, async ({ page }, testInfo) => {
+      const { dialog } = await openFromCustomer(page, width)
+
+      await expect(page).toHaveURL(new RegExp(`${CUSTOMER_PATH}$`))
+      await expect(page).not.toHaveURL(/quoteCustomerId|\/workshop\/estimates/)
+      await expect(dialog.getByRole('combobox', { name: 'Fahrzeug' })).toContainText('W-12345AB')
       await attach(testInfo, `estimate-new-customer-dialog-de-${width}`, page)
+    })
+
+    test(`Abbrechen returns to the customer page at ${width}px`, async ({ page }, testInfo) => {
+      const { dialog } = await openFromCustomer(page, width)
+
+      await dialog.getByRole('button', { name: 'Abbrechen' }).click()
+
+      await expect(dialog).toBeHidden()
+      await expect(page).toHaveURL(new RegExp(`${CUSTOMER_PATH}$`))
+      await expect(page.getByRole('heading', { level: 1 })).toContainText('Max Mustermann')
+      await attach(testInfo, `estimate-new-customer-cancel-de-${width}`, page)
+    })
+
+    test(`saving from the customer page opens the new KVA at ${width}px`, async ({ page }, testInfo) => {
+      const { dialog, posted } = await openFromCustomer(page, width)
+
+      await dialog.getByRole('button', { name: 'Auftrag mit KVA anlegen' }).click()
+
+      await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}#estimate-version-1$`))
+      await expect(page.getByTestId('estimate-version-1')).toBeVisible()
+      expect(posted).toEqual([{ customerId: CUSTOMER_ID, vehicleId: VEHICLE_ID, requested_by_customer: true }])
+      await attach(testInfo, `estimate-new-customer-saved-de-${width}`, page)
+    })
+
+    test(`the customer remove button is named Kunde entfernen at ${width}px`, async ({ page }, testInfo) => {
+      const { dialog } = await openFromCustomer(page, width)
+
+      const remove = dialog.getByRole('button', { name: 'Kunde entfernen' })
+      // Keyboard path (Tab from the customer picker) so the focus ring renders.
+      await dialog.getByRole('combobox').first().focus()
+      await page.keyboard.press('Tab')
+      await expect(remove).toBeFocused()
+      await expect(remove).toHaveAttribute('type', 'button')
+      await expect(dialog.getByRole('button', { name: 'Kundenfilter entfernen' })).toHaveCount(0)
+      await expect(dialog.getByRole('button', { name: 'Abbrechen' })).toHaveAttribute('type', 'button')
+      await testInfo.attach(`estimate-new-customer-remove-de-${width}`, { body: await dialog.screenshot(), contentType: 'image/png' })
     })
   }
 

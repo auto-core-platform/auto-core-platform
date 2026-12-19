@@ -478,6 +478,7 @@ describe('ApprovalsTab characterization', () => {
       const link = within(withDue).getByTestId('triage-open-with-due')
       expect(link).toHaveAttribute('href', '/loaners/with-due')
       expect(link).toHaveTextContent(deAgent.approvals.openRecord)
+      expect(link.className).toContain('pointer-coarse:min-h-11')
 
       const noDue = screen.getByTestId('triage-card-OVERDUE_LOANER-no-due')
       expect(noDue).toHaveTextContent(formatDateTime(createdAt))

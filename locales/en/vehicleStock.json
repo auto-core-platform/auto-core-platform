@@ -37,7 +37,7 @@
       "reservedFor": "Reserved for",
       "location": "Parking spot"
     },
-    "openRecallBadge": "Recall open",
+    "openNoticeBadge": "Action open",
     "standingDaysUnit": "{{count}} d",
     "standingDaysLong": "Long-stander: {{count}} days",
     "standingDaysAria": "{{count}} days in stock",
@@ -204,7 +204,8 @@
         "lpg": "LPG"
       }
     },
-    "vinInvalid": "VIN: 17 characters, no I, O, Q",
+    "vinLength": "VIN: 17 characters",
+    "vinCharset": "VIN: no I, O, Q",
     "makeRequired": "Enter the make",
     "modelRequired": "Enter the model",
     "yearTooLate": "Year at most {{max}}",
@@ -331,13 +332,11 @@
       "missingFirstRegistration": "Warning: first registration is missing.",
       "irreversible": "The invoice cannot be changed afterwards.",
       "confirmLabel": "Confirm and issue",
-      "openRecall": "Warning: open recall."
+      "openNotice": "Warning: {{label}} “{{title}}” open."
     }
   },
   "reports": {
     "title": "Vehicle reports",
-    "description": "Stock age and gross margin for dealer inventory.",
-    "descriptionNoMargin": "Stock age of dealer inventory.",
     "stock": "Stock",
     "exportCsv": "Export CSV",
     "tabsAria": "Vehicle reports",

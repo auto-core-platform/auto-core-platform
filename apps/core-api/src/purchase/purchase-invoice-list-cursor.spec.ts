@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { BadRequestException } from '@nestjs/common';
 import { assertValidPurchaseInvoiceDue } from './purchase-invoice-due.js';
 import {
@@ -92,6 +93,35 @@ describe('purchase invoice list cursor helpers', () => {
     });
   });
 
+  it.each([
+    ['763,20', { total_amount: new Prisma.Decimal('763.20') }],
+    ['763.20', { total_amount: new Prisma.Decimal('763.20') }],
+    ['1.234,50', { total_amount: new Prisma.Decimal('1234.50') }],
+    [
+      '763',
+      {
+        total_amount: {
+          gte: new Prisma.Decimal('763'),
+          lt: new Prisma.Decimal('764'),
+        },
+      },
+    ],
+  ])(
+    'WHEN search is the amount %s THEN the total is matched inside the tenant',
+    (search, amountCondition) => {
+      const where = buildPurchaseInvoiceListWhere('t1', { search });
+      expect(where.tenant_id).toBe('t1');
+      expect(where.OR).toHaveLength(4);
+      expect(where.OR?.[3]).toEqual(amountCondition);
+    },
+  );
+
+  it('WHEN search is not an amount THEN no amount condition is added', () => {
+    expect(
+      buildPurchaseInvoiceListWhere('t1', { search: 'UIA-ER-02' }).OR,
+    ).toHaveLength(3);
+  });
+
   it('WHEN the search is blank THEN no search clause is added', () => {
     expect(buildPurchaseInvoiceListWhere('t1', { search: '   ' })).toEqual({
       tenant_id: 't1',
@@ -174,6 +204,19 @@ describe('purchase invoice due filter (AUT-1531)', () => {
         lt: new Date('2026-12-22T00:00:00.000Z'),
       },
     });
+  });
+
+  it('WHEN due=skonto THEN the where spans the Skonto deadline from today to today + 7 days (AUT-2587)', () => {
+    const where = buildPurchaseInvoiceListWhere('t1', { due: 'skonto' }, now);
+    expect(where).toMatchObject({
+      status: 'POSTED',
+      skonto_deadline: {
+        gte: new Date('2026-12-14T00:00:00.000Z'),
+        lt: new Date('2026-12-22T00:00:00.000Z'),
+      },
+    });
+    expect(where).not.toHaveProperty('due_date');
+    expect(() => assertValidPurchaseInvoiceDue('skonto')).not.toThrow();
   });
 
   it('WHEN the due value is unknown THEN it is rejected', () => {

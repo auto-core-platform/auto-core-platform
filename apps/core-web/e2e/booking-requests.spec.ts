@@ -157,10 +157,10 @@ async function mockRequests(page: Page, options: MockOptions = {}) {
 }
 
 /** The toast slides in; capture only once it is mounted and has stopped moving. */
-async function settledToast(page: Page) {
+async function settledToast(page: Page, actionLabel: string = de.openOrder.replace('{{number}}', ORDER_NUMBER)) {
   const toast = page.locator('[data-sonner-toast][data-mounted="true"]').first()
   await expect(toast).toBeInViewport({ ratio: 1 })
-  await expect(page.getByRole('button', { name: de.openOrder })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: actionLabel })).toBeInViewport({ ratio: 1 })
   await expect(toast).toHaveCSS('opacity', '1')
   return toast
 }
@@ -290,6 +290,8 @@ test.describe('Booking requests (AUT-1153)', () => {
         await expect(dialog.getByRole('link', { name: `${de.open}: Erika Muster` })).toHaveAttribute('href', '/customers/cust-1')
         await expect(dialog.getByRole('link', { name: `${de.open}: W 123 AB` })).toHaveAttribute('href', '/vehicles/veh-1')
         await expectNoOverflow(page)
+        // AUT-2522: the request label (customer · vehicle) stands once in the dialog header.
+        await expect(dialog.getByText(/^Erika Muster · W 123 AB · /)).toHaveCount(1)
         await attach(page, testInfo, `booking-requests-accept-preselected-de-${width}`)
         await dialog.getByRole('button', { name: de.acceptConfirm }).click()
         await expect(page.getByText(de.empty)).toBeVisible()
@@ -347,6 +349,26 @@ test.describe('Booking requests (AUT-1153)', () => {
     expect(failedResponses).toEqual([])
   })
 
+  test('AUT-2526: WHEN "Anfrage ablehnen" opens THEN the required "Grund" has the focus and the star', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page, {
+      decision: { status: 200, body: { requestId: REQUEST.id, status: 'REJECTED', orderId: null, orderNumber: null } },
+    })
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests')
+      await page.getByTestId('booking-request-card').getByRole('button', { name: de.reject }).click()
+      const dialog = page.getByRole('dialog')
+      const reason = dialog.getByRole('combobox')
+      await expect(reason).toBeFocused()
+      await expect(reason).toHaveAttribute('aria-required', 'true')
+      await expect(dialog.locator('label[for="booking-request-reason"]')).toHaveText(de.reason)
+      await expect(dialog.getByRole('textbox')).not.toBeFocused()
+      await attach(page, testInfo, `booking-reject-reason-focused-de-${width}`)
+      await page.keyboard.press('Escape')
+    }
+  })
+
   test('AUT-1888: WHEN the server rejects a missing note with 400 THEN the localized error shows and the request stays', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES', language: 'en' })
     await mockRequests(page, {
@@ -368,9 +390,13 @@ test.describe('Booking requests (AUT-1153)', () => {
     await attach(page, testInfo, 'booking-reject-note-required-error-en-375')
   })
 
-  test('WHEN the accepted toast action is used THEN the new order opens', async ({ page }, testInfo) => {
-    await setFlags(page, { enabled: true, role: 'SALES' })
-    await page.setViewportSize({ width: 1280, height: 800 })
+  for (const { language, copy, width, height } of [
+    { language: 'de', copy: de, width: 1280, height: 800 },
+    { language: 'en', copy: en, width: 375, height: 667 },
+  ] as const) {
+  test(`WHEN the accepted toast action is used THEN it names the real order number and the order opens (${language}, ${width})`, async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES', language })
+    await page.setViewportSize({ width, height })
     await mockRequests(page)
     const order = createMockWorkshopOrder({ id: 'order-1', order_number: ORDER_NUMBER, status: 'SCHEDULED' })
     const mockGet = (path: string, body: unknown) =>
@@ -393,18 +419,21 @@ test.describe('Booking requests (AUT-1153)', () => {
     await mockGet('/api/workshop/resources', { mechanics: [], bays: [] })
     await mockGet('/api/me/sites', [])
     await page.goto('/workshop/booking-requests')
-    await page.getByTestId('booking-request-card').getByRole('button', { name: de.accept }).click()
-    await page.getByRole('dialog').getByRole('button', { name: de.acceptConfirm }).click()
-    await settledToast(page)
-    await attach(page, testInfo, 'booking-requests-accepted-toast-action-de-1280')
-    await page.getByRole('button', { name: de.openOrder }).click()
+    const actionLabel = copy.openOrder.replace('{{number}}', ORDER_NUMBER)
+    await page.getByTestId('booking-request-card').getByRole('button', { name: copy.accept }).click()
+    await page.getByRole('dialog').getByRole('button', { name: copy.acceptConfirm }).click()
+    await settledToast(page, actionLabel)
+    await expect(page.locator('[data-sonner-toast]').first()).not.toContainText('{{')
+    await attach(page, testInfo, `booking-requests-accepted-toast-action-${language}-${width}`)
+    await page.getByRole('button', { name: actionLabel }).click()
     await expect(page).toHaveURL(/\/workshop\/orders\/order-1$/)
     // Content only the loaded order page renders (the toast is gone after the action and sits outside main).
     await expect(page).toHaveTitle(new RegExp(ORDER_NUMBER))
     await expect(page.getByRole('main').getByText(ORDER_NUMBER).first()).toBeVisible()
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
-    await attach(page, testInfo, 'booking-requests-toast-action-order-de-1280')
+    await attach(page, testInfo, `booking-requests-toast-action-order-${language}-${width}`)
   })
+  }
 
   test.describe('touch tablet', () => {
     test.use({ hasTouch: true, isMobile: true, viewport: { width: 768, height: 1024 } })
@@ -549,6 +578,7 @@ test.describe('Booking requests (AUT-1153)', () => {
       decidedAt: '2026-12-09T08:30:00.000Z',
       orderId: null,
       orderNumber: null,
+      attached: false,
       decidedByName: 'Anna Berger',
     }
     const accepted = { ...rejected, id: 'req-2', customerName: 'Lena Huber-Schmid', plate: 'W 777 LH', status: 'ACCEPTED', reason: null, orderId: 'order-7', orderNumber: 'WO-7' }
@@ -1075,7 +1105,7 @@ test.describe('Booking requests (AUT-1153)', () => {
     expect(summaryCalls).toEqual([])
   })
 
-  test('AUT-1893: WHEN holds differ THEN cards show the remaining time, red under 4 h, sorted by expiry, with weekday and one date', async ({ page }, testInfo) => {
+  test('AUT-1893: WHEN holds differ THEN only the card under 4 h shows the remaining time (red), sorted by expiry, with weekday and one date', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
     const at = (hours: number) => new Date(Date.parse(SPEC_NOW) + hours * 3_600_000).toISOString()
     await mockRequests(page, {
@@ -1093,7 +1123,8 @@ test.describe('Booking requests (AUT-1153)', () => {
       await expect(cards.first()).toContainText('Bald Kunde')
       await expect(cards.first()).toContainText(de.expiresIn.replace('{{duration}}', '2 h 15 min'))
       await expect(cards.first().locator('[data-urgent="true"]')).toBeVisible()
-      await expect(cards.last()).toContainText(de.expiresIn.replace('{{duration}}', '10 h'))
+      await expect(cards.last()).not.toContainText(de.expiresIn.replace('{{duration}}', '10 h'))
+      await expect(cards.last()).not.toContainText('Läuft in')
       await expect(cards.last().locator('[data-urgent="true"]')).toHaveCount(0)
       await expect(cards.first()).toContainText(/Do\.?, 10\.12\., 10:00–11:00/)
       await expectNoOverflow(page)
@@ -1198,4 +1229,64 @@ test.describe('Booking requests (AUT-1153)', () => {
       await attach(page, testInfo, `booking-requests-owner-conflict-accepted-${language}-${width}`)
     })
   }
+
+  test('AUT-2713: WHEN the add-to-order dialog opens THEN one line names the order slot and the released wish slot', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const orderStart = '2026-12-07T09:00:00.000Z'
+    const decisions = await mockRequests(page, {
+      items: [{ ...REQUEST, openOrder: { id: 'order-9', orderNumber: ORDER_NUMBER, scheduledStartAt: orderStart } }],
+    })
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests')
+      await page.getByRole('button', { name: de.attach }).click()
+      const dialog = page.getByRole('dialog')
+      const line = dialog.getByTestId('booking-request-attach-release')
+      await expect(line).toHaveCount(1)
+      const text = (await line.textContent()) ?? ''
+      expect(text).toMatch(/^Auftrag behält Termin .+, Wunschtermin .+ wird freigegeben\.$/)
+      expect(text).not.toContain('{{')
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `aut-2713-attach-dialog-release-de-${width}`)
+      expect(decisions).toHaveLength(0)
+    }
+  })
+
+  test('AUT-2713: WHEN an attached request is shown under done THEN it reads "Wunschtermin (freigegeben)" with the order link, never "Termin"', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const base = {
+      email: 'erika@example.com',
+      vehicleLabel: 'VW Golf',
+      appointmentTypeName: '§57a-Begutachtung',
+      slotStartAt: '2026-12-10T09:00:00.000Z',
+      status: 'ACCEPTED',
+      reason: null,
+      decidedAt: '2026-12-09T08:30:00.000Z',
+      decidedByName: 'Anna Berger',
+    }
+    const attachedItem = { ...base, id: 'req-a', customerName: 'Erika Muster', plate: 'W 123 AB', orderId: 'order-9', orderNumber: ORDER_NUMBER, attached: true }
+    const createdItem = { ...base, id: 'req-b', customerName: 'Lena Huber-Schmid', plate: 'W 777 LH', orderId: 'order-7', orderNumber: 'WO-7', attached: false }
+    await mockRequests(page, { items: [] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests/history'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [attachedItem, createdItem], nextCursor: null, expiredThisWeek: 0 }),
+      })
+    })
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests?tab=done')
+      const cards = page.getByTestId('booking-request-history-card')
+      await expect(cards).toHaveCount(2)
+      const attachedCard = cards.nth(0)
+      await expect(attachedCard.getByText(de.slotReleased, { exact: true })).toBeVisible()
+      await expect(attachedCard.getByText(de.slot, { exact: true })).toHaveCount(0)
+      await expect(attachedCard.getByRole('link', { name: de.openOrder.replace('{{number}}', ORDER_NUMBER) })).toHaveAttribute('href', '/workshop/orders/order-9')
+      await expect(cards.nth(1).getByText(de.slot, { exact: true })).toBeVisible()
+      await expect(cards.nth(1).getByText(de.slotReleased, { exact: true })).toHaveCount(0)
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `aut-2713-done-attached-de-${width}`)
+    }
+  })
 })

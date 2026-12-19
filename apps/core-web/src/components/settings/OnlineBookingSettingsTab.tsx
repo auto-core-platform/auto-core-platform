@@ -25,8 +25,10 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { Checkbox } from '@/components/ui/checkbox'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -67,13 +69,14 @@ function BookingLinkCard({
   const finalSlug = finalizeBookingSlug(draft)
   const previewLink = finalSlug.length >= 3 ? `${window.location.origin}/book/${finalSlug}` : null
   const isChange = finalSlug !== (slug ?? '')
+  const slugReason = finalSlug.length < 3 ? t('settings:onlineBooking.link.slugTooShort') : null
 
   const saveSlug = async () => {
     setConfirmOpen(false)
     setFieldError(null)
     try {
       await updateMutation.mutateAsync({ publicSlug: finalSlug })
-      toast.success(t('settings:onlineBooking.link.saved'))
+      toast.success(t('settings:onlineBooking.link.saved', { slug: finalSlug }))
     } catch (error: unknown) {
       setFieldError(getErrorMessage(error, t('settings:onlineBooking.saveFailed')))
     }
@@ -147,14 +150,18 @@ function BookingLinkCard({
               </p>
             )}
           </div>
-          <Button
-            type="button"
-            className="max-sm:min-h-11"
-            disabled={updateMutation.isPending || !isChange || finalSlug.length < 3}
-            onClick={handleSaveSlug}
-          >
-            {t('settings:onlineBooking.link.save')}
-          </Button>
+          <div className="flex flex-col items-end gap-1">
+            <Button
+              type="button"
+              className="max-sm:min-h-11"
+              disabled={updateMutation.isPending || !isChange || finalSlug.length < 3}
+              aria-describedby={disabledReasonDescribedBy('online-booking-slug-reason', slugReason)}
+              onClick={handleSaveSlug}
+            >
+              {t('settings:onlineBooking.link.save')}
+            </Button>
+            <DisabledReason id="online-booking-slug-reason" reason={slugReason} className="break-words text-right" />
+          </div>
         </div>
       )}
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
@@ -162,6 +169,11 @@ function BookingLinkCard({
           <AlertDialogHeader>
             <AlertDialogTitle>{t('settings:onlineBooking.link.changeTitle')}</AlertDialogTitle>
             <AlertDialogDescription>{t('settings:onlineBooking.link.changeBody')}</AlertDialogDescription>
+            {previewLink && (
+              <p className="break-all text-sm" data-testid="online-booking-slug-dialog-preview">
+                {t('settings:onlineBooking.link.preview')} <code>{previewLink}</code>
+              </p>
+            )}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="max-sm:min-h-11">{t('common:actions.cancel')}</AlertDialogCancel>
@@ -301,7 +313,15 @@ export function OnlineBookingSettingsTab() {
 
   const saveEnabled = async (enabled: boolean) => {
     try {
+      const cancelled = enabled ? 0 : (settings?.openRequestCount ?? 0)
       await updateMutation.mutateAsync({ enabled })
+      const message = enabled
+        ? t('settings:onlineBooking.turnedOn')
+        : cancelled > 0
+          ? t('settings:onlineBooking.turnedOffCancelled', { count: cancelled })
+          : t('settings:onlineBooking.turnedOff')
+      // One id: the latest result replaces the previous toast instead of stacking behind it.
+      toast.success(message, { id: 'online-booking-enabled' })
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('settings:onlineBooking.saveFailed')))
     }
@@ -356,7 +376,10 @@ export function OnlineBookingSettingsTab() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="max-sm:min-h-11">{t('common:actions.cancel')}</AlertDialogCancel>
-            <AlertDialogAction className="max-sm:min-h-11" onClick={() => void saveEnabled(false)}>
+            <AlertDialogAction
+              className={cn('max-sm:min-h-11', settings.openRequestCount > 0 && buttonVariants({ variant: 'destructive' }))}
+              onClick={() => void saveEnabled(false)}
+            >
               {settings.openRequestCount > 0
                 ? t('settings:onlineBooking.disableConfirm')
                 : t('settings:onlineBooking.disableConfirmPlain')}

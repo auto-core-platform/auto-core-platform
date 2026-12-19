@@ -55,6 +55,7 @@ vi.mock('@/api/vehicles', async () => {
   return { ...actual, useVehicle: () => ({ data: undefined, isLoading: false }) }
 })
 vi.mock('@/api/workshop-estimates', () => ({
+  workshopEstimateKeys: { all: ['workshop', 'estimates'] },
   draftPreviewState: () => ({ total: null, hasNoLines: false }),
   useWorkshopOrderEstimate: () => ({ data: undefined, isLoading: false }),
   useWorkshopEstimateVersion: () => ({ data: undefined, isLoading: false }),
@@ -109,7 +110,7 @@ describe('GlobalSearch navigation targets', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  it('deep links a settings tab', () => {
+  it('deep links the revenue groups entry of the Finance group (AUT-2599)', () => {
     renderWithQueryClient(
       <MemoryRouter>
         <GlobalSearch open={true} onOpenChange={vi.fn()} />
@@ -119,7 +120,7 @@ describe('GlobalSearch navigation targets', () => {
     fireEvent.change(screen.getByPlaceholderText('Search parts, customers, vehicles, jobs…'), {
       target: { value: 'revenue groups' },
     })
-    fireEvent.click(screen.getByText('Revenue Groups'))
+    fireEvent.click(screen.getByText('Revenue groups'))
 
     expect(mockNavigate).toHaveBeenCalledWith('/settings/revenue-groups')
   })
@@ -315,7 +316,7 @@ describe('GlobalSearch navigation targets', () => {
       type('Open view')
 
       const item = (await screen.findByText('Open view Unpaid invoices')).closest('[cmdk-item]') as HTMLElement
-      expect(within(item).getByText('Invoices')).toBeInTheDocument()
+      expect(within(item).getByText('Sales Invoices')).toBeInTheDocument()
     })
 
     it("does not offer the previous tenant's views after the tenant switch", () => {

@@ -7,13 +7,17 @@ import {
 import {
   computeInvoiceBalance,
   computeInvoiceCredit,
+  derivePaymentState,
   type DecimalInput,
   type InvoiceBalanceCreditNote,
   type InvoiceBalancePayment,
+  type InvoicePaymentState,
 } from '../finance/receivables/invoice-balance.js';
 import { resolveInvoiceMarginSchemeLegalNote } from './invoice-margin-scheme-legal-note.helpers.js';
 import {
+  computeStandardInvoiceBilledLineAmounts,
   computeStandardInvoiceTaxBreakdown,
+  type InvoiceBilledLineInput,
   type InvoiceSnapshotV2TaxBucket,
 } from './invoice-snapshot-v2.js';
 import { isInvoiceSnapshotV2 } from './invoice-snapshot-v2.validation.js';
@@ -77,19 +81,10 @@ function isReceivableStatus(status: string | undefined): boolean {
 
 type PaymentTermsSummary = { days: number; text: string };
 
-function resolveDraftTaxBreakdown(
-  invoice: InvoiceResponseWithPrivateFields,
-): InvoiceSnapshotV2TaxBucket[] | undefined {
-  if (
-    invoice.status !== InvoiceStatus.DRAFT ||
-    invoice.tax_mode === InvoiceTaxMode.MARGIN_SCHEME ||
-    !Array.isArray(invoice.items) ||
-    invoice.items.length === 0
-  ) {
-    return undefined;
-  }
-
-  const lines = invoice.items.map((item, index) => ({
+function toBilledLines(
+  items: readonly DraftLineInput[],
+): InvoiceBilledLineInput[] {
+  return items.map((item, index) => ({
     id: item.id ?? `line-${index}`,
     quantity: new Prisma.Decimal(item.quantity),
     unitPrice: new Prisma.Decimal(item.unit_price),
@@ -104,10 +99,61 @@ function resolveDraftTaxBreakdown(
         ? null
         : new Prisma.Decimal(item.line_discount_value),
   }));
-  const globalValue =
-    invoice.global_discount_value == null
-      ? null
-      : new Prisma.Decimal(invoice.global_discount_value);
+}
+
+function toGlobalDiscountValue(
+  invoice: InvoiceResponseWithPrivateFields,
+): Prisma.Decimal | null {
+  return invoice.global_discount_value == null
+    ? null
+    : new Prisma.Decimal(invoice.global_discount_value);
+}
+
+/**
+ * AUT-2632: per-line net after line and global discount, rounded half-up, from the
+ * same function the snapshot builder uses. The web shows these instead of recomputing.
+ */
+function withItemNetAmounts<T extends DraftLineInput>(
+  invoice: InvoiceResponseWithPrivateFields,
+  items: readonly T[],
+): Array<T & { net_amount: string }> {
+  const lines = toBilledLines(items);
+  const amounts = computeStandardInvoiceBilledLineAmounts(
+    lines,
+    invoice.global_discount_type ?? null,
+    toGlobalDiscountValue(invoice),
+  );
+  return items.map((item, index) => ({
+    ...item,
+    net_amount: (amounts.get(lines[index].id)?.net ?? new Prisma.Decimal(0))
+      .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP)
+      .toFixed(2),
+  }));
+}
+
+function itemsWithNetAmounts(
+  invoice: InvoiceResponseWithPrivateFields,
+  items: readonly DraftLineInput[] | undefined,
+): { items?: unknown[] } {
+  return Array.isArray(items)
+    ? { items: withItemNetAmounts(invoice, items) }
+    : {};
+}
+
+function resolveDraftTaxBreakdown(
+  invoice: InvoiceResponseWithPrivateFields,
+): InvoiceSnapshotV2TaxBucket[] | undefined {
+  if (
+    invoice.status !== InvoiceStatus.DRAFT ||
+    invoice.tax_mode === InvoiceTaxMode.MARGIN_SCHEME ||
+    !Array.isArray(invoice.items) ||
+    invoice.items.length === 0
+  ) {
+    return undefined;
+  }
+
+  const lines = toBilledLines(invoice.items);
+  const globalValue = toGlobalDiscountValue(invoice);
 
   const computed = computeStandardInvoiceTaxBreakdown(
     lines,
@@ -152,18 +198,26 @@ function resolvePaymentTerms(
     : undefined;
 }
 
-export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
-  invoice: T,
-): Omit<T, PrivateInvoiceResponseField> & {
+type OmittedInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields> = Omit<
+  T,
+  PrivateInvoiceResponseField
+> & {
   margin_scheme_legal_note?: string | null;
   rounding_amount?: string;
   paid_amount?: string;
   outstanding_amount?: string;
   credited_amount?: string;
   customer_credit_amount?: string;
+  payment_state?: InvoicePaymentState;
   tax_breakdown?: InvoiceSnapshotV2TaxBucket[];
   payment_terms?: PaymentTermsSummary;
-} {
+} & (T extends { items: Array<infer I> }
+    ? { items: Array<I & { net_amount: string }> }
+    : unknown);
+
+export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
+  invoice: T,
+): OmittedInvoiceSnapshot<T> {
   const {
     snapshot: _snapshot,
     credit_notes: _creditNotes,
@@ -223,9 +277,11 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
         : resolveDraftTaxBreakdown(invoice);
 
   const paymentTerms = resolvePaymentTerms(invoice, _snapshot);
+  const itemsWithNet = itemsWithNetAmounts(invoice, response.items);
 
-  return {
+  const result = {
     ...response,
+    ...itemsWithNet,
     ...(marginSchemeLegalNote
       ? { margin_scheme_legal_note: marginSchemeLegalNote }
       : {}),
@@ -236,9 +292,11 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
           outstanding_amount: balance.outstanding.toFixed(2),
           credited_amount: balance.credited.toFixed(2),
           customer_credit_amount: computeInvoiceCredit(balance).toFixed(2),
+          payment_state: derivePaymentState(balance),
         }
       : {}),
     ...(taxBreakdown ? { tax_breakdown: taxBreakdown } : {}),
     ...(paymentTerms ? { payment_terms: paymentTerms } : {}),
   };
+  return result as OmittedInvoiceSnapshot<T>;
 }

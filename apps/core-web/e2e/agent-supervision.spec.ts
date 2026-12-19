@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_AGENT } from './helpers/de-agent'
 import { expectNoCriticalA11yViolations } from './utils/a11y'
+import { expectPaletteActions } from './utils/palette'
 
 test.describe('Agent Supervision Screen (AUT-401)', () => {
   test.describe.configure({ mode: 'serial' })
@@ -122,7 +123,7 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
         entityType: 'SalesOrder',
         entityId: 'so-123',
         action: 'UPDATE',
-        actorEmail: 'supervisor@example.com',
+        actorName: 'Supervisor',
         actorType: 'USER',
         occurredAt: '2026-10-04T12:05:01.000Z',
       },
@@ -250,6 +251,23 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
     await expectNoCriticalA11yViolations(page)
   })
 
+  // AUT-2724: approve / reject are registry actions with one child per pending proposal, also offered in Strg+K.
+  for (const width of [375, 1280]) {
+    test(`WHEN the inbox lists pending proposals at ${width}px THEN approve and reject are in Strg+K`, async ({ page }, testInfo) => {
+      test.setTimeout(90_000)
+      await page.setViewportSize({ width, height: 812 })
+      await new AutoCorePage(page, DE_AGENT.header.title).navigate('/agent/supervision')
+      await waitForSupervisionShell(page)
+      await expect(page.getByTestId('approve-btn-prop-1')).toBeVisible()
+      await expectPaletteActions(page, [
+        new RegExp(DE_AGENT.approvals.approveProposalAction),
+        new RegExp(DE_AGENT.approvals.rejectProposalAction),
+      ], async () => {
+      await testInfo.attach(`registry-parity-agent-approvals-palette-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+    })
+  }
+
   test.describe('AUT-1245 touch targets', () => {
     test.use({ hasTouch: true })
     for (const viewport of [
@@ -269,6 +287,38 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
         await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
           route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
         )
+        // Later route wins: an overdue loaner (renders TriageCard) first, then the pending proposals.
+        await page.route(AutoCorePage.apiRouteMatcher('/api/agent-supervision/triage'), (route) =>
+          route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              data: [
+                {
+                  kind: 'OVERDUE_LOANER',
+                  entity_id: 'loaner-1',
+                  site_id: null,
+                  reason: 'LOANER_RETURN_OVERDUE',
+                  created_at: '2026-10-04T12:00:00.000Z',
+                  due_at: null,
+                  record_link: '/agent/supervision',
+                  allowed_action: 'OPEN_RECORD',
+                },
+                ...['prop-1', 'prop-2', 'prop-3'].map((id) => ({
+                  kind: 'PENDING_APPROVAL',
+                  entity_id: id,
+                  site_id: null,
+                  reason: 'AGENT_PROPOSAL_PENDING',
+                  created_at: '2026-10-04T12:00:00.000Z',
+                  due_at: null,
+                  record_link: '/agent/supervision',
+                  allowed_action: 'APPROVE_REJECT',
+                })),
+              ],
+              next_cursor: null,
+            }),
+          }),
+        )
         await page.setViewportSize(viewport)
         const corePage = new AutoCorePage(page, DE_AGENT.header.title)
         await corePage.navigate('/agent/supervision')
@@ -285,6 +335,12 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
         const stackedGap = Math.max(rejectBox.y - (approveBox.y + approveBox.height), approveBox.y - (rejectBox.y + rejectBox.height))
         expect(Math.max(gap, stackedGap)).toBeGreaterThanOrEqual(8)
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+        for (const id of ['tab-approvals', 'tab-activity', 'tab-decision-shadow']) {
+          expect((await page.getByTestId(id).boundingBox())!.height, id).toBeGreaterThanOrEqual(44)
+        }
+        const open = page.getByTestId('triage-open-loaner-1')
+        await expect(open).toBeVisible()
+        expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44)
         await testInfo.attach(`aut-1245-touch-targets-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
         expect(problems).toEqual([])
       })
@@ -308,6 +364,9 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
       await expect(approve).toBeVisible()
       expect((await approve.boundingBox())!.height).toBeLessThan(44)
       expect((await reject.boundingBox())!.height).toBeLessThan(44)
+      for (const id of ['tab-approvals', 'tab-activity', 'tab-decision-shadow']) {
+        expect((await page.getByTestId(id).boundingBox())!.height, id).toBeLessThan(44)
+      }
       await testInfo.attach('aut-1245-touch-targets-de-1024-mouse', { body: await page.screenshot(), contentType: 'image/png' })
     })
   })

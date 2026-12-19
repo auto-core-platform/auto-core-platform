@@ -6,12 +6,12 @@ import {
   HttpException,
   Logger,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
   StreamableFile,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiCreatedResponse,
   ApiOkResponse,
@@ -98,7 +98,7 @@ export class WarrantyClaimController {
   @Get()
   @ApiOkResponse({ type: WarrantyClaimListResponseDto })
   list(
-    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Param('orderId', ResourceIdPipe) orderId: string,
     @Query() query: ListWarrantyClaimsQueryDto,
   ) {
     return this.claims.list(orderId, query);
@@ -107,7 +107,7 @@ export class WarrantyClaimController {
   @Post()
   @ApiCreatedResponse({ type: WarrantyClaimResponseDto })
   create(
-    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Param('orderId', ResourceIdPipe) orderId: string,
     @Body() dto: CreateWarrantyClaimDto,
   ) {
     return this.claims.create(orderId, dto);
@@ -116,8 +116,8 @@ export class WarrantyClaimController {
   @Get(':claimId')
   @ApiOkResponse({ type: WarrantyClaimResponseDto })
   get(
-    @Param('orderId', ParseUUIDPipe) orderId: string,
-    @Param('claimId', ParseUUIDPipe) claimId: string,
+    @Param('orderId', ResourceIdPipe) orderId: string,
+    @Param('claimId', ResourceIdPipe) claimId: string,
   ) {
     return this.claims.get(orderId, claimId);
   }
@@ -125,8 +125,8 @@ export class WarrantyClaimController {
   @Patch(':claimId')
   @ApiOkResponse({ type: WarrantyClaimResponseDto })
   update(
-    @Param('orderId', ParseUUIDPipe) orderId: string,
-    @Param('claimId', ParseUUIDPipe) claimId: string,
+    @Param('orderId', ResourceIdPipe) orderId: string,
+    @Param('claimId', ResourceIdPipe) claimId: string,
     @Body() dto: UpdateWarrantyClaimDto,
   ) {
     return this.claims.update(orderId, claimId, dto);
@@ -135,8 +135,8 @@ export class WarrantyClaimController {
   @Post(':claimId/pdf')
   @ApiCreatedResponse({ type: WorkshopPdfGenerationResponseDto })
   async requestPdf(
-    @Param('orderId', ParseUUIDPipe) orderId: string,
-    @Param('claimId', ParseUUIDPipe) claimId: string,
+    @Param('orderId', ResourceIdPipe) orderId: string,
+    @Param('claimId', ResourceIdPipe) claimId: string,
   ) {
     const targetBaseUrl = process.env.CLOUD_TASKS_TARGET_BASE_URL ?? '';
     const result = await this.pdf.requestGeneration(orderId, claimId, {
@@ -148,8 +148,8 @@ export class WarrantyClaimController {
   @Post(':id/pdf/worker')
   @PdfWorker('warranty-claim')
   async generatePdfWorker(
-    @Param('orderId', ParseUUIDPipe) orderId: string,
-    @Param('id', ParseUUIDPipe) claimId: string,
+    @Param('orderId', ResourceIdPipe) orderId: string,
+    @Param('id', ResourceIdPipe) claimId: string,
   ) {
     try {
       await this.pdf.generateNow(orderId, claimId);
@@ -167,8 +167,8 @@ export class WarrantyClaimController {
     schema: { type: 'string', format: 'binary' },
   })
   async downloadPdf(
-    @Param('orderId', ParseUUIDPipe) orderId: string,
-    @Param('claimId', ParseUUIDPipe) claimId: string,
+    @Param('orderId', ResourceIdPipe) orderId: string,
+    @Param('claimId', ResourceIdPipe) claimId: string,
   ) {
     const pdf = await this.pdf.getPdf(orderId, claimId);
     return toPdfStreamableFile(pdf);

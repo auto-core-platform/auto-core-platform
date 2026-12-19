@@ -1,5 +1,5 @@
 import type { MechanicTaskDetail } from '@/api/mechanic'
-import { formatNumber, formatTimeInZone } from '@/lib/format'
+import { formatQuantityLocalized, formatTimeInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 
 const MS_PER_MINUTE = 60_000
@@ -27,10 +27,31 @@ export function isLaborOverrun(actualMinutes: number, plannedHours: number): boo
   return plannedHours > 0 && actualMinutes >= Math.round(plannedHours * 60)
 }
 
-export function formatLaborHours(hours: number): string {
-  return formatNumber(hours, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+/** Under 0.1 h (6 min) hours would round to "0,0", so show minutes instead. */
+export function isLaborMinutesDisplay(minutes: number): boolean {
+  return minutes > 0 && minutes < 6
+}
+
+export function laborTotalKey(inMinutes: boolean, hasPlan: boolean) {
+  if (inMinutes) {
+    return hasPlan
+      ? ('mechanic.taskDetail.header.labor.totalMinOf' as const)
+      : ('mechanic.taskDetail.header.labor.totalMin' as const)
+  }
+  return hasPlan
+    ? ('mechanic.taskDetail.header.labor.totalOf' as const)
+    : ('mechanic.taskDetail.header.labor.total' as const)
+}
+
+export function formatLaborHours(hours: number, language: string = 'de'): string {
+  return formatQuantityLocalized(hours, language, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 }
 
 export function formatClockTime(iso: string): string {
   return formatTimeInZone(iso, DEFAULT_TIME_ZONE) ?? ''
+}
+
+/** Booked time without unit: whole minutes below 0.1 h, else hours with one decimal. */
+export function formatLaborActual(minutes: number, language: string = 'de'): string {
+  return isLaborMinutesDisplay(minutes) ? String(minutes) : formatLaborHours(minutes / 60, language)
 }

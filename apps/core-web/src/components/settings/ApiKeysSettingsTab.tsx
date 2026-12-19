@@ -35,7 +35,6 @@ import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -56,7 +55,7 @@ import {
 import { DEFAULT_EXPIRY_CHOICE, expiryWarning, resolveExpiresAt, type ExpiryChoice } from './api-key-expiry'
 import { OneTimeSecretDialog, OneTimeSecretField } from './OneTimeSecretDialog'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getErrorMessage, getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
 
 function formatDateTimeOrFallback(value: string | null | undefined, fallback: string) {
@@ -311,7 +310,7 @@ export function ApiKeysSettingsTab() {
       toast.success(t('apiKeys.toast.revoked'))
       setRevokeTarget(null)
     } catch (mutationError) {
-      toast.error(getErrorMessage(mutationError, t('apiKeys.toast.revokeFailed')))
+      toast.error(getPermissionAwareErrorMessage(mutationError, t('apiKeys.toast.revokeFailed')))
     }
   }
 
@@ -357,10 +356,9 @@ export function ApiKeysSettingsTab() {
       <ApiKeyRequestsDialog apiKey={requestsTarget} onClose={() => setRequestsTarget(null)} />
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent>
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>{t('apiKeys.createDialog.title')}</DialogTitle>
-            <DialogDescription>{t('apiKeys.createDialog.description')}</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreate} className='space-y-4'>
             <div className='space-y-2'>
@@ -393,9 +391,6 @@ export function ApiKeysSettingsTab() {
                     />
                     <div>
                       <Label htmlFor={checkboxId}>{t(`apiKeys.scopes.${SCOPE_I18N_KEYS[option.value]}.label`)}</Label>
-                      <p className='text-xs text-muted-foreground'>
-                        {t(`apiKeys.scopes.${SCOPE_I18N_KEYS[option.value]}.description`)} <code>{option.value}</code>
-                      </p>
                     </div>
                   </div>
                 )

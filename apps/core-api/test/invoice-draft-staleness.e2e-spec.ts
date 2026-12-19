@@ -191,11 +191,50 @@ describe('Workshop invoice draft staleness (e2e, AUT-2422)', () => {
     const { invoiceId } = await createOrderWithDraft();
     await auth(api().patch(`/api/invoices/${invoiceId}/issue`)).expect(200);
 
-    await auth(api().delete(`/api/invoices/${invoiceId}`)).expect(400);
+    const refused = await auth(
+      api().delete(`/api/invoices/${invoiceId}`),
+    ).expect(409);
+    expect(refused.body.code).toBe('INVOICE_NOT_DRAFT');
+    const reissued = await auth(
+      api().patch(`/api/invoices/${invoiceId}/issue`),
+    ).expect(409);
+    expect(reissued.body.code).toBe('INVOICE_NOT_DRAFT');
 
     const invoice = await prisma.invoice.findFirstOrThrow({
       where: { id: invoiceId },
     });
     expect(invoice.status).toBe('ISSUED');
+  });
+  it('AUT-2641 issues once and consumes one invoice number when the issue request is sent twice at the same time', async () => {
+    const { invoiceId } = await createOrderWithDraft();
+
+    const responses = await Promise.all(
+      [1, 2].map(() => auth(api().patch(`/api/invoices/${invoiceId}/issue`))),
+    );
+
+    // The second request may get the issued invoice back or be refused, but never a second number.
+    const issued = responses.filter((res) => res.status === 200);
+    expect(issued.length).toBeGreaterThanOrEqual(1);
+    const numbers = new Set(
+      issued.map((res) => res.body.invoice_number as string),
+    );
+    expect(numbers.size).toBe(1);
+    const [number] = [...numbers];
+
+    const stored = await prisma.invoice.findFirstOrThrow({
+      where: { id: invoiceId },
+    });
+    expect(stored.status).toBe('ISSUED');
+    expect(stored.invoice_number).toBe(number);
+
+    // The sequence advanced by exactly one: the next issued invoice gets the following number.
+    const next = await createOrderWithDraft();
+    const nextIssued = await auth(
+      api().patch(`/api/invoices/${next.invoiceId}/issue`),
+    ).expect(200);
+    const sequenceOf = (value: string) => Number(value.split('-').at(-1));
+    expect(sequenceOf(nextIssued.body.invoice_number as string)).toBe(
+      sequenceOf(number) + 1,
+    );
   });
 });

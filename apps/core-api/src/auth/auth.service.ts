@@ -11,6 +11,7 @@ import { getFirebaseAdminAuth } from './firebase-admin.js';
 import { getFirebaseErrorCode } from '../tenant-member/tenant-member.firebase.js';
 import { throwMappedFirebaseVerifyError } from './scope-context/scope-context-idp-firebase-errors.js';
 import { extractBearerTokenFromHeader } from './bearer-authorization.js';
+import { SessionLineageGate } from './scope-context/session-lineage-gate.service.js';
 import { AuthSessionService } from './auth-session.service.js';
 import type {
   AuthenticatedUser,
@@ -43,6 +44,7 @@ export class AuthService {
   constructor(
     private readonly authSessionService: AuthSessionService,
     private readonly jwtService: JwtService,
+    private readonly lineageGate: SessionLineageGate,
   ) {}
 
   async authenticateBearerToken(
@@ -61,6 +63,12 @@ export class AuthService {
     const tenantUser = await this.authSessionService.resolveTenantUser(claims);
 
     if (tenantUser) {
+      // AUT-2746: a logout ends the token's sign-in lineage; REST, MCP and socket handshakes all pass here.
+      await this.lineageGate.assertNotEnded(
+        tenantUser.tenantId,
+        claims.sub,
+        claims.auth_time,
+      );
       return tenantUser;
     }
 

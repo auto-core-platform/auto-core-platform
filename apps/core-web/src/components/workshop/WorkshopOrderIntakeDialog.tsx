@@ -59,18 +59,34 @@ import { IntakeConflictAlert } from './IntakeConflictAlert'
 import { useIntakeDialogPrefill } from './use-intake-dialog-prefill'
 import { useIntakeOrderBlockOverride } from './use-intake-order-block-override'
 import { CustomerBlockOverrideControl } from '@/components/customers/CustomerBlockOverrideControl'
-import {
-  submitWorkshopIntakeOrder,
-  type PendingOrderFailure,
-  type WorkshopOrderListPendingRow,
-} from './workshop-order-intake-create'
+import { submitWorkshopIntakeOrder } from './workshop-order-intake-create'
+import { describeIntakeCreateError } from './intake-create-error'
+import { useIntakeCreateError } from './use-intake-create-error'
+import { IntakeCreateErrorAlert } from './IntakeCreateErrorAlert'
 
 type ExistingVehicle = Vehicle & { customer: Customer | null }
 type ExistingCustomer = Customer & { vehicles: Vehicle[] }
 
-function intakeSubmitLabel(pickerlMode: boolean, needsOdometerConfirmation: boolean) {
+function intakeSubmitLabel(pickerlMode: boolean, needsOdometerConfirmation: boolean, takesOver: boolean) {
   if (pickerlMode) return 'orderIntake.createPickerl'
-  return needsOdometerConfirmation ? 'orderIntake.confirmSubmit' : 'orderIntake.createOrder'
+  if (needsOdometerConfirmation) return 'orderIntake.confirmSubmit'
+  return takesOver ? 'orderIntake.takeOrder' : 'orderIntake.createOrder'
+}
+
+/** Only the §57a intake has a description; without one the content must not point at a missing description. */
+function contentDescriptionProps(pickerlMode: boolean): { 'aria-describedby'?: undefined } {
+  return pickerlMode ? {} : { 'aria-describedby': undefined }
+}
+
+/** "Fahrzeug annehmen" while an existing appointment is taken over, else "Werkstattauftrag anlegen" (AUT-2626). */
+function IntakeDialogTitle({ takesOver }: { takesOver: boolean }) {
+  const { t } = useTranslation('workshop')
+  return <DialogTitle>{t(takesOver ? 'orderIntake.titleTakeScheduled' : 'orderIntake.title')}</DialogTitle>
+}
+
+function IntakeDialogDescription({ pickerlMode }: { pickerlMode: boolean }) {
+  const { t } = useTranslation('workshop')
+  return pickerlMode ? <DialogDescription>{t('orderIntake.descriptionPickerl')}</DialogDescription> : null
 }
 
 interface WorkshopOrderIntakeDialogProps {
@@ -83,12 +99,13 @@ interface WorkshopOrderIntakeDialogProps {
   /** With the new-vehicle tab: register the vehicle for this existing customer (AUT-1944). */
   initialCustomerId?: string
   pickerlMode?: boolean
+  /** Opened from this appointment (SCHEDULED order): it is taken over, never a second order (AUT-2626). */
+  scheduledOrderId?: string
   /** Annahme page: a created order opens the vehicle check-in; "Check-in später" keeps the page (AUT-1952). */
   offerCheckIn?: boolean
-  listPendingMode?: boolean
-  onPendingOrder?: (row: WorkshopOrderListPendingRow, meta: { localId: string }) => void
-  onPendingOrderSettled?: (localId: string, serverOrderId: string) => void
-  onPendingOrderFailed?: (localId: string, failure: PendingOrderFailure) => void
+  /** Order list: a created order keeps the list open (no navigation) and `onOrderCreated` refreshes it. */
+  listCreateMode?: boolean
+  onOrderCreated?: (orderId: string) => void
 }
 
 export function WorkshopOrderIntakeDialog({
@@ -99,11 +116,10 @@ export function WorkshopOrderIntakeDialog({
   initialSearch,
   initialCustomerId,
   pickerlMode = false,
+  scheduledOrderId,
   offerCheckIn = false,
-  listPendingMode = false,
-  onPendingOrder,
-  onPendingOrderSettled,
-  onPendingOrderFailed,
+  listCreateMode = false,
+  onOrderCreated,
 }: WorkshopOrderIntakeDialogProps) {
   const { t } = useTranslation('workshop')
   const [workshopNamespaceReady, setWorkshopNamespaceReady] = useState(() =>
@@ -128,6 +144,7 @@ export function WorkshopOrderIntakeDialog({
   const [internalNote, setInternalNote] = useState('')
   const [otherSiteOrder, setOtherSiteOrder] = useState<OtherSitePickerlOrder | null>(null)
   const [customerMatch, setCustomerMatch] = useState<CustomerMatchCandidate | null>(null)
+  const { createError, fuelError, clearCreateError, clearFuelError, showCreateError } = useIntakeCreateError()
   const [existingOrderConflict, setExistingOrderConflict] = useState<ExistingOrderConflict | null>(
     null,
   )
@@ -142,7 +159,7 @@ export function WorkshopOrderIntakeDialog({
   const commitments = useIntakeCommitments(commitmentCustomerId)
   // Only an existing vehicle can have an appointment to take over; the §57a intake needs the same decision (AUT-1955).
   const existingVehicleId = activeTab === 'existing' ? (selectedVehicle?.id ?? '') : ''
-  const decision = useScheduledOrderDecision(existingVehicleId)
+  const decision = useScheduledOrderDecision(existingVehicleId, scheduledOrderId)
   const odometerConfirm = useOdometerConfirm(odometer, open && !pickerlMode ? existingVehicleId : '')
   const blockOverride = useIntakeOrderBlockOverride({
     activeTab,
@@ -222,6 +239,7 @@ export function WorkshopOrderIntakeDialog({
     loaner.setRequested(false)
     commitments.reset()
     setExistingOrderConflict(null)
+    clearCreateError()
   }
 
   const handleDialogOpenChange = (nextOpen: boolean) => {
@@ -248,6 +266,10 @@ export function WorkshopOrderIntakeDialog({
       toast.success(later ? t('orderIntake.successCheckInLaterNoNumber') : message)
     }
     handleDialogOpenChange(false)
+    if (listCreateMode) {
+      onOrderCreated?.(orderId)
+      return
+    }
     if (later) return
     navigate(offerCheckIn ? APP_ROUTE_PATHS.workshopOrderCheckIn.replace(':id', orderId) : orderPath)
   }
@@ -255,13 +277,6 @@ export function WorkshopOrderIntakeDialog({
   function handleOpenExistingOrder(orderId: string) {
     handleDialogOpenChange(false)
     navigate(`/workshop/orders/${orderId}`)
-  }
-
-  const pendingCallbacks = {
-    listPendingMode,
-    onPendingOrder,
-    onPendingOrderSettled,
-    closeDialog: () => handleDialogOpenChange(false),
   }
 
   const orderPayload = {
@@ -284,6 +299,7 @@ export function WorkshopOrderIntakeDialog({
     setExistingOrderConflict(null)
     setOtherSiteOrder(null)
     setCustomerMatch(null)
+    clearCreateError()
     const scheduledDecision = decision.resolve()
     if (!scheduledDecision) return
     const commitment = pickerlMode ? {} : commitments.build()
@@ -300,7 +316,7 @@ export function WorkshopOrderIntakeDialog({
       newCustomer,
       orderPayload: { ...orderPayload, ...scheduledDecision, ...commitment },
       acceptedOrderMessage: (orderNumber) =>
-        decision.choice === 'take' && decision.order ? t('orderIntake.toastOrderTaken', { orderNumber }) : undefined,
+        decision.takesOver ? t('orderIntake.toastOrderTaken', { orderNumber }) : undefined,
       pickerlMode,
       isCurrentAttempt: () => attempt === attemptRef.current,
       formSignature,
@@ -328,7 +344,6 @@ export function WorkshopOrderIntakeDialog({
         await loaner.book(order.id, payload.customerId, t('orderIntake.loaner.bookFailed'))
         return order
       },
-      pendingCallbacks,
       notify: {
         toastSuccess: (message) => toast.success(message),
         onNavigateCreated: (orderId, message, orderNumber) => openCreatedOrder(orderId, message, orderNumber),
@@ -337,7 +352,15 @@ export function WorkshopOrderIntakeDialog({
         onConflict: setExistingOrderConflict,
         onOtherSitePickerlOrder: setOtherSiteOrder,
         onCustomerMatch: setCustomerMatch,
-        onPendingFailed: (localId, failure) => onPendingOrderFailed?.(localId, failure),
+        // An attempt the user cancelled must not leave its reason in a reopened dialog.
+        onCreateFailed: (error) =>
+          attempt === attemptRef.current &&
+          showCreateError(
+            describeIntakeCreateError(error, {
+              createFailed: t('orderIntake.toastCreateFailed'),
+              fuelLevel: t('orderIntake.errors.fuelLevel'),
+            }),
+          ),
       },
     })
   }
@@ -364,20 +387,20 @@ export function WorkshopOrderIntakeDialog({
   const pending = createOrder.isPending || registerIntake.isPending || noticeTasks.attaching || loaner.pending
   const submitDisabled = !canSubmit || blockOverride.preventsSubmit || activeTab === 'registration-document'
   // A blocked customer without owner rights is not user-fixable here (needs the owner), so no reason line.
-  const submitReason = intakeSubmitReasonText(t, submitInput, blockOverride.preventsSubmit && blockOverride.isOwner, identity.blockedReason)
+  const idleReason = intakeSubmitReasonText(t, submitInput, blockOverride.preventsSubmit && blockOverride.isOwner, identity.blockedReason)
+  // While the server has not answered, the button says so under itself (AUT-2480).
+  const submitReason = pending ? t('orderIntake.reason.creating') : idleReason
 
   return (
     <Dialog open={open} onOpenChange={handleDialogOpenChange}>
-      <DialogContent fullScreenOnPhone className="flex flex-col overflow-hidden sm:max-w-4xl">
+      <DialogContent fullScreenOnPhone className="flex flex-col overflow-hidden sm:max-w-4xl" {...contentDescriptionProps(pickerlMode)}>
         {open && !workshopNamespaceReady ? (
           <PageLoader />
         ) : (
           <>
         <DialogHeader className="shrink-0">
-          <DialogTitle>{t('orderIntake.title')}</DialogTitle>
-          <DialogDescription>
-            {pickerlMode ? t('orderIntake.descriptionPickerl') : t('orderIntake.description')}
-          </DialogDescription>
+          <IntakeDialogTitle takesOver={decision.takesOver} />
+          <IntakeDialogDescription pickerlMode={pickerlMode} />
         </DialogHeader>
 
         <DialogBody className="space-y-4">
@@ -403,6 +426,7 @@ export function WorkshopOrderIntakeDialog({
                 search={search}
                 onSearchChange={setSearch}
                 isLoading={isLoading}
+                settled={search === debouncedSearch}
                 vehicles={vehicles}
                 selectedVehicle={selectedVehicle}
                 onSelectVehicle={setSelectedVehicle}
@@ -460,7 +484,11 @@ export function WorkshopOrderIntakeDialog({
             notes={notes}
             internalNote={internalNote}
             onInternalNoteChange={setInternalNote}
-            onFuelLevelChange={setFuelLevel}
+            fuelError={fuelError}
+            onFuelLevelChange={(value) => {
+              setFuelLevel(value)
+              clearFuelError()
+            }}
             onNotesChange={setNotes}
             showIntakeValues={!pickerlMode}
           />
@@ -480,7 +508,7 @@ export function WorkshopOrderIntakeDialog({
 
           <ScheduledOrderChoiceField decision={decision} />
 
-          {!pickerlMode && !listPendingMode ? <IntakeLoanerSection loaner={loaner} /> : null}
+          {!pickerlMode && !listCreateMode ? <IntakeLoanerSection loaner={loaner} /> : null}
 
           <QuickRegisterCustomerMatch
             candidate={customerMatch}
@@ -496,6 +524,8 @@ export function WorkshopOrderIntakeDialog({
             onConfirm={() => handleCreateOrder(undefined, true)}
           />
 
+          <IntakeCreateErrorAlert error={createError} onRetry={() => handleCreateOrder(undefined, false)} />
+
           {activeConflict ? <IntakeConflictAlert conflict={activeConflict} onOpenOrder={handleOpenExistingOrder} /> : null}
         </DialogBody>
 
@@ -504,7 +534,7 @@ export function WorkshopOrderIntakeDialog({
           pending={pending}
           submitDisabled={submitDisabled}
           submitReason={submitReason}
-          submitLabel={t(intakeSubmitLabel(pickerlMode, odometerConfirm.needsConfirm))}
+          submitLabel={t(intakeSubmitLabel(pickerlMode, odometerConfirm.needsConfirm, decision.takesOver))}
           onCancel={() => handleDialogOpenChange(false)}
           onCreate={() => handleCreateOrder(undefined, false, false)}
           onCheckInLater={() => handleCreateOrder(undefined, false, true)}

@@ -2,6 +2,9 @@ import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockCustomer, createMockCustomerDetailResponse, createMockListResponse } from './utils/mock-factories';
 import { DE_CUSTOMERS } from './helpers/de-customers';
+import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents';
+
+test.beforeEach(async ({ page }) => { await mockNoLegacyDocuments(page); });
 
 async function fillRequiredAddress(page: Page) {
   await page.getByLabel(DE_CUSTOMERS.dialog.street, { exact: true }).fill('Hauptstraße 1');
@@ -136,7 +139,7 @@ for (const viewport of [
 
       await page.getByRole('button', { name: DE_CUSTOMERS.dialog.createAndOpen }).click();
 
-      await expect(page.getByText(DE_CUSTOMERS.dialog.saveFailed)).toBeVisible();
+      await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
       await expect(page.getByRole('dialog')).toBeVisible();
       await expect(page.getByLabel(DE_CUSTOMERS.dialog.firstName)).toHaveValue('Petra');
       await expect(page.getByLabel(DE_CUSTOMERS.dialog.lastName)).toHaveValue('Pendler');

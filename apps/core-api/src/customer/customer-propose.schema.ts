@@ -1,4 +1,13 @@
+import {
+  PHONE_NUMBER_MAX_LENGTH,
+  PHONE_NUMBER_PATTERN,
+} from '../common/decorators/phone-number.decorator.js';
 import { z } from 'zod';
+import { ISO_COUNTRY_CODES } from './customer-address.validation.js';
+
+const SINGLE_LINE = /^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$/u;
+const singleLine = (max: number) =>
+  z.string().trim().min(1).max(max).regex(SINGLE_LINE, 'Single line only');
 
 /**
  * Customer master-data proposal schemas for the MCP write tools (AUT-613).
@@ -9,13 +18,14 @@ import { z } from 'zod';
  */
 export const customerProposeAddressSchema = z
   .object({
-    street: z.string().trim().min(1).max(200).optional(),
-    zip: z.string().trim().min(1).max(20).optional(),
-    city: z.string().trim().min(1).max(120).optional(),
+    street: singleLine(200).optional(),
+    zip: singleLine(20).optional(),
+    city: singleLine(120).optional(),
     country: z
       .string()
       .trim()
-      .length(2)
+      .toUpperCase()
+      .refine((code) => ISO_COUNTRY_CODES.includes(code), 'Unknown country')
       .optional()
       .describe('ISO country code, for example AT'),
   })
@@ -57,15 +67,23 @@ export const optionalMcpCommandIdSchema = {
     ),
 };
 
+/** Same phone rule as the REST inputs (`PhoneNumber`). */
+const customerProposePhoneSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(PHONE_NUMBER_MAX_LENGTH)
+  .regex(PHONE_NUMBER_PATTERN, 'Invalid phone number');
+
 /** The customer fields a proposal may write. Every field is optional. */
 export const customerProposeFieldsSchema = z
   .object({
     customer_type: customerProposeTypeSchema.optional(),
-    first_name: z.string().trim().min(1).max(120).optional(),
-    last_name: z.string().trim().min(1).max(120).optional(),
-    company_name: z.string().trim().min(1).max(200).optional(),
+    first_name: singleLine(120).optional(),
+    last_name: singleLine(120).optional(),
+    company_name: singleLine(200).optional(),
     email: z.string().trim().toLowerCase().email().max(254).optional(),
-    phone: z.string().trim().min(1).max(40).optional(),
+    phone: customerProposePhoneSchema.optional(),
     vat_id: z.string().trim().min(1).max(32).optional(),
     address: customerProposeAddressSchema.optional(),
     preferred_language: customerProposeLanguageSchema.optional(),
@@ -83,11 +101,11 @@ export const customerProposeFieldsSchema = z
 export const proposeCustomerCreateInputSchema = z
   .object({
     customer_type: customerProposeTypeSchema,
-    first_name: z.string().trim().min(1).max(120),
-    last_name: z.string().trim().min(1).max(120),
-    company_name: z.string().trim().min(1).max(200).optional(),
+    first_name: singleLine(120),
+    last_name: singleLine(120),
+    company_name: singleLine(200).optional(),
     email: z.string().trim().toLowerCase().email().max(254).optional(),
-    phone: z.string().trim().min(1).max(40).optional(),
+    phone: customerProposePhoneSchema.optional(),
     vat_id: z.string().trim().min(1).max(32).optional(),
     address: customerProposeAddressSchema.optional(),
     preferred_language: customerProposeLanguageSchema.optional(),

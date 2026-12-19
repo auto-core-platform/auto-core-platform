@@ -1,25 +1,55 @@
-import { formatCurrency } from '@/lib/format'
+import { formatCurrency, formatNumber } from '@/lib/format'
 import type { LoanerReturnCostPreview, ReturnLoanerBookingPayload } from '@/api/loaner-vehicles'
 
 export type LoanerCostBearer = 'CUSTOMER' | 'GOODWILL' | 'WARRANTY'
 
 export type LoanerReturnCostForm = {
   bearer: LoanerCostBearer
-  /** Amount in EUR as typed (comma or dot). */
+  /** Amount in EUR as typed ("1.250,00", "25,5", "1250"). */
   amount: string
   reason: string
 }
 
-export function parseEuroToCents(raw: string): number | null {
-  const normalized = raw.trim().replace(',', '.')
-  if (!normalized) return null
-  const value = Number(normalized)
-  if (!Number.isFinite(value) || value < 0) return null
-  return Math.round(value * 100)
+const GROUPED_INT = /^\d{1,3}(\.\d{3})+$/
+const PLAIN_INT = /^\d+$/
+
+/** Whole-euro part with optional German thousand dots ("1.250", "1250"), or null when malformed. */
+function parseEuroInteger(raw: string): number | null {
+  if (!GROUPED_INT.test(raw) && !PLAIN_INT.test(raw)) return null
+  return Number(raw.replace(/\./g, ''))
 }
 
+/**
+ * Parses an euro amount typed in German or English style into cents. "1.250", "1.250,00", "1250" and "25,5"
+ * are read correctly; anything ambiguous or malformed is rejected (null), never silently misread.
+ */
+export function parseEuroToCents(raw: string): number | null {
+  const text = raw.trim().replace(/\s/g, '')
+  if (!text) return null
+  const commaParts = text.split(',')
+  if (commaParts.length > 2) return null
+  const [intPart = '', comma] = commaParts
+  let euros: number | null
+  let decimals = ''
+  if (comma !== undefined) {
+    euros = parseEuroInteger(intPart)
+    decimals = comma
+  } else if (text.includes('.') && !GROUPED_INT.test(text)) {
+    // A single dot with 1-2 digits after it is an English decimal point ("39.5").
+    const dotParts = text.split('.')
+    if (dotParts.length !== 2) return null
+    euros = parseEuroInteger(dotParts[0] ?? '')
+    decimals = dotParts[1] ?? ''
+  } else {
+    euros = parseEuroInteger(text)
+  }
+  if (euros == null || !/^\d{0,2}$/.test(decimals)) return null
+  return euros * 100 + Number(decimals.padEnd(2, '0'))
+}
+
+/** Editable euro value in the UI number format, no grouping: 3900 -> "39,00". */
 export function centsToEuroInput(cents: number): string {
-  return (cents / 100).toFixed(2)
+  return formatNumber(cents / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })
 }
 
 export function initialReturnCostForm(preview: LoanerReturnCostPreview): LoanerReturnCostForm {

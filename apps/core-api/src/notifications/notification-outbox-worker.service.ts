@@ -76,7 +76,14 @@ interface Attempt {
   row: ClaimedRow;
   now: Date;
   config: NotificationDeliveryConfig;
+  landingDemoTenant: boolean;
 }
+
+/** The only notices a landing-demo tenant may send; everything else is suppressed (AUT-2741). */
+const LANDING_DEMO_DELIVERABLE_EVENTS: readonly NotificationEventType[] = [
+  'LANDING_DEMO_MAGIC_LINK',
+  'LANDING_DEMO_OPERATOR_ALERT',
+];
 
 /**
  * Sends one due outbox row. Every write is fenced by `lease_token`, so a stale attempt can never
@@ -104,7 +111,8 @@ export class NotificationOutboxWorkerService {
   ): Promise<void> {
     // A suspended tenant sends nothing. Its rows are not claimed, so they keep their place: they go out
     // after reactivation, or the sweep fails them once the sending window passes.
-    if (!(await this.isTenantActive(tenantId))) {
+    const tenant = await this.readTenant(tenantId);
+    if (!tenant.active) {
       return;
     }
     const leaseToken = randomUUID();
@@ -174,6 +182,7 @@ export class NotificationOutboxWorkerService {
       row,
       now,
       config,
+      landingDemoTenant: tenant.landingDemo,
     };
     try {
       await this.attempt(attempt);
@@ -191,6 +200,18 @@ export class NotificationOutboxWorkerService {
   }
 
   private attempt(a: Attempt): Promise<void> {
+    // A landing-demo tenant is open to anyone who signs up, so no customer notice may leave the system.
+    if (
+      a.landingDemoTenant &&
+      !LANDING_DEMO_DELIVERABLE_EVENTS.includes(a.row.event_type)
+    ) {
+      return this.record(a, {
+        status: NotificationOutboxStatus.SUPPRESSED,
+        suppressed_reason: 'LANDING_DEMO_TENANT',
+        last_error_code: null,
+        last_error_message: null,
+      });
+    }
     if (a.row.channel === NotificationChannel.PUSH) {
       return this.attemptPush(a);
     }
@@ -348,12 +369,17 @@ export class NotificationOutboxWorkerService {
   }
 
   /** Read under SystemPrisma, like the sweeps that walk every tenant. */
-  private async isTenantActive(tenantId: string): Promise<boolean> {
+  private async readTenant(
+    tenantId: string,
+  ): Promise<{ active: boolean; landingDemo: boolean }> {
     const tenant = await this.systemPrisma.tenant.findFirst({
       where: { id: tenantId },
-      select: { is_active: true },
+      select: { is_active: true, is_landing_demo_tenant: true },
     });
-    return tenant?.is_active === true;
+    return {
+      active: tenant?.is_active === true,
+      landingDemo: tenant?.is_landing_demo_tenant === true,
+    };
   }
 
   /** Schedules the next attempt, or fails the row once it has used its last attempt. */

@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   loanerCostNeedsReason,
+  parseEuroToCents,
   type LoanerCostBearer,
   type LoanerReturnCostForm,
 } from './loaner-return-cost'
@@ -14,16 +15,54 @@ type Props = {
   preview: LoanerReturnCostPreview
   fuelIn: string
   form: LoanerReturnCostForm
+  /** Ready-made server rejection of the amount, shown at the field. */
+  amountError?: string
   onChange: (form: LoanerReturnCostForm) => void
 }
 
 const BEARERS: LoanerCostBearer[] = ['CUSTOMER', 'GOODWILL', 'WARRANTY']
 
-export function LoanerReturnCostSection({ preview, fuelIn, form, onChange }: Props) {
+function BearerField({
+  value,
+  options,
+  onChange,
+}: {
+  value: LoanerCostBearer
+  options: LoanerCostBearer[]
+  onChange: (bearer: LoanerCostBearer) => void
+}) {
+  const { t } = useTranslation('workshop')
+  // A single choice is plain text: a select with one option would show "Kunde" twice.
+  if (options.length <= 1) {
+    return (
+      <output id='return-cost-bearer' className='flex min-h-11 items-center text-sm'>
+        {t(`loaner.cost.bearers.${value}`)}
+      </output>
+    )
+  }
+  return (
+    <Select value={value} onValueChange={(next) => onChange(next as LoanerCostBearer)}>
+      <SelectTrigger id='return-cost-bearer' className='h-11'>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((bearer) => (
+          <SelectItem key={bearer} value={bearer}>
+            {t(`loaner.cost.bearers.${bearer}`)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
+export function LoanerReturnCostSection({ preview, fuelIn, form, amountError, onChange }: Props) {
   const { t } = useTranslation('workshop')
   const fuelInValue = Number(fuelIn)
   const showFuel = fuelIn.trim() !== '' && Number.isFinite(fuelInValue) && preview.fuelOut != null
   const needsReason = loanerCostNeedsReason(form, preview)
+  const bearerOptions = BEARERS.filter((bearer) => bearer === 'CUSTOMER' || preview.splitInvoicingEnabled)
+  const amountInvalid = (form.amount.trim() !== '' && parseEuroToCents(form.amount) == null) || Boolean(amountError)
 
   return (
     <section className='space-y-3 rounded-md border border-border p-3' aria-label={t('loaner.cost.title')}>
@@ -59,21 +98,7 @@ export function LoanerReturnCostSection({ preview, fuelIn, form, onChange }: Pro
       <div className='grid gap-3 sm:grid-cols-2'>
         <div className='space-y-2'>
           <Label htmlFor='return-cost-bearer'>{t('loaner.cost.bearer')}</Label>
-          <Select
-            value={form.bearer}
-            onValueChange={(value) => onChange({ ...form, bearer: value as LoanerCostBearer })}
-          >
-            <SelectTrigger id='return-cost-bearer' className='h-11'>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {BEARERS.filter((bearer) => bearer === 'CUSTOMER' || preview.splitInvoicingEnabled).map((bearer) => (
-                <SelectItem key={bearer} value={bearer}>
-                  {t(`loaner.cost.bearers.${bearer}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <BearerField value={form.bearer} options={bearerOptions} onChange={(bearer) => onChange({ ...form, bearer })} />
         </div>
         <div className='space-y-2'>
           <Label htmlFor='return-cost-amount'>{t('loaner.cost.amount')}</Label>
@@ -82,8 +107,15 @@ export function LoanerReturnCostSection({ preview, fuelIn, form, onChange }: Pro
             inputMode='decimal'
             className='h-11'
             value={form.amount}
+            aria-invalid={amountInvalid}
+            aria-describedby={amountInvalid ? 'return-cost-amount-error' : undefined}
             onChange={(event) => onChange({ ...form, amount: event.target.value })}
           />
+          {amountInvalid ? (
+            <p id='return-cost-amount-error' role='alert' className='text-sm text-destructive'>
+              {amountError ?? t('loaner.toast.cost.amountInvalid')}
+            </p>
+          ) : null}
         </div>
       </div>
       {needsReason ? (

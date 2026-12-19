@@ -83,7 +83,10 @@ describe('Customer with an empty e-mail (e2e)', () => {
       last_name: 'Mail',
       email: 'not-an-email',
     }).expect(400);
-    expect(response.body.message).toContain('email must be an email');
+    expect(response.body.code).toBe('VALIDATION_FAILED');
+    expect(response.body.field_issues).toEqual([
+      { field: 'email', code: 'invalid_email' },
+    ]);
   });
 
   it('clears the e-mail of an existing customer with an empty string on update', async () => {

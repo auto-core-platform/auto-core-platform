@@ -13,6 +13,7 @@ type MediaSectionProps = {
   onFileSelected: (file: File) => void
   attachments?: MediaAttachment[]
   attachedCount?: number
+  sentCount?: number
 }
 
 export function MediaSection({
@@ -24,6 +25,7 @@ export function MediaSection({
   onFileSelected,
   attachments = [],
   attachedCount = attachments.length,
+  sentCount = 0,
 }: MediaSectionProps) {
   const { t } = useTranslation('workshop')
   const uploading = uploadState === 'uploading'
@@ -61,7 +63,12 @@ export function MediaSection({
             <span className="text-sm text-destructive">{t('mechanic.taskDetail.media.failed')}</span>
           )}
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">{t('mechanic.taskDetail.media.acceptedTypes')}</p>
+        {uploadState === 'error' && (
+          <p className="mt-2 text-xs text-muted-foreground">{t('mechanic.taskDetail.media.acceptedTypes')}</p>
+        )}
+        {sentCount > 0 && (
+          <p className="mt-3 text-sm text-muted-foreground">{t('mechanic.taskDetail.media.alreadySent', { count: sentCount })}</p>
+        )}
         {attachedCount > 0 && (
           <div className="mt-3">
             <p className="text-sm text-muted-foreground">

@@ -143,7 +143,8 @@ for (const viewport of [
         expect(csv.split(/\r?\n/).find((line) => line.includes('ER-2026-0001'))).toContain('Offen')
       }
 
-      await row.click()
+      // The phone card also lists labelled dates below the tap target: click the number, not the card centre.
+      await row.getByText('ER-2026-0001').first().click()
       await expect(page.getByRole('heading', { name: 'ER-2026-0001' })).toBeVisible()
       await expect(page.getByText('Offen', { exact: true }).first()).toBeVisible()
       await expect(page.getByText('Gebucht')).toHaveCount(0)
@@ -180,7 +181,7 @@ for (const viewport of [
       expect(errors).toEqual([])
       await attach(testInfo, `purchase-bills-search-empty-de-${viewport.width}`, page)
 
-      await page.getByRole('button', { name: 'Zurücksetzen' }).click()
+      await page.getByRole('button', { name: 'Zurücksetzen', exact: true }).click()
       await expect(rowLocator(page, viewport.width)).toHaveCount(ROWS.length)
       await expect(page.getByTestId('data-table-count')).toHaveText(`${ROWS.length} Treffer`)
       expect(errors).toEqual([])

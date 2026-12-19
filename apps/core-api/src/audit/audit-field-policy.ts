@@ -1,83 +1,382 @@
-import type { AuditFieldDiff, AuditJsonValue } from './audit.types.js';
-import { REDACTED_VALUE } from './audit-redaction.util.js';
+import { maskBic, maskIban } from '../vendor/vendor-bank.js';
 
 /**
- * AUT-2665: per-model allowlist of audit columns that carry no personal data (ids, enums, flags, numbers, timestamps).
- * A model listed here is default-deny: every column outside its allowlist (also a column added later) is written to
- * `before`/`after`/`diff` as a field name plus a redaction marker, never as a value.
- * Models not listed keep their full snapshots until their own allowlist lands (follow-up ticket).
+ * Field policy of audit rows (AUT-2667).
+ *
+ * Default-deny: an entity type with no entry logs only identifier columns (`id`, `*_id`), field names and a marker.
+ * - `AUDIT_FIELD_ALLOWLIST`: models with personal data; only the listed fields (plus IDs) keep their value.
+ * - `AUDIT_MASKED_FIELDS`: listed fields keep a masked value instead of the raw one.
+ * - `AUDIT_FULL_ROW_ENTITY_TYPES`: explicit opt-in to full rows, optionally minus `AUDIT_DENIED_FIELDS`.
+ * Every value that is not kept is replaced by `AUDIT_OMITTED_MARKER`; the field name stays.
  */
-const AUDIT_FIELD_ALLOWLIST: Readonly<Record<string, ReadonlySet<string>>> = {
-  Customer: new Set([
-    'id',
-    'tenant_id',
+
+export const AUDIT_OMITTED_MARKER = '[OMITTED]';
+
+export type AuditFieldPolicyTables = {
+  allowlist: Readonly<Record<string, readonly string[]>>;
+  denied: Readonly<Record<string, readonly string[]>>;
+  full: ReadonlySet<string>;
+  masked: Readonly<
+    Record<string, Readonly<Partial<Record<string, (v: unknown) => unknown>>>>
+  >;
+};
+
+const TIMESTAMPS = ['createdAt', 'updatedAt'] as const;
+
+export const AUDIT_FIELD_ALLOWLIST: Readonly<
+  Record<string, readonly string[]>
+> = {
+  /** AUT-2729: setup values only. The key and its envelope are never part of an audit payload. */
+  AutosignConnection: [
+    'site_ids',
+    'base_url',
+    'api_user_id',
+    'legal_entity_id',
+    'avv_confirmed_by_user_id',
+    'api_key_changed_at',
+    'enabled',
+    'enabled_kinds',
+    'default_client_id_by_site',
+    'initiator_name',
+    'initiator_address',
+    'avv_confirmed_at',
+    'retired_at',
+    // AUT-2731: pause and resume by the health service; reasons are stable codes.
+    'paused_at',
+    'paused_reason',
+  ],
+  /** AUT-2738: the retention purge audits the object keys it removed (tenant and request ids only); no signee data. */
+  SignatureRequest: ['signed_pdf_key', 'evidence_key'],
+  /** AUT-2732: ids, text versions and the PDF hash; never the PDF bytes or the manifest texts. */
+  PrivacyDeclarationTemplateVersion: [
+    'template_id',
+    'version_number',
+    'status',
+    'requires_resign',
+    'notice_text_version',
+    'consent_text_version',
+    'pdf_file_name',
+    'pdf_sha256',
+    'published_at',
+    'retired_at',
+  ],
+  /** AUT-2665: ids, enums, flags, numbers and timestamps only; name, contact, address, VAT id, notes and custom fields stay out. */
+  Customer: [
     'type',
     'block_level',
     'contact_email_ok',
     'preferred_language',
     'legacy_restricted_at',
     'payment_terms_days',
-    'default_bill_to_customer_id',
-    'labor_price_group_id',
-    'createdAt',
-    'updatedAt',
-  ]),
+    ...TIMESTAMPS,
+  ],
+  LeaveRequest: [
+    'start_on',
+    'end_on',
+    'status',
+    'leave_type',
+    'minutes_charged',
+    'day_part',
+    'decided_at',
+    ...TIMESTAMPS,
+  ],
+  Vendor: [
+    'is_active',
+    'payment_term_days',
+    'skonto_days',
+    'skonto_percent',
+    ...TIMESTAMPS,
+  ],
+  Employee: [
+    'role',
+    'is_active',
+    'sort_order',
+    'hired_on',
+    'annual_leave_minutes',
+    ...TIMESTAMPS,
+  ],
+  TenantMember: [
+    'role',
+    'is_active',
+    'scope_epoch',
+    'demo_access_expires_at',
+    'is_owner',
+    'is_demo',
+    'authorization_version',
+    ...TIMESTAMPS,
+  ],
+  VehicleParty: ['role', 'valid_from', 'valid_to', 'source', ...TIMESTAMPS],
+  /** AUT-2656: title and mechanic notes are free text; the log keeps state and ordering, the title is read live. */
+  WorkshopTask: [
+    'status',
+    'cost_bearer',
+    'scheduled_date',
+    'sequence',
+    'line_items_version',
+    ...TIMESTAMPS,
+  ],
+  /** AUT-2656: description, item number and request/fitment texts stay out; the line's description is read live. */
+  WorkshopTaskLineItem: [
+    'type',
+    'part_execution_status',
+    'quantity',
+    'unit_price',
+    'gross_unit_price',
+    'cost_price_est',
+    'hourly_rate_snapshot',
+    'standard_aw',
+    'actual_hours',
+    'internal_cost_rate',
+    'deferred_part_reservation',
+    'cost_bearer',
+    'customer_share_pct',
+    ...TIMESTAMPS,
+  ],
+  /** AUT-2656: times and pause reason; the pause note is free text. */
+  LaborEntry: ['started_at', 'ended_at', 'pause_reason', ...TIMESTAMPS],
+  /** Reservation journal of a stock vehicle: IDs and structured values; the note is only a marker. */
+  VehicleReservation: ['reserved_until', 'deposit', 'event', 'note_changed'],
 };
 
-export function hasAuditFieldPolicy(model: string): boolean {
-  return model in AUDIT_FIELD_ALLOWLIST;
+/** Masks a string value; anything else (an object or array hiding the value) becomes the marker. */
+const maskString =
+  (mask: (value: string) => string) =>
+  (value: unknown): unknown =>
+    typeof value === 'string' ? mask(value) : AUDIT_OMITTED_MARKER;
+
+/** The vendor bank history (AUT-1828) needs a change trail; the log keeps only the masked form. */
+export const AUDIT_MASKED_FIELDS: AuditFieldPolicyTables['masked'] = {
+  Vendor: { iban: maskString(maskIban), bic: maskString(maskBic) },
+  // Free text of the reservation note never reaches the log: a set note shows as the marker, null stays null.
+  VehicleReservation: { note: () => AUDIT_OMITTED_MARKER },
+};
+
+/** Explicit opt-in to full rows (unchanged behaviour, not a statement that the rows are free of personal data). Everything else is IDs only. */
+export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
+  // Prisma models audited by the extension
+  'Vehicle',
+  'CatalogItem',
+  'PurchaseOrder',
+  'PurchaseOrderItem',
+  'PurchaseInvoice',
+  'PurchaseInvoiceItem',
+  'PurchaseInvoiceLine',
+  'PurchaseInvoicePayment',
+  'SalesOrder',
+  'SalesOrderItem',
+  'Invoice',
+  'InvoiceItem',
+  'WorkshopOrder',
+  'WorkshopCheckIn',
+  'WorkshopEstimate',
+  'WorkshopEstimateVersion',
+  'WorkshopEstimateOverrun',
+  'WorkshopMedia',
+  'Bay',
+  'RevenueGroup',
+  'StorageLocation',
+  'Brand',
+  'FinanceSettings',
+  'CostBearerPayer',
+  'DunningLevel',
+  'LaborCategory',
+  'LaborPriceGroup',
+  'LaborRate',
+  'VehiclePurchase',
+  'VehicleSale',
+  'VehicleLedgerEntry',
+  'VehicleMedia',
+  'VehicleInspectionRecord',
+  'PickerlContactLog',
+  'PickerlHiddenVehicle',
+  'WorkshopOpeningHour',
+  'WorkshopHoliday',
+  'LegalEntity',
+  'Site',
+  'SiteMembership',
+  'CatalogProviderSettings',
+  'CatalogOemConcern',
+  'VehicleMakeAlias',
+  'EmployeeLeaveBalance',
+  'EmployeeWorkSchedule',
+  'PartsReservation',
+  'PartsRequisition',
+  'PartsRequisitionLine',
+  'LoanerVehicle',
+  'LoanerBooking',
+  'StockTransfer',
+  // other entity types written through recordTenantMutation, the import writer and the import undo
+  'AccountingExport',
+  'AgentPolicyRule',
+  'AttendanceEvent',
+  'CustomerDunningBlock',
+  'InvoiceDunningState',
+  'BankExportBatch',
+  'BankTransaction',
+  'CATALOG_ITEM',
+  'CustomFieldDefinition',
+  'CustomerConsent',
+  'CustomerNote',
+  'DocumentBrandAsset',
+  'FollowUpEntry',
+  'INVENTORY_COUNT',
+  'ImportJob',
+  'NotificationOutbox',
+  'SUPPLIER_PRICE_LIST',
+  'TYRE_SET',
+  'TyreSet',
+  'Tenant',
+  'TenantApiKey',
+  'VEHICLE',
+  'VehicleNotice',
+  'WarrantyClaim',
+  'WebhookEndpoint',
+  'ScannerIntegration',
+  'WorkshopBookingRequest',
+  'WorkshopEstimateApproval',
+  'LaborOperation',
+  'LaborPackage',
+  'LaborStandardTime',
+  'Part',
+  'PART',
+  'LABOR_OPERATION',
+  'LABOR_STANDARD_TIME',
+  'LABOR_PRICE_GROUP',
+  'LABOR_PACKAGE',
+  'STOCK_OPENING_BALANCE',
+  'OPEN_WORKSHOP_ORDER',
+  'LEGACY_SERVICE_ORDER',
+  'LEGACY_INVOICE',
+  'LEGACY_OPEN_ITEM',
+  'LegacyDocument',
+  'VEHICLE_DUE_DATE',
+  'VEHICLE_NOTICE',
+]);
+
+/** Import jobs name their entity type in UPPER_SNAKE; these spellings follow the policy of the model. */
+const POLICY_ALIASES: Readonly<Record<string, string>> = {
+  CUSTOMER: 'Customer',
+  VENDOR: 'Vendor',
+  VEHICLE_PARTY: 'VehicleParty',
+};
+
+/** Holder reference of a vehicle: the reference columns are IDs, the free-text reservation note is not. */
+export const AUDIT_DENIED_FIELDS: Readonly<Record<string, readonly string[]>> =
+  {
+    Vehicle: ['reservation_note'],
+  };
+
+const DEFAULT_TABLES: AuditFieldPolicyTables = {
+  allowlist: AUDIT_FIELD_ALLOWLIST,
+  denied: AUDIT_DENIED_FIELDS,
+  full: AUDIT_FULL_ROW_ENTITY_TYPES,
+  masked: AUDIT_MASKED_FIELDS,
+};
+
+function policyModel(model: string): string {
+  return POLICY_ALIASES[model] ?? model;
 }
 
-const isRecord = (value: unknown): value is Record<string, AuditJsonValue> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
+/** Columns ending in `_id` are references, except the VAT identification number. */
+const NON_REFERENCE_ID_FIELDS: ReadonlySet<string> = new Set(['vat_id']);
 
-function isAllowed(model: string, field: string): boolean {
-  return AUDIT_FIELD_ALLOWLIST[model]?.has(field) ?? false;
+function isIdentifierField(field: string): boolean {
+  return (
+    field === 'id' ||
+    (field.endsWith('_id') && !NON_REFERENCE_ID_FIELDS.has(field))
+  );
 }
 
-/** Row snapshot with every non-allowlisted column replaced by the redaction marker. */
-export function maskAuditSnapshot(
+/** True when the entity type's rows are not filtered at all (explicit full-row opt-in). */
+function isFullRow(model: string, tables: AuditFieldPolicyTables): boolean {
+  return (
+    !(model in tables.allowlist) &&
+    tables.full.has(model) &&
+    !(model in tables.denied)
+  );
+}
+
+/** True when the entity type's audit rows must carry no name-derived `entity_label`. */
+export function isAuditLabelSuppressed(
   model: string,
-  snapshot: AuditJsonValue,
-): { value: AuditJsonValue; maskedFields: string[] } {
-  if (!hasAuditFieldPolicy(model) || !isRecord(snapshot)) {
-    return { value: snapshot, maskedFields: [] };
-  }
-  const value: Record<string, AuditJsonValue> = {};
-  const maskedFields: string[] = [];
-  for (const [field, fieldValue] of Object.entries(snapshot)) {
-    if (isAllowed(model, field)) {
-      value[field] = fieldValue;
-    } else {
-      value[field] = REDACTED_VALUE;
-      maskedFields.push(field);
-    }
-  }
-  return { value, maskedFields };
+  tables: AuditFieldPolicyTables = DEFAULT_TABLES,
+): boolean {
+  const key = policyModel(model);
+  return !tables.full.has(key) || key in tables.allowlist;
 }
 
-/** Field diff with the values of non-allowlisted columns replaced by the marker; the changed flag stays. */
-export function maskAuditDiff(
+/** Whether the value of `field` may be written to the audit row of `model` (a masked field is kept in masked form). */
+export function isAuditFieldAllowed(
   model: string,
-  diff: Record<string, AuditFieldDiff>,
-): { diff: Record<string, AuditFieldDiff>; maskedFields: string[] } {
-  if (!hasAuditFieldPolicy(model)) {
-    return { diff, maskedFields: [] };
+  field: string,
+  tables: AuditFieldPolicyTables = DEFAULT_TABLES,
+): boolean {
+  const key = policyModel(model);
+  if (tables.masked[key]?.[field]) return true;
+  const allowed = tables.allowlist[key];
+  if (allowed) return isIdentifierField(field) || allowed.includes(field);
+  if (tables.full.has(key)) return !tables.denied[key]?.includes(field);
+  return isIdentifierField(field);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function keptValue(
+  model: string,
+  field: string,
+  value: unknown,
+  tables: AuditFieldPolicyTables,
+): unknown {
+  const mask = tables.masked[model]?.[field];
+  return mask && value !== null && value !== undefined ? mask(value) : value;
+}
+
+/** Replaces the value of every field the policy does not allow by the marker; field names stay. */
+export function applyAuditFieldPolicy(
+  model: string,
+  value: unknown,
+  tables: AuditFieldPolicyTables = DEFAULT_TABLES,
+): unknown {
+  const key = policyModel(model);
+  if ((isFullRow(key, tables) && !tables.masked[key]) || !isRecord(value)) {
+    return value;
   }
-  const masked: Record<string, AuditFieldDiff> = {};
-  const maskedFields: string[] = [];
+  const result: Record<string, unknown> = {};
+  for (const [field, fieldValue] of Object.entries(value)) {
+    result[field] = isAuditFieldAllowed(key, field, tables)
+      ? keptValue(key, field, fieldValue, tables)
+      : AUDIT_OMITTED_MARKER;
+  }
+  return result;
+}
+
+/** Same for a `{ field: { before, after } }` diff; a field entry that is not a before/after pair is replaced whole. */
+export function applyAuditFieldPolicyToDiff(
+  model: string,
+  diff: unknown,
+  tables: AuditFieldPolicyTables = DEFAULT_TABLES,
+): unknown {
+  const key = policyModel(model);
+  if ((isFullRow(key, tables) && !tables.masked[key]) || !isRecord(diff)) {
+    return diff;
+  }
+  const result: Record<string, unknown> = {};
   for (const [field, entry] of Object.entries(diff)) {
-    if (isAllowed(model, field)) {
-      masked[field] = entry;
-    } else {
-      masked[field] = {
-        before: REDACTED_VALUE,
-        after: REDACTED_VALUE,
-        changed: true,
-        redacted: true,
+    const isPair = isRecord(entry) && ('before' in entry || 'after' in entry);
+    if (!isAuditFieldAllowed(key, field, tables)) {
+      result[field] = isPair
+        ? { before: AUDIT_OMITTED_MARKER, after: AUDIT_OMITTED_MARKER }
+        : AUDIT_OMITTED_MARKER;
+    } else if (isPair) {
+      result[field] = {
+        before: keptValue(key, field, entry.before, tables),
+        after: keptValue(key, field, entry.after, tables),
       };
-      maskedFields.push(field);
+    } else {
+      result[field] = keptValue(key, field, entry, tables);
     }
   }
-  return { diff: masked, maskedFields };
+  return result;
 }

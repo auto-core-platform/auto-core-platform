@@ -8,6 +8,7 @@ import {
   Prisma,
   type AccountingExport,
 } from '@prisma/client';
+import { lockFinanceSettings } from '../fiscal-lock.helpers.js';
 import type { TenantContextService } from '../../common/services/tenant-context.service.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import type { ValidatedExportContext } from './accounting-export-context.js';
@@ -25,7 +26,11 @@ export type PersistAccountingExportInput = {
   exportId: string;
   createdAt: Date;
   requestHash: string;
-  filename: string;
+  /** Builds the file name once the per-entity running number is known (AUT-2596). */
+  buildFilename: (input: {
+    legalEntityName: string;
+    sequence: number;
+  }) => string;
   context: ValidatedExportContext;
   profileSnapshot: AccountingExportProfileSnapshot;
   manifest: AccountingExportPlan['manifest'];
@@ -90,6 +95,22 @@ export async function persistAccountingExport(
       });
     }
 
+    // Same lock the bank export takes, so parallel runs of one entity get distinct numbers.
+    await lockFinanceSettings(tx, tenantId);
+    const entity = await tx.legalEntity.findFirst({
+      where: { id: dto.legalEntityId, tenant_id: tenantId },
+      select: { name: true },
+    });
+    const last = await tx.accountingExport.aggregate({
+      where: { tenant_id: tenantId, legal_entity_id: dto.legalEntityId },
+      _max: { file_sequence: true },
+    });
+    const fileSequence = (last._max.file_sequence ?? 0) + 1;
+    const filename = input.buildFilename({
+      legalEntityName: entity?.name ?? '',
+      sequence: fileSequence,
+    });
+
     const row = await tx.accountingExport.create({
       data: {
         id: exportId,
@@ -108,11 +129,13 @@ export async function persistAccountingExport(
         document_count: context.candidates.length,
         idempotency_key: dto.idempotencyKey,
         request_hash: requestHash,
+        file_name: filename,
+        file_sequence: fileSequence,
         createdAt,
       },
     });
 
-    await createGeneratedAuditLog(tx, tenantContext, input, row.id);
+    await createGeneratedAuditLog(tx, tenantContext, input, row.id, filename);
 
     return row;
   });
@@ -125,6 +148,7 @@ async function createGeneratedAuditLog(
   tenantContext: TenantContextService,
   input: PersistAccountingExportInput,
   rowId: string,
+  filename: string,
 ): Promise<void> {
   await tx.auditLog.create({
     data: {
@@ -133,16 +157,15 @@ async function createGeneratedAuditLog(
       entity_id: rowId,
       action: AuditLogAction.CREATE,
       actor_user_id: input.currentUserId,
-      actor_email: tenantContext.getAuthenticatedUser()?.email ?? null,
       actor_role: tenantContext.getAuthenticatedUser()?.role ?? null,
       actor_type: AuditActorType.USER,
       after: {
         event: 'accounting_export.generated',
         legalEntityId: input.dto.legalEntityId,
-        dateFrom: input.dto.dateFrom,
-        dateTo: input.dto.dateTo,
+        dateFrom: input.context.dateFrom.toISOString().slice(0, 10),
+        dateTo: input.context.dateTo.toISOString().slice(0, 10),
         sha256: input.serialized.sha256,
-        filename: input.filename,
+        filename,
         documentCount: input.context.candidates.length,
         rowCount: input.serialized.rowCount,
       },

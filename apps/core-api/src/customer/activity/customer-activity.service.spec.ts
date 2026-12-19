@@ -191,7 +191,6 @@ describe('CustomerActivityService', () => {
       {
         id: 'aud-1',
         action: 'UPDATE',
-        actor_email: 'admin@example.com',
         actor_role: 'ADMIN',
         changed_fields: ['vat_id', 'city'],
         redacted_fields: ['vat_id'],
@@ -228,7 +227,6 @@ describe('CustomerActivityService', () => {
         {
           id: 'aud-old',
           action: 'UPDATE',
-          actor_email: 'admin@example.com',
           actor_role: 'ADMIN',
           changed_fields: ['email', 'last_name'],
           redacted_fields: [],

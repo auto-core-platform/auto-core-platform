@@ -281,7 +281,7 @@ describe('Workshop order notes undo (e2e)', () => {
     ).expect(403);
   });
 
-  it('returns 400 when the order is invoiced and no longer editable', async () => {
+  it('returns 409 when the order is invoiced and no longer editable', async () => {
     const order = await createIntakeOrder();
     const updated = await patchNotes(order.id, 'Before lock');
     await prisma.workshopOrder.updateMany({
@@ -292,7 +292,7 @@ describe('Workshop order notes undo (e2e)', () => {
     await undoNotes(order.id, {
       previousNotes: order.notes,
       expectedUpdatedAt: updated.updatedAt,
-    }).expect(400);
+    }).expect(409);
   });
 
   it('returns 404 when the order belongs to another active site', async () => {

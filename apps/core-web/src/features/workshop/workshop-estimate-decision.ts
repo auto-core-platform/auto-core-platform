@@ -1,5 +1,5 @@
 import type { WorkshopEstimateStatus, WorkshopEstimateVersionSummary } from '@/api/workshop-estimates'
-import { formatCurrency } from '@/lib/format'
+import { formatCurrency, formatDateTime } from '@/lib/format'
 import { i18n } from '@/lib/i18n'
 
 function workshopT(key: string, options?: Record<string, unknown>): string {
@@ -82,6 +82,9 @@ export function estimateBadgeLabel(status: WorkshopEstimateStatus): string {
  */
 export function describeApproval(approval: EstimateApprovalSummary): string {
   const approved = approval.decision === 'APPROVED'
+  if (approval.channel === 'AUTOSIGN') {
+    return i18n.t('estimateDecision.approval.autosign', { ns: 'workshop', at: formatDateTime(approval.decided_at) })
+  }
   if (approval.channel === 'LINK') {
     return approved
       ? i18n.t('estimateDecision.approval.linkApproved', { ns: 'workshop' })

@@ -1,6 +1,5 @@
 import type { AuditFieldDiff, AuditJsonValue } from './audit.types.js';
 import { redactAuditSecrets } from './audit-redaction.util.js';
-import { maskAuditDiff, maskAuditSnapshot } from './audit-field-policy.js';
 
 const isObject = (value: unknown): value is Record<string, unknown> => {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -155,7 +154,6 @@ export const computeAuditDiff = (
 export const buildAuditChangeSet = (
   beforeRaw: unknown,
   afterRaw: unknown,
-  model?: string,
 ): {
   before: AuditJsonValue;
   after: AuditJsonValue;
@@ -168,26 +166,20 @@ export const buildAuditChangeSet = (
 
   const redactedBefore = redactAuditSecrets(normalizedBefore);
   const redactedAfter = redactAuditSecrets(normalizedAfter);
-  // The diff is computed on the real values, so an unchanged field stays out of it; only then are values masked.
   const diffResult = computeAuditDiff(
     redactedBefore.value,
     redactedAfter.value,
   );
-  const maskedBefore = maskAuditSnapshot(model ?? '', redactedBefore.value);
-  const maskedAfter = maskAuditSnapshot(model ?? '', redactedAfter.value);
-  const maskedDiff = maskAuditDiff(model ?? '', diffResult.diff);
 
   return {
-    before: maskedBefore.value,
-    after: maskedAfter.value,
-    diff: maskedDiff.diff,
+    before: redactedBefore.value,
+    after: redactedAfter.value,
+    diff: diffResult.diff,
     changedFields: diffResult.changedFields,
     redactedFields: [
       ...new Set([
         ...redactedBefore.redactedPaths,
         ...redactedAfter.redactedPaths,
-        ...maskedBefore.maskedFields,
-        ...maskedAfter.maskedFields,
       ]),
     ].sort(),
   };

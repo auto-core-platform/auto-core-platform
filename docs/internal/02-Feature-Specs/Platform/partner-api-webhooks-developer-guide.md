@@ -37,6 +37,8 @@ Events are written in the same database transaction as the change. A rolled-back
 | `workshop_order.cancelled.v1` | Staff cancel a `SCHEDULED` or `INTAKE` order before work starts (`POST /api/workshop/orders/:id/cancel`) | `from_status` |
 | `workshop_order.ready.v1` | The ready notice of an order is queued | `occurrence_id`, `outbox_id`, `resend` |
 | `workshop_estimate.decided.v1` | An estimate decision is recorded | `estimate_version_id`, `decision` |
+| `signature_request.status_changed.v1` | A signature request changes status (ids only, no personal data) | `signature_request_id`, `kind`, `from_status`, `to_status` |
+| `customer_privacy_declaration.signed.v1` | A signed privacy declaration was written back to the customer (ids only, no names or values) | `signature_request_id`, `customer_id`, `controller_legal_entity_id`, `template_version_id` |
 <!-- /docs-fixture:event-types -->
 
 A cancelled order (`CANCELLED`) is final: it sends no `status_changed` event and no later events. An order with started work, an invoice or an open loaner booking cannot be cancelled. Reschedule and cancel events come from staff actions today; there is no public reschedule or cancel route yet.

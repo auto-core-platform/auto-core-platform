@@ -24,23 +24,24 @@ export function siteLocalSentRange(
   };
 }
 
+/** Newest created first: a draft has no sent date, so the list is keyed on the creation time, which every version has. */
 export type EstimateKeysetCursor = {
-  sent_at: string | null;
+  created_at: string;
   id: string;
 };
 
 export function encodeEstimateKeysetCursor(row: {
-  sent_at: Date | null;
+  createdAt: Date;
   id: string;
 }): string {
   return Buffer.from(
-    JSON.stringify({
-      sent_at: row.sent_at ? row.sent_at.toISOString() : null,
-      id: row.id,
-    }),
+    JSON.stringify({ created_at: row.createdAt.toISOString(), id: row.id }),
     'utf8',
   ).toString('base64url');
 }
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function decodeEstimateKeysetCursor(
   cursor: string,
@@ -52,10 +53,13 @@ export function decodeEstimateKeysetCursor(
     const parsed = JSON.parse(
       Buffer.from(cursor, 'base64url').toString('utf8'),
     ) as EstimateKeysetCursor;
-    if (typeof parsed.id !== 'string') {
+    if (typeof parsed.id !== 'string' || !UUID_PATTERN.test(parsed.id)) {
       return null;
     }
-    if (parsed.sent_at !== null && typeof parsed.sent_at !== 'string') {
+    if (
+      typeof parsed.created_at !== 'string' ||
+      Number.isNaN(new Date(parsed.created_at).getTime())
+    ) {
       return null;
     }
     return parsed;
@@ -118,8 +122,10 @@ export function buildSiteEstimateVersionsPageWhere(
       : {}),
   };
   const andParts: Prisma.WorkshopEstimateVersionWhereInput[] = [base];
-  if (request.status) {
-    andParts.push(effectiveStatusWhere(request.status, now));
+  if (request.status && request.status.length > 0) {
+    andParts.push({
+      OR: request.status.map((status) => effectiveStatusWhere(status, now)),
+    });
   } else if (request.excludeSuperseded) {
     andParts.push({ status: { not: WorkshopEstimateStatus.SUPERSEDED } });
   }
@@ -142,17 +148,11 @@ export function deviatingWhere(
 export function keysetAfterCursor(
   cursor: EstimateKeysetCursor,
 ): Prisma.WorkshopEstimateVersionWhereInput {
-  const sentAt = cursor.sent_at === null ? null : new Date(cursor.sent_at);
-  if (sentAt === null) {
-    return {
-      OR: [{ sent_at: null, id: { lt: cursor.id } }],
-    };
-  }
+  const createdAt = new Date(cursor.created_at);
   return {
     OR: [
-      { sent_at: { lt: sentAt } },
-      { sent_at: sentAt, id: { lt: cursor.id } },
-      { sent_at: null },
+      { createdAt: { lt: createdAt } },
+      { createdAt, id: { lt: cursor.id } },
     ],
   };
 }

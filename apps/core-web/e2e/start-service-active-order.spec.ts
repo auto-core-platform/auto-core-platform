@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { createMockCustomer, createMockVehicleListItem } from './utils/mock-factories'
+import { openVehicleServiceOrder } from './helpers/vehicle-detail-actions'
 
 /** Console errors, page errors and failed requests of the flow (the mocked 4xx/5xx create response is expected). */
 function watchForErrors(page: Page, expectedCreateStatus: number) {
@@ -63,7 +63,7 @@ async function openStartService(page: Page, createStatus: number, createBody: un
   })
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto(`/vehicles/${vehicle.id}`)
-  await page.getByRole('button', { name: deVehicles.detail.serviceOrder }).first().click()
+  await openVehicleServiceOrder(page)
   const dialog = page.getByRole('dialog', { name: deWorkshop.orderIntake.title })
   await expect(dialog.getByText(/Skoda Fabia/).first()).toBeVisible()
   await dialog.getByLabel(deWorkshop.orderIntake.odometerPlaceholder).fill('12000')

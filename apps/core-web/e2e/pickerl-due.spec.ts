@@ -201,10 +201,58 @@ test.describe('Pickerl due list and dashboard widgets', () => {
       await test.step('search without a match shows the empty state', async () => {
         await page.goto('/vehicles/pickerl-due?search=ZZZ-NOPE')
         await page.waitForLoadState('networkidle')
-        await expect(page.getByText(DE_COMMON.dataTable.noResults).first()).toBeVisible()
+        await expect(page.getByText(DE_COMMON.dataTable.noMatches.replace('{{term}}', 'ZZZ-NOPE')).first()).toBeVisible()
         expect(browserErrors).toEqual([])
         await testInfo.attach('pickerl-due-search-empty-de', { body: await page.screenshot(), contentType: 'image/png' })
       })
+    })
+  }
+
+  for (const viewport of [{ name: '375', width: 375, height: 800 }, { name: 'desktop', width: 1280, height: 800 }]) {
+    test(`AUT-2361: Unbekannt shows the reason and a link to the vehicle (${viewport.name})`, async ({ page }, testInfo) => {
+      const browserErrors = collectBrowserErrors(page)
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
+        if (route.request().url().includes('/export')) return route.continue()
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(
+            createMockListResponse([
+              {
+                id: 'v-pknone',
+                make: 'Skoda',
+                model: 'Octavia',
+                plate: 'W-PKNONE',
+                customer: { first_name: 'A', last_name: 'B', type: 'PRIVATE' },
+                pickerl_due: {
+                  status: 'UNKNOWN',
+                  due_month: null,
+                  last_inspected_on: null,
+                  rule_id: 'm1-legacy-pre-2027',
+                  warnings: [{ code: 'FIRST_REGISTRATION_MISSING', message: 'First registration missing' }],
+                },
+              },
+            ], 1),
+          ),
+        })
+      })
+      await page.goto('/vehicles/pickerl-due?status=UNKNOWN')
+      await page.waitForLoadState('networkidle')
+      const reason = page.getByTestId('pickerl-unknown-reason').first()
+      await expect(reason).toContainText(DE_VEHICLES.pickerlSection.missingFirstRegistration)
+      const link = reason.getByRole('link', { name: DE_VEHICLES.recordPickerlDialog.firstRegistrationLink })
+      await expect(link).toHaveAttribute('href', '/vehicles/v-pknone')
+      expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      // Centre the card so the fixed bottom nav on phones does not cover it; the trial click fails if anything still does.
+      await reason.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await expect(reason).toBeVisible()
+      await link.click({ trial: true })
+      const reasonBox = (await reason.boundingBox())!
+      expect(reasonBox.x).toBeGreaterThanOrEqual(0)
+      expect(reasonBox.x + reasonBox.width).toBeLessThanOrEqual(viewport.width)
+      expect(browserErrors).toEqual([])
+      await testInfo.attach(`pickerl-due-unknown-reason-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 

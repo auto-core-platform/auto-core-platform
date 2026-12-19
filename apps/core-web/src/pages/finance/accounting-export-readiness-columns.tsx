@@ -23,7 +23,7 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.document')} />,
         cell: ({ row }) => (
           <div className="font-medium">
-            {row.original.number ?? t('shared.draftLabel', { id: row.original.id.slice(0, 8) })}
+            {row.original.number ?? t('shared.draftLabel', { date: formatDate(row.original.date) })}
           </div>
         ),
       },
@@ -73,7 +73,7 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
       {
         accessorKey: 'date',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.date')} />,
-        meta: { mobile: 'trailing', csv: 'date' },
+        meta: { mobile: 'additional', csv: 'date' },
         cell: ({ row }) => (
           <div>
             <time dateTime={row.original.date}>{formatDate(row.original.date)}</time>
@@ -88,12 +88,14 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
       },
       {
         id: 'party',
+        meta: { mobile: 'additional' },
         accessorFn: (row) => row.partyName ?? '',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('accountingExportReadiness.partyColumn')} />,
         cell: ({ row }) => <div className="max-w-[240px] truncate">{row.original.partyName ?? missing}</div>,
       },
       {
         id: 'gross',
+        meta: { mobile: 'trailing' },
         accessorFn: (row) => Number(row.grossTotal ?? 0),
         header: ({ column }) => (
           <DataTableColumnHeader
@@ -104,7 +106,7 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
         ),
         cell: ({ row }) => (
           <div className="text-right tabular-nums">
-            {row.original.grossTotal === null ? missing : formatCurrency(row.original.grossTotal)}
+            {row.original.grossTotal === null ? <span className="max-md:hidden">{missing}</span> : formatCurrency(row.original.grossTotal)}
           </div>
         ),
       },

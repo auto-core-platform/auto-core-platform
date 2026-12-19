@@ -12,11 +12,25 @@ import {
 } from './dto/index.js';
 import { canonicalAuditEntityTypes } from './audit-entity-type.util.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import {
+  actorLabel,
+  findAuditActorIdsByName,
+  resolveAuditActors,
+} from './audit-actor.resolver.js';
+import {
+  applyAuditFieldPolicy,
+  applyAuditFieldPolicyToDiff,
+} from './audit-field-policy.js';
+import { findAuditNoiseRowIds } from './audit-noise.query.js';
+import {
+  AuditAnchorService,
+  type AuditAnchorState,
+} from './audit-anchor.service.js';
 import { AuditQueryBuilder } from './audit-query.builder.js';
 import { findErasedCustomerIds } from './audit-erased-customers.js';
+import { resolveAuditEntityLabels } from './audit-entity-label.resolver.js';
 
 const SEARCH_RESOLVE_LIMIT = 50;
-
 export type RecordTenantAuditParams = {
   entityType: string;
   entityId: string;
@@ -54,6 +68,7 @@ export class AuditService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
+    private readonly anchors: AuditAnchorService,
   ) {}
 
   async findAll(query: QueryAuditLogsDto): Promise<AuditLogListResponseDto> {
@@ -69,12 +84,31 @@ export class AuditService {
     const erasedForSearch = query.search?.trim()
       ? await findErasedCustomerIds(this.prisma, tenantId)
       : new Set<string>();
+    const matchedActorUserIds = await this.findActorUserIdsByName(
+      tenantId,
+      query.search,
+    );
     const where = AuditQueryBuilder.buildWhere(
       tenantId,
       query,
       matchedEntityIds,
+      matchedActorUserIds,
       [...erasedForSearch],
     );
+    if (query.onlyRealChanges) {
+      const noiseIds =
+        !query.action || query.action === AuditLogAction.UPDATE
+          ? await findAuditNoiseRowIds(this.prisma, where)
+          : [];
+      if (noiseIds.length > 0) {
+        const existing = where.AND
+          ? Array.isArray(where.AND)
+            ? where.AND
+            : [where.AND]
+          : [];
+        where.AND = [...existing, { NOT: { id: { in: noiseIds } } }];
+      }
+    }
     const orderBy = AuditQueryBuilder.buildOrderBy(query);
 
     const [records, total] = await Promise.all([
@@ -88,11 +122,20 @@ export class AuditService {
     ]);
 
     const deleted = await this.findDeletedEntityKeys(tenantId, records);
+    const actorNames = await this.resolveActorNames(tenantId, records);
+    const entityLabels = await resolveAuditEntityLabels(
+      this.prisma,
+      tenantId,
+      await this.siteContext.listAuthorizedSiteIds(),
+      records,
+    );
     const response = AuditQueryBuilder.buildPaginatedResponse(
       records,
       total,
       pagination,
       deleted,
+      actorNames,
+      entityLabels,
     );
     return this.withCustomerPrivacy(tenantId, response);
   }
@@ -148,6 +191,34 @@ export class AuditService {
         return { ...row, entityLabel: labels.get(row.entityId) ?? null };
       }),
     };
+  }
+
+  /** Members of this tenant whose name or email matches the term; the log stores only actor_user_id. */
+  private async findActorUserIdsByName(
+    tenantId: string,
+    search?: string,
+  ): Promise<string[]> {
+    const term = search?.trim();
+    if (!term) return [];
+    return findAuditActorIdsByName(this.prisma, tenantId, term);
+  }
+
+  /** Actor display names for this page, read from the tenant's members at read time (one batched query). */
+  private async resolveActorNames(
+    tenantId: string,
+    records: { actor_user_id: string | null }[],
+  ): Promise<Map<string, string>> {
+    const actors = await resolveAuditActors(
+      this.prisma,
+      tenantId,
+      records.map((record) => record.actor_user_id),
+    );
+    const names = new Map<string, string>();
+    for (const [id, actor] of actors) {
+      const label = actorLabel(actor);
+      if (label) names.set(id, label);
+    }
+    return names;
   }
 
   /**
@@ -263,7 +334,7 @@ export class AuditService {
     const check = await this.prisma.auditIntegrityCheck.findFirst({
       where: { tenant_id: tenantId },
     });
-    return toIntegrityResponse(check);
+    return toIntegrityResponse(check, await this.anchors.compare(tenantId));
   }
 
   /**
@@ -277,7 +348,14 @@ export class AuditService {
       create: { tenant_id: tenantId },
       update: { checked_at: new Date() },
     });
-    return toIntegrityResponse(check);
+    const anchor =
+      check.status === 'OK'
+        ? await this.anchors.anchorVerifiedHead(tenantId, {
+            index: check.verified_index,
+            hash: check.verified_hash,
+          })
+        : await this.anchors.compare(tenantId);
+    return toIntegrityResponse(check, anchor);
   }
 
   async recordTenantMutation(
@@ -296,13 +374,18 @@ export class AuditService {
         entity_id: params.entityId,
         action: params.action,
         actor_user_id: resolveActorUserId(params, actorType, authUser?.userId),
-        actor_email: authUser?.email ?? null,
         actor_role: authUser?.role ?? null,
         actor_type: actorType,
         ...requestFields(requestMeta, params.source),
-        before: jsonOrNull(params.before),
-        after: jsonOrNull(params.after),
-        diff: jsonOrNull(params.diff),
+        before: jsonOrNull(
+          applyAuditFieldPolicy(params.entityType, params.before),
+        ),
+        after: jsonOrNull(
+          applyAuditFieldPolicy(params.entityType, params.after),
+        ),
+        diff: jsonOrNull(
+          applyAuditFieldPolicyToDiff(params.entityType, params.diff),
+        ),
         ...(params.redactedFields
           ? { redacted_fields: params.redactedFields }
           : {}),
@@ -320,6 +403,7 @@ type IntegrityRow = {
 
 function toIntegrityResponse(
   check: IntegrityRow | null,
+  anchor: AuditAnchorState,
 ): AuditIntegrityResponseDto {
   if (!check) {
     return {
@@ -327,6 +411,7 @@ function toIntegrityResponse(
       checkedEntries: 0,
       checkedAt: null,
       firstBrokenIndex: null,
+      ...anchor,
       retentionYears: AUDIT_RETENTION_YEARS,
     };
   }
@@ -335,6 +420,7 @@ function toIntegrityResponse(
     checkedEntries: check.checked_entries,
     checkedAt: check.checked_at.toISOString(),
     firstBrokenIndex: check.first_broken_index,
+    ...anchor,
     retentionYears: AUDIT_RETENTION_YEARS,
   };
 }

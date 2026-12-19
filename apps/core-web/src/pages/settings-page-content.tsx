@@ -6,11 +6,11 @@ import { ArrowLeft, Pencil, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { can, canAny } from "@/access/access"
-import type { PermissionId } from "@/access/permission-ids.generated"
 import { useAccess } from "@/access/use-access"
 import { useAuthSession } from "@/api/auth-session"
 import { useRevenueGroups } from "@/api/useFinance"
 import { useBrands } from "@/api/brands"
+import { safeReturnPath } from "@/lib/safe-return-path"
 import { LocationCreateCard } from "./location-create-card"
 import { LocationEditDialog } from "./location-edit-dialog"
 import { LocationTreeItem } from "./location-tree-item"
@@ -49,6 +49,7 @@ import { TeamSettingsTab } from "@/components/settings/TeamSettingsTab"
 import { ApiKeysSettingsTab } from "@/components/settings/ApiKeysSettingsTab"
 import { WebhooksSection } from "@/components/settings/WebhooksSection"
 import { ScannerSettingsTab } from "@/components/settings/scanner/ScannerSettingsTab"
+import { AutosignSettingsTab } from "@/components/settings/autosign/AutosignSettingsTab"
 import { VoiceTranslationSettingsTab } from "@/components/settings/VoiceTranslationSettingsTab"
 import { AuditLogsTab } from "@/components/settings/AuditLogsTab"
 import { NotificationsSettingsTab } from "@/components/settings/notifications/NotificationsSettingsTab"
@@ -79,6 +80,7 @@ import { SettingsOverview } from "@/components/settings/SettingsOverview"
 import { SettingsTabLoadingState } from "@/components/settings/settings-tab-shared"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { Breadcrumbs } from "@/components/navigation/Breadcrumbs"
+import { ACCOUNTING_EXPORT_PERMISSIONS } from "@/components/navigation/nav-config"
 import { Empty, EmptyDescription } from "@/components/ui/empty"
 
 // Editing and deleting need stock.location.manage; readers get no buttons.
@@ -135,6 +137,9 @@ function StorageLocationsTab() {
     const [editing, setEditing] = React.useState<StorageLocation | null>(null)
     const deleteMutation = useDeleteLocation()
     const canManage = can(useAccess(), 'stock.location.manage')
+    const [searchParams] = useSearchParams()
+    const initialType = searchParams.get('type') === 'staging_tote' ? 'staging_tote' : undefined
+    const returnTo = safeReturnPath(searchParams.get('returnTo'))
 
     const handleDelete = async (id: string) => {
         try {
@@ -172,7 +177,7 @@ function StorageLocationsTab() {
                 </Card>
             </div>
 
-            {canManage ? <LocationCreateCard tree={activeTree} refetch={refetch} /> : null}
+            {canManage ? <LocationCreateCard tree={activeTree} refetch={refetch} initialType={initialType} returnTo={returnTo} /> : null}
             {canManage ? <LocationEditDialog location={editing} tree={tree ?? []} onClose={() => setEditing(null)} /> : null}
         </div>
     )
@@ -225,13 +230,6 @@ function BrandsSection() {
         </div>
     )
 }
-
-const ACCOUNTING_EXPORT_PERMISSIONS: readonly PermissionId[] = [
-    'accounting_export.read',
-    'accounting_export.preview',
-    'accounting_export.create',
-    'accounting_export.download',
-]
 
 const canUseAccountingExport = (access: Parameters<typeof can>[0]) => canAny(access, ACCOUNTING_EXPORT_PERMISSIONS)
 
@@ -310,6 +308,7 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
     "api-keys": () => <ApiKeysSettingsTab />,
     "webhooks": () => <WebhooksSection />,
     "scanner": () => <ScannerSettingsTab />,
+    "autosign": () => <AutosignSettingsTab />,
     "audit-logs": () => (
         <div className="p-4 sm:p-6 bg-card border rounded-lg shadow-sm">
             <AuditLogsTab />
@@ -358,11 +357,6 @@ function LaborCategoriesSection() {
 }
 
 // ─── Main Settings Page ────────────────────────────────────────────────────
-/** AUT-1165: these sections deliberately render no explanatory paragraph under the shell title. */
-const SECTIONS_WITHOUT_SHELL_DESCRIPTION: ReadonlySet<SettingsTab> = new Set<SettingsTab>([
-    'bays', 'employees', 'team', 'locations', 'revenue-groups', 'brands', 'notifications',
-])
-
 export default function SettingsPage() {
     const { t } = useTranslation(['settings', 'common'])
     React.useEffect(() => {
@@ -420,7 +414,6 @@ export default function SettingsPage() {
                     </Button>
                 }
                 title={sectionTitle}
-                description={SECTIONS_WITHOUT_SHELL_DESCRIPTION.has(activeSection) ? undefined : t(SETTINGS_SECTION_META[activeSection].descriptionKey)}
             />
 
             <SettingsScopeNote section={activeSection} />

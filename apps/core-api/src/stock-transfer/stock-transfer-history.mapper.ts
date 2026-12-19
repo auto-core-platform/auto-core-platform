@@ -1,4 +1,5 @@
 import type { StockTransferStatus } from '@prisma/client';
+import { resolveActorLabel } from '../common/utils/actor-label.js';
 
 export type StockTransferHistoryKind =
   | 'REQUESTED'
@@ -41,7 +42,7 @@ export interface HistoryTransfer {
 export interface HistoryAuditRow {
   id: string;
   occurred_at: Date;
-  actor_email: string | null;
+  actor_user_id: string | null;
   before: unknown;
   after: unknown;
 }
@@ -59,20 +60,12 @@ export interface HistoryLedgerRow {
 
 export interface HistoryUser {
   id: string;
-  email: string;
   firstName: string | null;
   lastName: string | null;
+  employees?: readonly { tenant_id: string; name: string }[];
 }
 
 const IN_TRANSIT = 'in_transit';
-
-export function userDisplayName(user: HistoryUser): string {
-  const full = [user.firstName, user.lastName]
-    .filter((part): part is string => Boolean(part?.trim()))
-    .join(' ')
-    .trim();
-  return full || user.email;
-}
 
 function statusOf(value: unknown): string | null {
   if (value && typeof value === 'object') {
@@ -160,7 +153,7 @@ export interface BuildHistoryInput {
   audit: readonly HistoryAuditRow[];
   ledger: readonly HistoryLedgerRow[];
   usersById: ReadonlyMap<string, HistoryUser>;
-  usersByEmail: ReadonlyMap<string, HistoryUser>;
+  tenantId: string;
 }
 
 /**
@@ -172,15 +165,10 @@ export interface BuildHistoryInput {
 export function buildStockTransferHistory(
   input: BuildHistoryInput,
 ): StockTransferHistoryEvent[] {
-  const { transfer, audit, ledger, usersById, usersByEmail } = input;
+  const { transfer, audit, ledger, usersById, tenantId } = input;
   const nameById = (id: string | null) => {
     const user = id ? usersById.get(id) : undefined;
-    return user ? userDisplayName(user) : null;
-  };
-  /** Audit actor by current email; a changed email falls back to the stored user id. */
-  const nameByEmail = (email: string | null, fallbackUserId: string | null) => {
-    const user = email ? usersByEmail.get(email.toLowerCase()) : undefined;
-    return user ? userDisplayName(user) : (nameById(fallbackUserId) ?? email);
+    return resolveActorLabel(user, tenantId);
   };
 
   const events: StockTransferHistoryEvent[] = [
@@ -205,9 +193,7 @@ export function buildStockTransferHistory(
       id: kind.toLowerCase(),
       kind,
       occurredAt: row?.occurred_at ?? null,
-      actorName: row
-        ? nameByEmail(row.actor_email, fallbackUserId)
-        : nameById(fallbackUserId),
+      actorName: nameById(row?.actor_user_id ?? fallbackUserId),
       reason,
       lines: [],
     });

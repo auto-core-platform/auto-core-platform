@@ -1,11 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import { CustomFieldsSection } from './CustomFieldsSection'
 
 const mockUseAuthSession = vi.fn()
 const mockUseCustomFieldDefinitions = vi.fn()
 
+const mockUseAccess = vi.fn()
+vi.mock('@/access/use-access', () => ({ useAccess: () => mockUseAccess() }))
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: () => mockUseAuthSession(),
 }))
@@ -34,6 +37,10 @@ function renderSection(props: {
 }
 
 describe('CustomFieldsSection', () => {
+  beforeEach(() => {
+    mockUseAccess.mockReturnValue(accessForRole('OWNER'))
+  })
+
   afterEach(() => {
     mockUseAuthSession.mockReset()
     mockUseCustomFieldDefinitions.mockReset()
@@ -133,5 +140,14 @@ describe('CustomFieldsSection', () => {
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Leasing-Ende' }), { target: { value: '' } })
     await waitFor(() => expect(onSaveField).toHaveBeenCalledWith('leasing_ende', null))
+  })
+
+  it('renders nothing for ACCOUNTING although the flag is ON (AUT-2748)', () => {
+    mockUseAccess.mockReturnValue(accessForRole('ACCOUNTING'))
+    mockUseAuthSession.mockReturnValue({ data: { customFieldsEnabled: true } })
+    mockUseCustomFieldDefinitions.mockReturnValue({ data: [], isLoading: false })
+    const { container } = renderSection({})
+    expect(container).toBeEmptyDOMElement()
+    expect(mockUseCustomFieldDefinitions).not.toHaveBeenCalled()
   })
 })

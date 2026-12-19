@@ -23,10 +23,11 @@ import {
 import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
 import { DocumentBrandingSettings } from '@/components/settings/document-branding/DocumentBrandingSettings'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { ReadinessBadge } from './readiness-badge'
+import { ReadinessBadge, ReadyMark } from './readiness-badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import {
   Select,
   SelectContent,
@@ -229,6 +230,7 @@ function formatMissingField(field: string, countryIso: 'AT' | 'DE', t: TFunction
 }
 
 const RZL_PROFILE_CODE = 'ACP-RZL-AT-EUR-1'
+const PROFILE_MAPPINGS_ANCHOR = 'profile-mappings'
 const RZL_FORMAT_VERSION = 'RZL-FIBU-IMPORT-ACP-DRAFT-1'
 const DATEV_PROFILE_CODE = 'ACP-DATEV-DE-EUR-1'
 const DATEV_FORMAT_VERSION = 'EXTF-700-Buchungsstapel-13'
@@ -253,17 +255,34 @@ type ProfileFormState = {
   rzlSteuercodeVat13: string
   rzlSteuercodeVat10: string
   purchaseExpenseAccount: string
+  stockAdjustmentStockAccount: string
+  stockAdjustmentAccount: string
   /** Stored serializer keys this form does not edit; a save replaces the whole object, so they are sent back. */
   serializerParamsRest: AccountingSerializerParams
 }
 
+const ACCOUNT_PARAM_KEYS = [
+  'purchaseExpenseAccount',
+  'stockAdjustmentStockAccount',
+  'stockAdjustmentAccount',
+] as const
+
+/** Splits the account fields this form edits from the stored keys it only passes through. */
+function splitAccountParams(params: AccountingSerializerParams) {
+  const rest = { ...params }
+  delete rest.rzl
+  const accounts = { purchaseExpenseAccount: '', stockAdjustmentStockAccount: '', stockAdjustmentAccount: '' }
+  for (const key of ACCOUNT_PARAM_KEYS) {
+    accounts[key] = params[key] ?? ''
+    delete rest[key]
+  }
+  return { accounts, rest }
+}
+
 function toProfileFormState(profile: AccountingProfileRecord): ProfileFormState {
-  const serializerParamsRest = { ...profile.serializer_params }
-  delete serializerParamsRest.rzl
-  delete serializerParamsRest.purchaseExpenseAccount
-  const purchaseExpenseAccount = profile.serializer_params.purchaseExpenseAccount
+  const { accounts, rest: serializerParamsRest } = splitAccountParams(profile.serializer_params)
   return {
-    purchaseExpenseAccount: purchaseExpenseAccount ?? '',
+    ...accounts,
     serializerParamsRest,
     advisorNumber: profile.advisor_number ?? '',
     clientNumber: profile.client_number ?? '',
@@ -311,16 +330,13 @@ function unsupportedProfileReasonKey(profileCode: string, countryIso: string | n
 
 function AccountingSystemFields({
   profileCode,
-  formatVersion,
   onSelect,
 }: {
   profileCode: string
-  formatVersion: string
   onSelect: (profileCode: string) => void
 }) {
   const { t } = useTranslation('settings')
   const known = findAccountingSystem(profileCode)
-  const shownFormatVersion = known?.key === 'rzl' ? RZL_FORMAT_VERSION : formatVersion
   return (
     <div className="grid gap-2 md:col-span-2">
       <Label htmlFor="profile-system">{t('legalEntities.profile.fields.system')}</Label>
@@ -341,23 +357,6 @@ function AccountingSystemFields({
           ) : null}
         </SelectContent>
       </Select>
-      {profileCode !== '' ? (
-        <details className="text-sm text-muted-foreground" data-testid="profile-technical-details">
-          <summary className="flex min-h-11 cursor-pointer items-center">
-            {t('legalEntities.profile.technical.title')}
-          </summary>
-          <dl className="grid gap-1 pb-2">
-            <div className="flex flex-wrap gap-x-2">
-              <dt>{t('legalEntities.profile.fields.profileCode')}:</dt>
-              <dd className="font-mono">{profileCode}</dd>
-            </div>
-            <div className="flex flex-wrap gap-x-2">
-              <dt>{t('legalEntities.profile.fields.formatVersion')}:</dt>
-              <dd className="font-mono">{shownFormatVersion === '' ? '–' : shownFormatVersion}</dd>
-            </div>
-          </dl>
-        </details>
-      ) : null}
     </div>
   )
 }
@@ -371,6 +370,8 @@ function buildSerializerParams(form: ProfileFormState, isRzl: boolean): Accounti
   const base: AccountingSerializerParams = {
     ...form.serializerParamsRest,
     purchaseExpenseAccount: blankToNull(form.purchaseExpenseAccount),
+    stockAdjustmentStockAccount: blankToNull(form.stockAdjustmentStockAccount),
+    stockAdjustmentAccount: blankToNull(form.stockAdjustmentAccount),
   }
   if (!isRzl) return base
   const costCenterLength =
@@ -424,6 +425,57 @@ function PurchaseExpenseAccountField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
+    </div>
+  )
+}
+
+function StockAdjustmentAccountFields({
+  profileCode,
+  stockAccount,
+  counterAccount,
+  onChange,
+}: {
+  profileCode: string
+  stockAccount: string
+  counterAccount: string
+  onChange: (patch: { stockAdjustmentStockAccount?: string; stockAdjustmentAccount?: string }) => void
+}) {
+  const { t } = useTranslation('settings')
+  if (!findAccountingSystem(profileCode)) return null
+  return (
+    <div className="grid max-w-sm gap-3">
+      <div className="flex items-center gap-1.5">
+        <h3 className="font-medium">{t('legalEntities.profile.stockAccounts.title')}</h3>
+        <InfoHint label={t('legalEntities.profile.stockAccounts.infoAria')}>
+          {t('legalEntities.profile.stockAccounts.info')}
+        </InfoHint>
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="profile-stock-adjustment-stock-account">
+          {t('legalEntities.profile.stockAccounts.stockLabel')}
+        </Label>
+        <Input
+          id="profile-stock-adjustment-stock-account"
+          inputMode="numeric"
+          pattern="[0-9]{1,9}"
+          maxLength={9}
+          value={stockAccount}
+          onChange={(event) => onChange({ stockAdjustmentStockAccount: event.target.value })}
+        />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="profile-stock-adjustment-account">
+          {t('legalEntities.profile.stockAccounts.counterLabel')}
+        </Label>
+        <Input
+          id="profile-stock-adjustment-account"
+          inputMode="numeric"
+          pattern="[0-9]{1,9}"
+          maxLength={9}
+          value={counterAccount}
+          onChange={(event) => onChange({ stockAdjustmentAccount: event.target.value })}
+        />
+      </div>
     </div>
   )
 }
@@ -541,6 +593,83 @@ function formatProfileMissingField(field: string, t: TFunction<'settings'>) {
     default:
       return field.replaceAll('_', ' ')
   }
+}
+
+function ProfileReadinessBox({
+  readiness,
+  unmappedCategories,
+}: {
+  readiness: { is_ready: boolean; missing_fields: string[] }
+  unmappedCategories: readonly SourceCategoryDefinition[]
+}) {
+  const { t } = useTranslation('settings')
+  if (readiness.is_ready) return null
+  return (
+    <>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <ReadinessBadge
+          isReady={false}
+          incompleteLabel={t('legalEntities.table.incompleteBadge', { count: readiness.missing_fields.length })}
+          missingList={readiness.missing_fields.map((field) => formatProfileMissingField(field, t)).join(', ')}
+        />
+      </div>
+      <p className="mt-2 break-words text-sm text-muted-foreground">
+        {t('legalEntities.missingPrefix', {
+          fields: formatProfileMissingFields(readiness.missing_fields, unmappedCategories, t),
+        })}{' '}
+        {unmappedCategories.length > 0 ? (
+          <a className="inline-flex min-h-11 items-center text-primary underline" href={`#${PROFILE_MAPPINGS_ANCHOR}`}>
+            {t('legalEntities.profile.mappings.open')}
+          </a>
+        ) : null}
+      </p>
+    </>
+  )
+}
+
+function SellerReadinessBox({
+  readiness,
+  countryIso,
+}: {
+  readiness: { is_ready: boolean; missing_fields: string[] }
+  countryIso: 'AT' | 'DE'
+}) {
+  const { t } = useTranslation('settings')
+  const row = 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1'
+  if (readiness.is_ready) {
+    return (
+      <div className={row}>
+        <ReadyMark label={t('legalEntities.seller.ready')} />
+      </div>
+    )
+  }
+  const missing = readiness.missing_fields.map((field) => formatMissingField(field, countryIso, t)).join(', ')
+  return (
+    <>
+      <div className={row}>
+        <ReadinessBadge
+          isReady={false}
+          incompleteLabel={t('legalEntities.table.incompleteBadge', { count: readiness.missing_fields.length })}
+          missingList={missing}
+        />
+      </div>
+      <p className="mt-2 break-words text-sm text-muted-foreground">{t('legalEntities.missingPrefix', { fields: missing })}</p>
+    </>
+  )
+}
+
+function formatProfileMissingFields(
+  fields: readonly string[],
+  unmappedCategories: readonly SourceCategoryDefinition[],
+  t: TFunction<'settings'>,
+) {
+  return fields
+    .map((field) =>
+      field === 'mapping_rules' && unmappedCategories.length > 0
+        ? t('legalEntities.profile.mappings.missingNamed', { count: unmappedCategories.length })
+        : formatProfileMissingField(field, t),
+    )
+    .join(', ')
 }
 
 export function LegalEntityAccountingProfileForm({
@@ -665,36 +794,10 @@ export function LegalEntityAccountingProfileForm({
       </div>
 
       <div className="rounded-md border border-border bg-muted/50 p-4">
-        <div className="flex items-center gap-3">
-          {!readiness.is_ready ? (
-            <ReadinessBadge
-              isReady={false}
-              incompleteLabel={t('legalEntities.table.incompleteBadge', { count: readiness.missing_fields.length })}
-              missingList={readiness.missing_fields.map((field) => formatProfileMissingField(field, t)).join(', ')}
-            />
-          ) : null}
-          <span className="text-sm font-medium text-foreground">
-            {readiness.is_ready
-              ? t('legalEntities.profile.ready')
-              : t('legalEntities.profile.incomplete')}
-          </span>
-        </div>
-        {!readiness.is_ready ? (
-          <p className="mt-2 text-sm text-muted-foreground">
-            {t('legalEntities.missingPrefix', {
-              fields: readiness.missing_fields
-                .map((field) =>
-                  field === 'mapping_rules' && unmappedCategories.length > 0
-                    ? t('legalEntities.profile.mappings.missingNamed', {
-                        count: unmappedCategories.length,
-                        names: unmappedCategories.map((category) => getSourceCategoryLabel(category, t)).join(', '),
-                      })
-                    : formatProfileMissingField(field, t),
-                )
-                .join(', '),
-            })}
-          </p>
-        ) : null}
+        <ProfileReadinessBox
+          readiness={readiness}
+          unmappedCategories={unmappedCategories}
+        />
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -772,7 +875,6 @@ export function LegalEntityAccountingProfileForm({
         </div>
         <AccountingSystemFields
           profileCode={form.profileCode}
-          formatVersion={form.formatVersion}
           onSelect={(profileCode) =>
             updateForm((current) => ({
               ...current,
@@ -788,9 +890,6 @@ export function LegalEntityAccountingProfileForm({
         <div className="flex items-center justify-between rounded-md border border-border p-4">
           <div>
             <p className="text-sm font-medium text-foreground">{t('legalEntities.profile.datev.title')}</p>
-            <p className="text-sm text-muted-foreground">
-              {t('legalEntities.profile.datev.description')}
-            </p>
           </div>
           <Checkbox
             checked={form.isEnabled}
@@ -805,9 +904,6 @@ export function LegalEntityAccountingProfileForm({
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
               <div className="min-w-0">
                 <p className="text-sm font-medium text-foreground">{t('legalEntities.profile.rzl.title')}</p>
-                <p className="text-sm text-muted-foreground">
-                  {t('legalEntities.profile.rzl.description')}
-                </p>
               </div>
               <Button
                 type="button"
@@ -879,11 +975,9 @@ export function LegalEntityAccountingProfileForm({
           <div className="flex items-center justify-between rounded-md border border-border p-4">
             <div>
               <p className="text-sm font-medium text-foreground">{t('legalEntities.profile.rzl.enabledTitle')}</p>
-              <p className="text-sm text-muted-foreground">
-                {profile.serializer_released
-                  ? t('legalEntities.profile.rzl.released')
-                  : t('legalEntities.profile.rzl.notReleased')}
-              </p>
+              {profile.serializer_released ? null : (
+                <p className="text-sm text-muted-foreground">{t('legalEntities.profile.rzl.notReleased')}</p>
+              )}
             </div>
             <Checkbox
               checked={form.isEnabled}
@@ -922,9 +1016,16 @@ export function LegalEntityAccountingProfileForm({
         />
       ) : null}
 
+      <StockAdjustmentAccountFields
+        profileCode={form.profileCode}
+        stockAccount={form.stockAdjustmentStockAccount}
+        counterAccount={form.stockAdjustmentAccount}
+        onChange={(patch) => updateForm((current) => ({ ...current, ...patch }))}
+      />
+
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          <h3 className="font-medium">{t('legalEntities.profile.mappings.title')}</h3>
+          <h3 id={PROFILE_MAPPINGS_ANCHOR} className="font-medium">{t('legalEntities.profile.mappings.title')}</h3>
           <InfoHint label={t('legalEntities.profile.mappings.infoAria')}>
               {t('legalEntities.profile.mappings.description')}
             </InfoHint>
@@ -1283,36 +1384,15 @@ function LegalEntitySellerForm({
       ) : null}
 
       <div className="rounded-md border border-border bg-muted/50 p-4">
-        <div className="flex items-center gap-3">
-          {!readiness.is_ready ? (
-            <ReadinessBadge
-              isReady={false}
-              incompleteLabel={t('legalEntities.table.incompleteBadge', { count: readiness.missing_fields.length })}
-              missingList={readiness.missing_fields
-                .map((field) => formatMissingField(field, entity.country_iso, t))
-                .join(', ')}
-            />
-          ) : null}
-          <span className="text-sm font-medium text-foreground">
-            {readiness.is_ready ? t('legalEntities.seller.ready') : t('legalEntities.seller.incomplete')}
-          </span>
-        </div>
-        {!readiness.is_ready ? (
-          <p className="mt-2 text-sm text-muted-foreground">
-            {t('legalEntities.missingPrefix', {
-              fields: readiness.missing_fields
-                .map((field) => formatMissingField(field, entity.country_iso, t))
-                .join(', '),
-            })}
-          </p>
-        ) : null}
+        <SellerReadinessBox readiness={readiness} countryIso={entity.country_iso} />
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="grid gap-2 md:col-span-2">
-          <Label htmlFor="seller-name">{t('legalEntities.seller.fields.legalName')}</Label>
+          <Label htmlFor="seller-name" className={REQUIRED_LABEL_CLASS}>{t('legalEntities.seller.fields.legalName')}</Label>
           <Input
             id="seller-name"
+            aria-required
             value={form.name}
             onChange={(event) => updateField('name', event.target.value)}
           />
@@ -1481,13 +1561,13 @@ function LegalEntitySellerForm({
         </div>
 
         <div className="grid gap-2">
-          <Label htmlFor="seller-payment-days">{t('legalEntities.seller.fields.paymentTermsDays')}</Label>
+          <Label htmlFor="seller-payment-days" className={REQUIRED_LABEL_CLASS}>{t('legalEntities.seller.fields.paymentTermsDays')}</Label>
           <Input
             id="seller-payment-days"
             type="number"
             min={0}
             max={365}
-            required
+            aria-required
             className="max-sm:min-h-11"
             aria-invalid={Boolean(paymentTermsDaysError)}
             aria-describedby={paymentTermsDaysError ? 'seller-payment-days-error' : undefined}
@@ -1530,12 +1610,13 @@ function LegalEntityNameField({
   const { t } = useTranslation('settings')
   return (
     <div className="grid gap-2">
-      <Label htmlFor="legal-entity-name">{t('legalEntities.create.nameLabel')}</Label>
+      <Label htmlFor="legal-entity-name" className={REQUIRED_LABEL_CLASS}>{t('legalEntities.create.nameLabel')}</Label>
       <Input
         id="legal-entity-name"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={t('legalEntities.create.namePlaceholder')}
+        aria-required
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? 'legal-entity-name-error' : undefined}
       />
@@ -1602,7 +1683,11 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
 
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!name.trim()) return
+    if (createMutation.isPending) return
+    if (!name.trim()) {
+      setNameError(t('formErrors.nameRequired'))
+      return
+    }
 
     try {
       const created = await createMutation.mutateAsync({ name: name.trim(), countryIso })
@@ -1647,7 +1732,7 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
   return (
     <div className="space-y-6">
       <div className="rounded-lg border bg-card p-6 shadow-sm">
-        <form onSubmit={handleCreate} className="grid gap-4 md:grid-cols-[1fr_160px_auto] md:items-end">
+        <form onSubmit={handleCreate} noValidate className="grid gap-4 md:grid-cols-[1fr_160px_auto] md:items-end">
           <LegalEntityNameField
             value={name}
             error={nameError}
@@ -1675,7 +1760,7 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
               </SelectContent>
             </Select>
           </div>
-          <Button type="submit" disabled={createMutation.isPending || !name.trim()}>
+          <Button type="submit" disabled={createMutation.isPending}>
             {t('legalEntities.create.submit')}
           </Button>
         </form>

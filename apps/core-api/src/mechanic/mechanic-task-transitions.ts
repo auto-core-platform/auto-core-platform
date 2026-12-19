@@ -37,6 +37,8 @@ export function pauseReasonToTaskStatus(
       return WorkshopTaskStatus.PAUSED;
     case LaborPauseReason.OTHER:
       return WorkshopTaskStatus.PAUSED;
+    case LaborPauseReason.ATTENDANCE_PUNCH:
+      return WorkshopTaskStatus.PAUSED;
     case LaborPauseReason.AUTO_SHIFT_CLOSE:
       return null; // scheduler-only: no task status change
   }
@@ -197,7 +199,10 @@ export async function ensureOrderInProgress(
   });
   const moved = await tx.workshopOrder.updateMany({
     where: { id: orderId, tenant_id: tenantId, ...notStarted },
-    data: { status: WorkshopOrderStatus.IN_PROGRESS },
+    data: {
+      status: WorkshopOrderStatus.IN_PROGRESS,
+      reschedule_notice_from_start_at: null,
+    },
   });
   if (moved.count === 0) {
     await assertOrderNotCancelled(tx, tenantId, orderId);
@@ -220,12 +225,6 @@ export interface CompleteLaborAndTaskParams {
   orderId: string;
   openEntryId: string | null;
   allOtherTasksDone: boolean;
-  onOrderCompleted?: (
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    siteId: string,
-    orderId: string,
-  ) => Promise<void>;
 }
 
 /**
@@ -330,9 +329,6 @@ export async function completeLaborAndTask(
         orderId,
         params.siteId,
       );
-      if (params.onOrderCompleted) {
-        await params.onOrderCompleted(tx, tenantId, params.siteId, orderId);
-      }
       await completeNoticesForOrder(tx, tenantId, orderId);
     }
   }

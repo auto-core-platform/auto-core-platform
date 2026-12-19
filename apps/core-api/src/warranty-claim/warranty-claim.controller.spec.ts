@@ -2,6 +2,7 @@ import { Readable } from 'node:stream';
 import { HEADERS_METADATA } from '@nestjs/common/constants.js';
 import { InvoicesController } from '../invoices/invoices.controller.js';
 import type { InvoicePdfService } from '../invoices/invoice-pdf.service.js';
+import type { InvoicePreviewService } from '../invoices/invoice-preview.service.js';
 import type { InvoicesService } from '../invoices/invoices.service.js';
 import type { WarrantyClaimPdfService } from './warranty-claim-pdf.service.js';
 import { WarrantyClaimController } from './warranty-claim.controller.js';
@@ -47,6 +48,7 @@ describe('WarrantyClaimController', () => {
     const invoicesController = new InvoicesController(
       {} as unknown as InvoicesService,
       {} as unknown as InvoicePdfService,
+      {} as unknown as InvoicePreviewService,
     );
     const warrantyHeaders = Reflect.getMetadata(
       HEADERS_METADATA,

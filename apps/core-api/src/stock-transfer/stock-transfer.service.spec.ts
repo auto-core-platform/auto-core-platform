@@ -1,3 +1,4 @@
+import { formatLocalDate } from '../workshop/workshop-planner.time.js';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import {
@@ -12,6 +13,7 @@ import { LocationType, Prisma, StockTransferStatus } from '@prisma/client';
 import { LedgerService } from '../inventory/ledger.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { StockTransferService } from './stock-transfer.service.js';
+import { StockTransferCommitService } from './stock-transfer-commit.service.js';
 import { attachLineBins, type LineBinsHost } from './stock-transfer-bins.js';
 import {
   hashCommandRequest,
@@ -265,12 +267,12 @@ describe('StockTransferService', () => {
         {
           site_id: fromSiteId,
           tenantMember: { role: 'OWNER' },
-          user: { firebaseUid: 'firebase-1' },
+          user: { id: 'db-user-1', firebaseUid: 'firebase-1' },
         },
         {
           site_id: toSiteId,
           tenantMember: { role: 'OWNER' },
-          user: { firebaseUid: 'firebase-2' },
+          user: { id: 'db-user-2', firebaseUid: 'firebase-2' },
         },
       ]);
       const line = buildLine({
@@ -789,6 +791,32 @@ describe('StockTransferService', () => {
       }
     });
 
+    it('AUT-2553: rejects a fractional quantity of a piece item', async () => {
+      tx.catalogItem.findMany.mockResolvedValue([{ id: itemId, unit: 'pcs' }]);
+
+      await expect(
+        service.create({
+          ...createDto,
+          lines: [{ catalogItemId: itemId, requestedQty: 0.5 }],
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'STOCK_QUANTITY_NOT_WHOLE' },
+      });
+      expect(tx.stockTransfer.create).not.toHaveBeenCalled();
+    });
+
+    it('AUT-2553: accepts a fractional quantity of a litre item', async () => {
+      tx.catalogItem.findMany.mockResolvedValue([{ id: itemId, unit: 'l' }]);
+      tx.stockTransfer.create.mockResolvedValue(buildTransfer());
+
+      const result = await service.create({
+        ...createDto,
+        lines: [{ catalogItemId: itemId, requestedQty: 2.5 }],
+      });
+
+      expect(result.status).toBe(StockTransferStatus.REQUESTED);
+    });
+
     it('creates a REQUESTED transfer and assigns a tenant-wide number (ruling 52)', async () => {
       tx.catalogItem.findMany.mockResolvedValue([{ id: itemId }]);
       tx.stockTransfer.create.mockResolvedValue(buildTransfer());
@@ -816,6 +844,44 @@ describe('StockTransferService', () => {
         tenantId,
         expect.objectContaining({ action: 'CREATED', fromSiteId, toSiteId }),
       );
+    });
+
+    it('hands the database user id with each socket recipient (AUT-2688)', async () => {
+      prisma.siteMembership.findMany.mockResolvedValue([
+        {
+          site_id: fromSiteId,
+          user: { id: 'db-user-1', firebaseUid: 'firebase-1' },
+        },
+        {
+          site_id: toSiteId,
+          user: { id: 'db-user-2', firebaseUid: 'firebase-2' },
+        },
+      ]);
+      const commitService = new StockTransferCommitService(
+        prisma as never,
+        tenantContext,
+        realtimeService as never,
+        notificationOutbox as never,
+      );
+      await commitService.emitTransferUpdated(
+        tenantId,
+        'UPDATED',
+        buildTransfer(),
+      );
+      const [, input] = jest.mocked(realtimeService.emitStockTransferUpdated)
+        .mock.calls[0];
+      expect(input.recipients).toEqual([
+        {
+          firebaseUid: 'firebase-1',
+          userId: 'db-user-1',
+          includeSourceBin: true,
+        },
+        {
+          firebaseUid: 'firebase-2',
+          userId: 'db-user-2',
+          includeSourceBin: false,
+        },
+      ]);
     });
 
     // AUT-466: MAIN <-> GRZ (same GmbH) failed with a 500 because the nested
@@ -905,6 +971,42 @@ describe('StockTransferService', () => {
       );
     });
 
+    // Relative to the real clock: the rule compares with today in the site zone.
+    // "Today" is the Vienna calendar day (mock sites carry no timezone), not the UTC day.
+    const dayOffset = (days: number) =>
+      formatLocalDate(
+        new Date(Date.now() + days * 86_400_000),
+        'Europe/Vienna',
+      );
+    const futureDay = dayOffset(3);
+
+    it('rejects a needed-by date before today with a coded 400 (AUT-2687)', async () => {
+      tx.catalogItem.findMany.mockResolvedValue([{ id: itemId }]);
+
+      await expect(
+        service.create({ ...createDto, neededBy: dayOffset(-2) }),
+      ).rejects.toMatchObject({
+        status: 400,
+        response: expect.objectContaining({
+          code: 'STOCK_TRANSFER_NEEDED_BY_IN_PAST',
+        }),
+      });
+      expect(tx.stockTransfer.create).not.toHaveBeenCalled();
+    });
+
+    it('accepts a needed-by date of today (AUT-2687)', async () => {
+      tx.catalogItem.findMany.mockResolvedValue([{ id: itemId }]);
+      tx.stockTransfer.create.mockResolvedValue(buildTransfer({}));
+
+      const result = await service.create({
+        ...createDto,
+        neededBy: dayOffset(0),
+      });
+
+      expect(tx.stockTransfer.create).toHaveBeenCalledTimes(1);
+      expect(result.status).toBe('REQUESTED');
+    });
+
     it('stores note, needed-by date and workshop order of the same tenant (AUT-1670)', async () => {
       tx.catalogItem.findMany.mockResolvedValue([{ id: itemId }]);
       tx.workshopOrder.findFirst.mockResolvedValue({ id: 'order-1' });
@@ -924,7 +1026,7 @@ describe('StockTransferService', () => {
       const result = await service.create({
         ...createDto,
         note: '  Kunde holt morgen ab  ',
-        neededBy: '2026-12-15',
+        neededBy: futureDay,
         workshopOrderId: 'order-1',
       });
 
@@ -940,14 +1042,14 @@ describe('StockTransferService', () => {
         expect.objectContaining({
           data: expect.objectContaining({
             note: 'Kunde holt morgen ab',
-            needed_by: new Date('2026-12-15T00:00:00.000Z'),
+            needed_by: new Date(`${futureDay}T00:00:00.000Z`),
             workshop_order_id: 'order-1',
           }),
         }),
       );
       expect(result).toMatchObject({
         note: 'Kunde holt morgen ab',
-        neededBy: '2026-12-15',
+        neededBy: futureDay,
         workshopOrderId: 'order-1',
         workshopOrderNumber: 'WO-1001',
       });
@@ -1011,6 +1113,31 @@ describe('StockTransferService', () => {
       ]);
     });
 
+    it('AUT-2687: a past neededBy never blocks approving', async () => {
+      const pastNeededBy = new Date('2020-01-01T00:00:00.000Z');
+      tx.stockTransfer.findFirst
+        .mockResolvedValueOnce(
+          buildTransfer({
+            status: StockTransferStatus.REQUESTED,
+            needed_by: pastNeededBy,
+          }),
+        )
+        .mockResolvedValueOnce(
+          buildTransfer({
+            status: StockTransferStatus.APPROVED,
+            version: 2,
+            needed_by: pastNeededBy,
+          }),
+        );
+
+      const result = await service.approve(transferId, { expectedVersion: 1 });
+
+      expect(result).toMatchObject({
+        status: StockTransferStatus.APPROVED,
+        neededBy: '2020-01-01',
+      });
+    });
+
     it('expands omitted lines to approved_qty = requested_qty (ruling 27)', async () => {
       const requested = buildTransfer({
         status: StockTransferStatus.REQUESTED,
@@ -1030,6 +1157,44 @@ describe('StockTransferService', () => {
         }),
       );
     });
+
+    it.each([
+      ['pcs', 0.5, 'STOCK_QUANTITY_NOT_WHOLE'],
+      ['set', 0.5, 'STOCK_QUANTITY_NOT_WHOLE'],
+      ['l', 2.5, null],
+    ])(
+      'AUT-2553: approving %s quantity %s (%s)',
+      async (unit, approvedQty, code) => {
+        const requested = buildTransfer({
+          status: StockTransferStatus.REQUESTED,
+          lines: [buildLine({ catalog_item: { sku: 'SKU', name: 'N', unit } })],
+        });
+        tx.stockTransfer.findFirst
+          .mockResolvedValueOnce(requested)
+          .mockResolvedValueOnce(
+            buildTransfer({ status: StockTransferStatus.APPROVED, version: 2 }),
+          );
+        const result = service.approve(transferId, {
+          expectedVersion: 1,
+          lines: [{ id: 'line-1', approvedQty }],
+        });
+
+        if (code) {
+          await expect(result).rejects.toMatchObject({ response: { code } });
+          expect(tx.stockTransferLine.updateMany).not.toHaveBeenCalled();
+          expect(tx.stockTransfer.updateMany).not.toHaveBeenCalled();
+        } else {
+          await expect(result).resolves.toMatchObject({
+            status: StockTransferStatus.APPROVED,
+          });
+          expect(tx.stockTransferLine.updateMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+              data: expect.objectContaining({ approved_qty: decimal('2.5') }),
+            }),
+          );
+        }
+      },
+    );
 
     it('rejects a stale expectedVersion with 409', async () => {
       tx.stockTransfer.findFirst.mockResolvedValue(
@@ -1148,6 +1313,53 @@ describe('StockTransferService', () => {
           payload: expect.objectContaining({ lineCount: 1 }),
         }),
       );
+    });
+
+    it('reports a source bin of another site as wrong site, not as frozen (AUT-2690)', async () => {
+      tx.stockTransfer.findFirst.mockReset();
+      tx.stockTransfer.findFirst.mockResolvedValue(
+        buildTransfer({
+          status: StockTransferStatus.APPROVED,
+          lines: [
+            buildLine({
+              approved_qty: decimal('5'),
+              source_location_id: 'bin-set-on-line',
+            }),
+          ],
+        }),
+      );
+      tx.storageLocation.findMany.mockResolvedValue([
+        {
+          id: sourceBinId,
+          site_id: 'other-site',
+          type: LocationType.bin,
+          deletedAt: null,
+        },
+      ]);
+
+      await expect(service.ship(transferId, shipDto)).rejects.toMatchObject({
+        response: { code: 'STOCK_TRANSFER_BIN_WRONG_SITE' },
+      });
+      expect(ledgerService.recordTransactions).not.toHaveBeenCalled();
+    });
+
+    it('still reports a different bin of the right site as frozen (AUT-2690)', async () => {
+      tx.stockTransfer.findFirst.mockReset();
+      tx.stockTransfer.findFirst.mockResolvedValue(
+        buildTransfer({
+          status: StockTransferStatus.APPROVED,
+          lines: [
+            buildLine({
+              approved_qty: decimal('5'),
+              source_location_id: 'bin-set-on-line',
+            }),
+          ],
+        }),
+      );
+
+      await expect(service.ship(transferId, shipDto)).rejects.toMatchObject({
+        response: { code: 'STOCK_TRANSFER_SOURCE_BIN_FROZEN' },
+      });
     });
 
     it('writes one paired ledger movement against the in-transit location (ruling 34)', async () => {
@@ -1375,6 +1587,43 @@ describe('StockTransferService', () => {
       ]);
       tx.inventoryStock.findMany.mockResolvedValue([]);
     });
+
+    it.each([
+      ['pcs', 0.5, 'STOCK_QUANTITY_NOT_WHOLE'],
+      ['set', 0.5, 'STOCK_QUANTITY_NOT_WHOLE'],
+      ['l', 2.5, null],
+    ])(
+      'AUT-2553: receiving %s quantity %s (%s)',
+      async (unit, receiveQty, code) => {
+        const shipped = shippedTransfer();
+        shipped.lines[0] = {
+          ...shipped.lines[0],
+          catalog_item: { sku: 'SKU', name: 'N', unit },
+        } as (typeof shipped.lines)[number];
+        tx.stockTransfer.findFirst.mockReset();
+        tx.stockTransfer.findFirst
+          .mockResolvedValueOnce(shipped)
+          .mockResolvedValue(
+            buildTransfer({
+              status: StockTransferStatus.COMPLETED,
+              version: 2,
+            }),
+          );
+        const result = service.receive(transferId, {
+          ...receiveDto,
+          lines: [{ id: 'line-1', receiveQty, destLocationId: destBinId }],
+        });
+
+        if (code) {
+          await expect(result).rejects.toMatchObject({ response: { code } });
+          expect(tx.stockTransferLine.updateMany).not.toHaveBeenCalled();
+          expect(ledgerService.recordTransactions).not.toHaveBeenCalled();
+        } else {
+          await expect(result).resolves.toBeDefined();
+          expect(ledgerService.recordTransactions).toHaveBeenCalled();
+        }
+      },
+    );
 
     it('receives into the dest bin via the from-site in-transit location (ruling 34/51)', async () => {
       const result = await service.receive(transferId, receiveDto);
@@ -1912,6 +2161,31 @@ describe('StockTransferService', () => {
   });
 
   describe('cancel', () => {
+    it('AUT-2687: a past neededBy never blocks cancelling', async () => {
+      const pastNeededBy = new Date('2020-01-01T00:00:00.000Z');
+      tx.stockTransfer.findFirst
+        .mockResolvedValueOnce(
+          buildTransfer({
+            status: StockTransferStatus.REQUESTED,
+            needed_by: pastNeededBy,
+          }),
+        )
+        .mockResolvedValueOnce(
+          buildTransfer({
+            status: StockTransferStatus.CANCELLED,
+            version: 2,
+            needed_by: pastNeededBy,
+          }),
+        );
+
+      const result = await service.cancel(transferId, { expectedVersion: 1 });
+
+      expect(result).toMatchObject({
+        status: StockTransferStatus.CANCELLED,
+        neededBy: '2020-01-01',
+      });
+    });
+
     it('the requester can cancel a REQUESTED transfer', async () => {
       tx.stockTransfer.findFirst
         .mockResolvedValueOnce(
@@ -2051,7 +2325,10 @@ describe('StockTransferService', () => {
       );
 
       await expect(
-        service.reject(transferId, { expectedVersion: 1, reason: 'Kein Bedarf' }),
+        service.reject(transferId, {
+          expectedVersion: 1,
+          reason: 'Kein Bedarf',
+        }),
       ).rejects.toThrow();
 
       expect(notificationOutbox.enqueueInTx).not.toHaveBeenCalled();

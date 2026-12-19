@@ -217,7 +217,7 @@ export function AuditLogsTab() {
         id: 'actor',
         header: t('auditLogs.columns.actor'),
         cell: ({ row }) => {
-          const email = row.original.actorEmail
+          const name = row.original.actorName
           const userId = row.original.actorUserId
           const actorType = row.original.actorType
           return (
@@ -229,8 +229,8 @@ export function AuditLogsTab() {
               ) : (
                 <Terminal className="h-3.5 w-3.5 text-warning shrink-0" />
               )}
-              <span className="truncate max-w-[160px]" title={email ?? userId ?? labels.actorType(actorType)}>
-                {email || userId || labels.actorType(actorType)}
+              <span className="truncate max-w-[160px]" title={name ?? userId ?? labels.actorType(actorType)}>
+                {name || userId || labels.actorType(actorType)}
               </span>
             </div>
           )
@@ -253,7 +253,7 @@ export function AuditLogsTab() {
               ))}
               {fields.length > 3 && (
                 <Badge variant="outline" className="text-xs px-1.5 py-0 text-muted-foreground">
-                  +{fields.length - 3}
+                  {t('auditLogs.changedFieldsMore', { count: fields.length - 3 })}
                 </Badge>
               )}
             </div>
@@ -288,7 +288,7 @@ export function AuditLogsTab() {
 
   return (
     <div className="space-y-6">
-      <AuditIntegrityStatus timezone={timezone} />
+      <AuditIntegrityStatus />
       <AuditLogFilters
         filters={filters}
         members={members?.data ?? []}
@@ -339,9 +339,9 @@ export function AuditLogsTab() {
                   <span className="font-medium text-foreground">{labels.actorType(selectedLog.actorType)}</span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground block mb-0.5">{t('auditLogs.sheet.actorEmail')}</span>
-                  <span className="font-medium text-foreground truncate block" title={selectedLog.actorEmail ?? '—'}>
-                    {selectedLog.actorEmail ?? '—'}
+                  <span className="text-muted-foreground block mb-0.5">{t('auditLogs.sheet.actorName')}</span>
+                  <span className="font-medium text-foreground truncate block" title={selectedLog.actorName ?? '—'}>
+                    {selectedLog.actorName ?? '—'}
                   </span>
                 </div>
                 <div>

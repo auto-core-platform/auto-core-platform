@@ -353,10 +353,11 @@ describe('InvoiceDetailPage characterization: credit notes', () => {
     renderPage(makeInvoice())
     expect(screen.getByText(detail.relatedCreditNotes)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'GS-2026-0001' })).toHaveAttribute('href', '/finance/credit-notes/cn-1')
-    expect(screen.getByRole('link', { name: 'Entwurf cn-draft' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Gutschrift-Entwurf vom/ })).toHaveAttribute(
       'href',
       '/finance/credit-notes/cn-draft-123456',
     )
+    expect(screen.queryByText(/cn-draft/)).not.toBeInTheDocument()
     expect(screen.getByText('Damaged part')).toBeInTheDocument()
     expect(screen.getByText('Goodwill')).toBeInTheDocument()
     expect(screen.getByText(formatCurrency(12), { normalizer: (text) => text })).toBeInTheDocument()
@@ -542,7 +543,7 @@ describe('InvoiceDetailPage characterization: totals', () => {
         global_discount_type: 'FLAT_AMOUNT',
         global_discount_value: '5',
         items: [
-          makeItem({ quantity: '1', unit_price: '100', line_discount_type: 'PERCENTAGE', line_discount_value: '10' }),
+          makeItem({ quantity: '1', unit_price: '100', net_amount: '85.00', line_discount_type: 'PERCENTAGE', line_discount_value: '10' }),
         ],
       }),
     )
@@ -557,7 +558,7 @@ describe('InvoiceDetailPage characterization: totals', () => {
       makeInvoice({
         global_discount_type: 'PERCENTAGE',
         global_discount_value: '50',
-        items: [makeItem({ quantity: '1', unit_price: '100', line_discount_type: 'FLAT_AMOUNT', line_discount_value: '20' })],
+        items: [makeItem({ quantity: '1', unit_price: '100', net_amount: '40.00', line_discount_type: 'FLAT_AMOUNT', line_discount_value: '20' })],
       }),
     )
     expect(totalsValue(detail.totals.totalSavings)?.textContent).toBe(`-${formatCurrency(60)}`)

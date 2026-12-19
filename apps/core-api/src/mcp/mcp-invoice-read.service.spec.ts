@@ -1,5 +1,6 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { InvoiceStatus, Prisma } from '@prisma/client';
+import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
 import { toRenderableInvoiceSnapshot } from '../invoices/invoice-snapshot-render.adapter.js';
 import type { SiteContextService } from '../common/services/site-context.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -126,7 +127,9 @@ const SNAPSHOT_V2 = {
       },
     },
   ],
-  tax_breakdown: [{ rate: '20.00', net: '145.00', tax: '29.00', gross: '174.00' }],
+  tax_breakdown: [
+    { rate: '20.00', net: '145.00', tax: '29.00', gross: '174.00' },
+  ],
   total_net: '145.00',
   total_tax: '29.00',
   total_gross: '174.00',
@@ -152,6 +155,8 @@ function listRecord(overrides: Record<string, unknown> = {}) {
       first_name: 'Erika',
       last_name: 'Beispiel',
     },
+    credit_notes: [] as Array<Record<string, unknown>>,
+    payments: [] as Array<Record<string, unknown>>,
     ...overrides,
   };
 }
@@ -169,7 +174,6 @@ function detailRecord(overrides: Record<string, unknown> = {}) {
     workshop_order_id: null as string | null,
     sales_order_id: null as string | null,
     items: [] as Array<Record<string, unknown>>,
-    credit_notes: [] as Array<Record<string, unknown>>,
     ...overrides,
   };
 }
@@ -399,7 +403,10 @@ describe('McpInvoiceReadService.listInvoices', () => {
     expect(JSON.stringify(page).length).toBeLessThanOrEqual(32_768);
     const cursor = decodeMcpKeysetCursor(page.meta.next_cursor as string);
     const lastKept = rows[page.data.length - 1];
-    expect(cursor).toEqual({ at: lastKept.date.toISOString(), id: lastKept.id });
+    expect(cursor).toEqual({
+      at: lastKept.date.toISOString(),
+      id: lastKept.id,
+    });
   });
 
   it('never returns customer contact data or the frozen snapshot', async () => {
@@ -418,7 +425,43 @@ describe('McpInvoiceReadService.listInvoices', () => {
       issued_at: '2026-09-20T00:00:00.000Z',
       total_gross: '174.00',
       currency: 'EUR',
+      payment: {
+        payment_state: 'OPEN',
+        paid: '0.00',
+        credited: '0.00',
+        outstanding: '174.00',
+        customer_credit: '0.00',
+      },
     });
+  });
+
+  it('reads payments and credit notes tenant-scoped and reports the overpaid state without touching the status', async () => {
+    const { service, prisma } = build();
+    prisma.invoice.findMany.mockResolvedValue([
+      listRecord({
+        status: InvoiceStatus.ISSUED,
+        credit_notes: [
+          { status: 'FINALIZED', total_gross: new Prisma.Decimal('100.00') },
+        ],
+        payments: [{ status: 'SETTLED', amount: new Prisma.Decimal('174.00') }],
+      }),
+    ]);
+
+    const page = await service.listInvoices({});
+
+    expect(page.data[0]).toMatchObject({
+      status: 'ISSUED',
+      payment: { payment_state: 'OVERPAID', customer_credit: '100.00' },
+    });
+    expect(prisma.invoice.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          payments: expect.objectContaining({
+            where: expect.objectContaining({ tenant_id: TENANT_A }),
+          }),
+        }),
+      }),
+    );
   });
   it('reads the frozen snapshot so a committed row reports its snapshot total', async () => {
     const { service, prisma } = build();
@@ -455,10 +498,38 @@ describe('McpInvoiceReadService.getInvoice', () => {
     );
   });
 
+  it('AUT-2540: reads the lines in the shared invoice line order, not by id', async () => {
+    const { service, prisma } = build({
+      store: [{ ...detailRecord(), tenant_id: TENANT_A, site_id: SITE_A }],
+    });
+
+    await service.getInvoice({ invoice_id: INVOICE_ID });
+
+    expect(prisma.invoice.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          items: expect.objectContaining({
+            orderBy: INVOICE_ITEM_LINE_ORDER,
+          }),
+        }),
+      }),
+    );
+  });
+
   it('does not reveal an invoice that belongs to another tenant or another site', async () => {
     const store = [
-      { ...detailRecord(), id: 'other-tenant', tenant_id: TENANT_B, site_id: SITE_A },
-      { ...detailRecord(), id: 'other-site', tenant_id: TENANT_A, site_id: SITE_B },
+      {
+        ...detailRecord(),
+        id: 'other-tenant',
+        tenant_id: TENANT_B,
+        site_id: SITE_A,
+      },
+      {
+        ...detailRecord(),
+        id: 'other-site',
+        tenant_id: TENANT_A,
+        site_id: SITE_B,
+      },
     ];
     const { service } = build({ store });
 
@@ -488,7 +559,11 @@ describe('McpInvoiceReadService.getInvoice', () => {
       tax: pdf!.total_tax,
       gross: pdf!.total_gross,
     });
-    expect(invoice.totals).toEqual({ net: '145.00', tax: '29.00', gross: '174.00' });
+    expect(invoice.totals).toEqual({
+      net: '145.00',
+      tax: '29.00',
+      gross: '174.00',
+    });
     expect(invoice.lines).toEqual(
       pdf!.items.map((item, index) => ({
         description: item.description,
@@ -568,7 +643,11 @@ describe('McpInvoiceReadService.getInvoice', () => {
     expect(invoice.status).toBe('DRAFT');
     expect(invoice.amount_source).toBe('stored');
     expect(invoice.seller).toBeNull();
-    expect(invoice.totals).toEqual({ net: '145.00', tax: '29.00', gross: '174.00' });
+    expect(invoice.totals).toEqual({
+      net: '145.00',
+      tax: '29.00',
+      gross: '174.00',
+    });
     expect(invoice.lines).toEqual([
       {
         description: 'Ölwechsel',
@@ -671,7 +750,11 @@ describe('McpInvoiceReadService.getInvoice', () => {
     const invoice = await service.getInvoice({ invoice_id: INVOICE_ID });
 
     expect(invoice.amount_source).toBe('snapshot');
-    expect(invoice.totals).toEqual({ net: '100.00', tax: '20.00', gross: '120.00' });
+    expect(invoice.totals).toEqual({
+      net: '100.00',
+      tax: '20.00',
+      gross: '120.00',
+    });
     expect(invoice.seller).toBeNull();
     expect(invoice.lines).toEqual([
       {
@@ -700,9 +783,14 @@ describe('McpInvoiceReadService.getInvoice', () => {
     const invoice = await service.getInvoice({ invoice_id: INVOICE_ID });
     const serialized = JSON.stringify(invoice);
 
-    expect(serialized).not.toMatch(/erika@example|\+43 660|Kundenstraße|Nur intern|secret-key|Kundenhinweis/);
+    expect(serialized).not.toMatch(
+      /erika@example|\+43 660|Kundenstraße|Nur intern|secret-key|Kundenhinweis/,
+    );
     expect(serialized).not.toMatch(/"snapshot":|"pdf_|internal_notes/);
-    expect(invoice.customer).toEqual({ id: CUSTOMER_ID, name: 'Erika Beispiel' });
+    expect(invoice.customer).toEqual({
+      id: CUSTOMER_ID,
+      name: 'Erika Beispiel',
+    });
   });
 
   it('lists credit notes of this invoice within the tenant and site, with their own number and status', async () => {
@@ -777,7 +865,10 @@ describe('McpInvoiceReadService.getInvoice', () => {
       id: WORKSHOP_ORDER_ID,
       order_number: 'WO-2026-0042',
     });
-    expect(invoice.sales_order).toEqual({ id: SALES_ORDER_ID, order_number: null });
+    expect(invoice.sales_order).toEqual({
+      id: SALES_ORDER_ID,
+      order_number: null,
+    });
   });
 
   it('caps the lines to the result limit and reports how many there were', async () => {

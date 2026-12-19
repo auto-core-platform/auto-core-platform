@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import { createMockVehicle, createMockCustomer, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
 import { mockJson, mockVehicleDetailRoutes } from './utils/start-service-mocks'
+import { openVehicleServiceOrder } from './helpers/vehicle-detail-actions'
 
 /** AUT-1955: Service starten never takes over an appointment of another day silently. */
 const oi = deWorkshop.orderIntake
@@ -82,8 +82,9 @@ async function openDialog(page: Page, orders: unknown[], create: { status: numbe
   await mockJson(page, '/api/finance/settings', {})
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto(`/vehicles/${vehicle.id}`)
-  await page.getByRole('button', { name: deVehicles.detail.serviceOrder }).first().click()
-  const dialog = page.getByRole('dialog', { name: oi.title })
+  await openVehicleServiceOrder(page)
+  // The title turns into "Fahrzeug annehmen" once the appointment is taken over (AUT-2626), so the dialog is found by role only.
+  const dialog = page.getByRole('dialog')
   await expect(dialog.getByText(/VW Golf/).first()).toBeVisible()
   await dialog.getByLabel(oi.odometerPlaceholder).fill('45000')
   await dialog.getByLabel(oi.fuelPlaceholder).fill('50')
@@ -119,7 +120,7 @@ test.describe('Service starten with an appointment (AUT-1955)', () => {
     })
 
     await dialog.getByRole('radio', { name: oi.scheduled.take }).check()
-    await dialog.getByRole('button', { name: oi.createOrder }).click()
+    await dialog.getByRole('button', { name: oi.takeOrder }).click()
     const takenText = oi.toastOrderTaken.replace('{{orderNumber}}', 'WO-2026-0001')
     await expect(page.getByRole('heading', { level: 1, name: 'WO-2026-0001' })).toBeVisible({ timeout: 20_000 })
     await settledToast(page, takenText)
@@ -149,7 +150,7 @@ test.describe('Service starten with an appointment (AUT-1955)', () => {
     await expect(dialog.getByRole('radio', { name: oi.scheduled.take })).toBeChecked()
     await dialog.getByRole('group', { name: /WO-2026-0001/ }).scrollIntoViewIfNeeded()
     await testInfo.attach('aut1955-scheduled-today-preselected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-    await dialog.getByRole('button', { name: oi.createOrder }).click()
+    await dialog.getByRole('button', { name: oi.takeOrder }).click()
     await expect(page.getByText(oi.toastOrderTaken.replace('{{orderNumber}}', 'WO-2026-0001'))).toBeVisible()
     expect(posted[0]).toMatchObject({ scheduledOrderId: 'order-0001' })
     expect(problems).toEqual([])
@@ -180,9 +181,9 @@ test.describe('Service starten with an appointment (AUT-1955)', () => {
         scheduledStartAt: new Date(Date.now() + 2 * DAY_MS).toISOString(),
       },
     })
-    await dialog.getByRole('button', { name: oi.createOrder }).click()
+    await dialog.getByRole('button', { name: oi.takeOrder }).click()
     const message = deErrors.codes.SCHEDULED_ORDER_DECISION_REQUIRED.replace('{{orderNumber}}', 'WO-2026-0001')
-    await settledToast(page, message)
+    await expect(dialog.getByTestId('intake-create-error')).toContainText(message)
     await expect(dialog).toBeVisible()
     await testInfo.attach('aut1955-scheduled-409-error-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems).toEqual([])

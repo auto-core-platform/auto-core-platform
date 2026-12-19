@@ -27,6 +27,18 @@ describe('parseSearchQuery', () => {
     expect(parseSearchQuery(input).kind).toBe(kind);
   });
 
+  it.each([
+    ['WO', 'WO'],
+    ['wo-', 'WO'],
+    ['RE', 'RE'],
+    ['Max Mustermann', null],
+    ['WO-2026-1', null],
+    ['Anna', null],
+  ])('reads %p as document prefix %p', (input, prefix) => {
+    const parsed = parseSearchQuery(input);
+    expect(parsed.documentPrefix).toBe(prefix);
+  });
+
   it('normalises a plate with spaces, hyphens and dots', () => {
     expect(parseSearchQuery('w 12345 a').plate).toBe('W12345A');
     expect(parseSearchQuery('W-12345-A').plate).toBe('W12345A');

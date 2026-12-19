@@ -51,7 +51,11 @@ export const redactAuditResponseValue = (
   };
 };
 
-export function mapAuditLogRecordToDto(record: AuditLog): AuditLogResponseDto {
+export function mapAuditLogRecordToDto(
+  record: AuditLog,
+  actorName: string | null = null,
+  resolvedLabel: string | null = null,
+): AuditLogResponseDto {
   const redactedBefore = redactAuditResponseValue(record.before, 'before');
   const redactedAfter = redactAuditResponseValue(record.after, 'after');
   const redactedDiff = redactAuditResponseValue(record.diff, 'diff');
@@ -64,10 +68,11 @@ export function mapAuditLogRecordToDto(record: AuditLog): AuditLogResponseDto {
     tenantId: record.tenant_id,
     entityType: record.entity_type,
     entityId: record.entity_id,
-    entityLabel: record.entity_label,
+    // A stored label (older rows) wins; otherwise the label read from the live record. Never written back.
+    entityLabel: record.entity_label ?? resolvedLabel,
     action: record.action,
     actorUserId: record.actor_user_id,
-    actorEmail: record.actor_email,
+    actorName,
     actorRole: record.actor_role,
     actorType: record.actor_type,
     requestId: record.request_id,
@@ -116,6 +121,7 @@ export class AuditQueryBuilder {
     tenantId: string,
     query: QueryAuditLogsDto,
     matchedEntityIds: readonly string[] = [],
+    matchedActorUserIds: readonly string[] = [],
     erasedCustomerIds: readonly string[] = [],
   ): Prisma.AuditLogWhereInput {
     const where: Prisma.AuditLogWhereInput = {
@@ -147,10 +153,15 @@ export class AuditQueryBuilder {
 
     const searchFilter = this.buildSearchFilter(query.search);
     if (searchFilter) {
-      where.OR =
-        matchedEntityIds.length > 0
-          ? [...searchFilter, { entity_id: { in: [...matchedEntityIds] } }]
-          : searchFilter;
+      where.OR = [
+        ...searchFilter,
+        ...(matchedEntityIds.length > 0
+          ? [{ entity_id: { in: [...matchedEntityIds] } }]
+          : []),
+        ...(matchedActorUserIds.length > 0
+          ? [{ actor_user_id: { in: [...matchedActorUserIds] } }]
+          : []),
+      ];
     }
 
     // AUT-2665: an erased customer cannot be found by search, whatever old rows still carry.
@@ -201,7 +212,6 @@ export class AuditQueryBuilder {
       { entity_type: { contains: trimmed, mode: 'insensitive' } },
       { entity_id: { contains: trimmed, mode: 'insensitive' } },
       { entity_label: { contains: trimmed, mode: 'insensitive' } },
-      { actor_email: { contains: trimmed, mode: 'insensitive' } },
       { request_id: { contains: trimmed, mode: 'insensitive' } },
     ];
   }
@@ -215,8 +225,12 @@ export class AuditQueryBuilder {
     return [{ [column]: direction }, { id: direction }];
   }
 
-  static mapRecordToDto(record: AuditLog): AuditLogResponseDto {
-    return mapAuditLogRecordToDto(record);
+  static mapRecordToDto(
+    record: AuditLog,
+    actorName: string | null = null,
+    resolvedLabel: string | null = null,
+  ): AuditLogResponseDto {
+    return mapAuditLogRecordToDto(record, actorName, resolvedLabel);
   }
 
   static entityKey(entityType: string, entityId: string): string {
@@ -228,12 +242,21 @@ export class AuditQueryBuilder {
     total: number,
     pagination: AuditPaginationParams,
     deletedEntityKeys: ReadonlySet<string> = new Set(),
+    actorNames: ReadonlyMap<string, string> = new Map(),
+    entityLabels: ReadonlyMap<string, string> = new Map(),
   ): AuditLogListResponseDto {
     const totalPages = Math.ceil(total / pagination.limit) || 1;
 
     return {
       data: records.map((record) => ({
-        ...this.mapRecordToDto(record),
+        ...this.mapRecordToDto(
+          record,
+          (record.actor_user_id && actorNames.get(record.actor_user_id)) ||
+            null,
+          entityLabels.get(
+            AuditQueryBuilder.entityKey(record.entity_type, record.entity_id),
+          ) ?? null,
+        ),
         entityDeleted: deletedEntityKeys.has(
           AuditQueryBuilder.entityKey(record.entity_type, record.entity_id),
         ),

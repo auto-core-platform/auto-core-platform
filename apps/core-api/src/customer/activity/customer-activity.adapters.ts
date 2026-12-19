@@ -501,7 +501,6 @@ function createAuditLogAdapter(
         select: {
           id: true,
           action: true,
-          actor_email: true,
           actor_role: true,
           changed_fields: true,
           redacted_fields: true,

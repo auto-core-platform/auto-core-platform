@@ -18,6 +18,9 @@ function makeOp(key: string, sku: string, state: InventoryPriceOperationDto['sta
     key,
     itemId: `item-${key}`,
     sku,
+    partName: `Part ${sku}`,
+    brand: 'Mahle',
+    partNumber: `PN-${sku}`,
     state,
     kind: 'RETAIL_PRICE',
     expectedRevision: 1,
@@ -71,16 +74,17 @@ describe('InventoryPriceOperationsPanel (AUT-1063)', () => {
       expect(button.textContent).toBe('')
     }
 
-    const skuEl = screen.getByText('VERY-LONG-SUPPLIER-SKU-0001')
-    expect(skuEl).toHaveClass('truncate')
-    expect(skuEl).toHaveAttribute('title', 'VERY-LONG-SUPPLIER-SKU-0001')
+    const nameEl = screen.getByText('Part VERY-LONG-SUPPLIER-SKU-0001')
+    expect(nameEl).toHaveClass('truncate')
+    expect(nameEl).toHaveAttribute('title', 'Part VERY-LONG-SUPPLIER-SKU-0001')
+    expect(screen.getAllByText(/^Mahle · PN-VERY-LONG-SUPPLIER-SKU-000\d$/)).toHaveLength(2)
 
     const appliedBadges = screen.getAllByText(deInventory.bulk.adjustPrice.states.applied)
     expect(appliedBadges[0]).toHaveClass('border-success/30', 'bg-success/10', 'text-success')
 
     fireEvent.click(markSeenButtons[0])
-    expect(screen.queryByText('VERY-LONG-SUPPLIER-SKU-0001')).not.toBeInTheDocument()
-    expect(screen.getByText('VERY-LONG-SUPPLIER-SKU-0002')).toBeInTheDocument()
+    expect(screen.queryByText('Part VERY-LONG-SUPPLIER-SKU-0001')).not.toBeInTheDocument()
+    expect(screen.getByText('Part VERY-LONG-SUPPLIER-SKU-0002')).toBeInTheDocument()
   })
 })
 
@@ -147,8 +151,8 @@ describe('InventoryPriceOperationsPanel grouping (AUT-1092)', () => {
     renderPanel()
 
     expect(screen.getByText('2 Preisänderungen zu prüfen')).toBeInTheDocument()
-    expect(screen.getAllByText('TECDOC-BOSCH-SKU-A')).toHaveLength(1)
-    expect(screen.getAllByText('TECDOC-ATE-SKU-B')).toHaveLength(1)
+    expect(screen.getAllByText('Part TECDOC-BOSCH-SKU-A')).toHaveLength(1)
+    expect(screen.getAllByText('Part TECDOC-ATE-SKU-B')).toHaveLength(1)
   })
 
   it('WHEN the user needs an older operation on a grouped SKU THEN expanding shows earlier operations without listing them at top level', () => {
@@ -185,8 +189,8 @@ describe('InventoryPriceOperationsPanel grouping (AUT-1092)', () => {
     expect(markSeenButtons).toHaveLength(2)
     fireEvent.click(markSeenButtons[0])
 
-    expect(screen.queryByText('SKU-A')).not.toBeInTheDocument()
-    expect(screen.getByText('SKU-B')).toBeInTheDocument()
+    expect(screen.queryByText('Part SKU-A')).not.toBeInTheDocument()
+    expect(screen.getByText('Part SKU-B')).toBeInTheDocument()
     expect(screen.getByText('1 Preisänderung zu prüfen')).toBeInTheDocument()
     expect(priceOpsApi.getSeenPriceOperationKeys()).toEqual(new Set(['a-1', 'a-2']))
   })
@@ -206,7 +210,7 @@ describe('InventoryPriceOperationsPanel grouping (AUT-1092)', () => {
     mockDiscovery(ops, mutateAsync)
     renderPanel()
 
-    expect(screen.getAllByText('SKU-A')).toHaveLength(1)
+    expect(screen.getAllByText('Part SKU-A')).toHaveLength(1)
     const fenceBtn = screen.getByRole('button', { name: deInventory.bulk.adjustPrice.markNotApplied })
     expect(fenceBtn).toBeVisible()
     fireEvent.click(fenceBtn)
@@ -248,8 +252,44 @@ describe('InventoryPriceOperationsPanel phone scroll (AUT-1091)', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(6)
 
     fireEvent.click(screen.getAllByRole('button', { name: deInventory.bulk.adjustPrice.discovery.markSeen })[0])
-    expect(screen.queryByText('SKU-0')).not.toBeInTheDocument()
-    expect(screen.getByText('SKU-1')).toBeInTheDocument()
+    expect(screen.queryByText('Part SKU-0')).not.toBeInTheDocument()
+    expect(screen.getByText('Part SKU-1')).toBeInTheDocument()
   })
 })
 
+
+describe('InventoryPriceOperationsPanel part naming (AUT-2452)', () => {
+  const TECHNICAL_KEY = 'TECDOC-BOSCH-TDQA1120R1FIL-ea14af88'
+
+  afterEach(() => {
+    cleanup()
+    window.localStorage.clear()
+    vi.clearAllMocks()
+  })
+
+  it('WHEN a part cannot be resolved THEN a neutral fallback shows and never the technical key', () => {
+    mockDiscovery([makeItemOp('op-1', 'item-1', TECHNICAL_KEY, { partName: null, brand: null, partNumber: null })])
+    renderPanel()
+    expect(screen.getByText(deInventory.bulk.adjustPrice.discovery.unknownPart)).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain(TECHNICAL_KEY)
+    expect(document.body.innerHTML).not.toContain(TECHNICAL_KEY)
+  })
+
+  it('WHEN a catalog part is listed THEN name and part number show and the technical key does not', () => {
+    mockDiscovery([
+      makeItemOp('op-1', 'item-1', TECHNICAL_KEY, { partName: 'Ölfilter', brand: 'Bosch', partNumber: '1109.AL' }),
+    ])
+    renderPanel()
+    expect(screen.getByText('Ölfilter')).toBeInTheDocument()
+    expect(screen.getByText('Bosch · 1109.AL')).toBeInTheDocument()
+    expect(document.body.innerHTML).not.toContain(TECHNICAL_KEY)
+  })
+
+  it('WHEN a conflict offers a new preview THEN it receives the real part name', () => {
+    const onNewPreview = vi.fn()
+    mockDiscovery([makeItemOp('op-1', 'item-1', 'SKU-1', { state: 'CONFLICT', partName: 'Ölfilter' })])
+    renderPanel(onNewPreview)
+    fireEvent.click(screen.getByRole('button', { name: deInventory.bulk.adjustPrice.newPreview }))
+    expect(onNewPreview).toHaveBeenCalledWith({ id: 'item-1', sku: 'SKU-1', name: 'Ölfilter' })
+  })
+})

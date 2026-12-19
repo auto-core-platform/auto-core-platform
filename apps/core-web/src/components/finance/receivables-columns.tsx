@@ -76,9 +76,21 @@ export function invoiceColumns(t: TFunction<'finance'>): ColumnDef<ReceivableRow
       accessorFn: (row) => row.outstanding,
       meta: { mobile: 'trailing', numeric: true },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.outstanding')} />,
-      cell: ({ row }) => <span className='font-medium'>{amount(row.original.outstanding, row.original.currency)}</span>,
+      cell: ({ row }) => <OutstandingCell row={row.original} t={t} />,
     },
   ]
+}
+
+/** A credit row shows "Guthaben x €" instead of "0,00": it is not an open item. */
+function OutstandingCell({ row, t }: { row: ReceivableRow; t: TFunction<'finance'> }) {
+  if (Number(row.customerCredit) > 0) {
+    return (
+      <span className='font-medium' data-testid='receivable-credit-amount'>
+        {t('receivables.creditAmount', { amount: amount(row.customerCredit, row.currency) })}
+      </span>
+    )
+  }
+  return <span className='font-medium'>{amount(row.outstanding, row.currency)}</span>
 }
 
 export function customerColumns(t: TFunction<'finance'>): ColumnDef<ReceivableCustomerRow & { id: string }>[] {

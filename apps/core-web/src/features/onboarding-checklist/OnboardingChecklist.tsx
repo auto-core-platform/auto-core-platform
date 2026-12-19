@@ -48,6 +48,7 @@ function OnboardingChecklistCard({ userId, tenantId }: { userId: string; tenantI
           </p>
         </div>
         <Button
+          data-action-exempt="ui-state"
           variant="ghost"
           size="icon"
           onClick={handleDismiss}

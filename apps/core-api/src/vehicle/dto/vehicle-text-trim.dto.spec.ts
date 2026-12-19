@@ -8,23 +8,54 @@ describe('Vehicle DTO text trimming (AUT-1745)', () => {
   const run = (metatype: new () => object, body: Record<string, unknown>) =>
     pipe.transform(body, { type: 'body', metatype });
 
-  it.each([
-    ['make', { make: '   ', model: 'Golf', year: 2020 }],
-    ['model', { make: 'VW', model: '   ', year: 2020 }],
-  ])('rejects create with only %s of spaces', async (_field, body) => {
-    await expect(run(CreateVehicleDto, body)).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
-  });
+  const MAKE = { field: 'make', code: 'VEHICLE_MAKE_REQUIRED' };
+  const MODEL = { field: 'model', code: 'VEHICLE_MODEL_REQUIRED' };
 
-  it.each([{ make: '  ' }, { model: ' ' }])(
-    'rejects update with %o',
-    async (body) => {
-      await expect(run(UpdateVehicleDto, body)).rejects.toBeInstanceOf(
-        BadRequestException,
-      );
+  const rejection = async (
+    metatype: new () => object,
+    body: Record<string, unknown>,
+  ) => {
+    const err = await run(metatype, body).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(BadRequestException);
+    return (err as BadRequestException).getResponse();
+  };
+
+  it.each([
+    ['make', { make: '   ', model: 'Golf', year: 2020 }, [MAKE]],
+    ['model', { make: 'VW', model: '   ', year: 2020 }, [MODEL]],
+    [
+      'make and model',
+      { make: '   ', model: '   ', year: 2020 },
+      [MAKE, MODEL],
+    ],
+  ])(
+    'rejects create with only %s of spaces (AUT-2359 coded)',
+    async (_field, body, issues) => {
+      expect(await rejection(CreateVehicleDto, body)).toMatchObject({
+        code: 'VEHICLE_VALIDATION_FAILED',
+        field_issues: issues,
+      });
     },
   );
+
+  it.each([
+    [{ make: '  ' }, [MAKE]],
+    [{ model: ' ' }, [MODEL]],
+  ])('rejects update with %o (AUT-2359 coded)', async (body, issues) => {
+    expect(await rejection(UpdateVehicleDto, body)).toMatchObject({
+      code: 'VEHICLE_VALIDATION_FAILED',
+      field_issues: issues,
+    });
+  });
+
+  it('accepts an update without make and model', async () => {
+    const dto = await run(UpdateVehicleDto, { year: 2021 });
+    expect(dto).toMatchObject({ year: 2021 });
+    expect(dto).toMatchObject({ make: undefined, model: undefined });
+  });
 
   it('trims make and model and stores optional blank fields as null', async () => {
     const dto = (await run(CreateVehicleDto, {

@@ -383,6 +383,64 @@ describe('invoice-pdf.layout', () => {
     });
   });
 
+  describe('AUT-2642 customer country line', () => {
+    const withCountry = (
+      sellerIso: 'AT' | 'DE',
+      country: string,
+      locale?: 'de' | 'en',
+    ) => {
+      const snapshot = createV2Snapshot();
+      snapshot.seller!.country_iso = sellerIso;
+      snapshot.customer.address_country = country;
+      if (locale) {
+        Object.assign(snapshot, {
+          document_locale: locale,
+          format_locale: locale === 'de' ? 'de-AT' : 'en-GB',
+          translation_bundle_version: I18N_TRANSLATION_BUNDLE_VERSION,
+          legal_text_version: null,
+        });
+      }
+      return snapshot;
+    };
+    const localized = (snapshot: InvoiceSnapshot) =>
+      buildInvoiceHtmlDocumentForSnapshot(
+        snapshot,
+        'RE-2026-0042',
+        escapeHtml,
+        createInvoicePdfDateFormatter(snapshot),
+        resolveInvoicePdfLayoutContext(snapshot),
+      );
+
+    it('prints no country for a customer in the seller country', () => {
+      const snapshot = withCountry('AT', 'AT', 'de');
+      expect(buildInvoiceCustomerSection(snapshot, escapeHtml)).not.toContain(
+        '<div>AT</div>',
+      );
+      expect(localized(snapshot)).not.toContain('<div>AT</div>');
+    });
+
+    it('prints the German country name for a DE customer of an AT seller', () => {
+      const snapshot = withCountry('AT', 'DE', 'de');
+      expect(buildInvoiceCustomerSection(snapshot, escapeHtml)).toContain(
+        '<div>Deutschland</div>',
+      );
+      expect(localized(snapshot)).toContain('<div>Deutschland</div>');
+    });
+
+    it('prints the English country name in an English document', () => {
+      expect(localized(withCountry('AT', 'DE', 'en'))).toContain(
+        '<div>Germany</div>',
+      );
+    });
+
+    it('never changes free text and leaves the snapshot untouched', () => {
+      const snapshot = withCountry('AT', 'Schweiz (CH)', 'de');
+      const before = JSON.stringify(snapshot);
+      expect(localized(snapshot)).toContain('<div>Schweiz (CH)</div>');
+      expect(JSON.stringify(snapshot)).toBe(before);
+    });
+  });
+
   describe('buildInvoiceCustomerSection', () => {
     it.each(['CH', '', undefined, null])(
       'keeps unknown seller country %p VAT fallback',
@@ -887,6 +945,7 @@ describe('invoice-pdf.layout', () => {
       const header = buildInvoiceHeader('CN-2026-0002', escapeHtml, snapshot);
 
       expect(header).toContain('<h1>Rechnungskorrektur</h1>');
+      expect(header).toContain('CN-2026-0002 · zu Rechnung RE-2026-0042');
       expect(header).not.toContain('Gutschrift');
       expect(header).not.toContain('Stornorechnung');
     });

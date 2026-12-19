@@ -55,6 +55,19 @@ describe('filterMechanicQueue', () => {
     }
   })
 
+  it('finds a task by vehicle and task words together (AUT-2320)', () => {
+    const audi = { ...baseItem.vehicle, make: 'Audi', model: 'A4', plate: 'W-7741UA' }
+    const clio = { ...baseItem.vehicle, make: 'Renault', model: 'Clio', plate: 'W-57A' }
+    const rows = [
+      { ...baseItem, taskTitle: 'Bremsbeläge vorne erneuern', vehicle: audi },
+      { ...baseItem, taskId: 'x2', taskTitle: 'Klimaservice', orderNumber: 'WO-2026-0051', vehicle: clio },
+    ]
+    expect(filterMechanicQueue(rows, 'Audi Bremse')).toEqual([rows[0]])
+    expect(filterMechanicQueue(rows, 'Clio Klima')).toEqual([rows[1]])
+    expect(filterMechanicQueue(rows, '0051 57a')).toEqual([rows[1]])
+    expect(filterMechanicQueue(rows, 'Audi Klima')).toEqual([])
+  })
+
   it('handles a null plate safely', () => {
     expect(filterMechanicQueue(items, 'audi')).toEqual([items[1]])
   })
@@ -169,6 +182,10 @@ describe('getMechanicQueuePartsReadiness', () => {
     expect(
       getMechanicQueuePartsReadiness(withLines([line('PENDING_PICK'), line('REQUESTED'), line(null), line('STAGED'), line('CANCELLED')])),
     ).toEqual({ kind: 'open', count: 2 })
+  })
+
+  it('counts one blocking line out of three as one open part', () => {
+    expect(getMechanicQueuePartsReadiness(withLines([line('PENDING_PICK'), line(null), line('STAGED', false)]))).toEqual({ kind: 'open', count: 1 })
   })
 
   it('is ready when a status-less free-text line sits next to staged or consumed lines', () => {

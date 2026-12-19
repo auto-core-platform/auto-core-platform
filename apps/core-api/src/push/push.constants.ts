@@ -44,3 +44,12 @@ export const PUSH_DEFAULT_ROLES = [
   EmployeeRole.PARTS_CLERK,
   EmployeeRole.MECHANIC,
 ] as const;
+
+/**
+ * Operational alerts for OWNER and ADMIN (ADR-0049 §5.5). They are not a personal choice: no setting turns them on or
+ * off, so the sender skips the event choice and quiet hours for them. Membership is still checked at send time.
+ */
+export const PUSH_OPERATIONAL_EVENT_TYPES: readonly NotificationEventType[] = [
+  NotificationEventType.AUTOSIGN_CONNECTION_PAUSED,
+  NotificationEventType.AUTOSIGN_CONNECTION_RESUMED,
+];

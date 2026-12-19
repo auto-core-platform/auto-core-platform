@@ -8,6 +8,7 @@ import { useInvoiceCreditContext } from '@/api/useCreditNotes'
 import type { Invoice } from '@/api/types'
 import { CreateCreditNoteDialog } from '@/components/finance/create-credit-note-dialog-content'
 import { isSettleableStatus } from '@/components/finance/invoice-settlement-state'
+import { InvoicePaymentsCard } from '@/components/finance/InvoicePaymentsCard'
 import { InvoiceSettlementPanel } from '@/components/finance/InvoiceSettlementPanel'
 import { useInvoiceSettlement } from '@/api/useInvoiceSettlement'
 import type { SettlementResponse } from '@/api/useInvoiceSettlement'
@@ -86,7 +87,8 @@ function useInvoiceCreditNotes(invoiceId: string, invoice: Invoice | undefined) 
   const access = useAccess()
   const canManage = canManageCreditNotes(access)
   const canRead = canReadCreditNotes(access)
-  const { data: context } = useInvoiceCreditContext(canRead ? invoiceId : '')
+  // A draft has no creditable lines; fetching only once the invoice is loaded and issued means the first fetch is the right one.
+  const { data: context } = useInvoiceCreditContext(canRead && invoice && invoice.status !== 'DRAFT' ? invoiceId : '')
   const { open: dialogOpen, onOpenChange: setDialogOpen } = useActionDialogParam(ENTITY_ACTION_IDS.invoiceCreateCreditNote)
 
   return {
@@ -175,12 +177,15 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
       <CustomerCreditNotice amount={invoice.customer_credit_amount} />
 
       {showSettlement ? (
-        <InvoiceSettlementPanel
-          outstanding={toNumber(resolveSettlementOutstanding(settlement?.outstanding, invoice))}
-          payment={settlement?.payment}
-          rksvMode={settlement?.rksvMode}
-          siteTimezone={settlement?.siteTimezone}
-        />
+        <>
+          <InvoiceSettlementPanel
+            outstanding={toNumber(resolveSettlementOutstanding(settlement?.outstanding, invoice))}
+            payment={settlement?.payment}
+            rksvMode={settlement?.rksvMode}
+            siteTimezone={settlement?.siteTimezone}
+          />
+          <InvoicePaymentsCard settlement={settlement} invoiceId={invoice.id} invoiceStatus={invoice.status} />
+        </>
       ) : null}
 
       <RelatedCreditNotesCard creditContext={creditNotes.context} />

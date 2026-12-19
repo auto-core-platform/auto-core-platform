@@ -1,16 +1,15 @@
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
   Copy,
   ExternalLink,
   HandMetal,
-  XCircle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ApproveProposalButton, RejectProposalButton } from './ApprovalsTab.decisionButtons'
 import { cn } from '@/lib/utils'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { AgentProposal } from '@/api/agent-proposals'
@@ -35,6 +34,7 @@ import {
   useFormatMoneyWithTaxBasis,
   useProposedLineTitle,
 } from './ApprovalsTab.proposedLines'
+import { SwitchSiteButton } from './ApprovalsTab.switchSite'
 import { MechanicFindingEvidence, isMechanicFindingAction } from './ApprovalsTab.mechanicFinding'
 
 type Payload = Record<string, unknown>
@@ -325,7 +325,6 @@ function ProposalActions({
   onApprove: (proposal: AgentProposal) => void
   onReject: (proposal: AgentProposal) => void
 }) {
-  const { t } = useTranslation('agent')
   const isHumanOnly = proposal.tier === 'HUMAN_ONLY'
 
   if (proposal.status !== 'PENDING') {
@@ -342,32 +341,28 @@ function ProposalActions({
       {isHumanOnly ? (
         <ManualHint />
       ) : (
-        <Button
-          type="button"
-          variant="default"
-          size="sm"
-          onClick={() => onApprove(proposal)}
+        <ApproveProposalButton
+          proposal={proposal}
+          pending={isActionPending}
           disabled={isActionPending || isApprovalBlocked(proposal)}
+          onDecide={onApprove}
           className="bg-success hover:bg-success/90 text-primary-foreground pointer-coarse:min-h-11"
-          data-testid={`approve-btn-${proposal.id}`}
-        >
-          <CheckCircle2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          {isActionPending ? t('approvals.approving') : t('approvals.approve')}
-        </Button>
+        />
       )}
       {isHumanOnly ? null : <ApprovalBlockHint proposal={proposal} />}
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={() => onReject(proposal)}
+      {isHumanOnly || !isOtherSiteProposal(proposal) ? null : (
+        <SwitchSiteButton
+          siteId={proposal.workshop_order_summary?.site_id}
+          siteName={proposal.workshop_order_summary?.site_name}
+          proposalId={proposal.id}
+        />
+      )}
+      <RejectProposalButton
+        proposal={proposal}
         disabled={isActionPending}
+        onDecide={onReject}
         className="text-destructive hover:text-destructive/80 hover:bg-destructive/10 border-destructive/30 pointer-coarse:min-h-11"
-        data-testid={`reject-btn-${proposal.id}`}
-      >
-        <XCircle className="mr-1.5 h-4 w-4" aria-hidden="true" />
-        {t('approvals.reject')}
-      </Button>
+      />
     </div>
   )
 }
@@ -433,6 +428,7 @@ function ProposalFooter({
 
       {/* Expand toggle */}
       <Button
+        data-action-exempt="ui-state"
         type="button"
         variant="ghost"
         size="sm"

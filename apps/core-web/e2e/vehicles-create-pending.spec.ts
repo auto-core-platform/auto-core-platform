@@ -22,10 +22,10 @@ async function fillAndSubmit(page: Page) {
   await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click()
 }
 
-test.describe('Vehicle create replaces the pending row (AUT-1742)', () => {
+test.describe('Vehicle create shows the confirmed row (AUT-1742)', () => {
   test.use({ viewport: { width: 375, height: 812 } })
 
-  test('WHEN a vehicle is created THEN the pending row becomes the server row and opens', async ({ page }, testInfo) => {
+  test('WHEN a vehicle is created THEN the confirmed row is listed and opens', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     const rows: Vehicle[] = []
     const created = createMockVehicleListItem({ id: 'veh-new', make: 'Skoda', model: 'Octavia', year: 2020, plate: 'W-1742' })

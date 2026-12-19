@@ -1,3 +1,4 @@
+import { stripLeadingNoBrand } from '@/lib/part-line-text'
 import { getErrorBody, getErrorCode, getErrorStatus } from '@/lib/error-utils'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -8,7 +9,7 @@ import { toteSlipHref, toteSlipToastOptions } from '@/features/workshop/tote-sli
 import { useLocations } from '@/api/locations'
 import { usePickWorkshopParts, useWorkshopOrder, useWorkshopPickAvailability } from '@/api/workshop'
 import { stagingTotesKey, useWorkshopStagingTotes } from '@/api/workshop-staging-totes'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import type { StorageLocation } from '@/api/locations'
@@ -252,6 +253,8 @@ function PickScanField({
 function ToteEmptyState() {
   const { t } = useTranslation('workshop')
   const canCreateTote = can(useAccess(), 'stock.location.manage')
+  const here = useLocation()
+  const returnTo = encodeURIComponent(`${here.pathname}${here.search}`)
   return (
     <div className='space-y-1 px-3 py-2 text-left text-sm'>
       <p>{t('pick.drawer.noTote')}</p>
@@ -259,7 +262,7 @@ function ToteEmptyState() {
         <>
           <p className='text-muted-foreground'>{t('pick.drawer.noToteHint')}</p>
           <Link
-            to='/settings/locations'
+            to={`/settings/locations?type=staging_tote&returnTo=${returnTo}`}
             className='inline-flex min-h-11 items-center font-medium underline underline-offset-4'
           >
             {t('pick.drawer.createTote')}
@@ -666,6 +669,7 @@ function WorkshopOrderPickDrawerBody({
 
           <div className='flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0'>
             <Button
+              data-action-exempt="ui-state"
               type='button'
               variant='outline'
               className='max-md:min-h-11'
@@ -722,6 +726,7 @@ function WorkshopOrderPickDrawerBody({
             />
             <PickSortToggle active={sortByLocation} onToggle={toggleSort} />
             <Button
+              data-action-exempt="ui-state"
               type='button'
               variant='ghost'
               size='sm'
@@ -768,7 +773,7 @@ function WorkshopOrderPickDrawerBody({
                   >
                     <TableCell className='px-2 sm:px-3'>
                       <div className='font-medium break-words'>{line.itemNo}</div>
-                      <div className='text-xs text-muted-foreground'>{line.description}</div>
+                      <div className='text-xs text-muted-foreground'>{stripLeadingNoBrand(line.description)}</div>
                       <RequestedTextNote requestedText={line.requestedText} description={line.description} />
                       <PickLineStock entry={availabilityByLineId.get(line.workshopTaskLineItemId)} />
                       <div className='text-xs text-muted-foreground sm:hidden'>

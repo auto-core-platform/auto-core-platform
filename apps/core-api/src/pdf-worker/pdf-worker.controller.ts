@@ -1,11 +1,5 @@
-import {
-  Controller,
-  HttpException,
-  Logger,
-  Param,
-  ParseUUIDPipe,
-  Post,
-} from '@nestjs/common';
+import { Controller, HttpException, Logger, Param, Post } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import * as Sentry from '@sentry/node';
 import { PdfWorker } from '../common/pdf/pdf-worker.decorator.js';
 import { CreditNotePdfService } from '../credit-notes/credit-note-pdf.service.js';
@@ -56,7 +50,7 @@ export class PdfWorkerController {
 
   @Post('invoices/:id/pdf/worker')
   @PdfWorker('invoice')
-  async generateInvoicePdf(@Param('id', ParseUUIDPipe) id: string) {
+  async generateInvoicePdf(@Param('id', ResourceIdPipe) id: string) {
     try {
       await this.invoicePdfService.generateNow(id);
     } catch (error) {
@@ -72,7 +66,7 @@ export class PdfWorkerController {
 
   @Post('credit-notes/:id/pdf/worker')
   @PdfWorker('credit-note')
-  async generateCreditNotePdf(@Param('id', ParseUUIDPipe) id: string) {
+  async generateCreditNotePdf(@Param('id', ResourceIdPipe) id: string) {
     try {
       await this.creditNotePdfService.generateNow(id);
     } catch (error) {
@@ -88,21 +82,21 @@ export class PdfWorkerController {
 
   @Post('workshop/orders/:id/pdf/worker')
   @PdfWorker('workshop-order')
-  async generateWorkshopOrderPdf(@Param('id', ParseUUIDPipe) id: string) {
+  async generateWorkshopOrderPdf(@Param('id', ResourceIdPipe) id: string) {
     await this.workshopPdfService.generateNow(id);
   }
 
   @Post('workshop/estimates/:id/pdf/worker')
   @PdfWorker('workshop-estimate')
-  async generateWorkshopEstimatePdf(@Param('id', ParseUUIDPipe) id: string) {
+  async generateWorkshopEstimatePdf(@Param('id', ResourceIdPipe) id: string) {
     await this.workshopEstimatePdfService.generateNow(id);
   }
 
   @Post('workshop/orders/:orderId/warranty-claims/:id/pdf/worker')
   @PdfWorker('warranty-claim')
   async generateWarrantyClaimPdf(
-    @Param('orderId', ParseUUIDPipe) orderId: string,
-    @Param('id', ParseUUIDPipe) claimId: string,
+    @Param('orderId', ResourceIdPipe) orderId: string,
+    @Param('id', ResourceIdPipe) claimId: string,
   ) {
     try {
       await this.warrantyClaimPdfService.generateNow(orderId, claimId);
@@ -119,7 +113,7 @@ export class PdfWorkerController {
 
   @Post('tyre-sets/events/:id/receipt/worker')
   @PdfWorker('tyre-receipt')
-  async generateTyreReceiptPdf(@Param('id', ParseUUIDPipe) id: string) {
+  async generateTyreReceiptPdf(@Param('id', ResourceIdPipe) id: string) {
     try {
       await this.tyreReceiptService.generateNow(id);
     } catch (error) {

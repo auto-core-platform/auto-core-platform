@@ -53,7 +53,11 @@ describe('Workshop estimates list (e2e)', () => {
     return zonedWallClockToUtc(SITE_TIME_ZONE, year, month, day, 12, 0);
   };
 
-  async function createEstimateVersion(label: string, auth = adminAuth()) {
+  async function createEstimateVersion(
+    label: string,
+    auth = adminAuth(),
+    forCustomerId: string = customerId,
+  ) {
     const vehicle = await prisma.vehicle.create({
       data: {
         tenant_id: tenantId,
@@ -62,14 +66,14 @@ describe('Workshop estimates list (e2e)', () => {
         year: 2019,
         vin: `VIN-KVL-${randomUUID()}`,
         plate: `KV-${label}`,
-        customer_id: customerId,
+        customer_id: forCustomerId,
       },
     });
     const order = await api()
       .post('/api/workshop/orders')
       .set(auth)
       .send({
-        customerId,
+        customerId: forCustomerId,
         vehicleId: vehicle.id,
         odometer: 120000,
         fuelLevel: 40,
@@ -100,6 +104,10 @@ describe('Workshop estimates list (e2e)', () => {
       where: { id: versionId },
       data: {
         status: data.status,
+        // A version sent on an earlier day was created that day; a draft or one sent today keeps its creation time (now).
+        ...(data.sentDaysAgo === null || data.sentDaysAgo === 0
+          ? {}
+          : { createdAt: siteLocalNoon(siteLocalDay(data.sentDaysAgo)) }),
         sent_at:
           data.sentDaysAgo === null
             ? null
@@ -120,8 +128,8 @@ describe('Workshop estimates list (e2e)', () => {
     return api().get('/api/workshop/estimates').set(auth).query(query);
   }
 
-  /** Drafts have no sent date; they come last, by id descending. */
-  const drafts = () => [versionIds.F, versionIds.G].sort().reverse();
+  /** Drafts have no sent date; they sort by creation time, newest first (G was created after F). */
+  const drafts = () => [versionIds.G, versionIds.F];
 
   const ids = (body: { data: { version_id: string }[] }) =>
     body.data.map((row) => row.version_id);
@@ -198,23 +206,29 @@ describe('Workshop estimates list (e2e)', () => {
     await prisma.workshopTask.deleteMany();
     await prisma.workshopOrder.deleteMany();
     await prisma.vehicle.deleteMany();
+    await prisma.customerConsent.deleteMany();
+    await prisma.customerCommunicationState.deleteMany();
     await prisma.customer.deleteMany();
     await cleanupTestUsers(basePrisma, createdUserIds);
     await teardownTestApp(app, prisma);
   });
 
-  it('lists the versions of the site newest sent first, drafts last, without superseded versions', async () => {
+  it('lists the versions of the site newest first, a newer draft before older sent ones, without superseded versions (AUT-2535)', async () => {
     const response = await list().expect(200);
 
     expect(ids(response.body)).toEqual([
+      ...drafts(),
       versionIds.A,
       versionIds.B,
       versionIds.C,
       versionIds.D,
-      ...drafts(),
     ]);
     expect(response.body.meta).toEqual({ page_size: 25, next_cursor: null });
-    expect(response.body.data[0]).toMatchObject({
+    expect(
+      response.body.data.find(
+        (row: { version_id: string }) => row.version_id === versionIds.A,
+      ),
+    ).toMatchObject({
       version_id: versionIds.A,
       estimate_number: expect.stringMatching(/^KV-\d{4}-\d{4}$/),
       version: 1,
@@ -225,8 +239,11 @@ describe('Workshop estimates list (e2e)', () => {
       vehicle_plate: 'KV-A',
       total_gross: '192.00',
     });
-    expect(response.body.data[0].sent_at).toEqual(expect.any(String));
-    expect(response.body.data[0].valid_until).toEqual(expect.any(String));
+    const sentRow = response.body.data.find(
+      (row: { version_id: string }) => row.version_id === versionIds.A,
+    );
+    expect(sentRow.sent_at).toEqual(expect.any(String));
+    expect(sentRow.valid_until).toEqual(expect.any(String));
   });
 
   it('filters the approved estimates that deviate and whose customer was not informed (AUT-1928)', async () => {
@@ -276,6 +293,22 @@ describe('Workshop estimates list (e2e)', () => {
     expect(ids((await list({ status: 'DRAFT' }).expect(200)).body)).toEqual(
       drafts(),
     );
+  });
+
+  it('takes several statuses as an OR, a comma list or repeated (AUT-2535)', async () => {
+    expect(
+      ids((await list({ status: 'SENT,APPROVED' }).expect(200)).body),
+    ).toEqual([versionIds.A, versionIds.B, versionIds.C]);
+    expect(
+      ids((await list({ status: 'SENT,EXPIRED' }).expect(200)).body),
+    ).toEqual([versionIds.A, versionIds.B, versionIds.D]);
+    expect(
+      ids(
+        (await list({ status: ['APPROVED', 'DRAFT'] as never }).expect(200))
+          .body,
+      ),
+    ).toEqual([...drafts(), versionIds.C]);
+    await list({ status: 'SENT,WAITING' }).expect(400);
   });
 
   it('pages across drafts, which have no sent date, without repeating or skipping one', async () => {
@@ -329,7 +362,7 @@ describe('Workshop estimates list (e2e)', () => {
 
   it('pages with an opaque cursor that stays stable while newer estimates are sent', async () => {
     const firstPage = await list({ pageSize: 2 }).expect(200);
-    expect(ids(firstPage.body)).toEqual([versionIds.A, versionIds.B]);
+    expect(ids(firstPage.body)).toEqual(drafts());
     expect(firstPage.body.meta.page_size).toBe(2);
     const cursor = firstPage.body.meta.next_cursor as string;
     expect(cursor).toEqual(expect.any(String));
@@ -343,12 +376,12 @@ describe('Workshop estimates list (e2e)', () => {
     });
 
     const secondPage = await list({ pageSize: 2, cursor }).expect(200);
-    expect(ids(secondPage.body)).toEqual([versionIds.C, versionIds.D]);
+    expect(ids(secondPage.body)).toEqual([versionIds.A, versionIds.B]);
     const thirdPage = await list({
       pageSize: 2,
       cursor: secondPage.body.meta.next_cursor,
     }).expect(200);
-    expect(ids(thirdPage.body)).toEqual(drafts());
+    expect(ids(thirdPage.body)).toEqual([versionIds.C, versionIds.D]);
     expect(thirdPage.body.meta.next_cursor).toBeNull();
 
     const seen = [
@@ -369,7 +402,7 @@ describe('Workshop estimates list (e2e)', () => {
     await list({ customerId: 'not-a-uuid' }).expect(400);
   });
 
-  it('carries the phone of the customer, no call permission without consent and no follow-up yet (AUT-1929)', async () => {
+  it('carries the phone of the customer, "unknown" allowed for the requested follow-up and no follow-up yet (AUT-1929, AUT-2539)', async () => {
     const response = await list().expect(200);
 
     const row = response.body.data.find(
@@ -378,9 +411,198 @@ describe('Workshop estimates list (e2e)', () => {
     expect(row).toMatchObject({
       version_id: versionIds.A,
       customer_phone: '+43 660 1234567',
-      phone_consent_allowed: false,
+      phone_contact: 'UNKNOWN',
+      phone_consent_allowed: true,
+      requested_by_customer: true,
+      follow_up_call_block_reason: null,
       follow_up: null,
     });
+  });
+
+  /** A customer with its own SENT estimate, so blocking one customer never changes the other tests. */
+  async function sentVersionOfNewCustomer(
+    label: string,
+    options: { validDays?: number; requested?: boolean } = {},
+  ) {
+    const own = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        first_name: label,
+        last_name: 'Nachfass',
+        email: `kvl-${label}-${randomUUID()}@example.com`,
+        phone: '+43 660 7654321',
+        type: 'PRIVATE',
+        address_street: 'Hauptstraße 3',
+        address_zip: '8010',
+        address_city: 'Graz',
+        address_country: 'AT',
+      },
+    });
+    const created = await createEstimateVersion(label, adminAuth(), own.id);
+    await setVersion(created.versionId, {
+      status: WorkshopEstimateStatus.SENT,
+      sentDaysAgo: 1,
+      validDays: options.validDays ?? 30,
+    });
+    if (options.requested === false) {
+      await prisma.workshopEstimate.updateMany({
+        where: { versions: { some: { id: created.versionId } } },
+        data: { requested_by_customer: false },
+      });
+    }
+    return { customerId: own.id, versionId: created.versionId };
+  }
+
+  const rowOf = async (versionId: string) =>
+    (await list({ pageSize: 100 }).expect(200)).body.data.find(
+      (entry: { version_id: string }) => entry.version_id === versionId,
+    );
+
+  const followUpRoute = (versionId: string) =>
+    `/api/workshop/estimates/${versionId}/follow-ups`;
+
+  it('allows the follow-up call for an unknown customer on a requested estimate inside its validity (AUT-2539)', async () => {
+    const { versionId } = await sentVersionOfNewCustomer('unknown');
+
+    expect(await rowOf(versionId)).toMatchObject({
+      phone_consent_allowed: true,
+      follow_up_call_block_reason: null,
+    });
+    await api()
+      .post(followUpRoute(versionId))
+      .set(adminAuth())
+      .send({ outcome: 'REACHED' })
+      .expect(201);
+  });
+
+  it('refuses the call when the estimate was not requested by the customer, with the reason on the row (AUT-2539)', async () => {
+    const { versionId } = await sentVersionOfNewCustomer('notreq', {
+      requested: false,
+    });
+
+    expect(await rowOf(versionId)).toMatchObject({
+      requested_by_customer: false,
+      follow_up_call_block_reason: 'NOT_REQUESTED',
+    });
+    const response = await api()
+      .post(followUpRoute(versionId))
+      .set(adminAuth())
+      .send({ outcome: 'REACHED' })
+      .expect(409);
+    expect(response.body).toMatchObject({
+      code: 'ESTIMATE_FOLLOW_UP_CALL_NOT_ALLOWED',
+      reason: 'NOT_REQUESTED',
+    });
+  });
+
+  it('stores "vom Kunden angefragt" at creation: set by default, switchable off (AUT-2539)', async () => {
+    const make = async (label: string, extra: object) => {
+      const own = await prisma.customer.create({
+        data: {
+          tenant_id: tenantId,
+          first_name: label,
+          last_name: 'Angefragt',
+          type: 'PRIVATE',
+          address_street: 'Hauptstraße 4',
+          address_zip: '8010',
+          address_city: 'Graz',
+          address_country: 'AT',
+        },
+      });
+      const vehicle = await prisma.vehicle.create({
+        data: {
+          tenant_id: tenantId,
+          make: 'Skoda',
+          model: 'Fabia',
+          year: 2020,
+          vin: `VIN-KVR-${randomUUID()}`,
+          plate: `KR-${label}`,
+          customer_id: own.id,
+        },
+      });
+      const created = await api()
+        .post('/api/workshop/estimates')
+        .set(adminAuth())
+        .send({ customerId: own.id, vehicleId: vehicle.id, ...extra })
+        .expect(201);
+      return prisma.workshopEstimate.findFirstOrThrow({
+        where: { id: created.body.estimateId as string },
+        select: { requested_by_customer: true },
+      });
+    };
+
+    expect((await make('dflt', {})).requested_by_customer).toBe(true);
+    expect(
+      (await make('off', { requested_by_customer: false })).requested_by_customer,
+    ).toBe(false);
+  });
+
+  it('refuses the call after the validity and, without validity, 30 days after creation (AUT-2539)', async () => {
+    // D is a SENT version whose validity ended yesterday.
+    expect(await rowOf(versionIds.D)).toMatchObject({
+      follow_up_call_block_reason: 'WINDOW_PASSED',
+    });
+    const response = await api()
+      .post(followUpRoute(versionIds.D))
+      .set(adminAuth())
+      .send({ outcome: 'REACHED' })
+      .expect(409);
+    expect(response.body).toMatchObject({ reason: 'WINDOW_PASSED' });
+
+    const { versionId } = await sentVersionOfNewCustomer('nolimit');
+    await prisma.workshopEstimateVersion.update({
+      where: { id: versionId },
+      data: { valid_until: null, createdAt: new Date(now - 31 * DAY) },
+    });
+    expect(await rowOf(versionId)).toMatchObject({
+      follow_up_call_block_reason: 'WINDOW_PASSED',
+    });
+    await api()
+      .post(followUpRoute(versionId))
+      .set(adminAuth())
+      .send({ outcome: 'REACHED' })
+      .expect(409);
+  });
+
+  it('"Kunde will keine Anrufe" blocks the customer at once, with date, member and audit entry (AUT-2539)', async () => {
+    const { customerId: blockedId, versionId } =
+      await sentVersionOfNewCustomer('nocalls');
+
+    const response = await api()
+      .post(`/api/workshop/estimates/${versionId}/no-calls`)
+      .set(adminAuth())
+      .expect(200);
+    expect(response.body).toMatchObject({ customer_id: blockedId });
+    expect(new Date(response.body.blocked_at as string).getTime()).not.toBeNaN();
+    expect(response.body.blocked_by_member_id).toEqual(expect.any(String));
+
+    const revoked = await prisma.customerConsent.findMany({
+      where: { customer_id: blockedId, channel: 'PHONE', status: 'REVOKED' },
+    });
+    expect(revoked.length).toBeGreaterThan(0);
+    expect(revoked.every((e) => e.actor_member_id === response.body.blocked_by_member_id)).toBe(true);
+    expect(revoked.every((e) => e.revoked_at !== null)).toBe(true);
+    expect(
+      await prisma.auditLog.count({
+        where: {
+          entity_type: 'CustomerConsent',
+          entity_id: { in: revoked.map((e) => e.id) },
+        },
+      }),
+    ).toBe(revoked.length);
+
+    // A blocked customer never shows as callable and the call is refused, also for the follow-up purpose.
+    expect(await rowOf(versionId)).toMatchObject({
+      phone_contact: 'BLOCKED',
+      phone_consent_allowed: false,
+      follow_up_call_block_reason: 'CONTACT_BLOCKED',
+    });
+    const refused = await api()
+      .post(followUpRoute(versionId))
+      .set(adminAuth())
+      .send({ outcome: 'REACHED' })
+      .expect(409);
+    expect(refused.body).toMatchObject({ reason: 'CONTACT_BLOCKED' });
   });
 
   it('records a follow-up per estimate version: current entry on the list, history with who and when (AUT-1929)', async () => {
@@ -416,6 +638,32 @@ describe('Workshop estimates list (e2e)', () => {
       history.body.data.map((entry: { outcome: string }) => entry.outcome),
     ).toEqual(['DECLINED', 'NO_ANSWER']);
     expect(history.body.data[1].is_current).toBe(false);
+  });
+
+  it('refuses a follow-up on a draft with ESTIMATE_FOLLOW_UP_NOT_SENT and stores nothing; an approved version is refused too (AUT-2529)', async () => {
+    const draftRoute = `/api/workshop/estimates/${versionIds.F}/follow-ups`;
+    const response = await api()
+      .post(draftRoute)
+      .set(adminAuth())
+      .send({ outcome: 'REACHED' })
+      .expect(409);
+    expect(response.body).toMatchObject({
+      code: 'ESTIMATE_FOLLOW_UP_NOT_SENT',
+    });
+    expect(
+      await prisma.followUpEntry.count({
+        where: { workshop_estimate_version_id: versionIds.F },
+      }),
+    ).toBe(0);
+    expect(
+      (await api().get(draftRoute).set(adminAuth()).expect(200)).body.data,
+    ).toEqual([]);
+
+    await api()
+      .post(`/api/workshop/estimates/${versionIds.C}/follow-ups`)
+      .set(adminAuth())
+      .send({ outcome: 'REACHED' })
+      .expect(409);
   });
 
   it('refuses a follow-up in the past, for an unknown version and via the vehicle route (AUT-1929)', async () => {
@@ -465,6 +713,10 @@ describe('Workshop estimates list (e2e)', () => {
     const route = `/api/workshop/estimates/${versionIds.A}/follow-ups`;
     await api().get(route).set(tech).expect(403);
     await api().post(route).set(tech).send({ outcome: 'REACHED' }).expect(403);
+    await api()
+      .post(`/api/workshop/estimates/${versionIds.A}/no-calls`)
+      .set(tech)
+      .expect(403);
   });
 
   /** GET and POST on the follow-up routes of a version this session must not see: 404, and nothing is written. */

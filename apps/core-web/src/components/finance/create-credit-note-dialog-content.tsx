@@ -7,6 +7,7 @@ import {
   useCreateCreditNote,
   useInvoiceCreditContext,
 } from '@/api/useCreditNotes'
+import { CreditBalanceHint } from '@/components/finance/credit-note-balance-hint'
 import { CreateCreditNoteAmountLinesTable } from '@/components/finance/create-credit-note-amount-lines-table'
 import { CreateCreditNotePartialLinesTable } from '@/components/finance/create-credit-note-partial-lines-table'
 import { useAmountCreditLines } from '@/components/finance/use-amount-credit-lines'
@@ -20,6 +21,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { DateField } from '@/components/ui/date-field'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -67,12 +69,14 @@ type PartialLineState = {
 
 /** Expected gross credit shown before the draft is created; hidden until the credit context is loaded. */
 function CreditPreview({
+  invoice,
   mode,
   remainingLines,
   partialLines,
   partialLineErrors,
   amountGross,
 }: {
+  invoice: Invoice
   mode: DialogMode
   remainingLines: Array<{ remainingGross: string }> | undefined
   partialLines: PartialLineState[]
@@ -89,9 +93,12 @@ function CreditPreview({
         : sumPartialPreview(partialLines, partialLineErrors)
 
   return (
-    <p className="text-sm font-semibold" data-testid="credit-note-preview-gross">
-      {t('creditNotes.createDialog.previewGross', { amount: formatCurrency(gross) })}
-    </p>
+    <div className="space-y-1">
+      <p className="text-sm font-semibold" data-testid="credit-note-preview-gross">
+        {t('creditNotes.createDialog.previewGross', { amount: formatCurrency(gross) })}
+      </p>
+      <CreditBalanceHint invoice={invoice} previewGross={gross} />
+    </div>
   )
 }
 
@@ -127,11 +134,14 @@ function ReasonField({
   inputRef,
   value,
   invalid,
+  dateFilled,
   onChange,
 }: {
   inputRef: React.Ref<HTMLInputElement>
   value: string
   invalid: boolean
+  /** The date is already filled, so the first field that needs input is the reason. */
+  dateFilled: boolean
   onChange: (value: string) => void
 }) {
   const { t } = useTranslation('finance')
@@ -144,6 +154,7 @@ function ReasonField({
         id="credit-reason"
         ref={inputRef}
         value={value}
+        data-dialog-autofocus={dateFilled ? true : undefined}
         aria-required
         aria-invalid={invalid}
         aria-describedby={invalid ? 'credit-reason-error' : undefined}
@@ -392,11 +403,16 @@ export function CreateCreditNoteDialog({
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t('creditNotes.createDialog.title')}</DialogTitle>
-          <DialogDescription>
-            {t('creditNotes.createDialog.description', {
-              invoiceNumber: invoice.invoice_number ?? invoice.id.slice(0, 8),
-            })}
-          </DialogDescription>
+          <div className="flex items-center gap-2">
+            <DialogDescription>
+              {t('creditNotes.createDialog.description', {
+                invoiceNumber: invoice.invoice_number ?? invoice.id.slice(0, 8),
+              })}
+            </DialogDescription>
+            <InfoHint label={t('creditNotes.createDialog.infoLabel')} data-testid="credit-note-dialog-hint">
+              {t('creditNotes.createDialog.infoText')}
+            </InfoHint>
+          </div>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
@@ -410,7 +426,7 @@ export function CreateCreditNoteDialog({
           />
 
           <div className="space-y-2">
-            <ReasonField inputRef={guard.reasonRef} value={reason} invalid={guard.reasonInvalid} onChange={setReason} />
+            <ReasonField inputRef={guard.reasonRef} value={reason} invalid={guard.reasonInvalid} dateFilled={date !== ''} onChange={setReason} />
           </div>
 
           <CorrectionTypeField mode={mode} onChange={setMode} locked={isMarginScheme} />
@@ -435,6 +451,7 @@ export function CreateCreditNoteDialog({
           ) : null}
           <QuantityError blocker={guard.quantityError} errorRef={guard.quantityErrorRef} />
           <CreditPreview
+            invoice={invoice}
             mode={mode}
             remainingLines={creditContext?.remainingLines}
             partialLines={partialLines}

@@ -112,7 +112,7 @@ test.describe('Leave over New Year (AUT-1419)', () => {
       await expect(dialog.getByTestId('leave-year-split')).toHaveText('Wird auf 2026 und 2027 aufgeteilt.')
       await testInfo.attach(`hr-leave-year-split-hint-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
-      await dialog.getByRole('button', { name: '+ Urlaub' }).click()
+      await dialog.getByRole('button', { name: 'Buchen', exact: true }).click()
       await expect(dialog).toBeHidden()
       expect(posted).toEqual([{ employeeId: EMPLOYEE_ID, leaveType: 'VACATION', startOn: '2026-12-28', endOn: '2027-01-08' }])
       await testInfo.attach(`hr-leave-year-split-booked-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })

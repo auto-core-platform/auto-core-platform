@@ -73,6 +73,8 @@ Estimate (KVA) and customer communication.
 | Tool | Tier | Use when |
 | ---- | ---- | -------- |
 | `list_estimates` | AUTO | Find estimate versions by customer, order, status, or sent date. |
+| `get_estimate` | AUTO | Read one estimate version: status, totals (draft: preview total), validity, approval. |
+| `list_estimate_lines` | AUTO | Read the lines of one estimate version, paged. |
 | `list_order_communications` | AUTO | See what was already sent for an order (no message bodies). |
 | `propose_estimate_send` | Off; PROPOSE when enabled | Create or revise a KVA and email the approval link. Customer contact: run `check_contact_permission` first. |
 | `check_contact_permission` | AUTO | Before ANY message, email, or reminder to a customer. |
@@ -211,7 +213,7 @@ Read tools are tenant- or active-site-scoped by the server. Their tier is `AUTO`
 | `get_legal_entity` | Seller identity as printed on invoices, bank details masked, accounting profile status, tax rates, and number ranges | Read | AUTO |
 | `list_purchase_orders` | List purchase orders for the active site by status, vendor, order date range, or part, newest first | Read | AUTO |
 | `get_purchase_order` | Get a purchase order for the active site: lines with part and quantities, net amounts, vendor, and receipt summary | Read | AUTO |
-| `list_vendors` | List the tenant's vendors, newest first: id, name, and active; no bank or contact details | Read | AUTO |
+| `list_vendors` | List the tenant's vendors, by optional name `query`, newest first: id, name, and active; no bank or contact details | Read | AUTO |
 | `list_catalog_items` | List catalog parts, or labor operations with `type` labor, by query, active flag, and type, with net prices | Read | AUTO |
 | `get_catalog_item` | Get a catalog part: tax class, brand, cost and net price, default bin and vendor, and the last five price history rows | Read | AUTO |
 | `list_price_lists` | List applied supplier price lists with vendor, applied date, and item count, newest first | Read | AUTO |
@@ -265,6 +267,8 @@ Read tools are tenant- or active-site-scoped by the server. Their tier is `AUTO`
 | ---- | ----------- | ------ | ----------- |
 | `list_loaner_bookings` | List loaner bookings at the active site with optional status, customer, order, date range, or overdue-only filters | Read | AUTO |
 | `list_estimates` | List workshop estimate (KVA) versions at the active site; filter by customer, order, status, or sent date range | Read | AUTO |
+| `get_estimate` | Read one estimate (KVA) version: status, totals, validity, approval; no customer or vehicle block | Read | AUTO |
+| `list_estimate_lines` | Lines of one estimate version (sent snapshot or draft preview), paged; read only | Read | AUTO |
 | `list_order_communications` | Customer communication timeline for one workshop order (no message bodies) | Read | AUTO |
 | `get_check_in` | Vehicle check-in summary for a workshop order (checklist counts, damage zones, media ids; no signature image) | Read | AUTO |
 | `get_staff_availability` | Staff presence and scheduled hours for a day (OWNER/ADMIN; same access as HR attendance view) | Read | AUTO |
@@ -289,20 +293,20 @@ Policy-mode wording maps approximately as follows: `Allowed` to `AUTO`, `Ask fir
 
 ### Paging and response size
 
-Offset list and search tools accept `page` and `pageSize`; the server defaults to page 1 and 10 rows and caps `pageSize` at 25. Cursor-based tools take `pageSize` and an opaque `cursor` from `meta.next_cursor` with the same default and maximum. `get_customer` and `get_vehicle_history` page their order list with `orders_page_size` and `orders_cursor`. Offset cursors are limited to `get_capabilities`, the three stock/Pickerl report reads, and nothing else; other cursor tools use keyset positions.
+`search_customers` and `search_vehicles` take `page` and `page_size` and answer `meta.total`, `meta.page`, `meta.page_size`; the camelCase `pageSize` input (and `search_vehicles` `meta.pageSize`/`meta.pageCount`) is a deprecated alias. Other offset list tools accept `page` and `pageSize`; the server defaults to page 1 and 10 rows and caps `pageSize` at 25. Cursor-based tools take `pageSize` and an opaque `cursor` from `meta.next_cursor` with the same default and maximum. `get_customer` and `get_vehicle_history` page their order list with `orders_page_size` and `orders_cursor`. Offset cursors are limited to `get_capabilities`, the three stock/Pickerl report reads, and nothing else; other cursor tools use keyset positions.
 
 - `get_capabilities` pages the tool catalog by offset. Its default and maximum page size is 25. The catalog holds 66 tools, so follow `meta.next_cursor` before deciding that a write tool is unavailable.
 - `list_sites` pages with `pageSize` (default 10, max 25) and an opaque `cursor` from `meta.next_cursor`, in site code order.
 - `list_audit_events`, `get_entity_history`, `get_agent_action`, and `list_agent_actions` page with a keyset cursor. The default page size is 10 and the maximum is 25. Audit lists are newest first. `get_agent_action` log rows are oldest first.
 - `list_invoices` pages with a keyset cursor over issue date and invoice ID, with the same default and maximum. It is newest first.
 - `list_documents` pages with `pageSize` and a keyset `cursor` over generation time and record ID, with the same default and maximum. It is newest first. The order lists of `get_customer` and `get_vehicle_history` page with `orders_page_size` and `orders_cursor`, newest first, with the same default and maximum.
-- `list_purchase_orders` and `list_vendors` page the same way: `pageSize` and a keyset `cursor`, newest first, with the same default and maximum.
+- `list_purchase_orders` and `list_vendors` page the same way: `pageSize` and a keyset `cursor`, newest first, with the same default and maximum. `list_vendors` also returns `meta.total`, the count of vendors matching `query`.
 - `get_vehicle_stock_age_report`, `get_vehicle_stock_margin_report`, `list_pickerl_due`, `list_gewaehrleistung_due`, and `list_tyre_sets` take `pageSize` (default 10, max 25) and an opaque `cursor` from `meta.next_cursor`. Their cursor is an offset over the report's rows, so the next page starts after the last row returned.
 - `list_warranty_claims` pages with `pageSize` and a keyset `cursor` over `created_at` then claim `id`, newest first, with the same default and maximum.
 - `list_workshop_slots` pages with `pageSize` and a keyset `cursor` over `start_at` then `bay_id`, ascending. Rows are sorted that way before paging, so pages stay stable when the underlying slot list does not change between calls.
 - `list_available_loaners` pages with `pageSize` and a keyset `cursor` over `loaner_vehicle_id`, ascending. Treat availability as a snapshot: re-check before booking if you page across calls.
 - `list_loaner_bookings`, `list_estimates`, and `list_order_communications` page with `pageSize` (default 10, max 25) and an opaque `cursor` from `meta.next_cursor`. `list_loaner_bookings` supports `overdueOnly` (same overdue rules as `GET /workshop/loaner-bookings/overdue`). Example (German): welche Leihwagen sind überfällig? → `list_loaner_bookings` with `overdueOnly: true`.
-- `list_estimates` returns estimate versions for the active site. Example (German): welche KVAs von Kunde X sind offen? → `list_estimates` with `customerId` and `status: SENT` (or `APPROVED` as needed).
+- `list_estimates` returns estimate versions for the active site; a DRAFT row carries `draft_preview_total_gross` and `draft_line_count` (same source as the REST list). `get_estimate` and `list_estimate_lines` take `versionId`, read only, with the REST read permission `workshop.estimate.read` (OWNER, ADMIN, SALES; TECH does not see them). A version outside the tenant or active site is "not found". `list_estimate_lines` pages with `pageSize` (max 25) and `cursor`. `propose_estimate_send` takes `channel` in any letter case (`EMAIL` = `email`). No tool creates an estimate; that stays propose-only. Example (German): welche KVAs von Kunde X sind offen? → `list_estimates` with `customerId` and `status: SENT` (or `APPROVED` as needed).
 - `list_order_communications` requires `orderId` and returns `at`, `channel`, `direction`, `event_type`, and `delivery_state` only; recipients stay masked and message bodies are never returned.
 - `get_check_in` requires `orderId` and returns checklist summary counts, flagged item labels, damage zone ids, `signature_captured`, and media ids/purposes only.
 - `get_staff_availability` is OWNER/ADMIN only (forbidden for roles without HR attendance view access). Optional `date`, `siteId`, and `role` filter the roster. Never returns leave type, balances, or clock-event detail.
@@ -325,6 +329,7 @@ The serialized-result cap is 32 KB (32,768). An audit or agent action page drops
 - `list_invoices` and `get_invoice` read invoices for the active site only. An invoice at another site is not found.
 - Amounts are EUR decimal strings, such as `"174.00"`, never cents.
 - A list row's `total_gross` is the snapshot total for a committed invoice with a usable snapshot, the figure the PDF prints. A draft, or a committed invoice without a usable snapshot, shows its stored total.
+- `list_invoices` and `get_invoice` return `payment` for issued, finalized, and paid invoices (null for drafts and cancelled ones): `payment_state` (`OPEN`, `PARTIAL`, `PAID`, `OVERPAID`, `CREDITED`), `paid`, `credited`, `outstanding`, and `customer_credit` (paid beyond the gross minus finalized credit notes). It is derived from payments and finalized credit notes, never stored, so `status` can stay `ISSUED` while `payment_state` is `OVERPAID`. The tools need the same `invoice.read` permission as the REST invoice reads.
 - `get_invoice` sets `amount_source`. `snapshot` means the frozen data the PDF renders: lines, totals, and the seller block as printed. `stored` means the invoice's current rows, which apply to drafts and to invoices without a usable snapshot. Drafts have no seller block.
 - Legacy invoices with an older snapshot report totals and unit prices, and their line `net` and `gross` are `null`. A draft with an invoice-level discount also reports `null` line amounts.
 - `lines_truncated: true` means some lines did not fit the result cap, and `lines_total` is the full count. Say so and point the person to the invoice in the app. Lines cannot be paged.
@@ -334,7 +339,7 @@ The serialized-result cap is 32 KB (32,768). An audit or agent action page drops
 
 ### Workshop order list
 
-- `list_workshop_orders` lists workshop orders for the active site only. Optional `status` filters order status. Optional `estimate_status` (`SENT`, `APPROVED`, `DECLINED`, or `EXPIRED`) filters the newest non-superseded estimate version; a `SENT` version past `valid_until` counts as `EXPIRED`. Optional `scheduled_from` and `scheduled_to` bound `scheduled_start_at`; optional `sent_from` and `sent_to` bound the current version's `sent_at`. Bare dates are inclusive site-local days. Give each range together; `from` must not be after `to`.
+- `list_workshop_orders` lists workshop orders for the active site only. Optional `status` filters order status. Optional `estimate_status` (`DRAFT`, `SENT`, `APPROVED`, `DECLINED`, or `EXPIRED`) filters the newest non-superseded estimate version; a `SENT` version past `valid_until` counts as `EXPIRED`. Optional `scheduled_from` and `scheduled_to` bound `scheduled_start_at`; optional `sent_from` and `sent_to` bound the current version's `sent_at`. Bare dates are inclusive site-local days. Give each range together; `from` must not be after `to`.
 - Each row includes `estimate` (`number`, `version`, `status`, `sent_at`, `valid_until`, `total_gross`) or `null` when the order has no estimate. Amounts are EUR decimal strings.
 - `customer_id` still limits to live orders (`SCHEDULED`, `INTAKE`, `IN_PROGRESS`), as before. Paging uses `page` and `pageSize` (default 10, max 25).
 
@@ -536,3 +541,5 @@ All names and records below are fictional German examples.
 
 1. Read the workshop order with `get_workshop_order` (AUTO) and confirm it is `COMPLETED` with billable lines.
 2. To create an invoice draft, a tenant admin must enable `propose_invoice_draft_from_order`; when enabled it is PROPOSE, previews line items with net/VAT/gross totals and the invoice recipient, and creates only a DRAFT invoice when a person applies the pending action. Finalizing, sending, and recording payment stay human-only.
+
+- Every MCP tool input is strict (AUT-2646): an unknown argument is an error that lists the allowed arguments, and the tool does not run. Clients must not send extra fields. `list_vendors` takes `query` (name, case-insensitive, 1-100 characters).

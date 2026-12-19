@@ -13,6 +13,7 @@ import {
   createTenantAwarePrisma,
   createTestTenant,
   runWithTenantContext,
+  resolveTestMainSiteId,
   seedTestTenantMember,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
@@ -76,6 +77,15 @@ describe('Notification outbox: WAITING_CUSTOMER (e2e)', () => {
         userId: user.id,
         role: 'TECH',
       });
+      // AUT-2705: a mechanic only works on sites with an active membership.
+      await basePrisma.siteMembership.create({
+        data: {
+          tenant_id: tenantId,
+          user_id: user.id,
+          site_id: await resolveTestMainSiteId(basePrisma, tenantId),
+          is_active: true,
+        },
+      });
       authToken = authService.createTestToken({
         sub: firebaseUid,
         email: user.email,
@@ -127,6 +137,7 @@ describe('Notification outbox: WAITING_CUSTOMER (e2e)', () => {
       const order = await basePrisma.workshopOrder.create({
         data: {
           tenant_id: tenantId,
+          site_id: await resolveTestMainSiteId(basePrisma, tenantId),
           order_number: `WO-NOTIF-${Date.now()}`,
           customer_id: customer.id,
           vehicle_id: vehicle.id,

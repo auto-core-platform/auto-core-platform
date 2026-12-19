@@ -99,6 +99,7 @@ function setupDefaultMocks(task = makeTask()) {
   asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
   asMock(mechanicApi.useMechanicPartSuggestions).mockReturnValue({ data: [], isSuccess: true })
   asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
+  asMock(mechanicApi.useReceiveAllParts).mockReturnValue(createMutationMock())
   asMock(mechanicApi.useCancelPartRequest).mockReturnValue(createMutationMock())
   asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
   asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
@@ -393,7 +394,8 @@ describe('MechanicTaskDetailPage', () => {
       renderDetailPage()
 
       expect(screen.getByRole('button', { name: /^Complete$/i })).toBeDisabled()
-      expect(screen.getAllByText('Open')).toHaveLength(1)
+      expect(screen.queryByText('Open')).not.toBeInTheDocument()
+      expect(screen.getAllByText('Requested')).toHaveLength(1)
       expect(screen.getByRole('button', { name: 'Note on open parts' })).toBeInTheDocument()
     })
 
@@ -634,6 +636,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.useCompleteTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceiveAllParts).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCancelPartRequest).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
@@ -672,6 +675,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.useCompleteTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceiveAllParts).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCancelPartRequest).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
@@ -720,6 +724,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.useCompleteTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceiveAllParts).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCancelPartRequest).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
@@ -1009,6 +1014,7 @@ describe('MechanicTaskDetailPage', () => {
       renderDetailPage()
 
       fireEvent.click(screen.getByRole('button', { name: /^Start$/i }))
+      fireEvent.click(screen.getByRole('radio', { name: /Waiting for parts/i }))
       fireEvent.click(screen.getByRole('button', { name: /Confirm Switch/i }))
 
       await waitFor(() => {
@@ -1042,6 +1048,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.useSaveDiagnostics).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceiveAllParts).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCancelPartRequest).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
@@ -1049,6 +1056,7 @@ describe('MechanicTaskDetailPage', () => {
       renderDetailPage()
 
       fireEvent.click(screen.getByRole('button', { name: /^Start$/i }))
+      fireEvent.click(screen.getByRole('radio', { name: /Waiting for parts/i }))
       fireEvent.click(screen.getByRole('button', { name: /Confirm Switch/i }))
 
       await waitFor(() => {
@@ -1083,6 +1091,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.useSaveDiagnostics).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceiveAllParts).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCancelPartRequest).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
@@ -1090,6 +1099,7 @@ describe('MechanicTaskDetailPage', () => {
       renderDetailPage()
 
       fireEvent.click(screen.getByRole('button', { name: /^Start$/i }))
+      fireEvent.click(screen.getByRole('radio', { name: /Waiting for parts/i }))
       fireEvent.click(screen.getByRole('button', { name: /Confirm Switch/i }))
 
       await waitFor(() => {
@@ -1119,6 +1129,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.useSaveDiagnostics).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceiveAllParts).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCancelPartRequest).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
@@ -1126,6 +1137,7 @@ describe('MechanicTaskDetailPage', () => {
       renderDetailPage()
 
       fireEvent.click(screen.getByRole('button', { name: /^Start$/i }))
+      fireEvent.click(screen.getByRole('radio', { name: /Waiting for parts/i }))
       fireEvent.click(screen.getByRole('button', { name: /Confirm Switch/i }))
 
       await waitFor(() => {
@@ -1152,6 +1164,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.useSaveDiagnostics).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceiveAllParts).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCancelPartRequest).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
@@ -1174,6 +1187,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.useSaveDiagnostics).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceiveAllParts).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCancelPartRequest).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())

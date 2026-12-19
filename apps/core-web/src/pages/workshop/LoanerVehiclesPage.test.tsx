@@ -777,26 +777,11 @@ describe('LoanerVehiclesPage', () => {
     })
   })
 
-  it('WHEN a vehicle is free in the range THEN Buchen opens the booking with vehicle and range prefilled', async () => {
+  it('AUT-2522: WHEN the page loads THEN each vehicle shows once, in the table, with no second availability list', () => {
     renderPage('/workshop/loaner-vehicles')
-    const row = screen.getByTestId('availability-row-loaner-1')
-    expect(within(row).getByText('Frei')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Golf Ersatz buchen' }))
-    expect(await screen.findByTestId('booking-vehicle')).toHaveTextContent('2021 VW Golf · W-LOAN 1')
-    fireEvent.click(screen.getByTestId('customer-search'))
-    fireEvent.click(screen.getByRole('button', { name: 'Buchung anlegen' }))
-
-    await waitFor(() => {
-      expect(createBookingMutate).toHaveBeenCalledWith(
-        expect.objectContaining({ loanerVehicleId: 'loaner-1', customerId: 'cust-1' }),
-      )
-    })
-    const payload = createBookingMutate.mock.calls[0][0] as { plannedFrom: string; plannedTo: string }
-    const [from, to] = [new Date(payload.plannedFrom), new Date(payload.plannedTo)]
-    expect(from.getHours()).toBe(8)
-    expect(to.getHours()).toBe(17)
-    expect(to.getDate()).toBe(from.getDate())
+    expect(screen.queryByTestId('availability-row-loaner-1')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Verfügbarkeit')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Golf Ersatz')).toHaveLength(1)
   })
 
   it('WHEN the booking opens THEN the dialog names vehicle and plate and shows the vehicle is free', async () => {
@@ -862,66 +847,6 @@ describe('LoanerVehiclesPage', () => {
     expect(screen.getByRole('button', { name: 'Buchung anlegen' })).toBeDisabled()
   })
 
-  it('WHEN a vehicle is booked in the range THEN the row names who and until when and has no Buchen button', () => {
-    vi.mocked(loanerApi.useLoanerAvailability).mockReturnValue({
-      data: {
-        from: '2026-10-11T07:00:00.000Z',
-        to: '2026-10-11T16:00:00.000Z',
-        asOf: '2026-10-05T10:00:00.000Z',
-        data: [{ vehicle: mockFleetVehicle, available: false }],
-      },
-      isLoading: false,
-      isError: false,
-    } as unknown as ReturnType<typeof loanerApi.useLoanerAvailability>)
-    renderPage('/workshop/loaner-vehicles')
-
-    const row = screen.getByTestId('availability-row-loaner-1')
-    expect(within(row).getByText(/Belegt: Kunde bis/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Golf Ersatz buchen' })).not.toBeInTheDocument()
-  })
-
-  it('WHEN a handed-over loan is overdue THEN the row says overdue since, not a past end date as free', () => {
-    vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
-      data: { data: [{ ...handedOverBooking, plannedFrom: '2026-10-01T08:00:00.000Z', plannedTo: '2026-10-04T18:00:00.000Z' }] },
-      isLoading: false,
-    } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
-    vi.mocked(loanerApi.useLoanerAvailability).mockReturnValue({
-      data: {
-        from: '2026-10-11T07:00:00.000Z',
-        to: '2026-10-11T16:00:00.000Z',
-        asOf: '2026-10-05T10:00:00.000Z',
-        data: [{ vehicle: mockFleetVehicle, available: false }],
-      },
-      isLoading: false,
-      isError: false,
-    } as unknown as ReturnType<typeof loanerApi.useLoanerAvailability>)
-    renderPage('/workshop/loaner-vehicles')
-
-    const row = screen.getByTestId('availability-row-loaner-1')
-    expect(within(row).getByText(/Überfällig bei Kunde seit/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Golf Ersatz buchen' })).not.toBeInTheDocument()
-  })
-
-  it('WHEN the availability request fails THEN an error is shown instead of free vehicles', () => {
-    vi.mocked(loanerApi.useLoanerAvailability).mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      isError: true,
-    } as unknown as ReturnType<typeof loanerApi.useLoanerAvailability>)
-    renderPage('/workshop/loaner-vehicles')
-    expect(screen.getByRole('alert')).toHaveTextContent('Verfügbarkeit konnte nicht geladen werden.')
-  })
-
-  it('WHEN the fleet is empty THEN the availability shows the empty state', () => {
-    vi.mocked(loanerApi.useLoanerAvailability).mockReturnValue({
-      data: { from: '', to: '', data: [] },
-      isLoading: false,
-      isError: false,
-    } as unknown as ReturnType<typeof loanerApi.useLoanerAvailability>)
-    renderPage('/workshop/loaner-vehicles')
-    expect(screen.getByText('Keine Ersatzfahrzeuge.')).toBeInTheDocument()
-  })
-
   function openReturnDialog() {
     vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
       data: { data: [handedOverBooking] },
@@ -939,7 +864,7 @@ describe('LoanerVehiclesPage', () => {
     const breakdown = screen.getByTestId('loaner-cost-breakdown')
     expect(breakdown).toHaveTextContent('3 / 2')
     expect(breakdown).toHaveTextContent('80 % → 25 %')
-    expect(screen.getByLabelText('Betrag (€)')).toHaveValue('117.00')
+    expect(screen.getByLabelText('Betrag (€)')).toHaveValue('117,00')
     expect(screen.queryByLabelText('Grund')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
@@ -951,6 +876,57 @@ describe('LoanerVehiclesPage', () => {
       })
     })
     expect(returnMutate.mock.calls[0][0].data.feeCents).toBeUndefined()
+  })
+
+  it('WHEN the server rejects the return km THEN the German error with thousand dot shows at the field', async () => {
+    returnMutate.mockRejectedValue({ status: 400, data: { code: 'LOANER_ODOMETER_IN_INVALID', params: { minOdometer: '15000' } } })
+    openReturnDialog()
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
+
+    const alert = await screen.findByText(/mindestens 15\.000 sein/)
+    expect(alert).toHaveAttribute('id', 'return-odometer-error')
+    expect(screen.getByLabelText('Kilometerstand')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('WHEN the return amount is 1.250 THEN 1.250,00 EUR is sent, and a malformed amount is flagged at the field', async () => {
+    openReturnDialog()
+    const amount = screen.getByLabelText('Betrag (€)')
+    fireEvent.change(amount, { target: { value: '1.2.50' } })
+    expect(screen.getByRole('alert', { name: '' })).toHaveTextContent('Ungültiger Kostenbetrag')
+    expect(amount).toHaveAttribute('aria-invalid', 'true')
+
+    fireEvent.change(amount, { target: { value: '1.250' } })
+    fireEvent.change(screen.getByLabelText('Grund'), { target: { value: 'Pauschale' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
+    await waitFor(() => expect(returnMutate).toHaveBeenCalled())
+    expect(returnMutate.mock.calls[0][0].data.feeCents).toBe(125000)
+  })
+
+  it('WHEN the return amount is cleared and saved THEN an error is shown and nothing is sent', () => {
+    openReturnDialog()
+    fireEvent.change(screen.getByLabelText('Betrag (€)'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
+    expect(toast.error).toHaveBeenCalledWith('Ungültiger Kostenbetrag')
+    expect(returnMutate).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the daily rate is 1.250 THEN 125000 cents are saved, and a malformed rate is flagged at the field', async () => {
+    vi.mocked(loanerApi.useLoanerFleet).mockReturnValue({
+      data: { data: [{ ...mockFleetVehicle, dailyRateCents: 3900 }] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerFleet>)
+    renderPage()
+    const input = screen.getByLabelText('Tagessatz')
+    fireEvent.change(input, { target: { value: '12,3,4' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    expect(await screen.findByText('Ungültiger Tagessatz')).toHaveAttribute('id', 'loaner-daily-rate-error')
+    expect(updateVehicleMutate).not.toHaveBeenCalled()
+
+    fireEvent.change(input, { target: { value: '1.250' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => {
+      expect(updateVehicleMutate).toHaveBeenCalledWith({ id: 'loaner-1', data: { dailyRateCents: 125000 } })
+    })
   })
 
   it('WHEN the return dialog opens THEN hand-over values and live differences show before saving', () => {
@@ -1003,9 +979,10 @@ describe('LoanerVehiclesPage', () => {
       data: { ...returnCostPreview, splitInvoicingEnabled: false },
     } as unknown as ReturnType<typeof loanerApi.useLoanerReturnCostPreview>)
     openReturnDialog()
-    fireEvent.click(screen.getByLabelText('Kostenträger'))
-    expect(screen.getByRole('option', { name: 'Kunde' })).toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: /Kulanz/ })).not.toBeInTheDocument()
+    // AUT-2522: a single choice is plain text, so "Kunde" shows once (no select with the same value).
+    expect(screen.queryByRole('combobox', { name: 'Kostenträger' })).not.toBeInTheDocument()
+    expect(screen.getAllByText('Kunde').filter((node) => node.closest('#return-cost-bearer'))).toHaveLength(1)
+    expect(screen.queryByText(/Kulanz/)).not.toBeInTheDocument()
   })
 
   it('WHEN the cost preview fails THEN saving is blocked with a message', () => {
@@ -1035,7 +1012,7 @@ describe('LoanerVehiclesPage', () => {
 
     expect(screen.getAllByText(/39,00/).length).toBeGreaterThan(0)
     const input = screen.getByLabelText('Tagessatz')
-    expect(input).toHaveValue('39.00')
+    expect(input).toHaveValue('39,00')
     fireEvent.change(input, { target: { value: '45' } })
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
     await waitFor(() => {
@@ -1088,7 +1065,7 @@ describe('LoanerVehiclesPage', () => {
 
   it('WHEN the booking dialog opens without a customer THEN no order list is requested', () => {
     renderPage()
-    fireEvent.click(screen.getByRole('button', { name: 'Golf Ersatz buchen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Buchung' }))
 
     expect(vi.mocked(workshopApi.useWorkshopOrders)).toHaveBeenLastCalledWith(undefined, { enabled: false })
     fireEvent.click(screen.getByTestId('customer-search'))

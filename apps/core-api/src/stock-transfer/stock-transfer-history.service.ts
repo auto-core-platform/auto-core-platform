@@ -45,7 +45,7 @@ export class StockTransferHistoryService {
         select: {
           id: true,
           occurred_at: true,
-          actor_email: true,
+          actor_user_id: true,
           before: true,
           after: true,
         },
@@ -80,37 +80,48 @@ export class StockTransferHistoryService {
         ...ledger.map((row) => row.created_by_user_id),
       ].filter((value): value is string => Boolean(value)),
     );
-    const emails = new Set(
+    // Audit rows store the sign-in uid as actor_user_id; the transfer and ledger columns hold user ids.
+    const auditUids = new Set(
       audit
-        .map((row) => row.actor_email?.toLowerCase())
+        .map((row) => row.actor_user_id)
         .filter((value): value is string => Boolean(value)),
     );
     const members = await this.prisma.tenantMember.findMany({
       where: {
         tenant_id: access.tenantId,
-        user: {
-          OR: [
-            { id: { in: [...userIds] } },
-            { email: { in: [...emails], mode: 'insensitive' } },
-          ],
-        },
+        OR: [
+          { user_id: { in: [...userIds] } },
+          { user: { firebaseUid: { in: [...auditUids] } } },
+        ],
       },
       select: {
         user: {
-          select: { id: true, email: true, firstName: true, lastName: true },
+          select: {
+            id: true,
+            firebaseUid: true,
+            firstName: true,
+            lastName: true,
+            employees: {
+              where: { tenant_id: access.tenantId },
+              select: { tenant_id: true, name: true },
+            },
+          },
         },
       },
     });
-    const users: HistoryUser[] = members.map((member) => member.user);
+    const users = members.map((member) => member.user);
 
     return buildStockTransferHistory({
+      tenantId: access.tenantId,
       transfer,
       audit,
       ledger,
-      usersById: new Map(users.map((user) => [user.id, user])),
-      usersByEmail: new Map(
-        users.map((user) => [user.email.toLowerCase(), user]),
-      ),
+      usersById: new Map([
+        ...users.map((user): [string, HistoryUser] => [user.id, user]),
+        ...users.flatMap((user): [string, HistoryUser][] =>
+          user.firebaseUid ? [[user.firebaseUid, user]] : [],
+        ),
+      ]),
     });
   }
 }

@@ -274,7 +274,7 @@ export default function VehicleStockList() {
             <ReservationListInfo row={row.original} />
             {(row.original.open_notice_count ?? 0) > 0 ? (
               <Badge variant="destructive" data-testid="stock-open-recall-badge">
-                {t('stockList.openRecallBadge')}
+                {t('stockList.openNoticeBadge')}
               </Badge>
             ) : null}
           </span>

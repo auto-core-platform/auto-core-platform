@@ -11,7 +11,8 @@ import type { ComponentProps } from 'react'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createInvoiceSettlementActions } from '@/features/actions/invoice-settlement-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
-import { getSettingsSectionPath } from '@/pages/settings-page-tabs'
+import { useAuthSession } from '@/api/auth-session'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -38,11 +39,13 @@ function ExternalReceiptFields({
   date,
   onNumberChange,
   onDateChange,
+  onSubmit,
 }: {
   number: string
   date: string
   onNumberChange: (value: string) => void
   onDateChange: (value: string) => void
+  onSubmit: () => void
 }) {
   const { t } = useTranslation('finance')
   const numberId = useId()
@@ -58,6 +61,9 @@ function ExternalReceiptFields({
           maxLength={40}
           value={number}
           onChange={(event) => onNumberChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') onSubmit()
+          }}
         />
       </div>
       <div className="space-y-1">
@@ -171,20 +177,23 @@ function CancelReceiptButton({
   )
 }
 
-function SettlementFiscalOffNotice({ canOpenSettings }: { canOpenSettings: boolean }) {
+const BANK_LINK_CLASS =
+  'inline-flex min-h-11 items-center justify-end font-medium text-primary underline-offset-4 hover:underline max-sm:justify-start'
+
+function BankReconciliationLink({ label }: { label: string }) {
+  return (
+    <Link to={APP_ROUTE_PATHS.bankReconciliation} className={BANK_LINK_CLASS}>
+      {label}
+    </Link>
+  )
+}
+
+function SettlementFiscalOffNotice({ canOpenBank }: { canOpenBank: boolean }) {
   const { t } = useTranslation('finance')
+  const label = t('settlement.fiscalOff')
   return (
     <div className="flex max-w-sm flex-col items-end gap-1 text-right text-xs text-muted-foreground max-sm:max-w-none max-sm:items-stretch max-sm:text-left">
-      <p>{t('settlement.fiscalOff')}</p>
-      <p>{t('settlement.fiscalOffNext')}</p>
-      {canOpenSettings ? (
-        <Link
-          to={getSettingsSectionPath('legal-entities')}
-          className="inline-flex min-h-11 items-center justify-end font-medium text-primary underline-offset-4 hover:underline max-sm:justify-start"
-        >
-          {t('settlement.fiscalOffSettings')}
-        </Link>
-      ) : null}
+      {canOpenBank ? <BankReconciliationLink label={label} /> : <p>{label}</p>}
     </div>
   )
 }
@@ -228,6 +237,7 @@ function InvoiceSettlementActionsBody({
           date={form.externalDate}
           onNumberChange={form.setExternalNumber}
           onDateChange={form.setExternalDate}
+          onSubmit={() => form.submit()}
         />
       ) : null}
       <div className="flex flex-wrap justify-end gap-2 max-sm:flex-col">
@@ -264,6 +274,7 @@ function InvoiceSettlementActionsLoaded({
   invoiceStatus,
   access,
 }: Props) {
+  const { t } = useTranslation('finance')
   const { data } = useInvoiceSettlement(invoiceId)
   const rksvMode = data?.rksvMode
   const payment = data?.payment
@@ -275,15 +286,28 @@ function InvoiceSettlementActionsLoaded({
     data?.outstanding,
   )
 
-  const visibility = settlementVisibility(
-    can(access, 'invoice.settlement.record'),
+  const session = useAuthSession().data
+  const canOpenBank = session?.bankReconciliationEnabled === true && can(access, 'bank_reconciliation.read')
+  const visibility = settlementVisibility({
+    canManage: can(access, 'invoice.settlement.record'),
     rksvMode,
     invoiceStatus,
-    can(access, 'invoice.issue'),
-  )
+    canIssue: can(access, 'invoice.issue'),
+    outstanding: data?.outstanding,
+    canOpenBank,
+  })
   if (visibility === 'hidden') return null
   if (visibility === 'adminOnly') return <SettlementAdminOnlyNotice />
-  if (visibility === 'fiscalOff') return <SettlementFiscalOffNotice canOpenSettings={can(access, 'member.update')} />
+  if (visibility === 'bankLink') {
+    return (
+      <div className="flex flex-col items-end max-sm:items-stretch">
+        <BankReconciliationLink label={t('settlement.fiscalOffNext')} />
+      </div>
+    )
+  }
+  if (visibility === 'fiscalOff') {
+    return <SettlementFiscalOffNotice canOpenBank={canOpenBank} />
+  }
 
   return (
     <InvoiceSettlementActionsBody

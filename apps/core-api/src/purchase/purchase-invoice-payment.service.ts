@@ -1,15 +1,20 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
+import { AuditLogAction, Prisma, PurchaseInvoiceStatus } from '@prisma/client';
+import { AuditService } from '../audit/audit.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   PURCHASE_PAYMENT_ERROR_CODES as CODES,
   openAmount,
+  requireCancelReason,
   resolvePaymentInput,
   settledAmount,
+  skontoViolatesTerms,
+  maxSkonto,
 } from './purchase-invoice-payment.helpers.js';
 import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-payment.dto.js';
 
@@ -20,13 +25,17 @@ function fail(code: string, message: string): never {
 /** Payments on incoming bills (AUT-1526): partial payments, Skonto, cancel with reason. */
 @Injectable()
 export class PurchaseInvoicePaymentService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   async record(
     tenantId: string,
     userId: string | undefined,
     invoiceId: string,
     dto: RecordPurchaseInvoicePaymentDto,
+    canOverrideSkonto = false,
     now: Date = new Date(),
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
@@ -36,13 +45,24 @@ export class PurchaseInvoicePaymentService {
         where: { id: invoiceId, tenant_id: tenantId },
         include: { payments: true },
       });
-      // A 0 € bill has nothing to pay: settle it without a payment row.
-      if (new Prisma.Decimal(invoice.total_amount).lte(0)) {
-        await this.markPaid(tx, tenantId, invoiceId);
-        return;
-      }
       const open = openAmount(invoice.total_amount, invoice.payments);
-      const { amount, discount, paidAt } = resolvePaymentInput(dto, open, now);
+      const { amount, discount, paidAt } = resolvePaymentInput(
+        dto,
+        invoice,
+        open,
+        now,
+      );
+      const note = dto.note?.trim() || null;
+      const earlierDiscount = invoice.payments
+        .filter((p) => !p.cancelled_at)
+        .reduce((sum, p) => sum.plus(p.discount_amount), new Prisma.Decimal(0));
+      const deviates = skontoViolatesTerms(
+        invoice,
+        earlierDiscount,
+        discount,
+        paidAt,
+      );
+      if (deviates) this.assertSkontoOverride(canOverrideSkonto, note);
 
       await tx.purchaseInvoicePayment.create({
         data: {
@@ -51,10 +71,19 @@ export class PurchaseInvoicePaymentService {
           paid_at: paidAt,
           amount,
           discount_amount: discount,
-          note: dto.note?.trim() || null,
+          note,
           recorded_by_user_id: userId ?? null,
         },
       });
+      if (deviates) {
+        await this.auditSkontoOverride(
+          tx,
+          invoice,
+          earlierDiscount,
+          discount,
+          note,
+        );
+      }
 
       const settled = settledAmount(invoice.payments)
         .plus(amount)
@@ -63,6 +92,57 @@ export class PurchaseInvoicePaymentService {
         await this.markPaid(tx, tenantId, invoiceId);
       }
     });
+  }
+
+  private async auditSkontoOverride(
+    tx: Prisma.TransactionClient,
+    invoice: {
+      id: string;
+      total_amount: Prisma.Decimal.Value;
+      skonto_percent: Prisma.Decimal.Value | null;
+    },
+    earlierDiscount: Prisma.Decimal,
+    discount: Prisma.Decimal,
+    note: string | null,
+  ): Promise<void> {
+    const allowed = maxSkonto(
+      invoice.total_amount,
+      invoice.skonto_percent,
+    ).toFixed(2);
+    await this.audit.recordTenantMutation(
+      {
+        entityType: 'PurchaseInvoice',
+        entityId: invoice.id,
+        action: AuditLogAction.UPDATE,
+        source: 'purchase-invoice-payment-skonto-override',
+        before: { skonto_allowed: allowed },
+        after: { skonto_applied: discount.toFixed(2), note },
+        diff: {
+          skonto: {
+            before: allowed,
+            after: earlierDiscount.plus(discount).toFixed(2),
+          },
+          note: { before: null, after: note },
+        },
+      },
+      tx,
+    );
+  }
+
+  /** Skonto beyond rate or deadline needs the override permission and a note (AUT-2573). */
+  private assertSkontoOverride(
+    canOverride: boolean,
+    note: string | null,
+  ): void {
+    if (!canOverride) {
+      throw new ConflictException({
+        code: CODES.SKONTO_NOT_ALLOWED,
+        message: 'The Skonto exceeds the rate or the deadline of the bill.',
+      });
+    }
+    if (!note) {
+      fail(CODES.SKONTO_NOTE_REQUIRED, 'A deviating Skonto needs a note.');
+    }
   }
 
   private async markPaid(
@@ -112,9 +192,10 @@ export class PurchaseInvoicePaymentService {
     userId: string | undefined,
     invoiceId: string,
     paymentId: string,
-    reason: string,
+    reason: string | undefined,
     now: Date = new Date(),
   ): Promise<void> {
+    const trimmedReason = requireCancelReason(reason);
     await this.prisma.$transaction(async (tx) => {
       // Same invoice lock as record(): a concurrent record() must see this cancel before it settles the bill.
       await tx.purchaseInvoice.updateMany({
@@ -143,7 +224,7 @@ export class PurchaseInvoicePaymentService {
         data: {
           cancelled_at: now,
           cancelled_by_user_id: userId ?? null,
-          cancel_reason: reason.trim(),
+          cancel_reason: trimmedReason,
         },
       });
       if (claimed.count === 0) {

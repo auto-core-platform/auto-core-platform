@@ -4,11 +4,11 @@ import {
   Get,
   Header,
   Param,
-  ParseUUIDPipe,
   Patch,
   Query,
   StreamableFile,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -38,7 +38,7 @@ export class LegacyDocumentController {
   @ApiOperation({ summary: 'Read one legacy document with lines by job' })
   @ApiOkResponse({ type: LegacyDocumentDetailDto })
   @ApiNotFoundResponse({ description: 'Legacy document was not found' })
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
+  findOne(@Param('id', ResourceIdPipe) id: string) {
     return this.documents.findOne(id);
   }
 
@@ -48,7 +48,7 @@ export class LegacyDocumentController {
   @ApiProduces('application/pdf')
   @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
   @ApiNotFoundResponse({ description: 'No original PDF stored' })
-  getPdf(@Param('id', ParseUUIDPipe) id: string): Promise<StreamableFile> {
+  getPdf(@Param('id', ResourceIdPipe) id: string): Promise<StreamableFile> {
     return this.documents.getPdf(id);
   }
 
@@ -57,7 +57,7 @@ export class LegacyDocumentController {
   @ApiOkResponse({ type: LegacyDocumentDetailDto })
   @ApiNotFoundResponse({ description: 'Legacy document was not found' })
   setLegalHold(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: SetLegacyDocumentHoldDto,
   ) {
     return this.documents.setLegalHold(id, dto);

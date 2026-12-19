@@ -18,8 +18,17 @@ import {
   resolveTestMainSiteId,
   type TestTenantResult,
 } from './tenant-test-utils.js';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  AUDIT_ANCHOR_STORE,
+  AuditAnchorExistsError,
+  LocalAuditAnchorStore,
+} from '../src/audit/audit-anchor.store.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import { AuditLogAction, TenantMemberRole } from '@prisma/client';
+import { AUDIT_OMITTED_MARKER } from '../src/audit/audit-field-policy.js';
 import type { UserRecord } from 'firebase-admin/auth';
 import { getFirebaseAdminAuth } from '../src/auth/firebase-admin.js';
 import { stubFirebaseAdminAuthForCustomClaimsE2e } from './helpers/firebase-auth-e2e-mocks.js';
@@ -39,6 +48,8 @@ describe('Audit Tracing and Governance (e2e)', () => {
   let prismaB: PrismaService;
   let systemPrisma: SystemPrismaService;
   let demoAccessRequestId: string | undefined;
+  let anchorRoot: string;
+  let anchorStore: LocalAuditAnchorStore;
 
   /** A DEMO session needs a landing demo sign-in grant to authenticate at all. */
   async function grantDemoSignIn(): Promise<void> {
@@ -66,9 +77,14 @@ describe('Audit Tracing and Governance (e2e)', () => {
   }
 
   beforeAll(async () => {
+    anchorRoot = await mkdtemp(join(tmpdir(), 'audit-anchor-e2e-'));
+    anchorStore = new LocalAuditAnchorStore(anchorRoot, 'audit-anchors');
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(AUDIT_ANCHOR_STORE)
+      .useValue(anchorStore)
+      .compile();
 
     app = moduleFixture.createNestApplication();
     app.useGlobalPipes(createGlobalValidationPipe());
@@ -105,6 +121,7 @@ describe('Audit Tracing and Governance (e2e)', () => {
     await cleanupTestTenantGraph(prisma, tenantA);
     await cleanupTestTenantGraph(prisma, tenantB);
     await teardownTestApp(app, prisma);
+    await rm(anchorRoot, { recursive: true, force: true });
   });
 
   it('1. Updating a tenant master record creates one AuditLog row with before/after/diff snapshots', async () => {
@@ -146,8 +163,12 @@ describe('Audit Tracing and Governance (e2e)', () => {
     const log = auditLogs[0];
     expect(log.tenant_id).toBe(tenantA);
     expect(log.action).toBe(AuditLogAction.UPDATE);
-    expect((log.before as Record<string, unknown>)?.first_name).toBe('[REDACTED]');
-    expect((log.after as Record<string, unknown>)?.first_name).toBe('[REDACTED]');
+    expect((log.before as Record<string, unknown>)?.first_name).toBe(
+      AUDIT_OMITTED_MARKER,
+    );
+    expect((log.after as Record<string, unknown>)?.first_name).toBe(
+      AUDIT_OMITTED_MARKER,
+    );
     expect(log.changed_fields).toContain('first_name');
     // AUT-2665: customer personal fields are stored as a marker, never a value.
     expect(JSON.stringify(log)).not.toContain('InitialFirst');
@@ -183,7 +204,9 @@ describe('Audit Tracing and Governance (e2e)', () => {
     const deleteLog = deleteAuditLogs[0];
     expect(deleteLog.tenant_id).toBe(tenantA);
     expect(deleteLog.action).toBe(AuditLogAction.DELETE);
-    expect((deleteLog.before as Record<string, unknown>)?.first_name).toBe('[REDACTED]');
+    expect((deleteLog.before as Record<string, unknown>)?.first_name).toBe(
+      AUDIT_OMITTED_MARKER,
+    );
     expect(deleteLog.after).toBeNull();
   });
 
@@ -210,7 +233,9 @@ describe('Audit Tracing and Governance (e2e)', () => {
       .expect(200);
 
     expect(resB.body.data).toBeDefined();
-    const tenantBIds = resB.body.data.map((item: { entityId: string }) => item.entityId);
+    const tenantBIds = resB.body.data.map(
+      (item: { entityId: string }) => item.entityId,
+    );
     expect(tenantBIds).not.toContain(customerA.id);
 
     // Tenant A queries audit logs
@@ -220,7 +245,9 @@ describe('Audit Tracing and Governance (e2e)', () => {
       .expect(200);
 
     expect(resA.body.data).toBeDefined();
-    const tenantAIds = resA.body.data.map((item: { entityId: string }) => item.entityId);
+    const tenantAIds = resA.body.data.map(
+      (item: { entityId: string }) => item.entityId,
+    );
     expect(tenantAIds).toContain(customerA.id);
   });
 
@@ -317,10 +344,18 @@ describe('Audit Tracing and Governance (e2e)', () => {
     expect(updateBatch.count).toBe(2);
 
     const c1Logs = await prismaA.auditLog.findMany({
-      where: { entity_type: 'Customer', entity_id: c1.id, action: AuditLogAction.UPDATE },
+      where: {
+        entity_type: 'Customer',
+        entity_id: c1.id,
+        action: AuditLogAction.UPDATE,
+      },
     });
     const c2Logs = await prismaA.auditLog.findMany({
-      where: { entity_type: 'Customer', entity_id: c2.id, action: AuditLogAction.UPDATE },
+      where: {
+        entity_type: 'Customer',
+        entity_id: c2.id,
+        action: AuditLogAction.UPDATE,
+      },
     });
 
     expect(c1Logs.length).toBeGreaterThanOrEqual(1);
@@ -354,11 +389,17 @@ describe('Audit Tracing and Governance (e2e)', () => {
 
     // 3. Verify audit log was recorded even when operational logging is in warn mode
     const logs = await prismaA.auditLog.findMany({
-      where: { entity_type: 'Customer', entity_id: customer.id, action: AuditLogAction.UPDATE },
+      where: {
+        entity_type: 'Customer',
+        entity_id: customer.id,
+        action: AuditLogAction.UPDATE,
+      },
     });
 
     expect(logs).toHaveLength(1);
-    expect((logs[0].after as Record<string, unknown>)?.first_name).toBe('[REDACTED]');
+    expect((logs[0].after as Record<string, unknown>)?.first_name).toBe(
+      AUDIT_OMITTED_MARKER,
+    );
 
     // Revert log level
     logLevelService.resetLogLevel();
@@ -442,6 +483,166 @@ describe('Audit Tracing and Governance (e2e)', () => {
         .expect(403);
     },
   );
+
+  describe('AUT-2669: actor data minimisation', () => {
+    it('writes actor_user_id and no actor_email on a new row, and lists the actor name resolved at read time', async () => {
+      const email = `actor-min-${Date.now()}@example.com`;
+      await systemPrisma.user.update({
+        where: { email: tenantARef.email },
+        data: { firstName: 'Audit', lastName: 'Tester' },
+      });
+      const created = await request(app.getHttpServer())
+        .post('/customers')
+        .set('Authorization', authHeaderA)
+        .send({ first_name: 'Minimised', last_name: 'Actor', email })
+        .expect(201);
+      await request(app.getHttpServer())
+        .patch(`/customers/${created.body.id}`)
+        .set('Authorization', authHeaderA)
+        .send({ first_name: 'MinimisedUpdated' })
+        .expect(200);
+
+      const rows = await prismaA.auditLog.findMany({
+        where: { entity_type: 'Customer', entity_id: created.body.id },
+      });
+      expect(rows.length).toBeGreaterThan(0);
+      for (const row of rows) {
+        expect(row.actor_user_id).toBeTruthy();
+        expect(row.actor_email).toBeNull();
+      }
+
+      const res = await request(app.getHttpServer())
+        .get('/audit-logs')
+        .query({ entityId: created.body.id })
+        .set('Authorization', authHeaderA)
+        .expect(200);
+      expect(res.body.data.length).toBeGreaterThan(0);
+      for (const entry of res.body.data as Record<string, unknown>[]) {
+        expect(entry).not.toHaveProperty('actorEmail');
+        expect(entry.actorUserId).toBeTruthy();
+        expect(entry.actorName).toBe('Audit Tester');
+      }
+    });
+
+    it('keeps actor_email off every audit row of a customer after the GDPR erasure', async () => {
+      const created = await request(app.getHttpServer())
+        .post('/customers')
+        .set('Authorization', authHeaderA)
+        .send({
+          first_name: 'ErasedPerson',
+          last_name: 'Minimised',
+          email: `erase-min-${Date.now()}@example.com`,
+        })
+        .expect(201);
+      await request(app.getHttpServer())
+        .post(`/customers/${created.body.id}/erase`)
+        .set('Authorization', authHeaderA)
+        .expect((res) => {
+          expect(res.status).toBeLessThan(300);
+        });
+
+      const rows = await prismaA.auditLog.findMany({
+        where: { entity_type: 'Customer', entity_id: created.body.id },
+      });
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.every((row) => row.actor_email === null)).toBe(true);
+    });
+  });
+
+  describe('AUT-2668: external anchor of the chain head', () => {
+    const runCheck = (authHeader: string) =>
+      request(app.getHttpServer())
+        .post('/audit-logs/integrity/check')
+        .set('Authorization', authHeader)
+        .expect(200);
+
+    const seed = async (authHeader: string) => {
+      const created = await request(app.getHttpServer())
+        .post('/customers')
+        .set('Authorization', authHeader)
+        .send({
+          first_name: 'Anchor',
+          last_name: 'Probe',
+          email: `anchor-${Date.now()}@example.com`,
+        })
+        .expect(201);
+      await request(app.getHttpServer())
+        .patch(`/customers/${created.body.id}`)
+        .set('Authorization', authHeader)
+        .send({ first_name: 'AnchorUpdated' })
+        .expect(200);
+    };
+
+    /** Edits one entry and recomputes every hash behind it, as someone with database access would. */
+    const tamperAndRechain = async (tenantId: string, chainIndex: number) => {
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT set_config('acp.allow_purge', 'on', true)`;
+        await tx.$executeRaw`UPDATE audit_logs SET entity_id = 'rewritten' WHERE tenant_id = ${tenantId} AND chain_index = ${chainIndex}`;
+        const rows = await tx.$queryRaw<
+          { id: string; prev_hash: string | null }[]
+        >`
+          SELECT id, prev_hash FROM audit_logs
+          WHERE tenant_id = ${tenantId} AND chain_index >= ${chainIndex} ORDER BY chain_index`;
+        let prev = rows[0]?.prev_hash ?? null;
+        for (const row of rows) {
+          await tx.$executeRaw`UPDATE audit_logs SET prev_hash = ${prev} WHERE id = ${row.id}`;
+          const [updated] = await tx.$queryRaw<{ hash: string }[]>`
+            UPDATE audit_logs a SET hash = audit_logs_compute_hash(a) WHERE id = ${row.id} RETURNING a.hash`;
+          prev = updated?.hash ?? null;
+        }
+      });
+      await prisma.$executeRaw`UPDATE audit_integrity_checks SET full_checked_at = now() - interval '2 days' WHERE tenant_id = ${tenantId}`;
+    };
+
+    it('reports OK against the anchor written by the check, and a rechained chain as a deviation', async () => {
+      const fresh = await createTestTenant(prisma, 'audit-anchor');
+      const header = `Bearer ${createTestAuthToken(authService, fresh)}`;
+      try {
+        await seed(header);
+        await seed(header);
+        await seed(header);
+        const first = await runCheck(header);
+        expect(first.body).toMatchObject({ status: 'OK', anchorStatus: 'OK' });
+        expect(first.body.checkedEntries).toBeGreaterThanOrEqual(2);
+        const anchor = await anchorStore.latest(fresh.tenantId);
+        expect(anchor?.chainIndex).toBe(first.body.checkedEntries);
+
+        const again = await request(app.getHttpServer())
+          .get('/audit-logs/integrity')
+          .set('Authorization', header)
+          .expect(200);
+        expect(again.body).toMatchObject({ status: 'OK', anchorStatus: 'OK' });
+
+        await tamperAndRechain(fresh.tenantId, 1);
+        const rewritten = await runCheck(header);
+        expect(rewritten.body).toMatchObject({
+          status: 'OK',
+          anchorStatus: 'MISMATCH',
+        });
+        expect(await anchorStore.latest(fresh.tenantId)).toEqual(anchor);
+      } finally {
+        await cleanupTestTenantGraph(prisma, fresh.tenantId);
+      }
+    });
+
+    it('never lets the application overwrite an existing anchor', async () => {
+      const fresh = await createTestTenant(prisma, 'audit-anchor-fixed');
+      const header = `Bearer ${createTestAuthToken(authService, fresh)}`;
+      try {
+        await seed(header);
+        await runCheck(header);
+        const anchor = await anchorStore.latest(fresh.tenantId);
+        if (!anchor) throw new Error('expected an anchor');
+
+        await expect(
+          anchorStore.append({ ...anchor, hash: 'forged' }),
+        ).rejects.toBeInstanceOf(AuditAnchorExistsError);
+        expect(await anchorStore.latest(fresh.tenantId)).toEqual(anchor);
+      } finally {
+        await cleanupTestTenantGraph(prisma, fresh.tenantId);
+      }
+    });
+  });
 
   describe('AUT-2197: append-only and hash chain', () => {
     const runCheck = (authHeader: string) =>
@@ -841,10 +1042,7 @@ describe('Audit Tracing and Governance (e2e)', () => {
     return log;
   }
 
-  async function seedTenantMember(
-    role: TenantMemberRole,
-    isActive: boolean,
-  ) {
+  async function seedTenantMember(role: TenantMemberRole, isActive: boolean) {
     const stamp = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
     const user = await prisma.user.create({
       data: {
@@ -892,7 +1090,7 @@ describe('Audit Tracing and Governance (e2e)', () => {
     expect(log.tenant_id).toBe(tenantA);
     expect(log.actor_user_id).toBe(tenantARef.firebaseUid);
     expect(log.actor_role).toBe('ADMIN');
-    expect(log.actor_email).toBe(tenantARef.email);
+    expect(log.actor_email).toBeNull();
     expect(log.after).toBeNull();
     expect(log.before).toMatchObject({
       id: membership.id,
@@ -940,6 +1138,7 @@ describe('Audit Tracing and Governance (e2e)', () => {
       demo_access_expires_at: persisted.demo_access_expires_at
         ? persisted.demo_access_expires_at.toISOString()
         : null,
+      demo_cleanup_disabled_at: AUDIT_OMITTED_MARKER,
       is_owner: persisted.is_owner,
       is_demo: persisted.is_demo,
       authorization_version: persisted.authorization_version,
@@ -948,7 +1147,7 @@ describe('Audit Tracing and Governance (e2e)', () => {
     });
     expect(log.actor_user_id).toBe(tenantARef.firebaseUid);
     expect(log.actor_role).toBe('ADMIN');
-    expect(log.actor_email).toBe(tenantARef.email);
+    expect(log.actor_email).toBeNull();
     expect((log.before as { role?: string }).role).toBe(TenantMemberRole.TECH);
     expect((log.after as { role?: string }).role).toBe(TenantMemberRole.SALES);
     expect(
@@ -995,6 +1194,30 @@ describe('Audit Tracing and Governance (e2e)', () => {
     ).toEqual({ before: true, after: false });
   });
 
+  it('AUT-2604: re-inviting an open invitation answers 409 INVITATION_PENDING with the member id', async () => {
+    stubFirebaseAdminAuthForCustomClaimsE2e();
+    const { user, membership } = await seedTenantMember(
+      TenantMemberRole.TECH,
+      true,
+    );
+    const firebaseAuth = getFirebaseAdminAuth();
+    jest.spyOn(firebaseAuth, 'getUser').mockResolvedValue({
+      uid: user.firebaseUid,
+      customClaims: {},
+      metadata: {},
+    } as unknown as UserRecord);
+
+    const res = await request(app.getHttpServer())
+      .post('/tenant-members/invite')
+      .set('Authorization', authHeaderA)
+      .send({ email: user.email, role: TenantMemberRole.ADMIN })
+      .expect(409);
+
+    expect(res.body.code).toBe('INVITATION_PENDING');
+    // This app has no global filter: the raw exception body carries the field at top level.
+    expect(res.body.memberId).toBe(membership.id);
+  });
+
   it('AUT-1010: re-inviting an inactive member with another role writes one audit diff', async () => {
     stubFirebaseAdminAuthForCustomClaimsE2e();
     const { user, membership } = await seedTenantMember(
@@ -1007,6 +1230,12 @@ describe('Audit Tracing and Governance (e2e)', () => {
       email: user.email,
       emailVerified: true,
     } as UserRecord);
+    // AUT-2604: a member who has signed in is re-invited; an open invitation answers 409 instead.
+    jest.spyOn(firebaseAuth, 'getUser').mockResolvedValue({
+      uid: user.firebaseUid,
+      customClaims: {},
+      metadata: { lastSignInTime: 'Mon, 01 Jun 2026 10:00:00 GMT' },
+    } as unknown as UserRecord);
 
     await request(app.getHttpServer())
       .post('/tenant-members/invite')
@@ -1027,4 +1256,3 @@ describe('Audit Tracing and Governance (e2e)', () => {
     ).toEqual({ before: false, after: true });
   });
 });
-

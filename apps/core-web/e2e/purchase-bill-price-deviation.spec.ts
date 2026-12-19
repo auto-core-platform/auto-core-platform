@@ -30,7 +30,7 @@ const billLine = (id: string, quantity: string, unitPrice: string, orderCost: st
   quantity,
   unit_price: unitPrice,
   tax_rate: 20,
-  line_total: '0.00',
+  line_total: (Number(quantity) * Number(unitPrice)).toFixed(2),
 });
 
 async function json(page: Page, path: string, body: unknown) {
@@ -80,6 +80,21 @@ for (const viewport of VIEWPORTS) {
       await expect(summary).toContainText('2 Positionen teurer als bestellt');
       await expect(summary).toContainText('+€ 9,00');
       await attach(page, testInfo, `bill-price-deviation-post-dialog-de-${viewport.width}`);
+      expect(flowErrors.failedResponses).toEqual([]);
+      expect(flowErrors.consoleErrors).toEqual([]);
+    });
+
+    test('post dialog names cheaper lines too', async ({ page }, testInfo) => {
+      const flowErrors = trackFlowErrors(page);
+      await openDraft(page, [
+        billLine('a', '4', '18.50', '17.00'),
+        billLine('b', '4', '16.00', '17.00'),
+      ]);
+      await page.getByRole('button', { name: DE_FINANCE.actions.postBill }).first().click();
+      const summary = page.getByRole('alertdialog').getByTestId('post-price-deviation-summary');
+      await expect(summary).toContainText('1 Position teurer als bestellt, +€ 6,00');
+      await expect(summary).toContainText('1 Position günstiger, -€ 4,00');
+      await attach(page, testInfo, `bill-price-cheaper-post-dialog-de-${viewport.width}`);
       expect(flowErrors.failedResponses).toEqual([]);
       expect(flowErrors.consoleErrors).toEqual([]);
     });

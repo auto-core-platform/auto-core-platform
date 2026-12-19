@@ -2,7 +2,8 @@ import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   collectSiteRanked,
-  tierFilter,
+  documentNumberFilters,
+  documentPrefixFilter,
   tiersFor,
   type MatchTier,
   type ScoredRow,
@@ -47,9 +48,6 @@ type InvoiceRow = {
   workshop_order: { vehicle: { plate: string | null } } | null;
 };
 
-/** Digits with optional letters/dashes: a full or partial document number such as 2026-0012 or RE-D-13. */
-const NUMBER_FRAGMENT_RE = /^[\w-]+$/;
-
 function matchWhere(
   tenantId: string,
   query: ParsedSearchQuery,
@@ -57,9 +55,14 @@ function matchWhere(
 ): Prisma.InvoiceWhereInput | null {
   const or: Prisma.InvoiceWhereInput[] = [];
   if (query.kind === 'uuid') or.push({ id: query.text.toLowerCase() });
-  if (NUMBER_FRAGMENT_RE.test(query.text) && /\d/.test(query.text)) {
-    or.push({ invoice_number: tierFilter(tier, query.text) });
-    or.push({ draft_number: tierFilter(tier, query.text) });
+  for (const filter of documentNumberFilters(tier, query)) {
+    or.push({ invoice_number: filter });
+    or.push({ draft_number: filter });
+  }
+  const prefix = documentPrefixFilter(query.documentPrefix);
+  if (prefix) {
+    or.push({ invoice_number: prefix });
+    or.push({ draft_number: prefix });
   }
   const vehicle = vehicleMatchWhere(query, tier);
   if (vehicle) {

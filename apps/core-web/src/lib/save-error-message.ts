@@ -4,10 +4,10 @@ import { getErrorStatus } from '@/lib/error-utils'
 
 const MAX_FIELDS_SHOWN = 3
 
-/** True when the server sent no domain-specific code, only the generic HTTP one (or none). */
+/** True when the server sent no domain-specific code, only the generic HTTP one, `VALIDATION_FAILED` (or none). */
 function hasGenericCode(error: unknown, genericCode: string): boolean {
   const code = getApiErrorBody(error)?.code
-  return typeof code !== 'string' || code === genericCode
+  return typeof code !== 'string' || code === genericCode || code === 'VALIDATION_FAILED'
 }
 
 /**

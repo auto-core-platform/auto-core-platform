@@ -143,11 +143,12 @@ async function parseJsonOrThrow<T>(response: Response, fallbackMessage: string):
   return (await response.json()) as T
 }
 
-export function useBankTransactionSummary(filters: BankTransactionFilters) {
+export function useBankTransactionSummary(filters: BankTransactionFilters, enabled = true) {
   const scopeDigest = useScopeContextDigest()
 
   return useQuery<BankTransactionSummary>({
     queryKey: bankReconciliationKeys.summary(scopeDigest, filters),
+    enabled,
     placeholderData: (previous) => previous,
     queryFn: async ({ signal }) => {
       const response = await fetchWithAuth(
@@ -162,6 +163,19 @@ export function useBankTransactionSummary(filters: BankTransactionFilters) {
   })
 }
 
+/** The key of the open transaction list; the page uses it for the "Liste aktualisieren" offer after a realtime event. */
+export function useBankTransactionsKey(
+  status: BankTransactionStatus = 'UNMATCHED',
+  filters: BankTransactionFilters = NO_BANK_FILTERS,
+  direction?: BankTransactionDirection,
+) {
+  const scopeDigest = useScopeContextDigest()
+  return useMemo(
+    () => bankReconciliationKeys.transactions(scopeDigest, status, filters, direction),
+    [scopeDigest, status, filters, direction],
+  )
+}
+
 export function useBankTransactions(
   status: BankTransactionStatus = 'UNMATCHED',
   filters: BankTransactionFilters = NO_BANK_FILTERS,
@@ -169,11 +183,7 @@ export function useBankTransactions(
   direction?: BankTransactionDirection,
 ) {
   const queryClient = useQueryClient()
-  const scopeDigest = useScopeContextDigest()
-  const queryKey = useMemo(
-    () => bankReconciliationKeys.transactions(scopeDigest, status, filters, direction),
-    [scopeDigest, status, filters, direction],
-  )
+  const queryKey = useBankTransactionsKey(status, filters, direction)
   const previousKeyRef = useRef(queryKey)
 
   useEffect(() => {
@@ -338,7 +348,7 @@ export function useConfirmBankTransaction() {
     mutationKey: ['bank-reconciliation', 'confirm'],
     mutationFn: async (input: {
       transactionId: string
-      transactionVersion: number
+      expectedVersion: number
       invoiceId?: string
       /** Manual amount (EUR, 2 decimals); without it the API allocates the maximum possible amount. */
       amount?: string
@@ -351,7 +361,7 @@ export function useConfirmBankTransaction() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            transactionVersion: input.transactionVersion,
+            expectedVersion: input.expectedVersion,
             ...confirmSelection(input),
             source: 'MANUAL',
           }),

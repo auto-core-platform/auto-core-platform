@@ -134,7 +134,7 @@ test.describe('Mechanic queue card navigation', () => {
       }
       const now = new Date()
       const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-      return [at(10).toISOString(), at(16).toISOString(), day]
+      return [at(10).toISOString(), at(23).toISOString(), day]
     })
     const card = (taskId: string, orderNumber: string, start: string | null, end: string | null) => ({
       taskId,
@@ -175,7 +175,7 @@ test.describe('Mechanic queue card navigation', () => {
 
     const first = page.getByRole('link', { name: /WO-2026-0004/ })
     await expect(first.getByText('Heute 10:00')).toBeVisible()
-    await expect(first.getByText('Fertig bis 16:00')).toBeVisible()
+    await expect(first.getByText('Fertig bis 23:00')).toBeVisible()
     await expect(page.getByText(/Geplant:/)).toHaveCount(0)
     await expect(page.getByRole('link', { name: /WO-2026-0005/ }).getByText('Heute', { exact: true })).toBeVisible()
     await testInfo.attach(`mechanic-queue-relative-time-de-${viewport.width}`, {
@@ -185,6 +185,57 @@ test.describe('Mechanic queue card navigation', () => {
     expect(problems).toEqual([])
   })
   }
+
+  test('WHEN the promised end of today has passed THEN the card shows "Fertig bis … – überfällig" (AUT-2416)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 768, height: 1024 })
+    const problems = watchForErrors(page)
+    await mockShellCalls(page)
+    // End = one hour ago, clamped to today's midnight so the test stays on "today" right after 00:00.
+    const [start, end, today] = await page.evaluate(() => {
+      const now = new Date()
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 1)
+      const endAt = new Date(Math.max(now.getTime() - 3_600_000, midnight.getTime()))
+      const startAt = new Date(Math.max(endAt.getTime() - 3_600_000, midnight.getTime() - 1000))
+      const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+      return [startAt.toISOString(), endAt.toISOString(), day]
+    })
+    const item = {
+      taskId: 't-late',
+      taskTitle: 'Aufgabe WO-2026-0007',
+      taskStatus: 'NOT_STARTED',
+      orderId: 'order-WO-2026-0007',
+      orderNumber: 'WO-2026-0007',
+      reportedComplaint: null,
+      vehicle: { id: 'v1', make: 'VW', model: 'Golf VII', year: 2018, plate: 'W-12345AB' },
+      bay: null,
+      sequence: 1,
+      scheduledDate: today,
+      orderScheduledStartAt: start,
+      orderScheduledEndAt: end,
+      partLines: [],
+      updatedAt: '2026-08-27T10:00:00.000Z',
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [item] }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] }),
+      }),
+    )
+    await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+
+    const overdue = page.getByRole('link', { name: /WO-2026-0007/ }).getByText(/^Fertig bis \d{2}:\d{2} – überfällig$/)
+    await expect(overdue).toBeVisible()
+    await expect(overdue).toHaveClass(/text-destructive/)
+    await testInfo.attach('mechanic-queue-ready-by-overdue-de-768', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
 
   test('Gehen with running task time: queue shows no running task afterwards (AUT-1478)', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
@@ -212,7 +263,7 @@ test.describe('Mechanic queue card navigation', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), async (route) => {
       if (route.request().method() === 'POST') {
         punched = true
-        await route.fulfill(json({ state: 'CLOCKED_OUT', event: { id: 'evt-1', type: 'CLOCK_OUT', occurredAt: '2026-08-27T10:02:00.000Z' } }))
+        await route.fulfill(json({ state: 'CLOCKED_OUT', event: { id: 'evt-1', type: 'CLOCK_OUT', occurredAt: '2026-08-27T10:02:00.000Z' }, pausedTasks: [{ id: TASK_ID, title: 'Batterie testen' }] }))
         return
       }
       await route.fulfill(
@@ -234,7 +285,7 @@ test.describe('Mechanic queue card navigation', () => {
     await expect(page.getByText('Batterie testen')).toBeVisible()
     await expect(page.getByText('In Bearbeitung')).toHaveCount(0)
     // AUT-1381: receipt with the punch time (12:02 Vienna) and a polite live region for the badge.
-    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Ausgestempelt um 12:02' })
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Ausgestempelt um 12:02 · Aufgabe Batterie testen pausiert' })
     await expectToastSettled(toast)
     await expect(page.getByRole('status').filter({ hasText: 'Ausgestempelt' })).toHaveCount(1)
     await testInfo.attach('mechanic-queue-punch-confirmation-de', {
@@ -242,6 +293,62 @@ test.describe('Mechanic queue card navigation', () => {
       contentType: 'image/png',
     })
     await testInfo.attach('mechanic-queue-after-gehen-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
+
+  test('Kommen after Gehen keeps the paused task paused, no auto-resume (AUT-2319)', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockShellCalls(page)
+    const writes: string[] = []
+    page.on('request', (request) => {
+      if (request.method() !== 'GET' && request.url().includes('/api/mechanic/')) writes.push(request.url())
+    })
+    const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
+      route.fulfill(
+        json({
+          data: [
+            {
+              taskId: TASK_ID,
+              taskTitle: 'Batterie testen',
+              taskStatus: 'PAUSED',
+              orderId: 'order-1',
+              orderNumber: 'WO-2026-0009',
+              reportedComplaint: null,
+              vehicle: { id: 'v1', make: 'VW', model: 'Golf VII', year: 2018, plate: 'W-12345AB' },
+              bay: null,
+              sequence: 1,
+              scheduledDate: null,
+              partLines: [],
+              updatedAt: '2026-08-27T10:00:00.000Z',
+            },
+          ],
+        }),
+      ),
+    )
+    let clockedIn = false
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), async (route) => {
+      if (route.request().method() === 'POST') {
+        clockedIn = true
+        await route.fulfill(json({ state: 'CLOCKED_IN', event: { id: 'evt-2', type: 'CLOCK_IN', occurredAt: '2026-08-27T10:30:00.000Z' } }))
+        return
+      }
+      await route.fulfill(json({ state: clockedIn ? 'CLOCKED_IN' : 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] }))
+    })
+
+    await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+    await page.getByRole('button', { name: 'Kommen' }).click()
+
+    await expectToastSettled(page.locator('[data-sonner-toast]').filter({ hasText: 'Eingestempelt um 12:30' }))
+    await expect(page.getByText('Batterie testen')).toBeVisible()
+    await expect(page.getByText('Pausiert').first()).toBeVisible()
+    await expect(page.getByText('Läuft seit')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Fortsetzen' })).toBeVisible()
+    expect(writes).toEqual([])
+    await testInfo.attach('mechanic-queue-after-kommen-still-paused-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
@@ -425,4 +532,123 @@ test.describe('Mechanic queue card navigation', () => {
     })
     expect(problems).toEqual([])
   })
+  test('three part lines, one blocking: card says "1 Teil offen" and ignores the rest (AUT-2611)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const problems = watchForErrors(page)
+    await mockShellCalls(page)
+    const line = (id: string, partExecutionStatus: string | null, blocksCompletion: boolean) => ({
+      id,
+      description: `Teil ${id}`,
+      qty: 1,
+      partExecutionStatus,
+      blocksCompletion,
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [
+            {
+              taskId: 't1',
+              taskTitle: 'Bremsen prüfen',
+              taskStatus: 'NOT_STARTED',
+              orderId: 'order-1',
+              orderNumber: 'WO-2026-0086',
+              reportedComplaint: null,
+              vehicle: { id: 'v1', make: 'VW', model: 'Golf VII', year: 2018, plate: 'W-12345AB' },
+              bay: null,
+              sequence: 1,
+              scheduledDate: null,
+              partLines: [line('l1', 'PENDING_PICK', true), line('l2', null, false), line('l3', 'STAGED', false)],
+              updatedAt: '2026-08-27T10:00:00.000Z',
+            },
+          ],
+        }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] }),
+      }),
+    )
+
+    await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+
+    await expect(page.getByText('1 Teil offen', { exact: true })).toHaveCount(1)
+    await expect(page.getByText(/\d+ Teile offen/)).toHaveCount(0)
+    await testInfo.attach('mechanic-queue-one-part-open-of-three-de-390', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 768, height: 1024 },
+  ]) {
+    test(`WHEN searching several words THEN the queue finds the matching task at ${viewport.width}px (AUT-2320)`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      await mockShellCalls(page)
+      const problems = watchForErrors(page)
+      const task = (id: string, title: string, make: string, model: string, plate: string, order: string) => ({
+        taskId: id,
+        taskTitle: title,
+        taskStatus: 'NOT_STARTED',
+        orderId: `o-${id}`,
+        orderNumber: order,
+        reportedComplaint: null,
+        vehicle: { id: `v-${id}`, make, model, year: 2019, plate },
+        bay: null,
+        sequence: 1,
+        scheduledDate: null,
+        hasOpenLaborEntry: false,
+        laborStartedAt: null,
+        partLines: [],
+        updatedAt: '2026-08-27T10:00:00.000Z',
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: [
+              task('t1', 'Bremsbeläge vorne erneuern', 'Audi', 'A4', 'W-7741UA', 'WO-2026-0042'),
+              task('t2', 'Klimaservice', 'Renault', 'Clio', 'W-57A', 'WO-2026-0051'),
+            ],
+          }),
+        }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] }),
+        }),
+      )
+      await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+      const search = page.getByRole('searchbox')
+      const brake = page.getByText('Bremsbeläge vorne erneuern')
+      const climate = page.getByText('Klimaservice')
+      const cases: [string, string, boolean, boolean][] = [
+        ['Audi Bremse', 'audi-bremse', true, false],
+        ['Clio Klima', 'clio-klima', false, true],
+        ['0051 57a', '0051-57a', false, true],
+        ['W 7741 UA', 'plate-spaced', true, false],
+        ['Audi Klima', 'no-results', false, false],
+      ]
+      for (const [query, name, showsBrake, showsClimate] of cases) {
+        await search.fill(query)
+        await expect(brake).toHaveCount(showsBrake ? 1 : 0)
+        await expect(climate).toHaveCount(showsClimate ? 1 : 0)
+        await testInfo.attach(`mechanic-queue-search-${name}-de-${viewport.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+      }
+      expect(problems).toEqual([])
+    })
+  }
 })

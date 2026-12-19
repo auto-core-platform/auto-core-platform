@@ -1,3 +1,7 @@
+import {
+  actorLabel,
+  resolveAuditActors,
+} from '../audit/audit-actor.resolver.js';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -59,7 +63,10 @@ export class PurchaseOrderHistoryService {
     ]);
     const order = await this.prisma.purchaseOrder.findFirst({
       where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-      select: { items: { select: { id: true, catalog_item_id: true } } },
+      select: {
+        sent_at: true,
+        items: { select: { id: true, catalog_item_id: true } },
+      },
     });
     if (!order) throw new NotFoundException('Purchase Order not found');
 
@@ -77,7 +84,12 @@ export class PurchaseOrderHistoryService {
       ],
     };
 
-    const page = await this.readPage(scope, decodeCursor(cursor));
+    const page = await this.readPage(
+      tenantId,
+      scope,
+      decodeCursor(cursor),
+      order.sent_at,
+    );
     const lineLabels = await this.loadLineLabels(
       tenantId,
       page.rows,
@@ -92,10 +104,30 @@ export class PurchaseOrderHistoryService {
     };
   }
 
+  /** Actor display names of the rows, read per tenant at read time (the audit row stores only the user id). */
+  private async resolveActorNames(
+    tenantId: string,
+    rows: { actor_user_id: string | null }[],
+  ): Promise<Map<string, string>> {
+    const actors = await resolveAuditActors(
+      this.prisma,
+      tenantId,
+      rows.map((row) => row.actor_user_id),
+    );
+    const names = new Map<string, string>();
+    for (const [id, actor] of actors) {
+      const label = actorLabel(actor);
+      if (label) names.set(id, label);
+    }
+    return names;
+  }
+
   /** Reads audit rows newest first until the page holds enough events or the batch budget is spent. */
   private async readPage(
+    tenantId: string,
     scope: Prisma.AuditLogWhereInput,
     after: Cursor | null,
+    sentAt: Date | null,
   ) {
     const rows: PurchaseOrderAuditRow[] = [];
     const events: PurchaseOrderHistoryEventDto[] = [];
@@ -107,7 +139,10 @@ export class PurchaseOrderHistoryService {
         take: BATCH_ROWS,
       })) as PurchaseOrderAuditRow[];
       rows.push(...fetched);
-      events.push(...mapPurchaseOrderHistory(fetched, new Map()));
+      const actorNames = await this.resolveActorNames(tenantId, fetched);
+      events.push(
+        ...mapPurchaseOrderHistory(fetched, new Map(), actorNames, sentAt),
+      );
       const last = fetched.at(-1);
       if (!last || fetched.length < BATCH_ROWS) {
         return { rows, events, nextCursor: null };

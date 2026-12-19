@@ -21,7 +21,12 @@ export function useGlobalSearchTypeAhead(open: boolean) {
     }
     if (consumed) return
     const onKeyDown = (e: KeyboardEvent) => {
-      const field = e.target instanceof Element && e.target.closest('input,textarea,[contenteditable]')
+      // AUT-2652: only fields inside a dialog (the palette) are exempt; a page field that still holds focus
+      // (e.g. the intake search) must not swallow the keys typed right after Ctrl+K.
+      const field =
+        e.target instanceof Element &&
+        e.target.closest('input,textarea,[contenteditable]') &&
+        e.target.closest('[role=dialog],[cmdk-root]')
       if (field || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.key.length > 1) return
       e.preventDefault()
       setBuffer((text) => text + e.key)

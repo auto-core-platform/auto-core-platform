@@ -1,0 +1,73 @@
+import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { useActionAccess } from '@/features/actions/use-action-access'
+import {
+  createPurchaseBillFormActions,
+  createPurchaseBillRemoveLineAction,
+} from '@/features/actions/page-control-actions'
+import { createPurchaseInvoicePostActions } from '@/features/actions/purchase-invoice-post-actions'
+import { useStableRun } from '@/features/actions/use-stable-run'
+import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
+import type { PurchaseBillFormModel } from '../form-model'
+
+/** "Add line" and "Remove line" of the bill form as registry actions (page buttons and Cmd+K). */
+export function usePurchaseBillLineActions(form: PurchaseBillFormModel, addStaged: () => void) {
+  const { t } = useTranslation('finance')
+  const access = useActionAccess()
+  const addLine = useMemo(() => createPurchaseBillFormActions(t).addLine, [t])
+  const removeLine = useMemo(() => createPurchaseBillRemoveLineAction(t), [t])
+  const billId = form.initialData?.id ?? 'new'
+  const hasStagedItem = Boolean(form.stagedItem)
+
+  const addRecord = useMemo(() => ({ id: billId, enabled: hasStagedItem }), [billId, hasStagedItem])
+  const lineRecord = useMemo(
+    () => ({
+      id: billId,
+      lines: form.lines.map((line) => ({ key: line.tempId, label: line.description })),
+    }),
+    [billId, form.lines],
+  )
+  const run = useStableRun(addStaged)
+  const removeByKey = useStableRun((key: string) => void form.removeLine(key))
+  const addContext = useMemo(() => ({ run }), [run])
+  const removeContext = useMemo(() => ({ removeLine: removeByKey }), [removeByKey])
+  const addDefinitions = useMemo(() => [addLine], [addLine])
+  const removeDefinitions = useMemo(() => [removeLine], [removeLine])
+
+  usePublishPageActions(addDefinitions, addRecord, addContext, access)
+  usePublishPageActions(removeDefinitions, lineRecord, removeContext, access)
+
+  return { access, addLine, addRecord, addContext, removeDefinitions, lineRecord, removeContext }
+}
+
+const NO_DEFINITIONS: never[] = []
+
+/** "Create draft" of a new bill as a registry action (page button and Cmd+K). */
+export function usePurchaseBillCreateDraftAction(form: PurchaseBillFormModel) {
+  const { t } = useTranslation('finance')
+  const access = useActionAccess()
+  const createDraft = useMemo(() => createPurchaseBillFormActions(t).createDraft, [t])
+  const record = useMemo(() => ({ id: 'new', enabled: !form.isCreating }), [form.isCreating])
+  const run = useStableRun(() => void form.handleCreateDraft())
+  const context = useMemo(() => ({ run }), [run])
+  const definitions = useMemo(() => (form.isEdit ? NO_DEFINITIONS : [createDraft]), [form.isEdit, createDraft])
+  usePublishPageActions(definitions, record, context, access)
+  return { access, createDraft, record, context }
+}
+
+/** "Post" of an open draft as a registry action (page button and Cmd+K). */
+export function usePurchaseBillPostAction(form: PurchaseBillFormModel, openPostDialog: () => void, canPost: boolean) {
+  const { t } = useTranslation('finance')
+  const access = useActionAccess()
+  const postDraft = useMemo(() => createPurchaseInvoicePostActions(t).postDraft, [t])
+  const { id = 'new', status = '' } = form.initialData ?? {}
+  // A blocked post (no total, locked) reads as not DRAFT, so the Cmd+K entry is not offered instead of doing nothing.
+  const effectiveStatus = canPost ? status : ''
+  const record = useMemo(() => ({ id, status: effectiveStatus }), [id, effectiveStatus])
+  const run = useStableRun(openPostDialog)
+  const context = useMemo(() => ({ run }), [run])
+  const definitions = useMemo(() => (form.isEdit ? [postDraft] : NO_DEFINITIONS), [form.isEdit, postDraft])
+  usePublishPageActions(definitions, record, context, access)
+  return { access, postDraft, record, context }
+}

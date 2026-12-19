@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import {
   CostBearer,
   DiscountType,
@@ -6,6 +6,10 @@ import {
   InvoiceTaxMode,
 } from '@prisma/client';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
+import {
+  INVOICE_PAYMENT_STATES,
+  type InvoicePaymentState,
+} from '../../finance/receivables/invoice-balance.js';
 import { CustomerVehicleReferenceDto } from './customer-vehicle-reference.dto.js';
 
 export class InvoiceItemResponseDto {
@@ -46,6 +50,15 @@ export class InvoiceItemResponseDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   line_total?: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    example: '144.50',
+    description:
+      'Line net after line and global discount, rounded half-up. The lines add up to total_net.',
+  })
+  net_amount?: string;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   revenue_group_name?: string | null;
@@ -210,6 +223,14 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   customer_credit_amount?: string;
 
   @ApiPropertyOptional({
+    enum: INVOICE_PAYMENT_STATES,
+    enumName: 'InvoicePaymentState',
+    description:
+      'Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices).',
+  })
+  payment_state?: InvoicePaymentState;
+
+  @ApiPropertyOptional({
     type: String,
     example: '0.01',
     description:
@@ -265,6 +286,11 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   })
   margin_scheme_legal_note?: string | null;
 }
+
+/** A row of the offset list: the invoice without its line items, which only the detail view carries (AUT-2538). */
+export class InvoiceListEntryResponseDto extends OmitType(InvoiceResponseDto, [
+  'items',
+] as const) {}
 
 export class InvoiceCursorPageResponseDto {
   @ApiProperty({ type: () => [InvoiceResponseDto] })

@@ -39,7 +39,7 @@ describe('deriveAuditEntityLabel', () => {
   });
 
   it('caps very long labels', () => {
-    const label = deriveAuditEntityLabel('Vendor', { name: 'x'.repeat(500) });
+    const label = deriveAuditEntityLabel('Site', { name: 'x'.repeat(500) });
     expect(label).toHaveLength(200);
   });
 });

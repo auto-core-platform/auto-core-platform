@@ -30,14 +30,25 @@ const IBAN_LOWERCASE_PATTERN =
   /\b[a-z]{2}\d{2}(?:[a-z0-9]{11,30}|(?: [a-z0-9]{4}){2,7}(?: (?=[a-z0-9]{0,3}\d)[a-z0-9]{1,4})?)\b/g;
 
 /**
- * A VIN as one unbroken string, or in the 3-3-3-3-5 groups printed with single spaces.
+ * A VIN as one unbroken string, or in the 3-3-3-3-5 groups printed with single spaces or hyphens.
  * Case-insensitive, and I, O and Q never occur in a VIN. There is no left word boundary,
  * so a VIN glued to the word before it is still found. Each candidate must contain a
- * letter and a digit, which redactVin checks. Dashed or otherwise split VINs are not
- * detected.
+ * letter and a digit, which redactVin checks. Other splits are not detected.
  */
 const VIN_PATTERN =
-  /(?:[A-HJ-NPR-Z0-9]{17}|[A-HJ-NPR-Z0-9]{3}(?: [A-HJ-NPR-Z0-9]{3}){3} [A-HJ-NPR-Z0-9]{5})(?![A-HJ-NPR-Z0-9])/gi;
+  /(?:[A-HJ-NPR-Z0-9]{17}|[A-HJ-NPR-Z0-9]{3}(?:[ -][A-HJ-NPR-Z0-9]{3}){3}[ -][A-HJ-NPR-Z0-9]{5})(?![A-HJ-NPR-Z0-9])/gi;
+
+/** A street name ending in a street word, plus its house number, such as "Hauptstraße 12a". */
+const STREET_ADDRESS_PATTERN =
+  /\b[\p{L}.-]*(?:stra(?:ß|ss)e|str\.|gasse|weg|platz|allee|ring|ufer|damm)\s*\d{1,4}\s?[a-z]?\b/giu;
+
+/**
+ * A postcode of 4 or 5 digits followed by a capitalised place, such as "1010 Wien" or
+ * "80331 München". The digits must not follow a date or number separator, and a
+ * year-like 4-digit number (19xx, 20xx) is not taken as a postcode.
+ */
+const POSTCODE_PLACE_PATTERN =
+  /(?<![\d.,/:-])(?!(?:19|20)\d{2}\b)\d{4,5}\s+\p{Lu}\p{L}+(?:-\p{Lu}\p{L}+)?/gu;
 
 /**
  * A run of digits, grouped by spaces, brackets, slashes, dots, colons, commas, middle
@@ -99,9 +110,9 @@ export function documentSortExcerptAudit(
 }
 
 /**
- * Replaces emails, IBANs, VINs and long digit runs with placeholders. Full-width
- * characters are folded and invisible characters removed first. Names and street
- * addresses are not detected and stay in the text.
+ * Replaces emails, IBANs, VINs, street addresses, postcode and place, and long digit
+ * runs with placeholders. Full-width characters are folded and invisible characters
+ * removed first. Personal names are not detected and stay in the text.
  */
 export function redactDocumentSortText(text: string): string {
   return text
@@ -114,6 +125,8 @@ export function redactDocumentSortText(text: string): string {
     .replace(IBAN_PATTERN, '[IBAN]')
     .replace(IBAN_LOWERCASE_PATTERN, '[IBAN]')
     .replace(VIN_PATTERN, redactVin)
+    .replace(STREET_ADDRESS_PATTERN, '[ADDRESS]')
+    .replace(POSTCODE_PLACE_PATTERN, '[ADDRESS]')
     .replace(DIGIT_RUN_PATTERN, redactDigitRun);
 }
 

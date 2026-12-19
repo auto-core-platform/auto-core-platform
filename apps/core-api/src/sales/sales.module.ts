@@ -4,6 +4,7 @@ import { SalesController } from './sales.controller.js';
 import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
+import { InvoiceReadScopeService } from './invoice-read-scope.service.js';
 import { InvoiceListService } from './invoice-list.service.js';
 import { InvoiceBacklogService } from './invoice-backlog.service.js';
 import { InvoiceFinalizationService } from './invoice-finalization.service.js';
@@ -23,6 +24,7 @@ import { AuditModule } from '../audit/audit.module.js';
     SalesService,
     InvoiceFinalizationService,
     InvoiceListService,
+    InvoiceReadScopeService,
     InvoiceBacklogService,
   ],
 })

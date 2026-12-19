@@ -32,7 +32,9 @@ function TyrePrepareGate({ children }: { children: React.ReactNode }) {
   if (access.failed) return <AccessLoadFailed />
   if (sessionQuery.isPending || !access.ready) return <PageLoader />
   const allowed = sessionQuery.data?.tyrePrepareListEnabled === true && canOpenTyrePrepareList(access)
-  return allowed ? <>{children}</> : <Lazy.NotFoundPage />
+  if (allowed) return <>{children}</>
+  // The feature is on but the member may not read tyre sets: say so instead of "page not found".
+  return sessionQuery.data?.tyrePrepareListEnabled === true ? <NoAccessState /> : <Lazy.NotFoundPage />
 }
 
 function BankReconciliationGate({ fallback, children }: { fallback: React.ReactNode; children: React.ReactNode }) {
@@ -73,17 +75,19 @@ export function AppRoutes() {
                 element={<Navigate to={APP_ROUTE_PATHS.salesInvoices} replace />}
               />
               <Route element={<LazyNamespaceLayout namespaces={['inventory']} />}>
-                <Route path={APP_ROUTE_PATHS.inventory} element={<Lazy.InventoryList />} />
-                <Route
-                  path={INVENTORY_ITEM_ALIAS_PATH}
-                  element={<Navigate to={{ pathname: 'ledger', search, hash }} replace />}
-                />
-                <Route path={APP_ROUTE_PATHS.inventoryLedger} element={<Lazy.InventoryLedgerPage />} />
+                <Route path={APP_ROUTE_PATHS.inventory} element={<RequirePermission anyOf={['stock.read']}><Lazy.InventoryList /></RequirePermission>} />
+                <Route element={<Lazy.InventoryItemIdGuard />}>
+                  <Route
+                    path={INVENTORY_ITEM_ALIAS_PATH}
+                    element={<Navigate to={{ pathname: 'ledger', search, hash }} replace />}
+                  />
+                  <Route path={APP_ROUTE_PATHS.inventoryLedger} element={<Lazy.InventoryLedgerPage />} />
+                </Route>
                 <Route path={APP_ROUTE_PATHS.inventoryCounts} element={<Lazy.InventoryCountList />} />
                 <Route path={APP_ROUTE_PATHS.inventoryCountDetail} element={<Lazy.InventoryCountDetail />} />
-                <Route path={APP_ROUTE_PATHS.stockTransfers} element={<Lazy.StockTransferList />} />
+                <Route path={APP_ROUTE_PATHS.stockTransfers} element={<RequirePermission anyOf={['stock.transfer.read']}><Lazy.StockTransferList /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.stockTransferDetail} element={<Lazy.StockTransferDetail />} />
-                <Route path={APP_ROUTE_PATHS.tyreStorage} element={<Lazy.TyreStorageListPage />} />
+                <Route path={APP_ROUTE_PATHS.tyreStorage} element={<RequirePermission anyOf={['tyre.set.read']}><Lazy.TyreStorageListPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.tyreStoragePrepare} element={<TyrePrepareGate><Lazy.TyrePreparePage /></TyrePrepareGate>} />
                 <Route
                   path={APP_ROUTE_PATHS.tyreStoragePreparePrint}
@@ -113,9 +117,11 @@ export function AppRoutes() {
                 <Route
                   path={APP_ROUTE_PATHS.vehicleOpenCampaigns}
                   element={
-                    <React.Suspense fallback={<PageLoader />}>
-                      <Lazy.OpenCampaignsList />
-                    </React.Suspense>
+                    <RequirePermission anyOf={['vehicle.notice.plan']}>
+                      <React.Suspense fallback={<PageLoader />}>
+                        <Lazy.OpenCampaignsList />
+                      </React.Suspense>
+                    </RequirePermission>
                   }
                 />
                 <Route
@@ -183,6 +189,7 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.creditNotes} element={<RequirePermission anyOf={['credit_note.read']}><Lazy.CreditNotesPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.creditNoteDetail} element={<Lazy.CreditNoteDetailPage />} />
                 <Route path={APP_ROUTE_PATHS.receivables} element={<RequirePermission anyOf={['finance.receivables.read']}><Lazy.ReceivablesPage /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.payables} element={<RequirePermission anyOf={['purchase.invoice.read']}><Lazy.PayablesPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.legacyOpenItems} element={<RequirePermission anyOf={['legacy_open_item.read']}><Lazy.LegacyOpenItemsPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.accountingExportReadiness} element={<RequirePermission anyOf={['accounting_export.preview']}><Lazy.AccountingExportReadinessPage /></RequirePermission>} />
                 <Route
@@ -253,7 +260,7 @@ export function MechanicRoutes() {
   return (
     <AnimatedRouteTreeShell layoutGroupId="mechanic-routes">
               <Route element={<LazyNamespaceLayout namespaces={['inventory']} />}>
-                <Route path={APP_ROUTE_PATHS.tyreStoragePrepare} element={<TyrePrepareGate><Lazy.TyrePreparePage /></TyrePrepareGate>} />
+                <Route path={APP_ROUTE_PATHS.tyreStoragePrepare} element={<TyrePrepareGate><div className="p-3 sm:p-6"><Lazy.TyrePreparePage /></div></TyrePrepareGate>} />
                 <Route
                   path={APP_ROUTE_PATHS.tyreStoragePreparePrint}
                   element={<TyrePrepareGate><LightDocumentRoute><Lazy.TyrePreparePrintPage /></LightDocumentRoute></TyrePrepareGate>}

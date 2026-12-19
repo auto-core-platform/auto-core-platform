@@ -174,7 +174,7 @@ test.describe('E-mail stays whole on customer surfaces at phone widths (AUT-1107
     await expectFullValueTooltip(page, testInfo, header, longEmail, 'peek header 375px', 'aut-1107-customer-peek-email-tooltip-de-375')
   })
 
-  test('WHEN Settings → Standorte members is viewed at 375 and 390 THEN member e-mails do not wrap mid-token', async ({ page }, testInfo) => {
+  test('WHEN Settings → Standorte members is viewed at 375 and 390 THEN each full address is visible, not clipped and inside the viewport', async ({ page }, testInfo) => {
     for (const width of PHONE_WIDTHS) {
       await page.setViewportSize({ width, height: 844 })
       await page.route(AutoCorePage.apiRouteMatcher(/\/api\/sites\/[^/?]+\/memberships/), async (route) => {
@@ -190,21 +190,22 @@ test.describe('E-mail stays whole on customer surfaces at phone widths (AUT-1107
 
       await expect(page.getByRole('heading', { level: 1, name: DE_SETTINGS.tabs.sites })).toBeVisible()
       for (const email of [qaEmail, longEmail]) {
-        const cells = page.getByRole('cell').filter({ hasText: email })
-        await expect(cells, 'the member is listed once').toHaveCount(1)
-        const cell = cells.first()
-        await expectEmailUnbroken(cell, `site member ${width}px`)
-        await expectNothingRunsOffScreen(page, cell, width)
+        // AUT-2657: phone shows cards; break-all may wrap a long address, but it is never cut off.
+        const cards = page.getByTestId('site-member-card').filter({ hasText: email })
+        await expect(cards, 'the member is listed once').toHaveCount(1)
+        const address = cards.first().getByText(email, { exact: true })
+        await expect(address).toBeVisible()
+        const layout = await emailLayout(address)
+        expect(layout.clipped).toBe(false)
+        expect(layout.text).toBe(email)
+        await expectNothingRunsOffScreen(page, address, width)
       }
 
+      await page.getByTestId('site-member-cards').scrollIntoViewIfNeeded()
       await testInfo.attach(`aut-1107-site-members-email-de-${width}`, {
-        body: await page.screenshot(),
+        body: await page.getByTestId('site-member-cards').screenshot(),
         contentType: 'image/png',
       })
-
-      // The label is cut off after the name, so the row has to hand the whole address back like the list cell does.
-      const longCell = page.getByRole('cell').filter({ hasText: longEmail }).first()
-      await expectFullValueTooltip(page, testInfo, longCell, longEmail, `site member ${width}px`, `aut-1107-site-members-email-tooltip-de-${width}`)
     }
   })
 })

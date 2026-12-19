@@ -185,7 +185,10 @@ describe('mechanic-task-transitions', () => {
 
       expect(mockTx.workshopOrder.updateMany).toHaveBeenCalledWith({
         where: expect.objectContaining({ id: 'order-1', tenant_id: tenantId }),
-        data: { status: WorkshopOrderStatus.IN_PROGRESS },
+        data: {
+          status: WorkshopOrderStatus.IN_PROGRESS,
+          reschedule_notice_from_start_at: null,
+        },
       });
       expect(store.appendInTx).toHaveBeenCalledWith(
         mockTx,

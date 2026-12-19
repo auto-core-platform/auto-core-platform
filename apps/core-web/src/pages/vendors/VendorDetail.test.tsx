@@ -150,12 +150,12 @@ function mockOpenOrders(orders: unknown[], totalCount: number, pageCount = 1) {
   })
 }
 
-function renderComponent() {
+function renderComponent(url = '/vendors/vendor-1') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   return render(
-    <MemoryRouter initialEntries={['/vendors/vendor-1']}>
+    <MemoryRouter initialEntries={[url]}>
       <QueryClientProvider client={queryClient}>
         <Routes>
           <Route path="/vendors/:id" element={<VendorDetail />} />
@@ -221,7 +221,7 @@ describe('VendorDetail Price List & Articles integration', () => {
     expect(mutateAsync).toHaveBeenCalledWith({ id: 'vendor-1', data: { isActive: false } })
   })
 
-  it('AUT-1835: shows an inactive vendor with a badge, reactivates it and offers no new purchase order', () => {
+  it('AUT-1835/AUT-2574: shows an inactive vendor with a badge, reactivates it and disables the new purchase order with its reason', () => {
     const mutateAsync = vi.fn().mockResolvedValue({})
     ;(vendorsApi.useUpdateVendor as ReturnType<typeof vi.fn>).mockReturnValue({ mutateAsync, isPending: false })
     ;(vendorsApi.useVendor as ReturnType<typeof vi.fn>).mockReturnValue({
@@ -230,7 +230,10 @@ describe('VendorDetail Price List & Articles integration', () => {
     })
     renderComponent()
     expect(screen.getByTestId('vendor-inactive-badge')).toBeInTheDocument()
-    expect(document.querySelector('[data-action-id="vendor.newPurchaseOrder"]')).toBeNull()
+    const newOrder = document.querySelector('[data-action-id="vendor.newPurchaseOrder"]')
+    expect(newOrder).toBeDisabled()
+    expect(newOrder).toHaveAttribute('aria-describedby', 'vendor-new-order-reason')
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent('Lieferant inaktiv. Zuerst aktivieren.')
     expect(document.querySelector('[data-action-id="vendor.newPurchaseBill"]')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Aktivieren' }))
     expect(mutateAsync).toHaveBeenCalledWith({ id: 'vendor-1', data: { isActive: true } })
@@ -268,6 +271,11 @@ describe('VendorDetail Price List & Articles integration', () => {
     expect(screen.getAllByRole('button', { name: /Speichern/ }).length).toBeGreaterThan(0)
     expect(screen.getByTestId('vendor-bank-form').querySelector('button[type="submit"]')).not.toBeNull()
     expect(screen.getByTestId('vendor-address-form').querySelector('button[type="submit"]')).not.toBeNull()
+  })
+
+  it('AUT-2583: WHEN opened with ?tab=brands THEN the Marken tab is active', () => {
+    renderComponent('/vendors/vendor-1?tab=brands')
+    expect(screen.getByRole('tab', { name: 'Marken' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('AUT-1827: a read-only role cannot change the supported brands', () => {
@@ -344,14 +352,25 @@ describe('VendorDetail Price List & Articles integration', () => {
 
       expect(screen.queryByText(/offene Bestellung/)).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: 'Weiter' }))
-      expect(vendorsApi.useVendorOpenOrders).toHaveBeenLastCalledWith('vendor-1', 2, null)
+      expect(vendorsApi.useVendorOpenOrders).toHaveBeenLastCalledWith('vendor-1', 2, null, 'open')
     })
 
     it('WHEN the vendor has no open orders THEN the empty state is shown without a pager', () => {
       renderComponent()
 
-      expect(screen.getByText('Keine aktiven Bestellungen')).toBeInTheDocument()
+      expect(screen.getByText('Keine offenen Bestellungen')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Weiter' })).toBeNull()
+    })
+
+    it('AUT-2644: WHEN Alle is chosen THEN all orders are requested from page 1 and the empty text changes', () => {
+      renderComponent()
+
+      expect(screen.getByText('Keine offenen Bestellungen')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('radio', { name: 'Alle' }))
+      expect(vendorsApi.useVendorOpenOrders).toHaveBeenLastCalledWith('vendor-1', 1, null, 'all')
+      expect(screen.getByText('Keine Bestellungen')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('radio', { name: 'Offen' }))
+      expect(vendorsApi.useVendorOpenOrders).toHaveBeenLastCalledWith('vendor-1', 1, null, 'open')
     })
 
     it('WHEN loading the orders fails THEN an error row is shown', () => {

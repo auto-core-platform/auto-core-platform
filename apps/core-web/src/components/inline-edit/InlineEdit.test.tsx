@@ -42,6 +42,27 @@ describe('InlineEdit', () => {
     expect(onSave).not.toHaveBeenCalled()
   })
 
+  // AUT-2614 R25: the editor unmounts after saving; focus must land on the display, not on body.
+  it('returns focus to the display after a saved edit and after Escape', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    render(<InlineEdit value='Alt' ariaLabel='Note' onSave={onSave} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Alt' }))
+    const input = screen.getByRole('textbox', { name: 'Note' })
+    input.focus()
+    fireEvent.change(input, { target: { value: 'Neu' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull())
+    expect(document.activeElement).not.toBe(document.body)
+    expect(document.activeElement?.tagName).toBe('BUTTON')
+
+    fireEvent.click(screen.getByRole('button'))
+    screen.getByRole('textbox', { name: 'Note' }).focus()
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Note' }), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull())
+    expect(document.activeElement?.tagName).toBe('BUTTON')
+  })
+
   // AUT-1747: a refused save used to be sent twice, because disabling the focused input blurred it while the first save ran.
   it('sends one save per Enter, also when the input blurs while the save runs', async () => {
     let reject!: (error: Error) => void
@@ -70,6 +91,48 @@ describe('InlineEdit', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Taken by Golf')
     expect(screen.getByRole('textbox', { name: 'VIN' })).toHaveValue('B')
+  })
+
+  it('does not send a refused value again on blur, but sends an edited one', async () => {
+    const onSave = vi.fn().mockRejectedValue(new Error('conflict'))
+    render(<InlineEdit value="A" ariaLabel="VIN" onSave={onSave} describeSaveError={() => <span>Taken</span>} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'A' }))
+    const input = screen.getByRole('textbox', { name: 'VIN' })
+    fireEvent.change(input, { target: { value: 'B' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await screen.findByRole('alert')
+    fireEvent.blur(screen.getByRole('textbox', { name: 'VIN' }))
+
+    expect(onSave).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('textbox', { name: 'VIN' })).toHaveValue('B')
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'VIN' }), { target: { value: 'C' } })
+    fireEvent.blur(screen.getByRole('textbox', { name: 'VIN' }))
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2))
+  })
+
+  it('shows the draft hint and keeps a schema-refused draft open without a save', async () => {
+    const onSave = vi.fn()
+    render(
+      <InlineEdit
+        value="WVWZZZ1KZ8W000001"
+        ariaLabel="VIN"
+        onSave={onSave}
+        schema={z.string().min(17, 'Too short')}
+        describeDraft={(draft) => `${draft.length}/17`}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'WVWZZZ1KZ8W000001' }))
+    const input = screen.getByRole('textbox', { name: 'VIN' })
+    fireEvent.change(input, { target: { value: '123' } })
+    expect(screen.getByText('3/17')).toBeInTheDocument()
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too short')
+    expect(onSave).not.toHaveBeenCalled()
+    expect(screen.getByRole('textbox', { name: 'VIN' })).toHaveValue('123')
   })
 
   it('links the validation error of a textarea to the textarea', async () => {

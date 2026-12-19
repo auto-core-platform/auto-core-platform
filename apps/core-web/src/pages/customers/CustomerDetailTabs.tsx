@@ -16,11 +16,16 @@ import {
 import { formatDate, formatIsoDateOnly } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { LegacyHistoryTabContent } from '@/features/legacy-history/LegacyHistoryTab'
+import { useLegacyDocuments } from '@/api/legacy-documents'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createCustomerPageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
 import { useAccess } from '@/access/use-access'
+import { can } from '@/access/access'
+import { useLegacyOpenItemCustomerSummary } from '@/api/useLegacyOpenItems'
+import { canReadLegacyOpenItems } from '@/lib/legacy-open-items-access'
 import { EmptyValue, ValueOrDash } from '@/components/ui/empty-value'
+import { MobileOrderCard } from '@/pages/vehicles/VehicleOrderTabs'
 import { CustomerActivityTimeline } from './CustomerActivityTimeline'
 import { CustomerConsentPanel } from './CustomerConsentPanel'
 import { formatVehiclePartyRole } from '@/pages/vehicles/vehicle-party-model'
@@ -55,9 +60,48 @@ function ClickableRow({ to, ariaLabel, children }: { to: string; ariaLabel: stri
   )
 }
 
+function VehicleRow({ to, ariaLabel, children }: { to: string | null; ariaLabel: string; children: ReactNode }) {
+  if (!to) return <TableRow>{children}</TableRow>
+  return <ClickableRow to={to} ariaLabel={ariaLabel}>{children}</ClickableRow>
+}
+
 function ActiveOrdersTable({ customer }: { customer: CustomerDetailResponse }) {
   const { t } = useTranslation('customers')
   const activeOrders = getActiveOrders(customer)
+  const isMobile = useIsMobile()
+
+  if (isMobile) {
+    return (
+      <Card>
+        <CardContent className='p-0'>
+          {activeOrders.length === 0 ? (
+            <p className='py-4 text-center text-sm text-muted-foreground'>{t('detail.tables.noActiveOrders')}</p>
+          ) : (
+            <ul data-testid='customer-orders-mobile-list' className='divide-y divide-border'>
+              {activeOrders.map((order) => {
+                const isService = order.type === 'Service'
+                return (
+                  <MobileOrderCard
+                    key={`${order.type}-${order.id}`}
+                    to={isService ? `/workshop/orders/${order.id}` : `/sales-orders/${order.id}`}
+                    ariaLabel={
+                      isService
+                        ? t('detail.aria.openServiceOrder', { number: order.number })
+                        : t('detail.aria.openSalesOrder', { number: order.number })
+                    }
+                    title={order.number}
+                    subtitle={`${t(isService ? 'detail.orderTypes.service' : 'detail.orderTypes.sales')} · ${formatDate(order.date)}`}
+                    status={order.status}
+                    total={formatCurrency(order.total)}
+                  />
+                )
+              })}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+    )
+  }
 
   return (
     <Card>
@@ -155,20 +199,33 @@ function PartyValidity({ row }: { row: CustomerVehicleRow }) {
   return <>{t('detail.validity.open', { from: formatIsoDateOnly(row.valid_from) })}</>
 }
 
-function VehiclesMobileList({ rows }: { rows: CustomerVehicleRow[] }) {
+function MobileVehicleItem({ to, ariaLabel, children }: { to: string | null; ariaLabel: string; children: ReactNode }) {
+  const className = 'block space-y-1.5 px-4 py-3 text-sm'
+  if (!to) return <div className={className}>{children}</div>
+  return (
+    <Link
+      to={to}
+      aria-label={ariaLabel}
+      className={`${className} hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring`}
+    >
+      {children}
+    </Link>
+  )
+}
+
+function VehiclesMobileList({ rows, canOpen }: { rows: CustomerVehicleRow[]; canOpen: boolean }) {
   const { t } = useTranslation('customers')
 
   return (
     <ul data-testid='customer-vehicles-mobile-list' className='divide-y divide-border'>
       {rows.map((row) => (
         <li key={row.key}>
-          <Link
-            to={`/vehicles/${row.vehicle.id}`}
-            aria-label={t('detail.aria.openVehicle', {
+          <MobileVehicleItem
+            to={canOpen ? `/vehicles/${row.vehicle.id}` : null}
+            ariaLabel={t('detail.aria.openVehicle', {
               make: row.vehicle.make,
               model: row.vehicle.model,
             })}
-            className='block space-y-1.5 px-4 py-3 text-sm hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
           >
             <div className='flex items-baseline justify-between gap-2'>
               <span className='font-medium text-foreground'>
@@ -196,7 +253,7 @@ function VehiclesMobileList({ rows }: { rows: CustomerVehicleRow[] }) {
                 <span className='text-foreground'><PartyValidity row={row} /></span>
               </span>
             </div>
-          </Link>
+          </MobileVehicleItem>
         </li>
       ))}
     </ul>
@@ -232,6 +289,7 @@ function VehiclesTab({ customerId, rows }: { customerId: string; rows: CustomerV
 
 function VehiclesTable({ rows }: { rows: CustomerVehicleRow[] }) {
   const { t } = useTranslation('customers')
+  const canOpen = can(useAccess(), 'vehicle.read')
   const isMobile = useIsMobile()
 
   if (isMobile) {
@@ -243,7 +301,7 @@ function VehiclesTable({ rows }: { rows: CustomerVehicleRow[] }) {
               {t('detail.tables.noVehiclesRegistered')}
             </p>
           ) : (
-            <VehiclesMobileList rows={rows} />
+            <VehiclesMobileList rows={rows} canOpen={canOpen} />
           )}
         </CardContent>
       </Card>
@@ -266,9 +324,9 @@ function VehiclesTable({ rows }: { rows: CustomerVehicleRow[] }) {
           </TableHeader>
           <TableBody>
             {rows.map((row) => (
-              <ClickableRow
+              <VehicleRow
                 key={row.key}
-                to={`/vehicles/${row.vehicle.id}`}
+                to={canOpen ? `/vehicles/${row.vehicle.id}` : null}
                 ariaLabel={t('detail.aria.openVehicle', {
                   make: row.vehicle.make,
                   model: row.vehicle.model,
@@ -280,7 +338,7 @@ function VehiclesTable({ rows }: { rows: CustomerVehicleRow[] }) {
                 <TableCell>{formatVehiclePartyRole(row.role)}</TableCell>
                 <TableCell><PartyValidity row={row} /></TableCell>
                 <TableCell>{row.is_active ? t('detail.partyStatus.active') : t('detail.partyStatus.ended')}</TableCell>
-              </ClickableRow>
+              </VehicleRow>
             ))}
             {rows.length === 0 && (
               <TableRow>
@@ -302,7 +360,14 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
   const { t } = useTranslation('customers')
   const [searchParams, setSearchParams] = useSearchParams()
   const rawTab = searchParams.get('tab')
-  const activeTab = rawTab && VALID_TABS.has(rawTab) ? rawTab : 'activity'
+  const access = useAccess()
+  const openItems = useLegacyOpenItemCustomerSummary(customer.id, canReadLegacyOpenItems(access))
+  const hasLegacyOpenItems = (openItems.data?.count ?? 0) > 0
+  const legacyDocs = useLegacyDocuments({ customerId: customer.id })
+  // An empty prior-system history is no tab; while loading or failed it stays, so it never flickers away.
+  const showHistory =
+    hasLegacyOpenItems || !legacyDocs.isSuccess || legacyDocs.data?.pages.some((page) => (page.data?.length ?? 0) > 0)
+  const activeTab = rawTab && VALID_TABS.has(rawTab) && (showHistory || rawTab !== 'history') ? rawTab : 'activity'
 
   const handleTabChange = (nextTab: string) => {
     const next = new URLSearchParams(searchParams)
@@ -322,7 +387,7 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
         <TabsTrigger value='invoices'>{t('detail.tabs.invoices')}</TabsTrigger>
         <TabsTrigger value='vehicles'>{t('detail.tabs.vehicles')}</TabsTrigger>
         <TabsTrigger value='consent'>{t('consent.tab')}</TabsTrigger>
-        <TabsTrigger value='history'>{t('legacyHistory.tab', { ns: 'common' })}</TabsTrigger>
+        {showHistory && <TabsTrigger value='history'>{t('legacyHistory.tab', { ns: 'common' })}</TabsTrigger>}
       </TabsList>
 
       <TabsContent value='activity' className='mt-4'>
@@ -349,7 +414,7 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
         />
       </TabsContent>
 
-      <LegacyHistoryTabContent customerId={customer.id} />
+      {showHistory && <LegacyHistoryTabContent customerId={customer.id} openItemsHint={hasLegacyOpenItems} />}
     </Tabs>
   )
 }

@@ -9,6 +9,7 @@ import {
   LIST_CURSOR_ENDPOINT,
   LIST_STATUS_INVALID_CODE,
   listCursorSortUnsupportedException,
+  parseListLimit,
   type CursorSortConfig,
   type KeysetSortDirection,
 } from '../common/list-cursor/index.js';
@@ -84,11 +85,10 @@ export function resolveInvoiceCursorSort(
 }
 
 export function resolveInvoiceCursorLimit(limit?: string): number {
-  const parsed = Number.parseInt(limit ?? '', 10);
-  const requested = Number.isFinite(parsed)
-    ? parsed
-    : INVOICE_CURSOR_DEFAULT_LIMIT;
-  return Math.min(Math.max(1, requested), GLOBAL_LIST_LIMIT_MAX);
+  return parseListLimit(limit, {
+    defaultLimit: INVOICE_CURSOR_DEFAULT_LIMIT,
+    max: GLOBAL_LIST_LIMIT_MAX,
+  });
 }
 
 /**

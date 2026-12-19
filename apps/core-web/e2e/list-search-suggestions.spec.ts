@@ -73,7 +73,7 @@ test.describe('List search suggestions: empty and error states (AUT-1249)', () =
     await new AutoCorePage(page, '/customers').navigate('/customers');
     await typeSearch(page, 'Zzzzzz');
 
-    await expect(page.getByText('Keine Ergebnisse.')).toBeVisible();
+    await expect(page.getByText('Keine Treffer für „Zzzzzz“')).toBeVisible();
     await expect(page.getByTestId('list-suggestions')).toHaveCount(0);
     await testInfo.attach('list-suggestions-none-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
@@ -84,7 +84,7 @@ test.describe('List search suggestions: empty and error states (AUT-1249)', () =
     await new AutoCorePage(page, '/customers').navigate('/customers');
     await typeSearch(page, 'Musterman');
 
-    await expect(page.getByText('Keine Ergebnisse.')).toBeVisible();
+    await expect(page.getByText('Keine Treffer für „Musterman“')).toBeVisible();
     await expect(page.getByTestId('list-suggestions')).toHaveCount(0);
     await testInfo.attach('list-suggestions-error-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });

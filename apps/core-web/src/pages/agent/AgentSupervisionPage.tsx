@@ -41,7 +41,6 @@ export default function AgentSupervisionPage() {
               {t('header.title')}
             </h1>
             <div className="flex items-center gap-1.5">
-              <p className="text-muted-foreground">{t('header.subtitle')}</p>
               <InfoHint label={t('banner.infoAria')} data-testid="agent-safety-info">
                   {t('banner.description')}
                 </InfoHint>
@@ -55,7 +54,7 @@ export default function AgentSupervisionPage() {
         onValueChange={setCurrentTab}
         className="space-y-6"
       >
-        <TabsList className="flex h-auto w-full max-w-lg flex-wrap justify-start gap-1 sm:h-9 sm:flex-nowrap">
+        <TabsList className="flex h-auto w-full max-w-lg flex-wrap justify-start gap-1 sm:h-9 sm:flex-nowrap pointer-coarse:sm:h-auto">
           <TabsTrigger value="approvals" data-testid="tab-approvals" className={TAB_TRIGGER_CLASS}>
             {t('tabs.approvals')}
           </TabsTrigger>

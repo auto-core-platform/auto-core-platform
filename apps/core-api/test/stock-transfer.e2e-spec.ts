@@ -393,7 +393,11 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
             expectedVersion: 1,
             idempotencyKey: 'aut1686-receive',
             lines: [
-              { id: randomUUID(), receiveQty: 100000000, destLocationId: grzBinId },
+              {
+                id: randomUUID(),
+                receiveQty: 100000000,
+                destLocationId: grzBinId,
+              },
             ],
           }),
       ],
@@ -455,6 +459,56 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
       expect(received.body.status).toBe('COMPLETED');
       expect(await onHandAt(grzBinId)).toBe(1);
       expect(await onHandAt(mainBinId)).toBe(3);
+    });
+  });
+
+  describe('ship with a conflicting source bin (AUT-2690)', () => {
+    async function approvedMainTransfer() {
+      await seedBinStock(mainSiteId, mainBinId, 5);
+      const created = await postTransfer({
+        fromSiteId: mainSiteId,
+        toSiteId: grzSiteId,
+        lines: [{ catalogItemId, requestedQty: 1, sourceLocationId: mainBinId }],
+      }).expect(201);
+      await postAction(created.body.id, 'approve', { expectedVersion: 1 }).expect(
+        201,
+      );
+      return { transferId: created.body.id, lineId: created.body.lines[0].id };
+    }
+
+    it('reports a bin of the other site as wrong site, not frozen', async () => {
+      const { transferId, lineId } = await approvedMainTransfer();
+
+      const res = await postAction(transferId, 'ship', {
+        expectedVersion: 2,
+        lines: [{ id: lineId, sourceLocationId: grzBinId }],
+      }).expect(422);
+
+      expect(res.body.code).toBe('STOCK_TRANSFER_BIN_WRONG_SITE');
+    });
+
+    it('keeps reporting a different bin of the right site as frozen', async () => {
+      const { transferId, lineId } = await approvedMainTransfer();
+      const otherBin = await createTenantAwarePrisma(
+        prisma,
+        tenant.tenantId,
+      ).storageLocation.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          site_id: mainSiteId,
+          code: 'BIN-A2',
+          name: 'Bin A2',
+          type: 'bin',
+        },
+        select: { id: true },
+      });
+
+      const res = await postAction(transferId, 'ship', {
+        expectedVersion: 2,
+        lines: [{ id: lineId, sourceLocationId: otherBin.id }],
+      }).expect(422);
+
+      expect(res.body.code).toBe('STOCK_TRANSFER_SOURCE_BIN_FROZEN');
     });
   });
 
@@ -683,10 +737,12 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
   // independent of the line count. AUT-1681: StockTransfer is audited so the history can
   // show approve/reject/cancel times; every guarded transfer update adds a constant
   // audit snapshot + insert (+3 statements; receive updates the transfer twice, +6).
+  // AUT-2508: every grouped InventoryStock updateMany reads its row ids and sites first so that each stock row
+  // emits one event with its id (+1 statement per quantity group, so +1 for equal quantities).
   const DISTINCT_QUANTITY_BOUND = {
     approve: { equalQuantityStatements: 21, groupsPerExtraQuantity: 1 },
-    ship: { equalQuantityStatements: 33, groupsPerExtraQuantity: 2 },
-    receive: { equalQuantityStatements: 36, groupsPerExtraQuantity: 2 },
+    ship: { equalQuantityStatements: 34, groupsPerExtraQuantity: 3 },
+    receive: { equalQuantityStatements: 37, groupsPerExtraQuantity: 3 },
   } as const;
 
   it.each(['approve', 'ship', 'receive'] as const)(
@@ -965,6 +1021,7 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         expect.objectContaining({ quantity: '1' }),
       ]);
       expect(JSON.stringify(events)).not.toMatch(UUID);
+      expect(JSON.stringify(events)).not.toContain('@');
     });
 
     it('WHEN a requested transfer is rejected with a reason THEN the history shows the audit time and the reason', async () => {
@@ -1001,13 +1058,16 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         reason: 'Doppelt angefragt',
         occurredAt: expect.any(String),
       });
+      // AUT-2558: a user without a name never shows the e-mail, the actor stays empty for the UI fallback.
+      expect(history.body[1].actorName).toBeNull();
+      expect(JSON.stringify(history.body)).not.toContain('@');
     });
 
     it.each([
       ['TECH', 403],
-      ['ACCOUNTING', 404],
+      ['ACCOUNTING', 403],
     ] as const)(
-      'WHEN a %s member without site membership calls history THEN %i, same as the detail (TECH is mechanic-only, others are site-scoped)',
+      'WHEN a %s member calls history THEN %i, same as the detail (TECH is mechanic-only, ACCOUNTING lacks stock.transfer.read, AUT-2748)',
       async (role, status) => {
         const transferId = await createRequestedTransfer(1, [mainBinId]);
         const bearer = await createMemberBearer(

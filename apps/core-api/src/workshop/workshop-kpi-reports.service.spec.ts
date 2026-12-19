@@ -1,6 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { WorkshopKpiReportsService } from './workshop-kpi-reports.service.js';
+import { toMcpWorkshopKpiReport } from '../mcp/mcp-report-read.mapper.js';
 
 const fullWorkWeek = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
   weekday,
@@ -1596,6 +1597,61 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       fees_net_revenue: '0.00',
       closed_orders: 1,
     });
+  });
+
+  it('returns null Leistungsgrad and Erlös/Std. under 1 h clocked, in rows, totals and the MCP report (AUT-2592)', async () => {
+    const { service } = reportService({
+      employees: [{ id: 'm1', name: 'Mechanic One', is_active: true }],
+      schedules: [siteSchedule('m1')],
+      // 108 s = 0.03 h clocked.
+      closedEntries: [
+        {
+          employee_id: 'm1',
+          started_at: new Date('2026-03-02T08:00:00.000Z'),
+          ended_at: new Date('2026-03-02T08:01:48.000Z'),
+        },
+      ],
+      openEntries: [],
+      invoices: [
+        {
+          id: 'invoice-1',
+          date: new Date('2026-03-02T15:00:00.000Z'),
+          total_net: new Prisma.Decimal('340.00'),
+          workshop_order: {
+            id: 'order-1',
+            mechanic_id: 'm1',
+            tasks: [
+              {
+                mechanic_id: 'm1',
+                line_items: [line('LABOR', 'Brake job', '3.40')],
+              },
+            ],
+          },
+          items: [
+            invoiceItem('3.40', '100.00', '340.00', lineId('LABOR', 'Brake job')),
+          ],
+        },
+      ],
+    });
+
+    const report = await service.getReport(
+      { siteId: 'site-1', from: '2026-03-02', to: '2026-03-02', groupBy: 'mechanic' },
+      { mechanicDetail: true },
+    );
+
+    expect(report.data[0]).toMatchObject({
+      clocked_hours: '0.03',
+      sold_hours: '3.40',
+      productivity_percent: null,
+      revenue_per_clocked_hour: null,
+    });
+    expect(report.totals).toMatchObject({
+      productivity_percent: null,
+      revenue_per_clocked_hour: null,
+    });
+    const mcp = toMcpWorkshopKpiReport(report, 'site-1');
+    expect(mcp.productivity_percent).toBeNull();
+    expect(mcp.sold_hours).toBe('3.40');
   });
 
   it('splits invoices across mechanics by labor hours and classifies invoice lines', async () => {

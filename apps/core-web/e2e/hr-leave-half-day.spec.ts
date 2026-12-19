@@ -60,6 +60,7 @@ async function mockLeave(page: Page, preview: PreviewMock, posted: unknown[]) {
         employee: { id: EMPLOYEE_ID, name: 'Max Mechaniker', role: 'MECHANIC', hiredOn: '2020-01-01', annualLeaveMinutes: 12875 },
         clockState: 'CLOCKED_OUT',
         remainingLeaveMinutes: 12875,
+        averageWorkdayMinutes: 510,
         timezone: 'Europe/Vienna',
       }),
     ),
@@ -80,7 +81,7 @@ async function mockLeave(page: Page, preview: PreviewMock, posted: unknown[]) {
     return preview.respond(route)
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
-    route.fulfill(json({ data: [{ id: EMPLOYEE_ID, name: 'Max Mechaniker', role: 'MECHANIC', isActive: true }], meta: { total: 1, page: 1, limit: 100, pageCount: 1 } })),
+    route.fulfill(json({ data: [{ id: EMPLOYEE_ID, name: 'Max Mechaniker', role: 'MECHANIC', isActive: true, averageWorkdayMinutes: 510 }], meta: { total: 1, page: 1, limit: 100, pageCount: 1 } })),
   )
   await page.route(new RegExp(`/api/hr/employees/${EMPLOYEE_ID}/work-schedule`), (route) => route.fulfill(json(schedule)))
   await page.route(/\/api\/workshop\/holidays(\?.*)?$/, (route) => route.fulfill(json({ data: holidays })))
@@ -134,11 +135,11 @@ test.describe('Halber Urlaubstag (AUT-1436)', () => {
 
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Tagesanteil').selectOption('MORNING')
-    await expect(dialog.getByTestId('leave-preview')).toHaveText('Halber Tag · Rest 2026: 25 → 24,5 Tage')
+    await expect(dialog.getByTestId('leave-preview')).toHaveText('Halber Tag · 4 h 15 min · Rest 2026: 25 → 24,5 Tage')
     expect(new URLSearchParams(preview.requests.at(-1)).get('dayPart')).toBe('MORNING')
     await attach(page, testInfo, 'leave-half-day-preview-de-375')
 
-    await dialog.getByRole('button', { name: '+ Urlaub' }).click()
+    await dialog.getByRole('button', { name: 'Buchen', exact: true }).click()
     await expect.poll(() => posted.length).toBe(1)
     expect(posted[0]).toMatchObject({ startOn: DAY, endOn: DAY, dayPart: 'MORNING' })
     expect(errors, 'console and network errors').toEqual([])
@@ -153,7 +154,7 @@ test.describe('Halber Urlaubstag (AUT-1436)', () => {
 
     await expect(page.getByRole('dialog').getByLabel('Beginn', { exact: true })).toBeVisible()
     await expect(page.getByRole('dialog').getByLabel('Tagesanteil')).toHaveCount(0)
-    await expect(page.getByRole('dialog').getByTestId('leave-preview')).toHaveText('2 Arbeitstage · Rest 2026: 25 → 23 Tage')
+    await expect(page.getByRole('dialog').getByTestId('leave-preview')).toHaveText('2 Arbeitstage · 17 h 00 min · Rest 2026: 25 → 23 Tage')
     await attach(page, testInfo, 'leave-range-no-day-part-de-375')
     expect(errors, 'console and network errors').toEqual([])
   })

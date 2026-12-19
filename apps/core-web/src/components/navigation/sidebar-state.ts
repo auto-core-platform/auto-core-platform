@@ -60,16 +60,30 @@ function isWorkshopWidePath(pathname: string) {
   return WORKSHOP_WIDE_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`))
 }
 
+/** A landscape tablet (1024 px, touch) sits exactly on the desktop threshold, so touch devices collapse up to and including it. */
+const TOUCH_SIDEBAR_AUTO_COLLAPSE_UP_TO_PX = 1024
+
+function isCoarsePointer() {
+  try {
+    return window.matchMedia('(pointer: coarse)').matches
+  } catch {
+    return false
+  }
+}
+
 function autoOpen(pathname: string) {
   const threshold = isWorkshopWidePath(pathname)
     ? WORKSHOP_SIDEBAR_AUTO_COLLAPSE_BELOW_PX
     : SIDEBAR_AUTO_COLLAPSE_BELOW_PX
-  return window.innerWidth >= threshold
+  if (window.innerWidth < threshold) {
+    return false
+  }
+  return !(window.innerWidth <= TOUCH_SIDEBAR_AUTO_COLLAPSE_UP_TO_PX && isCoarsePointer())
 }
 
 /**
  * Whether the sidebar is expanded. Without a stored choice it starts expanded on wide screens and
- * collapsed below 1024 px (below 1280 px on the workshop board and planner). An explicit choice is
+ * collapsed below 1024 px, up to 1024 px on touch devices (below 1280 px on the workshop board and planner). An explicit choice is
  * kept per browser and wins on every width and page.
  */
 export function useSidebarOpen(pathname = '') {

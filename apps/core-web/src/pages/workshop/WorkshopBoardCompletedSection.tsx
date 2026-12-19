@@ -1,17 +1,22 @@
 import * as React from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { BoardCompletedOrder } from '@/api/workshop'
+import { useAccess } from '@/access/use-access'
+import { useVehicleHandover } from '@/components/workshop/use-vehicle-handover'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import {
+  createWorkOrderHandoverActions,
+  type WorkOrderHandoverActionContext,
+} from '@/features/actions/work-order-handover-actions'
 import { InfoHint } from '@/components/ui/info-hint'
-import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
+import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplete/vehicle-incomplete'
+import { formatCustomerName } from '@/lib/format-customer-name'
 import { workshopBoardColumnClassName } from './workshop-board-column-styles'
 import { formatBoardCompletedAt } from './workshop-board-schedule'
 
 function customerName(order: BoardCompletedOrder): string | null {
-  const customer = order.customer
-  if (!customer) return null
-  if (customer.type === 'COMPANY' && customer.companyName) return customer.companyName
-  return `${customer.firstName ?? ''} ${customer.lastName ?? ''}`.trim() || null
+  return formatCustomerName(order.customer) || null
 }
 
 /** "Done – ready for pickup": completed, uninvoiced orders. Not a drop target and not draggable. */
@@ -22,6 +27,14 @@ export function WorkshopBoardCompletedSection({
 }) {
   const { t } = useTranslation('workshop')
   const [nowMs] = React.useState(() => Date.now())
+  const access = useAccess()
+  const navigate = useNavigate()
+  const { mutate: handOver, isPending, variables } = useVehicleHandover()
+  const handoverAction = React.useMemo(() => createWorkOrderHandoverActions(t)[0], [t])
+  const handoverContext = React.useMemo<WorkOrderHandoverActionContext>(
+    () => ({ navigate, page: { handOver: (orderId) => handOver(orderId) } }),
+    [navigate, handOver],
+  )
   return (
     <div data-testid="board-column-completed" className={workshopBoardColumnClassName}>
       <div className="flex items-center justify-between gap-2 px-3 py-2.5 border-b border-border">
@@ -52,18 +65,31 @@ export function WorkshopBoardCompletedSection({
                 {order.vehicle.plate ?? formatVehicleLabel(order.vehicle)}
               </p>
               <p className="text-xs text-muted-foreground break-words">
-                {order.vehicle.plate ? `${formatVehicleLabel(order.vehicle)} · ` : ''}
-                {order.orderNumber}
-                {name ? ` · ${name}` : ''}
+                {joinLabelParts([order.vehicle.plate ? formatVehicleLabel(order.vehicle) : '', order.orderNumber, name])}
               </p>
               {readyLabel && <p className="text-xs text-foreground mt-1">{readyLabel}</p>}
-              <Link
-                to={`/workshop/orders/${order.id}`}
-                aria-label={t('board.completed.openOrder', { orderNumber: order.orderNumber })}
-                className="mt-2 inline-flex min-h-11 items-center rounded-md border border-border px-3 text-xs font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {t('board.completed.open')}
-              </Link>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Link
+                  to={`/workshop/orders/${order.id}`}
+                  aria-label={t('board.completed.openOrder', { orderNumber: order.orderNumber })}
+                  className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-xs font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {t('board.completed.open')}
+                </Link>
+                <RegistryActionButton
+                  action={handoverAction}
+                  record={{ orderId: order.id, orderStatus: 'COMPLETED', handedOverAt: null }}
+                  runContext={handoverContext}
+                  access={access}
+                  loading={isPending && variables === order.id}
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11"
+                />
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground" data-testid={`board-completed-invoice-open-${order.id}`}>
+                {t('handover.invoiceOpen')}
+              </p>
             </div>
           )
         })}

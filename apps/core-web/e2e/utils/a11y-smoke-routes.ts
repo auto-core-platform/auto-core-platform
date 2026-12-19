@@ -21,6 +21,7 @@ import {
   createMockLegalEntity,
   createMockLaborOperation,
   createMockListResponse,
+  createMockPurchaseBill,
   createMockPurchaseOrder,
   createMockRevenueGroup,
   createMockSalesOrder,
@@ -186,6 +187,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
         processing_status: 'ACTIVE',
         preferences: [],
       });
+      await mockApi(page, `/api/customers/${CUSTOMER_ID}/privacy-declarations`, { controllers: [] });
       await mockApi(page, `/api/customers/${CUSTOMER_ID}/communication-history`, {
         data: [],
         meta: { total: 0, page: 1, pageSize: 25, pageCount: 1 },
@@ -599,6 +601,8 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
         totalOutstanding: '700.00',
         totalOverdue: '700.00',
         invoiceCount: 1,
+        totalCustomerCredit: '0.00',
+        creditInvoiceCount: 0,
         nonEurInvoiceCount: 0,
         buckets: [{ bucket: 'DAYS_1_30', invoiceCount: 1, outstanding: '700.00' }],
       });
@@ -627,6 +631,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
             lastPaymentDate: null,
             paymentUnderReview: false,
             overpayment: false,
+            customerCredit: '0.00',
           },
         ],
         meta: { nextCursor: null, hasNextPage: false, limit: 50, totalCount: 1 },
@@ -635,6 +640,28 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     ready: async (page) => {
       await titleReady(financeDe.receivables.title)(page);
       await expect(page.getByText('RE-A11Y-1').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'payables',
+    path: A11Y_SMOKE_PATHS_BY_NAME['payables'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockCursorList(page, { path: '/api/purchase-invoices', rows: [
+          createMockPurchaseBill({
+            id: 'pay-a11y-1',
+            vendor_invoice_number: 'PAY-A11Y-1',
+            vendor: createMockVendor({ id: 'v-a11y-1', name: 'Teile GmbH' }),
+            status: 'POSTED',
+            due_date: '2026-12-31',
+            open_amount: '100.00',
+          }),
+        ],
+      });
+    },
+    ready: async (page) => {
+      await titleReady(financeDe.payables.title)(page);
+      await expect(page.getByText('PAY-A11Y-1').first()).toBeVisible();
     },
   },
   {

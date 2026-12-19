@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { AutoCorePage } from './AutoCorePage'
+import { ensureDefaultScopeContextHandshake } from '../utils/scope-context-handshake'
 
 export function bankTransaction(overrides: Record<string, unknown>) {
   return {
@@ -47,6 +48,8 @@ type MockOptions = {
   transactionsFor?: (status: string) => unknown[]
   onUndo?: (body: unknown) => void
   undoResponse?: unknown
+  /** Status code for the undo call; defaults to 200. */
+  undoStatus?: number
 }
 
 /** Tab counts and open sum; every bank page load requests them next to the list. */
@@ -62,6 +65,8 @@ export async function mockBankTransactionSummary(page: Page, unmatchedCount = 1,
 
 export async function mockBankReconciliationApis(page: Page, options: MockOptions) {
   const { transaction, suggestions, referencedInvoices = [], onConfirm, onUndo } = options
+  // A validated scope, as in production: without it the list offers "Liste aktualisieren" and shifts the rows.
+  await ensureDefaultScopeContextHandshake(page)
   const json = (body: unknown, status = 200) => ({
     status,
     contentType: 'application/json',
@@ -100,7 +105,7 @@ export async function mockBankReconciliationApis(page: Page, options: MockOption
     AutoCorePage.apiRouteMatcher(`/api/bank-reconciliation/transactions/${transaction.id}/undo`),
     (route) => {
       onUndo?.(route.request().postDataJSON())
-      return route.fulfill(json(options.undoResponse ?? { id: transaction.id, status: 'UNMATCHED', version: 3, unallocatedAmount: '0.00', allocations: [] }))
+      return route.fulfill(json(options.undoResponse ?? { id: transaction.id, status: 'UNMATCHED', version: 3, unallocatedAmount: '0.00', allocations: [] }, options.undoStatus))
     },
   )
 }

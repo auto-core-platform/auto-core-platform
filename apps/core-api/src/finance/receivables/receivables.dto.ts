@@ -11,13 +11,16 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import {
+  IsCalendarDate,
+  IsNotBeforeDate,
+} from '../../common/validation/calendar-date.js';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import {
   RECEIVABLE_BUCKETS,
   type ReceivableBucket,
 } from './receivables-bucket.js';
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const AMOUNT = /^\d{1,10}(\.\d{1,2})?$/;
 
 const toBoolean = ({ value }: { value: unknown }) =>
@@ -58,6 +61,14 @@ export class ReceivablesFilterQueryDto {
   overdueOnly?: boolean;
 
   @ApiPropertyOptional({
+    description: 'Only invoices with customer credit (Guthaben).',
+  })
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  creditOnly?: boolean;
+
+  @ApiPropertyOptional({
     example: '100.00',
     description: 'Outstanding amount at least.',
   })
@@ -68,12 +79,13 @@ export class ReceivablesFilterQueryDto {
 
   @ApiPropertyOptional({ example: '2026-12-01' })
   @IsOptional()
-  @Matches(DAY)
+  @IsCalendarDate('DATE_INVALID')
   dueFrom?: string;
 
   @ApiPropertyOptional({ example: '2026-12-31' })
   @IsOptional()
-  @Matches(DAY)
+  @IsCalendarDate('DATE_INVALID')
+  @IsNotBeforeDate('dueFrom')
   dueTo?: string;
 
   @ApiPropertyOptional({ enum: ['PRIVATE', 'COMPANY'] })
@@ -142,6 +154,12 @@ export class ReceivableRowDto {
   paymentUnderReview!: boolean;
   @ApiProperty({ description: 'Paid and credited exceed the gross amount.' })
   overpayment!: boolean;
+  @ApiProperty({
+    example: '82.00',
+    description:
+      'Customer credit of this invoice (paid beyond gross minus credit notes); 0.00 when none. Such a row is not an open item.',
+  })
+  customerCredit!: string;
 }
 
 class ReceivablesListMetaDto extends ListCursorPageMetaDto {
@@ -195,9 +213,19 @@ export class ReceivablesSummaryDto {
   referenceDate!: string;
   @ApiProperty({ example: '0.00' }) totalOutstanding!: string;
   @ApiProperty({ example: '0.00' }) totalOverdue!: string;
-  @ApiProperty() invoiceCount!: number;
+  @ApiProperty({
+    description: 'Open invoices only; credit rows are not counted.',
+  })
+  invoiceCount!: number;
   @ApiProperty({ description: 'Invoices in other currencies, not summed.' })
   nonEurInvoiceCount!: number;
+  @ApiProperty({
+    example: '82.00',
+    description: 'Sum of the customer credit of the matching EUR invoices.',
+  })
+  totalCustomerCredit!: string;
+  @ApiProperty({ description: 'Matching EUR invoices with customer credit.' })
+  creditInvoiceCount!: number;
   @ApiProperty({ type: [ReceivableSummaryBucketDto] })
   buckets!: ReceivableSummaryBucketDto[];
   @ApiPropertyOptional({

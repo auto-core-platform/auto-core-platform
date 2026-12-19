@@ -4,13 +4,12 @@
     "infoAria": "Show supervision mode note"
   },
   "header": {
-    "title": "Agent Supervision",
-    "subtitle": "Approve or reject queue for proposed agent actions and audit agent activities."
+    "title": "Agent Supervision"
   },
   "tabs": {
     "approvals": "Approvals",
     "activity": "Activity",
-    "decisionShadow": "Decision shadow"
+    "decisionShadow": "Simulated runs"
   },
   "approvals": {
     "pendingOnly": "Pending only",
@@ -29,6 +28,7 @@
     "orderNumber": "Order No.",
     "site": "Site",
     "otherSiteHint": "Approvable only in “{{site}}” – switch site",
+    "switchSite": "Switch to “{{site}}”",
     "lockedHint": "Order can no longer be changed – reject only",
     "reasons": {
       "AGENT_PROPOSAL_ORDER_INVOICED": "Order already invoiced – add the line as a supplement",
@@ -149,7 +149,9 @@
       "photosLoading": "Loading photos…",
       "photosUnavailable_one": "{{count}} photo unavailable",
       "photosUnavailable_other": "{{count}} photos unavailable"
-    }
+    },
+    "approveProposalAction": "Approve proposal",
+    "rejectProposalAction": "Reject proposal"
   },
   "rejectDialog": {
     "title": "Reject Agent Proposal",

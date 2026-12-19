@@ -19,7 +19,7 @@ import {
   bindStatusUpdateMany,
   guardedStatusUpdate,
 } from '../common/utils/status-transition.js';
-import { DOCUMENT_LINE_ORDER } from '../sales/helpers/document-line-order.js';
+import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
 import { reloadInvoiceForResponse } from './invoice-reload.helpers.js';
 import { generateInvoiceNumber } from '../sales/helpers/invoice-number.helpers.js';
 import { extendEstimateRetentionForInvoicedOrder } from '../workshop/workshop-estimate-retention.helpers.js';
@@ -30,6 +30,7 @@ import {
   loadLockedOrderForDraft,
 } from './invoice-draft-staleness.helpers.js';
 import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
+import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
 
 export function assertInvoiceEligibleForIssue(invoice: {
   status: InvoiceStatus;
@@ -42,7 +43,7 @@ export function assertInvoiceEligibleForIssue(invoice: {
   }
 
   if (invoice.status !== InvoiceStatus.DRAFT) {
-    throw new BadRequestException('Only DRAFT invoices can be issued');
+    throw invoiceNotDraft();
   }
 
   assertInvoiceHasSourceDocument({
@@ -116,7 +117,7 @@ export async function executeIssueInvoice(
       site_id: { in: authorizedSiteIds },
     },
     include: {
-      items: { orderBy: [...DOCUMENT_LINE_ORDER] },
+      items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
       customer: true,
       vehicle: true,
       workshop_order: true,
@@ -151,7 +152,7 @@ export async function executeIssueInvoice(
       site_id: { in: authorizedSiteIds },
     },
     include: {
-      items: { orderBy: [...DOCUMENT_LINE_ORDER] },
+      items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
       customer: true,
       vehicle: true,
       workshop_order: true,

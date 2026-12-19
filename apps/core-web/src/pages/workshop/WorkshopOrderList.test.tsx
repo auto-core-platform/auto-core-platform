@@ -71,27 +71,27 @@ describe('WorkshopOrderList parts pick queue button', () => {
 
     if (shown) expect(screen.getByRole('button', { name: list.newOrder })).toBeInTheDocument()
     else expect(screen.queryByRole('button', { name: list.newOrder })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: list.partsPickQueue })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: list.partsPickQueue })).toBeInTheDocument()
   })
 
-  it('labels the header button "Parts pick queue" and keeps it enabled', () => {
+  it('labels the header link "Parts pick queue" and points it at the pick list (open in new tab works)', () => {
     renderList()
 
-    expect(screen.getByRole('button', { name: list.partsPickQueue })).toBeEnabled()
+    expect(screen.getByRole('link', { name: list.partsPickQueue })).toHaveAttribute('href', '/workshop/pick-list')
   })
 
   it('shows the button description as a tooltip when the button gets keyboard focus', async () => {
     renderList()
 
-    act(() => screen.getByRole('button', { name: list.partsPickQueue }).focus())
+    act(() => screen.getByRole('link', { name: list.partsPickQueue }).focus())
 
     expect(await screen.findByRole('tooltip')).toHaveTextContent(list.partsPickHint)
   })
 
-  it('opens the pick list route when the button is activated', async () => {
+  it('opens the pick list route when the link is activated', async () => {
     renderList()
 
-    act(() => screen.getByRole('button', { name: list.partsPickQueue }).click())
+    act(() => screen.getByRole('link', { name: list.partsPickQueue }).click())
 
     expect(await screen.findByRole('heading', { name: 'Pick list route' })).toBeInTheDocument()
   })
