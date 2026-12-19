@@ -6,7 +6,7 @@ const INVALID_PAGINATION_CODE = 'INVALID_PAGINATION' as const;
 /** Shared default page size of every list. */
 export const LIST_DEFAULT_LIMIT = 50 as const;
 
-function invalidPaginationException(field: string): BadRequestException {
+export function invalidPaginationException(field: string): BadRequestException {
   return new BadRequestException({
     code: INVALID_PAGINATION_CODE,
     message: `${field} must be a positive integer.`,

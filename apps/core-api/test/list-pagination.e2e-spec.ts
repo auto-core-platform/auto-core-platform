@@ -140,6 +140,18 @@ describe('List pagination contract over HTTP (AUT-2619)', () => {
     },
   );
 
+  it.each(['0', '-1', 'abc', '999999999999'])(
+    'WHEN the invoice list gets page=%s THEN 400 INVALID_PAGINATION',
+    async (page) => {
+      const res = await request(app.getHttpServer())
+        .get('/api/sales/invoices')
+        .query({ page })
+        .set('Authorization', bearer)
+        .expect(400);
+      expect(res.body.code).toBe('INVALID_PAGINATION');
+    },
+  );
+
   it('WHEN a customer list is requested in page mode without pageSize THEN the default is 50', async () => {
     const res = await request(app.getHttpServer())
       .get('/api/customers')

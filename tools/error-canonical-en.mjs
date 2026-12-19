@@ -702,10 +702,6 @@ export const CANONICAL_EN_MESSAGES = {
     'Page size or page number is invalid. Use whole numbers from 1.',
   LIST_PARAMS_UNSUPPORTED:
     'These filter or sort parameters are not supported while this list loads in blocks.',
-  LIST_PAGE_INVALID:
-    'The page number must be a whole number from 1.',
-  LIST_LIMIT_INVALID:
-    'The page size must be a whole number from 1 to 100.',
   SENT_RANGE_INVALID:
     'Choose a valid sent period: both days as YYYY-MM-DD, start not after end.',
   ESTIMATE_PDF_NOT_GENERATED:

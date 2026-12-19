@@ -70,7 +70,7 @@ export function resolveWorkshopEstimateCursorSort(
   };
 }
 
-/** No `limit` gives the default; a value that is not a whole number from 1 to the ceiling is 400 `LIST_LIMIT_INVALID` (AUT-2538). */
+/** No `limit` gives the default; a value that is not a whole number from 1 to the ceiling is 400 `INVALID_PAGINATION`; values above the ceiling are capped. */
 export function resolveWorkshopEstimateCursorLimit(limit?: string): number {
   return resolveListLimit(limit);
 }

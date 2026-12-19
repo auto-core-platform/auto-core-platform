@@ -1995,9 +1995,7 @@
     },
     "INVITATION_PENDING": {
       "public": true,
-      "params": [
-        "memberId"
-      ]
+      "params": ["memberId"]
     },
     "INVOICE_ALREADY_PAID": {
       "public": true,
@@ -2420,14 +2418,6 @@
       "params": []
     },
     "LIST_CURSOR_STOCK_FILTER_REQUIRED": {
-      "public": true,
-      "params": []
-    },
-    "LIST_LIMIT_INVALID": {
-      "public": true,
-      "params": []
-    },
-    "LIST_PAGE_INVALID": {
       "public": true,
       "params": []
     },
@@ -4534,11 +4524,7 @@
     },
     "VENDOR_BRAND_NOT_SUPPORTED": {
       "public": true,
-      "params": [
-        "vendorName",
-        "brandName",
-        "itemNo"
-      ]
+      "params": ["vendorName", "brandName", "itemNo"]
     },
     "VENDOR_COUNTRY_INVALID": {
       "public": true,

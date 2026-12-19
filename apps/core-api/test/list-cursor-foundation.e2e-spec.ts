@@ -1794,11 +1794,11 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
     });
 
     it.each(['0', '-1', 'abc', '999999999999'])(
-      'WHEN page=%s THEN 400 LIST_PAGE_INVALID',
+      'WHEN page=%s THEN 400 INVALID_PAGINATION',
       async (page) => {
         const res = await listInvoicesOffset({ page }).expect(400);
 
-        expect(res.body.code).toBe('LIST_PAGE_INVALID');
+        expect(res.body.code).toBe('INVALID_PAGINATION');
       },
     );
 
