@@ -239,16 +239,23 @@ describe('PartsShortageQueue', () => {
       )
     })
 
-    it('reports a failed reservation and a successful one with a toast', () => {
+    it('reports a failed reservation with the reservation error message and keeps the line', () => {
       setShortages({ data: [stocked] })
       reserveMutate.mockImplementationOnce((_vars, options) => options.onError(new Error('x')))
       renderPage()
-      const reserve = screen.getByRole('button', { name: /SP-1029-VOL.*reservieren/ })
-      fireEvent.click(reserve)
-      expect(toast.error).toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: /SP-1029-VOL.*reservieren/ }))
+      expect(toast.error).toHaveBeenCalledWith(text.reserveFailed)
+      expect(toast.success).not.toHaveBeenCalled()
+      expect(screen.getAllByTestId('shortage-row')).toHaveLength(1)
+    })
+
+    it('reports a successful reservation with the Reserviert message', () => {
+      setShortages({ data: [stocked] })
       reserveMutate.mockImplementationOnce((_vars, options) => options.onSuccess())
-      fireEvent.click(reserve)
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: /SP-1029-VOL.*reservieren/ }))
       expect(toast.success).toHaveBeenCalledWith(text.reserved)
+      expect(toast.error).not.toHaveBeenCalled()
     })
 
     it('lets the user select a covered line for ordering anyway', async () => {
