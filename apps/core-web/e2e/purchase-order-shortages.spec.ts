@@ -136,7 +136,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
 
   const receiveDialogCases = [
     { name: 'stock', job: null, target: null },
-    { name: 'no-tote', job: { ...jobReservation, toteId: null, toteCode: null }, target: 'Keine Auftragskiste – Wareneingang nicht möglich' },
+    { name: 'no-tote', job: { ...jobReservation, toteId: null, toteCode: null }, target: '→ Freie Auftragskiste, sonst Lager' },
   ]
   for (const { name, job, target } of receiveDialogCases) {
     test(`goods receipt names the target for ${name}`, async ({ page }, testInfo) => {

@@ -825,6 +825,8 @@
     "PURCHASE_RECEIPT_DATE_IN_FUTURE": "The delivery date must not be in the future.",
     "PURCHASE_RECEIPT_EXCEEDS_REMAINING": "At most {{remaining}} of {{sku}} still open.",
     "PURCHASE_RECEIPT_ITEMS_REQUIRED": "Add at least one item to the goods receipt.",
+    "PURCHASE_RECEIPT_LOCATION_REQUIRED": "Please choose a storage bin for this item. It is no longer reserved for an order.",
+    "PURCHASE_RECEIPT_LOCATION_UNAVAILABLE": "The chosen storage bin is not available at this site. Please choose another bin.",
     "PURCHASE_TAX_RATE_UNSUPPORTED": "The export profile has no input tax code for this rate.",
     "PUSH_MESSAGE_REJECTED": "The push provider rejected the message as invalid",
     "PUSH_PROVIDER_UNAVAILABLE": "Push provider unavailable.",

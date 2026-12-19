@@ -47,6 +47,7 @@ import {
   lockWorkshopTaskLineItems,
   lockWorkshopTasks,
 } from './purchase-lock.helpers.js';
+import { assignFreeToteToOrder } from '../workshop/workshop-staging-tote.helpers.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -127,6 +128,8 @@ interface ApplyReceiptItemsParams {
   generalBinId: string;
   poItemById: Map<string, ReceiptPoItem>;
   validatedItems: ValidatedAggregatedReceiptItem[];
+  /** Tote per workshop order that got one during this receipt. */
+  assignedTotes: Map<string, string>;
 }
 
 interface StageReservationParams {
@@ -201,19 +204,8 @@ function assertOverDeliveryAcceptable(
   }
 }
 
-function requireJobTote(
-  reservation: ReceiptReservation,
-  poItemId: string,
-): string {
-  const toteId =
-    reservation.workshop_task_line_item.workshop_task.workshop_order
-      .staging_location_id;
-  if (!toteId) {
-    throw new UnprocessableEntityException(
-      `Workshop order for purchase order item ${poItemId} has no staging tote assigned.`,
-    );
-  }
-  return toteId;
+function reservationOrder(reservation: ReceiptReservation) {
+  return reservation.workshop_task_line_item.workshop_task.workshop_order;
 }
 
 @Injectable()
@@ -440,6 +432,12 @@ export class PurchaseReceiptService {
       warehouseRootId,
     );
 
+    const assignedTotes = await this.assignMissingTotes(
+      tx,
+      tenantId,
+      siteId,
+      validatedItems.map((item) => poItemById.get(item.poItem.id)),
+    );
     const { pending, affectedTaskIds } = await this.applyReceiptItems(tx, {
       tenantId,
       siteId,
@@ -447,6 +445,7 @@ export class PurchaseReceiptService {
       generalBinId: generalBin.id,
       poItemById,
       validatedItems,
+      assignedTotes,
     });
 
     const ledgerRowIds = await this.ledgerService.recordTransactions(
@@ -481,6 +480,30 @@ export class PurchaseReceiptService {
         ledgerRowId: ledgerRowIds[index],
       })),
     };
+  }
+
+  /**
+   * Orders of received reserved items that hold no tote yet get the next free one (AUT-2759). Sequential, so the
+   * totes handed out in one receipt differ. An order stays without tote when none is free.
+   */
+  private async assignMissingTotes(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    items: Array<ReceiptPoItem | undefined>,
+  ): Promise<Map<string, string>> {
+    const assigned = new Map<string, string>();
+    const tried = new Set<string>();
+    for (const item of items) {
+      const reservation = item?.parts_reservation;
+      if (!isAllocatedReservation(reservation)) continue;
+      const order = reservationOrder(reservation);
+      if (order.staging_location_id || tried.has(order.id)) continue;
+      tried.add(order.id);
+      const tote = await assignFreeToteToOrder(tx, tenantId, siteId, order.id);
+      if (tote) assigned.set(order.id, tote.id);
+    }
+    return assigned;
   }
 
   private async loadReceiptOrder(
@@ -537,7 +560,31 @@ export class PurchaseReceiptService {
 
       const reservation = poItem.parts_reservation;
       if (isAllocatedReservation(reservation)) {
-        const toteId = requireJobTote(reservation, poItem.id);
+        const order = reservationOrder(reservation);
+        const toteId =
+          order.staging_location_id ?? params.assignedTotes.get(order.id);
+        if (!toteId) {
+          // No free tote: the goods go to the general bin and stay reserved for the order.
+          await this.holdReservationInStock(tx, params.tenantId, {
+            reservation,
+            quantity: validatedItem.quantity,
+          });
+          pending.push({
+            poItemId: poItem.id,
+            entry: {
+              itemId: poItem.catalog_item_id,
+              locationId: params.generalBinId,
+              quantity: validatedItem.quantity,
+              type: TransactionType.PURCHASE_RECEIPT,
+              referenceId: params.orderNumber,
+              costBasis: poItem.unit_cost,
+            },
+          });
+          affectedTaskIds.add(
+            reservation.workshop_task_line_item.workshop_task_id,
+          );
+          return;
+        }
         await this.stageReservation(tx, {
           tenantId: params.tenantId,
           reservation,
@@ -613,6 +660,31 @@ export class PurchaseReceiptService {
     }
   }
 
+  /** Counts the receipt on the reservation without staging it: it stays ORDERED and the goods lie in stock. */
+  private async holdReservationInStock(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    params: { reservation: ReceiptReservation; quantity: Decimal },
+  ): Promise<void> {
+    const updateResult = await tx.partsReservation.updateMany({
+      where: {
+        tenant_id: tenantId,
+        id: params.reservation.id,
+        status: {
+          in: [PartsReservationStatus.OPEN, PartsReservationStatus.ORDERED],
+        },
+        detached_at: null,
+        quantity_received: new Decimal(params.reservation.quantity_received),
+      },
+      data: { quantity_received: { increment: params.quantity } },
+    });
+    if (updateResult.count !== 1) {
+      throw new ConflictException(
+        `Parts reservation ${params.reservation.id} changed during receipt. Please refresh and try again.`,
+      );
+    }
+  }
+
   private async stageReservation(
     tx: Prisma.TransactionClient,
     params: StageReservationParams,
@@ -670,17 +742,21 @@ export class PurchaseReceiptService {
         select: { id: true },
       });
       if (!location) {
-        throw new UnprocessableEntityException(
-          'Free-stock receipt location is not available in the active site.',
-        );
+        throw new UnprocessableEntityException({
+          code: PURCHASE_ERROR_CODES.PURCHASE_RECEIPT_LOCATION_UNAVAILABLE,
+          message:
+            'Free-stock receipt location is not available in the active site.',
+        });
       }
       return location.id;
     }
 
     if (params.reservation) {
-      throw new UnprocessableEntityException(
-        'locationId is required to receive a released purchase order item into free stock.',
-      );
+      throw new UnprocessableEntityException({
+        code: PURCHASE_ERROR_CODES.PURCHASE_RECEIPT_LOCATION_REQUIRED,
+        message:
+          'locationId is required to receive a released purchase order item into free stock.',
+      });
     }
 
     return params.generalBinId;
