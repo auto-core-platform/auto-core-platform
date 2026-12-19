@@ -35,12 +35,10 @@ describe('ReplaceWorkshopTaskLineItemsDto', () => {
     );
   });
 
-  it('rejects zero', async () => {
+  it('accepts zero so a cancelled line passes (the service rejects it on live lines)', async () => {
     const errors = await validateQuantity(0);
 
-    expect(errors[0]?.children?.[0]?.children?.[0]?.constraints).toEqual(
-      expect.objectContaining({ min: expect.any(String) }),
-    );
+    expect(errors).toHaveLength(0);
   });
 
   it('rejects negative quantities', async () => {

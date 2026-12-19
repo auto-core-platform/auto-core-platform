@@ -12,13 +12,13 @@ import type { MediaAttachment, UploadState } from '../types'
 
 const MAX_FINDING_MEDIA = 20
 
-export function useMediaUpload(taskId: string, existingMediaIds: string[] = []) {
+export function useMediaUpload(taskId: string, existingMediaIds: string[] = [], sentMediaIds: string[] = []) {
   const { t } = useTranslation('workshop')
   const createUploadPolicy = useCreateMediaUploadPolicy()
   const saveMediaMeta = useSaveMediaMetadata()
   const [uploadState, setUploadState] = useState<UploadState>('idle')
   const [attachments, setAttachments] = useState<MediaAttachment[]>([])
-  const [sentIds, setSentIds] = useState<string[]>([])
+  const [sentIds, setSentIds] = useState<string[]>(sentMediaIds)
   const previewUrlsRef = useRef<string[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
@@ -126,6 +126,7 @@ export function useMediaUpload(taskId: string, existingMediaIds: string[] = []) 
     handleFileSelected,
     attachments,
     attachedMediaIds,
+    sentCount: sentIds.length,
     findingMediaIds,
     markSent,
   }

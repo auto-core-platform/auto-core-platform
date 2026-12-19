@@ -59,7 +59,23 @@ function toRecognitionEncoding(
   return undefined;
 }
 
+const MAX_CLIENT_EMAIL_LENGTH = 320;
+
+function isServiceAccountEmail(value: string): boolean {
+  if (value.length > MAX_CLIENT_EMAIL_LENGTH || /\s/.test(value)) return false;
+  const parts = value.split('@');
+  return (
+    parts.length === 2 &&
+    parts[0].length > 0 &&
+    parts[1].includes('.') &&
+    !parts[1].startsWith('.') &&
+    !parts[1].endsWith('.')
+  );
+}
+const PRIVATE_KEY_HEADER_PATTERN = /^\s*-----BEGIN (RSA )?PRIVATE KEY-----/;
+
 type GoogleServiceAccount = {
+  type: 'service_account';
   client_email: string;
   private_key: string;
   project_id?: string;
@@ -70,9 +86,14 @@ type GoogleClientBundle = {
   translation: TranslationServiceClient;
 };
 
+const MAX_CACHED_CLIENT_BUNDLES = 64;
+
+type CachedClientBundle = { tenantId: string; clients: GoogleClientBundle };
+
 @Injectable()
 export class VoiceTranslationService {
-  private readonly clientCache = new Map<string, GoogleClientBundle>();
+  /** LRU (Map insertion order): oldest entry first, evicted entries are closed. */
+  private readonly clientCache = new Map<string, CachedClientBundle>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -146,6 +167,8 @@ export class VoiceTranslationService {
       },
     });
 
+    this.evictClientsOnCredentialChange(tenantId, encryptedCredential);
+
     return this.mapSettings(updated);
   }
 
@@ -175,7 +198,11 @@ export class VoiceTranslationService {
     }
 
     try {
-      const { translation } = this.getOrCreateClients(credentials, projectId);
+      const { translation } = this.getOrCreateClients(
+        tenantId,
+        credentials,
+        projectId,
+      );
       await translation.translateText({
         parent: `projects/${projectId}/locations/${settings.google_location || DEFAULT_LOCATION}`,
         targetLanguageCode: 'en',
@@ -323,7 +350,7 @@ export class VoiceTranslationService {
     }
 
     return {
-      clients: this.getOrCreateClients(parsed, projectId),
+      clients: this.getOrCreateClients(tenantId, parsed, projectId),
       projectId,
       location: settings.google_location || DEFAULT_LOCATION,
       sourceLanguageCode: normalizeLanguageCode(sourceLanguageCode),
@@ -444,37 +471,87 @@ export class VoiceTranslationService {
       throw new BadRequestException('Google service account JSON is invalid.');
     }
 
+    const record =
+      parsed && typeof parsed === 'object'
+        ? (parsed as Record<string, unknown>)
+        : null;
     if (
-      !parsed ||
-      typeof parsed !== 'object' ||
-      typeof (parsed as Record<string, unknown>).client_email !== 'string' ||
-      typeof (parsed as Record<string, unknown>).private_key !== 'string'
+      !record ||
+      record.type !== 'service_account' ||
+      typeof record.client_email !== 'string' ||
+      !isServiceAccountEmail(record.client_email) ||
+      typeof record.private_key !== 'string' ||
+      !PRIVATE_KEY_HEADER_PATTERN.test(record.private_key)
     ) {
       throw new BadRequestException(
-        'Google service account JSON must include client_email and private_key.',
+        'Google service account JSON must be a service_account key with client_email and private_key.',
       );
     }
 
-    return parsed as GoogleServiceAccount;
+    // Allowlist: only these fields ever reach google-auth-library.
+    return {
+      type: 'service_account',
+      client_email: record.client_email,
+      private_key: record.private_key,
+      ...(typeof record.project_id === 'string'
+        ? { project_id: record.project_id }
+        : {}),
+    };
   }
 
   private getOrCreateClients(
+    tenantId: string,
     credentials: GoogleServiceAccount,
     projectId: string,
   ): GoogleClientBundle {
     const cacheKey = createHash('sha256')
-      .update(JSON.stringify({ credentials, projectId }))
+      .update(JSON.stringify({ tenantId, credentials, projectId }))
       .digest('hex');
     const existing = this.clientCache.get(cacheKey);
     if (existing) {
-      return existing;
+      this.clientCache.delete(cacheKey);
+      this.clientCache.set(cacheKey, existing);
+      return existing.clients;
     }
 
-    const created = {
+    const clients = {
       speech: new SpeechClient({ credentials, projectId }),
       translation: new TranslationServiceClient({ credentials, projectId }),
     };
-    this.clientCache.set(cacheKey, created);
-    return created;
+    this.clientCache.set(cacheKey, { tenantId, clients });
+    while (this.clientCache.size > MAX_CACHED_CLIENT_BUNDLES) {
+      const oldest = this.clientCache.keys().next();
+      if (oldest.done) break;
+      this.evictClients(oldest.value);
+    }
+    return clients;
+  }
+
+  private evictClientsOnCredentialChange(
+    tenantId: string,
+    encryptedCredential: string | null | undefined,
+  ): void {
+    if (encryptedCredential !== undefined) {
+      this.evictTenantClients(tenantId);
+    }
+  }
+
+  private evictTenantClients(tenantId: string): void {
+    for (const [cacheKey, entry] of [...this.clientCache]) {
+      if (entry.tenantId === tenantId) {
+        this.evictClients(cacheKey);
+      }
+    }
+  }
+
+  private evictClients(cacheKey: string): void {
+    const entry = this.clientCache.get(cacheKey);
+    if (!entry) return;
+    this.clientCache.delete(cacheKey);
+    for (const client of [entry.clients.speech, entry.clients.translation]) {
+      void Promise.resolve()
+        .then(() => client.close())
+        .catch(() => undefined);
+    }
   }
 }

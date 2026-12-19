@@ -12,7 +12,7 @@ import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-picker
 import { buildNewEstimateHref } from '@/features/workshop/new-estimate-prefill'
 import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { canCreateVehicle, canEditVehicle, canOpenCustomer, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent, canLiftCustomerLegacyRestriction } from './action-role-predicates'
+import { canCreateVehicle, canEditVehicle, canOpenCustomer, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent, canLiftCustomerLegacyRestriction, canReadCustomerConsent } from './action-role-predicates'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
 import { ACTION_DIALOG_SEARCH_PARAM, buildActionDialogHref } from './use-action-dialog-param'
 
@@ -20,6 +20,8 @@ export type RecordActionNavigation = {
   navigate: NavigateFunction
   location?: { pathname: string; search: string }
   setSearchParams?: SetURLSearchParams
+  /** The customer page opens the estimate dialog in place; the URL stays on the customer. */
+  openNewEstimate?: (customerId: string) => void
 }
 
 export function openRecordActionDialog(
@@ -104,7 +106,10 @@ export function createCustomerPageActions(t: TFunction<'customers'>) {
     icon: FileText,
     isAllowed: canManageWorkshopEstimates,
     isEnabled: () => true,
-    run: ({ id }, { navigate }) => { navigate(buildNewEstimateHref({ customerId: id })) },
+    run: ({ id }, { navigate, openNewEstimate }) => {
+      if (openNewEstimate) openNewEstimate(id)
+      else navigate(buildNewEstimateHref({ customerId: id }))
+    },
   }
 
   return {
@@ -117,6 +122,15 @@ export function createCustomerPageActions(t: TFunction<'customers'>) {
       paletteLabel: t('detail.addVehiclePalette'),
       searchKeywords: t('detail.addVehicleKeywords'),
     },
+    privacy: {
+      id: ids.customerPrivacyOpen,
+      kind: 'navigate',
+      label: t('privacy.actions.open'),
+      icon: ShieldCheck,
+      isAllowed: canReadCustomerConsent,
+      isEnabled: () => true,
+      run: ({ id }, { navigate }) => { navigate(`${customerPath({ id })}?tab=consent`) },
+    } satisfies RecordAction,
     grant: dialogAction(ids.customerGrantConsent, t('consent.recordGrant'), customerPath, canManageCustomerConsent, undefined, 'consent'),
     revoke: dialogAction(ids.customerRevokeConsent, t('consent.recordRevoke'), customerPath, canManageCustomerConsent, undefined, 'consent'),
   }

@@ -23,7 +23,7 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.document')} />,
         cell: ({ row }) => (
           <div className="font-medium">
-            {row.original.number ?? t('shared.draftLabel', { id: row.original.id.slice(0, 8) })}
+            {row.original.number ?? t('shared.draftLabel', { date: formatDate(row.original.date) })}
           </div>
         ),
       },

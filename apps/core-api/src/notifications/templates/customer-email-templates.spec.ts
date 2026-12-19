@@ -10,6 +10,7 @@ import {
   renderEstimateSentEmail,
   renderAppointmentRescheduledEmail,
   renderOrderReadyEmail,
+  renderPrivacyDeclarationSignatureLinkEmail,
 } from './customer-email-templates.js';
 
 const RECIPIENT = {
@@ -545,5 +546,63 @@ describe('customer email templates (AUT-356 phase 3)', () => {
     for (const draft of drafts) {
       expect(() => buildEmailColumns(draft)).not.toThrow();
     }
+  });
+
+  describe('privacy declaration signature link (AUT-2734)', () => {
+    const SIGNING_URL = 'https://sign.example.at/s/abc123';
+
+    it('renders the German link email in the formal form with the link', () => {
+      const draft = renderPrivacyDeclarationSignatureLinkEmail({
+        ...RECIPIENT,
+        controllerName: 'Autohaus Muster GmbH',
+        signingUrl: SIGNING_URL,
+      });
+
+      expect(draft.templateId).toBe(
+        CUSTOMER_TEMPLATE_IDS.privacyDeclarationSignatureLink,
+      );
+      expect(draft.templateVersion).toBe(CUSTOMER_TEMPLATE_VERSION);
+      expect(draft.subject).toBe(
+        'Datenschutzerklärung von Autohaus Muster GmbH unterschreiben',
+      );
+      expect(draft.text).toContain(SIGNING_URL);
+      expect(draft.text).toContain('optionalen Einwilligungen');
+      expect(draft.text).not.toMatch(INFORMAL_FORM);
+    });
+
+    it('renders the English link email', () => {
+      const draft = renderPrivacyDeclarationSignatureLinkEmail({
+        ...RECIPIENT,
+        documentLocale: 'en',
+        controllerName: 'Autohaus Muster GmbH',
+        signingUrl: SIGNING_URL,
+      });
+
+      expect(draft.subject).toBe(
+        'Sign the privacy declaration of Autohaus Muster GmbH',
+      );
+      expect(draft.text).toContain('Open and sign here: ' + SIGNING_URL);
+      expect(draft.documentLocale).toBe('en');
+    });
+
+    it('refuses a link that is not an https URL', () => {
+      expect(() =>
+        renderPrivacyDeclarationSignatureLinkEmail({
+          ...RECIPIENT,
+          controllerName: 'Autohaus Muster GmbH',
+          signingUrl: 'http://sign.example.at/s/abc123',
+        }),
+      ).toThrow('signingUrl');
+    });
+
+    it('builds outbox columns', () => {
+      const draft = renderPrivacyDeclarationSignatureLinkEmail({
+        ...RECIPIENT,
+        controllerName: 'Autohaus Muster GmbH',
+        signingUrl: SIGNING_URL,
+      });
+
+      expect(() => buildEmailColumns(draft)).not.toThrow();
+    });
   });
 });

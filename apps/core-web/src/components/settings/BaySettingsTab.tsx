@@ -15,13 +15,14 @@ import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { FieldError, fieldInvalidProps } from '@/components/ui/field-error'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { BayDeactivationDialog } from './BayDeactivationDialog'
 import { BayDeleteDialog, type BayDeleteRequest } from './BayDeleteDialog'
@@ -135,6 +136,7 @@ export function BaySettingsTab() {
   const [createOpen, setCreateOpen] = React.useState(false)
   const [deleteRequest, setDeleteRequest] = React.useState<BayDeleteRequest | null>(null)
   const [formState, setFormState] = React.useState<BayFormState>(defaultFormState)
+  const [nameError, setNameError] = React.useState<string | null>(null)
 
   const bays = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
 
@@ -193,8 +195,9 @@ export function BaySettingsTab() {
     event.preventDefault()
 
     const normalizedName = formState.name.trim()
+    if (createMutation.isPending) return
     if (!normalizedName) {
-      toast.error(t('bays.toast.nameRequired'))
+      setNameError(t('bays.toast.nameRequired'))
       return
     }
 
@@ -207,6 +210,7 @@ export function BaySettingsTab() {
 
       toast.success(t('bays.toast.created'))
       setFormState(defaultFormState)
+      setNameError(null)
       setCreateOpen(false)
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('bays.toast.createFailed')))
@@ -356,25 +360,33 @@ export function BaySettingsTab() {
         onCancel={() => setDeleteRequest(null)}
       />
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent>
+      <Dialog
+        open={createOpen}
+        onOpenChange={(next) => {
+          setCreateOpen(next)
+          setNameError(null)
+        }}
+      >
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>{t('bays.dialog.title')}</DialogTitle>
-            <DialogDescription>{t('bays.dialog.description')}</DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleCreate} className='space-y-4'>
+          <form onSubmit={handleCreate} noValidate className='space-y-4'>
             <div className='space-y-2'>
-              <Label htmlFor='bay-name'>{t('bays.dialog.name')}</Label>
+              <Label htmlFor='bay-name' className={REQUIRED_LABEL_CLASS}>{t('bays.dialog.name')}</Label>
               <Input
                 id='bay-name'
                 value={formState.name}
                 onChange={(event) => {
                   setFormState((previous) => ({ ...previous, name: event.target.value }))
+                  setNameError(null)
                 }}
                 placeholder={t('bays.dialog.namePlaceholder')}
-                required
+                aria-required
+                {...fieldInvalidProps('bay-name-error', nameError)}
               />
+              <FieldError id='bay-name-error' message={nameError} />
             </div>
 
             <div className='space-y-2'>

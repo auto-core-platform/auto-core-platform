@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import type { MissingCustomerField } from '@/lib/customer-identity-error'
 import type { Invoice } from '@/api/types'
 import type { IssueInvoiceTotals } from '../components/IssueInvoiceConfirmDialog'
 
@@ -6,7 +7,18 @@ import type { IssueInvoiceTotals } from '../components/IssueInvoiceConfirmDialog
 export function useIssueConfirmState() {
   const [isOpen, setIsOpen] = useState(false)
   const [isConfirming, setIsConfirming] = useState(false)
-  return { isOpen, setIsOpen, isConfirming, setIsConfirming }
+  const [missingFields, setMissingFields] = useState<MissingCustomerField[]>([])
+  const requestRunning = useRef(false)
+  /** The save-then-confirm request is a single flight: false when one already runs (a second click joins it). */
+  const beginRequest = useCallback(() => {
+    if (requestRunning.current) return false
+    requestRunning.current = true
+    return true
+  }, [])
+  const endRequest = useCallback(() => {
+    requestRunning.current = false
+  }, [])
+  return { isOpen, setIsOpen, isConfirming, setIsConfirming, missingFields, setMissingFields, beginRequest, endRequest }
 }
 
 /**
@@ -37,6 +49,7 @@ export function buildIssueDialogProps(params: {
   issuePending: boolean
   invoice: Invoice | null | undefined
   totals: IssueInvoiceTotals
+  missingFields: MissingCustomerField[]
   onCancel: () => void
   onConfirm: () => Promise<void>
 }) {
@@ -45,6 +58,7 @@ export function buildIssueDialogProps(params: {
     invoice: params.invoice,
     totals: params.totals,
     isIssuing: params.isConfirming || params.issuePending,
+    missingFields: params.missingFields,
     onCancel: params.onCancel,
     onConfirm: () => void params.onConfirm(),
   }

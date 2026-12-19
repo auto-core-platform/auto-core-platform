@@ -1,0 +1,85 @@
+---
+title: "Signing with autosign"
+description: "Connect autosign: dedicated API user, recommended settings, blocked paths, DPA and tablets."
+---
+
+With **autosign**, customers sign estimates and privacy declarations on a tablet in the workshop or through a link. ACP takes the signature over as an approval or consent and stores the signed PDF with its proof.
+
+Only **OWNER** and **ADMIN** see the setting: gear icon → **autosign**.
+
+<Warning>
+If you use the Public Endpoint or an installation hosted by AUTOSCAN, a data processing agreement (DPA, German: AVV) with AUTOSCAN GmbH is required first. The connection cannot be activated without the confirmation **AVV liegt vor**.
+</Warning>
+
+## Prerequisites
+
+- An autosign installation that ACP reaches over **HTTPS on port 443**. An address such as `http://server:1090` is not reachable from ACP. Expose the installation through your reverse proxy or the Public Endpoint.
+- A **dedicated API user** for ACP only (see below).
+- At least one registered tablet if customers sign on site.
+
+## Create a dedicated API user
+
+<Steps>
+  <Step title="Create the user in autosign">
+    Create an API user in autosign that belongs to **ACP only**. Do not share the user of another system.
+  </Step>
+  <Step title="Store the key in ACP">
+    Gear icon → **autosign** → create the connection: installation address, user name and key. The key is stored encrypted and is never shown again.
+  </Step>
+  <Step title="Test the connection">
+    **Verbindung testen** checks address and key at once. Activate only after that.
+  </Step>
+</Steps>
+
+To rotate the key: create a new key in autosign, use **Schlüssel ersetzen** in ACP, and delete the old key only after the test passed. Never send keys by email or chat.
+
+## Recommended autosign settings
+
+Set these in the autosign configuration, not in ACP.
+
+| Setting | Recommendation | Why |
+| --- | --- | --- |
+| Folder expiry for **link** and **tablet** | set them separately: `SignatureFolderExpirationMinutes` for links, `SignatureFolderExpirationForClientsMinutes` for tablets | A link may stay open longer than an on-site tablet request. The 12 hour default applies to both otherwise. `0` turns expiry off. |
+| `ClientRegistrationExpiryInHours` | greater than `0` | With `0` a tablet is unregistered as soon as it is inactive, and ACP can no longer send to it. |
+| `EmailConfirmationMode` | `UserSelection` | autosign emails a confirmation to the signer only when the signer wants one. |
+| `ExternalBaseUrl` | set if you send links by email or hand them over | Without it there is no signing link. |
+
+<Note>
+ACP does **not suppress the confirmation emails of autosign**. With `UserSelection` or `AlwaysSend`, autosign sends the signed document from your own mail server. That is your configuration and outside the ACP outbox.
+</Note>
+
+## Blocked paths
+
+autosign recommends blocking internal pages from outside. Keep it that way:
+
+- `/swagger` and `/internal`: keep **blocked from outside**.
+- `/api`: make it reachable for ACP only, for example with an IP allowlist or through your reverse proxy. Ask AUTOSCAN or your ACP contact for the address ACP connects from.
+
+## Register tablets
+
+<Steps>
+  <Step title="Register the tablet">
+    Open the autosign installation in the tablet's browser and add it to the home screen. This registers the tablet as a device.
+  </Step>
+  <Step title="Set a default tablet">
+    In ACP, choose a tablet or group as the default per site. A different one can be chosen when sending.
+  </Step>
+</Steps>
+
+If no tablet is chosen and no default is set, sending fails with a note about the missing device. Choose a tablet or send by link.
+
+## In daily use
+
+- A paused connection shows **autosign-Verbindung unterbrochen**. ACP checks it at intervals and resumes it by itself. Signatures already made are not lost.
+- If someone signs after the deadline (**late signature**), ACP stores it but does not apply it. The advisor records the decision or sends again.
+- **Failed requests** are listed under autosign → **Fehlgeschlagene Anfragen**. **Erneut versuchen** creates a new request.
+
+## Retention and deletion
+
+ACP stores the signed PDF and the proof. Both are deleted automatically after the retention period:
+
+- **Estimate:** like the estimate version (3 years, 7 years after invoicing).
+- **Privacy declaration:** like the consents that refer to it.
+- A **legal hold** prevents deletion.
+
+The autosign interface has no delete function. Deleting the copy in your autosign installation is part of your own process.

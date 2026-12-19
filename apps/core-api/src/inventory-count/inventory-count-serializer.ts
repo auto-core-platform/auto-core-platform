@@ -8,15 +8,15 @@ import type {
   InventoryCountLineResponseDto,
   InventoryCountResponseDto,
 } from './dto/inventory-count-response.dto.js';
+import { resolveActorLabel } from '../common/utils/actor-label.js';
 import { compareCountLineOrder } from './inventory-count-line-order.js';
 import type { CountLineState } from './inventory-count-posting.service.js';
 import { isCountImplausible } from './inventory-count-plausibility.js';
 
-/** AUT-2131: `employees` is filtered by tenant in `userLabel`, name resolution: employee name → first/last name → email. */
+/** AUT-2131: `employees` is filtered by tenant in `resolveActorLabel`, name resolution: employee name → first/last name, never the email (AUT-2558). */
 const USER_LABEL_SELECT = {
   firstName: true,
   lastName: true,
-  email: true,
   employees: { select: { tenant_id: true, name: true } },
 } as const;
 
@@ -73,28 +73,11 @@ function isExpectedHidden(count: InventoryCountWithLines): boolean {
   );
 }
 
-function userLabel(
-  user: {
-    firstName: string | null;
-    lastName: string | null;
-    email: string;
-    employees: { tenant_id: string; name: string }[];
-  },
-  tenantId: string,
-): string {
-  const employeeName = user.employees
-    .find((e) => e.tenant_id === tenantId)
-    ?.name.trim();
-  if (employeeName) return employeeName;
-  const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
-  return name || user.email;
-}
-
 function actorLabel(
-  user: Parameters<typeof userLabel>[0] | null,
+  user: Parameters<typeof resolveActorLabel>[0],
   tenantId: string,
 ): string | null {
-  return user ? userLabel(user, tenantId) : null;
+  return resolveActorLabel(user, tenantId);
 }
 
 function serializeEntry(
@@ -108,6 +91,7 @@ function serializeEntry(
     countedByUserId: entry.counted_by_user_id,
     countedByUserName: actorLabel(entry.counted_by, tenantId),
     installationId: entry.installation_id,
+    assumedZero: entry.assumed_zero,
     ledgerSeqAtCount: entry.ledger_seq_at_count.toString(),
   };
 }

@@ -21,7 +21,7 @@ for (const width of [375, 1280]) {
   test.describe(`Line item caps at ${width}px`, () => {
     test.use({ viewport: { width, height: 900 } });
 
-    test(`WHEN the order total would pass the cap THEN the table explains it and the typed price stays (de ${width})`, async ({ page }, testInfo) => {
+    test(`WHEN the order total would pass the cap THEN the field explains it and the saved lines stay in the totals (de ${width})`, async ({ page }, testInfo) => {
       const workshop = new WorkshopPOM(page);
       const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
@@ -49,10 +49,10 @@ for (const width of [375, 1280]) {
       await price.fill('9999999.99');
       await price.blur();
 
-      const alert = page.getByRole('alert').filter({ hasText: 'Summe zu hoch (max. 9.999.999,99)' });
+      // The server reason shows at the field; the saved lines (2 x 74) stay in the totals.
+      const alert = page.getByRole('alert').filter({ hasText: 'Die Summe der Positionen ist zu hoch (max. 9.999.999,99)' });
       await expect(alert).toBeVisible();
-      // The field keeps what was typed; totals and checkout stay on the saved lines (2 x 74).
-      await expect(price).toHaveValue('9999999,99');
+      await expect(price).toHaveValue('74,00');
       await expect(page.getByText('€ 148,00').first()).toBeVisible();
       await expect(page.getByText(deWorkshop.taskLineItems.toast.updateFailed)).toHaveCount(0);
       await alert.evaluate((el) => el.scrollIntoView({ block: 'center' }));

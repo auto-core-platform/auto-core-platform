@@ -164,6 +164,14 @@ function useInlineEditSession({
   const skipBlurCommitRef = React.useRef(false)
   const savingRef = React.useRef(false)
   const failedDraftRef = React.useRef<string | null>(null)
+  const refocusAfterSaveRef = React.useRef(false)
+
+  // A refused save re-enables the input only after the failed render; focus it then (AUT-2372).
+  React.useEffect(() => {
+    if (isSaving || !refocusAfterSaveRef.current) return
+    refocusAfterSaveRef.current = false
+    activeEditorNode(mode, inputRef, textareaRef)?.focus()
+  }, [isSaving, mode])
 
   React.useEffect(() => {
     if (!isEditing) {
@@ -207,6 +215,7 @@ function useInlineEditSession({
     (error: unknown) => {
       failedDraftRef.current = draftValue
       setValidationError(describeSaveError?.(error) ?? null)
+      refocusAfterSaveRef.current = true
       focusActiveEditor(mode, inputRef, textareaRef)
     },
     [describeSaveError, draftValue, mode],
@@ -416,6 +425,7 @@ function InlineTextareaInput({
 }
 
 interface InlineEditDisplayProps {
+  buttonRef?: React.Ref<HTMLButtonElement>
   normalizedValue: string
   emptyText: string
   mode: InlineEditMode
@@ -473,6 +483,7 @@ function InlineEditDisplay({
   title,
   formatDisplay,
   onBeginEdit,
+  buttonRef,
 }: InlineEditDisplayProps) {
   const hasValue = normalizedValue.trim().length > 0
   const shownValue = hasValue && formatDisplay ? formatDisplay(normalizedValue) : normalizedValue
@@ -508,7 +519,7 @@ function InlineEditDisplay({
   }
 
   return (
-    <button type='button' onClick={onBeginEdit} className='w-full text-left'>
+    <button ref={buttonRef} type='button' onClick={onBeginEdit} className='w-full text-left'>
       {displayContent}
     </button>
   )
@@ -576,6 +587,16 @@ export function InlineEdit({
     describeSaveError,
   })
   const editorProps = buildEditorProps(session, extras)
+  const displayRef = React.useRef<HTMLButtonElement>(null)
+  const wasEditingRef = React.useRef(false)
+  // The editor unmounts on save/cancel and takes focus with it: hand it to the display (AUT-2614).
+  React.useEffect(() => {
+    if (wasEditingRef.current && !session.isEditing) {
+      const active = document.activeElement
+      if (!active || active === document.body) displayRef.current?.focus({ preventScroll: true })
+    }
+    wasEditingRef.current = session.isEditing
+  }, [session.isEditing])
 
   if (!session.isEditing) {
     return (
@@ -590,6 +611,7 @@ export function InlineEdit({
         displayClassName={displayClassName}
         title={title}
         onBeginEdit={session.beginEdit}
+        buttonRef={displayRef}
       />
     )
   }

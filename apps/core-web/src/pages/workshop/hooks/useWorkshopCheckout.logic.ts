@@ -8,6 +8,7 @@ import { findInvoiceItemForWorkshopLine } from '@/lib/workshop-checkout-billing'
 import type { CheckoutFooterProps } from '../components/CheckoutFooter'
 import { i18n } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
+import { getMissingCustomerFields, type MissingCustomerField } from '@/lib/customer-identity-error'
 
 export interface InvoiceLineDiscountUpdate {
   id: string
@@ -81,7 +82,6 @@ export function getCheckoutCapabilities(params: {
   isLocked: boolean
   isCreateDraftPending: boolean
   isIssuePending: boolean
-  isUpdateDiscountPending: boolean
 }) {
   const canCreateDraftInCheckout =
     !params.activeInvoiceId &&
@@ -91,8 +91,7 @@ export function getCheckoutCapabilities(params: {
     !!params.activeInvoiceId &&
     params.invoiceStatus === 'DRAFT' &&
     !params.isLocked &&
-    !params.isIssuePending &&
-    !params.isUpdateDiscountPending
+    !params.isIssuePending
   const isInvoicedWithLinkedInvoice =
     params.orderStatus === 'INVOICED' && !!params.activeInvoiceId
   const primaryCheckoutActionLabel = isInvoicedWithLinkedInvoice
@@ -269,6 +268,8 @@ export async function executeIssueInvoiceWithDiscounts(params: {
     ) => Promise<Invoice>
   }
   override?: { overrideCustomerBlock: true; blockOverrideReason: string }
+  /** Receives the missing customer fields of a 422 customer-incomplete answer, instead of the generic toast. */
+  onCustomerIncomplete?: (fields: MissingCustomerField[]) => void
 }): Promise<boolean> {
   const {
     activeInvoiceId,
@@ -278,6 +279,7 @@ export async function executeIssueInvoiceWithDiscounts(params: {
     updateInvoiceDiscount,
     issueInvoice,
     override,
+    onCustomerIncomplete,
   } = params
 
   try {
@@ -300,6 +302,11 @@ export async function executeIssueInvoiceWithDiscounts(params: {
     )
     return true
   } catch (error: unknown) {
+    const missing = getMissingCustomerFields(error)
+    if (missing.length > 0 && onCustomerIncomplete) {
+      onCustomerIncomplete(missing)
+      return false
+    }
     toast.error(
       getErrorMessage(error, i18n.t('checkout.toast.invoiceIssueFailed', { ns: 'workshop' })),
     )

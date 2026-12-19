@@ -543,6 +543,17 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
     const { orderId } = await createOrderWithLabor(2, 80);
     const versionId = await sentVersion(orderId);
     await decide(versionId, validDecision).expect(201);
+    // AUT-2719: the deviation is always there once a version is approved, also without a flagged overrun.
+    const unchanged = await api()
+      .get(`/api/workshop/orders/${orderId}/estimates`)
+      .set(adminAuth())
+      .expect(200);
+    expect(unchanged.body.data[0]).toMatchObject({
+      overrun_warning: null,
+      current_total_gross: '192.00',
+      deviation_pct: '0.0',
+      deviates: false,
+    });
     const extra = await api()
       .post(`/api/workshop/orders/${orderId}/tasks`)
       .set(adminAuth())
@@ -568,6 +579,11 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
       notified_at: null,
     });
     expect(warning.detected_at).toEqual(expect.any(String));
+    expect(estimate.body.data[0]).toMatchObject({
+      current_total_gross: '246.00',
+      deviation_pct: '28.1',
+      deviates: true,
+    });
 
     await api()
       .post(`/api/workshop/orders/${orderId}/overrun/notify`)

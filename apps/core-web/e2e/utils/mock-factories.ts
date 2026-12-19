@@ -37,6 +37,8 @@ type MockCustomer = {
   address_zip: string | null;
   address_city: string | null;
   address_country: string | null;
+  /** AUT-2624: the email address is confirmed for order communication. */
+  contact_email_ok?: boolean;
 };
 
 /** Minimal brand shape used inside vendor/test payloads. */
@@ -304,7 +306,7 @@ type MockInventoryItem = {
 export const createMockInventoryItem = (
   overrides: Partial<MockInventoryItem> = {},
 ): MockInventoryItem => ({
-  id: 'item-1',
+  id: '00000000-0000-4000-8000-000000000001',
   sku: 'TEST-SKU-1',
   name: 'Test Item Name',
   brand: 'Bosch',
@@ -374,13 +376,18 @@ export const createMockPurchaseBill = (
 ): MockPurchaseBill => {
   const vendor = overrides.vendor ?? createMockVendor();
   const now = new Date().toISOString();
+  // Like the server (AUT-2571): the stored total is the sum of the stored line totals unless a spec sets it.
+  const lineSum = (overrides.lines ?? []).reduce<number>(
+    (sum, line) => sum + Math.round(Number((line as { line_total?: string }).line_total ?? 0) * 100),
+    0,
+  );
   return {
     id: 'bill-123',
     vendor_invoice_number: 'B-2026-001',
     status: 'DRAFT',
     invoice_date: now.slice(0, 10),
     due_date: now.slice(0, 10),
-    total_amount: '0.00',
+    total_amount: (lineSum / 100).toFixed(2),
     lines: [],
     vendor_id: vendor.id,
     vendor,
@@ -1156,7 +1163,7 @@ export const createMockInventoryCountLine = (
   overrides: Partial<InventoryCountLine> = {},
 ): InventoryCountLine => ({
   id: 'count-line-1',
-  catalogItemId: 'catalog-1',
+  catalogItemId: 'e42e7a83-92a2-5de2-b885-8761da9bb952',
   sku: 'FILTER-01',
   itemName: 'Oil Filter',
   locationId: 'bin-1',

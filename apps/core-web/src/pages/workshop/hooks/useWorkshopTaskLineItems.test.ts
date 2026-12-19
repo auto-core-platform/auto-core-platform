@@ -1,4 +1,5 @@
 import { renderHook, act } from '@testing-library/react'
+import { useTaskLineItemError } from '@/lib/task-line-item-errors'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
   useWorkshopTaskLineItems,
@@ -93,6 +94,22 @@ describe('useWorkshopTaskLineItems', () => {
       expect(uiItems[1].id).toBe('existing-id')
       expect(uiItems[1].standardAw).toBe(2.5)
       expect(uiItems[0].actualHours).toBeNull()
+    })
+
+    it('keeps a cancelled line cancelled through the optimistic override', () => {
+      const ui = buildUiLineItems('task-1', [
+        { id: '8c1f6c8e-0000-4000-8000-000000000002', type: 'PART', itemNo: 'B', description: 'b', qty: 0, unitPrice: 1, partExecutionStatus: 'CANCELLED' },
+      ])
+      expect(ui[0].partExecutionStatus).toBe('CANCELLED')
+      expect(buildApiLineItemsPayload(ui as TaskLineItemInput[])).toEqual([])
+    })
+
+    it('buildApiLineItemsPayload never sends cancelled lines', () => {
+      const payload = buildApiLineItemsPayload([
+        { id: '8c1f6c8e-0000-4000-8000-000000000001', type: 'PART', itemNo: 'A', description: 'a', qty: 2, unitPrice: 1 },
+        { id: '8c1f6c8e-0000-4000-8000-000000000002', type: 'PART', itemNo: 'B', description: 'b', qty: 0, unitPrice: 1, partExecutionStatus: 'CANCELLED' },
+      ])
+      expect(payload.map((item) => item.itemNo)).toEqual(['A'])
     })
 
     it('buildApiLineItemsPayload sends the stock link only for new part lines', () => {
@@ -506,32 +523,31 @@ describe('useWorkshopTaskLineItems', () => {
       expect(result.current.taskLineItemOverrides['task-1']).toBeUndefined()
     })
 
-    it('reports a refused order total without a toast and keeps the saved lines in the totals (AUT-2495)', async () => {
+    it('puts a refused order total (422) at the field and keeps the saved lines in the totals (AUT-2495)', async () => {
       const tooLarge = Object.assign(new Error('Total too large'), {
         status: 422,
         data: { code: 'ESTIMATE_TOTAL_TOO_LARGE' },
       })
       mockMutateAsync.mockRejectedValueOnce(tooLarge)
 
-      const { result } = renderHook(() =>
-        useWorkshopTaskLineItems({
+      const { result } = renderHook(() => ({
+        lines: useWorkshopTaskLineItems({
           orderId: 'order-1',
           isLocked: false,
           getTasks: () => mockTasks,
         }),
-      )
+        error: useTaskLineItemError('task-1'),
+      }))
       const typed: TaskLineItemInput[] = [
         { type: 'PART', itemNo: 'P-2', description: 'Big', qty: 2, unitPrice: 9_999_999.99 },
       ]
 
-      let failure: unknown
       await act(async () => {
-        failure = await result.current.handleTaskLineItemsChange('task-1', typed)
+        await result.current.lines.handleTaskLineItemsChange('task-1', typed)
       })
 
-      expect(failure).toBe('ESTIMATE_TOTAL_TOO_LARGE')
-      expect(toast.error).not.toHaveBeenCalled()
-      expect(result.current.taskLineItemOverrides['task-1']).toEqual(mockTasks[0].lineItems ?? [])
+      expect(result.current.error).toEqual(expect.any(String))
+      expect(result.current.lines.taskLineItemOverrides['task-1']).toEqual(mockTasks[0].lineItems ?? [])
     })
 
     it('rolls back overrides and shows toast on mutation failure', async () => {

@@ -16,6 +16,15 @@ export const ESTIMATE_ROLES: ReadonlySet<string> = new Set([
 
 export type EstimateScope = { tenantId: string; siteId: string };
 
+/** Where clause of one estimate version inside the caller's tenant and site. */
+export function scopedVersionWhere(versionId: string, scope: EstimateScope) {
+  return {
+    id: versionId,
+    tenant_id: scope.tenantId,
+    estimate: { site_id: scope.siteId },
+  };
+}
+
 export function assertEstimateRole(tenantContext: TenantContextService): void {
   const user = tenantContext.getAuthenticatedUser();
   if (!user?.role || !ESTIMATE_ROLES.has(user.role)) {

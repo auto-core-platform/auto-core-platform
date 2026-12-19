@@ -24,6 +24,20 @@ describe('getSaveErrorMessage', () => {
     expect(message).not.toBe(i18n.t('common:documentSave.checkConnection'))
   })
 
+  it('AUT-2477: names the fields of a VALIDATION_FAILED answer', () => {
+    const message = getSaveErrorMessage(
+      httpError(400, {
+        code: 'VALIDATION_FAILED',
+        message: 'Validation failed',
+        field_issues: [
+          { field: 'vendorId', code: 'invalid_uuid' },
+          { field: 'items.0.taxRate', code: 'too_large' },
+        ],
+      }),
+    )
+    expect(message).toContain('vendorId, items.0.taxRate')
+  })
+
   it('truncates long field lists', () => {
     const message = getSaveErrorMessage(
       httpError(400, { message: ['a x', 'b x', 'c x', 'd x'] }),

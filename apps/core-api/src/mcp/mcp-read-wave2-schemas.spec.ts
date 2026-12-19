@@ -2,6 +2,8 @@ import { ZodError } from 'zod';
 import {
   getCheckInInputSchema,
   getStaffAvailabilityInputSchema,
+  getEstimateInputSchema,
+  listEstimateLinesInputSchema,
   listEstimatesInputSchema,
   listLoanerBookingsInputSchema,
   listOrderCommunicationsInputSchema,
@@ -13,7 +15,10 @@ describe('mcp-read-wave2-schemas', () => {
   describe('list_loaner_bookings', () => {
     it('accepts paging and rejects an invalid date range', () => {
       expect(
-        listLoanerBookingsInputSchema.parse({ pageSize: 10, overdueOnly: true }),
+        listLoanerBookingsInputSchema.parse({
+          pageSize: 10,
+          overdueOnly: true,
+        }),
       ).toEqual({ pageSize: 10, overdueOnly: true });
       expect(() =>
         listLoanerBookingsInputSchema.parse({
@@ -39,9 +44,35 @@ describe('mcp-read-wave2-schemas', () => {
     });
   });
 
+  describe('get_estimate and list_estimate_lines (AUT-2537)', () => {
+    it('require a version id and page lines with the shared page size', () => {
+      expect(() => getEstimateInputSchema.parse({})).toThrow(ZodError);
+      expect(() => getEstimateInputSchema.parse({ versionId: 'nope' })).toThrow(
+        ZodError,
+      );
+      expect(getEstimateInputSchema.parse({ versionId: ORDER_ID })).toEqual({
+        versionId: ORDER_ID,
+      });
+      expect(() =>
+        listEstimateLinesInputSchema.parse({
+          versionId: ORDER_ID,
+          pageSize: 26,
+        }),
+      ).toThrow(ZodError);
+      expect(
+        listEstimateLinesInputSchema.parse({
+          versionId: ORDER_ID,
+          pageSize: 5,
+        }),
+      ).toEqual({ versionId: ORDER_ID, pageSize: 5 });
+    });
+  });
+
   describe('list_order_communications', () => {
     it('requires orderId and accepts paging', () => {
-      expect(() => listOrderCommunicationsInputSchema.parse({})).toThrow(ZodError);
+      expect(() => listOrderCommunicationsInputSchema.parse({})).toThrow(
+        ZodError,
+      );
       expect(
         listOrderCommunicationsInputSchema.parse({
           orderId: ORDER_ID,

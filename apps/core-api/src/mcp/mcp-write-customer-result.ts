@@ -4,6 +4,7 @@ import type { CustomerMatchCandidate } from '../customer/customer-match.util.js'
 export type CustomerProposalResultFields = {
   diff?: CustomerProposalDiffEntry[];
   duplicate_candidates?: CustomerMatchCandidate[];
+  warnings?: string[];
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -21,12 +22,16 @@ export function readCustomerProposalFields(
   }
   const diff = preview.diff;
   const duplicateCandidates = preview.duplicate_candidates;
+  const warnings = preview.warnings;
   return {
     diff: Array.isArray(diff)
       ? (diff as CustomerProposalDiffEntry[])
       : undefined,
     duplicate_candidates: Array.isArray(duplicateCandidates)
       ? (duplicateCandidates as CustomerMatchCandidate[])
+      : undefined,
+    warnings: Array.isArray(warnings)
+      ? warnings.filter((entry): entry is string => typeof entry === 'string')
       : undefined,
   };
 }

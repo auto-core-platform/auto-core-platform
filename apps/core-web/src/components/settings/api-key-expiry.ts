@@ -1,8 +1,8 @@
 import { todayInputValue } from '@/lib/date-utils'
 
-export type ExpiryChoice = '3' | '6' | '12' | 'custom' | 'never'
+export type ExpiryChoice = '3' | '6' | '12' | 'custom'
 
-export const EXPIRY_CHOICES: readonly ExpiryChoice[] = ['3', '6', '12', 'custom', 'never']
+export const EXPIRY_CHOICES: readonly ExpiryChoice[] = ['3', '6', '12', 'custom']
 export const DEFAULT_EXPIRY_CHOICE: ExpiryChoice = '12'
 export const GRACE_PERIOD_DAYS = [7, 14, 30] as const
 export const DEFAULT_GRACE_PERIOD_DAYS = 7
@@ -11,6 +11,14 @@ export const EXPIRY_WARNING_DAYS = 30
 export const EXPIRY_URGENT_DAYS = 7
 
 const DAY_MS = 24 * 60 * 60 * 1000
+/** Longest key lifetime the API accepts by default (`API_KEY_MAX_LIFETIME_DAYS`); no longer expiry is offered. */
+export const API_KEY_MAX_LIFETIME_DAYS = 365
+
+/** Latest selectable expiry day (`YYYY-MM-DD`): today plus the maximum lifetime. */
+export function maxExpiryInputValue(now: Date = new Date()): string {
+  const limit = new Date(now.getFullYear(), now.getMonth(), now.getDate() + API_KEY_MAX_LIFETIME_DAYS)
+  return todayInputValue(limit)
+}
 
 /** `YYYY-MM-DD` that is `months` calendar months after `now` (clamped to the month end). */
 export function addMonthsInputValue(months: number, now: Date = new Date()): string {
@@ -20,15 +28,16 @@ export function addMonthsInputValue(months: number, now: Date = new Date()): str
   return todayInputValue(target)
 }
 
-/** ISO instant for the end of the picked local day, or `undefined` for "unbefristet" / no date. */
+/** ISO instant for the end of the picked local day (never later than the maximum lifetime), or `undefined` without a date. */
 export function resolveExpiresAt(
   choice: ExpiryChoice,
   customDate: string,
   now: Date = new Date(),
 ): string | undefined {
-  if (choice === 'never') return undefined
-  const date = choice === 'custom' ? customDate : addMonthsInputValue(Number(choice), now)
-  return date ? new Date(`${date}T23:59:59`).toISOString() : undefined
+  const picked = choice === 'custom' ? customDate : addMonthsInputValue(Number(choice), now)
+  if (!picked) return undefined
+  const date = picked > maxExpiryInputValue(now) ? maxExpiryInputValue(now) : picked
+  return new Date(`${date}T23:59:59`).toISOString()
 }
 
 /** Whole days until `expiresAt` (rounded up), or `null` when the key does not expire. */

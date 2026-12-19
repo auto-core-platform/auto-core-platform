@@ -118,6 +118,30 @@ test('WHEN the finalized credit note is downloaded THEN the action is named PDF 
   await testInfo.attach('credit-note-pdf-download-toast-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
+for (const lang of ['de', 'en'] as const) {
+  test(`WHEN the PDF of a finalized credit note failed (${lang}) THEN a translated hint shows and no raw error code is visible`, async ({ page }, testInfo) => {
+    await setup(page, lang, 375)
+    await openNote(page, 'FINALIZED')
+    const failed = createMockCreditNote({
+      id: NOTE_ID,
+      originalInvoiceId: INVOICE_ID,
+      status: 'FINALIZED',
+      creditNumber: 'CN-2026-0004',
+      originalInvoiceNumber: 'RE-2026-0042',
+      customerName: 'Jane Doe',
+      remainingLines: REMAINING_LINES,
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${NOTE_ID}`), (route) =>
+      route.fulfill({ json: { ...failed, pdfGeneratedAt: null, pdfGenerationError: 'PDF_GENERATION_FAILED' } }),
+    )
+    await page.reload()
+    const hint = LOCALES[lang].fin.creditNotes.detail.pdfFailedHint
+    await expect(page.getByRole('alert').filter({ hasText: hint })).toBeVisible()
+    await expect(page.locator('body')).not.toContainText('PDF_GENERATION_FAILED')
+    await testInfo.attach(`aut-2533-credit-note-pdf-failed-${lang}-375`, { body: await page.screenshot(), contentType: 'image/png' })
+  })
+}
+
 for (const width of [1280, 375]) {
   test(`WHEN a draft is voided (${width}px) THEN it is listed only under Ungültig, titled Gutschrift-Entwurf (ungültig), and the draft count is 0`, async ({ page }, testInfo) => {
     await setup(page, 'de', width)

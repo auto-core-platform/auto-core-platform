@@ -38,4 +38,17 @@ describe('AddBrandDialog field errors (AUT-2149)', () => {
       expect(createBrand).toHaveBeenCalledWith(expect.objectContaining({ name: 'Cupra', logoUrl: 'https://example.com/logo.png' })),
     )
   })
+
+  it('reports a missing type inline at the type group and sends nothing (AUT-2606)', async () => {
+    render(<AddBrandDialog />)
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(deSettings.brands.addDialog.trigger) }))
+    fireEvent.change(await screen.findByLabelText(deSettings.brands.addDialog.name), { target: { value: 'Cupra' } })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.brands.addDialog.create }))
+
+    const group = await screen.findByRole('group', { name: deSettings.brands.addDialog.typesLabel })
+    expect(group).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText(deSettings.brands.addDialog.typeRequired)).toBeInTheDocument()
+    expect(createBrand).not.toHaveBeenCalled()
+    expect(screen.getByLabelText(deSettings.brands.addDialog.name)).toHaveValue('Cupra')
+  })
 })

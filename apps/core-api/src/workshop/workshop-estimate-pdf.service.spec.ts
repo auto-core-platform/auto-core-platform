@@ -520,9 +520,10 @@ describe('WorkshopEstimatePdfService', () => {
       const { service, prisma, storage } = buildService();
       prisma.workshopEstimateVersion.findFirst.mockResolvedValue(sentRow());
 
-      await expect(service.getPdf(SCOPE, VERSION_ID)).rejects.toThrow(
-        'Estimate PDF is not generated yet',
-      );
+      await expect(service.getPdf(SCOPE, VERSION_ID)).rejects.toMatchObject({
+        status: 404,
+        response: { code: 'ESTIMATE_PDF_NOT_GENERATED' },
+      });
       expect(storage.readImmutableObjectGeneration).not.toHaveBeenCalled();
     });
 
@@ -630,6 +631,22 @@ describe('WorkshopEstimatePdfService', () => {
       expect(tx.workshopEstimateSequence.upsert).not.toHaveBeenCalled();
       expect(tx.$queryRaw).not.toHaveBeenCalled();
       expect(storage.publishImmutableObject).not.toHaveBeenCalled();
+    });
+
+    it('renders placeholders instead of blocking when the customer address is incomplete (AUT-2461)', async () => {
+      const { service, prisma, tx } = buildService();
+      prisma.workshopEstimateVersion.findFirst.mockResolvedValue(draftRow());
+      const order = laborLineOrder();
+      tx.workshopOrder.findFirst.mockResolvedValue({
+        ...order,
+        customer: { ...order.customer, address_street: null, address_zip: null },
+      });
+
+      const { html } = await service.renderDraftPreview(SCOPE, VERSION_ID);
+
+      expect(html).toContain('class="draft-watermark"');
+      expect(html).toContain('[fehlt]');
+      expect(tx.workshopEstimateVersion.updateMany).not.toHaveBeenCalled();
     });
 
     it('looks the version and the order up inside the tenant and site scope', async () => {

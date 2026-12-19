@@ -44,9 +44,11 @@ function parseCidr(entry: string): {
   return { network: match[1], prefix, family: version === 4 ? 'ipv4' : 'ipv6' };
 }
 
+// Entries are separated by ',' or ';' (';' keeps gcloud --set-env-vars, which
+// splits on commas, usable for several ranges).
 export function parseTrustedProxyCidrs(raw: string | undefined): BlockList {
   const list = new BlockList();
-  for (const entry of (raw ?? '').split(',').map((part) => part.trim())) {
+  for (const entry of (raw ?? '').split(/[,;]/).map((part) => part.trim())) {
     if (entry) {
       const { network, prefix, family } = parseCidr(entry);
       list.addSubnet(network, prefix, family);

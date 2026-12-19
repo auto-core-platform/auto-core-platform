@@ -61,8 +61,10 @@ export const DE_VEHICLES = {
   },
   pickerlSection: {
     warningsInfoAria: vehiclesDe.pickerlSection.warningsInfoAria,
-    unknownMonth: vehiclesDe.pickerlSection.unknownMonth,
     missingFirstRegistration: vehiclesDe.pickerlSection.missingFirstRegistration,
+    noInspectionRecorded: vehiclesDe.pickerlSection.noInspectionRecorded,
+    dueLabel: vehiclesDe.pickerlSection.dueLabel,
+    columns: vehiclesDe.pickerlSection.columns,
     createOrder: vehiclesDe.pickerlSection.createOrder,
     openOrder: vehiclesDe.pickerlSection.openOrder,
     checkingOrder: vehiclesDe.pickerlSection.checkingOrder,

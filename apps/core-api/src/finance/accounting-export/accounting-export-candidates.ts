@@ -1,3 +1,5 @@
+import { orderItemsBySnapshot } from '../../sales/helpers/invoice-item-snapshot-order.js';
+import { INVOICE_ITEM_LINE_ORDER } from '../../sales/helpers/document-line-order.js';
 import {
   InvoiceStatus,
   InvoiceTaxMode,
@@ -66,6 +68,30 @@ function rowTextIssue(
     }
   }
   return null;
+}
+
+/** Both accounts of a stock adjustment are needed; the message is German and names no ids (AUT-2596). */
+function stockAdjustmentAccountBlockers(
+  rules: AccountingExportAllocationRules,
+  id: string,
+  number: string,
+): AccountingExportBlocker[] {
+  const missing = [
+    rules.stockAdjustmentStockAccount ? null : 'Bestandskonto',
+    rules.stockAdjustmentAccount ? null : 'Gegenkonto Bestandsveränderung',
+  ].filter((label): label is string => label !== null);
+  if (missing.length === 0) {
+    return [];
+  }
+  return [
+    {
+      code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+      message: `Bestandsbuchung ohne Konto: ${missing.join(' und ')} in den Buchhaltungseinstellungen eintragen.`,
+      documentId: id,
+      documentKind: 'STOCK_ADJUSTMENT',
+      documentNumber: number,
+    },
+  ];
 }
 
 function withRowTextBlocker<
@@ -599,7 +625,7 @@ export async function loadAccountingExportCandidates(
             in: [...ELIGIBLE_INVOICE_STATUSES, InvoiceStatus.CANCELLED],
           },
         },
-        include: { items: { orderBy: { createdAt: 'asc' } } },
+        include: { items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] } },
         orderBy: [{ date: 'asc' }, { invoice_number: 'asc' }, { id: 'asc' }],
       }),
       prisma.creditNote.findMany({
@@ -643,31 +669,35 @@ export async function loadAccountingExportCandidates(
       ),
     ]);
 
-  const invoiceCandidates = invoices.map((invoice) => {
-    const blockers = collectBlockersForInvoice(invoice, rules);
-    const documentDate = invoice.date.toISOString().slice(0, 10);
-    const rows =
-      blockers.length > 0 ? [] : buildInvoiceRows(invoice, documentDate, rules);
+  const invoiceCandidates = invoices
+    .map(orderItemsBySnapshot)
+    .map((invoice) => {
+      const blockers = collectBlockersForInvoice(invoice, rules);
+      const documentDate = invoice.date.toISOString().slice(0, 10);
+      const rows =
+        blockers.length > 0
+          ? []
+          : buildInvoiceRows(invoice, documentDate, rules);
 
-    return withDocumentRounding(
-      withRowTextBlocker(
-        {
-          id: invoice.id,
-          kind: 'INVOICE' as const,
-          number: invoice.invoice_number,
-          date: documentDate,
-          siteId: invoice.site_id ?? '',
-          snapshotHash: computeSnapshotHash(invoice.snapshot),
-          rows,
-          blockers,
-          ...documentFacts(invoice.snapshot, 1),
-        },
+      return withDocumentRounding(
+        withRowTextBlocker(
+          {
+            id: invoice.id,
+            kind: 'INVOICE' as const,
+            number: invoice.invoice_number,
+            date: documentDate,
+            siteId: invoice.site_id ?? '',
+            snapshotHash: computeSnapshotHash(invoice.snapshot),
+            rows,
+            blockers,
+            ...documentFacts(invoice.snapshot, 1),
+          },
+          rules,
+        ),
+        invoice.snapshot,
         rules,
-      ),
-      invoice.snapshot,
-      rules,
-    );
-  });
+      );
+    });
 
   const creditCandidates = creditNotes.map((creditNote) => {
     const blockers = collectBlockersForCreditNote(creditNote, rules);
@@ -716,6 +746,13 @@ export async function loadAccountingExportCandidates(
         },
         documentDate,
         rules.stockAdjustmentAccount,
+        rules.stockAdjustmentStockAccount,
+      );
+
+      const stockAccountBlockers = stockAdjustmentAccountBlockers(
+        rules,
+        tx.id,
+        `BV-${tx.seq}`,
       );
 
       return withRowTextBlocker(
@@ -734,8 +771,8 @@ export async function loadAccountingExportCandidates(
             reason: tx.reason,
             reversal_of_transaction_id: tx.reversal_of_transaction_id,
           }),
-          rows,
-          blockers: [],
+          rows: stockAccountBlockers.length > 0 ? [] : rows,
+          blockers: stockAccountBlockers,
         },
         rules,
       );

@@ -108,6 +108,34 @@ describe('purchase order list cursor helpers', () => {
   });
 });
 
+describe('buildPurchaseOrderCursorWhere (AUT-2575)', () => {
+  it('WHEN searching THEN the part number of a line matches too', () => {
+    const where = buildPurchaseOrderCursorWhere('t', 's', { search: 'OF-1' });
+    expect(where.OR).toContainEqual({
+      items: {
+        some: {
+          catalog_item: { sku: { contains: 'OF-1', mode: 'insensitive' } },
+        },
+      },
+    });
+  });
+
+  it('WHEN the status filter is CANCELLED THEN only cancelled orders match, open excludes them', () => {
+    expect(
+      buildPurchaseOrderCursorWhere('t', 's', { status: 'CANCELLED' }).status,
+    ).toBe(PurchaseOrderStatus.CANCELLED);
+    expect(
+      buildPurchaseOrderCursorWhere('t', 's', { status: 'open' }).status,
+    ).toEqual({
+      in: [
+        PurchaseOrderStatus.DRAFT,
+        PurchaseOrderStatus.SENT,
+        PurchaseOrderStatus.PARTIAL,
+      ],
+    });
+  });
+});
+
 describe('buildPurchaseOrderCursorWhere search wildcards', () => {
   it.each([
     ['%', '\\%'],

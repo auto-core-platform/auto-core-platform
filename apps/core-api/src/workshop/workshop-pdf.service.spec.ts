@@ -580,9 +580,10 @@ describe('WorkshopPdfService', () => {
         pdf_storage_key: null,
       });
 
-      await expect(service.getPdf(workshopOrderId)).rejects.toThrow(
-        'Workshop PDF is not generated yet',
-      );
+      await expect(service.getPdf(workshopOrderId)).rejects.toMatchObject({
+        status: 404,
+        response: { code: 'WORKSHOP_PDF_NOT_GENERATED' },
+      });
     });
 
     // AUT-986 Scenario 8: two legal entities in one tenant each use their own logo

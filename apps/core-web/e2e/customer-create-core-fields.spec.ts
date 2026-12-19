@@ -87,10 +87,13 @@ for (const viewport of [
           await expectInView(page, page.getByLabel(label).first());
         }
         await expect(page.getByLabel(D.firstName)).toBeFocused();
-        for (const label of [D.firstName, D.lastName, D.street, D.zip, D.city]) {
+        for (const label of [D.firstName, D.lastName]) {
           await expect(page.getByLabel(label, { exact: true })).toHaveAttribute('aria-required', 'true');
         }
-        // AUT-2479: required, so the button stays disabled and its reason is visible right under it.
+        for (const label of [D.street, D.zip, D.city]) {
+          await expect(page.getByLabel(label, { exact: true })).not.toHaveAttribute('aria-required');
+        }
+        // AUT-2479/AUT-2711: the names are required, so the button stays disabled and its reason is visible right under it.
         await expect(page.getByRole('button', { name: D.createCustomer })).toBeDisabled();
         await expect(page.getByText(/^Pflichtfelder fehlen: /)).toBeVisible();
         await expect(page.getByText(D.requiredHint)).toBeVisible();

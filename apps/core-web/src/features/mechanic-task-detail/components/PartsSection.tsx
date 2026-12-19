@@ -7,6 +7,8 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { MechanicTaskDetail } from "@/api/mechanic";
 import { formatQuantityLocalized } from "@/lib/format";
+import { stripLeadingNoBrand } from "@/lib/part-line-text";
+import { cn } from "@/lib/utils";
 
 type PartLine = MechanicTaskDetail["lineItems"][number];
 
@@ -46,7 +48,7 @@ function PartLineName({
   const { t } = useTranslation("workshop");
   return (
     <div className="flex min-w-0 flex-col">
-      <span className="text-sm font-medium">{description}</span>
+      <span className="text-sm font-medium">{stripLeadingNoBrand(description)}</span>
       <RequestedTextNote
         requestedText={requestedText}
         description={description}
@@ -93,7 +95,7 @@ function PartLineButtons({
           className="min-h-11"
           disabled={cancelingLineId !== null}
           aria-label={t("partBlockers.cancelAria", {
-            label: lineItem.description,
+            label: stripLeadingNoBrand(lineItem.description),
           })}
           onClick={() => onCancelRequest(lineItem.id)}
         >
@@ -121,32 +123,22 @@ function PartLineStatus({
   isDone,
 }: Pick<PartLineRowProps, "lineItem" | "isDone">) {
   const { t, i18n } = useTranslation("workshop");
-  // A staged line is waiting for the handover, not for the parts desk: never show "Open" next to "Staged".
-  const showOpen =
-    lineItem.blocksCompletion &&
-    !isDone &&
-    lineItem.partExecutionStatus !== "STAGED";
+  const status = lineItem.partExecutionStatus;
+  // One status per line; "blocks completion" is shown by the warning tone, not by a second word. No status, no chip.
+  const blocking =
+    lineItem.blocksCompletion && !isDone && status !== "STAGED";
   return (
     <>
       <span className="text-sm text-muted-foreground">
         {t("mechanic.taskDetail.parts.qty", { qty: formatQuantityLocalized(lineItem.qty, i18n.language) })}
       </span>
-      {showOpen ? (
-        <span className="text-xs font-medium text-warning">
-          {t("mechanic.taskDetail.parts.open")}
-        </span>
+      {status ? (
+        <StatusBadge
+          status={blocking ? "WAITING_PARTS" : status}
+          label={t(`mechanic.taskDetail.parts.status.${status}`)}
+          className={cn("whitespace-nowrap", status === "CANCELLED" && "line-through")}
+        />
       ) : null}
-      <StatusBadge
-        status={lineItem.partExecutionStatus ?? "NO_PARTS"}
-        label={t(
-          `mechanic.taskDetail.parts.status.${lineItem.partExecutionStatus ?? "NONE"}`,
-        )}
-        className={
-          lineItem.partExecutionStatus === "CANCELLED"
-            ? "line-through"
-            : undefined
-        }
-      />
     </>
   );
 }

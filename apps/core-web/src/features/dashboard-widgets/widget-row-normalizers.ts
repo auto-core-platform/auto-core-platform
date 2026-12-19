@@ -1,5 +1,5 @@
 import type { components } from '@/api/generated/openapi'
-import { formatCustomerName } from '@/components/vehicles/pickerl-due-columns'
+import { formatCustomerName } from '@/lib/format-customer-name'
 
 type VehicleRow = components['schemas']['VehicleResponseDto']
 

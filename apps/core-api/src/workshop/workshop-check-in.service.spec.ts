@@ -10,6 +10,7 @@ import {
   WorkshopOrderStatus,
 } from '@prisma/client';
 import { CHECK_IN_ACKNOWLEDGEMENT_VERSION } from './workshop-check-in-acknowledgement.js';
+import { CHECK_IN_ERROR_CODES } from './workshop-check-in.rules.js';
 import { WorkshopCheckInService } from './workshop-check-in.service.js';
 import {
   mockPrisma,
@@ -34,7 +35,10 @@ function completePayload(expectedRevision: number) {
   };
 }
 
+const SITE_ID = 'site-1';
+
 describe('WorkshopCheckInService', () => {
+  const mockRealtime = { emitEntityUpdated: jest.fn() };
   let service: WorkshopCheckInService;
   const mockMediaStorage = {
     readObjectBytes: jest.fn().mockResolvedValue(Buffer.from('signature-png')),
@@ -98,6 +102,7 @@ describe('WorkshopCheckInService', () => {
       mockTenantContext as never,
       mockSiteContext as never,
       mockMediaStorage as never,
+      mockRealtime as never,
     );
   });
 
@@ -742,6 +747,193 @@ describe('WorkshopCheckInService', () => {
     expect(mockPrisma.workshopOrder.findFirst).not.toHaveBeenCalled();
     expect(mockPrisma.workshopCheckIn.findFirst).not.toHaveBeenCalled();
   });
+  describe('realtime WORKSHOP_ORDER event (AUT-2718)', () => {
+    const EXPECTED_PAYLOAD = {
+      type: 'WORKSHOP_ORDER',
+      action: 'UPDATED',
+      entityId: ORDER_ID,
+      siteId: SITE_ID,
+    };
+    const row = (over: Record<string, unknown> = {}) => ({
+      id: CHECK_IN_ID,
+      tenant_id: TENANT_ID,
+      workshop_order_id: ORDER_ID,
+      status: WorkshopCheckInStatus.DRAFT,
+      revision: 2,
+      condition_json: {
+        schema_version: 1,
+        tyre_season: 'WINTER',
+        exterior_notes: 'pilot customer scratch',
+        interior_notes: '',
+      },
+      damage_markers_json: [],
+      items_left: 'umbrella',
+      key_count: 1,
+      warning_lights: ['ABS'],
+      odometer: 1,
+      fuel_level: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      ...over,
+    });
+    const openOrder = {
+      id: ORDER_ID,
+      status: WorkshopOrderStatus.IN_PROGRESS,
+      odometer: 1,
+      fuel_level: 1,
+    };
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('emits id and siteId only when the check-in is created', async () => {
+      mockPrisma.workshopOrder.findFirst.mockResolvedValue(openOrder);
+      mockPrisma.workshopCheckIn.findFirst.mockResolvedValue(null);
+      mockPrisma.workshopCheckIn.create.mockResolvedValue(row({ revision: 1 }));
+
+      await service.create(ORDER_ID, { id: CHECK_IN_ID });
+
+      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledTimes(1);
+      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith(
+        TENANT_ID,
+        EXPECTED_PAYLOAD,
+      );
+      const payload = mockRealtime.emitEntityUpdated.mock.calls[0][1];
+      expect(Object.keys(payload).sort()).toEqual(
+        ['action', 'entityId', 'siteId', 'type'].sort(),
+      );
+      expect(JSON.stringify(payload)).not.toContain('umbrella');
+      expect(JSON.stringify(payload)).not.toContain('pilot customer');
+    });
+
+    it('does not emit on idempotent create or a rejected create', async () => {
+      mockPrisma.workshopOrder.findFirst.mockResolvedValue(openOrder);
+      mockPrisma.workshopCheckIn.findFirst.mockResolvedValue(
+        row({ inspection_id: 'insp-1' }),
+      );
+      await service.create(ORDER_ID, { id: CHECK_IN_ID });
+      await expect(
+        service.create(ORDER_ID, { id: 'other-id' }),
+      ).rejects.toBeInstanceOf(ConflictException);
+
+      mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+        ...openOrder,
+        status: WorkshopOrderStatus.COMPLETED,
+      });
+      await expect(
+        service.create(ORDER_ID, { id: CHECK_IN_ID }),
+      ).rejects.toMatchObject({
+        response: { code: CHECK_IN_ERROR_CODES.CHECK_IN_ORDER_STATUS },
+      });
+
+      expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
+    });
+
+    it('emits on draft update, throttled per order, without content', async () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2026-10-17T12:00:00.000Z'));
+      mockPrisma.workshopOrder.findFirst.mockResolvedValue(openOrder);
+      mockPrisma.workshopCheckIn.findFirst.mockImplementation(
+        async (args: { select?: unknown }) =>
+          args?.select ? { id: CHECK_IN_ID } : row(),
+      );
+      mockPrisma.workshopCheckIn.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.updateDraft(ORDER_ID, {
+        expected_revision: 1,
+        items_left: 'umbrella',
+      });
+      await service.updateDraft(ORDER_ID, {
+        expected_revision: 1,
+        items_left: 'umbrella 2',
+      });
+      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledTimes(1);
+      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith(
+        TENANT_ID,
+        EXPECTED_PAYLOAD,
+      );
+
+      // The suppressed save is announced once at the end of the window.
+      jest.advanceTimersByTime(1000);
+      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledTimes(2);
+      expect(mockRealtime.emitEntityUpdated).toHaveBeenLastCalledWith(
+        TENANT_ID,
+        EXPECTED_PAYLOAD,
+      );
+      jest.advanceTimersByTime(5000);
+      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledTimes(2);
+
+      // A lone save after the window emits immediately and has no trailing emit.
+      await service.updateDraft(ORDER_ID, {
+        expected_revision: 1,
+        items_left: 'umbrella 3',
+      });
+      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledTimes(3);
+      jest.advanceTimersByTime(5000);
+      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledTimes(3);
+    });
+
+    it('does not emit when the draft update fails', async () => {
+      mockPrisma.workshopOrder.findFirst.mockResolvedValue(openOrder);
+      mockPrisma.workshopCheckIn.findFirst.mockImplementation(
+        async (args: { select?: unknown }) =>
+          args?.select ? { id: CHECK_IN_ID } : row(),
+      );
+      mockPrisma.workshopCheckIn.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.updateDraft(ORDER_ID, {
+          expected_revision: 1,
+          items_left: 'x',
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+
+      expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
+    });
+
+    it('emits once on completion and not on idempotent retry or failure', async () => {
+      mockPrisma.workshopOrder.findFirst.mockResolvedValue(openOrder);
+      mockPrisma.workshopMedia.findMany.mockResolvedValue([]);
+      mockPrisma.workshopCheckIn.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.workshopCheckIn.findFirst
+        .mockResolvedValueOnce({
+          id: CHECK_IN_ID,
+          status: WorkshopCheckInStatus.DRAFT,
+        })
+        .mockResolvedValueOnce(row())
+        .mockResolvedValueOnce(
+          row({
+            status: WorkshopCheckInStatus.COMPLETED,
+            revision: 3,
+            content_sha256: 'b'.repeat(64),
+            completed_at: new Date(),
+            completed_by_user_id: 'u-1',
+            pdf_sha256: null,
+          }),
+        );
+
+      await service.complete(ORDER_ID, completePayload(2));
+
+      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledTimes(1);
+      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith(
+        TENANT_ID,
+        EXPECTED_PAYLOAD,
+      );
+      expect(
+        JSON.stringify(mockRealtime.emitEntityUpdated.mock.calls[0][1]),
+      ).not.toContain('Signer Example');
+
+      mockRealtime.emitEntityUpdated.mockClear();
+      mockPrisma.workshopCheckIn.findFirst.mockReset();
+      mockPrisma.workshopCheckIn.findFirst.mockResolvedValue(null);
+      await expect(
+        service.complete(ORDER_ID, completePayload(2)),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
+    });
+  });
+
   describe('moved-branch characterisation (AUT-1172)', () => {
     const draftRow = (overrides: Record<string, unknown> = {}) => ({
       id: CHECK_IN_ID,

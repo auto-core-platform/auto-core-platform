@@ -591,9 +591,9 @@ export class TyreStorageService {
   ): Promise<StorageFeePlan | undefined> {
     if (!dto.billStorageFee) return undefined;
     if (!dto.locationId) {
-      throw new UnprocessableEntityException(
-        'The storage fee can only be billed with a check-in.',
-      );
+      throw new UnprocessableEntityException({
+        code: 'TYRE_FEE_CHECK_IN_ONLY',
+      });
     }
     return this.planFee(tenantId, null, dto);
   }
@@ -610,7 +610,9 @@ export class TyreStorageService {
       });
     }
     if (!dto.locationId) {
-      throw new UnprocessableEntityException('locationId is required');
+      throw new UnprocessableEntityException({
+        code: 'TYRE_SET_LOCATION_REQUIRED',
+      });
     }
     if (dto.workshopOrderId) {
       const order = await this.assertWorkshopOrder(
@@ -821,9 +823,9 @@ export class TyreStorageService {
   ): Promise<StorageFeePlan | undefined> {
     if (!dto.billStorageFee) return undefined;
     if (eventType !== 'CHECK_IN') {
-      throw new UnprocessableEntityException(
-        'The storage fee can only be billed with a check-in.',
-      );
+      throw new UnprocessableEntityException({
+        code: 'TYRE_FEE_CHECK_IN_ONLY',
+      });
     }
     return this.planFee(set.tenant_id, set.storage_fee_period, dto);
   }
@@ -864,7 +866,9 @@ export class TyreStorageService {
       dto.binLabel,
     );
     if (toLocationId) {
-      await this.assertLocationOnSite(tenantId, set.site_id, toLocationId);
+      await this.assertLocationOnSite(tenantId, set.site_id, toLocationId, {
+        checkType: eventType !== 'INSPECTED',
+      });
     }
     return { set, toLocationId };
   }
@@ -1018,17 +1022,15 @@ export class TyreStorageService {
       select: { occurred_at: true },
     });
     if (occurredAt.getTime() > this.clock.now().getTime()) {
-      throw new UnprocessableEntityException(
-        'occurredAt cannot be in the future.',
-      );
+      throw new UnprocessableEntityException({ code: 'TYRE_EVENT_IN_FUTURE' });
     }
     if (
       latestEvent &&
       occurredAt.getTime() < latestEvent.occurred_at.getTime()
     ) {
-      throw new UnprocessableEntityException(
-        'occurredAt cannot be earlier than the latest event.',
-      );
+      throw new UnprocessableEntityException({
+        code: 'TYRE_EVENT_BEFORE_LATEST',
+      });
     }
   }
 
@@ -1088,9 +1090,9 @@ export class TyreStorageService {
       throw new NotFoundException(`Vehicle ${vehicleId} not found`);
     }
     if (vehicle.customer_id && vehicle.customer_id !== customerId) {
-      throw new UnprocessableEntityException(
-        'Vehicle does not belong to the selected customer.',
-      );
+      throw new UnprocessableEntityException({
+        code: 'TYRE_SET_VEHICLE_CUSTOMER_MISMATCH',
+      });
     }
   }
 
@@ -1098,6 +1100,7 @@ export class TyreStorageService {
     tenantId: string,
     siteId: string,
     locationId: string,
+    options: { checkType: boolean } = { checkType: true },
   ) {
     const location = await this.prisma.storageLocation.findFirst({
       where: {
@@ -1106,12 +1109,17 @@ export class TyreStorageService {
         site_id: siteId,
         deletedAt: null,
       },
-      select: { id: true },
+      select: { id: true, type: true },
     });
     if (!location) {
-      throw new UnprocessableEntityException(
-        'Storage location must belong to the active site.',
-      );
+      throw new UnprocessableEntityException({
+        code: 'TYRE_LOCATION_WRONG_SITE',
+      });
+    }
+    if (options.checkType && location.type !== 'customer_storage') {
+      throw new UnprocessableEntityException({
+        code: 'TYRE_LOCATION_TYPE_INVALID',
+      });
     }
   }
 
@@ -1343,7 +1351,9 @@ function resolveEventLocationId(
   if (eventType === 'INSPECTED') return currentLocationId;
   const requiredTarget = requestedLocationId ?? currentLocationId;
   if (!requiredTarget) {
-    throw new UnprocessableEntityException('locationId is required');
+    throw new UnprocessableEntityException({
+      code: 'TYRE_SET_LOCATION_REQUIRED',
+    });
   }
   const nextBinLabel =
     requestedBinLabel !== undefined
@@ -1354,9 +1364,9 @@ function resolveEventLocationId(
     requiredTarget === currentLocationId &&
     nextBinLabel === currentBinLabel
   ) {
-    throw new UnprocessableEntityException(
-      'Destination must differ from the current location.',
-    );
+    throw new UnprocessableEntityException({
+      code: 'TYRE_MOVE_DESTINATION_SAME',
+    });
   }
   return requiredTarget;
 }

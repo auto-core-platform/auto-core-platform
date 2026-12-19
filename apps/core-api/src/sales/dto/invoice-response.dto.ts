@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import {
   CostBearer,
   DiscountType,
@@ -50,6 +50,15 @@ export class InvoiceItemResponseDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   line_total?: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    example: '144.50',
+    description:
+      'Line net after line and global discount, rounded half-up. The lines add up to total_net.',
+  })
+  net_amount?: string;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   revenue_group_name?: string | null;
@@ -277,6 +286,11 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   })
   margin_scheme_legal_note?: string | null;
 }
+
+/** A row of the offset list: the invoice without its line items, which only the detail view carries (AUT-2538). */
+export class InvoiceListEntryResponseDto extends OmitType(InvoiceResponseDto, [
+  'items',
+] as const) {}
 
 export class InvoiceCursorPageResponseDto {
   @ApiProperty({ type: () => [InvoiceResponseDto] })

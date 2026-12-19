@@ -121,18 +121,21 @@ export async function runListEstimates(
 ) {
   const pageSize = clampMcpPageSize(input.pageSize);
   const siteId = await deps.siteContext.getSiteId();
-  const { rows, nextCursor } = await deps.estimateSiteVersions.listPage({
-    customerId: input.customerId,
-    orderId: input.orderId,
-    status: input.status,
-    sentFrom: input.sentFrom,
-    sentTo: input.sentTo,
-    pageSize,
-    cursor: input.cursor,
-  });
+  const { rows, nextCursor, deviations } =
+    await deps.estimateSiteVersions.listPageWithDeviations({
+      customerId: input.customerId,
+      orderId: input.orderId,
+      status: input.status ? [input.status] : undefined,
+      sentFrom: input.sentFrom,
+      sentTo: input.sentTo,
+      pageSize,
+      cursor: input.cursor,
+    });
   return {
     site_id: siteId,
-    data: rows.map(toMcpEstimateVersionRow),
+    data: rows.map((row) =>
+      toMcpEstimateVersionRow(row, deviations.get(row.id)),
+    ),
     meta: { page_size: pageSize, next_cursor: nextCursor },
   };
 }

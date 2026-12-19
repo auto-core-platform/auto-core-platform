@@ -47,6 +47,52 @@ test.describe('Phone bottom navigation (AUT-736)', () => {
     await testInfo.attach('advisor-375x812', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
+  test('AUT-2458: "+" shows the visible label, keeps its accessible name and the bar does not overflow', async ({ page }, testInfo) => {
+    await useRole(page, 'SALES');
+    await mockLists(page);
+    await new AutoCorePage(page, '').navigate('/workshop/orders');
+
+    const create = bar(page).getByRole('button', { name: NAV.create });
+    await expect(create).toBeVisible();
+    await expect(create).toContainText(NAV.createShort);
+    const navBox = (await bar(page).boundingBox())!;
+    expect(await bar(page).evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+    for (const control of await bar(page).locator('a, button').all()) {
+      const box = (await control.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(navBox.width);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    await testInfo.attach('advisor-create-label-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await create.click();
+    await expect(page.getByRole('dialog').getByText(deNav.phoneNav.createTitle).first()).toBeVisible();
+    await testInfo.attach('advisor-create-sheet-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('AUT-2458: a member without any permission gets no bar and no "+"', async ({ page }, testInfo) => {
+    await page.addInitScript(() => window.localStorage.setItem('e2e-permissions-override', '[]'));
+    await new AutoCorePage(page, '').navigate('/dashboard');
+
+    await expect(page.getByText('Kein Zugriff', { exact: true })).toBeVisible();
+    await expect(bar(page)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: NAV.create })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await testInfo.attach('no-permissions-no-create-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('AUT-2458: a read-only member keeps the "+" with the entries every member may open', async ({ page }, testInfo) => {
+    await page.addInitScript(() => window.localStorage.setItem('e2e-permissions-override', JSON.stringify(['workshop.order.read'])));
+    await mockLists(page);
+    await new AutoCorePage(page, '').navigate('/workshop/orders');
+
+    await bar(page).getByRole('button', { name: NAV.create }).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByRole('button')).not.toHaveCount(0);
+    await expect(sheet.getByRole('button', { name: new RegExp(deNav.globalSearch.quickActions.createWorkOrder.label) })).toHaveCount(0);
+    await testInfo.attach('readonly-create-sheet-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
   test('More opens the full navigation, Search opens the Cmd+K palette', async ({ page }) => {
     await useRole(page, 'ADMIN');
     await mockLists(page);

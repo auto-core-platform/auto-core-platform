@@ -1,4 +1,8 @@
 import {
+  screenBankEntries,
+  toImportWarnings,
+} from './bank-import-screening.js';
+import {
   BadRequestException,
   Logger,
   Injectable,
@@ -13,6 +17,7 @@ import {
   bankStatementUnsupportedFormat,
 } from './bank-matching.errors.js';
 import {
+  type BankStatementImport,
   BankTransactionStatus,
   PaymentMethod,
   PaymentStatus,
@@ -230,6 +235,29 @@ const SETTLED_BANK_PAYMENTS = {
   status: PaymentStatus.SETTLED,
 } as const;
 
+function existingImportResult(
+  existing: BankStatementImport,
+): BankStatementImportResponseDto {
+  return {
+    importId: existing.id,
+    legalEntityId: existing.legal_entity_id,
+    receivingIban: existing.receiving_iban,
+    statementId: existing.statement_id,
+    format: existing.format,
+    totalEntries: existing.total_entries,
+    creditEntries: existing.credit_entries,
+    debitEntries: existing.debit_entries,
+    importedCount: 0,
+    importedCreditCount: 0,
+    importedDebitCount: 0,
+    duplicateCount: existing.total_entries,
+    skippedZeroCount: existing.skipped_zero_count,
+    rejectedFutureCount: existing.rejected_future_count,
+    warnings: toImportWarnings(existing.warnings),
+    deduplicated: true,
+  };
+}
+
 @Injectable()
 export class BankReconciliationService {
   private readonly logger = new Logger(BankReconciliationService.name);
@@ -245,12 +273,17 @@ export class BankReconciliationService {
       return parseCamt053(buffer);
     } catch (error) {
       if (!(error instanceof BadRequestException)) throw error;
-      this.logger.warn(`camt.053 import rejected: ${error.message}`);
+      // Only the entry number and field are logged: never remitter, reference text, IBAN or amounts.
+      this.logger.warn(
+        error instanceof Camt053ContentError
+          ? `camt.053 import rejected: entry ${error.entry ?? '-'}, field ${error.field ?? '-'}`
+          : 'camt.053 import rejected',
+      );
       if (error instanceof Camt053EmptyError) throw bankStatementEmpty();
       if (error instanceof Camt053ContentError) {
-        throw error.entry === null
+        throw error.entry === null || error.field === null
           ? bankStatementAccountMissing()
-          : bankStatementInvalidEntry(error.entry);
+          : bankStatementInvalidEntry(error.entry, error.field);
       }
       throw bankStatementUnsupportedFormat();
     }
@@ -290,30 +323,18 @@ export class BankReconciliationService {
         },
       });
       if (existingImport) {
-        return {
-          importId: existingImport.id,
-          legalEntityId: existingImport.legal_entity_id,
-          receivingIban: existingImport.receiving_iban,
-          statementId: existingImport.statement_id,
-          format: existingImport.format,
-          totalEntries: existingImport.total_entries,
-          creditEntries: existingImport.credit_entries,
-          debitEntries: existingImport.debit_entries,
-          importedCount: 0,
-          importedCreditCount: 0,
-          importedDebitCount: 0,
-          duplicateCount: existingImport.total_entries,
-          deduplicated: true,
-        };
+        return existingImportResult(existingImport);
       }
 
+      const screened = screenBankEntries(allEntries);
       const newEntries = await this.filterDuplicateEntries(
         tx,
         tenantId,
         legalEntityId,
         receivingIban,
-        allEntries,
+        screened.accepted,
       );
+      const duplicateCount = screened.accepted.length - newEntries.length;
 
       const createdImport = await tx.bankStatementImport.create({
         data: {
@@ -329,7 +350,10 @@ export class BankReconciliationService {
           credit_entries: creditEntries,
           debit_entries: debitEntries,
           imported_count: newEntries.length,
-          duplicate_count: allEntries.length - newEntries.length,
+          duplicate_count: duplicateCount,
+          skipped_zero_count: screened.skippedZeroCount,
+          rejected_future_count: screened.rejectedFutureCount,
+          warnings: screened.warnings,
           booking_from: bookingPeriod?.from ?? null,
           booking_to: bookingPeriod?.to ?? null,
         },
@@ -382,7 +406,10 @@ export class BankReconciliationService {
         importedCount: newEntries.length,
         importedCreditCount: newEntries.filter((e) => e.isCredit).length,
         importedDebitCount: newEntries.filter((e) => !e.isCredit).length,
-        duplicateCount: allEntries.length - newEntries.length,
+        duplicateCount,
+        skippedZeroCount: screened.skippedZeroCount,
+        rejectedFutureCount: screened.rejectedFutureCount,
+        warnings: screened.warnings,
         deduplicated: false,
       };
     });

@@ -219,28 +219,75 @@ describe('invoice-creation.helpers', () => {
       expect(line.revenue_group_name).toBeNull();
     });
 
-    it('assigns Labor revenue group when type is LABOR', () => {
+    it('AUT-2595: labor and fee lines take the configured default groups', () => {
+      const defaults = {
+        labor: { id: 4, name: 'Arbeit 20%' },
+        fee: { id: 5, name: 'Nebenleistungen 20%' },
+      };
+      const labor = buildDraftInvoiceLineItem(
+        {
+          description: 'Brake Inspection Labor',
+          quantity: 1.5,
+          unit_price: 80,
+          type: 'LABOR',
+        },
+        0,
+        'tenant-1',
+        defaults,
+      );
+      const fee = buildDraftInvoiceLineItem(
+        { description: 'Leihwagen', quantity: 2, unit_price: 35, type: 'FEE' },
+        1,
+        'tenant-1',
+        defaults,
+      );
+
+      expect(labor).toMatchObject({
+        revenue_group_id: 4,
+        revenue_group_name: 'Arbeit 20%',
+      });
+      expect(fee).toMatchObject({
+        revenue_group_id: 5,
+        revenue_group_name: 'Nebenleistungen 20%',
+      });
+    });
+
+    it('AUT-2595: a shop-supplies FEE line keeps its named group over the fee default', () => {
+      const line = buildDraftInvoiceLineItem(
+        {
+          description: 'Kleinmaterial',
+          quantity: 1,
+          unit_price: 5,
+          type: 'FEE',
+          is_shop_supplies: true,
+          revenue_group_name: 'Kleinmaterial 20%',
+        },
+        0,
+        'tenant-1',
+        {
+          fee: { id: 5, name: 'Nebenleistungen 20%' },
+          named: new Map([
+            ['Kleinmaterial 20%', { id: 8, name: 'Kleinmaterial 20%' }],
+          ]),
+        },
+      );
+
+      expect(line).toMatchObject({
+        revenue_group_id: 8,
+        revenue_group_name: 'Kleinmaterial 20%',
+      });
+    });
+
+    it('AUT-2595: without a configured default the line has no group (no English fixed name)', () => {
       const line = buildDraftInvoiceLineItem({
         description: 'Brake Inspection Labor',
-        quantity: 1.5,
+        quantity: 1,
         unit_price: 80,
         type: 'LABOR',
       });
 
-      expect(line.revenue_group_name).toBe('Labor / workshop services');
-    });
-
-    it('assigns fee revenue group when type is FEE', () => {
-      const line = buildDraftInvoiceLineItem({
-        description: 'Leihwagen',
-        quantity: 2,
-        unit_price: 35,
-        type: 'FEE',
-      });
-
-      expect(line.revenue_group_name).toBe(
-        'Workshop fees / ancillary services',
-      );
+      expect(line.revenue_group_id).toBeNull();
+      expect(line.revenue_group_name).toBeNull();
     });
 
     it('preserves custom revenue_group_name if specified', () => {
@@ -437,7 +484,7 @@ describe('invoice-creation.helpers', () => {
   });
 
   describe('assertOrderInvoiceable', () => {
-    it('throws BadRequestException when workshop order is already invoiced', () => {
+    it('throws 409 WORKSHOP_ORDER_ALREADY_INVOICED when workshop order is already invoiced', () => {
       expect(() =>
         assertOrderInvoiceable({
           status: WorkshopOrderStatus.COMPLETED,
@@ -445,7 +492,7 @@ describe('invoice-creation.helpers', () => {
           customer_id: 'cust-1',
           site_id: 'site-1',
         }),
-      ).toThrow(BadRequestException);
+      ).toThrow(ConflictException);
     });
 
     it('throws BadRequestException when order status is not COMPLETED', () => {
@@ -457,6 +504,24 @@ describe('invoice-creation.helpers', () => {
           site_id: 'site-1',
         }),
       ).toThrow(BadRequestException);
+    });
+
+    it('names the order status under its own code when the order is not COMPLETED', () => {
+      expect(() =>
+        assertOrderInvoiceable({
+          status: WorkshopOrderStatus.IN_PROGRESS,
+          invoices: [],
+          customer_id: 'cust-1',
+          site_id: 'site-1',
+        }),
+      ).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({
+            code: 'INVOICE_ORDER_NOT_COMPLETED',
+            orderStatus: 'IN_PROGRESS',
+          }),
+        }),
+      );
     });
 
     it('throws ConflictException when tasks are blocked by parts reservations', () => {
@@ -487,7 +552,13 @@ describe('invoice-creation.helpers', () => {
             },
           ],
         }),
-      ).toThrow(ConflictException);
+      ).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({
+            code: 'WORKSHOP_ORDER_PARTS_INCOMPLETE',
+          }),
+        }),
+      );
     });
 
     it('does not block invoicing for free-text PENDING_PICK lines without catalog', () => {
@@ -571,6 +642,44 @@ describe('invoice-creation.helpers', () => {
           }),
         }),
       );
+    });
+
+    it('assigns consecutive positions in task order, not by id (AUT-2540)', () => {
+      const at = (ms: number) => new Date(1_700_000_000_000 + ms);
+      const line = (id: string, ms: number) => ({
+        id,
+        description: id,
+        quantity: 1,
+        unit_price: 10,
+        createdAt: at(ms),
+      });
+
+      const result = buildDraftInvoiceLinesFromOrder(
+        {
+          tasks: [
+            {
+              id: 'task-brakes',
+              createdAt: at(0),
+              line_items: [line('z-check', 1), line('y-pads', 2)],
+            },
+            {
+              id: 'task-oil',
+              createdAt: at(10),
+              line_items: [line('x-change', 11), line('a-oil', 12)],
+            },
+          ],
+        },
+        'tenant-1',
+      );
+
+      expect(
+        result.itemsData.map((item) => [item.description, item.position]),
+      ).toEqual([
+        ['z-check', 0],
+        ['y-pads', 1],
+        ['x-change', 2],
+        ['a-oil', 3],
+      ]);
     });
 
     it('keeps the lines of one package together and in item order', () => {
@@ -714,9 +823,7 @@ describe('invoice-creation.helpers', () => {
       expect(result.lineItems).toHaveLength(1);
       expect(result.itemsData).toHaveLength(1);
       expect(result.itemsData[0].description).toBe('Active Labor');
-      expect(result.itemsData[0].revenue_group_name).toBe(
-        'Labor / workshop services',
-      );
+      expect(result.itemsData[0].revenue_group_name).toBeNull();
       expect(result.totals.subtotal).toEqual(new Prisma.Decimal(100));
       expect(result.totals.totalTax).toEqual(new Prisma.Decimal(20));
       expect(result.totals.totalGross).toEqual(new Prisma.Decimal(120));
@@ -744,9 +851,7 @@ describe('invoice-creation.helpers', () => {
       );
 
       expect(result.lineItems).toHaveLength(1);
-      expect(result.itemsData[0].revenue_group_name).toBe(
-        'Workshop fees / ancillary services',
-      );
+      expect(result.itemsData[0].revenue_group_name).toBeNull();
       expect(result.totals.subtotal).toEqual(new Prisma.Decimal(60));
     });
   });
@@ -765,6 +870,7 @@ describe('invoice-creation.helpers', () => {
       financeSettings: {
         findFirst: jest.fn().mockResolvedValue(null),
       },
+      revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
       workshopEstimate: { findFirst: jest.fn().mockResolvedValue(null) },
       $queryRaw: jest.fn().mockResolvedValue([]),
     };
@@ -789,7 +895,7 @@ describe('invoice-creation.helpers', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('throws BadRequestException when workshop order is already invoiced', async () => {
+    it('throws 409 WORKSHOP_ORDER_ALREADY_INVOICED when workshop order is already invoiced', async () => {
       mockTx.workshopOrder.findFirst.mockResolvedValue({
         id: 'wo-1',
         invoices: [{ id: 'inv-1', invoice_number: 'RE-2026-0001' }],
@@ -799,7 +905,9 @@ describe('invoice-creation.helpers', () => {
         executeCreateDraftInvoice(mockPrisma as any, 'tenant-1', 'site-1', {
           workshopOrderId: 'wo-1',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toMatchObject({
+        response: { code: 'WORKSHOP_ORDER_ALREADY_INVOICED' },
+      });
     });
 
     it('throws BadRequestException when order status is not COMPLETED', async () => {
@@ -1087,7 +1195,7 @@ describe('invoice-creation.helpers', () => {
       expect(data.notes).toBeUndefined();
     });
 
-    it('maps Prisma P2002 to BadRequestException workshop order is already invoiced', async () => {
+    it('maps Prisma P2002 to 409 WORKSHOP_ORDER_ALREADY_INVOICED', async () => {
       mockTx.site.findFirst.mockResolvedValue({
         id: 'site-1',
         legal_entity_id: 'le-1',
@@ -1113,7 +1221,10 @@ describe('invoice-creation.helpers', () => {
           tenantId: 'tenant-1',
           orderSiteId: 'site-1',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'WORKSHOP_ORDER_ALREADY_INVOICED' },
+      });
     });
   });
 

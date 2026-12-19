@@ -2,15 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { signWebhook } from './standard-webhooks.js';
 import {
-  WEBHOOK_NETWORK,
-  WEBHOOK_TIMEOUT_ERROR,
-  type WebhookNetwork,
-} from './webhook-network.js';
+  OUTBOUND_NETWORK,
+  OUTBOUND_TIMEOUT_ERROR,
+  type OutboundNetwork,
+} from '../../common/net/outbound-network.js';
 import {
-  checkWebhookUrl,
-  isBlockedWebhookAddress,
-  WEBHOOK_HTTPS_PORT,
-} from './webhook-target-policy.js';
+  checkOutboundUrl,
+  isBlockedOutboundAddress,
+  OUTBOUND_HTTPS_PORT,
+} from '../../common/net/outbound-target-policy.js';
 
 export const WEBHOOK_TIMEOUT_MS = 10_000;
 export const WEBHOOK_MAX_BODY_BYTES = 256 * 1024;
@@ -38,7 +38,7 @@ export type WebhookSendResult = {
 @Injectable()
 export class WebhookSenderService {
   constructor(
-    @Inject(WEBHOOK_NETWORK) private readonly network: WebhookNetwork,
+    @Inject(OUTBOUND_NETWORK) private readonly network: OutboundNetwork,
   ) {}
 
   async send(
@@ -48,7 +48,7 @@ export class WebhookSenderService {
     now: Date = new Date(),
     messageId: string = `msg_${randomUUID()}`,
   ): Promise<WebhookSendResult> {
-    const target = checkWebhookUrl(rawUrl);
+    const target = checkOutboundUrl(rawUrl);
     if (!target.ok) {
       return failure('BLOCKED_TARGET');
     }
@@ -67,7 +67,7 @@ export class WebhookSenderService {
       const { status } = await this.network.post({
         address,
         hostname: target.hostname,
-        port: Number(WEBHOOK_HTTPS_PORT),
+        port: Number(OUTBOUND_HTTPS_PORT),
         path: `${target.url.pathname}${target.url.search}`,
         headers: {
           'content-type': 'application/json',
@@ -94,7 +94,7 @@ export class WebhookSenderService {
     } catch (error) {
       return failure(errorOutcome(error));
     }
-    if (addresses.length === 0 || addresses.some(isBlockedWebhookAddress)) {
+    if (addresses.length === 0 || addresses.some(isBlockedOutboundAddress)) {
       return failure('BLOCKED_TARGET');
     }
     return addresses[0];
@@ -102,7 +102,7 @@ export class WebhookSenderService {
 }
 
 function errorOutcome(error: unknown): WebhookSendOutcome {
-  return error instanceof Error && error.message === WEBHOOK_TIMEOUT_ERROR
+  return error instanceof Error && error.message === OUTBOUND_TIMEOUT_ERROR
     ? 'TIMEOUT'
     : 'NETWORK_ERROR';
 }

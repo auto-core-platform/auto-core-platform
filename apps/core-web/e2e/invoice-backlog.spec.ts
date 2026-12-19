@@ -53,6 +53,7 @@ test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
       await page.setViewportSize({ width, height });
       const problems = watchForErrors(page);
       await openList(page, backlog);
+      await page.getByTestId('invoice-tab-backlog').click();
 
       const panel = page.getByTestId('invoice-backlog');
       await expect(panel.getByRole('heading', { name: 'Abzurechnen (2)' })).toBeVisible();
@@ -73,6 +74,7 @@ test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     const problems = watchForErrors(page);
     await openList(page, backlog);
+    await page.getByTestId('invoice-tab-backlog').click();
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
     );
@@ -121,6 +123,7 @@ test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     const problems = watchForErrors(page);
     await openList(page, backlog);
+    await page.getByTestId('invoice-tab-backlog').click();
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-5/create-invoice'), (route) =>
       route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'inv-ws' }) }),
     );

@@ -9,6 +9,7 @@ import type { WorkshopOrderWithRelations } from '../workshop/workshop-order.help
 import { normalizeWorkshopOrder } from '../workshop/workshop-order.helpers.js';
 
 export const MCP_ESTIMATE_STATUS_FILTERS = [
+  'DRAFT',
   'SENT',
   'APPROVED',
   'DECLINED',

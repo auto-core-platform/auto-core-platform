@@ -7,9 +7,7 @@ import { formatNumber } from '@/lib/format'
 import { deWorkshop } from '@/test/de-workshop'
 
 const tle = deWorkshop.taskLineEditor
-import { TaskLineItemEditorWithLimits as TaskLineItemEditor } from './TaskLineItemEditorWithLimits'
-import type { SaveLines } from './useLineItemSave'
-import { RefusedLineDraftsProvider } from './refused-line-drafts'
+import { TaskLineItemEditor } from './TaskLineItemEditor'
 
 vi.mock('@/api/workshop')
 vi.mock('@/api/labor')
@@ -224,6 +222,58 @@ describe('TaskLineItemEditor labor metadata', () => {
     expect(items.at(-1)).toMatchObject({ itemNo: 'BP-1014-ZF', catalogItemId: 'cat-1' })
   })
 
+  it('stages a part without brand as plain description and keeps the brand when present', async () => {
+    vi.useFakeTimers()
+    await changeUiLanguage('de')
+    const onLineItemsChange = vi.fn()
+    ;(workshopApi.useCatalogSearch as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+      (query: string) => ({
+        data: {
+          labor: [],
+          parts: query.length >= 2
+            ? [
+                { id: 'c1', catalogItemId: 'c1', supplierPartNumber: 'NB-1', brand: null, description: 'Dichtung', retailPrice: 5, quantityOnHand: 3 },
+                { id: 'c2', catalogItemId: 'c2', supplierPartNumber: 'WB-2', brand: 'ZF', description: 'Filter', retailPrice: 9, quantityOnHand: 3 },
+              ]
+            : [],
+        },
+        isFetching: false,
+      }),
+    )
+    render(
+      <TaskLineItemEditor workshopOrderId='wo-1' taskId='task-1' lineItems={[]} readOnly={false} onLineItemsChange={onLineItemsChange} />,
+    )
+    fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), { target: { value: 'NB-1' } })
+    await act(async () => {
+      vi.advanceTimersByTime(400)
+    })
+    expect(screen.queryByText(/N\/A/)).toBeNull()
+    expect(screen.getByText('ZF · Filter')).toBeTruthy()
+    fireEvent.click(screen.getByText('NB-1'))
+    fireEvent.click(screen.getByRole('button', { name: tle.add }))
+    expect(onLineItemsChange.mock.calls[0][0][0]).toMatchObject({ itemNo: 'NB-1', description: 'Dichtung' })
+  })
+
+  it('hides a leading "N/A · " on saved lines without touching other text', () => {
+    render(
+      <TaskLineItemEditor
+        workshopOrderId='wo-1'
+        taskId='task-1'
+        lineItems={[
+          { id: 'a', type: 'PART', itemNo: 'A', description: 'N/A · Dichtung', qty: 1, unitPrice: 5 },
+          { id: 'b', type: 'PART', itemNo: 'B', description: 'Filter N/A · vorn', qty: 1, unitPrice: 5 },
+          { id: 'c', type: 'PART', itemNo: 'C', description: 'ZF · Bremse', qty: 1, unitPrice: 5 },
+        ]}
+        readOnly
+        onLineItemsChange={vi.fn()}
+      />,
+    )
+    expect(screen.getByText('Dichtung')).toBeTruthy()
+    expect(screen.queryByText('N/A · Dichtung')).toBeNull()
+    expect(screen.getByText('Filter N/A · vorn')).toBeTruthy()
+    expect(screen.getByText('ZF · Bremse')).toBeTruthy()
+  })
+
   it('stages a master-part hit without a stock link so it stays free text', async () => {
     vi.useFakeTimers()
     await changeUiLanguage('de')
@@ -298,8 +348,8 @@ describe('TaskLineItemEditor labor metadata', () => {
   })
 
   describe('values above the column cap (AUT-2495)', () => {
-    function editorElement(onLineItemsChange: SaveLines) {
-      return (
+    function renderEditor(onLineItemsChange = vi.fn()) {
+      render(
         <TaskLineItemEditor
           workshopOrderId='wo-1'
           taskId='task-1'
@@ -308,12 +358,8 @@ describe('TaskLineItemEditor labor metadata', () => {
           ]}
           readOnly={false}
           onLineItemsChange={onLineItemsChange}
-        />
+        />,
       )
-    }
-
-    function renderEditor(onLineItemsChange = vi.fn()) {
-      render(<RefusedLineDraftsProvider>{editorElement(onLineItemsChange)}</RefusedLineDraftsProvider>)
       return onLineItemsChange
     }
 
@@ -340,24 +386,6 @@ describe('TaskLineItemEditor labor metadata', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('Quantity too high')
       expect(input).toHaveValue('1000000000000000')
       expect(onChange).not.toHaveBeenCalled()
-    })
-
-    it('explains a refused order total, keeps the typed price and survives collapsing the task', async () => {
-      await changeUiLanguage('de')
-      const onChange = vi.fn().mockResolvedValue('ESTIMATE_TOTAL_TOO_LARGE')
-      const view = render(<RefusedLineDraftsProvider>{editorElement(onChange)}</RefusedLineDraftsProvider>)
-      const input = screen.getByLabelText('Einzelpreis für Position Pad')
-      fireEvent.change(input, { target: { value: '9999999.99' } })
-      fireEvent.blur(input)
-
-      expect(await screen.findByRole('alert')).toHaveTextContent('Summe zu hoch (max. 9.999.999,99)')
-      expect(screen.getByLabelText('Einzelpreis für Position Pad')).toHaveValue('9999999,99')
-
-      // Collapse and re-open the task: only the editor unmounts, the provider (the order view) stays.
-      view.rerender(<RefusedLineDraftsProvider>{null}</RefusedLineDraftsProvider>)
-      view.rerender(<RefusedLineDraftsProvider>{editorElement(onChange)}</RefusedLineDraftsProvider>)
-      expect(screen.getByRole('alert')).toHaveTextContent('Summe zu hoch')
-      expect(screen.getByLabelText('Einzelpreis für Position Pad')).toHaveValue('9999999,99')
     })
 
     it('saves the exact maximum and clears the error', async () => {
@@ -619,6 +647,54 @@ describe('TaskLineItemEditor labor metadata', () => {
       expect(onLineItemsChange).toHaveBeenLastCalledWith([expect.objectContaining({ qty: 1.25 })])
     })
 
+    it('removes a line with its delete button', () => {
+      const { onLineItemsChange } = renderLine()
+      fireEvent.click(screen.getByRole('button', { name: tle.deleteLineAria.replace('{{name}}', 'Filter') }))
+      expect(onLineItemsChange).toHaveBeenCalledWith([])
+    })
+
+    it('saves the actual hours of a labor line', () => {
+      const onLineItemsChange = vi.fn()
+      render(
+        <TaskLineItemEditor
+          workshopOrderId='wo-1'
+          taskId='task-1'
+          lineItems={[{ id: 'a', type: 'LABOR', itemNo: 'L-1', description: 'Diagnose', qty: 1, unitPrice: 90, actualHours: 1 }]}
+          readOnly={false}
+          onLineItemsChange={onLineItemsChange}
+        />,
+      )
+      const hours = screen.getByRole('textbox', { name: tle.actualHoursAria })
+      fireEvent.change(hours, { target: { value: '2' } })
+      fireEvent.blur(hours)
+      expect(onLineItemsChange).toHaveBeenCalledWith([expect.objectContaining({ actualHours: 2 })])
+    })
+
+    it('hides a cancelled line and keeps it out of the total (AUT-2706)', () => {
+      render(
+        <TaskLineItemEditor
+          workshopOrderId='wo-1'
+          taskId='task-1'
+          lineItems={[
+            item,
+            { id: 'gone', type: 'PART', itemNo: 'GONE-1', description: 'Gone', qty: 5, unitPrice: 100, partExecutionStatus: 'CANCELLED' },
+          ]}
+          readOnly={false}
+          onLineItemsChange={vi.fn()}
+        />,
+      )
+      expect(screen.queryByText('GONE-1')).toBeNull()
+      expect(screen.getByText('P-1')).toBeInTheDocument()
+      expect(screen.queryByText(/500/)).toBeNull()
+    })
+
+    it('shows the quantities read-only', () => {
+      render(
+        <TaskLineItemEditor workshopOrderId='wo-1' taskId='task-1' lineItems={[item]} readOnly onLineItemsChange={vi.fn()} />,
+      )
+      expect(screen.queryByRole('textbox', { name: tle.quantityAria.replace('{{name}}', 'Filter') })).toBeNull()
+    })
+
     it('gives every input of the line table and the quick-entry row an accessible name', () => {
       renderLine()
       const textboxes = screen.getAllByRole('textbox')
@@ -692,7 +768,7 @@ describe('TaskLineItemEditor labor metadata', () => {
       render(
         <TaskLineItemEditor workshopOrderId='wo-1' taskId='task-1' lineItems={[]} readOnly={false} onLineItemsChange={vi.fn()} />,
       )
-      expect(screen.getByRole('button', { name: tle.add })).toBeDisabled()
+      expect(screen.getByRole('button', { name: tle.add })).toHaveAttribute('aria-disabled', 'true')
       expect(screen.getByText(tle.addNeedsItem)).toBeVisible()
 
       fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), { target: { value: 'SP' } })

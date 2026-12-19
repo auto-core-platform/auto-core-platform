@@ -34,6 +34,7 @@ type CursorListTable =
   | 'externalIdMapping'
   | 'followUpEntry'
   | 'inventoryCount'
+  | 'privacyDeclarationTemplateVersion'
   | 'invoice'
   | 'purchaseInvoice'
   | 'purchaseOrder'

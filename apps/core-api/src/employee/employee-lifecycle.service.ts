@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { assertCanDeactivate } from './employee-deactivation.guard.js';
 import { EmployeeDeleteResponseDto } from './dto/employee.dto.js';
 
 export const EMPLOYEE_NOT_FOUND_CODE = 'EMPLOYEE_NOT_FOUND';
@@ -62,6 +63,7 @@ export class EmployeeLifecycleService {
         existing.name,
         true,
       );
+      await assertCanDeactivate(this.prisma, tenantId, existing);
       return this.softDelete(tenantId, id);
     }
 

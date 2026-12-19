@@ -1,4 +1,5 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { forbiddenPermission } from '../permissions/forbidden-permission.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 
 export const SUPERVISOR_ROLES = new Set(['OWNER', 'ADMIN', 'ADVISOR']);
@@ -8,14 +9,12 @@ export function assertSupervisorAccess(
 ): void {
   const user = tenantContext.getAuthenticatedUser();
   if (!user || !user.tenantId) {
-    throw new ForbiddenException('Active tenant membership is required.');
+    throw forbiddenPermission();
   }
 
   const role = 'role' in user ? user.role : undefined;
   if (!role || !SUPERVISOR_ROLES.has(role)) {
-    throw new ForbiddenException(
-      'Supervision access is restricted to OWNER, ADMIN, and ADVISOR roles only.',
-    );
+    throw forbiddenPermission();
   }
 }
 

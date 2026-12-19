@@ -37,7 +37,7 @@ for (const [name, width] of [['375', 375], ['desktop', 1280]] as const) {
 
     const light = page.getByTestId('kpi-target-utilisation')
     await expect(light).toHaveAttribute('data-state', 'below')
-    await expect(light).toContainText('Unter Ziel · −40,9 Pp')
+    await expect(light).toContainText('Unter Ziel · −40,9 Prozentpunkte')
     await expect(page.getByTestId('kpi-target-productivity')).toHaveAttribute('data-state', 'met')
     await expect(page.getByTestId('kpi-target-missing')).toHaveCount(0)
     await light.scrollIntoViewIfNeeded()
@@ -53,7 +53,7 @@ for (const [name, width] of [['375', 375], ['desktop', 1280]] as const) {
 
     const hint = page.getByTestId('kpi-target-missing')
     await expect(hint).toContainText('Kein Ziel hinterlegt.')
-    await expect(hint.getByRole('link', { name: 'Ziel festlegen' })).toHaveAttribute('href', '/settings/labor?siteId=e2e-site-id')
+    await expect(hint.getByRole('link', { name: 'Ziel festlegen' })).toHaveAttribute('href', '/settings/labor?siteId=e2e-site-id#kpi-targets')
     await expect(page.getByTestId('kpi-target-utilisation')).toHaveCount(0)
     await hint.scrollIntoViewIfNeeded()
     expect(errors).toEqual([])

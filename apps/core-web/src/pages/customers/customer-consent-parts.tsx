@@ -8,7 +8,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -23,10 +22,13 @@ import { ConsentErrorState } from '@/components/customers/ConsentErrorState'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { formatDateTime } from '@/lib/format'
 import { formatStatusLabel, translateEnumWithGenericFallback } from '@/lib/i18n'
-import type { useCustomerCommunicationHistory } from '@/api/customer-consent'
+import type { CommunicationEventSummary, useCustomerCommunicationHistory } from '@/api/customer-consent'
+import type { PrivacyControllerState } from '@/api/customer-privacy-declarations'
 import type { ConsentLegalEntityOption } from './customer-consent-controller'
 import { Textarea } from '@/components/ui/textarea'
 import { ConsentPreferencesMatrix, type ConsentPreferenceRow } from './consent-preferences-matrix'
+import { TimelineEventDetail, TimelineReceiptDetail } from './privacy/ConsentTimelineParts'
+import { buildConsentTimeline, type TimelineEntry } from './privacy/privacy-declaration-view'
 
 export const MARKETING_PURPOSES = new Set([
   'PICKERL_REMINDER',
@@ -69,6 +71,7 @@ export function ConsentControllerSelect({
 }
 
 function PurposeSelect({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
+  useTranslation('enums')
   return (
     <select
       id={id}
@@ -78,14 +81,16 @@ function PurposeSelect({ id, value, onChange }: { id: string; value: string; onC
     >
       {Array.from(MARKETING_PURPOSES).map((purpose) => (
         <option key={purpose} value={purpose}>
-          {purpose}
+          {translateEnumWithGenericFallback('consentPurpose', purpose)}
         </option>
       ))}
     </select>
   )
 }
 
-function ConsentHistoryMobileList({ history }: { history: NonNullable<HistoryEvents> }) {
+type TimelineContext = { customerId: string; state: PrivacyControllerState | undefined }
+
+function ConsentHistoryMobileList({ timeline, context }: { timeline: TimelineEntry[]; context: TimelineContext }) {
   const { t } = useTranslation('customers')
   useTranslation('enums')
 
@@ -96,22 +101,30 @@ function ConsentHistoryMobileList({ history }: { history: NonNullable<HistoryEve
         <span>{t('consent.recorded')}</span>
       </div>
       <ul className='divide-y divide-border'>
-        {history.map((event) => (
-          <li key={event.id} className='space-y-1.5 px-3 py-2.5 text-sm'>
-            <div className='flex items-baseline justify-between gap-2'>
-              <span className='font-medium text-foreground'>
-                {translateEnumWithGenericFallback('consentPurpose', event.purpose)}
-              </span>
-              <span className='text-xs text-muted-foreground'>
-                {translateEnumWithGenericFallback('consentChannel', event.channel)}
-              </span>
-            </div>
-            <div className='grid grid-cols-2 gap-x-4 text-xs text-foreground'>
-              <span>{formatStatusLabel(event.status)}</span>
-              <span>{formatDateTime(event.recorded_at)}</span>
-            </div>
-          </li>
-        ))}
+        {timeline.map((entry) =>
+          entry.kind === 'receipt' ? (
+            <li key={entry.id} className='space-y-1.5 px-3 py-2.5 text-sm'>
+              <div className='text-xs text-foreground'>{formatDateTime(entry.at)}</div>
+              <TimelineReceiptDetail customerId={context.customerId} state={context.state} receipt={entry.receipt} />
+            </li>
+          ) : (
+            <li key={entry.id} className='space-y-1.5 px-3 py-2.5 text-sm'>
+              <div className='flex items-baseline justify-between gap-2'>
+                <span className='font-medium text-foreground'>
+                  {translateEnumWithGenericFallback('consentPurpose', entry.event.purpose)}
+                </span>
+                <span className='text-xs text-muted-foreground'>
+                  {translateEnumWithGenericFallback('consentChannel', entry.event.channel)}
+                </span>
+              </div>
+              <div className='grid grid-cols-2 gap-x-4 text-xs text-foreground'>
+                <span>{formatStatusLabel(entry.event.status)}</span>
+                <span>{formatDateTime(entry.event.recorded_at)}</span>
+              </div>
+              <TimelineEventDetail event={entry.event} />
+            </li>
+          ),
+        )}
       </ul>
     </div>
   )
@@ -119,12 +132,16 @@ function ConsentHistoryMobileList({ history }: { history: NonNullable<HistoryEve
 
 function HistoryBody({
   history,
+  receipts,
+  context,
   loading,
   isError,
   error,
   onRetry,
 }: {
   history: HistoryEvents
+  receipts: PrivacyControllerState['receipts']
+  context: TimelineContext
   loading: boolean
   isError?: boolean
   error?: unknown
@@ -146,12 +163,13 @@ function HistoryBody({
   if (isError && onRetry) {
     return <ConsentErrorState error={error} onRetry={onRetry} />
   }
-  if (!history || history.length === 0) {
+  const timeline = buildConsentTimeline(history ?? [], receipts)
+  if (timeline.length === 0) {
     return <p className='text-sm text-muted-foreground'>{t('consent.emptyHistory')}</p>
   }
 
   if (isMobile) {
-    return <ConsentHistoryMobileList history={history} />
+    return <ConsentHistoryMobileList timeline={timeline} context={context} />
   }
 
   return (
@@ -165,16 +183,34 @@ function HistoryBody({
         </TableRow>
       </TableHeader>
       <TableBody>
-        {history.map((event) => (
-          <TableRow key={event.id}>
-            <TableCell>{translateEnumWithGenericFallback('consentChannel', event.channel)}</TableCell>
-            <TableCell>{translateEnumWithGenericFallback('consentPurpose', event.purpose)}</TableCell>
-            <TableCell>{formatStatusLabel(event.status)}</TableCell>
-            <TableCell>{formatDateTime(event.recorded_at)}</TableCell>
-          </TableRow>
-        ))}
+        {timeline.map((entry) =>
+          entry.kind === 'receipt' ? (
+            <TableRow key={entry.id}>
+              <TableCell colSpan={3}>
+                <TimelineReceiptDetail customerId={context.customerId} state={context.state} receipt={entry.receipt} />
+              </TableCell>
+              <TableCell>{formatDateTime(entry.at)}</TableCell>
+            </TableRow>
+          ) : (
+            <EventRow key={entry.id} event={entry.event} />
+          ),
+        )}
       </TableBody>
     </Table>
+  )
+}
+
+function EventRow({ event }: { event: CommunicationEventSummary }) {
+  return (
+    <TableRow>
+      <TableCell>{translateEnumWithGenericFallback('consentChannel', event.channel)}</TableCell>
+      <TableCell>
+        {translateEnumWithGenericFallback('consentPurpose', event.purpose)}
+        <TimelineEventDetail event={event} />
+      </TableCell>
+      <TableCell>{formatStatusLabel(event.status)}</TableCell>
+      <TableCell>{formatDateTime(event.recorded_at)}</TableCell>
+    </TableRow>
   )
 }
 
@@ -184,6 +220,7 @@ export function ConsentPreferencesContent({
   error,
   onRetry,
   actions,
+  sources,
 }: {
   preferences: {
     revision: number
@@ -193,6 +230,8 @@ export function ConsentPreferencesContent({
   error: unknown
   onRetry: () => void
   actions: React.ReactNode
+  /** Source lines under the matrix ("Unterschrift (autosign)" with the link to the proof). */
+  sources?: React.ReactNode
 }) {
   if (isError) {
     return <ConsentErrorState error={error} onRetry={onRetry} />
@@ -205,18 +244,26 @@ export function ConsentPreferencesContent({
     <>
       {actions}
       <ConsentPreferencesMatrix rows={marketingRows} />
+      {sources}
     </>
   )
 }
 
 export function ConsentHistoryCard({
   history,
+  receipts = [],
+  customerId,
+  privacyState,
   loading,
   isError,
   error,
   onRetry,
 }: {
   history: HistoryEvents
+  /** Receipts of the controller's privacy declarations; merged into the ledger order. */
+  receipts?: PrivacyControllerState['receipts']
+  customerId: string
+  privacyState?: PrivacyControllerState
   loading: boolean
   isError?: boolean
   error?: unknown
@@ -232,6 +279,8 @@ export function ConsentHistoryCard({
       <CardContent>
         <HistoryBody
           history={history}
+          receipts={receipts}
+          context={{ customerId, state: privacyState }}
           loading={loading}
           isError={isError}
           error={error}
@@ -247,8 +296,6 @@ type GrantDialogProps = {
   onOpenChange: (open: boolean) => void
   purpose: string
   onPurposeChange: (value: string) => void
-  textVersion: string
-  onTextVersionChange: (value: string) => void
   textSnapshot: string
   onTextSnapshotChange: (value: string) => void
   pending: boolean
@@ -268,14 +315,6 @@ export function ConsentGrantDialog(props: GrantDialogProps) {
           <div>
             <Label htmlFor='consent-purpose'>{t('consent.purpose')}</Label>
             <PurposeSelect id='consent-purpose' value={props.purpose} onChange={props.onPurposeChange} />
-          </div>
-          <div>
-            <Label htmlFor='consent-text-version'>{t('consent.textVersion')}</Label>
-            <Input
-              id='consent-text-version'
-              value={props.textVersion}
-              onChange={(event) => props.onTextVersionChange(event.target.value)}
-            />
           </div>
           <div>
             <Label htmlFor='consent-text'>{t('consent.textShown')}</Label>

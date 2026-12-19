@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { DE_STATUS } from './helpers/de-enums'
 import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
+import deInventory from '../../../locales/de/inventory.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { e2eCappedCountBody, e2eCursorPageBody } from './utils/cursor-list-mock'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
@@ -17,8 +18,8 @@ const BLOCKED_LINES = 'FILTER-01 @ BIN-A1; BRAKE-02 @ BIN-B2'
 type MockCount = ReturnType<typeof createMockInventoryCount>
 
 const ENTRIES = [
-  { id: 'e1', quantity: '8', countedAt: '2026-12-05T08:15:00.000Z', countedByUserId: 'u1', countedByUserName: 'Ana Admin', installationId: null, ledgerSeqAtCount: '5' },
-  { id: 'e2', quantity: '9', countedAt: '2026-12-05T09:40:00.000Z', countedByUserId: 'u2', countedByUserName: 'Ben Berger', installationId: 'scanner-1', ledgerSeqAtCount: '6' },
+  { id: 'e1', quantity: '8', countedAt: '2026-12-05T08:15:00.000Z', countedByUserId: 'u1', countedByUserName: 'Ana Admin', installationId: null, assumedZero: false, ledgerSeqAtCount: '5' },
+  { id: 'e2', quantity: '9', countedAt: '2026-12-05T09:40:00.000Z', countedByUserId: 'u2', countedByUserName: 'Ben Berger', installationId: 'scanner-1', assumedZero: false, ledgerSeqAtCount: '6' },
 ]
 
 function linesFor(status: MockCount['status'], blind = false) {
@@ -132,7 +133,7 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { crea
       if (mock.forceUncounted || (uncounted > 0 && !body?.uncountedAsZero)) {
         return route.fulfill(json({ code: 'INVENTORY_COUNT_UNCOUNTED_LINES', uncountedCount: String(Math.max(uncounted, 1)) }, 409))
       }
-      const lines = mock.count.lines.map((l) => (l.countedQty == null ? { ...l, countedQty: '0', entries: [{ ...ENTRIES[0], id: 'e-zero', quantity: '0' }] } : l))
+      const lines = mock.count.lines.map((l) => (l.countedQty == null ? { ...l, countedQty: '0', entries: [{ ...ENTRIES[0], id: 'e-zero', quantity: '0', assumedZero: true }] } : l))
       mock.count = countIn('COMPLETED', { lines, countedLineCount: lines.length })
     } else if (key === `POST /${COUNT_ID}/recount`) {
       const ids = (request.postDataJSON() as { lineIds: string[] }).lineIds
@@ -211,16 +212,18 @@ test.describe('Inventory counts: who did each step (AUT-2122)', () => {
     await attach(page, testInfo, 'inventory-count-history-cancelled-de-1280')
   })
 
-  test('a count from before the history existed shows the date without a name', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 800 })
-    await mockCounts(page, countIn('POSTED', { createdByName: null, postedAt: '2026-12-07T10:15:00.000Z', postedByName: null }))
-    await page.goto(`/inventory-counts/${COUNT_ID}`)
+  for (const width of [375, 1280]) {
+    test(`${width}px: a count without a user name shows System, never an empty name or an e-mail (AUT-2558)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 })
+      await mockCounts(page, countIn('POSTED', { createdByName: null, postedAt: '2026-12-07T10:15:00.000Z', postedByName: null }))
+      await page.goto(`/inventory-counts/${COUNT_ID}`)
 
-    const posted = page.getByTestId('inventory-count-history-posted')
-    await expect(posted).toContainText('am 07.12.2026')
-    await expect(posted).not.toContainText('von')
-    await attach(page, testInfo, 'inventory-count-history-no-names-de-1280')
-  })
+      const posted = page.getByTestId('inventory-count-history-posted')
+      await expect(posted).toContainText('von System am 07.12.2026')
+      await expect(page.getByTestId('inventory-count-history')).not.toContainText('@')
+      await attach(page, testInfo, `inventory-count-history-no-names-de-${width}`)
+    })
+  }
 
   test('four-eyes: posting the count you completed is refused with the localized message and stays COMPLETED', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
@@ -240,6 +243,34 @@ test.describe('Inventory counts: who did each step (AUT-2122)', () => {
     await attach(page, testInfo, 'inventory-count-four-eyes-refused-de-1280')
     expect(errors.errors.filter((e) => !e.startsWith('409'))).toEqual([])
   })
+})
+
+test.describe('Stock history shows names only, no System placeholder (AUT-2558, AUT-2562)', () => {
+  for (const width of [375, 1280]) {
+    test(`${width}px: the stock history shows the display name and never a System placeholder, never an e-mail`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      const flow = collectFlowErrors(page)
+      await mockCounts(page, null)
+      const item = createMockInventoryItem({ id: 'e42e7a83-92a2-5de2-b885-8761da9bb952', sku: 'FILTER-01', name: 'Oil Filter' })
+      const base = { quantity: '1', type: 'ADJUSTMENT', reference_id: null, reference: null, cost_basis: '5', extended_value: '5', item: { sku: item.sku, name: item.name }, location: { name: 'BIN-A1' } }
+      const rows = [
+        { ...base, id: 't1', createdAt: '2026-12-07T10:15:00.000Z', created_by_name: 'Anna Huber' },
+        { ...base, id: 't2', createdAt: '2026-12-07T09:15:00.000Z', created_by_name: null },
+      ]
+      await page.route(/\/api\/inventory\/[^/]+\/history/, (route) => route.fulfill({ json: inventoryHistoryPage(rows) }))
+      await page.route(/\/api\/inventory\/[^/]+\/(stock-by-location|stock-other-sites)/, (route) => route.fulfill({ json: [] }))
+      await page.route(/\/api\/inventory\/e42e7a83-92a2-5de2-b885-8761da9bb952(\?.*)?$/, (route) => route.fulfill({ json: { ...item, cost_price: 5 } }))
+      await page.goto('/inventory/e42e7a83-92a2-5de2-b885-8761da9bb952/ledger')
+
+      await expect(page.getByText('Anna Huber').locator('visible=true').first()).toBeVisible()
+      // The system-booked row shows no author line and no "System" placeholder.
+      await expect(page.getByText(deInventory.ledger.systemUser, { exact: true })).toHaveCount(0)
+      expect(await page.locator('main').textContent()).not.toContain('@')
+      if (width < 600) expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0)
+      await attach(page, testInfo, `stock-history-names-de-${width}`)
+      expect(flow.errors).toEqual([])
+    })
+  }
 })
 
 test.describe('Inventory counts (AUT-1197): create, open, count, review, complete, post, cancel', () => {
@@ -295,6 +326,25 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await expect(page.getByTestId('inventory-count-line').nth(1)).not.toContainText(T.detail.unvalued)
     expect(mock.calls).toContain(`POST /${COUNT_ID}/lines/count-line-2/entries`)
     await attach(page, testInfo, 'inventory-count-web-entry-de-1280')
+  })
+
+  test('AUT-2368: a real 0 entered on a line stays "Web" in the trail and gets no assumed-0 badge', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCounts(page, countIn('COUNTING'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByLabel(T.detail.countedAria.replace('{{sku}}', 'BRAKE-02').replace('{{location}}', 'BIN-B2')).fill('0')
+    await page.getByRole('button', { name: T.detail.enter }).nth(1).click()
+
+    const brake = page.getByTestId('inventory-count-line').nth(1)
+    await brake.getByRole('button', { name: T.detail.showTrail.replace('{{count}}', '1') }).click()
+    const entry = brake.getByTestId('inventory-count-entry')
+    await expect(entry).toHaveCount(1)
+    await expect(entry).toContainText(T.detail.sourceWeb)
+    await expect(entry).not.toContainText(T.detail.sourceAssumedZero)
+    await expect(brake.getByTestId('inventory-count-entry-assumed-zero')).toHaveCount(0)
+    await expect(brake.getByTestId('inventory-count-assumed-zero-badge')).toHaveCount(0)
+    await entry.scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'inventory-count-real-zero-trail-de-1280')
   })
 
   test('AUT-2117 scan mode: Enter on a unique match focuses the quantity, Erfassen gives a receipt and focus returns to search (keyboard only)', async ({ page }, testInfo) => {
@@ -596,12 +646,12 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await link.scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'inventory-count-posted-ledger-link-de-375')
 
-    const item = createMockInventoryItem({ id: 'catalog-1', sku: 'FILTER-01', name: 'Oil Filter' })
+    const item = createMockInventoryItem({ id: 'e42e7a83-92a2-5de2-b885-8761da9bb952', sku: 'FILTER-01', name: 'Oil Filter' })
     const reference = { kind: 'INVENTORY_COUNT', number: 'IV-2026-0001', document_id: COUNT_ID }
     const row = { id: 't1', quantity: '-1', type: 'ADJUSTMENT', reference_id: 'IV-2026-0001', reference, cost_basis: '5', extended_value: '-5', createdAt: '2026-12-07T10:15:00.000Z', item: { sku: item.sku, name: item.name }, location: { name: 'BIN-A1' } }
     await page.route(/\/api\/inventory\/[^/]+\/history/, (route) => route.fulfill({ json: inventoryHistoryPage([row]) }))
     await page.route(/\/api\/inventory\/[^/]+\/(stock-by-location|stock-other-sites)/, (route) => route.fulfill({ json: [] }))
-    await page.route(/\/api\/inventory\/catalog-1(\?.*)?$/, (route) => route.fulfill({ json: { ...item, cost_price: 5 } }))
+    await page.route(/\/api\/inventory\/e42e7a83-92a2-5de2-b885-8761da9bb952(\?.*)?$/, (route) => route.fulfill({ json: { ...item, cost_price: 5 } }))
     await link.click()
     const back = page.getByRole('link', { name: 'Inventur IV-2026-0001' }).first()
     await expect(back).toHaveAttribute('href', `/inventory-counts/${COUNT_ID}`)
@@ -640,6 +690,19 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     expect(flow.errors).toEqual([])
     await attach(page, testInfo, 'inventory-count-completed-cancelled-by-admin-de-1280')
   })
+
+  for (const width of [375, 1280]) {
+    test(`AUT-2562: a draft count without lines shows no "Noch keine Zähler" and no "Nach dem Öffnen" text at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 })
+      await mockCounts(page, countIn('DRAFT', { lines: [], lineCount: 0, countedLineCount: 0 }))
+      await page.goto(`/inventory-counts/${COUNT_ID}`)
+      await expect(page.getByTestId('inventory-count-progress')).toBeVisible()
+      await expect(page.getByText('Noch keine Zähler')).toHaveCount(0)
+      await expect(page.getByText(/Nach dem Öffnen erscheinen die Positionen/)).toHaveCount(0)
+      await expect(page.getByTestId('inventory-count-empty')).toHaveCount(0)
+      await attach(page, testInfo, `inventory-count-draft-no-empty-texts-de-${width}`)
+    })
+  }
 
   test('AUT-2129: void button and status share one term; an empty count loses nothing', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
@@ -701,7 +764,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
 
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByRole('heading', { name: T.complete.title })).toBeVisible()
-    await expect(dialog.getByTestId('inventory-count-complete-uncounted')).toHaveText(T.complete.uncounted_one.replace('{{count}}', '1'))
+    await expect(dialog.getByTestId('inventory-count-complete-uncounted')).toHaveText(T.complete.uncounted.replace('{{count}}', '1').replace('{{total}}', String(countIn('COUNTING').lines.length)))
     expect(mock.calls).not.toContain(`POST /${COUNT_ID}/complete`)
     await attach(page, testInfo, 'inventory-count-complete-uncounted-prompt-de-1280')
 
@@ -741,6 +804,10 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await brake.getByRole('button', { name: T.detail.showTrail.replace('{{count}}', '1') }).click()
     await expect(brake.getByTestId('inventory-count-entry')).toHaveCount(1)
     await expect(brake.getByTestId('inventory-count-entry')).toContainText('0')
+    await expect(brake.getByTestId('inventory-count-entry')).toContainText(T.detail.sourceAssumedZero)
+    await expect(brake.getByTestId('inventory-count-entry-assumed-zero')).toHaveText(T.detail.sourceAssumedZero)
+    await expect(brake.getByTestId('inventory-count-assumed-zero-badge')).toHaveText(T.detail.assumedZeroBadge)
+    await expect(page.getByTestId('inventory-count-line').first().getByTestId('inventory-count-assumed-zero-badge')).toHaveCount(0)
     await brake.getByTestId('inventory-count-entry').scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'inventory-count-complete-as-zero-trail-de-1280')
   })
@@ -1323,6 +1390,34 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     return dialog
   }
 
+  for (const size of [{ width: 375, height: 812 }, { width: 1280, height: 800 }]) {
+    test(`AUT-2560: WHEN the counted quantity is empty or -1 THEN the add-line button is disabled with the reason under it (${size.width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize(size)
+      const mock = await mockCounts(page, countIn('COUNTING'))
+      const bodies = await mockAddLine(page, mock)
+      await page.goto(`/inventory-counts/${COUNT_ID}`)
+      const dialog = await addFoundLine(page, '')
+      const submit = dialog.getByRole('button', { name: ADD.submit })
+      const star = (selector: string) => dialog.locator(selector).evaluate((element) => getComputedStyle(element, '::after').content)
+
+      expect(await star('label[for="inventory-count-add-quantity"]')).toContain('*')
+      expect(await star('label[for="inventory-count-add-bin"]')).toContain('*')
+      await expect(submit).toBeDisabled()
+      await expect(page.getByTestId('disabled-reason')).toHaveText(DE_INVENTORY.quantityField.required)
+      await attach(page, testInfo, `inventory-count-add-line-empty-reason-de-${size.width}`)
+
+      await dialog.getByLabel(ADD.quantity).fill('-1')
+      await expect(page.getByTestId('disabled-reason')).toHaveText(DE_INVENTORY.quantityField.negative)
+      await expect(submit).toBeDisabled()
+      await attach(page, testInfo, `inventory-count-add-line-negative-reason-de-${size.width}`)
+
+      await dialog.getByLabel(ADD.quantity).fill('0')
+      await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
+      await expect(submit).toBeEnabled()
+      expect(bodies).toEqual([])
+    })
+  }
+
   test('AUT-2119: a found item without a position is added in the web, counted and marked as a web addition', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const errors = collectFlowErrors(page)
@@ -1766,18 +1861,18 @@ const FINISH = T.finish
 const allCounted = (lines: MockCount['lines']) => lines.map((line) => ({ ...line, countedQty: '9', entries: ENTRIES }))
 
 test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
-  test('scenario 1: a web counter reports done without open lines and the progress shows "Fertig"', async ({ page }, testInfo) => {
+  test('scenario 1: a web counter reports done without open lines and the progress shows no green "Fertig"', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const flow = collectFlowErrors(page)
     const counted = allCounted(countIn('COUNTING').lines)
     const mock = await mockCounts(page, countIn('COUNTING', { lines: counted, countedLineCount: 2 }))
     await page.goto(`/inventory-counts/${COUNT_ID}`)
     const ben = page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })
-    await expect(ben).not.toContainText(T.detail.counterFinished)
+    await expect(ben).not.toContainText('Fertig')
 
     await page.getByRole('button', { name: T.actions.finish, exact: true }).click()
 
-    await expect(ben).toContainText(T.detail.counterFinished)
+    await expect(ben).not.toContainText('Fertig')
     await expect(page.getByRole('dialog')).toHaveCount(0)
     expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
     expect(flow.errors).toEqual([])
@@ -1798,7 +1893,7 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
 
     await dialog.getByRole('button', { name: FINISH.confirm, exact: true }).click()
     await expect(dialog).toHaveCount(0)
-    await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).toContainText(T.detail.counterFinished)
+    await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).not.toContainText('Fertig')
     expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
   })
 
@@ -1826,7 +1921,7 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
     await page.getByRole('button', { name: T.actions.finish, exact: true }).click()
 
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).toContainText(T.detail.counterFinished)
+    await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).not.toContainText('Fertig')
     expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
     await attach(page, testInfo, 'inventory-count-finish-filtered-view-no-prompt-de-1280')
   })
@@ -1839,7 +1934,7 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
     await page.getByRole('button', { name: T.actions.finish, exact: true }).click()
 
     await expect(page.getByText(T.errors.finishFailed).first()).toBeVisible()
-    await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).not.toContainText(T.detail.counterFinished)
+    await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).not.toContainText('Fertig')
     await attach(page, testInfo, 'inventory-count-finish-failed-de-1280')
   })
 
@@ -1899,8 +1994,50 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
     await expect(item).toBeVisible()
     await attach(page, testInfo, 'inventory-count-finish-palette-de-1280')
     await item.click()
-    await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).toContainText(T.detail.counterFinished)
+    await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).not.toContainText('Fertig')
     expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
+  })
+
+  test('AUT-2683 scenario 1: "Meine Zählung abgeben" is secondary and "Inventur abschließen" primary; handing in never changes the status', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const counted = allCounted(countIn('COUNTING').lines)
+    const mock = await mockCounts(page, countIn('COUNTING', { lines: counted, countedLineCount: 2 }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    const finish = page.getByRole('button', { name: 'Meine Zählung abgeben', exact: true })
+    const complete = page.getByRole('button', { name: 'Inventur abschließen', exact: true })
+    await expect(finish).toHaveClass(/bg-secondary/)
+    await expect(complete).toHaveClass(/bg-primary/)
+    await attach(page, testInfo, 'inventory-count-finish-secondary-complete-primary-de-1280')
+
+    await finish.click()
+    expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
+    expect(mock.calls).not.toContain(`POST /${COUNT_ID}/complete`)
+    await expect(page.getByText(DE_STATUS.COUNTING, { exact: true })).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-finish-status-unchanged-de-1280')
+  })
+
+  test('AUT-2683 scenario 2: "Inventur abschließen" with uncounted lines names "N von M ungezählt" at 375 px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const count = countIn('COUNTING')
+    await mockCounts(page, count)
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: 'Inventur abschließen', exact: true }).click()
+    await expect(page.getByTestId('inventory-count-complete-uncounted')).toHaveText(`1 von ${count.lines.length} ungezählt. Als 0 gezählt, wird der Bestand beim Buchen auf 0 gesetzt.`)
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await attach(page, testInfo, 'inventory-count-complete-n-von-m-de-375')
+  })
+
+  test('AUT-2683 scenario 3: the same in EN', async ({ page }, testInfo) => {
+    await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const count = countIn('COUNTING')
+    await mockCounts(page, count)
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByRole('button', { name: 'Submit my count', exact: true })).toHaveClass(/bg-secondary/)
+    await expect(page.getByRole('button', { name: 'Complete stocktake', exact: true })).toHaveClass(/bg-primary/)
+    await page.getByRole('button', { name: 'Complete stocktake', exact: true }).click()
+    await expect(page.getByTestId('inventory-count-complete-uncounted')).toContainText(`1 of ${count.lines.length} uncounted`)
+    await attach(page, testInfo, 'inventory-count-complete-n-of-m-en-1280')
   })
 
   test('AUT-2124: ACCOUNTING exports the count report as de-AT CSV with all lines (beyond page 1) and totals', async ({ page }, testInfo) => {

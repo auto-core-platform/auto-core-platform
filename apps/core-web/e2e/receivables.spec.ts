@@ -318,6 +318,22 @@ test.describe('Receivables page (AUT-1076)', () => {
   })
 
   for (const width of [1280, 375]) {
+    test(`AUT-2477 a minimum of -5 shows the hint at the field and is not sent at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 800 })
+      const requests = await mockReceivables(page)
+      await page.goto('/finance/receivables')
+      await expect(page.getByText('RE-1001').first()).toBeVisible()
+      const field = page.getByRole('textbox', { name: t.filters.minOutstanding })
+      await field.fill('-5')
+      await expect(page.getByRole('alert').filter({ hasText: deFinance.receivables.filters.invalidAmount })).toBeVisible()
+      await expect(field).toHaveAttribute('aria-invalid', 'true')
+      await expect(page.getByText(/regular expression/)).toHaveCount(0)
+      expect(requests.list.some((request) => request.searchParams.has('minOutstanding'))).toBe(false)
+      await attach(page, testInfo, `receivables-min-outstanding-invalid-de-${width}`)
+    })
+  }
+
+  for (const width of [1280, 375]) {
     test(`AUT-2660 shows the customer credit as an amount and keeps it out of the open sums at ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: width === 375 ? 812 : 800 })
       const requests = await mockReceivables(page, { withCredit: true })

@@ -4,6 +4,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import {
   PartsReservationStatus,
@@ -31,9 +32,12 @@ import {
 import { assertPurchaseOrderItemsWithinLimits } from './purchase-order-limits.js';
 import type { UpdatePurchaseOrderDto } from './dto/update-purchase-order.dto.js';
 import {
+  assertNotLastLineOfSentOrder,
   assertPurchaseOrderCanBeDeleted,
   assertPurchaseOrderItemCanBeDeleted,
   assertPurchaseOrderIsNotCompleted,
+  assertVendorActiveForOrdering,
+  assertVendorOrderable,
   assertPurchaseOrderItemCanBeUpdated,
   buildPurchaseOrderItemUpdatePayload,
   extractRequisitionIdsFromReservations,
@@ -72,7 +76,9 @@ export async function cancelLinkedOpenReservations(
     where: {
       tenant_id: tenantId,
       id: { in: reservationIds },
-      status: PartsReservationStatus.OPEN,
+      status: {
+        in: [PartsReservationStatus.OPEN, PartsReservationStatus.ORDERED],
+      },
       purchase_order_item_id: { not: null },
       quantity_staged: 0,
     },
@@ -187,7 +193,7 @@ export async function executeCreatePurchaseOrder(
     where: { id: vendorId, tenant_id: tenantId },
     include: { supportedBrands: true },
   });
-  if (!vendor) throw new NotFoundException('Vendor not found');
+  assertVendorOrderable(vendor);
 
   await fetchAndValidateCatalogItems(prisma, tenantId, items, vendor);
 
@@ -238,6 +244,7 @@ export async function executeAddItemsToPurchaseOrder(
   });
   if (!po) throw new NotFoundException('Purchase Order not found');
   assertPurchaseOrderIsNotCompleted(po.status);
+  assertVendorActiveForOrdering(po.vendor);
 
   await fetchAndValidateCatalogItems(
     prisma,
@@ -284,6 +291,7 @@ async function loadAndAssertOrderForMarkAsSent(
   const order = await tx.purchaseOrder.findFirst({
     where: { id, tenant_id: tenantId, site_id: siteId },
     include: {
+      vendor: { select: { is_active: true } },
       items: {
         select: {
           id: true,
@@ -319,6 +327,8 @@ async function loadAndAssertOrderForMarkAsSent(
       message: 'Add at least one item before marking the order as sent.',
     });
   }
+
+  assertVendorActiveForOrdering(order.vendor);
 
   const persistedSiteId = assertPersistedSiteId(
     order.site_id,
@@ -465,6 +475,7 @@ export async function executeDeleteItemFromPurchaseOrder(
   const po = await tx.purchaseOrder.findFirst({
     where: { id: orderId, tenant_id: tenantId, site_id: siteId },
     include: {
+      _count: { select: { items: true } },
       items: {
         where: { id: itemId },
         include: {
@@ -487,6 +498,7 @@ export async function executeDeleteItemFromPurchaseOrder(
 
   assertPurchaseOrderIsNotCompleted(po.status);
   assertPurchaseOrderItemCanBeDeleted(po.status, poItem);
+  assertNotLastLineOfSentOrder(po, po._count.items);
 
   await cancelLinkedItemReservation(tx, tenantId, poItem.parts_reservation);
 
@@ -541,6 +553,16 @@ export async function executeUpdatePurchaseOrderItem(
 
   assertPurchaseOrderIsNotCompleted(po.status);
   assertPurchaseOrderItemCanBeUpdated(poItem, updates);
+  if (updates.quantity !== undefined) {
+    const catalogItem = await tx.catalogItem.findFirst({
+      where: { id: poItem.catalog_item_id, tenant_id: tenantId },
+      select: { unit: true },
+    });
+    assertStockQuantityValid({
+      unit: catalogItem?.unit,
+      quantity: updates.quantity,
+    });
+  }
 
   const { where, data } = buildPurchaseOrderItemUpdatePayload(
     itemId,
@@ -698,23 +720,21 @@ async function updateExpectedDeliveryDate(
   existing: { id: string; site_id: string | null; status: PurchaseOrderStatus },
   value: string | null,
 ) {
-  if (existing.status === PurchaseOrderStatus.COMPLETED) {
-    throw new ConflictException(
-      'The delivery date of a completed purchase order cannot be changed.',
-    );
-  }
+  assertPurchaseOrderIsNotCompleted(existing.status);
   const day = value === null ? null : parseDeliveryDay(value);
   const result = await prisma.purchaseOrder.updateMany({
     where: {
       id: existing.id,
       tenant_id: tenantId,
-      status: { not: PurchaseOrderStatus.COMPLETED },
+      status: {
+        notIn: [PurchaseOrderStatus.COMPLETED, PurchaseOrderStatus.CANCELLED],
+      },
     },
     data: { expected_delivery_date: day },
   });
   if (result.count === 0) {
     throw new ConflictException(
-      'Purchase order was completed concurrently. Please refresh.',
+      'Purchase order was completed or cancelled concurrently. Please refresh.',
     );
   }
 }

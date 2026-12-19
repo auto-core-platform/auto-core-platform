@@ -17,17 +17,28 @@ import {
   type WarrantyClaimPageHandlers,
   type WarrantyClaimsActionRecord,
 } from '@/features/actions/warranty-claim-actions'
-import { availableStatusChanges, canSubmitClaim, type WarrantyClaimDraft } from './warranty-claim-form'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { availableStatusChanges, missingSubmitRequirements, type SubmitRequirement, type WarrantyClaimDraft } from './warranty-claim-form'
 
-/** Why the claim cannot be submitted yet (shown as the button title and as the Cmd+K toast), or undefined. */
+/** Why the claim cannot be submitted yet (shown as the line under the button and as the Cmd+K toast), or undefined. */
 export function warrantyClaimSubmitBlockedReason(
   t: TFunction<'workshop'>,
   draft: WarrantyClaimDraft,
   hasCancelledLine: boolean,
 ): string | undefined {
   if (hasCancelledLine) return t('warranty.editor.removeCancelledLine')
-  return canSubmitClaim(draft) ? undefined : t('warranty.editor.submitRequirements')
+  const missing = missingSubmitRequirements(draft)
+  if (missing.length === 0) return undefined
+  const labels: Record<SubmitRequirement, string> = {
+    complaint: t('warranty.editor.missingComplaint'),
+    amount: t('warranty.editor.missingAmount'),
+    line: t('warranty.editor.missingLine'),
+  }
+  const items = missing.map((item) => labels[item])
+  return t('warranty.editor.submitMissing', { items: items.join(', ') })
 }
+
+const SUBMIT_REASON_ID = 'warranty-claim-submit-reason'
 
 export type WarrantyClaimActionButtonProps = {
   definitions: WarrantyClaimActionDefinition[]
@@ -91,6 +102,11 @@ export function useWarrantyClaimActions({
   return { buttonProps, submitBlockedReason }
 }
 
+/** The line under the "mark as submitted" button: what the draft still lacks. Only drafts have that button. */
+export function WarrantyClaimSubmitReason({ claim, reason }: { claim: WarrantyClaim; reason: string | undefined }) {
+  return <DisabledReason id={SUBMIT_REASON_ID} reason={claim.status === 'DRAFT' ? reason : undefined} />
+}
+
 type WarrantyClaimStatusActionsProps = {
   claim: WarrantyClaim
   isBusy: boolean
@@ -124,7 +140,7 @@ export function WarrantyClaimStatusActions({
           actionId={idFor(ENTITY_ACTION_IDS.warrantyClaimSubmit)}
           variant='default'
           disabled={isBusy || submitBlockedReason !== undefined}
-          title={submitBlockedReason}
+          aria-describedby={disabledReasonDescribedBy(SUBMIT_REASON_ID, submitBlockedReason)}
           label={t('warranty.editor.markSubmitted')}
         />
       )}

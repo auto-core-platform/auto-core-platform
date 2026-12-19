@@ -13,6 +13,8 @@ const MIN_PHONE_DIGITS = 6;
 const DIGITS_RE = /^\d+$/;
 // Document prefix (2+ letters, dash) like RE-2026-0012; the digit is checked separately to keep the pattern linear.
 const DOCUMENT_PREFIX_RE = /^[A-Za-z]{2,}-[\w-]+$/;
+// Bare document prefix (WO, RE-): only a start-of-number match, the kind stays 'name'.
+const DOCUMENT_PREFIX_ONLY_RE = /^([A-Za-z]{2,3})-?$/;
 const PLATE_INPUT_RE = /^[A-Za-z0-9 .-]+$/;
 const MAX_PLATE_LENGTH = 10;
 // Strict Austrian/German shape; only this makes the plate the primary kind (names with digits stay names).
@@ -68,6 +70,8 @@ export function parseSearchQuery(raw: string): ParsedSearchQuery {
     kind: detectKind(text, plate),
     plate,
     vin: VIN_FRAGMENT_RE.test(text) ? text.toUpperCase() : null,
+    documentPrefix:
+      DOCUMENT_PREFIX_ONLY_RE.exec(text)?.[1].toUpperCase() ?? null,
     terms: splitSearchTerms(text),
   };
 }

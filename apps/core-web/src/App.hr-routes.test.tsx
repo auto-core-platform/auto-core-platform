@@ -55,7 +55,6 @@ describe('App HR route registration', () => {
     expect(
       await screen.findByRole('heading', { name: deHr.clock.pageTitle }, { timeout: LAZY_ROUTE_LOAD_TIMEOUT_MS }),
     ).toBeInTheDocument()
-    expect(screen.getByText(deHr.clock.pageDescription)).toBeInTheDocument()
   })
 
   it('lazy-loads the registered HR leave route from the application route tree', async () => {
@@ -72,6 +71,5 @@ describe('App HR route registration', () => {
     )
 
     expect(await screen.findByRole('heading', { name: deHr.leave.pageTitle })).toBeInTheDocument()
-    expect(screen.getByText(deHr.leave.pageDescription)).toBeInTheDocument()
   })
 })

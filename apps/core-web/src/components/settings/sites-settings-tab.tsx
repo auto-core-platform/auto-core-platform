@@ -16,6 +16,7 @@ import { SiteFormDialog } from '@/components/settings/site-form-dialog'
 import { useSiteEditor } from '@/components/settings/use-site-editor'
 import { DeactivateSiteDialog, SiteActions } from '@/components/settings/site-actions'
 import { SitesTable } from '@/components/settings/sites-table'
+import { SiteMemberCards, siteMemberName } from '@/components/settings/site-member-cards'
 import { RemoveMembershipDialog } from '@/components/settings/remove-membership-dialog'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -45,7 +46,7 @@ type SiteMember = {
 }
 
 function memberLabel(member: SiteMember) {
-  const fullName = [member.firstName, member.lastName].filter(Boolean).join(' ').trim()
+  const fullName = siteMemberName(member)
   return fullName ? `${fullName} (${member.email})` : member.email
 }
 
@@ -72,7 +73,7 @@ export function SitesSettingsTab() {
   const addMembership = useAddSiteMembership()
   const removeMembership = useRemoveSiteMembership()
   const [userToAdd, setUserToAdd] = React.useState('')
-  const [memberToRemove, setMemberToRemove] = React.useState<{ userId: string; name: string } | null>(null)
+  const [memberToRemove, setMemberToRemove] = React.useState<{ userId: string; name: string; role: string } | null>(null)
   const [confirmDeactivate, setConfirmDeactivate] = React.useState(false)
   const editor = useSiteEditor((site) => setSelectedSiteId(site.id))
 
@@ -183,6 +184,20 @@ export function SitesSettingsTab() {
               {t('sites.memberships.loading')}
             </div>
           ) : (
+            <>
+              <SiteMemberCards
+                members={(memberships ?? []).map((membership) => ({
+                  id: membership.id,
+                  userId: membership.user_id,
+                  email: membership.user.email,
+                  firstName: membership.user.firstName,
+                  lastName: membership.user.lastName,
+                  role: membership.tenantMember.role,
+                }))}
+                disabled={removeMembership.isPending}
+                onRemove={(member) => setMemberToRemove({ userId: member.userId, name: memberLabel(member), role: member.role })}
+              />
+              <div className="hidden md:block">
             <Table scrollCue>
               <TableHeader>
                 <TableRow>
@@ -202,7 +217,14 @@ export function SitesSettingsTab() {
                         variant="outline"
                         size="sm"
                         disabled={removeMembership.isPending}
-                        onClick={() => setMemberToRemove({ userId: membership.user_id, name: memberLabel(membership.user) })}
+                        aria-label={t('sites.memberships.removeAria', { name: siteMemberName(membership.user) || membership.user.email })}
+                        onClick={() =>
+                          setMemberToRemove({
+                            userId: membership.user_id,
+                            name: memberLabel(membership.user),
+                            role: membership.tenantMember.role,
+                          })
+                        }
                       >
                         {t('sites.memberships.remove')}
                       </Button>
@@ -211,6 +233,8 @@ export function SitesSettingsTab() {
                 ))}
               </TableBody>
             </Table>
+              </div>
+            </>
           )}
         </div>
       ) : null}

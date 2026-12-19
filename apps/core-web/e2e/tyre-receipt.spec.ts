@@ -104,7 +104,7 @@ for (const viewport of VIEWPORTS) {
           await expect(page.getByTestId('tyre-receipt-card')).toBeVisible({ timeout: 20_000 })
           await expect(page.getByTestId('tyre-receipt-card-sign')).toBeVisible()
           await expect(page.getByTestId('tyre-receipt-card-print')).toBeVisible()
-          await expect(page.getByTestId(`tyre-receipt-event-${CHECK_IN_ID}-print`)).toBeVisible()
+          await expect(page.getByTestId(`tyre-receipt-event-${CHECK_IN_ID}-print`)).toHaveCount(0)
           await expect(page.getByTestId(`tyre-receipt-event-${CHECK_OUT_ID}-actions`)).toHaveCount(0)
           await expectTargets(page, ['tyre-receipt-card-sign', 'tyre-receipt-card-print'])
           await expectNoPageScroll(page)
@@ -142,6 +142,18 @@ for (const viewport of VIEWPORTS) {
         await expect(page.getByTestId('tyre-receipt-card-sign')).toHaveCount(0)
         await shot(page, testInfo, `einlagerungsschein-ready-de-${viewport.width}`)
       })
+    })
+
+    test('shows Unterschreiben / Drucken / PDF exactly once on the set detail page (AUT-2490)', async ({ page }, testInfo) => {
+      await setUp(page, true)
+      await expect(page.getByTestId('tyre-receipt-card')).toBeVisible({ timeout: 20_000 })
+      await expect(page.getByTestId('tyre-receipt-card-sign')).toHaveCount(1)
+      await expect(page.getByTestId('tyre-receipt-card-print')).toHaveCount(1)
+      await expect(page.locator('[data-testid^="tyre-receipt-event-"]')).toHaveCount(0)
+      await expect(page.locator('[data-testid$="-sign"]')).toHaveCount(1)
+      await expect(page.locator('[data-testid$="-print"]')).toHaveCount(1)
+      await expectNoPageScroll(page)
+      await shot(page, testInfo, `einlagerungsschein-actions-once-de-${viewport.width}`)
     })
 
     if (viewport.width !== 1280) {

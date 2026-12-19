@@ -6,50 +6,64 @@ import { AuditIntegrityStatus } from './AuditIntegrityStatus'
 const state = vi.hoisted(() => ({ value: {} as Record<string, unknown> }))
 vi.mock('@/api/audit-integrity', () => ({ useAuditIntegrity: () => state.value }))
 
-const base = { checkedAt: '2026-12-14T10:00:00.000Z', retentionYears: 7 }
+const base = { checkedAt: '2026-12-14T10:00:00.000Z', retentionYears: 7, anchorStatus: 'OK', anchoredAt: '2026-12-14T09:00:00.000Z' }
 
 afterEach(cleanup)
 
-describe('AuditIntegrityStatus (AUT-2197)', () => {
-  it('shows the OK result with entry count and retention', () => {
+describe('AuditIntegrityStatus (AUT-2197, AUT-2456)', () => {
+  it('shows no text for an OK result, only the info icon', () => {
     state.value = { isLoading: false, isError: false, data: { ...base, status: 'OK', checkedEntries: 193, firstBrokenIndex: null } }
-    render(<AuditIntegrityStatus timezone="Europe/Vienna" />)
+    render(<AuditIntegrityStatus />)
 
-    expect(screen.getByRole('status')).toHaveTextContent(deSettings.auditLogs.integrity.ok.replace('{{count}}', '193'))
-    expect(screen.getByText(deSettings.auditLogs.integrity.retention.replace('{{years}}', '7'))).toBeInTheDocument()
-    expect(screen.getByTestId('audit-integrity')).toHaveAttribute('data-status', 'OK')
+    const panel = screen.getByTestId('audit-integrity')
+    expect(panel).toHaveAttribute('data-status', 'OK')
+    expect(panel).toHaveTextContent('')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deSettings.auditLogs.integrity.hintLabel })).toBeInTheDocument()
   })
 
-  it('announces a broken chain as an alert with the first broken entry', () => {
+  it('announces a broken chain as exactly one alert line with the first broken entry', () => {
     state.value = { isLoading: false, isError: false, data: { ...base, status: 'BROKEN', checkedEntries: 4, firstBrokenIndex: 5 } }
-    render(<AuditIntegrityStatus timezone="Europe/Vienna" />)
+    render(<AuditIntegrityStatus />)
 
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
     expect(screen.getByRole('alert')).toHaveTextContent(deSettings.auditLogs.integrity.broken.replace('{{index}}', '5'))
   })
 
-  it('shows an error message when the check fails and a hint for retention', () => {
+  it('announces a chain that deviates from its external anchor as one alert (AUT-2668)', () => {
+    state.value = { isLoading: false, isError: false, data: { ...base, status: 'OK', checkedEntries: 4, firstBrokenIndex: null, anchorStatus: 'MISMATCH' } }
+    render(<AuditIntegrityStatus />)
+
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.getByRole('alert')).toHaveTextContent(deSettings.auditLogs.integrity.anchorMismatch)
+    expect(screen.getByTestId('audit-integrity')).toHaveAttribute('data-status', 'ANCHOR_MISMATCH')
+  })
+
+  it.each(['NONE', 'UNAVAILABLE'])('shows no text while the anchor is %s', (anchorStatus) => {
+    state.value = { isLoading: false, isError: false, data: { ...base, status: 'OK', checkedEntries: 4, firstBrokenIndex: null, anchorStatus } }
+    render(<AuditIntegrityStatus />)
+
+    expect(screen.getByTestId('audit-integrity')).toHaveTextContent('')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows one message when the check fails', () => {
     state.value = { isLoading: false, isError: true, data: undefined }
-    render(<AuditIntegrityStatus timezone="Europe/Vienna" />)
+    render(<AuditIntegrityStatus />)
 
     expect(screen.getByRole('status')).toHaveTextContent(deSettings.auditLogs.integrity.unavailable)
-    expect(screen.getByRole('button', { name: deSettings.auditLogs.integrity.hintLabel })).toBeInTheDocument()
     expect(screen.getByTestId('audit-integrity')).toHaveAttribute('data-status', 'error')
-    expect(screen.getByTestId('audit-integrity').querySelector('.text-success')).toBeNull()
   })
 
-  it('shows a loading message while the check runs', () => {
-    state.value = { isLoading: true, isError: false, data: undefined }
-    render(<AuditIntegrityStatus timezone="Europe/Vienna" />)
+  it.each([
+    ['loading', { isLoading: true, isError: false, data: undefined }],
+    ['unchecked', { isLoading: false, isError: false, data: { ...base, checkedAt: null, status: 'UNCHECKED', checkedEntries: 0, firstBrokenIndex: null } }],
+  ])('shows no text while the check is %s', (_name, value) => {
+    state.value = value
+    render(<AuditIntegrityStatus />)
 
-    expect(screen.getByRole('status')).toHaveTextContent(deSettings.auditLogs.integrity.checking)
-    expect(screen.getByTestId('audit-integrity').querySelector('.text-success')).toBeNull()
-  })
-
-  it('shows the checking state, not a verified one, while no check ran yet', () => {
-    state.value = { isLoading: false, isError: false, data: { ...base, checkedAt: null, status: 'UNCHECKED', checkedEntries: 0, firstBrokenIndex: null } }
-    render(<AuditIntegrityStatus timezone="Europe/Vienna" />)
-
-    expect(screen.getByRole('status')).toHaveTextContent(deSettings.auditLogs.integrity.checking)
-    expect(screen.getByTestId('audit-integrity').querySelector('.text-success')).toBeNull()
+    expect(screen.getByTestId('audit-integrity')).toHaveTextContent('')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 })

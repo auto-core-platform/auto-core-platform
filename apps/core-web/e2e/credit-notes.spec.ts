@@ -3,6 +3,9 @@ import { test, expect, type Page } from '@playwright/test';
 import { mockScopeContextHandshake } from './utils/scope-context-handshake';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { mockCursorList } from './utils/cursor-list-mock';
+import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants';
+import enSales from '../../../locales/en/sales.json' with { type: 'json' };
+import enFinance from '../../../locales/en/finance.json' with { type: 'json' };
 import { DE_COMMON } from './helpers/de-common';
 import { DE_SALES } from './helpers/de-sales';
 import { DE_FINANCE } from './helpers/de-finance';
@@ -178,6 +181,61 @@ test.describe('Credit notes UI', () => {
     await testInfo.attach('credit-note-draft-title-detail-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
+  for (const width of [1280, 375]) {
+    test(`AUT-2533 WHEN the credit note dialog opens (${width}px) THEN focus is on the required reason`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      await mockShellApis(page);
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+        route.fulfill({ json: finalizedInvoice }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+        route.fulfill({ json: createMockInvoiceCreditContext() }),
+      );
+      await page.goto(`/sales/invoices/${INVOICE_ID}`);
+      await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByLabel(DE_FINANCE.creditNotes.createDialog.creditDate)).not.toHaveValue('');
+      await expect(dialog.getByLabel(DE_FINANCE.columns.reason)).toBeFocused();
+      await expect(dialog.getByText(/^Korrektur zu /)).toHaveCount(1);
+      await expect(dialog.getByText('Kein Lager-Rücklauf')).toHaveCount(0);
+      await testInfo.attach(`aut-2533-credit-note-dialog-focus-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await dialog.getByTestId('credit-note-dialog-hint').click();
+      await expect(page.getByText(DE_FINANCE.creditNotes.createDialog.infoText).last()).toBeVisible();
+      await testInfo.attach(`aut-2548-credit-note-dialog-one-line-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+
+    test(`AUT-2548 WHEN the UI is English and the credit note dialog opens (${width}px) THEN one subtitle line shows and the hint explains`, async ({ page }, testInfo) => {
+      await page.addInitScript((key) => window.localStorage.setItem(key, 'en'), UI_LANGUAGE_STORAGE_KEY);
+      await page.setViewportSize({ width, height: 900 });
+      await mockShellApis(page);
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+        route.fulfill({ json: finalizedInvoice }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+        route.fulfill({ json: createMockInvoiceCreditContext() }),
+      );
+      await page.goto(`/sales/invoices/${INVOICE_ID}`);
+      await page.getByRole('button', { name: enSales.invoices.detail.creditNote }).click();
+
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByText(/^Correction for /)).toHaveCount(1);
+      await expect(dialog.getByText('No stock return')).toHaveCount(0);
+      await dialog.getByTestId('credit-note-dialog-hint').click();
+      await expect(page.getByText(enFinance.creditNotes.createDialog.infoText).last()).toBeVisible();
+      await testInfo.attach(`aut-2548-credit-note-dialog-one-line-en-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+
   test('AUT-1347 dialog: a partial quantity shows the expected gross credit before creating', async ({ page }, testInfo) => {
     await mockShellApis(page);
     const problems = watchForErrors(page);
@@ -229,7 +287,8 @@ test.describe('Credit notes UI', () => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
 
-    const row = page.getByRole('row', { name: /Oil Filter/ });
+    // AUT-2549: at 375px the credited lines are a row list, not a table.
+    const row = page.getByTestId('credit-note-phone-line').filter({ hasText: 'Oil Filter' });
     await expect(row).toContainText('890,00');
     await expect(row).toContainText(/20\s%/);
     await expect(row).toContainText('222,50');
@@ -1092,7 +1151,7 @@ test.describe('Credit notes UI', () => {
     await expect(printButton).toBeEnabled();
   });
 
-  test('autosave failure blocks finalize', { tag: ['@golden-invoice'] }, async ({ page }) => {
+  test('autosave failure keeps finalize clickable and reports the reason (AUT-2641)', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
     const staleDraft = createMockCreditNote({
       id: CREDIT_NOTE_ID,
       originalInvoiceId: INVOICE_ID,
@@ -1131,15 +1190,81 @@ test.describe('Credit notes UI', () => {
       },
     );
 
+    let finalizeRequests = 0;
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}/finalize`),
+      async (route) => {
+        finalizeRequests += 1;
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(staleDraft) });
+      },
+    );
+
     await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
     await page.getByLabel(DE_FINANCE.columns.reason).fill('Trigger autosave failure');
     await expect(
       page.locator('[data-sonner-toast]').filter({ hasText: DE_COMMON.documentSave.error }).first(),
     ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.finalize }),
-    ).toBeDisabled();
+    const finalizeButton = page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.finalize });
+    await expect(finalizeButton).toBeEnabled();
+    await finalizeButton.click();
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: DE_FINANCE.creditNotes.detail.finalizeDialog.confirm })
+      .click();
+    await expect(page.getByText(DE_FINANCE.creditNotes.detail.toast.resolveAutosave)).toBeVisible();
+    expect(finalizeRequests).toBe(0);
+    await testInfo.attach('credit-note-finalize-save-failed-toast-de-1280', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    });
   });
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2641 WHEN a field is changed and Finalize is clicked during the PATCH THEN the confirmation opens at the first click and a double-click confirm finalizes once (${width}px)`, { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      await mockShellApis(page);
+      const note = createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'DRAFT', version: 1 });
+      const patches: Array<{ reason: string; expectedVersion: number }> = [];
+      const finalizes: unknown[] = [];
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), async (route) => {
+        if (route.request().method() !== 'PATCH') return route.fulfill({ json: note });
+        const payload = route.request().postDataJSON() as { reason: string; expectedVersion: number };
+        patches.push(payload);
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        note.reason = payload.reason;
+        note.version = payload.expectedVersion + 1;
+        return route.fulfill({ json: note });
+      });
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}/finalize`), async (route) => {
+        finalizes.push(route.request().postDataJSON());
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        return route.fulfill({ json: { ...note, status: 'FINALIZED', creditNumber: 'CN-2026-0005' } });
+      });
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) => route.fulfill({ json: finalizedInvoice }));
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+        route.fulfill({ json: createMockInvoiceCreditContext({}) }),
+      );
+      await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+      const finalize = page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.finalize });
+
+      await page.locator('#credit-note-reason').fill('Falsche Menge berechnet');
+      await expect.poll(() => patches.length).toBe(1); // the autosave PATCH is running
+      // Checked at once, not auto-waited: a button that is only enabled after the save would hide the lost click.
+      expect(await finalize.isEnabled()).toBe(true);
+      await finalize.click({ timeout: 500 });
+
+      const dialog = page.getByRole('alertdialog');
+      await expect(dialog).toBeVisible({ timeout: 1000 });
+      await testInfo.attach(`credit-note-finalize-dialog-while-saving-de-${width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+
+      await dialog.getByRole('button', { name: DE_FINANCE.creditNotes.detail.finalizeDialog.confirm }).dblclick();
+      await expect(page.getByText(DE_FINANCE.creditNotes.detail.toast.finalized)).toBeVisible();
+      await expect.poll(() => finalizes.length).toBe(1);
+      expect(patches).toHaveLength(1); // the running save was waited for, neither repeated nor dropped
+      expect(patches[0].reason).toBe('Falsche Menge berechnet');
+      await testInfo.attach(`credit-note-double-click-finalized-once-de-${width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+    });
+  }
 
   test('non-admin users cannot create credit notes from invoice detail', async ({
     page,
@@ -1302,12 +1427,12 @@ test.describe('Credit notes UI', () => {
   ]) {
     test(`AUT-1350 WHEN a finalized credit note credits a stock item THEN a link to the prefilled stock booking is shown (${viewport.name})`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
-      const problems = await openFinalizedCreditNote(page, 'catalog-item-1');
+      const problems = await openFinalizedCreditNote(page, 'f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c');
 
       const hint = page.getByTestId('credit-note-stock-return-hint');
       await expect(hint).toContainText(DE_FINANCE.creditNotes.detail.stockReturn.title);
       const link = hint.getByRole('link', { name: DE_FINANCE.creditNotes.detail.stockReturn.action });
-      await expect(link).toHaveAttribute('href', '/inventory/catalog-item-1/ledger?receive=1&quantity=1');
+      await expect(link).toHaveAttribute('href', '/inventory/f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c/ledger?receive=1&quantity=1');
       expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
       await testInfo.attach(`credit-note-stock-return-hint-de-${viewport.name}`, {
         body: await page.screenshot(),
@@ -1318,12 +1443,12 @@ test.describe('Credit notes UI', () => {
   }
 
   async function mockStockItemLedger(page: Page) {
-    const item = createMockInventoryItem({ id: 'catalog-item-1', sku: 'OF-1454', name: 'Oil Filter' });
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/catalog-item-1'), (route) => route.fulfill({ json: item }));
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/catalog-item-1/history'), (route) =>
+    const item = createMockInventoryItem({ id: 'f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c', sku: 'OF-1454', name: 'Oil Filter' });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c'), (route) => route.fulfill({ json: item }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c/history'), (route) =>
       route.fulfill({ json: inventoryHistoryPage([]) }),
     );
-    for (const path of ['/api/inventory/catalog-item-1/stock-by-location', '/api/inventory/catalog-item-1/stock-other-sites', '/api/inventory/locations']) {
+    for (const path of ['/api/inventory/f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c/stock-by-location', '/api/inventory/f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c/stock-other-sites', '/api/inventory/locations']) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
     }
   }
@@ -1331,7 +1456,7 @@ test.describe('Credit notes UI', () => {
   const receiveQuantity = (page: Page) => page.getByRole('dialog').getByLabel(DE_INVENTORY.dialogs.receiveStock.quantity);
 
   test('AUT-2293 WHEN the stock hint link is clicked in the app THEN the receive dialog opens prefilled with the credited quantity', async ({ page }, testInfo) => {
-    const problems = await openFinalizedCreditNote(page, 'catalog-item-1');
+    const problems = await openFinalizedCreditNote(page, 'f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c');
     await mockStockItemLedger(page);
 
     await page.getByTestId('credit-note-stock-return-hint').getByRole('link').click();
@@ -1346,10 +1471,10 @@ test.describe('Credit notes UI', () => {
   });
 
   test('AUT-2293 WHEN the prefilled ledger URL is loaded directly THEN the receive dialog opens with the quantity', async ({ page }, testInfo) => {
-    const problems = await openFinalizedCreditNote(page, 'catalog-item-1');
+    const problems = await openFinalizedCreditNote(page, 'f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c');
     await mockStockItemLedger(page);
 
-    await page.goto('/inventory/catalog-item-1/ledger?receive=1&quantity=1');
+    await page.goto('/inventory/f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c/ledger?receive=1&quantity=1');
 
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect(receiveQuantity(page)).toHaveValue('1');
@@ -1361,7 +1486,7 @@ test.describe('Credit notes UI', () => {
   });
 
   test('AUT-2293 WHEN the receive dialog was closed THEN going back and forward does not reopen it', async ({ page }, testInfo) => {
-    const problems = await openFinalizedCreditNote(page, 'catalog-item-1');
+    const problems = await openFinalizedCreditNote(page, 'f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c');
     await mockStockItemLedger(page);
     await page.getByTestId('credit-note-stock-return-hint').getByRole('link').click();
     await expect(page.getByRole('dialog')).toBeVisible();
@@ -1374,7 +1499,7 @@ test.describe('Credit notes UI', () => {
     await expect(page.getByRole('heading', { name: /CN-2026-0001/ })).toBeVisible();
     await page.goForward();
 
-    await expect(page).toHaveURL(/\/inventory\/catalog-item-1\/ledger/);
+    await expect(page).toHaveURL(/\/inventory\/f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c\/ledger/);
     await expect(page.getByText('OF-1454').first()).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page).not.toHaveURL(/receive=|quantity=/);
@@ -1402,7 +1527,7 @@ test.describe('Credit notes UI', () => {
       await page.addInitScript((activeRole) => {
         window.localStorage.setItem('e2e-active-role', activeRole);
       }, role);
-      const problems = await openFinalizedCreditNote(page, 'catalog-item-1');
+      const problems = await openFinalizedCreditNote(page, 'f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c');
 
       const hint = page.getByTestId('credit-note-stock-return-hint');
       await expect(hint).toContainText(DE_FINANCE.creditNotes.detail.stockReturn.readOnlyTitle);
@@ -1880,6 +2005,11 @@ test.describe('Credit notes amount credit (AUT-1348)', () => {
     const main = page.getByRole('main');
     await expect(main.getByRole('cell', { name: 'Preisnachlass: Oil Filter' })).toBeVisible();
     await expect(main.locator(`#credit-line-quantity-${INVOICE_ITEM_ID}`)).toHaveCount(0);
+    // AUT-2643: the remaining quantity of the original line (2) does not belong to a price reduction: Menge and Rest read "—".
+    const reductionRow = main.getByRole('row').filter({ hasText: 'Preisnachlass: Oil Filter' });
+    await expect(reductionRow.getByRole('cell').nth(1)).toHaveText('—');
+    await expect(reductionRow.getByRole('cell').nth(2)).toHaveText('—');
+    await testInfo.attach('aut-2643-credit-note-price-reduction-rest-dash-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
 
     const patched = page.waitForRequest((request) => request.method() === 'PATCH');
     await main.getByLabel(DE_FINANCE.columns.reason).fill('Neuer Grund');

@@ -1,19 +1,27 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuditService } from './audit.service.js';
+import { AuditAnchorService } from './audit-anchor.service.js';
+
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { AuditActorType, AuditLogAction } from '@prisma/client';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 
+const anchorNone = { anchorStatus: 'NONE', anchoredAt: null };
 const ci = (value: string) => ({ contains: value, mode: 'insensitive' });
 
 describe('AuditService', () => {
   let service: AuditService;
+  const anchors = { compare: jest.fn(), anchorVerifiedHead: jest.fn() };
   let prisma: {
     auditLog: {
       findMany: jest.Mock;
       count: jest.Mock;
+      update: jest.Mock;
+      updateMany: jest.Mock;
+      delete: jest.Mock;
+      deleteMany: jest.Mock;
     };
     auditIntegrityCheck: { upsert: jest.Mock; findFirst: jest.Mock };
     invoice: { findMany: jest.Mock };
@@ -21,6 +29,9 @@ describe('AuditService', () => {
     vehicle: { findMany: jest.Mock };
     customer: { findMany: jest.Mock };
     tenantMember: { findMany: jest.Mock };
+    workshopTask: { findMany: jest.Mock };
+    workshopTaskLineItem: { findMany: jest.Mock };
+    laborEntry: { findMany: jest.Mock };
   };
   let tenantContext: {
     getTenantId: jest.Mock;
@@ -51,6 +62,8 @@ describe('AuditService', () => {
   };
 
   beforeEach(async () => {
+    anchors.compare = jest.fn().mockResolvedValue(anchorNone);
+    anchors.anchorVerifiedHead = jest.fn().mockResolvedValue(anchorNone);
     prisma = {
       auditLog: {
         findMany: jest.fn(({ where }: { where: { action?: unknown } }) =>
@@ -59,6 +72,10 @@ describe('AuditService', () => {
           ),
         ),
         count: jest.fn().mockResolvedValue(1),
+        update: jest.fn(),
+        updateMany: jest.fn(),
+        delete: jest.fn(),
+        deleteMany: jest.fn(),
       },
       auditIntegrityCheck: { upsert: jest.fn(), findFirst: jest.fn() },
       invoice: { findMany: jest.fn().mockResolvedValue([]) },
@@ -66,6 +83,9 @@ describe('AuditService', () => {
       vehicle: { findMany: jest.fn().mockResolvedValue([]) },
       customer: { findMany: jest.fn().mockResolvedValue([]) },
       tenantMember: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopTask: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
+      laborEntry: { findMany: jest.fn().mockResolvedValue([]) },
     };
 
     tenantContext = {
@@ -76,6 +96,10 @@ describe('AuditService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuditService,
+        {
+          provide: AuditAnchorService,
+          useValue: anchors,
+        },
         { provide: PrismaService, useValue: prisma },
         { provide: TenantContextService, useValue: tenantContext },
         {
@@ -183,6 +207,68 @@ describe('AuditService', () => {
       'before.identity_resolution_token',
       'diff.identity_resolution_token',
     ]);
+  });
+
+  it('AUT-2656: resolves the label of an old row without entity_label at read time, tenant- and site-scoped, never writing', async () => {
+    prisma.auditLog.findMany.mockImplementation(
+      ({ where }: { where: { action?: unknown } }) =>
+        Promise.resolve(
+          where.action === AuditLogAction.DELETE
+            ? []
+            : [
+                {
+                  ...sampleAuditLog,
+                  entity_type: 'WorkshopTask',
+                  entity_id: 'task-1',
+                  entity_label: null,
+                },
+              ],
+        ),
+    );
+    prisma.workshopTask.findMany.mockResolvedValue([
+      {
+        id: 'task-1',
+        title: 'Bremsen prüfen',
+        workshop_order: { order_number: 'WO-2026-0101' },
+      },
+    ]);
+
+    const result = await service.findAll({});
+
+    expect(result.data[0].entityLabel).toBe('Bremsen prüfen · WO-2026-0101');
+    expect(prisma.workshopTask.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 'tenant-123',
+          id: { in: ['task-1'] },
+          workshop_order: { site_id: { in: ['site-1'] } },
+        },
+      }),
+    );
+    expect(prisma.auditLog.update).not.toHaveBeenCalled();
+    expect(prisma.auditLog.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('AUT-2656: leaves the label null when the record is deleted or outside the reader scope', async () => {
+    prisma.auditLog.findMany.mockImplementation(
+      ({ where }: { where: { action?: unknown } }) =>
+        Promise.resolve(
+          where.action === AuditLogAction.DELETE
+            ? []
+            : [
+                {
+                  ...sampleAuditLog,
+                  entity_type: 'LaborEntry',
+                  entity_id: 'entry-1',
+                  entity_label: null,
+                },
+              ],
+        ),
+    );
+
+    const result = await service.findAll({});
+
+    expect(result.data[0].entityLabel).toBeNull();
   });
 
   it('flags rows of a deleted entity from one batched DELETE lookup, whatever the page or action filter', async () => {
@@ -307,6 +393,49 @@ describe('AuditService', () => {
     const result = await service.findAll({});
 
     expect(result.data[0].actorName).toBe('Anna Huber');
+  });
+
+  it('AUT-2647: onlyRealChanges hides legacy noise rows by id and never writes', async () => {
+    prisma.auditLog.findMany.mockResolvedValueOnce([
+      { id: 'noise-1', before: { a: 1, b: 2 }, after: { a: 2 } },
+      { id: 'real-1', before: { a: 1 }, after: { a: 2 } },
+    ]);
+
+    await service.findAll({ onlyRealChanges: true });
+
+    const where = (
+      prisma.auditLog.findMany.mock.calls[1] as [{ where: unknown }]
+    )[0].where;
+    expect(where).toMatchObject({
+      AND: [{ NOT: { id: { in: ['noise-1'] } } }],
+    });
+    for (const method of [
+      'update',
+      'updateMany',
+      'delete',
+      'deleteMany',
+    ] as const) {
+      expect(prisma.auditLog[method]).not.toHaveBeenCalled();
+    }
+  });
+
+  it('AUT-2647: without onlyRealChanges no noise lookup runs', async () => {
+    await service.findAll({});
+    const noiseScans = (
+      prisma.auditLog.findMany.mock.calls as [{ select?: object }][]
+    ).filter(([arg]) => arg.select && 'before' in arg.select);
+    expect(noiseScans).toHaveLength(0);
+  });
+
+  it('AUT-2647: onlyRealChanges skips the noise lookup for a DELETE filter', async () => {
+    await service.findAll({
+      onlyRealChanges: true,
+      action: AuditLogAction.DELETE,
+    });
+    const noiseScans = (
+      prisma.auditLog.findMany.mock.calls as [{ select?: object }][]
+    ).filter(([arg]) => arg.select && 'before' in arg.select);
+    expect(noiseScans).toHaveLength(0);
   });
 
   it('searches the actor by name through tenant members, never an email column on the row', async () => {
@@ -454,6 +583,8 @@ describe('AuditService', () => {
         checkedEntries: 193,
         checkedAt: checkedAt.toISOString(),
         firstBrokenIndex: null,
+        anchorStatus: 'NONE',
+        anchoredAt: null,
         retentionYears: 7,
       });
       expect(prisma.auditIntegrityCheck.findFirst).toHaveBeenCalledWith({
@@ -470,6 +601,36 @@ describe('AuditService', () => {
         checkedAt: null,
         retentionYears: 7,
       });
+    });
+
+    it('returns the anchor state with the check and anchors the verified head', async () => {
+      const mismatch = {
+        anchorStatus: 'MISMATCH',
+        anchoredAt: checkedAt.toISOString(),
+      };
+      anchors.anchorVerifiedHead.mockResolvedValue(mismatch);
+      prisma.auditIntegrityCheck.upsert.mockResolvedValue({
+        ...row('OK', 3, null),
+        verified_index: 3,
+        verified_hash: 'h3',
+      });
+
+      await expect(service.runIntegrityCheck()).resolves.toMatchObject(
+        mismatch,
+      );
+      expect(anchors.anchorVerifiedHead).toHaveBeenCalledWith('tenant-123', {
+        index: 3,
+        hash: 'h3',
+      });
+    });
+
+    it('does not advance the anchor for a broken chain', async () => {
+      prisma.auditIntegrityCheck.upsert.mockResolvedValue(row('BROKEN', 1, 2));
+
+      await service.runIntegrityCheck();
+
+      expect(anchors.anchorVerifiedHead).not.toHaveBeenCalled();
+      expect(anchors.compare).toHaveBeenCalledWith('tenant-123');
     });
 
     it.each([
@@ -542,6 +703,34 @@ describe('AuditService', () => {
         note: { before: '[OMITTED]', after: '[OMITTED]' },
       });
       expect(JSON.stringify(data)).not.toMatch(/Chemo|Operation/);
+    });
+
+    it('AUT-2656: a task title with a name never reaches the row, only IDs and state', async () => {
+      const client = { auditLog: { create: jest.fn().mockResolvedValue({}) } };
+      const title = 'Bremse für Anna Huber prüfen';
+
+      await service.recordTenantMutation(
+        {
+          entityType: 'WorkshopTask',
+          entityId: 'task-1',
+          action: AuditLogAction.UPDATE,
+          before: { id: 'task-1', title, status: 'NOT_STARTED' },
+          after: { id: 'task-1', title: `${title}!`, status: 'IN_PROGRESS' },
+          diff: {
+            title: { before: title, after: `${title}!` },
+            status: { before: 'NOT_STARTED', after: 'IN_PROGRESS' },
+          },
+        },
+        client as never,
+      );
+
+      const data = client.auditLog.create.mock.calls[0][0].data;
+      expect(JSON.stringify(data)).not.toMatch(/Anna|Huber|Bremse/);
+      expect(data.after).toEqual({
+        id: 'task-1',
+        title: '[OMITTED]',
+        status: 'IN_PROGRESS',
+      });
     });
 
     it('falls back to the request ID outside an agent action', async () => {

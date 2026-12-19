@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { DateField } from '@/components/ui/date-field'
+import { InfoHint } from "@/components/ui/info-hint"
 import { Label } from "@/components/ui/label"
 import {
     AlertDialog,
@@ -23,6 +24,7 @@ import {
     AlertDialogTitle
 } from "@/components/ui/alert-dialog"
 import { AccountingExportSettingsPanel } from "@/components/settings/accounting-export-settings-panel"
+import { DefaultRevenueGroupsSettings } from '@/components/settings/default-revenue-groups-settings'
 import { InventoryCountFourEyesSettings } from '@/components/settings/inventory-count-four-eyes-settings'
 import { SplitInvoicingSettings } from "@/components/settings/split-invoicing-settings"
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
@@ -215,14 +217,20 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
                     <SettingsSectionHeading title={t('finance.invoicing.title')} />
                     <div className="grid grid-cols-2 items-start gap-4 max-w-md">
                         <div className="grid gap-2">
-                            <Label htmlFor="prefix">{t('finance.invoicing.prefix')}</Label>
+                            <div className="flex min-h-5 items-center gap-1.5">
+                                <Label htmlFor="prefix">{t('finance.invoicing.prefix')}</Label>
+                                <InfoHint label={t('finance.invoicing.prefixHintLabel')}>
+                                    {t('finance.invoicing.prefixHint')}
+                                </InfoHint>
+                            </div>
                             <Input
                                 id="prefix"
+                                placeholder={t('finance.invoicing.prefixPlaceholder')}
                                 className="min-h-11"
                                 value={formState.invoice_prefix}
                                 disabled={!canEdit}
                                 aria-invalid={form.prefixError ? true : undefined}
-                                aria-describedby="prefix-hint prefix-error"
+                                aria-describedby="prefix-error"
                                 onChange={e => {
                                     form.clearPrefixError()
                                     setFormState(prev => ({ ...prev, invoice_prefix: e.target.value }))
@@ -233,7 +241,9 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
                             ) : null}
                         </div>
                         <div className="grid gap-2">
-                            <Label htmlFor="next_number">{t('finance.invoicing.nextNumber')}</Label>
+                            <div className="flex min-h-5 items-center">
+                                <Label htmlFor="next_number">{t('finance.invoicing.nextNumber')}</Label>
+                            </div>
                             <Input
                                 id="next_number"
                                 type="number"
@@ -253,7 +263,6 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
                             ) : null}
                         </div>
                     </div>
-                    <p id="prefix-hint" className="text-sm text-muted-foreground">{t('finance.invoicing.prefixHint')}</p>
                     {form.invoiceNumberPreview ? (
                         <p aria-live="polite" className="text-sm font-medium" data-testid="invoice-number-preview">
                             {t('finance.invoicing.preview', { number: form.invoiceNumberPreview })}
@@ -307,6 +316,7 @@ export function FinanceSettingsTab({
                 />
                 <FiscalSettingsForm form={form} canEdit={canEdit} />
                 {canEdit ? <SplitInvoicingSettings /> : null}
+                {canEdit ? <DefaultRevenueGroupsSettings /> : null}
                 {canEdit ? <InventoryCountFourEyesSettings /> : null}
             </TabsContent>
             {canManageExports ? (

@@ -62,7 +62,8 @@
     "onlineBooking": "Online appointments for customers.",
     "tyreStorage": "QR scan, prepare list, storage receipt.",
     "scanner": "Set up the autoscan scanner integration.",
-    "webhooks": "Manage webhook endpoints for events."
+    "webhooks": "Manage webhook endpoints for events.",
+    "autosign": "Set up e-signatures with autosign."
   },
   "keywords": {
     "finance": "Invoice number, Invoice numbers, Numbering, Lock date, Accounting, Export, DATEV, Payment terms, Discount, Dunning",
@@ -87,7 +88,8 @@
     "onlineBooking": "Appointment booking, Online appointment, Booking, Customer portal, Appointment",
     "tyreStorage": "Tires, Tyres, Tyre storage, Storage, Wheels, Wheel set, Tyre hotel, QR",
     "scanner": "autoscan, Barcode, Scan, Duplicates",
-    "webhooks": "Webhook, Event, Callback, URL, Interface"
+    "webhooks": "Webhook, Event, Callback, URL, Interface",
+    "autosign": "autosign, signature, tablet, AVV, estimate"
   },
   "tabs": {
     "finance": "Finance",
@@ -112,7 +114,8 @@
     "onlineBooking": "Online booking",
     "tyreStorage": "Tyre storage",
     "scanner": "Scanner (autoscan)",
-    "webhooks": "Webhooks"
+    "webhooks": "Webhooks",
+    "autosign": "autosign"
   },
   "employees": {
     "movedHint": "Manage employees under HR.",
@@ -129,7 +132,7 @@
       "info": "Prefix, next number and lock date apply per legal entity."
     },
     "fiscal": {
-      "title": "Fiscal Control",
+      "title": "Posting lock",
       "adminOnlyHint": "Only owner/admin can change the lock date and invoice numbers.",
       "lockDate": "Lock Date",
       "lockDateHint": "Transactions on or before this date cannot be modified.",
@@ -145,7 +148,9 @@
       "preview": "Next invoice: {{number}}",
       "prefixEmpty": "Prefix must not be empty.",
       "prefixInvalid": "Max. 20 characters: letters, digits, - _ / . and {YYYY}.",
-      "nextNumberInvalid": "Next number must be at least 1."
+      "nextNumberInvalid": "Next number must be at least 1.",
+      "prefixHintLabel": "Year placeholder info",
+      "prefixPlaceholder": "INV-{YYYY}-"
     },
     "saveChanges": "Save Changes",
     "toast": {
@@ -190,6 +195,21 @@
       "toggle": "Four-eyes principle",
       "toggleHint": "Whoever completed a stocktake may not post it. A second person must post. Only the owner can change this.",
       "ownerOnly": "Owner only"
+    },
+    "defaultRevenueGroups": {
+      "title": "Default revenue groups",
+      "info": "Lines without a catalog revenue group get the group of their source. Without a choice they show as \"No revenue group\" in the revenue report.",
+      "none": "No group",
+      "option": "{{name}} ({{rate}}%)",
+      "loadFailed": "Could not load revenue groups",
+      "saved": "Default group saved",
+      "saveFailed": "Could not save default group",
+      "sources": {
+        "labor": "Labor",
+        "fee": "Ancillary service",
+        "vehicleMargin": "Vehicle sale (margin)",
+        "manual": "Manual lines"
+      }
     }
   },
   "revenueGroups": {
@@ -231,7 +251,9 @@
       "editAria": "Edit {{name}}",
       "deactivateAria": "Deactivate {{name}}",
       "activate": "Activate",
-      "inactiveBadge": "Inactive"
+      "inactiveBadge": "Inactive",
+      "openMapping": "Open mapping",
+      "openMappingAria": "Open mapping: {{entity}}"
     },
     "intro": "Revenue groups set the VAT rate and revenue account for invoices.",
     "introHint": "Each new group needs an account in every legal entity's accounting profile.",
@@ -259,14 +281,14 @@
       "typesLabel": "Brand Types",
       "vehicleMake": "Vehicle Make (OEM)",
       "partManufacturer": "Part Manufacturer (Aftermarket)",
-      "logoUrl": "Logo URL (optional)",
+      "logoUrl": "Logo URL",
       "saveChanges": "Save Changes",
       "create": "Create Brand",
       "logoUrlPlaceholder": "https://…",
-      "logoUrlInvalid": "Enter a valid address starting with https://."
+      "logoUrlInvalid": "Enter a valid address starting with https://.",
+      "typeRequired": "Pick at least one type"
     },
     "toast": {
-      "typeRequired": "Brand must be at least one type",
       "updated": "Brand updated",
       "created": "Brand created",
       "saveFailed": "Failed to save brand",
@@ -335,7 +357,9 @@
     "form": {
       "name": "Name",
       "namePlaceholder": "e.g. Main Warehouse",
-      "code": "Code (Unique)",
+      "code": "Short code",
+      "codeShort": "Short code",
+      "codeInvalidReason": "Short code: only A–Z, 0–9 and “-”",
       "codePlaceholder": "e.g. WH-001",
       "type": "Type",
       "parent": "Parent Location",
@@ -384,7 +408,8 @@
       "save": "Save",
       "active": "Active",
       "activeHint": "Inactive locations are hidden from pickers. Sub-locations are deactivated too.",
-      "activeHintAria": "About active"
+      "activeHintAria": "About active",
+      "stockRemains": "The location still holds stock ({{count}} lines)."
     },
     "editAria": "Edit storage location {{name}} ({{code}})",
     "inactive": "Inactive",
@@ -423,7 +448,7 @@
       "actions": "Actions"
     },
     "loading": "Loading margin rules…",
-    "empty": "No margin rules defined. Create one with \"Margin rule\".",
+    "empty": "No margin rules yet.",
     "costRange": {
       "all": "All",
       "from": "from {{amount}}",
@@ -535,7 +560,6 @@
     "revoke": "Revoke key…",
     "createDialog": {
       "title": "New API key",
-      "description": "Choose a name and the read scopes this key may use.",
       "name": "Name",
       "namePlaceholder": "Warehouse dashboard",
       "scopeLocked": "Not enabled. Contact support.",
@@ -552,33 +576,27 @@
     },
     "revokeDialog": {
       "title": "Revoke API key?",
-      "description": "\"{{name}}\" stops working immediately. Integrations that use it get 401 on their next request. This cannot be undone.",
+      "description": "\"{{name}}\" stops working immediately. Integrations that use it are rejected. This cannot be undone.",
       "confirm": "Revoke key"
     },
     "scopes": {
       "customers_read": {
-        "label": "Customers",
-        "description": "Names, contact details and addresses."
+        "label": "Customers"
       },
       "vehicles_read": {
-        "label": "Vehicles",
-        "description": "Vehicle identity: make, model, VIN and plate."
+        "label": "Vehicles"
       },
       "invoices_read": {
-        "label": "Invoices",
-        "description": "Invoice headers and totals."
+        "label": "Invoices"
       },
       "workshop_orders_read": {
-        "label": "Workshop orders",
-        "description": "Status and scheduling of workshop orders."
+        "label": "Workshop orders"
       },
       "stock_read": {
-        "label": "Parts stock",
-        "description": "Parts quantities per storage location."
+        "label": "Parts stock"
       },
       "appointments_write": {
-        "label": "Appointments (write)",
-        "description": "Request appointments."
+        "label": "Appointments (write)"
       }
     },
     "toast": {
@@ -626,12 +644,10 @@
         "3": "3 months",
         "6": "6 months",
         "12": "12 months",
-        "custom": "Date",
-        "never": "No expiry"
+        "custom": "Date"
       },
       "customDate": "Expiry date",
-      "dateRequired": "Pick an expiry date.",
-      "neverNote": "Stays valid until you revoke it."
+      "dateRequired": "Pick an expiry date."
     },
     "renewDialog": {
       "title": "Renew API key",
@@ -788,6 +804,288 @@
       }
     }
   },
+  "autosign": {
+    "heading": "autosign – e-signature",
+    "infoLabel": "Notes on autosign",
+    "infoAvv": "Before enabling, a data processing agreement (AVV) with AUTOSCAN GmbH is required if its public endpoint or cloud processes customer data. Confirm it per connection.",
+    "infoApiUser": "Create a dedicated API user for ACP in autosign. Do not share it with other systems, or their signature folders disappear.",
+    "infoRecommended": "Recommended in autosign: ClientRegistrationExpiryInHours above 0, otherwise tablets disappear offline. Folder expiry times are a hint, not a requirement.",
+    "loadFailed": "autosign connections could not be loaded",
+    "retry": "Retry",
+    "emptyState": "No connection yet. Create one.",
+    "keyStored": "Key stored",
+    "keyStoredAt": "Key stored, last changed {{date}}",
+    "avvConfirmed": "AVV confirmed {{date}} by {{user}}",
+    "avvMissing": "AVV not confirmed yet",
+    "retiredAt": "Retired {{date}}",
+    "status": {
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "retired": "Retired"
+    },
+    "fields": {
+      "legalEntity": "Company",
+      "baseUrl": "Base URL",
+      "apiUser": "API user",
+      "apiKey": "API key",
+      "flows": "Enabled flows",
+      "sites": "Sites",
+      "defaultTablet": "Default tablet per site",
+      "initiatorName": "Initiator name",
+      "initiatorAddress": "Initiator address"
+    },
+    "kinds": {
+      "WORKSHOP_ESTIMATE": "Estimate",
+      "CUSTOMER_PRIVACY_DECLARATION": "Privacy declaration"
+    },
+    "actions": {
+      "create": "+ Connection",
+      "createPalette": "Create autosign connection",
+      "test": "Test connection",
+      "confirmAvv": "AVV in place",
+      "enable": "Enable",
+      "disable": "Disable",
+      "replaceKey": "Replace key",
+      "retire": "Retire",
+      "setup": "Settings"
+    },
+    "disabled": {
+      "avv": "Confirm AVV with AUTOSCAN",
+      "create": {
+        "entity": "Select a company",
+        "baseUrl": "Enter the base URL",
+        "apiUser": "Enter the API user",
+        "apiKey": "Enter the API key"
+      }
+    },
+    "test": {
+      "connected": "Connected",
+      "credentialsInvalid": "Wrong credentials",
+      "unreachable": "Not reachable",
+      "tablets": "Tablets",
+      "noTablets": "No tablets found.",
+      "active": "Active",
+      "inactive": "Inactive",
+      "group": "Group"
+    },
+    "createDialog": {
+      "title": "Create autosign connection",
+      "entityPlaceholder": "Select a company",
+      "baseUrlRejected": "Public HTTPS address on port 443 only.",
+      "replaces": "This company's existing connection will be retired.",
+      "submit": "Create",
+      "creating": "Creating …"
+    },
+    "keyDialog": {
+      "title": "Replace key",
+      "submit": "Replace"
+    },
+    "setupDialog": {
+      "title": "autosign settings",
+      "sitesHint": "With no selection the connection covers all sites of the company.",
+      "noTablet": "No default",
+      "tabletsUnavailable": "Tablets unavailable. Test the connection.",
+      "submit": "Save"
+    },
+    "avvDialog": {
+      "title": "Confirm AVV",
+      "description": "Confirm that an AVV with AUTOSCAN GmbH is in place. Your name and the time are stored.",
+      "confirm": "AVV in place"
+    },
+    "retireDialog": {
+      "title": "Retire connection?",
+      "description": "No new signatures are sent through this connection. This cannot be undone.",
+      "confirm": "Retire"
+    },
+    "toast": {
+      "created": "Connection created",
+      "saved": "Settings saved",
+      "keyReplaced": "Key replaced",
+      "avvConfirmed": "AVV confirmed",
+      "enabled": "Connection enabled",
+      "disabled": "Connection disabled",
+      "retired": "Connection retired",
+      "actionFailed": "Action failed",
+      "retried": "New request created"
+    },
+    "paused": {
+      "title": "autosign connection interrupted",
+      "since": "Since {{date}}.",
+      "auto": "Resumes by itself once autosign answers.",
+      "reason": {
+        "UNAUTHORIZED": "Credentials rejected.",
+        "SYNC_FAILURES": "Several syncs failed.",
+        "OTHER": "Connection disturbed."
+      }
+    },
+    "failed": {
+      "heading": "Failed requests",
+      "infoLabel": "About failed requests",
+      "info": "\"Try again\" creates a new request. The old one stays on record as failed.",
+      "empty": "No failed requests.",
+      "loadFailed": "Could not load the list",
+      "retry": "Try again",
+      "failedAt": "Failed on {{date}}",
+      "kind": {
+        "WORKSHOP_ESTIMATE": "Estimate",
+        "CUSTOMER_PRIVACY_DECLARATION": "Privacy declaration"
+      },
+      "channel": {
+        "TABLET": "Tablet",
+        "LINK_EMAIL": "Link by email",
+        "LINK_HANDOUT": "Link to hand out"
+      },
+      "reason": {
+        "PROVIDER_REJECTED": "autosign rejected it.",
+        "CLIENT_UNKNOWN": "Tablet no longer registered.",
+        "DOCUMENT_TOO_LARGE": "Document too large.",
+        "EXTERNAL_LINKS_DISABLED": "Links turned off in autosign.",
+        "PROVIDER_EMAIL_FAILED": "Email via autosign failed.",
+        "PROVIDER_UNAVAILABLE": "autosign unreachable.",
+        "CONNECTION_UNAVAILABLE": "Connection unavailable.",
+        "OTHER": "Sending failed."
+      }
+    },
+    "privacy": {
+      "heading": "Privacy declaration",
+      "infoLabel": "About the privacy declaration",
+      "infoImmutable": "A published version never changes. Changes need a new version; the previous one is retired.",
+      "infoConsent": "Consents must not be pre-ticked in the PDF. The text next to each field is stored as evidence.",
+      "infoControl": "The PDF needs the hidden fields ACP~RequestId, ACP~TemplateVersionId and ACP~ControllerLegalEntityId.",
+      "loadFailed": "Could not load the privacy declarations.",
+      "emptyState": "Create an autosign connection first.",
+      "emptyType": "No version yet.",
+      "version": "Version {{number}}",
+      "yes": "Yes",
+      "no": "No",
+      "consentCount": "Consent fields: {{count}}",
+      "publishedAt": "Published: {{date}}",
+      "retiredAt": "Retired: {{date}}",
+      "status": {
+        "DRAFT": "Draft",
+        "PUBLISHED": "Published",
+        "RETIRED": "Retired"
+      },
+      "customerTypes": {
+        "PRIVATE": "Private customers",
+        "COMPANY": "Business customers"
+      },
+      "kinds": {
+        "NONE": "Not used",
+        "NOTICE": "Notice",
+        "CONSENT": "Consent",
+        "CONTROL": "Control field",
+        "PREFILL": "Prefilled"
+      },
+      "pdfTypes": {
+        "CHECKBOX": "Checkbox",
+        "RADIO": "Choice",
+        "BUTTON": "Button",
+        "TEXT": "Text",
+        "CHOICE": "List",
+        "SIGNATURE": "Signature",
+        "OTHER": "Other",
+        "MISSING": "Missing in PDF"
+      },
+      "purposes": {
+        "ORDER_COMMUNICATION": "Order communication",
+        "INVOICE_DELIVERY": "Invoice delivery",
+        "PICKERL_REMINDER": "Inspection reminder",
+        "SERVICE_REMINDER": "Service reminder",
+        "REVIEW_REQUEST": "Review request",
+        "SEASONAL_OFFERS": "Seasonal offers",
+        "NEWSLETTER": "Newsletter"
+      },
+      "channels": {
+        "EMAIL": "Email",
+        "SMS": "SMS",
+        "PHONE": "Phone",
+        "POST": "Post"
+      },
+      "fields": {
+        "customerType": "Customer type",
+        "file": "PDF file",
+        "noticeVersion": "Notice text version",
+        "consentVersion": "Consent text version",
+        "requiresResign": "Re-signing required",
+        "sha": "SHA-256",
+        "kind": "Use",
+        "purpose": "Purpose",
+        "channel": "Channel",
+        "textSnapshot": "Text in the PDF",
+        "required": "Required",
+        "choose": "Choose"
+      },
+      "check": {
+        "none": "Not checked yet.",
+        "ok": "Check passed.",
+        "failed_one": "Check failed: {{count}} error",
+        "failed_other": "Check failed: {{count}} errors"
+      },
+      "rules": {
+        "PDF_FIELD_MISSING": "Field is missing in the PDF.",
+        "PDF_FIELD_WRONG_TYPE": "Wrong field type in the PDF.",
+        "CHECKBOX_PRESELECTED": "Checkbox is pre-ticked.",
+        "CONTROL_FIELD_MISSING": "Control field is missing in the PDF.",
+        "CONTROL_FIELD_NOT_HIDDEN": "Control field must be hidden.",
+        "CONSENT_TEXT_EMPTY": "Consent text is missing."
+      },
+      "actions": {
+        "upload": "+ Privacy declaration",
+        "uploadPalette": "Upload privacy declaration",
+        "validate": "Check",
+        "editManifest": "Edit manifest",
+        "publish": "Publish",
+        "retire": "Retire"
+      },
+      "disabled": {
+        "notChecked": "Check first",
+        "checkFailed": "Pass the check first",
+        "upload": {
+          "entity": "Choose a company",
+          "file": "Choose a PDF file",
+          "noticeVersion": "Enter the notice text version",
+          "consentVersion": "Enter the consent text version",
+          "tooLarge": "PDF is larger than 2 MB"
+        },
+        "manifest": {
+          "purpose": "Choose the consent purpose",
+          "channel": "Choose the consent channel",
+          "pair": "Use each purpose and channel once",
+          "version": "Enter both text versions"
+        }
+      },
+      "uploadDialog": {
+        "title": "Upload privacy declaration",
+        "submit": "Upload",
+        "uploading": "Uploading …"
+      },
+      "manifestDialog": {
+        "title": "Field manifest",
+        "save": "Save",
+        "saving": "Saving …",
+        "noFields": "The PDF has no form fields."
+      },
+      "publishDialog": {
+        "title": "Publish version?",
+        "description": "The version can no longer be changed. A previously published version is retired.",
+        "confirm": "Publish"
+      },
+      "retireDialog": {
+        "title": "Retire version?",
+        "description": "The version can no longer be used.",
+        "confirm": "Retire"
+      },
+      "toast": {
+        "uploaded": "Draft created",
+        "saved": "Manifest saved",
+        "checked": "Check finished",
+        "published": "Version published",
+        "retired": "Version retired",
+        "failed": "Action failed"
+      }
+    }
+  },
   "auditLogs": {
     "filters": {
       "action": "Action",
@@ -813,6 +1111,8 @@
     },
     "searchPlaceholder": "Name, no., actor, request ID",
     "entityDeleted": "deleted",
+    "changedFieldsMore": "+{{count}} more",
+    "entityUnknown": "unknown",
     "columns": {
       "timestamp": "Timestamp",
       "action": "Action",
@@ -875,10 +1175,14 @@
       "FollowUpEntry": "Follow-up",
       "INVENTORY_COUNT": "Inventory count",
       "ImportJob": "Data import",
+      "InventoryCount": "Inventory count",
       "Invoice": "Invoice",
       "InvoiceItem": "Invoice item",
       "LaborCategory": "Labor category",
       "LaborEntry": "Labor entry",
+      "LaborOperation": "Labor operation",
+      "LaborPackageItem": "Labor package item",
+      "LaborPackageVersion": "Labor package",
       "LaborPriceGroup": "Labor price group",
       "LaborRate": "Labor rate",
       "LeaveRequest": "Leave request",
@@ -911,6 +1215,7 @@
       "Tenant": "Tenant",
       "TenantApiKey": "API key",
       "TenantMember": "User",
+      "TyreSet": "Tyre set",
       "VEHICLE": "Vehicle",
       "Vehicle": "Vehicle",
       "VehicleInspectionRecord": "Vehicle inspection",
@@ -918,6 +1223,7 @@
       "VehicleMakeAlias": "Make alias",
       "VehicleMedia": "Vehicle media",
       "VehicleNotice": "Vehicle notice",
+      "VehicleParty": "Vehicle party",
       "VehiclePurchase": "Vehicle purchase",
       "VehicleReservation": "Vehicle reservation",
       "VehicleSale": "Vehicle sale",
@@ -938,11 +1244,9 @@
     },
     "integrity": {
       "title": "Log integrity",
-      "checking": "Checking integrity …",
       "unavailable": "Integrity check unavailable",
-      "ok": "Integrity checked: OK, {{count}} entries",
       "broken": "Integrity broken from entry {{index}}",
-      "checkedAt": "Checked: {{time}}",
+      "anchorMismatch": "Deviation from external anchor",
       "retention": "Retention: min. {{years}} years",
       "hintLabel": "Note on retention and integrity",
       "info": "Each entry is chained to the previous one by a checksum. Later changes or deletions are detected by the check. Entries are not deleted automatically."
@@ -974,7 +1278,6 @@
         "sandbox-aftermarket-parts": "Demo parts catalog (test data)",
         "sandbox-aftermarket-labor": "Demo labor catalog (test data)"
       },
-      "purpose": "Applies to catalog lines in orders: adapters, category and labor-unit minutes.",
       "defaultLaborCategoryHint": "Category and hourly rate for labor lines from the catalog. Without a selection, no catalog labor line can be added.",
       "defaultLaborCategoryInfoAria": "Info about the default labor category",
       "identityAdapterHint": "Service that recognises vehicles by plate or VIN. Without it, catalog search in orders is not possible.",
@@ -989,7 +1292,6 @@
       "memberMakesAria": "{{concern}} member makes",
       "awMinutes": "AW minutes",
       "awMinutesPlaceholder": "Default ({{minutes}})",
-      "purpose": "Makes of a group share their own AW minutes. Leave empty to use the default.",
       "hintText": "Makes of a group get their own AW minutes. Support stores the credentials for OEM parts and labor.",
       "infoAria": "Info about OEM groups"
     },
@@ -1006,6 +1308,14 @@
     "loadFailed": "Failed to load workshop hours.",
     "title": "Workshop hours",
     "timezone": "Timezone",
+    "timezoneOptions": {
+      "vienna": "Vienna (CET/CEST)",
+      "berlin": "Berlin (CET/CEST)",
+      "zurich": "Zurich (CET/CEST)",
+      "other": "Other…"
+    },
+    "timezoneOtherLabel": "Other time zone",
+    "timezoneOtherPlaceholder": "e.g. Europe/London",
     "slotMinutes": "Slot size (minutes)",
     "slotMinutesOption": "{{minutes}} minutes",
     "holidayCountry": "Holiday country",
@@ -1023,12 +1333,14 @@
       "7": "Sunday"
     },
     "closed": "Closed",
+    "closedAria": "{{day}} closed",
     "saveHours": "Save hours",
     "holidays": {
       "title": "Holidays",
       "import": "Import public holidays",
       "importing": "Importing...",
       "createButton": "+ Holiday",
+      "edit": "Edit",
       "noUpcoming": "No upcoming holidays.",
       "showPast": "Show past",
       "searchPlaceholder": "Search holidays...",
@@ -1065,7 +1377,6 @@
     "holidayDialog": {
       "editTitle": "Edit Holiday",
       "createTitle": "Create Holiday",
-      "description": "Override weekday hours for a specific date. Closed days block the grid; short days use custom hours.",
       "name": "Name",
       "namePlaceholder": "National holiday",
       "date": "Date",
@@ -1429,7 +1740,6 @@
       "saveFailed": "Failed to save voice translation settings"
     },
     "dependentFeatures": "Without Google access, mechanic voice notes are unavailable.",
-    "purpose": "Mechanics' voice notes are translated into the target language.",
     "targetLanguageHint": "Language that voice notes are translated into, e.g. for the office.",
     "targetLanguageInfoAria": "Info about the target language",
     "projectIdHint": "ID of your Google Cloud project that runs and bills the translation.",
@@ -1458,7 +1768,8 @@
         "tenantRole": "Tenant Role",
         "actions": "Actions"
       },
-      "remove": "Remove"
+      "remove": "Remove",
+      "removeAria": "Remove: {{name}}"
     },
     "toast": {
       "added": "Site membership added",
@@ -1497,8 +1808,7 @@
       "countryDe": "Germany",
       "cancel": "Cancel",
       "create": "Create",
-      "save": "Save",
-      "srSummary": "Then assign members."
+      "save": "Save"
     },
     "deactivateDialog": {
       "title": "Deactivate {{name}}?",
@@ -1508,6 +1818,7 @@
     "removeDialog": {
       "title": "Remove {{name}}?",
       "body": "Loses access to {{site}}.",
+      "role": "Role: {{role}}",
       "confirm": "Remove"
     }
   },
@@ -1525,7 +1836,6 @@
     "delete": "Delete",
     "dialog": {
       "title": "Create Bay",
-      "description": "Add a physical workshop bay.",
       "name": "Name",
       "namePlaceholder": "Bay name",
       "saving": "Saving...",
@@ -1588,6 +1898,7 @@
       "inactive": "inactive"
     },
     "inviteDialog": {
+      "resend": "Resend",
       "title": "Invite Member",
       "description": "The person receives an email to set their password.",
       "email": "Email",
@@ -1638,7 +1949,17 @@
       "sitesFailed": "Sites could not be updated"
     },
     "status": {
+      "active": "Active",
       "invited": "Invited"
+    },
+    "roleHints": {
+      "title": "What can the role do?",
+      "OWNER": "Full access incl. billing and owner rights.",
+      "ADMIN": "Manages team, settings and all workshop data.",
+      "TECH": "Works on orders and books time.",
+      "SALES": "Handles customers, vehicles and quotes.",
+      "ACCOUNTING": "Handles invoices, payments and bookkeeping.",
+      "DEMO": "Sees sample data without edit rights."
     },
     "inviteSuccess": {
       "sent": "Invitation sent to {{email}}.",
@@ -1692,7 +2013,6 @@
       "countryInfo": "The country cannot be changed after creation.",
       "countryInfoAria": "Show country info",
       "ready": "Ready for invoice issuance",
-      "incomplete": "Seller identity incomplete",
       "missing": {
         "taxNumberOrVatId": "Tax number or VAT ID",
         "vatIdAt": "UID (VAT ID)",
@@ -1713,9 +2033,9 @@
         "taxNumberDe": "Tax number (Steuernummer)",
         "vatIdAt": "UID",
         "vatIdDe": "VAT ID (USt-IdNr.)",
-        "iban": "IBAN (optional)",
-        "bic": "BIC (optional)",
-        "bankName": "Bank name (optional)",
+        "iban": "IBAN",
+        "bic": "BIC",
+        "bankName": "Bank name",
         "email": "Email",
         "phone": "Phone",
         "registrationNumber": "Registration number",
@@ -1740,7 +2060,6 @@
     "profile": {
       "title": "Accounting profile",
       "ready": "Mapping configuration complete",
-      "incomplete": "Accounting mappings incomplete",
       "missing": {
         "advisorNumber": "Advisor number (Beraternummer)",
         "clientNumber": "Client number (Mandantennummer)",
@@ -1766,9 +2085,14 @@
         "defaultDebtorAccount": "Default debtor account",
         "fiscalYearStartMonth": "Fiscal year start month",
         "chart": "Chart",
-        "profileCode": "Profile code",
-        "formatVersion": "Format version",
         "system": "Accounting system"
+      },
+      "stockAccounts": {
+        "title": "Stock booking accounts",
+        "infoAria": "Note on the stock booking accounts",
+        "info": "Digits only (1–9). Both accounts are needed: stock bookings in the period are blocked in the export without them.",
+        "stockLabel": "Inventory account",
+        "counterLabel": "Counter account for stock change"
       },
       "purchaseExpenseAccount": {
         "infoAria": "Note on the expense account",
@@ -1776,20 +2100,17 @@
         "info": "Digits only (1–9). Without it, incoming bills show as blocked in the export."
       },
       "datev": {
-        "title": "DATEV export enabled",
-        "description": "Gates CSV export only. Does not block invoice issuance."
+        "title": "DATEV export enabled"
       },
       "rzl": {
         "title": "RZL export configuration",
-        "description": "Used only by the RZL CSV export. Revenue accounts come from the mapping rules below; postings use the default debtor account.",
         "useSuggested": "Use suggested codes 20 / 13 / 10",
         "firmNumber": "Firm number (Firmennummer)",
         "steuercode20": "Steuercode 20%",
         "steuercode13": "Steuercode 13%",
         "steuercode10": "Steuercode 10%",
         "enabledTitle": "RZL export enabled",
-        "released": "Released in this environment. Gates CSV export only; does not block invoice issuance.",
-        "notReleased": "Not released in this environment. CSV export stays off until the RZL import is checked."
+        "notReleased": "Not released in this environment."
       },
       "mappings": {
         "title": "Source category mappings",
@@ -1806,12 +2127,14 @@
         "applySuggested": "Apply suggested accounts",
         "suggestion": "Suggestion: {{account}}",
         "rowMissing": "Missing",
-        "missingNamed": "No revenue account ({{count}}): {{names}}",
         "fixedCategories": {
           "labor": "Labor / workshop services",
           "manual_line": "Manual invoice lines",
           "vehicle_margin": "Vehicle margin scheme"
-        }
+        },
+        "missingNamed_one": "Revenue account for {{count}} group",
+        "missingNamed_other": "Revenue accounts for {{count}} groups",
+        "open": "Open mapping"
       },
       "version": "Profile version: {{version}}",
       "system": {
@@ -1822,9 +2145,6 @@
           "bmd": "BMD (Austria)"
         },
         "other": "Other profile (not supported)"
-      },
-      "technical": {
-        "title": "Technical details"
       },
       "unsupported": {
         "lead": "This profile cannot export yet because {{reason}}.",
@@ -1917,8 +2237,8 @@
     "filters": {
       "legalEntity": "Legal entity",
       "selectEntity": "Select entity",
-      "dateFrom": "Date from",
-      "dateTo": "Date to"
+      "dateFrom": "From",
+      "dateTo": "To"
     },
     "settingsLinks": {
       "finance": "Open Finance settings",
@@ -1952,9 +2272,10 @@
         "bmd": "BMD",
         "unknown": "RZL, DATEV, or BMD"
       },
-      "acknowledge": "I understand duplicate import risk and still want to generate a new run.",
+      "acknowledge": "Create new run despite overlap",
       "dialogTitle": "Confirm overlapping export",
-      "dialogDescription": "Full period re-export, including stock corrections. Importing both files can duplicate bookings in {{system}}. Import status is unknown."
+      "dialogDescription": "Full period re-export, including stock corrections. Importing both files can duplicate bookings in {{system}}. Import status is unknown.",
+      "infoAria": "Show overlapping export info"
     },
     "history": {
       "title": "Export run history",
@@ -1979,26 +2300,34 @@
       "generatedBy": "Generated by:",
       "sha256": "SHA-256:",
       "created": "Created:",
-      "downloadNote": "Download events record who retrieved these bytes and the checksum. They do not indicate successful DATEV import.",
       "selectRun": "Select a run from the history table."
     },
     "toast": {
       "downloaded": "Export downloaded",
-      "downloadedDescription": "Download is logged for audit. Auto Core Platform does not track DATEV import status.",
+      "downloadedDescription": "The download is logged for audit.",
       "checksumMismatch": "Download checksum mismatch",
       "checksumMismatchDescription": "The file bytes do not match the recorded SHA-256. Do not import this file.",
       "downloadFailed": "Download failed",
       "selectPeriod": "Select a legal entity and closed period dates first.",
       "overlapDetected": "Overlapping export runs detected",
-      "overlapDetectedDescription": "Full period re-export, including stock corrections. Importing both files can duplicate bookings in {{system}}.",
       "previewForbidden": "You do not have access to export this legal entity for the selected period.",
       "previewFailed": "Preview failed",
       "previewFirst": "Run preview before generating an export.",
       "profileSaving": "Wait until accounting profile changes finish saving.",
       "blocked": "Export is blocked. Resolve all blockers or enable the DATEV profile before generating.",
-      "generated": "DATEV export generated",
+      "generated": "Export generated",
       "generatedDescription": "{{documents}} documents · SHA-256 {{hash}}",
       "generateFailed": "Generate failed"
+    },
+    "period": {
+      "reversed": "To is before From.",
+      "notClosed": "Period not closed yet."
+    },
+    "generateReason": {
+      "period": "Fix the period first.",
+      "previewFirst": "Create the preview first.",
+      "profileSaving": "Profile is still saving.",
+      "blocked": "Preview has blockers."
     }
   },
   "dataImport": {
@@ -2668,7 +2997,8 @@
       "open": "Open booking page",
       "slug": "Slug",
       "save": "Save",
-      "saved": "Link saved",
+      "saved": "Link saved: {{slug}}",
+      "slugTooShort": "At least 3 characters",
       "slugHelp": "Allowed: a–z, 0–9, hyphen (3–48 characters).",
       "preview": "New link:",
       "changeTitle": "Change slug?",
@@ -2713,6 +3043,11 @@
       "onlineSharePercent": "Capacity share (%)",
       "holdTtlHours": "Reservation (h)",
       "range": "{{min}}–{{max}}",
+      "windowEmpty": "Lead time exceeds the horizon",
+      "window": "Bookable from {{from}} to {{to}}",
+      "reasonInvalid": "Check the field marked red",
+      "reasonWindow": "Lead time exceeds the horizon",
+      "reasonUnchanged": "Nothing changed yet",
       "save": "Save rules",
       "saved": "Rules saved"
     },
@@ -2848,6 +3183,10 @@
       "workshop_order_cancelled_v1": {
         "name": "Order cancelled",
         "description": "A workshop order was cancelled before work started."
+      },
+      "signature_request_status_changed_v1": {
+        "name": "Signature request changed",
+        "description": "The status of a signature request changed (IDs only, no personal data)."
       }
     },
     "deliveries": {
@@ -2987,5 +3326,12 @@
     "body": "Your input is not saved or was rejected and will be lost.",
     "stay": "Stay",
     "discard": "Leave"
+  },
+  "formErrors": {
+    "required": "Required: please fill in.",
+    "nameRequired": "Enter a name.",
+    "emailRequired": "Enter an email.",
+    "emailInvalid": "Enter a valid email.",
+    "missing": "Missing: {{fields}}"
   }
 }

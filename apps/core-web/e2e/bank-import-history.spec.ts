@@ -14,6 +14,12 @@ const lastImport = (id: string, from: string, to: string) => ({
   uploaded_by: "Anna Buchhalterin",
   imported_count: 3,
   duplicate_count: 1,
+  skipped_zero_count: id === "imp-2" ? 1 : 0,
+  rejected_future_count: id === "imp-2" ? 1 : 0,
+  warnings:
+    id === "imp-2"
+      ? [{ code: "future_date", entry: 4, bankRef: "REF-FUTURE", bookingDate: "2027-01-15" }]
+      : [],
   total_entries: 4,
   booking_from: from,
   booking_to: to,
@@ -143,6 +149,8 @@ test.describe("Bank import history (AUT-1326)", () => {
         body: await page.screenshot(),
         contentType: "image/png",
       });
+      await expect(dialog).toContainText("Übersprungen: 1 mit 0 €, 1 mit Zukunftsdatum");
+      await expect(dialog).toContainText("Eintrag 4 (REF-FUTURE): Datum 15.01.2027 liegt in der Zukunft");
       expect(problems).toEqual([]);
     });
 
@@ -162,6 +170,7 @@ test.describe("Bank import history (AUT-1326)", () => {
       });
       await historyButton.click();
       await expect(page.getByTestId("bank-import-history-item").first()).toBeVisible();
+      await expect(page.getByRole("dialog")).toContainText("REF-FUTURE");
       await testInfo.attach("bank-import-history-drawer-de-375", {
         body: await page.screenshot(),
         contentType: "image/png",

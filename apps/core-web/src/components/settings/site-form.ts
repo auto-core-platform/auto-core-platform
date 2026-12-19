@@ -43,8 +43,15 @@ export function siteToForm(site: AdminSiteRecord): SiteFormState {
   }
 }
 
-export function isSiteFormValid(form: SiteFormState, isEdit: boolean) {
-  return Boolean(form.name.trim()) && (isEdit || (Boolean(form.code.trim()) && Boolean(form.legalEntityId)))
+export type SiteRequiredField = 'legalEntityId' | 'code' | 'name'
+
+/** Required fields still empty (code and legal entity are fixed once the site exists). */
+export function missingSiteFields(form: SiteFormState, isEdit: boolean): SiteRequiredField[] {
+  const missing: SiteRequiredField[] = []
+  if (!isEdit && !form.legalEntityId) missing.push('legalEntityId')
+  if (!isEdit && !form.code.trim()) missing.push('code')
+  if (!form.name.trim()) missing.push('name')
+  return missing
 }
 
 function trimmedOrUndefined(value: string) {

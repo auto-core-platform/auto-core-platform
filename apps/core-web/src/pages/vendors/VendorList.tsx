@@ -32,7 +32,7 @@ import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { useVendorPendingCreate } from './useVendorPendingCreate'
 import { ExistingVendorLink, parseAccountNumberTaken } from './vendor-duplicate'
 
-function VendorNameCell({ vendor, onDismiss }: { vendor: Vendor; onDismiss: (localId: string) => void }) {
+function VendorNameCell({ vendor, onDismiss, onEdit }: { vendor: Vendor; onDismiss: (localId: string) => void; onEdit: (localId: string) => void }) {
     const { t } = useTranslation('common')
     const { t: tf } = useTranslation('finance')
     const { pendingFailure: failure, pendingError } = vendor as PendingCreateRow<Vendor>
@@ -45,7 +45,11 @@ function VendorNameCell({ vendor, onDismiss }: { vendor: Vendor; onDismiss: (loc
                 {vendor.is_active === false ? <Badge variant="outline">{tf('vendors.list.statusInactive')}</Badge> : null}
             </span>
             {failure ? (
-                <InteractionErrorMarker message={failure} onDismiss={() => onDismiss(vendor.id)}>
+                <InteractionErrorMarker
+                    message={failure}
+                    action={{ label: t('dataTable.loading.edit'), onClick: () => onEdit(vendor.id) }}
+                    onDismiss={() => onDismiss(vendor.id)}
+                >
                     {existing ? <ExistingVendorLink vendorId={existing.id} /> : null}
                 </InteractionErrorMarker>
             ) : null}
@@ -62,6 +66,7 @@ function payablesCell(vendor: Vendor, payables: PayablesByVendor, field: 'open_a
 
 function useVendorColumns(
     onDismiss: (localId: string) => void,
+    onEdit: (localId: string) => void,
     t: ReturnType<typeof useTranslation<'finance'>>['t'],
     payables: PayablesByVendor,
     brandOptions: { value: string; label: string }[],
@@ -70,7 +75,7 @@ function useVendorColumns(
         {
             accessorKey: 'name',
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.name')} />,
-            cell: ({ row }) => <VendorNameCell vendor={row.original} onDismiss={onDismiss} />,
+            cell: ({ row }) => <VendorNameCell vendor={row.original} onDismiss={onDismiss} onEdit={onEdit} />,
         },
         {
             accessorKey: 'email',
@@ -98,17 +103,19 @@ function useVendorColumns(
         },
         {
             id: 'openAmount',
+            meta: { mobile: 'additional' },
             header: t('columns.openAmount'),
             enableSorting: false,
             cell: ({ row }) => payablesCell(row.original, payables, 'open_amount'),
         },
         {
             id: 'overdueAmount',
+            meta: { mobile: 'additional' },
             header: t('columns.overdueAmount'),
             enableSorting: false,
             cell: ({ row }) => payablesCell(row.original, payables, 'overdue_amount'),
         },
-    ], [onDismiss, t, payables, brandOptions])
+    ], [onDismiss, onEdit, t, payables, brandOptions])
 }
 
 /** Delete; when linked records block it, the toast offers to deactivate the vendor instead (AUT-1835). */
@@ -169,7 +176,7 @@ export default function VendorList() {
         () => (brands.data ?? []).map((brand) => ({ value: String(brand.id), label: brand.name })),
         [brands.data],
     )
-    const columns = useVendorColumns(pending.dismiss, t, payables, brandOptions)
+    const columns = useVendorColumns(pending.dismiss, pending.edit, t, payables, brandOptions)
 
     return (
         <>
@@ -210,7 +217,13 @@ export default function VendorList() {
                 {...tableState}
             />
 
-            <VendorDialog open={isDialogOpen} onOpenChange={setIsDialogOpen} onCreate={pending.submit} />
+            <VendorDialog
+                open={isDialogOpen}
+                onOpenChange={setIsDialogOpen}
+                onCreate={pending.submit}
+                draft={pending.draft}
+                onDraftConsumed={pending.clearDraft}
+            />
         </>
     )
 }

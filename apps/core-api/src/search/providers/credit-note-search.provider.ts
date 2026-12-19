@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   collectSiteRanked,
-  tierFilter,
+  documentNumberFilters,
   tiersFor,
   type MatchTier,
   type ScoredRow,
@@ -55,8 +55,8 @@ function matchWhere(
 ): Prisma.CreditNoteWhereInput | null {
   const or: Prisma.CreditNoteWhereInput[] = [];
   if (query.kind === 'uuid') or.push({ id: query.text.toLowerCase() });
-  if (query.kind === 'number') {
-    or.push({ credit_number: tierFilter(tier, query.text) });
+  for (const filter of documentNumberFilters(tier, query)) {
+    or.push({ credit_number: filter });
   }
   const customer = customerMatchWhere(query, tier, false);
   if (customer) {

@@ -23,7 +23,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { FieldError, fieldInvalidProps } from '@/components/ui/field-error'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   Sheet,
@@ -62,7 +64,24 @@ function MemberStatusCell({ member }: { member: TenantMember }) {
   const { t } = useTranslation('settings')
   if (!member.isActive) return <StatusBadge status='INACTIVE' />
   if (isInvitePending(member)) return <StatusBadge status='PENDING' label={t('team.status.invited')} />
-  return null
+  return <StatusBadge status='ACTIVE' label={t('team.status.active')} />
+}
+
+function roleHint(t: TFunction<'settings'>, role: TenantMemberRole) {
+  switch (role) {
+    case 'OWNER':
+      return t('team.roleHints.OWNER')
+    case 'ADMIN':
+      return t('team.roleHints.ADMIN')
+    case 'TECH':
+      return t('team.roleHints.TECH')
+    case 'SALES':
+      return t('team.roleHints.SALES')
+    case 'ACCOUNTING':
+      return t('team.roleHints.ACCOUNTING')
+    default:
+      return t('team.roleHints.DEMO')
+  }
 }
 
 function matchesMemberSearch(member: TenantMember, term: string, t: TFunction<'settings'>) {
@@ -113,7 +132,7 @@ function sortMembers(
 }
 
 export function TeamSettingsTab() {
-  const { t } = useTranslation('settings')
+  const { t } = useTranslation(['settings', 'common'])
   const { user, claims } = useAuth()
   const callerRole = claims?.role
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
@@ -257,17 +276,21 @@ export function TeamSettingsTab() {
           {invite.result ? (
             <TeamInviteSuccess invite={invite.result} onClose={invite.closeDialog} />
           ) : (
-          <form onSubmit={invite.submit} className='space-y-4'>
+          <form onSubmit={invite.submit} noValidate className='space-y-4'>
             <div className='space-y-2'>
-              <Label htmlFor='team-invite-email'>{t('team.inviteDialog.email')}</Label>
+              <Label htmlFor='team-invite-email' className={REQUIRED_LABEL_CLASS}>{t('team.inviteDialog.email')}</Label>
               <Input
                 id='team-invite-email'
-                type='email'
+                type='text'
+                inputMode='email'
+                autoComplete='email'
                 value={invite.form.email}
                 onChange={(event) => invite.setEmail(event.target.value)}
                 placeholder={t('team.inviteDialog.emailPlaceholder')}
-                required
+                aria-required
+                {...fieldInvalidProps('team-invite-email-error', invite.emailError)}
               />
+              <FieldError id='team-invite-email-error' message={invite.emailError} />
             </div>
 
             <div className='space-y-2'>
@@ -289,9 +312,39 @@ export function TeamSettingsTab() {
               </Select>
             </div>
 
+            <ul className='space-y-1 text-xs text-muted-foreground' aria-label={t('team.roleHints.title')} data-testid='team-invite-role-hints'>
+              {getSelectableRoles(callerRole).map((role) => (
+                <li key={role} className={role === invite.form.role ? 'text-foreground' : undefined}>
+                  <span className='font-medium'>{formatTenantMemberRole(role)}:</span> {roleHint(t, role)}
+                </li>
+              ))}
+            </ul>
+
             <InviteSitesField selectedIds={invite.form.siteIds} onChange={invite.setSiteIds} />
 
+            {invite.pending ? (
+              <div
+                className='space-y-2 rounded-md border border-border bg-muted/40 p-3'
+                role='alert'
+                data-testid='team-invite-pending'
+              >
+                <p className='text-sm'>{invite.pending.message}</p>
+                <Button
+                  type='button'
+                  variant='outline'
+                  className='min-h-11'
+                  onClick={() => void invite.resendPending()}
+                  disabled={invite.isResending}
+                >
+                  {t('team.inviteDialog.resend')}
+                </Button>
+              </div>
+            ) : null}
+
             <DialogFooter>
+              <Button type='button' variant='outline' onClick={() => invite.onOpenChange(false)}>
+                {t('common:actions.cancel')}
+              </Button>
               <Button type='submit' disabled={invite.isInviting}>
                 {t('team.inviteDialog.submit')}
               </Button>

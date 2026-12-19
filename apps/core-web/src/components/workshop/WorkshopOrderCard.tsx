@@ -25,6 +25,7 @@ import {
   splitOverdueDuration,
 } from '@/pages/workshop/workshop-board-schedule'
 import { WorkshopOrderProgress } from './WorkshopOrderProgress'
+import { formatCustomerName } from '@/lib/format-customer-name'
 import { EstimateStateBadge } from './EstimateStateBadge'
 import { PartsBorderText, PartsStatusBadge } from './PartsStatusBadge'
 import type {
@@ -63,11 +64,7 @@ const partsStatusBorder: Record<PartsStatus, string> = {
 }
 
 function getCustomerName(order: BoardOrder, dealerStockLabel: string): string {
-  if (!order.customer) return dealerStockLabel
-  if (order.customer.type === 'COMPANY' && order.customer.companyName) {
-    return order.customer.companyName
-  }
-  return `${order.customer.firstName ?? ''} ${order.customer.lastName ?? ''}`.trim()
+  return order.customer ? formatCustomerName(order.customer) : dealerStockLabel
 }
 
 // The mouse and touch sensors start a drag from any element inside the card, so the Assign
@@ -468,7 +465,7 @@ interface WorkshopOrderCardProps {
   order: BoardOrder
   isPlaceholder?: boolean
   isMoving?: boolean
-  /** Board search/filter result: `true` highlights the card, `false` dims it, `undefined` = no filter active. */
+  /** Board search/filter result: `true` highlights the card, `false` hides it, `undefined` = no filter active. */
   searchMatch?: boolean
   quickAssignTargets?: BoardAssignmentTarget[]
   assignmentHintKind?: BoardAssignmentTarget['kind'] | null
@@ -480,11 +477,13 @@ interface WorkshopOrderCardProps {
 }
 
 export function WorkshopOrderCard({ canAssign = true, searchMatch, ...props }: WorkshopOrderCardProps) {
+  // Board search hides cards that do not match; dimming alone left them looking actionable.
+  if (searchMatch === false) return null
   return (
     <div
       data-testid={`board-card-match-${props.order.id}`}
       data-search-match={searchMatch === undefined ? undefined : String(searchMatch)}
-      className={cn('rounded-md', searchMatch === true && 'ring-2 ring-primary', searchMatch === false && 'opacity-40')}
+      className={cn('rounded-md', searchMatch === true && 'ring-2 ring-primary')}
     >
       {canAssign ? (
         <DraggableWorkshopOrderCard {...props} />

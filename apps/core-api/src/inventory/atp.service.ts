@@ -5,6 +5,7 @@ import {
   InternalServerErrorException,
   Logger,
 } from '@nestjs/common';
+import { assertStockQuantityValid } from './stock-quantity-unit.js';
 import {
   LocationType,
   PartsReservationKind,
@@ -63,6 +64,7 @@ interface MutationStock {
   location_id: string;
   quantity_on_hand: Prisma.Decimal;
   quantity_reserved: Prisma.Decimal;
+  catalog_item: { unit: string | null };
 }
 
 interface ActiveReservation {
@@ -100,6 +102,7 @@ export class AtpService {
     const context = await this.getRequestContext(params.siteId);
     const tx = prismaVal ?? this.prisma;
     const stock = await this.findMutationStock(tx, params.stockId, context);
+    assertStockQuantityValid({ unit: stock.catalog_item.unit, quantity });
 
     this.calculateAtp(stock, {
       operation: 'reserve_on_hand',
@@ -176,6 +179,7 @@ export class AtpService {
       tenantId: params.tenantId,
       siteId: params.siteId,
     });
+    assertStockQuantityValid({ unit: stock.catalog_item.unit, quantity });
 
     this.calculateAtp(stock, {
       operation: 'deduct_on_hand_for_sale',
@@ -372,7 +376,7 @@ export class AtpService {
   ): Promise<MutationStock> {
     const stock = await tx.inventoryStock.findFirst({
       where: this.buildStockWhere(stockId, context),
-      select: STOCK_SELECT,
+      select: { ...STOCK_SELECT, catalog_item: { select: { unit: true } } },
     });
 
     if (!stock) {

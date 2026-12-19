@@ -17,6 +17,11 @@ describe('MissingCostNotice (AUT-2327)', () => {
     expect(screen.getByTestId('po-missing-cost-receive')).toHaveTextContent('2 Positionen ohne EK')
   })
 
+  it('warns next to the mark-as-sent action with its own test id', () => {
+    render(<MissingCostNotice items={[{ unit_cost: null }]} context="markSent" />)
+    expect(screen.getByTestId('po-missing-cost-markSent')).toHaveTextContent('1 Position ohne EK')
+  })
+
   it('renders nothing when all lines are priced', () => {
     render(<MissingCostNotice items={[{ unit_cost: '1.00' }]} context="receive" />)
     expect(screen.queryByRole('status')).not.toBeInTheDocument()

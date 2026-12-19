@@ -66,10 +66,10 @@ describe('VoiceTranslationSettingsTab', () => {
     ).toBeInTheDocument()
   })
 
-  it('states what the translation is for and hints on the target language', () => {
+  it('renders no purpose sentence above the form', () => {
     renderTab()
 
-    expect(screen.getByText(deSettings.voiceTranslation.purpose)).toBeInTheDocument()
+    expect(screen.queryByText(/in die Zielsprache übersetzt/)).not.toBeInTheDocument()
   })
 
   it.each([

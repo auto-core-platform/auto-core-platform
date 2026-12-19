@@ -5,6 +5,9 @@ import {
   findSequenceViolation,
   sequenceInvalid,
   requireNote,
+  assertShiftsNotTooLong,
+  attendanceReviewThresholdMs,
+  reviewFlaggedIds,
 } from './hr-attendance-sequence.js';
 
 const at = (hhmm: string, day = '2026-08-21') => new Date(`${day}T${hhmm}:00Z`);
@@ -139,5 +142,60 @@ describe('sequenceInvalid', () => {
       conflictingType: T.CLOCK_IN,
       conflictingAt: '08.12. 13:30',
     });
+  });
+});
+
+describe('shift length helpers (AUT-2589)', () => {
+  const ev = (id: string, type: T, at: string) => ({
+    id,
+    type,
+    occurredAt: new Date(at),
+  });
+  const shift = (hours: number, minutes = 0) => [
+    ev('a', T.CLOCK_IN, '2026-11-10T06:00:00Z'),
+    ev(
+      'b',
+      T.CLOCK_OUT,
+      new Date(
+        Date.parse('2026-11-10T06:00:00Z') + (hours * 60 + minutes) * 60_000,
+      ).toISOString(),
+    ),
+  ];
+
+  it('rejects over 24 h, accepts exactly 24 h', () => {
+    expect(() =>
+      assertShiftsNotTooLong(shift(24), [at('08:00', '2026-11-10')]),
+    ).not.toThrow();
+    expect(() =>
+      assertShiftsNotTooLong(shift(24, 1), [at('08:00', '2026-11-10')]),
+    ).toThrow(expect.objectContaining({ status: 400 }));
+  });
+
+  it('ignores an older stored long shift that the change does not touch', () => {
+    const stored = [
+      ...shift(27),
+      ev('c', T.CLOCK_IN, '2026-11-20T06:00:00Z'),
+      ev('d', T.CLOCK_OUT, '2026-11-20T10:00:00Z'),
+    ];
+    expect(() =>
+      assertShiftsNotTooLong(stored, [at('08:00', '2026-11-20')]),
+    ).not.toThrow();
+    expect(() =>
+      assertShiftsNotTooLong(stored, [at('08:00', '2026-11-11')]),
+    ).toThrow(expect.objectContaining({ status: 400 }));
+  });
+
+  it('flags from the threshold on, never at or below it', () => {
+    expect([...reviewFlaggedIds(shift(12), 12 * 3_600_000)]).toEqual([]);
+    expect([...reviewFlaggedIds(shift(12, 1), 12 * 3_600_000)].sort()).toEqual([
+      'a',
+      'b',
+    ]);
+  });
+
+  it('reads the threshold from the env value and falls back to 12 h', () => {
+    expect(attendanceReviewThresholdMs('10')).toBe(10 * 3_600_000);
+    expect(attendanceReviewThresholdMs('x')).toBe(12 * 3_600_000);
+    expect(attendanceReviewThresholdMs(undefined)).toBe(12 * 3_600_000);
   });
 });

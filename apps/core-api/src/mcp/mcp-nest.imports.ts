@@ -11,6 +11,7 @@ import { DryRunModule } from '../dry-run/dry-run.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { InvoicesModule } from '../invoices/invoices.module.js';
 import { LoanerVehiclesModule } from '../loaner-vehicles/loaner-vehicles.module.js';
+import { MechanicMcpModule } from '../mechanic/mechanic-mcp.module.js';
 import { PartsRequisitionModule } from '../parts-requisition/parts-requisition.module.js';
 import { PendingActionExecutorModule } from '../pending-action-executor/pending-action-executor.module.js';
 import { SiteModule } from '../site/site.module.js';
@@ -33,6 +34,7 @@ export const MCP_NEST_IMPORTS = [
   CustomerModule,
   VehicleModule,
   WorkshopModule,
+  MechanicMcpModule,
   CatalogModule,
   InventoryModule,
   PartsRequisitionModule,

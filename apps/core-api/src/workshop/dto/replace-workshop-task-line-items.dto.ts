@@ -47,13 +47,15 @@ export class ReplaceWorkshopTaskLineItemDto {
 
   @ApiProperty({
     example: 1.5,
-    minimum: 0.001,
+    minimum: 0,
     maximum: MAX_LINE_ITEM_QUANTITY,
     multipleOf: 0.001,
     type: 'number',
+    description:
+      'At least 0.001; 0 is accepted only for an already cancelled line, which is ignored.',
   })
   @IsNumber({ maxDecimalPlaces: 3 })
-  @Min(0.001)
+  @Min(0)
   @MaxLineItemQuantity()
   @Type(() => Number)
   qty!: number;

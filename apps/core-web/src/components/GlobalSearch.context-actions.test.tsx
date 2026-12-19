@@ -613,7 +613,7 @@ describe('GlobalSearch context actions', () => {
 
     renderOnRoute('/vehicles/veh-1')
     fireEvent.change(screen.getByPlaceholderText(PLACEHOLDER), { target: { value: 'workshop' } })
-    fireEvent.click(screen.getByText('Intake: create workshop order'))
+    fireEvent.click(screen.getByText('New order'))
 
     expect(mockNavigate).toHaveBeenCalledWith(
       '/workshop/intake?vehicleId=veh-1&customerId=cust-1',
@@ -626,11 +626,12 @@ describe('GlobalSearch context actions', () => {
       estimate_number: 'KV-2026-0001',
       version: 2,
       workshop_order_id: 'order-9',
+      status: 'SENT',
     }
 
-    function renderEstimateList() {
+    function renderEstimateList(version: Record<string, unknown> = estimateVersion) {
       vi.mocked(estimatesApi.useWorkshopEstimateVersion).mockReturnValue({
-        data: estimateVersion,
+        data: version,
         isLoading: false,
       } as unknown as ReturnType<typeof estimatesApi.useWorkshopEstimateVersion>)
       const tree = (open: boolean) => (
@@ -671,6 +672,13 @@ describe('GlobalSearch context actions', () => {
       expect(mockNavigate).toHaveBeenCalledWith(
         '/workshop/estimates?version=ver-1&number=KV-2026-0001&action=estimate.followUp',
       )
+    })
+
+    it('offers no follow-up for a draft version (AUT-2529)', () => {
+      renderEstimateList({ ...estimateVersion, status: 'DRAFT' })
+
+      expect(screen.getByText('Open estimate')).toBeInTheDocument()
+      expect(screen.queryByText('Follow up')).toBeNull()
     })
 
     it('offers no estimate action to a role that cannot manage estimates', () => {
@@ -834,15 +842,15 @@ describe('GlobalSearch context actions', () => {
       renderOnRoute('/vendors/vendor-1')
       expect(screen.getByText('Current record')).toBeInTheDocument()
       expect(screen.getByText('+ Import price list')).toBeInTheDocument()
-      expect(screen.getByText('Purchase order')).toBeInTheDocument()
-      expect(screen.getByText('Purchase bill')).toBeInTheDocument()
+      expect(screen.getByText('Create purchase order')).toBeInTheDocument()
+      expect(screen.getByText('Create purchase bill')).toBeInTheDocument()
 
       cleanup()
       authState.role = 'TECH'
       mockSession('TECH')
       renderOnRoute('/vendors/vendor-1')
       expect(screen.queryByText('+ Import price list')).toBeNull()
-      expect(screen.queryByText('Purchase order')).toBeNull()
+      expect(screen.queryByText('Create purchase order')).toBeNull()
     })
   })
 
@@ -861,9 +869,9 @@ describe('GlobalSearch context actions', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/dashboard?action=dashboard.addWidget', { replace: true })
   })
 
-  it('offers "Bill an order" on the invoice list and opens the order picker through ?action= (AUT-1593)', () => {
+  it('offers "New invoice" on the invoice list and opens the order picker through ?action= (AUT-1593)', () => {
     renderOnRoute('/sales/invoices')
-    fireEvent.click(screen.getByRole('option', { name: /Bill an order/ }))
+    fireEvent.click(screen.getByRole('option', { name: /New invoice/ }))
     expect(mockNavigate).toHaveBeenCalledWith('/sales/invoices?action=invoice.createFromOrder', { replace: true })
   })
 

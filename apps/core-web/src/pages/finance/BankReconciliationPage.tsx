@@ -5,6 +5,7 @@ import type { BankTransactionStatus, BankTransactionSummary } from '@/api/useBan
 import { PageHeader } from '@/components/layout/PageHeader'
 import { BankIgnoreReasonDialog } from '@/components/finance/bank-ignore-reason-dialog'
 import { Button } from '@/components/ui/button'
+import { InfoHint } from '@/components/ui/info-hint'
 import { BankTransactionFilterBar } from '@/components/finance/bank-transaction-filters'
 import { formatCurrency } from '@/lib/format'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -16,6 +17,7 @@ import {
   TransactionListPane,
   UndoBankTransactionDialog,
 } from '@/components/finance/bank-reconciliation-parts'
+import { InfiniteListRefreshNotice } from '@/components/list/InfiniteListRefreshNotice'
 import { BankDetailSlot } from '@/components/finance/bank-detail-slot'
 import { useIsBelowWidth } from '@/hooks/use-mobile'
 import { IgnoredKindFilter } from '@/components/finance/bank-ignored-info'
@@ -110,7 +112,6 @@ export default function BankReconciliationPage() {
       <PageHeader
         className="mb-0"
         title={t('bankReconciliation.title')}
-        description={<span data-testid="bank-statement-format-hint">{t('bankReconciliation.uploadFormatHint')}</span>}
         actions={
           <>
             <input
@@ -118,6 +119,8 @@ export default function BankReconciliationPage() {
               type="file"
               accept=".xml,.053,application/xml,text/xml"
               className="sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
               aria-label={t('bankReconciliation.aria.uploadInput')}
               onChange={(event) => {
                 const file = event.target.files?.[0]
@@ -144,6 +147,9 @@ export default function BankReconciliationPage() {
                 ? t('bankReconciliation.uploading')
                 : t('bankReconciliation.uploadStatement')}
             </Button>
+            <InfoHint label={t('bankReconciliation.uploadFormatHintLabel')} data-testid="bank-statement-format-hint">
+              {t('bankReconciliation.uploadFormatHint')}
+            </InfoHint>
           </>
         }
       />
@@ -155,6 +161,7 @@ export default function BankReconciliationPage() {
         period={review.filterState.filters}
         onPeriodChange={review.filterState.setPeriod}
         hasFilters={review.filterState.hasFilters}
+        periodReversed={review.filterState.periodReversed}
         onClear={review.filterState.clear}
       />
 
@@ -166,7 +173,7 @@ export default function BankReconciliationPage() {
 
         {STATUS_TABS.map((status) => (
           <TabsContent key={status} value={status} className="mt-6">
-            {review.statusFilter === status ? (
+            {review.statusFilter === status && !review.filterState.periodReversed ? (
               <>
               <TabIntro
                 status={status}
@@ -175,7 +182,8 @@ export default function BankReconciliationPage() {
                 onIgnoredKindChange={review.setIgnoredKind}
               />
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                <div className="min-w-0 lg:col-span-5">
+                <div className="min-w-0 space-y-3 lg:col-span-5">
+                  <InfiniteListRefreshNotice queryKey={review.transactionsQueryKey} />
                   <TransactionListPane
                     transactions={review.transactions}
                     statusFilter={review.statusFilter}

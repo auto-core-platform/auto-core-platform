@@ -1,5 +1,16 @@
 {
   "status": {
+    "SIGNATURE_PREPARING": "Preparing",
+    "SIGNATURE_SENT": "Sent for signature",
+    "SIGNATURE_PARTIAL": "Partly signed",
+    "SIGNATURE_SIGNED": "Signed",
+    "SIGNATURE_EXPIRED": "Expired",
+    "SIGNATURE_WITHDRAWN": "Withdrawn",
+    "SIGNATURE_FAILED": "Failed",
+    "PRIVACY_CURRENT": "Current",
+    "PRIVACY_NEW_VERSION": "New edition open",
+    "PRIVACY_REQUEST_OPEN": "Request open",
+    "PRIVACY_NEVER": "Never signed",
     "KVA_DRAFT": "Estimate draft",
     "KVA_PENDING": "Estimate pending",
     "KVA_APPROVED": "Estimate approved",
@@ -577,6 +588,13 @@
     "generic": "Unknown"
   },
   "auditField": {
+    "lock_date": "Lock date",
+    "next_invoice_number": "Next invoice number",
+    "invoice_prefix": "Invoice prefix",
+    "dunning_enabled": "Dunning enabled",
+    "dunning_b2b_flat_fee_enabled": "B2B dunning flat fee",
+    "dunning_block": "Dunning block",
+    "dunning_state": "Dunning state",
     "first_name": "First name",
     "last_name": "Last name",
     "name": "Name",
@@ -686,7 +704,14 @@
     "user_id": "User",
     "is_owner": "Owner",
     "is_demo": "Demo access",
-    "demo_access_expires_at": "Demo access until"
+    "demo_access_expires_at": "Demo access until",
+    "dunning_levels": "Dunning levels",
+    "id": "ID",
+    "created_at": "Created at",
+    "updated_at": "Updated at",
+    "tenant_id": "Tenant",
+    "hourly_rate_snapshot": "Hourly rate (snapshot)",
+    "cost_basis_snapshot": "Cost basis (snapshot)"
   },
   "auditActorType": {
     "user": "User",
@@ -701,6 +726,79 @@
   "auditFieldByEntity": {
     "customer": {
       "type": "Customer type"
+    },
+    "workshoporder": {
+      "order_number": "Order number",
+      "purpose": "Order purpose",
+      "bill_to_customer_id": "Bill-to customer",
+      "staging_location_id": "Staging location",
+      "mechanic_id": "Mechanic",
+      "bay_id": "Bay",
+      "online_booking_request_id": "Online booking request",
+      "odometer": "Odometer",
+      "fuel_level": "Fuel level",
+      "reported_issue": "Reported issue",
+      "priority": "Priority",
+      "scheduled_start_at": "Scheduled start",
+      "scheduled_end_at": "Scheduled end",
+      "reschedule_notice_from_start_at": "Previous start",
+      "pickup_promised_at": "Promised pickup",
+      "callback_phone": "Callback phone",
+      "approval_limit_cents": "Approval limit (cents)",
+      "vehicle_handed_over_at": "Vehicle handed over at",
+      "vehicle_handed_over_by": "Vehicle handed over by"
+    },
+    "workshoptask": {
+      "mechanic_id": "Mechanic",
+      "bay_id": "Bay",
+      "mechanic_notes": "Mechanic notes",
+      "warranty_claim_id": "Warranty claim",
+      "scheduled_date": "Scheduled date",
+      "sequence": "Sequence"
+    },
+    "workshopcheckin": {
+      "odometer": "Odometer",
+      "fuel_level": "Fuel level",
+      "revision": "Revision",
+      "condition_json": "Condition",
+      "damage_markers_json": "Damage markers",
+      "items_left": "Items left",
+      "key_count": "Key count",
+      "completed_at": "Completed at",
+      "completed_by_user_id": "Completed by",
+      "inspection_id": "Inspection",
+      "signed_by_name": "Signed by",
+      "signed_at": "Signed at",
+      "acknowledgement_version": "Acknowledgement version",
+      "acknowledgement_text": "Acknowledgement text"
+    },
+    "workshoptasklineitem": {
+      "workshop_task_id": "Task",
+      "part_execution_status": "Part status",
+      "item_no": "Item number",
+      "requested_text": "Requested text",
+      "catalog_item_id": "Catalog item",
+      "source_system": "Source system",
+      "external_operation_code": "External operation code",
+      "fitment_notes": "Fitment notes",
+      "cost_price_est": "Estimated cost price",
+      "oem_numbers": "OEM numbers",
+      "labor_category_id": "Labor category",
+      "labor_operation_id": "Labor operation",
+      "standard_aw": "Standard AW",
+      "actual_hours": "Actual hours",
+      "internal_cost_rate": "Internal cost rate",
+      "deferred_part_reservation": "Reserve part later",
+      "package_version_id": "Package version",
+      "package_group_id": "Package group",
+      "customer_share_pct": "Customer share (%)"
     }
+  },
+  "bankStatementField": {
+    "REFERENCE": "Reference",
+    "DATE": "Booking date",
+    "VALUE_DATE": "Value date",
+    "AMOUNT": "Amount",
+    "DIRECTION": "Debit/credit"
   }
 }

@@ -87,6 +87,46 @@ for (const viewport of viewports) {
       expect(errors).toEqual([]);
     });
 
+    test(`WHEN the list opens THEN its aria-label is translated, not Suggestions (${viewport.name})`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
+      await mockVendors(page, [mahle, birner]);
+      await new AutoCorePage(page, DE_FINANCE.purchaseOrders.list.create).navigate("/purchase-orders/new");
+
+      await expect(page.getByRole("listbox", { name: create.listLabel })).toBeVisible();
+      await expect(page.getByRole("listbox", { name: "Suggestions" })).toHaveCount(0);
+      await testInfo.attach(`po-create-vendor-listbox-label-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+      expect(errors).toEqual([]);
+    });
+
+    test(`WHEN the search text is inside a name THEN only containing vendors show, no fuzzy hits (${viewport.name})`, async ({
+      page,
+    }, testInfo) => {
+      const errors = trackErrors(page);
+      await mockVendors(page, [mahle, birner]);
+      await new AutoCorePage(page, DE_FINANCE.purchaseOrders.list.create).navigate("/purchase-orders/new");
+
+      const search = page.getByRole("combobox", { name: create.searchLabel });
+      await search.fill("AHLE F");
+      await expect(page.getByRole("option")).toHaveCount(1);
+      await expect(page.getByRole("option", { name: /Mahle Filter/ })).toBeVisible();
+      await testInfo.attach(`po-create-vendor-substring-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+
+      await search.fill("mhl");
+      await expect(page.getByText(create.noMatch)).toBeVisible();
+      await expect(page.getByRole("option")).toHaveCount(0);
+      await testInfo.attach(`po-create-vendor-no-fuzzy-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+      expect(errors).toEqual([]);
+    });
+
     test(`WHEN nothing matches THEN the empty state is shown (${viewport.name})`, async ({ page }, testInfo) => {
       const errors = trackErrors(page);
       await mockVendors(page, [mahle, birner]);

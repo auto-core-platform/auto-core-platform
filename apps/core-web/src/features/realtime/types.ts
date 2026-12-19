@@ -31,14 +31,29 @@ export type RealtimeEntityType =
   | "FISCAL_RECEIPT"
   | "SAVED_VIEW"
   | "TYRE_SET"
-  | "WORKSHOP_BOOKING_REQUEST";
+  | "WORKSHOP_BOOKING_REQUEST"
+  | "LOANER_VEHICLE"
+  | "LOANER_BOOKING"
+  | "EMPLOYEE"
+  | "BANK_TRANSACTION"
+  | "REVENUE_GROUP"
+  | "INVENTORY_STOCK"
+  | "STORAGE_LOCATION"
+  | "INVENTORY_COUNT"
+  | "BAY"
+  | "SITE"
+  | "CUSTOMER_NOTE"
+  | "SIGNATURE_REQUEST";
 
 export type RealtimeEntityAction = "CREATED" | "UPDATED" | "DELETED";
 
 export interface EntityUpdatedPayload {
   type: RealtimeEntityType;
   action: RealtimeEntityAction;
+  /** Present on every event except the summary of a bulk write above the server cap (`bulk: true`). */
   entityId?: string;
+  bulk?: boolean;
+  siteId?: string;
   timestamp: string;
 }
 

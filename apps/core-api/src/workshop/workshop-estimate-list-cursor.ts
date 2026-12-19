@@ -4,6 +4,7 @@ import {
   LIST_CURSOR_ENDPOINT,
   listCursorParamForbiddenException,
   listCursorSortUnsupportedException,
+  parseListLimit,
   type KeysetSortDirection,
 } from '../common/list-cursor/index.js';
 import type { EstimateScope } from './workshop-estimate-scope.js';
@@ -16,11 +17,11 @@ export const WORKSHOP_ESTIMATE_CURSOR_ENDPOINT =
 const WORKSHOP_ESTIMATE_CURSOR_DEFAULT_LIMIT = 50;
 
 /**
- * Cursor-capable estimate sorts (ADR-0035 §3). Only `sent_at` (the default scalar sort on
- * `WorkshopEstimateVersion`) is cursor-backed; relation (`estimate_number`, `order_number`,
+ * Cursor-capable estimate sorts (ADR-0035 §3). Only the scalar sorts `created_at` (default) and `sent_at` are cursor-backed; relation (`estimate_number`, `order_number`,
  * `customer_name`, `vehicle_plate`) and computed (`status`) sorts stay on the legacy Load more flow.
  */
 const WORKSHOP_ESTIMATE_CURSOR_SORTS = {
+  created_at: { prismaField: 'createdAt', valueKind: 'date', nullable: false },
   sent_at: { prismaField: 'sent_at', valueKind: 'date', nullable: true },
 } as const;
 
@@ -28,7 +29,7 @@ export type WorkshopEstimateCursorQuery = {
   search?: string;
   customerId?: string;
   orderId?: string;
-  status?: WorkshopEstimateStatus;
+  status?: WorkshopEstimateStatus[];
   sentFrom?: string;
   sentTo?: string;
   deviating?: boolean;
@@ -51,12 +52,12 @@ export function assertNoOffsetParams(query: WorkshopEstimateCursorQuery): void {
   }
 }
 
-/** Newest sent first: `sent_at DESC NULLS LAST, id DESC` unless the client picks a direction. */
+/** Newest first: `createdAt DESC, id DESC` (drafts have no sent date, so they sort with the rest) unless the client picks a direction. */
 export function resolveWorkshopEstimateCursorSort(
   sortField?: string,
   sortDirection?: KeysetSortDirection,
 ) {
-  const field = sortField ?? 'sent_at';
+  const field = sortField ?? 'created_at';
   if (!Object.hasOwn(WORKSHOP_ESTIMATE_CURSOR_SORTS, field)) {
     throw listCursorSortUnsupportedException();
   }
@@ -70,12 +71,12 @@ export function resolveWorkshopEstimateCursorSort(
   };
 }
 
+/** No `limit` gives the default; a value that is not a whole number from 1 to the ceiling is 400 `LIST_LIMIT_INVALID` (AUT-2538). */
 export function resolveWorkshopEstimateCursorLimit(limit?: string): number {
-  const parsed = Number.parseInt(limit ?? '', 10);
-  const requested = Number.isFinite(parsed)
-    ? parsed
-    : WORKSHOP_ESTIMATE_CURSOR_DEFAULT_LIMIT;
-  return Math.min(Math.max(1, requested), GLOBAL_LIST_LIMIT_MAX);
+  return parseListLimit(limit, {
+    defaultLimit: WORKSHOP_ESTIMATE_CURSOR_DEFAULT_LIMIT,
+    max: GLOBAL_LIST_LIMIT_MAX,
+  });
 }
 
 /** Exactly the filters the resolver applies; any change resets the cursor chain. */
@@ -86,7 +87,7 @@ export function workshopEstimateListFilterContext(
     search: query.search?.trim() ?? '',
     customerId: query.customerId ?? '',
     orderId: query.orderId ?? '',
-    status: query.status ?? '',
+    status: [...(query.status ?? [])].sort().join(','),
     sentFrom: query.sentFrom ?? '',
     sentTo: query.sentTo ?? '',
     deviating: query.deviating === true,

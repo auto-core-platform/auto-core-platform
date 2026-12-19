@@ -402,6 +402,100 @@ describe('CatalogProviderSettingsService', () => {
   });
 });
 
+describe('CatalogProviderSettingsService adapter ids (AUT-2603)', () => {
+  const service = new CatalogProviderSettingsService(
+    mockPrisma as unknown as PrismaService,
+    mockTenantContext as unknown as TenantContextService,
+  );
+  const row = {
+    id: 'settings-1',
+    tenant_id: tenantId,
+    default_identity_adapter_id: null,
+    default_parts_aftermarket_adapter_id: null,
+    default_labor_aftermarket_adapter_id: null,
+    default_labor_category_id: null,
+    defaultLaborCategory: null,
+    aw_minutes: 6,
+    identity_credentials_secret_ref: null,
+    parts_aftermarket_credentials_secret_ref: null,
+    labor_aftermarket_credentials_secret_ref: null,
+    updatedAt: new Date(),
+  };
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    mockTenantContext.getTenantId.mockResolvedValue(tenantId);
+    mockPrisma.$transaction.mockImplementation(
+      async (callback: (tx: typeof mockPrisma) => Promise<unknown>) =>
+        callback(mockPrisma),
+    );
+    mockPrisma.catalogOemConcern.upsert.mockResolvedValue({});
+    mockPrisma.catalogOemConcern.findMany.mockResolvedValue([]);
+    mockPrisma.catalogProviderSettings.findFirst.mockResolvedValue(row);
+    mockPrisma.catalogProviderSettings.findFirstOrThrow.mockResolvedValue(row);
+  });
+
+  it.each([
+    'defaultIdentityAdapterId',
+    'defaultPartsAftermarketAdapterId',
+    'defaultLaborAftermarketAdapterId',
+  ] as const)(
+    'rejects an unknown %s with CATALOG_ADAPTER_UNKNOWN and stores nothing',
+    async (field) => {
+      const error = await service
+        .updateSettings({ [field]: 'does-not-exist' })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect((error as BadRequestException).getResponse()).toMatchObject({
+        code: 'CATALOG_ADAPTER_UNKNOWN',
+      });
+      expect(mockPrisma.catalogProviderSettings.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it('stores an empty adapter id as null', async () => {
+    await service.updateSettings({ defaultIdentityAdapterId: '' });
+
+    expect(
+      mockPrisma.catalogProviderSettings.update.mock.calls[0][0].data,
+    ).toEqual({ default_identity_adapter_id: null });
+  });
+
+  it('stores a known adapter id, including the identity sandbox adapter', async () => {
+    await service.updateSettings({
+      defaultIdentityAdapterId: SANDBOX_CATALOG_ADAPTER_IDS.VEHICLE_IDENTITY,
+      defaultPartsAftermarketAdapterId:
+        SANDBOX_CATALOG_ADAPTER_IDS.AFTERMARKET_PARTS,
+    });
+
+    expect(
+      mockPrisma.catalogProviderSettings.update.mock.calls[0][0].data,
+    ).toEqual({
+      default_identity_adapter_id: 'sandbox-vehicle-identity',
+      default_parts_aftermarket_adapter_id: 'sandbox-aftermarket-parts',
+    });
+  });
+
+  it('never outputs a stored unknown adapter id as free text', async () => {
+    mockPrisma.catalogProviderSettings.findFirst.mockResolvedValue({
+      ...row,
+      default_identity_adapter_id: '<script>x</script>',
+      default_parts_aftermarket_adapter_id: 'removed-adapter',
+      default_labor_aftermarket_adapter_id:
+        SANDBOX_CATALOG_ADAPTER_IDS.AFTERMARKET_LABOR,
+    });
+
+    const result = await service.getSettings();
+
+    expect(result.defaultIdentityAdapterId).toBeNull();
+    expect(result.defaultPartsAftermarketAdapterId).toBeNull();
+    expect(result.defaultLaborAftermarketAdapterId).toBe(
+      'sandbox-aftermarket-labor',
+    );
+  });
+});
+
 describe('CatalogProviderSettingsService.testConnection', () => {
   const service = new CatalogProviderSettingsService(
     mockPrisma as unknown as PrismaService,
@@ -450,7 +544,7 @@ describe('CatalogProviderSettingsService.testConnection', () => {
       },
       {
         slot: 'laborAftermarket',
-        adapterId: 'removed-adapter',
+        adapterId: null,
         status: 'error',
         code: 'adapter_unknown',
       },

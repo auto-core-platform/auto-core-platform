@@ -253,7 +253,7 @@ export function AuditLogsTab() {
               ))}
               {fields.length > 3 && (
                 <Badge variant="outline" className="text-xs px-1.5 py-0 text-muted-foreground">
-                  +{fields.length - 3}
+                  {t('auditLogs.changedFieldsMore', { count: fields.length - 3 })}
                 </Badge>
               )}
             </div>
@@ -288,7 +288,7 @@ export function AuditLogsTab() {
 
   return (
     <div className="space-y-6">
-      <AuditIntegrityStatus timezone={timezone} />
+      <AuditIntegrityStatus />
       <AuditLogFilters
         filters={filters}
         members={members?.data ?? []}

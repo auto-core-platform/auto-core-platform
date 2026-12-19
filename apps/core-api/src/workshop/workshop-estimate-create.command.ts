@@ -16,6 +16,8 @@ export interface EstimateCreateBlockContext {
   userRole?: string | null;
   userId?: string | null;
   auditService?: AuditService;
+  /** AUT-2539: the customer asked for the estimate; defaults to true. */
+  requestedByCustomer?: boolean;
 }
 
 export async function createEstimateForOrderInTx(
@@ -64,6 +66,7 @@ export async function createEstimateForOrderInTx(
       workshop_order_id: orderId,
       estimate_number: estimateNumber,
       year,
+      requested_by_customer: blockContext?.requestedByCustomer ?? true,
       versions: {
         create: {
           version: 1,

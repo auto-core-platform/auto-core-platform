@@ -17,6 +17,7 @@ import { UnassignedMechanicsNotice } from './workshop-kpi-unassigned-mechanics'
 import { OpenEntriesCell } from './workshop-kpi-open-entries'
 import { LaborCards, UnassignedRowName } from './workshop-kpi-summary'
 import { KpiRowTargetBadge } from './workshop-kpi-targets'
+import { ClockedRatioValue } from './workshop-kpi-thin-value'
 import type { KpiPeriodMode } from './workshop-kpi-matrix'
 import { KpiDelta, deltaValue, previousRowFor, type KpiCompareMode, type KpiDeltaMetric } from './workshop-kpi-compare'
 
@@ -175,7 +176,7 @@ function LaborRowCells({ row, previous, missing, periodGrouped, isTotal, report 
       </FirstCell>
       {!periodGrouped && <TableCell>{period}</TableCell>}
       <TableCell>{number(row.utilisation_percent, ' %', missing)}<KpiRowTargetBadge metric="utilisation" value={row.utilisation_percent} />{delta('utilisation')}</TableCell>
-      <TableCell>{number(row.productivity_percent, ' %', missing)}<KpiRowTargetBadge metric="productivity" value={row.productivity_percent} />{delta('productivity')}</TableCell>
+      <TableCell><ClockedRatioValue value={row.productivity_percent} formatted={number(row.productivity_percent, ' %', missing)} missing={missing} /><KpiRowTargetBadge metric="productivity" value={row.productivity_percent} />{delta('productivity')}</TableCell>
       <TableCell>{number(row.sold_hours, '', missing)}{delta('sold')}</TableCell>
       <TableCell>{money(row.labor_net_revenue, missing)}{delta('laborNet')}</TableCell>
       <TableCell>{money(row.parts_net_revenue, missing)}</TableCell>
@@ -183,7 +184,7 @@ function LaborRowCells({ row, previous, missing, periodGrouped, isTotal, report 
       <TableCell>{row.closed_orders}</TableCell>
       <TableCell>{money(row.average_net_revenue_per_order, missing)}</TableCell>
       <TableCell>{money(row.effective_hourly_rate, missing)}</TableCell>
-      <TableCell>{money(row.revenue_per_clocked_hour, missing)}</TableCell>
+      <TableCell><ClockedRatioValue value={row.revenue_per_clocked_hour} formatted={money(row.revenue_per_clocked_hour, missing)} missing={missing} /></TableCell>
       <TableCell>{number(row.available_hours, '', missing)}</TableCell>
       <TableCell>{number(row.clocked_hours, '', missing)}</TableCell>
       <AttendanceCells row={row} report={report} missing={missing} />
@@ -422,7 +423,7 @@ export function UnbilledWorkCard({ report, missing, showLink }: { report: Worksh
             </p>
             {showLink && (
               <Link
-                to={APP_ROUTE_PATHS.salesInvoices}
+                to={`${APP_ROUTE_PATHS.salesInvoices}?view=backlog`}
                 className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
               >
                 {t('workshopKpi.unbilledWork.link')}

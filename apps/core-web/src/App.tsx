@@ -34,7 +34,7 @@ import { AdminPhoneNav } from '@/components/navigation/AdminPhoneNav'
 import { IosInstallHint } from '@/components/pwa/IosInstallHint'
 import { AppSidebar } from '@/components/navigation/AppSidebar'
 import { useRouteSidebarOpen } from '@/components/navigation/sidebar-state'
-import { useGlobalSearchTypeAhead } from '@/hooks/useGlobalSearchTypeAhead'
+import { GlobalSearchHost } from '@/components/global-search/GlobalSearchHost'
 import { useGlobalSearchShortcut } from '@/hooks/useGlobalSearchShortcut'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/dashboard-widgets-scope'
@@ -43,6 +43,7 @@ import { SavedViewRenameHost } from '@/features/saved-views/SavedViewRenameHost'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
 import { ensureCustomerSearchI18n } from '@/components/sales/customer-search-i18n'
 import { generateId } from '@/lib/id'
+import { useFocusRescue } from '@/lib/focus-rescue'
 import {
   APP_ROUTE_PATHS,
   LANDING_DEMO_SIGN_IN_FINISH_ALT_PATH,
@@ -73,9 +74,6 @@ import LoginPage from '@/pages/LoginPage'
 import { PlatformOnlyShell } from '@/components/shell/PlatformOnlyShell'
 import { getHttpErrorStatus } from '@/lib/error-utils'
 
-const GlobalSearch = React.lazy(() =>
-  import('@/components/GlobalSearch').then((m) => ({ default: m.GlobalSearch })),
-)
 const LandingDemoEmailLinkCompletionPage = React.lazy(
   () => import('@/pages/LandingDemoEmailLinkCompletionPage'),
 )
@@ -96,6 +94,7 @@ const ShellPurgePrompt = React.lazy(() =>
 )
 
 function AppMain() {
+  useFocusRescue()
   return (
     <SidebarInset id="main-content" tabIndex={-1} className="min-w-0 pb-[max(env(safe-area-inset-bottom,0px),var(--phone-nav-h))]">
       <header className="sticky top-0 z-10 flex min-h-12 shrink-0 items-center gap-2 border-b border-border bg-background pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pt-[env(safe-area-inset-top,0px))]">
@@ -143,22 +142,6 @@ function getOrCreateDeviceId(): string {
   const newId = generateId()
   window.localStorage.setItem('deviceId', newId)
   return newId
-}
-
-function GlobalSearchHost({
-  open,
-  onOpenChange,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}) {
-  const [typedAhead, consumeTypeAhead] = useGlobalSearchTypeAhead(open)
-  if (!open) return null
-  return (
-    <React.Suspense fallback={null}>
-      <GlobalSearch open onOpenChange={onOpenChange} initialQuery={typedAhead} onInitialQueryUsed={consumeTypeAhead} />
-    </React.Suspense>
-  )
 }
 
 function AppShell({

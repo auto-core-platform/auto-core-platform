@@ -52,6 +52,7 @@ import {
 import { createInventoryBulkActions } from './inventory-bulk-actions'
 import { createInventoryLedgerActions } from './inventory-ledger-actions'
 import { createImportJobRowActions } from './import-job-row-actions'
+import { createWorkshopHolidayRowActions } from './workshop-holiday-row-actions'
 import {
   createOpenCampaignsBulkActions,
   createOpenCampaignsPagerActions,
@@ -93,6 +94,7 @@ import { createBankReconciliationActions } from './bank-reconciliation-actions'
 import { createWorkOrderDetailActions } from './work-order-detail-actions'
 import { createWorkOrderEstimateActions } from './work-order-estimate-actions'
 import { createWorkOrderRescheduleNoticeActions } from './work-order-reschedule-notice-actions'
+import { createWorkOrderHandoverActions } from './work-order-handover-actions'
 import { createWorkOrderReadyEmailActions } from './work-order-ready-email-actions'
 import { createWorkOrderMeasurementActions } from './work-order-measurement-actions'
 import { createWarrantyClaimActions } from './warranty-claim-actions'
@@ -126,9 +128,27 @@ import {
   createVehicleStockReservationActions,
   createVehicleStockListActions,
 } from './vehicle-stock-actions'
+import {
+  createAddCurrentListToDashboardAction,
+  createAgentProposalDecisionActions,
+  createCompleteCheckInAction,
+  createRetryCheckInCreateAction,
+  createRetryCheckInUploadsAction,
+  createDashboardWidgetRemoveAction,
+  createPurchaseBillFormActions,
+  createPurchaseBillRemoveLineAction,
+  createSalesOrderFinishAction,
+  createSalesOrderRemoveLineAction,
+  createSaveCurrentViewAction,
+  createWorkOrderCreateAction,
+} from './page-control-actions'
 import { createPlannerNavActions } from './planner-nav-actions'
 import { listVehicleListingActions } from './vehicle-listing-actions'
 import { createWorkshopKpiExportActions } from './workshop-kpi-actions'
+import { createEstimateSignatureActions } from './estimate-signature-actions'
+import { createCustomerPrivacyActions } from './customer-privacy-actions'
+import { createAutosignPrivacyPageActions, createAutosignPrivacyVersionActions } from './autosign-privacy-actions'
+import { createAutosignConnectionActions, createAutosignFailedRequestActions, createAutosignPageActions } from './autosign-connection-actions'
 import { listVehicleStockReportsActions } from './vehicle-stock-reports-actions'
 
 type RecordItem = { id: string; status: string }
@@ -219,6 +239,7 @@ describe('entity action registry helpers', () => {
       ...createWorkOrderMeasurementActions(passthroughT as TFunction<'workshop'>),
       ...createWorkOrderEstimateActions(passthroughT as TFunction<'workshop'>),
       ...createWorkOrderReadyEmailActions(passthroughT as TFunction<'workshop'>),
+      ...createWorkOrderHandoverActions(passthroughT as TFunction<'workshop'>),
       ...createWorkOrderRescheduleNoticeActions(passthroughT as TFunction<'workshop'>),
       ...createWarrantyClaimActions(passthroughT as TFunction<'workshop'>),
       ...createBookingRequestActions(passthroughT as TFunction<'workshop'>),
@@ -253,8 +274,21 @@ describe('entity action registry helpers', () => {
       ...createStockTransferDetailActions(passthroughT as TFunction<['inventory', 'common']>),
       ...createStockTransferDocumentActions(passthroughT as TFunction<['inventory', 'common']>),
       ...createImportJobRowActions(passthroughT as TFunction<'settings'>),
+      ...createWorkshopHolidayRowActions(passthroughT as TFunction<'settings'>),
       ...createWorkshopCommandActions(passthroughT as TFunction<'workshop'>),
       ...createPlannerNavActions(passthroughT as TFunction<'workshop'>),
+      createWorkOrderCreateAction(passthroughT as TFunction<'workshop'>),
+      createCompleteCheckInAction(passthroughT as TFunction<'workshop'>),
+      createRetryCheckInCreateAction(passthroughT as TFunction<'workshop'>),
+      createRetryCheckInUploadsAction(passthroughT as TFunction<'workshop'>),
+      ...Object.values(createPurchaseBillFormActions(passthroughT as TFunction<'finance'>)),
+      createPurchaseBillRemoveLineAction(passthroughT as TFunction<'finance'>),
+      createSalesOrderFinishAction(passthroughT as TFunction<'sales'>),
+      createSalesOrderRemoveLineAction(passthroughT as TFunction<'sales'>),
+      ...Object.values(createAgentProposalDecisionActions(passthroughT as TFunction<'agent'>)),
+      createAddCurrentListToDashboardAction(passthroughT as TFunction<'common'>),
+      createDashboardWidgetRemoveAction(passthroughT as TFunction<'common'>),
+      createSaveCurrentViewAction(passthroughT as TFunction<'common'>),
       createWorkshopScanLabelAction(passthroughT as TFunction<'inventory'>),
       createCreditNotePrintAction(passthroughT as TFunction<'finance'>),
       ...Object.values(createCreditNoteDraftActions(passthroughT as TFunction<'finance'>)),
@@ -294,6 +328,8 @@ describe('entity action registry helpers', () => {
       createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).filterOverdue,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).markAsSent,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).send,
+      createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).viewPdf,
+      createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).cancel,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).createBill,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).receive,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).quickAdd,
@@ -310,6 +346,13 @@ describe('entity action registry helpers', () => {
       createLegacyOpenItemsExportAction(passthroughT as TFunction<'finance'>),
       createReceivablesExportAction(passthroughT as TFunction<'finance'>),
       ...Object.values(createWorkshopKpiExportActions(passthroughT as TFunction<'reports'>)),
+      ...createAutosignPageActions(passthroughT as TFunction<'settings'>),
+      ...createAutosignConnectionActions(passthroughT as TFunction<'settings'>),
+      ...createAutosignPrivacyPageActions(passthroughT as TFunction<'settings'>),
+      ...createAutosignPrivacyVersionActions(passthroughT as TFunction<'settings'>),
+      ...createAutosignFailedRequestActions(passthroughT as TFunction<'settings'>),
+      ...createEstimateSignatureActions(passthroughT as TFunction<'workshop'>, (orderId) => `/workshop/${orderId}`),
+      ...createCustomerPrivacyActions(passthroughT as TFunction<'customers'>),
       ...Object.values(createAccountingExportReadinessEmptyActions(passthroughT as TFunction<'finance'>)),
       createDashboardAddWidgetAction(passthroughT as TFunction<'workshop'>),
       ...createAgentProposalBatchActions(passthroughT as TFunction<'agent'>),

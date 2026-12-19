@@ -72,7 +72,7 @@ for (const width of [768]) {
     for (const header of ['Name', 'Rolle', 'Aktiv', 'Rest']) {
       await expect(table.getByRole('columnheader', { name: new RegExp(header) })).toBeVisible()
     }
-    await expect(table.getByRole('columnheader', { name: /Muttersprache|Reihenfolge im Planer/ })).toHaveCount(0)
+    await expect(table.getByRole('columnheader', { name: /Muttersprache|Position im Planer/ })).toHaveCount(0)
     if (width >= 1440) {
       expect(await tableOverflow(page)).toBeLessThanOrEqual(0)
     } else {

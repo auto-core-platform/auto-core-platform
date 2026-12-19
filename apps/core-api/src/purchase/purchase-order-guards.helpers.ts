@@ -1,7 +1,32 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import { PurchaseOrderStatus, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
+
+/** A deactivated vendor takes no new orders and no dispatch; open orders stay serviceable (AUT-2574). */
+/** The vendor exists (404) and may take orders (409 while inactive). */
+export function assertVendorOrderable<T extends { is_active?: boolean }>(
+  vendor: T | null,
+): asserts vendor is T {
+  if (!vendor) throw new NotFoundException('Vendor not found');
+  assertVendorActiveForOrdering(vendor);
+}
+
+export function assertVendorActiveForOrdering(vendor: {
+  is_active?: boolean;
+}): void {
+  if (vendor.is_active === false) {
+    throw new ConflictException({
+      code: PURCHASE_ERROR_CODES.PURCHASE_ORDER_VENDOR_INACTIVE,
+      message: 'The vendor is inactive.',
+    });
+  }
+}
 
 import Decimal = Prisma.Decimal;
 
@@ -13,7 +38,10 @@ export function recomputePurchaseOrderStatus(
   previousStatus?: PurchaseOrderStatus,
 ): PurchaseOrderStatus {
   if (items.length === 0) {
-    return PurchaseOrderStatus.DRAFT;
+    // A sent order never falls back to DRAFT (AUT-2575); the last line cannot be deleted, the order is cancelled.
+    return previousStatus === PurchaseOrderStatus.SENT
+      ? PurchaseOrderStatus.SENT
+      : PurchaseOrderStatus.DRAFT;
   }
 
   const totalQuantity = items.reduce(
@@ -38,7 +66,7 @@ export function recomputePurchaseOrderStatus(
 }
 
 export function validateCatalogItemsForVendor(
-  items: { catalogItemId: string }[],
+  items: { catalogItemId: string; quantity?: number }[],
   catalogItemsMap: Map<
     string,
     Prisma.CatalogItemGetPayload<{ include: { brand: true } }>
@@ -52,9 +80,16 @@ export function validateCatalogItemsForVendor(
   for (const item of items) {
     const catalogItem = catalogItemsMap.get(item.catalogItemId);
     if (!catalogItem) {
-      throw new BadRequestException(
-        `Catalog Item ${item.catalogItemId} not found`,
-      );
+      throw new NotFoundException({
+        code: 'CATALOG_ITEM_NOT_FOUND',
+        message: 'Catalog item not found.',
+      });
+    }
+    if (item.quantity !== undefined) {
+      assertStockQuantityValid({
+        unit: catalogItem.unit,
+        quantity: item.quantity,
+      });
     }
 
     if (
@@ -85,7 +120,7 @@ export function validateCatalogItemsForVendor(
 export async function fetchAndValidateCatalogItems(
   prisma: PrismaService,
   tenantId: string,
-  items: { catalogItemId: string }[],
+  items: { catalogItemId: string; quantity?: number }[],
   vendor: {
     name: string;
     supportedBrands: Array<{ id: number | string; name: string }>;
@@ -192,6 +227,7 @@ function hasAnyInvoicedItems(
 
 export function assertPurchaseOrderCanBeDeleted(order: {
   status: PurchaseOrderStatus;
+  sent_at?: Date | null;
   items: Array<{
     quantity_received: Decimal | number;
     quantity_invoiced?: Decimal | number | null;
@@ -199,8 +235,12 @@ export function assertPurchaseOrderCanBeDeleted(order: {
     parts_reservation?: { quantity_staged: Decimal | number } | null;
   }>;
 }): void {
-  if (order.status !== PurchaseOrderStatus.DRAFT) {
-    throw new ConflictException('Only DRAFT purchase orders can be deleted');
+  if (order.status !== PurchaseOrderStatus.DRAFT || order.sent_at) {
+    throw new ConflictException({
+      code: PURCHASE_ERROR_CODES.PURCHASE_ORDER_SENT_USE_CANCEL,
+      message:
+        'Only DRAFT purchase orders that were never sent can be deleted. Cancel a sent order instead.',
+    });
   }
 
   if (hasAnyReceivedItems(order.items)) {
@@ -222,14 +262,37 @@ export function assertPurchaseOrderCanBeDeleted(order: {
   }
 }
 
+/** Completed and cancelled orders are read-only: no lines, receipts or invoice references change any more. */
 export function assertPurchaseOrderIsNotCompleted(
   status: PurchaseOrderStatus,
 ): void {
+  if (status === PurchaseOrderStatus.CANCELLED) {
+    throw new ConflictException({
+      code: PURCHASE_ERROR_CODES.PURCHASE_ORDER_CANCELLED_READ_ONLY,
+      message:
+        'A cancelled purchase order is read-only. Create a new purchase order instead.',
+    });
+  }
   if (status === PurchaseOrderStatus.COMPLETED) {
     throw new ConflictException({
       code: PURCHASE_ERROR_CODES.PURCHASE_ORDER_COMPLETED_READ_ONLY,
       message:
         'A completed purchase order is read-only. Create a new purchase order instead.',
+    });
+  }
+}
+
+/** Deleting the only line of a sent order would silently turn it back into a draft: it is cancelled instead. */
+export function assertNotLastLineOfSentOrder(
+  order: { status: PurchaseOrderStatus; sent_at?: Date | null },
+  lineCount: number,
+): void {
+  if (lineCount > 1) return;
+  if (order.status !== PurchaseOrderStatus.DRAFT || order.sent_at) {
+    throw new ConflictException({
+      code: PURCHASE_ERROR_CODES.PURCHASE_ORDER_LAST_ITEM_USE_CANCEL,
+      message:
+        'The last line of a sent purchase order cannot be deleted. Cancel the order instead.',
     });
   }
 }

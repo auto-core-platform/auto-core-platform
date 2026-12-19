@@ -23,7 +23,9 @@ export function createEstimateVersionListPrisma(
         take: number;
       }) => {
         const matched = rows
-          .filter((row) => rowMatchesSiteEstimateVersionWhere(row, where, scope, now))
+          .filter((row) =>
+            rowMatchesSiteEstimateVersionWhere(row, where, scope, now),
+          )
           .sort(compareEstimateVersionsDesc);
         return matched.slice(0, take);
       },

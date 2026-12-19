@@ -3,12 +3,12 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { useCreateInvoiceFromOrder } from '@/api/sales-orders'
-import type { Invoice, SalesOrder } from '@/api/types'
+import type { Invoice, InvoiceListEntry, SalesOrder } from '@/api/types'
 import type { NavigateFunction } from 'react-router-dom'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { normalizeApiError } from '@/api/api-error'
 import { getErrorMessage, getErrorCode } from '@/lib/error-utils'
-import { describePendingCreateError, useListPendingCreate } from '@/features/interaction/use-list-pending-create'
+import { describePendingCreateError, useListPendingCreate, useReopenedCreate } from '@/features/interaction/use-list-pending-create'
 import { requestInvoiceDraftEditorNavigation } from './invoice-draft-editor-navigation'
 
 export type InvoiceDraftCreateRequest = {
@@ -78,10 +78,10 @@ export function existingInvoiceIdFromError(error: unknown): string | null {
 }
 
 /** Sales-invoice draft creation stays server-confirmed behind a pending list row (ADR-0036 R1). */
-export function useInvoicePendingCreate(serverRows: Invoice[], dataUpdatedAt: number) {
+export function useInvoicePendingCreate(serverRows: InvoiceListEntry[], dataUpdatedAt: number) {
   const { t } = useTranslation('sales')
   const createInvoice = useCreateInvoiceFromOrder()
-  const pending = useListPendingCreate<InvoiceDraftCreateRequest, Invoice>({
+  const pending = useListPendingCreate<InvoiceDraftCreateRequest, InvoiceListEntry>({
     create: (payload) => createInvoice.mutateAsync(payload.orderId),
     buildRow: buildPendingInvoice,
     serverRows,
@@ -111,5 +111,5 @@ export function useInvoicePendingCreate(serverRows: Invoice[], dataUpdatedAt: nu
     if (request) submit(request)
   }, [submit])
 
-  return pending
+  return { ...pending, ...useReopenedCreate(pending.reopen) }
 }

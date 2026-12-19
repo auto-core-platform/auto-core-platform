@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import type { FocusEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { INSPECTION_NOTES_MAX_LENGTH } from "@/constants/field-limits";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,10 @@ type Props = {
   /** When true, pass/fail and note controls meet the 44px tablet touch target. */
   touchFriendly?: boolean;
   labels?: InspectionChecklistViewLabels;
+  /** Shows the required error on every open required item (set after a "Weiter" attempt). */
+  showRequiredErrors?: boolean;
+  /** Moves focus to the first item's first enabled control once, on mount. */
+  autoFocusFirst?: boolean;
   /** Sets every item without a verdict to OK; items already marked Mangel stay untouched. */
   onPassAll?: (itemIds: string[]) => Promise<void>;
   onSave: (
@@ -56,6 +61,8 @@ type InspectionItemRowProps = {
   readOnly: boolean;
   saving: boolean;
   touchFriendly: boolean;
+  /** True after "Weiter" was attempted: every open required item shows its error. */
+  attempted: boolean;
   onNotesChange: (notes: string) => void;
   onSave: (values: { passed?: boolean; notes?: string }) => Promise<void>;
 };
@@ -84,6 +91,25 @@ function ItemLabel({ label, error }: { label: string; error?: string }) {
   );
 }
 
+/**
+ * An item counts as "left" only after the user worked with it (pointer or key) and focus then
+ * moved to another element. Programmatic focus, tapping elsewhere, or leaving the window never count.
+ */
+function useLeftAfterUse() {
+  const [used, setUsed] = useState(false);
+  const [left, setLeft] = useState(false);
+  const markUsed = () => setUsed(true);
+  const rowHandlers = {
+    onPointerDown: markUsed,
+    onKeyDown: markUsed,
+    onBlur: (event: FocusEvent<HTMLLIElement>) => {
+      const next = event.relatedTarget as Node | null;
+      if (used && next && document.hasFocus() && !event.currentTarget.contains(next)) setLeft(true);
+    },
+  };
+  return { left, rowHandlers };
+}
+
 function InspectionItemRow({
   item,
   draftNotes,
@@ -91,6 +117,7 @@ function InspectionItemRow({
   readOnly,
   saving,
   touchFriendly,
+  attempted,
   onNotesChange,
   onSave,
 }: InspectionItemRowProps) {
@@ -99,10 +126,13 @@ function InspectionItemRow({
     ? { size: "default" as const, className: "min-h-11" }
     : { size: "sm" as const, className: undefined };
   const savedNotes = item.notes ?? "";
-  const missingVerdict = isMissingVerdict(item, readOnly, labels.requiredError);
+  const { left, rowHandlers } = useLeftAfterUse();
+  const missingVerdict = (left || attempted) && isMissingVerdict(item, readOnly, labels.requiredError);
 
   return (
-    <li className="grid gap-2 rounded border p-2 sm:grid-cols-[1fr_auto] sm:items-center">
+    <li
+      {...rowHandlers}
+      className="grid gap-2 rounded border p-2 sm:grid-cols-[1fr_auto] sm:items-center">
       <ItemLabel label={item.label_snapshot} error={missingVerdict ? labels.requiredError : undefined} />
       <div className="flex gap-2">
         <Button
@@ -142,17 +172,68 @@ function InspectionItemRow({
   );
 }
 
+/** Focuses the first enabled control of the list once, when enabled. */
+function useInitialFocus(enabled: boolean) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const focusedRef = useRef(false);
+
+  useEffect(() => {
+    if (!enabled || focusedRef.current) return;
+    focusedRef.current = true;
+    // Never steal focus from a field the user already works in.
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    listRef.current
+      ?.querySelector<HTMLButtonElement>("li button:not(:disabled)")
+      ?.focus({ preventScroll: true });
+  }, [enabled]);
+
+  return listRef;
+}
+
+function PassAllButton({
+  label,
+  visible,
+  unsetIds,
+  saving,
+  touchFriendly,
+  onPassAll,
+}: {
+  label?: string;
+  visible: boolean;
+  unsetIds: string[];
+  saving: boolean;
+  touchFriendly: boolean;
+  onPassAll?: (itemIds: string[]) => Promise<void>;
+}) {
+  if (!visible || !onPassAll || !label || unsetIds.length === 0) return null;
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      className={touchFriendly ? "min-h-11" : undefined}
+      disabled={saving}
+      onClick={() => void onPassAll(unsetIds)}
+    >
+      {label}
+    </Button>
+  );
+}
+
 export function WorkshopTaskInspectionChecklistView({
   checklist,
   readOnly = false,
   saving = false,
   touchFriendly = false,
   labels,
+  autoFocusFirst = false,
+  showRequiredErrors = false,
   onPassAll,
   onSave,
 }: Props) {
   const { t } = useTranslation("workshop");
   const [notesByItem, setNotesByItem] = useState<Record<string, string>>({});
+  const listRef = useInitialFocus(autoFocusFirst && !readOnly);
 
   const defaultLabels = useMemo<InspectionChecklistViewLabels>(
     () => ({
@@ -185,18 +266,15 @@ export function WorkshopTaskInspectionChecklistView({
           <p className="text-xs text-muted-foreground">{resolvedLabels.description}</p>
         ) : null}
       </div>
-      {onPassAll && resolvedLabels.passAllButton && !readOnly && unsetIds.length > 0 ? (
-        <Button
-          type="button"
-          variant="outline"
-          className={touchFriendly ? "min-h-11" : undefined}
-          disabled={saving}
-          onClick={() => void onPassAll(unsetIds)}
-        >
-          {resolvedLabels.passAllButton}
-        </Button>
-      ) : null}
-      <ul className="space-y-2">
+      <PassAllButton
+        label={resolvedLabels.passAllButton}
+        visible={Boolean(onPassAll) && !readOnly}
+        unsetIds={unsetIds}
+        saving={saving}
+        touchFriendly={touchFriendly}
+        onPassAll={onPassAll}
+      />
+      <ul ref={listRef} className="space-y-2">
         {checklist.items.map((item) => (
           <InspectionItemRow
             key={item.id}
@@ -206,6 +284,7 @@ export function WorkshopTaskInspectionChecklistView({
             readOnly={readOnly}
             saving={saving}
             touchFriendly={touchFriendly}
+            attempted={showRequiredErrors}
             onNotesChange={(notes) =>
               setNotesByItem((current) => ({ ...current, [item.id]: notes }))
             }

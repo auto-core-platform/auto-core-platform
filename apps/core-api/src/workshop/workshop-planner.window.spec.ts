@@ -38,10 +38,10 @@ describe('workshop-planner.window', () => {
     it('requires both bounds to be present', () => {
       expect(() =>
         parsePlannerRange({ to: '2026-08-26T00:00:00.000Z' }),
-      ).toThrow(new BadRequestException('from is required'));
+      ).toThrow('PLANNER_RANGE_INVALID');
       expect(() =>
         parsePlannerRange({ from: '2026-08-24T00:00:00.000Z' }),
-      ).toThrow(new BadRequestException('to is required'));
+      ).toThrow('PLANNER_RANGE_INVALID');
     });
 
     it('rejects bounds that are not ISO instants', () => {
@@ -50,7 +50,7 @@ describe('workshop-planner.window', () => {
           from: '2026-08-24T00:00:00.000Z',
           to: 'not-a-date',
         }),
-      ).toThrow('to must be an ISO instant');
+      ).toThrow('PLANNER_RANGE_INVALID');
     });
 
     it('rejects a window that does not move forward', () => {
@@ -65,7 +65,7 @@ describe('workshop-planner.window', () => {
           from: '2026-08-24T00:00:00.000Z',
           to: '2026-08-23T00:00:00.000Z',
         }),
-      ).toThrow('to must be after from');
+      ).toThrow('PLANNER_RANGE_INVALID');
     });
 
     it('caps the window at exactly 8 days', () => {
@@ -80,7 +80,7 @@ describe('workshop-planner.window', () => {
           from: '2026-08-01T00:00:00.000Z',
           to: '2026-08-10T00:00:00.000Z',
         }),
-      ).toThrow('Planner range cannot exceed 8 days');
+      ).toThrow('PLANNER_RANGE_TOO_LARGE');
     });
   });
 

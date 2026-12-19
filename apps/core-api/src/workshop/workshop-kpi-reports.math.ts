@@ -26,14 +26,31 @@ export function calculateUtilisation(
   return clockedHours.dividedBy(availableHours).mul(100);
 }
 
+/** Below this much clocked time, Leistungsgrad and Erlös/Std. gestempelt are not meaningful (null). */
+export const MIN_CLOCKED_HOURS_FOR_RATIOS = new Prisma.Decimal(1);
+
+export function hasEnoughClockedHours(clockedHours: Prisma.Decimal): boolean {
+  return clockedHours.greaterThanOrEqualTo(MIN_CLOCKED_HOURS_FOR_RATIOS);
+}
+
 export function calculateProductivity(
   soldHours: Prisma.Decimal,
   clockedHours: Prisma.Decimal,
 ): Prisma.Decimal | null {
-  if (clockedHours.isZero()) {
+  if (!hasEnoughClockedHours(clockedHours)) {
     return null;
   }
   return soldHours.dividedBy(clockedHours).mul(100);
+}
+
+export function calculateRevenuePerClockedHour(
+  laborRevenue: Prisma.Decimal,
+  clockedHours: Prisma.Decimal,
+): Prisma.Decimal | null {
+  if (!hasEnoughClockedHours(clockedHours)) {
+    return null;
+  }
+  return laborRevenue.dividedBy(clockedHours);
 }
 
 type CalendarParts = {

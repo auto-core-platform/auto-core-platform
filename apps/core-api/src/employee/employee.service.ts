@@ -13,6 +13,7 @@ import {
   ListEmployeesQueryDto,
   UpdateEmployeeDto,
 } from './dto/employee.dto.js';
+import { assertCanDeactivate } from './employee-deactivation.guard.js';
 import { EmployeeLifecycleService } from './employee-lifecycle.service.js';
 import { assertUserLinkable } from './employee-user-link.js';
 import { EmployeeLeaveService } from './employee-leave.service.js';
@@ -188,6 +189,9 @@ export class EmployeeService {
     this.assertTenantAdminForHrFields(dto);
     await assertUserLinkable(this.prisma, tenantId, dto.userId, id);
     this.assertRestoreAllowed(existing, dto);
+    if (dto.isActive === false && existing.is_active) {
+      await assertCanDeactivate(this.prisma, tenantId, existing);
+    }
     await this.assertReassignTarget(tenantId, id, dto);
 
     try {

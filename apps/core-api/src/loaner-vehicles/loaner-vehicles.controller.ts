@@ -4,12 +4,12 @@ import {
   Delete,
   Get,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiConflictResponse,
   ApiCreatedResponse,
@@ -62,27 +62,27 @@ export class LoanerVehiclesController {
   @Get(':id/damages/:damageId/photo')
   @ApiOkResponse({ type: LoanerDamagePhotoResponseDto })
   damagePhoto(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Param('damageId', ParseUUIDPipe) damageId: string,
+    @Param('id', ResourceIdPipe) id: string,
+    @Param('damageId', ResourceIdPipe) damageId: string,
   ) {
     return this.loanerService.getVehicleDamagePhoto(id, damageId);
   }
 
   @Get(':id/damages')
   @ApiOkResponse({ type: LoanerDamageListResponseDto })
-  damages(@Param('id', ParseUUIDPipe) id: string) {
+  damages(@Param('id', ResourceIdPipe) id: string) {
     return this.loanerService.listVehicleDamages(id);
   }
 
   @Get(':id/last-odometer')
   @ApiOkResponse({ type: LoanerLastOdometerResponseDto })
-  lastOdometer(@Param('id', ParseUUIDPipe) id: string) {
+  lastOdometer(@Param('id', ResourceIdPipe) id: string) {
     return this.loanerService.getLastOdometer(id);
   }
 
   @Get(':id')
   @ApiOkResponse({ type: LoanerVehicleResponseDto })
-  getOne(@Param('id', ParseUUIDPipe) id: string) {
+  getOne(@Param('id', ResourceIdPipe) id: string) {
     return this.loanerService.getFleetVehicle(id);
   }
 
@@ -96,7 +96,7 @@ export class LoanerVehiclesController {
   @Patch(':id')
   @ApiOkResponse({ type: LoanerVehicleResponseDto })
   update(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: UpdateLoanerVehicleDto,
   ) {
     return this.loanerService.updateFleetVehicle(id, dto);
@@ -111,7 +111,7 @@ export class LoanerVehiclesController {
       },
     },
   })
-  remove(@Param('id', ParseUUIDPipe) id: string) {
+  remove(@Param('id', ResourceIdPipe) id: string) {
     return this.loanerService.deleteFleetVehicle(id);
   }
 }

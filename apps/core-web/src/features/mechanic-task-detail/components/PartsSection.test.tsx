@@ -26,6 +26,17 @@ describe('PartsSection status', () => {
     expect(screen.queryByText(/€/)).not.toBeInTheDocument()
   })
 
+  it('hides a leading "N/A · " on stored lines but keeps N/A mid-text', () => {
+    const legacy = [
+      { id: 'n1', type: 'PART', description: 'N/A · Seal', qty: 1, partExecutionStatus: 'REQUESTED' },
+      { id: 'n2', type: 'PART', description: 'Filter N/A · front', qty: 1, partExecutionStatus: 'REQUESTED' },
+    ] as React.ComponentProps<typeof PartsSection>['partItems']
+    render(<PartsSection partItems={legacy} isDone={false} blockedByParts={false} onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} onCancelRequest={vi.fn()} cancelingLineId={null} />)
+
+    expect(screen.getByText('Seal')).toBeInTheDocument()
+    expect(screen.getByText('Filter N/A · front')).toBeInTheDocument()
+  })
+
   it('names the tote on staged lines only', () => {
     render(
       <PartsSection partItems={lines} stagingToteCode="ZZ-TOTE-W1" isDone={false} blockedByParts={false} onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} onCancelRequest={vi.fn()} cancelingLineId={null} />,
@@ -93,7 +104,7 @@ describe('PartsSection status', () => {
     })
   })
 
-  it('pending line keeps "Open" and offers no receive button; issued line shows Issued', () => {
+  it('pending line shows one status (warning tone, no "Open") and offers no receive button; issued line shows Issued', () => {
     const mixed = [
       { id: 'l1', type: 'PART', description: 'Oil filter', qty: 1, partExecutionStatus: 'PENDING_PICK', blocksCompletion: true },
       { id: 'l4', type: 'PART', description: 'Brake pads', qty: 1, partExecutionStatus: 'CONSUMED', blocksCompletion: false },
@@ -102,7 +113,9 @@ describe('PartsSection status', () => {
       <PartsSection partItems={mixed} isDone={false} blockedByParts onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} onCancelRequest={vi.fn()} cancelingLineId={null} />,
     )
 
-    expect(screen.getByText('Open')).toBeInTheDocument()
+    expect(screen.queryByText('Open')).not.toBeInTheDocument()
+    expect(screen.getByText('Requested')).toHaveClass('text-warning')
+    expect(screen.getAllByText(/Requested|Staged|Issued|Cancelled/)).toHaveLength(2)
     expect(screen.getByText('Issued')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Parts received/ })).not.toBeInTheDocument()
   })
@@ -141,9 +154,9 @@ describe('PartsSection every part status has a label and tone (AUT-1480)', () =>
   const props = { isDone: false, blockedByParts: false, onRequestPart: vi.fn(), onReceivePart: vi.fn(), receivingLineId: null, onCancelRequest: vi.fn(), cancelingLineId: null }
   type Items = React.ComponentProps<typeof PartsSection>['partItems']
 
-  it('has DE/EN labels in the mechanic parts card, including the status-less line', () => {
-    expect(Object.keys(deWorkshop.mechanic.taskDetail.parts.status)).toEqual(expect.arrayContaining([...statuses, 'NONE']))
-    expect(Object.keys(enWorkshop.mechanic.taskDetail.parts.status)).toEqual(expect.arrayContaining([...statuses, 'NONE']))
+  it('has DE/EN labels in the mechanic parts card', () => {
+    expect(Object.keys(deWorkshop.mechanic.taskDetail.parts.status)).toEqual(expect.arrayContaining([...statuses]))
+    expect(Object.keys(enWorkshop.mechanic.taskDetail.parts.status)).toEqual(expect.arrayContaining([...statuses]))
   })
 
   it('renders no "Unknown" badge for any status, with a line-through for cancelled', async () => {
@@ -159,7 +172,8 @@ describe('PartsSection every part status has a label and tone (AUT-1480)', () =>
     expect(screen.getByText('Requested')).toHaveClass('text-warning')
     expect(screen.getByText('Staged')).toHaveClass('text-success')
     expect(screen.getByText('Issued')).toHaveClass('text-muted-foreground')
-    expect(screen.getByText('No status')).toBeInTheDocument()
+    expect(screen.queryByText('No status')).not.toBeInTheDocument()
+    expect(screen.getAllByText(/Requested|Staged|Issued|Cancelled/)).toHaveLength(statuses.length)
   })
 
   it('offers "Cancel request" only on open free-text requests and hands the line id over', async () => {

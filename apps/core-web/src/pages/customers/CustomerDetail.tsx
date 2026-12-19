@@ -1,7 +1,7 @@
 import { createCustomerPageActions, useLiftCustomerLegacyRestrictionAction } from '@/features/actions/customer-vehicle-page-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useCustomer } from '@/api/customers'
 import { Button } from '@/components/ui/button'
@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
 import { OpenBookingRequestsHint } from '@/components/online-booking/OpenBookingRequestsHint'
+import { NewEstimateDialog } from '@/components/workshop/NewEstimateDialog'
 import { CustomerContactCard } from './CustomerContactCard'
 import { CustomerDetailTabs } from './CustomerDetailTabs'
 import { CustomerNotesCard } from '@/components/customers/CustomerNotesCard'
@@ -32,6 +33,7 @@ export default function CustomerDetail() {
   const { t } = useTranslation('customers')
   useEffect(() => {
     void ensureNamespaceLoaded('customers')
+    void ensureNamespaceLoaded('workshop')
   }, [])
   const { id } = useParams<{ id: string }>()
   const { data: customer, isLoading, error } = useCustomer<CustomerDetailResponse>(id ?? '')
@@ -65,10 +67,11 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
   const access = useAccess()
   const showNotes = canReadCustomerNotes(access)
   const navigate = useNavigate()
+  const [estimateOpen, setEstimateOpen] = useState(false)
   const { salesOrder, newEstimate: estimateAction } = createCustomerPageActions(t)
   const liftRestrictionAction = useLiftCustomerLegacyRestrictionAction()
   const newSalesOrder = salesOrder.isAllowed(access) && (
-    <Button asChild>
+    <Button variant='secondary' className='max-sm:min-h-11' asChild>
       <Link data-action-id={salesOrder.id} to={salesOrder.href(customer)}>
         <Package className='mr-2 h-4 w-4' />
         {salesOrder.label}
@@ -110,21 +113,23 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
                   access={access}
                 />
               ) : null}
+              <CustomerStartService customer={customer} vehicles={customer.vehicles ?? []} />
               {newSalesOrder}
               <RegistryActionButton
-                variant='outline'
+                variant='secondary'
                 className='max-sm:min-h-11'
                 action={estimateAction}
                 record={customer}
-                runContext={{ navigate }}
+                runContext={{ navigate, openNewEstimate: () => setEstimateOpen(true) }}
                 access={access}
               />
-              <CustomerStartService customer={customer} vehicles={customer.vehicles ?? []} />
               <AuditHistoryLink record='customer' id={customer.id} />
             </div>
           </div>
         }
       />
+
+      <NewEstimateDialog open={estimateOpen} onOpenChange={setEstimateOpen} prefill={{ customerId: customer.id }} />
 
       <CustomerReceivablesCredit customerId={customer.id} />
 

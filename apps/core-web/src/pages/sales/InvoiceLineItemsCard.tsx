@@ -17,7 +17,10 @@ import {
   toNumber,
 } from './invoice-detail-lines'
 import type { InvoiceLineSummary } from './invoice-detail-lines'
+import { useIsBelowWidth } from '@/hooks/use-mobile'
+import { InvoicePhoneLines } from './InvoicePhoneLines'
 import { TableSkeleton } from '@/components/ui/skeleton-presets'
+import { roundMoney } from '@/lib/money'
 
 type RemainingLine = InvoiceCreditContextResponseDto['remainingLines'][number]
 
@@ -51,6 +54,9 @@ function useInvoiceLines(invoice: Invoice) {
     workshopOrderError,
   }
 }
+
+/** Below Tailwind `sm` the lines render as a list instead of the seven-column table. */
+const PHONE_LINES_BREAKPOINT = 640
 
 type InvoiceLines = ReturnType<typeof useInvoiceLines>
 
@@ -140,7 +146,7 @@ function InvoiceLineItemRows({
   return (
     <>
       {lines.taskGroups.map((group) => {
-        const taskSubtotal = group.lines.reduce((sum, line) => sum + line.netAfterDiscount, 0)
+        const taskSubtotal = roundMoney(group.lines.reduce((sum, line) => sum + line.netAfterDiscount, 0))
         return (
           <Fragment key={group.key}>
             <TableRow className="bg-muted hover:bg-muted">
@@ -264,6 +270,7 @@ export function InvoiceLineItemsCard({
   const remainingByItemId = new Map(
     (remainingLines ?? []).map((line) => [line.originalItemId, line]),
   )
+  const isPhone = useIsBelowWidth(PHONE_LINES_BREAKPOINT)
 
   return (
     <Card>
@@ -271,31 +278,44 @@ export function InvoiceLineItemsCard({
         <CardTitle className="text-base font-semibold">{t('invoices.detail.lineItems')}</CardTitle>
       </CardHeader>
       <CardContent>
-        <Table scrollCue>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('invoices.detail.columns.description')}</TableHead>
-              <TableHead className="text-right">{t('invoices.detail.columns.qty')}</TableHead>
-              <TableHead className="text-right">
-                <span className="inline-flex items-center justify-end gap-1">
-                  {t('invoices.detail.columns.remaining')}
-                  <InfoHint label={t('invoices.detail.columns.remainingHintLabel')}>
-                    {t('invoices.detail.columns.remainingHint')}
-                  </InfoHint>
-                </span>
-              </TableHead>
-              <TableHead className="text-right">{t('invoices.detail.columns.unitPrice')}</TableHead>
-              <TableHead className="text-right">{t('invoices.detail.columns.discount')}</TableHead>
-              {showLineTaxRate(invoice) ? (
-                <TableHead className="text-right">{t('invoices.detail.columns.tax')}</TableHead>
-              ) : null}
-              <TableHead className="text-right">{t('invoices.detail.columns.total')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            <InvoiceLineItemRows invoice={invoice} lines={lines} remainingByItemId={remainingByItemId} />
-          </TableBody>
-        </Table>
+        {isPhone ? (
+          <InvoicePhoneLines
+            invoice={invoice}
+            lineSummaries={lines.lineSummaries}
+            taskGroups={lines.taskGroups}
+            isWorkshopInvoice={lines.isWorkshopInvoice}
+            isWorkshopOrderLoading={lines.isWorkshopOrderLoading}
+            workshopOrderError={lines.workshopOrderError}
+            remainingByItemId={remainingByItemId}
+            showTax={showLineTaxRate(invoice)}
+          />
+        ) : (
+          <Table scrollCue>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('invoices.detail.columns.description')}</TableHead>
+                <TableHead className="text-right">{t('invoices.detail.columns.qty')}</TableHead>
+                <TableHead className="text-right">
+                  <span className="inline-flex items-center justify-end gap-1">
+                    {t('invoices.detail.columns.remaining')}
+                    <InfoHint label={t('invoices.detail.columns.remainingHintLabel')}>
+                      {t('invoices.detail.columns.remainingHint')}
+                    </InfoHint>
+                  </span>
+                </TableHead>
+                <TableHead className="text-right">{t('invoices.detail.columns.unitPrice')}</TableHead>
+                <TableHead className="text-right">{t('invoices.detail.columns.discount')}</TableHead>
+                {showLineTaxRate(invoice) ? (
+                  <TableHead className="text-right">{t('invoices.detail.columns.tax')}</TableHead>
+                ) : null}
+                <TableHead className="text-right">{t('invoices.detail.columns.total')}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <InvoiceLineItemRows invoice={invoice} lines={lines} remainingByItemId={remainingByItemId} />
+            </TableBody>
+          </Table>
+        )}
 
         <div className="mt-6 ml-auto w-full max-w-xs space-y-2 text-sm">
           <InvoiceTotals invoice={invoice} totalSavings={lines.totalSavings} />

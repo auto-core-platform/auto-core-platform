@@ -4,16 +4,20 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { toast } from 'sonner'
+import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
 import { INTERACTION_LOADING_TIMINGS } from '@/features/interaction/loading-timings'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
+import deCommon from '../../../../../locales/de/common.json'
 import errorsDe from '../../../../../locales/de/errors.json'
 import { deSales } from '@/test/de-sales'
 import { InvoiceDraftEditorNavigationHost } from './invoice-draft-editor-navigation'
 import InvoiceListPage from './InvoiceListPage'
 import { queueInvoiceDraftCreate, takeQueuedInvoiceDraftCreate } from './useInvoicePendingCreate'
 
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('./InvoiceBacklogPanel', () => ({ InvoiceBacklogPanel: () => null }))
+vi.mock('@/api/invoice-backlog', () => ({ useBillableOrders: () => ({ data: undefined, isError: false }) }))
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
 vi.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ claims: { role: 'ADMIN' } }) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
@@ -120,6 +124,21 @@ describe('InvoiceList pending draft (ADR-0036 R1)', () => {
     expect(screen.queryByText('Geheim')).not.toBeInTheDocument()
     expect(screen.getByText('Test Customer')).toBeInTheDocument()
     expect(screen.queryByText('draft-editor')).not.toBeInTheDocument()
+  })
+
+  // AUT-2701: "Bearbeiten" after any refusal brings back the order picker on that customer; nothing is created again.
+  it('AUT-2701: Bearbeiten after a 500 reopens the picker on the customer with the refusal and posts once', async () => {
+    post = http(500, {})
+    queueInvoiceDraftCreate({ orderId: 'so-1', customerName: 'Test Customer' })
+    renderList()
+
+    fireEvent.click(await screen.findByRole('button', { name: deCommon.dataTable.loading.edit }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByTestId('invoice-picker-refused')).toHaveTextContent(deSales.invoices.list.createFailed)
+    expect(within(dialog).getByRole('searchbox')).toHaveValue('Test Customer')
+    await waitFor(() => expect(screen.queryByRole('button', { name: deCommon.dataTable.loading.edit })).not.toBeInTheDocument())
+    expect(posts).toHaveLength(1)
   })
 
   it('opens the existing draft when the order already has an invoice (AUT-1595)', async () => {

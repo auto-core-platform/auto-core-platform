@@ -31,7 +31,7 @@ async function bookForOther(page: Page) {
   await dialog.getByLabel('Mitarbeiter').selectOption(OTHER_ID)
   await dialog.getByRole('textbox', { name: 'Beginn', exact: true }).fill('2027-01-11')
   await dialog.getByRole('textbox', { name: 'Ende', exact: true }).fill('2027-01-15')
-  await dialog.getByRole('button', { name: '+ Urlaub' }).click()
+  await dialog.getByRole('button', { name: 'Buchen', exact: true }).click()
 }
 
 /** Screenshot once sonner has finished its entry animation (visible alone is true at opacity 0). */

@@ -1,11 +1,24 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { WorkshopEstimateStatus } from '@prisma/client';
+import {
+  ESTIMATE_FOLLOW_UP_CALL_BLOCK_REASONS,
+  type EstimateFollowUpCallBlockReason,
+} from '../workshop-estimate-follow-up-call.js';
+import {
+  PHONE_CONTACT_STATES,
+  type PhoneContactState,
+} from '../../customer-consent/phone-call-permission.js';
 import { FollowUpEntryResponseDto } from '../../follow-up/follow-up.dto.js';
 
 /** Row fields that come from the version itself; contact and follow-up are attached per page. */
 export type WorkshopEstimateListBaseRow = Omit<
   WorkshopEstimateListRowDto,
-  'customer_phone' | 'phone_consent_allowed' | 'follow_up'
+  | 'customer_phone'
+  | 'phone_consent_allowed'
+  | 'phone_contact'
+  | 'requested_by_customer'
+  | 'follow_up_call_block_reason'
+  | 'follow_up'
 >;
 
 export class WorkshopEstimateListRowDto {
@@ -83,9 +96,28 @@ export class WorkshopEstimateListRowDto {
   @ApiProperty({ type: String, nullable: true })
   customer_phone!: string | null;
 
-  /** False without active phone consent or when the customer is contact-blocked: the list warns before anyone calls. */
+  /**
+   * False when a call for the follow-up purpose is not allowed (customer blocked, or "unknown" for an estimate the customer
+   * did not ask for): the list warns before anyone calls. "Unknown" is allowed for KVA_FOLLOW_UP only (AUT-2539).
+   */
   @ApiProperty()
   phone_consent_allowed!: boolean;
+
+  /** Contact state of the customer; the "do not call" badge shows for BLOCKED only, "unknown" shows nothing (AUT-2534). */
+  @ApiProperty({ enum: PHONE_CONTACT_STATES, enumName: 'PhoneContactState' })
+  phone_contact!: PhoneContactState;
+
+  /** AUT-2539: the customer asked for this estimate; false means no follow-up call is possible. */
+  @ApiProperty()
+  requested_by_customer!: boolean;
+
+  /** AUT-2539: why the follow-up call button is disabled; null while the call is allowed. */
+  @ApiProperty({
+    enum: ESTIMATE_FOLLOW_UP_CALL_BLOCK_REASONS,
+    enumName: 'EstimateFollowUpCallBlockReason',
+    nullable: true,
+  })
+  follow_up_call_block_reason!: EstimateFollowUpCallBlockReason | null;
 
   /** Current follow-up entry (who, when, result, note); null while nobody has followed up. */
   @ApiProperty({ type: FollowUpEntryResponseDto, nullable: true })

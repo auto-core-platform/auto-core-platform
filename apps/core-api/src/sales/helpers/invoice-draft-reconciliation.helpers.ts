@@ -1,7 +1,8 @@
-import { DOCUMENT_LINE_ORDER } from './document-line-order.js';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { INVOICE_ITEM_LINE_ORDER } from './document-line-order.js';
+import { NotFoundException } from '@nestjs/common';
 import { InvoiceStatus, Prisma } from '@prisma/client';
 import type { FormattedInvoiceItem } from './invoice-line-items.helpers.js';
+import { invoiceNotDraft } from '../../common/errors/invoice-state-errors.js';
 
 export async function reconcileDraftInvoiceItems(
   tx: Prisma.TransactionClient,
@@ -31,7 +32,7 @@ export async function reconcileDraftInvoiceItems(
     data: params.headerData,
   });
   if (updateResult.count === 0) {
-    throw new BadRequestException('Only DRAFT invoices can be updated');
+    throw invoiceNotDraft();
   }
 
   await tx.invoiceItem.deleteMany({
@@ -46,7 +47,7 @@ export async function reconcileDraftInvoiceItems(
 
   const updated = await tx.invoice.findFirst({
     where: { id: params.invoiceId, tenant_id: params.tenantId },
-    include: { items: { orderBy: [...DOCUMENT_LINE_ORDER] } },
+    include: { items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] } },
   });
   if (!updated) {
     throw new NotFoundException('Invoice not found');

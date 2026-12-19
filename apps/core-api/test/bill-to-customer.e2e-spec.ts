@@ -228,7 +228,7 @@ describe('Bill-to customer (AUT-638, e2e)', () => {
       });
       await asAdmin(api().patch(`/api/workshop/orders/${orderId}`))
         .send({ billToCustomerId: null })
-        .expect(400);
+        .expect(409);
     });
 
     it('never sets a bill-to customer of another tenant on an order', async () => {

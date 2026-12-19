@@ -26,6 +26,11 @@ export function buildWorkshopPdfCopyFromI18n(
     lineItemNoHeader: t('workshop.lineItemNoHeader'),
     lineItemDescriptionHeader: t('workshop.lineItemDescriptionHeader'),
     lineItemQtyHeader: t('workshop.lineItemQtyHeader'),
+    lineItemTypeLabels: {
+      LABOR: t('workshop.lineItemTypeLabor'),
+      PART: t('workshop.lineItemTypePart'),
+      FEE: t('workshop.lineItemTypeFee'),
+    },
     mechanicNotesLabel: t('workshop.mechanicNotesLabel'),
     internalNotesTitle: t('workshop.internalNotesTitle'),
     footerSignatureLine: t('workshop.footerSignatureLine'),

@@ -5,11 +5,11 @@ import {
   Get,
   HttpCode,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../../../common/pipes/resource-id.pipe.js';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
   CreateScannerInstallationDto,
@@ -63,7 +63,7 @@ export class ScannerIntegrationController {
   @Patch(':id')
   @ApiOkResponse({ type: ScannerIntegrationResponseDto })
   update(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: UpdateScannerIntegrationDto,
   ): Promise<ScannerIntegrationResponseDto> {
     return this.integrations.update(id, dto);
@@ -72,7 +72,7 @@ export class ScannerIntegrationController {
   @Post(':id/rotate')
   @ApiCreatedResponse({ type: ScannerIntegrationWithSecretsResponseDto })
   rotate(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
   ): Promise<ScannerIntegrationWithSecretsResponseDto> {
     return this.integrations.rotate(id);
   }
@@ -81,7 +81,7 @@ export class ScannerIntegrationController {
   @HttpCode(200)
   @ApiOkResponse({ type: ScannerIntegrationResponseDto })
   revoke(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
   ): Promise<ScannerIntegrationResponseDto> {
     return this.integrations.revoke(id);
   }
@@ -89,7 +89,7 @@ export class ScannerIntegrationController {
   @Post(':id/installations')
   @ApiCreatedResponse({ type: ScannerIntegrationResponseDto })
   addInstallation(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: CreateScannerInstallationDto,
   ): Promise<ScannerIntegrationResponseDto> {
     return this.integrations.addInstallation(id, dto);
@@ -98,8 +98,8 @@ export class ScannerIntegrationController {
   @Delete(':id/installations/:installationRowId')
   @ApiOkResponse({ type: ScannerIntegrationResponseDto })
   removeInstallation(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Param('installationRowId', ParseUUIDPipe) installationRowId: string,
+    @Param('id', ResourceIdPipe) id: string,
+    @Param('installationRowId', ResourceIdPipe) installationRowId: string,
   ): Promise<ScannerIntegrationResponseDto> {
     return this.integrations.removeInstallation(id, installationRowId);
   }
@@ -107,8 +107,8 @@ export class ScannerIntegrationController {
   @Post(':id/installations/:installationRowId/mappings')
   @ApiCreatedResponse({ type: ScannerIntegrationResponseDto })
   addMapping(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Param('installationRowId', ParseUUIDPipe) installationRowId: string,
+    @Param('id', ResourceIdPipe) id: string,
+    @Param('installationRowId', ResourceIdPipe) installationRowId: string,
     @Body() dto: CreateScannerStorageMappingDto,
   ): Promise<ScannerIntegrationResponseDto> {
     return this.integrations.addMapping(id, installationRowId, dto);
@@ -117,8 +117,8 @@ export class ScannerIntegrationController {
   @Delete(':id/mappings/:mappingId')
   @ApiOkResponse({ type: ScannerIntegrationResponseDto })
   removeMapping(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Param('mappingId', ParseUUIDPipe) mappingId: string,
+    @Param('id', ResourceIdPipe) id: string,
+    @Param('mappingId', ResourceIdPipe) mappingId: string,
   ): Promise<ScannerIntegrationResponseDto> {
     return this.integrations.removeMapping(id, mappingId);
   }
@@ -126,7 +126,7 @@ export class ScannerIntegrationController {
   @Post(':id/user-links')
   @ApiCreatedResponse({ type: ScannerIntegrationResponseDto })
   addUserLink(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: CreateScannerUserLinkDto,
   ): Promise<ScannerIntegrationResponseDto> {
     return this.integrations.addUserLink(id, dto);
@@ -135,8 +135,8 @@ export class ScannerIntegrationController {
   @Delete(':id/user-links/:linkId')
   @ApiOkResponse({ type: ScannerIntegrationResponseDto })
   removeUserLink(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Param('linkId', ParseUUIDPipe) linkId: string,
+    @Param('id', ResourceIdPipe) id: string,
+    @Param('linkId', ResourceIdPipe) linkId: string,
   ): Promise<ScannerIntegrationResponseDto> {
     return this.integrations.removeUserLink(id, linkId);
   }
@@ -153,7 +153,7 @@ export class ScannerIntegrationController {
   @Get(':id/requests')
   @ApiOkResponse({ type: ScannerRequestLogPageResponseDto })
   listRequests(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Query() query: ListScannerRequestsQueryDto,
   ): Promise<ScannerRequestLogPageResponseDto> {
     return this.integrations.listRequests(id, query);

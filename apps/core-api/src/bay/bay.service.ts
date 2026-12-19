@@ -1,9 +1,6 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { type BayKind, Prisma, WorkshopOrderStatus } from '@prisma/client';
+import { bayNotFound } from './bay-not-found.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
@@ -95,7 +92,7 @@ export class BayService {
       where: { id, tenant_id: tenantId, site_id: siteId },
     });
     if (!bay) {
-      throw new NotFoundException(`Bay with ID ${id} not found`);
+      throw bayNotFound();
     }
     return this.mapBay(bay);
   }
@@ -111,7 +108,7 @@ export class BayService {
       select: { id: true },
     });
     if (!existing) {
-      throw new NotFoundException(`Bay with ID ${id} not found`);
+      throw bayNotFound();
     }
     const openOrders = await this.prisma.workshopOrder.count({
       where: {
@@ -172,7 +169,7 @@ export class BayService {
       where: { id, tenant_id: tenantId, site_id: siteId },
     });
     if (!existing) {
-      throw new NotFoundException(`Bay with ID ${id} not found`);
+      throw bayNotFound();
     }
 
     try {
@@ -186,13 +183,13 @@ export class BayService {
         },
       });
       if (result.count === 0) {
-        throw new NotFoundException(`Bay with ID ${id} not found`);
+        throw bayNotFound();
       }
       const updated = await this.prisma.bay.findFirst({
         where: { id, tenant_id: tenantId, site_id: siteId },
       });
       if (!updated) {
-        throw new NotFoundException(`Bay with ID ${id} not found`);
+        throw bayNotFound();
       }
 
       return this.mapBay(updated);
@@ -211,7 +208,7 @@ export class BayService {
       where: { id, tenant_id: tenantId, site_id: siteId },
     });
     if (!existing) {
-      throw new NotFoundException(`Bay with ID ${id} not found`);
+      throw bayNotFound();
     }
 
     if (existing.is_active) {

@@ -5,7 +5,10 @@ import {
   ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
-import { WorkshopHolidayService } from './workshop-holiday.service.js';
+import {
+  WorkshopHolidayService,
+  toUtcDateOnly,
+} from './workshop-holiday.service.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 import { WorkshopHolidayChangeHooks } from './workshop-holiday-change-hooks.js';
 import { OPENHOLIDAYS_FETCH } from './openholidays.client.js';
@@ -106,6 +109,90 @@ describe('WorkshopHolidayService', () => {
     );
   });
 
+  describe('impossible calendar days (AUT-2594)', () => {
+    const existing = {
+      id: 'h-1',
+      tenant_id: TENANT_ID,
+      site_id: 'site-1',
+      name: 'Betriebsurlaub',
+      observed_on: new Date('2026-12-24T00:00:00.000Z'),
+      repeats_annually: false,
+      is_closed: true,
+      open_time: null,
+      close_time: null,
+      source: 'MANUAL',
+    };
+
+    it.each(['2027-02-30', '2027-02-29'])(
+      'create rejects %s with DATE_INVALID and writes nothing',
+      async (observedOn) => {
+        await expect(
+          service.createHoliday({ name: 'Tag', observedOn }),
+        ).rejects.toMatchObject({
+          response: expect.objectContaining({ code: 'DATE_INVALID' }),
+        });
+        expect(mockPrisma.workshopHoliday.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it('create also rejects an impossible day that carries a time', async () => {
+      await expect(
+        service.createHoliday({
+          name: 'Tag',
+          observedOn: '2027-02-30T10:00:00.000Z',
+        }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'DATE_INVALID' }),
+      });
+    });
+
+    it('create keeps 29.02. in a leap year valid', async () => {
+      mockPrisma.workshopHoliday.create.mockResolvedValue({
+        ...existing,
+        observed_on: new Date('2028-02-29T00:00:00.000Z'),
+      });
+      const result = await service.createHoliday({
+        name: 'Schalttag',
+        observedOn: '2028-02-29',
+      });
+      expect(result.observedOn).toBe('2028-02-29');
+    });
+
+    it('update rejects an impossible day with DATE_INVALID and writes nothing', async () => {
+      mockPrisma.workshopHoliday.findFirst.mockResolvedValue(existing);
+      await expect(
+        service.updateHoliday('h-1', { observedOn: '2027-02-29' }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'DATE_INVALID' }),
+      });
+      expect(mockPrisma.workshopHoliday.update).not.toHaveBeenCalled();
+    });
+
+    it('AUT-2637: editing a holiday updates the row in place and never creates a second one', async () => {
+      mockPrisma.workshopHoliday.findFirst.mockResolvedValue(existing);
+      mockPrisma.workshopHoliday.update.mockResolvedValue({
+        ...existing,
+        name: 'Umbenannt',
+      });
+      const result = await service.updateHoliday('h-1', { name: 'Umbenannt' });
+      expect(result.name).toBe('Umbenannt');
+      expect(mockPrisma.workshopHoliday.update).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.workshopHoliday.create).not.toHaveBeenCalled();
+    });
+
+    it('update keeps 29.02. in a leap year valid', async () => {
+      mockPrisma.workshopHoliday.findFirst.mockResolvedValue(existing);
+      mockPrisma.workshopHoliday.update.mockResolvedValue({
+        ...existing,
+        observed_on: new Date('2028-02-29T00:00:00.000Z'),
+      });
+      const result = await service.updateHoliday('h-1', {
+        observedOn: '2028-02-29',
+      });
+      expect(result.observedOn).toBe('2028-02-29');
+    });
+  });
+
   it('rejects a short day without open and close times', async () => {
     await expect(
       service.createHoliday({
@@ -195,6 +282,128 @@ describe('WorkshopHolidayService', () => {
         }),
       }),
     );
+  });
+
+  describe('list range and yearly projection (AUT-2631)', () => {
+    const leapDay = {
+      id: 'h-leap',
+      name: 'Schalttag',
+      observed_on: new Date('2028-02-29T00:00:00.000Z'),
+      repeats_annually: true,
+      is_closed: true,
+      open_time: null,
+      close_time: null,
+      source: 'MANUAL',
+    };
+    const oneOff = {
+      ...leapDay,
+      id: 'h-once',
+      name: 'Einmalig',
+      observed_on: new Date('2026-05-05T00:00:00.000Z'),
+      repeats_annually: false,
+    };
+
+    it('omits a yearly Feb 29 holiday in a range without a leap day', async () => {
+      mockPrisma.workshopHoliday.findMany.mockResolvedValue([leapDay]);
+      const result = await service.listHolidays('2026-01-01', '2026-12-31');
+      expect(result.data).toEqual([]);
+    });
+
+    it('projects a yearly holiday to its occurrence with originalDate', async () => {
+      mockPrisma.workshopHoliday.findMany.mockResolvedValue([leapDay]);
+      const result = await service.listHolidays('2027-01-01', '2032-12-31');
+      expect(result.data.map((h) => [h.observedOn, h.originalDate])).toEqual([
+        ['2028-02-29', '2028-02-29'],
+        ['2032-02-29', '2028-02-29'],
+      ]);
+    });
+
+    it('projects a yearly holiday into every year of a multi-year range', async () => {
+      mockPrisma.workshopHoliday.findMany.mockResolvedValue([
+        { ...leapDay, observed_on: new Date('2020-12-25T00:00:00.000Z') },
+      ]);
+      const result = await service.listHolidays('2029-01-01', '2030-12-31');
+      expect(result.data.map((h) => h.observedOn)).toEqual([
+        '2029-12-25',
+        '2030-12-25',
+      ]);
+      expect(result.data[0].originalDate).toBe('2020-12-25');
+    });
+
+    it('queries one-off holidays only inside the range', async () => {
+      mockPrisma.workshopHoliday.findMany.mockResolvedValue([]);
+      await service.listHolidays('2027-01-01', '2027-12-31');
+      expect(mockPrisma.workshopHoliday.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            OR: [
+              {
+                repeats_annually: false,
+                observed_on: {
+                  gte: new Date('2027-01-01T00:00:00.000Z'),
+                  lte: new Date('2027-12-31T00:00:00.000Z'),
+                },
+              },
+              { repeats_annually: true },
+            ],
+          }),
+        }),
+      );
+    });
+
+    it('returns stored rows once without from/to (settings table)', async () => {
+      mockPrisma.workshopHoliday.findMany.mockResolvedValue([
+        leapDay,
+        {
+          ...leapDay,
+          id: 'h-xmas',
+          observed_on: new Date('2020-12-25T00:00:00.000Z'),
+        },
+      ]);
+      const result = await service.listHolidays();
+      expect(
+        result.data.map((h) => [h.id, h.observedOn, h.originalDate]),
+      ).toEqual([
+        ['h-xmas', '2020-12-25', undefined],
+        ['h-leap', '2028-02-29', undefined],
+      ]);
+    });
+
+    it('omits a yearly Feb 29 holiday in 2029 (no 29.02. invented)', async () => {
+      mockPrisma.workshopHoliday.findMany.mockResolvedValue([leapDay]);
+      const result = await service.listHolidays('2029-01-01', '2029-12-31');
+      expect(result.data).toEqual([]);
+    });
+
+    it('rejects a range above 10 years with HOLIDAY_RANGE_TOO_LARGE', async () => {
+      await expect(
+        service.listHolidays('0001-01-01', '9999-12-31'),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'HOLIDAY_RANGE_TOO_LARGE' }),
+      });
+      expect(mockPrisma.workshopHoliday.findMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects from after to with HOLIDAY_RANGE_INVALID', async () => {
+      await expect(
+        service.listHolidays('2027-12-31', '2027-01-01'),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'HOLIDAY_RANGE_INVALID' }),
+      });
+      expect(mockPrisma.workshopHoliday.findMany).not.toHaveBeenCalled();
+    });
+
+    it('accepts from equal to to and returns that day', async () => {
+      mockPrisma.workshopHoliday.findMany.mockResolvedValue([
+        {
+          ...oneOff,
+          observed_on: new Date('2027-03-03T00:00:00.000Z'),
+          repeats_annually: true,
+        },
+      ]);
+      const result = await service.listHolidays('2027-03-03', '2027-03-03');
+      expect(result.data.map((h) => h.observedOn)).toEqual(['2027-03-03']);
+    });
   });
 
   it('rejects array from/to query values', async () => {
@@ -478,5 +687,24 @@ describe('WorkshopHolidayService', () => {
 
       await expect(service.deleteHoliday('h-1')).resolves.toEqual(recalc);
     });
+  });
+});
+
+describe('toUtcDateOnly (AUT-2594)', () => {
+  it.each(['2027-02-30', '2027-02-29', '2027-04-31'])(
+    'rejects the impossible day %s with DATE_INVALID instead of rolling over',
+    (value) => {
+      expect(() => toUtcDateOnly(value)).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({ code: 'DATE_INVALID' }),
+        }),
+      );
+    },
+  );
+
+  it('keeps 29.02. in a leap year valid', () => {
+    expect(toUtcDateOnly('2028-02-29').toISOString()).toBe(
+      '2028-02-29T00:00:00.000Z',
+    );
   });
 });

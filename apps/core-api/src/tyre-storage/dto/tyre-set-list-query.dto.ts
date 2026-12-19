@@ -3,7 +3,6 @@ import { TyreSeason, TyreSetStatus } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
-  IsDateString,
   IsEnum,
   IsIn,
   IsInt,
@@ -14,6 +13,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 import { TYRE_SET_LIST_SORT_FIELDS } from '../tyre-set-list.sort.js';
 
 export class TyreSetListQueryDto {
@@ -54,12 +54,12 @@ export class TyreSetListQueryDto {
 
   @ApiPropertyOptional({ type: String, format: 'date' })
   @IsOptional()
-  @IsDateString()
+  @IsCalendarDate('DATE_INVALID')
   dueFrom?: string;
 
   @ApiPropertyOptional({ type: String, format: 'date' })
   @IsOptional()
-  @IsDateString()
+  @IsCalendarDate('DATE_INVALID')
   dueTo?: string;
 
   @ApiPropertyOptional({

@@ -191,7 +191,7 @@ test.describe('AUT-2099: Einlagerungsgebühr', () => {
     const row = page.getByRole('row').filter({ hasText: 'Einlagerung Winterräder' })
     await expect(row).toHaveCount(1)
     await expect(row).toContainText('EINL')
-    await expect(row.getByLabel(deWorkshop.taskLineEditor.unitPriceAria.replace('{{name}}', 'Einlagerung Winterräder'))).toHaveValue('45')
+    await expect(row.getByLabel(deWorkshop.taskLineEditor.unitPriceAria.replace('{{name}}', 'Einlagerung Winterräder'))).toHaveValue('45,00')
     await row.scrollIntoViewIfNeeded()
     await expect(row).toBeInViewport({ ratio: 1 })
     await expect(page.getByText('WO-2026-0099').first()).toBeVisible()

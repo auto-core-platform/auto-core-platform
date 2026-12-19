@@ -16,9 +16,20 @@ test.describe('Full-stack tyre storage check-out (AUT-2108)', () => {
     const headers = { Authorization: `Bearer ${fixture.authToken}` }
     const suffix = Date.now().toString(36)
 
+    const parentRes = await page.request.post(`${apiBase}/inventory/locations`, {
+      headers,
+      data: { name: `Reifenhotel ${suffix}`, code: `TH-${suffix}`.toUpperCase(), type: 'warehouse' },
+    })
+    expect(parentRes.ok(), `create parent: ${parentRes.status()}`).toBeTruthy()
+    const parent = (await parentRes.json()) as { id: string }
     const locationRes = await page.request.post(`${apiBase}/inventory/locations`, {
       headers,
-      data: { name: `Reifenlager ${suffix}`, code: `TS-${suffix}`.toUpperCase(), type: 'warehouse' },
+      data: {
+        name: `Reifenlager ${suffix}`,
+        code: `TS-${suffix}`.toUpperCase(),
+        type: 'customer_storage',
+        parentId: parent.id,
+      },
     })
     expect(locationRes.ok(), `create location: ${locationRes.status()}`).toBeTruthy()
     const location = (await locationRes.json()) as { id: string }

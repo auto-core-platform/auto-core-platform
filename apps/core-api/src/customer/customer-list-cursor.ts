@@ -35,6 +35,7 @@ export type CustomerCursorQuery = {
   search?: string;
   type?: 'PRIVATE' | 'COMPANY';
   restricted?: CustomerRestrictedFilter;
+  privacy_stale?: 'true';
   sortField?: string;
   sortDirection?: KeysetSortDirection;
   limit?: string;
@@ -82,5 +83,6 @@ export function customerListFilterContext(query: CustomerCursorQuery) {
     search: query.search ?? '',
     type: query.type ?? '',
     restricted: query.restricted ?? '',
+    privacy_stale: query.privacy_stale ?? '',
   };
 }

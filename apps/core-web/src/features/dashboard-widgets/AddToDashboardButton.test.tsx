@@ -80,13 +80,13 @@ describe('AddToDashboardButton', () => {
     expect(within(dialog).getByLabelText('Widget-Name')).toHaveValue('Kunden · Suche „klaus“')
   })
 
-  it('names a widget without filters after the source and its display type', async () => {
+  it('names a widget without filters after its content, not its display type', async () => {
     renderAddButton('/customers')
 
     fireEvent.click(screen.getByRole('button', { name: TRIGGER_NAME }))
 
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByLabelText('Widget-Name')).toHaveValue('Kunden Liste')
+    expect(within(dialog).getByLabelText('Widget-Name')).toHaveValue('Kunden')
   })
 
   it('warns about an identical widget in the dialog, with a link to the dashboard, and still adds it', async () => {

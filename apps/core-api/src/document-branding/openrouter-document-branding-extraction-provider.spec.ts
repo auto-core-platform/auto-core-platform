@@ -95,7 +95,7 @@ describe('OpenRouterDocumentBrandingExtractionProvider', () => {
     );
     const provider = new OpenRouterDocumentBrandingExtractionProvider({
       apiKey: 'secret-key',
-      modelId: 'google/gemma-4-31b-it:free',
+      modelId: OPENROUTER_DEFAULT_MODEL,
       fetchImpl,
     });
 
@@ -131,6 +131,13 @@ describe('OpenRouterDocumentBrandingExtractionProvider', () => {
       typeof requestInit?.body === 'string' ? requestInit.body : '';
     expect(requestBody).not.toContain('png-bytes');
     expect(requestBody).toContain('data:image/png;base64,');
+    const parsedBody = JSON.parse(requestBody) as {
+      model: string;
+      provider?: { data_collection?: string };
+    };
+    expect(parsedBody.provider).toEqual({ data_collection: 'deny' });
+    expect(parsedBody.model).toBe(OPENROUTER_DEFAULT_MODEL);
+    expect(parsedBody.model).not.toMatch(/:free$/);
     expect((requestInit?.headers as Record<string, string>).Authorization).toBe(
       'Bearer secret-key',
     );

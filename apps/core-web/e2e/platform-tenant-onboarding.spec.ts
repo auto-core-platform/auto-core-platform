@@ -179,6 +179,10 @@ for (const viewport of [
       await expect(sheet).toBeVisible()
       await expect(sheet.getByLabel(T.form.name, { exact: true })).toHaveValue('Autohaus Gruber GmbH')
       await expect(sheet.getByText(T.editSheet.currentMembers.replace('{{count}}', '1'))).toBeVisible()
+      const successToasts = page.locator('[data-sonner-toast]')
+      await expect(successToasts.filter({ hasText: T.toast.created })).toBeVisible()
+      await expect(successToasts.filter({ hasText: T.toast.invited })).toBeVisible()
+      await expect(successToasts.filter({ hasText: T.toast.created })).toHaveCSS('opacity', '1')
       expect(invites).toEqual([{ id: 'tenant-new', body: { email: 'chef@gruber.example', role: 'ADMIN' } }])
       await testInfo.attach(`platform-tenant-created-detail-members-1-de-${viewport.name}`, {
         body: await page.screenshot(),
@@ -190,6 +194,41 @@ for (const viewport of [
       await expect(rowFor(page, 'Autohaus Gruber GmbH')).toContainText('1')
       expect(errors).toEqual([])
     })
+
+    // AUT-2384: a failed first-admin invitation shows one toast naming both facts, never the raw API text.
+    for (const failure of [
+      { name: 'idp-unavailable-503', status: 503, code: 'TENANT_MEMBER_IDP_UNAVAILABLE' },
+      { name: 'generic-400', status: 400, code: 'HTTP_400' },
+    ]) {
+      test(`failed first-admin invitation after create shows exactly one toast (${failure.name})`, async ({ page }, testInfo) => {
+        const errors = trackErrors(page, { status: failure.status, urlSuffix: '/members/invite' })
+        await mockPlatform(page, {
+          platformRole: 'SUPER_ADMIN',
+          initial: [tenantRow('tenant-1', 'Autohaus Alt', 'autohaus-alt', 3)],
+          inviteError: { status: failure.status, code: failure.code },
+        })
+        await page.goto('/platform/tenants')
+        await page.waitForLoadState('networkidle')
+
+        await page.getByRole('button', { name: T.createButton }).click()
+        const dialog = page.getByRole('dialog', { name: T.createDialog.title })
+        await dialog.getByLabel(T.form.name, { exact: true }).fill('Autohaus Gruber GmbH')
+        await dialog.getByLabel(T.form.slug, { exact: true }).fill('autohaus-gruber')
+        await dialog.getByLabel(T.createDialog.adminEmail).fill('chef@gruber.example')
+        await dialog.getByRole('button', { name: T.createDialog.submit }).click()
+
+        const toasts = page.locator('[data-sonner-toast]')
+        await expect(toasts).toHaveCount(1)
+        await expect(toasts.first()).toContainText(T.toast.createdInviteFailed.replace('{{email}}', 'chef@gruber.example'))
+        await expect(toasts.first()).not.toContainText('rejected')
+        await expect(toasts.first()).toHaveCSS('opacity', '1')
+        await testInfo.attach(`platform-tenant-invite-failed-${failure.name}-de-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+        expect(errors).toEqual([])
+      })
+    }
 
     test('a similar tenant name warns with a link; cancel creates nothing, confirm creates', async ({ page }, testInfo) => {
       const errors = trackErrors(page)

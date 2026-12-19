@@ -12,11 +12,11 @@ test.describe('AUT-1968: workshop KPIs up to today', () => {
     await new AutoCorePage(page, '').navigate('/dashboard')
 
     const card = page.locator('div.rounded-xl').filter({ hasText: workshopDe.kpi.title }).last()
-    await expect(card.getByText(/Vormonat 1\.–5\./).first()).toBeVisible()
+    await expect(card.getByText(/Vormonat 1\.–5\./)).toHaveCount(1)
     expect(requests.map((q) => `${q.get('from')}..${q.get('to')}`)).toEqual(
       expect.arrayContaining(['2026-12-01..2026-12-05', '2026-11-01..2026-11-05']),
     )
-    await expect(card.getByTestId('kpi-as-of')).toHaveText('Stand: bis gestern (05.12.)')
+    await expect(card.getByTestId('kpi-as-of')).toHaveText('Stand: bis gestern (05.12.) · Vergleich: Vormonat 1.–5.')
     await card.scrollIntoViewIfNeeded()
     await testInfo.attach('aut1968-dashboard-kpi-card-until-today-de-1280', {
       body: await page.screenshot({ fullPage: true }),

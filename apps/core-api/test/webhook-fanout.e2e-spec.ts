@@ -18,9 +18,9 @@ import {
 import { WebhookDeliveryRunnerService } from '../src/public-api/webhooks/webhook-delivery-runner.service.js';
 import { WEBHOOK_CLOCK } from '../src/public-api/webhooks/webhook-clock.js';
 import {
-  WEBHOOK_NETWORK,
-  type WebhookPostRequest,
-} from '../src/public-api/webhooks/webhook-network.js';
+  OUTBOUND_NETWORK,
+  type OutboundPostRequest,
+} from '../src/common/net/outbound-network.js';
 import { isSchedulerEnabled } from '../src/scheduler/scheduler-enabled.js';
 import {
   cleanupTestTenantGraph,
@@ -59,11 +59,11 @@ const network = {
   sendDurationMs: 0,
   statusByHost: new Map<string, number>(),
   down: false,
-  posts: [] as WebhookPostRequest[],
+  posts: [] as OutboundPostRequest[],
   resolve() {
     return Promise.resolve([PUBLIC_IP]);
   },
-  post(req: WebhookPostRequest) {
+  post(req: OutboundPostRequest) {
     this.posts.push(req);
     clock.virtualMs += this.sendDurationMs;
     if (this.down) {
@@ -92,7 +92,7 @@ function slotStart(daysAhead: number): string {
 type Sent = {
   type: string;
   sequence: string;
-  headers: WebhookPostRequest['headers'];
+  headers: OutboundPostRequest['headers'];
   raw: string;
 };
 
@@ -118,7 +118,7 @@ describe('Webhook fan-out, retry, DLQ and replay (e2e, AUT-1157)', () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
-      .overrideProvider(WEBHOOK_NETWORK)
+      .overrideProvider(OUTBOUND_NETWORK)
       .useValue(network)
       .overrideProvider(WEBHOOK_CLOCK)
       .useValue(clock)
@@ -282,7 +282,9 @@ describe('Webhook fan-out, retry, DLQ and replay (e2e, AUT-1157)', () => {
       const scheduledOnly = await createEndpoint({
         eventTypes: ['workshop_order.scheduled.*'],
       });
-      const otherType = await createEndpoint({ eventTypes: ['workshop_estimate.*'] });
+      const otherType = await createEndpoint({
+        eventTypes: ['workshop_estimate.*'],
+      });
       const key = await http()
         .post('/tenant-api-keys')
         .set('Authorization', admin)

@@ -65,6 +65,7 @@ export class SearchService {
       authUser: user ? { userId: user.userId, email: user.email } : null,
       query: parseSearchQuery(dto.q),
       limit: dto.limit ?? SEARCH_DEFAULT_LIMIT,
+      lang: dto.lang ?? 'de',
       getSiteScope: () => (siteScope ??= this.resolveSiteScope()),
     };
     return selected.map((provider) => this.runProvider(provider, ctx));

@@ -6,7 +6,7 @@ import { trackErrors } from "./utils/track-errors";
 import { createMockVendor } from "./utils/mock-factories";
 
 const VENDOR_ID = "vendor-tabs-1";
-const TAB_LABELS = ["Bestellungen", "Rechnungen", "Marken", "Artikel"] as const;
+const TAB_LABELS = ["Offene Bestellungen", "Rechnungen", "Marken", "Artikel"] as const;
 
 async function mockVendor(page: Page) {
   await ensureDefaultScopeContextHandshake(page);

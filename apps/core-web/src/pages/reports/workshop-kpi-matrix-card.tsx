@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { formatKpiPeriod, money, number } from './workshop-kpi-format'
 import { LaborPerformanceCard, type KpiGroupBy } from './workshop-kpi-report-cards'
+import { ClockedRatioValue } from './workshop-kpi-thin-value'
 import {
   buildKpiMatrix,
   matrixMetricSuffix,
@@ -29,10 +30,10 @@ type Selected = { name: string; row: KpiMatrixRow }
 function CellDetails({ selected, missing, onClose }: { selected: Selected | null; missing: string; onClose: () => void }) {
   const { t } = useTranslation('reports')
   const row = selected?.row
-  const entries: Array<[string, string]> = row
+  const entries: Array<[string, ReactNode]> = row
     ? [
         [t('workshopKpi.laborPerformance.columns.utilisation'), number(row.utilisation_percent, ' %', missing)],
-        [t('workshopKpi.laborPerformance.columns.productivity'), number(row.productivity_percent, ' %', missing)],
+        [t('workshopKpi.laborPerformance.columns.productivity'), <ClockedRatioValue key="p" value={row.productivity_percent} formatted={number(row.productivity_percent, ' %', missing)} missing={missing} />],
         [t('workshopKpi.laborPerformance.columns.sold'), number(row.sold_hours, '', missing)],
         [t('workshopKpi.laborPerformance.columns.available'), number(row.available_hours, '', missing)],
         [t('workshopKpi.laborPerformance.columns.clocked'), number(row.clocked_hours, '', missing)],
@@ -63,8 +64,10 @@ function CellDetails({ selected, missing, onClose }: { selected: Selected | null
   )
 }
 
-function sumText(sums: KpiMatrixSums, metric: KpiMatrixMetric, missing: string): string {
-  return number(matrixMetricValue(sums, metric), matrixMetricSuffix(metric), missing)
+function sumText(sums: KpiMatrixSums, metric: KpiMatrixMetric, missing: string, withHint = false): ReactNode {
+  const value = matrixMetricValue(sums, metric)
+  const text = number(value, matrixMetricSuffix(metric), missing)
+  return withHint && metric === 'productivity' ? <ClockedRatioValue value={value} formatted={text} missing={missing} /> : text
 }
 
 function MatrixTable({ matrix, metric, missing, unassignedLabel, onSelect }: { matrix: KpiMatrix; metric: KpiMatrixMetric; missing: string; unassignedLabel: string; onSelect: (selected: Selected) => void }) {
@@ -108,7 +111,7 @@ function MatrixTable({ matrix, metric, missing, unassignedLabel, onSelect }: { m
                   </TableCell>
                 )
               })}
-              <TableCell className="text-right font-semibold tabular-nums" data-testid="kpi-matrix-row-sum">{sumText(line.sums, metric, missing)}</TableCell>
+              <TableCell className="text-right font-semibold tabular-nums" data-testid="kpi-matrix-row-sum">{sumText(line.sums, metric, missing, true)}</TableCell>
             </TableRow>
           )
         })}
@@ -118,10 +121,10 @@ function MatrixTable({ matrix, metric, missing, unassignedLabel, onSelect }: { m
           <TableHead scope="row" className="h-auto text-foreground">{t('workshopKpi.matrix.total')}</TableHead>
           {matrix.periods.map((period) => (
             <TableCell key={period} className="text-right tabular-nums" data-testid="kpi-matrix-column-sum">
-              {sumText(matrix.columnSums.get(period) as KpiMatrixSums, metric, missing)}
+              {sumText(matrix.columnSums.get(period) as KpiMatrixSums, metric, missing, true)}
             </TableCell>
           ))}
-          <TableCell className="text-right tabular-nums" data-testid="kpi-matrix-grand-sum">{sumText(matrix.grand, metric, missing)}</TableCell>
+          <TableCell className="text-right tabular-nums" data-testid="kpi-matrix-grand-sum">{sumText(matrix.grand, metric, missing, true)}</TableCell>
         </TableRow>
       </TableFooter>
     </Table>

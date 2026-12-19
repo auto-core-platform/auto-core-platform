@@ -16,7 +16,9 @@ import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGa
 import { useTyreMeasurementForm } from '@/features/tyre-report/TyreMeasurementForm'
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { isStorageStepValid, type EinlagernDraft } from './tyre-einlagern-model'
 import { EinlagernSections } from './tyre-einlagern-sections'
+import type { BinOccupancyGate } from './use-bin-occupancy-gate'
 import { useDiscardGuard, useEinlagernData, useEinlagernGuards, useFocusFirstInvalid } from './use-einlagern-dialog-state'
 import { useEinlagernDraft, useEinlagernSave } from './use-einlagern-flow'
 import { useEinlagernMeasurementSync } from './use-einlagern-measurement-sync'
@@ -50,9 +52,13 @@ function DiscardDialog({ open, onKeep, onDiscard }: { open: boolean; onKeep: () 
   )
 }
 
-function useBlockedReason(invalidStep: string | null | undefined) {
+/** Why saving is disabled; a pending or unconfirmed bin check names itself instead of the generic storage hint. */
+function useBlockedReason(invalidStep: string | null | undefined, draft: EinlagernDraft, bin: BinOccupancyGate) {
   const { t } = useTranslation(['inventory', 'common'])
   if (!invalidStep) return null
+  if (invalidStep === 'storage' && bin.blocked && isStorageStepValid(draft)) {
+    return t(bin.pending ? 'inventory:tyreStorage.einlagern.reason.binPending' : 'inventory:tyreStorage.einlagern.reason.binOccupied')
+  }
   return t(invalidStep === 'set' ? 'inventory:tyreStorage.einlagern.reason.set' : 'inventory:tyreStorage.einlagern.reason.storage')
 }
 
@@ -71,7 +77,7 @@ function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing, onReus
   const { draft, update, hydrate, touched } = useEinlagernDraft(existing, vehicleId)
   const { vehicles, storageLocations, prefill, sameSeasonSets } = useEinlagernData({ existing, customerId, draft, hydrate })
   const { bin, steps, step, setStep, showErrors, focusTick, goToStep, guardSubmit, invalidStep } = useEinlagernGuards(existing, draft, sameSeasonSets)
-  const blockedReason = useBlockedReason(invalidStep)
+  const blockedReason = useBlockedReason(invalidStep, draft, bin)
   const discard = useDiscardGuard(touched, () => onOpenChange(false))
 
   const save = useEinlagernSave({ existing, draft, onClose: () => onOpenChange(false), onFail: () => setStep('measurement') })

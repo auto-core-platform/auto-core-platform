@@ -31,6 +31,7 @@ describe('MCP compliance read tools (e2e)', () => {
   let previousMcpFlag: string | undefined;
   let tenantId: string;
   let adminHeader: string;
+  let userId: string;
   let prismaTenant: PrismaService;
   let customerId: string;
   let workshopOrderId: string;
@@ -64,6 +65,13 @@ describe('MCP compliance read tools (e2e)', () => {
     adminHeader = `Bearer ${createTestAuthToken(authService, tenantRes, {
       role: 'ADMIN',
     })}`;
+
+    userId = (
+      await prisma.user.findFirstOrThrow({
+        where: { firebaseUid: tenantRes.firebaseUid },
+        select: { id: true },
+      })
+    ).id;
 
     const siteId = await resolveTestMainSiteId(prisma, tenantId);
     const label = `Compliance${Date.now()}`;
@@ -156,5 +164,29 @@ describe('MCP compliance read tools (e2e)', () => {
       expect(mcpToolPayloadText(result).length).toBeGreaterThan(0);
     }
     await closeMcpHttpClient(transport);
+  });
+
+  it('lists only the mechanic tools for a TECH member on the production session stack (AUT-2510)', async () => {
+    const setRole = (role: 'ADMIN' | 'TECH') =>
+      prismaTenant.tenantMember.update({
+        where: { tenant_id_user_id: { tenant_id: tenantId, user_id: userId } },
+        data: { role },
+      });
+    await setRole('TECH');
+    try {
+      const { client, transport } = await connectMcpHttpClient(
+        app,
+        adminHeader,
+        'e2e-tech-tools-list',
+      );
+      const names = (await client.listTools()).tools.map((tool) => tool.name);
+      expect(names.sort()).toEqual([
+        'list_workshop_tasks',
+        'propose_mechanic_finding',
+      ]);
+      await closeMcpHttpClient(transport);
+    } finally {
+      await setRole('ADMIN');
+    }
   });
 });

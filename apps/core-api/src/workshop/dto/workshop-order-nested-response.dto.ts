@@ -31,6 +31,13 @@ export class WorkshopCustomerSummaryDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   phone?: string | null;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'AUT-2624: true when the email address is confirmed for order communication (the ready email needs it).',
+  })
+  contact_email_ok?: boolean;
 }
 
 export class WorkshopBillToCustomerDto extends WorkshopCustomerSummaryDto {
@@ -212,6 +219,13 @@ export class WorkshopTaskResponseDto {
 
   @ApiProperty({ type: [WorkshopTaskLineItemResponseDto] })
   lineItems!: WorkshopTaskLineItemResponseDto[];
+
+  @ApiProperty({
+    required: false,
+    description:
+      'Closed clocked time of the task in hours (AUT-2468). Order and order-edit responses; display, never billed. Feeds labor_summary.totals.actual_hours when no actual hours were entered; efficiency and cost use manual hours only.',
+  })
+  trackedHours?: number;
 
   @ApiProperty()
   createdAt!: Date;

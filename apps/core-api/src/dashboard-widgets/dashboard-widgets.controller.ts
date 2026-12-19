@@ -5,10 +5,10 @@ import {
   Get,
   HttpCode,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiCreatedResponse,
   ApiNoContentResponse,
@@ -75,7 +75,7 @@ export class DashboardWidgetsController {
   @Patch(':id')
   @ApiOkResponse({ type: DashboardWidgetDto })
   update(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: UpdateDashboardWidgetDto,
   ): Promise<DashboardWidgetDto> {
     return this.widgetsService.update(id, dto);
@@ -84,7 +84,7 @@ export class DashboardWidgetsController {
   @Delete(':id')
   @HttpCode(204)
   @ApiNoContentResponse()
-  remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+  remove(@Param('id', ResourceIdPipe) id: string): Promise<void> {
     return this.widgetsService.remove(id);
   }
 }

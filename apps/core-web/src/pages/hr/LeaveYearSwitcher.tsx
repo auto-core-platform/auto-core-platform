@@ -15,7 +15,7 @@ type LeaveYearSwitcherProps = {
 export function LeaveYearSwitcher({ year, previous, next, runContext, access }: LeaveYearSwitcherProps) {
   const buttonProps = { record: {}, runContext, access, variant: 'outline', size: 'sm', showIcon: false } as const
   return (
-    <div className='flex items-center gap-2 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11'>
+    <div className='flex items-center gap-2 [&_button]:min-h-11 [&_button]:min-w-11'>
       <RegistryActionButton action={previous} label='‹' aria-label={previous.label} {...buttonProps} />
       <span className='min-w-12 text-center text-sm font-medium' data-testid='leave-year'>{year}</span>
       <RegistryActionButton action={next} label='›' aria-label={next.label} {...buttonProps} />

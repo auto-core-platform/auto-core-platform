@@ -1,0 +1,9 @@
+# Staging project (cloudbuild.staging.yaml _BACKEND_PROJECT). Fill the bucket names and Cloud Build account before apply.
+project_id                    = "auto-core-platform"
+firebase_project_id           = "auto-core-platform-vande"
+core_api_account_id           = "core-api-staging-runtime"
+database_secret_name          = "DATABASE_URL_UAT"
+database_pooled_secret_name   = "acp-core-api-database-url-pooled"
+core_api_storage_bucket_names = ["REPLACE_INVOICE_PDF_BUCKET", "REPLACE_DOCUMENT_BRANDING_BUCKET", "REPLACE_WORKSHOP_MEDIA_BUCKET"]
+push_enabled                  = false
+deployer_members              = ["serviceAccount:REPLACE_PROJECT_NUMBER@cloudbuild.gserviceaccount.com"]

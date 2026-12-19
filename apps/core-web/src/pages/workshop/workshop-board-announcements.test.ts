@@ -46,4 +46,13 @@ describe('createWorkshopBoardAnnouncements', () => {
       } as DragOverEvent),
     ).toContain(`${t('board.a11y.resourceNoun.mechanic')} Alex`)
   })
+
+  it('announces the column name, never its id, when the drop ends', () => {
+    const t = i18n.getFixedT('de', 'workshop')
+    const uuid = 'a071ec16-7aa7-4399-9a2c-77de9789ebff'
+    const announcements = createWorkshopBoardAnnouncements([sampleOrder], [{ id: uuid, label: 'Florian Brandl' }], 'mechanic', t)
+    const text = announcements.onDragEnd?.({ active: { id: 'order-1' }, over: { id: uuid } } as DragOverEvent) as string
+    expect(text).toContain('Florian Brandl')
+    expect(text).not.toContain(uuid)
+  })
 })

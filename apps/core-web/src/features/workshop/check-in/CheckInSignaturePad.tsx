@@ -329,6 +329,7 @@ export function CheckInSignaturePad({
           </Label>
           {!readOnly && (
             <Button
+              data-action-exempt="ui-state"
               type="button"
               variant="outline"
               className="min-h-11"

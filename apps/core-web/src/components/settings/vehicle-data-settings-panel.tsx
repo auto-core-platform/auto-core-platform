@@ -192,7 +192,6 @@ export function VehicleDataSettingsPanel() {
     <form onSubmit={handleSave} className='space-y-8'>
       <SettingsTabPanel
         title={t('vehicleData.catalog.title')}
-        description={t('vehicleData.catalog.purpose')}
       >
         <div className='grid gap-4 md:grid-cols-2'>
           <VehicleDataAdapterSelect
@@ -317,7 +316,6 @@ export function VehicleDataSettingsPanel() {
         title={t('vehicleData.oemConcerns.title')}
         description={
           <span className='inline-flex items-center gap-1'>
-            {t('vehicleData.oemConcerns.purpose')}
             <InfoHint label={t('vehicleData.oemConcerns.infoAria')}>
               {t('vehicleData.oemConcerns.hintText')}
             </InfoHint>

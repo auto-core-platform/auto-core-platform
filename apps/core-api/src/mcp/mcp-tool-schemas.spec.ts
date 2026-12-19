@@ -1,4 +1,10 @@
-import { Prisma, CustomerType, InvoiceStatus, InvoiceTaxMode, PurchaseOrderStatus } from '@prisma/client';
+import {
+  Prisma,
+  CustomerType,
+  InvoiceStatus,
+  InvoiceTaxMode,
+  PurchaseOrderStatus,
+} from '@prisma/client';
 import type { z } from 'zod';
 import { MCP_TOOL_NAMES, MCP_WRITE_TOOL_NAMES } from './mcp.constants.js';
 import {
@@ -13,7 +19,10 @@ import {
   toMcpPurchaseOrderDetail,
   toMcpPurchaseOrderListRow,
 } from './mcp-purchasing-read.mapper.js';
-import { toMcpDocumentPdf, toMcpDocumentRow } from './mcp-document-read.mapper.js';
+import {
+  toMcpDocumentPdf,
+  toMcpDocumentRow,
+} from './mcp-document-read.mapper.js';
 import {
   draftWorkshopOrderInputSchema,
   getAgentActionInputSchema,
@@ -47,21 +56,75 @@ const validDraft = {
 };
 
 /** Every row must be rejected by its schema; the table keeps each rejected input next to its schema. */
-const REJECTED_INPUTS: Array<[string, { parse: (input: unknown) => unknown }, unknown]> = [
-  ['search_customers page size above 25', searchCustomersInputSchema, { pageSize: 26 }],
+const REJECTED_INPUTS: Array<
+  [string, { parse: (input: unknown) => unknown }, unknown]
+> = [
+  [
+    'search_customers page size above 25',
+    searchCustomersInputSchema,
+    { pageSize: 26 },
+  ],
   ['get_stock_level without an ID or SKU', getStockLevelInputSchema, {}],
-  ['stock age page size above 25', getVehicleStockAgeReportInputSchema, { pageSize: 26 }],
-  ['stock age stock-in window with only from', getVehicleStockAgeReportInputSchema, { from: '2026-07-01' }],
-  ['stock age stock-in window that ends before it starts', getVehicleStockAgeReportInputSchema, { from: '2026-07-31', to: '2026-07-01' }],
-  ['stock age site that is not an ID', getVehicleStockAgeReportInputSchema, { site_id: 'site-a' }],
-  ['stock age cursor that is not a cursor', getVehicleStockAgeReportInputSchema, { cursor: 'bad cursor!' }],
-  ['margin report with a non-ISO date', getVehicleStockMarginReportInputSchema, { from: 'October', to: '2026-10-31' }],
-  ['margin report without a period', getVehicleStockMarginReportInputSchema, { from: '2026-10-01' }],
-  ['margin report that ends before it starts', getVehicleStockMarginReportInputSchema, { from: '2026-10-31', to: '2026-10-01' }],
-  ['margin report page size above 25', getVehicleStockMarginReportInputSchema, { from: '2026-10-01', to: '2026-10-31', pageSize: 26 }],
-  ['workshop KPI report without a period', getWorkshopKpiReportInputSchema, { from: '2026-10-01' }],
-  ['workshop KPI report that ends before it starts', getWorkshopKpiReportInputSchema, { from: '2026-10-31', to: '2026-10-01' }],
-  ['revenue report without a period', getRevenueReportInputSchema, { from: '2026-10-01' }],
+  [
+    'stock age page size above 25',
+    getVehicleStockAgeReportInputSchema,
+    { pageSize: 26 },
+  ],
+  [
+    'stock age stock-in window with only from',
+    getVehicleStockAgeReportInputSchema,
+    { from: '2026-07-01' },
+  ],
+  [
+    'stock age stock-in window that ends before it starts',
+    getVehicleStockAgeReportInputSchema,
+    { from: '2026-07-31', to: '2026-07-01' },
+  ],
+  [
+    'stock age site that is not an ID',
+    getVehicleStockAgeReportInputSchema,
+    { site_id: 'site-a' },
+  ],
+  [
+    'stock age cursor that is not a cursor',
+    getVehicleStockAgeReportInputSchema,
+    { cursor: 'bad cursor!' },
+  ],
+  [
+    'margin report with a non-ISO date',
+    getVehicleStockMarginReportInputSchema,
+    { from: 'October', to: '2026-10-31' },
+  ],
+  [
+    'margin report without a period',
+    getVehicleStockMarginReportInputSchema,
+    { from: '2026-10-01' },
+  ],
+  [
+    'margin report that ends before it starts',
+    getVehicleStockMarginReportInputSchema,
+    { from: '2026-10-31', to: '2026-10-01' },
+  ],
+  [
+    'margin report page size above 25',
+    getVehicleStockMarginReportInputSchema,
+    { from: '2026-10-01', to: '2026-10-31', pageSize: 26 },
+  ],
+  [
+    'workshop KPI report without a period',
+    getWorkshopKpiReportInputSchema,
+    { from: '2026-10-01' },
+  ],
+  [
+    'workshop KPI report that ends before it starts',
+    getWorkshopKpiReportInputSchema,
+    { from: '2026-10-31', to: '2026-10-01' },
+  ],
+  [
+    'revenue report without a period',
+    getRevenueReportInputSchema,
+    { from: '2026-10-01' },
+  ],
   [
     'revenue report longer than 366 days',
     getRevenueReportInputSchema,
@@ -69,28 +132,117 @@ const REJECTED_INPUTS: Array<[string, { parse: (input: unknown) => unknown }, un
   ],
   ['Pickerl window of 45 days', listPickerlDueInputSchema, { window: 45 }],
   ['Pickerl page size above 25', listPickerlDueInputSchema, { pageSize: 26 }],
-  ['Pickerl cursor that is not a cursor', listPickerlDueInputSchema, { cursor: 'bad cursor!' }],
-  ['NoVA with a comma decimal', getNovaPreviewInputSchema, { vehicle_id: VEHICLE_ID, net_price_eur: '12000,00' }],
-  ['NoVA with three decimal places', getNovaPreviewInputSchema, { vehicle_id: VEHICLE_ID, net_price_eur: '12000.005' }],
-  ['NoVA with a negative price', getNovaPreviewInputSchema, { vehicle_id: VEHICLE_ID, net_price_eur: '-1.00' }],
-  ['NoVA with a numeric price instead of a decimal string', getNovaPreviewInputSchema, { vehicle_id: VEHICLE_ID, net_price_eur: 12000 }],
-  ['NoVA without a vehicle ID', getNovaPreviewInputSchema, { net_price_eur: '12000.00' }],
-  ['get_capabilities page size above 25', getCapabilitiesInputSchema, { pageSize: 26 }],
-  ['get_capabilities page size of zero', getCapabilitiesInputSchema, { pageSize: 0 }],
-  ['list_audit_events page size above 25', listAuditEventsInputSchema, { pageSize: 26 }],
-  ['list_audit_events cursor that is not a cursor', listAuditEventsInputSchema, { cursor: 'bad cursor!' }],
-  ['list_audit_events entity type with SQL', listAuditEventsInputSchema, { entity_type: 'Customer; DROP TABLE' }],
-  ['list_audit_events non-UUID trace ID', listAuditEventsInputSchema, { trace_id: 'trace-1' }],
-  ['list_agent_actions unregistered tool', listAgentActionsInputSchema, { tool: 'delete_customer' }],
-  ['list_agent_actions unknown tier', listAgentActionsInputSchema, { tier: 'NOPE' }],
-  ['list_agent_actions unknown status', listAgentActionsInputSchema, { status: 'DONE' }],
+  [
+    'Pickerl cursor that is not a cursor',
+    listPickerlDueInputSchema,
+    { cursor: 'bad cursor!' },
+  ],
+  [
+    'NoVA with a comma decimal',
+    getNovaPreviewInputSchema,
+    { vehicle_id: VEHICLE_ID, net_price_eur: '12000,00' },
+  ],
+  [
+    'NoVA with three decimal places',
+    getNovaPreviewInputSchema,
+    { vehicle_id: VEHICLE_ID, net_price_eur: '12000.005' },
+  ],
+  [
+    'NoVA with a negative price',
+    getNovaPreviewInputSchema,
+    { vehicle_id: VEHICLE_ID, net_price_eur: '-1.00' },
+  ],
+  [
+    'NoVA with a numeric price instead of a decimal string',
+    getNovaPreviewInputSchema,
+    { vehicle_id: VEHICLE_ID, net_price_eur: 12000 },
+  ],
+  [
+    'NoVA without a vehicle ID',
+    getNovaPreviewInputSchema,
+    { net_price_eur: '12000.00' },
+  ],
+  [
+    'get_capabilities page size above 25',
+    getCapabilitiesInputSchema,
+    { pageSize: 26 },
+  ],
+  [
+    'get_capabilities page size of zero',
+    getCapabilitiesInputSchema,
+    { pageSize: 0 },
+  ],
+  [
+    'list_audit_events page size above 25',
+    listAuditEventsInputSchema,
+    { pageSize: 26 },
+  ],
+  [
+    'list_audit_events cursor that is not a cursor',
+    listAuditEventsInputSchema,
+    { cursor: 'bad cursor!' },
+  ],
+  [
+    'list_audit_events entity type with SQL',
+    listAuditEventsInputSchema,
+    { entity_type: 'Customer; DROP TABLE' },
+  ],
+  [
+    'list_audit_events non-UUID trace ID',
+    listAuditEventsInputSchema,
+    { trace_id: 'trace-1' },
+  ],
+  [
+    'list_agent_actions unregistered tool',
+    listAgentActionsInputSchema,
+    { tool: 'delete_customer' },
+  ],
+  [
+    'list_agent_actions unknown tier',
+    listAgentActionsInputSchema,
+    { tier: 'NOPE' },
+  ],
+  [
+    'list_agent_actions unknown status',
+    listAgentActionsInputSchema,
+    { status: 'DONE' },
+  ],
   ['get_agent_action without a trace ID', getAgentActionInputSchema, {}],
-  ['get_entity_history without an entity ID', getEntityHistoryInputSchema, { entity_type: 'Customer' }],
-  ['get_entity_history page size of zero', getEntityHistoryInputSchema, { entity_type: 'Customer', entity_id: 'cust-1', pageSize: 0 }],
-  ['get_capabilities cursor that is not a cursor', getCapabilitiesInputSchema, { cursor: 'bad cursor!' }],
-  ['get_capabilities cursor of another encoding', getCapabilitiesInputSchema, { cursor: Buffer.from('abc').toString('base64url') }],
-  ['draft workshop order with status DRAFT', draftWorkshopOrderInputSchema, { ...validDraft, status: 'DRAFT' }],
-  ['draft workshop order with status INTAKE', draftWorkshopOrderInputSchema, { ...validDraft, status: 'INTAKE' }],
+  [
+    'get_entity_history without an entity ID',
+    getEntityHistoryInputSchema,
+    { entity_type: 'Customer' },
+  ],
+  [
+    'get_entity_history unknown entity type (AUT-2621)',
+    getEntityHistoryInputSchema,
+    { entity_type: 'nope', entity_id: 'abc' },
+  ],
+  [
+    'get_entity_history page size of zero',
+    getEntityHistoryInputSchema,
+    { entity_type: 'Customer', entity_id: 'cust-1', pageSize: 0 },
+  ],
+  [
+    'get_capabilities cursor that is not a cursor',
+    getCapabilitiesInputSchema,
+    { cursor: 'bad cursor!' },
+  ],
+  [
+    'get_capabilities cursor of another encoding',
+    getCapabilitiesInputSchema,
+    { cursor: Buffer.from('abc').toString('base64url') },
+  ],
+  [
+    'draft workshop order with status DRAFT',
+    draftWorkshopOrderInputSchema,
+    { ...validDraft, status: 'DRAFT' },
+  ],
+  [
+    'draft workshop order with status INTAKE',
+    draftWorkshopOrderInputSchema,
+    { ...validDraft, status: 'INTAKE' },
+  ],
 ];
 
 describe('MCP tool input schemas', () => {
@@ -122,8 +274,10 @@ describe('MCP tool input schemas', () => {
     ).toThrow();
   });
 
-  it('drops the retired page_size name on offset list tools', () => {
-    expect(searchCustomersInputSchema.parse({ page_size: 25 })).toEqual({});
+  it('accepts page_size on search_customers (AUT-2673)', () => {
+    expect(searchCustomersInputSchema.parse({ page_size: 25 })).toEqual({
+      page_size: 25,
+    });
   });
 
   it('validates get_customer uuid', () => {
@@ -139,6 +293,15 @@ describe('MCP tool input schemas', () => {
     });
   });
 
+  it('trims the SKU and rejects a blank one for get_stock_level (AUT-2559)', () => {
+    expect(getStockLevelInputSchema.parse({ sku: ' qa24-r8-002 ' })).toEqual({
+      sku: 'qa24-r8-002',
+    });
+    expect(getStockLevelInputSchema.safeParse({ sku: '   ' }).success).toBe(
+      false,
+    );
+  });
+
   it('validates stock age report filters and page size', () => {
     expect(
       getVehicleStockAgeReportInputSchema.parse({
@@ -150,7 +313,9 @@ describe('MCP tool input schemas', () => {
   });
 
   it('drops the retired page_size name, so the default page size applies', () => {
-    expect(getVehicleStockAgeReportInputSchema.parse({ page_size: 25 })).toEqual({});
+    expect(
+      getVehicleStockAgeReportInputSchema.parse({ page_size: 25 }),
+    ).toEqual({});
   });
 
   it('validates the stock age stock-in window and site', () => {
@@ -228,7 +393,10 @@ describe('MCP tool input schemas', () => {
 
   it('accepts only SCHEDULED as the draft workshop order status', () => {
     expect(
-      draftWorkshopOrderInputSchema.parse({ ...validDraft, status: 'SCHEDULED' }),
+      draftWorkshopOrderInputSchema.parse({
+        ...validDraft,
+        status: 'SCHEDULED',
+      }),
     ).toMatchObject({ status: 'SCHEDULED' });
   });
 
@@ -263,6 +431,55 @@ describe('MCP tool input schemas', () => {
     ).toMatchObject({ entity_type: 'Customer', pageSize: 25, cursor });
   });
 
+  it('get_entity_history names the entity_type field for an unknown type and keeps known types (AUT-2621)', () => {
+    const result = getEntityHistoryInputSchema.safeParse({
+      entity_type: 'nope',
+      entity_id: 'abc',
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(['entity_type']);
+    for (const entityType of ['Customer', 'WorkshopOrder', 'AttendanceEvent']) {
+      expect(
+        getEntityHistoryInputSchema.parse({
+          entity_type: entityType,
+          entity_id: 'cust-1',
+        }),
+      ).toMatchObject({ entity_type: entityType });
+    }
+  });
+
+  it.each([
+    'INVENTORY_COUNT',
+    'InventoryCount',
+    'CUSTOMER',
+    'CATALOG_ITEM',
+    'VEHICLE',
+    'VehicleNotice',
+    'Payment',
+    'BankTransaction',
+    'BankExportBatch',
+    'AccountingExport',
+    'WarrantyClaim',
+    'AgentPolicyRule',
+    'CustomerDunningBlock',
+    'InvoiceDunningState',
+    'VehicleParty',
+    'LaborOperation',
+    'TyreSet',
+    'LaborPackageVersion',
+    'LaborPackageItem',
+    'VENDOR',
+    'PART',
+    'VEHICLE_PARTY',
+  ])('get_entity_history accepts the written audit type %s', (entityType) => {
+    expect(
+      getEntityHistoryInputSchema.parse({
+        entity_type: entityType,
+        entity_id: 'id-1',
+      }),
+    ).toMatchObject({ entity_type: entityType });
+  });
+
   it('drops a tenant_id supplied in read arguments instead of using it', () => {
     expect(
       listAuditEventsInputSchema.parse({ tenant_id: 'tenant-b' }),
@@ -278,16 +495,25 @@ describe('MCP tool input schemas', () => {
 
   it('rejects a reversed range on audit events and agent actions', () => {
     expect(() =>
-      listAuditEventsInputSchema.parse({ from: '2026-10-10', to: '2026-10-01' }),
+      listAuditEventsInputSchema.parse({
+        from: '2026-10-10',
+        to: '2026-10-01',
+      }),
     ).toThrow(/must not be after to/);
     expect(() =>
-      listAgentActionsInputSchema.parse({ from: '2026-10-10', to: '2026-10-01' }),
+      listAgentActionsInputSchema.parse({
+        from: '2026-10-10',
+        to: '2026-10-01',
+      }),
     ).toThrow(/must not be after to/);
   });
 
   it('accepts a same-day range because a bare to date includes its whole day', () => {
     expect(
-      listAgentActionsInputSchema.parse({ from: '2026-10-10', to: '2026-10-10' }),
+      listAgentActionsInputSchema.parse({
+        from: '2026-10-10',
+        to: '2026-10-10',
+      }),
     ).toMatchObject({ from: '2026-10-10', to: '2026-10-10' });
   });
 
@@ -433,7 +659,11 @@ describe('MCP tool output schemas (AUT-427)', () => {
           quantity: new Prisma.Decimal('2'),
           quantity_received: new Prisma.Decimal('0'),
           unit_cost: new Prisma.Decimal('12.5'),
-          catalog_item: { id: 'p-1', sku: 'FILTER-DEMO-01', name: 'Oil filter (demo)' },
+          catalog_item: {
+            id: 'p-1',
+            sku: 'FILTER-DEMO-01',
+            name: 'Oil filter (demo)',
+          },
         },
       ],
     };
@@ -441,7 +671,10 @@ describe('MCP tool output schemas (AUT-427)', () => {
       movement_count: 0,
       last_received_at: null,
     });
-    expectValid(mcpToolOutputSchemas.get_purchase_order, toMcpJsonObject(detail));
+    expectValid(
+      mcpToolOutputSchemas.get_purchase_order,
+      toMcpJsonObject(detail),
+    );
     expectValid(
       mcpToolOutputSchemas.list_purchase_orders,
       toMcpJsonObject({
