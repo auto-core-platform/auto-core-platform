@@ -1465,7 +1465,19 @@
   "mechanicFinding": {
     "title": "Mechanic findings",
     "description": "Evidence from the bay. Map local labor and parts lines, then apply through approvals.",
-    "openMedia": "Open {{mimeType}}"
+    "openMedia": "Open {{mimeType}}",
+    "lines": {
+      "title": "Proposed lines",
+      "hintLabel": "Note on lines",
+      "total": "Net total: {{total}}",
+      "adoptAction": "Add to order",
+      "alreadyAdopted": "Already added to the order",
+      "adopted_one": "{{count}} line added",
+      "adopted_other": "{{count}} lines added",
+      "adoptFailed": "Lines not added",
+      "unitPrice": "{{price}} each",
+      "approveNote": "“Approve” does not add them."
+    }
   },
   "capacity": {
     "weekGrid": {

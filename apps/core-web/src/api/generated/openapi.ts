@@ -16176,6 +16176,17 @@ export interface components {
             /** @description Short-lived signed URL for the advisor to open the bay photo or video. */
             read_url: string;
         };
+        WorkshopMechanicFindingLineItemDto: {
+            /** @enum {string} */
+            type: "PART" | "LABOR";
+            item_no: string;
+            description: string;
+            quantity: number;
+            /** @description Net unit price in cents. */
+            unit_price_cents: number;
+            /** Format: uuid */
+            labor_operation_id: string | null;
+        };
         WorkshopMechanicFindingDto: {
             /** Format: uuid */
             proposal_id: string;
@@ -16188,6 +16199,8 @@ export interface components {
             finding_text: string;
             media: components["schemas"]["WorkshopMechanicFindingMediaDto"][];
             summary: string | null;
+            /** @description Lines the mechanic proposed with the finding. Approving the proposal does not add them to the task. */
+            proposed_line_items: components["schemas"]["WorkshopMechanicFindingLineItemDto"][];
             created_at: string;
         };
         WorkshopMechanicFindingListResponseDto: {

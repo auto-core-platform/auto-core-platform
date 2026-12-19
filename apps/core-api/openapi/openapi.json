@@ -52551,6 +52551,44 @@
           "read_url"
         ]
       },
+      "WorkshopMechanicFindingLineItemDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "PART",
+              "LABOR"
+            ]
+          },
+          "item_no": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit_price_cents": {
+            "type": "integer",
+            "description": "Net unit price in cents."
+          },
+          "labor_operation_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "type",
+          "item_no",
+          "description",
+          "quantity",
+          "unit_price_cents",
+          "labor_operation_id"
+        ]
+      },
       "WorkshopMechanicFindingDto": {
         "type": "object",
         "properties": {
@@ -52590,6 +52628,13 @@
             "type": "string",
             "nullable": true
           },
+          "proposed_line_items": {
+            "description": "Lines the mechanic proposed with the finding. Approving the proposal does not add them to the task.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopMechanicFindingLineItemDto"
+            }
+          },
           "created_at": {
             "type": "string"
           }
@@ -52602,6 +52647,7 @@
           "finding_text",
           "media",
           "summary",
+          "proposed_line_items",
           "created_at"
         ]
       },
