@@ -60,6 +60,16 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'published_at',
     'retired_at',
   ],
+  /** AUT-2665: ids, enums, flags, numbers and timestamps only; name, contact, address, VAT id, notes and custom fields stay out. */
+  Customer: [
+    'type',
+    'block_level',
+    'contact_email_ok',
+    'preferred_language',
+    'legacy_restricted_at',
+    'payment_terms_days',
+    ...TIMESTAMPS,
+  ],
   LeaveRequest: [
     'start_on',
     'end_on',
@@ -144,7 +154,6 @@ export const AUDIT_MASKED_FIELDS: AuditFieldPolicyTables['masked'] = {
 /** Explicit opt-in to full rows (unchanged behaviour, not a statement that the rows are free of personal data). Everything else is IDs only. */
 export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   // Prisma models audited by the extension
-  'Customer',
   'Vehicle',
   'CatalogItem',
   'PurchaseOrder',
@@ -205,7 +214,6 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'BankExportBatch',
   'BankTransaction',
   'CATALOG_ITEM',
-  'CUSTOMER',
   'CustomFieldDefinition',
   'CustomerConsent',
   'CustomerNote',
@@ -247,6 +255,7 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
 
 /** Import jobs name their entity type in UPPER_SNAKE; these spellings follow the policy of the model. */
 const POLICY_ALIASES: Readonly<Record<string, string>> = {
+  CUSTOMER: 'Customer',
   VENDOR: 'Vendor',
   VEHICLE_PARTY: 'VehicleParty',
 };

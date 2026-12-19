@@ -1468,10 +1468,12 @@
     "missing": "Missing: {{quantity}}",
     "assign": "Assign article",
     "noBrand": "Vehicle make unknown.",
-    "noVendors": "No vendor for this make.",
+    "noVendors": "No matching vendor.",
+    "noVendorForParts": "No vendor for all parts: {{parts}}",
     "vendorPlaceholder": "Choose vendor",
     "order": "Order",
     "reason": {
+      "noFit": "Order parts separately",
       "vendor": "Select a vendor",
       "cost": "Enter unit cost",
       "lines": "Select a line"

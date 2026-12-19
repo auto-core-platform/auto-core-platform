@@ -52,6 +52,7 @@ function buildService(role: string | undefined) {
     outbox,
     wakeUps as never,
     overruns as never,
+    { emitVersion: jest.fn().mockResolvedValue(undefined) } as never,
   );
   return { service, prisma, tenantContext, pdf };
 }

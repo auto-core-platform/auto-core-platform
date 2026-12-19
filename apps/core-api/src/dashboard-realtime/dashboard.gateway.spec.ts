@@ -1526,6 +1526,131 @@ describe('DashboardGateway', () => {
     ).toBe(true);
   });
 
+  describe('ESTIMATE events (AUT-2530)', () => {
+    const payload = (overrides: Record<string, unknown> = {}) => ({
+      type: 'ESTIMATE' as const,
+      action: 'UPDATED' as const,
+      entityId: 'version-1',
+      siteId: 'site-a',
+      status: 'SENT',
+      ...overrides,
+    });
+
+    /** One fake socket per user, in the rooms of its site; `in(room)` only returns the sockets of that room. */
+    function connectSiteSockets(
+      sockets: { userId: string; tenantId: string; site: string }[],
+    ) {
+      const emits = new Map<
+        string,
+        jest.Mock<(event: string, payload: Record<string, unknown>) => boolean>
+      >();
+      const rooms: string[] = [];
+      gateway.server = asFake<Server>({
+        in: (room: string) => {
+          rooms.push(room);
+          return asFake<ReturnType<Server['in']>>({
+            fetchSockets: async () =>
+              sockets
+                .filter((entry) => `site_${entry.site}` === room)
+                .map((entry) => {
+                  const emit =
+                    jest.fn<
+                      (event: string, payload: Record<string, unknown>) => boolean
+                    >();
+                  emits.set(entry.userId, emit);
+                  return asFake<RemoteSocketFake>({
+                    data: { tenantId: entry.tenantId, userId: entry.userId },
+                    emit,
+                  });
+                }),
+          });
+        },
+        to: () => {
+          throw new Error('ESTIMATE events must never use a room broadcast');
+        },
+      });
+      return { emits, rooms };
+    }
+    const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+    it('delivers to permitted sockets of the site and carries only type, action, id, site and status', async () => {
+      findMembers.mockResolvedValue([transferMember('advisor', 'SALES')]);
+      const { emits, rooms } = connectSiteSockets([
+        { userId: 'advisor', tenantId: 'tenant-a', site: 'site-a' },
+      ]);
+
+      gateway.emitEntityUpdated('tenant-a', {
+        ...payload(),
+        timestamp: 't',
+      });
+      await settle();
+
+      expect(rooms).toEqual(['site_site-a']);
+      expect(emits.get('advisor')).toHaveBeenCalledWith(
+        'entity_updated',
+        expect.objectContaining(payload()),
+      );
+      expect(Object.keys(emits.get('advisor')!.mock.calls[0][1]).sort()).toEqual(
+        ['action', 'entityId', 'siteId', 'status', 'timestamp', 'type'],
+      );
+    });
+
+    it('does not deliver to a TECH socket of the same site', async () => {
+      findMembers.mockResolvedValue([transferMember('mechanic', 'TECH')]);
+      const { emits } = connectSiteSockets([
+        { userId: 'mechanic', tenantId: 'tenant-a', site: 'site-a' },
+      ]);
+
+      gateway.emitEntityUpdated('tenant-a', { ...payload(), timestamp: 't' });
+      await settle();
+
+      expect(emits.get('mechanic')).not.toHaveBeenCalled();
+    });
+
+    it('does not deliver an event of site A to a socket of site B', async () => {
+      findMembers.mockResolvedValue([transferMember('advisor-b', 'ADMIN')]);
+      const { emits } = connectSiteSockets([
+        { userId: 'advisor-b', tenantId: 'tenant-a', site: 'site-b' },
+      ]);
+
+      gateway.emitEntityUpdated('tenant-a', { ...payload(), timestamp: 't' });
+      await settle();
+
+      expect(emits.get('advisor-b')).toBeUndefined();
+    });
+
+    it('does not deliver to a socket of another tenant in the same site id', async () => {
+      findMembers.mockResolvedValue([transferMember('stranger', 'ADMIN')]);
+      const { emits } = connectSiteSockets([
+        { userId: 'stranger', tenantId: 'tenant-b', site: 'site-a' },
+      ]);
+
+      gateway.emitEntityUpdated('tenant-a', { ...payload(), timestamp: 't' });
+      await settle();
+
+      expect(emits.get('stranger')).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['entityId', { entityId: undefined }],
+      ['siteId', { siteId: undefined }],
+    ])('sends nothing, not even to the tenant room, when %s is missing', async (_name, overrides) => {
+      findMembers.mockResolvedValue([transferMember('advisor', 'ADMIN')]);
+      const { emits, rooms } = connectSiteSockets([
+        { userId: 'advisor', tenantId: 'tenant-a', site: 'site-a' },
+      ]);
+
+      gateway.emitEntityUpdated('tenant-a', {
+        ...payload(overrides),
+        timestamp: 't',
+      });
+      await settle();
+
+      expect(rooms).toEqual([]);
+      expect(emits.size).toBe(0);
+    });
+  });
+
   it('sets requestedByMe per socket from the database user id, not the firebase uid (AUT-2688)', async () => {
     findMembers.mockResolvedValue([
       transferMember('from-user'),

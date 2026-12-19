@@ -30,6 +30,7 @@ import {
   withShopSupplies,
   type ShopSuppliesSettings,
 } from './shop-supplies.helpers.js';
+import { assertDocumentTotalsWithinCap } from '../workshop/workshop-document-total-cap.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from '../workshop/workshop-line-item-order.js';
 import { workshopOrderAlreadyInvoiced } from '../common/errors/invoice-state-errors.js';
 
@@ -536,6 +537,11 @@ export function buildDraftInvoiceLinesFromOrder(
     buildDraftInvoiceLineItem(line, index, tenantId, defaults),
   );
   const totals = calculateInvoiceTotals(lineItems);
+  // Above the Decimal(10,2) total columns the insert would end in P2020 (AUT-2495): answer 422 with an own code instead.
+  assertDocumentTotalsWithinCap({
+    total_net: totals.totalNet,
+    total_gross: totals.totalGross,
+  });
   assertDiscountPair('Global', null, null);
 
   return { lineItems, itemsData, totals };

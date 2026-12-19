@@ -13,6 +13,7 @@ import {
   Headers,
   Query,
   Res,
+  HttpStatus,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import {
@@ -314,8 +315,16 @@ export class CustomerController {
   }
 
   @Post(':id/erase')
-  erase(@Param('id') id: string) {
-    return this.customFieldsGdpr.eraseCustomerPersonalData(id);
+  async erase(
+    @Param('id') id: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.customFieldsGdpr.eraseCustomerPersonalData(id);
+    // A repeated erase changed nothing: 200 instead of 201 (AUT-2665).
+    if (result.already_erased) {
+      res.status(HttpStatus.OK);
+    }
+    return result;
   }
 
   @Delete(':id')

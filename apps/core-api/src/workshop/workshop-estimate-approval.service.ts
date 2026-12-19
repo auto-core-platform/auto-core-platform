@@ -13,6 +13,7 @@ import {
   Prisma,
   WorkshopEstimateStatus,
 } from '@prisma/client';
+import { EstimateRealtimeService } from '../dashboard-realtime/estimate-realtime.service.js';
 import type { SignatureRequest } from '@prisma/client';
 import type {
   SignatureApplyResult,
@@ -90,6 +91,8 @@ export class WorkshopEstimateApprovalService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(WorkshopEstimateService)
     private readonly estimates: WorkshopEstimateService,
+    @Inject(EstimateRealtimeService)
+    private readonly estimateRealtime: EstimateRealtimeService,
     @Optional()
     @Inject(WorkshopEstimateSignatureService)
     private readonly signatures?: WorkshopEstimateSignatureService,
@@ -112,6 +115,8 @@ export class WorkshopEstimateApprovalService {
         await this.writeDecision(tx, scope, versionId, dto, actorUserId);
       })
       .catch(mapDecisionWriteError);
+
+    await this.estimateRealtime.emitVersion(scope.tenantId, versionId);
 
     await runEstimateDecidedConsumerAfterCommit(
       this.estimateDecidedConsumer,

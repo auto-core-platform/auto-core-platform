@@ -9,9 +9,11 @@ import { PendingActionExecutorService } from './pending-action-executor.service.
 
 describe('PendingActionExecutorService', () => {
   const mockPrisma = {
+    $queryRaw: jest.fn().mockResolvedValue([]),
     site: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     workshopOrder: { findFirst: jest.fn() },
     workshopTask: {
+      findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn(),
       create: jest.fn().mockResolvedValue({
         id: '00000000-0000-4000-8000-000000000006',
@@ -21,6 +23,7 @@ describe('PendingActionExecutorService', () => {
     },
     workshopTaskLineItem: {
       findFirst: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
       create: jest.fn().mockResolvedValue({ id: 'line-item-1' }),
     },
     partsReservation: { findFirst: jest.fn() },
@@ -414,6 +417,43 @@ describe('PendingActionExecutorService', () => {
       }),
     );
     expect(mockPrisma.workshopTaskLineItem.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers 422 ESTIMATE_TOTAL_TOO_LARGE and adds no line when the order is already at the cap (AUT-2495)', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      id: '00000000-0000-4000-8000-000000000007',
+      status: 'IN_PROGRESS',
+      purpose: 'CUSTOMER_REPAIR',
+      tasks: [
+        { id: '00000000-0000-4000-8000-000000000006', line_items_version: 0 },
+      ],
+    });
+    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValueOnce([
+      {
+        quantity: new Prisma.Decimal(1),
+        unit_price: new Prisma.Decimal('9999999.99'),
+        gross_unit_price: null,
+      },
+    ]);
+    mockPrisma.workshopTaskLineItem.create.mockClear();
+
+    await expect(
+      service.resolve('workshop_order.propose_line').execute({
+        workshop_order_id: '00000000-0000-4000-8000-000000000007',
+        workshop_task_id: '00000000-0000-4000-8000-000000000006',
+        expected_line_items_version: 0,
+        line_item: {
+          type: 'PART',
+          item_no: 'TEST-1',
+          description: 'One cent too much',
+          quantity: 1,
+          unit_price_cents: 1,
+        },
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'ESTIMATE_TOTAL_TOO_LARGE' },
+    });
+    expect(mockPrisma.workshopTaskLineItem.create).not.toHaveBeenCalled();
   });
 
   it('refuses unknown action keys', () => {

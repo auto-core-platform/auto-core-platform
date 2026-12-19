@@ -233,6 +233,7 @@ export function buildRealAdapterServices(): RealAdapterServices {
     { enqueueInTx: outboxEnqueueInTx } as never,
     new NotificationCloudTasksService(),
     { observe: jest.fn().mockResolvedValue(null) } as never,
+    { emitVersion: jest.fn().mockResolvedValue(undefined) } as never,
   );
   const estimateSendVersion = jest.spyOn(workshopEstimates, 'sendVersion');
   const estimateCreateForOrder = jest.spyOn(

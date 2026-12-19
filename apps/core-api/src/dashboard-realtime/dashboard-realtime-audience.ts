@@ -99,6 +99,8 @@ export const ENTITY_AUDIENCE: Record<DashboardEntityType, AudienceRule> = {
   CUSTOMER_NOTE: OFFICE,
   // A signature request event names the request id and site only; no signee, link or document data (AUT-2735).
   SIGNATURE_REQUEST: OFFICE,
+  // Delivered per socket by permission (workshop.estimate.read) in the gateway, site room only; TECH never (AUT-2530).
+  ESTIMATE: OFFICE,
 };
 
 export type EntityDelivery = {

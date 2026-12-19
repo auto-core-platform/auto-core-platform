@@ -1,4 +1,5 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import { EstimateRealtimeService } from '../dashboard-realtime/estimate-realtime.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
 import { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
@@ -49,6 +50,8 @@ export class WorkshopEstimateService {
     private readonly wakeUps: NotificationCloudTasksService,
     @Inject(WorkshopEstimateOverrunService)
     private readonly overruns: WorkshopEstimateOverrunService,
+    @Inject(EstimateRealtimeService)
+    private readonly estimateRealtime: EstimateRealtimeService,
     @Optional()
     @Inject(AuditService)
     private readonly auditService?: AuditService,
@@ -75,7 +78,20 @@ export class WorkshopEstimateService {
         }),
       )
       .catch(mapEstimateWriteError);
-    return readWorkshopEstimate(this.prisma, this.overruns, scope, estimateId);
+    const created = await readWorkshopEstimate(
+      this.prisma,
+      this.overruns,
+      scope,
+      estimateId,
+    );
+    for (const version of created.versions) {
+      await this.estimateRealtime.emitVersion(
+        scope.tenantId,
+        version.id,
+        'CREATED',
+      );
+    }
+    return created;
   }
 
   async listForOrder(
@@ -99,6 +115,11 @@ export class WorkshopEstimateService {
     const versionId = await this.prisma
       .$transaction((tx) => createEstimateRevisionInTx(tx, scope, orderId))
       .catch(mapEstimateWriteError);
+    await this.estimateRealtime.emitVersion(
+      scope.tenantId,
+      versionId,
+      'CREATED',
+    );
     return readWorkshopEstimateVersion(this.prisma, scope, versionId);
   }
 
@@ -114,7 +135,7 @@ export class WorkshopEstimateService {
     options: EstimateSendOptions = { notifyCustomerByEmail: false },
   ): Promise<WorkshopEstimateVersionDetailDto> {
     const scope = await this.resolveScope();
-    return sendWorkshopEstimateVersion(
+    const sent = await sendWorkshopEstimateVersion(
       {
         prisma: this.prisma,
         tenantContext: this.tenantContext,
@@ -127,6 +148,8 @@ export class WorkshopEstimateService {
       versionId,
       options,
     );
+    await this.estimateRealtime.emitVersion(scope.tenantId, versionId);
+    return sent;
   }
 
   async requestVersionPdf(

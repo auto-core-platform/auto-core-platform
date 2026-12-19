@@ -76,4 +76,19 @@ export class PartsShortageResponseDto {
     description: 'Catalog cost price, offered as a default unit cost.',
   })
   suggestedUnitCost!: string | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Brand of the catalog article (AUT-2757); the vendor must carry it, not the vehicle make.',
+  })
+  catalogItemBrandId!: number | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Name of the article brand, for messages.',
+  })
+  catalogItemBrandName!: string | null;
 }

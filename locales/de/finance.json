@@ -1468,10 +1468,12 @@
     "missing": "Fehlt: {{quantity}}",
     "assign": "Artikel zuordnen",
     "noBrand": "Marke des Fahrzeugs unbekannt.",
-    "noVendors": "Kein Lieferant für diese Marke.",
+    "noVendors": "Kein passender Lieferant.",
+    "noVendorForParts": "Kein Lieferant für alle Teile: {{parts}}",
     "vendorPlaceholder": "Lieferant wählen",
     "order": "Bestellen",
     "reason": {
+      "noFit": "Teile getrennt bestellen",
       "vendor": "Lieferant wählen",
       "cost": "Stückpreis eingeben",
       "lines": "Position wählen"

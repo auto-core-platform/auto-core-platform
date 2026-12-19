@@ -10,6 +10,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { formatQuantity } from '@/lib/format'
 import type { PendingRequisition } from './pending-requisitions'
 import { VendorPicker } from './ShortageGroupCard'
+import { vendorsForBrands } from './shortage-groups'
 
 const TERMINAL_STATUSES: ReadonlySet<number> = new Set([409, 422])
 
@@ -29,7 +30,7 @@ export function PendingRequisitionCard({
   const navigate = useNavigate()
   const order = useOrderShortages()
   const [vendorId, setVendorId] = useState('')
-  const brandVendors = vendors.filter((vendor) => (vendor.supportedBrands ?? []).some((brand) => brand.id === pending.brandId))
+  const brandVendors = vendorsForBrands(vendors, Array.isArray(pending.articleBrandIds) ? pending.articleBrandIds : [])
 
   const retry = () =>
     order.mutate(

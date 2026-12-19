@@ -1,3 +1,4 @@
+import { estimateQueryRoots } from '@/api/estimate-query-keys'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchWithAuth } from '@/api/client'
 import type { components } from '@/api/generated/openapi'
@@ -31,7 +32,7 @@ const WORKSHOP_API = '/api/workshop'
 
 /** One factory for the estimate domain. Invalidating ['workshop', 'estimates'] refreshes every estimate query. */
 export const workshopEstimateKeys = {
-  all: ['workshop', 'estimates'] as const,
+  all: estimateQueryRoots.estimates,
   lists: () => [...workshopEstimateKeys.all, 'list'] as const,
   list: (filters: WorkshopEstimateListFilters) => [...workshopEstimateKeys.all, 'list', filters] as const,
   cursorLists: () => [...workshopEstimateKeys.all, 'list', 'cursor'] as const,

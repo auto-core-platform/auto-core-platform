@@ -1,3 +1,4 @@
+import { DashboardRealtimeService } from '../src/dashboard-realtime/dashboard-realtime.service.js';
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -197,8 +198,23 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
   it('records an advisor phone approval on the sent version, with evidence, audit and event, and no IP or user agent', async () => {
     const { orderId } = await createOrderWithLabor(2, 80);
     const versionId = await sentVersion(orderId);
+    const emit = jest.spyOn(app.get(DashboardRealtimeService), 'emitEntityUpdated');
 
-    const res = await decide(versionId, validDecision).expect(201);
+    let res: Awaited<ReturnType<typeof decide>>;
+    try {
+      res = await decide(versionId, validDecision).expect(201);
+
+      // AUT-2530: the committed decision reaches the site room as one ESTIMATE event for this version.
+      expect(
+        emit.mock.calls
+          .map(([, input]) => input)
+          .filter((input) => input.type === 'ESTIMATE' && input.entityId === versionId),
+      ).toEqual([
+        expect.objectContaining({ action: 'UPDATED', status: 'APPROVED', siteId: expect.any(String) }),
+      ]);
+    } finally {
+      emit.mockRestore();
+    }
 
     expect(res.body.status).toBe('APPROVED');
     expect(res.body.approval).toMatchObject({
