@@ -724,6 +724,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Only {{available}} pcs at {{locationName}}.',
   CATALOG_ITEM_UNIT_LOCKED: 'Unit locked: stock or movements exist.',
   INVENTORY_UNIT_INVALID: 'Choose a valid unit: pcs, l, m, kg or set.',
+  STOCK_ADJUST_BELOW_RESERVED:
+    '{{reserved}} pcs at {{locationName}} are reserved ({{orderNumbers}}). Release the reservation first.',
   STOCK_ADJUST_COUNT_CONFLICT:
     'Stock at {{locationName}} now {{available}} pcs. Count again.',
   STOCK_ADJUST_BOTH_GIVEN: 'Send either quantity or counted quantity, not both.',

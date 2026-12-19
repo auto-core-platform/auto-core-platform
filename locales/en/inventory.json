@@ -298,7 +298,9 @@
       "modeDelta": "Add or remove",
       "countedQuantity": "Counted quantity",
       "countSummary": "Current: {{current}} pcs → Counted: {{counted}} → Difference {{difference}}",
-      "currentStock": "Current stock: {{onHand}}"
+      "currentStock": "Current stock: {{onHand}}",
+      "reservedStock": "Reserved: {{reserved}}",
+      "reservedFor": "Reserved for:"
     },
     "receiveStock": {
       "title": "Receive stock",

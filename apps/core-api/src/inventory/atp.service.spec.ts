@@ -338,6 +338,29 @@ describe('AtpService', () => {
     );
   });
 
+  it('sums read-side availability as 0 for a bin reserved above on-hand instead of failing (AUT-3123)', () => {
+    const loggerError = jest
+      .spyOn(
+        (service as unknown as { logger: { error: jest.Mock } }).logger,
+        'error',
+      )
+      .mockImplementation();
+
+    const totals = service.sumAtp(
+      [
+        { quantity_on_hand: '0', quantity_reserved: '2' },
+        { quantity_on_hand: '5', quantity_reserved: '1' },
+      ],
+      { operation: 'inventory_list' },
+    );
+
+    expect(totals.quantityAvailable.toString()).toBe('4');
+    expect(totals.quantityReserved.toString()).toBe('3');
+    expect(loggerError).toHaveBeenCalledWith(
+      expect.stringContaining('atp_negative'),
+    );
+  });
+
   it('reconciles reserved cache against active ON_HAND slices', async () => {
     prisma.inventoryStock.findFirst.mockResolvedValue({
       id: STOCK_ID,

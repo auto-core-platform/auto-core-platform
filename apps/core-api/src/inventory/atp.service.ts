@@ -334,22 +334,33 @@ export class AtpService {
     };
   }
 
+  /**
+   * Read-side totals (list, detail, availability). A bin whose reserved quantity exceeds
+   * on-hand counts as available 0 and is logged, so one bad row never fails the whole read (AUT-3123).
+   */
   sumAtp(stocks: readonly AtpStockInput[], context: AtpContext): AtpTotals {
     return stocks.reduce(
       (totals, stock) => {
-        const stockTotals = this.calculateAtp(stock, {
+        const stockContext = {
           ...context,
           stockId: stock.id ?? context.stockId,
           locationId: stock.locationId ?? context.locationId,
-        });
+        };
+        const quantityOnHand = new Prisma.Decimal(stock.quantity_on_hand);
+        const quantityReserved = new Prisma.Decimal(stock.quantity_reserved);
+        const raw = quantityOnHand.sub(quantityReserved);
+        if (raw.lt(0)) {
+          this.logInvariantFailure({
+            ...stockContext,
+            actual: raw.toString(),
+          });
+        }
 
         return {
-          quantityOnHand: totals.quantityOnHand.add(stockTotals.quantityOnHand),
-          quantityReserved: totals.quantityReserved.add(
-            stockTotals.quantityReserved,
-          ),
+          quantityOnHand: totals.quantityOnHand.add(quantityOnHand),
+          quantityReserved: totals.quantityReserved.add(quantityReserved),
           quantityAvailable: totals.quantityAvailable.add(
-            stockTotals.quantityAvailable,
+            Prisma.Decimal.max(raw, 0),
           ),
         };
       },

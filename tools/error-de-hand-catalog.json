@@ -785,6 +785,7 @@
   "STOCK_ADJUST_INSUFFICIENT_ON_HAND": "Am Platz {{locationName}} liegen nur {{available}} Stk.",
   "CATALOG_ITEM_UNIT_LOCKED": "Einheit gesperrt: Bestand oder Buchungen vorhanden.",
   "INVENTORY_UNIT_INVALID": "Bitte eine gültige Einheit wählen: Stk., l, m, kg oder Satz.",
+  "STOCK_ADJUST_BELOW_RESERVED": "{{reserved}} Stk. am Platz {{locationName}} sind reserviert ({{orderNumbers}}). Bitte zuerst die Reservierung lösen.",
   "STOCK_ADJUST_COUNT_CONFLICT": "Bestand an {{locationName}} jetzt {{available}} Stk. – neu zählen.",
   "STOCK_ADJUST_BOTH_GIVEN": "Bitte entweder Menge oder gezählte Menge angeben, nicht beides.",
   "STOCK_ADJUST_QUANTITY_REQUIRED": "Bitte Menge oder gezählte Menge angeben.",

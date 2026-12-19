@@ -298,7 +298,9 @@
       "modeDelta": "Zu- oder Abgang",
       "countedQuantity": "Gezählte Menge",
       "countSummary": "Aktuell: {{current}} Stk. → Gezählt: {{counted}} → Differenz {{difference}}",
-      "currentStock": "Aktueller Bestand: {{onHand}}"
+      "currentStock": "Aktueller Bestand: {{onHand}}",
+      "reservedStock": "Reserviert: {{reserved}}",
+      "reservedFor": "Reserviert für:"
     },
     "receiveStock": {
       "title": "Wareneingang buchen",
