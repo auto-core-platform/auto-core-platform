@@ -96,11 +96,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     const errors = trackErrors(page)
     const posts: { url: string; body: unknown }[] = []
     await mockQueue(page, [shortage])
-    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions'), async (route) => {
-      posts.push({ url: route.request().url(), body: route.request().postDataJSON() })
-      await route.fulfill(json({ id: 'req-1', lines: [{ workshopTaskLineItemId: 'line-1', reservationId: 'res-1' }] }, 201))
-    })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/req-1/create-purchase-order'), async (route) => {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/order'), async (route) => {
       posts.push({ url: route.request().url(), body: route.request().postDataJSON() })
       await route.fulfill(json(orderedPo, 201))
     })
@@ -134,8 +130,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await testInfo.attach('receive-target-tote-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
     expect(posts.map((post) => post.body)).toEqual([
-      { vehicleMakeBrandId: 7, items: [{ workshopTaskLineItemId: 'line-1', quantity: 1 }] },
-      { vendorId: 'vendor-vw', items: [{ reservationId: 'res-1', unitCost: 42.5 }] },
+      { vehicleMakeBrandId: 7, vendorId: 'vendor-vw', items: [{ workshopTaskLineItemId: 'line-1', quantity: 1, unitCost: 42.5 }] },
     ])
     expect(errors).toEqual([])
   })
@@ -370,11 +365,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
       vendor: boschVendor,
       items: [{ ...orderedPo.items[0], catalog_item: { sku: 'BP-1020-BOS', name: 'Bremsbeläge vorne' } }],
     }
-    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions'), async (route) => {
-      posts.push(route.request().postDataJSON())
-      await route.fulfill(json({ id: 'req-1', lines: [{ workshopTaskLineItemId: 'line-bosch', reservationId: 'res-1' }] }, 201))
-    })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/req-1/create-purchase-order'), async (route) => {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/order'), async (route) => {
       posts.push(route.request().postDataJSON())
       await route.fulfill(json(po, 201))
     })
@@ -395,8 +386,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await expect(page.getByText('BP-1020-BOS').first()).toBeVisible()
     await testInfo.attach('shortages-skoda-bosch-order-created-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(posts).toEqual([
-      { vehicleMakeBrandId: 11, items: [{ workshopTaskLineItemId: 'line-bosch', quantity: 1 }] },
-      { vendorId: 'vendor-bosch', items: [{ reservationId: 'res-1', unitCost: 42.5 }] },
+      { vehicleMakeBrandId: 11, vendorId: 'vendor-bosch', items: [{ workshopTaskLineItemId: 'line-bosch', quantity: 1, unitCost: 42.5 }] },
     ])
     expect(errors).toEqual([])
   })
@@ -442,7 +432,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
 
   test('keeps the page and shows a message when the order fails', async ({ page }, testInfo) => {
     await mockQueue(page, [shortage])
-    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions'), (route) =>
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/order'), (route) =>
       route.fulfill(json({ statusCode: 422, message: 'nope' }, 422)),
     )
     await page.setViewportSize(DESKTOP)
@@ -454,22 +444,15 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await testInfo.attach('shortages-order-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('keeps a raised requisition orderable when the order step failed and the queue reloaded without its lines', async ({ page }, testInfo) => {
-    const bodies: unknown[] = []
-    let shortages: unknown[] = [shortage]
-    await mockShell(page)
-    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/shortages'), (route) =>
-      route.fulfill(json({ data: shortages, meta: { total: shortages.length, page: 1, pageSize: 1, pageCount: 1 } })),
-    )
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) => route.fulfill(json(createMockListResponse([vendor]))))
-    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions'), (route) =>
-      route.fulfill(json({ id: 'req-1', lines: [{ id: 'l1', workshopTaskLineItemId: 'line-1', reservationId: 'res-1', itemNo: 'BP-1', description: 'Bremsbeläge vorne', workshopOrderNumber: 'WO-2026-0003', quantity: '1' }] }, 201)),
-    )
+  test('AUT-2758: a rejected order keeps the line, vendor and price, a new session still lists it, and a corrected price orders it', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const bodies: { vendorId: string; items: { unitCost: number }[] }[] = []
+    await mockQueue(page, [shortage])
     let attempt = 0
-    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/req-1/create-purchase-order'), async (route) => {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/order'), async (route) => {
       bodies.push(route.request().postDataJSON())
       attempt += 1
-      await route.fulfill(attempt === 1 ? json({ statusCode: 500, message: 'down' }, 500) : json(orderedPo, 201))
+      await route.fulfill(attempt === 1 ? json({ statusCode: 422, message: 'price too large' }, 422) : json(orderedPo, 201))
     })
     await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage'), (route) => route.fulfill(json(orderedPo)))
     await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-vw/unbilled-receipts'), (route) => route.fulfill(json([])))
@@ -477,19 +460,28 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.setViewportSize(DESKTOP)
     await page.goto('/purchase-orders/shortages')
     await pickVendor(page)
+    await page.getByLabel(DE_FINANCE.columns.unitCost).fill('99999999999')
     await page.getByRole('button', { name: text.order }).click()
-    await expect(page.getByTestId('pending-requisition')).toBeVisible()
+    await expect(page.locator('[data-sonner-toast][data-mounted="true"]').first()).toBeVisible()
 
-    // The reservation hides the line from the queue; a reload must not lose the requisition.
-    shortages = []
+    // The row stays with its vendor and price, so both can be changed right here.
+    await expect(page.getByTestId('shortage-row')).toBeVisible()
+    await expect(page.getByLabel(DE_FINANCE.columns.unitCost)).toHaveValue('99999999999')
+    await testInfo.attach('shortages-order-rejected-row-kept-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+
+    // Another session: nothing was kept on the server, nothing in the browser storage either.
+    await page.evaluate(() => window.sessionStorage.clear())
     await page.reload()
-    await expect(page.getByTestId('pending-requisition')).toContainText('BP-1 Bremsbeläge vorne · WO-2026-0003')
-    await testInfo.attach('shortages-pending-requisition-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await expect(page.getByTestId('shortage-row')).toBeVisible()
+    await expect(page.getByTestId('shortage-row')).toContainText('WO-2026-0003')
+    await testInfo.attach('shortages-new-session-row-listed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
     await pickVendor(page)
+    await page.getByLabel(DE_FINANCE.columns.unitCost).fill('45')
     await page.getByRole('button', { name: text.order }).click()
     await expect(page).toHaveURL(/\/purchase-orders\/po-shortage$/)
-    expect(bodies[1]).toEqual({ vendorId: 'vendor-vw', items: [{ reservationId: 'res-1', unitCost: 42.5 }] })
+    expect(bodies.map((body) => body.items[0]?.unitCost)).toEqual([99999999999, 45])
+    expect(errors.filter((error) => !/422/.test(error))).toEqual([])
   })
 
   test('closes to no access without the ordering permission and hides the entry', async ({ page }, testInfo) => {

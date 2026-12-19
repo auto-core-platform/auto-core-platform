@@ -1096,6 +1096,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/parts-requisitions/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PartsRequisitionController_orderShortages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/parts-requisitions/{id}/create-purchase-order": {
         parameters: {
             query?: never;
@@ -11660,6 +11676,27 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        OrderRequisitionShortageItemDto: {
+            /** Format: uuid */
+            workshopTaskLineItemId: string;
+            /** @example 1.5 */
+            quantity: number;
+            /**
+             * @description Clerk-confirmed unit cost for this shortage line. Must be a JSON number.
+             * @example 10.5
+             */
+            unitCost: number;
+        };
+        OrderRequisitionShortagesDto: {
+            /**
+             * @description Vehicle-make Brand the shortages belong to.
+             * @example 1
+             */
+            vehicleMakeBrandId: number;
+            /** Format: uuid */
+            vendorId: string;
+            items: components["schemas"]["OrderRequisitionShortageItemDto"][];
         };
         RequisitionPurchaseOrderItemDto: {
             /** Format: uuid */
@@ -26233,6 +26270,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartsRequisitionResponseDto"];
+                };
+            };
+        };
+    };
+    PartsRequisitionController_orderShortages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderRequisitionShortagesDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderResponseDto"];
                 };
             };
         };
