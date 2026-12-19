@@ -24,20 +24,24 @@ function initialText(kind: LineNumberKind, value: number | null): string {
   return kind === 'price' ? value.toFixed(2).replace('.', ',') : String(value).replace('.', ',')
 }
 
-/** A line number field: saves on blur or Enter, an invalid entry stays visible with an error at the field. */
-export function LineNumberInput({ kind, value, ariaLabel, className, onCommit, serverError, refusedValue }: LineNumberInputProps) {
-  const { t } = useTranslation('workshop')
-  const errorId = useId()
+/** The field text: the saved value, or the refused value while its error stands, and back to the saved value when the refusal is dropped. */
+function useFieldText(kind: LineNumberKind, value: number | null, refusedValue: number | null | undefined) {
   const [text, setText] = useState(() => initialText(kind, refusedValue === undefined ? value : refusedValue))
-  const [error, setError] = useState<LineNumberError | null>(null)
-  // The refusal can arrive after the field was re-created from the saved value: show what was typed again.
-  // When the refusal is dropped (a later save), the field goes back to the saved value.
   const hadRefusal = useRef(refusedValue !== undefined)
   useEffect(() => {
     if (refusedValue !== undefined) setText(initialText(kind, refusedValue))
     else if (hadRefusal.current) setText(initialText(kind, value))
     hadRefusal.current = refusedValue !== undefined
   }, [kind, refusedValue, value])
+  return [text, setText] as const
+}
+
+/** A line number field: saves on blur or Enter, an invalid entry stays visible with an error at the field. */
+export function LineNumberInput({ kind, value, ariaLabel, className, onCommit, serverError, refusedValue }: LineNumberInputProps) {
+  const { t } = useTranslation('workshop')
+  const errorId = useId()
+  const [text, setText] = useFieldText(kind, value, refusedValue)
+  const [error, setError] = useState<LineNumberError | null>(null)
 
   function commit() {
     const result = validateLineNumber(kind, text)

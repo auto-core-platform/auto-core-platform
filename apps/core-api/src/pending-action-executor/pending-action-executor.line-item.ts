@@ -79,6 +79,17 @@ export async function addProposedLineItem(
   return addLineItem(deps, input, parsed.data.line_item);
 }
 
+function proposedLinePricing(line: Record<string, unknown>): {
+  quantity: number;
+  unitPrice: number;
+} {
+  const unitPrice =
+    line.unit_price_cents !== undefined
+      ? Number(line.unit_price_cents) / 100
+      : Number(line.unit_price ?? line.unitPrice ?? 0);
+  return { quantity: Number(line.quantity ?? 1), unitPrice };
+}
+
 /** A proposed line changes the estimate lines, so an overrun is recorded once it is written (AUT-355). */
 export async function addLineItemWithoutSync(
   deps: {
@@ -166,16 +177,13 @@ export async function addLineItemWithoutSync(
       },
     });
   }
-  const unitPrice =
-    line.unit_price_cents !== undefined
-      ? Number(line.unit_price_cents) / 100
-      : Number(line.unit_price ?? line.unitPrice ?? 0);
+  const { quantity, unitPrice } = proposedLinePricing(line);
   // Locks every task of the order, so it runs before this task is touched (same lock order as the line editor).
   await assertOrderLineSumWithinCapAfterAdd(prisma, {
     tenantId,
     siteId,
     orderId,
-    added: [{ quantity: Number(line.quantity ?? 1), unit_price: unitPrice }],
+    added: [{ quantity, unit_price: unitPrice }],
   });
   // add_line only adds: lines added meanwhile must not fail it, so the
   // optimistic lock is not applied; the version is bumped unconditionally.
@@ -203,7 +211,7 @@ export async function addLineItemWithoutSync(
         typeof line.description === 'string'
           ? line.description
           : 'Proposed line item',
-      quantity: new Prisma.Decimal(Number(line.quantity ?? 1)),
+      quantity: new Prisma.Decimal(quantity),
       unit_price: new Prisma.Decimal(unitPrice),
       labor_operation_id: isLabor
         ? ((line.labor_operation_id as string | undefined) ?? null)
