@@ -201,6 +201,7 @@ export function buildWorkshopEstimateServiceHarness(role = 'ADMIN') {
   const overruns: Pick<WorkshopEstimateOverrunService, 'observe'> = {
     observe: jest.fn().mockResolvedValue(null),
   };
+  const estimateRealtime = { emitVersion: jest.fn().mockResolvedValue(undefined) };
   const service = new WorkshopEstimateService(
     prisma as never,
     tenantContext as never,
@@ -209,6 +210,17 @@ export function buildWorkshopEstimateServiceHarness(role = 'ADMIN') {
     outbox as never,
     wakeUps as never,
     overruns as never,
+    estimateRealtime as never,
   );
-  return { service, prisma, tx, tenantContext, pdf, outbox, wakeUps, overruns };
+  return {
+    service,
+    prisma,
+    tx,
+    tenantContext,
+    pdf,
+    outbox,
+    wakeUps,
+    overruns,
+    estimateRealtime,
+  };
 }

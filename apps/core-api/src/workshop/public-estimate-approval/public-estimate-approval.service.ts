@@ -1,3 +1,4 @@
+import { EstimateRealtimeService } from '../../dashboard-realtime/estimate-realtime.service.js';
 import {
   ConflictException,
   GoneException,
@@ -107,6 +108,7 @@ export class PublicEstimateApprovalService {
     private readonly estimateDecidedConsumer: WorkshopEstimateDecidedConsumerService,
     private readonly estimateDecidedConsumerWakeUps: DomainEventConsumerCloudTasksService,
     private readonly mediaStorage: MechanicMediaStorage,
+    private readonly estimateRealtime: EstimateRealtimeService,
     @Optional()
     @Inject(WorkshopEstimateSignatureService)
     private readonly signatures?: WorkshopEstimateSignatureService,
@@ -226,6 +228,10 @@ export class PublicEstimateApprovalService {
     const version = await this.loadDecidableVersion(approval);
     await this.prisma.$transaction((tx) =>
       this.recordDecision(tx, approval, version, input, request, now),
+    );
+    await this.estimateRealtime.emitVersion(
+      approval.tenantId,
+      approval.versionId,
     );
     await runEstimateDecidedConsumerAfterCommit(
       this.estimateDecidedConsumer,

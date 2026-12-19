@@ -31,6 +31,7 @@ import {
 } from './dashboard-socket-limits.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
+import type { PermissionId } from '../permissions/permission-catalogue.js';
 import {
   PermissionResolver,
   isRestrictedRealtimeAccess,
@@ -41,6 +42,7 @@ import {
   DASHBOARD_ENTITY_UPDATED_EVENT,
   DashboardEntityUpdatedPayload,
   EmitStockTransferUpdatedInput,
+  PERMISSION_GATED_ENTITY_TYPES,
   SITE_ACCESS_SCOPE_UPDATED_EVENT,
   SITE_CONTEXT_UPDATED_EVENT,
   SiteAccessScopeUpdatedPayload,
@@ -61,6 +63,7 @@ import {
   getRootSocketServer,
   reassignUserSocketsSiteRoom,
   redactTransferForSockets,
+  SITE_ROOM_PREFIX,
   type RedisAdapterClients,
   type SocketRoomReassignable,
 } from './dashboard-redis.adapter.js';
@@ -693,6 +696,11 @@ export class DashboardGateway
     ) {
       return;
     }
+    const gatedPermission = PERMISSION_GATED_ENTITY_TYPES[payload.type];
+    if (gatedPermission) {
+      void this.emitPermissionGated(tenantId, payload, gatedPermission);
+      return;
+    }
     // The audience is decided here, for every emit: a TECH socket only ever gets an event through its own user room.
     for (const delivery of planEntityDelivery(
       tenantId,
@@ -714,6 +722,72 @@ export class DashboardGateway
           action: payload.action,
           ...(payload.entityId ? { entityId: payload.entityId } : {}),
           ...(payload.siteId ? { siteId: payload.siteId } : {}),
+        }),
+      );
+    }
+  }
+
+  /**
+   * AUT-2530: delivers to the sockets of the site room only, one by one, and only to members who hold the
+   * permission now (TECH does not). Without `entityId` and `siteId` nothing is sent: such an event would have to go
+   * to the tenant room.
+   */
+  private async emitPermissionGated(
+    tenantId: string,
+    payload: DashboardEntityUpdatedPayload,
+    permission: PermissionId,
+  ): Promise<void> {
+    const { entityId, siteId } = payload;
+    if (!entityId || !siteId) {
+      this.logger.warn(
+        JSON.stringify({
+          type: 'ws_emit_dropped',
+          reason: 'missing_entity_or_site',
+          entityType: payload.type,
+        }),
+      );
+      return;
+    }
+    try {
+      const sockets = await this.server
+        .in(`${SITE_ROOM_PREFIX}${siteId}`)
+        .fetchSockets();
+      const recipients = sockets.flatMap((socket) => {
+        const data = socket.data as { tenantId?: string; userId?: string };
+        return data.tenantId === tenantId && data.userId
+          ? [{ socket, userId: data.userId }]
+          : [];
+      });
+      if (recipients.length === 0) {
+        return;
+      }
+      const eligible = await this.permissions.resolveRecipients(
+        tenantId,
+        [...new Set(recipients.map(({ userId }) => userId))],
+        permission,
+      );
+      for (const { socket, userId } of recipients) {
+        if (eligible.has(userId)) {
+          socket.emit(DASHBOARD_ENTITY_UPDATED_EVENT, payload);
+        }
+      }
+      this.logger.debug(
+        JSON.stringify({
+          type: 'ws_emit',
+          event: DASHBOARD_ENTITY_UPDATED_EVENT,
+          room: `${SITE_ROOM_PREFIX}${siteId}`,
+          entityType: payload.type,
+          action: payload.action,
+          entityId,
+          siteId,
+        }),
+      );
+    } catch (error) {
+      this.logger.warn(
+        JSON.stringify({
+          type: 'ws_emit_failed',
+          entityType: payload.type,
+          error: error instanceof Error ? error.message : String(error),
         }),
       );
     }
