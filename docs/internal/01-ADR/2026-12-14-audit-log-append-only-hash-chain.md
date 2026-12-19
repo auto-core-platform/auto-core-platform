@@ -31,5 +31,16 @@ tags:
 ## Open points
 
 - Confirm the 7-year retention with management / tax advisor.
-- GDPR erasure of personal data inside `before`/`after`/`diff`: redaction already applies at write time; an erasure job would need the purge flag plus a re-chain step and is out of scope here.
+- GDPR erasure of personal data inside `before`/`after`/`diff`: redaction applies at write time (AUT-2667); existing rows are cleaned once per tenant by the maintenance script below (AUT-2666).
 - `scripts/purge-empty-vehicle-update-audits.ts` now fails (append-only); it was a one-off clean-up and would otherwise leave a chain gap.
+
+## Maintenance: one-off redaction of existing rows (AUT-2666)
+
+`apps/core-api/scripts/redact-audit-log-history.ts` (`npm run audit:redact-history -w core-api`) applies the current field policy to rows written before it and re-chains the tenant. It is a CLI only: no endpoint, no scheduler, nothing in `src/` imports it, and it never deletes a row.
+
+- **Order:** the read mask for erased customers (AUT-2665) is live first. Run on QA first (dry run, then real run); production only with Dejan's explicit approval, after the backup/PITR window question is answered (backups keep old values until their window ends).
+- **Dry run (default):** `--tenant <id>` reports the number of rows to change, the affected `{entityType, entityId}` pairs and the head before; it writes nothing (the transaction is rolled back).
+- **Real run:** `AUDIT_REDACTION_CONFIRM=<tenantId>` and `--execute --operator <actor id>` (an id, never a name or e-mail). One transaction under the tenant's audit advisory lock: abort if the chain is already broken; replace values by the marker and set `entity_label` to null; recompute `prev_hash`/`hash` from the first changed row to the head; append ONE row (`source = AUDIT_HISTORY_REDACTION`, ids and counts plus the old head index and hash); replace the tenant's `audit_integrity_checks` row so the trigger re-walks the whole chain; roll back unless it is OK.
+- **Report (JSON on stdout):** head before and after (index, hash, status), changed rows, entities, maintenance row id.
+- **Anchor:** after the commit the new head is appended to the external anchor store (`AUDIT_ANCHOR_BUCKET` must be configured, otherwise `--execute` refuses to start). Older anchors of the tenant no longer match the re-chained rows; only the newest anchor is compared.
+- A second run changes nothing and adds no row.
