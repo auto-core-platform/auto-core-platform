@@ -30,6 +30,7 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
       customerCommunicationState: {
         findMany: findStateMany,
       },
+      customerPrivacyNoticeReceipt: { findMany: jest.fn().mockResolvedValue([]) },
       customerConsent: {
         findMany: findConsentMany,
       },
@@ -81,6 +82,7 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
       customerCommunicationState: {
         findMany: jest.fn(),
       },
+      customerPrivacyNoticeReceipt: { findMany: jest.fn().mockResolvedValue([]) },
       customerConsent: {
         findMany: jest.fn(),
       },
@@ -135,6 +137,7 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
           },
         ]),
       },
+      customerPrivacyNoticeReceipt: { findMany: jest.fn().mockResolvedValue([]) },
       customerConsent: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -199,6 +202,7 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
       customerCommunicationState: {
         findMany: jest.fn().mockResolvedValue([]),
       },
+      customerPrivacyNoticeReceipt: { findMany: jest.fn().mockResolvedValue([]) },
       customerConsent: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -298,6 +302,7 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
       customerCommunicationState: {
         findMany: jest.fn().mockResolvedValue([]),
       },
+      customerPrivacyNoticeReceipt: { findMany: jest.fn().mockResolvedValue([]) },
       customerConsent: {
         findMany: jest.fn().mockResolvedValue(ids.map(granted)),
       },
@@ -328,6 +333,7 @@ describe('CustomerConsentService.revokePhonePickerlConsents', () => {
   it('revokes PHONE purposes on each controller with a ledger and records actorUserId', async () => {
     const recordTenantMutation = jest.fn();
     const tx = {
+      customerPrivacyNoticeReceipt: { findMany: jest.fn().mockResolvedValue([]) },
       customerConsent: {
         findMany: jest
           .fn()
@@ -386,6 +392,7 @@ describe('CustomerConsentService.revokePhonePickerlConsents', () => {
 
   function buildRevokeHarness(lastByPurpose: Record<string, { sequence: number; status: string }>) {
     const tx = {
+      customerPrivacyNoticeReceipt: { findMany: jest.fn().mockResolvedValue([]) },
       customerConsent: {
         findMany: jest.fn().mockResolvedValue([{ controller_legal_entity_id: 'le-1' }]),
         findFirst: jest
@@ -492,6 +499,7 @@ describe('CustomerConsentService.grantPhonePickerlConsents', () => {
           .fn()
           .mockResolvedValue(options.memberships ?? [mainMembership]),
       },
+      customerPrivacyNoticeReceipt: { findMany: jest.fn().mockResolvedValue([]) },
       customerConsent: {
         findFirst: jest
           .fn()
@@ -702,6 +710,7 @@ describe('CustomerConsentService.loadPhoneContactStateByCustomerIds (AUT-2539)',
       },
       legalEntity: { findMany: jest.fn().mockResolvedValue([{ id: 'le-1' }]) },
       customerCommunicationState: { findMany: jest.fn().mockResolvedValue([]) },
+      customerPrivacyNoticeReceipt: { findMany: jest.fn().mockResolvedValue([]) },
       customerConsent: {
         findMany: jest
           .fn()

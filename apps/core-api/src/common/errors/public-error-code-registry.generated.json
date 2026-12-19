@@ -3169,6 +3169,10 @@
       "public": true,
       "params": []
     },
+    "PRIVACY_RECIPIENT_EMAIL_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "PRIVACY_TEMPLATE_INVALID": {
       "public": true,
       "params": []
@@ -3178,6 +3182,10 @@
       "params": []
     },
     "PRIVACY_TEMPLATE_MANIFEST_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PRIVACY_TEMPLATE_NOT_PUBLISHED": {
       "public": true,
       "params": []
     },

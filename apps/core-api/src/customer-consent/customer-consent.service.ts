@@ -735,7 +735,7 @@ export class CustomerConsentService {
     });
   }
 
-  private async lockCommunicationState(
+  async lockCommunicationState(
     tx: Prisma.TransactionClient,
     tenantId: string,
     controllerId: string,
@@ -765,7 +765,7 @@ export class CustomerConsentService {
     return row;
   }
 
-  private async resolveContactPoint(
+  async resolveContactPoint(
     tx: Prisma.TransactionClient,
     tenantId: string,
     customer: Customer,
@@ -1299,7 +1299,7 @@ export class CustomerConsentService {
     });
   }
 
-  private async ensureCommunicationStateRowInTx(
+  async ensureCommunicationStateRowInTx(
     tx: Prisma.TransactionClient,
     tenantId: string,
     controllerLegalEntityId: string,

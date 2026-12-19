@@ -10,6 +10,7 @@ export const CORE_API_CRON_SCHEDULER_TIME_ZONE = 'Europe/Vienna';
 
 export const CORE_API_CRON_SCHEDULER_SCHEDULES = {
   'autoscout24-dms-deactivation-retry': '*/20 * * * *',
+  'autosign-evidence-purge': '41 3 * * *',
   'autosign-signature-reconcile': '7 * * * *',
   'autosign-signature-sync': '*/2 * * * *',
   'customer-consent-proof-purge': '23 3 * * *',
@@ -48,6 +49,7 @@ export const CORE_API_CRON_SCHEDULER_PENDING_ON_QA = [
   'online-booking-request-expiry',
   'autosign-signature-reconcile',
   'autosign-signature-sync',
+  'autosign-evidence-purge',
 ] as const satisfies readonly CoreApiCronJobName[];
 
 export function findCronSchedulerDrift(

@@ -33055,6 +33055,102 @@
         ]
       }
     },
+    "/api/customers/{id}/privacy-declarations/signature-requests": {
+      "post": {
+        "operationId": "CustomerPrivacyDeclarationController_create",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "description": "A repeated call with the same key returns the first request.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePrivacyDeclarationSignatureRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyDeclarationRequestDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Customer or controller not found."
+          },
+          "409": {
+            "description": "No published template for the customer type, or autosign is not set up."
+          }
+        },
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/api/customers/{id}/privacy-declarations": {
+      "get": {
+        "operationId": "CustomerPrivacyDeclarationController_list",
+        "parameters": [
+          {
+            "name": "controller_legal_entity_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyDeclarationsResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Customer not found."
+          }
+        },
+        "tags": [
+          "customers"
+        ]
+      }
+    },
     "/api/public/landing-demo/access": {
       "post": {
         "description": "Creates or refreshes a demo user in the landing demo tenant and emails a one-time magic sign-in link. Always returns {ok:true} for honeypot submissions.",
@@ -77784,6 +77880,288 @@
           "total",
           "page",
           "pageSize"
+        ]
+      },
+      "CreatePrivacyDeclarationSignatureRequestDto": {
+        "type": "object",
+        "properties": {
+          "controllerLegalEntityId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The controller legal entity."
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "TABLET",
+              "LINK_EMAIL",
+              "LINK_HANDOUT"
+            ]
+          },
+          "clientId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Tablet to push to; defaults to the site tablet."
+          },
+          "recipientEmail": {
+            "type": "string",
+            "description": "Link email recipient; defaults to the customer email."
+          },
+          "workshopOrderId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Context only, never a requirement."
+          }
+        },
+        "required": [
+          "controllerLegalEntityId",
+          "channel"
+        ]
+      },
+      "PrivacyDeclarationRequestDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PREPARING",
+              "SENT",
+              "PARTIALLY_SIGNED",
+              "SIGNED",
+              "EXPIRED",
+              "CANCELLED",
+              "FAILED"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "TABLET",
+              "LINK_EMAIL",
+              "LINK_HANDOUT"
+            ]
+          },
+          "templateVersionId": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "signedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "cancelReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "integrityAlert": {
+            "type": "boolean",
+            "description": "An integrity alert is open on this request."
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "channel",
+          "templateVersionId",
+          "createdAt",
+          "sentAt",
+          "signedAt",
+          "cancelReason",
+          "integrityAlert"
+        ]
+      },
+      "PrivacyDeclarationCurrentVersionDto": {
+        "type": "object",
+        "properties": {
+          "templateVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versionNumber": {
+            "type": "number"
+          },
+          "noticeTextVersion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "templateVersionId",
+          "versionNumber",
+          "noticeTextVersion"
+        ]
+      },
+      "PrivacyDeclarationFieldOutcomeDto": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "ORDER_COMMUNICATION",
+              "INVOICE_DELIVERY",
+              "PICKERL_REMINDER",
+              "SERVICE_REMINDER",
+              "REVIEW_REQUEST",
+              "SEASONAL_OFFERS",
+              "NEWSLETTER"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "SMS",
+              "PHONE",
+              "POST"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "description": "GRANTED, REVOKED, DECLINED_NO_GRANT, NOT_APPLIED_NEWER_CHOICE, NOT_APPLIED_NO_CONTACT or ALREADY_APPLIED."
+          }
+        },
+        "required": [
+          "purpose",
+          "channel",
+          "outcome"
+        ]
+      },
+      "PrivacyNoticeReceiptDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "templateVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versionNumber": {
+            "type": "number"
+          },
+          "noticeTextVersion": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "suppliedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deliveryChannel": {
+            "type": "string",
+            "enum": [
+              "TABLET",
+              "LINK_EMAIL",
+              "LINK_HANDOUT"
+            ]
+          },
+          "signatureRequestId": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyDeclarationFieldOutcomeDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "templateVersionId",
+          "versionNumber",
+          "noticeTextVersion",
+          "language",
+          "suppliedAt",
+          "deliveryChannel",
+          "signatureRequestId",
+          "fields"
+        ]
+      },
+      "PrivacyDeclarationControllerStateDto": {
+        "type": "object",
+        "properties": {
+          "controllerLegalEntityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "controllerName": {
+            "type": "string"
+          },
+          "customerType": {
+            "type": "string",
+            "enum": [
+              "PRIVATE",
+              "COMPANY"
+            ]
+          },
+          "currentVersion": {
+            "nullable": true,
+            "description": "The published version for the customer type, if any.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PrivacyDeclarationCurrentVersionDto"
+              }
+            ]
+          },
+          "newVersionOpen": {
+            "type": "boolean",
+            "description": "Computed: the latest receipt is older than a published version that requires a new signature."
+          },
+          "receipts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyNoticeReceiptDto"
+            }
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyDeclarationRequestDto"
+            }
+          }
+        },
+        "required": [
+          "controllerLegalEntityId",
+          "controllerName",
+          "customerType",
+          "currentVersion",
+          "newVersionOpen",
+          "receipts",
+          "requests"
+        ]
+      },
+      "PrivacyDeclarationsResponseDto": {
+        "type": "object",
+        "properties": {
+          "controllers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyDeclarationControllerStateDto"
+            }
+          }
+        },
+        "required": [
+          "controllers"
         ]
       },
       "LandingDemoAccessRequestDto": {

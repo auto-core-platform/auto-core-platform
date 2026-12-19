@@ -10318,6 +10318,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/customers/{id}/privacy-declarations/signature-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CustomerPrivacyDeclarationController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{id}/privacy-declarations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CustomerPrivacyDeclarationController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/landing-demo/access": {
         parameters: {
             query?: never;
@@ -23947,6 +23979,92 @@ export interface components {
             total: number;
             page: number;
             pageSize: number;
+        };
+        CreatePrivacyDeclarationSignatureRequestDto: {
+            /**
+             * Format: uuid
+             * @description The controller legal entity.
+             */
+            controllerLegalEntityId: string;
+            /** @enum {string} */
+            channel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
+            /**
+             * Format: uuid
+             * @description Tablet to push to; defaults to the site tablet.
+             */
+            clientId?: string;
+            /** @description Link email recipient; defaults to the customer email. */
+            recipientEmail?: string;
+            /**
+             * Format: uuid
+             * @description Context only, never a requirement.
+             */
+            workshopOrderId?: string;
+        };
+        PrivacyDeclarationRequestDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "PREPARING" | "SENT" | "PARTIALLY_SIGNED" | "SIGNED" | "EXPIRED" | "CANCELLED" | "FAILED";
+            /** @enum {string} */
+            channel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
+            /** Format: uuid */
+            templateVersionId: Record<string, never> | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            sentAt: string | null;
+            /** Format: date-time */
+            signedAt: string | null;
+            cancelReason: string | null;
+            /** @description An integrity alert is open on this request. */
+            integrityAlert: boolean;
+        };
+        PrivacyDeclarationCurrentVersionDto: {
+            /** Format: uuid */
+            templateVersionId: string;
+            versionNumber: number;
+            noticeTextVersion: string;
+        };
+        PrivacyDeclarationFieldOutcomeDto: {
+            /** @enum {string} */
+            purpose: "ORDER_COMMUNICATION" | "INVOICE_DELIVERY" | "PICKERL_REMINDER" | "SERVICE_REMINDER" | "REVIEW_REQUEST" | "SEASONAL_OFFERS" | "NEWSLETTER";
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "PHONE" | "POST";
+            /** @description GRANTED, REVOKED, DECLINED_NO_GRANT, NOT_APPLIED_NEWER_CHOICE, NOT_APPLIED_NO_CONTACT or ALREADY_APPLIED. */
+            outcome: string;
+        };
+        PrivacyNoticeReceiptDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            templateVersionId: string;
+            versionNumber: number;
+            noticeTextVersion: string;
+            language: string;
+            /** Format: date-time */
+            suppliedAt: string;
+            /** @enum {string} */
+            deliveryChannel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
+            /** Format: uuid */
+            signatureRequestId: Record<string, never> | null;
+            fields: components["schemas"]["PrivacyDeclarationFieldOutcomeDto"][];
+        };
+        PrivacyDeclarationControllerStateDto: {
+            /** Format: uuid */
+            controllerLegalEntityId: string;
+            controllerName: string;
+            /** @enum {string} */
+            customerType: "PRIVATE" | "COMPANY";
+            /** @description The published version for the customer type, if any. */
+            currentVersion: components["schemas"]["PrivacyDeclarationCurrentVersionDto"] | null;
+            /** @description Computed: the latest receipt is older than a published version that requires a new signature. */
+            newVersionOpen: boolean;
+            receipts: components["schemas"]["PrivacyNoticeReceiptDto"][];
+            requests: components["schemas"]["PrivacyDeclarationRequestDto"][];
+        };
+        PrivacyDeclarationsResponseDto: {
+            controllers: components["schemas"]["PrivacyDeclarationControllerStateDto"][];
         };
         LandingDemoAccessRequestDto: {
             /** @example Maria Muster */
@@ -43468,6 +43586,78 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ScannerRequestLogPageResponseDto"];
                 };
+            };
+        };
+    };
+    CustomerPrivacyDeclarationController_create: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A repeated call with the same key returns the first request. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePrivacyDeclarationSignatureRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyDeclarationRequestDto"];
+                };
+            };
+            /** @description Customer or controller not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No published template for the customer type, or autosign is not set up. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CustomerPrivacyDeclarationController_list: {
+        parameters: {
+            query?: {
+                controller_legal_entity_id?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyDeclarationsResponseDto"];
+                };
+            };
+            /** @description Customer not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

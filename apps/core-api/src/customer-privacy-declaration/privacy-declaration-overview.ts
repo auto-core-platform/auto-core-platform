@@ -1,0 +1,183 @@
+import type { Customer, SignatureRequest } from '@prisma/client';
+import type { PrismaService } from '../prisma/prisma.service.js';
+import type {
+  PrivacyDeclarationControllerStateDto,
+  PrivacyDeclarationFieldOutcomeDto,
+  PrivacyDeclarationRequestDto,
+  PrivacyDeclarationsResponseDto,
+  PrivacyNoticeReceiptDto,
+} from './customer-privacy-declaration.dto.js';
+
+const KIND = 'CUSTOMER_PRIVACY_DECLARATION' as const;
+const MAX_RECEIPTS = 50;
+const MAX_REQUESTS = 20;
+
+export function toPrivacyDeclarationRequestDto(
+  request: SignatureRequest,
+): PrivacyDeclarationRequestDto {
+  return {
+    id: request.id,
+    status: request.status,
+    channel: request.channel,
+    templateVersionId: request.privacy_template_version_id,
+    createdAt: request.created_at.toISOString(),
+    sentAt: request.sent_at?.toISOString() ?? null,
+    signedAt: request.signed_at?.toISOString() ?? null,
+    cancelReason: request.cancel_reason,
+    integrityAlert: request.integrity_alert_at !== null,
+  };
+}
+
+/** The per-field outcomes stored in a receipt's evidence; anything unexpected is dropped, never trusted. */
+function readFieldOutcomes(
+  evidence: unknown,
+): PrivacyDeclarationFieldOutcomeDto[] {
+  const fields = (evidence as { fields?: unknown } | null)?.fields;
+  if (!Array.isArray(fields)) return [];
+  return fields.flatMap((item): PrivacyDeclarationFieldOutcomeDto[] => {
+    const row = item as Record<string, unknown> | null;
+    if (
+      !row ||
+      typeof row.purpose !== 'string' ||
+      typeof row.channel !== 'string' ||
+      typeof row.outcome !== 'string'
+    ) {
+      return [];
+    }
+    return [
+      {
+        purpose: row.purpose as PrivacyDeclarationFieldOutcomeDto['purpose'],
+        channel: row.channel as PrivacyDeclarationFieldOutcomeDto['channel'],
+        outcome: row.outcome,
+      },
+    ];
+  });
+}
+
+type ReceiptRow = {
+  id: string;
+  template_version_id: string;
+  notice_text_version: string;
+  language: string;
+  supplied_at: Date;
+  delivery_channel: PrivacyNoticeReceiptDto['deliveryChannel'];
+  signature_request_id: string | null;
+  evidence: unknown;
+  template_version: { version_number: number; template_id: string };
+};
+
+function toReceiptDto(row: ReceiptRow): PrivacyNoticeReceiptDto {
+  return {
+    id: row.id,
+    templateVersionId: row.template_version_id,
+    versionNumber: row.template_version.version_number,
+    noticeTextVersion: row.notice_text_version,
+    language: row.language,
+    suppliedAt: row.supplied_at.toISOString(),
+    deliveryChannel: row.delivery_channel,
+    signatureRequestId: row.signature_request_id,
+    fields: readFieldOutcomes(row.evidence),
+  };
+}
+
+/**
+ * "Neue Fassung offen" (ADR-0049 §6.5), computed and never stored: a newer, non-draft version of the receipt's own
+ * template requires a new signature.
+ */
+async function newVersionOpen(
+  prisma: PrismaService,
+  tenantId: string,
+  latest: ReceiptRow | undefined,
+): Promise<boolean> {
+  if (!latest) return false;
+  const newer = await prisma.privacyDeclarationTemplateVersion.findFirst({
+    where: {
+      tenant_id: tenantId,
+      template_id: latest.template_version.template_id,
+      version_number: { gt: latest.template_version.version_number },
+      status: { in: ['PUBLISHED', 'RETIRED'] },
+      requires_resign: true,
+    },
+    select: { id: true },
+  });
+  return newer !== null;
+}
+
+/** Receipts, requests and the current-version state per controller legal entity (ADR-0049 §8.1). */
+export async function buildPrivacyDeclarationsOverview(
+  prisma: PrismaService,
+  tenantId: string,
+  customer: Customer,
+  controllerIds: readonly string[],
+): Promise<PrivacyDeclarationsResponseDto> {
+  const entities = await prisma.legalEntity.findMany({
+    where: {
+      tenant_id: tenantId,
+      is_active: true,
+      id: { in: [...controllerIds] },
+    },
+    select: { id: true, name: true },
+    orderBy: { createdAt: 'asc' },
+  });
+  const controllers: PrivacyDeclarationControllerStateDto[] = [];
+  for (const entity of entities) {
+    const [published, receipts, requests] = await Promise.all([
+      prisma.privacyDeclarationTemplateVersion.findFirst({
+        where: {
+          tenant_id: tenantId,
+          status: 'PUBLISHED',
+          template: {
+            legal_entity_id: entity.id,
+            customer_type: customer.type,
+          },
+        },
+        select: {
+          id: true,
+          version_number: true,
+          notice_text_version: true,
+        },
+      }),
+      prisma.customerPrivacyNoticeReceipt.findMany({
+        where: {
+          tenant_id: tenantId,
+          customer_id: customer.id,
+          controller_legal_entity_id: entity.id,
+        },
+        orderBy: { supplied_at: 'desc' },
+        take: MAX_RECEIPTS,
+        include: {
+          template_version: {
+            select: { version_number: true, template_id: true },
+          },
+        },
+      }),
+      prisma.signatureRequest.findMany({
+        where: {
+          tenant_id: tenantId,
+          kind: KIND,
+          customer_id: customer.id,
+          legal_entity_id: entity.id,
+        },
+        orderBy: { created_at: 'desc' },
+        take: MAX_REQUESTS,
+      }),
+    ]);
+    if (!published && receipts.length === 0 && requests.length === 0) continue;
+    controllers.push({
+      controllerLegalEntityId: entity.id,
+      controllerName: entity.name,
+      customerType: customer.type,
+      currentVersion: published
+        ? {
+            templateVersionId: published.id,
+            versionNumber: published.version_number,
+            noticeTextVersion: published.notice_text_version,
+          }
+        : null,
+      newVersionOpen: await newVersionOpen(prisma, tenantId, receipts[0]),
+      receipts: receipts.map(toReceiptDto),
+      requests: requests.map(toPrivacyDeclarationRequestDto),
+    });
+  }
+  return { controllers };
+}

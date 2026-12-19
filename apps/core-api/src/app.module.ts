@@ -1,5 +1,6 @@
 import { AutosignModule } from './integrations/autosign/autosign.module.js';
 import { SignatureModule } from './signature/signature.module.js';
+import { CustomerPrivacyDeclarationModule } from './customer-privacy-declaration/customer-privacy-declaration.module.js';
 import {
   MiddlewareConsumer,
   Module,
@@ -184,6 +185,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     ScannerModule,
     AutosignModule,
     SignatureModule,
+    CustomerPrivacyDeclarationModule,
     LandingDemoAccessModule,
     SchedulerModule,
   ],
