@@ -135,11 +135,11 @@ export class InventoryCountService {
     const access = await this.access();
     const userId = await this.resolveUserId();
     assertEffectiveDateInRange(dto.effectiveDate);
-    await this.assertScopeInputs(access, dto);
+    const rootName = await this.assertScopeInputs(access, dto);
     const description = resolveInventoryCountName({
       typed: dto.description,
       effectiveDate: dto.effectiveDate,
-      areaName: await this.areaName(access, dto.rootLocationId),
+      areaName: rootName ?? (await this.siteName(access)),
     });
     const id = await this.prisma.$transaction(async (tx) => {
       const countNumber = await allocateInventoryCountNumber(
@@ -600,28 +600,18 @@ export class InventoryCountService {
   private async assertScopeInputs(
     access: CountAccess,
     dto: CreateInventoryCountDto,
-  ): Promise<void> {
+  ): Promise<string | undefined> {
     assertScopeShape(dto);
-    if (dto.rootLocationId) {
-      await this.assertRootLocation(access, dto.rootLocationId);
-    }
+    const rootName = dto.rootLocationId
+      ? await this.assertRootLocation(access, dto.rootLocationId)
+      : undefined;
     if (dto.itemIds?.length) {
       await this.assertItemsExist(access, dto.itemIds);
     }
+    return rootName;
   }
 
-  /** Root location name of a location-bound count, else the site name. */
-  private async areaName(
-    access: CountAccess,
-    rootLocationId: string | undefined,
-  ): Promise<string> {
-    if (rootLocationId) {
-      const root = await this.prisma.storageLocation.findFirstOrThrow({
-        where: { id: rootLocationId, tenant_id: access.tenantId },
-        select: { name: true },
-      });
-      return root.name;
-    }
+  private async siteName(access: CountAccess): Promise<string> {
     const site = await this.prisma.site.findFirstOrThrow({
       where: { id: access.siteId, tenant_id: access.tenantId },
       select: { name: true },
@@ -632,7 +622,7 @@ export class InventoryCountService {
   private async assertRootLocation(
     access: CountAccess,
     rootLocationId: string,
-  ): Promise<void> {
+  ): Promise<string> {
     const root = await this.prisma.storageLocation.findFirst({
       where: {
         id: rootLocationId,
@@ -640,11 +630,12 @@ export class InventoryCountService {
         site_id: access.siteId,
         deletedAt: null,
       },
-      select: { id: true },
+      select: { name: true },
     });
     if (!root) {
       throw new BadRequestException('rootLocationId not found on this site.');
     }
+    return root.name;
   }
 
   private async assertItemsExist(
