@@ -20,6 +20,7 @@ const PREVIEW = {
   rowCount: 4,
   totals: [],
   blockers: [],
+  leftOut: { documentCount: 0, grossTotal: '0.00', documents: [] },
   overlaps: [],
   canGenerate: true,
 };
@@ -34,6 +35,8 @@ const CREATED = {
   documentCount: 2,
   rowCount: 4,
   byteLength: CSV.length,
+  leftOutCount: 0,
+  leftOutGross: '0.00',
   createdAt: '2026-12-09T10:00:00.000Z',
   createdByUserId: 'user-acct',
 };
