@@ -103,6 +103,8 @@ test.describe('Bank refusals name the lock date (AUT-2907)', () => {
         confirmResponse: { statusCode: 422, code: 'FISCAL_PERIOD_LOCKED', message: 'locked', lockDay: '2026-11-30' },
       })
       await page.goto('/finance/bank-reconciliation')
+      // Below lg the detail sheet with the confirm button opens from the row (AUT-1330).
+      await page.getByRole('option', { name: /Moser Karosserie/ }).click()
       await page.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm }).click()
       await expect(page.getByText(LOCK_DAY_TEXT('FISCAL_PERIOD_LOCKED'), { exact: true })).toBeVisible()
       await testInfo.attach(`bank-confirm-lock-date-de-${viewport.width}`, {
