@@ -13,6 +13,7 @@ describe('parseRedactionArgv (AUT-2666)', () => {
       tenantId: 't-1',
       execute: false,
       operator: null,
+      anchorOnly: null,
     });
     expect(() => parseRedactionArgv(argv(), {})).toThrow(/--tenant/);
   });
@@ -27,7 +28,7 @@ describe('parseRedactionArgv (AUT-2666)', () => {
       parseRedactionArgv([...args, '--operator', 'ops-1'], {
         AUDIT_REDACTION_CONFIRM: 't-1',
       }),
-    ).toEqual({ tenantId: 't-1', execute: true, operator: 'ops-1' });
+    ).toEqual({ tenantId: 't-1', execute: true, operator: 'ops-1', anchorOnly: null });
   });
 
   it('rejects unknown flags, both modes and operators that are not ids', () => {
@@ -40,6 +41,35 @@ describe('parseRedactionArgv (AUT-2666)', () => {
     expect(() =>
       parseRedactionArgv(argv('--tenant', 't-1', '--operator', 'a@b.at'), {}),
     ).toThrow(/--operator/);
+  });
+});
+
+describe('--anchor-only (AUT-2666)', () => {
+  const hash = 'a'.repeat(64);
+  const base = ['--tenant', 't-1', '--anchor-only'];
+
+  it('needs the head of the failed run and the tenant confirmation', () => {
+    expect(() => parseRedactionArgv(argv(...base), {})).toThrow(/--expect-head/);
+    expect(() =>
+      parseRedactionArgv(argv(...base, '--expect-head', `7:${hash}`), {}),
+    ).toThrow(/AUDIT_REDACTION_CONFIRM/);
+    expect(
+      parseRedactionArgv(argv(...base, '--expect-head', `7:${hash}`), {
+        AUDIT_REDACTION_CONFIRM: 't-1',
+      }).anchorOnly,
+    ).toEqual({ index: 7, hash });
+  });
+
+  it('is exclusive with --execute and --expect-head needs it', () => {
+    expect(() =>
+      parseRedactionArgv(
+        argv(...base, '--expect-head', `7:${hash}`, '--execute', '--operator', 'o'),
+        { AUDIT_REDACTION_CONFIRM: 't-1' },
+      ),
+    ).toThrow(/cannot be combined/);
+    expect(() =>
+      parseRedactionArgv(argv('--tenant', 't-1', '--expect-head', `7:${hash}`), {}),
+    ).toThrow(/needs --anchor-only/);
   });
 });
 

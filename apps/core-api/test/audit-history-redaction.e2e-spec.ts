@@ -8,6 +8,8 @@ import { LocalAuditAnchorStore } from '../src/audit/audit-anchor.store.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   AUDIT_REDACTION_SOURCE,
+  AnchorFailedError,
+  anchorReportedHead,
   redactAuditHistory,
   type RedactionOptions,
 } from '../scripts/redact-audit-log-history.js';
@@ -84,7 +86,7 @@ describe('Audit history redaction script (AUT-2666, e2e)', () => {
     prisma = createTenantAwarePrisma(basePrisma, tenantId);
     anchorRoot = await mkdtemp(join(tmpdir(), 'audit-redaction-anchor-'));
     anchors = new LocalAuditAnchorStore(anchorRoot, 'audit-anchors');
-    options = { tenantId, execute: false, operator: 'ops-aut2666' };
+    options = { tenantId, execute: false, operator: 'ops-aut2666', anchorOnly: null };
 
     await legacyRow('Vehicle', 'veh-1', { after: { plate: 'W-12345' } });
     await legacyRow('Customer', 'cust-1', {
@@ -263,7 +265,7 @@ describe('Audit history redaction script (AUT-2666, e2e)', () => {
         },
       });
       await pool.query('SELECT audit_logs_chain_pending($1)', [id]);
-      return { tenantId: id, options: { tenantId: id, execute: true, operator: 'ops-aut2666' } };
+      return { tenantId: id, options: { tenantId: id, execute: true, operator: 'ops-aut2666', anchorOnly: null as null | { index: number; hash: string } } };
     };
     const headOf = async (id: string) =>
       (
@@ -312,7 +314,18 @@ describe('Audit history redaction script (AUT-2666, e2e)', () => {
       expect(await rowCount(t.tenantId)).toBe(1);
     });
 
-    it('a failed anchor write is completed by running again, without a second maintenance row', async () => {
+    const failingOnce = () => {
+      let failNext = true;
+      return {
+        latest: anchors.latest.bind(anchors),
+        append: (anchor: Parameters<typeof anchors.append>[0]) => {
+          if (!failNext) return anchors.append(anchor);
+          failNext = false;
+          return Promise.reject(new Error('GCS outage'));
+        },
+      };
+    };
+    const failedRun = async () => {
       const t = await legacyTenant();
       const oldHead = await headOf(t.tenantId);
       await anchors.append({
@@ -321,27 +334,92 @@ describe('Audit history redaction script (AUT-2666, e2e)', () => {
         hash: oldHead.hash,
         anchoredAt: new Date().toISOString(),
       });
-      let failNext = true;
-      const flaky = {
-        latest: anchors.latest.bind(anchors),
-        append: (anchor: Parameters<typeof anchors.append>[0]) => {
-          if (!failNext) return anchors.append(anchor);
-          failNext = false;
-          return Promise.reject(new Error('GCS outage'));
-        },
-      };
-      await expect(redactAuditHistory(pool, t.options, flaky)).rejects.toThrow(
-        /GCS outage/,
+      const flaky = failingOnce();
+      const error = await redactAuditHistory(pool, t.options, flaky).catch(
+        (e: unknown) => e,
       );
+      return { t, oldHead, error };
+    };
+
+    it('a failed anchor write keeps the full report, and --anchor-only with the reported head completes it', async () => {
+      const { t, error } = await failedRun();
+      expect(error).toBeInstanceOf(AnchorFailedError);
+      const report = (error as AnchorFailedError).report;
+      expect(report.changedRows).toBe(1);
+      expect(report.entities).toEqual([{ entityType: 'Customer', entityId: 'cust-a' }]);
+      expect(report.before.headHash).not.toBe(report.after?.headHash);
       expect(await rowCount(t.tenantId)).toBe(2);
 
-      const retry = await redactAuditHistory(pool, t.options, flaky);
-      const newHead = await headOf(t.tenantId);
-      expect(retry.before.anchor.status).toBe('MISMATCH');
-      expect(retry.changedRows).toBe(0);
-      expect(retry.anchor).toEqual({ chainIndex: newHead.chain_index, hash: newHead.hash });
-      expect(await anchors.latest(t.tenantId)).toMatchObject(retry.anchor!);
+      const head = {
+        index: report.after!.headIndex,
+        hash: report.after!.headHash!,
+      };
+      const anchored = await anchorReportedHead(
+        pool,
+        { ...t.options, execute: false, anchorOnly: head },
+        anchors,
+      );
+      expect(anchored).toEqual({ chainIndex: head.index, hash: head.hash });
+      expect(await anchors.latest(t.tenantId)).toMatchObject(anchored);
       expect(await rowCount(t.tenantId)).toBe(2);
+    });
+
+    it('a plain second --execute after a failed anchor is refused (no implicit anchor-only path)', async () => {
+      const { t, oldHead } = await failedRun();
+      await expect(redactAuditHistory(pool, t.options, anchors)).rejects.toThrow(
+        /does not match/,
+      );
+      expect((await anchors.latest(t.tenantId))?.hash).toBe(oldHead.hash);
+    });
+
+    it('a forged maintenance row with a recomputed chain is refused and the old anchor stays', async () => {
+      const t = await legacyTenant();
+      const head = await headOf(t.tenantId);
+      await anchors.append({
+        tenantId: t.tenantId,
+        chainIndex: head.chain_index,
+        hash: head.hash,
+        anchoredAt: new Date().toISOString(),
+      });
+      // Attacker: forged maintenance row, then the row content changes and the chain is recomputed.
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query("SELECT set_config('acp.allow_purge', 'on', true)");
+        await client.query(
+          `INSERT INTO audit_logs (id, tenant_id, entity_type, entity_id, action, actor_type, source, "after")
+           VALUES (gen_random_uuid()::text, $1, 'AuditLog', $1, 'UPDATE', 'SYSTEM', $2, '{"oldHeadIndex": 999999999}'::jsonb)`,
+          [t.tenantId, AUDIT_REDACTION_SOURCE],
+        );
+        await client.query('SELECT audit_logs_chain_pending($1)', [t.tenantId]);
+        await client.query(
+          "UPDATE audit_logs SET entity_id = 'cust-forged' WHERE tenant_id = $1 AND chain_index = 1",
+          [t.tenantId],
+        );
+        await client.query(
+          `DO $$ DECLARE r audit_logs; prev TEXT := NULL; BEGIN
+             FOR r IN SELECT * FROM audit_logs WHERE tenant_id = '${t.tenantId}' ORDER BY chain_index LOOP
+               UPDATE audit_logs SET prev_hash = prev WHERE id = r.id;
+               UPDATE audit_logs a SET hash = audit_logs_compute_hash(a) WHERE a.id = r.id RETURNING a.hash INTO prev;
+             END LOOP; END $$`,
+        );
+        await client.query('COMMIT');
+      } finally {
+        client.release();
+      }
+      await expect(redactAuditHistory(pool, t.options, anchors)).rejects.toThrow(
+        /does not match/,
+      );
+      expect((await anchors.latest(t.tenantId))?.hash).toBe(head.hash);
+      // No run reported a head, so the operator holds nothing that matches the forged row.
+      await expect(
+        anchorReportedHead(
+          pool,
+          { ...t.options, execute: false, anchorOnly: { index: 2, hash: 'f'.repeat(64) } },
+          anchors,
+        ),
+      ).rejects.toThrow(/does not match the maintenance row/);
+      expect((await anchors.latest(t.tenantId))?.hash).toBe(head.hash);
     });
   });
 });

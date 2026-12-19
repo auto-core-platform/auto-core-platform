@@ -11,8 +11,8 @@
  *  5. re-runs the integrity check from scratch and aborts unless it is OK.
  * Before it touches anything it compares the newest external anchor with the stored chain (MISMATCH or an unreadable
  * store abort an execute; the status is part of the report). After the commit the new head hash is appended to the
- * anchor store (`AUDIT_ANCHOR_BUCKET`). If that append fails, run `--execute` again: it finds the maintenance row,
- * changes nothing and only anchors the head.
+ * anchor store (`AUDIT_ANCHOR_BUCKET`). If that append fails, the full report is printed and the script exits non-zero;
+ * retry with `--anchor-only --expect-head <index>:<hash>` using the head from that report.
  *
  * Default is a dry run: it reports the rows and entity ids it would change and rolls everything back.
  *
@@ -46,6 +46,8 @@ export type RedactionOptions = {
   execute: boolean;
   /** Id of the executing party (no name or e-mail); stored on the maintenance row. */
   operator: string | null;
+  /** `--anchor-only --expect-head <index>:<hash>`: only anchors the head a failed run reported; changes no row. */
+  anchorOnly: { index: number; hash: string } | null;
 };
 
 export function parseRedactionArgv(
@@ -57,10 +59,11 @@ export function parseRedactionArgv(
     const at = args.indexOf(flag);
     return at >= 0 ? (args[at + 1] ?? null) : null;
   };
-  const known = new Set(['--tenant', '--operator', '--execute', '--dry-run']);
+  const valued = ['--tenant', '--operator', '--expect-head'];
+  const known = new Set([...valued, '--execute', '--dry-run', '--anchor-only']);
   const unknown = args.find(
     (arg, i) =>
-      !known.has(arg) && !['--tenant', '--operator'].includes(args[i - 1]),
+      !known.has(arg) && !valued.includes(args[i - 1]),
   );
   if (unknown) throw new Error(`Unknown argument ${unknown}.`);
   const execute = args.includes('--execute');
@@ -75,15 +78,57 @@ export function parseRedactionArgv(
   if (operator !== null && !ID_PATTERN.test(operator)) {
     throw new Error('--operator must be an id (letters, digits, . _ : -).');
   }
-  if (execute) {
-    if (!operator) throw new Error('--execute needs --operator <actor id>.');
-    if (env.AUDIT_REDACTION_CONFIRM !== tenantId) {
-      throw new Error(
-        'Set AUDIT_REDACTION_CONFIRM to the tenant id to run with --execute (production needs explicit approval).',
-      );
-    }
+  const anchorOnly = parseAnchorOnly(
+    args.includes('--anchor-only'),
+    read('--expect-head'),
+  );
+  assertGuards({
+    tenantId,
+    execute,
+    operator,
+    anchorOnly,
+    dryRunFlag: args.includes('--dry-run'),
+    confirm: env.AUDIT_REDACTION_CONFIRM,
+  });
+  return { tenantId, execute, operator, anchorOnly };
+}
+
+/** Every mode that writes needs the tenant confirmation; `--execute` also needs the operator id. */
+function assertGuards(input: {
+  tenantId: string;
+  execute: boolean;
+  operator: string | null;
+  anchorOnly: RedactionOptions['anchorOnly'];
+  dryRunFlag: boolean;
+  confirm: string | undefined;
+}): void {
+  const writes = input.execute || input.anchorOnly !== null;
+  if (input.anchorOnly && (input.execute || input.dryRunFlag)) {
+    throw new Error('--anchor-only cannot be combined with --execute or --dry-run.');
   }
-  return { tenantId, execute, operator };
+  if (input.execute && !input.operator) {
+    throw new Error('--execute needs --operator <actor id>.');
+  }
+  if (writes && input.confirm !== input.tenantId) {
+    throw new Error(
+      'Set AUDIT_REDACTION_CONFIRM to the tenant id to run with --execute or --anchor-only (production needs explicit approval).',
+    );
+  }
+}
+
+function parseAnchorOnly(
+  flag: boolean,
+  expectHead: string | null,
+): RedactionOptions['anchorOnly'] {
+  if (!flag) {
+    if (expectHead) throw new Error('--expect-head needs --anchor-only.');
+    return null;
+  }
+  const match = /^(\d{1,9}):([0-9a-f]{64})$/.exec(expectHead ?? '');
+  if (!match) {
+    throw new Error('--anchor-only needs --expect-head <index>:<hash> from the failed run report.');
+  }
+  return { index: Number(match[1]), hash: match[2] };
 }
 
 type AuditRowFields = {
@@ -331,75 +376,42 @@ async function finishExecute(
   report.after = after;
 }
 
-/** Compares the newest external anchor with the stored row hash at its position (same rule as the integrity view). */
+/** Compares the newest external anchor with the stored row hash (same rule as the integrity view). Only store errors count as UNAVAILABLE. */
 async function checkAnchor(
   client: PoolClient,
   store: AuditAnchorStore | null,
   tenantId: string,
 ): Promise<AnchorCheck> {
   if (!store) return { status: 'NOT_CONFIGURED', chainIndex: null, hash: null };
+  let anchor: Awaited<ReturnType<AuditAnchorStore['latest']>>;
   try {
-    const anchor = await store.latest(tenantId);
-    if (!anchor) return { status: 'NONE', chainIndex: null, hash: null };
-    const { rows } = await client.query<{ hash: string | null }>(
-      'SELECT hash FROM audit_logs WHERE tenant_id = $1 AND chain_index = $2',
-      [tenantId, anchor.chainIndex],
-    );
-    return {
-      status: rows[0]?.hash === anchor.hash ? 'OK' : 'MISMATCH',
-      chainIndex: anchor.chainIndex,
-      hash: anchor.hash,
-    };
+    anchor = await store.latest(tenantId);
   } catch {
     return { status: 'UNAVAILABLE', chainIndex: null, hash: null };
   }
+  if (!anchor) return { status: 'NONE', chainIndex: null, hash: null };
+  const { rows } = await client.query<{ hash: string | null }>(
+    'SELECT hash FROM audit_logs WHERE tenant_id = $1 AND chain_index = $2',
+    [tenantId, anchor.chainIndex],
+  );
+  return {
+    status: rows[0]?.hash === anchor.hash ? 'OK' : 'MISMATCH',
+    chainIndex: anchor.chainIndex,
+    hash: anchor.hash,
+  };
 }
 
-/**
- * A mismatching anchor is legitimate only as the left-over of an earlier run whose anchoring failed: a maintenance row
- * exists after the chain position the anchor covers, and the anchor is not newer than the head that run recorded.
- */
-async function isInterruptedRunAnchor(
-  client: PoolClient,
-  tenantId: string,
-  anchor: AnchorCheck,
-): Promise<boolean> {
-  const { rows } = await client.query<{
-    after: { oldHeadIndex?: number; oldHeadHash?: string | null } | null;
-  }>(
-    `SELECT "after" FROM audit_logs WHERE tenant_id = $1 AND source = $2
-      ORDER BY chain_index DESC LIMIT 1`,
-    [tenantId, AUDIT_REDACTION_SOURCE],
-  );
-  const run = rows[0]?.after;
-  if (!run || anchor.chainIndex === null) return false;
-  if (typeof run.oldHeadIndex !== 'number') return false;
-  if (anchor.chainIndex > run.oldHeadIndex) return false;
-  return (
-    anchor.chainIndex < run.oldHeadIndex || anchor.hash === run.oldHeadHash
-  );
-}
-
-type AnchorGate = 'proceed' | 'anchor-only';
-
-function gateAnchor(
-  options: RedactionOptions,
-  anchor: AnchorCheck,
-  interrupted: boolean,
-): AnchorGate {
-  if (!options.execute) return 'proceed';
+/** A real run never starts on an unreadable store or a chain that no longer matches its newest anchor. */
+function assertAnchorAllowsRun(options: RedactionOptions, anchor: AnchorCheck): void {
+  if (!options.execute) return;
   if (anchor.status === 'UNAVAILABLE') {
-    throw new Error(
-      'The external anchor store could not be read; not touching the chain.',
-    );
+    throw new Error('The external anchor store could not be read; not touching the chain.');
   }
-  if (anchor.status !== 'MISMATCH') return 'proceed';
-  if (!interrupted) {
+  if (anchor.status === 'MISMATCH') {
     throw new Error(
       `The newest external anchor (index ${anchor.chainIndex}) does not match the stored chain; the chain may have been recomputed. Not touching it.`,
     );
   }
-  return 'anchor-only';
 }
 
 async function redactInTransaction(
@@ -416,22 +428,15 @@ async function redactInTransaction(
     );
   }
   const anchor = await checkAnchor(client, anchorStore, options.tenantId);
-  const interrupted =
-    anchor.status === 'MISMATCH' &&
-    (await isInterruptedRunAnchor(client, options.tenantId, anchor));
-  const gate = gateAnchor(options, anchor, interrupted);
+  assertAnchorAllowsRun(options, anchor);
   const before = { ...state, anchor };
-  const scan: Scan =
-    gate === 'anchor-only'
-      ? { changedRows: 0, rechainedRows: 0, firstChangedChainIndex: null, entities: [] }
-      : await scanAndRechain(client, options);
+  const scan = await scanAndRechain(client, options);
   const report: RedactionReport = {
     mode: options.execute ? 'execute' : 'dry-run',
     tenantId: options.tenantId,
     before,
     ...scan,
-    // Anchor-only retry: the chain is already re-chained, only the new head is still to be anchored.
-    after: gate === 'anchor-only' ? state : null,
+    after: null,
     maintenanceRowId: null,
     anchor: null,
   };
@@ -486,6 +491,19 @@ async function anchorHead(
   }
 }
 
+/** The commit succeeded but the anchor append failed: the report of the real run travels with the error. */
+export class AnchorFailedError extends Error {
+  constructor(
+    readonly report: RedactionReport,
+    cause: unknown,
+  ) {
+    super(
+      `Chain re-chained and committed, but anchoring failed (${cause instanceof Error ? cause.message : String(cause)}). Anchor head ${report.after?.headIndex}:${report.after?.headHash} with --anchor-only --expect-head.`,
+      { cause },
+    );
+  }
+}
+
 /**
  * Runs the redaction for one tenant: one transaction, then (execute only) the external anchor of the new head.
  */
@@ -502,18 +520,74 @@ export async function redactAuditHistory(
   const report = await runTransaction(pool, options, anchorStore);
   const head = report.after;
   if (head?.headHash && anchorStore) {
-    await anchorHead(anchorStore, options.tenantId, {
-      index: head.headIndex,
-      hash: head.headHash,
-    });
+    try {
+      await anchorHead(anchorStore, options.tenantId, {
+        index: head.headIndex,
+        hash: head.headHash,
+      });
+    } catch (error) {
+      throw new AnchorFailedError(report, error);
+    }
     report.anchor = { chainIndex: head.headIndex, hash: head.headHash };
   }
   return report;
 }
 
+async function verifyReportedHead(
+  client: PoolClient,
+  tenantId: string,
+  expected: { index: number; hash: string },
+  anchorStore: AuditAnchorStore,
+): Promise<void> {
+  const chain = await chainState(client, tenantId);
+  if (chain.status !== 'OK') {
+    throw new Error(`Chain of tenant ${tenantId} is broken; not anchoring.`);
+  }
+  const { rows } = await client.query<{
+    hash: string;
+    source: string | null;
+    after: { oldHeadIndex?: number } | null;
+  }>(
+    'SELECT hash, source, "after" FROM audit_logs WHERE tenant_id = $1 AND chain_index = $2',
+    [tenantId, expected.index],
+  );
+  const row = rows[0];
+  if (row?.hash !== expected.hash || row.source !== AUDIT_REDACTION_SOURCE) {
+    throw new Error('The expected head does not match the maintenance row of the chain.');
+  }
+  const newest = await anchorStore.latest(tenantId);
+  if (newest && newest.chainIndex > (row.after?.oldHeadIndex ?? -1)) {
+    throw new Error('The newest anchor is already newer than the replaced head; nothing to anchor.');
+  }
+}
+
+/**
+ * Explicit retry after a failed anchor append. The operator passes the head from the failed run's report (a value a
+ * database-only attacker cannot change). Checks: the chain verifies, the row at that index carries that hash and is
+ * the maintenance row, and the newest anchor is not newer than the head that run replaced. Writes no audit row.
+ */
+export async function anchorReportedHead(
+  pool: Pool,
+  options: RedactionOptions,
+  anchorStore: AuditAnchorStore | null,
+): Promise<{ chainIndex: number; hash: string }> {
+  const expected = options.anchorOnly;
+  if (!expected || !anchorStore) {
+    throw new Error('--anchor-only needs --expect-head and a configured anchor store.');
+  }
+  const client = await pool.connect();
+  try {
+    await verifyReportedHead(client, options.tenantId, expected, anchorStore);
+  } finally {
+    client.release();
+  }
+  await anchorHead(anchorStore, options.tenantId, expected);
+  return { chainIndex: expected.index, hash: expected.hash };
+}
+
 export async function runRedactAuditHistoryCli(
   argv: string[] = process.argv,
-): Promise<RedactionReport> {
+): Promise<RedactionReport | { anchored: { chainIndex: number; hash: string } }> {
   const options = parseRedactionArgv(argv);
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
@@ -521,11 +595,11 @@ export async function runRedactAuditHistoryCli(
   }
   const pool = new Pool({ connectionString });
   try {
-    return await redactAuditHistory(
-      pool,
-      options,
-      createAuditAnchorStore(),
-    );
+    const store = createAuditAnchorStore();
+    if (options.anchorOnly) {
+      return { anchored: await anchorReportedHead(pool, options, store) };
+    }
+    return await redactAuditHistory(pool, options, store);
   } finally {
     await pool.end();
   }
@@ -533,9 +607,12 @@ export async function runRedactAuditHistoryCli(
 
 async function main(): Promise<void> {
   try {
-    const report = await runRedactAuditHistoryCli();
-    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+    const result = await runRedactAuditHistoryCli();
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   } catch (error) {
+    if (error instanceof AnchorFailedError) {
+      process.stdout.write(`${JSON.stringify(error.report, null, 2)}\n`);
+    }
     process.stderr.write(
       `${error instanceof Error ? error.message : String(error)}\n`,
     );
