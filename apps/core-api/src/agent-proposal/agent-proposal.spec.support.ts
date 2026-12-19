@@ -103,6 +103,11 @@ export function createAgentProposalSpecHarness() {
       rule_id: 'rule-1',
       rule_version: 1,
     }),
+    getEffectiveRule: jest.fn().mockResolvedValue({
+      action_type: 'known.action',
+      tier: AgentPolicyTier.PROPOSE,
+      enabled: true,
+    }),
   };
 
   const mockAgentActionLog: any = {
@@ -216,6 +221,7 @@ export function createAgentProposalSpecHarness() {
     mockPendingActionExecutors,
     policyEvaluator,
     submitPayloadNormalizer as never,
+    mockAgentPolicyService,
   );
   const service = new AgentProposalService(
     mockTenantContext,

@@ -2,6 +2,7 @@ import {
   BadRequestException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { ZodError } from 'zod';
 import { AgentPolicyTier, AgentProposalStatus, Prisma } from '@prisma/client';
 import {
   createAgentProposalSpecHarness,
@@ -37,6 +38,54 @@ describe('AgentProposalSubmissionService', () => {
         status: AgentProposalStatus.PENDING,
       },
     });
+  });
+
+  it('rejects an unknown action type with its own code and stores nothing', async () => {
+    h.mockAgentPolicyService.getEffectiveRule.mockResolvedValue(null);
+
+    await expect(
+      h.submissions.createProposal({
+        action_type: 'foo.bar',
+        payload_json: {},
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'AGENT_PROPOSAL_ACTION_TYPE_UNKNOWN' },
+    });
+    expect(h.mockPrisma.agentProposal.create).not.toHaveBeenCalled();
+  });
+
+  it('records a known type without an executor as manual-only (HUMAN_ONLY)', async () => {
+    h.mockPrisma.agentProposal.create.mockResolvedValue(createMockProposal());
+
+    await h.submissions.createProposal({
+      action_type: 'sales_order.apply_discount',
+      payload_json: { sales_order_id: 'so-1', discount_percent: 5 },
+    });
+
+    expect(h.mockPrisma.agentProposal.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        action_type: 'sales_order.apply_discount',
+        tier: AgentPolicyTier.HUMAN_ONLY,
+      }),
+    });
+  });
+
+  it('rejects an invalid payload of an executable type with its own code, not the validator text', async () => {
+    h.mockDryRun.executeInRollbackTransaction.mockRejectedValue(
+      new ZodError([
+        { code: 'custom', path: ['plate'], message: 'raw zod text' },
+      ]),
+    );
+
+    const failure = await h.submissions
+      .createProposal({ action_type: 'customer.update', payload_json: {} })
+      .catch((error: unknown) => error);
+
+    expect(failure).toMatchObject({
+      response: { code: 'AGENT_PROPOSAL_PAYLOAD_INVALID' },
+    });
+    expect(JSON.stringify((failure as Error).message)).not.toContain('raw zod');
+    expect(h.mockPrisma.agentProposal.create).not.toHaveBeenCalled();
   });
 
   it('generates a trace id when the caller does not supply one', async () => {
@@ -98,7 +147,9 @@ describe('AgentProposalSubmissionService', () => {
       expect.objectContaining({
         actionType: 'customer.update',
         status: 'PROPOSED',
-        resultSummary: { would_change: [{ type: 'update', entity: 'Customer' }] },
+        resultSummary: {
+          would_change: [{ type: 'update', entity: 'Customer' }],
+        },
       }),
     );
     const createdData = h.mockPrisma.agentProposal.create.mock.calls[0][0].data;
