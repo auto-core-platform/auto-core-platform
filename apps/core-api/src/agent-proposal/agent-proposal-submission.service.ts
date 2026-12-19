@@ -21,6 +21,7 @@ import {
   type PersistPendingAgentProposalInput,
 } from './agent-proposal-persistence.util.js';
 import { AgentProposalSubmitPayloadNormalizer } from './agent-proposal-submit-payload-normalizer.service.js';
+import { isHumanOnlyFloorAction } from '../agent-policy/agent-policy-floor.js';
 import { AgentPolicyService } from '../agent-policy/agent-policy.service.js';
 import {
   sanitizeValidatorError,
@@ -97,8 +98,10 @@ export class AgentProposalSubmissionService {
     const requestedTier = dto.tier ?? AgentPolicyTier.PROPOSE;
     const executor = this.tryResolveExecutor(dto.action_type);
     if (!executor) {
-      const rule = await this.agentPolicy.getEffectiveRule(dto.action_type);
-      if (!rule) throw unknownActionTypeException(dto.action_type);
+      const known =
+        isHumanOnlyFloorAction(dto.action_type) ||
+        (await this.agentPolicy.getEffectiveRule(dto.action_type)) !== null;
+      if (!known) throw unknownActionTypeException(dto.action_type);
       return { tier: AgentPolicyTier.HUMAN_ONLY, payload: dto.payload_json };
     }
     if (requestedTier !== AgentPolicyTier.PROPOSE) {

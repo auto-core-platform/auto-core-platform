@@ -70,6 +70,21 @@ describe('AgentProposalSubmissionService', () => {
     });
   });
 
+  it('records a HUMAN_ONLY-floor type without a platform rule as manual-only', async () => {
+    h.mockAgentPolicyService.getEffectiveRule.mockResolvedValue(null);
+    h.mockPrisma.agentProposal.create.mockResolvedValue(createMockProposal());
+
+    await h.submissions.createProposal({
+      action_type: 'payment.refund_customer',
+      tier: AgentPolicyTier.HUMAN_ONLY,
+      payload_json: { amount_cents: 4500 },
+    });
+
+    expect(h.mockPrisma.agentProposal.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ tier: AgentPolicyTier.HUMAN_ONLY }),
+    });
+  });
+
   it('rejects an invalid payload of an executable type with its own code, not the validator text', async () => {
     h.mockDryRun.executeInRollbackTransaction.mockRejectedValue(
       new ZodError([
