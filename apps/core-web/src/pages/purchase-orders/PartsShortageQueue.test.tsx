@@ -137,6 +137,7 @@ describe('PartsShortageQueue', () => {
       renderPage()
       expect(screen.getByTestId('no-vendor-hint')).toHaveTextContent('SP-1029-VOL (Volkswagen)')
       expect(screen.getByTestId('no-vendor-hint')).not.toHaveTextContent('BP-1020-BOS')
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(text.reason.noFit)
       fireEvent.click(screen.getByRole('checkbox', { name: /SP-1029-VOL/ }))
       expect(screen.queryByTestId('no-vendor-hint')).not.toBeInTheDocument()
       expect(screen.getByRole('combobox')).toBeInTheDocument()

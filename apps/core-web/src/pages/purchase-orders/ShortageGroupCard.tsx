@@ -140,7 +140,8 @@ export function VendorPicker({
   )
 }
 
-function orderBlockedReason(t: TFunction<'finance'>, state: { vendorId: string; lineCount: number; costsValid: boolean }) {
+function orderBlockedReason(t: TFunction<'finance'>, state: { vendorId: string; lineCount: number; costsValid: boolean; noFit: boolean }) {
+  if (state.noFit) return t('shortages.reason.noFit')
   if (!state.vendorId) return t('shortages.reason.vendor')
   if (state.lineCount === 0) return t('shortages.reason.lines')
   return state.costsValid ? null : t('shortages.reason.cost')
@@ -163,7 +164,7 @@ function useGroupOrder(group: ShortageGroup, vendors: Vendor[], onPending: (entr
   const vendorId = fittingVendors.some((vendor) => vendor.id === chosenVendorId) ? chosenVendorId : ''
   const blockers = fittingVendors.length === 0 ? blockingShortages(vendors, selected) : []
   const ready = Boolean(vendorId) && parsed.length > 0 && parsed.every((line) => line.unitCost !== null)
-  const reason = orderBlockedReason(t, { vendorId, lineCount: parsed.length, costsValid: parsed.every((line) => line.unitCost !== null) })
+  const reason = orderBlockedReason(t, { vendorId, lineCount: parsed.length, costsValid: parsed.every((line) => line.unitCost !== null), noFit: vendors.length > 0 && fittingVendors.length === 0 })
 
   const submit = () => {
     if (!ready || group.brandId === null) return
@@ -222,7 +223,7 @@ export function ShortageGroupCard({
   const state = useGroupOrder(group, vendors, onPending)
   const emptyHint =
     state.blockers.length > 0
-      ? t('shortages.noVendorForParts', { parts: state.blockers.map((shortage) => `${shortage.itemNo} (${shortage.catalogItemBrandName ?? '?'})`).join(', ') })
+      ? t('shortages.noVendorForParts', { parts: state.blockers.map((shortage) => shortage.catalogItemBrandName ? `${shortage.itemNo} (${shortage.catalogItemBrandName})` : shortage.itemNo).join(', ') })
       : undefined
   const groupId = `shortage-${group.brandId ?? 'none'}-${group.make}`
   return (

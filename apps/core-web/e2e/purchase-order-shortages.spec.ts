@@ -269,7 +269,12 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     const errors = trackErrors(page)
     const posts: unknown[] = []
     await mockSkoda(page, [skodaBosch])
-    const po = { ...orderedPo, vendor_id: boschVendor.id, vendor: boschVendor }
+    const po = {
+      ...orderedPo,
+      vendor_id: boschVendor.id,
+      vendor: boschVendor,
+      items: [{ ...orderedPo.items[0], catalog_item: { sku: 'BP-1020-BOS', name: 'Bremsbeläge vorne' } }],
+    }
     await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions'), async (route) => {
       posts.push(route.request().postDataJSON())
       await route.fulfill(json({ id: 'req-1', lines: [{ workshopTaskLineItemId: 'line-bosch', reservationId: 'res-1' }] }, 201))
@@ -291,6 +296,9 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.getByRole('option', { name: 'Bosch Dienst' }).click()
     await page.getByRole('button', { name: text.order }).click()
     await expect(page).toHaveURL(/\/purchase-orders\/po-shortage$/)
+    await expect(page.getByText('Bosch Dienst').first()).toBeVisible()
+    await expect(page.getByText('BP-1020-BOS').first()).toBeVisible()
+    await testInfo.attach('shortages-skoda-bosch-order-created-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(posts).toEqual([
       { vehicleMakeBrandId: 11, items: [{ workshopTaskLineItemId: 'line-bosch', quantity: 1 }] },
       { vendorId: 'vendor-bosch', items: [{ reservationId: 'res-1', unitCost: 42.5 }] },
@@ -306,6 +314,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
       const hint = page.getByTestId('no-vendor-hint')
       await expect(hint).toContainText('SP-1029-VOL (Volkswagen)')
       await expect(hint).not.toContainText('BP-1020-BOS')
+      await expect(page.getByTestId('disabled-reason')).toHaveText(text.reason.noFit)
       await expectNoPageScroll(page)
       await testInfo.attach(`shortages-no-vendor-for-parts-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 
