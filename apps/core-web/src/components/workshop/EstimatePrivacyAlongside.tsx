@@ -58,7 +58,15 @@ export function useEstimatePrivacyAlongside(customerId: string | undefined, work
       toast.error(`${t('estimateSend.privacy.failed')} ${describePrivacyError(error, tCustomers)}`)
     }
   }
-  return { offered, checked, setChecked, sendAlong }
+  /** Wraps the dialog's send: after a tablet send of the KVA folder the declaration follows. */
+  const after =
+    <Args extends [unknown, string, { channel?: string; clientId?: string }?]>(send: (...args: Args) => Promise<void>) =>
+    async (...args: Args) => {
+      await send(...args)
+      const [, channel, signature] = args
+      if (channel === 'AUTOSIGN' && signature?.channel === 'TABLET' && signature.clientId) await sendAlong(signature.clientId)
+    }
+  return { offered, checked, setChecked, sendAlong, after }
 }
 
 type Alongside = ReturnType<typeof useEstimatePrivacyAlongside>

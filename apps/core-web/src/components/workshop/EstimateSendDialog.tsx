@@ -260,11 +260,7 @@ function EstimateSendDialogBody({ version, customer, workshopOrderId, isSending,
   const { email, needsConfirmation, isLoading } = useSendRecipient(customer)
   const autosign = useEstimateAutosignOptions(version.id, version.id !== PENDING_REVISION_ID)
   const alongside = useEstimatePrivacyAlongside(customer?.id, workshopOrderId, autosign.options !== null)
-  const sendThenPrivacy: BodyProps['onSend'] = async (sent, channel, signature) => {
-    await onSend(sent, channel, signature)
-    if (channel === 'AUTOSIGN' && signature?.channel === 'TABLET' && signature.clientId) await alongside.sendAlong(signature.clientId)
-  }
-  const { error, missingFields, working, handleSend } = useEstimateSend({ version, customer, needsConfirmation, onSend: sendThenPrivacy })
+  const { error, missingFields, working, handleSend } = useEstimateSend({ version, customer, needsConfirmation, onSend: alongside.after(onSend) })
   const busy = working !== null || isSending
   const canEmail = !busy && email.length > 0 && !isLoading && (!needsConfirmation || emailConfirmed)
 

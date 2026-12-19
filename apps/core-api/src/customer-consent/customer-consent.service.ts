@@ -37,6 +37,7 @@ import {
 import {
   assertCustomerInTenant,
   resolveConsentActorMemberId,
+  resolveConsentScope,
   resolveControllerLegalEntityId,
 } from './customer-consent.controller-context.js';
 import { readMarketingContactFlags } from '../customer/customer-marketing-flags.js';
@@ -73,18 +74,11 @@ export class CustomerConsentService {
     customerId: string,
     controllerLegalEntityId?: string,
   ) {
-    const tenantId = await this.tenantContext.getTenantId();
-    await assertCustomerInTenant(this.prisma, tenantId, customerId);
-    const controllerId = await resolveControllerLegalEntityId(
-      this.prisma,
-      tenantId,
-      controllerLegalEntityId,
-    );
-    await resolveConsentActorMemberId(
+    const { tenantId, controllerId } = await resolveConsentScope(
       this.prisma,
       this.tenantContext,
-      tenantId,
-      controllerId,
+      customerId,
+      controllerLegalEntityId,
     );
 
     const controller = await this.prisma.legalEntity.findFirst({
@@ -157,18 +151,11 @@ export class CustomerConsentService {
     page = 1,
     pageSize = 25,
   ) {
-    const tenantId = await this.tenantContext.getTenantId();
-    await assertCustomerInTenant(this.prisma, tenantId, customerId);
-    const controllerId = await resolveControllerLegalEntityId(
-      this.prisma,
-      tenantId,
-      controllerLegalEntityId,
-    );
-    await resolveConsentActorMemberId(
+    const { tenantId, controllerId } = await resolveConsentScope(
       this.prisma,
       this.tenantContext,
-      tenantId,
-      controllerId,
+      customerId,
+      controllerLegalEntityId,
     );
 
     const where: Prisma.CustomerConsentWhereInput = {

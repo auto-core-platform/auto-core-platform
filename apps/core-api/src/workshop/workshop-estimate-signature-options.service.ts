@@ -46,9 +46,13 @@ export class WorkshopEstimateSignatureOptionsService {
       scope,
       version.legal_entity_id,
     );
-    if (!connection) return empty('NONE', customerHasEmail);
-    if (connection.paused_at) return empty('PAUSED', customerHasEmail);
-    const { tablets, tabletsUnavailable } = await this.tablets(connection);
+    if (!connection) return emptyOptions('NONE', customerHasEmail);
+    if (connection.paused_at) return emptyOptions('PAUSED', customerHasEmail);
+    const { tablets, tabletsUnavailable } = await listTablets(
+      this.provider,
+      this.credentials,
+      connection,
+    );
     return {
       connection: 'READY',
       tablets,
@@ -104,22 +108,25 @@ export class WorkshopEstimateSignatureOptionsService {
         connection.site_ids.includes(scope.siteId));
     return servesSite ? connection : null;
   }
+}
 
-  private async tablets(
-    connection: Parameters<SignatureConnectionCredentials['resolve']>[0],
-  ): Promise<{ tablets: SignatureClient[]; tabletsUnavailable: boolean }> {
-    try {
-      const tablets = await this.provider.listClients(
-        this.credentials.resolve(connection),
-      );
-      return { tablets, tabletsUnavailable: false };
-    } catch {
-      return { tablets: [], tabletsUnavailable: true };
-    }
+/** The tablets of a connection; an unreachable provider only marks them unavailable. */
+export async function listTablets(
+  provider: SignatureProviderPort,
+  credentials: SignatureConnectionCredentials,
+  connection: Parameters<SignatureConnectionCredentials['resolve']>[0],
+): Promise<{ tablets: SignatureClient[]; tabletsUnavailable: boolean }> {
+  try {
+    return {
+      tablets: await provider.listClients(credentials.resolve(connection)),
+      tabletsUnavailable: false,
+    };
+  } catch {
+    return { tablets: [], tabletsUnavailable: true };
   }
 }
 
-function empty(
+export function emptyOptions(
   connection: 'NONE' | 'PAUSED',
   customerHasEmail: boolean,
 ): EstimateSignatureOptionsDto {

@@ -334,20 +334,22 @@ export class CustomerService {
       legacyEntityIds,
       restricted,
     );
-    const staleWhere = privacyStale
-      ? await buildPrivacyStaleWhere(this.prisma, tenantId)
-      : {};
+    const staleFilters = privacyStale
+      ? [await buildPrivacyStaleWhere(this.prisma, tenantId)]
+      : [];
     const query: Prisma.CustomerFindManyArgs = isPrismaCustomerQuery(params)
       ? {
           ...params,
-          where: { AND: [params.where ?? {}, searchWhere, staleWhere] },
+          where: { AND: [params.where ?? {}, searchWhere, ...staleFilters] },
           take: Math.min(
             params.take ?? CUSTOMER_FIND_ALL_MAX_TAKE,
             CUSTOMER_FIND_ALL_MAX_TAKE,
           ),
         }
       : {
-          where: { AND: [searchWhere, staleWhere] },
+          where: privacyStale
+            ? { AND: [searchWhere, ...staleFilters] }
+            : searchWhere,
           orderBy: [{ company_name: 'asc' }, { last_name: 'asc' }],
           take: CUSTOMER_FIND_ALL_MAX_TAKE,
         };
