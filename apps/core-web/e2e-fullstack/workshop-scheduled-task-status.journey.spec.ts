@@ -59,7 +59,7 @@ test.describe('Full-stack AUT-2408: scheduled appointment keeps "Geplant" when w
         scheduledEndAt: endAt.toISOString(),
       },
     })
-    expect(scheduledResponse.ok()).toBeTruthy()
+    expect(scheduledResponse.ok(), `${scheduledResponse.status()} ${await scheduledResponse.text()}`).toBeTruthy()
     const order = (await scheduledResponse.json()) as { id: string; order_number: string }
 
     await gotoWithReadySession(page, `/workshop/orders/${order.id}`)
