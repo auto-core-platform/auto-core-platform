@@ -183,17 +183,20 @@ export class CommunicationEventSummaryDto {
 
   @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true })
   signature_request_id?: string | null;
+}
 
-  @ApiPropertyOptional({
+/** History row: additionally says whether the entry is tied to a contact point (history only). */
+export class CommunicationHistoryEventDto extends CommunicationEventSummaryDto {
+  @ApiProperty({
     description:
       'False when the entry has no contact point (no address on file): it has no effect.',
   })
-  has_contact_point?: boolean;
+  has_contact_point!: boolean;
 }
 
 export class CommunicationHistoryResponseDto {
-  @ApiProperty({ type: [CommunicationEventSummaryDto] })
-  data!: CommunicationEventSummaryDto[];
+  @ApiProperty({ type: [CommunicationHistoryEventDto] })
+  data!: CommunicationHistoryEventDto[];
 
   @ApiProperty({ type: PaginationMetaDto })
   @ValidateNested()

@@ -51,10 +51,10 @@ function useConsentDialogAction(
   })
 }
 
-/** Why granting is blocked: without an email address the consent would be stored without effect (AUT-2816). */
-function useGrantBlockedReason(contactEmail: string | null | undefined): string | null {
+/** Why granting is blocked: the registry action `grant` owns the rule (page button, Cmd+K and list rows share it). */
+function useGrantBlockedReason(customerId: string, contactEmail: string | null | undefined): string | null {
   const { t } = useTranslation('customers')
-  return contactEmail?.trim() ? null : t('consent.noEmail')
+  return createCustomerPageActions(t).grant.unavailableReason({ id: customerId, email: contactEmail ?? null }) ?? null
 }
 
 const GRANT_REASON_ID = 'consent-grant-disabled-reason'
@@ -68,10 +68,12 @@ function focusEmailField() {
 
 function ConsentRecordButtons({
   customerId,
+  email,
   disabled,
   grantBlockedReason,
 }: {
   customerId: string
+  email: string | null
   disabled: boolean
   grantBlockedReason: string | null
 }) {
@@ -84,10 +86,10 @@ function ConsentRecordButtons({
       <div className='flex flex-wrap gap-2 justify-end'>
         <RegistryActionButton
           action={actions.grant}
-          record={{ id: customerId }}
+          record={{ id: customerId, email }}
           runContext={actionNavigation}
           access={access}
-          disabled={disabled || grantBlockedReason !== null}
+          disabled={disabled}
           aria-describedby={disabledReasonDescribedBy(GRANT_REASON_ID, grantBlockedReason)}
         />
         <RegistryActionButton
@@ -187,7 +189,7 @@ export function CustomerConsentPanel({
   } = useCustomerConsentActions(customerId, contactEmail, preferences)
 
   const ready = namespaceReady && sitesResolved && !prefsLoading
-  const grantBlockedReason = useGrantBlockedReason(contactEmail)
+  const grantBlockedReason = useGrantBlockedReason(customerId, contactEmail)
   useConsentDialogAction(ready, isPending || !preferences, grantBlockedReason !== null, setGrantOpen, setRevokeOpen)
 
   if (!ready) {
@@ -215,6 +217,7 @@ export function CustomerConsentPanel({
             actions={
               <ConsentRecordButtons
                 customerId={customerId}
+                email={contactEmail ?? null}
                 disabled={isPending || !preferences}
                 grantBlockedReason={grantBlockedReason}
               />

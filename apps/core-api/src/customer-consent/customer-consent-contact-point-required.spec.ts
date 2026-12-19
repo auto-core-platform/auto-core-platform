@@ -1,113 +1,164 @@
 import { BadRequestException } from '@nestjs/common';
-import { CustomerConsentService } from './customer-consent.service.js';
+import {
+  buildConsentServiceMocks,
+  CONSENT_TEST_IDS,
+} from './customer-consent-service.spec.support.js';
 
-describe('CustomerConsentService.recordCommunicationEvent without contact point (AUT-2816)', () => {
-  const tenantId = 'tenant-1';
-  const customerId = 'customer-1';
-  const controllerId = 'controller-1';
+const { customerId, controllerId } = CONSENT_TEST_IDS;
+const AT = new Date('2026-01-01T10:00:00.000Z');
 
-  function build(contactPoint: { id: string } | null) {
-    const create = jest.fn().mockResolvedValue({
-      id: 'c-1',
-      channel: 'EMAIL',
-      purpose: 'NEWSLETTER',
-      status: 'GRANTED',
-      basis: 'CONSENT',
-      sequence: 1,
-      recorded_at: new Date('2026-01-01T10:00:00.000Z'),
-      occurred_at: new Date('2026-01-01T10:00:00.000Z'),
-      source: 'PROFILE',
-      revoked_at: null,
-    });
+function consentRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'c-1',
+    channel: 'EMAIL',
+    purpose: 'NEWSLETTER',
+    status: 'GRANTED',
+    basis: 'CONSENT',
+    sequence: 1,
+    recorded_at: AT,
+    occurred_at: AT,
+    source: 'PROFILE',
+    revoked_at: null,
+    text_version: null,
+    text_snapshot: null,
+    signature_request_id: null,
+    contact_point_id: null,
+    ...overrides,
+  };
+}
+
+describe('CustomerConsentService contact point rule (AUT-2816)', () => {
+  const previousKey = process.env.SECRET_ENCRYPTION_KEY;
+  beforeAll(() => {
+    process.env.SECRET_ENCRYPTION_KEY = Buffer.alloc(32, 9).toString('base64');
+  });
+  afterAll(() => {
+    if (previousKey === undefined) delete process.env.SECRET_ENCRYPTION_KEY;
+    else process.env.SECRET_ENCRYPTION_KEY = previousKey;
+  });
+
+  /** Real `resolveContactPoint` runs; only the Prisma tables behind it are faked. */
+  function buildRecordService(customerEmail: string | null) {
+    const create = jest.fn().mockResolvedValue(consentRow());
+    const contactPointCreate = jest.fn().mockResolvedValue({ id: 'cp-1' });
     const tx = {
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValue([
+          { id: 's-1', revision: 4, processing_status: 'ACTIVE' },
+        ]),
       customerConsent: {
         findFirst: jest.fn().mockResolvedValue(null),
         create,
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      legalEntity: {
+        findFirst: jest.fn().mockResolvedValue({ country_iso: 'AT' }),
+      },
+      customerPrivacyNoticeReceipt: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      customerContactPoint: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        create: contactPointCreate,
       },
       customerCommunicationState: { update: jest.fn().mockResolvedValue({}) },
     };
-    const prisma = {
-      customer: {
-        findFirst: jest.fn().mockResolvedValue({ id: customerId, email: null }),
-      },
-      legalEntity: {
-        findMany: jest.fn().mockResolvedValue([{ id: controllerId }]),
-        findFirst: jest.fn().mockResolvedValue({ id: controllerId }),
-      },
-      customerConsent: { findFirst: jest.fn().mockResolvedValue(null) },
-      customerCommunicationState: {
-        findFirst: jest.fn().mockResolvedValue({ revision: 1 }),
-        upsert: jest.fn().mockResolvedValue({}),
-      },
-      $transaction: jest.fn((fn: (t: unknown) => unknown) => fn(tx)),
-    };
-    const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(tenantId),
-      getAuthenticatedUser: jest.fn().mockReturnValue(undefined),
-    };
-    const audit = { recordTenantMutation: jest.fn() };
-    const service = new CustomerConsentService(
-      prisma as never,
-      {} as never,
-      tenantContext as never,
-      audit as never,
-    );
-    const internals = service as unknown as Record<string, jest.Mock>;
-    internals.lockCommunicationState = jest
-      .fn()
-      .mockResolvedValue({ id: 's-1', revision: 1 });
-    internals.resolveContactPoint = jest.fn().mockResolvedValue(contactPoint);
-    return { service, create, resolve: internals.resolveContactPoint };
+    const mocks = buildConsentServiceMocks({
+      customer: { id: customerId, email: customerEmail, phone: null },
+      transaction: jest.fn((fn: (t: unknown) => unknown) => fn(tx)),
+    });
+    return { ...mocks, create };
   }
 
-  const grant = (channel: string) =>
+  const event = (channel: string, status: string, contactAddress?: string) =>
     ({
       controller_legal_entity_id: controllerId,
-      expected_revision: 1,
-      idempotency_key: 'idem-1',
+      expected_revision: 4,
+      idempotency_key: `idem-${channel}-${status}`,
       channel,
       purpose: 'NEWSLETTER',
-      status: 'GRANTED',
-      basis: 'CONSENT',
+      status,
+      basis: status === 'GRANTED' ? 'CONSENT' : undefined,
       source: 'PROFILE',
+      contact_address: contactAddress,
       text_version: 'mkt-v1',
       text_snapshot: 'Newsletter ok',
     }) as never;
 
-  it('rejects GRANTED for EMAIL without a contact point, tenant-scoped, and writes nothing', async () => {
-    const { service, create, resolve } = build(null);
+  it.each([
+    ['EMAIL', 'GRANTED'],
+    ['SMS', 'GRANTED'],
+  ])(
+    'rejects %s %s without any address and writes nothing',
+    async (channel, status) => {
+      const { service, create } = buildRecordService(null);
 
-    await expect(
-      service.recordCommunicationEvent(customerId, grant('EMAIL')),
-    ).rejects.toMatchObject({
-      response: { code: 'CONSENT_CONTACT_POINT_REQUIRED' },
-    });
-    await expect(
-      service.recordCommunicationEvent(customerId, grant('EMAIL')),
-    ).rejects.toBeInstanceOf(BadRequestException);
-    expect(resolve).toHaveBeenCalledWith(
-      expect.anything(),
-      tenantId,
-      expect.anything(),
-      'EMAIL',
-      undefined,
+      const error = await service
+        .recordCommunicationEvent(customerId, event(channel, status))
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect((error as BadRequestException).getResponse()).toMatchObject({
+        code: 'CONSENT_CONTACT_POINT_REQUIRED',
+      });
+      expect(create).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['POST', 'GRANTED', undefined],
+    ['EMAIL', 'REVOKED', undefined],
+    ['EMAIL', 'GRANTED', 'maria@example.com'],
+  ])('records %s %s with address %s', async (channel, status, address) => {
+    const { service, create } = buildRecordService(null);
+
+    await service.recordCommunicationEvent(
+      customerId,
+      event(channel, status, address),
     );
-    expect(create).not.toHaveBeenCalled();
-  });
 
-  it('does not require an address for POST', async () => {
-    const { service, create } = build(null);
-    await service.recordCommunicationEvent(customerId, grant('POST'));
     expect(create).toHaveBeenCalledTimes(1);
   });
 
-  it('records GRANTED when the contact point resolves', async () => {
-    const { service, create } = build({ id: 'cp-1' });
-    await service.recordCommunicationEvent(customerId, grant('EMAIL'));
+  it('uses the email stored on the customer when no address is sent', async () => {
+    const { service, create } = buildRecordService('stored@example.com');
+    await service.recordCommunicationEvent(
+      customerId,
+      event('EMAIL', 'GRANTED'),
+    );
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ contact_point_id: 'cp-1' }),
       }),
     );
+  });
+
+  describe('history', () => {
+    it('reports has_contact_point per row', async () => {
+      const findMany = jest
+        .fn()
+        .mockResolvedValue([
+          consentRow({ id: 'with', contact_point_id: 'cp-1' }),
+          consentRow({ id: 'without', contact_point_id: null }),
+        ]);
+      const { service } = buildConsentServiceMocks({
+        transaction: jest.fn(),
+        customerConsent: { findMany, count: jest.fn().mockResolvedValue(2) },
+      });
+
+      const result = await service.listCommunicationHistory(
+        customerId,
+        controllerId,
+      );
+
+      expect(result.data.map((r) => [r.id, r.has_contact_point])).toEqual([
+        ['with', true],
+        ['without', false],
+      ]);
+    });
   });
 });

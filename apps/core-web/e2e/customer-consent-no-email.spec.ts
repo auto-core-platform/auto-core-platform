@@ -2,6 +2,7 @@ import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomerDetailResponse } from './utils/mock-factories'
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
+import { collectFlowErrors } from './helpers/flow-errors'
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 
 /**
@@ -18,10 +19,16 @@ const VIEWPORTS = [
   { width: 1280, height: 900 },
 ] as const
 
+const UNRELATED_ERROR = /api\/(saved-views|auth\/scope-context|finance\/legacy-open-items)|Failed to load resource/
+
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 
 async function openConsent(page: Page, viewport: (typeof VIEWPORTS)[number], email: string | null, withStoredGrant: boolean) {
   const route = (path: string | RegExp, handler: Parameters<Page['route']>[1]) => page.route(AutoCorePage.apiRouteMatcher(path), handler)
+  const all = collectFlowErrors(page)
+  // Unmocked shell calls (saved views, scope context, legacy open items) are not part of this flow; their 502s and the
+  // matching generic resource-load console lines are dropped, every other console or API error counts.
+  const errors = { get current() { return all.filter((e) => !UNRELATED_ERROR.test(e)) } }
   await mockNoLegacyDocuments(page)
   await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'de'))
   await page.setViewportSize(viewport)
@@ -49,6 +56,7 @@ async function openConsent(page: Page, viewport: (typeof VIEWPORTS)[number], ema
     return r.fulfill(json({ data, meta: { total: data.length, page: 1, pageSize: 25, pageCount: 1 } }))
   })
   await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`)
+  return errors
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string) {
@@ -59,29 +67,36 @@ test.describe('Kunde → Einwilligungen ohne E-Mail (AUT-2816)', () => {
   for (const viewport of VIEWPORTS) {
     test.describe(`${viewport.width}px`, () => {
       test('WHEN the customer has no email THEN grant is disabled with the reason underneath and the link jumps to the email field', async ({ page }, testInfo) => {
-        await openConsent(page, viewport, null, false)
+        const errors = await openConsent(page, viewport, null, false)
         const grant = page.getByRole('button', { name: 'Marketing-Einwilligung erfassen' })
         await expect(grant).toBeDisabled()
         await expect(grant).toHaveAccessibleDescription(C.noEmail)
         await expect(page.getByTestId('disabled-reason')).toHaveText(C.noEmail)
         await expect(page.getByRole('button', { name: 'Marketing widerrufen' })).toBeEnabled()
+        await grant.scrollIntoViewIfNeeded()
+        await shot(page, testInfo, `consent-no-email-grant-disabled-de-${viewport.width}`)
         await page.getByRole('button', { name: C.goToEmail }).click()
         await expect(page.locator('#customer-email-field')).toBeInViewport()
-        await shot(page, testInfo, `consent-no-email-grant-disabled-de-${viewport.width}`)
+        expect(errors.current).toEqual([])
+        await shot(page, testInfo, `consent-no-email-email-field-jump-de-${viewport.width}`)
       })
 
       test('WHEN the customer has an email THEN grant is enabled and no reason is shown', async ({ page }, testInfo) => {
-        await openConsent(page, viewport, 'maria.huber@example.com', false)
-        await expect(page.getByRole('button', { name: 'Marketing-Einwilligung erfassen' })).toBeEnabled()
+        const errors = await openConsent(page, viewport, 'maria.huber@example.com', false)
+        const grant = page.getByRole('button', { name: 'Marketing-Einwilligung erfassen' })
+        await expect(grant).toBeEnabled()
+        await grant.scrollIntoViewIfNeeded()
         await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
+        expect(errors.current).toEqual([])
         await shot(page, testInfo, `consent-with-email-grant-enabled-de-${viewport.width}`)
       })
 
       test('WHEN an old grant has no contact point THEN the history marks it as without effect', async ({ page }, testInfo) => {
-        await openConsent(page, viewport, null, true)
+        const errors = await openConsent(page, viewport, null, true)
         const mark = page.getByTestId('consent-event-no-effect').filter({ visible: true }).first()
         await expect(mark).toHaveText(C.noEffect)
         await mark.scrollIntoViewIfNeeded()
+        expect(errors.current).toEqual([])
         await shot(page, testInfo, `consent-history-no-effect-de-${viewport.width}`)
       })
     })
