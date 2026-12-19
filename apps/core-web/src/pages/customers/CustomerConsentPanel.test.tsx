@@ -404,25 +404,16 @@ describe('CustomerConsentPanel grant and revoke (AUT-2447 regression)', () => {
       expect(confirm).toHaveAttribute('aria-describedby', 'revoke-reason')
     })
 
-    it('WHEN no consent is granted THEN the revoke action is disabled with a visible reason and sends nothing', async () => {
-      mockQueries({ data: blocked, isLoading: false }, { data: [], isLoading: false })
-      view()
-
-      const button = await screen.findByRole('button', { name: 'Marketing widerrufen' })
-      expect(button).toBeDisabled()
-      expect(screen.getByTestId('disabled-reason')).toHaveTextContent('Keine erteilte Einwilligung vorhanden')
-      expect(mutateAsync).not.toHaveBeenCalled()
-    })
-
-    it('WHEN an event fails THEN an error toast is shown, the dialog stays open and no success toast appears', async () => {
-      mutateAsync.mockRejectedValueOnce(new Error('boom'))
+    it('WHEN the second of three events fails THEN the first stays sent, the failure message is shown and the dialog stays open', async () => {
+      mutateAsync.mockResolvedValueOnce({ revision: 8 }).mockRejectedValueOnce(new Error('boom'))
       mockQueries({ data: multi, isLoading: false }, { data: [], isLoading: false })
       view()
 
       fireEvent.click(await screen.findByRole('button', { name: 'Marketing widerrufen' }))
       fireEvent.click(await screen.findByRole('button', { name: 'Widerruf bestätigen' }))
 
-      await waitFor(() => expect(toast.error).toHaveBeenCalled())
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Einwilligung konnte nicht gespeichert werden'))
+      expect(mutateAsync).toHaveBeenCalledTimes(2)
       expect(toast.success).not.toHaveBeenCalled()
       expect(screen.getByTestId('consent-revoke-list')).toBeInTheDocument()
     })

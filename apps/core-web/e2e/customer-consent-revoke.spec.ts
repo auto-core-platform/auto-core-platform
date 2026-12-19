@@ -1,6 +1,6 @@
-import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockCustomerDetailResponse } from './utils/mock-factories'
+import { json, mockConsentPage, shot } from './utils/consent-page-mock'
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 
@@ -12,8 +12,6 @@ import deCustomers from '../../../locales/de/customers.json' with { type: 'json'
 const CUSTOMER_ID = 'cust-revoke-001'
 const LE_ID = '33333333-3333-4333-8333-333333333333'
 const C = deCustomers.consent
-const PURPOSES = ['PICKERL_REMINDER', 'SERVICE_REMINDER', 'REVIEW_REQUEST', 'SEASONAL_OFFERS', 'NEWSLETTER']
-const CHANNELS = ['EMAIL', 'SMS', 'PHONE']
 const VIEWPORTS = [
   { width: 375, height: 812 },
   { width: 1280, height: 900 },
@@ -21,23 +19,22 @@ const VIEWPORTS = [
 
 type State = { granted: Set<string>; revision: number; events: Array<Record<string, unknown>> }
 
-const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 const newState = (granted: string[]): State => ({ granted: new Set(granted), revision: 3, events: [] })
 
-async function mockConsentApi(page: Page, state: State) {
-  const route = (path: string | RegExp, handler: Parameters<Page['route']>[1]) => page.route(AutoCorePage.apiRouteMatcher(path), handler)
-  const detail = { ...createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Maria', last_name: 'Huber', email: 'maria.huber@example.com' }), communication_controller_legal_entity_ids: [LE_ID] }
-  await route('/api/me/sites', (r) => r.fulfill(json([{ id: 'site-1', code: 'S1', name: 'Site 1', legalEntityId: LE_ID, legalEntityName: 'Demo GmbH' }])))
-  await route(/\/api\/tyre-sets\/by-customer\/.*/, (r) => r.fulfill(json([])))
-  await route(`/api/customers/${CUSTOMER_ID}`, (r) => r.fulfill(json(detail)))
-  await route(new RegExp(`/api/customers/${CUSTOMER_ID}/(activity|notes)`), (r) => r.fulfill(json({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } })))
-  await route(new RegExp(`/api/customers/${CUSTOMER_ID}/privacy-declarations/signature-options`), (r) =>
-    r.fulfill(json({ connection: 'READY', tablets: [], tabletsUnavailable: false, defaultClientId: null, customerHasEmail: true })),
-  )
-  await route(new RegExp(`/api/customers/${CUSTOMER_ID}/privacy-declarations$`), (r) =>
-    r.fulfill(json({ controllers: [{ controllerLegalEntityId: LE_ID, controllerName: 'Demo GmbH', customerType: 'PRIVATE', currentVersion: null, newVersionOpen: false, receipts: [], requests: [] }] })),
-  )
-  await route(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-events`), async (r) => {
+async function openConsent(page: Page, state: State, viewport: (typeof VIEWPORTS)[number]) {
+  await mockNoLegacyDocuments(page)
+  await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'de'))
+  await page.setViewportSize(viewport)
+  await mockConsentPage(page, {
+    customerId: CUSTOMER_ID,
+    legalEntityId: LE_ID,
+    signatureOptions: { connection: 'READY', tablets: [], tabletsUnavailable: false, defaultClientId: null, customerHasEmail: true },
+    revision: () => state.revision,
+    isGranted: (purpose, channel) => state.granted.has(`${purpose}|${channel}`),
+    privacyControllers: () => [{ controllerLegalEntityId: LE_ID, controllerName: 'Demo GmbH', customerType: 'PRIVATE', currentVersion: null, newVersionOpen: false, receipts: [], requests: [] }],
+    history: () => [],
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-events`)), async (r) => {
     const body = r.request().postDataJSON() as Record<string, unknown>
     if (body.expected_revision !== state.revision) return r.fulfill(json({ message: 'Stale communication state revision.' }, 409))
     state.revision += 1
@@ -45,39 +42,8 @@ async function mockConsentApi(page: Page, state: State) {
     if (body.status === 'REVOKED') state.granted.delete(`${String(body.purpose)}|${String(body.channel)}`)
     return r.fulfill(json({ id: `ev-${state.revision}`, channel: body.channel, purpose: body.purpose, status: body.status, sequence: state.revision, revision: state.revision }, 201))
   })
-  await route(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-preferences`), (r) =>
-    r.fulfill(
-      json({
-        customer_id: CUSTOMER_ID,
-        controller_legal_entity_id: LE_ID,
-        controller_legal_entity_name: 'Demo GmbH',
-        revision: state.revision,
-        processing_status: 'ACTIVE',
-        preferences: PURPOSES.flatMap((purpose) =>
-          CHANNELS.map((channel) => {
-            const granted = state.granted.has(`${purpose}|${channel}`)
-            return { channel, purpose, effective_status: granted ? 'GRANTED' : null, allowed: granted, reason: granted ? 'ALLOWED' : 'MARKETING_PERMISSION_MISSING' }
-          }),
-        ),
-      }),
-    ),
-  )
-  await route(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-history`), (r) => r.fulfill(json({ data: [], meta: { total: 0, page: 1, pageSize: 25, pageCount: 1 } })))
-}
-
-async function openConsent(page: Page, state: State, viewport: (typeof VIEWPORTS)[number]) {
-  await mockNoLegacyDocuments(page)
-  await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'de'))
-  await page.setViewportSize(viewport)
-  await mockConsentApi(page, state)
   await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`)
   await expect(page.getByTestId('consent-preferences-matrix')).toBeVisible()
-}
-
-async function shot(page: Page, locator: ReturnType<Page['locator']>, testInfo: TestInfo, name: string) {
-  await locator.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
-  await expect(locator).toBeInViewport()
-  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
 test.describe('Kunde → Einwilligungen: Marketing widerrufen (AUT-2815)', () => {
