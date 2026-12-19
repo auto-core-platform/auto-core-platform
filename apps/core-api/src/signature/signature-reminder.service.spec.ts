@@ -67,7 +67,13 @@ describe('SignatureReminderService (AUT-2733)', () => {
 
     await remind();
 
-    expect(authorize).toHaveBeenCalled();
+    expect(authorize).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'req-1',
+        tenant_id: 'tenant-1',
+        kind: 'WORKSHOP_ESTIMATE',
+      }),
+    );
     expect(queueSigningLink).toHaveBeenCalledWith(
       tx,
       expect.anything(),

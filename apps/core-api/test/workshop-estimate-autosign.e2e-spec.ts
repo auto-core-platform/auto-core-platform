@@ -746,7 +746,7 @@ describe('Workshop estimate via autosign (e2e, AUT-2733)', () => {
       });
     const before = await queued();
     expect(before).toBeGreaterThanOrEqual(1);
-    // The first link mail went out at sent_at; a reminder is possible 24 h later.
+    // The 24 h throttle counts from the last reminder; set it by hand to a time long ago.
     await prisma.signatureRequest.update({
       where: { id: sent.id },
       data: { last_reminded_at: new Date(Date.now() - 25 * HOUR) },
