@@ -10,7 +10,6 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
-  fetchAgentProposalsList,
   useAgentProposals,
   useAgentProposalsByIds,
   useApproveAgentProposal,
@@ -41,7 +40,6 @@ vi.mock('@/features/actions/use-action-access', () => ({
 }))
 
 vi.mock('@/api/agent-proposals', () => ({
-  fetchAgentProposalsList: vi.fn(),
   useBatchApplyAgentProposals: vi.fn(),
   useAgentProposals: vi.fn(),
   useAgentProposalsByIds: vi.fn(),
@@ -53,7 +51,6 @@ vi.mock('@/api/agent-supervision-triage', () => ({
   useAgentSupervisionTriage: vi.fn(),
 }))
 
-type SettledList = Awaited<ReturnType<typeof fetchAgentProposalsList>>
 const mutateApprove = vi.fn()
 const mutateReject = vi.fn()
 const mutateBatch = vi.fn()
@@ -1066,48 +1063,6 @@ describe('ApprovalsTab characterization', () => {
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message))
       expect(toast.success).not.toHaveBeenCalled()
       expect(screen.getByRole('heading', { name: deAgent.rejectDialog.title })).toBeInTheDocument()
-    })
-
-    it('AUT-2787: closes the dialog and names who already rejected, with the reason', async () => {
-      mutateReject.mockRejectedValueOnce({ status: 409, data: { message: 'conflict' } })
-      vi.mocked(fetchAgentProposalsList).mockResolvedValueOnce({
-        data: [
-          proposal({
-            status: 'REJECTED',
-            decided_by_name: 'Erika Muster',
-            reason: 'Kunde hat abgesagt',
-          }),
-        ],
-      } as unknown as SettledList)
-      renderTab({ proposals: [proposal()] })
-
-      fireEvent.click(screen.getByTestId('reject-btn-prop-1'))
-      fireEvent.click(screen.getByTestId('confirm-reject-btn'))
-
-      await waitFor(() =>
-        expect(toast.error).toHaveBeenCalledWith(
-          'Bereits abgelehnt von Erika Muster – Grund: Kunde hat abgesagt',
-        ),
-      )
-      await waitFor(() =>
-        expect(
-          screen.queryByRole('heading', { name: deAgent.rejectDialog.title }),
-        ).not.toBeInTheDocument(),
-      )
-    })
-
-    it('AUT-2787: single approve toasts the decision of someone else', async () => {
-      mutateApprove.mockRejectedValueOnce({ status: 409, data: { message: 'conflict' } })
-      vi.mocked(fetchAgentProposalsList).mockResolvedValueOnce({
-        data: [proposal({ status: 'REJECTED', decided_by_name: 'Erika Muster', reason: 'Zu teuer' })],
-      } as unknown as SettledList)
-      renderTab({ proposals: [proposal()] })
-
-      fireEvent.click(screen.getByTestId('approve-btn-prop-1'))
-
-      await waitFor(() =>
-        expect(toast.error).toHaveBeenCalledWith('Bereits abgelehnt von Erika Muster – Grund: Zu teuer'),
-      )
     })
 
     it('closes the dialog on cancel without rejecting', async () => {

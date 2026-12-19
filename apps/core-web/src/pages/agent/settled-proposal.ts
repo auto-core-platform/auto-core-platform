@@ -4,8 +4,13 @@ import { fetchAgentProposalsList, type AgentProposal } from '@/api/agent-proposa
 import { formatDate } from '@/lib/format'
 import type { ReasonLocalizer } from './proposal-reason'
 
+const MAX_REASON_LENGTH = 80
+
+const shorten = (text: string): string =>
+  text.length > MAX_REASON_LENGTH ? `${text.slice(0, MAX_REASON_LENGTH - 1)}…` : text
+
 const withReason = (t: TFunction<'agent'>, head: string, reason: string | null): string =>
-  reason?.trim() ? `${head}${t('approvals.settled.reasonSuffix', { reason: reason.trim() })}` : head
+  reason?.trim() ? `${head}${t('approvals.settled.reasonSuffix', { reason: shorten(reason.trim()) })}` : head
 
 /** What happened to a proposal that is no longer pending; null while it can still be decided. */
 export function describeSettledProposal(

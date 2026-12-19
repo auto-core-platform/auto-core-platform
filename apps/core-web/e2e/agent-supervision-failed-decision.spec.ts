@@ -9,8 +9,6 @@ const payload = {
   line_item: { type: 'PART', item_no: 'ZZ-1', description: 'Wischerblatt', quantity: 1, unit_price_cents: 990 },
 }
 
-const settle = (row: ProposalFixture, patch: Record<string, unknown>) => ({ ...row, ...patch })
-
 /** The pending list and triage only hold PENDING rows; a lookup by id without status returns the decided row. */
 async function serveRows(page: Page, rows: () => ProposalFixture[]) {
   await page.unroute(AutoCorePage.apiRouteMatcher('/api/agent-proposals'))
@@ -28,74 +26,90 @@ const refuse = (page: Page, action: 'approve' | 'reject', status: number, messag
     route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ statusCode: status, message }) }),
   )
 
-const expectedErrors = (errors: string[]) => errors.filter((error) => !/^(409|422|500) \S+\/p1\/(approve|reject)$|Failed to load resource: the server responded with a status of (409|422|500)/.test(error))
+const expectedErrors = (errors: string[]) => errors.filter((error) => !/^(400|409|422|500) \S+\/p1\/(approve|reject)$|Failed to load resource: the server responded with a status of (400|409|422|500)/.test(error))
 
-test('WHEN someone else rejected the proposal and I approve THEN the toast names person and reason and the card leaves "Nur ausstehend"', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 375, height: 812 })
-  const errors = watchErrors(page)
-  let row: ProposalFixture = agentProposal('p1', { payload })
-  await openSupervision(page, () => [row].filter((r) => r.status === 'PENDING'))
-  await serveRows(page, () => [row])
-  await refuse(page, 'approve', 409, 'Proposal is not pending')
-  row = settle(row, { status: 'REJECTED', decided_by_name: 'Erika Muster', reason: 'Kunde hat abgesagt' })
+type Case = {
+  name: string
+  action: 'approve' | 'reject'
+  status: number
+  message: string
+  settled: Record<string, unknown>
+  toast: string
+  attachment: string
+}
 
-  await page.getByTestId('approve-btn-p1').click()
+const CASES: Case[] = [
+  {
+    name: 'someone else rejected the proposal and I approve THEN the toast names person and reason',
+    action: 'approve',
+    status: 409,
+    message: 'Proposal is not pending',
+    settled: { status: 'REJECTED', decided_by_name: 'Erika Muster', reason: 'Kunde hat abgesagt' },
+    toast: 'Bereits abgelehnt von Erika Muster – Grund: Kunde hat abgesagt',
+    attachment: 'failed-approve-already-rejected-de-375',
+  },
+  {
+    name: 'the proposal expired while the page is open and I approve THEN the toast names the expiry',
+    action: 'approve',
+    status: 422,
+    message: 'Proposal expired',
+    settled: { status: 'EXPIRED' },
+    toast: 'Abgelaufen am',
+    attachment: 'failed-approve-expired-de-375',
+  },
+  {
+    name: 'approving hits a server error THEN the toast says the execution failed, not that customer data changed',
+    action: 'approve',
+    status: 500,
+    message: 'Internal server error',
+    settled: { status: 'FAILED', reason: 'Internal server error' },
+    toast: 'Ausführung fehlgeschlagen',
+    attachment: 'failed-approve-server-error-de-375',
+  },
+  {
+    name: 'no automatic execution is possible (400) THEN the toast says the execution failed',
+    action: 'approve',
+    status: 400,
+    message: 'Unsupported action type for automatic execution: customer_update',
+    settled: { status: 'FAILED', reason: 'Unsupported action type for automatic execution: customer_update' },
+    toast: 'Ausführung fehlgeschlagen',
+    attachment: 'failed-approve-not-automatic-de-375',
+  },
+  {
+    name: 'the proposal was already approved and I reject THEN the dialog closes and the toast names the decision',
+    action: 'reject',
+    status: 409,
+    message: 'Proposal is not pending',
+    settled: { status: 'APPROVED', decided_by_name: 'Max Meister' },
+    toast: 'Bereits genehmigt von Max Meister',
+    attachment: 'failed-reject-already-approved-de-375',
+  },
+]
 
-  const toast = toastWith(page, 'Bereits abgelehnt von Erika Muster – Grund: Kunde hat abgesagt')
-  await expect(toast).toBeVisible()
-  await expect(page.getByTestId('approve-btn-p1')).toHaveCount(0)
-  await testInfo.attach('failed-approve-already-rejected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-  expect(expectedErrors(errors), 'console or network errors').toEqual([])
-})
+for (const c of CASES) {
+  test(`WHEN ${c.name} AND the card leaves "Nur ausstehend"`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = watchErrors(page)
+    let row: ProposalFixture = agentProposal('p1', { payload })
+    await openSupervision(page, () => [row].filter((r) => r.status === 'PENDING'))
+    await serveRows(page, () => [row])
+    await refuse(page, c.action, c.status, c.message)
+    row = { ...row, ...c.settled }
 
-test('WHEN the proposal expired while the page is open and I approve THEN the toast names the expiry and the card disappears', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 375, height: 812 })
-  const errors = watchErrors(page)
-  let row: ProposalFixture = agentProposal('p1', { payload })
-  await openSupervision(page, () => [row].filter((r) => r.status === 'PENDING'))
-  await serveRows(page, () => [row])
-  await refuse(page, 'approve', 422, 'Proposal expired')
-  row = settle(row, { status: 'EXPIRED' })
+    if (c.action === 'approve') {
+      await page.getByTestId('approve-btn-p1').click()
+    } else {
+      await page.getByTestId('reject-btn-p1').click()
+      await page.getByTestId('confirm-reject-btn').click()
+    }
 
-  await page.getByTestId('approve-btn-p1').click()
-
-  await expect(toastWith(page, 'Abgelaufen am')).toBeVisible()
-  await expect(page.getByTestId('approve-btn-p1')).toHaveCount(0)
-  await testInfo.attach('failed-approve-expired-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-  expect(expectedErrors(errors), 'console or network errors').toEqual([])
-})
-
-test('WHEN customer data changed and approving fails THEN the toast says so and the card leaves "Nur ausstehend"', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 375, height: 812 })
-  const errors = watchErrors(page)
-  let row: ProposalFixture = agentProposal('p1', { payload })
-  await openSupervision(page, () => [row].filter((r) => r.status === 'PENDING'))
-  await serveRows(page, () => [row])
-  await refuse(page, 'approve', 500, 'Internal server error')
-  row = settle(row, { status: 'FAILED' })
-
-  await page.getByTestId('approve-btn-p1').click()
-
-  await expect(toastWith(page, 'Kundendaten wurden inzwischen geändert')).toBeVisible()
-  await expect(page.getByTestId('approve-btn-p1')).toHaveCount(0)
-  await testInfo.attach('failed-approve-customer-changed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-  expect(expectedErrors(errors), 'console or network errors').toEqual([])
-})
-
-test('WHEN the proposal was already approved and I reject THEN the dialog closes and the toast names the decision', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 375, height: 812 })
-  const errors = watchErrors(page)
-  let row: ProposalFixture = agentProposal('p1', { payload })
-  await openSupervision(page, () => [row].filter((r) => r.status === 'PENDING'))
-  await serveRows(page, () => [row])
-  await refuse(page, 'reject', 409, 'Proposal is not pending')
-  row = settle(row, { status: 'APPROVED', decided_by_name: 'Max Meister' })
-
-  await page.getByTestId('reject-btn-p1').click()
-  await page.getByTestId('confirm-reject-btn').click()
-
-  await expect(toastWith(page, 'Bereits genehmigt von Max Meister')).toBeVisible()
-  await expect(page.getByTestId('confirm-reject-btn')).toHaveCount(0)
-  await testInfo.attach('failed-reject-already-approved-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-  expect(expectedErrors(errors), 'console or network errors').toEqual([])
-})
+    const toast = toastWith(page, c.toast)
+    await expect(toast).toBeVisible()
+    await expect(toast).toHaveAttribute('data-visible', 'true')
+    await expect(toast).toHaveCSS('opacity', '1')
+    await expect(page.getByTestId('approve-btn-p1')).toHaveCount(0)
+    await expect(page.getByTestId('confirm-reject-btn')).toHaveCount(0)
+    await testInfo.attach(c.attachment, { body: await page.screenshot(), contentType: 'image/png' })
+    expect(expectedErrors(errors), 'console or network errors').toEqual([])
+  })
+}

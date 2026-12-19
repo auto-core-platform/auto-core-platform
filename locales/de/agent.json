@@ -103,7 +103,7 @@
       "approvedBy": "Bereits genehmigt von {{name}}",
       "reasonSuffix": " – Grund: {{reason}}",
       "expired": "Abgelaufen am {{date}}",
-      "failed": "Kundendaten wurden inzwischen geändert"
+      "failed": "Ausführung fehlgeschlagen"
     },
     "targetUnknown": "Datensatz",
     "actionType": "Aktionstyp",

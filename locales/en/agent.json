@@ -103,7 +103,7 @@
       "approvedBy": "Already approved by {{name}}",
       "reasonSuffix": " – Reason: {{reason}}",
       "expired": "Expired on {{date}}",
-      "failed": "Customer data changed in the meantime"
+      "failed": "Execution failed"
     },
     "targetUnknown": "Record",
     "actionType": "Action type",

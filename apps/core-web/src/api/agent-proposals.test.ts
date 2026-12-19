@@ -221,6 +221,21 @@ describe('agent-proposals api hooks', () => {
   })
 
   describe('useApproveAgentProposal', () => {
+    it('AUT-2787: refreshes proposal queries after a failed approve', async () => {
+      vi.mocked(fetchWithAuth).mockResolvedValue(
+        createJsonResponse({ message: 'Proposal expired' }, false, 422),
+      )
+      const queryClient = createQueryClient()
+      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = renderHook(() => useApproveAgentProposal(), {
+        wrapper: createWrapper(queryClient),
+      })
+
+      await expect(result.current.mutateAsync('prop-1')).rejects.toThrow()
+
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: agentProposalKeys.all })
+    })
+
     it('approves proposal and invalidates proposal and action queries', async () => {
       const approvedProposal: AgentProposal = {
         ...mockProposal,

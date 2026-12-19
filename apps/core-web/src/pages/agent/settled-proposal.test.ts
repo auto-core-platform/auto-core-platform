@@ -5,15 +5,12 @@ import type { AgentProposal } from '@/api/agent-proposals'
 import deAgent from '../../../../../locales/de/agent.json'
 import { describeSettledProposal } from './settled-proposal'
 
-const interpolate = (key: string, values?: Record<string, string>): string => {
+const t = ((key: string, values?: Record<string, string>) => {
   const template = key
     .split('.')
     .reduce<unknown>((node, part) => (node as Record<string, unknown>)?.[part], deAgent)
   return String(template).replace(/\{\{(\w+)\}\}/g, (_m, name: string) => values?.[name] ?? '')
-}
-const t = ((key: string, values?: Record<string, string>) =>
-  interpolate(key, values)) as unknown as TFunction<'agent'>
-const localize = () => null
+}) as unknown as TFunction<'agent'>
 
 const make = (overrides: Partial<AgentProposal>): AgentProposal =>
   ({
@@ -26,46 +23,28 @@ const make = (overrides: Partial<AgentProposal>): AgentProposal =>
     ...overrides,
   }) as AgentProposal
 
+type Localize = Parameters<typeof describeSettledProposal>[2]
+type Row = [string, Partial<AgentProposal>, Localize, RegExp]
+
+const none: Localize = () => null
+const LONG = 'x'.repeat(200)
+
 describe('describeSettledProposal (AUT-2787)', () => {
-  it('names person, decision and reason for a foreign rejection', () => {
-    expect(
-      describeSettledProposal(
-        make({ status: 'REJECTED', decided_by_name: 'Erika Muster', reason: 'Zu teuer' }),
-        t,
-        localize,
-      ),
-    ).toBe('Bereits abgelehnt von Erika Muster – Grund: Zu teuer')
-  })
+  const rows: Row[] = [
+    ['foreign rejection names person and reason', { status: 'REJECTED', decided_by_name: 'Erika Muster', reason: 'Zu teuer' }, none, /^Bereits abgelehnt von Erika Muster – Grund: Zu teuer$/],
+    ['rejection without person and reason', { status: 'REJECTED' }, none, /^Bereits abgelehnt$/],
+    ['long rejection reason is shortened', { status: 'REJECTED', reason: LONG }, none, /^Bereits abgelehnt – Grund: x{79}…$/],
+    ['approved proposal', { status: 'APPROVED', decided_by_name: 'Max' }, none, /^Bereits genehmigt von Max$/],
+    ['expired proposal', { status: 'EXPIRED' }, none, /^Abgelaufen am .*2026/],
+    ['failed without known reason is neutral', { status: 'FAILED', reason: 'Unsupported action type for automatic execution: x' }, none, /^Ausführung fehlgeschlagen$/],
+    ['failed with a localized reason', { status: 'FAILED', reason_code: 'AGENT_PROPOSAL_TARGET_CHANGED' }, () => 'Auftrag geändert', /^Auftrag geändert$/],
+  ]
 
-  it('omits person and reason when unknown', () => {
-    expect(describeSettledProposal(make({ status: 'REJECTED' }), t, localize)).toBe(
-      'Bereits abgelehnt',
-    )
-  })
-
-  it('reports an approved proposal', () => {
-    expect(
-      describeSettledProposal(make({ status: 'APPROVED', decided_by_name: 'Max' }), t, localize),
-    ).toBe('Bereits genehmigt von Max')
-  })
-
-  it('reports the expiry date', () => {
-    expect(describeSettledProposal(make({ status: 'EXPIRED' }), t, localize)).toMatch(
-      /^Abgelaufen am .*2026/,
-    )
-  })
-
-  it('falls back to the changed-data text for a failed proposal', () => {
-    expect(describeSettledProposal(make({ status: 'FAILED' }), t, localize)).toBe(
-      'Kundendaten wurden inzwischen geändert',
-    )
-  })
-
-  it('uses the localized reason of a failed proposal', () => {
-    expect(describeSettledProposal(make({ status: 'FAILED' }), t, () => 'Grund X')).toBe('Grund X')
+  it.each(rows)('%s', (_label, overrides, localize, expected) => {
+    expect(describeSettledProposal(make(overrides), t, localize)).toMatch(expected)
   })
 
   it('returns null while the proposal is pending', () => {
-    expect(describeSettledProposal(make({}), t, localize)).toBeNull()
+    expect(describeSettledProposal(make({}), t, none)).toBeNull()
   })
 })
