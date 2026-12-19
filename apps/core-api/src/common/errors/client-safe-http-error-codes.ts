@@ -71,9 +71,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LIST_CURSOR_STOCK_FILTER_REQUIRED',
   'LIST_CURSOR_PARAM_FORBIDDEN',
   'LIST_PARAMS_UNSUPPORTED',
+  'INVALID_PAGINATION',
   'LIST_STATUS_INVALID',
-  'LIST_LIMIT_INVALID',
-  'LIST_PAGE_INVALID',
   'SENT_RANGE_INVALID',
   'ESTIMATE_PDF_NOT_GENERATED',
   'WORKSHOP_PDF_NOT_GENERATED',
@@ -1143,6 +1142,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CREDIT_QUANTITY_INVALID',
   'CUSTOMER_IDENTITY_INCOMPLETE',
   'CUSTOMER_NO_CHANGES',
+  'CUSTOMER_PROPOSAL_VALUE_INVALID',
+  'CUSTOMER_STALE_PROPOSAL',
   'CUSTOMER_VAT_ID_INVALID',
   'WORKSHOP_HOLIDAY_REGION_INVALID',
   'PUSH_QUIET_HOURS_EQUAL',
@@ -1570,6 +1571,9 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   BANK_STATEMENT_INVALID_ENTRY: ['entry', 'field'],
   // AUT-2546: the invoice status that blocks the allocation (a fixed enum value, never an id or amount).
   BANK_INVOICE_NOT_OPEN: ['invoiceStatus'],
+  // AUT-2907: the lock day (YYYY-MM-DD) that closes the booking day of a payment.
+  FISCAL_PERIOD_LOCKED: ['lockDay'],
+  BANK_PERIOD_LOCKED: ['lockDay'],
   // AUT-2757: vendor, article brand and article number of the refused purchase-order line.
   VENDOR_BRAND_NOT_SUPPORTED: ['vendorName', 'brandName', 'itemNo'],
   // Names the 1-based package position and the code/SKU that matched nothing.

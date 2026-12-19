@@ -3,6 +3,10 @@
     "unexpected": "Ein unerwarteter Fehler ist aufgetreten.",
     "requestTimeout": "Der Server antwortet nicht. Bitte erneut versuchen."
   },
+  "lockedOn": {
+    "FISCAL_PERIOD_LOCKED": "Fiskalperiode ist gesperrt (Sperrdatum {{lockDay}}).",
+    "BANK_PERIOD_LOCKED": "Buchungstag ist gesperrt (Sperrdatum {{lockDay}}). In offener Periode buchen."
+  },
   "codes": {
     "ACCOUNTING_ACCOUNT_NUMBER_INVALID": "Konto ungültig. Nur Ziffern, 1 bis 9 Stellen.",
     "ACCOUNTING_MAPPING_INCOMPLETE": "Die Buchhaltungszuordnung ist unvollständig.",
@@ -67,7 +71,7 @@
     "BANK_FOREIGN_CURRENCY": "Fremdwährung nicht zuordenbar.",
     "BANK_INVOICE_NOT_FOUND": "Die Rechnung wurde nicht gefunden.",
     "BANK_INVOICE_NOT_OPEN": "Rechnung ist nicht offen (Status: $t(enums:status.{{invoiceStatus}})).",
-    "BANK_PERIOD_LOCKED": "Rechnung liegt in gesperrter Periode. Korrektur in offener Periode buchen.",
+    "BANK_PERIOD_LOCKED": "Buchungstag ist gesperrt. In offener Periode buchen.",
     "BANK_RECONCILIATION_CONFLICT": "Die Banktransaktion oder Rechnung wurde geändert oder der Betrag überschreitet den offenen Saldo. Bitte laden Sie die Seite neu und prüfen Sie die Beträge.",
     "BANK_SETTLEMENT_PENDING": "Für diese Rechnung läuft noch eine Abrechnung.",
     "BANK_STATEMENT_ACCOUNT_AMBIGUOUS": "Der Kontoauszug passt nicht zu genau einem Konto und Rechtsträger. Bitte pro Konto eine eigene Datei hochladen.",
@@ -207,6 +211,7 @@
     "CUSTOMER_PRICE_GROUP_INACTIVE": "Die Preisgruppe ist inaktiv.",
     "CUSTOMER_PRICE_GROUP_NOT_FOUND": "Preisgruppe nicht gefunden.",
     "CUSTOMER_PROPOSAL_INVALID": "Der Kundenvorschlag ist ungültig oder unvollständig.",
+    "CUSTOMER_PROPOSAL_VALUE_INVALID": "Ein Wert im Kundenvorschlag ist leer oder ungültig.",
     "CUSTOMER_RETENTION_BLOCKS_DELETE": "Dieser Kunde kann nicht gelöscht werden, solange Kontakteinstellungen oder Einwilligungsnachweise aufbewahrt werden. Nutzen Sie die Löschverarbeitung oder warten Sie das Ende der Aufbewahrungsfrist ab.",
     "CUSTOMER_STALE_PROPOSAL": "Die Kundendaten haben sich seit dem Vorschlag geändert. Bitte neu vorschlagen.",
     "CUSTOMER_VALIDATION_FAILED": "Einige Felder sind ungültig.",
@@ -490,7 +495,7 @@
     "INVALID_INSPECTION_PAYLOAD": "Ungültige Inspektionsdaten.",
     "INVALID_INSPECTION_TIME": "Der Prüfzeitpunkt ist ungültig.",
     "INVALID_MEASUREMENT_PAYLOAD": "Ungültige Messdaten.",
-    "INVALID_PAGINATION": "Ungültige Paginierung.",
+    "INVALID_PAGINATION": "Seitengröße oder Seitenzahl ist ungültig. Ganze Zahlen ab 1 verwenden.",
     "INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE": "Der Stichtag muss zwischen {{minDate}} und {{maxDate}} liegen.",
     "INVENTORY_COUNT_FOUR_EYES_REQUIRED": "Buchen nicht möglich: Eine von Ihnen abgeschlossene Inventur muss eine zweite Person buchen.",
     "INVENTORY_COUNT_INVALID_STATE": "Der aktuelle Status der Inventur erlaubt diese Aktion nicht.",
@@ -610,8 +615,6 @@
     "LIST_CURSOR_PARAM_FORBIDDEN": "Seitenparameter sind beim blockweisen Laden dieser Liste nicht erlaubt.",
     "LIST_CURSOR_SORT_UNSUPPORTED": "Diese Sortierung ist beim listenbasierten Paging nicht verfügbar.",
     "LIST_CURSOR_STOCK_FILTER_REQUIRED": "Für listenbasiertes Paging beim Fahrzeugbestand ist ein Bestandsstatus-Filter erforderlich (ohne Entwurfszeilen).",
-    "LIST_LIMIT_INVALID": "Die Seitengröße muss eine ganze Zahl von 1 bis 100 sein.",
-    "LIST_PAGE_INVALID": "Die Seitenzahl muss eine ganze Zahl ab 1 sein.",
     "LIST_PARAMS_UNSUPPORTED": "Diese Filter- oder Sortierparameter werden beim blockweisen Laden dieser Liste nicht unterstützt.",
     "LIST_STATUS_INVALID": "Der ausgewählte Statusfilter ist ungültig.",
     "LOANER_ALREADY_RETURNED": "Diese Buchung ist bereits zurückgegeben oder abgeschlossen.",

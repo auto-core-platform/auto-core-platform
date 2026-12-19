@@ -26,7 +26,7 @@ const TOTAL_SORT_FIELD = 'total_amount';
 const SEARCH_FIELDS = ['order_number', 'vendor.name'] as const;
 
 const DEFAULT_PAGE = 1;
-const DEFAULT_PAGE_SIZE = 25;
+const DEFAULT_PAGE_SIZE = 50;
 
 export interface PurchaseOrderPaginatedResponse {
   data: PaginatedPurchaseOrderResult['data'];

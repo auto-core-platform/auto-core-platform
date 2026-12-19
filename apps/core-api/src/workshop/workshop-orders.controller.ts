@@ -11,6 +11,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { assertNoPageModeLimit } from '../common/list-cursor/index.js';
 import {
   ApiCreatedResponse,
   ApiHeader,
@@ -102,6 +103,7 @@ export class WorkshopOrdersController {
     if (query.pagination === 'cursor' || query.cursor) {
       return this.orderList.findAllWithCursor(query, scopeContext);
     }
+    assertNoPageModeLimit(query.limit);
     const pagination = parsePaginationParams(query.page, query.pageSize);
     return this.intakeService.findAll({
       search: query.search,

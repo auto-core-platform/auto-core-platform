@@ -22,6 +22,8 @@ import { useProposalDecisionPalette } from '../use-proposal-decision-actions'
 import { useApprovalRows } from './use-batch-approval'
 import { ApprovalsEmptyState, ApprovalsHistoryFilters } from './ApprovalsTab.historyFilters'
 import { useApprovalHistoryFilters } from './use-approval-history-filters'
+import { loadSettledProposalMessage } from '../settled-proposal'
+import { useReasonLocalizer } from '../proposal-reason'
 import { RejectProposalDialog } from './RejectProposalDialog'
 import { AgentLoadingState } from '@/components/agent/agent-tab-parts'
 
@@ -85,6 +87,7 @@ export function ApprovalsTab({
 
   const { approveMutation, handleApprove } = useApproveProposal()
   const rejectMutation = useRejectAgentProposal()
+  const localize = useReasonLocalizer()
 
   const proposals = useMemo(
     () => proposalsData?.data ?? [],
@@ -143,8 +146,10 @@ export function ApprovalsTab({
       toast.success(t('approvals.rejectSuccess'))
       return true
     } catch (err: unknown) {
-      toast.error(getErrorMessage(err, t('approvals.rejectError')))
-      return false
+      const settled = await loadSettledProposalMessage(rejectingProposal.id, t, localize)
+      toast.error(settled ?? getErrorMessage(err, t('approvals.rejectError')))
+      // An already decided proposal cannot be rejected: close the dialog.
+      return settled !== null
     }
   }
 

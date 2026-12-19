@@ -33,6 +33,7 @@ import {
   pickToteMismatchError,
 } from './workshop-pick-errors.js';
 import type { PickWorkshopPartsDto } from './dto/pick-workshop-parts.dto.js';
+import { releaseOrderedLineReservations } from './workshop-pick-release-ordered.helpers.js';
 import {
   calculatePickAvailability,
   reserveMissingPickQuantities,
@@ -238,6 +239,17 @@ export class WorkshopPickPartsService {
       throw new NotFoundException(`Workshop order ${orderId} not found`);
     }
     return { lines };
+  }
+
+  /** "Aus Lager nehmen": frees the part line from its requisition/purchase-order binding so it can be picked. */
+  async releaseOrderedLine(orderId: string, lineId: string) {
+    assertWorkshopTaskWriteRole(this.tenantContext, 'Releasing ordered parts');
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const released = await this.prisma.$transaction((tx) =>
+      releaseOrderedLineReservations(tx, tenantId, siteId, orderId, lineId),
+    );
+    return { lineId, released: released.toString() };
   }
 
   /** Which of the given orders have a Fehlmenge at the active site (one request for a whole queue page). */

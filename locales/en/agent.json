@@ -97,6 +97,15 @@
     "rejectSuccess": "Proposal rejected",
     "approveError": "Failed to approve proposal",
     "rejectError": "Failed to reject proposal",
+    "settled": {
+      "rejected": "Already rejected",
+      "rejectedBy": "Already rejected by {{name}}",
+      "approved": "Already approved",
+      "approvedBy": "Already approved by {{name}}",
+      "reasonSuffix": " – Reason: {{reason}}",
+      "expired": "Expired on {{date}}",
+      "failed": "Execution failed"
+    },
     "targetUnknown": "Record",
     "actionType": "Action type",
     "copyId": "Copy",
@@ -152,7 +161,21 @@
       "photosUnavailable_other": "{{count}} photos unavailable"
     },
     "approveProposalAction": "Approve proposal",
-    "rejectProposalAction": "Reject proposal"
+    "rejectProposalAction": "Reject proposal",
+    "subject": {
+      "holder": "Holder",
+      "invoice": "Invoice",
+      "when": "Appointment",
+      "bay": "Bay",
+      "issue": "Reason for visit",
+      "recipient": "Recipient",
+      "sumGross": "Total gross",
+      "noticeTitle": "Title",
+      "noticeText": "Text",
+      "percent": "Discount",
+      "reason": "Reason",
+      "becomes": "becomes"
+    }
   },
   "rejectDialog": {
     "title": "Reject Agent Proposal",

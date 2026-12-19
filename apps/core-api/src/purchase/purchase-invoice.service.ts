@@ -573,7 +573,7 @@ export class PurchaseInvoiceService {
     vendorId?: string,
     status?: PurchaseInvoiceStatus,
     page: number = 1,
-    pageSize: number = 25,
+    pageSize: number = 50,
     sortBy: string = 'due_date',
     order: 'asc' | 'desc' = 'asc',
     search?: string,

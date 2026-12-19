@@ -57,6 +57,7 @@ const mockProposal: AgentProposal = {
     amount_eur: null,
   },
   workshop_order_summary: null,
+  subject_context: null,
   preview_json: { description: 'Brake pads' },
   created_by_agent: null,
   decided_by: null,
@@ -222,6 +223,21 @@ describe('agent-proposals api hooks', () => {
   })
 
   describe('useApproveAgentProposal', () => {
+    it('AUT-2787: refreshes proposal queries after a failed approve', async () => {
+      vi.mocked(fetchWithAuth).mockResolvedValue(
+        createJsonResponse({ message: 'Proposal expired' }, false, 422),
+      )
+      const queryClient = createQueryClient()
+      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = renderHook(() => useApproveAgentProposal(), {
+        wrapper: createWrapper(queryClient),
+      })
+
+      await expect(result.current.mutateAsync('prop-1')).rejects.toThrow()
+
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: agentProposalKeys.all })
+    })
+
     it('approves proposal and invalidates proposal and action queries', async () => {
       const approvedProposal: AgentProposal = {
         ...mockProposal,
@@ -330,6 +346,21 @@ describe('agent-proposals api hooks', () => {
       expect(invalidateSpy).toHaveBeenCalledWith({
         queryKey: agentSupervisionTriageKeys.all,
       })
+    })
+
+    it('AUT-2787: refreshes proposal queries after a failed reject', async () => {
+      vi.mocked(fetchWithAuth).mockResolvedValue(
+        createJsonResponse({ message: 'Proposal already decided' }, false, 409),
+      )
+      const queryClient = createQueryClient()
+      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = renderHook(() => useRejectAgentProposal(), {
+        wrapper: createWrapper(queryClient),
+      })
+
+      await expect(result.current.mutateAsync({ id: 'prop-1' })).rejects.toThrow()
+
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: agentProposalKeys.all })
     })
 
     it('handles reject failure', async () => {
