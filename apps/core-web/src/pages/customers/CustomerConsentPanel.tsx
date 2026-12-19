@@ -51,6 +51,12 @@ function useConsentDialogAction(
   })
 }
 
+/** Why granting is blocked: without an email address the consent would be stored without effect (AUT-2816). */
+function useGrantBlockedReason(contactEmail: string | null | undefined): string | null {
+  const { t } = useTranslation('customers')
+  return contactEmail?.trim() ? null : t('consent.noEmail')
+}
+
 const GRANT_REASON_ID = 'consent-grant-disabled-reason'
 
 /** Scrolls to the email field of the contact card and focuses its edit control (view only, nothing is saved). */
@@ -139,7 +145,6 @@ export function CustomerConsentPanel({
   existingControllerLegalEntityIds,
 }: CustomerConsentPanelProps) {
   const { t: tCommon } = useTranslation('common')
-  const { t: tCustomers } = useTranslation('customers')
   const [namespaceReady, setNamespaceReady] = useState(false)
   useEffect(() => {
     void ensureNamespaceLoaded('customers').then(() => setNamespaceReady(true))
@@ -182,7 +187,7 @@ export function CustomerConsentPanel({
   } = useCustomerConsentActions(customerId, contactEmail, preferences)
 
   const ready = namespaceReady && sitesResolved && !prefsLoading
-  const grantBlockedReason = contactEmail?.trim() ? null : tCustomers('consent.noEmail')
+  const grantBlockedReason = useGrantBlockedReason(contactEmail)
   useConsentDialogAction(ready, isPending || !preferences, grantBlockedReason !== null, setGrantOpen, setRevokeOpen)
 
   if (!ready) {
