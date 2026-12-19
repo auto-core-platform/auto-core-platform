@@ -35,7 +35,7 @@ type Case = {
   message: string
   settled: Record<string, unknown>
   toast: string
-  attachment: string
+  slug: string
 }
 
 const CASES: Case[] = [
@@ -46,7 +46,7 @@ const CASES: Case[] = [
     message: 'Proposal is not pending',
     settled: { status: 'REJECTED', decided_by_name: 'Erika Muster', reason: 'Kunde hat abgesagt' },
     toast: 'Bereits abgelehnt von Erika Muster – Grund: Kunde hat abgesagt',
-    attachment: 'failed-approve-already-rejected-de-375',
+    slug: 'approve-already-rejected',
   },
   {
     name: 'the proposal expired while the page is open and I approve THEN the toast names the expiry',
@@ -55,7 +55,7 @@ const CASES: Case[] = [
     message: 'Proposal expired',
     settled: { status: 'EXPIRED' },
     toast: 'Abgelaufen am',
-    attachment: 'failed-approve-expired-de-375',
+    slug: 'approve-expired',
   },
   {
     name: 'approving hits a server error THEN the toast says the execution failed, not that customer data changed',
@@ -64,7 +64,7 @@ const CASES: Case[] = [
     message: 'Internal server error',
     settled: { status: 'FAILED', reason: 'Internal server error' },
     toast: 'Ausführung fehlgeschlagen',
-    attachment: 'failed-approve-server-error-de-375',
+    slug: 'approve-server-error',
   },
   {
     name: 'no automatic execution is possible (400) THEN the toast says the execution failed',
@@ -73,7 +73,7 @@ const CASES: Case[] = [
     message: 'Unsupported action type for automatic execution: customer_update',
     settled: { status: 'FAILED', reason: 'Unsupported action type for automatic execution: customer_update' },
     toast: 'Ausführung fehlgeschlagen',
-    attachment: 'failed-approve-not-automatic-de-375',
+    slug: 'approve-not-automatic',
   },
   {
     name: 'the proposal was already approved and I reject THEN the dialog closes and the toast names the decision',
@@ -82,7 +82,7 @@ const CASES: Case[] = [
     message: 'Proposal is not pending',
     settled: { status: 'APPROVED', decided_by_name: 'Max Meister' },
     toast: 'Bereits genehmigt von Max Meister',
-    attachment: 'failed-reject-already-approved-de-375',
+    slug: 'reject-already-approved',
   },
 ]
 
@@ -109,7 +109,7 @@ for (const c of CASES) {
     await expect(toast).toHaveCSS('opacity', '1')
     await expect(page.getByTestId('approve-btn-p1')).toHaveCount(0)
     await expect(page.getByTestId('confirm-reject-btn')).toHaveCount(0)
-    await testInfo.attach(c.attachment, { body: await page.screenshot(), contentType: 'image/png' })
+    await testInfo.attach(`failed-${c.slug}-de-375`, { body: await page.screenshot(), contentType: 'image/png' })
     expect(expectedErrors(errors), 'console or network errors').toEqual([])
   })
 }
