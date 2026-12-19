@@ -560,6 +560,12 @@ export const CANONICAL_EN_MESSAGES = {
     "At least one site does not exist.",
   AUTOSIGN_UNREACHABLE:
     "autosign is not reachable.",
+  AUTOSIGN_CONNECTION_PAUSED:
+    "The autosign connection is paused.",
+  SIGNATURE_REFRESH_THROTTLED:
+    "The status was just refreshed. Try again in 30 seconds.",
+  SIGNATURE_REQUEST_NOT_FAILED:
+    "Only a failed request can be retried.",
   SCANNER_MAPPING_LOCATION_INVALID:
     'The warehouse root or receiving bin does not belong to the selected site.',
   LABOR_OPERATION_UNKNOWN:

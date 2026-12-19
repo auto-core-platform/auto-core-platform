@@ -20,11 +20,9 @@ import { AuditService } from '../../audit/audit.service.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { callerHoldsPermission } from '../../permissions/customer-read-access.js';
 import { PermissionResolver } from '../../permissions/permission-resolver.js';
+import { resolveAutosignActorUserId } from '../autosign/autosign-actor.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import {
-  recordSettingsAudit,
-  resolveSettingsActorUserId,
-} from '../settings-audit.js';
+import { recordSettingsAudit } from '../settings-audit.js';
 import type {
   PrivacyCheckResultDto,
   PrivacyManifestEntryDto,
@@ -566,7 +564,7 @@ export class PrivacyDeclarationTemplateService {
   }
 
   private actorUserId(tenantId: string): Promise<string> {
-    return resolveSettingsActorUserId(
+    return resolveAutosignActorUserId(
       this.prisma,
       this.tenantContext,
       tenantId,

@@ -29,7 +29,7 @@ describe('PickQueueHeaderActions (AUT-2056)', () => {
   it('shows the parts-staff actions and never the intake or order list buttons', () => {
     renderActions()
     expect(screen.getByRole('link', { name: /(Anforderungen|Requests) \(2\)/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Fehlteile|Shortages/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Teilebedarf|Parts demand/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Behälter|Containers/ })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Annahme|Intake/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Werkstattaufträge|Workshop Orders/ })).not.toBeInTheDocument()
@@ -44,7 +44,7 @@ describe('PickQueueHeaderActions (AUT-2056)', () => {
   it.each(['TECH', 'ACCOUNTING'] as const)('shows no purchasing or request actions for %s', (role) => {
     mocks.role = role
     renderActions()
-    expect(screen.queryByRole('link', { name: /Fehlteile|Shortages/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Teilebedarf|Parts demand/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Anforderungen|requests/ })).not.toBeInTheDocument()
   })
 })

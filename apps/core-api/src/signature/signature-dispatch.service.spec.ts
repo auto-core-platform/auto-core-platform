@@ -5,6 +5,7 @@ import { SignatureTransitionService } from './signature-transition.service.js';
 import { SignatureProviderError } from './signature-provider.port.js';
 import {
   FORBIDDEN_IN_LOGS,
+  CONNECTION_ID,
   NOW,
   PDF_BYTES,
   REQUEST_ID,
@@ -68,6 +69,10 @@ function setup(
     }),
     requireKek: () => Buffer.alloc(32, 7),
   };
+  const health = {
+    recordProviderFailure: jest.fn().mockResolvedValue(undefined),
+  };
+  const telemetry = { metric: jest.fn(), alert: jest.fn() };
   const service = new SignatureDispatchService(
     db.prisma as never,
     provider,
@@ -75,8 +80,19 @@ function setup(
     registry,
     transitions,
     tasks as never,
+    health as never,
+    telemetry as never,
   );
-  return { db, provider, handler, domainEvents, tasks, service };
+  return {
+    db,
+    provider,
+    handler,
+    domainEvents,
+    tasks,
+    service,
+    health,
+    telemetry,
+  };
 }
 
 const unavailable = () =>
@@ -288,6 +304,42 @@ describe('SignatureDispatchService', () => {
       type: 'FAILED',
       details: { errorType: 'PROVIDER_REJECTED', errorCode: '1004' },
     });
+  });
+
+  it('counts a failed dispatch by code and raises the PROVIDER_REJECTED alert with the provider code only', async () => {
+    const { provider, service, telemetry } = setup({
+      request: { channel: 'LINK_HANDOUT' },
+    });
+    provider.createRequest.mockRejectedValue(
+      new SignatureProviderError('PROVIDER_REJECTED', '1003', 400),
+    );
+    await service.dispatch(REQUEST_ID, TENANT_ID);
+    expect(telemetry.metric).toHaveBeenCalledWith(
+      'dispatch_failures',
+      CONNECTION_ID,
+      1,
+      'PROVIDER_REJECTED',
+    );
+    expect(telemetry.alert).toHaveBeenCalledWith(
+      'PROVIDER_REJECTED',
+      CONNECTION_ID,
+      '1003',
+    );
+  });
+
+  it('a 401 on the PUT retries the request and hands the connection to the health service', async () => {
+    const { db, provider, service, health } = setup({
+      request: { channel: 'LINK_HANDOUT' },
+    });
+    const refused = new SignatureProviderError('UNAUTHORIZED', 'HTTP_401', 401);
+    provider.createRequest.mockRejectedValue(refused);
+    await service.dispatch(REQUEST_ID, TENANT_ID);
+    expect(db.request().status).toBe('PREPARING');
+    expect(health.recordProviderFailure).toHaveBeenCalledWith(
+      expect.objectContaining({ id: CONNECTION_ID }),
+      refused,
+      expect.any(Date),
+    );
   });
 
   it('fails after 8 attempts and after 24 hours', async () => {

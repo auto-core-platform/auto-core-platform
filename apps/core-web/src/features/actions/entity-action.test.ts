@@ -145,8 +145,8 @@ import {
 import { createPlannerNavActions } from './planner-nav-actions'
 import { listVehicleListingActions } from './vehicle-listing-actions'
 import { createWorkshopKpiExportActions } from './workshop-kpi-actions'
-import { createAutosignConnectionActions, createAutosignPageActions } from './autosign-connection-actions'
 import { createAutosignPrivacyPageActions, createAutosignPrivacyVersionActions } from './autosign-privacy-actions'
+import { createAutosignConnectionActions, createAutosignFailedRequestActions, createAutosignPageActions } from './autosign-connection-actions'
 import { listVehicleStockReportsActions } from './vehicle-stock-reports-actions'
 
 type RecordItem = { id: string; status: string }
@@ -348,6 +348,7 @@ describe('entity action registry helpers', () => {
       ...createAutosignConnectionActions(passthroughT as TFunction<'settings'>),
       ...createAutosignPrivacyPageActions(passthroughT as TFunction<'settings'>),
       ...createAutosignPrivacyVersionActions(passthroughT as TFunction<'settings'>),
+      ...createAutosignFailedRequestActions(passthroughT as TFunction<'settings'>),
       ...Object.values(createAccountingExportReadinessEmptyActions(passthroughT as TFunction<'finance'>)),
       createDashboardAddWidgetAction(passthroughT as TFunction<'workshop'>),
       ...createAgentProposalBatchActions(passthroughT as TFunction<'agent'>),

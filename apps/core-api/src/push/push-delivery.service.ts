@@ -16,7 +16,11 @@ import {
   type PushSendOutcome,
 } from './push-messaging.gateway.js';
 import { isInQuietHours } from './push-quiet-hours.js';
-import { isPushEnabled, PUSH_STALE_MS } from './push.constants.js';
+import {
+  isPushEnabled,
+  PUSH_OPERATIONAL_EVENT_TYPES,
+  PUSH_STALE_MS,
+} from './push.constants.js';
 
 /** The part of a claimed outbox row the push sender needs. */
 export interface PushOutboxRow {
@@ -132,7 +136,12 @@ export class PushDeliveryService {
     if (!access) {
       return { kind: 'suppressed', reason: 'RECIPIENT_NOT_ELIGIBLE' };
     }
-    if (row.eventType === NotificationEventType.PUSH_TEST) return access;
+    if (
+      row.eventType === NotificationEventType.PUSH_TEST ||
+      PUSH_OPERATIONAL_EVENT_TYPES.includes(row.eventType)
+    ) {
+      return access;
+    }
     const blocked = await this.blockedByPreference(
       row,
       userId,

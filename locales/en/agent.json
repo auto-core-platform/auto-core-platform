@@ -9,7 +9,7 @@
   "tabs": {
     "approvals": "Approvals",
     "activity": "Activity",
-    "decisionShadow": "Decision shadow"
+    "decisionShadow": "Simulated runs"
   },
   "approvals": {
     "pendingOnly": "Pending only",

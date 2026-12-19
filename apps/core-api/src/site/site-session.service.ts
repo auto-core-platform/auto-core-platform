@@ -72,7 +72,11 @@ export class SiteSessionService {
           ),
         },
       });
-      this.dashboardRealtime.emitSiteContextUpdated(user.firebaseUid, null);
+      this.dashboardRealtime.emitSiteContextUpdated(
+        user.firebaseUid,
+        null,
+        tenantId,
+      );
       return { activeSiteId: null };
     }
 
@@ -134,6 +138,7 @@ export class SiteSessionService {
     this.dashboardRealtime.emitSiteContextUpdated(
       user.firebaseUid,
       targetSiteId,
+      tenantId,
     );
     return { activeSiteId: targetSiteId };
   }

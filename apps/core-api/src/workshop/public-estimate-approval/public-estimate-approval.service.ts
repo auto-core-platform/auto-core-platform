@@ -142,6 +142,9 @@ export class PublicEstimateApprovalService {
     );
     const approval = await this.resolve(rawToken, now, true);
     const snapshot = await this.loadReadableSnapshot(approval);
+    if (approval.decided) {
+      await this.loadDecision(approval);
+    }
     const wheel = snapshot.tyre_report?.wheels.find(
       (entry) => entry.position === position,
     );
@@ -420,10 +423,10 @@ export class PublicEstimateApprovalService {
 
   /**
    * Finds the token, sets the tenant for the rest of the request, and checks that the link can still be used.
-   * Unknown tokens answer 404. An expired version or token, a superseded version and a used or invalidated token
+   * Unknown tokens and tokens of a deactivated tenant answer 404. An expired version or token, a superseded version and a used or invalidated token
    * each answer their own 410 code. A version that is no longer SENT for another reason answers 409. A version
    * past valid_until is marked EXPIRED here. With `allowDecided` (reads only), a version that the customer
-   * approved or declined stays readable although its token is used; a decision always needs a SENT version.
+   * approved or declined stays readable although its token is used (an invalidated token is rejected first); a decision always needs a SENT version.
    */
   private async resolve(
     rawToken: string,
@@ -456,6 +459,9 @@ export class PublicEstimateApprovalService {
     if (row.expires_at.getTime() <= now.getTime()) {
       throw this.expired();
     }
+    if (row.invalidated_at !== null) {
+      throw this.unavailable();
+    }
     if (
       allowDecided &&
       (version.status === WorkshopEstimateStatus.APPROVED ||
@@ -463,7 +469,7 @@ export class PublicEstimateApprovalService {
     ) {
       return { ...resolved, decided: true };
     }
-    if (row.consumed_at !== null || row.invalidated_at !== null) {
+    if (row.consumed_at !== null) {
       throw this.unavailable();
     }
     if (version.status !== WorkshopEstimateStatus.SENT) {

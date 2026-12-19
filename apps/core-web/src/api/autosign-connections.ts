@@ -3,6 +3,8 @@ import type { components } from './generated/openapi'
 import { fetchJsonWithAuth } from './api-error'
 
 export type AutosignConnection = components['schemas']['AutosignConnectionResponseDto']
+export type AutosignFailedRequest = components['schemas']['AutosignFailedRequestDto']
+export type AutosignRetryResult = components['schemas']['AutosignRetryResponseDto']
 export type AutosignClient = components['schemas']['AutosignClientDto']
 export type AutosignTestResult = components['schemas']['AutosignConnectionTestResponseDto']
 export type CreateAutosignConnectionPayload = components['schemas']['CreateAutosignConnectionDto']
@@ -18,6 +20,7 @@ export const autosignKeys = {
   list: () => [...autosignKeys.all, 'list'] as const,
   mutate: () => [...autosignKeys.all, 'mutate'] as const,
   clients: (id: string) => [...autosignKeys.all, 'clients', id] as const,
+  failed: (id: string) => [...autosignKeys.all, 'failed', id] as const,
 }
 
 function jsonInit(method: string, body?: unknown, headers: Record<string, string> = {}): RequestInit {
@@ -37,6 +40,7 @@ type AutosignAction =
   | { kind: 'create'; payload: CreateAutosignConnectionPayload; idempotencyKey: string }
   | { kind: 'update'; id: string; payload: UpdateAutosignConnectionPayload }
   | { kind: 'test'; id: string }
+  | { kind: 'retry'; id: string; requestId: string; idempotencyKey: string }
 
 function buildRequest(action: AutosignAction): { path: string; init: RequestInit } {
   switch (action.kind) {
@@ -46,6 +50,8 @@ function buildRequest(action: AutosignAction): { path: string; init: RequestInit
       return { path: `${BASE}/${action.id}`, init: jsonInit('PATCH', action.payload) }
     case 'test':
       return { path: `${BASE}/${action.id}/test`, init: jsonInit('POST') }
+    case 'retry':
+      return { path: `${BASE}/${action.id}/failed-requests/${action.requestId}/retry`, init: { method: 'POST', headers: { 'Idempotency-Key': action.idempotencyKey } } }
   }
 }
 
@@ -70,5 +76,13 @@ export function useAutosignClients(id: string, enabled: boolean) {
     enabled,
     retry: false,
     queryFn: () => fetchJsonWithAuth(`${BASE}/${id}/clients`, 'Failed to load autosign tablets'),
+  })
+}
+
+/** The dead-letter list of one connection: failed requests nobody retried yet (ADR-0049 §5.5). */
+export function useAutosignFailedRequests(id: string) {
+  return useQuery<{ data: AutosignFailedRequest[] }>({
+    queryKey: autosignKeys.failed(id),
+    queryFn: () => fetchJsonWithAuth(`${BASE}/${id}/failed-requests`, 'Failed to load failed autosign requests'),
   })
 }

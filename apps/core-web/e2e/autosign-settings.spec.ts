@@ -46,6 +46,18 @@ const seeded: MockConnection = {
   createdAt: "2026-12-18T08:00:00.000Z",
 };
 
+const failedRequest = {
+  id: "66666666-6666-4666-8666-666666666661",
+  kind: "WORKSHOP_ESTIMATE",
+  channel: "TABLET",
+  siteId: SITE_ID,
+  createdAt: "2026-12-18T08:30:00.000Z",
+  failedAt: "2026-12-18T09:00:00.000Z",
+  errorType: "PROVIDER_REJECTED",
+  errorCode: "1004",
+  attempts: 1,
+};
+
 const tablets = [
   { id: "44444444-4444-4444-8444-444444444441", name: "Tablet Annahme 1", active: true, type: "CLIENT" },
   { id: "44444444-4444-4444-8444-444444444442", name: "Tablet Lager", active: false, type: "CLIENT" },
@@ -55,8 +67,10 @@ const json = (route: Parameters<Parameters<Page["route"]>[1]>[0], status: number
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
 /** Stateful fake of the autosign settings API. Responses never carry a key. */
-async function mockAutosign(page: Page, initial: MockConnection[], opts: { testStatus?: string; rejectUrl?: boolean } = {}) {
+async function mockAutosign(page: Page, initial: MockConnection[], opts: { testStatus?: string; rejectUrl?: boolean; failed?: (typeof failedRequest)[] } = {}) {
   const connections = structuredClone(initial);
+  const failed = structuredClone(opts.failed ?? []);
+  const retries: { path: string; idempotencyKey: string | undefined }[] = [];
   const sent: string[] = [];
   await page.route(AutoCorePage.apiRouteMatcher("/api/legal-entities"), (route) =>
     json(route, 200, [{ id: ENTITY_ID, tenant_id: "t1", name: "Autohaus Nord GmbH", country_iso: "AT", is_active: true }]),
@@ -80,9 +94,18 @@ async function mockAutosign(page: Page, initial: MockConnection[], opts: { testS
     const target = connections.find((item) => path.startsWith(`/${item.id}`));
     if (method === "POST" && target && path.endsWith("/test")) {
       const status = opts.testStatus ?? "CONNECTED";
+      if (status === "CONNECTED") Object.assign(target, { pausedAt: null, pausedReason: null });
       return json(route, 200, { status, checkedAt: "2026-12-18T10:00:00.000Z", clients: status === "CONNECTED" ? tablets : [] });
     }
     if (method === "GET" && target && path.endsWith("/clients")) return json(route, 200, { data: tablets });
+    if (method === "GET" && target && path.endsWith("/failed-requests")) return json(route, 200, { data: failed });
+    if (method === "POST" && target && path.endsWith("/retry")) {
+      const requestId = path.split("/").at(-2);
+      retries.push({ path, idempotencyKey: request.headers()["idempotency-key"] });
+      const index = failed.findIndex((item) => item.id === requestId);
+      if (index >= 0) failed.splice(index, 1);
+      return json(route, 200, { id: "77777777-7777-4777-8777-777777777771", replacesId: requestId, status: "PREPARING" });
+    }
     if (method === "PATCH" && target) {
       const body = request.postDataJSON() as Record<string, unknown>;
       if (body.confirmAvv) Object.assign(target, { avvConfirmedAt: "2026-12-18T10:30:00.000Z", avvConfirmedByEmail: "admin@example.com" });
@@ -93,7 +116,7 @@ async function mockAutosign(page: Page, initial: MockConnection[], opts: { testS
     }
     return json(route, 404, { message: "not mocked" });
   });
-  return { sent };
+  return { sent, retries };
 }
 
 async function openAutosign(page: Page) {
@@ -190,6 +213,56 @@ for (const viewport of VIEWPORTS) {
       await testInfo.attach(`autosign-created-key-hidden-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
     });
 
+    test("WHEN a request failed THEN the list names kind, channel and reason", async ({ page }, testInfo) => {
+      await mockAutosign(page, [seeded], { failed: [failedRequest] });
+      await openAutosign(page);
+      const list = page.getByTestId("autosign-failed-requests");
+      await expect(list.getByRole("heading", { name: S.failed.heading })).toBeVisible();
+      const row = list.getByTestId("autosign-failed-row");
+      await expect(row).toContainText(S.failed.kind.WORKSHOP_ESTIMATE);
+      await expect(row).toContainText(S.failed.channel.TABLET);
+      await expect(row).toContainText(S.failed.reason.PROVIDER_REJECTED);
+      await expect(row).toContainText("1004");
+      await expect(row.getByRole("button", { name: S.failed.retry })).toBeVisible();
+      if (viewport.width < 768) expect(await overflows(page)).toBe(false);
+      await attachShot(page, testInfo, `autosign-failed-list-de-${viewport.name}`, list);
+    });
+
+    test("WHEN an ADMIN clicks Erneut versuchen THEN a new request is created and the failed one leaves the list", async ({ page }, testInfo) => {
+      const { retries } = await mockAutosign(page, [seeded], { failed: [failedRequest] });
+      await openAutosign(page);
+      await page.getByTestId("autosign-failed-row").getByRole("button", { name: S.failed.retry }).click();
+      await expect(page.getByText(S.toast.retried)).toBeVisible();
+      await expect(page.getByTestId("autosign-failed-row")).toHaveCount(0);
+      await expect(page.getByTestId("autosign-failed-requests").getByText(S.failed.empty)).toBeVisible();
+      expect(retries).toHaveLength(1);
+      expect(retries[0].path).toBe(`/${seeded.id}/failed-requests/${failedRequest.id}/retry`);
+      expect(retries[0].idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
+      await attachShot(page, testInfo, `autosign-failed-retried-de-${viewport.name}`, page.getByTestId("autosign-failed-requests"));
+    });
+
+    test("WHEN nothing failed THEN the list says so", async ({ page }, testInfo) => {
+      await mockAutosign(page, [seeded]);
+      await openAutosign(page);
+      await expect(page.getByTestId("autosign-failed-requests").getByText(S.failed.empty)).toBeVisible();
+      await attachShot(page, testInfo, `autosign-failed-empty-de-${viewport.name}`, page.getByTestId("autosign-failed-requests"));
+    });
+
+    test("WHEN the connection is paused THEN the card says so, and a good test resumes it", async ({ page }, testInfo) => {
+      await mockAutosign(page, [{ ...seeded, pausedAt: "2026-12-18T09:00:00.000Z", pausedReason: "UNAUTHORIZED" }]);
+      await openAutosign(page);
+      const notice = page.getByTestId("autosign-paused");
+      await expect(notice).toContainText(S.paused.title);
+      await expect(notice).toContainText(S.paused.reason.UNAUTHORIZED);
+      await expect(notice).toContainText(S.paused.auto);
+      await attachShot(page, testInfo, `autosign-paused-de-${viewport.name}`, notice);
+
+      await page.getByRole("button", { name: S.actions.test }).click();
+      await expect(page.getByTestId("autosign-test-result").getByText(S.test.connected)).toBeVisible();
+      await expect(notice).toHaveCount(0);
+      await attachShot(page, testInfo, `autosign-resumed-after-test-de-${viewport.name}`, page.getByTestId("autosign-test-result"));
+    });
+
     test("WHEN the page opens THEN the hint names the AVV, the own API user and the recommended autosign settings", async ({ page }, testInfo) => {
       await mockAutosign(page, [seeded]);
       await openAutosign(page);
@@ -226,7 +299,7 @@ for (const viewport of VIEWPORTS) {
 
 test("autosign settings at 375px: no horizontal overflow and 44px targets", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await mockAutosign(page, [seeded]);
+  await mockAutosign(page, [{ ...seeded, pausedAt: "2026-12-18T09:00:00.000Z", pausedReason: "SYNC_FAILURES" }], { failed: [failedRequest] });
   await openAutosign(page);
   const small = await page
     .locator("main button:not([role=checkbox]):visible")

@@ -129,7 +129,7 @@ test.describe('AUT-844: Operational compact texts on phone (375px)', () => {
     // Safety banner is not rendered
     await expect(page.getByTestId('agent-safety-banner')).toHaveCount(0)
 
-    // Switch to Entscheidungs-Schatten tab
+    // Switch to the simulated-runs tab
     await page.getByTestId('tab-decision-shadow').click()
 
     // Explanatory paragraph is removed, info icon exists

@@ -24,10 +24,8 @@ import { checkOutboundUrl } from '../../common/net/outbound-target-policy.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { CustomerCreateIdempotencyService } from '../../customer/customer-create-idempotency.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import {
-  recordSettingsAudit,
-  resolveSettingsActorUserId,
-} from '../settings-audit.js';
+import { SignatureConnectionHealthService } from '../../signature/signature-connection-health.service.js';
+import { recordSettingsAudit } from '../settings-audit.js';
 import {
   SIGNATURE_PROVIDER,
   SignatureProviderError,
@@ -43,6 +41,7 @@ import type {
   CreateAutosignConnectionDto,
   UpdateAutosignConnectionDto,
 } from './autosign-connection.dto.js';
+import { resolveAutosignActorUserId } from './autosign-actor.js';
 
 export const AUTOSIGN_CONNECTION_AUDIT_ENTITY_TYPE = 'AutosignConnection';
 export const AUTOSIGN_CONNECTION_AUDIT_SOURCE = 'autosign-connections';
@@ -171,6 +170,7 @@ export class AutosignConnectionService {
     private readonly idempotency: CustomerCreateIdempotencyService,
     @Inject(SIGNATURE_PROVIDER)
     private readonly provider: SignatureProviderPort,
+    private readonly health: SignatureConnectionHealthService,
   ) {}
 
   async list(): Promise<AutosignConnectionListResponseDto> {
@@ -225,6 +225,11 @@ export class AutosignConnectionService {
       });
       return updated;
     });
+    // A new key may be what the paused connection was waiting for: probe it at once (ADR-0049 §5.5).
+    if (dto.apiKey !== undefined && row.paused_at) {
+      await this.health.probe(row, new Date(), actorUserId);
+      return toResponse(await this.find(tenantId, id));
+    }
     return toResponse(row);
   }
 
@@ -233,12 +238,15 @@ export class AutosignConnectionService {
     const row = await this.findUsable(tenantId, id);
     const checkedAt = new Date().toISOString();
     const apiKey = readApiKey(tenantId, row);
+    let result: AutosignConnectionTestResponseDto;
     try {
       const clients = await this.fetchClients(row, apiKey);
-      return { status: 'CONNECTED', checkedAt, clients };
+      result = { status: 'CONNECTED', checkedAt, clients };
     } catch (error) {
-      return { status: testStatusOf(error), checkedAt, clients: [] };
+      result = { status: testStatusOf(error), checkedAt, clients: [] };
     }
+    await this.resumeIfPaused(row, result.status === 'CONNECTED');
+    return result;
   }
 
   async clients(id: string): Promise<AutosignClientListResponseDto> {
@@ -257,6 +265,19 @@ export class AutosignConnectionService {
         message: 'autosign could not list the tablets.',
       });
     }
+  }
+
+  /** "Verbindung testen" is the health probe too: a paused connection resumes on a good answer, else backs off. */
+  private async resumeIfPaused(
+    row: AutosignConnection,
+    reachable: boolean,
+  ): Promise<void> {
+    if (!row.paused_at) return;
+    const now = new Date();
+    const actorUserId = await this.actorUserId(row.tenant_id);
+    await (reachable
+      ? this.health.resume(row, now, actorUserId)
+      : this.health.recordProbeFailure(row, now));
   }
 
   private async createRow(
@@ -493,7 +514,7 @@ export class AutosignConnectionService {
   }
 
   private actorUserId(tenantId: string): Promise<string> {
-    return resolveSettingsActorUserId(
+    return resolveAutosignActorUserId(
       this.prisma,
       this.tenantContext,
       tenantId,

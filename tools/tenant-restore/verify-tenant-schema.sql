@@ -709,6 +709,7 @@ VALUES
   ('signature_requests', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('signature_requests', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('signature_requests', 'privacy_declaration_template_versions', 'tenant_id,privacy_template_version_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('signature_requests', 'signature_requests', 'tenant_id,replaces_request_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('signature_requests', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('signature_requests', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('signature_requests', 'users', 'created_by_user_id', 'id', 'SET NULL', 'CASCADE'),

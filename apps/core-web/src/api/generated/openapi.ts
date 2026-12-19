@@ -7926,6 +7926,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/integrations/autosign/connections/{id}/failed-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AutosignConnectionController_failedRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/integrations/autosign/connections/{id}/failed-requests/{requestId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AutosignConnectionController_retryFailedRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/privacy-declaration-templates": {
         parameters: {
             query?: never;
@@ -8016,6 +8048,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["PrivacyDeclarationTemplateController_retire"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signature-requests/{id}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SignatureRequestController_refresh"];
         delete?: never;
         options?: never;
         head?: never;
@@ -20758,6 +20806,40 @@ export interface components {
         AutosignClientListResponseDto: {
             data: components["schemas"]["AutosignClientDto"][];
         };
+        AutosignFailedRequestDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "WORKSHOP_ESTIMATE" | "CUSTOMER_PRIVACY_DECLARATION";
+            /** @enum {string} */
+            channel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
+            /** Format: uuid */
+            siteId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            failedAt: string;
+            errorType: string | null;
+            errorCode: string | null;
+            attempts: number;
+        };
+        AutosignFailedRequestListResponseDto: {
+            data: components["schemas"]["AutosignFailedRequestDto"][];
+        };
+        AutosignRetryResponseDto: {
+            /**
+             * Format: uuid
+             * @description The new request.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The failed request it replaces.
+             */
+            replacesId: string;
+            /** @enum {string} */
+            status: "PREPARING" | "SENT" | "PARTIALLY_SIGNED" | "SIGNED" | "EXPIRED" | "CANCELLED" | "FAILED";
+        };
         PrivacyManifestEntryDto: {
             /** @example consent_email */
             pdfField: string;
@@ -20844,6 +20926,16 @@ export interface components {
             requiresResign?: boolean;
             /** @description Replaces the whole manifest. */
             fieldManifest?: components["schemas"]["PrivacyManifestEntryDto"][];
+        };
+        SignatureRefreshResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "PREPARING" | "SENT" | "PARTIALLY_SIGNED" | "SIGNED" | "EXPIRED" | "CANCELLED" | "FAILED";
+            /** Format: date-time */
+            lastObservedAt: string | null;
+            /** @description False when the request was already final, so autosign was not asked. */
+            refreshed: boolean;
         };
         /** @enum {string} */
         ImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "PART" | "VENDOR" | "STOCK_OPENING_BALANCE" | "OPEN_WORKSHOP_ORDER" | "LEGACY_SERVICE_ORDER" | "LEGACY_INVOICE" | "LEGACY_OPEN_ITEM" | "TYRE_SET" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LABOR_STANDARD_TIME" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE";
@@ -38703,6 +38795,52 @@ export interface operations {
             };
         };
     };
+    AutosignConnectionController_failedRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutosignFailedRequestListResponseDto"];
+                };
+            };
+        };
+    };
+    AutosignConnectionController_retryFailedRequest: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. A repeated call returns the same new request. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutosignRetryResponseDto"];
+                };
+            };
+        };
+    };
     PrivacyDeclarationTemplateController_list: {
         parameters: {
             query?: never;
@@ -38843,6 +38981,48 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PrivacyTemplateVersionDto"];
                 };
+            };
+        };
+    };
+    SignatureRequestController_refresh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureRefreshResponseDto"];
+                };
+            };
+            /** @description The connection is paused or retired. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refreshed less than 30 s ago. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description autosign is unreachable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -25999,6 +25999,83 @@
         ]
       }
     },
+    "/api/settings/integrations/autosign/connections/{id}/failed-requests": {
+      "get": {
+        "operationId": "AutosignConnectionController_failedRequests",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutosignFailedRequestListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/integrations/autosign/connections/{id}/failed-requests/{requestId}/retry": {
+      "post": {
+        "operationId": "AutosignConnectionController_retryFailedRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "description": "Optional. A repeated call returns the same new request.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutosignRetryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
     "/api/settings/privacy-declaration-templates": {
       "get": {
         "operationId": "PrivacyDeclarationTemplateController_list",
@@ -26211,6 +26288,45 @@
         },
         "tags": [
           "settings"
+        ]
+      }
+    },
+    "/api/signature-requests/{id}/refresh": {
+      "post": {
+        "operationId": "SignatureRequestController_refresh",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignatureRefreshResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The connection is paused or retired."
+          },
+          "429": {
+            "description": "Refreshed less than 30 s ago."
+          },
+          "503": {
+            "description": "autosign is unreachable."
+          }
+        },
+        "tags": [
+          "signature"
         ]
       }
     },
@@ -68055,6 +68171,110 @@
           "data"
         ]
       },
+      "AutosignFailedRequestDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "WORKSHOP_ESTIMATE",
+              "CUSTOMER_PRIVACY_DECLARATION"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "TABLET",
+              "LINK_EMAIL",
+              "LINK_HANDOUT"
+            ]
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "failedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "errorType": {
+            "type": "string",
+            "nullable": true
+          },
+          "errorCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "attempts": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "channel",
+          "siteId",
+          "createdAt",
+          "failedAt",
+          "errorType",
+          "errorCode",
+          "attempts"
+        ]
+      },
+      "AutosignFailedRequestListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutosignFailedRequestDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AutosignRetryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The new request."
+          },
+          "replacesId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The failed request it replaces."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PREPARING",
+              "SENT",
+              "PARTIALLY_SIGNED",
+              "SIGNED",
+              "EXPIRED",
+              "CANCELLED",
+              "FAILED"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "replacesId",
+          "status"
+        ]
+      },
       "PrivacyManifestEntryDto": {
         "type": "object",
         "properties": {
@@ -68366,6 +68586,42 @@
             }
           }
         }
+      },
+      "SignatureRefreshResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PREPARING",
+              "SENT",
+              "PARTIALLY_SIGNED",
+              "SIGNED",
+              "EXPIRED",
+              "CANCELLED",
+              "FAILED"
+            ]
+          },
+          "lastObservedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "refreshed": {
+            "type": "boolean",
+            "description": "False when the request was already final, so autosign was not asked."
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "lastObservedAt",
+          "refreshed"
+        ]
       },
       "ImportEntityType": {
         "type": "string",

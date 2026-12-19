@@ -1,3 +1,4 @@
+import { SignatureProviderError } from './signature-provider.port.js';
 import { SignatureSyncService } from './signature-sync.service.js';
 import {
   CONNECTION_ID,
@@ -32,6 +33,12 @@ function setup(
       .fn()
       .mockReturnValue({ baseUrl: 'b', userId: 'u', apiKey: 'k' }),
   };
+  const health = {
+    probeDue: jest.fn().mockResolvedValue(undefined),
+    recordSyncSuccess: jest.fn().mockResolvedValue(undefined),
+    recordSyncFailure: jest.fn().mockResolvedValue(false),
+  };
+  const telemetry = { metric: jest.fn(), alert: jest.fn() };
   const service = new SignatureSyncService(
     db.prisma as never,
     {} as never,
@@ -40,8 +47,19 @@ function setup(
     credentials as never,
     observations as never,
     dispatch as never,
+    health as never,
+    telemetry as never,
   );
-  return { db, provider, observations, dispatch, credentials, service };
+  return {
+    db,
+    provider,
+    observations,
+    dispatch,
+    credentials,
+    service,
+    health,
+    telemetry,
+  };
 }
 
 describe('SignatureSyncService', () => {
@@ -118,5 +136,55 @@ describe('SignatureSyncService', () => {
     await service.syncTenant(TENANT_ID, NOW);
     expect(provider.listPendingAcknowledgement).not.toHaveBeenCalled();
     expect(dispatch.requeueStale).not.toHaveBeenCalled();
+  });
+
+  it('probes paused connections before it syncs, so a resumed one is synced in the same run', async () => {
+    const { provider, health, service } = setup();
+    provider.listPendingAcknowledgement.mockResolvedValue([]);
+    const order: string[] = [];
+    health.probeDue.mockImplementation(() => {
+      order.push('probe');
+      return Promise.resolve();
+    });
+    provider.listPendingAcknowledgement.mockImplementation(() => {
+      order.push('poll');
+      return Promise.resolve([]);
+    });
+    await service.syncTenant(TENANT_ID, NOW);
+    expect(health.probeDue).toHaveBeenCalledWith(TENANT_ID, NOW);
+    expect(order).toEqual(['probe', 'poll']);
+  });
+
+  it('a good run ends the failure streak and reports sync_duration and pending_backlog', async () => {
+    const { provider, health, telemetry, service } = setup();
+    provider.listPendingAcknowledgement.mockResolvedValue(
+      Array.from({ length: 52 }, (_, i) =>
+        makeObservation({ folderId: `folder-${i}` }),
+      ),
+    );
+    await service.syncConnection(makeConnection(), NOW);
+    expect(health.recordSyncSuccess).toHaveBeenCalledTimes(1);
+    expect(telemetry.metric).toHaveBeenCalledWith(
+      'pending_backlog',
+      CONNECTION_ID,
+      2,
+    );
+    expect(telemetry.metric).toHaveBeenCalledWith(
+      'sync_duration',
+      CONNECTION_ID,
+      expect.any(Number),
+    );
+  });
+
+  it('a failed run is handed to the health service with the error', async () => {
+    const { provider, health, service } = setup();
+    const refused = new SignatureProviderError('UNAUTHORIZED', 'HTTP_401', 401);
+    provider.listPendingAcknowledgement.mockRejectedValue(refused);
+    await service.syncConnection(makeConnection(), NOW);
+    expect(health.recordSyncFailure).toHaveBeenCalledWith(
+      expect.objectContaining({ id: CONNECTION_ID }),
+      refused,
+      NOW,
+    );
   });
 });

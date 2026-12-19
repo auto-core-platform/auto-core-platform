@@ -420,13 +420,35 @@ export const ADMIN_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  // The kind of the request decides which permission applies; both go to the same roles (ADR-0049 §8.1).
+  'SignatureRequestController.refresh': {
+    ...op(
+      [
+        'workshop.estimate.signature.request',
+        'customer.privacy.signature.request',
+      ],
+      BACK_OFFICE,
+      'tenant',
+    ),
+    selectedByInput: true,
+  },
   'AutosignConnectionController.clients': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'AutosignConnectionController.failedRequests': op(
     'settings.integrations.autosign.manage',
     ADMINS,
     'tenant',
   ),
   // Also needs customer.consent.record: the service checks it (the model keeps one legacy role set per permission).
   'PrivacyDeclarationTemplateController.list': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'AutosignConnectionController.retryFailedRequest': op(
     'settings.integrations.autosign.manage',
     ADMINS,
     'tenant',

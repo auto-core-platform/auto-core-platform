@@ -199,6 +199,7 @@ export const ENTITY_ACTION_IDS = {
   autosignPrivacyEditManifest: 'autosign.privacyEditManifest',
   autosignPrivacyPublish: 'autosign.privacyPublish',
   autosignPrivacyRetire: 'autosign.privacyRetire',
+  autosignFailedRequestRetry: 'autosign.failedRequestRetry',
   accountingExportReadinessCurrentMonth: 'accountingExportReadiness.currentMonth',
   accountingExportReadinessResetFilters: 'accountingExportReadiness.resetFilters',
   importJobResume: 'importJob.resume',

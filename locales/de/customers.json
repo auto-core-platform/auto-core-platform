@@ -341,7 +341,7 @@
       "vehicleNotices": "Fahrzeughinweise",
       "loanerBookings": "Leihwagen",
       "notes": "Notiz",
-      "audit": "Änderungsprotokoll"
+      "audit": "Änderungsverlauf"
     },
     "types": {
       "workshop_order": "Werkstattauftrag",
@@ -353,7 +353,7 @@
       "vehicle_notice": "Fahrzeughinweis",
       "loaner_booking": "Leihwagen",
       "customer_note": "Notiz",
-      "audit": "Änderungsprotokoll"
+      "audit": "Änderungsverlauf"
     }
   },
   "notes": {
@@ -372,7 +372,7 @@
     "unpinAction": "Lösen",
     "pinnedBadge": "Angeheftet",
     "deleteConfirmTitle": "Notiz löschen?",
-    "deleteConfirmDescription": "Die Notiz wird unwiderruflich gelöscht. Im Änderungsprotokoll bleibt kein Notiztext gespeichert.",
+    "deleteConfirmDescription": "Die Notiz wird unwiderruflich gelöscht. Im Änderungsverlauf bleibt kein Notiztext gespeichert.",
     "legalHint": "Hinweis: Erfassen Sie keine besonderen Kategorien personenbezogener Daten (z. B. Gesundheitsdaten gemäß Art. 9 DSGVO) und keine beleidigenden, abwertenden oder rein privaten Bemerkungen. Der Kunde kann den Wortlaut im Rahmen einer Auskunft einsehen.",
     "privacyInfoAria": "Hinweis zum Datenschutz",
     "createSuccess": "Notiz gespeichert.",

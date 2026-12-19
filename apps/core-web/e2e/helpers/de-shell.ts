@@ -7,7 +7,7 @@ export const DE_SHELL = {
   modules: {
     customers: 'Kunden',
     salesOrders: 'Kundenaufträge',
-    salesInvoices: 'Rechnungen',
+    salesInvoices: 'Verkaufsrechnungen',
     workshopOrders: 'Werkstattaufträge',
   },
   favorites: {

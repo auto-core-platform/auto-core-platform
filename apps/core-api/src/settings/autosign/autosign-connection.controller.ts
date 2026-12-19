@@ -23,17 +23,23 @@ import {
   AutosignConnectionListResponseDto,
   AutosignConnectionResponseDto,
   AutosignConnectionTestResponseDto,
+  AutosignFailedRequestListResponseDto,
+  AutosignRetryResponseDto,
   CreateAutosignConnectionDto,
   UpdateAutosignConnectionDto,
 } from './autosign-connection.dto.js';
 import { AutosignConnectionService } from './autosign-connection.service.js';
+import { AutosignFailedRequestService } from './autosign-failed-request.service.js';
 
 /** Settings → Integrationen → autosign (ADR-0049 §8.1). OWNER and ADMIN only; no response carries the API key. */
 @ApiTags('settings')
 @Controller('settings/integrations/autosign/connections')
 @UseGuards(PermissionGuard)
 export class AutosignConnectionController {
-  constructor(private readonly connections: AutosignConnectionService) {}
+  constructor(
+    private readonly connections: AutosignConnectionService,
+    private readonly failed: AutosignFailedRequestService,
+  ) {}
 
   @Get()
   @ApiOkResponse({ type: AutosignConnectionListResponseDto })
@@ -80,5 +86,31 @@ export class AutosignConnectionController {
     @Param('id', ResourceIdPipe) id: string,
   ): Promise<AutosignClientListResponseDto> {
     return this.connections.clients(id);
+  }
+
+  /** The dead-letter list: failed requests that were not retried yet (ADR-0049 §5.5). */
+  @Get(':id/failed-requests')
+  @ApiOkResponse({ type: AutosignFailedRequestListResponseDto })
+  failedRequests(
+    @Param('id', ResourceIdPipe) id: string,
+  ): Promise<AutosignFailedRequestListResponseDto> {
+    return this.failed.list(id);
+  }
+
+  /** "Erneut versuchen": a new request replaces the failed one, which stays `FAILED`. */
+  @Post(':id/failed-requests/:requestId/retry')
+  @HttpCode(200)
+  @ApiOkResponse({ type: AutosignRetryResponseDto })
+  @ApiHeader({
+    name: IDEMPOTENCY_KEY_HEADER,
+    required: false,
+    description: 'Optional. A repeated call returns the same new request.',
+  })
+  retryFailedRequest(
+    @Param('id', ResourceIdPipe) id: string,
+    @Param('requestId', ResourceIdPipe) requestId: string,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ): Promise<AutosignRetryResponseDto> {
+    return this.failed.retry(id, requestId, idempotencyKey);
   }
 }

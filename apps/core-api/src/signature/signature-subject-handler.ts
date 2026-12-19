@@ -5,6 +5,7 @@ import type {
   SignatureRequestKind,
 } from '@prisma/client';
 import type { SignatureFolderInput } from './signature-provider.port.js';
+import type { SignatureCancelReason } from './signature-request.service.js';
 
 /** The document ACP sends for one request, without the folder id (the core derives that from the request). */
 export type SignatureDocumentPayload = Omit<SignatureFolderInput, 'folderId'>;
@@ -33,6 +34,10 @@ export type SignatureEvidence = {
   formFields: { key: string; value: string | null }[];
 };
 
+/** What a handler decides about a still-open request after its folder was refreshed. */
+export type SignatureRefreshDecision =
+  { action: 'KEEP' } | { action: 'CANCEL'; reason: SignatureCancelReason };
+
 /**
  * One handler per request kind (ADR-0049 §1, §5.3). The core never imports estimate or consent services: a
  * handler builds the outbound document and applies a completed signature to its domain inside the core's
@@ -46,6 +51,15 @@ export interface SignatureSubjectHandler {
     request: SignatureRequest,
     evidence: SignatureEvidence,
   ): Promise<void>;
+  /**
+   * Optional hook after a single-folder refresh (reconcile job, "Status aktualisieren", ADR-0049 §5.4). It runs only
+   * for a request that is still open after the refresh applied what autosign reports, so a signature made in time
+   * always wins. Return `CANCEL` to cancel the request in ACP (e.g. `ESTIMATE_EXPIRED` for a version past `valid_until`).
+   */
+  afterRefresh?(
+    request: SignatureRequest,
+    now: Date,
+  ): Promise<SignatureRefreshDecision>;
 }
 
 @Injectable()

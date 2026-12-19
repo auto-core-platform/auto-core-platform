@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 import * as Sentry from '@sentry/node';
 import type { Page } from 'playwright';
 import { PlaywrightBrowserService } from '../common/index.js';
-import { installPdfRendererRequestGuard } from '../common/pdf/pdf-page-request-guard.js';
 import { escapeHtml } from '../common/pdf/pdf-layout.js';
 import { createInvoicePdfDateFormatter } from './invoice-pdf-date-format.helpers.js';
 import { buildInvoiceHtmlDocumentForSnapshot } from './invoice-pdf-localized.layout.js';
@@ -16,6 +15,7 @@ import {
 } from './invoice-pdf-render-inputs.helpers.js';
 import { buildInvoicePdfOptions } from './invoice-pdf-render-options.helpers.js';
 import type { InvoiceSnapshot } from './invoice-snapshot.js';
+import { openGuardedPdfPage } from '../common/pdf/pdf-page-factory.js';
 
 interface RenderPageInput {
   snapshot: InvoiceSnapshot;
@@ -68,7 +68,7 @@ export class InvoicePdfRenderer {
       { name: 'Render PDF', op: 'pdf.render' },
       async () => {
         const browser = await this.browserService.getBrowser();
-        const page = await browser.newPage();
+        const page = await openGuardedPdfPage(browser);
 
         try {
           return await this.renderPage(page, {
@@ -101,7 +101,6 @@ export class InvoicePdfRenderer {
     { snapshot, branded, fontFaceCss, logoDataUrl }: RenderPageInput,
   ): Promise<Buffer> {
     const invoiceNumber = snapshot.invoice_number ?? snapshot.id;
-    await installPdfRendererRequestGuard(page);
 
     const html = buildInvoiceHtml(snapshot, invoiceNumber, {
       branded,

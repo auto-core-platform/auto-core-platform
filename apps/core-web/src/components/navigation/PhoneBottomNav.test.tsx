@@ -94,14 +94,14 @@ describe('admin phone bottom navigation', () => {
   it('shows Orders, Appointments, + New, Search, More for a service advisor', () => {
     renderAdmin('SALES')
 
-    expect(barLabels()).toEqual(['Aufträge', 'Termine', 'Neu anlegen', 'Suche', 'Mehr'])
+    expect(barLabels()).toEqual(['Werkstatt', 'Termine', 'Neu anlegen', 'Suche', 'Mehr'])
   })
 
   it('shows Dashboard, Orders, + New, Search, More for other roles and marks the current page', () => {
     renderAdmin('OWNER')
 
-    expect(barLabels()).toEqual(['Dashboard', 'Aufträge', 'Neu anlegen', 'Suche', 'Mehr'])
-    expect(screen.getByRole('link', { name: 'Aufträge' })).toHaveAttribute('aria-current', 'page')
+    expect(barLabels()).toEqual(['Dashboard', 'Werkstatt', 'Neu anlegen', 'Suche', 'Mehr'])
+    expect(screen.getByRole('link', { name: 'Werkstatt' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current')
   })
 
