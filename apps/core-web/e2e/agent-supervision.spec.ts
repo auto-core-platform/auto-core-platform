@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_AGENT } from './helpers/de-agent'
 import { expectNoCriticalA11yViolations } from './utils/a11y'
-import { expectPaletteActions } from './utils/palette'
+import { expectPaletteActions, openPalette } from './utils/palette'
 
 test.describe('Agent Supervision Screen (AUT-401)', () => {
   test.describe.configure({ mode: 'serial' })
@@ -267,6 +267,22 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
     })
     })
   }
+
+  // AUT-2794: the child entries of "Vorschlag freigeben" carry the card's position title plus order, customer and plate.
+  test('WHEN a line proposal is open and Strg+K drills into approve THEN its entry names order, customer and plate', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await new AutoCorePage(page, DE_AGENT.header.title).navigate('/agent/supervision')
+    await waitForSupervisionShell(page)
+    await expect(page.getByTestId('approve-btn-prop-3')).toBeVisible()
+    await openPalette(page)
+    await page.getByRole('option', { name: new RegExp(DE_AGENT.approvals.approveProposalAction) }).first().click()
+    await expect(page.getByRole('option', { name: /WO-2026-0001 · Susi Sorglos · W-12345X/ })).toBeVisible()
+    await testInfo.attach('agent-approve-palette-entry-names-order-customer-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
 
   test.describe('AUT-1245 touch targets', () => {
     test.use({ hasTouch: true })
