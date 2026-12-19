@@ -41,12 +41,12 @@ function PickLineOrdered({ entry }: { entry: WorkshopPickAvailabilityLine }) {
 
 type PickLineStockProps = {
   entry: WorkshopPickAvailabilityLine | undefined
-  onTakeFromStock?: () => void
-  isTakingFromStock?: boolean
+  lineId: string
+  takeFromStock: { takeFromStock: (lineId: string) => Promise<void>; pendingLineId: string | null }
 }
 
 /** Source bin, reserved/available/ordered quantity and the reason a line cannot be picked in full. */
-export function PickLineStock({ entry, onTakeFromStock, isTakingFromStock = false }: PickLineStockProps) {
+export function PickLineStock({ entry, lineId, takeFromStock }: PickLineStockProps) {
   const { t } = useTranslation('workshop')
   if (!entry) return null
   const location = formatPickLocation(entry.location)
@@ -60,15 +60,15 @@ export function PickLineStock({ entry, onTakeFromStock, isTakingFromStock = fals
         {t('pick.drawer.reserved')}: {entry.reserved} · {t('pick.drawer.available')}: {entry.available}
       </div>
       <PickLineOrdered entry={entry} />
-      {onTakeFromStock && canTakeFromStock(entry) ? (
+      {canTakeFromStock(entry) ? (
         <Button
           type='button'
           variant='outline'
           size='sm'
           className='max-md:min-h-11'
           data-action-id={ENTITY_ACTION_IDS.workshopPartLineTakeFromStock}
-          onClick={onTakeFromStock}
-          disabled={isTakingFromStock}
+          onClick={() => void takeFromStock.takeFromStock(lineId)}
+          disabled={takeFromStock.pendingLineId === lineId}
         >
           {t('pick.drawer.takeFromStock')}
         </Button>

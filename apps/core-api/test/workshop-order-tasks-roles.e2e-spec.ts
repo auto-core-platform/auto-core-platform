@@ -833,6 +833,19 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
         )
         .set('Authorization', `Bearer ${token}`);
 
+    const pickOne = (
+      fixture: { orderId: string; toteId: string; lineId: string },
+      status: number,
+    ) =>
+      api()
+        .post(`/api/workshop/orders/${fixture.orderId}/pick-parts`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          destinationLocationId: fixture.toteId,
+          items: [{ workshopTaskLineItemId: fixture.lineId, quantity: 1 }],
+        })
+        .expect(status);
+
     async function bindToRequisition(lineId: string) {
       return prisma.partsReservation.create({
         data: {
@@ -862,14 +875,7 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
         ordered: '1',
         shortage: '0',
       });
-      await api()
-        .post(`/api/workshop/orders/${fixture.orderId}/pick-parts`)
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({
-          destinationLocationId: fixture.toteId,
-          items: [{ workshopTaskLineItemId: fixture.lineId, quantity: 1 }],
-        })
-        .expect(422);
+      await pickOne(fixture, 422);
 
       const res = await release(
         fixture.orderId,
@@ -886,14 +892,7 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
         ordered: '0',
         purchaseOrder: null,
       });
-      await api()
-        .post(`/api/workshop/orders/${fixture.orderId}/pick-parts`)
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({
-          destinationLocationId: fixture.toteId,
-          items: [{ workshopTaskLineItemId: fixture.lineId, quantity: 1 }],
-        })
-        .expect(201);
+      await pickOne(fixture, 201);
       const reservation = await prisma.partsReservation.findFirst({
         where: { id: bound.id, tenant_id: tenantId },
       });

@@ -85,3 +85,10 @@ export function normalizePickItems(
   }
   return { items: Array.from(items.values()), error: null }
 }
+
+/** Greyed-out row attributes of a fully picked line. */
+export function getPickRowDoneProps(openQuantity: number) {
+  return openQuantity <= 0
+    ? { className: 'bg-muted/40 text-muted-foreground', 'data-line-done': 'true' }
+    : {}
+}

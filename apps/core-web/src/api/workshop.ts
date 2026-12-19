@@ -970,20 +970,12 @@ export function useWorkshopPickAvailability(orderId: string | null, enabled: boo
 export const useReleaseOrderedPickLine = () => {
   const queryClient = useQueryClient()
   return useMutation<{ lineId: string; released: string }, WorkshopApiError, { orderId: string; lineId: string }>({
-    mutationFn: async ({ orderId, lineId }) => {
-      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/pick-lines/${lineId}/release-ordered`, {
-        method: 'POST',
-      })
-      if (!response.ok) {
-        throw await parseErrorResponse(response, i18n.t('workshop:pick.drawer.takeFromStockFailed'))
-      }
-      return response.json()
-    },
-    onSuccess: (_result, { orderId }) => {
-      queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.pickAvailability(orderId) })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
-    },
+    mutationFn: ({ orderId, lineId }) =>
+      postPickRequest(
+        `${WORKSHOP_API}/orders/${orderId}/pick-lines/${lineId}/release-ordered`,
+        i18n.t('workshop:pick.drawer.takeFromStockFailed'),
+      ),
+    onSuccess: (_result, { orderId }) => invalidatePickQueries(queryClient, orderId),
   })
 }
 
@@ -1001,24 +993,30 @@ export function useWorkshopPickShortages(orderIds: string[], allowed = true) {
   })
 }
 
+async function postPickRequest<T>(url: string, fallbackMessage: string, payload?: unknown): Promise<T> {
+  const response = await fetchWithAuth(
+    url,
+    payload === undefined
+      ? { method: 'POST' }
+      : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) },
+  )
+  if (!response.ok) throw await parseErrorResponse(response, fallbackMessage)
+  return response.json()
+}
+
+function invalidatePickQueries(queryClient: QueryClient, orderId: string) {
+  queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
+  queryClient.invalidateQueries({ queryKey: workshopKeys.pickAvailability(orderId) })
+  queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
+}
+
 export const usePickWorkshopParts = () => {
   const queryClient = useQueryClient()
   return useMutation<WorkshopPickPartsResponse, WorkshopApiError, { orderId: string; payload: WorkshopPickPartsPayload }>({
-    mutationFn: async ({ orderId, payload }) => {
-      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/pick-parts`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-      if (!response.ok) {
-        throw await parseErrorResponse(response, i18n.t('workshop:pick.drawer.failed'))
-      }
-      return response.json()
-    },
+    mutationFn: ({ orderId, payload }) =>
+      postPickRequest(`${WORKSHOP_API}/orders/${orderId}/pick-parts`, i18n.t('workshop:pick.drawer.failed'), payload),
     onSuccess: (_result, { orderId }) => {
-      queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.pickAvailability(orderId) })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
+      invalidatePickQueries(queryClient, orderId)
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
     },
   })
