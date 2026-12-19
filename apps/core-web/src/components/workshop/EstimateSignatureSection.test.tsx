@@ -124,6 +124,6 @@ describe('EstimateSignatureSection', () => {
   it('waits for the options before it reads the action parameter', () => {
     state.optionsLoading = true
     renderSection(estimate())
-    expect(screen.getByTestId('estimate-signature')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Am Tablet unterschreiben' })).toBeEnabled()
   })
 })
