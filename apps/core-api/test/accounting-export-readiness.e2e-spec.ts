@@ -392,8 +392,14 @@ describe('Accounting export readiness (e2e)', () => {
     ];
   }
 
-  function previewCodes(body: { blockers: { code: string }[] }) {
-    return body.blockers.map((blocker) => blocker.code);
+  // Left-out documents (AUT-2876) are not blockers, but readiness still lists their reasons.
+  function previewCodes(body: {
+    blockers: { code: string }[];
+    leftOut: { documents: { code: string }[] };
+  }) {
+    return [...body.blockers, ...body.leftOut.documents].map(
+      (entry) => entry.code,
+    );
   }
 
   it('RD-01: reports exportable and blocked documents, reasons, and tenant-wide blockers for a mixed period', async () => {
@@ -922,11 +928,14 @@ describe('Accounting export readiness (e2e)', () => {
     ]);
 
     const preview = await previewRequest().expect(200);
-    expect(previewCodes(preview.body)).toEqual(
-      expect.arrayContaining([
-        'CANCELLED_DOCUMENT',
-        'MISSING_OWNERSHIP_EVIDENCE',
-      ]),
+    // AUT-2876: the cancelled invoice is left out and reported, the ownership notice still blocks.
+    expect(previewCodes(preview.body)).toContain('MISSING_OWNERSHIP_EVIDENCE');
+    expect(
+      preview.body.leftOut.documents.map(
+        (document: { id: string; code: string }) => [document.id, document.code],
+      ),
+    ).toEqual(
+      expect.arrayContaining([[ids.entityNoSite, 'CANCELLED_DOCUMENT']]),
     );
   });
 });

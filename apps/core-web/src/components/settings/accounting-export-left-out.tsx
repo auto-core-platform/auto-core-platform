@@ -76,7 +76,7 @@ export function LeftOutNotice({
   const { t } = useTranslation('settings')
   if (count === 0) return null
   return (
-    <div className="space-y-2 rounded-md border border-warning/30 bg-warning/10 p-3" role="status">
+    <div className="space-y-2 rounded-md border bg-muted/40 p-3" role="status">
       <p className="text-sm font-medium text-foreground">
         {t('accountingExport.leftOut.summary', { count, amount: formatCurrency(gross) })}
       </p>
