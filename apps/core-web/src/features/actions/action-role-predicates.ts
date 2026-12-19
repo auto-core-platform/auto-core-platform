@@ -298,6 +298,11 @@ export function canManageVehicleParties(access: Access | null | undefined): bool
   return can(access, 'vehicle.party.manage')
 }
 
+/** Who may read the consent ledger and the privacy declaration card. */
+export function canReadCustomerConsent(access: Access | null | undefined): boolean {
+  return can(access, 'customer.consent.read')
+}
+
 /** Same roles as the customer consent ledger. */
 export function canManageCustomerConsent(access: Access | null | undefined): boolean {
   return can(access, 'customer.consent.record')

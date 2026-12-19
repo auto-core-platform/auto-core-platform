@@ -146,6 +146,7 @@ import { createPlannerNavActions } from './planner-nav-actions'
 import { listVehicleListingActions } from './vehicle-listing-actions'
 import { createWorkshopKpiExportActions } from './workshop-kpi-actions'
 import { createEstimateSignatureActions } from './estimate-signature-actions'
+import { createCustomerPrivacyActions } from './customer-privacy-actions'
 import { createAutosignPrivacyPageActions, createAutosignPrivacyVersionActions } from './autosign-privacy-actions'
 import { createAutosignConnectionActions, createAutosignFailedRequestActions, createAutosignPageActions } from './autosign-connection-actions'
 import { listVehicleStockReportsActions } from './vehicle-stock-reports-actions'
@@ -351,6 +352,7 @@ describe('entity action registry helpers', () => {
       ...createAutosignPrivacyVersionActions(passthroughT as TFunction<'settings'>),
       ...createAutosignFailedRequestActions(passthroughT as TFunction<'settings'>),
       ...createEstimateSignatureActions(passthroughT as TFunction<'workshop'>, (orderId) => `/workshop/${orderId}`),
+      ...createCustomerPrivacyActions(passthroughT as TFunction<'customers'>),
       ...Object.values(createAccountingExportReadinessEmptyActions(passthroughT as TFunction<'finance'>)),
       createDashboardAddWidgetAction(passthroughT as TFunction<'workshop'>),
       ...createAgentProposalBatchActions(passthroughT as TFunction<'agent'>),

@@ -422,7 +422,7 @@ function toteSlipItems(input: PaletteSectionInput): PaletteContextAction[] {
 function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
   const customer = input.records.customer
   if (!customer) return []
-  const { salesOrder, startService, addVehicle, grant, revoke } = createCustomerPageActions(input.translations.customers)
+  const { salesOrder, startService, addVehicle, privacy, grant, revoke } = createCustomerPageActions(input.translations.customers)
   const context = input.runContexts.customer
   const actions = createCustomerNoteActions(input.translations.customers, customer.id)
   const notes = input.records.customerNotes ?? []
@@ -457,6 +457,7 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
       salesOrder,
       { ...startService, children: customerServiceVehicleChoices(customer.vehicles ?? []) },
       addVehicle,
+      privacy,
       grant,
       revoke,
       actions.create,

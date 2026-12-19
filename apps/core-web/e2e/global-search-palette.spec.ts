@@ -380,6 +380,9 @@ test.describe('AUT-663: global search palette', () => {
           }),
         }),
       );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${customerId}/privacy-declarations`), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ controllers: [] }) }),
+      );
       await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${customerId}/communication-history`), (route) =>
         route.fulfill({
           status: 200,

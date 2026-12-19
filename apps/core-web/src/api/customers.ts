@@ -104,11 +104,10 @@ export function useCustomers(
                         if (queryParams.sortField) params.append('sortField', queryParams.sortField)
                         if (queryParams.sortDirection) params.append('sortDirection', queryParams.sortDirection)
 
-                        const typeFilter = queryParams.filters.find((f) => f.field === 'type')?.value
-                        if (typeFilter) params.append('type', typeFilter)
-
-                        const restrictedFilter = queryParams.filters.find((f) => f.field === 'restricted')?.value
-                        if (restrictedFilter) params.append('restricted', restrictedFilter)
+                        for (const field of ['type', 'restricted', 'privacy_stale']) {
+                            const value = queryParams.filters.find((f) => f.field === field)?.value
+                            if (value) params.append(field, value)
+                        }
 
                         url += `?${params.toString()}`
                     }

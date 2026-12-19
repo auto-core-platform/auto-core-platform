@@ -487,6 +487,40 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
     });
   });
 
+  describe('GET /customers/:id/privacy-declarations/signature-options', () => {
+    const optionsUrl = (customerId: string) =>
+      `/api/customers/${customerId}/privacy-declarations/signature-options?controller_legal_entity_id=${entityA}`;
+
+    it('WHEN the controller has autosign for declarations THEN the customer email flag is reported', async () => {
+      const customer = await newCustomer();
+
+      const res = await request(app.getHttpServer())
+        .get(optionsUrl(customer.id))
+        .set('Authorization', adminA)
+        .expect(200);
+
+      expect(res.body).toEqual(
+        expect.objectContaining({
+          connection: 'READY',
+          customerHasEmail: false,
+        }),
+      );
+    });
+
+    it('WHEN TECH asks for the options THEN 403, and a foreign tenant gets 404', async () => {
+      const customer = await newCustomer();
+
+      await request(app.getHttpServer())
+        .get(optionsUrl(customer.id))
+        .set('Authorization', techA)
+        .expect(403);
+      await request(app.getHttpServer())
+        .get(optionsUrl(customer.id))
+        .set('Authorization', adminB)
+        .expect(404);
+    });
+  });
+
   describe('document payload (anti-criterion: nothing pre-selected)', () => {
     it('THEN the payload carries control fields and read-only prefill but no consent field', async () => {
       const customer = await newCustomer();
@@ -594,6 +628,36 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
         },
       });
       expect(state.revision).toBe(2);
+
+      const preferences = await request(app.getHttpServer())
+        .get(`/api/customers/${fixture.customerId}/communication-preferences`)
+        .set('Authorization', adminA)
+        .expect(200);
+      expect(
+        preferences.body.preferences.find(
+          (row: { purpose: string; channel: string }) =>
+            row.purpose === 'SERVICE_REMINDER' && row.channel === 'EMAIL',
+        ),
+      ).toEqual(
+        expect.objectContaining({
+          source: 'SIGNATURE',
+          signature_request_id: fixture.requestId,
+        }),
+      );
+      const history = await request(app.getHttpServer())
+        .get(`/api/customers/${fixture.customerId}/communication-history`)
+        .set('Authorization', adminA)
+        .expect(200);
+      expect(history.body.data).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            purpose: 'SERVICE_REMINDER',
+            source: 'SIGNATURE',
+            text_version: '2026-12-v1',
+            signature_request_id: fixture.requestId,
+          }),
+        ]),
+      );
     });
 
     it('WHEN the declaration is signed at 10:00, unsubscribed at 10:05 and applied at 10:30 THEN the withdrawal stays and the field is NOT_APPLIED_NEWER_CHOICE', async () => {
@@ -951,6 +1015,21 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
           newVersionOpen: true,
           currentVersion: expect.objectContaining({ templateVersionId: v2.id }),
         }),
+      );
+      const stale = await request(app.getHttpServer())
+        .get('/api/customers?privacy_stale=true&pageSize=100')
+        .set('Authorization', adminA)
+        .expect(200);
+      expect(stale.body.data.map((c: { id: string }) => c.id)).toContain(
+        fixture.customerId,
+      );
+      const fresh = await newCustomer('frisch', 'COMPANY');
+      const notStale = await request(app.getHttpServer())
+        .get('/api/customers?privacy_stale=true&pageSize=100')
+        .set('Authorization', adminA)
+        .expect(200);
+      expect(notStale.body.data.map((c: { id: string }) => c.id)).not.toContain(
+        fresh.id,
       );
       // Leave no published COMPANY version behind: the 409 test relies on it.
       await prisma.privacyDeclarationTemplateVersion.update({

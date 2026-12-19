@@ -1310,6 +1310,14 @@
       "TABLET": "On tablet",
       "LINK_EMAIL": "Link by email",
       "LINK_HANDOUT": "Hand over link"
+    },
+    "privacy": {
+      "notice": "No current privacy notice",
+      "label": "Send privacy notice to the tablet too",
+      "hintLabel": "About the privacy notice",
+      "infoText": "The notice goes to the same tablet as a second, separate request right after the estimate. The privacy notice informs; it is not a consent.",
+      "sent": "Privacy notice sent to the tablet",
+      "failed": "The privacy notice could not be sent along."
     }
   },
   "kpi": {

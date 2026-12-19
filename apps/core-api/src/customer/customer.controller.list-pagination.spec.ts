@@ -41,6 +41,7 @@ describe('CustomerController offset list pagination (AUT-1581)', () => {
         }),
         undefined,
         restricted,
+        false,
       );
       expect(result).toMatchObject({
         meta: { page: 1, pageSize: 25, total: 60, pageCount: 3 },
@@ -55,6 +56,7 @@ describe('CustomerController offset list pagination (AUT-1581)', () => {
       expect.objectContaining({ skip: 0, take: 100 }),
       undefined,
       undefined,
+      false,
     );
     expect(result).toMatchObject({
       meta: { page: 1, pageSize: 100, pageCount: 1 },
@@ -74,6 +76,7 @@ describe('CustomerController offset list pagination (AUT-1581)', () => {
       expect.objectContaining({ skip: 10, take: 10 }),
       undefined,
       undefined,
+      false,
     );
     expect(result).toMatchObject({
       meta: { page: 2, pageSize: 10, pageCount: 6 },

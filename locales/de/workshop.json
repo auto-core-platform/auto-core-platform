@@ -1310,6 +1310,14 @@
       "TABLET": "Am Tablet",
       "LINK_EMAIL": "Link per E-Mail",
       "LINK_HANDOUT": "Link übergeben"
+    },
+    "privacy": {
+      "notice": "Keine aktuelle Datenschutzerklärung",
+      "label": "DSGVO am Tablet mitsenden",
+      "hintLabel": "Hinweis zur DSGVO",
+      "infoText": "Die Erklärung geht als zweite, eigene Anfrage direkt nach dem KVA ans selbe Tablet. Der Datenschutzhinweis informiert, er ist keine Einwilligung.",
+      "sent": "DSGVO ans Tablet gesendet",
+      "failed": "DSGVO konnte nicht mitgesendet werden."
     }
   },
   "kpi": {

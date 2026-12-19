@@ -80,7 +80,8 @@
     },
     "filters": {
       "restricted": "Legacy (GDPR-restricted)",
-      "hidden": "{{count}} hidden"
+      "hidden": "{{count}} hidden",
+      "privacyStale": "Privacy notice outdated"
     }
   },
   "peek": {
@@ -416,5 +417,75 @@
     "saved": "Bill-to customer saved",
     "saveFailed": "Bill-to customer not saved",
     "change": "Change"
+  },
+  "privacy": {
+    "title": "Privacy notice",
+    "hintLabel": "About the privacy notice",
+    "infoText": "The privacy notice informs; it is not a consent. Consents are voluntary and can be withdrawn at any time.",
+    "status": {
+      "current": "Current: edition {{version}} signed on {{date}}",
+      "newVersionOpen": "New edition open",
+      "lastSigned": "Last: edition {{version}} on {{date}}",
+      "requestOpen": "Request open since {{date}}",
+      "never": "Never signed"
+    },
+    "actions": {
+      "open": "Open privacy notice",
+      "tablet": "Sign privacy notice (tablet)",
+      "linkEmail": "Sign privacy notice (link by email)",
+      "handout": "Sign privacy notice (hand over link)",
+      "showLink": "Show link",
+      "refresh": "Refresh status",
+      "withdraw": "Withdraw request",
+      "signedPdf": "Proof PDF"
+    },
+    "reasons": {
+      "noTemplate": "No published template for this customer type",
+      "noConnection": "No autosign connection for this company",
+      "paused": "autosign connection paused",
+      "noTablet": "No active tablet",
+      "noEmail": "Customer has no confirmed email address",
+      "linkPreparing": "Link is still being prepared"
+    },
+    "confirm": {
+      "withdrawTitle": "Withdraw request?",
+      "withdrawBody": "The customer can then no longer sign."
+    },
+    "toast": {
+      "tabletSent": "Sent to the tablet",
+      "linkEmailSent": "Link sent by email",
+      "handoutCreated": "Link is being prepared",
+      "refreshed": "Status refreshed",
+      "withdrawn": "Request withdrawn"
+    },
+    "errors": {
+      "generic": "Action not possible. Please try again.",
+      "PRIVACY_TEMPLATE_NOT_PUBLISHED": "No published template for this customer type.",
+      "PRIVACY_RECIPIENT_EMAIL_REQUIRED": "The link by email needs an address.",
+      "AUTOSIGN_NOT_CONFIGURED": "autosign is not set up for this company.",
+      "SIGNATURE_REFRESH_THROTTLED": "Please wait 30 seconds.",
+      "SIGNATURE_REQUEST_SIGNED": "The request is already signed.",
+      "SIGNATURE_REQUEST_BUSY": "The request is being processed.",
+      "SIGNATURE_LINK_NOT_AVAILABLE": "The link is no longer available.",
+      "SIGNED_DOCUMENT_NOT_AVAILABLE": "No signed PDF available.",
+      "AUTOSIGN_UNREACHABLE": "autosign is not reachable.",
+      "AUTOSIGN_CONNECTION_PAUSED": "The autosign connection is paused."
+    },
+    "notApplied": {
+      "title": "Choices not applied",
+      "line": "{{purpose}} ({{channel}}): {{reason}}",
+      "NOT_APPLIED_NEWER_CHOICE": "the customer's newer choice applies",
+      "NOT_APPLIED_NO_CONTACT": "no contact point on file"
+    },
+    "source": {
+      "signature": "Signature (autosign)",
+      "line": "Source: {{source}} of {{date}} – {{purposes}}"
+    },
+    "timeline": {
+      "receipt": "Privacy notice edition {{version}} signed",
+      "receiptNote": "Notice acknowledged, not a consent.",
+      "version": "Edition {{version}}",
+      "showText": "Show text shown"
+    }
   }
 }

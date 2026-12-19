@@ -63,6 +63,7 @@ describe('WorkshopEstimateSignatureOptionsService (AUT-2735)', () => {
       tabletsUnavailable: false,
       defaultClientId: 'c1',
       customerHasEmail: true,
+      legalEntityId: 'le1',
     });
   });
 

@@ -6505,6 +6505,18 @@
             }
           },
           {
+            "name": "privacy_stale",
+            "required": false,
+            "in": "query",
+            "description": "Only customers whose latest privacy declaration needs a new signature (computed).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "restricted",
             "required": false,
             "in": "query",
@@ -6606,6 +6618,18 @@
         "description": "Cursor lists and their capped counts accept tenant-defined `cf.<key>` parameters. Use `cf.<key>` or `cf.<key>[eq]` for equality, `[contains]` for text, `[gte]` and `[lte]` for inclusive numeric or YYYY-MM-DD bounds, repeated `[in]` for SELECT options, and `[is]=true|false` for booleans. Unknown or archived fields fail closed with HTTP 422 `CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED`. All custom filters are ignored when custom fields are disabled. Invalid filters for active fields return HTTP 422 with `CUSTOM_FIELD_FILTER_INVALID`.",
         "operationId": "CustomerController_cappedCount",
         "parameters": [
+          {
+            "description": "Only customers whose latest privacy declaration is older than a version that requires a new signature (computed).",
+            "required": false,
+            "name": "privacy_stale",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
           {
             "description": "Filter by legacy restriction status. Defaults to \"false\" (hides legacy-restricted customers).",
             "required": false,
@@ -33151,6 +33175,47 @@
         ]
       }
     },
+    "/api/customers/{id}/privacy-declarations/signature-options": {
+      "get": {
+        "operationId": "CustomerPrivacyDeclarationController_options",
+        "parameters": [
+          {
+            "name": "controller_legal_entity_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstimateSignatureOptionsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Customer not found."
+          }
+        },
+        "tags": [
+          "customers"
+        ]
+      }
+    },
     "/api/public/landing-demo/access": {
       "post": {
         "description": "Creates or refreshes a demo user in the landing demo tenant and emails a one-time magic sign-in link. Always returns {ok:true} for honeypot submissions.",
@@ -38264,6 +38329,27 @@
           },
           "reason": {
             "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "INTAKE",
+              "PROFILE",
+              "WEB_FORM",
+              "IMPORT",
+              "LEGACY_MIGRATION",
+              "UNSUBSCRIBE",
+              "PROVIDER",
+              "SYSTEM",
+              "SIGNATURE"
+            ],
+            "nullable": true
+          },
+          "signature_request_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The signature request that recorded the latest entry."
           }
         },
         "required": [
@@ -38271,7 +38357,9 @@
           "purpose",
           "effective_status",
           "allowed",
-          "reason"
+          "reason",
+          "source",
+          "signature_request_id"
         ]
       },
       "CommunicationPreferencesResponseDto": {
@@ -38387,6 +38475,19 @@
           },
           "revoked_at": {
             "type": "object",
+            "nullable": true
+          },
+          "text_version": {
+            "type": "string",
+            "nullable": true
+          },
+          "text_snapshot": {
+            "type": "string",
+            "nullable": true
+          },
+          "signature_request_id": {
+            "type": "string",
+            "format": "uuid",
             "nullable": true
           }
         },
@@ -38585,6 +38686,19 @@
           },
           "revoked_at": {
             "type": "object",
+            "nullable": true
+          },
+          "text_version": {
+            "type": "string",
+            "nullable": true
+          },
+          "text_snapshot": {
+            "type": "string",
+            "nullable": true
+          },
+          "signature_request_id": {
+            "type": "string",
+            "format": "uuid",
             "nullable": true
           },
           "revision": {
@@ -53746,6 +53860,12 @@
           "customerHasEmail": {
             "type": "boolean",
             "description": "The customer has a confirmed email address the signing link can go to."
+          },
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The seller (controller) of the estimate version; the privacy declaration sent along belongs to it."
           }
         },
         "required": [
@@ -77946,7 +78066,7 @@
             ]
           },
           "templateVersionId": {
-            "type": "object",
+            "type": "string",
             "format": "uuid",
             "nullable": true
           },
@@ -78073,7 +78193,7 @@
             ]
           },
           "signatureRequestId": {
-            "type": "object",
+            "type": "string",
             "format": "uuid",
             "nullable": true
           },

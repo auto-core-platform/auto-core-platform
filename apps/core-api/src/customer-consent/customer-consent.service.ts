@@ -37,6 +37,7 @@ import {
 import {
   assertCustomerInTenant,
   resolveConsentActorMemberId,
+  resolveConsentScope,
   resolveControllerLegalEntityId,
 } from './customer-consent.controller-context.js';
 import { readMarketingContactFlags } from '../customer/customer-marketing-flags.js';
@@ -73,18 +74,11 @@ export class CustomerConsentService {
     customerId: string,
     controllerLegalEntityId?: string,
   ) {
-    const tenantId = await this.tenantContext.getTenantId();
-    await assertCustomerInTenant(this.prisma, tenantId, customerId);
-    const controllerId = await resolveControllerLegalEntityId(
-      this.prisma,
-      tenantId,
-      controllerLegalEntityId,
-    );
-    await resolveConsentActorMemberId(
+    const { tenantId, controllerId } = await resolveConsentScope(
       this.prisma,
       this.tenantContext,
-      tenantId,
-      controllerId,
+      customerId,
+      controllerLegalEntityId,
     );
 
     const controller = await this.prisma.legalEntity.findFirst({
@@ -135,6 +129,8 @@ export class CustomerConsentService {
           effective_status: latest?.status ?? null,
           allowed: decision.allowed,
           reason: decision.reason,
+          source: latest?.source ?? null,
+          signature_request_id: latest?.signature_request_id ?? null,
         };
       }),
     );
@@ -155,18 +151,11 @@ export class CustomerConsentService {
     page = 1,
     pageSize = 25,
   ) {
-    const tenantId = await this.tenantContext.getTenantId();
-    await assertCustomerInTenant(this.prisma, tenantId, customerId);
-    const controllerId = await resolveControllerLegalEntityId(
-      this.prisma,
-      tenantId,
-      controllerLegalEntityId,
-    );
-    await resolveConsentActorMemberId(
+    const { tenantId, controllerId } = await resolveConsentScope(
       this.prisma,
       this.tenantContext,
-      tenantId,
-      controllerId,
+      customerId,
+      controllerLegalEntityId,
     );
 
     const where: Prisma.CustomerConsentWhereInput = {
@@ -186,7 +175,12 @@ export class CustomerConsentService {
     ]);
 
     return {
-      data: rows.map((row) => this.toEventSummary(row)),
+      data: rows.map((row) => ({
+        ...this.toEventSummary(row),
+        text_version: row.text_version,
+        text_snapshot: row.text_snapshot,
+        signature_request_id: row.signature_request_id,
+      })),
       meta: {
         total,
         page,
@@ -676,6 +670,8 @@ export class CustomerConsentService {
         text_version: true,
         text_snapshot: true,
         evidence: true,
+        source: true,
+        signature_request_id: true,
       },
     });
     return rows.map((row) => ({
@@ -687,6 +683,8 @@ export class CustomerConsentService {
       text_version: row.text_version,
       text_snapshot: row.text_snapshot,
       evidence: row.evidence as LedgerEventSlice['evidence'],
+      source: row.source,
+      signature_request_id: row.signature_request_id,
     }));
   }
 

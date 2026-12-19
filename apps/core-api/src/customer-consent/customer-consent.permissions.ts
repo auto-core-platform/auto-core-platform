@@ -2,6 +2,7 @@ import type {
   CustomerConsentBasis,
   CustomerConsentChannel,
   CustomerConsentPurpose,
+  CustomerConsentSource,
   CustomerConsentStatus,
 } from '@prisma/client';
 import { marketingGrantProofComplete } from './customer-consent-event-validation.js';
@@ -41,6 +42,8 @@ export type LedgerEventSlice = {
   text_version?: string | null;
   text_snapshot?: string | null;
   evidence?: SoftOptInEvidence | null;
+  source?: CustomerConsentSource;
+  signature_request_id?: string | null;
 };
 
 export type TransactionalContactProjection = {

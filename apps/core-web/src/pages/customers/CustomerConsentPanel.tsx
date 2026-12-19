@@ -11,6 +11,9 @@ import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useCustomerCommunicationHistory, useCustomerCommunicationPreferences } from '@/api/customer-consent'
+import { ConsentSourceNote } from './privacy/ConsentSourceNote'
+import { CustomerPrivacyCards } from './privacy/CustomerPrivacyCard'
+import { useConsentPrivacyData } from './privacy/use-consent-privacy-data'
 import { useCustomerConsentActions } from './useCustomerConsentActions'
 import { CardSkeleton } from '@/components/ui/skeleton-presets'
 import { useConsentControllerSelection } from './customer-consent-controller'
@@ -20,6 +23,7 @@ import {
   ConsentHistoryCard,
   ConsentPreferencesContent,
   ConsentRevokeDialog,
+  MARKETING_PURPOSES,
 } from './customer-consent-parts'
 
 type CustomerConsentPanelProps = {
@@ -113,6 +117,11 @@ export function CustomerConsentPanel({
 
   const controller = useConsentControllerSelection(existingControllerLegalEntityIds)
   const { controllerLegalEntityId, sitesResolved } = controller
+  const { controllers, optionsByController: privacyOptions, selected: privacyState } = useConsentPrivacyData(
+    customerId,
+    controllerLegalEntityId,
+    sitesResolved,
+  )
 
   const {
     data: preferences,
@@ -170,11 +179,23 @@ export function CustomerConsentPanel({
             actions={
               <ConsentRecordButtons customerId={customerId} disabled={isPending || !preferences} />
             }
+            sources={
+              <ConsentSourceNote
+                customerId={customerId}
+                rows={(preferences?.preferences ?? []).filter((row) => MARKETING_PURPOSES.has(row.purpose))}
+                state={privacyState}
+              />
+            }
           />
         </CardContent>
       </Card>
 
+      <CustomerPrivacyCards customerId={customerId} controllers={controllers} optionsByController={privacyOptions} />
+
       <ConsentHistoryCard
+        customerId={customerId}
+        receipts={privacyState?.receipts}
+        privacyState={privacyState}
         history={history}
         loading={historyLoading}
         isError={historyIsError}
