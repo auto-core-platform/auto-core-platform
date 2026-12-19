@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import {
   LocationType,
+  PartsReservationKind,
   PartsReservationStatus,
   PurchaseOrderStatus,
   TransactionType,
@@ -19,6 +20,7 @@ import {
 } from '../inventory/ledger.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import { AtpService } from '../inventory/atp.service.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
 import {
   assertReceiptInput,
@@ -119,6 +121,8 @@ export interface ReceiptResult {
 interface PendingReceiptEntry {
   poItemId: string;
   entry: RecordTransactionParams;
+  /** The stock this entry's quantity must be reserved on after the ledger row is booked (no-tote fallback). */
+  reserveOnStock?: { catalogItemId: string; locationId: string };
 }
 
 interface ApplyReceiptItemsParams {
@@ -215,6 +219,7 @@ export class PurchaseReceiptService {
     private readonly ledgerService: LedgerService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
+    private readonly atp: AtpService,
   ) {}
 
   /**
@@ -452,6 +457,7 @@ export class PurchaseReceiptService {
       pending.map((p) => p.entry),
       tx,
     );
+    await this.reserveReceivedStock(tx, tenantId, siteId, pending);
     await this.incrementTaskVersions(tx, tenantId, affectedTaskIds);
     if (document) {
       await createReceiptDocument(tx, {
@@ -564,10 +570,12 @@ export class PurchaseReceiptService {
         const toteId =
           order.staging_location_id ?? params.assignedTotes.get(order.id);
         if (!toteId) {
-          // No free tote: the goods go to the general bin and stay reserved for the order.
-          await this.holdReservationInStock(tx, params.tenantId, {
+          // No free tote: the goods go to the general bin as an ON_HAND reservation of the order (AUT-2759).
+          const slice = await this.splitReservationToStock(tx, {
+            tenantId: params.tenantId,
             reservation,
             quantity: validatedItem.quantity,
+            locationId: params.generalBinId,
           });
           pending.push({
             poItemId: poItem.id,
@@ -578,6 +586,11 @@ export class PurchaseReceiptService {
               type: TransactionType.PURCHASE_RECEIPT,
               referenceId: params.orderNumber,
               costBasis: poItem.unit_cost,
+              partsReservationId: slice.id,
+            },
+            reserveOnStock: {
+              catalogItemId: poItem.catalog_item_id,
+              locationId: params.generalBinId,
             },
           });
           affectedTaskIds.add(
@@ -660,27 +673,87 @@ export class PurchaseReceiptService {
     }
   }
 
-  /** Counts the receipt on the reservation without staging it: it stays ORDERED and the goods lie in stock. */
-  private async holdReservationInStock(
+  /**
+   * Splits the received quantity off the order reservation into an open ON_HAND reservation at the bin, so the
+   * order can pick it like any reserved stock. The original slice shrinks by it; an emptied slice is detached.
+   */
+  private async splitReservationToStock(
     tx: Prisma.TransactionClient,
-    tenantId: string,
-    params: { reservation: ReceiptReservation; quantity: Decimal },
-  ): Promise<void> {
-    const updateResult = await tx.partsReservation.updateMany({
+    params: {
+      tenantId: string;
+      reservation: ReceiptReservation;
+      quantity: Decimal;
+      locationId: string;
+    },
+  ): Promise<{ id: string }> {
+    const { reservation } = params;
+    const remaining = new Decimal(reservation.quantity).sub(params.quantity);
+    const received = new Decimal(reservation.quantity_received);
+    const shrunk = await tx.partsReservation.updateMany({
       where: {
-        tenant_id: tenantId,
-        id: params.reservation.id,
+        tenant_id: params.tenantId,
+        id: reservation.id,
         status: {
           in: [PartsReservationStatus.OPEN, PartsReservationStatus.ORDERED],
         },
         detached_at: null,
-        quantity_received: new Decimal(params.reservation.quantity_received),
+        quantity_received: received,
       },
-      data: { quantity_received: { increment: params.quantity } },
+      data: remaining.lte(0)
+        ? {
+            quantity: new Decimal(0),
+            status: PartsReservationStatus.CANCELLED,
+            detached_at: new Date(),
+          }
+        : {
+            quantity: remaining,
+            status: determineReceivedReservationStatus(remaining, received),
+          },
     });
-    if (updateResult.count !== 1) {
+    if (shrunk.count !== 1) {
       throw new ConflictException(
-        `Parts reservation ${params.reservation.id} changed during receipt. Please refresh and try again.`,
+        `Parts reservation ${reservation.id} changed during receipt. Please refresh and try again.`,
+      );
+    }
+    return tx.partsReservation.create({
+      data: {
+        tenant_id: params.tenantId,
+        workshop_task_line_item_id: reservation.workshop_task_line_item.id,
+        quantity: params.quantity,
+        kind: PartsReservationKind.ON_HAND,
+        status: PartsReservationStatus.OPEN,
+        location_id: params.locationId,
+      },
+      select: { id: true },
+    });
+  }
+
+  /** Reserves the booked quantity on the bin stock, so it is no free ATP for other jobs or sales. */
+  private async reserveReceivedStock(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    pending: PendingReceiptEntry[],
+  ): Promise<void> {
+    for (const row of pending) {
+      if (!row.reserveOnStock) continue;
+      const stock = await tx.inventoryStock.findFirst({
+        where: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          catalog_item_id: row.reserveOnStock.catalogItemId,
+          location_id: row.reserveOnStock.locationId,
+        },
+        select: { id: true },
+      });
+      if (!stock) {
+        throw new ConflictException(
+          `No stock row for purchase order item ${row.poItemId} after receipt. Please refresh and try again.`,
+        );
+      }
+      await this.atp.reserveOnHand(
+        { stockId: stock.id, quantity: row.entry.quantity },
+        tx,
       );
     }
   }

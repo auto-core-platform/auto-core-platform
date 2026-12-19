@@ -134,27 +134,41 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     expect(errors).toEqual([])
   })
 
-  const receiveDialogCases = [
-    { name: 'stock', job: null, target: null },
-    { name: 'no-tote', job: { ...jobReservation, toteId: null, toteCode: null }, target: '→ Freie Auftragskiste, sonst Lager' },
-  ]
-  for (const { name, job, target } of receiveDialogCases) {
-    test(`goods receipt names the target for ${name}`, async ({ page }, testInfo) => {
-      await mockShell(page)
-      const po = { ...orderedPo, items: [{ ...orderedPo.items[0], job_reservation: job }] }
-      await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage'), (route) => route.fulfill(json(po)))
-      await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-vw/unbilled-receipts'), (route) => route.fulfill(json([])))
-      await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage/receipts'), (route) => route.fulfill(json([])))
-      await page.setViewportSize(DESKTOP)
-      await page.goto('/purchase-orders/po-shortage')
-      await page.getByRole('button', { name: DE_FINANCE.actions.receiveGoods }).click()
-      if (target) await expect(page.getByTestId('receive-target')).toHaveText(target)
-      else await expect(page.getByTestId('receive-target')).toHaveCount(0)
-      await (target
-        ? testInfo.attach('receive-target-no-tote-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-        : testInfo.attach('receive-target-stock-de-1280', { body: await page.screenshot(), contentType: 'image/png' }))
+  async function openReceiveDialog(page: Page, job: typeof jobReservation | null, onReceive?: (body: unknown) => void) {
+    await mockShell(page)
+    const po = { ...orderedPo, items: [{ ...orderedPo.items[0], job_reservation: job }] }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage'), (route) => route.fulfill(json(po)))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-vw/unbilled-receipts'), (route) => route.fulfill(json([])))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage/receipts'), (route) => route.fulfill(json([])))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage/receive'), (route) => {
+      onReceive?.(route.request().postDataJSON())
+      return route.fulfill(json({ ...po, status: 'COMPLETED' }))
     })
+    await page.setViewportSize(DESKTOP)
+    await page.goto('/purchase-orders/po-shortage')
+    await page.getByRole('button', { name: DE_FINANCE.actions.receiveGoods }).click()
   }
+
+  test('goods receipt names the target for stock', async ({ page }, testInfo) => {
+    await openReceiveDialog(page, null)
+    await expect(page.getByTestId('receive-target')).toHaveCount(0)
+    await testInfo.attach('receive-target-stock-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2759: goods receipt for an order without tote books without error', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const bodies: unknown[] = []
+    await openReceiveDialog(page, { ...jobReservation, toteId: null, toteCode: null }, (body) => bodies.push(body))
+    await expect(page.getByTestId('receive-target')).toHaveText('→ Freie Auftragskiste, sonst Lager')
+    await testInfo.attach('receive-target-no-tote-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.getByRole('button', { name: DE_FINANCE.purchaseOrders.detail.receiveDialog.receiveAll }).click()
+    await page.getByRole('button', { name: DE_FINANCE.actions.confirmReceipt }).click()
+    await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received)).toBeVisible()
+    await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.receiveFailed)).toHaveCount(0)
+    expect(bodies).toHaveLength(1)
+    await testInfo.attach('receive-no-tote-booked-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
 
   test('a line without a catalog article offers "Artikel zuordnen"; after assigning it is orderable (AUT-2309)', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
