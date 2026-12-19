@@ -621,6 +621,7 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.customerConsent.deleteMany({
     where: { signature_request_id: { not: null } },
   });
+  await tenantPrisma.customerPrivacyNoticeReceipt.deleteMany({});
   await tenantPrisma.signatureRequestEvent.deleteMany({});
   await tenantPrisma.signatureRequest.deleteMany({});
   await tenantPrisma.autosignConnection.deleteMany({});

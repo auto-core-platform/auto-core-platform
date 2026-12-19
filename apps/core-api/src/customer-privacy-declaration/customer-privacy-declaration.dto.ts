@@ -1,0 +1,169 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  CustomerConsentChannel,
+  CustomerConsentPurpose,
+  CustomerType,
+  SignatureRequestChannel,
+  SignatureRequestStatus,
+} from '@prisma/client';
+import {
+  IsEmail,
+  IsEnum,
+  IsOptional,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
+
+/** Body of `POST /customers/:id/privacy-declarations/signature-requests` (ADR-0049 §8.1). */
+export class CreatePrivacyDeclarationSignatureRequestDto {
+  @ApiProperty({ format: 'uuid', description: 'The controller legal entity.' })
+  @IsUUID()
+  controllerLegalEntityId!: string;
+
+  @ApiProperty({ enum: SignatureRequestChannel })
+  @IsEnum(SignatureRequestChannel)
+  channel!: SignatureRequestChannel;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Tablet to push to; defaults to the site tablet.',
+  })
+  @IsOptional()
+  @IsUUID()
+  clientId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Link email recipient; defaults to the customer email.',
+  })
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(254)
+  recipientEmail?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Context only, never a requirement.',
+  })
+  @IsOptional()
+  @IsUUID()
+  workshopOrderId?: string;
+}
+
+/** A signature request as the customer page needs it: ids, status and times. No URL, no signee, no values. */
+export class PrivacyDeclarationRequestDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ enum: SignatureRequestStatus })
+  status!: SignatureRequestStatus;
+
+  @ApiProperty({ enum: SignatureRequestChannel })
+  channel!: SignatureRequestChannel;
+
+  @ApiProperty({ format: 'uuid', nullable: true })
+  templateVersionId!: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  createdAt!: string;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  sentAt!: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  signedAt!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  cancelReason!: string | null;
+
+  @ApiProperty({ description: 'An integrity alert is open on this request.' })
+  integrityAlert!: boolean;
+}
+
+export class PrivacyDeclarationFieldOutcomeDto {
+  @ApiProperty({ enum: CustomerConsentPurpose })
+  purpose!: CustomerConsentPurpose;
+
+  @ApiProperty({ enum: CustomerConsentChannel })
+  channel!: CustomerConsentChannel;
+
+  @ApiProperty({
+    description:
+      'GRANTED, REVOKED, DECLINED_NO_GRANT, NOT_APPLIED_NEWER_CHOICE, NOT_APPLIED_NO_CONTACT or ALREADY_APPLIED.',
+  })
+  outcome!: string;
+}
+
+export class PrivacyNoticeReceiptDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  templateVersionId!: string;
+
+  @ApiProperty()
+  versionNumber!: number;
+
+  @ApiProperty()
+  noticeTextVersion!: string;
+
+  @ApiProperty()
+  language!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  suppliedAt!: string;
+
+  @ApiProperty({ enum: SignatureRequestChannel })
+  deliveryChannel!: SignatureRequestChannel;
+
+  @ApiProperty({ format: 'uuid', nullable: true })
+  signatureRequestId!: string | null;
+
+  @ApiProperty({ type: [PrivacyDeclarationFieldOutcomeDto] })
+  fields!: PrivacyDeclarationFieldOutcomeDto[];
+}
+
+export class PrivacyDeclarationCurrentVersionDto {
+  @ApiProperty({ format: 'uuid' })
+  templateVersionId!: string;
+
+  @ApiProperty()
+  versionNumber!: number;
+
+  @ApiProperty()
+  noticeTextVersion!: string;
+}
+
+export class PrivacyDeclarationControllerStateDto {
+  @ApiProperty({ format: 'uuid' })
+  controllerLegalEntityId!: string;
+
+  @ApiProperty()
+  controllerName!: string;
+
+  @ApiProperty({ enum: CustomerType })
+  customerType!: CustomerType;
+
+  @ApiProperty({
+    type: PrivacyDeclarationCurrentVersionDto,
+    nullable: true,
+    description: 'The published version for the customer type, if any.',
+  })
+  currentVersion!: PrivacyDeclarationCurrentVersionDto | null;
+
+  @ApiProperty({
+    description:
+      'Computed: the latest receipt is older than a published version that requires a new signature.',
+  })
+  newVersionOpen!: boolean;
+
+  @ApiProperty({ type: [PrivacyNoticeReceiptDto] })
+  receipts!: PrivacyNoticeReceiptDto[];
+
+  @ApiProperty({ type: [PrivacyDeclarationRequestDto] })
+  requests!: PrivacyDeclarationRequestDto[];
+}
+
+export class PrivacyDeclarationsResponseDto {
+  @ApiProperty({ type: [PrivacyDeclarationControllerStateDto] })
+  controllers!: PrivacyDeclarationControllerStateDto[];
+}

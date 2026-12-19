@@ -228,6 +228,7 @@ VALUES
   ('workshop_task_line_items'),
   ('workshop_voice_note_drafts'),
   ('customer_consents'),
+  ('customer_privacy_notice_receipts'),
   ('fiscal_receipts'),
   ('inspection_finding_references'),
   ('invoice_items'),
@@ -353,6 +354,11 @@ VALUES
   ('customer_notes', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('customer_notes', 'tenant_members', 'tenant_id,author_member_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('customer_notes', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('customer_privacy_notice_receipts', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('customer_privacy_notice_receipts', 'legal_entities', 'tenant_id,controller_legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('customer_privacy_notice_receipts', 'privacy_declaration_template_versions', 'tenant_id,template_version_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('customer_privacy_notice_receipts', 'signature_requests', 'tenant_id,signature_request_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('customer_privacy_notice_receipts', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('customers', 'customers', 'tenant_id,default_bill_to_customer_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('customers', 'labor_price_groups', 'tenant_id,labor_price_group_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('customers', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1176,6 +1182,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_finding_references"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."fiscal_receipts"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."customer_privacy_notice_receipts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."customer_consents"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

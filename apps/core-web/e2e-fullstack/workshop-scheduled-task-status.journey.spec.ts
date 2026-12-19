@@ -40,8 +40,13 @@ test.describe('Full-stack AUT-2408: scheduled appointment keeps "Geplant" when w
     const bayId = resources.bays[0]?.id
     expect(bayId).toBeTruthy()
 
-    // Two days ahead, derived from the clock so the appointment is always in the future.
-    const startAt = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000)
+    // A weekday 3 to 12 weeks ahead, varying per run, in the afternoon: the bay is shared with
+    // seeded and earlier orders, so a fixed near-term slot can already be occupied.
+    const startAt = new Date(Date.now() + (21 + (Date.now() % 63)) * 24 * 60 * 60 * 1000)
+    startAt.setUTCHours(13, 0, 0, 0)
+    while (startAt.getUTCDay() === 0 || startAt.getUTCDay() === 6) {
+      startAt.setUTCDate(startAt.getUTCDate() + 1)
+    }
     const endAt = new Date(startAt.getTime() + 4 * 60 * 60 * 1000)
     const scheduledResponse = await request.post(`${apiBase()}/workshop/orders`, {
       headers,
@@ -54,7 +59,7 @@ test.describe('Full-stack AUT-2408: scheduled appointment keeps "Geplant" when w
         scheduledEndAt: endAt.toISOString(),
       },
     })
-    expect(scheduledResponse.ok()).toBeTruthy()
+    expect(scheduledResponse.ok(), `${scheduledResponse.status()} ${await scheduledResponse.text()}`).toBeTruthy()
     const order = (await scheduledResponse.json()) as { id: string; order_number: string }
 
     await gotoWithReadySession(page, `/workshop/orders/${order.id}`)

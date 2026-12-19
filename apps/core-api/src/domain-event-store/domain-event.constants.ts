@@ -7,6 +7,7 @@ export const DOMAIN_EVENT_TYPES = {
   workshopOrderRescheduledV1: 'workshop_order.rescheduled.v1',
   workshopOrderCancelledV1: 'workshop_order.cancelled.v1',
   signatureRequestStatusChangedV1: 'signature_request.status_changed.v1',
+  customerPrivacyDeclarationSignedV1: 'customer_privacy_declaration.signed.v1',
 } as const;
 
 export const DOMAIN_EVENT_SCHEMA_VERSION = 1;
