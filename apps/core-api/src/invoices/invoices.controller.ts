@@ -7,12 +7,12 @@ import {
   HttpException,
   Logger,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   StreamableFile,
   UseGuards,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiCreatedResponse,
   ApiOkResponse,
@@ -29,6 +29,8 @@ import {
   CreateDraftInvoiceResponseDto,
   InvoiceResponseDto,
 } from '../sales/dto/invoice-response.dto.js';
+import { InvoicePreviewService } from './invoice-preview.service.js';
+import { InvoicePreviewDto } from './dto/invoice-preview.dto.js';
 import { InvoicePdfService } from './invoice-pdf.service.js';
 import { DryRunRefused } from '../dry-run/dry-run.decorators.js';
 import { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
@@ -78,6 +80,7 @@ export class InvoicesController {
   constructor(
     private readonly invoicesService: InvoicesService,
     private readonly invoicePdfService: InvoicePdfService,
+    private readonly invoicePreviewService: InvoicePreviewService,
   ) {}
 
   @Post('drafts')
@@ -92,7 +95,7 @@ export class InvoicesController {
   @Patch(':id/discounts')
   @ApiOkResponse({ type: InvoiceResponseDto })
   updateDiscounts(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: UpdateInvoiceDiscountsDto,
   ) {
     return this.invoicesService.updateDiscounts(id, dto);
@@ -100,13 +103,13 @@ export class InvoicesController {
 
   @Patch(':id/regenerate')
   @ApiOkResponse({ type: InvoiceResponseDto })
-  regenerate(@Param('id', ParseUUIDPipe) id: string) {
+  regenerate(@Param('id', ResourceIdPipe) id: string) {
     return this.invoicesService.regenerateDraft(id);
   }
 
   @Delete(':id')
   @ApiOkResponse({ schema: { type: 'object' } })
-  discard(@Param('id', ParseUUIDPipe) id: string) {
+  discard(@Param('id', ResourceIdPipe) id: string) {
     return this.invoicesService.discardDraft(id);
   }
 
@@ -116,7 +119,7 @@ export class InvoicesController {
   )
   @ApiOkResponse({ type: InvoiceResponseDto })
   issue(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() body?: CustomerBlockOverrideDto,
   ) {
     return body
@@ -128,14 +131,14 @@ export class InvoicesController {
   @ApiCreatedResponse({
     schema: { type: 'object' },
   })
-  generatePdf(@Param('id', ParseUUIDPipe) id: string) {
+  generatePdf(@Param('id', ResourceIdPipe) id: string) {
     const targetBaseUrl = process.env.CLOUD_TASKS_TARGET_BASE_URL ?? '';
     return this.invoicePdfService.requestGeneration(id, { targetBaseUrl });
   }
 
   @Post(':id/pdf/worker')
   @PdfWorker('invoice')
-  async generatePdfWorker(@Param('id', ParseUUIDPipe) id: string) {
+  async generatePdfWorker(@Param('id', ResourceIdPipe) id: string) {
     try {
       await this.invoicePdfService.generateNow(id);
     } catch (error) {
@@ -153,8 +156,16 @@ export class InvoicesController {
       format: 'binary',
     },
   })
-  async getPdf(@Param('id', ParseUUIDPipe) id: string) {
+  async getPdf(@Param('id', ResourceIdPipe) id: string) {
     const pdf = await this.invoicePdfService.getPdf(id);
     return toPdfStreamableFile(pdf);
+  }
+
+  /** Customer document as sandboxed HTML. A draft is watermarked; nothing is stored and no number is used. */
+  @Get(':id/preview')
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ type: InvoicePreviewDto })
+  getPreview(@Param('id', ResourceIdPipe) id: string) {
+    return this.invoicePreviewService.getPreview(id);
   }
 }

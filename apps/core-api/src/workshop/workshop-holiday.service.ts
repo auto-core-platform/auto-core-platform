@@ -34,6 +34,9 @@ import { isOpenWindowValid } from './workshop-hours.defaults.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 
 export const WORKSHOP_HOLIDAY_DATE_TAKEN_CODE = 'WORKSHOP_HOLIDAY_DATE_TAKEN';
+const HOLIDAY_RANGE_INVALID_CODE = 'HOLIDAY_RANGE_INVALID';
+const HOLIDAY_RANGE_TOO_LARGE_CODE = 'HOLIDAY_RANGE_TOO_LARGE';
+const HOLIDAY_RANGE_MAX_YEARS = 10;
 
 type HolidayCollisionRow = {
   id: string;
@@ -68,6 +71,32 @@ export function calendarDateQuery(
     );
   }
   return value.slice(0, 10);
+}
+
+/**
+ * Occurrences of a yearly holiday inside `from`..`to` (inclusive). Feb 29 only
+ * occurs in leap years: no Feb 29 is invented for other years.
+ */
+export function yearlyOccurrencesInRange(
+  original: Date,
+  from: string,
+  to: string,
+): string[] {
+  const month = original.getUTCMonth() + 1;
+  const day = original.getUTCDate();
+  const lastYear = Number(to.slice(0, 4));
+  const occurrences: string[] = [];
+  for (let year = Number(from.slice(0, 4)); year <= lastYear; year++) {
+    const candidate = new Date(Date.UTC(year, month - 1, day));
+    if (candidate.getUTCMonth() + 1 !== month) {
+      continue;
+    }
+    const iso = formatUtcDateOnly(candidate);
+    if (iso >= from && iso <= to) {
+      occurrences.push(iso);
+    }
+  }
+  return occurrences;
 }
 
 export function monthDayKey(value: Date): string {
@@ -163,7 +192,31 @@ export class WorkshopHolidayService {
       orderBy: [{ observed_on: 'asc' }, { name: 'asc' }],
     });
 
-    return { data: rows.map((row) => this.toDto(row)) };
+    // Without from/to (settings table) rows stay as stored: one per holiday.
+    const data = rows
+      .flatMap((row) =>
+        range.explicit ? this.projectRow(row, range) : [this.toDto(row)],
+      )
+      .sort(
+        (a, b) =>
+          a.observedOn.localeCompare(b.observedOn) ||
+          a.name.localeCompare(b.name),
+      );
+    return { data };
+  }
+
+  /** One DTO per occurrence in range; yearly rows carry `originalDate`. */
+  private projectRow(
+    row: WorkshopHoliday,
+    range: { from: string; to: string },
+  ): WorkshopHolidayDto[] {
+    const dto = this.toDto(row);
+    if (!row.repeats_annually) {
+      return [dto];
+    }
+    return yearlyOccurrencesInRange(row.observed_on, range.from, range.to).map(
+      (observedOn) => ({ ...dto, observedOn, originalDate: dto.observedOn }),
+    );
   }
 
   async createHoliday(
@@ -444,14 +497,29 @@ export class WorkshopHolidayService {
     timeZone: string,
     from?: string,
     to?: string,
-  ): { from: string; to: string } {
+  ): { from: string; to: string; explicit: boolean } {
     const fromDate = calendarDateQuery(from, 'from');
     const toDate = calendarDateQuery(to, 'to');
     if (fromDate && toDate) {
-      return { from: fromDate, to: toDate };
+      if (fromDate > toDate) {
+        throw new BadRequestException({
+          code: HOLIDAY_RANGE_INVALID_CODE,
+          message: 'from must not be after to',
+        });
+      }
+      if (
+        Number(toDate.slice(0, 4)) - Number(fromDate.slice(0, 4)) >
+        HOLIDAY_RANGE_MAX_YEARS
+      ) {
+        throw new BadRequestException({
+          code: HOLIDAY_RANGE_TOO_LARGE_CODE,
+          message: `range must not exceed ${HOLIDAY_RANGE_MAX_YEARS} years`,
+        });
+      }
+      return { from: fromDate, to: toDate, explicit: true };
     }
     const year = this.calendarYear(timeZone);
-    return { from: `${year}-01-01`, to: `${year + 1}-12-31` };
+    return { from: `${year}-01-01`, to: `${year + 1}-12-31`, explicit: false };
   }
 
   private assertTenantAdminAccess(): void {

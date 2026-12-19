@@ -83,7 +83,7 @@ describe('useGlobalSearch', () => {
     await advance(1)
     expect(result.current.isLoading).toBe(true)
     expect(mockFetch()).toHaveBeenCalledWith(SEARCH_PATH, expect.objectContaining({ method: 'POST' }))
-    expect(sentQueries()).toEqual([{ q: 'W-1130QA' }])
+    expect(sentQueries()).toEqual([{ q: 'W-1130QA', lang: 'de' }])
 
     stream.send(customerGroup)
     await advance(50)
@@ -159,7 +159,7 @@ describe('useGlobalSearch', () => {
 
     rerender({ input: '7' })
     await advance(400)
-    expect(sentQueries()).toEqual([{ q: '7' }])
+    expect(sentQueries()).toEqual([{ q: '7', lang: 'de' }])
   })
 
   it('turns a prefix into the types parameter and strips it from q', async () => {
@@ -167,7 +167,7 @@ describe('useGlobalSearch', () => {
     renderHook(() => useGlobalSearch('fz: W-123', SCOPE), { wrapper: createWrapper() })
     await advance(400)
 
-    expect(sentQueries()).toEqual([{ q: 'W-123', types: 'vehicle,stock_vehicle' }])
+    expect(sentQueries()).toEqual([{ q: 'W-123', types: 'vehicle,stock_vehicle', lang: 'de' }])
   })
 
   it('does not search when only a prefix is typed', async () => {

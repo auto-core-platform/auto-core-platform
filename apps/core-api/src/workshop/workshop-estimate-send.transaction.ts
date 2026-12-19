@@ -1,9 +1,14 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import {
   EstimateSendChannel,
   Prisma,
   WorkshopEstimateStatus,
 } from '@prisma/client';
+import type { SignatureRequest } from '@prisma/client';
 import type { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { hashWorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
 import { buildEstimateSnapshotInTx } from './workshop-estimate-snapshot-builder.js';
@@ -14,6 +19,7 @@ import {
 } from './workshop-estimate-email-queue.js';
 import type { EstimateScope } from './workshop-estimate-scope.js';
 import type { EstimateSendOptions } from './workshop-estimate-send.options.js';
+import type { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
 
 export type CommitSendVersionParams = {
   scope: EstimateScope;
@@ -22,14 +28,30 @@ export type CommitSendVersionParams = {
   approvalBaseUrl: string | null;
   sentByUserId: string | null;
   outbox: NotificationOutboxService;
+  /** Cancels the open signature requests of superseded versions and creates the request of a signature send. */
+  signatures?: WorkshopEstimateSignatureService;
+};
+
+export type CommittedSend = {
+  /** The queued approval-email outbox row, when the send emailed the link. */
+  outboxId: string | null;
+  /** The autosign request created together with the send, when the send was a signature send. */
+  signatureRequest: SignatureRequest | null;
 };
 
 export async function commitSendVersionInTx(
   tx: Prisma.TransactionClient,
   params: CommitSendVersionParams,
-): Promise<string | null> {
-  const { scope, versionId, options, approvalBaseUrl, sentByUserId, outbox } =
-    params;
+): Promise<CommittedSend> {
+  const {
+    scope,
+    versionId,
+    options,
+    approvalBaseUrl,
+    sentByUserId,
+    outbox,
+    signatures,
+  } = params;
   const version = await tx.workshopEstimateVersion.findFirst({
     where: {
       id: versionId,
@@ -87,6 +109,13 @@ export async function commitSendVersionInTx(
           select: { version: true, sent_at: true },
         })
       : null;
+  // A request of an older version can no longer be applied (ADR-0049 §4); a lazily expired version counts too.
+  await signatures?.cancelSupersededInTx(tx, {
+    tenantId: scope.tenantId,
+    estimateId: version.estimate_id,
+    keepVersionId: versionId,
+    actorUserId: sentByUserId,
+  });
   await tx.workshopEstimateVersion.updateMany({
     where: {
       tenant_id: scope.tenantId,
@@ -114,9 +143,7 @@ export async function commitSendVersionInTx(
       legal_entity_id: legalEntity.id,
       sent_at: issuedAt,
       sent_by_user_id: sentByUserId,
-      sent_channel: options.notifyCustomerByEmail
-        ? EstimateSendChannel.EMAIL
-        : EstimateSendChannel.IN_PERSON,
+      sent_channel: sendChannelOf(options),
       valid_from: validFrom,
       valid_until: validUntil,
       total_net: new Prisma.Decimal(totals.total_net),
@@ -147,10 +174,19 @@ export async function commitSendVersionInTx(
     });
   }
 
+  const signatureRequest = options.signature
+    ? await createSignatureRequest(tx, params, {
+        legalEntityId: legalEntity.id,
+        workshopOrderId: order.id,
+        customer,
+        issuedAt,
+      })
+    : null;
+
   if (approvalBaseUrl === null) {
-    return null;
+    return { outboxId: null, signatureRequest };
   }
-  return queueEstimateEmailInTx(tx, outbox, {
+  const outboxId = await queueEstimateEmailInTx(tx, outbox, {
     tenantId: scope.tenantId,
     versionId,
     workshopOrderId: order.id,
@@ -171,5 +207,48 @@ export async function commitSendVersionInTx(
             totalGross: totals.total_gross,
           }
         : null,
+  });
+  return { outboxId, signatureRequest };
+}
+
+function sendChannelOf(options: EstimateSendOptions): EstimateSendChannel {
+  if (options.signature) return EstimateSendChannel.AUTOSIGN;
+  return options.notifyCustomerByEmail
+    ? EstimateSendChannel.EMAIL
+    : EstimateSendChannel.IN_PERSON;
+}
+
+async function createSignatureRequest(
+  tx: Prisma.TransactionClient,
+  params: CommitSendVersionParams,
+  sent: {
+    legalEntityId: string;
+    workshopOrderId: string;
+    customer: Parameters<
+      WorkshopEstimateSignatureService['createForSendInTx']
+    >[1]['customer'];
+    issuedAt: Date;
+  },
+): Promise<SignatureRequest> {
+  const { signatures, options, scope, versionId, sentByUserId } = params;
+  if (!signatures || !options.signature) {
+    throw new ServiceUnavailableException({
+      code: 'AUTOSIGN_NOT_CONFIGURED',
+      message: 'autosign signatures are not available.',
+    });
+  }
+  return signatures.createForSendInTx(tx, {
+    scope,
+    version: {
+      id: versionId,
+      legalEntityId: sent.legalEntityId,
+      workshopOrderId: sent.workshopOrderId,
+      retainUntil: retainUntilAtSend(sent.issuedAt),
+      legalHold: false,
+    },
+    customer: sent.customer,
+    input: options.signature,
+    actorUserId: sentByUserId,
+    now: sent.issuedAt,
   });
 }

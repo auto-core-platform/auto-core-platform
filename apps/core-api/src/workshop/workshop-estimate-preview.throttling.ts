@@ -1,5 +1,6 @@
 import type { ExecutionContext } from '@nestjs/common';
-import { ThrottlerGuard, type ThrottlerOptions } from '@nestjs/throttler';
+import type { ThrottlerOptions } from '@nestjs/throttler';
+import { AppThrottlerGuard } from '../common/throttling/app-throttler.guard.js';
 import type { Request } from 'express';
 import { perUserThrottleKey } from '../tyre-storage/tyre-set-resolve.throttling.js';
 
@@ -31,7 +32,7 @@ export const WORKSHOP_ESTIMATE_PREVIEW_THROTTLER_OPTIONS: ThrottlerOptions = {
 };
 
 /** Route-level guard (runs after JwtAuthGuard): counts per tenant and user instead of per IP. */
-export class WorkshopEstimatePreviewThrottlerGuard extends ThrottlerGuard {
+export class WorkshopEstimatePreviewThrottlerGuard extends AppThrottlerGuard {
   override canActivate(context: ExecutionContext): Promise<boolean> {
     context
       .switchToHttp()

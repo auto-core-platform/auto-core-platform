@@ -14,7 +14,8 @@ const KPI_TARGET_SETTINGS_PATH = '/settings/labor'
 
 /** Settings link that opens the targets of the given site (the report's site may differ from the active one). */
 export function kpiTargetSettingsPath(siteId: string): string {
-  return siteId ? `${KPI_TARGET_SETTINGS_PATH}?${new URLSearchParams({ siteId })}` : KPI_TARGET_SETTINGS_PATH
+  const query = siteId ? `?${new URLSearchParams({ siteId })}` : ''
+  return `${KPI_TARGET_SETTINGS_PATH}${query}#kpi-targets`
 }
 
 /** `loaded` is false until the targets arrived (or failed to load): no hint and no traffic light then. */

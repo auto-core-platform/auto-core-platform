@@ -7,7 +7,7 @@ import { createMockInventoryItem } from './utils/mock-factories';
 import { mockInventoryPageChrome } from './utils/inventory-chrome-mock';
 import { trackErrors } from './utils/track-errors';
 
-const ITEM_ID = 'item-bin-picker';
+const ITEM_ID = '5ad848f8-cc70-5887-a187-da4baaa6cccf';
 const item = createMockInventoryItem({ id: ITEM_ID, sku: 'BP-1001', name: 'Luftfilter', status: 'IN_STOCK', quantity_available: 3 });
 const picker = DE_INVENTORY.dialogs.receiveStock;
 

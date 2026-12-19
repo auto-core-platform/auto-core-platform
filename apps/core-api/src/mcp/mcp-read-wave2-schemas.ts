@@ -4,6 +4,7 @@ import {
   WorkshopEstimateStatus,
 } from '@prisma/client';
 import { z } from 'zod';
+import { isCalendarDateString } from '../common/validation/calendar-date.js';
 import { MCP_MAX_PAGE_SIZE } from './mcp.constants.js';
 import type { McpWave2ReadToolName } from './mcp-read-wave2-catalog.js';
 
@@ -24,9 +25,10 @@ const keysetCursorSchema = z
   .describe('Opaque cursor from meta.next_cursor');
 
 const isoInstantSchema = z.string().datetime();
+/** A real calendar day: 2026-02-30 is invalid instead of reading as 2 March (AUT-2574). */
 const isoDateSchema = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD');
+  .refine(isCalendarDateString, 'Expected a real date as YYYY-MM-DD');
 
 export const listLoanerBookingsInputSchema = z
   .object({
@@ -80,6 +82,16 @@ export const listEstimatesInputSchema = z
     }
   });
 
+export const getEstimateInputSchema = z.object({
+  versionId: uuidSchema,
+});
+
+export const listEstimateLinesInputSchema = z.object({
+  versionId: uuidSchema,
+  pageSize: pageSizeSchema,
+  cursor: keysetCursorSchema,
+});
+
 export const listOrderCommunicationsInputSchema = z.object({
   orderId: uuidSchema,
   pageSize: pageSizeSchema,
@@ -99,6 +111,8 @@ export const getStaffAvailabilityInputSchema = z.object({
 export const mcpWave2ReadInputSchemas = {
   list_loaner_bookings: listLoanerBookingsInputSchema,
   list_estimates: listEstimatesInputSchema,
+  get_estimate: getEstimateInputSchema,
+  list_estimate_lines: listEstimateLinesInputSchema,
   list_order_communications: listOrderCommunicationsInputSchema,
   get_check_in: getCheckInInputSchema,
   get_staff_availability: getStaffAvailabilityInputSchema,

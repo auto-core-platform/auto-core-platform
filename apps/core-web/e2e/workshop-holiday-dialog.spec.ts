@@ -162,3 +162,17 @@ test.describe("AUT-2158 Feiertag-Dialog", () => {
     await attach(page, testInfo, 'holiday-future-saved-de-1280');
   });
 });
+
+test.describe("AUT-2617 Feiertag-Dialog ohne Erklärtext", () => {
+  for (const width of [1280, 375]) {
+    test(`WHEN the dialog opens THEN no explanatory text sits under the title (${width}px)`, async ({ page }, testInfo) => {
+      await mockHours(page, () => ({ status: 201, body: {} }));
+      await openDialog(page, width);
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("heading", { name: DIALOG.createTitle })).toBeVisible();
+      await expect(dialog.getByText(/Überschreiben Sie die Wochentagszeiten/)).toHaveCount(0);
+      await expect(dialog.getByLabel(DIALOG.name, { exact: true })).toBeVisible();
+      await attach(page, testInfo, `holiday-dialog-no-explanation-de-${width}`);
+    });
+  }
+});

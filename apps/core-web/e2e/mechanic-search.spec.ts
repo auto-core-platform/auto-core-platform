@@ -74,7 +74,7 @@ test.describe('AUT-1495: mechanic search', () => {
     await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
 
     await page.keyboard.press('ControlOrMeta+k')
-    await page.getByPlaceholder('Teile, Kunden, Fahrzeuge, Aufträge…').fill('W-90UA')
+    await page.getByPlaceholder('Aufgaben, Kennzeichen, Aufträge…').fill('W-90UA')
     const option = page.getByRole('option', { name: /Ölservice/ })
     await expect(option).toBeVisible()
     await expect(page.getByText('Meine Aufgaben')).toBeVisible()
@@ -121,7 +121,7 @@ test.describe('AUT-2609: mechanic type-ahead', () => {
           await mechanic.navigate(path)
           await page.keyboard.press('ControlOrMeta+k')
           await page.keyboard.type('Bremse')
-          const input = page.getByPlaceholder('Teile, Kunden, Fahrzeuge, Aufträge…')
+          const input = page.getByPlaceholder('Aufgaben, Kennzeichen, Aufträge…')
           await expect(input).toBeVisible({ timeout: 15_000 })
           await expect(input).toHaveValue('Bremse')
           await expect(input).toBeFocused()
@@ -130,6 +130,52 @@ test.describe('AUT-2609: mechanic type-ahead', () => {
       }
       expect(queries).toContain('Bremse')
       expect(problems).toEqual([])
+    })
+  }
+})
+
+test.describe('AUT-2610: mechanic palette copy and prefix hits', () => {
+  for (const width of [375, 1280]) {
+    test(`WHEN a mechanic opens Strg+K at ${width}px THEN action names are translated and only "mt:" is offered`, async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      await mockApis(page, [taskHit])
+      await page.addInitScript(() => window.localStorage.setItem('e2e-tyre-qr-scan-enabled', 'true'))
+      await page.setViewportSize({ width, height: 812 })
+      await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+
+      await page.keyboard.press('ControlOrMeta+k')
+      await expect(page.getByPlaceholder('Aufgaben, Kennzeichen, Aufträge…')).toBeVisible()
+      await expect(page.getByText('Reifenetikett scannen')).toBeVisible()
+      await expect(page.getByText('tyreStorage.scan.action')).toHaveCount(0)
+      const help = page.getByTestId('palette-prefix-help')
+      await expect(help.getByText('mt:')).toBeVisible()
+      await expect(help.getByRole('listitem')).toHaveCount(1)
+      await expect(help.getByText('k:', { exact: true })).toHaveCount(0)
+      await expect(help.getByText('Kunden')).toHaveCount(0)
+      await testInfo.attach(`mechanic-palette-prefix-help-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
+
+    test(`WHEN a mechanic types "WO" at ${width}px THEN own tasks with WO- orders are the hit`, async ({ page }, testInfo) => {
+      const queries: string[] = []
+      await mockApis(page, [taskHit])
+      await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) => {
+        queries.push((route.request().postDataJSON() as { q: string }).q)
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/x-ndjson',
+          body: `${JSON.stringify({ type: 'mechanic_task', results: [taskHit] })}\n`,
+        })
+      })
+      await page.setViewportSize({ width, height: 812 })
+      await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+
+      await page.keyboard.press('ControlOrMeta+k')
+      await page.getByPlaceholder('Aufgaben, Kennzeichen, Aufträge…').fill('WO')
+      await expect(page.getByRole('option', { name: /WO-2026-0004/ })).toBeVisible()
+      await expect(page.getByText(/Keine Ihrer Aufgaben/)).toHaveCount(0)
+      expect(queries).toContain('WO')
+      await testInfo.attach(`mechanic-palette-wo-prefix-hit-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 })

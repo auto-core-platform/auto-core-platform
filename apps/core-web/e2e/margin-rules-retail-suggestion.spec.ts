@@ -67,7 +67,7 @@ async function mockInventoryPage(page: Page, suggestion: Suggestion) {
   await page.route(/\/api\/margin-rules\/retail-suggestion/, (route) => route.fulfill({ json: suggestion }))
 }
 
-const ITEM_ID = 'catalog-demo-1'
+const ITEM_ID = 'ca741728-ea90-55d8-a2e3-91ee29520c58'
 
 /** Ledger page of one item (cost 6, retail 10) with the suggestion endpoint answering the given rule price. */
 async function openItemLedger(page: Page, suggestion: Suggestion, threshold = 20) {

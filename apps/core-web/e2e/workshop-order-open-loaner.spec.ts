@@ -67,6 +67,8 @@ async function openOrder(
     route.fulfill(json({ mechanics: [], bays: [], resources: [] })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  // No check-in record yet: the footer decides its single primary action from it.
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '' }))
   for (const path of emptyPaths) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json({ data: [] })))
   }

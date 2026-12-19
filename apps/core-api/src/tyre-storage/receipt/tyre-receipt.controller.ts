@@ -4,12 +4,12 @@ import {
   Get,
   HttpCode,
   Param,
-  ParseUUIDPipe,
   Post,
   Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBody,
@@ -41,8 +41,8 @@ export class TyreReceiptController {
   })
   @ApiOkResponse({ type: TyreReceiptResponseDto })
   generate(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Param('id', ResourceIdPipe) id: string,
+    @Param('eventId', ResourceIdPipe) eventId: string,
   ) {
     return this.receipts.requestGeneration(id, eventId, {
       targetBaseUrl: process.env.CLOUD_TASKS_TARGET_BASE_URL ?? '',
@@ -54,8 +54,8 @@ export class TyreReceiptController {
   @ApiProduces('application/pdf')
   @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
   async download(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Param('id', ResourceIdPipe) id: string,
+    @Param('eventId', ResourceIdPipe) eventId: string,
     @Res() res: Response,
   ) {
     const { stream, filename, contentLength } = await this.receipts.download(
@@ -100,8 +100,8 @@ export class TyreReceiptController {
   })
   @ApiOkResponse({ type: TyreReceiptSignatureResponseDto })
   addSignature(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Param('id', ResourceIdPipe) id: string,
+    @Param('eventId', ResourceIdPipe) eventId: string,
     @Body() dto: TyreReceiptSignatureDto,
     @UploadedFile() file: Express.Multer.File | undefined,
   ) {

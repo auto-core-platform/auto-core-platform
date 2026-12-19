@@ -196,6 +196,51 @@ test.describe("Blueprint: API keys settings", () => {
     await testInfo.attach("api-keys-write-scope-locked-de-1280", { body: await page.screenshot(), contentType: "image/png" });
   });
 
+  test("create dialog shows no intro, scope help lines or raw scope codes (AUT-2617)", async ({ page }, testInfo) => {
+    await mockSettingsBootstrap(page);
+    await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), (route) => route.fulfill({ json: [] }));
+    await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), (route) => route.fulfill({ json: [] }));
+    await mockApiKeys(page, [seededKey]);
+
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title);
+    await corePage.navigate("/settings/api-keys");
+    await page.getByRole("button", { name: DE_SETTINGS.apiKeys.createButton }).click();
+    const createDialog = page.getByRole("dialog", { name: DE_SETTINGS.apiKeys.createDialog.title });
+    await expect(createDialog).toBeVisible();
+    await expect(createDialog.getByRole("checkbox", { name: DE_SETTINGS.apiKeys.scopes.customers_read.label })).toBeVisible();
+
+    await expect(createDialog.locator("code")).toHaveCount(0);
+    await expect(createDialog.getByText(/customers:read|vehicles:read|stock:read/)).toHaveCount(0);
+    await expect(createDialog.getByText("Namen, Kontaktdaten und Adressen.")).toHaveCount(0);
+    await expect(createDialog.getByText(/Wählen Sie einen Namen und die Lesebereiche/)).toHaveCount(0);
+    await testInfo.attach("api-keys-create-dialog-compact-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+  });
+
+  test("a failed revoke shows a German text without the status code (AUT-2617)", async ({ page }, testInfo) => {
+    await mockSettingsBootstrap(page);
+    await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), (route) => route.fulfill({ json: [] }));
+    await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), (route) => route.fulfill({ json: [] }));
+    await mockApiKeys(page, [seededKey]);
+    await page.route(/\/api\/tenant-api-keys\/([^/]+)\/revoke$/, (route) =>
+      route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ message: "Unauthorized" }) }),
+    );
+
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title);
+    await corePage.navigate("/settings/api-keys");
+    await rowFor(page, "Warehouse BI").getByRole("button", { name: DE_SETTINGS.apiKeys.revoke }).click();
+    const revokeDialog = page.getByRole("alertdialog", { name: DE_SETTINGS.apiKeys.revokeDialog.title });
+    await expect(revokeDialog).toBeVisible();
+    await expect(revokeDialog.getByText(/401/)).toHaveCount(0);
+    await revokeDialog.getByRole("button", { name: DE_SETTINGS.apiKeys.revokeDialog.confirm }).click();
+
+    const toast = page.getByText(DE_SETTINGS.apiKeys.toast.revokeFailed);
+    await expect(toast.first()).toBeVisible();
+    await expect(toast.first()).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText(/401/)).toHaveCount(0);
+    await testInfo.attach("api-keys-revoke-failed-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+    await testInfo.attach("api-keys-revoke-failed-toast-de-1280", { body: await toast.first().screenshot(), contentType: "image/png" });
+  });
+
   test("OWNER/ADMIN creates a key, sees the token once, then revokes it", async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await mockSettingsBootstrap(page);

@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { HrIdentityService } from './hr-identity.service.js';
 import { HrLeaveService } from './hr-leave.service.js';
 
@@ -30,15 +30,13 @@ describe('HR leave for TECH', () => {
       prisma as never,
       tenantContext as never,
     );
-    jest
-      .spyOn(identity, 'resolveMe')
-      .mockResolvedValue({
-        id: 'emp-me',
-        name: 'Mechaniker',
-        role: 'TECH' as never,
-        hired_on: null,
-        annual_leave_minutes: 0,
-      });
+    jest.spyOn(identity, 'resolveMe').mockResolvedValue({
+      id: 'emp-me',
+      name: 'Mechaniker',
+      role: 'TECH' as never,
+      hired_on: null,
+      annual_leave_minutes: 0,
+    });
     const service = new HrLeaveService(
       prisma as never,
       tenantContext as never,
@@ -48,10 +46,10 @@ describe('HR leave for TECH', () => {
     return { service, prisma };
   }
 
-  it('cancelLeave of another employee is forbidden and writes nothing', async () => {
+  it('cancelLeave of another employee is not found and writes nothing', async () => {
     const { service, prisma } = build();
     await expect(service.cancelLeave('leave-1')).rejects.toBeInstanceOf(
-      ForbiddenException,
+      NotFoundException,
     );
     expect(prisma.leaveRequest.update).not.toHaveBeenCalled();
     expect(prisma.$transaction).not.toHaveBeenCalled();

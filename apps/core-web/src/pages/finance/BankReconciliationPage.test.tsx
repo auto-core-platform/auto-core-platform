@@ -541,7 +541,7 @@ describe('BankReconciliationPage (AUT-1004)', () => {
       await waitFor(() => expect(confirmCalls()).toHaveLength(1))
       const body = JSON.parse(String((confirmCalls()[0][1] as RequestInit).body)) as Record<string, unknown>
       expect(body).toMatchObject({
-        transactionVersion: 1,
+        expectedVersion: 1,
         allocations: [
           { invoiceId: 'inv-6', amount: '204.00' },
           { invoiceId: 'inv-8', amount: '47.40' },
@@ -623,7 +623,7 @@ describe('BankReconciliationPage (AUT-1004)', () => {
       await waitFor(() => {
         const call = mockFetchWithAuth.mock.calls.find(([url]) => String(url).endsWith('/tx-1/confirm'))
         expect(JSON.parse((call?.[1] as RequestInit).body as string)).toEqual({
-          transactionVersion: 1,
+          expectedVersion: 1,
           allocations: [{ invoiceId: 'inv-9', amount: '300.00' }],
           source: 'MANUAL',
         })
@@ -690,13 +690,13 @@ describe('BankReconciliationPage bank reference and compact reasons (AUT-1100)',
     })
   }
 
-  it('Scenario 1: list row shows reference_text and the stable bank_ref, not one instead of the other', async () => {
+  it('Scenario 1 (AUT-2599): list row shows reference_text once and no bank_ref chip', async () => {
     mockBankRows([TX_WITH_BOTH])
     renderPage()
 
     const row = await screen.findByRole('option', { name: /Max Mustermann/i })
     expect(within(row).getByText(TX_WITH_BOTH.reference_text)).toBeInTheDocument()
-    expect(within(row).getByText(/MREF-90042/)).toBeInTheDocument()
+    expect(within(row).queryByText(/MREF-90042/)).not.toBeInTheDocument()
   })
 
   it('Scenario 1: selected transaction panel shows bank_ref as its own labelled field next to reference_text', async () => {
@@ -715,8 +715,7 @@ describe('BankReconciliationPage bank reference and compact reasons (AUT-1100)',
     renderPage()
 
     const rows = await screen.findAllByRole('option')
-    expect(within(rows[0]).getByText(/MREF-90043/)).toBeInTheDocument()
-    expect(within(rows[1]).getByText(/MREF-90044/)).toBeInTheDocument()
+    expect(rows).toHaveLength(2)
     expect(screen.getByText('MREF-90043')).toBeInTheDocument()
     expect(screen.queryByText(new RegExp(deFinance.bankReconciliation.referenceLabel))).not.toBeInTheDocument()
   })
@@ -1431,7 +1430,7 @@ describe('BankReconciliationPage upload errors (AUT-1323)', () => {
   it('shows the entry number for BANK_STATEMENT_INVALID_ENTRY', async () => {
     mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url === '/api/bank-reconciliation/imports' && init?.method === 'POST') {
-        return jsonResponse({ statusCode: 400, code: 'BANK_STATEMENT_INVALID_ENTRY', entry: '3' }, 400)
+        return jsonResponse({ statusCode: 400, code: 'BANK_STATEMENT_INVALID_ENTRY', entry: '3', field: 'AMOUNT' }, 400)
       }
       return jsonResponse({ data: [], meta: { nextCursor: null, hasNextPage: false } })
     })
@@ -1441,7 +1440,7 @@ describe('BankReconciliationPage upload errors (AUT-1323)', () => {
     fireEvent.change(input, { target: { files: [new File(['x'], 'no-ref.xml')] } })
     await waitFor(() =>
       expect(errorSpy).toHaveBeenCalledWith(
-        deErrors.codes.BANK_STATEMENT_INVALID_ENTRY.replace('{{entry}}', '3'),
+        'Buchung 3: Betrag fehlt oder ist ungültig. Bitte die Datei bei der Bank prüfen.',
       ),
     )
   })

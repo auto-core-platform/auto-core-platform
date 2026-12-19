@@ -241,6 +241,7 @@ export function findWorkshopSlots(
         if (
           slotFits(start, durationMs, dayOpening, dayOccupancies) &&
           start >= input.range.from &&
+          start >= input.now &&
           new Date(cursor + durationMs) <= input.range.to
         ) {
           slots.push({

@@ -1,7 +1,9 @@
 import { WorkshopLineItemType } from '@prisma/client';
 import {
   computeWorkshopLaborSummary,
+  resolveTaskActualHours,
   summarizeWorkshopLaborLine,
+  sumTrackedHoursByTask,
   type WorkshopLaborLineInput,
 } from './workshop-labor-summary.helpers.js';
 
@@ -257,6 +259,56 @@ describe('workshop labor summary helpers', () => {
 
       expect(summary.line_items).toEqual([]);
       expect(summary.totals.revenue).toBe(0);
+    });
+  });
+
+  describe('tracked time (AUT-2468)', () => {
+    const at = (minutes: number) => new Date(Date.UTC(2026, 0, 5, 8, minutes));
+
+    it('sums closed clocked time per task and skips running entries', () => {
+      const hours = sumTrackedHoursByTask([
+        { workshop_task_id: 'a', started_at: at(0), ended_at: at(20) },
+        { workshop_task_id: 'a', started_at: at(30), ended_at: at(40) },
+        { workshop_task_id: 'a', started_at: at(50), ended_at: null },
+      ]);
+      expect(hours.get('a')).toBe(0.5);
+    });
+
+    it('uses clocked time when no actual hours were entered', () => {
+      const task = {
+        id: 'a',
+        trackedHours: 0.5,
+        lineItems: [{ ...laborLine, actualHours: null }],
+      };
+      expect(resolveTaskActualHours(task)).toBe(0.5);
+      expect(computeWorkshopLaborSummary([task]).totals.actual_hours).toBe(0.5);
+    });
+
+    it('keeps manually entered actual hours over clocked time', () => {
+      const task = { id: 'a', trackedHours: 0.5, lineItems: [laborLine] };
+      expect(resolveTaskActualHours(task)).toBe(0.75);
+    });
+
+    it('shows 0 when nothing was clocked or entered', () => {
+      const task = {
+        id: 'a',
+        lineItems: [{ ...laborLine, actualHours: null }],
+      };
+      expect(resolveTaskActualHours(task)).toBe(0);
+    });
+
+    it('does not change revenue or cost', () => {
+      const withTime = computeWorkshopLaborSummary([
+        {
+          id: 'a',
+          trackedHours: 3,
+          lineItems: [{ ...laborLine, actualHours: null }],
+        },
+      ]);
+      const without = computeWorkshopLaborSummary([
+        { id: 'a', lineItems: [{ ...laborLine, actualHours: null }] },
+      ]);
+      expect(withTime.line_items).toEqual(without.line_items);
     });
   });
 });

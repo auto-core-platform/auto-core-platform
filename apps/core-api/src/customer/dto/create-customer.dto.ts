@@ -3,6 +3,7 @@ import {
   IsBoolean,
   IsEmail,
   IsEnum,
+  IsIn,
   IsInt,
   IsObject,
   IsOptional,
@@ -14,6 +15,8 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { CUSTOMER_VALIDATION_FAILED } from './customer-validation-codes.js';
+import { ISO_COUNTRY_CODES } from '../customer-address.validation.js';
 import { PhoneNumber } from '../../common/decorators/phone-number.decorator.js';
 import { Transform } from 'class-transformer';
 import {
@@ -26,6 +29,12 @@ import {
 // Salutation text ends up in documents and emails, so line breaks and invisible characters are refused.
 const SINGLE_LINE_TEXT = /^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$/u;
 
+// AUT-2672: names and address fields are single-line too; a refusal is the coded 400 with the field in `field_issues`.
+const SINGLE_LINE_OPTIONS = {
+  message: '$property must be a single line without control characters',
+  context: { summary: CUSTOMER_VALIDATION_FAILED, code: 'invalid_single_line' },
+};
+
 export class CreateCustomerDto {
   @ApiPropertyOptional({ enum: CustomerType, enumName: 'CustomerType' })
   @IsEnum(CustomerType)
@@ -35,6 +44,7 @@ export class CreateCustomerDto {
   @ApiPropertyOptional({ maxLength: 200 })
   @IsString()
   @MaxLength(200)
+  @Matches(SINGLE_LINE_TEXT, SINGLE_LINE_OPTIONS)
   @IsOptional()
   company_name?: string;
 
@@ -43,12 +53,14 @@ export class CreateCustomerDto {
   @ApiPropertyOptional({ maxLength: 120 })
   @IsString()
   @MaxLength(120)
+  @Matches(SINGLE_LINE_TEXT, SINGLE_LINE_OPTIONS)
   @IsOptional()
   first_name?: string;
 
   @ApiPropertyOptional({ maxLength: 120 })
   @IsString()
   @MaxLength(120)
+  @Matches(SINGLE_LINE_TEXT, SINGLE_LINE_OPTIONS)
   @IsOptional()
   last_name?: string;
 
@@ -71,7 +83,7 @@ export class CreateCustomerDto {
   contact_email_ok?: boolean;
 
   @ApiPropertyOptional({ maxLength: 40 })
-  @PhoneNumber()
+  @PhoneNumber({ summary: CUSTOMER_VALIDATION_FAILED })
   @IsOptional()
   phone?: string;
 
@@ -84,25 +96,34 @@ export class CreateCustomerDto {
   @ApiPropertyOptional({ maxLength: 200 })
   @IsString()
   @MaxLength(200)
+  @Matches(SINGLE_LINE_TEXT, SINGLE_LINE_OPTIONS)
   @IsOptional()
   address_street?: string;
 
   @ApiPropertyOptional({ maxLength: 120 })
   @IsString()
   @MaxLength(120)
+  @Matches(SINGLE_LINE_TEXT, SINGLE_LINE_OPTIONS)
   @IsOptional()
   address_city?: string;
 
   @ApiPropertyOptional({ maxLength: 20 })
   @IsString()
   @MaxLength(20)
+  @Matches(SINGLE_LINE_TEXT, SINGLE_LINE_OPTIONS)
   @IsOptional()
   address_zip?: string;
 
-  // Rest accepts a free-text country (the MCP schema is restricted to an ISO code), so only a generous cap applies here.
-  @ApiPropertyOptional({ maxLength: 100 })
+  // ISO 3166-1 alpha-2, normalized to upper case (AUT-2672). The ZIP rule per country lives in the service.
+  @ApiPropertyOptional({ maxLength: 2, example: 'AT' })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() || undefined : value,
+  )
   @IsString()
-  @MaxLength(100)
+  @IsIn(ISO_COUNTRY_CODES, {
+    message: '$property must be an ISO 3166-1 alpha-2 country code',
+    context: { summary: CUSTOMER_VALIDATION_FAILED, code: 'invalid_country' },
+  })
   @IsOptional()
   address_country?: string;
 

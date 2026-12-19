@@ -33,6 +33,7 @@ describe('configureLoanerProtocolBodyParser', () => {
     try {
       const res = await request(app.getHttpServer())
         .post('/api/workshop/loaner-bookings/b-1/return')
+        .set('Authorization', 'Bearer token')
         .send({ blob: 'a'.repeat(300_000) })
         .expect(201);
       expect(res.body.length).toBe(300_000);
@@ -52,6 +53,18 @@ describe('configureLoanerProtocolBodyParser', () => {
       await request(app.getHttpServer())
         .post('/api/other')
         .send({ blob: 'a'.repeat(300_000) })
+        .expect(413);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('applies the default 100 KB limit to a 2 MB hand-over without Authorization', async () => {
+    const app = await createApp();
+    try {
+      await request(app.getHttpServer())
+        .post('/api/workshop/loaner-bookings/b-1/return')
+        .send({ blob: 'a'.repeat(2_000_000) })
         .expect(413);
     } finally {
       await app.close();

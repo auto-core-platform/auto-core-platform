@@ -1,16 +1,17 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { ArrowRight, Download, Plus } from 'lucide-react'
+import { ArrowRight, Download, Eye, Plus } from 'lucide-react'
 import type { NavigateFunction } from 'react-router-dom'
 import { fetchInvoicePdfGenerationError } from '@/api/invoices'
 import { usePdfDownload, type UsePdfDownloadConfig } from '@/hooks/usePdfDownload'
-import type { Invoice } from '@/api/types'
+import type { Invoice, InvoiceListEntry } from '@/api/types'
 import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { can } from '@/access/access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { canCreateInvoiceDraft, canIssueInvoice, canOpenBackOfficeDetail } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
+import { buildActionDialogHref } from './use-action-dialog-param'
 
 const CREDIT_ELIGIBLE_STATUSES = new Set(['FINALIZED', 'ISSUED', 'PAID'])
 
@@ -27,11 +28,12 @@ type InvoiceDetailActionRecord = Invoice & {
 }
 
 type InvoiceDetailRunContext = {
-  onDownloadPdf: (invoice: Invoice) => Promise<unknown>
+  onDownloadPdf: (invoice: InvoiceListEntry) => Promise<unknown>
   onCreateCreditNote: () => void
+  onOpenPreview: () => void
 }
 
-export function invoicePdfConfig(invoice: Invoice | undefined, t: TFunction<'sales'>): UsePdfDownloadConfig {
+export function invoicePdfConfig(invoice: InvoiceListEntry | undefined, t: TFunction<'sales'>): UsePdfDownloadConfig {
   const url = `/api/invoices/${invoice?.id}/pdf`
   return {
     postUrl: url,
@@ -50,7 +52,7 @@ export function useInvoicePdfActionContext() {
   const { t } = useTranslation('sales')
   const { download, isLoading } = usePdfDownload()
   const runContext = useMemo(
-    () => ({ onDownloadPdf: (invoice: Invoice) => download(invoicePdfConfig(invoice, t)) }),
+    () => ({ onDownloadPdf: (invoice: InvoiceListEntry) => download(invoicePdfConfig(invoice, t)) }),
     [download, t],
   )
   return { runContext, isLoading }
@@ -58,7 +60,7 @@ export function useInvoicePdfActionContext() {
 
 export function createInvoiceDownloadAction<TRunContext extends Pick<InvoiceDetailRunContext, 'onDownloadPdf'>>(
   t: TFunction<'sales'>,
-): EntityActionDefinition<Invoice, TRunContext> {
+): EntityActionDefinition<InvoiceListEntry, TRunContext> {
   return {
     id: ENTITY_ACTION_IDS.invoiceDownloadPdf,
     kind: 'run',
@@ -66,7 +68,8 @@ export function createInvoiceDownloadAction<TRunContext extends Pick<InvoiceDeta
     icon: Download,
     isAllowed: canOpenBackOfficeDetail,
     shortcutKey: 'p',
-    isEnabled: (invoice) => invoice.status !== 'DRAFT' || !invoice.sales_order_id,
+    // A draft has no PDF yet (the server refuses it): its customer document is the preview.
+    isEnabled: (invoice) => invoice.status !== 'DRAFT',
     run: async (invoice, { onDownloadPdf }) => { await onDownloadPdf(invoice) },
   }
 }
@@ -78,7 +81,7 @@ export function isWorkshopDraft(invoice: Pick<Invoice, 'status' | 'workshop_orde
 
 export function invoiceOpenWorkshopOrderAction(
   t: TFunction<'sales'>,
-): EntityActionDefinition<Invoice, { navigate: NavigateFunction }> {
+): EntityActionDefinition<InvoiceListEntry, { navigate: NavigateFunction }> {
   return {
     id: ENTITY_ACTION_IDS.invoiceOpenWorkshopOrder,
     kind: 'navigate',
@@ -87,7 +90,9 @@ export function invoiceOpenWorkshopOrderAction(
     isAllowed: (access) => can(access, 'workshop.order.read'),
     isEnabled: isWorkshopDraft,
     run: (invoice, { navigate }) => {
-      navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', invoice.workshop_order_id ?? ''))
+      // The order page opens the billing panel and the issue confirmation; the draft page never issues itself.
+      const path = APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', invoice.workshop_order_id ?? '')
+      navigate(buildActionDialogHref(path, ENTITY_ACTION_IDS.workOrderIssueInvoice))
     },
   }
 }
@@ -103,7 +108,16 @@ export function invoiceDetailActions(t: TFunction<'sales'>) {
     isEnabled: canCreateInvoiceCreditNote,
     run: (_invoice, { onCreateCreditNote }) => onCreateCreditNote(),
   }
-  return { downloadPdf, createCreditNote }
+  const preview: EntityActionDefinition<InvoiceDetailActionRecord, InvoiceDetailRunContext> = {
+    id: ENTITY_ACTION_IDS.invoicePreview,
+    kind: 'dialog',
+    label: t('invoices.detail.preview'),
+    icon: Eye,
+    isAllowed: canOpenBackOfficeDetail,
+    isEnabled: () => true,
+    run: (_invoice, { onOpenPreview }) => onOpenPreview(),
+  }
+  return { downloadPdf, createCreditNote, preview }
 }
 
 /** Invoice list: opens the order picker that creates the draft. */

@@ -37,11 +37,11 @@ describe('mapPurchaseOrderHistory', () => {
         }),
       ],
       labels,
-      new Map([['u1', 'lead@example.test']]),
+      new Map([['u1', 'Lea Lead']]),
     );
     expect(events.map((e) => e.type)).toEqual(['ORDER_CREATED', 'ORDER_SENT']);
     expect(events[1]).toMatchObject({
-      actor: { email: 'lead@example.test', isSystem: false },
+      actor: { name: 'Lea Lead', isSystem: false },
       occurredAt: '2026-12-06T08:00:00.000Z',
     });
   });
@@ -137,14 +137,14 @@ describe('mapPurchaseOrderHistory', () => {
     ]);
   });
 
-  it('shows no email for a known user id the tenant cannot resolve (the row stores none)', () => {
+  it('shows no name for a known user id the tenant cannot resolve (the row stores none)', () => {
     const [event] = mapPurchaseOrderHistory(
       [row({ diff: { quantity: { before: '1', after: '2' } } })],
       labels,
     );
     expect(event.actor).toEqual({
       userId: 'u1',
-      email: null,
+      name: null,
       isSystem: false,
     });
   });
@@ -165,8 +165,64 @@ describe('mapPurchaseOrderHistory', () => {
     expect(events).toHaveLength(1);
     expect(events[0].actor).toEqual({
       userId: null,
-      email: null,
+      name: null,
       isSystem: true,
     });
+  });
+
+  it('maps a cancellation with its reason and user (AUT-2575)', () => {
+    const events = mapPurchaseOrderHistory(
+      [
+        row({
+          id: 'x',
+          entity_type: 'PurchaseOrder',
+          diff: {
+            status: { before: 'SENT', after: 'CANCELLED' },
+            cancel_reason: { before: null, after: 'Lieferant liefert nicht' },
+          },
+        }),
+      ],
+      labels,
+      new Map([['u1', 'lead@example.test']]),
+    );
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      type: 'ORDER_CANCELLED',
+      reason: 'Lieferant liefert nicht',
+      actor: { name: 'lead@example.test' },
+    });
+  });
+
+  it('flags line changes made after the order was sent, not before (AUT-2575)', () => {
+    const sentAt = new Date('2026-12-06T09:00:00.000Z');
+    const change = {
+      diff: { quantity: { before: '10', after: '12' } },
+    };
+    const events = mapPurchaseOrderHistory(
+      [
+        row({
+          id: 'before',
+          occurred_at: new Date('2026-12-06T08:00:00.000Z'),
+          ...change,
+        }),
+        row({
+          id: 'after',
+          occurred_at: new Date('2026-12-06T10:00:00.000Z'),
+          ...change,
+        }),
+      ],
+      labels,
+      new Map(),
+      sentAt,
+    );
+    expect(events.map((e) => e.afterSent)).toEqual([false, true]);
+  });
+
+  it('never flags events when the order was not sent', () => {
+    const events = mapPurchaseOrderHistory(
+      [row({ diff: { quantity: { before: '10', after: '12' } } })],
+      labels,
+    );
+    expect(events[0]?.afterSent).toBe(false);
   });
 });

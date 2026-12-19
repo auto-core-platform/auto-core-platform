@@ -1,3 +1,6 @@
+import { AutosignModule } from './integrations/autosign/autosign.module.js';
+import { SignatureModule } from './signature/signature.module.js';
+import { CustomerPrivacyDeclarationModule } from './customer-privacy-declaration/customer-privacy-declaration.module.js';
 import {
   MiddlewareConsumer,
   Module,
@@ -5,7 +8,8 @@ import {
   forwardRef,
 } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { AppThrottlerGuard } from './common/throttling/app-throttler.guard.js';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller.js';
@@ -94,6 +98,7 @@ import { OnlineBookingModule } from './online-booking/online-booking.module.js';
 import { isSchedulerEnabled } from './scheduler/scheduler-enabled.js';
 import { WORKSHOP_ESTIMATE_PREVIEW_THROTTLER_OPTIONS } from './workshop/workshop-estimate-preview.throttling.js';
 import { TYRE_SET_RESOLVE_THROTTLER_OPTIONS } from './tyre-storage/tyre-set-resolve.throttling.js';
+import { MCP_THROTTLER_OPTIONS } from './mcp/mcp-throttling.js';
 import { SchedulerModule } from './scheduler/scheduler.module.js';
 
 @Module({
@@ -110,6 +115,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
       LANDING_DEMO_THROTTLER_OPTIONS,
       TYRE_SET_RESOLVE_THROTTLER_OPTIONS,
       WORKSHOP_ESTIMATE_PREVIEW_THROTTLER_OPTIONS,
+      MCP_THROTTLER_OPTIONS,
     ]),
     DryRunModule,
     InventoryModule,
@@ -177,6 +183,9 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     McpModule,
     PublicApiModule,
     ScannerModule,
+    AutosignModule,
+    SignatureModule,
+    CustomerPrivacyDeclarationModule,
     LandingDemoAccessModule,
     SchedulerModule,
   ],
@@ -185,7 +194,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     AppService,
     {
       provide: APP_GUARD,
-      useClass: ThrottlerGuard,
+      useClass: AppThrottlerGuard,
     },
     // Order matters: API-key authentication must run before the Firebase session guard (ADR-0026).
     {

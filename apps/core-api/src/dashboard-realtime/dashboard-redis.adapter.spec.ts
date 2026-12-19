@@ -98,7 +98,9 @@ describe('dashboard-redis.adapter', () => {
     it('returns undefined if neither server nor candidate.server has an adapter function', () => {
       expect(getRootSocketServer({})).toBeUndefined();
       expect(getRootSocketServer({ server: {} })).toBeUndefined();
-      expect(getRootSocketServer({ adapter: 'not-a-function' })).toBeUndefined();
+      expect(
+        getRootSocketServer({ adapter: 'not-a-function' }),
+      ).toBeUndefined();
     });
   });
 

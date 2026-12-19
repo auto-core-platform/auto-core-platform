@@ -6,6 +6,8 @@ import { useAccess } from '@/access/use-access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { createCustomerPageActions, createPickerlExportAction, createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useDueTyreSets } from '@/api/tyre-storage'
+import { createAutosignPageActions } from '@/features/actions/autosign-connection-actions'
+import { createAutosignPrivacyPageActions } from '@/features/actions/autosign-privacy-actions'
 import { createDashboardAddWidgetAction } from '@/features/actions/dashboard-actions'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from '@/features/actions/entity-action'
 import { areHrLeavePageActionsHidden, createHrEmployeeActions, createHrLeavePageActions } from '@/features/actions/hr-actions'
@@ -28,7 +30,7 @@ import { useVehicleStockReportsPaletteRecord } from '@/features/actions/vehicle-
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { filterPaletteContextActions, mapRegistryActionsToPalette, type PaletteContextAction, type PaletteContextActionSection } from './global-search-context-actions'
 
-import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { useCurrentRecordActions, useMountedPageActions } from '@/features/actions/use-current-record-actions'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import { getPaletteDataTableRowId } from '@/features/shortcuts/shortcut-guard'
 import { buildPaletteContextSection } from './build-palette-context-section'
@@ -46,6 +48,7 @@ type PageActionsCtx = {
   translations: ReturnType<typeof usePaletteContextTranslations>
   inventoryT: ReturnType<typeof useTranslation<'inventory'>>['t']
   reportsT: ReturnType<typeof useTranslation<'reports'>>['t']
+  settingsT: ReturnType<typeof useTranslation<'settings'>>['t']
   dueCount: number
   reportsRecord: ReturnType<typeof useVehicleStockReportsPaletteRecord>
   /** Global (any page) palette actions, listed before the page's own. */
@@ -112,6 +115,17 @@ const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> 
   [APP_ROUTE_PATHS.dashboard]: (c) => {
     const action = createDashboardAddWidgetAction(c.translations.workshop)
     return mapRegistryActionsToPalette([action], c.access, {}, { openSourcePicker: () => openDialog(c, action.id) }, () => '')
+  },
+  '/settings/autosign': (c) => {
+    const [create] = createAutosignPageActions(c.settingsT)
+    const [upload] = createAutosignPrivacyPageActions(c.settingsT)
+    return mapRegistryActionsToPalette(
+      [create, upload],
+      c.access,
+      {},
+      { openCreate: () => openDialog(c, create.id), openUpload: () => openDialog(c, upload.id) },
+      () => '',
+    )
   },
   [APP_ROUTE_PATHS.receivables]: (c) => {
     const action = createReceivablesExportAction(c.translations.finance)
@@ -273,11 +287,15 @@ function useTyreLabelScanPaletteItems(
 function usePalettePageItems(
   enabled: boolean,
   query: string,
-  base: Omit<PageActionsCtx, 'scanItems' | 'reportsT'>,
+  base: Omit<PageActionsCtx, 'scanItems' | 'reportsT' | 'settingsT'>,
 ): PaletteItems {
   const scanItems = useTyreLabelScanPaletteItems(base.access, base.inventoryT)
   const { t: reportsT } = useTranslation('reports')
-  return enabled ? filterPaletteContextActions(listPageActions({ ...base, scanItems, reportsT }), query) : []
+  const { t: settingsT } = useTranslation('settings')
+  const mountedItems = useMountedPageActions()
+  return enabled
+    ? filterPaletteContextActions([...listPageActions({ ...base, scanItems, reportsT, settingsT }), ...mountedItems], query)
+    : []
 }
 
 export function useGlobalSearchPaletteContext(open: boolean, query: string) {

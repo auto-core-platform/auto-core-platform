@@ -8,7 +8,7 @@ import type { Vendor } from '@/api/types'
 import { toastSuccessWithOpen, toastSuccessWithOpenAnd } from '@/lib/toast-actions'
 import { getErrorMessage } from '@/lib/error-utils'
 import { parseAccountNumberTaken } from './vendor-duplicate'
-import { describePendingCreateError, useListPendingCreate } from '@/features/interaction/use-list-pending-create'
+import { describePendingCreateError, useListPendingCreate, useReopenedCreate } from '@/features/interaction/use-list-pending-create'
 
 export type VendorCreateRequest = {
   name: string
@@ -40,7 +40,7 @@ export function useVendorPendingCreate(serverRows: Vendor[], dataUpdatedAt: numb
   const createVendor = useCreateVendor()
   const navigate = useNavigate()
   const access = useAccess()
-  return useListPendingCreate<VendorCreateRequest, Vendor>({
+  const pending = useListPendingCreate<VendorCreateRequest, Vendor>({
     create: createVendor.mutateAsync,
     buildRow: buildPendingVendor,
     serverRows,
@@ -66,4 +66,5 @@ export function useVendorPendingCreate(serverRows: Vendor[], dataUpdatedAt: numb
       }
     },
   })
+  return { ...pending, ...useReopenedCreate(pending.reopen) }
 }

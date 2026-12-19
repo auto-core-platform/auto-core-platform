@@ -2,9 +2,11 @@
 export const CANONICAL_EN_MESSAGES = {
   DEMO_ACTION_FORBIDDEN: "This action is not available in the demo account.",
   FORBIDDEN_PERMISSION: "You do not have permission for this.",
+  WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED: "The vehicle can only be handed over on a completed order.",
   CUSTOMER_NOT_FOUND: "Customer not found.",
   BAY_NOT_FOUND: "Bay not found.",
   PURCHASE_ORDER_ITEM_NOT_FOUND: "Purchase order item not found.",
+  PURCHASE_ORDER_NOT_FOUND: "Purchase order not found.",
   CATALOG_ITEM_NOT_FOUND: "Catalog item not found.",
   PURCHASE_INVOICE_QTY_EXCEEDS_PENDING: "{{sku}}: at most {{pending}} pcs open ({{requested}} requested).",
   PURCHASE_ORDER_NOT_RECEIVABLE: "This purchase order can no longer receive goods.",
@@ -15,6 +17,7 @@ export const CANONICAL_EN_MESSAGES = {
   PURCHASE_INVOICE_NOT_CANCELLABLE: "Only posted, unpaid bills can be cancelled.",
   PURCHASE_INVOICE_NOT_COPYABLE: "Only cancelled bills can be copied as a draft.",
   VALIDATION_FAILED: 'Some fields are invalid.',
+  CUSTOMER_VALIDATION_FAILED: 'Some fields are invalid.',
   LEGAL_ENTITY_VALIDATION_FAILED: "Some fields are invalid.",
   LEGAL_ENTITY_IBAN_INVALID: "Invalid IBAN (check digits).",
   LEGAL_ENTITY_BIC_INVALID: "Invalid BIC, e.g. BKAUATWW.",
@@ -72,6 +75,8 @@ export const CANONICAL_EN_MESSAGES = {
     "The appointment request is invalid (time grid, opening hours, lead time or service duration).",
   PUBLIC_API_SITE_INVALID: "The site is missing or not active.",
   PUBLIC_API_SLOT_UNAVAILABLE: "No bay is free for the requested time.",
+  MCP_ARGUMENT_CONFLICT:
+    "Part ID and SKU refer to different parts. Send only one or matching values.",
   MCP_COMMAND_IDEMPOTENCY_CONFLICT:
     "This Idempotency-Key was already used with different data.",
   MCP_COMMAND_IN_FLIGHT:
@@ -99,6 +104,7 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_ALREADY_RETURNED: "This booking is already returned or closed.",
   LOANER_INVALID_HANDOVER_STATE: "Only reserved bookings can be handed over or changed.",
   LOANER_FORBIDDEN_WRITE: "Your role cannot change loaner vehicles or bookings.",
+  LOANER_VEHICLE_ALREADY_IN_FLEET: "This vehicle is already in the loaner fleet.",
   LOANER_VEHICLE_CUSTOMER_OWNED: "Vehicle belongs to {{ownerName}} – not allowed as loaner.",
   LOANER_VEHICLE_ON_LOAN: "The vehicle is still on loan on another booking.",
   LOANER_FLEET_DELETE_BLOCKED: "Vehicle has bookings. Deactivate instead of deleting.",
@@ -111,11 +117,19 @@ export const CANONICAL_EN_MESSAGES = {
   PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN: "Your own tenant cannot be deactivated. You would lock yourself out.",
   WORKSHOP_KPI_TARGET_INVALID: "A target must be between 1 and 200 percent (at most 2 decimals).",
   WORKSHOP_KPI_TARGET_SITE_NOT_FOUND: "The site for these targets was not found.",
+  ONLINE_BOOKING_WINDOW_EMPTY: "The lead time is longer than the booking horizon: no time could ever be booked.",
+  APPOINTMENT_TYPE_NO_MATCHING_BAY: "There is no active bay of this kind. Add a bay or pick another kind.",
   ONLINE_BOOKING_SLUG_INVALID: "The booking link may only contain a-z, 0-9 and hyphens (3-48 characters).",
   PLATFORM_TENANT_NAME_TOO_LONG: "The name may be at most 120 characters long.",
   PLATFORM_TENANT_SLUG_TOO_LONG: "The short name may be at most 63 characters long.",
   PLATFORM_TENANT_SLUG_INVALID: "The slug may only contain lowercase letters, digits and hyphens, e.g. autohaus-gruber.",
   PLATFORM_TENANT_SLUG_TAKEN: "This short name is already taken (tenant \"{{existingTenantName}}\").",
+  UNSUPPORTED_MEDIA_TYPE: "Only JSON is accepted. Send Content-Type application/json.",
+  RESOURCE_NOT_FOUND: "The record was not found.",
+  IDEMPOTENCY_KEY_INVALID: "The Idempotency-Key is invalid. Use 1 to 128 printable characters.",
+  IDEMPOTENCY_KEY_REUSED: "This Idempotency-Key was already used with different data.",
+  IDEMPOTENCY_KEY_IN_PROGRESS: "The request with this Idempotency-Key is still running. Please wait a moment.",
+  RATE_LIMITED: 'Too many requests. Please try again later.',
   TENANT_INACTIVE: "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
   DURATION_REQUIRED: "A duration is required for this service.",
   CONTRACT_VERSION_UNSUPPORTED: "This command schema version is not supported.",
@@ -248,7 +262,12 @@ export const CANONICAL_EN_MESSAGES = {
   ATTENDANCE_SHIFT_TOO_LONG: 'A shift can last 24 hours at most.',
   ATTENDANCE_PARTNER_MISMATCH:
     'The paired entry has changed. Reload the day and try again.',
+  ATTENDANCE_ON_LEAVE_DAY: 'Leave is booked for this day. Clocking in is not possible.',
+  ATTENDANCE_ON_LEAVE_DAY_REASON_REQUIRED: 'Leave is booked for this day. Enter a reason for the entry.',
   ATTENDANCE_NOTE_REQUIRED: 'Enter a note or reason for this manual entry.',
+  ATTENDANCE_DAY_NOT_CLOSED: 'The day must end with clock-out.',
+  ATTENDANCE_DAY_INVALID: 'Invalid day. Enter a real date as YYYY-MM-DD.',
+  ATTENDANCE_EMPLOYEE_NOT_FOUND: 'Employee not found.',
   ATTENDANCE_EVENT_NOT_FOUND: 'Time entry not found.',
   ATTENDANCE_EVENT_ALREADY_CANCELLED: 'This time entry is already cancelled.',
   VEHICLE_VIN_DUPLICATE: 'This VIN belongs to {{existingVehicleLabel}}.',
@@ -268,7 +287,7 @@ export const CANONICAL_EN_MESSAGES = {
   LOCATION_FIELD_TOO_LONG: 'The value is too long.',
   MASTER_DATA_VALIDATION_FAILED: 'Some fields are invalid.',
   MASTER_DATA_FIELD_BLANK: 'The field must not be blank.',
-  MASTER_DATA_FIELD_TOO_LONG: 'The value is too long.',
+  MASTER_DATA_FIELD_TOO_LONG: 'The value is too long (max. {{max}} characters).',
   WORKSHOP_HOLIDAY_VALIDATION_FAILED: 'Some fields are invalid.',
   WORKSHOP_HOLIDAY_FIELD_BLANK: 'The field must not be blank.',
   WORKSHOP_HOLIDAY_FIELD_TOO_LONG: 'The value is too long.',
@@ -505,6 +524,48 @@ export const CANONICAL_EN_MESSAGES = {
     'The external ID is already linked to a fitment with another make, model, years or engine. Check the row.',
   LABOR_FITMENT_STANDARD_AW_INVALID:
     'The standard time must be greater than zero (max. 2 decimals).',
+  PRIVACY_TEMPLATE_PDF_REQUIRED:
+    "Upload a PDF file.",
+  PRIVACY_TEMPLATE_PDF_INVALID:
+    "The PDF is invalid, encrypted or larger than 2 MB.",
+  PRIVACY_TEMPLATE_LEGAL_ENTITY_UNKNOWN:
+    "This company does not exist.",
+  PRIVACY_TEMPLATE_MANIFEST_INVALID:
+    "Check the field manifest: name, purpose and channel.",
+  PRIVACY_TEMPLATE_INVALID:
+    "The PDF check failed. See the check result.",
+  PRIVACY_TEMPLATE_VERSION_LOCKED:
+    "This version is published or retired and can no longer be changed.",
+  PRIVACY_TEMPLATE_VERSION_NOT_PUBLISHED:
+    "Only a published version can be retired.",
+  PRIVACY_TEMPLATE_PUBLISH_CONFLICT:
+    "The template changed at the same time. Reload.",
+  AUTOSIGN_AVV_REQUIRED:
+    "Confirm the AVV with AUTOSCAN first.",
+  AUTOSIGN_BASE_URL_NOT_ALLOWED:
+    "Only public HTTPS addresses on port 443 are allowed.",
+  AUTOSIGN_CONNECTION_EXISTS:
+    "This company already has a connection. Replace it instead.",
+  AUTOSIGN_CONNECTION_RETIRED:
+    "This connection is retired.",
+  AUTOSIGN_CREDENTIALS_INVALID:
+    "autosign rejects the credentials.",
+  AUTOSIGN_DEFAULT_CLIENT_INVALID:
+    "Default tablet: check the site and the tablet ID.",
+  AUTOSIGN_LEGAL_ENTITY_UNKNOWN:
+    "This company does not exist.",
+  AUTOSIGN_NOT_CONFIGURED:
+    "autosign is not set up in this environment.",
+  AUTOSIGN_SITE_UNKNOWN:
+    "At least one site does not exist.",
+  AUTOSIGN_UNREACHABLE:
+    "autosign is not reachable.",
+  AUTOSIGN_CONNECTION_PAUSED:
+    "The autosign connection is paused.",
+  SIGNATURE_REFRESH_THROTTLED:
+    "The status was just refreshed. Try again in 30 seconds.",
+  SIGNATURE_REQUEST_NOT_FAILED:
+    "Only a failed request can be retried.",
   SCANNER_MAPPING_LOCATION_INVALID:
     'The warehouse root or receiving bin does not belong to the selected site.',
   LABOR_OPERATION_UNKNOWN:
@@ -530,6 +591,7 @@ export const CANONICAL_EN_MESSAGES = {
   LABOR_PACKAGE_FITMENT_INVALID:
     "The validity or vehicle limit of the package version is invalid.",
   WORKSHOP_SCHEDULE_DAY_CLOSED: 'Workshop closed on this day.',
+  WORKSHOP_SCHEDULE_FIELDS_REQUIRED: 'Bay, start and end are required.',
   WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED:
     'Running order: only the end can be extended.',
   WORKSHOP_PACKAGE_NO_VALID_VERSION:
@@ -539,6 +601,7 @@ export const CANONICAL_EN_MESSAGES = {
   API_KEY_SCOPE_EXCEEDS_CREATOR:
     'You can only grant rights you hold yourself at every active site.',
   API_KEY_NOT_RENEWABLE: 'Only active API keys can be renewed.',
+  CATALOG_ADAPTER_UNKNOWN: 'Unknown adapter. Pick one from the list.',
   PURCHASE_RECEIPT_EXCEEDS_REMAINING:
     'At most {{remaining}} of {{sku}} still open.',
   STOCK_TRANSFER_INSUFFICIENT_STOCK:
@@ -551,6 +614,8 @@ export const CANONICAL_EN_MESSAGES = {
     '{{sku}}: only {{outstanding}} pcs can still be returned.',
   STOCK_TRANSFER_SOURCE_BIN_INVALID:
     'The source bin is not an active bin at the sending site.',
+  STOCK_TRANSFER_BIN_WRONG_SITE:
+    'The source bin belongs to a different site than the sending site.',
   STOCK_TRANSFER_SOURCE_BIN_FROZEN:
     '{{sku}}: the source bin is already set.',
   STOCK_TRANSFER_DEST_BIN_INVALID:
@@ -577,6 +642,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Transfers only work within one legal entity.',
   STOCK_TRANSFER_NO_TRANSIT_LOCATION:
     'The sending site has no transit location.',
+  STOCK_TRANSFER_NEEDED_BY_IN_PAST:
+    'The needed-by date must not be before today.',
   STOCK_TRANSFER_REJECT_REASON_REQUIRED:
     'Please enter a reason for rejecting.',
   WEBHOOK_EVENT_TYPE_UNKNOWN: 'One or more event types are unknown.',
@@ -589,6 +656,8 @@ export const CANONICAL_EN_MESSAGES = {
   BAY_NAME_EXISTS: 'A bay with this name already exists.',
   LOCATION_CODE_EXISTS: 'A storage location with this code already exists.',
   WORKSHOP_HOLIDAY_DATE_TAKEN: 'On {{existingDate}} "{{existingName}}" is already entered.',
+  HOLIDAY_RANGE_INVALID: '"From" must not be after "To".',
+  HOLIDAY_RANGE_TOO_LARGE: 'The range must not exceed 10 years.',
   BRAND_NAME_EXISTS: 'The brand "{{existingName}}" already exists.',
   BRAND_IN_USE_CATALOG_ITEMS: '{{brandName}} is used by {{count}} catalog items and cannot be deleted.',
   BRAND_IN_USE_VENDORS: '{{brandName}} is used by {{count}} vendors and cannot be deleted.',
@@ -631,6 +700,18 @@ export const CANONICAL_EN_MESSAGES = {
     'Page parameters are not allowed while this list loads in blocks.',
   LIST_PARAMS_UNSUPPORTED:
     'These filter or sort parameters are not supported while this list loads in blocks.',
+  LIST_PAGE_INVALID:
+    'The page number must be a whole number from 1.',
+  LIST_LIMIT_INVALID:
+    'The page size must be a whole number from 1 to 100.',
+  SENT_RANGE_INVALID:
+    'Choose a valid sent period: both days as YYYY-MM-DD, start not after end.',
+  ESTIMATE_PDF_NOT_GENERATED:
+    'This estimate has no PDF yet.',
+  WORKSHOP_PDF_NOT_GENERATED:
+    'This work order has no PDF yet.',
+  ESTIMATE_VERSION_NOT_FOUND:
+    'The estimate version was not found.',
   LIST_STATUS_INVALID:
     'The selected status filter is not valid.',
   LIST_CURSOR_STOCK_FILTER_REQUIRED:
@@ -643,6 +724,7 @@ export const CANONICAL_EN_MESSAGES = {
     'The current stocktake status does not allow this action.',
   STOCK_ADJUST_INSUFFICIENT_ON_HAND:
     'Only {{available}} pcs at {{locationName}}.',
+  CATALOG_ITEM_UNIT_LOCKED: 'Unit locked: stock or movements exist.',
   INVENTORY_UNIT_INVALID: 'Choose a valid unit: pcs, l, m, kg or set.',
   STOCK_ADJUST_COUNT_CONFLICT:
     'Stock at {{locationName}} now {{available}} pcs. Count again.',
@@ -682,8 +764,11 @@ export const CANONICAL_EN_MESSAGES = {
     'The selected stock article does not exist. Search for the part again.',
   WORKSHOP_PART_REQUEST_NOT_OPEN:
     'This part request is no longer open.',
+  WORKSHOP_PART_NOT_ISSUED: 'No issue to undo.',
   WORKSHOP_PART_NOT_STAGED:
     'Nothing staged for this part. Pick it first.',
+  CREDIT_NOTE_REQUIRES_ISSUED_INVOICE:
+    'Credit notes are only possible for issued invoices.',
   CREDIT_DATE_BEFORE_INVOICE:
     'The credit date cannot be before the invoice date.',
   PICKERL_CONTACT_IN_FUTURE: 'The contact time cannot be in the future.',
@@ -697,6 +782,8 @@ export const CANONICAL_EN_MESSAGES = {
     'This type is not allowed under the chosen location.',
   LOCATION_HAS_STOCK:
     'Location still holds stock ({{stockCount}} lines). Move it first.',
+  LOCATION_INACTIVE:
+    'Location is inactive or deleted. Booking in is not possible.',
   LOCATION_HAS_CHILDREN:
     'Location still has sub-locations. Delete or move them first.',
   BRAND_LOGO_TOO_LARGE:
@@ -752,8 +839,24 @@ export const CANONICAL_EN_MESSAGES = {
     'The code of the general bin is already used by another location. Please change the code of the other location or choose another warehouse.',
   RECEIPT_WAREHOUSE_REQUIRED:
     'This site has several warehouses. Please choose the target warehouse for the goods receipt.',
+  PURCHASE_ORDER_CANCELLED_READ_ONLY:
+    "This purchase order is cancelled and can no longer be changed. Create a new order instead.",
+  PURCHASE_ORDER_LAST_ITEM_USE_CANCEL:
+    "The last line of a sent purchase order cannot be deleted. Cancel the order instead.",
+  PURCHASE_ORDER_SENT_USE_CANCEL:
+    "A sent purchase order cannot be deleted. Cancel it with a reason instead.",
+  PURCHASE_ORDER_CANCEL_NOT_ALLOWED:
+    "Only sent purchase orders can be cancelled. Delete a draft instead.",
   PURCHASE_ORDER_COMPLETED_READ_ONLY:
     'This purchase order is completed and can no longer be changed. Create a new order for the vendor instead.',
+  PURCHASE_ORDER_VENDOR_INACTIVE: 'The vendor is inactive. Reactivate it to order.',
+  PURCHASE_RECEIPT_DATE_IN_FUTURE: 'The delivery date must not be in the future.',
+  PURCHASE_RECEIPT_ITEMS_REQUIRED: 'Add at least one item to the goods receipt.',
+  PURCHASE_ORDER_ITEMS_REQUIRED: 'Add at least one item.',
+  VEHICLE_FIELD_TOO_LONG: 'The text is too long.',
+  VEHICLE_PLATE_INVALID: 'The plate needs a letter or digit.',
+  HR_FIELD_TOO_LONG: 'The text is too long.',
+  PURCHASE_FIELD_TOO_LONG: 'The text is too long.',
   PURCHASE_ORDER_RECIPIENT_INVALID:
     'The recipient e-mail address is missing or invalid.',
   PURCHASE_ORDER_EMAIL_NOT_DELIVERED:
@@ -789,6 +892,7 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_NOTICE_TASK_NOT_ACTION_NOTICE: 'Only campaigns and recalls can become a task.',
   WORKSHOP_NOTICE_TASK_VEHICLE_MISMATCH: 'The notice belongs to a different vehicle.',
   PLATFORM_TENANT_INACTIVE: 'The tenant is inactive. Activate it first.',
+  INVITATION_PENDING: 'The invitation is still open. Use "Resend".',
   TENANT_MEMBER_INVITE_NOT_PENDING:
     'This member has already signed in. No new invitation is needed.',
   PLATFORM_TENANT_NOT_FOUND: 'The tenant was not found.',
@@ -798,7 +902,6 @@ export const CANONICAL_EN_MESSAGES = {
   INVOICE_DISCOUNT_INVALID: 'The discount type or value is invalid.',
   VEHICLE_FIRST_REGISTRATION_DATE_FUTURE: 'The first registration date cannot be in the future.',
   VEHICLE_FIRST_REGISTRATION_DATE_INVALID: 'The first registration date is invalid.',
-  VEHICLE_INVALID_VIN: 'The VIN must have 17 valid characters (no I, O or Q).',
   VEHICLE_MILEAGE_DECREASE_REQUIRES_REASON: 'Lowering the mileage needs a reason.',
   VEHICLE_NOVA_CLASS_INVALID: 'The NoVA class is invalid.',
   VEHICLE_NO_CHANGES: 'No changes to save.',
@@ -821,10 +924,29 @@ export const CANONICAL_EN_MESSAGES = {
   PLANNER_RANGE_INVALID: "The selected time range is invalid.",
   PLANNER_RANGE_TOO_LARGE: "The selected time range is too long (max. 8 days).",
   WORKSHOP_SCHEDULE_END_BEFORE_START: "The end must be after the start.",
+  WORKSHOP_DATE_OUT_OF_RANGE: "The date is outside the allowed period.",
+  WORKSHOP_DURATION_TOO_LONG: "An appointment can last 14 days at most.",
+  WORKSHOP_SCHEDULE_END_REQUIRED: "Please enter an end for the appointment.",
+  WORKSHOP_SCHEDULE_START_REQUIRED: "Please enter a start for the appointment.",
+  INVOICE_ORDER_NOT_COMPLETED: "An invoice needs a completed order (status: $t(enums:status.{{orderStatus}})).",
+  WORKSHOP_ORDER_PARTS_INCOMPLETE: "An invoice needs all part work to be finished.",
   WORKSHOP_TIMEZONE_INVALID: "The time zone is invalid.",
   WORKSHOP_SLOT_MINUTES_INVALID: "The slot length must be 15, 30 or 60 minutes.",
   WORKSHOP_OPENING_HOURS_INCOMPLETE: "Each weekday needs exactly one entry.",
   WORKSHOP_CLOSE_BEFORE_OPEN: "The closing time must be after the opening time.",
   WORKSHOP_BREAK_OUTSIDE_HOURS: "The break must be inside the opening hours.",
+  WORKSHOP_ORDER_ALREADY_INVOICED: "The order is already invoiced.",
+  INVOICE_NOT_DRAFT: "Only draft invoices can be issued or changed.",
+  CREDIT_NOTE_STALE: "The credit note was changed in the meantime. Reload it.",
+  BANK_ALLOCATION_INVALID_AMOUNT: "The amount must be greater than 0.",
+  BANK_ALLOCATION_EXCEEDS_BALANCE: "The amount is higher than the open balance of the invoice.",
+  BANK_ALLOCATION_EXCEEDS_TRANSFER: "The amounts are higher than the unallocated part of the transfer.",
+  BANK_SETTLEMENT_PENDING: "A settlement of this invoice is still pending.",
+  BANK_FOREIGN_CURRENCY: "Foreign-currency bookings cannot be allocated.",
+  BANK_INVOICE_NOT_OPEN: "The invoice is not open (status: $t(enums:status.{{invoiceStatus}})).",
+  BANK_INVOICE_NOT_FOUND: "The invoice was not found.",
+  BANK_STATEMENT_INVALID_ENTRY: "Entry {{entry}}: $t(enums:bankStatementField.{{field}}) is missing or invalid. Check the file with your bank.",
+  CREDIT_QUANTITY_NOT_POSITIVE: "The credit quantity must be greater than 0.",
   BANK_ALLOCATION_INVALID: "The allocation is invalid: amounts above 0 and each invoice only once.",
+  BANK_VERSION_MISMATCH: "expectedVersion and transactionVersion differ. Send only expectedVersion.",
 }

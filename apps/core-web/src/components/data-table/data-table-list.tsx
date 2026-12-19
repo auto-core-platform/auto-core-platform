@@ -26,7 +26,7 @@ type DataTableListProps<TData extends object> = {
   infiniteView?: DataTableInfiniteView
 }
 
-const rowPrimaryClassName = 'flex min-h-14 min-w-40 flex-1 items-center gap-3 px-3 py-2 text-left'
+const rowPrimaryClassName = 'flex min-h-14 min-w-40 flex-1 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-left'
 
 function TappableRow({ onActivate, children }: { onActivate: () => void; children: ReactNode }) {
   return (
@@ -54,12 +54,13 @@ function TappableRow({ onActivate, children }: { onActivate: () => void; childre
 function ListRowContent({ title, subtitle, status, trailing }: Record<'title' | 'subtitle' | 'status' | 'trailing', ReactNode>) {
   return (
     <>
-      <div className="min-w-0 flex-1">
+      {/* Words wrap only at word boundaries; the text block keeps a minimum width, so the status/trailing block moves below instead of squeezing it. */}
+      <div className="min-w-[min(100%,11rem)] flex-1 wrap-normal">
         <div className="break-words font-medium">{title}</div>
         {subtitle ? <div className="break-words text-sm text-muted-foreground sm:truncate">{subtitle}</div> : null}
       </div>
       {status || trailing ? (
-        <div className="flex shrink-0 flex-col items-end gap-1">
+        <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
           {status}
           {trailing ? <div className="text-sm tabular-nums text-muted-foreground">{trailing}</div> : null}
         </div>
@@ -126,11 +127,10 @@ function ListRowAdditionalFields({ row }: { row: DataTableBodyRowModel<object> }
     <dl className="grid w-full grid-cols-2 gap-x-2 gap-y-1 px-3 pb-2 text-sm">
       {additionalCells.map((cell) => {
         const { columnDef, id } = cell.column
+        const label = getDataTableColumnMeta(columnDef).label ?? (typeof columnDef.header === 'string' ? columnDef.header : undefined)
         return (
-          <div key={id} className="min-w-0 wrap-anywhere">
-            {typeof columnDef.header === 'string' ? (
-              <dt className="text-muted-foreground">{columnDef.header}</dt>
-            ) : null}
+          <div key={id} className="min-w-0 wrap-normal break-words">
+            {label ? <dt className="text-muted-foreground">{label}</dt> : null}
             <dd>{flexRender(columnDef.cell as never, cell.getContext() as never)}</dd>
           </div>
         )

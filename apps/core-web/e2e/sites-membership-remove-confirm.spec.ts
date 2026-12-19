@@ -29,7 +29,7 @@ const membership = {
   tenantMember: { role: 'ADMIN' },
 }
 
-async function openSites(page: Page, deleteStatus = 204, opts: { width?: number; tenantMembers?: unknown[]; siteOverrides?: Partial<typeof site> } = {}) {
+async function openSites(page: Page, deleteStatus = 204, opts: { width?: number; memberships?: unknown[]; tenantMembers?: unknown[]; siteOverrides?: Partial<typeof site> } = {}) {
   const deletes: string[] = []
   await page.setViewportSize({ width: opts.width ?? 375, height: opts.width ? 1024 : 812 })
   await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) => route.fulfill(json([])))
@@ -46,7 +46,7 @@ async function openSites(page: Page, deleteStatus = 204, opts: { width?: number;
         deleteStatus === 204 ? { status: 204 } : json({ statusCode: deleteStatus, message: 'Removal failed' }, deleteStatus),
       )
     }
-    return route.fulfill(json([membership]))
+    return route.fulfill(json(opts.memberships ?? [membership]))
   })
   await new AutoCorePage(page, '').navigate('/settings/sites')
   return deletes
@@ -61,6 +61,7 @@ test.describe('Site membership removal confirmation (AUT-1645)', () => {
     const dialog = page.getByRole('alertdialog')
     await expect(dialog).toContainText('Selma Test (testauto@auto.core.at) entfernen?')
     await expect(dialog).toContainText('Verliert den Zugriff auf Wien')
+    await expect(dialog).toContainText('Rolle: Admin')
     await testInfo.attach('site-membership-remove-confirm-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await dialog.getByRole('button', { name: 'Abbrechen' }).click()
@@ -129,5 +130,49 @@ test.describe('Site membership removal confirmation (AUT-1645)', () => {
       expect(await cell.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
     }
     await testInfo.attach('sites-table-names-de-768', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  const twins = [
+    { id: 'ms-a', user_id: 'user-a', user: { email: 'testautomation-alpha@auto.core.at', firstName: null, lastName: null }, tenantMember: { role: 'ADMIN' } },
+    { id: 'ms-b', user_id: 'user-b', user: { email: 'testautomation-beta@auto.core.at', firstName: null, lastName: null }, tenantMember: { role: 'TECH' } },
+  ]
+
+  for (const width of [375, 390]) {
+    test(`AUT-2657: ${width}px shows member cards with full distinguishable e-mails and a named Entfernen`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await openSites(page, 204, { width, memberships: twins, siteOverrides: { _count: { memberships: 2, bays: 0, storageLocations: 0 } } })
+
+      await expect(page.getByTestId('site-member-card')).toHaveCount(2)
+      await expect(page.getByRole('table').filter({ hasText: 'Mandantenrolle' })).toHaveCount(0)
+      for (const member of twins) {
+        const email = page.getByTestId('site-member-card').getByText(member.user.email, { exact: true })
+        await expect(email).toBeVisible()
+        // negative: the address is never cut off (no clipped overflow, fully inside the viewport)
+        expect(await email.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+        const box = await email.boundingBox()
+        expect(box!.x + box!.width).toBeLessThanOrEqual(width)
+        const remove = page.getByRole('button', { name: `Entfernen: ${member.user.email}` })
+        await expect(remove).toBeVisible()
+        expect((await remove.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+      }
+      // both twin cards in one image
+      await page.getByTestId('site-member-cards').scrollIntoViewIfNeeded()
+      await testInfo.attach(`site-member-cards-de-${width}`, { body: await page.getByTestId('site-member-cards').screenshot(), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: 'Entfernen: testautomation-beta@auto.core.at' }).click()
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog).toContainText('testautomation-beta@auto.core.at')
+      await expect(dialog).toContainText('Rolle: Mechaniker')
+      await testInfo.attach(`site-member-remove-role-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+  }
+
+  test('AUT-2657: 1280px keeps the table with named Entfernen buttons', async ({ page }, testInfo) => {
+    await openSites(page, 204, { width: 1280 })
+    await expect(page.getByRole('columnheader', { name: 'Mandantenrolle' })).toBeVisible()
+    await expect(page.getByTestId('site-member-cards')).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Entfernen: Selma Test' })).toBeVisible()
+    await testInfo.attach('site-members-table-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

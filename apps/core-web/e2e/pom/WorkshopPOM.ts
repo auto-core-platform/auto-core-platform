@@ -26,7 +26,8 @@ export class WorkshopPOM extends AutoCorePage {
       .filter({ hasText: title })
       .first();
     await expect(taskRow).toBeVisible();
-    await taskRow.click();
+    // The task table row toggles through its title button (aria-expanded).
+    await taskRow.locator('button[aria-expanded]').first().click();
 
     await expect(
       this.page.getByPlaceholder(DE_WORKSHOP.taskLineEditor.searchPlaceholder),

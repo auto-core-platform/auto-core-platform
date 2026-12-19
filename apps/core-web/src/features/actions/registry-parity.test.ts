@@ -52,6 +52,20 @@ const EXCLUDED_PATH_PREFIXES = [
   'features/mechanic-task-detail/',
 ] as const
 
+/**
+ * Pages without Cmd+K (AUT-2724): the palette is not mounted there, so page actions cannot be registered.
+ * Only public, login and demo pages belong here; every entry needs a reason.
+ */
+const NO_PALETTE_PAGE_PATHS = new Set<string>([
+  // Customer approves an estimate via a public link, without a login.
+  'pages/public/PublicEstimateApprovalPage.tsx',
+  // Login card: the user has no session yet.
+  'pages/login/LoginSignInCard.tsx',
+  // Landing demo screens run before any session exists.
+  'pages/LandingDemoEmailLinkCompletionPage.tsx',
+  'pages/landing-demo/LandingDemoSessionRejectedCard.tsx',
+])
+
 const NON_PRODUCTION_FILE_PATTERN = /\.(?:test|spec|stories|testUtils)\.|\/__tests__\//
 const FOOTER_TAG_PATTERN = /<(\/?)(?:DialogFooter|AlertDialogFooter|SheetFooter)\b/g
 const CANDIDATE_TAG_PATTERN = /<\s*(Button|DropdownMenuItem|AlertDialogTrigger)\b/g
@@ -82,6 +96,7 @@ function toSrcRelativePath(globKey: string): string {
 function isScannedProductionFile(relativePath: string): boolean {
   if (NON_PRODUCTION_FILE_PATTERN.test(relativePath)) return false
   if (EXCLUDED_EXACT_PATHS.has(relativePath)) return false
+  if (NO_PALETTE_PAGE_PATHS.has(relativePath)) return false
   return !EXCLUDED_PATH_PREFIXES.some((prefix) => relativePath.startsWith(prefix))
 }
 
@@ -148,6 +163,19 @@ function extractShortIdentifier(source: string, tagOffset: number, openingTag: s
   return stripped.slice(0, 60) || 'trigger'
 }
 
+const EXEMPT_ATTRIBUTE_PATTERN = /\bdata-action-exempt\b/
+const EXEMPT_UI_STATE_PATTERN = /\bdata-action-exempt\s*=\s*(?:"ui-state"|'ui-state'|\{\s*["']ui-state["']\s*\})/
+
+/**
+ * `data-action-exempt="ui-state"` marks a button that only changes what is shown (reload, load more, filter, expand,
+ * step). Any other value, a dynamic value, or a registered `data-action-id` on the same tag is a violation.
+ */
+function exemptMisuse(openingTag: string): 'wrong-value' | 'with-action-id' | null {
+  if (!EXEMPT_ATTRIBUTE_PATTERN.test(openingTag)) return null
+  if (!EXEMPT_UI_STATE_PATTERN.test(openingTag)) return 'wrong-value'
+  return /\bdata-action-id\s*=/.test(openingTag) ? 'with-action-id' : null
+}
+
 function scanFileMissingActionIds(relativePath: string, source: string): string[] {
   const violations: string[] = []
   for (const match of source.matchAll(CANDIDATE_TAG_PATTERN)) {
@@ -156,8 +184,14 @@ function scanFileMissingActionIds(relativePath: string, source: string): string[
     if (isInsideDialogFooter(source, offset)) continue
     const openingTag = readOpeningTag(source, offset)
     if (tagName !== 'AlertDialogTrigger' && !/\bonClick\s*=/.test(openingTag)) continue
-    if (/\bdata-action-id\s*=/.test(openingTag)) continue
     const identifier = extractShortIdentifier(source, offset, openingTag)
+    const misuse = exemptMisuse(openingTag)
+    if (misuse) {
+      violations.push(`${relativePath}::${tagName}::data-action-exempt-${misuse}::${identifier}`)
+      continue
+    }
+    if (EXEMPT_ATTRIBUTE_PATTERN.test(openingTag)) continue
+    if (/\bdata-action-id\s*=/.test(openingTag)) continue
     violations.push(`${relativePath}::${tagName}::${identifier}`)
   }
   return violations
@@ -237,6 +271,39 @@ describe('registry-parity scanner (inline fixtures)', () => {
     expect(result.unregisteredActionIds).toEqual([
       'pages/customers/CustomerCard.tsx::data-action-id::customer.nope',
     ])
+  })
+
+  it('accepts data-action-exempt="ui-state" and rejects a wrong value, a dynamic value, or an exempt button with an action id', () => {
+    const result = scanRegistryParitySources({
+      'pages/orders/OrderList.tsx': `
+        export function OrderList() {
+          return (
+            <div>
+              <Button data-action-exempt="ui-state" onClick={() => refetch()}>Reload</Button>
+              <Button data-action-exempt="ui-state" onClick={() => archiveOrder(id)}>Fine here</Button>
+              <Button data-action-exempt="other" onClick={() => deleteOrder(id)}>Wrong</Button>
+              <Button data-action-exempt={reason} onClick={() => deleteOrder(id)}>Dynamic</Button>
+              <Button data-action-exempt={'ui-state'} data-action-id="customer.open" onClick={open}>Both</Button>
+            </div>
+          )
+        }
+      `,
+    })
+
+    expect(result.violations).toEqual([
+      'pages/orders/OrderList.tsx::Button::data-action-exempt-wrong-value::deleteOrder(id)',
+      'pages/orders/OrderList.tsx::Button::data-action-exempt-wrong-value::deleteOrder(id)',
+      'pages/orders/OrderList.tsx::Button::data-action-exempt-with-action-id::open',
+    ].sort())
+  })
+
+  it('excludes pages without Cmd+K (public, login, demo)', () => {
+    const result = scanRegistryParitySources({
+      'pages/public/PublicEstimateApprovalPage.tsx': '<Button onClick={approve}>Approve</Button>',
+      'pages/login/LoginSignInCard.tsx': '<Button onClick={signIn}>Sign in</Button>',
+    })
+
+    expect(result.violations).toEqual([])
   })
 
   it('excludes buttons inside DialogFooter, AlertDialogFooter, and SheetFooter', () => {

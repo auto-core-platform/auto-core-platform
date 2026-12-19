@@ -45,6 +45,20 @@ describe('createWorkshopBoardDragHandlers onDragEnd', () => {
     expect(assign).toHaveBeenCalledWith('o1', { kind: 'mechanic', id: 'm2', label: 'Max Mustermann' })
   })
 
+  it('names the bay (not its id) when dropped in a bay column', () => {
+    const setActiveId = vi.fn()
+    const assign = vi.fn()
+    const handlers = createWorkshopBoardDragHandlers('bay', orders, setActiveId, assign, new Map([['b2', 'Hebebühne 2']]))
+    handlers.onDragEnd(dragEnd('o1', 'b2'))
+    expect(assign).toHaveBeenCalledWith('o1', { kind: 'bay', id: 'b2', label: 'Hebebühne 2' })
+  })
+
+  it('never uses the column id as label when the name is unknown', () => {
+    const { handlers, assign } = setup('mechanic')
+    handlers.onDragEnd(dragEnd('o1', 'a071ec16-7aa7-4399-9a2c-77de9789ebff'))
+    expect(assign).toHaveBeenCalledWith('o1', expect.objectContaining({ label: '' }))
+  })
+
   it('unassigns when an assigned order is dropped on the unassigned column', () => {
     const { handlers, assign } = setup('mechanic')
     handlers.onDragEnd(dragEnd('o1', WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID))

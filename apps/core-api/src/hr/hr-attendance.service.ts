@@ -8,10 +8,12 @@ import {
   AttendanceEvent,
   AttendanceEventSource,
   AttendanceEventType,
+  AuditLogAction,
   LaborPauseReason,
   Prisma,
   WorkshopTaskStatus,
 } from '@prisma/client';
+import { AuditService } from '../audit/audit.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { runSerializableWithRetry } from './hr-serializable-retry.js';
@@ -46,7 +48,9 @@ import {
   loadSequenceWindow,
   loadSummaryEvents,
   reviewFlaggedIds,
+  employeeNotFound,
   requireNote,
+  requireValidDay,
   sequenceInvalid,
   type SequenceEvent,
 } from './hr-attendance-sequence.js';
@@ -54,6 +58,14 @@ import {
   ACTIVE_LEAVE_STATUSES,
   entitledAllowanceMinutes,
 } from './hr-leave.helpers.js';
+import {
+  attendanceOnLeaveDay,
+  attendanceOnLeaveReasonRequired,
+  combinedDayPart,
+  hasLeaveWorkConflict,
+  findBlockingLeave,
+  findLeaveOnDay,
+} from './hr-attendance-leave.js';
 import { summarizeAttendanceDay } from './hr-attendance-summary.js';
 import { HrIdentityService } from './hr-identity.service.js';
 import { toScheduleDateOnly } from './hr-work-schedule.mapper.js';
@@ -114,6 +126,7 @@ export class HrAttendanceService {
     private readonly identity: HrIdentityService,
     private readonly tenantContext: TenantContextService,
     private readonly realtime: DashboardRealtimeService,
+    private readonly audit: AuditService,
   ) {}
 
   private async getTenantTimezone(tenantId: string): Promise<string> {
@@ -175,10 +188,18 @@ export class HrAttendanceService {
     ]);
 
     const state = deriveAttendanceState(lastEvent?.type);
+    const blockingLeave = await findBlockingLeave(
+      this.prisma,
+      tenantId,
+      employeeId,
+      new Date(),
+      timezone,
+    );
 
     return {
       timezone,
       state,
+      leaveBlocksClockIn: blockingLeave !== null,
       lastEvent: lastEvent ? mapAttendanceEvent(lastEvent) : null,
       todayEvents: todayEvents.map((e) => mapAttendanceEvent(e)),
       summary: summarizeAttendanceDay(
@@ -272,6 +293,7 @@ export class HrAttendanceService {
     const me = await this.identity.resolveMe();
     const tenantId = await this.tenantContext.getTenantId();
 
+    const timezone = await this.getTenantTimezone(tenantId);
     let pausedTasks: PausedTaskWithSite[] = [];
     const event = await runSerializableWithRetry(() =>
       this.prisma.$transaction(
@@ -298,6 +320,15 @@ export class HrAttendanceService {
               currentState,
               lastEvent?.occurred_at,
             );
+          }
+
+          // Only a fresh clock-in is blocked; ending a running shift stays possible.
+          if (
+            type === AttendanceEventType.CLOCK_IN &&
+            currentState === 'CLOCKED_OUT' &&
+            (await findBlockingLeave(tx, tenantId, me.id, now, timezone))
+          ) {
+            throw attendanceOnLeaveDay();
           }
 
           if (STOPS_LABOR_TIME.includes(type)) {
@@ -472,8 +503,16 @@ export class HrAttendanceService {
   ): Promise<AttendanceDaySummaryDto> {
     this.identity.assertOwnerAdmin();
     const tenantId = await this.tenantContext.getTenantId();
+    const dayText = requireValidDay(query.day);
+    const employee = await this.prisma.employee.findFirst({
+      where: { id: query.employeeId, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!employee) {
+      throw employeeNotFound(query.employeeId);
+    }
     const timezone = await this.getTenantTimezone(tenantId);
-    const { year, month, day } = parseLocalDate(query.day);
+    const { year, month, day } = parseLocalDate(dayText);
     const dayStart = zonedWallClockToUtc(timezone, year, month, day, 0, 0);
     const dayEnd = zonedWallClockToUtc(timezone, year, month, day + 1, 0, 0);
 
@@ -485,7 +524,30 @@ export class HrAttendanceService {
       dayEnd,
     );
 
-    return summarizeAttendanceDay(events, new Date(), dayStart, dayEnd);
+    const summary = summarizeAttendanceDay(
+      events,
+      new Date(),
+      dayStart,
+      dayEnd,
+    );
+    const leaves = await findLeaveOnDay(
+      this.prisma,
+      tenantId,
+      query.employeeId,
+      dayText,
+    );
+    return {
+      ...summary,
+      leaveDayPart: combinedDayPart(leaves),
+      leaveConflict: hasLeaveWorkConflict(
+        leaves,
+        (from, to) =>
+          summarizeAttendanceDay(events, new Date(), from, to).workMinutes,
+        dayStart,
+        zonedWallClockToUtc(timezone, year, month, day, 12, 0),
+        dayEnd,
+      ),
+    };
   }
 
   async getAttendance(
@@ -589,6 +651,51 @@ export class HrAttendanceService {
     return flagged;
   }
 
+  /** AUT-2685: a clock-in on a booked vacation day needs a reason; returns the blocking leave id (for the audit) or null. */
+  private async requireReasonOnLeaveDay(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    dto: CreateHrAttendanceDto,
+    occurredAt: Date,
+    timezone: string,
+  ): Promise<string | null> {
+    if (dto.type !== AttendanceEventType.CLOCK_IN) return null;
+    const leave = await findBlockingLeave(
+      tx,
+      tenantId,
+      dto.employeeId,
+      occurredAt,
+      timezone,
+    );
+    if (!leave) return null;
+    if (!(dto.note ?? '').trim()) throw attendanceOnLeaveReasonRequired();
+    return leave.id;
+  }
+
+  /** Ids only: no name and no free text (the reason stays on the event note). */
+  private async auditLeaveDayEntry(
+    tx: Prisma.TransactionClient,
+    eventId: string,
+    employeeId: string,
+    leaveRequestId: string,
+    type: AttendanceEventType,
+  ): Promise<void> {
+    await this.audit.recordTenantMutation(
+      {
+        entityType: 'AttendanceEvent',
+        entityId: eventId,
+        action: AuditLogAction.CREATE,
+        source: 'ATTENDANCE_ON_LEAVE_DAY',
+        after: {
+          employee_id: employeeId,
+          leave_request_id: leaveRequestId,
+          type,
+        },
+      },
+      tx,
+    );
+  }
+
   async punchEmployee(dto: CreateHrAttendanceDto): Promise<PunchResponseDto> {
     this.identity.assertOwnerAdmin();
     const tenantId = await this.tenantContext.getTenantId();
@@ -621,13 +728,22 @@ export class HrAttendanceService {
       assertNotInFuture(occurredAt);
     }
     const note = dto.occurredAt ? requireNote(dto.note) : (dto.note ?? null);
-
+    const timezone = await this.getTenantTimezone(tenantId);
+    let leaveRequestId: string | null = null;
     let shiftEvents: SequenceEvent[] = [];
     let pausedTasks: PausedTaskWithSite[] = [];
     const event = await runSerializableWithRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
           pausedTasks = [];
+          leaveRequestId = null;
+          leaveRequestId = await this.requireReasonOnLeaveDay(
+            tx,
+            tenantId,
+            dto,
+            occurredAt,
+            timezone,
+          );
           if (!dto.occurredAt) {
             const lastEvent = await tx.attendanceEvent.findFirst({
               where: {
@@ -683,7 +799,7 @@ export class HrAttendanceService {
             );
           }
 
-          return tx.attendanceEvent.create({
+          const created = await tx.attendanceEvent.create({
             data: {
               tenant_id: tenantId,
               employee_id: dto.employeeId,
@@ -693,6 +809,16 @@ export class HrAttendanceService {
               note,
             },
           });
+          if (leaveRequestId) {
+            await this.auditLeaveDayEntry(
+              tx,
+              created.id,
+              dto.employeeId,
+              leaveRequestId,
+              dto.type,
+            );
+          }
+          return created;
         },
         { isolationLevel: 'Serializable' },
       ),

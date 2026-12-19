@@ -1,5 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
-import { WorkshopEstimateStatus } from '@prisma/client';
+import { Prisma, WorkshopEstimateStatus } from '@prisma/client';
+import { toMoney } from '../invoices/invoice-snapshot-v2.helpers.js';
+import { computeEstimateDeviation } from './workshop-estimate-list-deviation.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type {
   WorkshopEstimateDraftPreviewDto,
@@ -35,6 +37,37 @@ import {
 } from './workshop-estimate-version-expiry.js';
 
 const DEFAULT_OVERRUN_THRESHOLD_PCT = '15';
+
+type ObservedOverrun = Awaited<
+  ReturnType<WorkshopEstimateOverrunService['observe']>
+>;
+
+/** The customer notice of an observed overrun, in the shape the deviation computation of the list takes. */
+function deviationOverrunOf(overrun: ObservedOverrun) {
+  if (!overrun) return null;
+  return {
+    notified_at: overrun.notified_at ? new Date(overrun.notified_at) : null,
+    notified_amount_gross:
+      overrun.notified_amount_gross === null
+        ? null
+        : new Prisma.Decimal(overrun.notified_amount_gross),
+  };
+}
+
+/** Deviation of the current gross from the approved gross, computed like the estimates list (AUT-2719). */
+function estimateDeviationOf(
+  approvedGross: Parameters<typeof toMoney>[0],
+  currentGross: Parameters<typeof toMoney>[0],
+  thresholdPct: string,
+  overrun: ObservedOverrun,
+) {
+  return computeEstimateDeviation({
+    approvedGross: toMoney(approvedGross),
+    currentGross: toMoney(currentGross),
+    thresholdPct,
+    overrun: deviationOverrunOf(overrun),
+  });
+}
 
 export async function readWorkshopEstimate(
   prisma: PrismaService,
@@ -117,9 +150,21 @@ export async function readWorkshopEstimate(
     collectEstimateSourceLines(order.tasks),
   );
 
+  // The same computation as the estimates list, so the order page and the list never disagree (AUT-2719).
+  const deviation =
+    approvedSnapshot && current
+      ? estimateDeviationOf(
+          approvedSnapshot.totals.total_gross,
+          current.totalGross,
+          thresholdPct,
+          overrun,
+        )
+      : undefined;
+
   return toWorkshopEstimateDto({
     estimate,
     overrun,
+    deviation,
     sendEnabled: isCustomerEstimateSendEnabled(),
     thresholdPct,
     customerSendBlockers,

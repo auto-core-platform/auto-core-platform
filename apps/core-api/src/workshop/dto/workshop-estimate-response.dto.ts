@@ -120,11 +120,11 @@ export class WorkshopEstimateVersionSummaryDto {
   sent_at!: string | null;
 
   @ApiProperty({
-    enum: ['EMAIL', 'IN_PERSON'],
+    enum: ['EMAIL', 'IN_PERSON', 'AUTOSIGN'],
     nullable: true,
     description: 'How the version reached the customer; null while a draft.',
   })
-  sent_channel!: 'EMAIL' | 'IN_PERSON' | null;
+  sent_channel!: 'EMAIL' | 'IN_PERSON' | 'AUTOSIGN' | null;
 
   @ApiProperty({ type: String, nullable: true })
   valid_from!: string | null;
@@ -195,6 +195,28 @@ export class WorkshopEstimateResponseDto {
 
   @ApiProperty({ type: String })
   overrun_threshold_pct!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Gross total of the order now, priced like the approved version. Null while no version is approved.',
+  })
+  current_total_gross!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Deviation of the current gross total from the approved gross total in percent, one decimal. Null while no version is approved.',
+  })
+  deviation_pct!: string | null;
+
+  @ApiProperty({
+    description:
+      'Same rule as the estimates list: above approved x (1 + threshold) and the customer was not told the current total.',
+  })
+  deviates!: boolean;
 
   @ApiProperty({
     type: [WorkshopEstimateCustomerSendBlockerDto],

@@ -5,6 +5,7 @@ import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useWorkshopHolidays } from '@/api/workshop'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { InfoHint } from '@/components/ui/info-hint'
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -56,6 +57,11 @@ export function MissingHolidaysHint({
             ? t('leave.bookingSheet.holidaysMissing', { year: missingYear })
             : t('leave.holidaysMissingOpenDays', { year: missingYear })}
         </span>
+        {variant === 'openDays' ? (
+          <InfoHint label={t('leave.holidaysMissingOpenDaysHintLabel')}>
+            {t('leave.holidaysMissingOpenDaysHint')}
+          </InfoHint>
+        ) : null}
         {can(access, 'workshop.holiday.manage') ? (
           <Link to='/settings/hours' className='inline-flex min-h-11 items-center font-medium underline'>
             {t('leave.bookingSheet.holidaysSetup')}

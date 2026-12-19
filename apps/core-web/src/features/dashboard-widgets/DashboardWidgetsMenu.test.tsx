@@ -137,14 +137,14 @@ describe('dashboard widget menu', () => {
     seed([{ id: 'k', name: 'Customers List', sourceKey: 'customers', sourceLabel: 'Customers', href: '/customers' }])
     renderGrid()
 
-    const dialog = await openEditDialog('Kunden Liste')
+    const dialog = await openEditDialog('Kunden')
     const nameInput = within(dialog).getByLabelText('Widget-Name')
-    expect(nameInput).toHaveValue('Kunden Liste')
+    expect(nameInput).toHaveValue('Kunden')
 
     await choose(dialog, 'Anzeigeart', 'Kennzahl')
-    expect(nameInput).toHaveValue('Kunden Gesamt')
+    expect(nameInput).toHaveValue('Kunden gesamt')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }))
 
-    await waitFor(() => expect(stored()[0]).toMatchObject({ name: 'Kunden Gesamt', displayType: 'metric' }))
+    await waitFor(() => expect(stored()[0]).toMatchObject({ name: 'Kunden gesamt', displayType: 'metric' }))
   })
 })

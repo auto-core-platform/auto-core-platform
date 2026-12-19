@@ -144,6 +144,16 @@ export function buildPurchaseOrderCursorWhere(
           name: { contains: escapeLike(query.search), mode: 'insensitive' },
         },
       },
+      {
+        // Part number of a line (AUT-2575).
+        items: {
+          some: {
+            catalog_item: {
+              sku: { contains: escapeLike(query.search), mode: 'insensitive' },
+            },
+          },
+        },
+      },
     ];
   }
   return where;

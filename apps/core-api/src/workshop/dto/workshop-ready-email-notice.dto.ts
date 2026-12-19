@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { READY_EMAIL_NOTICE_CODES } from '../workshop-order-ready-notice.js';
 
 export class WorkshopReadyEmailNoticeDto {
@@ -10,4 +10,13 @@ export class WorkshopReadyEmailNoticeDto {
       'Human-readable reason for advisors when the ready notice is blocked, queued, sent or failed.',
   })
   message!: string;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description:
+      'When an advisor told the customer by phone that the car is ready. Set means the blocked hint is resolved.',
+  })
+  phone_informed_at?: string | null;
 }

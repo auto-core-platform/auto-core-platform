@@ -31,6 +31,7 @@ import {
   type ShopSuppliesSettings,
 } from './shop-supplies.helpers.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from '../workshop/workshop-line-item-order.js';
+import { workshopOrderAlreadyInvoiced } from '../common/errors/invoice-state-errors.js';
 
 export const DEFAULT_VAT_RATE = new Prisma.Decimal(
   resolveDefaultVatRate(process.env.DEFAULT_VAT_RATE),
@@ -382,9 +383,11 @@ function assertOrderNotBlockedByParts(
     }),
   );
   if (isBlocked) {
-    throw new ConflictException(
-      'Workshop order cannot be invoiced while part work is incomplete.',
-    );
+    throw new ConflictException({
+      code: 'WORKSHOP_ORDER_PARTS_INCOMPLETE',
+      message:
+        'Workshop order cannot be invoiced while part work is incomplete.',
+    });
   }
 }
 
@@ -407,13 +410,15 @@ export function assertOrderInvoiceable(
   // Flag OFF: one invoice per order, a cancelled one still blocks (today's behaviour).
   // Flag ON: the planner skips the (bearer, payer) groups that already have an invoice.
   if ((order.invoices ?? []).length > 0 && !options.splitInvoicing) {
-    throw new BadRequestException('Workshop order is already invoiced');
+    throw workshopOrderAlreadyInvoiced();
   }
 
   if (order.status !== WorkshopOrderStatus.COMPLETED) {
-    throw new BadRequestException(
-      'Only COMPLETED workshop orders can create invoices',
-    );
+    throw new BadRequestException({
+      code: 'INVOICE_ORDER_NOT_COMPLETED',
+      message: 'Only COMPLETED workshop orders can create invoices',
+      orderStatus: order.status,
+    });
   }
 
   assertOrderNotBlockedByParts(order.tasks ?? []);
@@ -553,7 +558,7 @@ function handleInvoiceCreationError(error: unknown): never {
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === 'P2002'
   ) {
-    throw new BadRequestException('Workshop order is already invoiced');
+    throw workshopOrderAlreadyInvoiced();
   }
   throw error;
 }

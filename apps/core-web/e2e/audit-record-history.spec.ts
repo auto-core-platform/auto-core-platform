@@ -1,3 +1,4 @@
+import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockCustomerDetailResponse, createMockInvoiceCreditContext, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
@@ -5,6 +6,9 @@ import { trackErrors } from './utils/track-errors'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { expectNoPageScroll } from './utils/phone-layout'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
+import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
+
+test.beforeEach(async ({ page }) => { await mockNoLegacyDocuments(page) })
 
 /** AUT-2196: audit rows name the record and link to it; record pages offer "Änderungsverlauf" with audit.read. */
 const CUSTOMER_ID = 'cust-audit-001'
@@ -218,7 +222,10 @@ for (const width of [375, 1280] as const) {
         await record.mock(page)
         await page.goto(record.path)
 
-        const link = page.getByTestId('audit-history-link')
+        // AUT-2492: below sm the vehicle header keeps the link in its "..." menu.
+        const inMenu = record.key === 'vehicle' && width === 375
+        if (inMenu) await page.getByRole('button', { name: deVehicles.detail.moreActions }).click()
+        const link = page.getByTestId(inMenu ? 'audit-history-menu-link' : 'audit-history-link')
         await expect(link).toBeVisible()
         await expect(link).toContainText(deCommon.actions.auditHistory)
         await expect(link).toHaveAttribute('href', record.href)

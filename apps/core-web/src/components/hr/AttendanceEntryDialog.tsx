@@ -17,13 +17,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { DateField } from '@/components/ui/date-field'
+import { DateField, guardDateSubmit } from '@/components/ui/date-field'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { formatAttendanceEventType } from '@/lib/i18n/enum-labels'
 import { entryDialogTitle, entrySuccessMessage, originalEntryLine } from './attendance-entry-summary'
 import { AttendanceShiftForm } from './AttendanceShiftForm'
 import { EntryNotices, useEntryNotices } from './AttendanceEntryExtras'
-import { isDraftComplete, isOccurredAtInFuture, todayInZone, toLocalParts, toOccurredAt, type AttendanceEntryDraft } from './attendance-entry-form'
+import { type EntryBlockReason, entryBlockReason, expectedNextType, isDraftComplete, isOccurredAtInFuture, todayInZone, toLocalParts, toOccurredAt, type AttendanceEntryDraft } from './attendance-entry-form'
 
 type AttendanceEventType = components['schemas']['AttendanceEventType']
 
@@ -48,8 +50,8 @@ type AttendanceEntryDialogProps = {
   onClose: () => void
 }
 
-function initialDraft(target: EntryFormTarget, timezone: string): AttendanceEntryDraft {
-  if (target.mode === 'add') return { type: 'CLOCK_OUT', date: target.day, time: '', reason: '' }
+function initialDraft(target: EntryFormTarget, timezone: string, dayEvents: readonly AttendanceEvent[]): AttendanceEntryDraft {
+  if (target.mode === 'add') return { type: expectedNextType(dayEvents, target.employeeId), date: target.day, time: '', reason: '' }
   const { date, time } = toLocalParts(target.event.occurredAt, timezone)
   return { type: target.event.type, date, time, reason: '' }
 }
@@ -103,7 +105,7 @@ function TimeFields({ draft, timezone, timeInFuture, dateInFuture, patch }: Time
         {dateInFuture ? <p id='entry-date-error' role='alert' className='text-sm text-destructive'>{t('clock.entry.dateInFuture')}</p> : null}
       </div>
       <div className='space-y-1'>
-        <label htmlFor='entry-time' className='text-sm font-medium'>{t('clock.entry.time')}</label>
+        <label htmlFor='entry-time' className={`text-sm font-medium ${REQUIRED_LABEL_CLASS}`}>{t('clock.entry.time')}</label>
         <Input id='entry-time' type='time' className='min-h-11' value={draft.time} aria-invalid={timeInFuture || undefined} aria-describedby={timeInFuture ? 'entry-time-error' : undefined} onChange={(event) => patch({ time: event.target.value })} />
         {timeInFuture ? <p id='entry-time-error' role='alert' className='text-sm text-destructive'>{t('clock.entry.timeInFuture')}</p> : null}
       </div>
@@ -129,14 +131,20 @@ function dispatchEntry(m: EntryMutations, target: EntryFormTarget, v: EntryValue
   }
 }
 
-function EntryFooter({ mode, disabled, onClose }: { mode: EntryFormTarget['mode']; disabled: boolean; onClose: () => void }) {
+const BLOCK_REASON_ID = 'entry-block-reason'
+
+function EntryFooter({ mode, pending, block, onClose }: { mode: EntryFormTarget['mode']; pending: boolean; block: EntryBlockReason | null; onClose: () => void }) {
   const { t } = useTranslation('hr')
+  const reason = block ? t(block === 'reason' ? `clock.entry.${mode}.reasonMissing` : `clock.entry.blocked.${block}`) : null
   return (
     <DialogFooter className='gap-2 max-sm:flex-col-reverse'>
       <Button type='button' variant='outline' className='min-h-11' onClick={onClose}>{t('clock.entry.close')}</Button>
-      <Button type='submit' className='min-h-11' variant={mode === 'cancel' ? 'destructive' : 'default'} disabled={disabled}>
-        {t(`clock.entry.${mode}.submit`)}
-      </Button>
+      <div className='flex flex-col gap-1 sm:items-end'>
+        <Button type='submit' className='min-h-11' variant={mode === 'cancel' ? 'destructive' : 'default'} disabled={pending || block !== null} aria-describedby={disabledReasonDescribedBy(BLOCK_REASON_ID, reason)}>
+          {t(`clock.entry.${mode}.submit`)}
+        </Button>
+        <DisabledReason id={BLOCK_REASON_ID} reason={reason} />
+      </div>
     </DialogFooter>
   )
 }
@@ -155,7 +163,7 @@ function OriginalEntry({ target, timezone }: { target: EntryFormTarget; timezone
 
 function EntryForm({ target, timezone, dayEvents, employeeName, onRetarget, onClose }: { target: EntryFormTarget; timezone: string; dayEvents: readonly AttendanceEvent[]; employeeName?: string; onRetarget?: (target: AttendanceEntryTarget) => void; onClose: () => void }) {
   const { t, i18n } = useTranslation('hr')
-  const [draft, setDraft] = useState(() => initialDraft(target, timezone))
+  const [draft, setDraft] = useState(() => initialDraft(target, timezone, dayEvents))
   const notices = useEntryNotices(target, dayEvents)
   const punch = usePunchEmployeeClock()
   const correct = useCorrectAttendanceEvent()
@@ -183,7 +191,7 @@ function EntryForm({ target, timezone, dayEvents, employeeName, onRetarget, onCl
   }
 
   return (
-    <form onSubmit={handleSubmit} className='space-y-4' noValidate>
+    <form onSubmit={guardDateSubmit(handleSubmit)} className='space-y-4' noValidate>
       <DialogHeader>
         <DialogTitle>{entryDialogTitle(t, target.mode, employeeName)}</DialogTitle>
         <OriginalEntry target={target} timezone={timezone} />
@@ -192,15 +200,15 @@ function EntryForm({ target, timezone, dayEvents, employeeName, onRetarget, onCl
       {withTime ? <TimeFields draft={draft} timezone={timezone} timeInFuture={timeInFuture} dateInFuture={dateInFuture} patch={patch} /> : null}
 
       <div className='space-y-1'>
-        <label htmlFor='entry-reason' className='text-sm font-medium'>
+        <label htmlFor='entry-reason' className={`text-sm font-medium ${REQUIRED_LABEL_CLASS}`}>
           {t(target.mode === 'add' ? 'clock.entry.note' : 'clock.entry.reason')}
         </label>
-        <Input id='entry-reason' className='min-h-11' value={draft.reason} onChange={(event) => patch({ reason: event.target.value })} />
+        <Input id='entry-reason' className='min-h-11' aria-required='true' value={draft.reason} onChange={(event) => patch({ reason: event.target.value })} />
       </div>
 
       <EntryNotices {...notices.noticeProps} timezone={timezone} onRetarget={onRetarget} />
 
-      <EntryFooter mode={target.mode} disabled={pending || timeInFuture || dateInFuture || !isDraftComplete(draft, withTime)} onClose={onClose} />
+      <EntryFooter mode={target.mode} pending={pending} block={entryBlockReason(draft, withTime, timeInFuture || dateInFuture)} onClose={onClose} />
     </form>
   )
 }

@@ -154,6 +154,30 @@ describe('MCP customer proposal tools (AUT-613)', () => {
     ).toBe(true);
   });
 
+  it('publishes the address warning of a create proposal (AUT-2711)', () => {
+    const result = {
+      tool: 'propose_customer_create',
+      tier: 'PROPOSE',
+      status: 'needs_approval',
+      would_change: [],
+      pending_action_id: '00000000-0000-4000-8000-000000000050',
+      trace_id: 'trace-1',
+      diff: [],
+      duplicate_candidates: [],
+      warnings: ['ADDRESS_NEEDED_FOR_ORDER: street, zip and city'],
+      proposal: {
+        payload: {},
+        would_change: [],
+        preview: {},
+        provisional: true,
+      },
+    };
+
+    expect(
+      mcpToolOutputSchemas.propose_customer_create.safeParse(result).success,
+    ).toBe(true);
+  });
+
   it('masks email, phone and address in the action-log inputSummary', async () => {
     const deps = {
       prisma: {
@@ -288,6 +312,7 @@ describe('MCP customer proposal tools (AUT-613)', () => {
               display_name_initials: 'MM',
             },
           ],
+          warnings: ['ADDRESS_NEEDED_FOR_ORDER: street, zip and city'],
         },
         wouldChange: [],
       };
@@ -317,6 +342,9 @@ describe('MCP customer proposal tools (AUT-613)', () => {
           match_reasons: ['phone'],
           display_name_initials: 'MM',
         },
+      ]);
+      expect(result.warnings).toEqual([
+        'ADDRESS_NEEDED_FOR_ORDER: street, zip and city',
       ]);
       expect(result.status).toBe('needs_approval');
     });

@@ -287,6 +287,17 @@ describe("FinanceSettingsTab (AUT-1007 / AUT-1067)", () => {
     expect(preview).toHaveTextContent("RE-2026-0011");
   });
 
+  it("AUT-2599: titles the lock section once, shows the placeholder example and no {YYYY} help line", () => {
+    render(<FinanceTabHarness canEdit={true} />);
+    expect(screen.getByRole("heading", { name: deSettings.finance.fiscal.title })).toBeInTheDocument();
+    expect(screen.queryByText(deSettings.finance.invoicing.prefixHint)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(deSettings.finance.invoicing.prefix)).toHaveAttribute(
+      "placeholder",
+      deSettings.finance.invoicing.prefixPlaceholder,
+    );
+    expect(screen.getByRole("button", { name: deSettings.finance.invoicing.prefixHintLabel })).toBeInTheDocument();
+  });
+
   it("shows a field error and does not save when the prefix is empty", () => {
     render(<FinanceTabHarness canEdit={true} />);
     fireEvent.change(

@@ -1,0 +1,62 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useRef } from 'react'
+import { fetchWithAuth } from '@/api/client'
+import { invoiceKeys } from '@/api/sales'
+import {
+  invoiceSettlementKeys,
+  throwIfSettlementResponseNotOk,
+  type SettlementResponse,
+} from '@/api/useInvoiceSettlement'
+import { generateId } from '@/lib/id'
+
+export type RecordTransferInput = { bookingDate: string; amount: string; reference: string }
+
+async function postTransfer(path: string, payload: unknown): Promise<SettlementResponse> {
+  const response = await fetchWithAuth(path, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const body = (await response.json().catch(() => ({}))) as SettlementResponse
+  throwIfSettlementResponseNotOk(response, body, 'settlement.errors.recordFailed')
+  return body
+}
+
+function useRefreshInvoice(invoiceId: string) {
+  const queryClient = useQueryClient()
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
+    void queryClient.invalidateQueries({ queryKey: invoiceSettlementKeys.detail(invoiceId) })
+  }
+}
+
+/** Records a bank transfer without a statement (AUT-2640); one idempotency key per attempt, renewed after success. */
+export function useRecordTransferPayment(invoiceId: string) {
+  const keyRef = useRef(generateId())
+  const refresh = useRefreshInvoice(invoiceId)
+  return useMutation({
+    mutationKey: [...invoiceKeys.all, 'transfer', 'record'],
+    mutationFn: (input: RecordTransferInput) =>
+      postTransfer(`/api/invoices/${invoiceId}/transfer-payments`, {
+        idempotencyKey: keyRef.current,
+        ...input,
+      }),
+    onSuccess: () => {
+      keyRef.current = generateId()
+      refresh()
+    },
+  })
+}
+
+export function useReverseTransferPayment(invoiceId: string) {
+  const refresh = useRefreshInvoice(invoiceId)
+  return useMutation({
+    mutationKey: [...invoiceKeys.all, 'transfer', 'reverse'],
+    mutationFn: (input: { paymentId: string; reason: string }) =>
+      postTransfer(`/api/invoices/${invoiceId}/transfer-payments/${input.paymentId}/reverse`, {
+        reason: input.reason,
+      }),
+    onSuccess: refresh,
+  })
+}

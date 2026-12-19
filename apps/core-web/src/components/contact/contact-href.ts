@@ -8,3 +8,8 @@ export function contactHref(kind: ContactKind, value: string): string {
   const normalized = digits.startsWith('+') ? `+${digits.slice(1).replace(/\+/g, '')}` : digits.replace(/\+/g, '')
   return `tel:${normalized}`
 }
+
+/** A phone value is linkable only with at least one digit (AUT-2470); old data like "abc" stays plain text. */
+export function hasPhoneDigits(value: string): boolean {
+  return /\d/.test(value)
+}

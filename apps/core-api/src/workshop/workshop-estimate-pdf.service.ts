@@ -23,6 +23,7 @@ import {
   verifyFrozenAssetMetadata,
   verifyFrozenLogoHash,
 } from '../invoices/invoice-pdf-branding.helpers.js';
+import { wakeWaitingSignatureDispatches } from './workshop-estimate-signature-wake.js';
 import { buildEstimateSnapshotInTx } from './workshop-estimate-snapshot-builder.js';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -309,12 +310,14 @@ export class WorkshopEstimatePdfService {
             snapshotSha256,
             logoPng,
           );
-          return await this.persistArchive(
+          const generated = await this.persistArchive(
             versionId,
             resolvedTenantId,
             archive,
             new Date(),
           );
+          await this.wakeSignatureDispatches(resolvedTenantId, versionId);
+          return generated;
         } catch (error) {
           this.logger.error(
             `Workshop estimate PDF generation failed for ${versionId}: ${toErrorMessage(error)}`,
@@ -325,6 +328,8 @@ export class WorkshopEstimatePdfService {
             resolvedTenantId,
             SAFE_GENERATION_ERROR,
           );
+          // A waiting signature request fails fast with ESTIMATE_PDF_FAILED instead of waiting out its backoff.
+          await this.wakeSignatureDispatches(resolvedTenantId, versionId);
           throw error;
         }
       },
@@ -394,7 +399,10 @@ export class WorkshopEstimatePdfService {
     const archive = readArchivePointer(row);
     const snapshotSha256 = row.snapshot_sha256;
     if (!archive || !snapshotSha256) {
-      throw new NotFoundException('Estimate PDF is not generated yet');
+      throw new NotFoundException({
+        code: 'ESTIMATE_PDF_NOT_GENERATED',
+        message: 'Estimate PDF is not generated yet',
+      });
     }
     const expectedKey = buildArchiveKey(scope.tenantId, row.id, snapshotSha256);
     if (archive.key !== expectedKey) {
@@ -582,6 +590,17 @@ export class WorkshopEstimatePdfService {
       throw new NotFoundException('Workshop estimate version not found');
     }
     return row;
+  }
+
+  private wakeSignatureDispatches(
+    tenantId: string,
+    versionId: string,
+  ): Promise<void> {
+    return wakeWaitingSignatureDispatches(
+      { prisma: this.prisma, cloudTasks: this.cloudTasks },
+      tenantId,
+      versionId,
+    );
   }
 
   private async clearGenerationError(

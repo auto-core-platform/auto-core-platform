@@ -194,12 +194,21 @@ test.describe('Workshop order undo toast above sticky chrome (AUT-919)', () => {
 
     const undoButton = page.getByRole('button', { name: undoAction }).last()
     await expect(undoButton).toBeVisible()
-    const undoBox = await undoButton.boundingBox()
     const footer = page.locator('[data-sticky-bottom-chrome]').first()
     await expect(footer).toBeVisible()
     const footerBox = await footer.boundingBox()
     const toast = page.locator('[data-sonner-toast]').last()
+    // Wait for the toast's enter animation to finish before measuring it against the footer.
+    await expect
+      .poll(async () => {
+        const first = await toast.boundingBox()
+        await page.waitForTimeout(250)
+        const second = await toast.boundingBox()
+        return first !== null && second !== null && Math.abs(first.y - second.y) < 0.5
+      })
+      .toBe(true)
     const toastBox = await toast.boundingBox()
+    const undoBox = await undoButton.boundingBox()
     expect(undoBox).not.toBeNull()
     expect(footerBox).not.toBeNull()
     expect(toastBox).not.toBeNull()
@@ -255,7 +264,7 @@ test.describe('Workshop order undo toast above sticky chrome (AUT-919)', () => {
     expect(undoBox!.y + undoBox!.height).toBeLessThanOrEqual(footerBox!.y + 2)
 
     await checkoutAction.click()
-    await expect(page.getByRole('heading', { name: deWorkshop.checkout.title, exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: deWorkshop.checkout.title, exact: true })).toBeVisible()
 
     await undoButton.click()
     await expect(page.getByText(deWorkshop.orderDetail.toast.notesUndoSuccess)).toBeVisible()
@@ -428,7 +437,7 @@ test.describe('Abrechnung draft number (AUT-1027)', () => {
     const corePage = new AutoCorePage(page, copy.checkout.primaryAction)
     await corePage.navigate('/workshop/orders/wo-aut-1027')
     await page.getByRole('button', { name: copy.checkout.primaryAction, exact: true }).click()
-    const label = copy.checkoutSummary.invoiceLabel.replace('{{number}}', draftNumber)
+    const label = copy.checkoutSummary.titleDraft.replace('{{number}}', draftNumber)
     await expect(page.getByText(label, { exact: true })).toBeVisible()
     await expect(page.getByText(invoiceId)).toHaveCount(0)
     await expect(page.getByText('70aa2593')).toHaveCount(0)

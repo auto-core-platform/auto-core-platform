@@ -95,7 +95,7 @@ describe('Receivables API (e2e)', () => {
     invoiceId: string,
     amount: number,
     status: PaymentStatus = PaymentStatus.SETTLED,
-    extra: { external_receipt_date?: Date } = {},
+    extra: { external_receipt_date?: Date; transfer_date?: Date } = {},
   ) =>
     prisma.payment.create({
       data: {
@@ -212,6 +212,15 @@ describe('Receivables API (e2e)', () => {
       lastPaymentDate: offsetDay(40),
       paymentUnderReview: false,
     });
+  });
+
+  it('AUT-2640 lastPaymentDate uses the value date of a manual transfer, not the day it was recorded', async () => {
+    const invoice = await createInvoice({ gross: 1000, number: 'RE-RCV-TRANSFER' });
+    await pay(invoice.id, 300, PaymentStatus.SETTLED, {
+      transfer_date: new Date(`${offsetDay(40)}T00:00:00.000Z`),
+    });
+    const row = (await rows()).find((r) => r.invoiceNumber === 'RE-RCV-TRANSFER');
+    expect(row).toMatchObject({ lastPaymentDate: offsetDay(40) });
   });
 
   it('AUT-2542 lastPaymentDate ignores a newer REVERSED payment', async () => {
@@ -635,10 +644,10 @@ describe('Receivables API (e2e)', () => {
     expect(response.text.startsWith('\ufeff')).toBe(true);
     const [header, first] = response.text.slice(1).split('\r\n');
     expect(header).toBe(
-      'Rechnungsnr.;Rechnungsdatum;Fällig am;Kunde;Rechtsträger;Standort;Währung;Brutto;Gutgeschrieben;Bezahlt;Offen;Tage überfällig;Bucket;Letzte Zahlung;Zahlung in Prüfung;Überzahlung;Guthaben',
+      'Rechnungsnr.;Rechnungsdatum;Fällig am;Kunde;Rechtsträger;Standort;Währung;Brutto;Gutgeschrieben;Bezahlt;Offen;Tage überfällig;Alter;Letzte Zahlung;Zahlung in Prüfung;Überzahlung;Guthaben',
     );
     expect(first).toMatch(
-      /;Muster GmbH;.*;EUR;\d+,\d{2};0,00;0,00;\d+,\d{2};\d+;[A-Z_0-9]+;;nein;nein;0,00$/,
+      /;Muster GmbH;.*;EUR;\d+,\d{2};0,00;0,00;\d+,\d{2};\d+;(?:Nicht fällig|[^;]+ Tage);;nein;nein;0,00$/,
     );
   });
 

@@ -191,7 +191,14 @@ describe('Workshop invoice draft staleness (e2e, AUT-2422)', () => {
     const { invoiceId } = await createOrderWithDraft();
     await auth(api().patch(`/api/invoices/${invoiceId}/issue`)).expect(200);
 
-    await auth(api().delete(`/api/invoices/${invoiceId}`)).expect(400);
+    const refused = await auth(
+      api().delete(`/api/invoices/${invoiceId}`),
+    ).expect(409);
+    expect(refused.body.code).toBe('INVOICE_NOT_DRAFT');
+    const reissued = await auth(
+      api().patch(`/api/invoices/${invoiceId}/issue`),
+    ).expect(409);
+    expect(reissued.body.code).toBe('INVOICE_NOT_DRAFT');
 
     const invoice = await prisma.invoice.findFirstOrThrow({
       where: { id: invoiceId },
@@ -208,7 +215,9 @@ describe('Workshop invoice draft staleness (e2e, AUT-2422)', () => {
     // The second request may get the issued invoice back or be refused, but never a second number.
     const issued = responses.filter((res) => res.status === 200);
     expect(issued.length).toBeGreaterThanOrEqual(1);
-    const numbers = new Set(issued.map((res) => res.body.invoice_number as string));
+    const numbers = new Set(
+      issued.map((res) => res.body.invoice_number as string),
+    );
     expect(numbers.size).toBe(1);
     const [number] = [...numbers];
 

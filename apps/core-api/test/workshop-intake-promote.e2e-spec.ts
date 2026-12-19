@@ -409,6 +409,11 @@ describe('Workshop intake promote (e2e)', () => {
 
     it('takes over an appointment on another day after the explicit choice', async () => {
       const { vehicle, scheduled } = await scheduleFor(3);
+      const ordersOf = () =>
+        prisma.workshopOrder.count({
+          where: { tenant_id: tenantId, vehicle_id: vehicle.id },
+        });
+      const before = await ordersOf();
       const intake = await request(app.getHttpServer())
         .post('/api/workshop/orders')
         .set('Authorization', `Bearer ${authToken}`)
@@ -419,6 +424,8 @@ describe('Workshop intake promote (e2e)', () => {
         .expect(201);
       expect(intake.body.id).toBe(scheduled.body.id);
       expect(intake.body.status).toBe('INTAKE');
+      // AUT-2626: "Fahrzeug annehmen" never adds a second order for the taken-over appointment.
+      expect(await ordersOf()).toBe(before);
     });
 
     it('createSeparate creates a new order and keeps the appointment', async () => {

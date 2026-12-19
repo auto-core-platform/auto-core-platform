@@ -61,6 +61,23 @@ async function fillInvite(page: Page) {
 }
 
 test.describe('Mitglied einladen (AUT-1646)', () => {
+  test('AUT-2637: WHEN the invite dialog is open THEN "Abbrechen" stands left of the submit button and closes it', async ({ page }, testInfo) => {
+    const problems = await openTeam(page, [])
+    await page.setViewportSize({ width: 1280, height: 812 })
+    await page.getByRole('button', { name: '+ Mitglied' }).click()
+    const dialog = page.getByRole('dialog')
+    const cancel = dialog.getByRole('button', { name: 'Abbrechen', exact: true })
+    const submit = dialog.getByRole('button', { name: 'Mitglied einladen' })
+    await expect(cancel).toBeVisible()
+    const cancelBox = (await cancel.boundingBox())!
+    const submitBox = (await submit.boundingBox())!
+    expect(cancelBox.x + cancelBox.width).toBeLessThanOrEqual(submitBox.x)
+    await testInfo.attach('team-invite-cancel-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await cancel.click()
+    await expect(dialog).toBeHidden()
+    expect(problems).toEqual([])
+  })
+
   test('sends exactly one invitation and names the address with a copy-link button', async ({ page }, testInfo) => {
     const problems = await openTeam(page, [member('m1', 'Anna', 'ACCEPTED')])
     const posts: unknown[] = []
@@ -150,6 +167,65 @@ test.describe('Mitglied einladen (AUT-1646)', () => {
     await testInfo.attach('team-invite-resent-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems).toEqual([])
   })
+
+  for (const [width, height] of [[375, 812], [1280, 800]] as const) {
+    test(`AUT-2613: status Aktiv/Eingeladen/Inaktiv and one sentence per role at ${width}px`, async ({ page }, testInfo) => {
+      const problems = await openTeam(page, [
+        member('m1', 'Anna', 'ACCEPTED'),
+        member('m2', 'Neu', 'INVITED'),
+        { ...member('m3', 'Karl', 'ACCEPTED'), isActive: false },
+      ])
+      await page.setViewportSize({ width, height })
+      const rows = page.locator('[data-table-row="true"]')
+      await expect(rows).toHaveCount(3)
+      await expect(rows.nth(0)).toContainText('Aktiv')
+      await expect(rows.nth(1)).toContainText('Eingeladen')
+      await expect(rows.nth(2)).toContainText('Inaktiv')
+      await testInfo.attach(`team-list-status-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: '+ Mitglied' }).click()
+      const hints = page.getByTestId('team-invite-role-hints')
+      await expect(hints.locator('li')).toHaveCount(4)
+      await expect(hints).toContainText('Arbeitet Aufträge ab und bucht Zeiten.')
+      await expect(hints).toContainText('Verwaltet Team, Einstellungen und alle Werkstattdaten.')
+      const box = (await hints.boundingBox())!
+      expect(box.x + box.width, 'no horizontal overflow').toBeLessThanOrEqual(width)
+      await testInfo.attach(`team-invite-role-hints-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
+  }
+
+  for (const width of [375, 1280]) {
+    test(`an open invitation answers 409 with a German hint and "Erneut senden" (AUT-2604, ${width}px)`, async ({ page }, testInfo) => {
+      const problems = await openTeam(page, [{ ...member('m2', 'Neu', 'INVITED'), email: 'neu.mechaniker@example.at' }])
+      await page.setViewportSize({ width, height: 812 })
+      const resends: string[] = []
+      await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/invite'), (route) =>
+        route.fulfill(
+          json({ statusCode: 409, code: 'INVITATION_PENDING', message: 'x', params: { memberId: 'm2' } }, 409),
+        ),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/m2/resend-invite'), (route) => {
+        resends.push(route.request().url())
+        return route.fulfill(json({ ...member('m2', 'Neu', 'INVITED'), email: 'neu.mechaniker@example.at', inviteLink: LINK, emailSent: true }, 201))
+      })
+
+      await fillInvite(page)
+
+      const hint = page.getByTestId('team-invite-pending')
+      await expect(hint).toContainText('Einladung läuft noch')
+      const resend = hint.getByRole('button', { name: 'Erneut senden' })
+      expect((await resend.boundingBox())!.height, 'touch target').toBeGreaterThanOrEqual(44)
+      await testInfo.attach(`team-invite-pending-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await resend.click()
+      await expect(page.getByTestId('team-invite-success')).toContainText('Einladung an neu.mechaniker@example.at gesendet.')
+      expect(resends).toHaveLength(1)
+      await testInfo.attach(`team-invite-pending-resent-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      // The intended 409 is the only tenant-members failure.
+      expect(problems.filter((problem) => !problem.startsWith('http 409'))).toEqual([])
+    })
+  }
 
   test('invites with two sites, the active one preselected (AUT-1647)', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     const problems = await openTeam(page, [])

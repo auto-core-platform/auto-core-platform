@@ -31,6 +31,7 @@ export function PhonePunchSheet({ open, onOpenChange }: PhonePunchSheetProps) {
           {clock && !clockError ? (
             <AttendancePunchBar
               state={clock.state}
+              clockInBlockedByLeave={clock.leaveBlocksClockIn === true}
               pending={isPending}
               touchFriendly
               onPunch={(type) =>

@@ -164,7 +164,9 @@ describe('WorkshopHoursSettingsPanel', () => {
     expect(screen.getByRole('button', { name: deSettings.workshopHours.saveHours })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: deSettings.workshopHours.holidays.createButton })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: deSettings.workshopHours.holidays.import })).toBeInTheDocument()
-    expect(screen.getByLabelText(deSettings.workshopHours.timezone)).toHaveValue('Europe/Vienna')
+    expect(screen.getByRole('combobox', { name: deSettings.workshopHours.timezone })).toHaveTextContent(
+      deSettings.workshopHours.timezoneOptions.vienna,
+    )
     expect(screen.getByRole('button', { name: 'copy-from-site-hours' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'copy-from-site-holidays' })).toBeInTheDocument()
   })
@@ -198,9 +200,8 @@ describe('WorkshopHoursSettingsPanel', () => {
   it('saves timezone and weekday hours for admins', async () => {
     renderTab()
 
-    fireEvent.change(screen.getByLabelText(deSettings.workshopHours.timezone), {
-      target: { value: 'Europe/Berlin' },
-    })
+    fireEvent.keyDown(screen.getByRole('combobox', { name: deSettings.workshopHours.timezone }), { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('option', { name: deSettings.workshopHours.timezoneOptions.berlin }))
 
     const wednesdayRow = document.getElementById('weekday-closed-3')?.closest('div.grid')
     const timeInputs = wednesdayRow?.querySelectorAll('input[placeholder="HH:MM"]')
@@ -289,7 +290,7 @@ describe('WorkshopHoursSettingsPanel', () => {
     expect(screen.queryByRole('button', { name: deSettings.workshopHours.holidays.createButton })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deSettings.workshopHours.holidays.import })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /copy-from-site/ })).not.toBeInTheDocument()
-    expect(screen.getByLabelText(deSettings.workshopHours.timezone)).toBeDisabled()
+    expect(screen.getByRole('combobox', { name: deSettings.workshopHours.timezone })).toBeDisabled()
   })
 
   it('creates an annual holiday from the dialog', async () => {

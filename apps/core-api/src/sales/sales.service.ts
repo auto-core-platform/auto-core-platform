@@ -9,6 +9,7 @@ import { FinanceService } from '../finance/finance.service.js';
 import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
 import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
 import { InvoiceStatus } from '@prisma/client';
+import { InvoiceReadScopeService } from './invoice-read-scope.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
@@ -30,6 +31,7 @@ import {
 import { InvoiceFinalizationService } from './invoice-finalization.service.js';
 import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
 import { invoiceBalanceSelect } from '../finance/receivables/invoice-balance.js';
+import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
 
 @Injectable()
 export class SalesService {
@@ -39,6 +41,7 @@ export class SalesService {
     private readonly tenantContext: TenantContextService,
     private readonly invoiceFinalization: InvoiceFinalizationService,
     private readonly siteContext: SiteContextService,
+    private readonly invoiceReadScope: InvoiceReadScopeService,
   ) {}
 
   createDraft(createInvoiceDto: CreateInvoiceDto): never {
@@ -63,7 +66,7 @@ export class SalesService {
       throw new NotFoundException('Invoice not found');
     }
     if (existing.status !== InvoiceStatus.DRAFT) {
-      throw new BadRequestException('Only DRAFT invoices can be updated');
+      throw invoiceNotDraft();
     }
     if (existing.workshop_order_id) {
       throw new BadRequestException({
@@ -149,7 +152,7 @@ export class SalesService {
     }
 
     if (invoice.status !== InvoiceStatus.DRAFT) {
-      throw new BadRequestException('Only DRAFT invoices can be finalized');
+      throw invoiceNotDraft();
     }
 
     assertInvoiceItemsValid(
@@ -174,32 +177,37 @@ export class SalesService {
     return omitInvoiceSnapshot(finalized);
   }
 
-  async findAll() {
+  /**
+   * One bounded page of the offset list (AUT-2538): `limit` rows (validated, 1 to 100), newest first, line items only
+   * in the detail view.
+   */
+  async findAll(limit: number, page: number) {
     const tenantId = await this.tenantContext.getTenantId();
+    const siteWhere = await this.invoiceReadScope.siteWhere();
     const { credit_notes, payments } = invoiceBalanceSelect(tenantId);
     const invoices = await this.prisma.invoice.findMany({
-      where: { tenant_id: tenantId },
+      where: { tenant_id: tenantId, ...siteWhere },
       include: {
         customer: true,
-        items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
         credit_notes,
         payments,
         vehicle: true,
         sales_order: { select: { order_number: true } },
         workshop_order: { select: { order_number: true } },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+      skip: (page - 1) * limit,
     });
-    return invoices.map((invoice) =>
-      omitInvoiceSnapshot(orderItemsBySnapshot(invoice)),
-    );
+    return invoices.map((invoice) => omitInvoiceSnapshot(invoice));
   }
 
   async findOne(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
+    const siteWhere = await this.invoiceReadScope.siteWhere();
     const { credit_notes, payments } = invoiceBalanceSelect(tenantId);
     const invoice = await this.prisma.invoice.findFirst({
-      where: { id, tenant_id: tenantId },
+      where: { id, tenant_id: tenantId, ...siteWhere },
       include: {
         customer: true,
         items: {

@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { getErrorMessage } from '@/lib/error-utils'
 import { InfoHint } from '@/components/ui/info-hint'
 import { flattenLocations } from './use-location-create-form'
-import { LocationTextInput, locationFieldErrorsFromApi, type LocationFieldErrors } from './location-text-field'
+import { LocationTextInput, locationFieldErrorsFromApi, locationRequiredErrors, upperCaseLocationCode, type LocationFieldErrors } from './location-text-field'
 
 // Mirrors the hierarchy rules of the API (location-hierarchy.helpers.ts).
 const ALLOWED_PARENT_TYPES: Partial<Record<LocationType, readonly LocationType[]>> = {
@@ -42,6 +42,7 @@ function EditForm({ location, tree, onClose }: { location: StorageLocation; tree
     const [parentId, setParentId] = React.useState(location.parent_id ?? '')
     const [isActive, setIsActive] = React.useState(location.is_active !== false)
     const isRoot = location.type === 'warehouse'
+    const stockPositions = location._count?.countableStocks ?? 0
     const parents = selectableParents(location, tree)
     const currentParent = parents.some(loc => loc.id === location.parent_id)
         ? undefined
@@ -49,6 +50,10 @@ function EditForm({ location, tree, onClose }: { location: StorageLocation; tree
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault()
+        if (updateMutation.isPending) return
+        const missing = locationRequiredErrors({ name, code }, location.code)
+        setFieldErrors(missing)
+        if (Object.keys(missing).length > 0) return
         try {
             await updateMutation.mutateAsync({
                 id: location.id,
@@ -67,7 +72,7 @@ function EditForm({ location, tree, onClose }: { location: StorageLocation; tree
     }
 
     return (
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <LocationTextInput
                 id="location-edit-name"
                 label={t('storageLocations.form.name')}
@@ -80,7 +85,7 @@ function EditForm({ location, tree, onClose }: { location: StorageLocation; tree
                 label={t('storageLocations.form.code')}
                 value={code}
                 errorCode={fieldErrors.code}
-                onChange={value => { setCode(value); setFieldErrors(prev => ({ ...prev, code: undefined })) }}
+                onChange={value => { setCode(upperCaseLocationCode(value)); setFieldErrors(prev => ({ ...prev, code: undefined })) }}
             />
             <div className="space-y-2">
                 <label htmlFor="location-edit-parent" className="text-sm font-medium">{t('storageLocations.form.parent')}</label>
@@ -109,6 +114,11 @@ function EditForm({ location, tree, onClose }: { location: StorageLocation; tree
                 </label>
                 <InfoHint label={t('storageLocations.edit.activeHintAria')}>{t('storageLocations.edit.activeHint')}</InfoHint>
             </div>
+            {!isActive && location.is_active !== false && stockPositions > 0 && (
+                <p role="status" className="text-sm text-muted-foreground">
+                    {t('storageLocations.edit.stockRemains', { count: stockPositions })}
+                </p>
+            )}
             <DialogFooter className="max-sm:gap-2">
                 <Button type="button" variant="outline" className="max-md:min-h-11" onClick={onClose}>{t('storageLocations.cancel')}</Button>
                 <Button type="submit" className="max-md:min-h-11" disabled={updateMutation.isPending}>

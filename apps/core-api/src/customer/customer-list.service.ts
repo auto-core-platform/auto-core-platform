@@ -29,10 +29,14 @@ import {
 
 import { buildRestrictedWhere } from './customer-legacy-restriction.js';
 import { buildCustomerSearchWhere } from './customer-search-where.js';
+import { buildPrivacyStaleWhere } from './customer-privacy-stale-filter.js';
 
 function buildCustomerListWhere(
   tenantId: string,
-  query: Pick<CustomerCursorQuery, 'search' | 'type' | 'restricted'>,
+  query: Pick<
+    CustomerCursorQuery,
+    'search' | 'type' | 'restricted' | 'privacy_stale'
+  >,
   legacyEntityIds: string[],
 ): Prisma.CustomerWhereInput {
   const base: Prisma.CustomerWhereInput = {
@@ -122,6 +126,10 @@ export class CustomerListService {
               externalId: query.search,
             })
           : [];
+        const privacyStale =
+          query.privacy_stale === 'true'
+            ? await buildPrivacyStaleWhere(tx, tenantId)
+            : undefined;
         const result = await fetchKeysetListPage(
           {
             endpoint: CUSTOMER_CURSOR_ENDPOINT,
@@ -139,7 +147,7 @@ export class CustomerListService {
             limit: resolveCustomerCursorLimit(query.limit),
             baseWhere: {
               ...buildCustomerListWhere(tenantId, query, legacyEntityIds),
-              AND: customFilters,
+              AND: [...customFilters, ...(privacyStale ? [privacyStale] : [])],
             },
           },
           {
@@ -174,7 +182,10 @@ export class CustomerListService {
 
   /** Same resolver as the list, no keyset and no sort (ADR-0035 §5). */
   async cappedListCount(
-    query: Pick<CustomerCursorQuery, 'search' | 'type' | 'restricted'>,
+    query: Pick<
+      CustomerCursorQuery,
+      'search' | 'type' | 'restricted' | 'privacy_stale'
+    >,
     scopeContextHeader: string | undefined,
     customFields?: URLSearchParams,
   ) {
@@ -193,9 +204,16 @@ export class CustomerListService {
               externalId: query.search,
             })
           : [];
+        const privacyStale =
+          query.privacy_stale === 'true'
+            ? await buildPrivacyStaleWhere(tx, tenantId)
+            : undefined;
         return cappedCustomerListCount(tx, {
           ...buildCustomerListWhere(tenantId, query, legacyEntityIds),
-          AND: buildCustomFieldListFilters(activeDefs, customFields),
+          AND: [
+            ...buildCustomFieldListFilters(activeDefs, customFields),
+            ...(privacyStale ? [privacyStale] : []),
+          ],
         });
       },
     );

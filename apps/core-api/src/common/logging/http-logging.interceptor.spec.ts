@@ -115,6 +115,38 @@ describe('HttpLoggingInterceptor', () => {
     expect(loggedRaw).not.toContain('secret-key');
   });
 
+  it('logs only :token for the consent-unsubscribe link (AUT-2743)', async () => {
+    const token = 'B'.repeat(43);
+    const context = createMockExecutionContext({
+      method: 'POST',
+      url: `/api/public/consent-unsubscribe/${token}`,
+    });
+    const callHandler: CallHandler = { handle: () => of({ ok: true }) };
+
+    await TenantContextStorage.run(async () => {
+      TenantContextStorage.setRequestMeta({
+        requestId: 'req-unsub',
+        traceId: '00000000-0000-4000-8000-000000000002',
+        source: 'API',
+        ip: '192.168.1.1',
+        userAgent: 'JestClient/1.0',
+      });
+      await new Promise<void>((resolve, reject) => {
+        interceptor.intercept(context, callHandler).subscribe({
+          next: () => {},
+          complete: resolve,
+          error: reject,
+        });
+      });
+    });
+
+    const loggedRaw = mockLoggerLog.mock.calls[0][0] as string;
+    expect(JSON.parse(loggedRaw).path).toBe(
+      '/api/public/consent-unsubscribe/:token',
+    );
+    expect(loggedRaw).not.toContain(token);
+  });
+
   it('skips logging for unauthenticated health probes', async () => {
     const context = createMockExecutionContext({
       method: 'GET',

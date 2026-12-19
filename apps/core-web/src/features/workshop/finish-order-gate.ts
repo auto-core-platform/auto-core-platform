@@ -63,7 +63,7 @@ export function askTaskPartsBlocked(order: WorkshopOrder, taskId: string): Promi
  */
 export async function confirmFinishForTaskStatus(
   input: { orderId: string; taskId: string; status: WorkshopTaskStatus },
-): Promise<{ notifyCustomer?: false } | null> {
+): Promise<{ notifyCustomer?: true; estimateOverrideReason?: string } | null> {
   if (input.status !== 'DONE') return {}
   const order = await workshopOrderDetailQueryOptions(input.orderId).queryFn().catch(() => null)
   if (!order) return {}
@@ -74,5 +74,8 @@ export async function confirmFinishForTaskStatus(
   }
   const decision = await askFinishOrder(order, input.taskId)
   if (!decision) return null
-  return decision.notifyCustomer ? {} : { notifyCustomer: false }
+  return {
+    ...(decision.notifyCustomer ? { notifyCustomer: true as const } : {}),
+    ...(decision.estimateOverrideReason ? { estimateOverrideReason: decision.estimateOverrideReason } : {}),
+  }
 }

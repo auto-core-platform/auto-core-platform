@@ -22,7 +22,6 @@ import {
   movedSinceOpen,
   uncountedLineCount,
   itemListItemsWithoutLines,
-  parseCountQuantity,
   capListedItems,
   groupLinesByLocation,
   isAssumedZero,
@@ -231,14 +230,6 @@ describe('AUT-2119: lines added by hand', () => {
     expect(itemListItemsWithoutLines({ ...base, scope: 'SITE', itemIds: ['item-9'], lines: [] })).toEqual([])
     expect(itemListItemsWithoutLines({ ...base, status: 'COMPLETED', itemIds: ['item-9'], lines: [] })).toEqual([])
     expect(itemListItemsWithoutLines({ ...base, status: 'COUNTING', itemIds: ['item-9'], lines: [] })).toEqual(['item-9'])
-  })
-
-  it('parses a quantity of zero or more and refuses the rest', () => {
-    expect(parseCountQuantity('0')).toBe(0)
-    expect(parseCountQuantity('2,5')).toBe(2.5)
-    expect(parseCountQuantity('')).toBeNull()
-    expect(parseCountQuantity('-1')).toBeNull()
-    expect(parseCountQuantity('abc')).toBeNull()
   })
 })
 

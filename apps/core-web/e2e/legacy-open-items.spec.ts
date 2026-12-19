@@ -7,6 +7,9 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomerDetailResponse } from './utils/mock-factories'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
+import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
+
+test.beforeEach(async ({ page }) => { await mockNoLegacyDocuments(page) })
 
 const CUSTOMER_ID = '11111111-1111-4111-8111-111111111111'
 const OTHER_CUSTOMER_ID = '22222222-2222-4222-8222-222222222222'
@@ -361,6 +364,7 @@ test.describe('Legacy open items (AUT-630)', () => {
     await page.goto(`/customers/${CUSTOMER_ID}`)
     const badge = page.getByTestId('legacy-open-items-badge')
     await expect(badge).toHaveAttribute('href', `/finance/legacy-open-items?customerId=${CUSTOMER_ID}`)
+    await expect(badge).toHaveAttribute('title', '2 Posten, davon 1 überfällig, Stand 01. Nov. 2026')
     await expect(page.getByTestId('legacy-open-items-badge-detail')).toHaveText('2 Posten, davon 1 überfällig, Stand 01. Nov. 2026')
     for (let i = 0; i < 120 && !(await badge.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab')
     await expect(badge).toBeFocused()
@@ -582,6 +586,24 @@ test.describe('Legacy open items (AUT-630)', () => {
       const badge = page.getByTestId('legacy-open-items-badge')
       await expect(badge).toContainText(deCustomers.detail.legacyOpenItems.split('{{')[0].trim())
       await expect(badge).toContainText(badgeCase.amount)
+      // AUT-2473: one short line (max ~60 characters), at 1280px and 375px; the overdue hint is never hidden.
+      const visibleText = (await badge.locator('span:not(.sr-only)').first().innerText()).trim()
+      expect(visibleText.length).toBeLessThanOrEqual(60)
+      if (badgeCase.summary.overdue_count > 0) expect(visibleText).toContain('überfällig')
+      else expect(visibleText).not.toContain('überfällig')
+      for (const width of [1280, 375]) {
+        await page.setViewportSize({ width, height: 800 })
+        // One client rect per rendered line of the text: more than one means the badge wrapped.
+        const lineCount = await badge.locator('span:not(.sr-only)').first().evaluate((el) => {
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          return new Set(Array.from(range.getClientRects()).map((r) => Math.round(r.top))).size
+        })
+        expect(lineCount).toBe(1)
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+        await attach(page, testInfo, `${badgeCase.shot}-short-${width}`)
+      }
+      await page.setViewportSize({ width: 1280, height: 800 })
       if (badgeCase.destructive) {
         await expect(badge).toHaveClass(/bg-destructive/)
       } else {
@@ -591,6 +613,24 @@ test.describe('Legacy open items (AUT-630)', () => {
       await attach(page, testInfo, badgeCase.shot)
     })
   }
+
+  test('shows no badge on the customer detail when the customer has no legacy items', async ({ page }, testInfo) => {
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
+      route.fulfill({ json: createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Jane', last_name: 'Smith' }) }),
+    )
+    const summaryCall = page.waitForResponse((res) => res.url().includes(`/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`), (route) =>
+      route.fulfill({
+        json: { customer_id: CUSTOMER_ID, as_of: '2026-11-01', currency: 'EUR', count: 0, overdue_count: 0, net_open_amount: '0.00' },
+      }),
+    )
+    await page.goto(`/customers/${CUSTOMER_ID}`)
+    await summaryCall
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.getByTestId('legacy-open-items-badge')).toHaveCount(0)
+    await expect(page.getByTestId('legacy-overdue-flag')).toHaveCount(0)
+    await attach(page, testInfo, 'legacy-open-items-customer-badge-none-de-1280')
+  })
 
   test('AUT-1370: seed-shaped snapshot of 64 items shows the as-of date and a second page', async ({ page }, testInfo) => {
     // Same shape as the UI audit seed snapshot: 9 mixed items plus one customer with 55 items.

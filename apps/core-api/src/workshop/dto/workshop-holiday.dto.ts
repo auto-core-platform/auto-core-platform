@@ -1,11 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsBoolean,
-  IsDateString,
-  IsOptional,
-  IsString,
-  Matches,
-} from 'class-validator';
+import { IsBoolean, IsOptional, IsString, Matches } from 'class-validator';
+import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
 import { HH_MM } from '../workshop-hours.defaults.js';
 import { WorkshopHolidaySource } from '@prisma/client';
@@ -27,6 +22,13 @@ export class WorkshopHolidayDto {
 
   @ApiProperty({ example: '2026-12-24' })
   observedOn!: string;
+
+  @ApiPropertyOptional({
+    example: '2028-02-29',
+    description:
+      'Stored date of a yearly holiday; observedOn is its occurrence in the requested range.',
+  })
+  originalDate?: string;
 
   @ApiProperty()
   repeatsAnnually!: boolean;
@@ -53,7 +55,7 @@ export class CreateWorkshopHolidayDto {
   name!: string;
 
   @ApiProperty({ example: '2026-12-24' })
-  @IsDateString()
+  @IsCalendarDate('DATE_INVALID')
   observedOn!: string;
 
   @ApiPropertyOptional()
@@ -87,7 +89,7 @@ export class UpdateWorkshopHolidayDto {
 
   @ApiPropertyOptional({ example: '2026-12-24' })
   @IsOptional()
-  @IsDateString()
+  @IsCalendarDate('DATE_INVALID')
   observedOn?: string;
 
   @ApiPropertyOptional()
@@ -121,12 +123,12 @@ export class WorkshopHolidayListResponseDto {
 export class ListWorkshopHolidaysQueryDto {
   @ApiPropertyOptional({ example: '2026-01-01' })
   @IsOptional()
-  @IsDateString()
+  @IsCalendarDate('DATE_INVALID')
   from?: string;
 
   @ApiPropertyOptional({ example: '2027-12-31' })
   @IsOptional()
-  @IsDateString()
+  @IsCalendarDate('DATE_INVALID')
   to?: string;
 }
 

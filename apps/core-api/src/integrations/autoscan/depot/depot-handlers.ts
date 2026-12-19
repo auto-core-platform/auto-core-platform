@@ -8,7 +8,6 @@ import type {
   ScannerSiteRunner,
   ScannerSiteTarget,
 } from '../scanner-site-runner.service.js';
-import { readBoolean } from './depot-input.js';
 import type { ScannerDepotReadService } from './depot-read.service.js';
 import {
   serializeDepotOrder,
@@ -68,7 +67,6 @@ export function createDepotHandlers(
             {
               id: readString(call.request, 'Id'),
               storageCode: readString(call.request, 'StorageCode'),
-              force: readBoolean(call.request, 'Force'),
             },
             target,
           );

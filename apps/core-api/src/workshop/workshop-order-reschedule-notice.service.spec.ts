@@ -31,6 +31,7 @@ function pendingOrder(overrides: Record<string, unknown> = {}) {
   return {
     id: ORDER,
     order_number: 'WO-2026-0010',
+    status: 'SCHEDULED',
     scheduled_start_at: CURRENT,
     reschedule_notice_from_start_at: PREVIOUS,
     customer: CUSTOMER,
@@ -223,6 +224,22 @@ describe('WorkshopOrderRescheduleNoticeService.record (AUT-2078)', () => {
     );
     expect(audit.recordTenantMutation).not.toHaveBeenCalled();
   });
+
+  it.each(['INTAKE', 'IN_PROGRESS', 'COMPLETED', 'INVOICED', 'CANCELLED'])(
+    'answers 409 RESCHEDULE_NOTICE_NOT_SCHEDULED on %s and writes nothing (AUT-2649)',
+    async (status) => {
+      const { service, audit, outbox, updateMany } = build({
+        order: pendingOrder({ status }),
+      });
+
+      await expect(service.record(ORDER, 'NOT_NEEDED')).rejects.toMatchObject({
+        response: { code: 'RESCHEDULE_NOTICE_NOT_SCHEDULED' },
+      });
+      expect(audit.recordTenantMutation).not.toHaveBeenCalled();
+      expect(outbox.enqueueInTx).not.toHaveBeenCalled();
+      expect(updateMany).not.toHaveBeenCalled();
+    },
+  );
 
   it('answers 409 for a double click that lost the race', async () => {
     const { service } = build({ clearedCount: 0 });

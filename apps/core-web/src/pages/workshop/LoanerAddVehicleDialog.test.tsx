@@ -64,6 +64,47 @@ describe('LoanerAddVehicleDialog', () => {
     expect(addToFleet).not.toHaveBeenCalled()
   })
 
+  it('shows the already-in-fleet reason at the vehicle field, not as a toast (AUT-2518)', async () => {
+    mockSearch([houseIbiza])
+    addToFleet.mockRejectedValueOnce({
+      status: 409,
+      data: {
+        statusCode: 409,
+        code: 'LOANER_VEHICLE_ALREADY_IN_FLEET',
+        message: 'This vehicle is already in the loaner fleet.',
+        displayName: 'Haus Ibiza',
+      },
+    })
+    renderDialog()
+
+    fireEvent.click(await screen.findByRole('button', { name: /Seat Ibiza/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(/bereits in der Ersatzwagen-Flotte/)
+    expect(screen.getByLabelText('Fahrzeug suchen')).toHaveAttribute('aria-invalid', 'true')
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('clears the already-in-fleet reason when the dialog is closed and reopened (AUT-2518)', async () => {
+    mockSearch([houseIbiza])
+    addToFleet.mockRejectedValueOnce({
+      status: 409,
+      data: { statusCode: 409, code: 'LOANER_VEHICLE_ALREADY_IN_FLEET', message: 'dup' },
+    })
+    const { rerender } = renderDialog()
+
+    fireEvent.click(await screen.findByRole('button', { name: /Seat Ibiza/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await screen.findByRole('alert')
+
+    rerender(<LoanerAddVehicleDialog open={false} onOpenChange={onOpenChange} />)
+    rerender(<LoanerAddVehicleDialog open onOpenChange={onOpenChange} />)
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Fahrzeug suchen')).not.toHaveAttribute('aria-invalid')
+  })
+
   it('retries only the fleet add, not the vehicle creation, after a failed add', async () => {
     addToFleet.mockRejectedValueOnce(new Error('refused'))
     renderDialog()

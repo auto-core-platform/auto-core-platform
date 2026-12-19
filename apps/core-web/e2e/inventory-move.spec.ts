@@ -11,7 +11,7 @@ import { trackErrors } from './utils/track-errors';
 
 const move = DE_INVENTORY.moveStock;
 const MIN_TARGET = 44;
-const ITEM_ID = 'catalog-demo-1';
+const ITEM_ID = 'ca741728-ea90-55d8-a2e3-91ee29520c58';
 const BIN_ID = 'bin-demo-1';
 
 const stockRows = [
@@ -27,17 +27,17 @@ const binLocations = [
 ];
 
 const items = [
-  { ...createMockInventoryItem({ id: 'item-0001', sku: 'SKU-0001', name: 'Bremsscheibe vorn' }), default_location: 'Fach A1', default_locations: [{ warehouse_root_id: null, location_id: 'bin-b' }] },
-  createMockInventoryItem({ id: 'item-0002', sku: 'SKU-0002', name: 'Bremsscheibe hinten' }),
+  { ...createMockInventoryItem({ id: '00000000-0000-4000-8000-000000000001', sku: 'SKU-0001', name: 'Bremsscheibe vorn' }), default_location: 'Fach A1', default_locations: [{ warehouse_root_id: null, location_id: 'bin-b' }] },
+  createMockInventoryItem({ id: '00000000-0000-4000-8000-000000000002', sku: 'SKU-0002', name: 'Bremsscheibe hinten' }),
 ];
 
 async function openParts(page: Page, moveBodies: unknown[], moveStatus = 201, errorCode = 'STOCK_MOVE_INSUFFICIENT_AVAILABLE') {
   await mockCursorList(page, { path: '/api/inventory', rows: items });
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: binLocations }));
-  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/stock-by-location'), (route) =>
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000000001/stock-by-location'), (route) =>
     route.fulfill({ json: stockRows }),
   );
-  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/move'), async (route) => {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000000001/move'), async (route) => {
     moveBodies.push(route.request().postDataJSON());
     await route.fulfill(
       moveStatus === 201
@@ -155,15 +155,15 @@ test.describe('Korrigieren at 375px', () => {
   test('WHEN a bin is chosen THEN the dialog shows its current stock', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await mockInventoryPageChrome(page);
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001'), (route) => route.fulfill({ json: items[0] }));
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/history'), (route) => route.fulfill({ json: inventoryHistoryPage([]) }));
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/stock-by-location'), (route) => route.fulfill({ json: stockRows }));
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/stock-other-sites'), (route) => route.fulfill({ json: [] }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000000001'), (route) => route.fulfill({ json: items[0] }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000000001/history'), (route) => route.fulfill({ json: inventoryHistoryPage([]) }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000000001/stock-by-location'), (route) => route.fulfill({ json: stockRows }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000000001/stock-other-sites'), (route) => route.fulfill({ json: [] }));
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: binLocations }));
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/adjustment-valuation'), (route) =>
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000000001/adjustment-valuation'), (route) =>
       route.fulfill({ json: { unitCost: '5', valueSource: 'AVG', canOverrideValue: false } }),
     );
-    await new AutoCorePage(page, '').navigate('/inventory/item-0001/ledger');
+    await new AutoCorePage(page, '').navigate('/inventory/00000000-0000-4000-8000-000000000001/ledger');
     await page.getByRole('button', { name: DE_INVENTORY.actions.adjust, exact: true }).click();
     const dialog = page.getByRole('dialog', { name: DE_INVENTORY.dialogs.adjustStock.title });
 
@@ -184,17 +184,17 @@ test.describe('Korrigieren count conflict at 375px', () => {
     let onHand = 5;
     let conflicted = false;
     await mockInventoryPageChrome(page);
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001'), (route) => route.fulfill({ json: items[0] }));
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/history'), (route) => route.fulfill({ json: inventoryHistoryPage([]) }));
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/stock-by-location'), (route) =>
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000000001'), (route) => route.fulfill({ json: items[0] }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000000001/history'), (route) => route.fulfill({ json: inventoryHistoryPage([]) }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000000001/stock-by-location'), (route) =>
       route.fulfill({ json: stockRows.map((row) => (row.location_id === 'bin-b' ? { ...row, quantity_on_hand: onHand } : row)) }),
     );
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/stock-other-sites'), (route) => route.fulfill({ json: [] }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000000001/stock-other-sites'), (route) => route.fulfill({ json: [] }));
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: binLocations }));
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/adjustment-valuation'), (route) =>
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000000001/adjustment-valuation'), (route) =>
       route.fulfill({ json: { quantityOnHand: String(onHand), unitCost: '5', valueSource: 'AVG', canOverrideValue: false } }),
     );
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/adjust'), (route) => {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000000001/adjust'), (route) => {
       conflicted = true;
       onHand = 6;
       return route.fulfill({
@@ -202,7 +202,7 @@ test.describe('Korrigieren count conflict at 375px', () => {
         json: { statusCode: 409, code: 'STOCK_ADJUST_COUNT_CONFLICT', message: 'conflict', locationName: 'Fach B2', available: '6' },
       });
     });
-    await new AutoCorePage(page, '').navigate('/inventory/item-0001/ledger');
+    await new AutoCorePage(page, '').navigate('/inventory/00000000-0000-4000-8000-000000000001/ledger');
     await page.getByRole('button', { name: DE_INVENTORY.actions.adjust, exact: true }).click();
     const dialog = page.getByRole('dialog', { name: DE_INVENTORY.dialogs.adjustStock.title });
 
@@ -230,7 +230,7 @@ test.describe('Umlagern default bin at 375px', () => {
     const errors = trackErrors(page);
     await mockInventoryPageChrome(page);
     await openParts(page, bodies);
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001'), (route) =>
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000000001'), (route) =>
       route.fulfill({ json: { ...items[0], cost_price: 5, revision: 2 } }),
     );
 
@@ -275,9 +275,9 @@ test.describe('Umlagern list refresh at 1280px', () => {
     await openParts(page, bodies);
     let moved = false;
     page.on('request', (request) => {
-      if (request.method() === 'POST' && request.url().includes('/api/inventory/item-0001/move')) moved = true;
+      if (request.method() === 'POST' && request.url().includes('/api/inventory/00000000-0000-4000-8000-000000000001/move')) moved = true;
     });
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001'), (route) =>
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000000001'), (route) =>
       route.fulfill({
         json: { ...items[0], cost_price: 5, default_location: moved ? 'Fach B2' : 'Fach A1', revision: 2 },
       }),

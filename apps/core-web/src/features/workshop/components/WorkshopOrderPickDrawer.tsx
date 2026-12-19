@@ -1,3 +1,4 @@
+import { stripLeadingNoBrand } from '@/lib/part-line-text'
 import { getErrorBody, getErrorCode, getErrorStatus } from '@/lib/error-utils'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -668,6 +669,7 @@ function WorkshopOrderPickDrawerBody({
 
           <div className='flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0'>
             <Button
+              data-action-exempt="ui-state"
               type='button'
               variant='outline'
               className='max-md:min-h-11'
@@ -724,6 +726,7 @@ function WorkshopOrderPickDrawerBody({
             />
             <PickSortToggle active={sortByLocation} onToggle={toggleSort} />
             <Button
+              data-action-exempt="ui-state"
               type='button'
               variant='ghost'
               size='sm'
@@ -770,7 +773,7 @@ function WorkshopOrderPickDrawerBody({
                   >
                     <TableCell className='px-2 sm:px-3'>
                       <div className='font-medium break-words'>{line.itemNo}</div>
-                      <div className='text-xs text-muted-foreground'>{line.description}</div>
+                      <div className='text-xs text-muted-foreground'>{stripLeadingNoBrand(line.description)}</div>
                       <RequestedTextNote requestedText={line.requestedText} description={line.description} />
                       <PickLineStock entry={availabilityByLineId.get(line.workshopTaskLineItemId)} />
                       <div className='text-xs text-muted-foreground sm:hidden'>

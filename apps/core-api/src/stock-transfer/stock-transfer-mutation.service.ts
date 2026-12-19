@@ -20,6 +20,7 @@ import type {
   ReturnStockTransferDto,
   ShipStockTransferDto,
 } from './dto/stock-transfer.dto.js';
+import { assertNeededByNotPast } from './stock-transfer-needed-by.js';
 import { assertStockTransferQtysWithinLimit } from './stock-transfer-quantity.js';
 import type { CallerAccess } from './stock-transfer-access.types.js';
 import { StockTransferAccessService } from './stock-transfer-access.service.js';
@@ -29,6 +30,7 @@ import { StockTransferLedgerPostingService } from './stock-transfer-ledger-posti
 import {
   assertDestBinsValid,
   assertShipAvailability,
+  assertRequestedBinsOnSite,
   assertSourceBinsValid,
   assertUniqueLineIds,
 } from './stock-transfer-line-validation.helpers.js';
@@ -96,6 +98,8 @@ export class StockTransferMutationService {
             'Stock transfers cannot cross legal entities (same-GmbH only).',
           );
         }
+
+        assertNeededByNotPast(dto.neededBy, toSite.timezone);
 
         if (dto.workshopOrderId) {
           const order = await tx.workshopOrder.findFirst({
@@ -421,6 +425,14 @@ export class StockTransferMutationService {
 
         const linesById = new Map(
           transfer.lines.map((line) => [line.id, line]),
+        );
+        await assertRequestedBinsOnSite(
+          tx,
+          access.tenantId,
+          transfer.from_site_id,
+          dto.lines.flatMap((line) =>
+            line.sourceLocationId ? [line.sourceLocationId] : [],
+          ),
         );
         const frozenSourceByLine = resolveShipSources(
           transfer.lines,

@@ -28,7 +28,6 @@
       "SOFT_OPT_IN_INCOMPLETE": "Opt-in incomplete"
     },
     "textRequired": "Enter the consent wording shown to the customer.",
-    "textVersion": "Text version",
     "textShown": "Consent wording shown to the customer",
     "grantDialogTitle": "Record marketing consent",
     "revokeDialogTitle": "Withdraw marketing consent",
@@ -60,7 +59,7 @@
   "list": {
     "title": "Customers",
     "description": "Manage your customer database and CRM.",
-    "addCustomer": "Customer",
+    "addCustomer": "New customer",
     "searchPlaceholder": "Name, phone, plate or VIN…",
     "empty": "No customers yet.",
     "emptyAction": "New customer",
@@ -80,7 +79,9 @@
       "open": "Open customer"
     },
     "filters": {
-      "restricted": "Restricted"
+      "restricted": "Legacy (GDPR-restricted)",
+      "hidden": "{{count}} hidden",
+      "privacyStale": "Privacy notice outdated"
     }
   },
   "peek": {
@@ -102,7 +103,7 @@
     "liftRestrictionFailed": "Could not lift restriction",
     "updated": "Customer updated",
     "updateFailed": "Failed to update customer",
-    "addVehicle": "Vehicle",
+    "addVehicle": "New vehicle",
     "addVehiclePalette": "Add vehicle",
     "addVehicleKeywords": "add new create register",
     "noVehicleForService": "No vehicle yet. Your role can't add vehicles.",
@@ -110,12 +111,14 @@
       "activity": "Activity",
       "overview": "Overview",
       "orders": "Orders",
-      "activeOrders": "Active Orders",
+      "activeOrders": "Open orders",
       "invoices": "Invoice History",
       "vehicles": "Vehicles",
       "consent": "Contact preferences"
     },
     "contactInformation": "Contact Information",
+    "neededForOrders": "Needed for orders",
+    "addressIncomplete": "Incomplete",
     "invoiceHint": "Invoices are created from sales orders.",
     "phoneLabel": "Phone: {{phone}}",
     "notAvailable": "N/A",
@@ -125,7 +128,7 @@
     "address": "Address",
     "startService": "Service Order",
     "newSalesOrder": "Sales Order",
-    "activeOrders": "Active Orders",
+    "activeOrders": "Open orders",
     "orderHistory": "Order History",
     "vehicles": "Vehicles",
     "noVehicles": "No linked vehicles",
@@ -199,7 +202,7 @@
       "status": "Status",
       "total": "Total",
       "invoiceNumber": "Invoice #",
-      "noActiveOrders": "No active orders",
+      "noActiveOrders": "No open orders",
       "noOrders": "No orders",
       "noInvoices": "No invoices",
       "noRecentInvoices": "No recent invoices",
@@ -235,9 +238,22 @@
       "vat_id": "VAT ID",
       "title": "Title",
       "title_suffix": "Title suffix",
-      "letter_salutation": "Letter greeting"
+      "letter_salutation": "Letter greeting",
+      "type": "Customer type",
+      "contact_email_ok": "Email contact allowed",
+      "preferred_language": "Language",
+      "block_level": "Block",
+      "block_reason": "Block reason",
+      "salutation": "Salutation",
+      "payment_terms_days": "Payment term",
+      "payment_terms_text": "Payment terms",
+      "default_bill_to_customer_id": "Default bill-to",
+      "labor_price_group_id": "Labor price group",
+      "custom_fields": "Custom fields",
+      "dunning_block": "Dunning block"
     },
     "legacyOpenItems": "Legacy open items: {{amount}}",
+    "legacyOpenItemsOverdue": "({{overdue}} overdue)",
     "legacyOpenItemsDetail_one": "{{count}} item, {{overdue}} overdue, as of {{date}}",
     "legacyOpenItemsDetail_other": "{{count}} items, {{overdue}} overdue, as of {{date}}",
     "legacyOverdueFlag": "Legacy system: overdue items – check with accounting",
@@ -260,9 +276,9 @@
       "vatId": "Please enter a valid VAT ID, e.g. ATU12345678.",
       "invalid": "Please check this entry.",
       "nameRequired": "Please enter a last name.",
+      "namesRequired": "Please enter first and last name.",
       "companyNameRequired": "Please enter a company name.",
-      "firstNameRequired": "Please enter a first name.",
-      "required": "Required"
+      "firstNameRequired": "Please enter a first name."
     },
     "type": "Type",
     "selectType": "Select type",
@@ -276,7 +292,9 @@
     "contactEmailOkLabel": "Email address confirmed for order communication",
     "contactEmailOkDescription": "The customer confirmed this email may be used for order communication.",
     "contactEmailOkDescriptionEstimate": "Without this confirmation, estimates cannot be sent by email.",
+    "contactEmailOkInfoAria": "Show hint on email confirmation",
     "addressSection": "Address",
+    "neededForOrders": "Needed for orders",
     "saveChanges": "Save Changes",
     "createCustomer": "Create Customer",
     "createAndOpen": "Create and Open",
@@ -291,7 +309,7 @@
     "paymentTerms": {
       "section": "Payment terms",
       "days": "Payment term (days)",
-      "daysHint": "Empty: company default",
+      "daysPlaceholder": "Company default",
       "text": "Payment text",
       "errors": {
         "integer": "Enter a whole number.",
@@ -324,7 +342,7 @@
       "vehicleNotices": "Vehicle notices",
       "loanerBookings": "Loaners",
       "notes": "Note",
-      "audit": "Audit log"
+      "audit": "Change history"
     },
     "types": {
       "workshop_order": "Workshop order",
@@ -336,7 +354,7 @@
       "vehicle_notice": "Vehicle notice",
       "loaner_booking": "Loaner booking",
       "customer_note": "Note",
-      "audit": "Audit log"
+      "audit": "Change history"
     }
   },
   "notes": {
@@ -355,7 +373,7 @@
     "unpinAction": "Unpin",
     "pinnedBadge": "Pinned",
     "deleteConfirmTitle": "Delete note?",
-    "deleteConfirmDescription": "The note will be permanently deleted. No note text will remain in the audit log.",
+    "deleteConfirmDescription": "The note will be permanently deleted. No note text will remain in the change history.",
     "legalHint": "Note: Do not record special categories of personal data (e.g. health data under Art. 9 GDPR) or insulting, derogatory, or purely private remarks. The customer can see the wording in an access request.",
     "privacyInfoAria": "Privacy note",
     "createSuccess": "Note saved.",
@@ -399,5 +417,75 @@
     "saved": "Bill-to customer saved",
     "saveFailed": "Bill-to customer not saved",
     "change": "Change"
+  },
+  "privacy": {
+    "title": "Privacy notice",
+    "hintLabel": "About the privacy notice",
+    "infoText": "The privacy notice informs; it is not a consent. Consents are voluntary and can be withdrawn at any time.",
+    "status": {
+      "current": "Current: edition {{version}} signed on {{date}}",
+      "newVersionOpen": "New edition open",
+      "lastSigned": "Last: edition {{version}} on {{date}}",
+      "requestOpen": "Request open since {{date}}",
+      "never": "Never signed"
+    },
+    "actions": {
+      "open": "Open privacy notice",
+      "tablet": "Sign privacy notice (tablet)",
+      "linkEmail": "Sign privacy notice (link by email)",
+      "handout": "Sign privacy notice (hand over link)",
+      "showLink": "Show link",
+      "refresh": "Refresh status",
+      "withdraw": "Withdraw request",
+      "signedPdf": "Proof PDF"
+    },
+    "reasons": {
+      "noTemplate": "No published template for this customer type",
+      "noConnection": "No autosign connection for this company",
+      "paused": "autosign connection paused",
+      "noTablet": "No active tablet",
+      "noEmail": "Customer has no confirmed email address",
+      "linkPreparing": "Link is still being prepared"
+    },
+    "confirm": {
+      "withdrawTitle": "Withdraw request?",
+      "withdrawBody": "The customer can then no longer sign."
+    },
+    "toast": {
+      "tabletSent": "Sent to the tablet",
+      "linkEmailSent": "Link sent by email",
+      "handoutCreated": "Link is being prepared",
+      "refreshed": "Status refreshed",
+      "withdrawn": "Request withdrawn"
+    },
+    "errors": {
+      "generic": "Action not possible. Please try again.",
+      "PRIVACY_TEMPLATE_NOT_PUBLISHED": "No published template for this customer type.",
+      "PRIVACY_RECIPIENT_EMAIL_REQUIRED": "The link by email needs an address.",
+      "AUTOSIGN_NOT_CONFIGURED": "autosign is not set up for this company.",
+      "SIGNATURE_REFRESH_THROTTLED": "Please wait 30 seconds.",
+      "SIGNATURE_REQUEST_SIGNED": "The request is already signed.",
+      "SIGNATURE_REQUEST_BUSY": "The request is being processed.",
+      "SIGNATURE_LINK_NOT_AVAILABLE": "The link is no longer available.",
+      "SIGNED_DOCUMENT_NOT_AVAILABLE": "No signed PDF available.",
+      "AUTOSIGN_UNREACHABLE": "autosign is not reachable.",
+      "AUTOSIGN_CONNECTION_PAUSED": "The autosign connection is paused."
+    },
+    "notApplied": {
+      "title": "Choices not applied",
+      "line": "{{purpose}} ({{channel}}): {{reason}}",
+      "NOT_APPLIED_NEWER_CHOICE": "the customer's newer choice applies",
+      "NOT_APPLIED_NO_CONTACT": "no contact point on file"
+    },
+    "source": {
+      "signature": "Signature (autosign)",
+      "line": "Source: {{source}} of {{date}} – {{purposes}}"
+    },
+    "timeline": {
+      "receipt": "Privacy notice edition {{version}} signed",
+      "receiptNote": "Notice acknowledged, not a consent.",
+      "version": "Edition {{version}}",
+      "showText": "Show text shown"
+    }
   }
 }

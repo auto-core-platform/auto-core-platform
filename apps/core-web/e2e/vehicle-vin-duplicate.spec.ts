@@ -176,6 +176,8 @@ for (const viewport of [
       await submitGolf(page, posts, { status: 500, body: { statusCode: 500, message: 'boom' } })
 
       const dialog = page.getByRole('dialog')
+      // AUT-2701: the refused create keeps the dialog open with its entries.
+      await expect(dialog).toBeVisible()
       await expect(page.locator('[data-sonner-toast]', { hasText: deVehicles.dialog.saveFailed })).toBeVisible()
       await expect(dialog.getByRole('textbox', { name: deVehicles.dialog.make, exact: true })).toHaveValue('VW')
       await expect(dialog.getByRole('textbox', { name: deVehicles.dialog.vin, exact: true })).toHaveValue('wvw zzz 1kz 8w 123456')

@@ -119,6 +119,7 @@ interface MembershipChange {
   securitySensitive: boolean;
   deactivated: boolean;
   wasActiveTenant: boolean;
+  tenantId: string;
 }
 
 @Injectable()
@@ -491,6 +492,7 @@ export class TenantMemberService {
       wasActiveTenant:
         existingMembership.tenant_id ===
         existingMembership.user.active_tenant_id,
+      tenantId: existingMembership.tenant_id,
     });
 
     return mapTenantMember(updatedMembership);
@@ -530,6 +532,7 @@ export class TenantMemberService {
       wasActiveTenant:
         existingMembership.tenant_id ===
         existingMembership.user.active_tenant_id,
+      tenantId: existingMembership.tenant_id,
     });
   }
 
@@ -586,6 +589,26 @@ export class TenantMemberService {
     await this.assertChangeAllowed(this.systemPrisma, tenantId, existing, {
       role: dto.role,
       isActive: true,
+    });
+    await this.assertNoPendingInvitation(existing);
+  }
+
+  /**
+   * AUT-2604: only a member of the caller's own tenant (looked up by tenant id above) can trigger the
+   * hint, so other tenants' accounts and invitations stay indistinguishable. The role is never rewritten
+   * through an open invitation; "resend" is the action.
+   */
+  private async assertNoPendingInvitation(existing: {
+    id: string;
+    user: { firebaseUid: string | null };
+  }): Promise<void> {
+    const firebaseUid = existing.user.firebaseUid;
+    if (!firebaseUid) return;
+    if ((await this.readInvitationStatus(firebaseUid)) !== 'INVITED') return;
+    throw new ConflictException({
+      code: 'INVITATION_PENDING',
+      message: 'The invitation is still open. Use "Resend" instead.',
+      memberId: existing.id,
     });
   }
 
@@ -663,7 +686,11 @@ export class TenantMemberService {
     // socket leaves the tenant's site room.
     this.dashboardRealtime.emitSiteAccessScopeUpdated(firebaseUid);
     if (change.wasActiveTenant) {
-      this.dashboardRealtime.emitSiteContextUpdated(firebaseUid, null);
+      this.dashboardRealtime.emitSiteContextUpdated(
+        firebaseUid,
+        null,
+        change.tenantId,
+      );
     }
   }
 

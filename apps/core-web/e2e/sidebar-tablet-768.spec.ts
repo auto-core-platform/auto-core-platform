@@ -20,7 +20,7 @@ function iconRail(page: Page) {
 async function openParts(page: Page, path = '/inventory') {
   await mockInventoryPageChrome(page);
   const rows = Array.from({ length: 8 }, (_, index) =>
-    createMockInventoryItem({ id: `item-${index}`, sku: `SKU-000${index}`, name: `Bremsscheibe 000${index}` }),
+    createMockInventoryItem({ id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`, sku: `SKU-000${index}`, name: `Bremsscheibe 000${index}` }),
   );
   await mockCursorList(page, { path: '/api/inventory', rows });
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [] }));
@@ -55,6 +55,30 @@ test.describe('AUT-1457: sidebar on a tablet', () => {
     expect(main!.width, 'content gets nearly the full width').toBeGreaterThan(680);
     expect(errors, 'console, page and network errors').toEqual([]);
     await testInfo.attach('inventory-sidebar-collapsed-de-768', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('AUT-2418: WHEN a touch tablet at 1024x768 loads the parts list for the first time THEN the sidebar is an icon rail and the table does not scroll sideways', async ({
+    page,
+  }, testInfo) => {
+    const errors = trackErrors(page);
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await openParts(page);
+
+    await expect(iconRail(page)).toHaveAttribute('data-state', 'collapsed');
+    await expect.poll(() => pageOverflow(page)).toBeLessThanOrEqual(0);
+    const scroller = page.locator('table').first().locator('xpath=ancestor::*[contains(@class,"overflow-x-auto") or contains(@class,"overflow-auto")][1]');
+    await expect.poll(() => scroller.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+    expect(errors, 'console, page and network errors').toEqual([]);
+    await testInfo.attach('inventory-sidebar-collapsed-de-1024-touch', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('AUT-2418: WHEN a touch tablet at 1024x768 has a stored expanded choice THEN the sidebar stays expanded', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.addInitScript(() => window.localStorage.setItem('acp:sidebar-collapsed', 'false'));
+    await openParts(page);
+
+    await expect(iconRail(page)).toHaveAttribute('data-state', 'expanded');
+    await testInfo.attach('inventory-sidebar-stored-expanded-de-1024-touch', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('WHEN a tablet visitor expands the sidebar THEN it stays expanded after a reload', async ({ page }, testInfo) => {
@@ -142,7 +166,7 @@ test.describe('AUT-1457: column menu on a tablet', () => {
     const errors = trackErrors(page);
     await page.setViewportSize({ width: 768, height: 1024 });
     // Closing the menu leaves the pointer on a row, which prefetches that part's detail.
-    await page.route(/\/api\/inventory\/item-\d+$/, (route) => route.fulfill({ json: createMockInventoryItem({ id: 'item-0' }) }));
+    await page.route(/\/api\/inventory\/00000000-0000-4000-8000-\d+$/, (route) => route.fulfill({ json: createMockInventoryItem({ id: '00000000-0000-4000-8000-000000000000' }) }));
     await openParts(page, '/inventory?cols=name');
     const available = new RegExp(DE_INVENTORY.partsList.columns.defaultLocation);
     await page.getByRole('button', { name: DE_COMMON.dataTable.columns, exact: true }).click();

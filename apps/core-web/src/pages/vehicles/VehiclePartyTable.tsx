@@ -11,22 +11,18 @@ import { canEndVehicleParty, formatPartyCustomerName, formatVehiclePartyRole } f
 
 type VehiclePartyTableProps = {
   parties: VehiclePartyResponse[]
-  emptyText?: string
   /** Passed only when the caller may end parties; ended rows never get the action. */
   onEnd?: (partyId: string) => void
   endingPartyId?: string
   access: Access
 }
 
-export function VehiclePartyTable({ parties, emptyText, onEnd, endingPartyId, access }: VehiclePartyTableProps) {
+export function VehiclePartyTable({ parties, onEnd, endingPartyId, access }: VehiclePartyTableProps) {
   const { t } = useTranslation('vehicles')
   const isMobile = useIsMobile()
   const showActions = Boolean(onEnd)
 
   if (isMobile) {
-    if (parties.length === 0) {
-      return emptyText ? <p className='text-sm text-muted-foreground'>{emptyText}</p> : null
-    }
     return (
       <ul className='divide-y rounded-md border'>
         {parties.map((party) => (
@@ -79,13 +75,6 @@ export function VehiclePartyTable({ parties, emptyText, onEnd, endingPartyId, ac
         </TableRow>
       </TableHeader>
       <TableBody>
-        {parties.length === 0 && emptyText ? (
-          <TableRow>
-            <TableCell colSpan={showActions ? 4 : 3} className='text-muted-foreground'>
-              {emptyText}
-            </TableCell>
-          </TableRow>
-        ) : null}
         {parties.map((party) => (
           <TableRow key={party.id} className={party.is_active ? undefined : 'text-muted-foreground'}>
             <TableCell>{formatVehiclePartyRole(party.role)}</TableCell>

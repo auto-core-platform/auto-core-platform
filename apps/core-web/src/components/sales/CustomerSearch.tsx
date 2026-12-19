@@ -20,6 +20,7 @@ import {
 import { useCustomers } from "@/api/customers"
 import type { Customer } from "@/api/types"
 import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
+import { useCommandFirstHit } from '@/components/ui/use-search-hits'
 import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
 
 const CUSTOMER_NAMESPACES = ['customers'] as const
@@ -65,11 +66,8 @@ export function CustomerSearch(props: CustomerSearchProps) {
   return <CustomerSearchLoaded {...props} />
 }
 
-function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, initialFocus = false }: CustomerSearchProps) {
-  const { t } = useTranslation('customers')
-  const buttonId = React.useId()
-  const triggerRef = React.useRef<HTMLButtonElement>(null)
-  // The namespace gate can mount this after the dialog took its initial focus; claim it only if the user hasn't moved focus elsewhere.
+/** The namespace gate can mount the search after the dialog took its initial focus; claim it only if the user hasn't moved focus elsewhere. */
+function useClaimInitialFocus(triggerRef: React.RefObject<HTMLButtonElement | null>, initialFocus: boolean) {
   React.useEffect(() => {
     if (!initialFocus) return
     const trigger = triggerRef.current
@@ -78,10 +76,28 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
     const dialog = trigger.closest('[role="dialog"]')
     if (active && active !== document.body && active !== dialog) return
     trigger.focus()
-  }, [initialFocus])
+  }, [initialFocus, triggerRef])
+}
+
+function customersOf(response: unknown): Customer[] {
+  if (Array.isArray(response)) return response
+  const data = (response as { data?: unknown } | undefined)?.data
+  return Array.isArray(data) ? data : []
+}
+
+function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, initialFocus = false }: CustomerSearchProps) {
+  const { t } = useTranslation('customers')
+  const buttonId = React.useId()
+  const triggerRef = React.useRef<HTMLButtonElement>(null)
+  useClaimInitialFocus(triggerRef, initialFocus)
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState("")
-  const { data: customersResponse } = useCustomers({
+  const changeOpen = (next: boolean) => {
+    setOpen(next)
+    // A reopened list starts empty, never with the last typed text.
+    if (!next) setSearch('')
+  }
+  const { data: customersResponse, isPlaceholderData } = useCustomers({
     page: 1,
     pageSize: 10,
     search: search || undefined,
@@ -89,14 +105,11 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
   }, {
     enabled: open,
   })
-  const customers: Customer[] = Array.isArray(customersResponse)
-    ? customersResponse
-    : Array.isArray(customersResponse?.data)
-      ? customersResponse.data
-      : []
+  const customers = customersOf(customersResponse)
+  const firstHit = useCommandFirstHit(customers.map((customer: Customer) => customer.id), !isPlaceholderData)
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger asChild>
         <Button
           ref={triggerRef}
@@ -136,7 +149,7 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
           input.setSelectionRange(input.value.length, input.value.length)
         }}
       >
-        <Command shouldFilter={false}>
+        <Command shouldFilter={false} {...firstHit}>
           <CommandInput placeholder={t('search.searchPlaceholder')} value={search} onValueChange={setSearch} />
           <CommandList>
             <CommandEmpty>{t('search.empty')}</CommandEmpty>
@@ -147,7 +160,7 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
                   value={customer.id}
                   onSelect={() => {
                     onChange(customer)
-                    setOpen(false)
+                    changeOpen(false)
                   }}
                 >
                   <Check

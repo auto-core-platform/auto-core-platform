@@ -6,7 +6,7 @@ import { createMockCustomer, createMockListResponse } from './utils/mock-factori
 import { DE_CUSTOMERS } from './helpers/de-customers'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
-/** AUT-2479: no order and no customer without full names and Straße, PLZ, Ort; the button says why. */
+/** AUT-2479: no order without full names and Straße, PLZ, Ort; the button says why. AUT-2711: the customer itself needs only the names. */
 
 const oi = deWorkshop.orderIntake
 const D = DE_CUSTOMERS.dialog
@@ -132,20 +132,28 @@ for (const viewport of VIEWPORTS) {
       expect(problems.filter((problem) => !/wo-2479/.test(problem)), 'console, page and network errors').toEqual([])
     })
 
-    test('WHEN a customer is created in the customer dialog without Straße, PLZ or Ort THEN the create is blocked with the reason under the button', async ({ page }, testInfo) => {
+    test('AUT-2711: WHEN a customer is created in the customer dialog without Straße, PLZ or Ort THEN it is created and the fields say "Für Aufträge nötig"', async ({ page }, testInfo) => {
       const dialog = await openCustomerDialog(page)
+      const posted: Record<string, unknown>[] = []
+      await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) => {
+        if (route.request().method() !== 'POST') return route.fallback()
+        posted.push(route.request().postDataJSON() as Record<string, unknown>)
+        return route.fulfill({ status: 201, json: { id: 'cus-new', first_name: 'Anna', last_name: 'Muster' } })
+      })
       await dialog.getByLabel(D.firstName).fill('Anna')
       await dialog.getByLabel(D.lastName).fill('Muster')
 
       for (const label of [D.street, D.zip, D.city]) {
-        await expect(dialog.getByLabel(label)).toHaveAttribute('aria-required', 'true')
+        await expect(dialog.getByLabel(label)).not.toHaveAttribute('aria-required')
       }
-      await expect(dialog.getByRole('button', { name: D.createCustomer })).toBeDisabled()
-      const reason = dialog.getByText(BLOCKED)
-      await expect(reason).toHaveText(`Pflichtfelder fehlen: ${D.street}, ${D.zip}, ${D.city}`)
-      await expect(reason).toBeInViewport()
-      await expectReasonUnder(page, reason, dialog.getByRole('button', { name: D.createCustomer }).last())
-      await testInfo.attach(`customer-dialog-address-required-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await expect(dialog.getByText(D.neededForOrders)).toHaveCount(3)
+      await expect(dialog.getByText(BLOCKED)).toHaveCount(0)
+      await dialog.getByLabel(D.city).scrollIntoViewIfNeeded()
+      await testInfo.attach(`customer-dialog-address-needed-for-orders-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await dialog.getByRole('button', { name: D.createCustomer }).click()
+      await expect.poll(() => posted.length).toBe(1)
+      expect(posted[0]).toMatchObject({ first_name: 'Anna', last_name: 'Muster' })
+      expect(posted[0].address_street ?? '').toBe('')
     })
 
     test('WHEN a private customer has only one name or a company has no Firmenname THEN the customer dialog blocks the create', async ({ page }, testInfo) => {

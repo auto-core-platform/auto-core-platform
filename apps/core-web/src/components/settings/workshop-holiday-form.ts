@@ -21,3 +21,16 @@ export function needsPastDateConfirmation(
     observedOn < formatLocalDateInZone(now, timeZone)
   );
 }
+
+export type HolidayFieldErrors = { name?: string; observedOn?: string }
+
+/** Inline errors for the empty required fields of the holiday form; `{}` when both are filled. */
+export function holidayRequiredErrors(
+  form: { name: string; observedOn: string },
+  messages: { name: string; observedOn: string },
+): HolidayFieldErrors {
+  return {
+    ...(form.name.trim() ? {} : { name: messages.name }),
+    ...(form.observedOn ? {} : { observedOn: messages.observedOn }),
+  }
+}

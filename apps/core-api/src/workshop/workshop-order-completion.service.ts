@@ -205,6 +205,7 @@ export class WorkshopOrderCompletionService {
                       siteId: sid,
                       orderId: oid,
                       occurredAt: new Date(),
+                      explicit: true,
                     });
                   }
                 : undefined,

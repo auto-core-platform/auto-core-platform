@@ -651,6 +651,72 @@ describe('Workshop estimates (e2e)', () => {
       .expect(403);
   });
 
+  it('POST /workshop/estimates returns the version id for new and reused orders (AUT-2658)', async () => {
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: 'Skoda',
+        model: 'Fabia',
+        year: 2020,
+        vin: `VIN-KVQ-${randomUUID()}`,
+        customer_id: customerId,
+      },
+    });
+    const body = { customerId, vehicleId: vehicle.id };
+
+    const first = await api()
+      .post('/api/workshop/estimates')
+      .set(adminAuth())
+      .send(body)
+      .expect(201);
+    expect(first.body).toMatchObject({
+      orderId: expect.any(String),
+      orderNumber: expect.any(String),
+      estimateId: expect.any(String),
+      reused: false,
+      version: 1,
+    });
+    expect(first.body.versionId).not.toBe(first.body.estimateId);
+    await api()
+      .get(`/api/workshop/estimates/${first.body.versionId as string}`)
+      .set(adminAuth())
+      .expect(200);
+
+    const again = await api()
+      .post('/api/workshop/estimates')
+      .set(adminAuth())
+      .send(body)
+      .expect(201);
+    expect(again.body).toMatchObject({
+      orderId: first.body.orderId,
+      orderNumber: first.body.orderNumber,
+      estimateId: first.body.estimateId,
+      versionId: first.body.versionId,
+      version: 1,
+      reused: true,
+    });
+  });
+
+  it('answers a foreign-tenant version id like an unknown one (AUT-2658)', async () => {
+    const { orderId } = await createOrderWithLabor();
+    const created = await createEstimate(orderId);
+    const versionId = created.body.versions[0].id as string;
+    const otherTenant = await createTestTenant(basePrisma);
+    const other = {
+      Authorization: `Bearer ${createTestAuthToken(app.get(AuthService), otherTenant)}`,
+    };
+
+    const foreign = await api()
+      .get(`/api/workshop/estimates/${versionId}`)
+      .set(other)
+      .expect(404);
+    const unknown = await api()
+      .get(`/api/workshop/estimates/${randomUUID()}`)
+      .set(other)
+      .expect(404);
+    expect(foreign.body).toEqual(unknown.body);
+  });
+
   it('does not expose or change another tenant estimate', async () => {
     const { orderId } = await createOrderWithLabor();
     const created = await createEstimate(orderId);
@@ -722,10 +788,16 @@ describe('Workshop estimates (e2e)', () => {
         .get(`/api/workshop/orders/${orderId}/estimates`)
         .set(adminAuth())
         .expect(404);
-      await api()
+      // AUT-2658: a foreign-site version id answers exactly like an unknown id (status and text).
+      const foreign = await api()
         .get(`/api/workshop/estimates/${versionId}`)
         .set(adminAuth())
         .expect(404);
+      const unknown = await api()
+        .get(`/api/workshop/estimates/${randomUUID()}`)
+        .set(adminAuth())
+        .expect(404);
+      expect(foreign.body).toEqual(unknown.body);
       await api()
         .post(`/api/workshop/orders/${orderId}/estimates`)
         .set(adminAuth())

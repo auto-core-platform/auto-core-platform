@@ -1,9 +1,16 @@
 import { cleanup, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { InventoryItem } from '@/api/types'
 import deInventory from '../../../../locales/de/inventory.json'
 import { formatNumber } from '@/lib/format'
-import { InventoryDefaultLocationCell, InventoryLocationCell, InventoryQuantityCell } from './inventory-list-cells'
+import {
+  InventoryDefaultLocationCell,
+  InventoryLocationCell,
+  InventoryPartCell,
+  InventoryQuantityCell,
+  InventoryStatusCell,
+} from './inventory-list-cells'
 
 const item = (quantity_available: number): InventoryItem => ({
   id: 'item-1',
@@ -47,7 +54,8 @@ describe('InventoryQuantityCell (AUT-1439)', () => {
     const cell = screen.getByText(`${qty} Stk.`)
     expect(cell).toHaveAttribute('data-low-stock', String(low))
     expect(cell.classList.contains('text-destructive')).toBe(low)
-    expect(screen.queryByText('(Niedriger Bestand)') !== null).toBe(low)
+    // At 0 the status column says "Nicht auf Lager"; the low-stock label needs stock above 0.
+    expect(screen.queryByText('(Niedriger Bestand)') !== null).toBe(low && qty > 0)
   })
 
   it('WHEN the quantity is missing THEN nothing is rendered', () => {
@@ -59,7 +67,7 @@ describe('InventoryQuantityCell (AUT-1439)', () => {
 describe('Location cells (AUT-1470)', () => {
   afterEach(cleanup)
 
-  it('WHEN neither a stock location nor a default location exists THEN both cells show the same empty value', () => {
+  it('WHEN neither a stock location nor a default location exists THEN both cells stay blank (no "k. A.")', () => {
     const empty = { ...item(0), warehouse_location: null, default_location: null }
     const { container } = render(
       <>
@@ -67,10 +75,8 @@ describe('Location cells (AUT-1470)', () => {
         <InventoryDefaultLocationCell item={empty} />
       </>,
     )
-    const texts = Array.from(container.querySelectorAll('span')).map((el) => el.textContent)
-    expect(texts).toHaveLength(2)
-    expect(texts[0]).toBe(texts[1])
-    expect(texts[0]).toBe(deInventory.partsList.notAvailable)
+    expect(container).toBeEmptyDOMElement()
+    expect(container.textContent).not.toContain(deInventory.partsList.notAvailable)
   })
 
   it('AUT-2292: WHEN a bin holds stock THEN the cell shows "Code — Name", its quantity and "+N" for further bins', () => {
@@ -89,5 +95,32 @@ describe('Location cells (AUT-1470)', () => {
     const row = { ...item(6), warehouse_location: 'WH-VIE-01-A01 — Regal A', warehouse_location_quantity: 6, warehouse_location_more: 0 }
     const { container } = render(<InventoryLocationCell item={row} />)
     expect(container.textContent).not.toContain('+')
+  })
+})
+
+describe('InventoryPartCell brand (AUT-2563)', () => {
+  afterEach(cleanup)
+
+  it('WHEN the brand is missing THEN no empty brand line is rendered', () => {
+    const { container } = render(<InventoryPartCell item={{ ...item(1), brand: '' }} />)
+    expect(container.querySelectorAll('span')).toHaveLength(1)
+  })
+})
+
+describe('InventoryStatusCell (AUT-2562)', () => {
+  afterEach(cleanup)
+
+  it('WHEN a part is superseded THEN "Ersetzt durch X" shows once and no extra "Ersetzt" badge', () => {
+    const superseded = { ...item(0), status: 'SUPERSEDED', superseded_by: { id: 'n1', sku: 'NEW-1' } } as InventoryItem
+    render(<MemoryRouter><InventoryStatusCell item={superseded} /></MemoryRouter>)
+    expect(screen.getAllByText(/Ersetzt/)).toHaveLength(1)
+    expect(screen.getByText('Ersetzt durch NEW-1')).toBeInTheDocument()
+  })
+
+  it('WHEN a part is out of stock THEN only "Nicht auf Lager" shows, no low-stock label', () => {
+    const out = { ...item(0), status: 'OUT_OF_STOCK' } as InventoryItem
+    render(<><InventoryStatusCell item={out} /><InventoryQuantityCell item={out} /></>)
+    expect(screen.getByText('Nicht auf Lager')).toBeInTheDocument()
+    expect(screen.queryByText(/Niedriger Bestand/)).toBeNull()
   })
 })

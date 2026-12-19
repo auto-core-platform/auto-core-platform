@@ -30,22 +30,41 @@ export type DashboardEntityType =
   | 'FISCAL_RECEIPT'
   | 'SAVED_VIEW'
   | 'TYRE_SET'
-  | 'WORKSHOP_BOOKING_REQUEST';
+  | 'WORKSHOP_BOOKING_REQUEST'
+  | 'LOANER_VEHICLE'
+  | 'LOANER_BOOKING'
+  | 'EMPLOYEE'
+  | 'BANK_TRANSACTION'
+  | 'REVENUE_GROUP'
+  | 'INVENTORY_STOCK'
+  | 'STORAGE_LOCATION'
+  | 'INVENTORY_COUNT'
+  | 'BAY'
+  | 'SITE'
+  | 'CUSTOMER_NOTE'
+  | 'SIGNATURE_REQUEST';
 
 export type DashboardEntityAction = 'CREATED' | 'UPDATED' | 'DELETED';
 
-export interface DashboardEntityUpdatedPayload {
+interface DashboardEntityUpdatedBase {
   type: DashboardEntityType;
   action: DashboardEntityAction;
-  entityId?: string;
   /** Present on SAVED_VIEW events (slim payload: id and list_path only, no name or href). */
   listPath?: string;
   /** Payment or fiscal receipt status when applicable. */
   status?: string;
   /** Present when the event was emitted to a site room (ADR-0022). */
   siteId?: string;
-  timestamp: string;
 }
+
+/** Every event names the changed row; only the over-cap summary of a bulk write has no single id (AUT-2508). */
+export type DashboardEntityUpdatedFields =
+  | (DashboardEntityUpdatedBase & { entityId: string; bulk?: undefined })
+  | (DashboardEntityUpdatedBase & { entityId?: undefined; bulk: true });
+
+export type DashboardEntityUpdatedPayload = DashboardEntityUpdatedFields & {
+  timestamp: string;
+};
 
 export interface AuthClaimsUpdatedPayload {
   reason: 'membership-updated';
@@ -61,10 +80,13 @@ export interface SiteAccessScopeUpdatedPayload {
   timestamp: string;
 }
 
-export type EmitDashboardEntityUpdatedInput = Omit<
-  DashboardEntityUpdatedPayload,
-  'timestamp'
->;
+export type EmitDashboardEntityUpdatedInput = DashboardEntityUpdatedFields & {
+  /**
+   * Firebase uids of the TECH users that may receive the event (assigned mechanic, employee concerned). Routing
+   * only: the service strips it, it never reaches a client.
+   */
+  techRecipients?: readonly string[];
+};
 
 /**
  * Ruling 36/43: same-GmbH transfer mutations reach permitted members of both
@@ -72,6 +94,8 @@ export type EmitDashboardEntityUpdatedInput = Omit<
  */
 export interface StockTransferRecipient {
   firebaseUid: string;
+  /** Database user id: the only id `requestedByMe` is compared with. */
+  userId: string;
   includeSourceBin: boolean;
 }
 

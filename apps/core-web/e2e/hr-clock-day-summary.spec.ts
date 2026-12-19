@@ -11,7 +11,7 @@ const ZONE = 'Europe/Vienna'
 const EMPLOYEE_ID = '11111111-1111-4111-8111-111111111111'
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
-type Summary = { workMinutes: number; pauseMinutes: number; doctorMinutes: number; runningSince: string | null; breakMissing: boolean }
+type Summary = { workMinutes: number; pauseMinutes: number; doctorMinutes: number; runningSince: string | null; breakMissing: boolean; leaveDayPart?: string | null; leaveConflict?: boolean }
 const closedDay: Summary = { workMinutes: 550, pauseMinutes: 30, doctorMinutes: 0, runningSince: null, breakMissing: false }
 const emptyDay: Summary = { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false }
 
@@ -29,7 +29,7 @@ async function revealCentered(locator: Locator) {
     .toBe(true)
 }
 
-type MockOptions = { own: Summary; manager: Summary | 'error' | Record<string, Summary>; state?: string; events?: unknown[]; summaryRequests?: string[] }
+type MockOptions = { own: Summary; manager: Summary | 'error' | Record<string, Summary>; state?: string; events?: unknown[]; summaryRequests?: string[]; leaveBlocksClockIn?: boolean }
 
 async function mockHr(page: Page, options: MockOptions) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
@@ -38,7 +38,7 @@ async function mockHr(page: Page, options: MockOptions) {
     route.fulfill(json({ employee: { id: EMPLOYEE_ID, name: 'Thomas Brunner', role: 'MECHANIC', hiredOn: '2020-01-01', annualLeaveMinutes: 12875 }, clockState: 'CLOCKED_OUT', remainingLeaveMinutes: 12875, timezone: ZONE })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
-    route.fulfill(json({ timezone: ZONE, state: options.state ?? 'CLOCKED_OUT', lastEvent: null, todayEvents: options.events ?? [], summary: options.own })),
+    route.fulfill(json({ timezone: ZONE, state: options.state ?? 'CLOCKED_OUT', lastEvent: null, todayEvents: options.events ?? [], summary: options.own, leaveBlocksClockIn: options.leaveBlocksClockIn ?? false })),
   )
   await page.route(new RegExp(`/api/hr/attendance/${EMPLOYEE_ID}/clock`), (route) =>
     route.fulfill(json({ timezone: ZONE, state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [], summary: options.own })),
@@ -154,6 +154,52 @@ for (const viewport of [
       await expect(field).toHaveValue(today)
       await expect(page.getByRole('button', { name: 'Heute', exact: true })).toBeDisabled()
       expect(problems).toEqual([])
+    })
+  })
+}
+
+/** AUT-2685: booked leave blocks clock-in (reason under the button) and the day summary names the leave + work conflict. */
+for (const viewport of [
+  { width: 1280, height: 800 },
+  { width: 375, height: 812 },
+]) {
+  const w = viewport.width
+  test.describe(`Zeiterfassung on a leave day at ${w}px (AUT-2685)`, () => {
+    test.use({ viewport })
+
+    test('WHEN leave is booked for today THEN Kommen is disabled and the reason shows under the button', async ({ page }, testInfo) => {
+      await mockHr(page, { own: emptyDay, manager: emptyDay, leaveBlocksClockIn: true })
+      await new AutoCorePage(page, '').navigate('/hr/clock')
+
+      const clockIn = page.getByRole('button', { name: 'Kommen' }).first()
+      await expect(clockIn).toBeDisabled()
+      const reason = page.getByTestId('disabled-reason').first()
+      await expect(reason).toHaveText('Urlaub gebucht: Kommen nicht möglich.')
+      await expect(clockIn).toHaveAttribute('aria-describedby', 'punch-clock-in-leave-reason')
+      await revealCentered(reason)
+      await expectNoPageScroll(page)
+      await testInfo.attach(`hr-clock-leave-day-clock-in-blocked-de-${w}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN no leave is booked THEN Kommen is enabled and no reason line shows', async ({ page }, testInfo) => {
+      await mockHr(page, { own: emptyDay, manager: emptyDay })
+      await new AutoCorePage(page, '').navigate('/hr/clock')
+
+      await expect(page.getByRole('button', { name: 'Kommen' }).first()).toBeEnabled()
+      await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
+      await testInfo.attach(`hr-clock-no-leave-clock-in-enabled-de-${w}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN a day has leave and worked time THEN the day summary shows the conflict Urlaub + Arbeit', async ({ page }, testInfo) => {
+      const conflict: Summary = { ...closedDay, leaveDayPart: 'FULL', leaveConflict: true }
+      await mockHr(page, { own: emptyDay, manager: conflict })
+      await new AutoCorePage(page, '').navigate('/hr/clock')
+
+      const manager = page.getByTestId('attendance-day-summary').last()
+      await expect(manager.getByTestId('summary-leave-conflict')).toHaveText('Urlaub + Arbeit an diesem Tag.')
+      await expect(manager.getByTestId('summary-work')).toContainText('9:10 h')
+      await revealCentered(manager)
+      await testInfo.attach(`hr-clock-leave-work-conflict-de-${w}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
 }

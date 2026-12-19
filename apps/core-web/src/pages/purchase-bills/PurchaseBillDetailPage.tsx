@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { Link, useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
@@ -31,9 +31,11 @@ export default function PurchaseBillDetailPage() {
     if (error || !invoice) {
         return (
             <div className="p-6">
-                <Button variant="outline" onClick={() => navigate('/purchase-bills')}>
-                    <ArrowLeft className="h-4 w-4 mr-2" />
-                    {t('actions.backToBills')}
+                <Button variant="outline" asChild>
+                    <Link to="/purchase-bills">
+                        <ArrowLeft className="h-4 w-4 mr-2" />
+                        {t('actions.backToBills')}
+                    </Link>
                 </Button>
                 <Empty className="mt-4">
                     <EmptyDescription className="text-destructive">{t('purchaseBills.detail.loadFailed')}</EmptyDescription>

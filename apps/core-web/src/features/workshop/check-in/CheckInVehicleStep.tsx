@@ -18,6 +18,7 @@ type Props = {
   orderId: string
   draft: CheckInDraftSnapshot
   readOnly: boolean
+  showChecklistErrors: boolean
   onPatch: (patch: Partial<CheckInDraftSnapshot>) => void
   onPatchCondition: (patch: Partial<CheckInDraftSnapshot['condition']>) => void
 }
@@ -32,6 +33,7 @@ export function CheckInVehicleStep({
   orderId,
   draft,
   readOnly,
+  showChecklistErrors,
   onPatch,
   onPatchCondition,
 }: Props) {
@@ -163,7 +165,7 @@ export function CheckInVehicleStep({
         </div>
       </section>
 
-      <WorkshopCheckInInspectionChecklist orderId={orderId} />
+      <WorkshopCheckInInspectionChecklist orderId={orderId} showRequiredErrors={showChecklistErrors} />
     </div>
   )
 }

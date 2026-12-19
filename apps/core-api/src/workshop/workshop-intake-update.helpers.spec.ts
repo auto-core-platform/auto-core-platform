@@ -14,6 +14,7 @@ import {
   executeUpdateOrder,
   hasScheduleUpdateFields,
   isOrderRetargeting,
+  isUnscheduledMechanicChange,
 } from './workshop-intake-update.helpers.js';
 
 const persistedOrder = {
@@ -139,6 +140,52 @@ describe('hasScheduleUpdateFields', () => {
   });
 });
 
+describe('isUnscheduledMechanicChange (AUT-2507)', () => {
+  const intake = {
+    status: WorkshopOrderStatus.INTAKE,
+    scheduled_start_at: null,
+    scheduled_end_at: null,
+  };
+
+  it('is true for a mechanic-only change on an INTAKE order without a window', () => {
+    expect(isUnscheduledMechanicChange(intake, { mechanicId: 'm-1' })).toBe(
+      true,
+    );
+    expect(isUnscheduledMechanicChange(intake, { mechanicId: null })).toBe(
+      true,
+    );
+  });
+
+  it('is false when a bay or a window field is part of the change', () => {
+    expect(
+      isUnscheduledMechanicChange(intake, { mechanicId: 'm-1', bayId: 'b-1' }),
+    ).toBe(false);
+    expect(
+      isUnscheduledMechanicChange(intake, {
+        mechanicId: 'm-1',
+        scheduledStartAt: '2026-12-20T08:00:00Z',
+      }),
+    ).toBe(false);
+  });
+
+  it('is false for a scheduled order, which keeps the conflict check', () => {
+    expect(
+      isUnscheduledMechanicChange(
+        {
+          status: WorkshopOrderStatus.SCHEDULED,
+          scheduled_start_at: new Date('2026-12-20T08:00:00Z'),
+          scheduled_end_at: new Date('2026-12-20T10:00:00Z'),
+        },
+        { mechanicId: 'm-1' },
+      ),
+    ).toBe(false);
+  });
+
+  it('is false without a mechanic change', () => {
+    expect(isUnscheduledMechanicChange(intake, { notes: 'x' })).toBe(false);
+  });
+});
+
 describe('executeUpdateOrder', () => {
   it('reports a missing or unauthorised order as not found', async () => {
     const { services, prisma } = buildServices(null);
@@ -165,7 +212,10 @@ describe('executeUpdateOrder', () => {
 
     await expect(
       executeUpdateOrder(services, 'wo-1', { notes: 'x' }),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'WORKSHOP_ORDER_ALREADY_INVOICED' },
+    });
   });
 
   it('applies a notes-only change through the basic update path', async () => {
@@ -340,7 +390,10 @@ describe('executeUpdateOrder', () => {
 
       await expect(
         executeUpdateOrder(services, 'wo-1', { billToCustomerId: BILL_TO_ID }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'WORKSHOP_ORDER_ALREADY_INVOICED' },
+      });
       expect(prisma.workshopOrder.updateMany).not.toHaveBeenCalled();
     });
 

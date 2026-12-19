@@ -21,7 +21,18 @@ Includes both read-only tools (phase 1) and write tools (phase 2) with policy ev
 | `OWNER` | Yes |
 | `ADMIN` | Yes |
 | `SALES` (ADVISOR) | Yes |
-| `TECH` | No (same as back-office REST) |
+| `TECH` | Only the mechanic tools below (AUT-2510); every other tool is refused |
+
+### TECH (mechanic) allowlist (AUT-2510)
+
+Default is closed. A `TECH` member may call exactly these tools, each checked against the permission the member holds (`MCP_TECH_TOOL_PERMISSIONS`, not the role name):
+
+| Tool | Permission | Scope |
+|------|------------|-------|
+| `propose_mechanic_finding` | `mechanic.finding.submit` | Proposal only (tier clamped to PROPOSE, never a commit). Only for a task assigned to the mechanic at one of the mechanic's member sites; otherwise 404 like the REST mechanic API. |
+| `list_workshop_tasks` | `mechanic.queue.read` | Read-only. Own tasks at member sites; `id`, `workshop_order_id`, `title`, `status`, `line_items_version`, empty `line_items`. No customer, vehicle or price data. |
+
+Every other tool (including `whoami`, `get_capabilities` and `list_workshop_orders`) answers **403** `FORBIDDEN_PERMISSION` ("Access denied."), the same code and text as a blocked REST route. `tools/list` shows a `TECH` member only the two tools. Each call is written to the agent action log; the session limit (`MCP_MAX_OPEN_SESSIONS`) applies as for other roles.
 
 Tenant isolation matches existing services (`tenant_id` from the session). Site-scoped tools use the user’s **active site** (ADR-0022), same as workshop and inventory APIs.
 
@@ -81,9 +92,13 @@ One row per registered tool, checked against the registry by Jest (`mcp-docs-cov
 | `list_warranty_claims` | AUTO | `status?`, `type?`, `order_id?`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-605 |
 | `list_loaner_bookings` | AUTO | `status?`, `loanerId?`, `customerId?`, `orderId?`, `from?`, `to?`, `overdueOnly?`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-615 |
 | `list_estimates` | AUTO | `customerId?`, `orderId?`, `status?`, `sentFrom?`, `sentTo?`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-615 |
+| `get_estimate` | AUTO | `versionId` | version header: status, totals, `draft_preview_total_gross`, approval (no PII block) | AUT-2537 |
+| `list_estimate_lines` | AUTO | `versionId`, `pageSize?`, `cursor?` | page: `data` (lines), `meta` | AUT-2537 |
 | `list_order_communications` | AUTO | `orderId`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-615 |
 | `get_check_in` | AUTO | `orderId` | checklist, damage zones, `media` | AUT-615 |
 | `get_staff_availability` | AUTO | `date?`, `siteId?`, `role?` | `employees` for a day | AUT-615 |
+
+`get_estimate` and `list_estimate_lines` read like REST `GET /workshop/estimates/:versionId`: a read can mark a due SENT version as EXPIRED, as the REST read does.
 
 ### Writes
 

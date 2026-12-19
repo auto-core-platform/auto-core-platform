@@ -122,7 +122,7 @@ export async function seedUiAuditBank(
   });
   if (transfer) {
     await service(ctx, BankAllocationService).confirm(transfer.id, {
-      transactionVersion: transfer.version,
+      expectedVersion: transfer.version,
       invoiceId: invoice.id,
     });
   }

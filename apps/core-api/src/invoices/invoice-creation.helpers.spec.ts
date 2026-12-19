@@ -484,7 +484,7 @@ describe('invoice-creation.helpers', () => {
   });
 
   describe('assertOrderInvoiceable', () => {
-    it('throws BadRequestException when workshop order is already invoiced', () => {
+    it('throws 409 WORKSHOP_ORDER_ALREADY_INVOICED when workshop order is already invoiced', () => {
       expect(() =>
         assertOrderInvoiceable({
           status: WorkshopOrderStatus.COMPLETED,
@@ -492,7 +492,7 @@ describe('invoice-creation.helpers', () => {
           customer_id: 'cust-1',
           site_id: 'site-1',
         }),
-      ).toThrow(BadRequestException);
+      ).toThrow(ConflictException);
     });
 
     it('throws BadRequestException when order status is not COMPLETED', () => {
@@ -504,6 +504,24 @@ describe('invoice-creation.helpers', () => {
           site_id: 'site-1',
         }),
       ).toThrow(BadRequestException);
+    });
+
+    it('names the order status under its own code when the order is not COMPLETED', () => {
+      expect(() =>
+        assertOrderInvoiceable({
+          status: WorkshopOrderStatus.IN_PROGRESS,
+          invoices: [],
+          customer_id: 'cust-1',
+          site_id: 'site-1',
+        }),
+      ).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({
+            code: 'INVOICE_ORDER_NOT_COMPLETED',
+            orderStatus: 'IN_PROGRESS',
+          }),
+        }),
+      );
     });
 
     it('throws ConflictException when tasks are blocked by parts reservations', () => {
@@ -534,7 +552,13 @@ describe('invoice-creation.helpers', () => {
             },
           ],
         }),
-      ).toThrow(ConflictException);
+      ).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({
+            code: 'WORKSHOP_ORDER_PARTS_INCOMPLETE',
+          }),
+        }),
+      );
     });
 
     it('does not block invoicing for free-text PENDING_PICK lines without catalog', () => {
@@ -846,7 +870,7 @@ describe('invoice-creation.helpers', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('throws BadRequestException when workshop order is already invoiced', async () => {
+    it('throws 409 WORKSHOP_ORDER_ALREADY_INVOICED when workshop order is already invoiced', async () => {
       mockTx.workshopOrder.findFirst.mockResolvedValue({
         id: 'wo-1',
         invoices: [{ id: 'inv-1', invoice_number: 'RE-2026-0001' }],
@@ -856,7 +880,9 @@ describe('invoice-creation.helpers', () => {
         executeCreateDraftInvoice(mockPrisma as any, 'tenant-1', 'site-1', {
           workshopOrderId: 'wo-1',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toMatchObject({
+        response: { code: 'WORKSHOP_ORDER_ALREADY_INVOICED' },
+      });
     });
 
     it('throws BadRequestException when order status is not COMPLETED', async () => {
@@ -1144,7 +1170,7 @@ describe('invoice-creation.helpers', () => {
       expect(data.notes).toBeUndefined();
     });
 
-    it('maps Prisma P2002 to BadRequestException workshop order is already invoiced', async () => {
+    it('maps Prisma P2002 to 409 WORKSHOP_ORDER_ALREADY_INVOICED', async () => {
       mockTx.site.findFirst.mockResolvedValue({
         id: 'site-1',
         legal_entity_id: 'le-1',
@@ -1170,7 +1196,10 @@ describe('invoice-creation.helpers', () => {
           tenantId: 'tenant-1',
           orderSiteId: 'site-1',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'WORKSHOP_ORDER_ALREADY_INVOICED' },
+      });
     });
   });
 

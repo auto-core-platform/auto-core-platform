@@ -65,8 +65,9 @@ export class CreateStockTransferDto {
   note?: string;
 
   @ApiPropertyOptional({
-    example: '2026-12-15',
-    description: 'Date the parts are needed by (YYYY-MM-DD).',
+    example: '2030-01-15',
+    description:
+      'Date the parts are needed by (YYYY-MM-DD). Must not be before today in the receiving site time zone.',
   })
   @IsOptional()
   @IsISO8601({ strict: true })

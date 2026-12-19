@@ -4,13 +4,12 @@
     "infoAria": "Hinweis zum Überwachungsmodus anzeigen"
   },
   "header": {
-    "title": "Agentenüberwachung",
-    "subtitle": "Genehmigungswarteschlange für vorgeschlagene Agenten-Aktionen und Aktivitätenprotokoll."
+    "title": "Agentenüberwachung"
   },
   "tabs": {
     "approvals": "Genehmigungen",
     "activity": "Aktivitäten",
-    "decisionShadow": "Entscheidungs-Schatten"
+    "decisionShadow": "Simulierte Läufe"
   },
   "approvals": {
     "pendingOnly": "Nur ausstehend",
@@ -150,7 +149,9 @@
       "photosLoading": "Fotos werden geladen …",
       "photosUnavailable_one": "{{count}} Foto nicht abrufbar",
       "photosUnavailable_other": "{{count}} Fotos nicht abrufbar"
-    }
+    },
+    "approveProposalAction": "Vorschlag freigeben",
+    "rejectProposalAction": "Vorschlag ablehnen"
   },
   "rejectDialog": {
     "title": "Agenten-Vorschlag ablehnen",

@@ -270,7 +270,7 @@ describe('Workshop Invoicing (e2e)', () => {
         .patch(`/api/workshop/orders/${orderId}`)
         .set('Authorization', `Bearer ${authToken}`)
         .send({ notes: 'Attempt to edit after invoicing' })
-        .expect(400);
+        .expect(409);
     },
   );
 

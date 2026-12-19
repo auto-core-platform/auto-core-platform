@@ -4,12 +4,12 @@ import {
   Get,
   Header,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiCreatedResponse,
   ApiOkResponse,
@@ -24,9 +24,10 @@ import {
   ReorderCustomFieldDefinitionsDto,
   UpdateCustomFieldDefinitionDto,
 } from './dto/custom-field.dto.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 
 @Controller('custom-fields')
-@UseGuards(CustomFieldsEnabledGuard)
+@UseGuards(CustomFieldsEnabledGuard, PermissionGuard)
 export class CustomFieldsController {
   constructor(private readonly customFieldsService: CustomFieldsService) {}
 
@@ -65,7 +66,7 @@ export class CustomFieldsController {
   @ApiOperation({ summary: 'Update a custom field definition (OWNER/ADMIN)' })
   @ApiOkResponse({ type: CustomFieldDefinitionResponseDto })
   updateDefinition(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: UpdateCustomFieldDefinitionDto,
   ) {
     return this.customFieldsService.updateDefinition(id, dto);

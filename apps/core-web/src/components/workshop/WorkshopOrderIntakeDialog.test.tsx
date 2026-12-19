@@ -7,6 +7,7 @@ import { WorkshopOrderIntakeDialog } from './WorkshopOrderIntakeDialog'
 import { createHttpError } from '@/lib/error-utils'
 import { deWorkshop } from '@/test/de-workshop'
 import { deCustomers } from '@/test/de-customers'
+import deCommon from '../../../../../locales/de/common.json' with { type: 'json' }
 
 const oi = deWorkshop.orderIntake
 const ss = deWorkshop.startService
@@ -210,12 +211,50 @@ describe('WorkshopOrderIntakeDialog', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('names a negative odometer (AUT-2464)', () => {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    const input = screen.getByLabelText(oi.odometerPlaceholder)
+    fireEvent.change(input, { target: { value: '-5' } })
+    expect(input).toHaveAccessibleDescription(oi.odometerNegative)
+    expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.odometerInvalid)
+  })
+
+  it('names a decimal fuel level as not whole and keeps the button disabled (AUT-2464)', () => {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    const fuel = document.getElementById('order-intake-fuel') as HTMLInputElement
+    fireEvent.change(fuel, { target: { value: '50.5' } })
+    expect(fuel).toHaveAccessibleDescription(oi.fuelWhole)
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.fuelRange)
+    expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+  })
+
+  it('rejects a fuel level above 100 at the field and never sends it (AUT-2464)', () => {
+    const createOrder = vi.fn().mockResolvedValue({ id: 'o-1' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    const fuel = document.getElementById('order-intake-fuel') as HTMLInputElement
+    fireEvent.change(fuel, { target: { value: '999' } })
+    expect(fuel.value).toBe('999')
+    expect(fuel).toHaveAccessibleDescription(oi.fuelRange)
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.fuelRange)
+    expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+    expect(createOrder).not.toHaveBeenCalled()
+  })
+
   it('shows the backend error message when workshop order creation fails', async () => {
     render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
 
-    expect(
-      screen.getByText(oi.description),
-    ).toBeInTheDocument()
+    expect(screen.queryByText(oi.descriptionPickerl)).not.toBeInTheDocument()
+    expect(screen.getByLabelText(oi.searchLabel)).toHaveAttribute('placeholder', oi.searchPlaceholder)
+    expect(screen.getByLabelText(oi.odometerPlaceholder)).not.toHaveAttribute('placeholder')
+    expect(screen.getByLabelText(oi.fuelPlaceholder)).not.toHaveAttribute('placeholder')
 
     fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
     fillIntakeValues()
@@ -232,7 +271,7 @@ describe('WorkshopOrderIntakeDialog', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
     fillIntakeValues()
-    fireEvent.change(screen.getByPlaceholderText(oi.notesPlaceholder), { target: { value: 'Bremsen quietschen' } })
+    fireEvent.change(screen.getByLabelText(oi.notesLabel), { target: { value: 'Bremsen quietschen' } })
     fireEvent.change(screen.getByLabelText(oi.internalNote), { target: { value: 'Kunde wartet' } })
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
 
@@ -248,7 +287,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
     expect(await screen.findByLabelText(ss.callbackPhone)).toHaveValue('+43 660 1111111')
     fireEvent.change(screen.getByLabelText(ss.callbackPhone), { target: { value: '+43 660 2222222' } })
-    fireEvent.change(screen.getByLabelText(ss.pickup.label), { target: { value: '2099-12-10T17:00' } })
+    fireEvent.change(screen.getByLabelText(ss.pickup.label), { target: { value: '10.12.2099' } })
     fireEvent.change(screen.getByLabelText(ss.approvalLimit), { target: { value: '200' } })
     fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
@@ -261,10 +300,39 @@ describe('WorkshopOrderIntakeDialog', () => {
     })
   })
 
+  it('sends the optional appointment as a start/end pair (AUT-2407)', async () => {
+    const createOrder = vi.fn().mockResolvedValue({ id: 'o-1' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    expect(screen.getAllByText(/Kunde: /).length).toBeGreaterThan(0)
+    fireEvent.change(await screen.findByLabelText(ss.appointment.label), { target: { value: '10.12.2099' } })
+    fireEvent.change(screen.getByLabelText(ss.appointment.timeLabel), { target: { value: '09:00' } })
+    fillIntakeValues()
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+
+    await waitFor(() => expect(createOrder).toHaveBeenCalledTimes(1))
+    expect(createOrder.mock.calls[0][0]).toMatchObject({
+      scheduledStartAt: '2099-12-10T08:00:00.000Z',
+      scheduledEndAt: '2099-12-10T09:00:00.000Z',
+    })
+  })
+
+  it('shows the pickup in German date format, empty, whatever the browser locale (AUT-2639)', async () => {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    const date = await screen.findByLabelText(ss.pickup.label)
+    expect(date).toHaveAttribute('type', 'text')
+    expect(date).toHaveAttribute('placeholder', deCommon.dateField.placeholder)
+    expect(date).toHaveValue('')
+    expect(screen.getByLabelText(ss.pickup.timeLabel)).toHaveAttribute('placeholder', deCommon.timeField.placeholder)
+  })
+
   it('fills the pickup field from the tomorrow quick pick (AUT-1962)', async () => {
     render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
     fireEvent.click(await screen.findByRole('button', { name: ss.pickup.tomorrow }))
-    expect((screen.getByLabelText(ss.pickup.label) as HTMLInputElement).value).toMatch(/T17:00$/)
+    expect((screen.getByLabelText(ss.pickup.label) as HTMLInputElement).value).toMatch(/^\d{2}\.\d{2}\.\d{4}$/)
+    expect(screen.getByLabelText(ss.pickup.timeLabel)).toHaveValue('17:00')
   })
 
   it('rejects a pickup in the past and an invalid limit without creating the order (AUT-1962)', async () => {
@@ -274,7 +342,7 @@ describe('WorkshopOrderIntakeDialog', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
     fillIntakeValues()
-    fireEvent.change(screen.getByLabelText(ss.pickup.label), { target: { value: '2001-01-01T10:00' } })
+    fireEvent.change(screen.getByLabelText(ss.pickup.label), { target: { value: '01.01.2001' } })
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
     expect(await screen.findByText(ss.pickup.past)).toBeInTheDocument()
 
@@ -282,6 +350,32 @@ describe('WorkshopOrderIntakeDialog', () => {
     fireEvent.change(screen.getByLabelText(ss.approvalLimit), { target: { value: 'abc' } })
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
     expect(await screen.findByText(ss.limitInvalid)).toBeInTheDocument()
+    expect(createOrder).not.toHaveBeenCalled()
+  })
+
+  it('refuses a half-typed pickup date or time instead of sending the last valid pickup (AUT-2639)', async () => {
+    const createOrder = vi.fn().mockResolvedValue({ id: 'o-1' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    fireEvent.click(screen.getByRole('button', { name: ss.pickup.tomorrow }))
+    const dateInput = screen.getByLabelText(ss.pickup.label)
+    fireEvent.change(dateInput, { target: { value: '19.12.20' } })
+    fireEvent.blur(dateInput)
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+    expect(await screen.findByText(ss.pickup.invalid)).toBeInTheDocument()
+    expect(dateInput).toHaveValue('19.12.20')
+    expect(createOrder).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByLabelText(ss.pickup.label), { target: { value: '10.12.2099' } })
+    const timeInput = screen.getByLabelText(ss.pickup.timeLabel)
+    fireEvent.change(timeInput, { target: { value: '25:00' } })
+    fireEvent.blur(timeInput)
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+    expect(await screen.findByText(ss.pickup.invalid)).toBeInTheDocument()
+    expect(timeInput).toHaveValue('25:00')
     expect(createOrder).not.toHaveBeenCalled()
   })
 
@@ -455,7 +549,7 @@ describe('WorkshopOrderIntakeDialog', () => {
   it('shows the fuel level reason at the field, focuses it and keeps the inputs after a 400', async () => {
     const onOpenChange = vi.fn()
     const mutateAsync = vi.fn().mockRejectedValue(
-      Object.assign(new Error('bad'), { status: 400, data: { message: ['fuelLevel must not be greater than 100'] } }),
+      Object.assign(new Error('bad'), { status: 400, data: { message: ['fuelLevel must be an integer number'] } }),
     )
     vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync, isPending: false } as never)
 
@@ -463,12 +557,12 @@ describe('WorkshopOrderIntakeDialog', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
     fillIntakeValues()
-    fireEvent.change(document.getElementById('order-intake-fuel') as HTMLInputElement, { target: { value: '150' } })
+    fireEvent.change(document.getElementById('order-intake-fuel') as HTMLInputElement, { target: { value: '50' } })
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
 
     expect(await screen.findByText(oi.errors.fuelLevel)).toBeInTheDocument()
     const fuel = document.getElementById('order-intake-fuel') as HTMLInputElement
-    expect(fuel.value).toBe('150')
+    expect(fuel.value).toBe('50')
     await waitFor(() => expect(document.activeElement).toBe(fuel))
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
     expect(screen.queryByRole('button', { name: oi.retryCreate })).not.toBeInTheDocument()
@@ -571,13 +665,13 @@ describe('WorkshopOrderIntakeDialog', () => {
     fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
 
-    await waitFor(() => expect(screen.getByPlaceholderText(oi.searchPlaceholder)).toHaveValue('W-12345AB'))
+    await waitFor(() => expect(screen.getByLabelText(oi.searchLabel)).toHaveValue('W-12345AB'))
 
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     rerender(<WorkshopOrderIntakeDialog open={false} onOpenChange={vi.fn()} />)
     rerender(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
 
-    expect(await screen.findByPlaceholderText(oi.searchPlaceholder)).toHaveValue('')
+    expect(await screen.findByLabelText(oi.searchLabel)).toHaveValue('')
   })
 
   it('shows the reference id when order creation fails with a server error', async () => {
@@ -828,6 +922,31 @@ describe('WorkshopOrderIntakeDialog', () => {
       fillIntakeValues()
     }
 
+    it('titles the dialog "Fahrzeug annehmen" once an appointment is taken over (AUT-2626)', async () => {
+      mockScheduledOrders([scheduledOrder(2 * DAY_MS)])
+      pickVehicle()
+      expect(screen.getByRole('heading', { name: oi.title })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.take }))
+      expect(await screen.findByRole('heading', { name: oi.titleTakeScheduled })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.separate }))
+      expect(screen.getByRole('heading', { name: oi.title })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: oi.createOrder })).toBeInTheDocument()
+    })
+
+    it('opened from an appointment of another day takes that very order without a further choice (AUT-2626)', async () => {
+      mockScheduledOrders([scheduledOrder(2 * DAY_MS)])
+      const mutateAsync = create()
+      render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} scheduledOrderId="wo-1" />)
+      fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+      fillIntakeValues()
+      expect(await screen.findByRole('heading', { name: oi.titleTakeScheduled })).toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: oi.scheduled.take })).toBeChecked()
+      expect(screen.queryByRole('button', { name: oi.createOrder })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: oi.takeOrder }))
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+      expect(mutateAsync.mock.calls[0][0]).toMatchObject({ scheduledOrderId: 'wo-1' })
+    })
+
     it('blocks the create for an appointment of another day until a choice is made', async () => {
       mockScheduledOrders([scheduledOrder(2 * DAY_MS)])
       const mutateAsync = create()
@@ -843,7 +962,7 @@ describe('WorkshopOrderIntakeDialog', () => {
       const mutateAsync = create()
       pickVehicle()
       fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.take }))
-      fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+      fireEvent.click(screen.getByRole('button', { name: oi.takeOrder }))
       await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
       expect(mutateAsync.mock.calls[0][0]).toMatchObject({ scheduledOrderId: 'wo-1' })
       await waitFor(() =>

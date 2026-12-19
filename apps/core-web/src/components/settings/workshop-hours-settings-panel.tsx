@@ -44,7 +44,6 @@ import {
 import { Button } from '@/components/ui/button'
 import { formatLocalDateInZone } from '@/lib/format'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
 import { TimeField } from '@/components/ui/time-field'
 import { Label } from '@/components/ui/label'
 import {
@@ -54,20 +53,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useHolidayRowBehaviour } from '@/components/settings/use-holiday-row-behaviour'
+import { WorkshopTimezoneField } from '@/components/settings/workshop-timezone-field'
 import { HolidayRegionFields } from '@/components/settings/holiday-region-fields'
 
 type WeekdayNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7
 
 const SLOT_MINUTES = [15, 30, 60] as const
-
-const COMMON_TIMEZONES = [
-  'Europe/Vienna',
-  'Europe/Berlin',
-  'Europe/Zurich',
-  'Europe/London',
-  'America/New_York',
-  'America/Los_Angeles',
-]
 
 type OpeningHourFormRow = {
   weekday: number
@@ -222,26 +214,13 @@ export function WorkshopHoursSettingsPanel() {
             /> : null}
         >
           <div className='grid gap-4 md:grid-cols-2 lg:grid-cols-4'>
-            <div className='space-y-2'>
-              <Label htmlFor='workshop-timezone'>{t('workshopHours.timezone')}</Label>
-              <Input
-                id='workshop-timezone'
-                value={formState.timezone}
-                disabled={!canManage}
-                list='workshop-timezone-options'
-                onChange={(event) => {
-                  setFormState((previous) =>
-                    previous ? { ...previous, timezone: event.target.value } : previous,
-                  )
-                }}
-              />
-              <datalist id='workshop-timezone-options'>
-                {COMMON_TIMEZONES.map((timezone) => (
-                  // eslint-disable-next-line jsx-a11y/control-has-associated-label -- datalist suggestions are named by their value
-                  <option key={timezone} value={timezone} />
-                ))}
-              </datalist>
-            </div>
+            <WorkshopTimezoneField
+              value={formState.timezone}
+              disabled={!canManage}
+              onChange={(timezone) => {
+                setFormState((previous) => (previous ? { ...previous, timezone } : previous))
+              }}
+            />
 
             <div className='space-y-2'>
               <Label htmlFor='workshop-slot-minutes'>{t('workshopHours.slotMinutes')}</Label>
@@ -310,6 +289,7 @@ export function WorkshopHoursSettingsPanel() {
                   <Label className='flex max-sm:min-h-11 cursor-pointer items-center gap-2'>
                     <Checkbox
                       id={`weekday-closed-${hour.weekday}`}
+                      aria-label={t('workshopHours.closedAria', { day: t(`workshopHours.weekdays.${hour.weekday as WeekdayNumber}`) })}
                       checked={hour.isClosed}
                       disabled={!canManage}
                       onCheckedChange={(checked) => {
@@ -441,10 +421,17 @@ function WorkshopHolidaysSection({
     setHolidayDialogOpen(true)
   }
 
-  const openEditHoliday = (holiday: WorkshopHoliday) => {
+  const openEditHoliday = React.useCallback((holiday: WorkshopHoliday) => {
     setEditingHoliday(holiday)
     setHolidayDialogOpen(true)
-  }
+  }, [])
+  const rowBehaviour = useHolidayRowBehaviour({
+    rows,
+    canManage,
+    t,
+    onEdit: openEditHoliday,
+    onDelete: (id) => void handleDeleteHoliday(id),
+  })
   const holidayColumns = React.useMemo(
     () => buildWorkshopHolidayColumns(t, closedLabel, countryIso),
     [closedLabel, countryIso, t],
@@ -507,20 +494,7 @@ function WorkshopHolidaysSection({
           isLoading={isLoadingHolidays}
           searchPlaceholder={t('workshopHours.holidays.searchPlaceholder')}
           setPagination={setPagination}
-          rowBehaviour={{
-            onRowClick: canManage ? openEditHoliday : undefined,
-            getRowContextActions: canManage
-              ? (row) => [
-                  {
-                    label: t('workshopHours.holidays.delete'),
-                    destructive: true,
-                    onClick: () => {
-                      void handleDeleteHoliday(row.id)
-                    },
-                  },
-                ]
-              : undefined,
-          }}
+          rowBehaviour={rowBehaviour}
           {...tableState}
         />
       </SettingsTabPanel>

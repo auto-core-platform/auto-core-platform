@@ -275,7 +275,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
     await expect(palette).toBeVisible()
     await palette.getByText('+ Urlaub').click()
 
-    const sheetHeading = page.getByRole('heading', { name: 'Urlaub buchen' })
+    const sheetHeading = page.getByRole('heading', { name: 'Abwesenheit buchen' })
     await expect(sheetHeading).toBeVisible()
     await testInfo.attach('hr-leave-palette-sheet-de-1280', {
       body: await page.screenshot(),

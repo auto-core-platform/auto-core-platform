@@ -123,11 +123,11 @@ export function useListPendingCreate<TPayload, TRow extends { id: string }>({
 
   /** Takes a failed row back: removes the placeholder and returns what was entered plus the refusal, for a pre-filled form. */
   const reopen = useCallback(
-    (localId: string): { payload: TPayload; error: unknown } | undefined => {
+    (localId: string): ReopenedCreate<TPayload> | undefined => {
       const entry = entries.find((candidate) => candidate.row.id === localId)
       if (!entry || entry.settled) return undefined
       setEntries((current) => current.filter((candidate) => candidate.row.id !== localId))
-      return { payload: entry.payload, error: entry.row.pendingError }
+      return { payload: entry.payload, error: entry.row.pendingError, message: entry.row.pendingFailure ?? '' }
     },
     [entries],
   )
@@ -145,6 +145,26 @@ export function useListPendingCreate<TPayload, TRow extends { id: string }>({
   }, [dataUpdatedAt, entries, serverRows])
 
   return { rows, submit, dismiss, reopen }
+}
+
+/** A failed create taken back: what was entered, the refusal, and the row's message for it. */
+export type ReopenedCreate<TPayload> = { payload: TPayload; error: unknown; message: string }
+
+/**
+ * "Bearbeiten" after any refused create: takes the failed row back (`reopen`) and keeps what was entered plus the
+ * refusal as `draft` until the create form has taken it over (`clearDraft`).
+ */
+export function useReopenedCreate<TPayload>(reopen: (localId: string) => ReopenedCreate<TPayload> | undefined) {
+  const [draft, setDraft] = useState<ReopenedCreate<TPayload> | null>(null)
+  const edit = useCallback(
+    (localId: string) => {
+      const reopened = reopen(localId)
+      if (reopened) setDraft(reopened)
+    },
+    [reopen],
+  )
+  const clearDraft = useCallback(() => setDraft(null), [])
+  return { draft, edit, clearDraft }
 }
 
 /** A lost response (no HTTP status) is "not confirmed"; a 403 gets the permission text; any other refusal the fallback. */

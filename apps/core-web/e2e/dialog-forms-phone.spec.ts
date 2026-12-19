@@ -185,7 +185,7 @@ test.describe('Dialog forms on a phone (AUT-738)', () => {
     expect(box!.height).toBeGreaterThanOrEqual(44);
     // The footer is pinned to the bottom edge of the sheet, not floating above its padding.
     // AUT-2480: while the button is disabled its reason line sits directly under it, inside the pinned footer.
-    const reasonBox = await sheet.getByTestId('disabled-reason').filter({ visible: true }).boundingBox();
+    const reasonBox = await sheet.getByTestId('disabled-reason').filter({ visible: true, hasText: DE_WORKSHOP.planner.createSheet.reason.vehicle }).boundingBox();
     const footerBottom = Math.max(box!.y + box!.height, reasonBox ? reasonBox.y + reasonBox.height : 0);
     expect(footerBottom).toBeGreaterThanOrEqual(PHONE.height - 20);
     expect(footerBottom).toBeLessThanOrEqual(PHONE.height);
@@ -204,10 +204,11 @@ test.describe('Dialog forms on a phone (AUT-738)', () => {
     await new AutoCorePage(page, '').navigate(`/workshop/orders/${order.id}`);
 
     const footerSection = page.locator('section[data-sticky-bottom-chrome]');
-    const netLabel = footerSection.getByText(DE_WORKSHOP.checkout.netTotal, { exact: true });
-    await expect(netLabel).toBeVisible();
-    const netLabelBox = await netLabel.boundingBox();
-    expect(netLabelBox!.height).toBeLessThanOrEqual(24);
+    // AUT-2616: the collapsed bar is one row on a phone, net and VAT only show in the open checkout.
+    await expect(footerSection.getByText(DE_WORKSHOP.checkout.totals.net, { exact: true })).toBeHidden();
+    const collapsedGross = footerSection.getByText(DE_WORKSHOP.checkout.totals.gross, { exact: true });
+    await expect(collapsedGross).toBeVisible();
+    expect((await collapsedGross.boundingBox())!.height).toBeLessThanOrEqual(24);
 
     const open = page.getByRole('button', { name: DE_WORKSHOP.checkout.primaryAction, exact: true });
     expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -217,7 +218,7 @@ test.describe('Dialog forms on a phone (AUT-738)', () => {
 
     // The open checkout never outgrows the screen, so the total, the primary action and "close" stay reachable.
     const footer = page.locator('section.sticky').filter({ has: page.getByRole('heading', { name: DE_WORKSHOP.checkout.title }) });
-    const grossLabel = footer.getByText(DE_WORKSHOP.checkout.grossTotal, { exact: true });
+    const grossLabel = footer.getByTestId('checkout-gross').getByText(DE_WORKSHOP.checkout.totals.gross, { exact: true });
     await expect(grossLabel).toBeVisible();
     const grossLabelBox = await grossLabel.boundingBox();
     expect(grossLabelBox!.height).toBeLessThanOrEqual(24);

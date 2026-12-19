@@ -337,8 +337,6 @@
   },
   "reports": {
     "title": "Fahrzeug-Auswertungen",
-    "description": "Standzeit und Rohertrag des Händlerbestands.",
-    "descriptionNoMargin": "Standzeit des Händlerbestands.",
     "stock": "Bestand",
     "exportCsv": "CSV exportieren",
     "tabsAria": "Fahrzeug-Auswertungen",

@@ -471,7 +471,7 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
         const requests = await mockStatusList(page);
         await openList(page, `?search=DRAFT${sort.query}`);
 
-        await expect(page.getByText(dataTable.noResults, { exact: true })).toBeVisible();
+        await expect(page.getByText(dataTable.noMatches.replace('{{term}}', 'DRAFT'), { exact: true })).toBeVisible();
         await expect(page.getByText('RE-D-1', { exact: true })).toHaveCount(0);
         if (sort.mode === 'cursor') await expect(page.getByTestId('data-table-count')).toHaveText('0 Treffer');
         const isCursor = (url: URL) => url.searchParams.get('pagination') === 'cursor';
@@ -480,7 +480,7 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
         await testInfo.attach(`aut-1589-search-raw-status-${sort.mode}-de-1280`, { body: await page.screenshot(), contentType: 'image/png' });
 
         await page.setViewportSize({ width: 375, height: 812 });
-        await expect(page.getByText(dataTable.noResults, { exact: true })).toBeVisible();
+        await expect(page.getByText(dataTable.noMatches.replace('{{term}}', 'DRAFT'), { exact: true })).toBeVisible();
         expect(await pageOverflow(page)).toBe(0);
         await testInfo.attach(`aut-1589-search-raw-status-${sort.mode}-de-375`, { body: await page.screenshot(), contentType: 'image/png' });
         expect(problems).toEqual([]);
@@ -785,7 +785,8 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     await test.step('AUT-1099 partial RE-2026-0003 shows paid, outstanding and Teilweise bezahlt at 1280px, 1600px and 375px', async () => {
       const partialDesktopRow = page.locator('tbody tr[data-table-row="true"]').filter({ hasText: 'RE-2026-0003' });
       await expect(partialDesktopRow).toBeVisible();
-      await expect(partialDesktopRow).toContainText('Offen');
+      // AUT-2643: one badge only, "Teilweise bezahlt" replaces "Offen".
+      await expect(partialDesktopRow.getByText('Offen', { exact: true })).toHaveCount(0);
       await expect(partialDesktopRow).toContainText(DE_SALES.invoices.paymentState.partiallyPaid);
       await expect(partialDesktopRow).toContainText(/€\s*50,00/);
       await expect(partialDesktopRow).toContainText(/€\s*70,00/);

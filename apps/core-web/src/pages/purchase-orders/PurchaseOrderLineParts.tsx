@@ -1,12 +1,16 @@
 import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
+import { Link } from "react-router-dom";
 import { Trash2 } from "lucide-react";
 import type { PurchaseOrderItem } from "@/api/types";
+import { can } from "@/access/access";
+import { useAccess } from "@/access/use-access";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { motionDurationMs } from "@/lib/motion-tokens";
 import { JobReservationLink } from "./JobReservationLink";
+import { lineQuantityName } from "./receive-quantities";
 import type { PurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 
 export function QuantityCell({
@@ -20,9 +24,12 @@ export function QuantityCell({
   editing: PurchaseOrderLineEditing;
   editable: boolean;
 }) {
+  const { t } = useTranslation("finance");
+  const errorId = `po-qty-error-${item.id}`;
   const {
     editingItemId,
     editingQty,
+    editingQtyInvalid,
     editingQtyInputRef,
     startEditing,
     cancelEditing,
@@ -44,6 +51,11 @@ export function QuantityCell({
           ref={editingQtyInputRef}
           type="number"
           min="1"
+          aria-label={t("purchaseOrders.detail.quantityLabel", {
+            item: lineQuantityName(item, t("shared.unknownItem")),
+          })}
+          aria-invalid={editingQtyInvalid || undefined}
+          aria-describedby={editingQtyInvalid ? errorId : undefined}
           value={editingQty}
           onChange={(e) => changeEditingQty(item, e.target.value)}
           onBlur={() => blurEditingQty(item)}
@@ -65,6 +77,11 @@ export function QuantityCell({
           {item.quantity}
         </button>
       )}
+      {editable && editingItemId === item.id && editingQtyInvalid ? (
+        <p id={errorId} role="alert" className="mt-1 text-xs text-destructive">
+          {t("purchaseOrders.detail.quantityInvalid")}
+        </p>
+      ) : null}
     </motion.div>
   );
 }
@@ -78,11 +95,14 @@ export function DeleteItemButton({
 }: {
   itemId: string;
   label: string;
+  /** No delete for lines that cannot change (completed order). */
   disabled: boolean;
+  /** Received lines keep their record: no delete icon. */
   isReceived: boolean;
   onDelete: (itemId: string) => void;
 }) {
   const { t } = useTranslation("finance");
+  if (isReceived || disabled) return null;
   return (
     <Button
       size="icon"
@@ -90,15 +110,28 @@ export function DeleteItemButton({
       data-action-id={ENTITY_ACTION_IDS.purchaseOrderDeleteItem}
       aria-label={`${t("purchaseOrders.detail.deleteItem")} ${label}`}
       onClick={() => onDelete(itemId)}
-      disabled={disabled}
-      title={
-        isReceived
-          ? t("purchaseOrders.detail.cannotDeleteReceived")
-          : t("purchaseOrders.detail.deleteItem")
-      }
+      title={t("purchaseOrders.detail.deleteItem")}
     >
       <Trash2 className="h-4 w-4 text-destructive" />
     </Button>
+  );
+}
+
+/** SKU of a line: a link to the part for members with stock access, plain text otherwise. */
+export function LineSku({ item, sku, className }: { item: PurchaseOrderItem; sku: string; className?: string }) {
+  const access = useAccess();
+  const classes = `whitespace-nowrap ${className ?? ""}`;
+  if (!item.catalog_item_id || !can(access, "catalog.read")) {
+    return <span className={classes}>{sku}</span>;
+  }
+  return (
+    <Link
+      to={`/inventory/${encodeURIComponent(item.catalog_item_id)}`}
+      className={`inline-flex min-h-11 items-center text-primary underline underline-offset-4 hover:no-underline ${classes}`}
+      data-testid="po-line-sku-link"
+    >
+      {sku}
+    </Link>
   );
 }
 

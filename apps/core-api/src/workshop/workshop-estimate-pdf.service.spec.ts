@@ -520,9 +520,10 @@ describe('WorkshopEstimatePdfService', () => {
       const { service, prisma, storage } = buildService();
       prisma.workshopEstimateVersion.findFirst.mockResolvedValue(sentRow());
 
-      await expect(service.getPdf(SCOPE, VERSION_ID)).rejects.toThrow(
-        'Estimate PDF is not generated yet',
-      );
+      await expect(service.getPdf(SCOPE, VERSION_ID)).rejects.toMatchObject({
+        status: 404,
+        response: { code: 'ESTIMATE_PDF_NOT_GENERATED' },
+      });
       expect(storage.readImmutableObjectGeneration).not.toHaveBeenCalled();
     });
 

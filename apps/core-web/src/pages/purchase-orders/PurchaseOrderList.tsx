@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useDeletePurchaseOrder } from '@/api/purchase-orders'
-import { usePurchaseOrderListState, usePurchaseOrderStatusCounts } from '@/api/purchase-order-list'
+import { usePurchaseOrderListState, usePurchaseOrderOtherStatusMatches, usePurchaseOrderStatusCounts } from '@/api/purchase-order-list'
 import { PURCHASE_ORDER_STATUS_FILTERS, purchaseOrderStatusFilter } from '@/api/purchase-order-status-filter'
 import { DataTableStatusQuickFilter } from '@/components/data-table/data-table-status-quick-filter'
 import type { ColumnFiltersState } from '@tanstack/react-table'
@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { PackageSearch, Plus } from 'lucide-react'
 import { canAny } from '@/access/access'
 import { formatCurrency, formatDate } from '@/lib/format'
+import { countMissingCost } from './MissingCostNotice'
 import { purchaseOrderTotal } from './purchase-order-total'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { DataTable } from '@/components/data-table/DataTable'
@@ -36,7 +37,20 @@ function withStatusFilter(previous: ColumnFiltersState, status: string | undefin
     return status ? [...rest, { id: 'status', value: status }] : rest
 }
 
-function OrderNumberCell({ order, onDismiss }: { order: PurchaseOrder; onDismiss: (localId: string) => void }) {
+/** AUT-2585: shown when the search finds nothing under the active status chip but does in other statuses. */
+function OtherStatusHint({ count, onReset }: { count: number; onReset: () => void }) {
+    const { t } = useTranslation('finance')
+    if (count <= 0) return null
+    return (
+        <Button asChild variant="link" className="h-auto min-h-11 justify-start px-0 text-left whitespace-normal">
+            <button type="button" onClick={onReset} data-testid="po-other-status-hint">
+                {t('purchaseOrders.list.otherStatusHint', { count })}
+            </button>
+        </Button>
+    )
+}
+
+function OrderNumberCell({ order, onDismiss, onEdit }: { order: PurchaseOrder; onDismiss: (localId: string) => void; onEdit: (localId: string) => void }) {
     const { t } = useTranslation('common')
     if (!isDataTablePendingRow(order)) {
         return (
@@ -49,7 +63,13 @@ function OrderNumberCell({ order, onDismiss }: { order: PurchaseOrder; onDismiss
     return (
         <div>
             <DataTablePendingIcon label={t('dataTable.loading.pendingRow')} />
-            {failure ? <InteractionErrorMarker message={failure} onDismiss={() => onDismiss(order.id)} /> : null}
+            {failure ? (
+                <InteractionErrorMarker
+                    message={failure}
+                    action={{ label: t('dataTable.loading.edit'), onClick: () => onEdit(order.id) }}
+                    onDismiss={() => onDismiss(order.id)}
+                />
+            ) : null}
         </div>
     )
 }
@@ -73,6 +93,7 @@ export default function PurchaseOrderList() {
     const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
     const list = usePurchaseOrderListState(queryParams)
     const statusCounts = usePurchaseOrderStatusCounts()
+    const otherStatusMatches = usePurchaseOrderOtherStatusMatches(queryParams, !list.tableProps.isLoading && list.orders.length === 0)
     const deleteMutation = useDeletePurchaseOrder()
     const canShortages = access.ready && canAny(access, ['parts.requisition.purchase'])
 
@@ -94,7 +115,7 @@ export default function PurchaseOrderList() {
             accessorKey: 'order_number',
             meta: { mobile: 'title' },
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.orderNumber')} />,
-            cell: ({ row }) => <OrderNumberCell order={row.original} onDismiss={pending.dismiss} />,
+            cell: ({ row }) => <OrderNumberCell order={row.original} onDismiss={pending.dismiss} onEdit={pending.edit} />,
         },
         {
             accessorKey: 'vendor.name',
@@ -132,9 +153,9 @@ export default function PurchaseOrderList() {
             accessorFn: (order) => purchaseOrderTotal(order.items ?? []),
             meta: { mobile: 'trailing', numeric: true },
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.value')} />,
-            cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : formatCurrency(purchaseOrderTotal(row.original.items ?? []))),
+            cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : (countMissingCost(row.original.items ?? []) > 0 ? '—' : formatCurrency(purchaseOrderTotal(row.original.items ?? [])))),
         },
-    ], [pending.dismiss, t])
+    ], [pending.dismiss, pending.edit, t])
 
     return (
         <>
@@ -159,6 +180,11 @@ export default function PurchaseOrderList() {
                 )}
                 </div>
             </div>
+
+            <OtherStatusHint
+                count={otherStatusMatches}
+                onReset={() => tableState.setColumnFilters((previous) => withStatusFilter(previous, 'ALL'))}
+            />
 
             <DataTable
                 columns={columns}

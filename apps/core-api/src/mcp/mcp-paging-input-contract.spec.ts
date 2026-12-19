@@ -45,12 +45,26 @@ function inputSchemaProperties(
   throw new Error(`Expected a shape object for ${toolName}`);
 }
 
+/** AUT-2673: the search tools take page_size and keep pageSize as a deprecated alias. */
+const MCP_SEARCH_TOOL_NAMES = ['search_customers', 'search_vehicles'] as const;
+
 describe('MCP paging input contract (AUT-429)', () => {
-  it('advertises pageSize and not page_size on every paging tool', () => {
+  it('advertises pageSize and not page_size on every other paging tool', () => {
     for (const toolName of MCP_PAGING_TOOL_NAMES) {
+      if ((MCP_SEARCH_TOOL_NAMES as readonly string[]).includes(toolName)) {
+        continue;
+      }
       const properties = inputSchemaProperties(toolName);
       expect(properties).toHaveProperty('pageSize');
       expect(properties).not.toHaveProperty('page_size');
+    }
+  });
+
+  it('advertises page_size and the deprecated pageSize alias on the search tools (AUT-2673)', () => {
+    for (const toolName of MCP_SEARCH_TOOL_NAMES) {
+      const properties = inputSchemaProperties(toolName);
+      expect(properties).toHaveProperty('page_size');
+      expect(properties).toHaveProperty('pageSize');
     }
   });
 });

@@ -56,10 +56,21 @@ for (const entry of [
   }
 }
 
+// Tenant-wide invoice view (AUT-2547); every other role reads only the invoices of its sites.
+for (const role of ['OWNER', 'ADMIN', 'ACCOUNTING'] as const) {
+  PERMISSIONS_BY_ROLE[role].add('invoice.read.all_sites');
+}
 PERMISSIONS_BY_ROLE.OWNER.add('views.shared.manage');
 PERMISSIONS_BY_ROLE.ADMIN.add('views.shared.manage');
 PERMISSIONS_BY_ROLE.OWNER.add('purchase.invoice.skonto_override');
 PERMISSIONS_BY_ROLE.ADMIN.add('purchase.invoice.skonto_override');
+
+/** A TECH member, or a socket whose membership is no longer valid (fails closed): the audience of the TECH allowlist. */
+export function isRestrictedRealtimeAccess(
+  access: EffectiveAccess | null,
+): boolean {
+  return !access || access.role === 'TECH';
+}
 
 export function legacyAccess(role: LegacyRole | null): EffectiveAccess {
   // A role outside ADR-0013 holds nothing: the member has no domain role.
@@ -102,13 +113,33 @@ export function isOperationAllowed(
 const MCP_REQUEST: OperationRequest = { method: 'POST', path: '/api/mcp' };
 
 /**
+ * AUT-2510: the only MCP tools a TECH member may call, each with the permission the member must hold.
+ * Everything else stays closed for TECH. One propose tool (no commit) and the own-task read.
+ */
+export const MCP_TECH_TOOL_PERMISSIONS: Readonly<Record<string, PermissionId>> =
+  {
+    propose_mechanic_finding: 'mechanic.finding.submit',
+    list_workshop_tasks: 'mechanic.queue.read',
+  };
+
+/**
  * Whether a member may call an MCP tool through their agent. A tool that is not in the MCP table, or a
- * caller that is not a tenant member (an API key), is refused.
+ * caller that is not a tenant member (an API key), is refused. TECH follows `MCP_TECH_TOOL_PERMISSIONS` only.
  */
 export function isMcpToolAllowed(
   tool: string,
   access: EffectiveAccess | null,
 ): boolean {
+  if (access?.role === 'TECH') {
+    const required = Object.hasOwn(MCP_TECH_TOOL_PERMISSIONS, tool)
+      ? MCP_TECH_TOOL_PERMISSIONS[tool]
+      : undefined;
+    return (
+      required !== undefined &&
+      Object.hasOwn(MCP_TOOL_TABLE, tool) &&
+      access.permissions.has(required)
+    );
+  }
   const entry = Object.hasOwn(MCP_TOOL_TABLE, tool)
     ? MCP_TOOL_TABLE[tool]
     : undefined;
@@ -182,6 +213,14 @@ export class PermissionResolver {
       return Promise.resolve(null);
     }
     return this.resolve(user, { userId: user.userId, tenantId: user.tenantId });
+  }
+
+  /** The member's current role and permissions, read fresh from the database (a long-lived socket must not cache them). */
+  resolveMemberAccess(
+    tenantId: string,
+    userId: string,
+  ): Promise<EffectiveAccess | null> {
+    return this.load({ tenantId, userId });
   }
 
   /** Recheck a projection's recipients in one query, independently of socket age. */

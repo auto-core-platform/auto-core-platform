@@ -55,6 +55,7 @@ describe('WorkshopEstimateService characterization', () => {
     function wireSendSuccess(harness: Harness) {
       const order = laborLineOrder();
       harness.tx.workshopEstimateVersion.findFirst
+        .mockResolvedValueOnce({ id: HARNESS_VERSION_ID })
         .mockResolvedValueOnce(draftVersionRow())
         .mockResolvedValueOnce({
           ...draftVersionRow(),
@@ -161,6 +162,7 @@ describe('WorkshopEstimateService characterization', () => {
       expect((error as UnprocessableEntityException).getResponse()).toMatchObject(
         {
           code: 'ESTIMATE_CUSTOMER_INCOMPLETE',
+          customerId: order.customer.id,
           missingFields: ['address_street', 'address_zip', 'address_city'],
         },
       );

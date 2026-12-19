@@ -45,6 +45,10 @@ function boardColumnClassName(state: { isUnassigned: boolean; isReassign: boolea
     .join(' ')
 }
 
+function shownOrderCount(orders: BoardOrder[], matchingIds: ReadonlySet<string> | null) {
+  return matchingIds ? orders.filter((order) => matchingIds.has(order.id)).length : orders.length
+}
+
 function ColumnOrderCards({
   orders,
   activeId,
@@ -126,7 +130,7 @@ function WorkshopBoardColumnHeader({
       )}
       {isMoveTarget && <Spinner className="size-3.5 text-muted-foreground" />}
       <span
-        data-testid={isUnassigned ? 'board-unassigned-count' : undefined}
+        data-testid={isUnassigned ? 'board-unassigned-count' : 'board-lane-count'}
         className={workshopBoardCountBadgeClassName(isUnassigned && count > 0)}
       >
         {count}
@@ -156,7 +160,7 @@ export function WorkshopBoardColumn({
   presence?: BoardPresence
   orders: BoardOrder[]
   activeId: string | null
-  /** Ids of cards that match the board search/filters; `null` = no filter, nothing is dimmed. */
+  /** Ids of cards that match the board search/filters; `null` = no filter, every card is shown. */
   matchingIds: ReadonlySet<string> | null
   quickAssignTargets: BoardAssignmentTarget[]
   assignmentHintKind?: BoardAssignmentTarget['kind'] | null
@@ -179,6 +183,8 @@ export function WorkshopBoardColumn({
   const isUnassigned = id === WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID
   const onLeave = presence?.presenceStatus === 'ON_LEAVE'
   const isMoveTarget = [...pendingMoves.values()].includes(id)
+  // Non-matching cards are not rendered, so the count and the empty hint follow what is shown.
+  const shownCount = shownOrderCount(orders, matchingIds)
   return (
     <div
       ref={setNodeRef}
@@ -189,7 +195,7 @@ export function WorkshopBoardColumn({
       <WorkshopBoardColumnHeader
         label={label}
         presence={presence}
-        count={orders.length}
+        count={shownCount}
         isReassign={isReassign}
         isUnassigned={isUnassigned}
         isWaiting={id === WORKSHOP_BOARD_WAITING_COLUMN_ID}
@@ -210,14 +216,14 @@ export function WorkshopBoardColumn({
           onQuickAssign={onQuickAssign}
           onQuickUnassign={onQuickUnassign}
         />
-        {orders.length === 0 && isDragging && isOver && (
+        {shownCount === 0 && isDragging && isOver && (
           <div
             data-testid="board-drop-slot"
             aria-hidden="true"
             className="h-20 rounded-md border-2 border-dashed border-muted-foreground/40"
           />
         )}
-        {orders.length === 0 && !(isDragging && isOver) && (
+        {shownCount === 0 && !(isDragging && isOver) && (
           <p className="text-xs text-muted-foreground text-center mt-4">{t('board.emptyColumn')}</p>
         )}
       </div>

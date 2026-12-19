@@ -111,6 +111,17 @@ export class ChannelPreferenceDto {
 
   @ApiProperty()
   reason!: string;
+
+  @ApiProperty({ enum: CustomerConsentSource, nullable: true })
+  source!: CustomerConsentSource | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'The signature request that recorded the latest entry.',
+  })
+  signature_request_id!: string | null;
 }
 
 export class CommunicationPreferencesResponseDto {
@@ -163,6 +174,15 @@ export class CommunicationEventSummaryDto {
 
   @ApiPropertyOptional({ nullable: true })
   revoked_at?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  text_version?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  text_snapshot?: string | null;
+
+  @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true })
+  signature_request_id?: string | null;
 }
 
 export class CommunicationHistoryResponseDto {

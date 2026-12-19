@@ -50,7 +50,8 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
       const lineHeight = await title.evaluate((node) => parseFloat(getComputedStyle(node).lineHeight))
       expect((await title.boundingBox())!.height).toBeLessThanOrEqual(lineHeight * 2 + 1)
 
-      for (const name of [deVehicles.detail.aria.goBack, deVehicles.detail.editVehicle, deVehicles.detail.serviceOrder]) {
+      // AUT-2492: below sm only Bearbeiten stays a button; Werkstattauftrag moved into the "..." menu.
+      for (const name of [deVehicles.detail.aria.goBack, deVehicles.detail.editVehicle, deVehicles.detail.moreActions]) {
         const box = (await page.getByRole('button', { name }).first().boundingBox())!
         expect(box.x).toBeGreaterThanOrEqual(0)
         expect(box.x + box.width).toBeLessThanOrEqual(width)

@@ -122,6 +122,8 @@ test.describe('Rechnung ausstellen needs confirmation (AUT-2024)', () => {
     await expect(summary).toContainText(/€\s*100,00/)
     await expect(summary).toContainText(/€\s*20,00/)
     await expect(summary).toContainText(/€\s*120,00/)
+    // AUT-2533: focus starts on the safe action "Abbrechen", not on the confirmation.
+    await expect(dialog.getByRole('button', { name: 'Abbrechen' })).toBeFocused()
     expect(issueRequests).toEqual([])
     expect(await pageOverflow(page)).toBe(0)
     expect(await controlsShorterThan44(dialog), 'dialog controls under 44px').toEqual([])
@@ -130,6 +132,17 @@ test.describe('Rechnung ausstellen needs confirmation (AUT-2024)', () => {
     await dialog.getByRole('button', { name: copy.checkoutSummary.issue, exact: true }).click()
     await expect.poll(() => issueRequests).toEqual(['PATCH'])
     expect(errors()).toEqual([])
+  })
+
+  test('AUT-2533 DE 1280px: focus starts on the safe action "Abbrechen"', async ({ page }, testInfo) => {
+    const issueRequests: string[] = []
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockOrderAndInvoice(page, issueRequests)
+    const { dialog } = await openIssueDialog(page, 'de')
+
+    await expect(dialog.getByRole('button', { name: 'Abbrechen' })).toBeFocused()
+    expect(issueRequests).toEqual([])
+    await testInfo.attach('aut-2533-issue-confirm-focus-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('EN 375px: cancel closes the dialog and issues nothing', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {

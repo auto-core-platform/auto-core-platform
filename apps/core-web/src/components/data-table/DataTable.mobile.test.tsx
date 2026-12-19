@@ -226,6 +226,21 @@ describe('DataTable list mode', () => {
     expect(details.parentElement).toHaveClass('w-full')
   })
 
+  it('labels an additional field with meta.label when the header is a component', () => {
+    const dateColumn: ColumnDef<Row> = {
+      accessorKey: 'vehicle',
+      id: 'issued',
+      header: () => <span>Kopf</span>,
+      cell: () => <span>18.12.2026</span>,
+      meta: { mobile: 'additional', label: 'Rechnungsdatum' },
+    }
+    render(<Harness columns={[...baseColumns.slice(0, 2), dateColumn]} />)
+
+    const row = screen.getAllByRole('listitem')[0]
+    expect(within(row).getByText('Rechnungsdatum')).toBeInTheDocument()
+    expect(within(row).getByText('18.12.2026')).toBeInTheDocument()
+  })
+
   // Regression (AUT-947): last:pr-3 left the primary tap target with 0 right padding whenever a details column followed it.
   it('keeps right padding on the primary tap target when a details column follows it', () => {
     render(<Harness columns={[...baseColumns, detailsColumn]} rowBehaviour={{ onRowClick: vi.fn() }} />)

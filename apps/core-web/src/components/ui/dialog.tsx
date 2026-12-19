@@ -5,8 +5,13 @@ import { useTranslation } from "react-i18next"
 
 import { cn } from "@/lib/utils"
 import { motionDurationClass } from "@/lib/motion-tokens"
+import { FocusReturnRoot, useFocusReturnHandler } from "@/components/ui/focus-return"
+import { findDialogFocusTarget, focusDialogTarget } from "@/components/ui/dialog-focus"
 
-const Dialog = DialogPrimitive.Root
+const Dialog = (props: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Root>) => (
+  <FocusReturnRoot props={props} render={(rootProps) => <DialogPrimitive.Root {...rootProps} />} />
+)
+Dialog.displayName = "Dialog"
 
 const DialogTrigger = DialogPrimitive.Trigger
 
@@ -129,25 +134,6 @@ const fullScreenOnPhoneClassName = cn(
 const dialogCloseClassName =
   'dialog-close absolute right-4 top-4 z-10 inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground'
 
-const dialogEditableFieldSelector = [
-  'input:not([type=hidden]):not([type=button]):not([type=submit]):not([type=reset]):not([type=checkbox]):not([type=radio]):not([disabled]):not([readonly])',
-  'textarea:not([disabled]):not([readonly])',
-  // Radix Select renders an aria-hidden native select for form integration.
-  'select:not([disabled]):not([aria-hidden=true])',
-  '[contenteditable=true]:not([disabled])',
-].join(',')
-
-/**
- * Radix focuses the first tabbable descendant on open, so a close button rendered first swallows the
- * first keystrokes. A dialog can opt out of the editable-field search with `data-dialog-autofocus`.
- */
-function findDialogFocusTarget(content: HTMLElement): HTMLElement | null {
-  return (
-    content.querySelector<HTMLElement>('[data-dialog-autofocus]') ??
-    content.querySelector<HTMLElement>(dialogEditableFieldSelector)
-  )
-}
-
 function callerManagesDialogLayout(className: string) {
   return /\bflex-col\b/.test(className) && /\boverflow-hidden\b/.test(className)
 }
@@ -155,7 +141,8 @@ function callerManagesDialogLayout(className: string) {
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { fullScreenOnPhone?: boolean }
->(({ className, children, fullScreenOnPhone, onOpenAutoFocus, ...props }, ref) => {
+>(({ className, children, fullScreenOnPhone, onOpenAutoFocus, onCloseAutoFocus, ...props }, ref) => {
+  const handleCloseAutoFocus = useFocusReturnHandler(onCloseAutoFocus)
   const { t } = useTranslation('common')
   const contentRef = React.useRef<React.ElementRef<typeof DialogPrimitive.Content> | null>(null)
   const setContentRef = React.useCallback(
@@ -182,9 +169,7 @@ const DialogContent = React.forwardRef<
     if (!content) return
     const target = findDialogFocusTarget(content)
     if (!target) return
-    target.focus()
-    // Only claim the mount focus when it actually landed, so Radix still handles a hidden first field.
-    if (document.activeElement === target) event.preventDefault()
+    if (focusDialogTarget(target)) event.preventDefault()
   }
 
   return (
@@ -194,6 +179,7 @@ const DialogContent = React.forwardRef<
       ref={setContentRef}
       className={contentClassName}
       onOpenAutoFocus={handleOpenAutoFocus}
+      onCloseAutoFocus={handleCloseAutoFocus}
       {...props}
     >
       {managedLayout || !layout ? children : renderManagedDialogLayout(layout)}

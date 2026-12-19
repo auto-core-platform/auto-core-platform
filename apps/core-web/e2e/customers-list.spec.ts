@@ -1,6 +1,6 @@
 
 import { expectNoCriticalA11yViolations } from "./utils/a11y";
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockCustomer, createMockListResponse } from './utils/mock-factories';
 import { mockCursorList, requestedBlocks } from './utils/cursor-list-mock';
@@ -13,6 +13,9 @@ import {
   expectListPeekForRecord,
   openListPeekInFull,
 } from './helpers/peek-list';
+import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents';
+
+test.beforeEach(async ({ page }) => { await mockNoLegacyDocuments(page); });
 
 /**
  * AUT-220: Clicking a customer row must open that customer's peek sheet; Open in full reaches detail.
@@ -301,64 +304,113 @@ test.describe('Customers list row navigation (AUT-220)', () => {
   });
 });
 
-test.describe('Legacy-restricted customer filter (AUT-632)', () => {
-  test('WHEN default list loads THEN restricted customers are hidden; WHEN Eingeschränkt filter is toggled THEN restricted customers appear with badge at 1280 and 375 px', async ({ page }, testInfo) => {
-    const activeCustomer = createMockCustomer({
-      id: 'cust-active',
-      first_name: 'Aktiv',
-      last_name: 'Kunde',
-      email: 'aktiv@example.invalid',
-      legacy_restricted_at: null,
-    });
-    const restrictedCustomer = createMockCustomer({
-      id: 'cust-restricted',
-      first_name: 'Altbestand',
-      last_name: 'Gesperrt',
-      email: 'alt@example.invalid',
-      legacy_restricted_at: '2026-11-01T00:00:00.000Z',
-      legacy_restricted_reason: 'GDPR_INACTIVE_3Y',
-    });
+type MockCustomer = ReturnType<typeof createMockCustomer>;
 
-    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
-      const url = new URL(route.request().url());
-      const restricted = url.searchParams.get('restricted');
-      const data = restricted === 'true' ? [restrictedCustomer] : [activeCustomer];
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(createMockListResponse(data)),
-      });
-    });
+/**
+ * List and capped-count share one source of truth, so every "N Treffer" counter matches its rows.
+ * The hint request (`restricted=true` without search) and the filtered list count are the same URL: both answer `restricted.length`.
+ */
+async function mockCustomers(page: Page, active: MockCustomer[], restricted: MockCustomer[]) {
+  const rowsFor = (url: URL) => {
+    if (url.searchParams.get('search')) return [];
+    return url.searchParams.get('restricted') === 'true' ? restricted : active;
+  };
+  await page.route(AutoCorePage.apiRouteMatcher('/api/customers/capped-count'), async (route) => {
+    const count = rowsFor(new URL(route.request().url())).length;
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count, isCapped: false }) });
+  });
+  await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
+    const data = rowsFor(new URL(route.request().url()));
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse(data)) });
+  });
+}
+
+async function expectFilterClearOfToolbarActions(page: Page) {
+  const filter = (await page.getByTestId('customer-restricted-filter').boundingBox())!;
+  const actions = (await page.getByTestId('data-table-toolbar-actions').boundingBox())!;
+  const separate =
+    filter.x + filter.width <= actions.x || actions.x + actions.width <= filter.x || filter.y + filter.height <= actions.y || actions.y + actions.height <= filter.y;
+  expect(separate, 'restricted filter overlaps the toolbar actions').toBe(true);
+}
+
+test.describe('Legacy-restricted customer filter (AUT-632)', () => {
+  const activeCustomer = createMockCustomer({ id: 'cust-active', first_name: 'Aktiv', last_name: 'Kunde', email: 'aktiv@example.invalid', legacy_restricted_at: null });
+  const restrictedCustomer = createMockCustomer({
+    id: 'cust-restricted',
+    first_name: 'Altbestand',
+    last_name: 'Gesperrt',
+    email: 'alt@example.invalid',
+    legacy_restricted_at: '2026-11-01T00:00:00.000Z',
+    legacy_restricted_reason: 'GDPR_INACTIVE_3Y',
+  });
+
+  test('WHEN default list loads THEN restricted customers are hidden with a hint; WHEN the Altbestand filter is toggled THEN exactly the restricted customers and a matching counter appear at 1280 and 375 px', async ({ page }, testInfo) => {
+    await mockCustomers(page, [activeCustomer], [restrictedCustomer]);
 
     await page.setViewportSize({ width: 1280, height: 900 });
-    const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
-    await corePage.navigate('/customers');
+    await new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer).navigate('/customers');
 
     await expect(page.getByText('Aktiv Kunde')).toBeVisible();
     await expect(page.getByText('Altbestand Gesperrt')).toBeHidden();
+    await expect(page.getByTestId('customer-restricted-hidden-hint')).toHaveText('1 ausgeblendet');
 
     const filterBtn = page.getByTestId('customer-restricted-filter');
-    await expect(filterBtn).toBeVisible();
+    await expect(filterBtn).toHaveText('Altbestand (DSGVO-eingeschränkt)');
+    await expect(page.getByText('1 Treffer')).toBeVisible();
+    await expectFilterClearOfToolbarActions(page);
+    await testInfo.attach('customer-list-restricted-hint-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
     await filterBtn.click();
 
     await expect(page).toHaveURL(/filter_restricted=true/);
     await expect(page.getByText('Altbestand Gesperrt')).toBeVisible();
+    await expect(page.locator('[data-table-row="true"]')).toHaveCount(1);
     await expect(page.locator('[data-table-row="true"]').filter({ hasText: 'Altbestand Gesperrt' }).getByText('Eingeschränkt')).toBeVisible();
+    await expect(page.getByTestId('customer-restricted-hidden-hint')).toBeHidden();
     await expect(page.getByText('Aktiv Kunde')).toBeHidden();
-    await testInfo.attach('customer-list-restricted-filter-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
+    await expect(page.getByText('1 Treffer')).toBeVisible();
+    await expectFilterClearOfToolbarActions(page);
+    await testInfo.attach('customer-list-restricted-filter-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
 
     await page.setViewportSize({ width: 375, height: 812 });
     const mobileBox = (await filterBtn.boundingBox())!;
     expect(mobileBox.height).toBeGreaterThanOrEqual(43.5);
     await expect(page.getByText('Altbestand Gesperrt')).toBeVisible();
+    await expect(page.getByText('1 Treffer')).toBeVisible();
     expect(await pageOverflow(page), 'page is wider than 375px').toBeLessThanOrEqual(0);
-    await testInfo.attach('customer-list-restricted-filter-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
+    await testInfo.attach('customer-list-restricted-filter-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN no restricted customer exists THEN the filter button and hint are not shown', async ({ page }, testInfo) => {
+    await mockCustomers(page, [activeCustomer], []);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer).navigate('/customers');
+
+    await expect(page.getByText('Aktiv Kunde')).toBeVisible();
+    await expect(page.getByText('1 Treffer')).toBeVisible();
+    await expect(page.getByTestId('customer-restricted-filter')).toHaveCount(0);
+    await expect(page.getByTestId('customer-restricted-hidden-hint')).toHaveCount(0);
+    await testInfo.attach('customer-list-no-restricted-filter-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN the active filter has no match THEN reset is offered and brings the full list back at 375 px', async ({ page }, testInfo) => {
+    await mockCustomers(page, [activeCustomer], [restrictedCustomer, { ...restrictedCustomer, id: 'cust-restricted-2' }]);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer).navigate('/customers');
+
+    await expect(page.getByTestId('customer-restricted-hidden-hint')).toHaveText('2 ausgeblendet');
+    await page.getByTestId('customer-restricted-filter').click();
+    await page.getByPlaceholder('Name, Telefon, Kennzeichen oder FIN…').fill('Nichtvorhanden');
+    const reset = page.getByRole('button', { name: 'Filter zurücksetzen' });
+    await expect(reset).toBeVisible();
+    await expect(page.getByText('0 Treffer')).toBeVisible();
+    await testInfo.attach('customer-list-restricted-empty-reset-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await reset.click();
+    await expect(page.getByText('Aktiv Kunde')).toBeVisible();
+    await expect(page.getByText('1 Treffer')).toBeVisible();
+    await expect(page).not.toHaveURL(/filter_restricted/);
+    await expect(page.getByTestId('customer-restricted-hidden-hint')).toHaveText('2 ausgeblendet');
+    await testInfo.attach('customer-list-restricted-reset-done-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
 

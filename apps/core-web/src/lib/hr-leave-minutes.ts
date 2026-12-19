@@ -76,3 +76,32 @@ export function approxLeaveDays(minutes: number, avgMinutesPerWorkday: number): 
 
   return Math.round((minutes / avgMinutesPerWorkday) * 10) / 10
 }
+
+/**
+ * Remaining leave minutes after the allowance and/or carryover change (null = unchanged).
+ * A pro-rated entitlement (hire year) scales with the new allowance, as the server applies it.
+ */
+export function projectedLeaveRemaining(
+  employee: {
+    annualLeaveMinutes: number
+    entitledLeaveMinutes: number
+    carryoverMinutes: number
+    remainingLeaveMinutes: number
+  },
+  newAllowanceMinutes: number | null,
+  newCarryoverMinutes: number | null,
+): number | null {
+  const allowanceChanged = newAllowanceMinutes !== null && newAllowanceMinutes !== employee.annualLeaveMinutes
+  const carryoverChanged = newCarryoverMinutes !== null && newCarryoverMinutes !== employee.carryoverMinutes
+  if (!allowanceChanged && !carryoverChanged) return null
+  let delta = 0
+  if (allowanceChanged) {
+    const newEntitled =
+      employee.annualLeaveMinutes > 0
+        ? Math.round((employee.entitledLeaveMinutes * newAllowanceMinutes) / employee.annualLeaveMinutes)
+        : newAllowanceMinutes
+    delta += newEntitled - employee.entitledLeaveMinutes
+  }
+  if (carryoverChanged) delta += newCarryoverMinutes - employee.carryoverMinutes
+  return employee.remainingLeaveMinutes + delta
+}

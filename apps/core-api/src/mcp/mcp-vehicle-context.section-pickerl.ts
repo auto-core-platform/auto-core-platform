@@ -1,6 +1,23 @@
 import { attachPickerlDue } from '../vehicle/pickerl/attach-pickerl-due.js';
 import type { VehicleContextSectionDeps } from './mcp-vehicle-context.section-context.js';
 
+/** Internal source hint: never part of the MCP contract. */
+const MCP_HIDDEN_WARNING_CODES = new Set(['WKO_GUIDANCE_NOT_RIS_VERIFIED']);
+/** Delivered as a stable code only; clients translate it, the server sends no prose. */
+const MCP_CODE_ONLY_WARNING_CODES = new Set(['VEHICLE_CLASS_ASSUMED_M1']);
+
+export function toMcpPickerlWarnings(
+  warnings: ReadonlyArray<{ code: string; message: string }>,
+): Array<{ code: string; message?: string }> {
+  return warnings
+    .filter((warning) => !MCP_HIDDEN_WARNING_CODES.has(warning.code))
+    .map((warning) =>
+      MCP_CODE_ONLY_WARNING_CODES.has(warning.code)
+        ? { code: warning.code }
+        : warning,
+    );
+}
+
 export async function loadPickerlDue(
   deps: VehicleContextSectionDeps,
   tenantId: string,
@@ -31,5 +48,8 @@ export async function loadPickerlDue(
     },
     asOf,
   );
-  return pickerl_due;
+  return {
+    ...pickerl_due,
+    warnings: toMcpPickerlWarnings(pickerl_due.warnings),
+  };
 }

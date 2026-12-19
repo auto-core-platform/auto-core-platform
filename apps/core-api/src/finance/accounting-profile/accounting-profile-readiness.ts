@@ -97,7 +97,7 @@ export function buildRequiredSourceCategories(
   const fixedCategories: SourceCategoryDefinition[] = [
     {
       key: FIXED_SOURCE_CATEGORY_KEYS.LABOR,
-      label: 'Labor / workshop services',
+      label: 'Arbeit/Werkstattleistungen',
       taxMode: 'STANDARD',
       taxRate: normalizeAccountingTaxRate(
         revenueGroups[0]?.tax_rate.toString() ?? '20.00',
@@ -106,7 +106,7 @@ export function buildRequiredSourceCategories(
     },
     {
       key: FIXED_SOURCE_CATEGORY_KEYS.MANUAL_LINE,
-      label: 'Manual invoice lines',
+      label: 'Manuelle Positionen',
       taxMode: 'STANDARD',
       taxRate: normalizeAccountingTaxRate(
         revenueGroups[0]?.tax_rate.toString() ?? '20.00',
@@ -115,7 +115,7 @@ export function buildRequiredSourceCategories(
     },
     {
       key: FIXED_SOURCE_CATEGORY_KEYS.VEHICLE_MARGIN,
-      label: 'Vehicle margin scheme',
+      label: 'Fahrzeug (Differenzbesteuerung)',
       taxMode: 'MARGIN_SCHEME',
       taxRate: '0.00',
       suggestedRevenueAccount: null,

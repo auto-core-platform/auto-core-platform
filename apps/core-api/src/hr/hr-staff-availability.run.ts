@@ -5,6 +5,7 @@ import type { SiteContextService } from '../site/site-context.service.js';
 import type { WorkshopSettingsService } from '../workshop/workshop-settings.service.js';
 import { assertMcpStaffAvailabilityAccess } from './hr-staff-availability.access.js';
 import {
+  isSiteClosedOnDate,
   loadOnLeaveEmployeeIds,
   loadPresentNowEmployeeIds,
   loadScheduledHoursForDate,
@@ -57,11 +58,19 @@ export async function runGetStaffAvailability(
   }
 
   const employeeIds = employees.map((row) => row.id);
-  const [onLeaveIds, presentIds, scheduledHours] = await Promise.all([
-    loadOnLeaveEmployeeIds(deps.prisma, tenantId, employeeIds, date),
-    loadPresentNowEmployeeIds(deps.prisma, tenantId, employeeIds),
-    loadScheduledHoursForDate(deps.prisma, tenantId, employeeIds, date),
-  ]);
+  const [onLeaveIds, presentIds, scheduledHours, siteClosed] =
+    await Promise.all([
+      loadOnLeaveEmployeeIds(deps.prisma, tenantId, employeeIds, date),
+      loadPresentNowEmployeeIds(deps.prisma, tenantId, employeeIds),
+      loadScheduledHoursForDate(deps.prisma, tenantId, employeeIds, date),
+      isSiteClosedOnDate(
+        deps.prisma,
+        deps.workshopSettings,
+        tenantId,
+        siteId,
+        date,
+      ),
+    ]);
 
   return {
     date,
@@ -71,7 +80,9 @@ export async function runGetStaffAvailability(
       display_name: employee.name,
       role: employee.role,
       present_now: presentIds.has(employee.id),
-      scheduled_hours: scheduledHours.get(employee.id) ?? '0.00',
+      scheduled_hours: siteClosed
+        ? '0.00'
+        : (scheduledHours.get(employee.id) ?? '0.00'),
       on_leave: onLeaveIds.has(employee.id),
     })),
   };

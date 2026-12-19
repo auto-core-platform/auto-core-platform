@@ -8,8 +8,8 @@ import type { MissingCustomerField } from '@/lib/customer-identity-error'
 import type { EstimateApprovalGate } from '@/features/workshop/estimate-approval-store'
 import type { GroupedCheckoutTask } from './useWorkshopCalculations'
 import type { DiscountState } from './useWorkshopCalculations'
-import { resolveCheckoutFooterTotal } from '@/lib/workshop-checkout-billing'
 import type { CheckoutFooterProps } from '../components/CheckoutFooter'
+import { fixedInvoiceTotals } from '../components/checkout-vat'
 import {
   buildCheckoutFooterProps,
   computeTaskLineDiscountOverrides,
@@ -225,7 +225,6 @@ export function buildWorkshopCheckoutChrome(params: {
   activeInvoiceId: string | null | undefined
   fetchedInvoice: Invoice | null | undefined
   checkoutGrossTotal: number
-  orderGrandTotal: number
   primaryCheckoutActionLabel: string
   handlers: ReturnType<typeof createWorkshopCheckoutEventHandlers>
   isInvoiceLoading: boolean
@@ -247,18 +246,8 @@ export function buildWorkshopCheckoutChrome(params: {
   onIssueOverrideChange?: (payload: CustomerBlockOverridePayload | undefined) => void
   issueBlocked?: boolean
   overrideKey?: string
-}): { checkoutFooterTotal: number; footerProps: CheckoutFooterProps } {
-  const resolvedFooterTotal = resolveCheckoutFooterTotal(
-    params.isCheckoutOpen,
-    Boolean(params.activeInvoiceId && params.fetchedInvoice),
-    params.checkoutGrossTotal,
-    params.orderGrandTotal,
-  )
-  const checkoutFooterTotal = resolvedFooterTotal.amount
-
+}): { footerProps: CheckoutFooterProps } {
   const footerProps = buildCheckoutFooterProps({
-    checkoutFooterTotal,
-    checkoutFooterTotalKind: resolvedFooterTotal.kind,
     isCheckoutOpen: params.isCheckoutOpen,
     primaryActionLabel: params.primaryCheckoutActionLabel,
     onPrimaryAction: params.handlers.handleCheckoutAction,
@@ -292,7 +281,8 @@ export function buildWorkshopCheckoutChrome(params: {
     issueBlocked: params.issueBlocked,
     overrideKey: params.overrideKey,
     onReopenTask: params.handlers.handleReopenTask,
+    fixedTotals: fixedInvoiceTotals(params.fetchedInvoice),
   })
 
-  return { checkoutFooterTotal, footerProps }
+  return { footerProps }
 }

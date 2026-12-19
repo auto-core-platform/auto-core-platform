@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LoanerBooking } from '@/api/loaner-vehicles'
-import { availabilityKind, availabilityPhase, buildAvailabilityRows, findBlockingBooking, loanerQuickRange } from './loaner-availability'
+import { availabilityKind, availabilityPhase, buildAvailabilityRows, findBlockingBooking } from './loaner-availability'
 
 function booking(overrides: Partial<LoanerBooking>): LoanerBooking {
   return {
@@ -15,24 +15,6 @@ function booking(overrides: Partial<LoanerBooking>): LoanerBooking {
 
 const window = { from: new Date('2026-12-07T07:00:00.000Z'), to: new Date('2026-12-07T16:00:00.000Z') }
 const asOf = new Date('2026-12-06T10:00:00.000Z')
-
-describe('loanerQuickRange', () => {
-  it('WHEN tomorrow is picked THEN the range is 08:00-17:00 of the next day', () => {
-    const now = new Date(2026, 11, 6, 14, 30)
-    const range = loanerQuickRange('tomorrow', now)
-    expect(range).toEqual({ from: '2026-12-07T08:00', to: '2026-12-07T17:00' })
-  })
-
-  it('WHEN today is picked after 08:00 THEN it starts now', () => {
-    const range = loanerQuickRange('today', new Date(2026, 11, 6, 9, 15))
-    expect(range).toEqual({ from: '2026-12-06T09:15', to: '2026-12-06T17:00' })
-  })
-
-  it('WHEN today is picked after closing THEN it still spans an hour', () => {
-    const range = loanerQuickRange('today', new Date(2026, 11, 6, 18, 0))
-    expect(range).toEqual({ from: '2026-12-06T18:00', to: '2026-12-06T19:00' })
-  })
-})
 
 describe('findBlockingBooking', () => {
   it('WHEN a reservation overlaps THEN it blocks', () => {
@@ -98,6 +80,24 @@ describe('buildAvailabilityRows', () => {
       window,
     )
     expect(rows.map((row) => row.blocker)).toEqual([blocker, undefined])
+  })
+
+  it('WHEN a vehicle is issued and not overdue THEN its row carries the loan, even outside the window (AUT-2714)', () => {
+    const loan = booking({ id: 'l', status: 'HANDED_OVER', plannedTo: '2026-12-06T18:00:00.000Z' })
+    const rows = buildAvailabilityRows(
+      {
+        from: window.from.toISOString(),
+        to: window.to.toISOString(),
+        asOf: asOf.toISOString(),
+        data: [
+          { vehicle: { id: 'v1' }, available: true },
+          { vehicle: { id: 'v2' }, available: true },
+        ],
+      },
+      [loan, booking({ id: 'r', loanerVehicleId: 'v2' })],
+      window,
+    )
+    expect(rows.map((row) => row.loan)).toEqual([loan, null])
   })
 
   it('WHEN there is no response THEN there are no rows', () => {

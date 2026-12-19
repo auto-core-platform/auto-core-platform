@@ -11,6 +11,7 @@ import { InstallAppButton } from '@/components/pwa/InstallAppButton'
 import { IosInstallHint } from '@/components/pwa/IosInstallHint'
 import { Toaster } from '@/components/ui/sonner'
 import { ActiveSiteOutlet } from './ActiveSiteGate'
+import { useFocusRescue } from '@/lib/focus-rescue'
 
 const LEGACY_MECHANIC_ID_KEY = 'acp:mechanic-id'
 
@@ -24,6 +25,7 @@ export type MechanicShellProps = {
 export function MechanicShell({ activeTenant, userEmail, onSignOut, children }: MechanicShellProps) {
   const { t } = useTranslation('common')
   const [searchOpen, setSearchOpen] = useGlobalSearchShortcut()
+  useFocusRescue()
 
   React.useEffect(() => {
     window.localStorage.removeItem(LEGACY_MECHANIC_ID_KEY)
@@ -58,7 +60,7 @@ export function MechanicShell({ activeTenant, userEmail, onSignOut, children }: 
           </button>
         </div>
       </header>
-      <main className="pb-[var(--phone-nav-h)]">
+      <main id="main-content" tabIndex={-1} className="pb-[var(--phone-nav-h)] focus:outline-none">
         <GlobalErrorBoundary>
           <ActiveSiteOutlet>{children}</ActiveSiteOutlet>
         </GlobalErrorBoundary>

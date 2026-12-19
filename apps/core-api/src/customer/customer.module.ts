@@ -9,6 +9,7 @@ import { PrismaModule } from '../prisma/prisma.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { CustomFieldsModule } from '../custom-fields/custom-fields.module.js';
 import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
+import { CustomerCreateIdempotencyService } from './customer-create-idempotency.service.js';
 import { CustomerListService } from './customer-list.service.js';
 
 @Module({
@@ -16,6 +17,7 @@ import { CustomerListService } from './customer-list.service.js';
   controllers: [CustomerController, CustomerNotesController],
   providers: [
     CustomerService,
+    CustomerCreateIdempotencyService,
     CustomerListService,
     CustomerActivityService,
     CustomerNotesService,

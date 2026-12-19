@@ -6,6 +6,7 @@ import {
 import { InvoiceStatus, type Prisma } from '@prisma/client';
 import type { z } from 'zod';
 import { attachPickerlDue } from '../vehicle/pickerl/attach-pickerl-due.js';
+import { toMcpPickerlWarnings } from './mcp-vehicle-context.section-pickerl.js';
 import { VehiclePickerlBarrierService } from '../vehicle/vehicle-pickerl-barrier.service.js';
 import { CustomerService } from '../customer/customer.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
@@ -212,7 +213,10 @@ export class McpOrderHistoryReadService {
         year: identity.year,
         plate: identity.plate,
       },
-      pickerl_due,
+      pickerl_due: {
+        ...pickerl_due,
+        warnings: toMcpPickerlWarnings(pickerl_due.warnings),
+      },
       orders,
       inspections: {
         data: inspections

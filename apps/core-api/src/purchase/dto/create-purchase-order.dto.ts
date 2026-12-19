@@ -1,6 +1,7 @@
 import {
   IsString,
   IsNotEmpty,
+  ArrayMinSize,
   IsArray,
   ValidateNested,
   IsNumber,
@@ -8,6 +9,7 @@ import {
   Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { itemsRequiredContext } from './purchase-dto-limits.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class PurchaseOrderItemDto {
@@ -26,7 +28,6 @@ export class PurchaseOrderItemDto {
     multipleOf: 0.001,
     type: 'number',
   })
-  @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0.001)
   quantity!: number;
@@ -58,6 +59,7 @@ export class CreatePurchaseOrderDto {
     description: 'Items to include in the purchase order',
   })
   @IsArray()
+  @ArrayMinSize(1, itemsRequiredContext('PURCHASE_ORDER_ITEMS_REQUIRED'))
   @ValidateNested({ each: true })
   @Type(() => PurchaseOrderItemDto)
   items!: PurchaseOrderItemDto[];

@@ -26,7 +26,7 @@ async function openDialog(page: Page, language: 'de' | 'en', addLabel: string) {
 
 for (const [language, copy, registrationLabel] of LANGUAGES) {
   test.describe(`Vehicle dialog build year (${language})`, () => {
-    test('WHEN the dialog opens THEN the year is empty with a hint, and saving without it is refused', async ({ page }, testInfo) => {
+    test('WHEN the dialog opens THEN the year is empty without a hint at 375 and 1280px, and saving without it is refused', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       const posts: unknown[] = []
       await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) => {
@@ -39,8 +39,14 @@ for (const [language, copy, registrationLabel] of LANGUAGES) {
 
       const year = dialog.getByRole('spinbutton', { name: copy.dialog.year })
       await expect(year).toHaveValue('')
-      await expect(dialog.getByText(copy.dialog.yearHint)).toBeVisible()
+      await expect(dialog.getByText(/Erstzulassung, falls|first registration if entered/i)).toHaveCount(0)
+      await expect(year).toHaveAttribute('aria-required', 'true')
       await testInfo.attach(`aut1750-year-empty-hint-${language}-375`, { body: await page.screenshot(), contentType: 'image/png' })
+      await page.setViewportSize({ width: 1280, height: 900 })
+      await expect(year).toHaveAttribute('aria-required', 'true')
+      await expect(dialog.getByText(/Erstzulassung, falls|first registration if entered/i)).toHaveCount(0)
+      await testInfo.attach(`aut2629-year-no-hint-${language}-1280`, { body: await page.screenshot(), contentType: 'image/png' })
+      await page.setViewportSize({ width: 375, height: 812 })
 
       await dialog.getByRole('button', { name: copy.dialog.create }).click()
       await expect(dialog.getByText(copy.dialog.yearRequired)).toBeVisible()

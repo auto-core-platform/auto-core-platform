@@ -76,7 +76,7 @@ function BacklogRowItem({ row }: { row: BacklogRow }) {
 }
 
 /** "Abzurechnen (n)": completed orders without an invoice, each with a direct "Rechnung erstellen" (AUT-1594). */
-export function InvoiceBacklogPanel() {
+export function InvoiceBacklogPanel({ showRows }: { showRows: boolean }) {
   const { t } = useTranslation('sales')
   const access = useActionAccess()
   const { data, isError, refetch } = useBillableOrders()
@@ -97,7 +97,7 @@ export function InvoiceBacklogPanel() {
       </div>
     )
   }
-  if (!data || !Array.isArray(data.sales_orders) || !Array.isArray(data.workshop_orders) || !data.total) return null
+  if (!showRows || !data || !Array.isArray(data.sales_orders) || !Array.isArray(data.workshop_orders) || !data.total) return null
 
   const rows: BacklogRow[] = [
     ...data.sales_orders.map((order) => ({ ...order, kind: 'sales' as const })),
@@ -111,7 +111,7 @@ export function InvoiceBacklogPanel() {
       className="rounded-lg border bg-card p-4"
       data-testid="invoice-backlog"
     >
-      <h2 className="text-base font-semibold" data-testid="invoice-backlog-title">
+      <h2 className="sr-only" data-testid="invoice-backlog-title">
         {t('invoices.list.backlog.title', { count: data.total })}
       </h2>
       <ul className="mt-2 max-h-72 divide-y overflow-auto">

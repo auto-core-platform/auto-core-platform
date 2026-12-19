@@ -111,6 +111,11 @@ const DEFINITIONS = [
     'Erase customer data (GDPR)',
   ],
   [
+    'customer.privacy.signature.request',
+    'Datenschutzerklärung per autosign unterschreiben lassen',
+    'Request a privacy declaration signature with autosign',
+  ],
+  [
     'customer.gdpr_export',
     'DSGVO-Auskunft exportieren',
     'Export GDPR Art. 15 package',
@@ -337,6 +342,17 @@ const DEFINITIONS = [
   ['invoice.issue', 'Rechnung ausstellen', 'Issue invoice'],
   ['invoice.pdf.generate', 'Rechnungs-PDF erzeugen', 'Generate invoice PDF'],
   ['invoice.read', 'Rechnungen ansehen', 'View invoices'],
+  [
+    'invoice.read.all_sites',
+    'Rechnungen aller Standorte ansehen',
+    'View invoices of all sites',
+  ],
+  ['invoice.transfer.record', 'Überweisung erfassen', 'Record bank transfer'],
+  [
+    'invoice.transfer.reverse',
+    'Überweisung stornieren',
+    'Reverse bank transfer',
+  ],
   ['invoice.settlement.read', 'Zahlungsstand ansehen', 'View settlement'],
   [
     'invoice.settlement.reconcile',
@@ -637,6 +653,11 @@ const DEFINITIONS = [
     'settings.catalog_provider.update',
     'Katalog-Anbieter ändern',
     'Edit catalogue providers',
+  ],
+  [
+    'settings.integrations.autosign.manage',
+    'autosign-Verbindungen verwalten',
+    'Manage autosign connections',
   ],
   ['site.create', 'Standort anlegen', 'Create site'],
   ['site.delete', 'Standort löschen', 'Delete site'],
@@ -947,6 +968,11 @@ const DEFINITIONS = [
     'Revise estimate',
   ],
   ['workshop.estimate.send', 'Kostenvoranschlag senden', 'Send estimate'],
+  [
+    'workshop.estimate.signature.request',
+    'Kostenvoranschlag per autosign unterschreiben lassen',
+    'Request an estimate signature with autosign',
+  ],
   ['workshop.finding.propose', 'Befund vorschlagen', 'Propose finding'],
   ['workshop.finding.read', 'Befunde ansehen', 'View findings'],
   ['workshop.holiday.manage', 'Feiertage verwalten', 'Manage holidays'],

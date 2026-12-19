@@ -1,4 +1,5 @@
 import {
+  UseGuards,
   Body,
   Controller,
   Delete,
@@ -50,9 +51,11 @@ import {
   ApiWorkshopDeleteTaskResponses,
   ApiWorkshopOrderOkResponse,
 } from './workshop-orders.openapi-decorators.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 
 @ApiTags('Workshop')
 @Controller('workshop')
+@UseGuards(PermissionGuard)
 export class WorkshopOrderTasksController {
   private readonly logger = new Logger(WorkshopOrderTasksController.name);
 
@@ -164,6 +167,23 @@ export class WorkshopOrderTasksController {
   ) {
     this.logAction('issuePartLine');
     await this.partLineActions.issue(orderId, taskId, lineId);
+    return { id: lineId };
+  }
+
+  @Post('orders/:orderId/tasks/:taskId/line-items/:lineId/undo-issue')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'WorkshopController_undoIssuePartLine',
+    summary: 'Undo the latest issue of a part line (counter-booking)',
+  })
+  @ApiOkResponse({ description: 'The issued quantity is staged again.' })
+  async undoIssuePartLine(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+    @Param('lineId') lineId: string,
+  ) {
+    this.logAction('undoIssuePartLine');
+    await this.partLineActions.undoIssue(orderId, taskId, lineId);
     return { id: lineId };
   }
 

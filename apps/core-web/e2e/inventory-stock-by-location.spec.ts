@@ -6,7 +6,7 @@ import { createMockInventoryItem } from './utils/mock-factories';
 import { pageOverflow } from './utils/phone-layout';
 import { trackErrors } from './utils/track-errors';
 
-const ITEM_ID = 'item-sbl-1';
+const ITEM_ID = '01ec0ef3-e21d-5f3f-ad0d-59ff427c06a5';
 const text = DE_INVENTORY.stockByLocation;
 const move = DE_INVENTORY.moveStock;
 const item = createMockInventoryItem({ id: ITEM_ID, sku: 'OF-1007-MAH', name: 'Ölfilter', quantity_available: 13 });

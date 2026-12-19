@@ -156,6 +156,28 @@ describe('PurchaseInvoiceService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
+    it('AUT-2574: still books a bill for a vendor that is no longer active', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({
+        id: 'vendor-1',
+        is_active: false,
+      });
+      mockPrisma.purchaseInvoice.create.mockResolvedValue({
+        id: 'inv-inactive',
+        status: PurchaseInvoiceStatus.DRAFT,
+        lines: [],
+      });
+
+      await service.create({
+        vendorId: 'vendor-1',
+        vendorInvoiceNumber: 'INV-102',
+        invoiceDate: '2026-09-01',
+        dueDate: '2026-09-30',
+        items: [],
+      });
+
+      expect(mockPrisma.purchaseInvoice.create).toHaveBeenCalledTimes(1);
+    });
+
     it('stores the Skonto snapshot sent with the bill and clears it without one (AUT-1537)', async () => {
       mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
       mockPrisma.purchaseInvoice.create.mockResolvedValue({
@@ -231,11 +253,8 @@ describe('PurchaseInvoiceService', () => {
         where: { id: 'poi-1', tenant_id: 'tenant-1' },
         data: { quantity_invoiced: { increment: 5 } },
       });
-      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
-        type: 'PURCHASE_INVOICE',
-        action: 'CREATED',
-        entityId: 'inv-1',
-      });
+      // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
+      expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
     });
   });
 
@@ -305,11 +324,8 @@ describe('PurchaseInvoiceService', () => {
         where: { id: 'poi-new', tenant_id: 'tenant-1' },
         data: { quantity_invoiced: { increment: 4 } },
       });
-      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
-        type: 'PURCHASE_INVOICE',
-        action: 'UPDATED',
-        entityId: 'inv-1',
-      });
+      // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
+      expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
     });
   });
 
@@ -650,11 +666,8 @@ describe('PurchaseInvoiceService', () => {
         'inv-1',
         false,
       );
-      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
-        type: 'PURCHASE_INVOICE',
-        action: 'UPDATED',
-        entityId: 'inv-1',
-      });
+      // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
+      expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
       expect(result.id).toBe('inv-1');
     });
 
@@ -683,11 +696,8 @@ describe('PurchaseInvoiceService', () => {
         { amount: 5 },
         false,
       );
-      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
-        type: 'PURCHASE_INVOICE',
-        action: 'UPDATED',
-        entityId: 'inv-1',
-      });
+      // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
+      expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
       expect(result.id).toBe('inv-1');
     });
 
@@ -736,21 +746,16 @@ describe('PurchaseInvoiceService', () => {
         'pay-1',
         'Fehlbuchung',
       );
-      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
-        type: 'PURCHASE_INVOICE',
-        action: 'UPDATED',
-        entityId: 'inv-1',
-      });
+      // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
+      expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
       expect(result.id).toBe('inv-1');
     });
 
     it('cancel should delegate with user and reason and emit realtime (AUT-1539)', async () => {
-      jest
-        .spyOn(service, 'findOne')
-        .mockResolvedValue({
-          id: 'inv-1',
-          status: PurchaseInvoiceStatus.CANCELLED,
-        } as any);
+      jest.spyOn(service, 'findOne').mockResolvedValue({
+        id: 'inv-1',
+        status: PurchaseInvoiceStatus.CANCELLED,
+      } as any);
 
       const result = await service.cancel('inv-1', 'Zahlendreher');
       expect(mockLifecycle.cancel).toHaveBeenCalledWith(
@@ -759,11 +764,8 @@ describe('PurchaseInvoiceService', () => {
         'inv-1',
         'Zahlendreher',
       );
-      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
-        type: 'PURCHASE_INVOICE',
-        action: 'UPDATED',
-        entityId: 'inv-1',
-      });
+      // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
+      expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
       expect(result.status).toBe(PurchaseInvoiceStatus.CANCELLED);
     });
 
@@ -906,11 +908,8 @@ describe('PurchaseInvoiceService', () => {
     it('remove should delegate to lifecycle service and emit realtime', async () => {
       const result = await service.remove('inv-1');
       expect(mockLifecycle.remove).toHaveBeenCalledWith('tenant-1', 'inv-1');
-      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
-        type: 'PURCHASE_INVOICE',
-        action: 'DELETED',
-        entityId: 'inv-1',
-      });
+      // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
+      expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
       expect(result).toEqual({ success: true });
     });
 
@@ -921,11 +920,8 @@ describe('PurchaseInvoiceService', () => {
         'inv-1',
         'line-1',
       );
-      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
-        type: 'PURCHASE_INVOICE',
-        action: 'UPDATED',
-        entityId: 'inv-1',
-      });
+      // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
+      expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
       expect(result).toEqual({ success: true });
     });
   });

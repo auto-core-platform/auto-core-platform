@@ -46,15 +46,54 @@ describe('API validation field issues (e2e)', () => {
       foo: 1,
       phone: 'abc',
     }).expect(400);
-    expect(response.body.code).toBe('VALIDATION_FAILED');
+    // AUT-2470: an invalid phone gives the response its own customer code.
+    expect(response.body.code).toBe('CUSTOMER_VALIDATION_FAILED');
     expect(response.body.field_issues).toEqual(
       expect.arrayContaining([
         { field: 'email', code: 'invalid_email' },
         { field: 'foo', code: 'unknown_property' },
-        { field: 'phone', code: 'invalid_format' },
+        { field: 'phone', code: 'invalid_phone' },
       ]),
     );
     expect(response.body.message).toBe('Validation failed');
+  });
+
+  const phoneRefusal = {
+    code: 'CUSTOMER_VALIDATION_FAILED',
+    field_issues: [{ field: 'phone', code: 'invalid_phone' }],
+  };
+
+  it('WHEN a customer is created with phone "abc" only THEN 400 and no customer is stored (AUT-2470)', async () => {
+    const response = await send('/api/customers', {
+      first_name: 'Tel',
+      last_name: 'Telefontest',
+      phone: 'abc',
+    }).expect(400);
+    expect(response.body).toMatchObject(phoneRefusal);
+    expect(
+      await tenant.prisma.customer.count({
+        where: { last_name: 'Telefontest' },
+      }),
+    ).toBe(0);
+  });
+
+  it('WHEN a customer phone is patched to "abc" THEN 400 and the stored phone is unchanged (AUT-2470)', async () => {
+    const created = await send('/api/customers', {
+      first_name: 'Tel',
+      last_name: 'Telefon-Patch',
+      phone: '+43 664 1234567',
+    }).expect(201);
+    const id = created.body.id as string;
+    const refused = await request(app.getHttpServer())
+      .patch(`/api/customers/${id}`)
+      .set('Authorization', `Bearer ${tenant.authToken}`)
+      .send({ phone: 'abc' })
+      .expect(400);
+    expect(refused.body).toMatchObject(phoneRefusal);
+    const stored = await tenant.prisma.customer.findFirstOrThrow({
+      where: { id },
+    });
+    expect(stored.phone).toBe('+43 664 1234567');
   });
 
   it('WHEN a vehicle sale has no price THEN VEHICLE_SALE_PRICE_REQUIRED, not too large', async () => {
