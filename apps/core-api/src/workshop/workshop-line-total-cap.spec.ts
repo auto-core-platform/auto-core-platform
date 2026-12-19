@@ -4,6 +4,7 @@ import { assertDocumentTotalsWithinCap } from './workshop-document-total-cap.js'
 import {
   assertLineSumWithinCap,
   assertOrderLineSumWithinCap,
+  assertOrderLineSumWithinCapAfterAdd,
   sumLineTotals,
 } from './workshop-line-total-cap.js';
 
@@ -101,6 +102,40 @@ describe('workshop line total cap (AUT-2495)', () => {
         items: [{ qty: 1, unitPrice: 1_000_000 }],
       }),
     ).resolves.toBeUndefined();
+  });
+
+  it('leaves cancelled part lines out of the sum, as estimate and invoice do', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const prisma = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      workshopTask: {
+        findMany: jest.fn().mockResolvedValue([{ id: 'task-1' }]),
+      },
+      workshopTaskLineItem: { findMany },
+    } as never;
+
+    await assertOrderLineSumWithinCap(prisma, {
+      tenantId: 't1',
+      siteId: 's1',
+      orderId: 'o1',
+      taskId: 'task-1',
+      items: [{ qty: 1, unitPrice: 1_000_000 }],
+    });
+    await assertOrderLineSumWithinCapAfterAdd(prisma, {
+      tenantId: 't1',
+      siteId: 's1',
+      orderId: 'o1',
+      added: [{ quantity: 1, unit_price: 1_000_000 }],
+    });
+
+    // A cancelled 9 M line is not read, so a new 1 M line is accepted.
+    for (const call of findMany.mock.calls) {
+      expect(call[0].where.OR).toEqual([
+        { part_execution_status: null },
+        { part_execution_status: { not: 'CANCELLED' } },
+      ]);
+    }
+    expect(findMany).toHaveBeenCalledTimes(2);
   });
 
   describe('document totals (preview and send)', () => {

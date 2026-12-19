@@ -320,6 +320,7 @@ function LaborLineDetails({ item, readOnly, tw, lineError, updateLaborActualHour
               className='w-20'
               onCommit={(hours) => updateLaborActualHours(item.id, hours)}
               serverError={lineError.fieldError(item.id, 'actualHours')}
+            refusedValue={lineError.refusedValue(item.id, 'actualHours')}
             />
           </div>
         )}
@@ -372,6 +373,7 @@ function QtyCell({ item, readOnly, tw, lineError, popped, updateLineItemQuantity
             className='w-16'
             onCommit={(qty) => qty !== null && updateLineItemQuantity(item.id, qty)}
             serverError={lineError.fieldError(item.id, 'qty')}
+            refusedValue={lineError.refusedValue(item.id, 'qty')}
           />
         </motion.div>
       )}
@@ -396,7 +398,7 @@ const LINE_CELL_DELETE = `${LINE_CELL} @max-[30rem]/lineedit:col-start-3 @max-[3
 const LINE_CELL_DESCRIPTION = `${LINE_CELL} @max-[30rem]/lineedit:col-span-3`
 const LINE_CELL_LABELED = '@max-[30rem]/lineedit:flex @max-[30rem]/lineedit:items-center @max-[30rem]/lineedit:gap-2 @max-[30rem]/lineedit:before:text-xs @max-[30rem]/lineedit:before:text-muted-foreground @max-[30rem]/lineedit:before:content-[attr(data-label)]'
 const LINE_CELL_QTY = `${LINE_CELL} ${LINE_CELL_LABELED} @max-[30rem]/lineedit:col-span-1 @max-[30rem]/lineedit:col-start-1`
-const LINE_CELL_PRICE = `${LINE_CELL} ${LINE_CELL_LABELED} @max-[30rem]/lineedit:col-span-2 @max-[30rem]/lineedit:col-start-2 @max-[30rem]/lineedit:justify-self-end`
+const LINE_CELL_PRICE = `${LINE_CELL} ${LINE_CELL_LABELED} @max-[30rem]/lineedit:col-span-3 @max-[30rem]/lineedit:col-start-1 @max-[30rem]/lineedit:justify-self-start`
 
 function TaskLineItemRow({
   item,
@@ -468,6 +470,7 @@ function TaskLineItemRow({
             className='w-32'
             onCommit={(price) => price !== null && updateLineItemUnitPrice(item.id, price)}
             serverError={lineError.fieldError(item.id, 'unitPrice')}
+            refusedValue={lineError.refusedValue(item.id, 'unitPrice')}
           />
         )}
       </TableCell>

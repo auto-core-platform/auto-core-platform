@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
@@ -15,6 +15,8 @@ interface LineNumberInputProps {
   onCommit: (value: number | null) => void
   /** A reason from the server for the saved value, shown like a field error. */
   serverError?: string | null
+  /** The value the server refused; it stays in the field next to the reason. */
+  refusedValue?: number | null
 }
 
 function initialText(kind: LineNumberKind, value: number | null): string {
@@ -23,11 +25,15 @@ function initialText(kind: LineNumberKind, value: number | null): string {
 }
 
 /** A line number field: saves on blur or Enter, an invalid entry stays visible with an error at the field. */
-export function LineNumberInput({ kind, value, ariaLabel, className, onCommit, serverError }: LineNumberInputProps) {
+export function LineNumberInput({ kind, value, ariaLabel, className, onCommit, serverError, refusedValue }: LineNumberInputProps) {
   const { t } = useTranslation('workshop')
   const errorId = useId()
-  const [text, setText] = useState(() => initialText(kind, value))
+  const [text, setText] = useState(() => initialText(kind, refusedValue === undefined ? value : refusedValue))
   const [error, setError] = useState<LineNumberError | null>(null)
+  // The refusal can arrive after the field was re-created from the saved value: show what was typed again.
+  useEffect(() => {
+    if (refusedValue !== undefined) setText(initialText(kind, refusedValue))
+  }, [kind, refusedValue])
 
   function commit() {
     const result = validateLineNumber(kind, text)

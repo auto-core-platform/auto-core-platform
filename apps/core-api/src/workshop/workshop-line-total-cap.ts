@@ -1,5 +1,5 @@
 import { UnprocessableEntityException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, WorkshopPartLineExecutionStatus } from '@prisma/client';
 import { resolveDefaultVatRate } from '../config/default-vat-rate.js';
 import {
   ESTIMATE_TOTAL_TOO_LARGE,
@@ -10,6 +10,16 @@ import { lockWorkshopRows } from './workshop-task.helpers.js';
 const DEFAULT_VAT_RATE = new Prisma.Decimal(
   resolveDefaultVatRate(process.env.DEFAULT_VAT_RATE),
 );
+
+/** Cancelled part lines keep their amounts but estimate and invoice leave them out, so the cap leaves them out too. */
+const NOT_CANCELLED = {
+  OR: [
+    { part_execution_status: null },
+    {
+      part_execution_status: { not: WorkshopPartLineExecutionStatus.CANCELLED },
+    },
+  ],
+};
 
 type LineAmounts = {
   quantity: Prisma.Decimal.Value;
@@ -82,6 +92,7 @@ export async function assertOrderLineSumWithinCap(
       workshop_task: {
         is: { workshop_order_id: input.orderId, id: { not: input.taskId } },
       },
+      ...NOT_CANCELLED,
     },
     select: { quantity: true, unit_price: true, gross_unit_price: true },
   });
@@ -132,6 +143,7 @@ export async function assertOrderLineSumWithinCapAfterAdd(
     where: {
       tenant_id: input.tenantId,
       workshop_task: { is: { workshop_order_id: input.orderId } },
+      ...NOT_CANCELLED,
     },
     select: { quantity: true, unit_price: true, gross_unit_price: true },
   });
