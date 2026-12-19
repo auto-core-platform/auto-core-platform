@@ -89,6 +89,21 @@ export class PartsShortageResponseDto {
   suggestedUnitCost!: string | null;
 
   @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Brand of the catalog article (AUT-2757); the vendor must carry it, not the vehicle make.',
+  })
+  catalogItemBrandId!: number | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Name of the article brand, for messages.',
+  })
+  catalogItemBrandName!: string | null;
+
+  @ApiProperty({
     type: String,
     example: '20.000',
     description:

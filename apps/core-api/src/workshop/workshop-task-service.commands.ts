@@ -16,6 +16,7 @@ import { NotificationCloudTasksService } from '../notifications/notification-clo
 import { wakeUpAfterCommit } from './workshop-estimate-email-queue.js';
 import { WorkshopIntakeService } from './workshop-intake.service.js';
 import { WorkshopOrderReadyEmailService } from './workshop-order-ready-email.service.js';
+import { assertOrderLineSumWithinCap } from './workshop-line-total-cap.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
 import {
   applyDerivedOrderStatusWithStockPrep,
@@ -225,9 +226,15 @@ export async function runWorkshopTaskLineItemReplacement(
   });
   await validateLaborOperationIds(deps.prisma, tenantId, dto.items);
   await validateCatalogItemIds(deps.prisma, tenantId, dto.items);
-
   try {
     await deps.prisma.$transaction(async (tx) => {
+      await assertOrderLineSumWithinCap(tx, {
+        tenantId,
+        siteId,
+        orderId,
+        taskId,
+        items: dto.items,
+      });
       await executeLineItemReplacement({
         tx,
         tenantId,

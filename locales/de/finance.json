@@ -551,7 +551,7 @@
         "toTote": "→ Auftragskiste {{code}}",
         "toWarehouse": "→ {{warehouse}}",
         "chooseWarehouse": "→ Lager wählen",
-        "noTote": "Keine Auftragskiste – Wareneingang nicht möglich",
+        "noTote": "→ Freie Auftragskiste, sonst Lager",
         "receiveAll": "Alles erhalten",
         "quantityLabel": "Empfangsmenge {{item}}",
         "takeRest": "Rest übernehmen",
@@ -1476,10 +1476,12 @@
     "reserveFailed": "Reservierung fehlgeschlagen.",
     "assign": "Artikel zuordnen",
     "noBrand": "Marke des Fahrzeugs unbekannt.",
-    "noVendors": "Kein Lieferant für diese Marke.",
+    "noVendors": "Kein passender Lieferant.",
+    "noVendorForParts": "Kein Lieferant für alle Teile: {{parts}}",
     "vendorPlaceholder": "Lieferant wählen",
     "order": "Bestellen",
     "reason": {
+      "noFit": "Teile getrennt bestellen",
       "vendor": "Lieferant wählen",
       "cost": "Stückpreis eingeben",
       "lines": "Position wählen"

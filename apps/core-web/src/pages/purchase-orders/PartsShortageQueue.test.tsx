@@ -53,6 +53,8 @@ const brakePads: PartsShortage = {
   reserveLocationId: null,
   openOrderQuantity: '0',
   openOrders: [],
+  catalogItemBrandId: 7,
+  catalogItemBrandName: 'VW',
 }
 const freeText: PartsShortage = {
   ...brakePads,
@@ -90,12 +92,72 @@ describe('PartsShortageQueue', () => {
   })
   afterEach(cleanup)
 
-  it('offers only vendors that support the make of the group', async () => {
-    setShortages({ data: [brakePads] })
-    renderPage()
-    fireEvent.click(screen.getByRole('combobox'))
-    expect(await screen.findByRole('option', { name: 'Teile Nord' })).toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: 'Audi only' })).not.toBeInTheDocument()
+  describe('vendor choice follows the article brand (AUT-2757)', () => {
+    const skodaVendor = { id: 'v-skoda', name: 'Skoda Parts Direct', supportedBrands: [{ id: 11, name: 'Skoda' }] }
+    const boschVendor = { id: 'v-bosch', name: 'Bosch Dienst', supportedBrands: [{ id: 5, name: 'Bosch' }] }
+    const allVendor = { id: 'v-all', name: 'Alle Marken', supportedBrands: [{ id: 5, name: 'Bosch' }, { id: 7, name: 'VW' }, { id: 11, name: 'Skoda' }] }
+    const skodaBosch: PartsShortage = {
+      ...brakePads,
+      workshopTaskLineItemId: 'line-bosch',
+      itemNo: 'BP-1020-BOS',
+      vehicleMake: 'Skoda',
+      vehicleMakeBrandId: 11,
+      catalogItemBrandId: 5,
+      catalogItemBrandName: 'Bosch',
+    }
+    const skodaVw: PartsShortage = {
+      ...skodaBosch,
+      workshopTaskLineItemId: 'line-vw',
+      itemNo: 'SP-1029-VOL',
+      catalogItemBrandId: 7,
+      catalogItemBrandName: 'Volkswagen',
+    }
+    const setVendors = (...vendors: unknown[]) =>
+      asMock(vendorApi.useVendors).mockReturnValue({ isSuccess: true, data: { data: vendors } })
+
+    it('offers the Bosch vendor, not the vehicle-make vendor, for a Bosch part on a Skoda, and orders for the make sheet', async () => {
+      setVendors(skodaVendor, boschVendor)
+      setShortages({ data: [skodaBosch] })
+      renderPage()
+      fireEvent.click(screen.getByRole('combobox'))
+      expect(screen.queryByRole('option', { name: 'Skoda Parts Direct' })).not.toBeInTheDocument()
+      fireEvent.click(await screen.findByRole('option', { name: 'Bosch Dienst' }))
+      fireEvent.click(screen.getByRole('button', { name: text.order }))
+      expect(mutate).toHaveBeenCalledWith(
+        expect.objectContaining({ vehicleMakeBrandId: 11, vendorId: 'v-bosch' }),
+        expect.any(Object),
+      )
+    })
+
+    it('offers only vendors that carry every selected part', async () => {
+      setVendors(boschVendor, allVendor)
+      setShortages({ data: [skodaBosch, skodaVw] })
+      renderPage()
+      fireEvent.click(screen.getByRole('combobox'))
+      expect(await screen.findByRole('option', { name: 'Alle Marken' })).toBeInTheDocument()
+      expect(screen.queryByRole('option', { name: 'Bosch Dienst' })).not.toBeInTheDocument()
+    })
+
+    it('names the parts no vendor carries, and offers a vendor again once the selection is split', () => {
+      setVendors(boschVendor, skodaVendor)
+      setShortages({ data: [skodaBosch, skodaVw] })
+      renderPage()
+      expect(screen.getByTestId('no-vendor-hint')).toHaveTextContent('SP-1029-VOL (Volkswagen)')
+      expect(screen.getByTestId('no-vendor-hint')).not.toHaveTextContent('BP-1020-BOS')
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(text.reason.noFit)
+      fireEvent.click(screen.getByRole('checkbox', { name: /SP-1029-VOL/ }))
+      expect(screen.queryByTestId('no-vendor-hint')).not.toBeInTheDocument()
+      expect(screen.getByRole('combobox')).toBeInTheDocument()
+    })
+
+    it('names every branded part when each has a vendor but none carries all', () => {
+      setVendors(boschVendor, { id: 'v-vw', name: 'VW Dienst', supportedBrands: [{ id: 7, name: 'VW' }] })
+      setShortages({ data: [skodaBosch, skodaVw] })
+      renderPage()
+      const hint = screen.getByTestId('no-vendor-hint')
+      expect(hint).toHaveTextContent('BP-1020-BOS (Bosch)')
+      expect(hint).toHaveTextContent('SP-1029-VOL (Volkswagen)')
+    })
   })
 
   it('blocks ordering while a unit cost is invalid', async () => {
@@ -350,6 +412,18 @@ describe('PartsShortageQueue', () => {
       fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
       fireEvent.click(screen.getByRole('button', { name: text.order }))
       expect(screen.getByTestId('pending-requisition')).toBeInTheDocument()
+    })
+
+    it('offers the retry only vendors that carry the stored article brands (AUT-2757)', async () => {
+      window.sessionStorage.setItem(
+        PENDING_REQUISITIONS_STORAGE_KEY,
+        JSON.stringify([{ brandId: 11, make: 'Skoda', requisition: sheet, unitCostByLine: {}, articleBrandIds: [9] }]),
+      )
+      setShortages({ data: [] })
+      renderPage()
+      fireEvent.click(screen.getByRole('combobox'))
+      expect(await screen.findByRole('option', { name: 'Audi only' })).toBeInTheDocument()
+      expect(screen.queryByRole('option', { name: 'Teile Nord' })).not.toBeInTheDocument()
     })
 
     it('ignores stored entries of an unknown shape', () => {

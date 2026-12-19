@@ -176,5 +176,7 @@ export function toShortageResponse(
       orderNumber: order.orderNumber,
       quantity: order.quantity.toString(),
     })),
+    catalogItemBrandId: line.catalog_item?.brand_id ?? null,
+    catalogItemBrandName: line.catalog_item?.brand?.name ?? null,
   };
 }

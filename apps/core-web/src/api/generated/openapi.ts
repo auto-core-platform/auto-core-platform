@@ -11573,6 +11573,10 @@ export interface components {
              * @example 12.50
              */
             suggestedUnitCost: string | null;
+            /** @description Brand of the catalog article (AUT-2757); the vendor must carry it, not the vehicle make. */
+            catalogItemBrandId: number | null;
+            /** @description Name of the article brand, for messages. */
+            catalogItemBrandName: string | null;
             /**
              * @description Sellable stock of the active site for the catalog item (staging totes and in-transit excluded); 0 without a catalog item.
              * @example 20.000

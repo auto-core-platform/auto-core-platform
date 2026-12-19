@@ -8,7 +8,10 @@ import { UpdateInventoryItemDto } from './dto/update-inventory-item.dto.js';
 import { createGlobalValidationPipe } from '../common/validation.pipe.js';
 import { guardedRequestInvalid } from './guarded-price/guarded-price.errors.js';
 import { parseExpectedRevision } from './guarded-price/guarded-price.revision.js';
-import { retailMajorToMinorUnits } from './guarded-price/guarded-price.money.js';
+import {
+  MAX_TARGET_MINOR,
+  retailMajorToMinorUnits,
+} from './guarded-price/guarded-price.money.js';
 
 export type LegacyInventoryPatchBody = {
   mode: 'legacy';
@@ -65,7 +68,10 @@ export class InventoryPatchBodyPipe implements PipeTransform {
     if (typeof raw.retail_price !== 'number') {
       guardedRequestInvalid('retail_price must be a number.');
     }
-    const targetMinor = retailMajorToMinorUnits(raw.retail_price);
+    const targetMinor = retailMajorToMinorUnits(
+      raw.retail_price,
+      MAX_TARGET_MINOR,
+    );
     return {
       mode: 'guarded',
       retailPrice: raw.retail_price,

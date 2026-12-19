@@ -60,3 +60,18 @@ export function buildRedactedAuditSummary(record: {
     diff: maskedDiff,
   };
 }
+
+/** Summary of an audit row of an erased customer: who and what kind of change, never a field or a value. */
+export function buildErasedAuditSummary(record: {
+  action: string;
+  actor_role: string | null;
+}): Record<string, unknown> {
+  return {
+    action: record.action,
+    actor_role: record.actor_role,
+    changed_fields: [],
+    redacted_fields: [],
+    diff: null,
+    data_erased: true,
+  };
+}
