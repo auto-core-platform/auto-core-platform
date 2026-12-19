@@ -1,4 +1,4 @@
-import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { ORDER_ID as SUPERVISION_ORDER_ID, agentProposal, openSupervision } from './helpers/agent-proposals'
 import { createMockWorkshopOrder } from './utils/mock-factories'
@@ -17,8 +17,6 @@ const LINES = [
 ]
 const copy = deWorkshop.mechanicFinding.lines
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
-const attach = async (page: Page, testInfo: TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 
 test('WHEN the advisor opens the finding on the supervision card THEN both lines with quantity, price and 281,00 net show, and approving is said not to add them', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 812 })
@@ -44,7 +42,7 @@ test('WHEN the advisor opens the finding on the supervision card THEN both lines
   await lines.getByRole('button', { name: deWorkshop.mechanicFinding.lines.hintLabel }).click()
   await expect(page.getByText(copy.approveNote)).toBeVisible()
   await expectNoPageScroll(page)
-  await attach(page, testInfo, 'finding-lines-card-de-375')
+  await testInfo.attach('finding-lines-card-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   expect(errors, 'console or network errors').toEqual([])
 })
 
@@ -108,7 +106,7 @@ for (const viewport of [
     const button = page.getByTestId('finding-adopt-p-lines')
     await expect(button).toHaveText(copy.adoptAction)
     expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
-    await attach(page, testInfo, `finding-adopt-ready-de-${viewport.name}`)
+    await testInfo.attach(`finding-adopt-ready-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
 
     await button.click()
     await expect(button).toBeDisabled()
@@ -117,7 +115,7 @@ for (const viewport of [
     expect(patches[0].expectedLineItemsVersion).toBe(3)
     expect(patches[0].items.map((item) => item.itemNo)).toEqual(['OEL', 'RL-1', 'AW-1'])
     expect(patches[0].items[2]).toMatchObject({ qty: 1.5, unitPrice: 128, type: 'LABOR' })
-    await attach(page, testInfo, `finding-adopt-done-de-${viewport.name}`)
+    await testInfo.attach(`finding-adopt-done-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors, 'console or network errors').toEqual([])
   })
 }
@@ -128,7 +126,7 @@ test('WHEN the lines are already on the task THEN the button is disabled with it
   await expect(page.getByTestId('finding-adopt-p-lines')).toBeDisabled()
   await expect(page.getByTestId('mechanic-finding-p-lines').getByTestId('disabled-reason')).toHaveText(copy.alreadyAdopted)
   expect(patches).toHaveLength(0)
-  await attach(page, testInfo, 'finding-adopt-already-de-375')
+  await testInfo.attach('finding-adopt-already-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
 test('WHEN saving the lines fails with 409 THEN an error shows and the button stays available', async ({ page }, testInfo) => {
@@ -138,6 +136,6 @@ test('WHEN saving the lines fails with 409 THEN an error shows and the button st
   await page.getByTestId('finding-adopt-p-lines').click()
   await expect(page.locator('[data-sonner-toast]').first()).toContainText('Konflikt')
   await expect(page.getByTestId('finding-adopt-p-lines')).toBeEnabled()
-  await attach(page, testInfo, 'finding-adopt-failed-409-de-375')
+  await testInfo.attach('finding-adopt-failed-409-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   expect(errors).toEqual([])
 })
