@@ -40,6 +40,12 @@
       "subject": "Appointment confirmation {{orderNumber}}",
       "body": "we confirm your workshop appointment for your vehicle {{vehicleLabel}} on {{appointment}}.",
       "footer": "This email relates to your order no. {{orderNumber}}."
+    },
+    "privacyDeclarationSignatureLink": {
+      "subject": "Sign the privacy declaration of {{controllerName}}",
+      "intro": "{{controllerName}} asks you to read and sign the privacy declaration. You choose yourself which optional consents you give.",
+      "link": "Open and sign here: {{signingUrl}}",
+      "note": "This link is meant for you only. Please do not share it. {{contactSentence}}"
     }
   },
   "landingDemo": {

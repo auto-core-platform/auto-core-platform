@@ -61,6 +61,8 @@ import { SignatureTransitionService } from './signature-transition.service.js';
     SignatureRequestService,
     SignatureSubjectHandlerRegistry,
     SignatureConnectionHealthService,
+    SignatureTransitionService,
+    SignatureTelemetry,
   ],
 })
 export class SignatureModule {}
