@@ -163,7 +163,7 @@ export async function seedUiAuditAgent(
 }
 
 /**
- * AUT-2224: tenant-wide proposals without a site. They have no executor, so they are recorded as
+ * AUT-2224: tenant-wide proposals without a site. They have no executor in the pending-action registry (the `vehicle.create` type is declared but not registered), so they are recorded as
  * manual-only (HUMAN_ONLY, AUT-2789) through the supervisor create path (like `invoice.finalize` above).
  */
 async function seedTenantWideProposals(

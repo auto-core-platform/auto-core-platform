@@ -85,23 +85,32 @@ describe('AgentProposalSubmissionService', () => {
     });
   });
 
-  it('rejects an invalid payload of an executable type with its own code, not the validator text', async () => {
-    h.mockDryRun.executeInRollbackTransaction.mockRejectedValue(
-      new ZodError([
-        { code: 'custom', path: ['plate'], message: 'raw zod text' },
-      ]),
-    );
+  it.each([AgentPolicyTier.PROPOSE, AgentPolicyTier.AUTO])(
+    'rejects an invalid payload of an executable type with its own code, not the validator text (tier %s)',
+    async (tier) => {
+      h.mockDryRun.executeInRollbackTransaction.mockRejectedValue(
+        new ZodError([
+          { code: 'custom', path: ['plate'], message: 'raw zod text' },
+        ]),
+      );
 
-    const failure = await h.submissions
-      .createProposal({ action_type: 'customer.update', payload_json: {} })
-      .catch((error: unknown) => error);
+      const failure = await h.submissions
+        .createProposal({
+          action_type: 'customer.update',
+          payload_json: {},
+          tier,
+        })
+        .catch((error: unknown) => error);
 
-    expect(failure).toMatchObject({
-      response: { code: 'AGENT_PROPOSAL_PAYLOAD_INVALID' },
-    });
-    expect(JSON.stringify((failure as Error).message)).not.toContain('raw zod');
-    expect(h.mockPrisma.agentProposal.create).not.toHaveBeenCalled();
-  });
+      expect(failure).toMatchObject({
+        response: { code: 'AGENT_PROPOSAL_PAYLOAD_INVALID' },
+      });
+      expect(JSON.stringify((failure as Error).message)).not.toContain(
+        'raw zod',
+      );
+      expect(h.mockPrisma.agentProposal.create).not.toHaveBeenCalled();
+    },
+  );
 
   it('generates a trace id when the caller does not supply one', async () => {
     h.mockPrisma.agentProposal.create.mockResolvedValue(createMockProposal());

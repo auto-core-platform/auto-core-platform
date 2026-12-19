@@ -104,7 +104,7 @@ export class AgentProposalSubmissionService {
       if (!known) throw unknownActionTypeException(dto.action_type);
       return { tier: AgentPolicyTier.HUMAN_ONLY, payload: dto.payload_json };
     }
-    if (requestedTier !== AgentPolicyTier.PROPOSE) {
+    if (requestedTier === AgentPolicyTier.HUMAN_ONLY) {
       return { tier: requestedTier, payload: dto.payload_json };
     }
     try {
