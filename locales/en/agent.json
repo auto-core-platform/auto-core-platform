@@ -96,6 +96,15 @@
     "rejectSuccess": "Proposal rejected",
     "approveError": "Failed to approve proposal",
     "rejectError": "Failed to reject proposal",
+    "settled": {
+      "rejected": "Already rejected",
+      "rejectedBy": "Already rejected by {{name}}",
+      "approved": "Already approved",
+      "approvedBy": "Already approved by {{name}}",
+      "reasonSuffix": " – Reason: {{reason}}",
+      "expired": "Expired on {{date}}",
+      "failed": "Customer data changed in the meantime"
+    },
     "targetUnknown": "Record",
     "actionType": "Action type",
     "copyId": "Copy",

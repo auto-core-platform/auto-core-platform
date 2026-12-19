@@ -331,6 +331,21 @@ describe('agent-proposals api hooks', () => {
       })
     })
 
+    it('AUT-2787: refreshes proposal queries after a failed reject', async () => {
+      vi.mocked(fetchWithAuth).mockResolvedValue(
+        createJsonResponse({ message: 'Proposal already decided' }, false, 409),
+      )
+      const queryClient = createQueryClient()
+      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = renderHook(() => useRejectAgentProposal(), {
+        wrapper: createWrapper(queryClient),
+      })
+
+      await expect(result.current.mutateAsync({ id: 'prop-1' })).rejects.toThrow()
+
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: agentProposalKeys.all })
+    })
+
     it('handles reject failure', async () => {
       vi.mocked(fetchWithAuth).mockResolvedValue(
         createJsonResponse({ code: 'NOT_A_REAL_CODE', message: 'Proposal already rejected' }, false, 409),

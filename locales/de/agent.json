@@ -96,6 +96,15 @@
     "rejectSuccess": "Vorschlag abgelehnt",
     "approveError": "Fehler beim Genehmigen des Vorschlags",
     "rejectError": "Fehler beim Ablehnen des Vorschlags",
+    "settled": {
+      "rejected": "Bereits abgelehnt",
+      "rejectedBy": "Bereits abgelehnt von {{name}}",
+      "approved": "Bereits genehmigt",
+      "approvedBy": "Bereits genehmigt von {{name}}",
+      "reasonSuffix": " – Grund: {{reason}}",
+      "expired": "Abgelaufen am {{date}}",
+      "failed": "Kundendaten wurden inzwischen geändert"
+    },
     "targetUnknown": "Datensatz",
     "actionType": "Aktionstyp",
     "copyId": "Kopieren",
