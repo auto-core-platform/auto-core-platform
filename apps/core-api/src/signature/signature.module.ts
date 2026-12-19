@@ -12,6 +12,7 @@ import { SignatureDispatchTaskGuard } from './signature-dispatch-task.guard.js';
 import { SignatureDispatchTaskService } from './signature-dispatch-task.service.js';
 import { SignatureDispatchWorkerController } from './signature-dispatch-worker.controller.js';
 import { SignatureDispatchService } from './signature-dispatch.service.js';
+import { SignatureEvidenceRetentionService } from './signature-evidence-retention.service.js';
 import { SignatureEvidenceService } from './signature-evidence.service.js';
 import { SignatureFolderRefreshService } from './signature-folder-refresh.service.js';
 import { SignatureObservationService } from './signature-observation.service.js';
@@ -47,6 +48,7 @@ import { SignatureTransitionService } from './signature-transition.service.js';
     SignatureConnectionCredentials,
     SignatureTransitionService,
     SignatureEvidenceService,
+    SignatureEvidenceRetentionService,
     SignatureObservationService,
     SignatureDispatchTaskService,
     SignatureDispatchTaskGuard,
