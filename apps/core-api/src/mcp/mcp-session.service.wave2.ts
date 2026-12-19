@@ -26,6 +26,7 @@ import {
 import { McpToolHandlerWave2Wrapper } from './mcp-tool-handler.wave2-wrapper.js';
 import { McpCapabilityGateService } from './mcp-capability-gate.service.js';
 import { connectWithCapabilityFilter } from './mcp-capability-tool-filter.js';
+import { assertMcpSessionQuota } from './mcp-session-quota.js';
 import { respondMcpSessionNotFound } from './mcp-session.util.js';
 
 const MCP_IDLE_SESSION_MS = 30 * 60 * 1000;
@@ -93,6 +94,7 @@ export class McpSessionServiceWave2 implements OnModuleInit, OnModuleDestroy {
       if (this.sessions.size >= MCP_MAX_OPEN_SESSIONS) {
         throw new ServiceUnavailableException('Too many MCP sessions');
       }
+      assertMcpSessionQuota(this.sessions.values(), user.userId, tenantId);
 
       const clientName =
         resolveMcpClientNameFromInitializeBody(body) ?? 'unknown';

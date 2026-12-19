@@ -221,6 +221,53 @@ export function decisionToVersionStatus(
     : WorkshopEstimateStatus.DECLINED;
 }
 
+/** A decision needs the frozen snapshot hash and legal text of the send; shared by every decision writer. */
+export function assertSentSnapshot(version: {
+  snapshot_sha256: string | null;
+  legal_text_version: string | null;
+  legal_text_sha256: string | null;
+}): asserts version is {
+  snapshot_sha256: string;
+  legal_text_version: string;
+  legal_text_sha256: string;
+} {
+  if (
+    !version.snapshot_sha256 ||
+    !version.legal_text_version ||
+    !version.legal_text_sha256
+  ) {
+    throw new ConflictException({
+      code: 'ESTIMATE_VERSION_NOT_DECIDABLE',
+      message:
+        'The estimate version has no sent snapshot to record a decision against.',
+    });
+  }
+}
+
+/**
+ * Whether a signature made at `signedAt` can still approve the version (ADR-0049 §5.3): a `SENT` version, or one
+ * the lazy expiry flipped to `EXPIRED`, as long as the signature is not after `valid_until`. `DECIDED` means
+ * another channel was faster; everything else (superseded, draft, late) is a late signature.
+ */
+export function signatureDecisionBlock(
+  version: { status: WorkshopEstimateStatus; valid_until: Date | null },
+  signedAt: Date,
+): 'OPEN' | 'DECIDED' | 'LATE' {
+  if (
+    version.status === WorkshopEstimateStatus.APPROVED ||
+    version.status === WorkshopEstimateStatus.DECLINED
+  ) {
+    return 'DECIDED';
+  }
+  const open =
+    version.status === WorkshopEstimateStatus.SENT ||
+    version.status === WorkshopEstimateStatus.EXPIRED;
+  const inTime =
+    version.valid_until === null ||
+    signedAt.getTime() <= version.valid_until.getTime();
+  return open && inTime ? 'OPEN' : 'LATE';
+}
+
 export type AdvisorDecisionEvidenceInput = {
   tenantId: string;
   versionId: string;
@@ -249,17 +296,7 @@ export function buildAdvisorApprovalData(
   input: AdvisorDecisionEvidenceInput,
 ): Prisma.WorkshopEstimateApprovalUncheckedCreateInput {
   const { version } = input;
-  if (
-    !version.snapshot_sha256 ||
-    !version.legal_text_version ||
-    !version.legal_text_sha256
-  ) {
-    throw new ConflictException({
-      code: 'ESTIMATE_VERSION_NOT_DECIDABLE',
-      message:
-        'The estimate version has no sent snapshot to record a decision against.',
-    });
-  }
+  assertSentSnapshot(version);
   return {
     tenant_id: input.tenantId,
     workshop_estimate_version_id: input.versionId,

@@ -578,6 +578,11 @@ function createClient(token?: string): Socket {
       rooms.delete(room);
     }),
     id: 'socket-1',
+    once: jest.fn<Socket['once']>(),
+    conn: asFake<Socket['conn']>({
+      once: jest.fn<Socket['conn']['once']>(),
+      readyState: 'open',
+    }),
     handshake: {
       headers: {},
       time: '',

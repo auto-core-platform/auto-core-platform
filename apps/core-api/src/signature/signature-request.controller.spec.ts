@@ -35,6 +35,10 @@ function setup(permissions: string[], kind: string) {
     refreshService as never,
     tenantContext as never,
     resolver as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
   );
   return { controller };
 }

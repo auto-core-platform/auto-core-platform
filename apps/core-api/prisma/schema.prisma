@@ -10,10 +10,8 @@ datasource db {
   provider = "postgresql"
 }
 
-// ============================================================================
-// Multi-tenant Foundation
-// ============================================================================
-
+// =====================================================================// Multi-tenant Foundation
+// =====================================================================
 enum DisplayLanguage {
   de
   en
@@ -626,10 +624,8 @@ model PlatformAdmin {
   @@map("platform_admins")
 }
 
-// ============================================================================
-// Multi-Location: LegalEntity + Site + SiteMembership (ADR-0022)
-// ============================================================================
-
+// =====================================================================// Multi-Location: LegalEntity + Site + SiteMembership (ADR-0022)
+// =====================================================================
 enum RksvMode {
   OFF
   UNKNOWN
@@ -1291,10 +1287,8 @@ model SiteMembership {
   @@map("site_memberships")
 }
 
-// ============================================================================
-// Finance Settings & Revenue Groups
-// ============================================================================
-
+// =====================================================================// Finance Settings & Revenue Groups
+// =====================================================================
 /// At most one `is_default` row per tenant: partial unique index `revenue_groups_one_default_per_tenant` in migration SQL.
 model RevenueGroup {
   id             Int     @id @default(autoincrement())
@@ -1442,10 +1436,8 @@ model VoiceTranslationSettings {
   @@map("voice_translation_settings")
 }
 
-// ============================================================================
-// Brands (Master Data)
-// ============================================================================
-
+// =====================================================================// Brands (Master Data)
+// =====================================================================
 model Brand {
   id                 Int      @id @default(autoincrement())
   tenant_id          String
@@ -1556,10 +1548,8 @@ model VehicleMakeAlias {
   @@map("vehicle_make_aliases")
 }
 
-// ============================================================================
-// Catalog & Inventory
-// ============================================================================
-
+// =====================================================================// Catalog & Inventory
+// =====================================================================
 enum InventoryPriceOperationState {
   ACCEPTED
   APPLIED
@@ -1862,10 +1852,8 @@ model InventoryValuation {
   @@map("inventory_valuations")
 }
 
-// ============================================================================
-// Same-GmbH Stock Transfers (ADR-0022)
-// ============================================================================
-
+// =====================================================================// Same-GmbH Stock Transfers (ADR-0022)
+// =====================================================================
 enum StockTransferStatus {
   REQUESTED
   APPROVED
@@ -4875,10 +4863,8 @@ model PurchaseInvoiceLine {
   @@map("purchase_invoice_lines")
 }
 
-// ============================================================================
-// Workshop Intake
-// ============================================================================
-
+// =====================================================================// Workshop Intake
+// =====================================================================
 enum RegistrationDocumentIntakeState {
   UPLOADED
   QUEUED
@@ -5643,6 +5629,8 @@ enum NotificationEventType {
   AUTOSIGN_CONNECTION_RESUMED
   /// AUT-2734: the signing link of a privacy declaration, mailed to the customer (ADR-0049 §3.4).
   CUSTOMER_PRIVACY_DECLARATION_SIGNATURE_LINK
+  /// AUT-2733: the autosign signing link of an estimate, mailed to the customer (and its reminders).
+  CUSTOMER_ESTIMATE_SIGNATURE_LINK
 }
 
 enum NotificationChannel {
@@ -6417,10 +6405,8 @@ model WorkshopTaskLineItem {
   @@map("workshop_task_line_items")
 }
 
-// ============================================================================
-// Parts Reservations & Requisitions (M3)
-// ============================================================================
-
+// =====================================================================// Parts Reservations & Requisitions (M3)
+// =====================================================================
 enum PartsReservationKind {
   ON_HAND
   REQUISITION
@@ -6726,10 +6712,8 @@ model VoiceNoteRateLimit {
   @@map("voice_note_rate_limits")
 }
 
-// ============================================================================
-// Labor Time Tracking
-// ============================================================================
-
+// =====================================================================// Labor Time Tracking
+// =====================================================================
 model LaborEntry {
   id               String       @id @default(uuid())
   tenant_id        String
@@ -7414,11 +7398,9 @@ model PartFitment {
   @@map("part_fitments")
 }
 
-// ============================================================================
-// Garantie / Kulanz claim file on a workshop order (AUT-464)
+// =====================================================================// Garantie / Kulanz claim file on a workshop order (AUT-464)
 // Internal record only: the claim is filed with the OEM outside this system.
-// ============================================================================
-
+// =====================================================================
 enum WarrantyClaimType {
   GARANTIE
   KULANZ
@@ -7496,10 +7478,8 @@ model WarrantyClaimLine {
   @@map("warranty_claim_lines")
 }
 
-// ============================================================================
-// Web push for staff (ADR-0033, AUT-766)
-// ============================================================================
-
+// =====================================================================// Web push for staff (ADR-0033, AUT-766)
+// =====================================================================
 enum PushPlatform {
   IOS
   ANDROID

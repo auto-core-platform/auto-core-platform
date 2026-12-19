@@ -46,6 +46,14 @@
       "intro": "{{controllerName}} asks you to read and sign the privacy declaration. You choose yourself which optional consents you give.",
       "link": "Open and sign here: {{signingUrl}}",
       "note": "This link is meant for you only. Please do not share it. {{contactSentence}}"
+    },
+    "estimateSignatureLink": {
+      "subject": "Estimate {{estimateNumber}} for your signature",
+      "intro": "we have prepared estimate {{estimateNumber}} for your vehicle {{vehicleLabel}}. You can review it online and sign it electronically.",
+      "link": "Sign here: {{signingUrl}}",
+      "validity": "The estimate is valid until {{validUntil}}. {{contactSentence}}",
+      "reminderSubject": "Reminder: estimate {{estimateNumber}} for your signature",
+      "reminderIntro": "your signature is still pending for estimate {{estimateNumber}} for your vehicle {{vehicleLabel}}."
     }
   },
   "landingDemo": {
