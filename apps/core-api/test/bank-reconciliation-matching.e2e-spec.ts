@@ -261,9 +261,7 @@ describe('Bank reconciliation matching (e2e)', () => {
         expect(result.body.code).toBe(
           operation === 'undo' ? 'BANK_PERIOD_LOCKED' : 'FISCAL_PERIOD_LOCKED',
         );
-        expect(result.body.params).toMatchObject({
-          lockDay: lockDate.toISOString().slice(0, 10),
-        });
+        expect(result.body.lockDay).toBe(lockDate.toISOString().slice(0, 10));
         expect(await state()).toEqual(previous);
       } finally {
         await seedTenantLockDate(prisma, where.tenant_id, null);

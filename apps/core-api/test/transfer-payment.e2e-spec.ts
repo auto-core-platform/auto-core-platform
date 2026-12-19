@@ -271,7 +271,7 @@ describe('Manual transfer payment (e2e)', () => {
         bookingDate: daysAgo(2),
       }).expect(422);
       expect(res.body.code).toBe('FISCAL_PERIOD_LOCKED');
-      expect(res.body.params).toMatchObject({ lockDay: daysAgo(2) });
+      expect(res.body.lockDay).toBe(daysAgo(2));
     });
     expect(
       await tenantPrisma.payment.count({ where: { invoice_id: invoice.id } }),
