@@ -332,13 +332,14 @@ test.describe('AUT-1526: Zahlung zu Eingangsrechnung erfassen und stornieren', (
       expect(requests[0]).not.toHaveProperty('discountAmount')
     })
 
-    test('WHEN Rechnung ohne Skonto THEN kein Skonto-Block und voller Rest', async ({ page }) => {
+    test('WHEN Rechnung ohne Skonto THEN kein Skonto-Block und voller Rest', async ({ page }, testInfo) => {
       await mockBill(page, 3000)
       await openBill(page)
       await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
       const dialog = page.getByRole('dialog', { name: PAYMENT.title })
       await expect(dialog.getByLabel(PAYMENT.amount)).toHaveValue('3000,00')
       await expect(dialog.getByTestId('payment-skonto-info')).toHaveCount(0)
+      await testInfo.attach('purchase-payment-no-skonto-terms-de', { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('WHEN Zahlungsdialog mit Skonto auf 375px THEN kein Seiten-Scroll, Ziele mindestens 44px', async ({ page }, testInfo) => {
