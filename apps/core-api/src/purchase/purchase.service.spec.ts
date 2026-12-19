@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { PurchaseService } from './purchase.service.js';
+import { PushNotifierService } from '../push/push-notifier.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
@@ -148,6 +149,10 @@ describe('PurchaseService', () => {
         { provide: TenantContextService, useValue: mockTenantContextService },
         { provide: SiteContextService, useValue: mockSiteContextService },
         { provide: AtpService, useValue: { reserveOnHand: jest.fn() } },
+        {
+          provide: PushNotifierService,
+          useValue: { enqueueInTx: jest.fn(), wakeUp: jest.fn() },
+        },
         {
           provide: SiteService,
           useValue: {
