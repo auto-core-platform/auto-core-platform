@@ -316,6 +316,23 @@ test.describe('AUT-1526: Zahlung zu Eingangsrechnung erfassen und stornieren', (
       await testInfo.attach('purchase-payment-skonto-after-deadline-de', { body: await page.screenshot(), contentType: 'image/png' })
     })
 
+    test('WHEN Skonto schon gebucht THEN voller Rest vorbelegt, Hinweis Skonto bereits genutzt', async ({ page }, testInfo) => {
+      await mockBill(page, 3000, skontoBill(7))
+      await openBill(page)
+      await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
+      const dialog = page.getByRole('dialog', { name: PAYMENT.title })
+      await dialog.getByLabel(PAYMENT.amount).fill('1000')
+      await dialog.getByLabel(PAYMENT.discount).fill('60')
+      await dialog.getByRole('button', { name: PAYMENT.save }).click()
+      await expect(page.getByTestId('purchase-payment-pay-1')).toContainText('60,00')
+
+      await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
+      await expect(dialog.getByLabel(PAYMENT.amount)).toHaveValue('1940,00')
+      await expect(dialog.getByLabel(PAYMENT.discount)).toHaveValue('')
+      await expect(dialog.getByTestId('payment-skonto-info')).toHaveText(PAYMENT.skonto.used)
+      await testInfo.attach('purchase-payment-skonto-used-de', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
     test('WHEN Teilzahlung THEN kein Skonto vorbelegt oder gebucht, Dialog nennt den Grund', async ({ page }, testInfo) => {
       const { requests } = await mockBill(page, 3000, skontoBill(7))
       await openBill(page)

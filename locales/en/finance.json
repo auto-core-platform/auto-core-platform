@@ -783,7 +783,7 @@
         "reasonRequired": "Enter a reason."
       },
       "skonto": {
-        "offer": "Discount {{percent}}% until {{deadline}}: {{discount}} off",
+        "offer": "Discount {{percent}} until {{deadline}}: {{discount}} off",
         "used": "Discount already used.",
         "expired": "Discount deadline {{deadline}} passed.",
         "partial": "Partial payment: no discount.",

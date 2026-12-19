@@ -124,7 +124,8 @@ export function changePaymentValue(
     if (key === 'amount') {
         const offer = skontoState(values.paidAt, openAmount, terms)
         const preset = offer?.kind === 'offer' && values.discount === formatInput(offer.discount)
-        if (preset && value !== formatInput(offer.pay)) return { ...next, discount: '' }
+        const typed = parseDecimalInput(value)
+        if (preset && (typed === null || toCents(typed) !== toCents(offer.pay))) return { ...next, discount: '' }
     }
     return next
 }

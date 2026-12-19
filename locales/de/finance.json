@@ -783,7 +783,7 @@
         "reasonRequired": "Bitte einen Grund angeben."
       },
       "skonto": {
-        "offer": "Skonto {{percent}} % bis {{deadline}}: {{discount}} Abzug",
+        "offer": "Skonto {{percent}} bis {{deadline}}: {{discount}} Abzug",
         "used": "Skonto bereits genutzt.",
         "expired": "Skonto-Frist {{deadline}} abgelaufen.",
         "partial": "Teilzahlung: kein Skonto.",

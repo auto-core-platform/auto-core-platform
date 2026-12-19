@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { formatCurrency, formatIsoDateOnlyLocalized } from '@/lib/format'
+import { formatCurrency, formatIsoDateOnlyLocalized, formatTaxRatePercent } from '@/lib/format'
 import { parseDecimalInput } from '@/lib/decimal-input'
 import type { PaymentFormValues } from './purchase-payment-form'
 import { skontoState, type SkontoTerms } from './purchase-payment-skonto'
@@ -18,7 +18,7 @@ export function PurchaseBillPaymentSkonto({ values, openAmount, terms, onToggle 
     const { t, i18n } = useTranslation('finance')
     const state = skontoState(values.paidAt, openAmount, terms)
     if (!state) return null
-    const percent = String(state.percent).replace('.', ',')
+    const percent = formatTaxRatePercent(state.percent, i18n.language)
     const deadline = formatIsoDateOnlyLocalized(state.deadline, i18n.language)
     if (state.kind !== 'offer') {
         return (
