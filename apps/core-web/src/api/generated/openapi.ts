@@ -27161,7 +27161,7 @@ export interface operations {
             query?: {
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
-                /** @description Default 25, maximum 100; anything else is 400 `LIST_LIMIT_INVALID`. */
+                /** @description Default 50, maximum 100 (larger values are capped); anything else is 400 `INVALID_PAGINATION`. */
                 limit?: number;
                 /** @description Offset mode only: page from 1 (default 1). */
                 page?: number;

@@ -5141,7 +5141,7 @@
             "name": "limit",
             "required": false,
             "in": "query",
-            "description": "Default 25, maximum 100; anything else is 400 `LIST_LIMIT_INVALID`.",
+            "description": "Default 50, maximum 100 (larger values are capped); anything else is 400 `INVALID_PAGINATION`.",
             "schema": {
               "type": "integer",
               "minimum": 1,

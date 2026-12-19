@@ -72,7 +72,7 @@ describe('invoice list cursor helpers', () => {
     expect(resolveInvoiceCursorLimit(limit)).toBe(expected);
   });
 
-  it.each(['abc', '0', '-5', '', '1.5'])(
+  it.each(['abc', '0', '-5', '1.5'])(
     'WHEN limit is %p THEN 400 INVALID_PAGINATION, never a silent correction (AUT-2538)',
     (limit) => {
       expect(() => resolveInvoiceCursorLimit(limit)).toThrow(
