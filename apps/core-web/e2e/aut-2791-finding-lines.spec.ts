@@ -58,7 +58,7 @@ async function openOrder(page: Page, { patchStatus = 200, adopted = false, block
     description: 'Motoröl',
     qty: 4,
     unitPrice: 9.5,
-    ...(blockingPart ? { catalogItemId: 'cat-1', partExecutionStatus: 'PENDING_PICK', blocksCompletion: true } : {}),
+    ...(blockingPart ? { catalogItemId: 'cat-1', partExecutionStatus: 'STAGED', blocksCompletion: true } : {}),
   }
   let lineItems: unknown[] = adopted
     ? [existing, ...LINES.map((l, i) => ({ id: `a${i}`, type: l.type, itemNo: l.item_no, description: l.description, qty: l.quantity, unitPrice: l.unit_price_cents / 100 }))]
@@ -87,6 +87,7 @@ async function openOrder(page: Page, { patchStatus = 200, adopted = false, block
       }),
     ),
   )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/warranty-claims`), (route) => route.fulfill(json({ data: [] })))
   const patches: Array<{ expectedLineItemsVersion: number; items: Array<Record<string, unknown>> }> = []
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/tasks/${TASK_ID}/line-items`), (route) => {
     patches.push(route.request().postDataJSON())
@@ -159,7 +160,7 @@ test('WHEN the order page has a blocking part and an open finding THEN Cmd+K lis
   await expect(page.getByTestId('finding-adopt-p-lines')).toBeEnabled()
   await page.keyboard.press('ControlOrMeta+k')
   await expect(page.getByRole('option', { name: copy.adoptAction })).toBeVisible()
-  await expect(page.getByRole('option', { name: deWorkshop.partBlockers.issue })).toBeVisible()
+  await expect(page.getByRole('option', { name: new RegExp(deWorkshop.partBlockers.issue) })).toBeVisible()
   await testInfo.attach('finding-adopt-palette-both-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   expect(errors, 'console or network errors').toEqual([])
 })
