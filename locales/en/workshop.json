@@ -971,6 +971,12 @@
       "reserved": "Reserved",
       "available": "Available",
       "sortByLocation": "By bin",
+      "ordered": "Ordered {{qty}}",
+      "takeFromStock": "Take from stock",
+      "takeFromStockDone": "Released from the order",
+      "takeFromStockFailed": "Release failed",
+      "takeFromStockNothing": "Nothing to release: parts already received",
+      "paletteHeading": "Picking",
       "reason": {
         "noStock": "no stock",
         "partialStock": "not enough stock"

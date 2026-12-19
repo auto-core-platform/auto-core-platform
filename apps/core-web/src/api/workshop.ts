@@ -945,6 +945,12 @@ export interface WorkshopPickAvailabilityLine {
   reserved: string
   /** Free stock of the article at the active site. */
   available: string
+  /** Quantity bound to a requisition or purchase order; not pickable until released (AUT-2762). */
+  ordered: string
+  /** Part of `ordered` that "Aus Lager nehmen" can release (not yet received or staged). */
+  releasable: string
+  /** Purchase order carrying the ordered quantity; null while only requisitioned. */
+  purchaseOrder: { id: string; number: string } | null
   /** Source bin (reservation bin, else bin with most free stock); null without stock. */
   location: WorkshopPickAvailabilityLocation | null
 }
@@ -962,6 +968,20 @@ export function useWorkshopPickAvailability(orderId: string | null, enabled: boo
   })
 }
 
+/** "Aus Lager nehmen": releases the ordered quantity of a part line so free stock can be picked (AUT-2762). */
+export const useReleaseOrderedPickLine = () => {
+  const queryClient = useQueryClient()
+  return useMutation<{ lineId: string; released: string }, WorkshopApiError, { orderId: string; lineId: string }>({
+    mutationKey: [...workshopKeys.all, 'pick-line', 'release-ordered'],
+    mutationFn: ({ orderId, lineId }) =>
+      postPickRequest(
+        `${WORKSHOP_API}/orders/${orderId}/pick-lines/${lineId}/release-ordered`,
+        i18n.t('workshop:pick.drawer.takeFromStockFailed'),
+      ),
+    onSuccess: (_result, { orderId }) => invalidatePickQueries(queryClient, orderId),
+  })
+}
+
 /** Orders of the visible queue page that have a Fehlmenge: one request for the whole page. */
 export function useWorkshopPickShortages(orderIds: string[], allowed = true) {
   return useQuery<{ shortageOrderIds: string[] }>({
@@ -976,24 +996,30 @@ export function useWorkshopPickShortages(orderIds: string[], allowed = true) {
   })
 }
 
+async function postPickRequest<T>(url: string, fallbackMessage: string, payload?: unknown): Promise<T> {
+  const response = await fetchWithAuth(
+    url,
+    payload === undefined
+      ? { method: 'POST' }
+      : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) },
+  )
+  if (!response.ok) throw await parseErrorResponse(response, fallbackMessage)
+  return response.json()
+}
+
+function invalidatePickQueries(queryClient: QueryClient, orderId: string) {
+  queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
+  queryClient.invalidateQueries({ queryKey: workshopKeys.pickAvailability(orderId) })
+  queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
+}
+
 export const usePickWorkshopParts = () => {
   const queryClient = useQueryClient()
   return useMutation<WorkshopPickPartsResponse, WorkshopApiError, { orderId: string; payload: WorkshopPickPartsPayload }>({
-    mutationFn: async ({ orderId, payload }) => {
-      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/pick-parts`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-      if (!response.ok) {
-        throw await parseErrorResponse(response, i18n.t('workshop:pick.drawer.failed'))
-      }
-      return response.json()
-    },
+    mutationFn: ({ orderId, payload }) =>
+      postPickRequest(`${WORKSHOP_API}/orders/${orderId}/pick-parts`, i18n.t('workshop:pick.drawer.failed'), payload),
     onSuccess: (_result, { orderId }) => {
-      queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.pickAvailability(orderId) })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
+      invalidatePickQueries(queryClient, orderId)
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
     },
   })

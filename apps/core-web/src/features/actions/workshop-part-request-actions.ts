@@ -1,6 +1,6 @@
-import { Link2, PackageCheck, Undo2 } from 'lucide-react'
+import { Link2, PackageCheck, PackageOpen, Undo2 } from 'lucide-react'
 
-import { canManageWorkshopTasks } from './action-role-predicates'
+import { canManageWorkshopTasks, canPickWorkshopParts } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 import { sanitizeActionIdSegment } from './work-order-row-actions'
 
@@ -82,6 +82,31 @@ export function createWorkshopPartLineIssueAction(
       label: entry.label,
       icon: PackageCheck,
       run: (_record, context) => context.issue?.(entry.lineItemId),
+    })),
+    run: () => {},
+  }
+}
+
+export function workshopPartLineTakeFromStockActionId(lineItemId: string): string {
+  return `${ENTITY_ACTION_IDS.workshopPartLineTakeFromStock}.${sanitizeActionIdSegment(lineItemId)}`
+}
+
+/** "Aus Lager nehmen": pick one ordered part of the order and release it from its purchase order (AUT-2762). */
+export function createWorkshopPartLineTakeFromStockAction(
+  state: WorkshopPartRequestPaletteState,
+): EntityActionDefinition<Record<string, never>, { takeFromStock: (lineItemId: string) => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.workshopPartLineTakeFromStock,
+    kind: 'run',
+    label: state.label,
+    icon: PackageOpen,
+    isAllowed: canPickWorkshopParts,
+    isEnabled: () => state.entries.length > 0,
+    children: state.entries.map((entry) => ({
+      id: workshopPartLineTakeFromStockActionId(entry.lineItemId),
+      label: entry.label,
+      icon: PackageOpen,
+      run: (_record, context) => context.takeFromStock(entry.lineItemId),
     })),
     run: () => {},
   }

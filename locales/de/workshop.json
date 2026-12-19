@@ -971,6 +971,12 @@
       "reserved": "Reserviert",
       "available": "Verfügbar",
       "sortByLocation": "Nach Lagerplatz",
+      "ordered": "Bestellt {{qty}}",
+      "takeFromStock": "Aus Lager nehmen",
+      "takeFromStockDone": "Von der Bestellung gelöst",
+      "takeFromStockFailed": "Lösen fehlgeschlagen",
+      "takeFromStockNothing": "Nichts zu lösen: Teile schon geliefert",
+      "paletteHeading": "Kommissionierung",
       "reason": {
         "noStock": "kein Bestand",
         "partialStock": "Bestand reicht nicht"

@@ -3,7 +3,7 @@ import { createInvoiceBacklogCreateAction, createInvoiceBacklogRetryAction } fro
 import { createPurchaseBillQuickCostActions } from './purchase-bill-actions'
 import { createTaskCostBearerAction } from './task-cost-bearer-actions'
 import { createPartsShortageReserveAction } from './parts-shortage-actions'
-import { createWorkshopPartRequestAssignAction, createWorkshopPartRequestCancelAction, createWorkshopPartLineIssueAction } from './workshop-part-request-actions'
+import { createWorkshopPartRequestAssignAction, createWorkshopPartRequestCancelAction, createWorkshopPartLineIssueAction, createWorkshopPartLineTakeFromStockAction } from './workshop-part-request-actions'
 import { createAgentProposalBatchActions, createAgentProposalSwitchSiteAction } from './agent-proposal-actions'
 import { createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
 import { createAccountingExportReadinessEmptyActions } from './accounting-export-readiness-actions'
@@ -364,6 +364,7 @@ describe('entity action registry helpers', () => {
       createWorkshopPartRequestAssignAction({ label: 'Assign', entries: [] }),
       createWorkshopPartRequestCancelAction({ label: 'Cancel', entries: [] }),
       createWorkshopPartLineIssueAction({ label: 'Issue', entries: [] }),
+      createWorkshopPartLineTakeFromStockAction({ label: 'Take from stock', entries: [] }),
       createPartsShortageReserveAction({ label: 'Reserve', entries: [] }),
     ]
 
