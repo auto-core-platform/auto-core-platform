@@ -14,9 +14,8 @@ const {
   INVENTORY_PRICE_OPS_JOB_NAME,
   isFinalOperationPastRetention,
 } = await import('./guarded-price-ops-job.service.js');
-const { GUARDED_PRICE_RETENTION_MS } = await import(
-  './guarded-price.constants.js'
-);
+const { GUARDED_PRICE_RETENTION_MS } =
+  await import('./guarded-price.constants.js');
 const { testUuidV7At } = await import('./guarded-price.test-keys.js');
 
 function createServiceMocks() {
@@ -29,8 +28,8 @@ function createServiceMocks() {
   };
 
   const prisma = {
-    $transaction: jest.fn(
-      async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx),
+    $transaction: jest.fn(async (fn: (client: typeof tx) => Promise<unknown>) =>
+      fn(tx),
     ),
     inventoryPriceOperation: {
       findMany: jest.fn(async () => []),
@@ -40,20 +39,18 @@ function createServiceMocks() {
   };
 
   const systemPrisma = {
-    withCronJobLock: jest.fn(
-      async (_name: string, fn: () => Promise<void>) => {
-        await fn();
-        return true;
-      },
-    ),
+    withCronJobLock: jest.fn(async (_name: string, fn: () => Promise<void>) => {
+      await fn();
+      return true;
+    }),
     tenant: {
       findMany: jest.fn(async () => [{ id: 'tenant-1' }]),
     },
   };
 
   const requestContext = {
-    runAsWorker: jest.fn(async (_tenantId: string, fn: () => Promise<unknown>) =>
-      fn(),
+    runAsWorker: jest.fn(
+      async (_tenantId: string, fn: () => Promise<unknown>) => fn(),
     ),
   };
 

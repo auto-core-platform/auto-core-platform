@@ -13,6 +13,7 @@ import {
   loadTenantDefaultLocale,
   resolveCustomerDocumentLanguage,
 } from '../common/i18n/customer-document-language.js';
+import { assertDocumentTotalsWithinCap } from './workshop-document-total-cap.js';
 import {
   buildWorkshopEstimateLines,
   buildWorkshopEstimateTotals,
@@ -93,6 +94,8 @@ export async function buildEstimateSnapshotInTx(
       message: 'The estimate needs at least one labor or parts line.',
     });
   }
+  // Preview and send stop here, before a total can overflow the Decimal(10,2) columns (AUT-2495).
+  assertDocumentTotalsWithinCap(buildWorkshopEstimateTotals(lines));
   if (!order.customer) {
     throw new UnprocessableEntityException({
       code: 'ESTIMATE_CUSTOMER_REQUIRED',

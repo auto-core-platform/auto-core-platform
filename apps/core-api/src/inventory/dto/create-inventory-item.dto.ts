@@ -19,6 +19,7 @@ import {
   CATALOG_ITEM_SKU_ERROR_CODES,
   CATALOG_ITEM_SKU_MAX_LENGTH,
 } from './inventory-item-text.js';
+import { InventoryPrice } from './inventory-price.js';
 
 export class InitialStockDto {
   @IsUUID()
@@ -43,12 +44,10 @@ export class CreateInventoryItemDto {
   )
   name!: string;
 
-  @IsNumber()
-  @Min(0)
+  @InventoryPrice()
   cost_price!: number;
 
-  @IsNumber()
-  @Min(0)
+  @InventoryPrice()
   retail_price!: number;
 
   @ApiPropertyOptional({

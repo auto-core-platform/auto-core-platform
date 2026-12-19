@@ -1194,6 +1194,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_TOTAL_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_VALID_UNTIL_INVALID": {
       "public": true,
       "params": []
@@ -2396,6 +2400,18 @@
       "public": true,
       "params": []
     },
+    "LINE_ITEM_HOURS_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
+    "LINE_ITEM_PRICE_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
+    "LINE_ITEM_QUANTITY_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
     "LISTING_EXPORT_ASSERTION_REQUIRED": {
       "public": true,
       "params": []
@@ -3157,6 +3173,14 @@
       "public": true,
       "params": []
     },
+    "PRICE_OUT_OF_RANGE": {
+      "public": true,
+      "params": []
+    },
+    "PRICE_TOO_PRECISE": {
+      "public": true,
+      "params": []
+    },
     "PRISMA_P2000": {
       "public": true,
       "params": []
@@ -3473,6 +3497,14 @@
       ]
     },
     "PURCHASE_RECEIPT_ITEMS_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_RECEIPT_LOCATION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_RECEIPT_LOCATION_UNAVAILABLE": {
       "public": true,
       "params": []
     },
@@ -4788,6 +4820,14 @@
     "VENDOR_BIC_INVALID": {
       "public": true,
       "params": []
+    },
+    "VENDOR_BRAND_NOT_SUPPORTED": {
+      "public": true,
+      "params": [
+        "vendorName",
+        "brandName",
+        "itemNo"
+      ]
     },
     "VENDOR_COUNTRY_INVALID": {
       "public": true,
