@@ -293,6 +293,13 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
     page.on('response', (res) => {
       if (res.status() >= 400) problems.push(`${res.status()}: ${res.url()}`)
     })
+    // The smoke run has no backend: answer the shell's side requests so only real errors show up in `problems`.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ mechanics: [], bays: [] }) }),
+    )
     await page.route(/\/api\/agent-proposals\/[^/]+\/approve$/, (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({}) }),
     )
