@@ -175,16 +175,87 @@ function useEstimateSend({
   return { error, missingFields, working, handleSend }
 }
 
-function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose }: BodyProps) {
-  const { t } = useTranslation('workshop')
+/** The customer's address and whether the advisor must confirm that it may be used. */
+function useSendRecipient(customer: BodyProps['customer']) {
   const customerQuery = useCustomer<Customer>(customer?.id ?? '')
-  const [emailConfirmed, setEmailConfirmed] = useState(false)
   const email = (customerQuery.data?.email ?? customer?.email ?? '').trim()
   const needsConfirmation = email.length > 0 && customerQuery.data?.contact_email_ok !== true
+  return { email, needsConfirmation, isLoading: customerQuery.isLoading }
+}
+
+/** One send button; it reads "Wird gesendet…" while its own channel is working. */
+function SendChannelButton({
+  channel,
+  working,
+  label,
+  variant,
+  disabled,
+  onSend,
+}: {
+  channel: EstimateSendChannel
+  working: EstimateSendChannel | null
+  label: string
+  variant?: 'outline'
+  disabled: boolean
+  onSend: (channel: EstimateSendChannel) => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <Button variant={variant} className='min-h-11' onClick={() => onSend(channel)} disabled={disabled}>
+      {working === channel ? t('estimateSend.sending') : label}
+    </Button>
+  )
+}
+
+function SendFooter({
+  autosign,
+  working,
+  busy,
+  canEmail,
+  onSend,
+  onClose,
+}: {
+  autosign: ReturnType<typeof useEstimateAutosignOptions>
+  working: EstimateSendChannel | null
+  busy: boolean
+  canEmail: boolean
+  onSend: (channel: EstimateSendChannel, signature?: SignatureInput) => Promise<void>
+  onClose: () => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <DialogFooter className='sm:flex-wrap sm:space-x-0 sm:gap-2'>
+      <Button variant='outline' className='min-h-11' onClick={onClose} disabled={busy}>
+        {t('estimateSend.cancel')}
+      </Button>
+      <SendChannelButton
+        channel='EMAIL'
+        working={working}
+        label={t('estimateSend.sendEmail')}
+        variant='outline'
+        disabled={!canEmail}
+        onSend={(channel) => void onSend(channel)}
+      />
+      <SendChannelButton
+        channel='IN_PERSON'
+        working={working}
+        label={t('estimateSend.printHandOver')}
+        disabled={busy}
+        onSend={(channel) => void onSend(channel)}
+      />
+      <AutosignSendButtons autosign={autosign} busy={busy} onSend={(signature) => void onSend('AUTOSIGN', signature)} />
+    </DialogFooter>
+  )
+}
+
+function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose }: BodyProps) {
+  const { t } = useTranslation('workshop')
+  const [emailConfirmed, setEmailConfirmed] = useState(false)
+  const { email, needsConfirmation, isLoading } = useSendRecipient(customer)
   const { error, missingFields, working, handleSend } = useEstimateSend({ version, customer, needsConfirmation, onSend })
   const autosign = useEstimateAutosignOptions(version.id, version.id !== PENDING_REVISION_ID)
   const busy = working !== null || isSending
-  const canEmail = !busy && email.length > 0 && !customerQuery.isLoading && (!needsConfirmation || emailConfirmed)
+  const canEmail = !busy && email.length > 0 && !isLoading && (!needsConfirmation || emailConfirmed)
 
   return (
     <DialogContent>
@@ -200,18 +271,7 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
         {error && <SendErrorAlert message={error} missingFields={missingFields} customerId={customer?.id} />}
       </div>
 
-      <DialogFooter className='sm:flex-wrap sm:space-x-0 sm:gap-2'>
-        <Button variant='outline' className='min-h-11' onClick={onClose} disabled={busy}>
-          {t('estimateSend.cancel')}
-        </Button>
-        <Button variant='outline' className='min-h-11' onClick={() => void handleSend('EMAIL')} disabled={!canEmail}>
-          {working === 'EMAIL' ? t('estimateSend.sending') : t('estimateSend.sendEmail')}
-        </Button>
-        <Button className='min-h-11' onClick={() => void handleSend('IN_PERSON')} disabled={busy}>
-          {working === 'IN_PERSON' ? t('estimateSend.sending') : t('estimateSend.printHandOver')}
-        </Button>
-        <AutosignSendButtons autosign={autosign} busy={busy} onSend={(signature) => void handleSend('AUTOSIGN', signature)} />
-      </DialogFooter>
+      <SendFooter autosign={autosign} working={working} busy={busy} canEmail={canEmail} onSend={handleSend} onClose={onClose} />
     </DialogContent>
   )
 }

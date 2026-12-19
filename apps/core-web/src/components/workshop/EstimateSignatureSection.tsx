@@ -174,17 +174,19 @@ function SignatureHistory({ versions, byVersion }: { versions: Array<{ id: strin
   )
 }
 
+function sentVersionIds(estimate: WorkshopEstimate | null): string[] {
+  return (estimate?.versions ?? []).filter((candidate) => candidate.status !== 'DRAFT').map((candidate) => candidate.id)
+}
+
 function useSignatureData(estimate: WorkshopEstimate | null, access: Access) {
   const version = latestDownloadableEstimateVersion(estimate)
   const canRequest = can(access, 'workshop.estimate.signature.request')
-  const versionIds = useMemo(
-    () => (estimate?.versions ?? []).filter((candidate) => candidate.status !== 'DRAFT').map((candidate) => candidate.id),
-    [estimate],
-  )
+  const askOptions = canRequest && version?.status === 'SENT'
+  const versionIds = useMemo(() => sentVersionIds(estimate), [estimate])
   const history = useSignatureRequestsOfVersions(versionIds, can(access, 'workshop.estimate.read'))
-  const options = useSignatureOptions(version?.id ?? null, canRequest && version?.status === 'SENT')
-  const request = version ? (history.byVersion.get(version.id)?.[0] ?? null) : null
-  return { canRequest, history, options, request, waitingForOptions: canRequest && version?.status === 'SENT' && options.isLoading }
+  const options = useSignatureOptions(version?.id ?? null, askOptions)
+  const request = (version && history.byVersion.get(version.id)?.[0]) || null
+  return { canRequest, history, options, request, waitingForOptions: askOptions && options.isLoading }
 }
 
 function useSignatureRecord(props: EstimateSignatureSectionProps, access: Access) {
