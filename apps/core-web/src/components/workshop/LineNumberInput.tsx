@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
@@ -31,9 +31,13 @@ export function LineNumberInput({ kind, value, ariaLabel, className, onCommit, s
   const [text, setText] = useState(() => initialText(kind, refusedValue === undefined ? value : refusedValue))
   const [error, setError] = useState<LineNumberError | null>(null)
   // The refusal can arrive after the field was re-created from the saved value: show what was typed again.
+  // When the refusal is dropped (a later save), the field goes back to the saved value.
+  const hadRefusal = useRef(refusedValue !== undefined)
   useEffect(() => {
     if (refusedValue !== undefined) setText(initialText(kind, refusedValue))
-  }, [kind, refusedValue])
+    else if (hadRefusal.current) setText(initialText(kind, value))
+    hadRefusal.current = refusedValue !== undefined
+  }, [kind, refusedValue, value])
 
   function commit() {
     const result = validateLineNumber(kind, text)

@@ -320,7 +320,7 @@ function LaborLineDetails({ item, readOnly, tw, lineError, updateLaborActualHour
               className='w-20'
               onCommit={(hours) => updateLaborActualHours(item.id, hours)}
               serverError={lineError.fieldError(item.id, 'actualHours')}
-            refusedValue={lineError.refusedValue(item.id, 'actualHours')}
+              refusedValue={lineError.refusedValue(item.id, 'actualHours')}
             />
           </div>
         )}

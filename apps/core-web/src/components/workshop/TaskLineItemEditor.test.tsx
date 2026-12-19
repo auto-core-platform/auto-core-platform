@@ -8,6 +8,7 @@ import { deWorkshop } from '@/test/de-workshop'
 
 const tle = deWorkshop.taskLineEditor
 import { TaskLineItemEditor } from './TaskLineItemEditor'
+import { markTaskLineItemEdit, setTaskLineItemError } from '@/lib/task-line-item-errors'
 
 vi.mock('@/api/workshop')
 vi.mock('@/api/labor')
@@ -386,6 +387,22 @@ describe('TaskLineItemEditor labor metadata', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('Quantity too high')
       expect(input).toHaveValue('1000000000000000')
       expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('goes back to the saved price when the refusal is dropped by a later save', async () => {
+      await changeUiLanguage('de')
+      markTaskLineItemEdit('task-1', { id: 'p-1', field: 'unitPrice' })
+      act(() => setTaskLineItemError('task-1', 'Die Summe ist zu hoch', { id: 'p-1', field: 'unitPrice', value: 9_999_999.99 }))
+      renderEditor()
+      const input = screen.getByLabelText('Einzelpreis für Position Pad')
+      expect(input).toHaveValue('9999999,99')
+      expect(await screen.findByRole('alert')).toHaveTextContent('Die Summe ist zu hoch')
+
+      act(() => setTaskLineItemError('task-1', null))
+
+      await waitFor(() => expect(input).toHaveValue('74,00'))
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(input).not.toHaveAttribute('aria-invalid')
     })
 
     it('saves the exact maximum and clears the error', async () => {
