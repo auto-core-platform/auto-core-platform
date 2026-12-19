@@ -4,6 +4,10 @@ import type { PartsRequisitionResponseDto } from './dto/parts-requisition-respon
 import type { PartsReservationResponseDto } from './dto/parts-reservation-response.dto.js';
 import type { PartsShortageResponseDto } from './dto/parts-shortage-response.dto.js';
 import {
+  emptyCoverage,
+  type ItemCoverage,
+} from './parts-requisition-lifecycle.coverage.js';
+import {
   getRemainingCommitment,
   isActiveSlice,
 } from './parts-requisition.helpers.js';
@@ -118,6 +122,7 @@ export function toReservationResponse(
 
 export function toShortageResponse(
   line: ShortageLine,
+  coverage: ItemCoverage = emptyCoverage(),
 ): PartsShortageResponseDto | null {
   const consumedQuantity = line.parts_reservations.reduce(
     (sum, reservation) => sum.add(reservation.quantity_consumed),
@@ -159,5 +164,17 @@ export function toShortageResponse(
     scheduledStartAt: line.workshop_task.workshop_order.scheduled_start_at,
     catalogItemId: line.catalog_item_id,
     suggestedUnitCost: line.catalog_item?.cost_price?.toString() ?? null,
+    freeQuantity: coverage.freeQuantity.toString(),
+    reserveLocationId:
+      coverage.bins.find((bin) => bin.available.gte(shortageQuantity))
+        ?.locationId ?? null,
+    openOrderQuantity: coverage.openOrders
+      .reduce((sum, order) => sum.add(order.quantity), ZERO)
+      .toString(),
+    openOrders: coverage.openOrders.map((order) => ({
+      purchaseOrderId: order.purchaseOrderId,
+      orderNumber: order.orderNumber,
+      quantity: order.quantity.toString(),
+    })),
   };
 }

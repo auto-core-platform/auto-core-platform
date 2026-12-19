@@ -15,7 +15,7 @@ registerGermanUiForTests()
 const navigateMock = vi.hoisted(() => vi.fn())
 vi.mock('@/api/parts-requisitions', async () => {
   const actual = await vi.importActual<typeof import('@/api/parts-requisitions')>('@/api/parts-requisitions')
-  return { ...actual, usePartsShortages: vi.fn(), useOrderShortages: vi.fn() }
+  return { ...actual, usePartsShortages: vi.fn(), useOrderShortages: vi.fn(), useReserveShortage: vi.fn() }
 })
 vi.mock('@/access/use-access', async () => {
   const { accessForRole } = await import('@/access/test-access')
@@ -49,6 +49,10 @@ const brakePads: PartsShortage = {
   scheduledStartAt: '2026-12-09T08:00:00.000Z',
   catalogItemId: 'cat-1',
   suggestedUnitCost: '42.50',
+  freeQuantity: '0',
+  reserveLocationId: null,
+  openOrderQuantity: '0',
+  openOrders: [],
 }
 const freeText: PartsShortage = {
   ...brakePads,
@@ -60,6 +64,7 @@ const freeText: PartsShortage = {
 
 describe('PartsShortageQueue', () => {
   let mutate: ReturnType<typeof vi.fn>
+  let reserveMutate: ReturnType<typeof vi.fn>
 
   const setShortages = (value: { data?: PartsShortage[]; isLoading?: boolean; error?: Error | null }) =>
     asMock(requisitionApi.usePartsShortages).mockReturnValue({ isLoading: false, error: null, ...value })
@@ -76,6 +81,8 @@ describe('PartsShortageQueue', () => {
     window.sessionStorage.clear()
     mutate = vi.fn()
     asMock(requisitionApi.useOrderShortages).mockReturnValue({ mutate, isPending: false })
+    reserveMutate = vi.fn()
+    asMock(requisitionApi.useReserveShortage).mockReturnValue({ mutate: reserveMutate, isPending: false })
     asMock(vendorApi.useVendors).mockReturnValue({
       isSuccess: true,
       data: { data: [{ id: 'v-1', name: 'Teile Nord', supportedBrands: [{ id: 7, name: 'VW' }] }, { id: 'v-2', name: 'Audi only', supportedBrands: [{ id: 9, name: 'Audi' }] }] },
@@ -183,6 +190,95 @@ describe('PartsShortageQueue', () => {
       { vehicleMakeBrandId: 7, vendorId: 'v-1', pending: { requisition: sheet, unitCostByLine: { 'line-1': 42.5 } } },
       expect.any(Object),
     )
+  })
+
+  describe('free stock and open orders (AUT-2763)', () => {
+    const stocked: PartsShortage = {
+      ...brakePads,
+      itemNo: 'SP-1029-VOL',
+      description: 'Zündkerze',
+      shortageQuantity: '4',
+      freeQuantity: '20',
+      reserveLocationId: 'bin-1',
+    }
+    const onOrder: PartsShortage = {
+      ...brakePads,
+      workshopTaskLineItemId: 'line-5',
+      itemNo: 'AF-1030-AUD',
+      description: 'Luftfilter',
+      shortageQuantity: '2',
+      openOrderQuantity: '10',
+      openOrders: [{ purchaseOrderId: 'po-6', orderNumber: 'PO-2026-0006', quantity: '10' }],
+    }
+
+    it('shows free stock and the open order with a link, and keeps the line selected for ordering', () => {
+      setShortages({ data: [onOrder] })
+      renderPage()
+      const stock = screen.getByTestId('shortage-stock')
+      expect(stock).toHaveTextContent('Frei 0 · Bestellt 10 (PO-2026-0006)')
+      expect(screen.getByRole('link', { name: 'PO-2026-0006' })).toHaveAttribute('href', '/purchase-orders/po-6')
+      expect(screen.getByRole('checkbox')).toBeChecked()
+      expect(screen.queryByRole('button', { name: /reservieren/i })).not.toBeInTheDocument()
+    })
+
+    it('links the free quantity to the stock ledger of the article', () => {
+      setShortages({ data: [stocked] })
+      renderPage()
+      expect(screen.getByTestId('shortage-stock')).toHaveTextContent('Frei 20')
+      expect(screen.getByRole('link', { name: /Bestand von SP-1029-VOL/ })).toHaveAttribute('href', '/inventory/cat-1/ledger')
+    })
+
+    it('does not preselect a line the free stock covers and reserves it from the named bin', () => {
+      setShortages({ data: [stocked] })
+      renderPage()
+      expect(screen.getByRole('checkbox')).not.toBeChecked()
+      fireEvent.click(screen.getByRole('button', { name: /SP-1029-VOL.*reservieren/ }))
+      expect(reserveMutate).toHaveBeenCalledWith(
+        { workshopTaskLineItemId: 'line-1', quantity: 4, locationId: 'bin-1' },
+        expect.any(Object),
+      )
+    })
+
+    it('reports a failed reservation and a successful one with a toast', () => {
+      setShortages({ data: [stocked] })
+      reserveMutate.mockImplementationOnce((_vars, options) => options.onError(new Error('x')))
+      renderPage()
+      const reserve = screen.getByRole('button', { name: /SP-1029-VOL.*reservieren/ })
+      fireEvent.click(reserve)
+      expect(toast.error).toHaveBeenCalled()
+      reserveMutate.mockImplementationOnce((_vars, options) => options.onSuccess())
+      fireEvent.click(reserve)
+      expect(toast.success).toHaveBeenCalledWith(text.reserved)
+    })
+
+    it('lets the user select a covered line for ordering anyway', async () => {
+      setShortages({ data: [stocked] })
+      renderPage()
+      fireEvent.click(screen.getByRole('checkbox'))
+      expect(screen.getByRole('checkbox')).toBeChecked()
+      fireEvent.click(screen.getByRole('combobox'))
+      fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+      expect(screen.getByRole('button', { name: text.order })).toBeEnabled()
+    })
+
+    it('blocks ordering with a reason while only covered lines are in the group', () => {
+      setShortages({ data: [stocked] })
+      renderPage()
+      expect(screen.getByRole('button', { name: text.order })).toBeDisabled()
+    })
+
+    it('names split stock without offering a reservation', () => {
+      setShortages({ data: [{ ...stocked, freeQuantity: '5', shortageQuantity: '4', reserveLocationId: null }] })
+      renderPage()
+      expect(screen.getByTestId('shortage-stock')).toHaveTextContent(text.stockSplit)
+      expect(screen.queryByRole('button', { name: /reservieren/i })).not.toBeInTheDocument()
+    })
+
+    it('shows no stock line for a line without catalog item', () => {
+      setShortages({ data: [freeText] })
+      renderPage()
+      expect(screen.queryByTestId('shortage-stock')).not.toBeInTheDocument()
+    })
   })
 
   describe('a pending requisition (AUT-1575)', () => {

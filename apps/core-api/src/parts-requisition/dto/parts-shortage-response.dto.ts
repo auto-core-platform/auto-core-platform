@@ -1,5 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
+export class ShortageOpenOrderDto {
+  @ApiProperty({ format: 'uuid' })
+  purchaseOrderId!: string;
+
+  @ApiProperty({ example: 'PO-2026-0006' })
+  orderNumber!: string;
+
+  @ApiProperty({ type: String, example: '10.000' })
+  quantity!: string;
+}
+
 export class PartsShortageResponseDto {
   @ApiProperty({ format: 'uuid' })
   workshopOrderId!: string;
@@ -76,4 +87,32 @@ export class PartsShortageResponseDto {
     description: 'Catalog cost price, offered as a default unit cost.',
   })
   suggestedUnitCost!: string | null;
+
+  @ApiProperty({
+    type: String,
+    example: '20.000',
+    description:
+      'Sellable stock of the active site for the catalog item (staging totes and in-transit excluded); 0 without a catalog item.',
+  })
+  freeQuantity!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    format: 'uuid',
+    description:
+      'Bin of the active site whose free stock alone covers the whole shortage; null when no single bin does.',
+  })
+  reserveLocationId!: string | null;
+
+  @ApiProperty({
+    type: String,
+    example: '10.000',
+    description:
+      'Quantity of the item still to arrive on sent, not job-bound purchase orders of the active site.',
+  })
+  openOrderQuantity!: string;
+
+  @ApiProperty({ type: [ShortageOpenOrderDto] })
+  openOrders!: ShortageOpenOrderDto[];
 }

@@ -167,9 +167,18 @@ describe('parts-requisition-lifecycle characterization', () => {
             },
           ]),
         },
+        inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+        purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
       } as any;
+      const atpService = { sumAtp: jest.fn() } as any;
 
-      const result = await fetchShortages(prisma, tenantId, siteId, {});
+      const result = await fetchShortages(
+        prisma,
+        tenantId,
+        siteId,
+        {},
+        atpService,
+      );
       expect(result.data).toHaveLength(1);
       expect(result.data[0]?.workshopTaskLineItemId).toBe('line-short');
       expect(result.data[0]?.shortageQuantity).toBe('4');

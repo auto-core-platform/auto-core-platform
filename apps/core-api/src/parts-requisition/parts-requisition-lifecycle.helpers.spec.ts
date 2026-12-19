@@ -270,6 +270,10 @@ describe('parts-requisition-lifecycle.helpers', () => {
         scheduledStartAt: new Date('2026-12-09T08:00:00.000Z'),
         catalogItemId: 'cat-1',
         suggestedUnitCost: '3.5',
+        freeQuantity: '0',
+        reserveLocationId: null,
+        openOrderQuantity: '0',
+        openOrders: [],
       });
     });
 
