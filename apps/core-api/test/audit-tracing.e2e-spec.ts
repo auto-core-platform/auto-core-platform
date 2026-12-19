@@ -163,9 +163,15 @@ describe('Audit Tracing and Governance (e2e)', () => {
     const log = auditLogs[0];
     expect(log.tenant_id).toBe(tenantA);
     expect(log.action).toBe(AuditLogAction.UPDATE);
-    expect((log.before as Record<string, unknown>)?.first_name).toBe('InitialFirst');
-    expect((log.after as Record<string, unknown>)?.first_name).toBe('UpdatedFirst');
+    expect((log.before as Record<string, unknown>)?.first_name).toBe(
+      AUDIT_OMITTED_MARKER,
+    );
+    expect((log.after as Record<string, unknown>)?.first_name).toBe(
+      AUDIT_OMITTED_MARKER,
+    );
     expect(log.changed_fields).toContain('first_name');
+    // AUT-2665: customer personal fields are stored as a marker, never a value.
+    expect(JSON.stringify(log)).not.toContain('InitialFirst');
   });
 
   it('2. Deleting a policy-allowed entity creates an AuditLog row with before snapshot and after = null', async () => {
@@ -198,7 +204,9 @@ describe('Audit Tracing and Governance (e2e)', () => {
     const deleteLog = deleteAuditLogs[0];
     expect(deleteLog.tenant_id).toBe(tenantA);
     expect(deleteLog.action).toBe(AuditLogAction.DELETE);
-    expect((deleteLog.before as Record<string, unknown>)?.first_name).toBe('DeleteMe');
+    expect((deleteLog.before as Record<string, unknown>)?.first_name).toBe(
+      AUDIT_OMITTED_MARKER,
+    );
     expect(deleteLog.after).toBeNull();
   });
 
@@ -225,7 +233,9 @@ describe('Audit Tracing and Governance (e2e)', () => {
       .expect(200);
 
     expect(resB.body.data).toBeDefined();
-    const tenantBIds = resB.body.data.map((item: { entityId: string }) => item.entityId);
+    const tenantBIds = resB.body.data.map(
+      (item: { entityId: string }) => item.entityId,
+    );
     expect(tenantBIds).not.toContain(customerA.id);
 
     // Tenant A queries audit logs
@@ -235,7 +245,9 @@ describe('Audit Tracing and Governance (e2e)', () => {
       .expect(200);
 
     expect(resA.body.data).toBeDefined();
-    const tenantAIds = resA.body.data.map((item: { entityId: string }) => item.entityId);
+    const tenantAIds = resA.body.data.map(
+      (item: { entityId: string }) => item.entityId,
+    );
     expect(tenantAIds).toContain(customerA.id);
   });
 
@@ -332,10 +344,18 @@ describe('Audit Tracing and Governance (e2e)', () => {
     expect(updateBatch.count).toBe(2);
 
     const c1Logs = await prismaA.auditLog.findMany({
-      where: { entity_type: 'Customer', entity_id: c1.id, action: AuditLogAction.UPDATE },
+      where: {
+        entity_type: 'Customer',
+        entity_id: c1.id,
+        action: AuditLogAction.UPDATE,
+      },
     });
     const c2Logs = await prismaA.auditLog.findMany({
-      where: { entity_type: 'Customer', entity_id: c2.id, action: AuditLogAction.UPDATE },
+      where: {
+        entity_type: 'Customer',
+        entity_id: c2.id,
+        action: AuditLogAction.UPDATE,
+      },
     });
 
     expect(c1Logs.length).toBeGreaterThanOrEqual(1);
@@ -369,11 +389,17 @@ describe('Audit Tracing and Governance (e2e)', () => {
 
     // 3. Verify audit log was recorded even when operational logging is in warn mode
     const logs = await prismaA.auditLog.findMany({
-      where: { entity_type: 'Customer', entity_id: customer.id, action: AuditLogAction.UPDATE },
+      where: {
+        entity_type: 'Customer',
+        entity_id: customer.id,
+        action: AuditLogAction.UPDATE,
+      },
     });
 
     expect(logs).toHaveLength(1);
-    expect((logs[0].after as Record<string, unknown>)?.first_name).toBe('LogLevelCustomerModified');
+    expect((logs[0].after as Record<string, unknown>)?.first_name).toBe(
+      AUDIT_OMITTED_MARKER,
+    );
 
     // Revert log level
     logLevelService.resetLogLevel();
@@ -552,7 +578,9 @@ describe('Audit Tracing and Governance (e2e)', () => {
       await prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT set_config('acp.allow_purge', 'on', true)`;
         await tx.$executeRaw`UPDATE audit_logs SET entity_id = 'rewritten' WHERE tenant_id = ${tenantId} AND chain_index = ${chainIndex}`;
-        const rows = await tx.$queryRaw<{ id: string; prev_hash: string | null }[]>`
+        const rows = await tx.$queryRaw<
+          { id: string; prev_hash: string | null }[]
+        >`
           SELECT id, prev_hash FROM audit_logs
           WHERE tenant_id = ${tenantId} AND chain_index >= ${chainIndex} ORDER BY chain_index`;
         let prev = rows[0]?.prev_hash ?? null;
@@ -1014,10 +1042,7 @@ describe('Audit Tracing and Governance (e2e)', () => {
     return log;
   }
 
-  async function seedTenantMember(
-    role: TenantMemberRole,
-    isActive: boolean,
-  ) {
+  async function seedTenantMember(role: TenantMemberRole, isActive: boolean) {
     const stamp = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
     const user = await prisma.user.create({
       data: {
@@ -1231,4 +1256,3 @@ describe('Audit Tracing and Governance (e2e)', () => {
     ).toEqual({ before: false, after: true });
   });
 });
-
