@@ -6,6 +6,7 @@ import { AuthService } from '../src/auth/auth.service.js';
 import { viennaToday } from '../src/finance/receivables/receivables-bucket.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
+import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 import { createRoleBearer } from './helpers/role-session.js';
 import { createWorkshopInvoiceViaApi } from './helpers/workshop-invoice-factory.js';
 import {
@@ -229,6 +230,68 @@ describe('Manual transfer payment (e2e)', () => {
       expect(payment.status).toBe(PaymentStatus.SETTLED);
     },
   );
+
+  function daysAgo(days: number) {
+    const date = new Date(`${today()}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() - days);
+    return date.toISOString().slice(0, 10);
+  }
+
+  async function withLockDate(lockDay: string, run: () => Promise<void>) {
+    await seedTenantLockDate(tenantPrisma, tenant.tenantId, new Date(lockDay));
+    try {
+      await run();
+    } finally {
+      await seedTenantLockDate(tenantPrisma, tenant.tenantId, null);
+    }
+  }
+
+  it('WHEN the invoice is dated in a locked month but the booking day is open THEN the transfer is recorded and can be reversed (AUT-2907)', async () => {
+    const invoice = await createWorkshopInvoice(true);
+    await tenantPrisma.invoice.update({
+      where: { id: invoice.id },
+      data: { date: new Date(daysAgo(10)) },
+    });
+    await withLockDate(daysAgo(5), async () => {
+      const recorded = await recordTransfer(invoice.id, {
+        amount: '60.00',
+      }).expect(201);
+      const paymentId = (recorded.body.bankPayments as Array<{ id: string }>)[0]
+        .id;
+      await reverseTransfer(invoice.id, paymentId, {
+        reason: 'Falscher Betrag',
+      }).expect(201);
+    });
+  });
+
+  it('WHEN the booking day is on or before the lock date THEN 422 FISCAL_PERIOD_LOCKED names the lock date and nothing is booked (AUT-2907)', async () => {
+    const invoice = await createWorkshopInvoice(true);
+    await withLockDate(daysAgo(2), async () => {
+      const res = await recordTransfer(invoice.id, {
+        bookingDate: daysAgo(2),
+      }).expect(422);
+      expect(res.body.code).toBe('FISCAL_PERIOD_LOCKED');
+      expect(res.body.lockDay).toBe(daysAgo(2));
+    });
+    expect(
+      await tenantPrisma.payment.count({ where: { invoice_id: invoice.id } }),
+    ).toBe(0);
+  });
+
+  it('WHEN the booking day of the payment is locked THEN reversing it is refused with 422 (AUT-2907)', async () => {
+    const invoice = await createWorkshopInvoice(true);
+    const recorded = await recordTransfer(invoice.id, {
+      bookingDate: daysAgo(3),
+    }).expect(201);
+    const paymentId = (recorded.body.bankPayments as Array<{ id: string }>)[0]
+      .id;
+    await withLockDate(daysAgo(3), async () => {
+      const res = await reverseTransfer(invoice.id, paymentId, {
+        reason: 'Falscher Betrag',
+      }).expect(422);
+      expect(res.body.code).toBe('FISCAL_PERIOD_LOCKED');
+    });
+  });
 
   it('WHEN the amount exceeds the open amount THEN 409 with a code and nothing changes', async () => {
     const invoice = await createWorkshopInvoice(true);
