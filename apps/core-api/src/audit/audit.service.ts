@@ -6,6 +6,7 @@ import { TenantContextStorage } from '../common/services/tenant-context.storage.
 import {
   QueryAuditLogsDto,
   AuditLogListResponseDto,
+  AuditLogResponseDto,
   AuditEntityTypeListResponseDto,
   AuditIntegrityResponseDto,
 } from './dto/index.js';
@@ -26,6 +27,7 @@ import {
   type AuditAnchorState,
 } from './audit-anchor.service.js';
 import { AuditQueryBuilder } from './audit-query.builder.js';
+import { findErasedCustomerIds } from './audit-erased-customers.js';
 import { resolveAuditEntityLabels } from './audit-entity-label.resolver.js';
 
 const SEARCH_RESOLVE_LIMIT = 50;
@@ -44,10 +46,21 @@ export type RecordTenantAuditParams = {
   before?: unknown;
   after?: unknown;
   diff?: unknown;
+  /** Names of fields whose values were removed; never the values. */
+  redactedFields?: string[];
 };
 
 /** Minimum retention shown to users; nothing in the app purges audit entries (ADR-0048). */
 export const AUDIT_RETENTION_YEARS = 7;
+
+function maskErasedCustomerRow<
+  T extends Pick<
+    AuditLogResponseDto,
+    'entityLabel' | 'before' | 'after' | 'diff'
+  >,
+>(row: T): T {
+  return { ...row, entityLabel: null, before: null, after: null, diff: null };
+}
 
 @Injectable()
 export class AuditService {
@@ -68,6 +81,9 @@ export class AuditService {
       tenantId,
       query.search,
     );
+    const erasedForSearch = query.search?.trim()
+      ? await findErasedCustomerIds(this.prisma, tenantId)
+      : new Set<string>();
     const matchedActorUserIds = await this.findActorUserIdsByName(
       tenantId,
       query.search,
@@ -77,6 +93,7 @@ export class AuditService {
       query,
       matchedEntityIds,
       matchedActorUserIds,
+      [...erasedForSearch],
     );
     if (query.onlyRealChanges) {
       const noiseIds =
@@ -112,7 +129,7 @@ export class AuditService {
       await this.siteContext.listAuthorizedSiteIds(),
       records,
     );
-    return AuditQueryBuilder.buildPaginatedResponse(
+    const response = AuditQueryBuilder.buildPaginatedResponse(
       records,
       total,
       pagination,
@@ -120,6 +137,60 @@ export class AuditService {
       actorNames,
       entityLabels,
     );
+    return this.withCustomerPrivacy(tenantId, response);
+  }
+
+  /**
+   * Customer rows hold no name (AUT-2665): the label is read from the live customer. Rows of erased customers lose
+   * their label and snapshots, so rows written before the field policy do not expose personal data either.
+   */
+  private async withCustomerPrivacy(
+    tenantId: string,
+    response: AuditLogListResponseDto,
+  ): Promise<AuditLogListResponseDto> {
+    const customerIds = [
+      ...new Set(
+        response.data
+          .filter((row) => row.entityType === 'Customer')
+          .map((row) => row.entityId),
+      ),
+    ];
+    if (customerIds.length === 0) return response;
+    const erased = await findErasedCustomerIds(
+      this.prisma,
+      tenantId,
+      customerIds,
+    );
+    const liveIds = customerIds.filter((id) => !erased.has(id));
+    const live =
+      liveIds.length === 0
+        ? []
+        : await this.prisma.customer.findMany({
+            where: { tenant_id: tenantId, id: { in: liveIds } },
+            select: {
+              id: true,
+              company_name: true,
+              first_name: true,
+              last_name: true,
+            },
+          });
+    const labels = new Map(
+      live.map((customer) => [
+        customer.id,
+        customer.company_name?.trim() ||
+          `${customer.first_name} ${customer.last_name}`.trim(),
+      ]),
+    );
+    return {
+      ...response,
+      data: response.data.map((row) => {
+        if (row.entityType !== 'Customer') return row;
+        if (erased.has(row.entityId)) {
+          return maskErasedCustomerRow(row);
+        }
+        return { ...row, entityLabel: labels.get(row.entityId) ?? null };
+      }),
+    };
   }
 
   /** Members of this tenant whose name or email matches the term; the log stores only actor_user_id. */
@@ -315,6 +386,9 @@ export class AuditService {
         diff: jsonOrNull(
           applyAuditFieldPolicyToDiff(params.entityType, params.diff),
         ),
+        ...(params.redactedFields
+          ? { redacted_fields: params.redactedFields }
+          : {}),
       },
     });
   }
