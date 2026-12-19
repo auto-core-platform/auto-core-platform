@@ -203,6 +203,8 @@ type FakeState = {
   requests: Map<string, Row>;
   events: Row[];
   connections: Map<string, Row>;
+  /** Domain effects a test handler wrote in a transaction (an approval or a consent event); no unique key on purpose. */
+  effects: Row[];
 };
 
 function copyState(state: FakeState): FakeState {
@@ -212,6 +214,7 @@ function copyState(state: FakeState): FakeState {
     requests: copyMap(state.requests),
     events: state.events.map((e) => ({ ...e })),
     connections: copyMap(state.connections),
+    effects: state.effects.map((e) => ({ ...e })),
   };
 }
 
@@ -287,11 +290,18 @@ export function createFakeSignatureDb(
     connections: new Map(
       (initial.connections ?? []).map((c) => [c.id, { ...c }]),
     ),
+    effects: [],
   };
   const delegates = {
     signatureRequest: keyedTable(() => state.requests),
     signatureRequestEvent: eventTable(() => state.events),
     autosignConnection: keyedTable(() => state.connections),
+    effect: {
+      create: (args: { data: Row }) => {
+        state.effects.push({ ...args.data });
+        return Promise.resolve({ ...args.data });
+      },
+    },
   };
   let queue: Promise<unknown> = Promise.resolve();
   const prisma = {
@@ -317,6 +327,9 @@ export function createFakeSignatureDb(
     },
     get events() {
       return state.events;
+    },
+    get effects() {
+      return state.effects;
     },
     request: (id = REQUEST_ID) => state.requests.get(id) as SignatureRequest,
   };

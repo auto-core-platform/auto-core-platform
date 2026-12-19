@@ -1,5 +1,6 @@
 import type { Type } from '@nestjs/common';
 import { Autoscout24DmsDeactivationRetryService } from '../vehicle/listing-export/autoscout24-dms/autoscout24-dms-deactivation-retry.service.js';
+import { SignatureEvidenceRetentionService } from '../signature/signature-evidence-retention.service.js';
 import { SignatureReconcileService } from '../signature/signature-reconcile.service.js';
 import { SignatureSyncService } from '../signature/signature-sync.service.js';
 import { CustomerConsentRetentionService } from '../customer-consent/customer-consent-retention.service.js';
@@ -29,6 +30,7 @@ import type { CoreApiCronJobRunner } from './core-api-cron-job-runner.js';
 
 export const CORE_API_CRON_JOB_RUNNER_TYPES = {
   'autoscout24-dms-deactivation-retry': Autoscout24DmsDeactivationRetryService,
+  'autosign-evidence-purge': SignatureEvidenceRetentionService,
   'autosign-signature-reconcile': SignatureReconcileService,
   'autosign-signature-sync': SignatureSyncService,
   'customer-consent-proof-purge': CustomerConsentRetentionService,

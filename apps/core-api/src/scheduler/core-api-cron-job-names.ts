@@ -1,5 +1,6 @@
 /** Stable Nest `@Cron({ name })` values for core-api scheduled workers (AUT-611). */
 export const CORE_API_CRON_JOB_NAMES = [
+  'autosign-evidence-purge',
   'autosign-signature-reconcile',
   'autosign-signature-sync',
   'autoscout24-dms-deactivation-retry',

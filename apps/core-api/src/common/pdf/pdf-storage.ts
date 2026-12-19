@@ -442,6 +442,25 @@ export class PdfStorage {
     }
   }
 
+  /**
+   * Deletes one archive object after its retention ended (ADR-0049 §7.1). A missing object is not an error, so a
+   * retry after a crash between the delete and the database update finishes the job.
+   */
+  async deleteArchiveObject(params: {
+    bucket: string;
+    key: string;
+    generation?: string | null;
+  }): Promise<void> {
+    SideEffectGuard.assertAllowed('GCS_WRITE');
+    const file = this.storage
+      .bucket(params.bucket)
+      .file(
+        params.key,
+        params.generation ? { generation: params.generation } : undefined,
+      );
+    await file.delete({ ignoreNotFound: true });
+  }
+
   async deleteExpiredEphemeralWeeklyReports(params?: {
     now?: Date;
     tenantId?: string;
