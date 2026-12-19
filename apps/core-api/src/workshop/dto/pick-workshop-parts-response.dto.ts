@@ -113,6 +113,13 @@ export class WorkshopPickAvailabilityLineDto {
   ordered!: string;
 
   @ApiProperty({
+    example: '4',
+    description:
+      'Part of the ordered quantity that "Aus Lager nehmen" can release (not yet received or staged).',
+  })
+  releasable!: string;
+
+  @ApiProperty({
     type: () => WorkshopPickAvailabilityPurchaseOrderDto,
     nullable: true,
     description:

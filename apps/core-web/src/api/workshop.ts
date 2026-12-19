@@ -947,6 +947,8 @@ export interface WorkshopPickAvailabilityLine {
   available: string
   /** Quantity bound to a requisition or purchase order; not pickable until released (AUT-2762). */
   ordered: string
+  /** Part of `ordered` that "Aus Lager nehmen" can release (not yet received or staged). */
+  releasable: string
   /** Purchase order carrying the ordered quantity; null while only requisitioned. */
   purchaseOrder: { id: string; number: string } | null
   /** Source bin (reservation bin, else bin with most free stock); null without stock. */

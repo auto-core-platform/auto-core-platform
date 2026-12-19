@@ -922,6 +922,7 @@ describe('WorkshopPickPartsService', () => {
           reserved,
           available,
           ordered: '0',
+          releasable: '0',
           purchaseOrder: null,
           location: hasLocation
             ? {
@@ -988,10 +989,37 @@ describe('WorkshopPickPartsService', () => {
         shortage,
         reserved: '0',
         ordered: orderedQty,
+        releasable: orderedQty,
         purchaseOrder: { id: 'po-1', number: 'PO-2026-0007' },
       });
     },
   );
+
+  it('does not offer to release a partly received, staged slice (AUT-2762)', async () => {
+    arrangeShortagePick({ lineQuantity: 4, reservations: [], freeStock: 20 });
+    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
+      {
+        id: 'line-1',
+        catalog_item_id: 'item-1',
+        quantity: new Prisma.Decimal(4),
+        parts_reservations: [
+          reservationRow({
+            kind: PartsReservationKind.REQUISITION,
+            status: PartsReservationStatus.ORDERED,
+            quantity: new Prisma.Decimal(4),
+            quantity_received: new Prisma.Decimal(2),
+            quantity_staged: new Prisma.Decimal(2),
+            location_id: null,
+            purchase_order_item: null,
+          }),
+        ],
+      },
+    ]);
+
+    const result = await service.getPickAvailability('wo-1');
+
+    expect(result.lines[0]).toMatchObject({ ordered: '4', releasable: '0' });
+  });
 
   it.each([
     ['uncovered quantity', 2, 0, ['wo-1']],

@@ -51339,6 +51339,11 @@
             "example": "4",
             "description": "Quantity bound to an open requisition or purchase order. Not pickable until released (AUT-2762)."
           },
+          "releasable": {
+            "type": "string",
+            "example": "4",
+            "description": "Part of the ordered quantity that \"Aus Lager nehmen\" can release (not yet received or staged)."
+          },
           "purchaseOrder": {
             "nullable": true,
             "description": "Purchase order carrying the ordered quantity; null while only requisitioned.",
@@ -51367,6 +51372,7 @@
           "reserved",
           "available",
           "ordered",
+          "releasable",
           "purchaseOrder",
           "location"
         ]

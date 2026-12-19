@@ -975,6 +975,7 @@
       "takeFromStock": "Aus Lager nehmen",
       "takeFromStockDone": "Von der Bestellung gelöst",
       "takeFromStockFailed": "Lösen fehlgeschlagen",
+      "takeFromStockNothing": "Nichts zu lösen: Teile schon geliefert",
       "paletteHeading": "Kommissionierung",
       "reason": {
         "noStock": "kein Bestand",

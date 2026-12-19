@@ -469,7 +469,7 @@ function WorkshopOrderPickDrawerBody({
   const scanInputRef = useRef<HTMLInputElement | null>(null)
 
   const [isTotePopoverOpen, setIsTotePopoverOpen] = useState(false)
-  const requiredPartLines = useMemo(() => getPickDrawerLines(order), [order])
+  const requiredPartLines = useMemo(() => getPickDrawerLines(order, availabilityByLineId), [order, availabilityByLineId])
   const { displayedLines, sortByLocation, toggleSort } = usePickLineOrder(requiredPartLines, availabilityByLineId)
   const takeFromStock = usePickTakeFromStock(orderId, open, requiredPartLines, availabilityByLineId)
   const requiredLineCount = requiredPartLines.length
@@ -545,7 +545,11 @@ function WorkshopOrderPickDrawerBody({
     return () => window.clearTimeout(focusTimer)
   }, [open, selectedStagingLocationId])
 
-  const handlePickAll = () => { setQuantityEdits({}); setFormError(null); setLineError(null) }
+  const handlePickAll = () => {
+    setQuantityEdits({})
+    setFormError(null)
+    setLineError(null)
+  }
 
   const handleUseAvailable = () => {
     if (!lineError || lineError.available === null) return
@@ -778,7 +782,7 @@ function WorkshopOrderPickDrawerBody({
                       <RequestedTextNote requestedText={line.requestedText} description={line.description} />
                       <PickLineStock entry={availabilityByLineId.get(line.workshopTaskLineItemId)} lineId={line.workshopTaskLineItemId} takeFromStock={takeFromStock} />
                       <div className='text-xs text-muted-foreground sm:hidden'>
-                        {line.taskTitle} · {t('pick.drawer.colRequired')}: {fmt(line.requiredQuantity)} · {t('pick.drawer.colPicked')}: {fmt(line.pickedQuantity)} · {t('pick.drawer.colOpen')}: {fmt(line.openQuantity)}
+                        {line.taskTitle} · {t('pick.drawer.colRequired')}: {fmt(line.requiredQuantity)} · {t('pick.drawer.colPicked')}: {fmt(line.pickedQuantity)} · {t('pick.drawer.colOpen')}: {fmt(line.displayOpenQuantity)}
                       </div>
                     </TableCell>
                     <TableCell className='hidden sm:table-cell text-sm text-muted-foreground'>{line.taskTitle}</TableCell>
@@ -789,7 +793,7 @@ function WorkshopOrderPickDrawerBody({
                       {fmt(line.pickedQuantity)}
                     </TableCell>
                     <TableCell className='hidden sm:table-cell text-right font-medium tabular-nums'>
-                      {fmt(line.openQuantity)}
+                      {fmt(line.displayOpenQuantity)}
                     </TableCell>
                     <TableCell className='px-2 sm:px-3'>
                       {line.openQuantity <= 0 ? (

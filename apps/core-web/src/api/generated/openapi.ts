@@ -15786,6 +15786,11 @@ export interface components {
              * @example 4
              */
             ordered: string;
+            /**
+             * @description Part of the ordered quantity that "Aus Lager nehmen" can release (not yet received or staged).
+             * @example 4
+             */
+            releasable: string;
             /** @description Purchase order carrying the ordered quantity; null while only requisitioned. */
             purchaseOrder: components["schemas"]["WorkshopPickAvailabilityPurchaseOrderDto"] | null;
             /** @description Source bin: the reservation bin, else the bin with the most free stock. Null without stock. */

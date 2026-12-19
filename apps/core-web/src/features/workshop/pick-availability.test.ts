@@ -15,6 +15,7 @@ const entry = (overrides: Partial<WorkshopPickAvailabilityLine> = {}): WorkshopP
   reserved: '0',
   available: '0',
   ordered: '0',
+  releasable: '0',
   purchaseOrder: null,
   location: null,
   ...overrides,
@@ -79,7 +80,8 @@ describe('ordered quantity (AUT-2762)', () => {
   it('offers "Aus Lager nehmen" only for an ordered line with free stock', () => {
     expect(canTakeFromStock(undefined)).toBe(false)
     expect(canTakeFromStock(entry({ ordered: '0', available: '20' }))).toBe(false)
-    expect(canTakeFromStock(entry({ ordered: '4', available: '0' }))).toBe(false)
-    expect(canTakeFromStock(entry({ ordered: '4', available: '20' }))).toBe(true)
+    expect(canTakeFromStock(entry({ ordered: '4', releasable: '4', available: '0' }))).toBe(false)
+    expect(canTakeFromStock(entry({ ordered: '4', releasable: '0', available: '20' }))).toBe(false)
+    expect(canTakeFromStock(entry({ ordered: '4', releasable: '4', available: '20' }))).toBe(true)
   })
 })

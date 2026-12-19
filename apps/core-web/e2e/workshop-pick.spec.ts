@@ -1382,6 +1382,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
 
   test('shows an ordered line with its purchase order and takes free stock from it (AUT-2762)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
+    const flowErrors = collectWorkshopFlowErrors(page);
     const { mockedOrder } = await mockPickQueueBaseRoutes(page);
     const stockLine = {
       workshopTaskLineItemId: 'line-1',
@@ -1398,8 +1399,8 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-availability(\\?.*)?$`),
       async (route) => {
         const line = released
-          ? { ...stockLine, ordered: '0', purchaseOrder: null }
-          : { ...stockLine, ordered: '2', purchaseOrder: { id: 'po-1', number: 'PO-2026-0007' } };
+          ? { ...stockLine, ordered: '0', releasable: '0', purchaseOrder: null }
+          : { ...stockLine, ordered: '2', releasable: '2', purchaseOrder: { id: 'po-1', number: 'PO-2026-0007' } };
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ lines: [line] }) });
       },
     );
@@ -1428,6 +1429,8 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       PICK.drawer.qtyAria.replace('{{description}}', 'Oil Filter').replace('{{itemNo}}', '06J-115-403-Q'),
     );
     await expect(qtyInput).toHaveValue('');
+    const row = qtyInput.locator('xpath=ancestor::tr');
+    await expect(row).toContainText(`${PICK.drawer.colOpen}: 0`);
     await testInfo.attach('pick-drawer-ordered-line-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -1438,6 +1441,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await expect(qtyInput).toHaveValue('2');
     await expect(dialog.getByTestId('pick-line-ordered')).toHaveCount(0);
     expect(releaseCalls).toEqual(['POST']);
+    expect(flowErrors).toEqual([]);
     await testInfo.attach('pick-drawer-taken-from-stock-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',

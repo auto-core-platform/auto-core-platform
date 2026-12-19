@@ -210,6 +210,7 @@ describe('WorkshopOrderPickDrawer', () => {
       reserved: '0',
       available: '20',
       ordered: '4',
+      releasable: '4',
       purchaseOrder: { id: 'po-1', number: 'PO-2026-0007' },
       location: null,
       ...overrides,
@@ -242,6 +243,37 @@ describe('WorkshopOrderPickDrawer', () => {
       expect(screen.getByLabelText(qtyLabel)).toHaveValue(null)
     })
 
+    it('shows Offen and the total without the ordered quantity', () => {
+      renderOrdered(orderedEntry())
+
+      const row = screen.getByLabelText(qtyLabel).closest('tr') as HTMLElement
+      expect(row).toHaveTextContent(`${deWorkshop.pick.drawer.colOpen}: 0`)
+      expect(screen.getByText(deWorkshop.pick.drawer.totalQty.replace('{{qty}}', '0'))).toBeInTheDocument()
+    })
+
+    it('reports nothing released when the line is already received', async () => {
+      mocked(workshopApi.useReleaseOrderedPickLine).mockReturnValue({
+        mutateAsync: vi.fn().mockResolvedValue({ lineId: 'line-1', released: '0' }),
+        isPending: false,
+        variables: undefined,
+      } as never)
+      renderOrdered(orderedEntry())
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.takeFromStock }))
+      })
+
+      expect(toast.error).toHaveBeenCalledWith(deWorkshop.pick.drawer.takeFromStockNothing)
+      expect(toast.success).not.toHaveBeenCalled()
+    })
+
+    it('offers no release for a partly received line', () => {
+      renderOrdered(orderedEntry({ releasable: '0' }))
+
+      expect(screen.getByTestId('pick-line-ordered')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: deWorkshop.pick.drawer.takeFromStock })).toBeNull()
+    })
+
     it('releases the order binding with "Aus Lager nehmen" while free stock exists', async () => {
       const mutateAsync = vi.fn().mockResolvedValue({ lineId: 'line-1', released: '4' })
       mocked(workshopApi.useReleaseOrderedPickLine).mockReturnValue({
@@ -271,7 +303,7 @@ describe('WorkshopOrderPickDrawer', () => {
         fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.takeFromStock }))
       })
 
-      expect(toast.error).toHaveBeenCalled()
+      expect(toast.error).toHaveBeenCalledWith(deWorkshop.pick.drawer.takeFromStockFailed)
       expect(toast.success).not.toHaveBeenCalled()
     })
 

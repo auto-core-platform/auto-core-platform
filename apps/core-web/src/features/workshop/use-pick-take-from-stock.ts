@@ -29,8 +29,10 @@ export function usePickTakeFromStock(
     async (lineId: string) => {
       if (!orderId) return
       try {
-        await mutateAsync({ orderId, lineId })
-        toast.success(t('pick.drawer.takeFromStockDone'))
+        const result = await mutateAsync({ orderId, lineId })
+        // Nothing released means every slice is already received or staged: the line stays bound.
+        if (Number(result.released) > 0) toast.success(t('pick.drawer.takeFromStockDone'))
+        else toast.error(t('pick.drawer.takeFromStockNothing'))
       } catch (error: unknown) {
         toast.error(getErrorMessage(error, t('pick.drawer.takeFromStockFailed')))
       }

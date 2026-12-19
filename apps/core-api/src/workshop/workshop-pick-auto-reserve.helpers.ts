@@ -306,7 +306,11 @@ export async function reserveMissingPickQuantities(
 
 type OrderedSlice = Pick<
   ReservationSlice,
-  'quantity' | 'quantity_consumed' | 'quantity_returned'
+  | 'quantity'
+  | 'quantity_consumed'
+  | 'quantity_returned'
+  | 'quantity_received'
+  | 'quantity_staged'
 > & {
   purchase_order_item: {
     purchase_order: { id: string; order_number: string };
@@ -316,25 +320,30 @@ type OrderedSlice = Pick<
 /** Quantity still bound to a requisition or purchase order, and the first purchase order carrying it. */
 function summarizeOrdered(slices: readonly OrderedSlice[]): {
   quantity: Decimal;
+  releasable: Decimal;
   purchaseOrder: { id: string; number: string } | null;
 } {
+  const commitment = (slice: OrderedSlice) =>
+    Decimal.max(
+      slice.quantity.sub(slice.quantity_consumed).sub(slice.quantity_returned),
+      0,
+    );
   const quantity = slices.reduce(
-    (sum, slice) =>
-      sum.add(
-        Decimal.max(
-          slice.quantity
-            .sub(slice.quantity_consumed)
-            .sub(slice.quantity_returned),
-          0,
-        ),
-      ),
+    (sum, slice) => sum.add(commitment(slice)),
     new Decimal(0),
   );
+  // Same rule as the release: a slice with goods received or staged stays bound.
+  const releasable = slices
+    .filter(
+      (slice) => slice.quantity_received.eq(0) && slice.quantity_staged.eq(0),
+    )
+    .reduce((sum, slice) => sum.add(commitment(slice)), new Decimal(0));
   const purchaseOrder =
     slices.find((slice) => slice.purchase_order_item)?.purchase_order_item
       ?.purchase_order ?? null;
   return {
     quantity,
+    releasable,
     purchaseOrder: purchaseOrder
       ? { id: purchaseOrder.id, number: purchaseOrder.order_number }
       : null,
@@ -358,6 +367,8 @@ export type PickAvailabilityLine = {
   available: string;
   /** Quantity bound to an open requisition or purchase order; not pickable until released (AUT-2762). */
   ordered: string;
+  /** Part of `ordered` that "Aus Lager nehmen" can release: slices not yet received or staged. */
+  releasable: string;
   /** Purchase order of the ordered quantity; null while only requisitioned or when nothing is ordered. */
   purchaseOrder: { id: string; number: string } | null;
   /** Source bin: the open reservation's bin, else the best bin with free stock. */
@@ -499,6 +510,7 @@ export async function calculatePickAvailability(
       reserved: covered.toString(),
       available: (totalByItem.get(catalogItemId) as Decimal).toString(),
       ordered: ordered.quantity.toString(),
+      releasable: ordered.releasable.toString(),
       purchaseOrder: ordered.purchaseOrder,
       location: null,
     });
