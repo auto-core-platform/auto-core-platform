@@ -35,6 +35,8 @@ import {
   useProposedLineTitle,
 } from './ApprovalsTab.proposedLines'
 import { SwitchSiteButton } from './ApprovalsTab.switchSite'
+import { ProposalSubjectSummary } from './ApprovalsTab.subjectSummary'
+import { buildProposalSubject } from '../agent-proposal-subject'
 import { MechanicFindingEvidence, isMechanicFindingAction } from './ApprovalsTab.mechanicFinding'
 
 type Payload = Record<string, unknown>
@@ -207,6 +209,8 @@ function ProposalTarget({
   payload: Payload
   isWorkshopOrderLine: boolean
 }) {
+  // The subject block names the record itself; a generic "Target: Customer" would repeat it.
+  if (proposal.subject_context && !isWorkshopOrderLine && !proposal.workshop_order_summary) return null
   return isWorkshopOrderLine || proposal.workshop_order_summary ? (
     <OrderContext summary={proposal.workshop_order_summary} />
   ) : (
@@ -375,17 +379,18 @@ function ChangePreview({
   changes: ProposalWouldChange[]
 }) {
   const { t } = useTranslation('agent')
-  if (changes.length === 0) return null
+  const labels = [
+    ...new Set(changes.map((change) => formatSupervisionChangeLabel(proposal.action_type, change))),
+  ]
+  if (labels.length === 0) return null
   return (
     <div className="space-y-1.5" data-testid={`change-preview-${proposal.id}`}>
       <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
         {t('approvals.changePreview')}
       </div>
       <ul className="list-disc space-y-0.5 pl-4 text-sm text-foreground">
-        {changes.map((change, index) => (
-          <li key={`${change.entity}-${change.op}-${change.id}-${index}`}>
-            {formatSupervisionChangeLabel(proposal.action_type, change)}
-          </li>
+        {labels.map((label) => (
+          <li key={label}>{label}</li>
         ))}
       </ul>
     </div>
@@ -670,11 +675,15 @@ export function ProposalCard({
   const payload = (proposal.payload_json ?? {}) as Payload
   const isWorkshopOrderLine = isWorkshopOrderLineAction(proposal.action_type)
   const compactLine = inGroup && isWorkshopOrderLine
-  const defaultChanges = supervisionChangesForProposal(
-    proposal.action_type,
-    proposal.preview_json,
-    parseWouldChangeFromPreview(proposal.preview_json),
-  )
+  const subject = compactLine ? null : buildProposalSubject(proposal, t)
+  // Field changes of customers and vehicles are named in the subject block (old → new).
+  const defaultChanges = subject?.changes.length
+    ? []
+    : supervisionChangesForProposal(
+        proposal.action_type,
+        proposal.preview_json,
+        parseWouldChangeFromPreview(proposal.preview_json),
+      )
 
   return (
     <div
@@ -707,6 +716,8 @@ export function ProposalCard({
           <p className="leading-relaxed">{t('approvals.humanOnlyNotice')}</p>
         </div>
       )}
+
+      {subject ? <ProposalSubjectSummary proposal={proposal} subject={subject} /> : null}
 
       <ChangePreview proposal={proposal} changes={defaultChanges} />
 

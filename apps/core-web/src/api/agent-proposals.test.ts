@@ -57,6 +57,7 @@ const mockProposal: AgentProposal = {
     amount_eur: null,
   },
   workshop_order_summary: null,
+  subject_context: null,
   preview_json: { description: 'Brake pads' },
   created_by_agent: null,
   decided_by: null,

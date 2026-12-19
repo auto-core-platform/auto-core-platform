@@ -1,4 +1,4 @@
-import { CustomerType } from '@prisma/client';
+import { CustomerType, type Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   loadSubjectContexts,
@@ -6,6 +6,7 @@ import {
 } from './agent-proposal-subject-context.js';
 
 const TENANT = 'tenant-1';
+const SITES = ['site-1'];
 
 const customer = {
   id: 'cu-1',
@@ -51,7 +52,11 @@ const proposal = (
   id: string,
   action_type: string,
   payload_json: Record<string, unknown>,
-) => ({ id, action_type, payload_json });
+) => ({
+  id,
+  action_type,
+  payload_json: payload_json as Prisma.JsonObject,
+});
 
 describe('readSubjectRefs', () => {
   it('flattens changed customer fields including the address', () => {
@@ -76,6 +81,7 @@ describe('loadSubjectContexts', () => {
     const contexts = await loadSubjectContexts(
       prisma as unknown as PrismaService,
       TENANT,
+      SITES,
       [
         proposal('p-1', 'customer.update', {
           customer_id: 'cu-1',
@@ -113,6 +119,9 @@ describe('loadSubjectContexts', () => {
     });
     expect(contexts.get('p-4')?.holder?.label).toBe('Stefan Pichler');
     expect(contexts.get('p-5')?.invoice?.label).toBe('RE-D-7');
+    expect(prisma.workshopOrder.findMany.mock.calls[0][0].where.site_id).toEqual(
+      { in: SITES },
+    );
     for (const model of [
       prisma.customer,
       prisma.vehicle,
@@ -130,10 +139,21 @@ describe('loadSubjectContexts', () => {
     const contexts = await loadSubjectContexts(
       prisma as unknown as PrismaService,
       TENANT,
+      SITES,
       [proposal('p-1', 'tax_rate.update', { rate: 20 })],
     );
     expect(contexts.size).toBe(0);
     expect(prisma.customer.findMany).not.toHaveBeenCalled();
+  });
+
+  it('does not look up orders without authorized sites', async () => {
+    const prisma = buildPrisma();
+    await loadSubjectContexts(prisma as unknown as PrismaService, TENANT, [], [
+      proposal('p-1', 'invoice.create_draft_from_workshop_order', {
+        workshop_order_id: 'wo-1',
+      }),
+    ]);
+    expect(prisma.workshopOrder.findMany).not.toHaveBeenCalled();
   });
 
   it('leaves out ids that are not found in the tenant', async () => {
@@ -142,6 +162,7 @@ describe('loadSubjectContexts', () => {
     const contexts = await loadSubjectContexts(
       prisma as unknown as PrismaService,
       TENANT,
+      SITES,
       [proposal('p-1', 'customer.update', { customer_id: 'foreign' })],
     );
     expect(contexts.has('p-1')).toBe(false);

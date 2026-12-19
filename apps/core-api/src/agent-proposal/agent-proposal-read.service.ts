@@ -135,6 +135,7 @@ export class AgentProposalReadService {
     const subjectContexts = await loadSubjectContexts(
       this.prisma,
       tenantId,
+      await this.siteContext.listAuthorizedSiteIds(),
       proposals,
     );
     return {
@@ -217,7 +218,12 @@ export class AgentProposalReadService {
       proposal.decided_by,
     ]);
     const subjectContexts: Map<string, AgentProposalSubjectContextDto> =
-      await loadSubjectContexts(this.prisma, tenantId, [proposal]);
+      await loadSubjectContexts(
+        this.prisma,
+        tenantId,
+        await this.siteContext.listAuthorizedSiteIds(),
+        [proposal],
+      );
     return toAgentProposalResponseDto(
       proposal,
       workshopOrderSummaries,

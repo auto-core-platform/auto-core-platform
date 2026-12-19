@@ -146,38 +146,36 @@ function customerRef(
   return id && label ? { id, label } : null;
 }
 
+/** Current values of the customer fields a `customer.update` proposal changes. */
+function currentCustomerValues(
+  refs: SubjectRefs,
+  customers: Map<string, CustomerRow>,
+): Record<string, string | null> | null {
+  const row = refs.customerId ? customers.get(refs.customerId) : undefined;
+  if (!row || refs.changedCustomerFields.length === 0) return null;
+  return Object.fromEntries(
+    refs.changedCustomerFields.map((field) => [
+      field,
+      currentCustomerValue(row, field),
+    ]),
+  );
+}
+
 function buildContext(
   refs: SubjectRefs,
   lookups: Lookups,
 ): AgentProposalSubjectContextDto | null {
-  const customer = customerRef(refs.customerId, lookups.customers);
-  const holder = customerRef(refs.holderId, lookups.customers);
-  const vehicle = ref(refs.vehicleId, lookups.vehicles);
-  const order = ref(refs.orderId, lookups.orders);
-  const invoice = ref(refs.invoiceId, lookups.invoices);
-  const bayName = refs.bayId ? (lookups.bays.get(refs.bayId) ?? null) : null;
-  const row = refs.customerId ? lookups.customers.get(refs.customerId) : null;
-  const current =
-    row && refs.changedCustomerFields.length > 0
-      ? Object.fromEntries(
-          refs.changedCustomerFields.map((field) => [
-            field,
-            currentCustomerValue(row, field),
-          ]),
-        )
-      : null;
-  if (!customer && !holder && !vehicle && !order && !invoice && !bayName) {
-    return null;
-  }
-  return {
-    customer,
-    holder,
-    vehicle,
-    order,
-    invoice,
-    bay_name: bayName,
-    customer_current: current,
+  const context: AgentProposalSubjectContextDto = {
+    customer: customerRef(refs.customerId, lookups.customers),
+    holder: customerRef(refs.holderId, lookups.customers),
+    vehicle: ref(refs.vehicleId, lookups.vehicles),
+    order: ref(refs.orderId, lookups.orders),
+    invoice: ref(refs.invoiceId, lookups.invoices),
+    bay_name: refs.bayId ? (lookups.bays.get(refs.bayId) ?? null) : null,
+    customer_current: currentCustomerValues(refs, lookups.customers),
   };
+  const resolved = Object.values(context).some((value) => value !== null);
+  return resolved ? context : null;
 }
 
 const CUSTOMER_SELECT = {
@@ -197,6 +195,7 @@ const CUSTOMER_SELECT = {
 async function loadLookups(
   prisma: PrismaService,
   tenantId: string,
+  siteIds: readonly string[],
   refs: SubjectRefs[],
 ): Promise<Lookups> {
   const customerIds = [
@@ -223,9 +222,9 @@ async function loadLookups(
           select: { id: true, plate: true, make: true, model: true },
         })
       : [],
-    orderIds.length
+    orderIds.length && siteIds.length
       ? prisma.workshopOrder.findMany({
-          where: inTenant(orderIds),
+          where: { ...inTenant(orderIds), site_id: { in: [...siteIds] } },
           select: { id: true, order_number: true },
         })
       : [],
@@ -263,11 +262,13 @@ async function loadLookups(
 /**
  * Readable subjects of proposals (customer, holder, vehicle, order, invoice,
  * bay) so a card names what is approved instead of showing ids. Every lookup
- * is scoped to the tenant; unknown or foreign ids resolve to nothing.
+ * is scoped to the tenant (orders also to the caller's authorized sites);
+ * unknown or foreign ids resolve to nothing.
  */
 export async function loadSubjectContexts(
   prisma: PrismaService,
   tenantId: string,
+  siteIds: readonly string[],
   proposals: ReadonlyArray<ProposalSource>,
 ): Promise<Map<string, AgentProposalSubjectContextDto>> {
   const result = new Map<string, AgentProposalSubjectContextDto>();
@@ -281,6 +282,7 @@ export async function loadSubjectContexts(
   const lookups = await loadLookups(
     prisma,
     tenantId,
+    siteIds,
     refsByProposal.map((entry) => entry.refs),
   );
   for (const { proposal, refs } of refsByProposal) {
