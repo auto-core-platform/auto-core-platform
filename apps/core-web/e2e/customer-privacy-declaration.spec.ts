@@ -270,12 +270,13 @@ test.describe('Kunde → Einwilligungen: Datenschutzerklärung (AUT-2736)', () =
     })
   }
 
-  test('WHEN the member has no access to consent THEN the card and its actions are absent', async ({ page }) => {
+  test('WHEN the member has no access to consent THEN the card and its actions are absent', async ({ page }, testInfo) => {
     await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'TECH'))
     await mockNoLegacyDocuments(page)
     await mockCustomerPage(page, newState())
     await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`)
     await expect(page.getByTestId('customer-privacy-card')).toHaveCount(0)
     for (const label of Object.values(P.actions)) await expect(page.getByRole('button', { name: label, exact: true })).toHaveCount(0)
+    await testInfo.attach('privacy-no-access-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
