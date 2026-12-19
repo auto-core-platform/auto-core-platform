@@ -206,6 +206,7 @@
     "CUSTOMER_PRICE_GROUP_INACTIVE": "Die Preisgruppe ist inaktiv.",
     "CUSTOMER_PRICE_GROUP_NOT_FOUND": "Preisgruppe nicht gefunden.",
     "CUSTOMER_PROPOSAL_INVALID": "Der Kundenvorschlag ist ungültig oder unvollständig.",
+    "CUSTOMER_PROPOSAL_VALUE_INVALID": "Ein Wert im Kundenvorschlag ist leer oder ungültig.",
     "CUSTOMER_RETENTION_BLOCKS_DELETE": "Dieser Kunde kann nicht gelöscht werden, solange Kontakteinstellungen oder Einwilligungsnachweise aufbewahrt werden. Nutzen Sie die Löschverarbeitung oder warten Sie das Ende der Aufbewahrungsfrist ab.",
     "CUSTOMER_STALE_PROPOSAL": "Die Kundendaten haben sich seit dem Vorschlag geändert. Bitte neu vorschlagen.",
     "CUSTOMER_VALIDATION_FAILED": "Einige Felder sind ungültig.",

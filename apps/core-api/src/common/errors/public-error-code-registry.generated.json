@@ -809,12 +809,16 @@
       "public": false,
       "params": []
     },
+    "CUSTOMER_PROPOSAL_VALUE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_RETENTION_BLOCKS_DELETE": {
       "public": true,
       "params": []
     },
     "CUSTOMER_STALE_PROPOSAL": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "CUSTOMER_VALIDATION_FAILED": {
