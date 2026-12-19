@@ -3,7 +3,6 @@ import { useRecordActionNavigation } from '@/features/actions/use-record-action-
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { ACTION_DIALOG_SEARCH_PARAM, useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { useAccess } from '@/access/use-access'
-import { can } from '@/access/access'
 import { canManageCustomerConsent } from '@/features/actions/action-role-predicates'
 import { createCustomerPageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useLocation } from 'react-router-dom'
@@ -12,9 +11,9 @@ import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useCustomerCommunicationHistory, useCustomerCommunicationPreferences } from '@/api/customer-consent'
-import { usePrivacyDeclarations, usePrivacySignatureOptionsByController } from '@/api/customer-privacy-declarations'
 import { ConsentSourceNote } from './privacy/ConsentSourceNote'
 import { CustomerPrivacyCards } from './privacy/CustomerPrivacyCard'
+import { useConsentPrivacyData } from './privacy/use-consent-privacy-data'
 import { useCustomerConsentActions } from './useCustomerConsentActions'
 import { CardSkeleton } from '@/components/ui/skeleton-presets'
 import { useConsentControllerSelection } from './customer-consent-controller'
@@ -118,15 +117,11 @@ export function CustomerConsentPanel({
 
   const controller = useConsentControllerSelection(existingControllerLegalEntityIds)
   const { controllerLegalEntityId, sitesResolved } = controller
-  const access = useAccess()
-  const privacy = usePrivacyDeclarations(customerId, sitesResolved && can(access, 'customer.consent.read'))
-  const controllers = privacy.data ?? []
-  const privacyOptions = usePrivacySignatureOptionsByController(
+  const { controllers, optionsByController: privacyOptions, selected: privacyState } = useConsentPrivacyData(
     customerId,
-    controllers.map((entry) => entry.controllerLegalEntityId),
-    can(access, 'customer.privacy.signature.request'),
+    controllerLegalEntityId,
+    sitesResolved,
   )
-  const privacyState = controllers.find((entry) => entry.controllerLegalEntityId === controllerLegalEntityId)
 
   const {
     data: preferences,
