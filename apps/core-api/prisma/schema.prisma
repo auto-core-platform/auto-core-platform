@@ -6467,7 +6467,7 @@ model PartsRequisition {
   tenant_id             String
   tenant                Tenant                 @relation(fields: [tenant_id], references: [id])
   vehicle_make_brand_id Int?
-  vehicle_make_brand    Brand?                 @relation(fields: [vehicle_make_brand_id], references: [id])
+  vehicle_make_brand    Brand?                 @relation(fields: [vehicle_make_brand_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   status                PartsRequisitionStatus @default(DRAFT)
   lines                 PartsRequisitionLine[]
   createdAt             DateTime               @default(now())
