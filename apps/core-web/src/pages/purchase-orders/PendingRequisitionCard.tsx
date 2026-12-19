@@ -8,7 +8,8 @@ import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatQuantity } from '@/lib/format'
-import type { PendingRequisition } from './pending-requisitions'
+import { vendorsForBrand } from './shortage-groups'
+import { pendingKey, type PendingRequisition } from './pending-requisitions'
 import { VendorPicker } from './ShortageGroupCard'
 
 const TERMINAL_STATUSES: ReadonlySet<number> = new Set([409, 422])
@@ -23,13 +24,13 @@ export function PendingRequisitionCard({
   pending: PendingRequisition
   vendors: Vendor[]
   vendorsLoaded: boolean
-  onDone: (brandId: number) => void
+  onDone: (key: string) => void
 }) {
   const { t } = useTranslation('finance')
   const navigate = useNavigate()
   const order = useOrderShortages()
   const [vendorId, setVendorId] = useState('')
-  const brandVendors = vendors.filter((vendor) => (vendor.supportedBrands ?? []).some((brand) => brand.id === pending.brandId))
+  const brandVendors = vendorsForBrand(vendors, pending.brandId)
 
   const retry = () =>
     order.mutate(
@@ -40,7 +41,7 @@ export function PendingRequisitionCard({
       },
       {
         onSuccess: (purchaseOrder) => {
-          onDone(pending.brandId)
+          onDone(pendingKey(pending))
           toast.success(t('shortages.ordered', { orderNumber: purchaseOrder.order_number }))
           void navigate(`/purchase-orders/${purchaseOrder.id}`)
         },
@@ -48,7 +49,7 @@ export function PendingRequisitionCard({
           toast.error(getErrorMessage(error, t('shortages.orderFailed')))
           // Already linked to an order, or no longer open: it can never be ordered. A 404 may only be the vendor, so it stays.
           if (error instanceof RequisitionOrderError && error.status !== null && TERMINAL_STATUSES.has(error.status)) {
-            onDone(pending.brandId)
+            onDone(pendingKey(pending))
           }
         },
       },
@@ -77,7 +78,7 @@ export function PendingRequisitionCard({
             loaded={vendorsLoaded}
             value={vendorId}
             onChange={setVendorId}
-            id={`pending-${pending.brandId}`}
+            id={`pending-${pendingKey(pending)}`}
           />
           <SubmitButtonPending
             pending={order.isPending}

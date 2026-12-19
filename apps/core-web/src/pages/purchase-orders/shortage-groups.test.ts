@@ -41,10 +41,10 @@ describe('shortage-groups', () => {
     expect(groups[0]?.brandId).toBeNull()
   })
 
-  it('orders only lines with a catalog item and a brand', () => {
+  it('orders lines with a catalog item, with or without a brand (AUT-2780)', () => {
     expect(isOrderable(shortage({}))).toBe(true)
     expect(isOrderable(shortage({ catalogItemId: null }))).toBe(false)
-    expect(isOrderable(shortage({ vehicleMakeBrandId: null }))).toBe(false)
+    expect(isOrderable(shortage({ vehicleMakeBrandId: null }))).toBe(true)
   })
 
   it.each([

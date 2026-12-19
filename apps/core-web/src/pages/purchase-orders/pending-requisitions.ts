@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react'
 import type { PartsRequisition } from '@/api/types'
+import { shortageGroupKey } from './shortage-groups'
 
 /** A requisition that was raised but whose purchase order failed: kept until the order succeeds. */
 export type PendingRequisition = {
-  brandId: number
+  brandId: number | null
   make: string
   requisition: PartsRequisition
   /** Confirmed unit cost per workshop line, so a retry never depends on the current queue. */
@@ -13,12 +14,20 @@ export type PendingRequisition = {
 /** Registered in `TENANT_SESSION_STORAGE_PREFIXES`: dropped on logout, user change and tenant or site switch. */
 export const PENDING_REQUISITIONS_STORAGE_KEY = 'acp.shortage-pending-requisitions.v1'
 
+export function pendingKey(entry: Pick<PendingRequisition, 'brandId' | 'make'>) {
+  return shortageGroupKey(entry.brandId, entry.make)
+}
+
+function isBrandId(value: unknown) {
+  return value === null || typeof value === 'number'
+}
+
 function isPendingRequisition(value: unknown): value is PendingRequisition {
   const entry = value as Partial<PendingRequisition> | null
   return (
     typeof entry === 'object' &&
     entry !== null &&
-    typeof entry.brandId === 'number' &&
+    isBrandId(entry.brandId) &&
     typeof entry.make === 'string' &&
     typeof entry.unitCostByLine === 'object' &&
     entry.unitCostByLine !== null &&
@@ -60,11 +69,12 @@ export function usePendingRequisitions() {
   }, [])
 
   const add = useCallback(
-    (entry: PendingRequisition) => update((current) => [...current.filter((item) => item.brandId !== entry.brandId), entry]),
+    (entry: PendingRequisition) =>
+      update((current) => [...current.filter((item) => pendingKey(item) !== pendingKey(entry)), entry]),
     [update],
   )
   const clear = useCallback(
-    (brandId: number) => update((current) => current.filter((item) => item.brandId !== brandId)),
+    (key: string) => update((current) => current.filter((item) => pendingKey(item) !== key)),
     [update],
   )
   return { entries, add, clear }

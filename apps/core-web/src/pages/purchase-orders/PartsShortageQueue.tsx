@@ -6,9 +6,9 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { groupShortagesByMake } from './shortage-groups'
+import { groupShortagesByMake, shortageGroupKey } from './shortage-groups'
 import { PendingRequisitionCard } from './PendingRequisitionCard'
-import { usePendingRequisitions } from './pending-requisitions'
+import { pendingKey, usePendingRequisitions } from './pending-requisitions'
 import { ShortageGroupCard } from './ShortageGroupCard'
 
 /** Open part requests of workshop orders, ordered per vehicle make and vendor (AUT-1575). */
@@ -46,7 +46,7 @@ export default function PartsShortageQueue() {
         <>
           {pending.entries.map((entry) => (
             <PendingRequisitionCard
-              key={`pending:${entry.brandId}`}
+              key={`pending:${pendingKey(entry)}`}
               pending={entry}
               vendors={vendors.data?.data ?? []}
               vendorsLoaded={vendors.isSuccess}
@@ -55,7 +55,7 @@ export default function PartsShortageQueue() {
           ))}
           {groups.map((group) => (
               <ShortageGroupCard
-                key={`${group.brandId ?? 'none'}:${group.make}`}
+                key={shortageGroupKey(group.brandId, group.make)}
                 group={group}
                 vendors={vendors.data?.data ?? []}
                 vendorsLoaded={vendors.isSuccess}

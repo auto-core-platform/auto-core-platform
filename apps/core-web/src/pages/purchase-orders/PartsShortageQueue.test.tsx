@@ -132,6 +132,34 @@ describe('PartsShortageQueue', () => {
     expect(screen.getByRole('button', { name: text.assign })).toBeInTheDocument()
   })
 
+  describe('make without a linked brand (AUT-2780)', () => {
+    const renault: PartsShortage = { ...brakePads, vehicleMake: 'Renault', vehicleMakeBrandId: null }
+
+    it('shows no "unknown" claim and offers every vendor', async () => {
+      setShortages({ data: [renault] })
+      renderPage()
+      expect(screen.getByRole('heading', { name: 'Renault' })).toBeInTheDocument()
+      expect(screen.queryByText(/unbekannt/i)).not.toBeInTheDocument()
+      expect(screen.getByRole('checkbox')).toBeEnabled()
+      fireEvent.click(screen.getByRole('combobox'))
+      expect(await screen.findByRole('option', { name: 'Teile Nord' })).toBeInTheDocument()
+      expect(screen.getByRole('option', { name: 'Audi only' })).toBeInTheDocument()
+    })
+
+    it('orders without a brand id, keeping the link to the workshop order', async () => {
+      setShortages({ data: [renault] })
+      renderPage()
+      expect(screen.getByRole('link', { name: 'WO-2026-0003' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('combobox'))
+      fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+      fireEvent.click(screen.getByRole('button', { name: text.order }))
+      expect(mutate).toHaveBeenCalledWith(
+        expect.objectContaining({ vehicleMakeBrandId: null, vendorId: 'v-1' }),
+        expect.anything(),
+      )
+    })
+  })
+
   it('names the reason directly under a disabled order button (AUT-2309)', async () => {
     setShortages({ data: [brakePads] })
     renderPage()

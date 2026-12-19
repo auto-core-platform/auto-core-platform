@@ -1467,7 +1467,6 @@
     "selectLine": "{{item}} auswählen",
     "missing": "Fehlt: {{quantity}}",
     "assign": "Artikel zuordnen",
-    "noBrand": "Marke des Fahrzeugs unbekannt.",
     "noVendors": "Kein Lieferant für diese Marke.",
     "vendorPlaceholder": "Lieferant wählen",
     "order": "Bestellen",

@@ -109,7 +109,7 @@ export type RequisitionDetailLine = {
 export type RequisitionDetail = {
   id: string;
   tenant_id: string;
-  vehicle_make_brand_id: number;
+  vehicle_make_brand_id: number | null;
   status: PartsRequisitionStatus;
   createdAt: Date;
   updatedAt: Date;

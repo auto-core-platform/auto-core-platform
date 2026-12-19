@@ -133,7 +133,7 @@ function createPartsRequisitionSheetCommand(
   dto: CreatePartsRequisitionDto,
 ): Promise<PartsRequisitionResponseDto> {
   deps.logger.debug(
-    `Creating requisition sheet for brand ${dto.vehicleMakeBrandId} with ${dto.items.length} items`,
+    `Creating requisition sheet for brand ${dto.vehicleMakeBrandId ?? 'none'} with ${dto.items.length} items`,
   );
   assertUniqueSelections(dto.items.map((item) => item.workshopTaskLineItemId));
   return runAuthorized(deps, (tx, tenantId, siteId) =>

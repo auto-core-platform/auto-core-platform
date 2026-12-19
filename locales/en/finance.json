@@ -1467,7 +1467,6 @@
     "selectLine": "Select {{item}}",
     "missing": "Missing: {{quantity}}",
     "assign": "Assign article",
-    "noBrand": "Vehicle make unknown.",
     "noVendors": "No vendor for this make.",
     "vendorPlaceholder": "Choose vendor",
     "order": "Order",
