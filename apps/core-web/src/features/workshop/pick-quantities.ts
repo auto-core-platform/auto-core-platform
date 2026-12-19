@@ -92,3 +92,14 @@ export function getPickRowDoneProps(openQuantity: number) {
     ? { className: 'bg-muted/40 text-muted-foreground', 'data-line-done': 'true' }
     : {}
 }
+
+/** Confirm stays off until the order can be picked into a tote with at least one quantity. */
+export function isPickConfirmDisabled(state: {
+  isPickEligible: boolean
+  hasTote: boolean
+  hasPositiveQuantity: boolean
+  isPending: boolean
+  isOrderLoading: boolean
+}): boolean {
+  return !state.isPickEligible || !state.hasTote || !state.hasPositiveQuantity || state.isPending || state.isOrderLoading
+}

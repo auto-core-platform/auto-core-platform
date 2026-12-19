@@ -970,6 +970,7 @@ export function useWorkshopPickAvailability(orderId: string | null, enabled: boo
 export const useReleaseOrderedPickLine = () => {
   const queryClient = useQueryClient()
   return useMutation<{ lineId: string; released: string }, WorkshopApiError, { orderId: string; lineId: string }>({
+    mutationKey: [...workshopKeys.all, 'pick-line', 'release-ordered'],
     mutationFn: ({ orderId, lineId }) =>
       postPickRequest(
         `${WORKSHOP_API}/orders/${orderId}/pick-lines/${lineId}/release-ordered`,

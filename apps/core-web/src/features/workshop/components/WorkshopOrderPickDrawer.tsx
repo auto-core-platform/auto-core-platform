@@ -53,7 +53,7 @@ import { handlePickFailure } from '@/features/workshop/pick-failure'
 import type { PickLineError } from '@/features/workshop/pick-failure'
 import { getPickableQuantity } from '@/features/workshop/pick-availability'
 import { usePickTakeFromStock } from '@/features/workshop/use-pick-take-from-stock'
-import { getPickDrawerLines, getPickRowDoneProps, getTotalOpenQuantity, normalizePickItems } from '@/features/workshop/pick-quantities'
+import { getPickDrawerLines, getPickRowDoneProps, isPickConfirmDisabled, getTotalOpenQuantity, normalizePickItems } from '@/features/workshop/pick-quantities'
 import { isWorkshopOrderPickEligible } from '@/features/workshop/pick-utils'
 import { getPickQuantityInputProps } from '@/features/workshop/pick-units'
 import { parseDecimalInput } from '@/lib/decimal-input'
@@ -432,6 +432,18 @@ function PickToteField({ assignedId, isLoading, ...picker }: PickToteFieldProps)
   )
 }
 
+function PickDrawerOrderBadges({ orderNumber, statusLabel }: { orderNumber: string | undefined; statusLabel: string }) {
+  if (!orderNumber) return null
+  return (
+    <>
+      <Badge variant='outline'>{orderNumber}</Badge>
+      <Badge variant='outline' className='max-w-full whitespace-normal text-left break-words'>
+        {statusLabel}
+      </Badge>
+    </>
+  )
+}
+
 function WorkshopOrderPickDrawerBody({
   orderId,
   open,
@@ -623,12 +635,13 @@ function WorkshopOrderPickDrawerBody({
     }
   }
 
-  const isConfirmDisabled =
-    !isPickEligible ||
-    !selectedStagingLocationId ||
-    !hasPositiveQuantity ||
-    pickPartsMutation.isPending ||
-    isOrderLoading
+  const isConfirmDisabled = isPickConfirmDisabled({
+    isPickEligible,
+    hasTote: Boolean(selectedStagingLocationId),
+    hasPositiveQuantity,
+    isPending: pickPartsMutation.isPending,
+    isOrderLoading,
+  })
 
   return (
     <form
@@ -647,16 +660,7 @@ function WorkshopOrderPickDrawerBody({
               {t('pick.drawer.title')}
             </SheetTitle>
             <div className='mt-2 flex flex-wrap items-center gap-2'>
-              {order ? (
-                <Badge variant='outline'>
-                  {order.order_number}
-                </Badge>
-              ) : null}
-              {order ? (
-                <Badge variant='outline' className='max-w-full whitespace-normal text-left break-words'>
-                  {statusLabel}
-                </Badge>
-              ) : null}
+              <PickDrawerOrderBadges orderNumber={order?.order_number} statusLabel={statusLabel} />
               <PickDrawerLinesBadge
                 isOrderLoading={isOrderLoading}
                 hasOrder={Boolean(order)}
