@@ -11,8 +11,12 @@ import {
   TransactionType,
   Prisma,
   StorageLocation,
+  WorkshopLineItemType,
+  WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { PushNotifierService } from '../push/push-notifier.service.js';
+import { enqueuePartsReadyNotices } from '../workshop/workshop-pick-parts-ready.notification.js';
 import {
   LedgerService,
   RecordTransactionParams,
@@ -113,6 +117,8 @@ export interface PostedReceiptRow {
 export interface ReceiptResult {
   order: PurchaseOrderWithItems;
   rows: PostedReceiptRow[];
+  /** New push rows of the "parts ready" notice (AUT-2760); wake them after the commit. */
+  pushRowIds: string[];
 }
 
 interface PendingReceiptEntry {
@@ -223,6 +229,7 @@ export class PurchaseReceiptService {
     private readonly ledgerService: LedgerService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
+    private readonly pushNotifier: PushNotifierService,
   ) {}
 
   /**
@@ -386,7 +393,7 @@ export class PurchaseReceiptService {
       this.tenantContext,
       tenantId,
     );
-    const { order } = await this.prisma.$transaction((tx) =>
+    const { order, pushRowIds } = await this.prisma.$transaction((tx) =>
       this.receiveItemsInTransaction(
         tx,
         orderId,
@@ -395,6 +402,7 @@ export class PurchaseReceiptService {
         { ...document, receivedByUserId: user?.id ?? null },
       ),
     );
+    await this.pushNotifier.wakeUp(tenantId, pushRowIds);
     return order;
   }
 
@@ -440,20 +448,28 @@ export class PurchaseReceiptService {
       warehouseRootId,
     );
 
-    const { pending, affectedTaskIds } = await this.applyReceiptItems(tx, {
-      tenantId,
-      siteId,
-      orderNumber: po.order_number,
-      generalBinId: generalBin.id,
-      poItemById,
-      validatedItems,
-    });
+    const { pending, affectedTaskIds, stagedLineIds } =
+      await this.applyReceiptItems(tx, {
+        tenantId,
+        siteId,
+        orderNumber: po.order_number,
+        generalBinId: generalBin.id,
+        poItemById,
+        validatedItems,
+      });
 
     const ledgerRowIds = await this.ledgerService.recordTransactions(
       pending.map((p) => p.entry),
       tx,
     );
+    await this.markLinesStaged(tx, tenantId, stagedLineIds);
     await this.incrementTaskVersions(tx, tenantId, affectedTaskIds);
+    // After the version bump: the notice's occurrence is the task version, as for a pick.
+    const pushRowIds = await enqueuePartsReadyNotices(tx, this.pushNotifier, {
+      tenantId,
+      siteId,
+      taskIds: affectedTaskIds,
+    });
     if (document) {
       await createReceiptDocument(tx, {
         tenantId,
@@ -480,6 +496,7 @@ export class PurchaseReceiptService {
         locationId: p.entry.locationId,
         ledgerRowId: ledgerRowIds[index],
       })),
+      pushRowIds,
     };
   }
 
@@ -515,9 +532,11 @@ export class PurchaseReceiptService {
   ): Promise<{
     pending: PendingReceiptEntry[];
     affectedTaskIds: string[];
+    stagedLineIds: string[];
   }> {
     const pending: PendingReceiptEntry[] = [];
     const affectedTaskIds = new Set<string>();
+    const stagedLineIds = new Set<string>();
 
     await chunkedPromiseAll(params.validatedItems, async (validatedItem) => {
       const poItem = params.poItemById.get(validatedItem.poItem.id);
@@ -538,7 +557,7 @@ export class PurchaseReceiptService {
       const reservation = poItem.parts_reservation;
       if (isAllocatedReservation(reservation)) {
         const toteId = requireJobTote(reservation, poItem.id);
-        await this.stageReservation(tx, {
+        const nextStatus = await this.stageReservation(tx, {
           tenantId: params.tenantId,
           reservation,
           quantity: validatedItem.quantity,
@@ -550,6 +569,9 @@ export class PurchaseReceiptService {
         affectedTaskIds.add(
           reservation.workshop_task_line_item.workshop_task_id,
         );
+        if (nextStatus === PartsReservationStatus.STAGED) {
+          stagedLineIds.add(reservation.workshop_task_line_item.id);
+        }
         pending.push({
           poItemId: poItem.id,
           entry: {
@@ -585,7 +607,11 @@ export class PurchaseReceiptService {
       });
     });
 
-    return { pending, affectedTaskIds: [...affectedTaskIds] };
+    return {
+      pending,
+      affectedTaskIds: [...affectedTaskIds],
+      stagedLineIds: [...stagedLineIds],
+    };
   }
 
   private async incrementReceivedQuantity(
@@ -616,7 +642,7 @@ export class PurchaseReceiptService {
   private async stageReservation(
     tx: Prisma.TransactionClient,
     params: StageReservationParams,
-  ): Promise<void> {
+  ): Promise<PartsReservationStatus> {
     const nextStatus = determineReceivedReservationStatus(
       params.reservation.quantity,
       params.quantityReceived.add(params.quantity),
@@ -652,6 +678,27 @@ export class PurchaseReceiptService {
         `Parts reservation ${params.reservation.id} changed during receipt. Please refresh and try again.`,
       );
     }
+    return nextStatus;
+  }
+
+  /** A line whose whole quantity is in the tote is "bereitgelegt", as after a pick (AUT-2760). */
+  private async markLinesStaged(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    lineIds: string[],
+  ): Promise<void> {
+    if (lineIds.length === 0) {
+      return;
+    }
+    await tx.workshopTaskLineItem.updateMany({
+      where: {
+        tenant_id: tenantId,
+        id: { in: lineIds },
+        type: WorkshopLineItemType.PART,
+        part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+      },
+      data: { part_execution_status: WorkshopPartLineExecutionStatus.STAGED },
+    });
   }
 
   private async resolveFreeStockLocation(

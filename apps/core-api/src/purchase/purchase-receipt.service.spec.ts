@@ -12,6 +12,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { PurchaseReceiptService } from './purchase-receipt.service.js';
+import { PushNotifierService } from '../push/push-notifier.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -41,6 +42,13 @@ describe('PurchaseReceiptService', () => {
     },
     workshopTask: {
       updateMany: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    workshopTaskLineItem: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
+    notificationOutbox: {
+      createMany: jest.fn(),
     },
     storageLocation: {
       findFirst: jest.fn(),
@@ -71,6 +79,11 @@ describe('PurchaseReceiptService', () => {
     getAuthenticatedUser: jest.fn().mockReturnValue(undefined),
   };
 
+  const mockPushNotifier = {
+    enqueueInTx: jest.fn().mockResolvedValue(['push-1']),
+    wakeUp: jest.fn().mockResolvedValue(undefined),
+  };
+
   const mockSiteContextService = {
     getSiteId: jest.fn().mockResolvedValue('site-1'),
   };
@@ -96,6 +109,7 @@ describe('PurchaseReceiptService', () => {
         { provide: LedgerService, useValue: mockLedgerService },
         { provide: TenantContextService, useValue: mockTenantContextService },
         { provide: SiteContextService, useValue: mockSiteContextService },
+        { provide: PushNotifierService, useValue: mockPushNotifier },
       ],
     }).compile();
 
@@ -657,6 +671,41 @@ describe('PurchaseReceiptService', () => {
         where: { tenant_id: 'tenant-1', id: { in: ['task-1'] } },
         data: { line_items_version: { increment: 1 } },
       });
+    });
+
+    it('AUT-2760: a fully received tote line becomes STAGED in the tenant scope and the parts-ready notice is checked', async () => {
+      mockReceiptOrder([buildPoItem(buildReservation())]);
+
+      await service.receiveItems('order-1', [{ itemId: 'poi-1', quantity: 4 }]);
+
+      expect(
+        mockPrismaService.workshopTaskLineItem.updateMany,
+      ).toHaveBeenCalledWith({
+        where: {
+          tenant_id: 'tenant-1',
+          id: { in: ['line-1'] },
+          type: 'PART',
+          part_execution_status: 'PENDING_PICK',
+        },
+        data: { part_execution_status: 'STAGED' },
+      });
+      expect(mockPrismaService.workshopTask.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', id: { in: ['task-1'] } },
+        }),
+      );
+    });
+
+    it('AUT-2760: a partial delivery leaves the line status untouched', async () => {
+      mockReceiptOrder([
+        buildPoItem(buildReservation({ quantity: new Decimal(4) })),
+      ]);
+
+      await service.receiveItems('order-1', [{ itemId: 'poi-1', quantity: 2 }]);
+
+      expect(
+        mockPrismaService.workshopTaskLineItem.updateMany,
+      ).not.toHaveBeenCalled();
     });
 
     it('touches the order header in each receipt, so every receipt raises updatedAt and emits one event (AUT-2508)', async () => {
