@@ -26076,6 +26076,221 @@
         ]
       }
     },
+    "/api/settings/privacy-declaration-templates": {
+      "get": {
+        "operationId": "PrivacyDeclarationTemplateController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyTemplateListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/privacy-declaration-templates/versions": {
+      "post": {
+        "operationId": "PrivacyDeclarationTemplateController_upload",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "legalEntityId",
+                  "customerType",
+                  "noticeTextVersion",
+                  "consentTextVersion"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "legalEntityId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "customerType": {
+                    "type": "string",
+                    "enum": [
+                      "PRIVATE",
+                      "COMPANY"
+                    ]
+                  },
+                  "noticeTextVersion": {
+                    "type": "string"
+                  },
+                  "consentTextVersion": {
+                    "type": "string"
+                  },
+                  "requiresResign": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "A new DRAFT version with the first check result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyTemplateVersionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/privacy-declaration-templates/versions/{id}": {
+      "patch": {
+        "operationId": "PrivacyDeclarationTemplateController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePrivacyTemplateVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Draft only; a published or retired version answers 409.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyTemplateVersionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/privacy-declaration-templates/versions/{id}/validate": {
+      "post": {
+        "operationId": "PrivacyDeclarationTemplateController_validate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyTemplateVersionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/privacy-declaration-templates/versions/{id}/publish": {
+      "post": {
+        "operationId": "PrivacyDeclarationTemplateController_publish",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Publishes a checked draft and retires the previous published version. 422 names the failing field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyTemplateVersionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/privacy-declaration-templates/versions/{id}/retire": {
+      "post": {
+        "operationId": "PrivacyDeclarationTemplateController_retire",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyTemplateVersionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
     "/api/signature-requests/{id}/refresh": {
       "post": {
         "operationId": "SignatureRequestController_refresh",
@@ -68059,6 +68274,318 @@
           "replacesId",
           "status"
         ]
+      },
+      "PrivacyManifestEntryDto": {
+        "type": "object",
+        "properties": {
+          "pdfField": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "consent_email"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "NOTICE",
+              "CONSENT",
+              "CONTROL",
+              "PREFILL"
+            ]
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "ORDER_COMMUNICATION",
+              "INVOICE_DELIVERY",
+              "PICKERL_REMINDER",
+              "SERVICE_REMINDER",
+              "REVIEW_REQUEST",
+              "SEASONAL_OFFERS",
+              "NEWSLETTER"
+            ],
+            "description": "Only for CONSENT."
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "SMS",
+              "PHONE",
+              "POST"
+            ],
+            "description": "Only for CONSENT."
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "textSnapshot": {
+            "type": "string",
+            "maxLength": 5000,
+            "description": "Exact text next to the field, kept as evidence."
+          }
+        },
+        "required": [
+          "pdfField",
+          "kind",
+          "required",
+          "textSnapshot"
+        ]
+      },
+      "PrivacyCheckIssueDto": {
+        "type": "object",
+        "properties": {
+          "rule": {
+            "type": "string",
+            "enum": [
+              "PDF_FIELD_MISSING",
+              "PDF_FIELD_WRONG_TYPE",
+              "CHECKBOX_PRESELECTED",
+              "CONTROL_FIELD_MISSING",
+              "CONTROL_FIELD_NOT_HIDDEN",
+              "CONSENT_TEXT_EMPTY"
+            ]
+          },
+          "field": {
+            "type": "string",
+            "description": "PDF field the issue is about."
+          },
+          "message": {
+            "type": "string",
+            "description": "English reason."
+          }
+        },
+        "required": [
+          "rule",
+          "field",
+          "message"
+        ]
+      },
+      "PrivacyPdfFieldDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "CHECKBOX",
+              "RADIO",
+              "BUTTON",
+              "TEXT",
+              "CHOICE",
+              "SIGNATURE",
+              "OTHER"
+            ]
+          },
+          "checked": {
+            "type": "boolean"
+          },
+          "hidden": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "checked",
+          "hidden"
+        ]
+      },
+      "PrivacyCheckResultDto": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyCheckIssueDto"
+            }
+          },
+          "fields": {
+            "description": "Form fields found in the PDF.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyPdfFieldDto"
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "checkedAt",
+          "issues",
+          "fields"
+        ]
+      },
+      "PrivacyTemplateVersionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "templateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versionNumber": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED",
+              "RETIRED"
+            ]
+          },
+          "requiresResign": {
+            "type": "boolean"
+          },
+          "noticeTextVersion": {
+            "type": "string"
+          },
+          "consentTextVersion": {
+            "type": "string"
+          },
+          "pdfFileName": {
+            "type": "string"
+          },
+          "pdfSizeBytes": {
+            "type": "number"
+          },
+          "pdfSha256": {
+            "type": "string",
+            "description": "SHA-256 of the stored PDF, lower-case hex."
+          },
+          "fieldManifest": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyManifestEntryDto"
+            }
+          },
+          "check": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PrivacyCheckResultDto"
+              }
+            ]
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "retiredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "templateId",
+          "versionNumber",
+          "status",
+          "requiresResign",
+          "noticeTextVersion",
+          "consentTextVersion",
+          "pdfFileName",
+          "pdfSizeBytes",
+          "pdfSha256",
+          "fieldManifest",
+          "check",
+          "publishedAt",
+          "retiredAt",
+          "createdAt"
+        ]
+      },
+      "PrivacyTemplateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "legalEntityName": {
+            "type": "string"
+          },
+          "customerType": {
+            "type": "string",
+            "enum": [
+              "PRIVATE",
+              "COMPANY"
+            ]
+          },
+          "versions": {
+            "description": "Newest version first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyTemplateVersionDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "legalEntityId",
+          "legalEntityName",
+          "customerType",
+          "versions"
+        ]
+      },
+      "PrivacyTemplateListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyTemplateDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "UpdatePrivacyTemplateVersionDto": {
+        "type": "object",
+        "properties": {
+          "noticeTextVersion": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "consentTextVersion": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "requiresResign": {
+            "type": "boolean"
+          },
+          "fieldManifest": {
+            "maxItems": 100,
+            "description": "Replaces the whole manifest.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyManifestEntryDto"
+            }
+          }
+        }
       },
       "SignatureRefreshResponseDto": {
         "type": "object",
