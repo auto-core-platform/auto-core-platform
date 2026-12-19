@@ -31,9 +31,10 @@ export function ProposalSubjectSummary({
   subject,
 }: {
   proposal: AgentProposal
-  subject: ProposalSubject
+  subject: ProposalSubject | null
 }) {
   const { t } = useTranslation('agent')
+  if (!subject) return null
   return (
     <div className="space-y-1 text-sm" data-testid={`subject-${proposal.id}`}>
       {subject.links.map((link) => {

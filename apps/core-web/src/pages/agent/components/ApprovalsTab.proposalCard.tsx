@@ -730,7 +730,7 @@ export function ProposalCard({
         </div>
       )}
 
-      {subject ? <ProposalSubjectSummary proposal={proposal} subject={subject} /> : null}
+      <ProposalSubjectSummary proposal={proposal} subject={subject} />
 
       <ChangePreview proposal={proposal} changes={defaultChanges} />
 
