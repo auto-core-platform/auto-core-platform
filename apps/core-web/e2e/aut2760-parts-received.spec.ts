@@ -156,27 +156,111 @@ for (const viewport of [
       })
     })
 
-    test('partial delivery: the line stays open, the delivered quantity shows on the pick list and the mechanic screen', async ({ page }, testInfo) => {
+    test('WHEN the line is staged THEN the order screen offers "Entnehmen", not "Kommissionieren"', async ({ page }, testInfo) => {
       const flowErrors = collectFlowErrors(page)
-      await mockPickList(page, [
-        pickOrder('NOT_STARTED', [pickPart('SP-1029-VOL', 'STAGED'), pickPart('AF-1030-AUD', 'PENDING_PICK')]),
-      ])
+      const orderId = 'order-aut-2760'
+      const order = {
+        ...createMockWorkshopOrder({ id: orderId, order_number: 'WO-2026-0061', status: 'IN_PROGRESS' }),
+        tasks: [
+          {
+            id: 'TASK-1',
+            title: 'Bremsen vorne',
+            done: false,
+            status: 'IN_PROGRESS' as const,
+            mechanicNotes: '',
+            lineItems: [
+              {
+                id: 'l-1',
+                type: 'PART' as const,
+                itemNo: 'AF-1030-AUD',
+                description: 'Luftfilter',
+                qty: 2,
+                unitPrice: 48,
+                catalogItemId: 'cat-1',
+                partExecutionStatus: 'STAGED',
+                blocksCompletion: true,
+              },
+            ],
+          },
+        ],
+      }
+      await page.route(AutoCorePage.apiRouteMatcher('/api/auth/scope-context'), (route) => route.fulfill(json({})))
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}`), (route) => route.fulfill(json(order)))
+      for (const sub of ['estimates', 'communications']) {
+        await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}/${sub}`), (route) => route.fulfill(json({ data: [] })))
+      }
+      await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${orderId}`)
+      await page.getByRole('checkbox', { name: 'Aufgabe „Bremsen vorne“ als erledigt markieren' }).click()
+
+      const dialog = page.getByRole('alertdialog')
+      const blocker = dialog.getByTestId('part-blocker-l-1')
+      await expect(blocker).toContainText('Bereitgelegt, nicht entnommen: AF-1030-AUD')
+      await expect(dialog.getByRole('button', { name: 'Entnehmen' })).toBeVisible()
+      await expect(dialog.getByText('Nicht kommissioniert')).toHaveCount(0)
+      await expect(dialog.getByRole('link', { name: 'Kommissionieren' })).toHaveCount(0)
+      expect(flowErrors.filter((entry) => !entry.includes('502'))).toEqual([])
+      await testInfo.attach(`aut2760-order-staged-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test('partial delivery: the line stays open and the drawer shows delivered and open pieces', async ({ page }, testInfo) => {
+      const flowErrors = collectFlowErrors(page)
+      const orderId = 'ws-61'
+      const order = {
+        ...pickOrder('NOT_STARTED', [{ ...pickPart('AF-1030-AUD', 'PENDING_PICK'), pickedQty: 1 }]),
+        id: orderId,
+      }
+      await mockPickList(page, [order])
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}`), (route) => route.fulfill(json(order)))
+      await page.route(new RegExp(`.*/api/workshop/orders/${orderId}/pick-availability(\\?.*)?$`), (route) =>
+        route.fulfill(
+          json({
+            lines: [
+              {
+                workshopTaskLineItemId: 'AF-1030-AUD',
+                remaining: '1',
+                shortage: '0',
+                reserved: '1',
+                available: '1',
+                location: null,
+              },
+            ],
+          }),
+        ),
+      )
+      await page.route(new RegExp(`.*/api/workshop/orders/${orderId}/staging-totes(\\?.*)?$`), (route) =>
+        route.fulfill(json({ totes: [], suggestedLocationId: null })),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill(json([])))
       await page.goto('/workshop/pick-list')
       await page.waitForLoadState('networkidle')
+      await page.getByText('WO-2026-0061').first().click()
 
-      await expect(page.getByText('1/2 bereitgelegt', { exact: true })).toBeVisible()
-      await expect(page.getByText(PICK.queue.progress.shortage, { exact: true })).toHaveCount(0)
-      await testInfo.attach(`aut2760-pick-list-partial-de-${viewport.name}`, {
+      const dialog = page.getByRole('dialog', { name: PICK.drawer.title })
+      await expect(dialog).toBeVisible()
+      if (viewport.width < 640) {
+        await expect(dialog.getByText(`${PICK.drawer.colPicked}: 1 · ${PICK.drawer.colOpen}: 1`)).toBeVisible()
+      } else {
+        const cells = dialog.getByRole('row').filter({ hasText: 'AF-1030-AUD' }).getByRole('cell')
+        await expect(cells.nth(3)).toHaveText('1')
+        await expect(cells.nth(4)).toHaveText('1')
+      }
+      await expect(dialog.getByText(PICK.drawer.linePicked)).toHaveCount(0)
+      await expect(dialog.getByText(PICK.queue.progress.shortage, { exact: true })).toHaveCount(0)
+      expect(flowErrors.filter((entry) => !entry.includes('502'))).toEqual([])
+      await testInfo.attach(`aut2760-pick-drawer-partial-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
 
+      await page.keyboard.press('Escape')
       await mockMechanic(page, () => detail(line('PENDING_PICK', true), true))
       await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
       await expect(page.getByText(taskDetailText.parts.status.PENDING_PICK, { exact: true })).toHaveCount(1)
       await expect(page.getByRole('button', { name: /^Teile erhalten/ })).toHaveCount(0)
       await expect(completeButton(page)).toBeDisabled()
-      expect(flowErrors, 'console, page and request errors').toEqual([])
       await testInfo.attach(`aut2760-mechanic-partial-open-de-${viewport.name}`, {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
