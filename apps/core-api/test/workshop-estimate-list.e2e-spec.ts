@@ -223,7 +223,7 @@ describe('Workshop estimates list (e2e)', () => {
       versionIds.C,
       versionIds.D,
     ]);
-    expect(response.body.meta).toEqual({ page_size: 25, next_cursor: null });
+    expect(response.body.meta).toEqual({ page_size: 50, next_cursor: null });
     expect(
       response.body.data.find(
         (row: { version_id: string }) => row.version_id === versionIds.A,
@@ -393,10 +393,11 @@ describe('Workshop estimates list (e2e)', () => {
     expect(ids((await list().expect(200)).body)[0]).toBe(newer.versionId);
   });
 
-  it('allows up to 100 rows per page and refuses more, a missing range end and unknown values', async () => {
+  it('caps the page at 100 rows, refuses zero, a missing range end and unknown values', async () => {
     await list({ pageSize: 100 }).expect(200);
-    await list({ pageSize: 101 }).expect(400);
+    await list({ pageSize: 101 }).expect(200);
     await list({ pageSize: 0 }).expect(400);
+    await list({ pageSize: 'abc' }).expect(400);
     await list({ sentFrom: '2026-10-01' }).expect(400);
     await list({ status: 'WAITING' }).expect(400);
     await list({ customerId: 'not-a-uuid' }).expect(400);

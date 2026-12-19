@@ -10,6 +10,7 @@ import { groupShortagesByMake, shortageGroupKey } from './shortage-groups'
 import { PendingRequisitionCard } from './PendingRequisitionCard'
 import { pendingKey, usePendingRequisitions } from './pending-requisitions'
 import { ShortageGroupCard } from './ShortageGroupCard'
+import { useShortageReservePalette } from './use-shortage-reserve'
 
 /** Open part requests of workshop orders, ordered per vehicle make and vendor (AUT-1575). */
 export default function PartsShortageQueue() {
@@ -22,7 +23,9 @@ export default function PartsShortageQueue() {
   const pending = usePendingRequisitions()
   // Only the lines a pending requisition already covers are hidden; other shortages of the make stay orderable.
   const pendingLines = new Set(pending.entries.flatMap((entry) => entry.requisition.lines.map((line) => line.workshopTaskLineItemId)))
-  const groups = groupShortagesByMake((shortages.data ?? []).filter((shortage) => !pendingLines.has(shortage.workshopTaskLineItemId)))
+  const visible = (shortages.data ?? []).filter((shortage) => !pendingLines.has(shortage.workshopTaskLineItemId))
+  const groups = groupShortagesByMake(visible)
+  useShortageReservePalette(visible)
 
   return (
     <div className="space-y-6">

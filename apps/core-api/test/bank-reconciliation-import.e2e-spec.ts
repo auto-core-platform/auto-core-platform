@@ -24,6 +24,8 @@ function buildCamt053Fixture(params: {
     cdtDbtInd: 'CRDT' | 'DBIT';
     bookingDate: string;
     bankRef: string;
+    /** NtryRef is only unique per statement; AcctSvcrRef is the default. */
+    refElement?: 'AcctSvcrRef' | 'NtryRef';
     remitterName?: string;
     remitterIban?: string;
     referenceText?: string;
@@ -37,7 +39,7 @@ function buildCamt053Fixture(params: {
         <CdtDbtInd>${e.cdtDbtInd}</CdtDbtInd>
         <Sts>BOOK</Sts>
         <BookgDt><Dt>${e.bookingDate}</Dt></BookgDt>
-        <AcctSvcrRef>${e.bankRef}</AcctSvcrRef>
+        <${e.refElement ?? 'AcctSvcrRef'}>${e.bankRef}</${e.refElement ?? 'AcctSvcrRef'}>
         <NtryDtls>
           <TxDtls>
             <RltdPties>
@@ -497,6 +499,91 @@ describe('Bank Reconciliation Import (e2e)', () => {
     expect(countAfter).toBe(3);
   });
 
+  it('imports bookings of two statements that both number NtryRef 1, 2 and keeps re-imports free of duplicates (AUT-2908)', async () => {
+    await request(app.getHttpServer())
+      .patch('/api/finance/settings')
+      .set('Authorization', ownerHeaderA)
+      .send({ bank_reconciliation_enabled: true })
+      .expect(200);
+
+    const today = viennaToday();
+    const dayOffset = (days: number) =>
+      new Date(Date.parse(`${today}T00:00:00.000Z`) + days * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+    const ntry = (bankRef: string, amount: string, bookingDate: string) => ({
+      amount,
+      currency: 'EUR',
+      cdtDbtInd: 'CRDT' as const,
+      bookingDate,
+      bankRef,
+      refElement: 'NtryRef' as const,
+      referenceText: `AUT2908 ${amount}`,
+    });
+    const upload = (entries: ReturnType<typeof ntry>[], name: string) =>
+      request(app.getHttpServer())
+        .post('/api/bank-reconciliation/imports')
+        .set('Authorization', ownerHeaderA)
+        .attach(
+          'file',
+          buildCamt053Fixture({
+            receivingIban: receivingIbanA,
+            statementId: name,
+            entries,
+          }),
+          `${name}.xml`,
+        )
+        .expect(200);
+    const stored = () =>
+      runWithTenantContext(tenantAId, () =>
+        prismaA.bankTransaction.findMany({
+          where: {
+            tenant_id: tenantAId,
+            reference_text: { startsWith: 'AUT2908' },
+          },
+          select: { amount: true },
+        }),
+      );
+
+    const day1 = [
+      ntry('1', '111.00', dayOffset(-3)),
+      ntry('2', '222.00', dayOffset(-3)),
+    ];
+    const day2 = [
+      ntry('1', '913.80', dayOffset(-2)),
+      ntry('2', '204.00', dayOffset(-2)),
+    ];
+    expect((await upload(day1, 'AUT2908-D1')).body).toMatchObject({
+      importedCount: 2,
+      duplicateCount: 0,
+    });
+    expect((await upload(day2, 'AUT2908-D2')).body).toMatchObject({
+      importedCount: 2,
+      duplicateCount: 0,
+    });
+    expect(await stored()).toHaveLength(4);
+
+    // Same reference, different amounts inside one file: nothing is dropped.
+    expect(
+      (
+        await upload(
+          [
+            ntry('7', '10.00', dayOffset(-1)),
+            ntry('7', '20.00', dayOffset(-1)),
+          ],
+          'AUT2908-D3',
+        )
+      ).body,
+    ).toMatchObject({ importedCount: 2, duplicateCount: 0 });
+
+    // Overlapping statement (different file hash): only the new booking lands.
+    expect(
+      (await upload([...day2, ntry('3', '5.00', dayOffset(-1))], 'AUT2908-D4'))
+        .body,
+    ).toMatchObject({ importedCount: 1, duplicateCount: 2 });
+    expect(await stored()).toHaveLength(7);
+  });
+
   it('skips future-dated and 0.00 EUR entries, imports the rest and logs counts (AUT-2544)', async () => {
     await request(app.getHttpServer())
       .patch('/api/finance/settings')
@@ -509,7 +596,11 @@ describe('Bank Reconciliation Import (e2e)', () => {
       new Date(Date.parse(`${today}T00:00:00.000Z`) + days * 86_400_000)
         .toISOString()
         .slice(0, 10);
-    const credit = (bankRef: string, bookingDate: string, amount = '20.00') => ({
+    const credit = (
+      bankRef: string,
+      bookingDate: string,
+      amount = '20.00',
+    ) => ({
       amount,
       currency: 'EUR',
       cdtDbtInd: 'CRDT' as const,

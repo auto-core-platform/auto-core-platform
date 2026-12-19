@@ -138,7 +138,7 @@ export class QueryBuilder {
 
   static buildPagination(
     page: number = 1,
-    pageSize: number = 25,
+    pageSize: number = 50,
   ): { skip: number; take: number } {
     const safePage = Math.max(1, page);
     const safePageSize = Math.max(1, Math.min(100, pageSize)); // Cap at 100

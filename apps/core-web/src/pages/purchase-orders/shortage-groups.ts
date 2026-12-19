@@ -17,6 +17,16 @@ export function shortageGroupKey(brandId: number | null, make: string) {
   return `${brandId ?? 'none'}:${make}`
 }
 
+/** The free stock of the active site already covers the whole shortage: no reason to buy it again. */
+export function isCoveredByStock(shortage: PartsShortage) {
+  return Number(shortage.freeQuantity) >= Number(shortage.shortageQuantity)
+}
+
+/** One bin alone covers the shortage, so it can be reserved in one step. */
+export function canReserveFromStock(shortage: PartsShortage) {
+  return Boolean(shortage.catalogItemId) && shortage.reserveLocationId != null
+}
+
 /** One group per vehicle make, in first-seen order; lines keep their server order. */
 export function groupShortagesByMake(shortages: PartsShortage[]): ShortageGroup[] {
   const groups = new Map<string, ShortageGroup>()

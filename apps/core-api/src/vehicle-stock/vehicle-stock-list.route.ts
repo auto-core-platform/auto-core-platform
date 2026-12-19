@@ -1,3 +1,4 @@
+import { parsePositiveListInt } from '../common/list-cursor/index.js';
 import type { VehicleStockQueryService } from './vehicle-stock-query.service.js';
 
 export type VehicleStockListQuery = {
@@ -16,9 +17,10 @@ function parseOptionalLimit(
   limit?: string,
   pageSize?: string,
 ): number | undefined {
-  const parsedLimit = limit ? parseInt(limit, 10) : undefined;
-  const parsedPageSize = pageSize ? parseInt(pageSize, 10) : undefined;
-  return parsedLimit ?? parsedPageSize;
+  return (
+    parsePositiveListInt(limit, 'limit') ??
+    parsePositiveListInt(pageSize, 'pageSize')
+  );
 }
 
 function parseSortDirection(
@@ -56,7 +58,7 @@ export function dispatchVehicleStockList(
   return stock.list({
     search: query.search,
     stock_status: query.stockStatus,
-    page: query.page ? parseInt(query.page, 10) : undefined,
+    page: parsePositiveListInt(query.page, 'page'),
     limit: parsedLimit,
     sortField: query.sortField,
     sortDirection,

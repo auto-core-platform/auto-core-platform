@@ -64,19 +64,20 @@ describe('invoice list cursor helpers', () => {
   );
 
   it.each([
-    [undefined, 25],
+    [undefined, 50],
     ['40', 40],
     ['100', 100],
+    ['100000', 100],
   ])('WHEN limit is %s THEN the effective limit is %d', (limit, expected) => {
     expect(resolveInvoiceCursorLimit(limit)).toBe(expected);
   });
 
-  it.each(['abc', '0', '-5', '101', '100000', '', '1.5'])(
-    'WHEN limit is %p THEN 400 LIST_LIMIT_INVALID, never a silent correction (AUT-2538)',
+  it.each(['abc', '0', '-5', '1.5'])(
+    'WHEN limit is %p THEN 400 INVALID_PAGINATION, never a silent correction (AUT-2538)',
     (limit) => {
       expect(() => resolveInvoiceCursorLimit(limit)).toThrow(
         expect.objectContaining({
-          response: expect.objectContaining({ code: 'LIST_LIMIT_INVALID' }),
+          response: expect.objectContaining({ code: 'INVALID_PAGINATION' }),
         }),
       );
     },
@@ -173,11 +174,14 @@ describe('invoice list cursor helpers', () => {
     ).not.toContain('total_gross');
   });
 
-  it.each(['DRAFT', 'pai'])('WHEN the search is the invoice status raw value %s THEN the status is not searched', (search) => {
-    expect(buildInvoiceListWhere('t', { search }).OR).not.toContainEqual({
-      status: expect.anything(),
-    });
-  });
+  it.each(['DRAFT', 'pai'])(
+    'WHEN the search is the invoice status raw value %s THEN the status is not searched',
+    (search) => {
+      expect(buildInvoiceListWhere('t', { search }).OR).not.toContainEqual({
+        status: expect.anything(),
+      });
+    },
+  );
 
   it('WHEN the search only differs in surrounding blanks THEN the cursor filter context is equal', () => {
     expect(invoiceListFilterContext({ search: ' RE ' })).toEqual(
@@ -188,15 +192,15 @@ describe('invoice list cursor helpers', () => {
   const NOW = new Date('2030-06-15T12:00:00.000Z');
 
   it('WHEN the status is DRAFT THEN the where clause keeps the tenant scope and only matches drafts', () => {
-    expect(
-      buildInvoiceListWhere('tenant-1', { status: 'DRAFT' }, NOW),
-    ).toEqual({
-      tenant_id: 'tenant-1',
-      AND: [
-        { tenant_id: 'tenant-1' },
-        { OR: [{ status: { in: ['DRAFT'] } }] },
-      ],
-    });
+    expect(buildInvoiceListWhere('tenant-1', { status: 'DRAFT' }, NOW)).toEqual(
+      {
+        tenant_id: 'tenant-1',
+        AND: [
+          { tenant_id: 'tenant-1' },
+          { OR: [{ status: { in: ['DRAFT'] } }] },
+        ],
+      },
+    );
   });
 
   it('WHEN the status is DRAFT,ISSUED THEN both statuses match', () => {
@@ -212,7 +216,12 @@ describe('invoice list cursor helpers', () => {
   });
 
   it('WHEN the status is OVERDUE THEN issued or finalized invoices past their due date with a balance match', () => {
-    const where = buildInvoiceListWhere('tenant-1', { status: 'OVERDUE' }, NOW, ['inv-1']);
+    const where = buildInvoiceListWhere(
+      'tenant-1',
+      { status: 'OVERDUE' },
+      NOW,
+      ['inv-1'],
+    );
     expect(where.AND).toContainEqual({
       OR: [
         {
@@ -226,7 +235,12 @@ describe('invoice list cursor helpers', () => {
 
   it('WHEN it is 00:30 Vienna THEN an invoice due yesterday is overdue (cut-off is the Vienna day, not the UTC day)', () => {
     const justAfterViennaMidnight = new Date('2030-06-14T22:30:00.000Z');
-    const where = buildInvoiceListWhere('tenant-1', { status: 'OVERDUE' }, justAfterViennaMidnight, ['inv-1']);
+    const where = buildInvoiceListWhere(
+      'tenant-1',
+      { status: 'OVERDUE' },
+      justAfterViennaMidnight,
+      ['inv-1'],
+    );
     expect(where.AND).toContainEqual({
       OR: [
         {
@@ -239,7 +253,9 @@ describe('invoice list cursor helpers', () => {
   });
 
   it('WHEN the status is OPEN THEN only issued or finalized invoices with a balance match, without a due date condition', () => {
-    const where = buildInvoiceListWhere('tenant-1', { status: 'OPEN' }, NOW, ['inv-1']);
+    const where = buildInvoiceListWhere('tenant-1', { status: 'OPEN' }, NOW, [
+      'inv-1',
+    ]);
     expect(where.AND).toContainEqual({
       OR: [{ status: { in: ['FINALIZED', 'ISSUED'] }, id: { in: ['inv-1'] } }],
     });

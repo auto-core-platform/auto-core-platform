@@ -8,6 +8,7 @@ import {
   applyCustomerUpdateProposal,
   enrichCustomerCreateProposal,
   enrichCustomerUpdateProposal,
+  enrichCustomerUpdateSubmit,
   maskCustomerProposalPayload,
 } from './customer-propose.js';
 import { normalizePhone } from './customer-phone.util.js';
@@ -841,5 +842,72 @@ describe('customer proposal plausibility (AUT-2672)', () => {
       customerProposeFieldsSchema.safeParse({ first_name: 'Max\nMuster' })
         .success,
     ).toBe(false);
+  });
+});
+
+describe('customer update submit path (AUT-2788)', () => {
+  const context = (harness: Harness) => ({
+    prisma: harness.prisma,
+    tenantId: TENANT_ID,
+  });
+
+  it('turns the flat payload into the checked form and refuses a stale approval', async () => {
+    const rows = [customerRow({ phone: '+43 664 9876543' })];
+    const harness = createHarness(rows);
+    const proposal = await enrichCustomerUpdateSubmit(context(harness), {
+      customer_id: CUSTOMER_ID,
+      phone: '+43 664 1111111',
+    });
+    expect(proposal.action).toBe('customer.update');
+    expect(proposal.changes).toEqual({ phone: '+43 664 1111111' });
+    expect(proposal.before_digest).not.toBe('');
+    rows[0] = customerRow({ phone: '+43 699 7777777' });
+    await expect(
+      applyCustomerUpdateProposal(context(harness), proposal),
+    ).rejects.toMatchObject({
+      response: { code: 'CUSTOMER_STALE_PROPOSAL' },
+    });
+    expect(harness.customer.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses a blank phone with its own code', async () => {
+    const harness = createHarness([customerRow()]);
+    await expect(
+      enrichCustomerUpdateSubmit(context(harness), {
+        customer_id: CUSTOMER_ID,
+        phone: '   ',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'CUSTOMER_PROPOSAL_VALUE_INVALID' },
+    });
+  });
+
+  it('refuses an e-mail another customer already has', async () => {
+    const harness = createHarness([
+      customerRow(),
+      customerRow({
+        id: '00000000-0000-4000-8000-000000000041',
+        email: 'other@example.at',
+      }),
+    ]);
+    await expect(
+      enrichCustomerUpdateSubmit(context(harness), {
+        customer_id: CUSTOMER_ID,
+        email: 'other@example.at',
+      }),
+    ).rejects.toMatchObject({ response: { code: 'DUPLICATE_CUSTOMER' } });
+  });
+
+  it('does not see a customer of another tenant', async () => {
+    const harness = createHarness([customerRow({ tenant_id: 'tenant-2' })]);
+    await expect(
+      enrichCustomerUpdateSubmit(context(harness), {
+        customer_id: CUSTOMER_ID,
+        phone: '+43 664 1111111',
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(harness.customer.findFirst).toHaveBeenCalledWith({
+      where: { id: CUSTOMER_ID, tenant_id: TENANT_ID },
+    });
   });
 });

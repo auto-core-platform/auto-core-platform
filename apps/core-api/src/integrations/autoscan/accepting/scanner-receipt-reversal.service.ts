@@ -4,6 +4,7 @@ import {
   Prisma,
   PurchaseOrderStatus,
   TransactionType,
+  WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
 import {
   ConflictError,
@@ -308,7 +309,7 @@ export class ScannerReceiptReversalService {
       quantity: Decimal;
       quantity_received: Decimal;
       quantity_staged: Decimal;
-      workshop_task_line_item: { workshop_task_id: string };
+      workshop_task_line_item: { id: string; workshop_task_id: string };
     },
     quantity: Decimal,
   ): Promise<void> {
@@ -335,6 +336,19 @@ export class ScannerReceiptReversalService {
     });
     if (result.count !== 1) {
       throw new ConflictError('The reservation changed. Try again.');
+    }
+    if (remaining.lt(reservation.quantity)) {
+      // Not fully in the tote any more: the line is open again (AUT-2760).
+      await tx.workshopTaskLineItem.updateMany({
+        where: {
+          tenant_id: tenantId,
+          id: reservation.workshop_task_line_item.id,
+          part_execution_status: WorkshopPartLineExecutionStatus.STAGED,
+        },
+        data: {
+          part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+        },
+      });
     }
     await tx.workshopTask.updateMany({
       where: {

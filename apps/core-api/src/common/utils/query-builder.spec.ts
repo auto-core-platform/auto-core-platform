@@ -187,7 +187,7 @@ describe('QueryBuilder', () => {
 
   describe('buildPagination', () => {
     it('returns default pagination values', () => {
-      expect(QueryBuilder.buildPagination()).toEqual({ skip: 0, take: 25 });
+      expect(QueryBuilder.buildPagination()).toEqual({ skip: 0, take: 50 });
     });
 
     it('clamps page and pageSize boundaries', () => {
