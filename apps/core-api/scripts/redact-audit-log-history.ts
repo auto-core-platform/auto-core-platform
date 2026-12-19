@@ -260,6 +260,68 @@ async function recheckIntegrity(
   };
 }
 
+type Scan = Pick<
+  RedactionReport,
+  'changedRows' | 'rechainedRows' | 'firstChangedChainIndex' | 'entities'
+>;
+
+/** Walks the chain; from the first row that changes on, every row is re-chained (written only in execute mode). */
+async function scanAndRechain(
+  client: PoolClient,
+  options: RedactionOptions,
+): Promise<Scan> {
+  const scan: Scan = {
+    changedRows: 0,
+    rechainedRows: 0,
+    firstChangedChainIndex: null,
+    entities: [],
+  };
+  const entities = new Map<string, Scan['entities'][number]>();
+  let prevHash: string | null = null;
+  for await (const row of scanChain(client, options.tenantId)) {
+    const plan =
+      row.source === AUDIT_REDACTION_SOURCE ? null : planRowRedaction(row);
+    if (plan) {
+      scan.firstChangedChainIndex ??= row.chain_index;
+      scan.changedRows += 1;
+      entities.set(`${row.entity_type}\u0000${row.entity_id}`, {
+        entityType: row.entity_type,
+        entityId: row.entity_id,
+      });
+    }
+    if (scan.firstChangedChainIndex === null) {
+      prevHash = row.hash;
+      continue;
+    }
+    scan.rechainedRows += 1;
+    if (options.execute) prevHash = await updateRow(client, row, plan, prevHash);
+  }
+  scan.entities = [...entities.values()];
+  return scan;
+}
+
+async function finishExecute(
+  client: PoolClient,
+  options: RedactionOptions,
+  report: RedactionReport,
+): Promise<void> {
+  report.maintenanceRowId = await appendMaintenanceRow(client, options, {
+    changedRows: report.changedRows,
+    rechainedRows: report.rechainedRows,
+    entityCount: report.entities.length,
+    firstChangedChainIndex: report.firstChangedChainIndex,
+    oldHeadIndex: report.before.headIndex,
+    oldHeadHash: report.before.headHash,
+  });
+  const after = await recheckIntegrity(client, options.tenantId);
+  if (after.status !== 'OK') {
+    throw new Error(
+      `Integrity check after re-chain failed at ${after.firstBrokenIndex} (${after.brokenReason}); rolled back.`,
+    );
+  }
+  report.after = after;
+}
+
 async function redactInTransaction(
   client: PoolClient,
   options: RedactionOptions,
@@ -272,71 +334,60 @@ async function redactInTransaction(
       `Chain of tenant ${options.tenantId} is broken at ${before.firstBrokenIndex} (${before.brokenReason}); not touching it.`,
     );
   }
-
-  let changedRows = 0;
-  let rechainedRows = 0;
-  let firstChangedChainIndex: number | null = null;
-  let prevHash: string | null = null;
-  const entities = new Map<string, { entityType: string; entityId: string }>();
-
-  for await (const row of scanChain(client, options.tenantId)) {
-    const plan =
-      row.source === AUDIT_REDACTION_SOURCE ? null : planRowRedaction(row);
-    if (plan && firstChangedChainIndex === null) {
-      firstChangedChainIndex = row.chain_index;
-    }
-    if (plan) {
-      changedRows += 1;
-      entities.set(`${row.entity_type}\u0000${row.entity_id}`, {
-        entityType: row.entity_type,
-        entityId: row.entity_id,
-      });
-    }
-    if (firstChangedChainIndex === null) {
-      prevHash = row.hash;
-      continue;
-    }
-    rechainedRows += 1;
-    if (options.execute) {
-      prevHash = await updateRow(client, row, plan, prevHash);
-    }
-  }
-
   const report: RedactionReport = {
     mode: options.execute ? 'execute' : 'dry-run',
     tenantId: options.tenantId,
     before,
-    changedRows,
-    rechainedRows,
-    firstChangedChainIndex,
-    entities: [...entities.values()],
+    ...(await scanAndRechain(client, options)),
     after: null,
     maintenanceRowId: null,
     anchor: null,
   };
-  if (!options.execute || changedRows === 0) return report;
-
-  report.maintenanceRowId = await appendMaintenanceRow(client, options, {
-    changedRows,
-    rechainedRows,
-    entityCount: entities.size,
-    firstChangedChainIndex,
-    oldHeadIndex: before.headIndex,
-    oldHeadHash: before.headHash,
-  });
-  const after = await recheckIntegrity(client, options.tenantId);
-  if (after.status !== 'OK') {
-    throw new Error(
-      `Integrity check after re-chain failed at ${after.firstBrokenIndex} (${after.brokenReason}); rolled back.`,
-    );
+  if (options.execute && report.changedRows > 0) {
+    await finishExecute(client, options, report);
   }
-  report.after = after;
   return report;
 }
 
+/** Commits only a successful execute; the dry run and every failure roll back. */
+async function runTransaction(
+  pool: Pool,
+  options: RedactionOptions,
+): Promise<RedactionReport> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const report = await redactInTransaction(client, options);
+    await client.query(report.after ? 'COMMIT' : 'ROLLBACK');
+    return report;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/** Appends the new head to the external anchor store; an existing anchor at that position counts as done. */
+async function anchorHead(
+  store: AuditAnchorStore,
+  tenantId: string,
+  head: { index: number; hash: string },
+): Promise<void> {
+  try {
+    await store.append({
+      tenantId,
+      chainIndex: head.index,
+      hash: head.hash,
+      anchoredAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    if (!(error instanceof AuditAnchorExistsError)) throw error;
+  }
+}
+
 /**
- * Runs the redaction for one tenant. The dry run (and every failure) rolls the transaction back; only a successful
- * execute commits, then anchors the new head in the external store.
+ * Runs the redaction for one tenant: one transaction, then (execute only) the external anchor of the new head.
  */
 export async function redactAuditHistory(
   pool: Pool,
@@ -348,33 +399,14 @@ export async function redactAuditHistory(
       'AUDIT_ANCHOR_BUCKET is not configured: the new head hash must be anchored externally before running with --execute.',
     );
   }
-  const client = await pool.connect();
-  let report: RedactionReport;
-  try {
-    await client.query('BEGIN');
-    try {
-      report = await redactInTransaction(client, options);
-      await client.query(report.after ? 'COMMIT' : 'ROLLBACK');
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    }
-  } finally {
-    client.release();
-  }
-  if (report.after?.headHash && anchorStore) {
-    const anchor = {
-      tenantId: options.tenantId,
-      chainIndex: report.after.headIndex,
-      hash: report.after.headHash,
-      anchoredAt: new Date().toISOString(),
-    };
-    try {
-      await anchorStore.append(anchor);
-    } catch (error) {
-      if (!(error instanceof AuditAnchorExistsError)) throw error;
-    }
-    report.anchor = { chainIndex: anchor.chainIndex, hash: anchor.hash };
+  const report = await runTransaction(pool, options);
+  const head = report.after;
+  if (head?.headHash && anchorStore) {
+    await anchorHead(anchorStore, options.tenantId, {
+      index: head.headIndex,
+      hash: head.headHash,
+    });
+    report.anchor = { chainIndex: head.headIndex, hash: head.headHash };
   }
   return report;
 }
@@ -399,16 +431,18 @@ export async function runRedactAuditHistoryCli(
   }
 }
 
+async function main(): Promise<void> {
+  try {
+    const report = await runRedactAuditHistoryCli();
+    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+  } catch (error) {
+    process.stderr.write(
+      `${error instanceof Error ? error.message : String(error)}\n`,
+    );
+    process.exitCode = 1;
+  }
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
-  runRedactAuditHistoryCli()
-    .then((report) => {
-      console.log(JSON.stringify(report, null, 2));
-      process.exit(0);
-    })
-    .catch((error: unknown) => {
-      console.error(
-        error instanceof Error ? error.message : `Unexpected error: ${String(error)}`,
-      );
-      process.exit(1);
-    });
+  void main();
 }
