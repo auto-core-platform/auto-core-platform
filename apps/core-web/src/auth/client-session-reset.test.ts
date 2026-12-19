@@ -15,7 +15,6 @@ import {
   saveCheckInOfflineDraft,
   type CheckInOfflineDraftRecord,
 } from '@/features/workshop/check-in/check-in-offline-store'
-import { PENDING_REQUISITIONS_STORAGE_KEY } from '@/pages/purchase-orders/pending-requisitions'
 import { mePermissionKeys } from '@/api/me-permissions'
 import { savedViewsStorageKey } from '@/features/saved-views/SavedViewsProvider'
 import { readListScrollAnchor, rememberListScrollAnchor } from '@/lib/list-scroll-anchors'
@@ -68,14 +67,6 @@ function deferred<T>() {
   })
   return { promise, resolve }
 }
-
-describe('resetClientSession pending shortage requisitions (AUT-1575)', () => {
-  it.each(['session', 'context'] as const)('drops another tenant\'s pending requisitions on a %s reset', async (scope) => {
-    window.sessionStorage.setItem(PENDING_REQUISITIONS_STORAGE_KEY, '[{"brandId":7}]')
-    await resetClientSession(new QueryClient(), scope)
-    expect(window.sessionStorage.getItem(PENDING_REQUISITIONS_STORAGE_KEY)).toBeNull()
-  })
-})
 
 describe('resetClientSession', () => {
   beforeEach(() => {

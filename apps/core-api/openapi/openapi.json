@@ -3495,6 +3495,37 @@
         ]
       }
     },
+    "/api/parts-requisitions/order": {
+      "post": {
+        "operationId": "PartsRequisitionController_orderShortages",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderRequisitionShortagesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-requisitions"
+        ]
+      }
+    },
     "/api/parts-requisitions/{id}/create-purchase-order": {
       "post": {
         "operationId": "PartsRequisitionController_createPurchaseOrder",
@@ -37286,6 +37317,58 @@
           "lines",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "OrderRequisitionShortageItemDto": {
+        "type": "object",
+        "properties": {
+          "workshopTaskLineItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "example": 1.5,
+            "minimum": 0.001,
+            "multipleOf": 0.001
+          },
+          "unitCost": {
+            "type": "number",
+            "description": "Clerk-confirmed unit cost for this shortage line. Must be a JSON number.",
+            "example": 10.5,
+            "minimum": 0,
+            "maximum": 99999999.99
+          }
+        },
+        "required": [
+          "workshopTaskLineItemId",
+          "quantity",
+          "unitCost"
+        ]
+      },
+      "OrderRequisitionShortagesDto": {
+        "type": "object",
+        "properties": {
+          "vehicleMakeBrandId": {
+            "type": "number",
+            "description": "Vehicle-make Brand the shortages belong to.",
+            "example": 1
+          },
+          "vendorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderRequisitionShortageItemDto"
+            }
+          }
+        },
+        "required": [
+          "vehicleMakeBrandId",
+          "vendorId",
+          "items"
         ]
       },
       "RequisitionPurchaseOrderItemDto": {

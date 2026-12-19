@@ -66,13 +66,20 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
 
   it('serializes last-unit reservations with one success and one conflict', async () => {
     const responses = await Promise.all([
-      postReservation(fixture.authToken, fixture.lineId, fixture.sourceLocationId),
-      postReservation(fixture.authToken, fixture.lineId, fixture.sourceLocationId),
+      postReservation(
+        fixture.authToken,
+        fixture.lineId,
+        fixture.sourceLocationId,
+      ),
+      postReservation(
+        fixture.authToken,
+        fixture.lineId,
+        fixture.sourceLocationId,
+      ),
     ]);
 
     expect(responses.map((response) => response.status).sort()).toEqual([
-      201,
-      409,
+      201, 409,
     ]);
 
     const stock = await fixture.prisma.inventoryStock.findFirstOrThrow({
@@ -248,11 +255,10 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
         status: 'OPEN',
       });
 
-      const reservation = await fixture.prisma.partsReservation.findFirstOrThrow(
-        {
+      const reservation =
+        await fixture.prisma.partsReservation.findFirstOrThrow({
           where: { workshop_task_line_item_id: fixture.lineId },
-        },
-      );
+        });
       expect(reservation.kind).toBe('REQUISITION');
       expect(reservation.status).toBe('OPEN');
       expect(reservation.quantity).toEqual(new Prisma.Decimal('1'));
@@ -274,9 +280,11 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
         },
       });
 
-      const response = await postRequisitionSheet(fixture, [
-        { lineId: fixture.lineId, quantity: 1 },
-      ], otherBrand.id);
+      const response = await postRequisitionSheet(
+        fixture,
+        [{ lineId: fixture.lineId, quantity: 1 }],
+        otherBrand.id,
+      );
 
       expect(response.status).toBe(422);
       const reservationCount = await fixture.prisma.partsReservation.count({
@@ -383,9 +391,10 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
         new Prisma.Decimal(response.body.items[0].unit_cost).toString(),
       ).toBe('10.5');
 
-      const reservation = await fixture.prisma.partsReservation.findFirstOrThrow(
-        { where: { id: reservationId } },
-      );
+      const reservation =
+        await fixture.prisma.partsReservation.findFirstOrThrow({
+          where: { id: reservationId },
+        });
       expect(reservation.purchase_order_item_id).toBe(
         response.body.items[0].id,
       );
@@ -439,11 +448,88 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       expect(response.body.items).toHaveLength(2);
 
       const reservations = await fixture.prisma.partsReservation.findMany({
-        where: { workshop_task_line_item_id: { in: [fixture.lineId, secondLine.id] } },
+        where: {
+          workshop_task_line_item_id: { in: [fixture.lineId, secondLine.id] },
+        },
       });
       expect(
         reservations.every((reservation) => reservation.purchase_order_item_id),
       ).toBe(true);
+    });
+
+    it('orders in one transaction: a rejected order leaves no requisition and the line stays a shortage (AUT-2758)', async () => {
+      const unknownVendor = '00000000-0000-4000-8000-000000000000';
+      const rejected = await request(app.getHttpServer())
+        .post('/api/parts-requisitions/order')
+        .set('Authorization', `Bearer ${fixture.authToken}`)
+        .send({
+          vehicleMakeBrandId: fixture.brandId,
+          vendorId: unknownVendor,
+          items: [
+            {
+              workshopTaskLineItemId: fixture.lineId,
+              quantity: 1,
+              unitCost: 10,
+            },
+          ],
+        });
+      expect(rejected.status).toBeGreaterThanOrEqual(400);
+      expect(await fixture.prisma.partsRequisition.count()).toBe(0);
+      expect(
+        await fixture.prisma.partsReservation.count({
+          where: { workshop_task_line_item_id: fixture.lineId },
+        }),
+      ).toBe(0);
+      const shortages = await request(app.getHttpServer())
+        .get('/api/parts-requisitions/shortages')
+        .set('Authorization', `Bearer ${fixture.authToken}`);
+      expect(
+        shortages.body.data.map(
+          (row: { workshopTaskLineItemId: string }) =>
+            row.workshopTaskLineItemId,
+        ),
+      ).toContain(fixture.lineId);
+
+      const ordered = await request(app.getHttpServer())
+        .post('/api/parts-requisitions/order')
+        .set('Authorization', `Bearer ${fixture.authToken}`)
+        .send({
+          vehicleMakeBrandId: fixture.brandId,
+          vendorId: fixture.vendorId,
+          items: [
+            {
+              workshopTaskLineItemId: fixture.lineId,
+              quantity: 1,
+              unitCost: 10.5,
+            },
+          ],
+        });
+      expect(ordered.status).toBe(201);
+      expect(ordered.body.items).toHaveLength(1);
+      const reservation =
+        await fixture.prisma.partsReservation.findFirstOrThrow({
+          where: { workshop_task_line_item_id: fixture.lineId },
+        });
+      expect(reservation.purchase_order_item_id).toBe(ordered.body.items[0].id);
+    });
+
+    it('rejects an unreasonable unit cost before anything is created (AUT-2758)', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/api/parts-requisitions/order')
+        .set('Authorization', `Bearer ${fixture.authToken}`)
+        .send({
+          vehicleMakeBrandId: fixture.brandId,
+          vendorId: fixture.vendorId,
+          items: [
+            {
+              workshopTaskLineItemId: fixture.lineId,
+              quantity: 1,
+              unitCost: 99999999999,
+            },
+          ],
+        });
+      expect(response.status).toBe(400);
+      expect(await fixture.prisma.partsRequisition.count()).toBe(0);
     });
 
     it('rejects a string unit cost before creating a purchase order', async () => {
@@ -493,14 +579,16 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
 
       await markPurchaseOrderSent(fixture, purchaseOrder.body.id);
 
-      const reservation = await fixture.prisma.partsReservation.findFirstOrThrow({
-        where: { id: reservationId },
-      });
+      const reservation =
+        await fixture.prisma.partsReservation.findFirstOrThrow({
+          where: { id: reservationId },
+        });
       expect(reservation.status).toBe('ORDERED');
 
-      const requisition = await fixture.prisma.partsRequisition.findFirstOrThrow({
-        where: { id: sheet.body.id },
-      });
+      const requisition =
+        await fixture.prisma.partsRequisition.findFirstOrThrow({
+          where: { id: sheet.body.id },
+        });
       expect(requisition.status).toBe('ORDERED');
     });
 
@@ -518,11 +606,15 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       expect(emptyRes.status).toBe(400);
 
       // unitCost: 0 -> 201
-      const zeroCostRes = await postCreatePurchaseOrder(fixture, sheet.body.id, [
-        { reservationId, unitCost: 0 },
-      ]);
+      const zeroCostRes = await postCreatePurchaseOrder(
+        fixture,
+        sheet.body.id,
+        [{ reservationId, unitCost: 0 }],
+      );
       expect(zeroCostRes.status).toBe(201);
-      expect(new Prisma.Decimal(zeroCostRes.body.items[0].unit_cost).toString()).toBe('0');
+      expect(
+        new Prisma.Decimal(zeroCostRes.body.items[0].unit_cost).toString(),
+      ).toBe('0');
     });
 
     it('rejects PATCH quantity on a purchase order item linked to a reservation slice', async () => {
@@ -540,9 +632,10 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       expect(patchRes.status).toBe(409);
 
       // Reservation quantity remains 1
-      const reservation = await fixture.prisma.partsReservation.findFirstOrThrow({
-        where: { id: reservationId },
-      });
+      const reservation =
+        await fixture.prisma.partsReservation.findFirstOrThrow({
+          where: { id: reservationId },
+        });
       expect(new Prisma.Decimal(reservation.quantity).toString()).toBe('1');
     });
 
@@ -560,9 +653,10 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       expect(deleteRes.status).toBe(409);
 
       // Reservation FK remains intact
-      const reservation = await fixture.prisma.partsReservation.findFirstOrThrow({
-        where: { id: reservationId },
-      });
+      const reservation =
+        await fixture.prisma.partsReservation.findFirstOrThrow({
+          where: { id: reservationId },
+        });
       expect(reservation.purchase_order_item_id).toBe(itemId);
     });
 
@@ -577,16 +671,18 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       expect(deleteRes.status).toBe(200);
 
       // Reservation slice is cancelled and FK is nulled
-      const reservation = await fixture.prisma.partsReservation.findFirstOrThrow({
-        where: { id: reservationId },
-      });
+      const reservation =
+        await fixture.prisma.partsReservation.findFirstOrThrow({
+          where: { id: reservationId },
+        });
       expect(reservation.status).toBe('CANCELLED');
       expect(reservation.purchase_order_item_id).toBeNull();
 
       // Since every slice in sheet is cancelled, requisition becomes CANCELLED
-      const requisition = await fixture.prisma.partsRequisition.findFirstOrThrow({
-        where: { id: sheet.body.id },
-      });
+      const requisition =
+        await fixture.prisma.partsRequisition.findFirstOrThrow({
+          where: { id: sheet.body.id },
+        });
       expect(requisition.status).toBe('CANCELLED');
     });
 
@@ -619,7 +715,9 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
 
       const [patchRes, receiveRes] = await Promise.all([
         request(app.getHttpServer())
-          .patch(`/api/purchase-orders/${purchaseOrder.body.id}/items/${itemId}`)
+          .patch(
+            `/api/purchase-orders/${purchaseOrder.body.id}/items/${itemId}`,
+          )
           .set('Authorization', `Bearer ${fixture.authToken}`)
           .send({ unitCost: 25 }),
         request(app.getHttpServer())
@@ -634,9 +732,10 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
         // Receive won the row lock; cost basis must reflect pre-receive unit_cost.
         expect(receiveRes.status).toBeGreaterThanOrEqual(200);
         expect(receiveRes.status).toBeLessThan(300);
-        const txRecord = await fixture.prisma.inventoryTransaction.findFirstOrThrow({
-          where: { item_id: catalogItem.id, type: 'PURCHASE_RECEIPT' },
-        });
+        const txRecord =
+          await fixture.prisma.inventoryTransaction.findFirstOrThrow({
+            where: { item_id: catalogItem.id, type: 'PURCHASE_RECEIPT' },
+          });
         expect(txRecord.cost_basis?.toString()).toBe('10');
         return;
       }
@@ -661,9 +760,10 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
         .send({ items: [{ itemId: poItemId, quantity: 1 }] })
         .expect(201);
 
-      const reservation = await fixture.prisma.partsReservation.findFirstOrThrow({
-        where: { id: reservationId },
-      });
+      const reservation =
+        await fixture.prisma.partsReservation.findFirstOrThrow({
+          where: { id: reservationId },
+        });
       expect(reservation.status).toBe('STAGED');
       expect(reservation.quantity_received).toEqual(new Prisma.Decimal(1));
       expect(reservation.quantity_staged).toEqual(new Prisma.Decimal(1));
@@ -678,9 +778,11 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       });
       expect(toteStock.quantity_on_hand).toEqual(new Prisma.Decimal(1));
 
-      const ledger = await fixture.prisma.inventoryTransaction.findFirstOrThrow({
-        where: { parts_reservation_id: reservationId },
-      });
+      const ledger = await fixture.prisma.inventoryTransaction.findFirstOrThrow(
+        {
+          where: { parts_reservation_id: reservationId },
+        },
+      );
       expect(ledger.type).toBe('PURCHASE_RECEIPT');
       expect(ledger.location_id).toBe(fixture.stagingLocationId);
     });
@@ -694,19 +796,21 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
         .send({ quantity: 1 })
         .expect(201);
 
-      const reservation = await fixture.prisma.partsReservation.findFirstOrThrow({
-        where: { id: reservationId },
-      });
+      const reservation =
+        await fixture.prisma.partsReservation.findFirstOrThrow({
+          where: { id: reservationId },
+        });
       expect(reservation.status).toBe('FULFILLED');
       expect(reservation.quantity_consumed).toEqual(new Prisma.Decimal(1));
       expect(reservation.quantity_staged).toEqual(new Prisma.Decimal(0));
 
-      const consumption = await fixture.prisma.inventoryTransaction.findFirstOrThrow({
-        where: {
-          parts_reservation_id: reservationId,
-          type: 'WORKSHOP_CONSUMPTION',
-        },
-      });
+      const consumption =
+        await fixture.prisma.inventoryTransaction.findFirstOrThrow({
+          where: {
+            parts_reservation_id: reservationId,
+            type: 'WORKSHOP_CONSUMPTION',
+          },
+        });
       expect(consumption.quantity).toEqual(new Prisma.Decimal(-1));
       expect(consumption.cost_basis).toEqual(new Prisma.Decimal(10));
     });
@@ -733,9 +837,10 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       expect(failures).toHaveLength(1);
       expect([400, 409, 422]).toContain(failures[0].status);
 
-      const reservation = await fixture.prisma.partsReservation.findFirstOrThrow({
-        where: { id: reservationId },
-      });
+      const reservation =
+        await fixture.prisma.partsReservation.findFirstOrThrow({
+          where: { id: reservationId },
+        });
       const toteStock = await fixture.prisma.inventoryStock.findFirstOrThrow({
         where: {
           catalog_item_id: fixture.catalogItemId,
@@ -859,9 +964,10 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
         })
         .expect(201);
 
-      const reservation = await fixture.prisma.partsReservation.findFirstOrThrow({
-        where: { id: reservationId },
-      });
+      const reservation =
+        await fixture.prisma.partsReservation.findFirstOrThrow({
+          where: { id: reservationId },
+        });
       expect(reservation.quantity_received).toEqual(new Prisma.Decimal(0));
       expect(reservation.quantity_staged).toEqual(new Prisma.Decimal(0));
 
@@ -876,7 +982,9 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
 
     it("two jobs, same SKU, two PO items: receiving one item stages only that job's tote", async () => {
       // Second job with its own staging tote, same catalog item
-      const site = await fixture.prisma.site.findFirstOrThrow({ where: { code: 'MAIN' } });
+      const site = await fixture.prisma.site.findFirstOrThrow({
+        where: { code: 'MAIN' },
+      });
       const stagingTote2 = await fixture.prisma.storageLocation.create({
         data: {
           tenant_id: fixture.tenant.tenantId,
@@ -940,7 +1048,10 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
         sheet.body.lines,
         fixture.lineId,
       );
-      const reservationId2 = getReservationIdForLine(sheet.body.lines, line2.id);
+      const reservationId2 = getReservationIdForLine(
+        sheet.body.lines,
+        line2.id,
+      );
 
       const purchaseOrder = await postCreatePurchaseOrder(
         fixture,
@@ -987,14 +1098,19 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
 
       // Tote 2 has no stock
       const tote2Stock = await fixture.prisma.inventoryStock.findFirst({
-        where: { catalog_item_id: fixture.catalogItemId, location_id: stagingTote2.id },
+        where: {
+          catalog_item_id: fixture.catalogItemId,
+          location_id: stagingTote2.id,
+        },
       });
       expect(tote2Stock).toBeNull();
     });
 
     it('reversed PO-item order in receive payload: no deadlock, each unit attributed once', async () => {
       // Second job with its own staging tote, same catalog item
-      const site = await fixture.prisma.site.findFirstOrThrow({ where: { code: 'MAIN' } });
+      const site = await fixture.prisma.site.findFirstOrThrow({
+        where: { code: 'MAIN' },
+      });
       const stagingTote2 = await fixture.prisma.storageLocation.create({
         data: {
           tenant_id: fixture.tenant.tenantId,
@@ -1066,7 +1182,10 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
         sheet.body.lines,
         fixture.lineId,
       );
-      const reservationId2 = getReservationIdForLine(sheet.body.lines, line2.id);
+      const reservationId2 = getReservationIdForLine(
+        sheet.body.lines,
+        line2.id,
+      );
 
       // Resolve poItemIds via DB (API response doesn't include parts_reservation_id)
       const [resDb1, resDb2] = await Promise.all([
@@ -1116,12 +1235,18 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
 
       // Each tote has exactly 1 unit
       const tote1Stock = await fixture.prisma.inventoryStock.findFirstOrThrow({
-        where: { catalog_item_id: fixture.catalogItemId, location_id: fixture.stagingLocationId },
+        where: {
+          catalog_item_id: fixture.catalogItemId,
+          location_id: fixture.stagingLocationId,
+        },
       });
       expect(tote1Stock.quantity_on_hand).toEqual(new Prisma.Decimal(1));
 
       const tote2Stock = await fixture.prisma.inventoryStock.findFirstOrThrow({
-        where: { catalog_item_id: fixture.catalogItemId, location_id: stagingTote2.id },
+        where: {
+          catalog_item_id: fixture.catalogItemId,
+          location_id: stagingTote2.id,
+        },
       });
       expect(tote2Stock.quantity_on_hand).toEqual(new Prisma.Decimal(1));
     });
@@ -1207,9 +1332,7 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
     items: { reservationId: string; unitCost: number }[],
   ) {
     return request(app.getHttpServer())
-      .post(
-        `/api/parts-requisitions/${requisitionId}/create-purchase-order`,
-      )
+      .post(`/api/parts-requisitions/${requisitionId}/create-purchase-order`)
       .set('Authorization', `Bearer ${reservationFixture.authToken}`)
       .send({
         vendorId: reservationFixture.vendorId,
@@ -1342,7 +1465,8 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
   async function createOtherSiteBin(
     reservationFixture: ReservationFixture,
   ): Promise<string> {
-    const legalEntity = await reservationFixture.prisma.legalEntity.findFirstOrThrow();
+    const legalEntity =
+      await reservationFixture.prisma.legalEntity.findFirstOrThrow();
     const otherSite = await reservationFixture.prisma.site.create({
       data: {
         tenant_id: reservationFixture.tenant.tenantId,
@@ -1382,23 +1506,20 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       userId: user.id,
       role,
     });
-    await runWithTenantContext(
-      reservationFixture.tenant.tenantId,
-      async () => {
-        await basePrisma.siteMembership.create({
-          data: {
-            tenant_id: reservationFixture.tenant.tenantId,
-            user_id: user.id,
-            site_id: reservationFixture.siteId,
-            is_active: true,
-          },
-        });
-        await basePrisma.user.update({
-          where: { id: user.id },
-          data: { active_site_id: reservationFixture.siteId },
-        });
-      },
-    );
+    await runWithTenantContext(reservationFixture.tenant.tenantId, async () => {
+      await basePrisma.siteMembership.create({
+        data: {
+          tenant_id: reservationFixture.tenant.tenantId,
+          user_id: user.id,
+          site_id: reservationFixture.siteId,
+          is_active: true,
+        },
+      });
+      await basePrisma.user.update({
+        where: { id: user.id },
+        data: { active_site_id: reservationFixture.siteId },
+      });
+    });
 
     return {
       authToken: authService.createTestToken({
@@ -1418,16 +1539,18 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       lineItemsVersion: number;
     },
   ): Promise<void> {
-    const stock = await reservationFixture.prisma.inventoryStock.findFirstOrThrow({
-      where: { id: reservationFixture.stockId },
-    });
+    const stock =
+      await reservationFixture.prisma.inventoryStock.findFirstOrThrow({
+        where: { id: reservationFixture.stockId },
+      });
     expect(stock.quantity_reserved).toEqual(
       new Prisma.Decimal(expected.quantityReserved),
     );
 
-    const reservationCount = await reservationFixture.prisma.partsReservation.count({
-      where: { workshop_task_line_item_id: reservationFixture.lineId },
-    });
+    const reservationCount =
+      await reservationFixture.prisma.partsReservation.count({
+        where: { workshop_task_line_item_id: reservationFixture.lineId },
+      });
     expect(reservationCount).toBe(expected.reservationCount);
 
     const task = await reservationFixture.prisma.workshopTask.findFirstOrThrow({

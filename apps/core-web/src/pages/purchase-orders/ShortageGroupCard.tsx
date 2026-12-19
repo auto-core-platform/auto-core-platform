@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
-import { RequisitionOrderError, useOrderShortages } from '@/api/parts-requisitions'
+import { useOrderShortages } from '@/api/parts-requisitions'
 import type { PartsShortage, Vendor } from '@/api/types'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { WorkshopPartRequestAssignDialog } from '@/features/workshop/components/WorkshopPartRequestAssignDialog'
@@ -17,7 +17,6 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDate, formatQuantity } from '@/lib/format'
-import type { PendingRequisition } from './pending-requisitions'
 import { isOrderable, parseUnitCost, type ShortageGroup } from './shortage-groups'
 
 function JobSummary({ shortage }: { shortage: PartsShortage }) {
@@ -143,7 +142,7 @@ function orderBlockedReason(t: TFunction<'finance'>, state: { vendorId: string; 
   return state.costsValid ? null : t('shortages.reason.cost')
 }
 
-function useGroupOrder(group: ShortageGroup, onPending: (entry: PendingRequisition) => void) {
+function useGroupOrder(group: ShortageGroup) {
   const { t } = useTranslation('finance')
   const navigate = useNavigate()
   const order = useOrderShortages()
@@ -169,9 +168,6 @@ function useGroupOrder(group: ShortageGroup, onPending: (entry: PendingRequisiti
           void navigate(`/purchase-orders/${purchaseOrder.id}`)
         },
         onError: (error) => {
-          if (error instanceof RequisitionOrderError && group.brandId !== null) {
-            onPending({ brandId: group.brandId, make: group.make, requisition: error.requisition, unitCostByLine: error.unitCostByLine })
-          }
           toast.error(getErrorMessage(error, t('shortages.orderFailed')))
         },
       },
@@ -202,15 +198,13 @@ export function ShortageGroupCard({
   group,
   vendors,
   vendorsLoaded,
-  onPending,
 }: {
   group: ShortageGroup
   vendors: Vendor[]
   vendorsLoaded: boolean
-  onPending: (entry: PendingRequisition) => void
 }) {
   const { t } = useTranslation('finance')
-  const state = useGroupOrder(group, onPending)
+  const state = useGroupOrder(group)
   const brandVendors = vendors.filter((vendor) => (vendor.supportedBrands ?? []).some((brand) => brand.id === group.brandId))
   const groupId = `shortage-${group.brandId ?? 'none'}-${group.make}`
   return (

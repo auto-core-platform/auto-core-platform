@@ -1477,8 +1477,6 @@
       "lines": "Select a line"
     },
     "ordered": "Purchase order {{orderNumber}} created",
-    "requisitionFailed": "Parts request could not be created.",
-    "orderFailed": "Purchase order could not be created.",
-    "pendingNotice": "Order failed – order again"
+    "orderFailed": "Purchase order could not be created."
   }
 }

@@ -42,7 +42,7 @@ const SESSION_LOCAL_STORAGE_KEYS = [
 ] as const
 
 /** Brand-extraction ids per legal entity and raised-but-unordered requisitions (AUT-1575) belong to the active tenant. */
-const TENANT_SESSION_STORAGE_PREFIXES = ['acp.document-brand-extraction.', 'acp.shortage-pending-requisitions.'] as const
+const TENANT_SESSION_STORAGE_PREFIXES = ['acp.document-brand-extraction.'] as const
 
 type Listener = () => void
 
