@@ -590,13 +590,18 @@ describe('Accounting export (e2e)', () => {
       dateTo: '2026-12-31',
     }).expect(200);
 
-    expect(
-      marginPreview.body.blockers.some(
-        (blocker: { code: string }) =>
-          blocker.code === 'UNSUPPORTED_EXPORT_TAX_MODE',
-      ),
-    ).toBe(true);
-    expect(marginPreview.body.canGenerate).toBe(false);
+    // AUT-2876: a document the profile cannot book is left out and reported, it does not block.
+    expect(marginPreview.body.blockers).toEqual([]);
+    expect(marginPreview.body.leftOut).toMatchObject({
+      documentCount: 1,
+      documents: [
+        {
+          id: marginInvoice.id,
+          code: 'UNSUPPORTED_EXPORT_TAX_MODE',
+          number: storedInvoice.invoice_number,
+        },
+      ],
+    });
   });
 
   it('EX-07/EX-10: replays identical requests and rejects conflicts/overlap', async () => {
@@ -772,7 +777,7 @@ describe('Accounting export (e2e)', () => {
     });
   });
 
-  it('EX-04/EX-09: blocks cancelled invoices and tenant missing-ownership without leaking IDs', async () => {
+  it('EX-04/EX-09: leaves out cancelled invoices (AUT-2876) and blocks tenant missing-ownership without leaking IDs', async () => {
     await openFinancePeriod();
     const invoice = await finalizeSalesInvoice(1, 50, '2026-05-10');
     await closeFinancePeriod(prisma, tenantA.tenantId, '2026-05-31');
@@ -788,11 +793,12 @@ describe('Accounting export (e2e)', () => {
       dateTo: '2026-05-31',
     }).expect(200);
 
-    expect(
-      cancelledPreview.body.blockers.some(
-        (blocker: { code: string }) => blocker.code === 'CANCELLED_DOCUMENT',
-      ),
-    ).toBe(true);
+    // AUT-2876: a cancelled invoice is left out and reported, it does not block the run.
+    expect(cancelledPreview.body.blockers).toEqual([]);
+    expect(cancelledPreview.body.leftOut).toMatchObject({
+      documentCount: 1,
+      documents: [{ id: invoice.id, code: 'CANCELLED_DOCUMENT' }],
+    });
 
     await openFinancePeriod();
     const orphanInvoice = await finalizeSalesInvoice(

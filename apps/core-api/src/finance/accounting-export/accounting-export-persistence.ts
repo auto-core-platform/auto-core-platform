@@ -127,6 +127,7 @@ export async function persistAccountingExport(
         byte_length: serialized.byteLength,
         row_count: serialized.rowCount,
         document_count: context.candidates.length,
+        left_out: context.leftOut,
         idempotency_key: dto.idempotencyKey,
         request_hash: requestHash,
         file_name: filename,

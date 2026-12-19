@@ -3,7 +3,7 @@ import { mockAccountingReadinessPage } from './utils/accounting-readiness-mock';
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' };
 
 const MARGIN_TEXT =
-  'Mit diesem Profil nicht exportierbar. Manuell buchen. Differenzbesteuerung gibt es nur im DATEV-Profil.';
+  'Mit diesem Profil nicht buchbar (z. B. Differenzbesteuerung, 0 %). Fehlt in der Datei, bitte manuell buchen.';
 const HINT_NAME = /^Was tun\? Hinweis zum Grund Nicht unterstützter Steuermodus/;
 const READINESS_URL = '/finance/accounting-export-readiness';
 const SETTINGS_HREF = '/settings/finance?subtab=accounting-export&legalEntityId=le-1';
@@ -40,7 +40,7 @@ test.describe('Accounting export readiness: what to do per blocker (AUT-1296)', 
       // A reason that needs no action has a note but no link.
       const cancelledRow = page.getByRole('row', { name: /RE-2026-0002/ });
       await cancelledRow.getByText('Was tun?').click();
-      await expect(cancelledRow.getByText('Wird nicht exportiert, keine Aktion nötig.')).toBeVisible();
+      await expect(cancelledRow.getByText('Stornierte Rechnung: fehlt in der Datei. Nur bei Bedarf manuell buchen.')).toBeVisible();
       await expect(cancelledRow.getByRole('link')).toHaveCount(0);
 
       await page.getByRole('button', { name: HINT_NAME }).focus();

@@ -27,6 +27,7 @@ import {
 import {
   exportRunFilename,
   readExportSiteIds,
+  readLeftOut,
   serializeCreatedExport,
   serializeExportSummary,
 } from './accounting-export-summary.mapper.js';
@@ -84,6 +85,7 @@ export class AccountingExportService {
       profileVersion: context.profile.version,
       previewHash,
       documentCount: context.candidates.length,
+      leftOut: context.leftOut,
       rowCount: bookingRows.length,
       totals: computeSignedTotals(bookingRows),
       blockers,
@@ -187,6 +189,7 @@ export class AccountingExportService {
       ...serializeExportSummary(exportRun),
       profileSnapshot: exportRun.profile_snapshot as Record<string, unknown>,
       documentManifest: exportRun.document_manifest as Record<string, unknown>,
+      leftOutDocuments: readLeftOut(exportRun.left_out).documents,
       siteIds,
     };
   }
