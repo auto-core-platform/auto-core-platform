@@ -33181,7 +33181,7 @@
         "parameters": [
           {
             "name": "controller_legal_entity_id",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"
@@ -53860,6 +53860,12 @@
           "customerHasEmail": {
             "type": "boolean",
             "description": "The customer has a confirmed email address the signing link can go to."
+          },
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The seller (controller) of the estimate version; the privacy declaration sent along belongs to it."
           }
         },
         "required": [

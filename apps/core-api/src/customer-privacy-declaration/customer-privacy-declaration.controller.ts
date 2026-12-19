@@ -75,7 +75,7 @@ export class CustomerPrivacyDeclarationController {
 
   /** Tablets, default tablet and customer email for the signing choices of one controller (AUT-2736). */
   @Get('signature-options')
-  @ApiQuery({ name: 'controller_legal_entity_id', required: true })
+  @ApiQuery({ name: 'controller_legal_entity_id', required: false })
   @ApiOkResponse({ type: EstimateSignatureOptionsDto })
   @ApiNotFoundResponse({ description: 'Customer not found.' })
   options(

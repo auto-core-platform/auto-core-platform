@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
@@ -17,7 +17,9 @@ import {
 } from '@/features/actions/customer-privacy-actions'
 import { ENTITY_ACTION_IDS as ids } from '@/features/actions/entity-action'
 import { RegistryActionRow } from '@/features/actions/RegistryActionRow'
-import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
+import { useActionParamDispatch } from '@/features/actions/use-action-dialog-param'
+import { executeEntityAction, findEntityActionById } from '@/features/actions/entity-action'
+import { toast } from 'sonner'
 import { formatDateTime } from '@/lib/format'
 import { translateEnumWithGenericFallback } from '@/lib/i18n'
 import { notAppliedFields, notAppliedReason, privacyCardStatus, type PrivacyCardStatus } from './privacy-declaration-view'
@@ -135,7 +137,20 @@ function CustomerPrivacyCardBody({ customerId, state, options, access, handlesAc
     () => ({ page: handlers.page, navigate: (href) => void navigate(href) }),
     [handlers.page, navigate],
   )
-  useRegistryActionParam(actions, handlesActionParam ? record : null, context, access)
+  // A `?action=<id>` link runs the action like its button; an unavailable one says why instead of doing nothing.
+  const runLinkedAction = useCallback(
+    (actionId: string) => {
+      if (!handlesActionParam || !access.ready) return false
+      const action = findEntityActionById(actions, actionId, record, context)
+      if (!action) return false
+      if (!action.isAllowed(access)) return true
+      if (action.isEnabled(record)) executeEntityAction(action, record, context)
+      else toast.info(action.unavailableReason?.(record) ?? t('privacy.errors.generic'))
+      return true
+    },
+    [access, actions, context, handlesActionParam, record, t],
+  )
+  useActionParamDispatch(runLinkedAction)
   const status = privacyCardStatus(state)
   const rowProps = { actions, record, context, access, busy: handlers.busy, reasonIdPrefix: `privacy-reason-${state.controllerLegalEntityId}` }
 

@@ -188,23 +188,3 @@ export function createCustomerPrivacyActions(t: TFunction<'customers'>): EntityA
     },
   ]
 }
-
-/**
- * The record the palette builds without reading the customer's declarations: a published version and no request, so
- * the three signing actions are offered. Running one opens the card, which checks the real state.
- */
-export function customerPrivacyPaletteRecord(customerId: string): CustomerPrivacyRecord {
-  return {
-    customerId,
-    options: null,
-    state: {
-      controllerLegalEntityId: '',
-      controllerName: '',
-      customerType: 'PRIVATE',
-      currentVersion: { templateVersionId: '', versionNumber: 0, noticeTextVersion: '' },
-      newVersionOpen: false,
-      receipts: [],
-      requests: [],
-    },
-  }
-}

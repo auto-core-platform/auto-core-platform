@@ -57,7 +57,6 @@ import { createWorkOrderEstimateActions } from '@/features/actions/work-order-es
 import type { SignatureOptions, SignatureRequest } from '@/api/estimate-signature'
 import { workOrderDetailPath } from '@/features/actions/work-order-detail-actions'
 import { buildEstimateSignatureRecord, createEstimateSignatureActions } from '@/features/actions/estimate-signature-actions'
-import { createCustomerPrivacyActions, customerPrivacyPaletteRecord } from '@/features/actions/customer-privacy-actions'
 import { createWorkOrderHandoverActions } from '@/features/actions/work-order-handover-actions'
 import { createWorkOrderReadyEmailActions } from '@/features/actions/work-order-ready-email-actions'
 import { pendingNoticeCode } from '@/components/workshop/ready-email-actions'
@@ -423,7 +422,7 @@ function toteSlipItems(input: PaletteSectionInput): PaletteContextAction[] {
 function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
   const customer = input.records.customer
   if (!customer) return []
-  const { salesOrder, startService, addVehicle, grant, revoke } = createCustomerPageActions(input.translations.customers)
+  const { salesOrder, startService, addVehicle, privacy, grant, revoke } = createCustomerPageActions(input.translations.customers)
   const context = input.runContexts.customer
   const actions = createCustomerNoteActions(input.translations.customers, customer.id)
   const notes = input.records.customerNotes ?? []
@@ -452,21 +451,13 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
     }),
   })) : []
 
-  // Strg+K offers the signing actions of the privacy card; the card re-checks and shows the reason when one is unavailable.
-  const privacyItems = mapRegistryActionsToPalette(
-    createCustomerPrivacyActions(input.translations.customers),
-    input.access,
-    customerPrivacyPaletteRecord(customer.id),
-    { navigate: (href) => void context.navigate(href) },
-    () => input.translations.nav('globalSearch.contextActions.customer'),
-  )
-
-  return [...buildCustomerPaletteContextActions(
+  return buildCustomerPaletteContextActions(
     [
       ...createCustomerRowActions(input.translations.customers),
       salesOrder,
       { ...startService, children: customerServiceVehicleChoices(customer.vehicles ?? []) },
       addVehicle,
+      privacy,
       grant,
       revoke,
       actions.create,
@@ -476,7 +467,7 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
     customer,
     context,
     input.translations.nav,
-  ), ...privacyItems]
+  )
 }
 
 function vehicleItems(input: PaletteSectionInput): PaletteContextAction[] {

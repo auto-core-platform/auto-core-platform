@@ -42,4 +42,14 @@ export class EstimateSignatureOptionsDto {
       'The customer has a confirmed email address the signing link can go to.',
   })
   customerHasEmail!: boolean;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    required: false,
+    description:
+      'The seller (controller) of the estimate version; the privacy declaration sent along belongs to it.',
+  })
+  legalEntityId?: string | null;
 }

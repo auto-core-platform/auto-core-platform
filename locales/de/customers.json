@@ -430,6 +430,7 @@
       "never": "Noch nie unterschrieben"
     },
     "actions": {
+      "open": "Datenschutzerklärung öffnen",
       "tablet": "DSGVO unterschreiben (Tablet)",
       "linkEmail": "DSGVO unterschreiben (Link per E-Mail)",
       "handout": "DSGVO unterschreiben (Link übergeben)",

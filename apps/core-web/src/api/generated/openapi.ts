@@ -16507,6 +16507,11 @@ export interface components {
             defaultClientId: string | null;
             /** @description The customer has a confirmed email address the signing link can go to. */
             customerHasEmail: boolean;
+            /**
+             * Format: uuid
+             * @description The seller (controller) of the estimate version; the privacy declaration sent along belongs to it.
+             */
+            legalEntityId?: string | null;
         };
         RecordWorkshopEstimateDecisionDto: {
             /** @enum {string} */
@@ -43698,8 +43703,8 @@ export interface operations {
     };
     CustomerPrivacyDeclarationController_options: {
         parameters: {
-            query: {
-                controller_legal_entity_id: string;
+            query?: {
+                controller_legal_entity_id?: string;
             };
             header?: never;
             path: {

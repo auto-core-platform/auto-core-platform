@@ -1349,3 +1349,36 @@ describe('vehicle palette context: VIN copy (AUT-1761)', () => {
     expect(ids).not.toContain(ENTITY_ACTION_IDS.vehicleCopyVin)
   })
 })
+
+describe('customer privacy palette entry (AUT-2736)', () => {
+  function customerSection(role: TestRole) {
+    const navigate = vi.fn()
+    const section = buildPaletteContextSection(
+      { entity: 'customer', id: 'customer-1' }, accessForRole(role), '',
+      { customer: { id: 'customer-1', type: 'PRIVATE', first_name: 'Alex', last_name: 'Example', vehicles: [] } as never },
+      translations,
+      {
+        workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
+        customer: { navigate, onDelete: vi.fn(), t: translations.customers },
+        vehicle: { navigate, t: translations.vehicles },
+        estimate: { navigate },
+        tyreSet: { navigate },
+        creditNote: { t: translations.finance, generateAndDownload: vi.fn() },
+        salesOrder: { navigate, onDelete: vi.fn(), t: translations.sales },
+      },
+    )
+    return { section, navigate }
+  }
+
+  it('offers one entry that opens the consent tab, without claiming that a signature can be requested', () => {
+    const { section, navigate } = customerSection('OWNER')
+    const items = section?.items.filter((item) => item.id.startsWith('customer.privacy')) ?? []
+    expect(items.map((item) => [item.id, item.label])).toEqual([['customer.privacy.open', 'Datenschutzerklärung öffnen']])
+    items[0]!.onSelect()
+    expect(navigate).toHaveBeenCalledWith('/customers/customer-1?tab=consent')
+  })
+
+  it('offers it only to roles that may read the consent ledger', () => {
+    expect(customerSection('TECH').section?.items.some((item) => item.id === 'customer.privacy.open')).toBe(false)
+  })
+})

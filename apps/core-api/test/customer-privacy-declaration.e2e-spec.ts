@@ -500,9 +500,11 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
         .expect(200);
 
       expect(res.body).toEqual(
-        expect.objectContaining({ customerHasEmail: false }),
+        expect.objectContaining({
+          connection: 'READY',
+          customerHasEmail: false,
+        }),
       );
-      expect(['READY', 'NONE', 'PAUSED']).toContain(res.body.connection);
     });
 
     it('WHEN TECH asks for the options THEN 403, and a foreign tenant gets 404', async () => {

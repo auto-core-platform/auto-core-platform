@@ -259,7 +259,7 @@ function EstimateSendDialogBody({ version, customer, workshopOrderId, isSending,
   const [emailConfirmed, setEmailConfirmed] = useState(false)
   const { email, needsConfirmation, isLoading } = useSendRecipient(customer)
   const autosign = useEstimateAutosignOptions(version.id, version.id !== PENDING_REVISION_ID)
-  const alongside = useEstimatePrivacyAlongside(customer?.id, workshopOrderId, autosign.options !== null)
+  const alongside = useEstimatePrivacyAlongside(customer?.id, workshopOrderId, autosign.options?.legalEntityId, autosign.options !== null)
   const { error, missingFields, working, handleSend } = useEstimateSend({ version, customer, needsConfirmation, onSend: alongside.after(onSend) })
   const busy = working !== null || isSending
   const canEmail = !busy && email.length > 0 && !isLoading && (!needsConfirmation || emailConfirmed)

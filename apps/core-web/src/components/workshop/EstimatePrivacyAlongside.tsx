@@ -4,18 +4,15 @@ import { toast } from 'sonner'
 
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
-import { useAuthSession } from '@/api/auth-session'
 import {
   usePrivacyCommand,
   usePrivacyDeclarations,
   type PrivacyControllerState,
 } from '@/api/customer-privacy-declarations'
-import { useMySites } from '@/api/sites'
 import { Checkbox } from '@/components/ui/checkbox'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Label } from '@/components/ui/label'
 import { openPrivacyRequest } from '@/features/actions/customer-privacy-actions'
-import { extractAccessibleLegalEntities } from '@/pages/customers/customer-consent-controller'
 import { describePrivacyError, privacyCardStatus } from '@/pages/customers/privacy/privacy-declaration-view'
 
 /** The customer holds no current declaration and none is already on its way: the tablet send can carry one along. */
@@ -29,19 +26,22 @@ function needsPrivacyDeclaration(state: PrivacyControllerState | undefined): sta
  * "DSGVO am Tablet mitsenden" (AUT-2736): a second, own request that goes to the same tablet right after the KVA
  * folder (autosign cannot combine a form with other documents). The order is only context. Nothing is pre-selected.
  */
-export function useEstimatePrivacyAlongside(customerId: string | undefined, workshopOrderId: string | undefined, enabled: boolean) {
+export function useEstimatePrivacyAlongside(
+  customerId: string | undefined,
+  workshopOrderId: string | undefined,
+  /** The seller of the estimate version: the declaration is for this controller, not for the active site's. */
+  controllerLegalEntityId: string | null | undefined,
+  enabled: boolean,
+) {
   const { t } = useTranslation('workshop')
   const { t: tCustomers } = useTranslation('customers')
   const access = useAccess()
-  const session = useAuthSession()
-  const sites = useMySites()
   const allowed = enabled && can(access, 'customer.privacy.signature.request') && can(access, 'customer.consent.read')
   const declarations = usePrivacyDeclarations(customerId ?? '', allowed)
   const command = usePrivacyCommand(customerId ?? '')
   const [checked, setChecked] = useState(false)
-  const { activeSiteLegalEntityId } = extractAccessibleLegalEntities(sites.data, session.data?.activeSiteId)
   const controllers = declarations.data ?? []
-  const state = controllers.find((entry) => entry.controllerLegalEntityId === activeSiteLegalEntityId) ?? controllers[0]
+  const state = controllers.find((entry) => entry.controllerLegalEntityId === controllerLegalEntityId)
   const offered = needsPrivacyDeclaration(state) ? state : null
 
   /** Called after the KVA request was created; a failure here never undoes the KVA send, it is only reported. */

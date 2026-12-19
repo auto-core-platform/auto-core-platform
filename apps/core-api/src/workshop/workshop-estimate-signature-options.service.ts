@@ -59,6 +59,7 @@ export class WorkshopEstimateSignatureOptionsService {
       tabletsUnavailable,
       defaultClientId: defaultClientId(connection, scope.siteId) ?? null,
       customerHasEmail,
+      legalEntityId: version.legal_entity_id,
     };
   }
 

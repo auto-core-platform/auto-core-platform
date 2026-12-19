@@ -62,7 +62,7 @@ async function mockPage(page: Page, privacyState: Record<string, unknown>, log: 
   )
   await route(`/api/customers/${customer.id}`, (r) => r.fulfill(json({ ...customer, contact_email_ok: true })))
   await route(`/api/workshop/estimates/${VERSION_ID}/signature-options`, (r) =>
-    r.fulfill(json({ connection: 'READY', tablets: [{ id: TABLET_ID, name: 'Tablet Annahme', active: true, type: 'CLIENT' }], tabletsUnavailable: false, defaultClientId: TABLET_ID, customerHasEmail: true })),
+    r.fulfill(json({ connection: 'READY', tablets: [{ id: TABLET_ID, name: 'Tablet Annahme', active: true, type: 'CLIENT' }], tabletsUnavailable: false, defaultClientId: TABLET_ID, customerHasEmail: true, legalEntityId: LE_ID })),
   )
   // Sending with autosign creates the KVA signature request on the server as part of the send.
   await route(new RegExp(`/api/workshop/estimates/${VERSION_ID}/send(\\?.*)?$`), async (r) => {

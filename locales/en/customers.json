@@ -430,6 +430,7 @@
       "never": "Never signed"
     },
     "actions": {
+      "open": "Open privacy notice",
       "tablet": "Sign privacy notice (tablet)",
       "linkEmail": "Sign privacy notice (link by email)",
       "handout": "Sign privacy notice (hand over link)",

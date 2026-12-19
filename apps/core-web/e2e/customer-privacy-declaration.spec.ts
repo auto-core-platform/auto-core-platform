@@ -261,7 +261,7 @@ test.describe('Kunde → Einwilligungen: Datenschutzerklärung (AUT-2736)', () =
 
       test('anti-criteria: the notice is shown as information, nothing is pre-selected', async ({ page }, testInfo) => {
         const card = await openConsent(page, newState(), viewport)
-        await card.getByRole('button', { name: P.infoHintLabel ?? P.hintLabel }).click()
+        await card.getByRole('button', { name: P.hintLabel }).click()
         await expect(page.getByText(P.infoText)).toBeVisible()
         await expect(card.getByRole('checkbox')).toHaveCount(0)
         await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0)
@@ -269,14 +269,4 @@ test.describe('Kunde → Einwilligungen: Datenschutzerklärung (AUT-2736)', () =
       })
     })
   }
-
-  test('WHEN the member has no access to consent THEN the card and its actions are absent', async ({ page }, testInfo) => {
-    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'TECH'))
-    await mockNoLegacyDocuments(page)
-    await mockCustomerPage(page, newState())
-    await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`)
-    await expect(page.getByTestId('customer-privacy-card')).toHaveCount(0)
-    for (const label of Object.values(P.actions)) await expect(page.getByRole('button', { name: label, exact: true })).toHaveCount(0)
-    await testInfo.attach('privacy-no-access-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-  })
 })

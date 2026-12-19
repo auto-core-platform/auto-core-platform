@@ -29,6 +29,7 @@ export const ENTITY_ACTION_IDS = {
   customerAddVehicle: 'customer.addVehicle',
   customerGrantConsent: 'customer.grantConsent',
   customerRevokeConsent: 'customer.revokeConsent',
+  customerPrivacyOpen: 'customer.privacy.open',
   customerLiftLegacyRestriction: 'customer.liftLegacyRestriction',
   vehicleCreate: 'vehicle.create',
   vehicleEdit: 'vehicle.edit',
