@@ -61,7 +61,7 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
       payload_json: {
         agent_id: 'workshop-agent',
         workshop_order_id: '44444444-4444-4444-4444-444444444444',
-        line_items: [{ name: 'Bremsbeläge', quantity: 1, unit_price_cents: 8900 }],
+        line_item: { description: 'Bremsbeläge', type: 'PART', quantity: 1, unit_price: 89 },
       },
       effective_summary: {
         target_type: 'WorkshopOrder',
@@ -84,6 +84,20 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
       updated_at: '2026-10-04T12:00:00.000Z',
     },
   ]
+
+  // AUT-2794: two more open positions of the same order, identical to each other, to compare the Strg+K entries.
+  for (const [id, trace] of [['prop-4', '44444444-4444-4444-4444-444444444441'], ['prop-5', '44444444-4444-4444-4444-444444444442']]) {
+    mockProposals.push({
+      ...mockProposals[2],
+      id,
+      trace_id: trace,
+      payload_json: {
+        agent_id: 'workshop-agent',
+        workshop_order_id: '44444444-4444-4444-4444-444444444444',
+        line_item: { description: 'Innenraumfilter erneuern', type: 'LABOR', quantity: 1, unit_price: 38.4 },
+      },
+    })
+  }
 
   const mockLogs = [
     {
@@ -268,20 +282,46 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
     })
   }
 
-  // AUT-2794: the child entries of "Vorschlag freigeben" carry the card's position title plus order, customer and plate.
-  test('WHEN a line proposal is open and Strg+K drills into approve THEN its entry names order, customer and plate', async ({ page }, testInfo) => {
+  // AUT-2794: the child entries of "Vorschlag freigeben" carry the position title (name, amount) and order, customer and plate.
+  test('WHEN three line proposals of one order are open and Strg+K drills into approve THEN every entry shows position, amount, order and customer, none reads the same, and the toast names the position', async ({ page }, testInfo) => {
     test.setTimeout(90_000)
+    const problems: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') problems.push(`console: ${msg.text()}`)
+    })
+    page.on('pageerror', (err) => problems.push(`pageerror: ${err.message}`))
+    page.on('response', (res) => {
+      if (res.status() >= 400) problems.push(`${res.status()}: ${res.url()}`)
+    })
+    await page.route(/\/api\/agent-proposals\/[^/]+\/approve$/, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({}) }),
+    )
     await page.setViewportSize({ width: 375, height: 812 })
     await new AutoCorePage(page, DE_AGENT.header.title).navigate('/agent/supervision')
     await waitForSupervisionShell(page)
     await expect(page.getByTestId('approve-btn-prop-3')).toBeVisible()
     await openPalette(page)
     await page.getByRole('option', { name: new RegExp(DE_AGENT.approvals.approveProposalAction) }).first().click()
-    await expect(page.getByRole('option', { name: /WO-2026-0001 · Susi Sorglos · W-12345X/ })).toBeVisible()
-    await testInfo.attach('agent-approve-palette-entry-names-order-customer-de-375', {
+    const entries = page.getByRole('option').filter({ hasText: 'WO-2026-0001' })
+    await expect(entries).toHaveCount(3)
+    for (const entry of await entries.all()) {
+      await expect(entry).toContainText('Susi Sorglos')
+      await expect(entry).toContainText('W-12345X')
+    }
+    await expect(entries.filter({ hasText: /Teil: Bremsbeläge · €\s89,00/ })).toHaveCount(1)
+    const texts = (await entries.allInnerTexts()).map((text) => text.replace(/\s+/g, ' ').trim())
+    expect(new Set(texts).size).toBe(texts.length)
+    await testInfo.attach('agent-approve-palette-three-entries-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+    await entries.filter({ hasText: 'Bremsbeläge' }).click()
+    await expect(page.getByText(/Genehmigt: Teil: Bremsbeläge · €\s89,00/)).toBeVisible()
+    await testInfo.attach('agent-approve-toast-names-position-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
   })
 
   test.describe('AUT-1245 touch targets', () => {

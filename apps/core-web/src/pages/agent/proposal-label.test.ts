@@ -27,10 +27,9 @@ const line = (id: string, description: string, unitPrice: number, type = 'LABOR'
 describe('proposal palette labels', () => {
   it('uses the card title plus order, customer and plate', () => {
     const [item] = proposalPaletteItems(tAgent, [line('p1', 'Innenraumfilter erneuern', 38.4)])
-    expect(item.label).toContain('Innenraumfilter erneuern')
-    expect(item.label).toContain('38,40')
-    expect(item.label).toContain('WO-2026-0064 · Muster GmbH · W-12345')
-    expect(proposalTitle(tAgent, line('p1', 'X', 1))).toContain('X')
+    expect(item.label).toMatch(/^Arbeit: Innenraumfilter erneuern · €\s38,40$/)
+    expect(item.description).toBe('WO-2026-0064 · Muster GmbH · W-12345')
+    expect(proposalTitle(tAgent, line('p1', 'X', 1))).toMatch(/^Arbeit: X · €\s1,00$/)
   })
 
   it('keeps two proposals of one order apart, also with identical content', () => {
@@ -39,7 +38,7 @@ describe('proposal palette labels', () => {
       line('bbbb-2', 'Pauschale', 10),
       line('cccc-3', 'Pauschale', 10),
     ])
-    expect(new Set(items.map((item) => item.label)).size).toBe(3)
+    expect(new Set(items.map((item) => item.label + item.description)).size).toBe(3)
     expect(items[0].label).not.toContain('#')
   })
 })

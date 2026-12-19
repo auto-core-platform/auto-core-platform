@@ -5,35 +5,42 @@ import { proposedLineTitle } from './components/ApprovalsTab.proposedLines'
 import { resolveActionLabel } from './agent-action-label'
 import { isLineProposal } from './proposal-groups'
 
-/** The card's title: the position for line proposals ("Arbeit: Filter · € 38,40"), else the action label. */
+/**
+ * Title for a proposal: the position ("Arbeit: Filter · € 38,40") for line proposals, else the action label.
+ * Differs from an ungrouped card, which shows "Position zu WO-… hinzufügen": the palette names position and amount.
+ */
 export function proposalTitle(t: TFunction<'agent'>, proposal: AgentProposal): string {
-  const orderNumber = proposal.workshop_order_summary?.order_number
   return isLineProposal(proposal)
     ? proposedLineTitle(t, (proposal.payload_json ?? {}) as Record<string, unknown>)
-    : resolveActionLabel(t, proposal.action_type, orderNumber)
+    : resolveActionLabel(t, proposal.action_type)
 }
 
-/** Strg+K entry text: card title plus order, customer and plate, so entries of one order stay apart. */
-export function proposalPaletteLabel(t: TFunction<'agent'>, proposal: AgentProposal): string {
+/** Second line of a Strg+K entry: order, customer and plate. */
+export function proposalPaletteContext(proposal: AgentProposal): string {
   const summary = proposal.workshop_order_summary
-  return [
-    proposalTitle(t, proposal),
-    summary?.order_number,
-    summary?.customer_name,
-    summary?.vehicle_registration,
-  ]
+  return [summary?.order_number, summary?.customer_name, summary?.vehicle_registration]
     .filter(Boolean)
     .join(' · ')
 }
 
-/** Palette labels for a proposal list; identical texts get a short id suffix so no two entries read the same. */
+/**
+ * Palette entries for a proposal list: title as label, order · customer · plate as description.
+ * Entries whose visible text still matches get an id suffix (4 characters, longer if that still collides).
+ */
 export function proposalPaletteItems(t: TFunction<'agent'>, proposals: readonly AgentProposal[]) {
-  const labels = proposals.map((proposal) => proposalPaletteLabel(t, proposal))
-  return proposals.map((proposal, index) => ({
+  const items = proposals.map((proposal) => ({
     key: proposal.id,
-    label:
-      labels.filter((label) => label === labels[index]).length > 1
-        ? `${labels[index]} · #${proposal.id.slice(0, 4)}`
-        : labels[index],
+    label: proposalTitle(t, proposal),
+    description: proposalPaletteContext(proposal),
   }))
+  const textOf = (item: { label: string; description: string }) => `${item.label}\n${item.description}`
+  const duplicated = (item: (typeof items)[number]) =>
+    items.filter((other) => textOf(other) === textOf(item)).length > 1
+  const withSuffix = (length: number) =>
+    items.map((item) => (duplicated(item) ? { ...item, label: `${item.label} · #${item.key.slice(0, length)}` } : item))
+  for (const length of [4, 8]) {
+    const candidate = withSuffix(length)
+    if (new Set(candidate.map(textOf)).size === candidate.length) return candidate
+  }
+  return withSuffix(Number.MAX_SAFE_INTEGER)
 }
