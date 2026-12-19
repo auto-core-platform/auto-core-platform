@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import {
+  UseGuards,
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiConflictResponse,
@@ -15,8 +23,10 @@ import {
   VehiclePartyResponseDto,
 } from './dto/vehicle-party.dto.js';
 import { VehiclePartyService } from './vehicle-party.service.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 
 @Controller('vehicles/:vehicleId/parties')
+@UseGuards(PermissionGuard)
 export class VehiclePartyController {
   constructor(private readonly parties: VehiclePartyService) {}
 

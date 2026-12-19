@@ -16,6 +16,7 @@ import { AutosignConnectionCard } from './AutosignConnectionCard'
 import { AutosignCreateDialog } from './AutosignCreateDialog'
 import { AutosignKeyDialog } from './AutosignKeyDialog'
 import { AutosignSetupDialog } from './AutosignSetupDialog'
+import { PrivacyDeclarationSection } from './privacy/PrivacyDeclarationSection'
 
 /** Settings → autosign (AUT-2729): one connection per legal entity; the key is write-only. */
 export function AutosignSettingsTab() {
@@ -28,6 +29,7 @@ export function AutosignSettingsTab() {
   const [setupTarget, setSetupTarget] = React.useState<AutosignConnection | null>(null)
   const [results, setResults] = React.useState<Record<string, AutosignTestResult>>({})
   const connections = data?.data ?? []
+  const connectionEntities = connections.filter((c) => c.retiredAt === null).map((c) => ({ id: c.legalEntityId, name: c.legalEntityName }))
   const openCreate = React.useCallback(() => setCreateOpen(true), [])
   useActionParamOpen(ids.autosignConnectionCreate, openCreate)
 
@@ -88,6 +90,7 @@ export function AutosignSettingsTab() {
       <AutosignCreateDialog open={createOpen} onOpenChange={setCreateOpen} connections={connections} />
       <AutosignKeyDialog connection={keyTarget} onClose={() => setKeyTarget(null)} />
       <AutosignSetupDialog connection={setupTarget} onClose={() => setSetupTarget(null)} />
+      <PrivacyDeclarationSection connectionEntities={connectionEntities} />
     </div>
   )
 }

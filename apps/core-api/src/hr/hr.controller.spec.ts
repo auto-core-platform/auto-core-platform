@@ -1,3 +1,4 @@
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   AttendanceEventSource,
@@ -70,11 +71,17 @@ describe('HrController', () => {
       providers: [
         { provide: HrAttendanceService, useValue: attendanceService },
         { provide: HrAttendanceCorrectionService, useValue: correctionService },
-        { provide: HrAttendanceShiftService, useValue: { createShift: jest.fn() } },
+        {
+          provide: HrAttendanceShiftService,
+          useValue: { createShift: jest.fn() },
+        },
         { provide: HrLeaveService, useValue: leaveService },
         { provide: HrWorkScheduleService, useValue: workScheduleService },
       ],
-    }).compile();
+    })
+      .overrideGuard(PermissionGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get<HrController>(HrController);
   });

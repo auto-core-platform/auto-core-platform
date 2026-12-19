@@ -945,6 +945,145 @@
         "CONNECTION_UNAVAILABLE": "Connection unavailable.",
         "OTHER": "Sending failed."
       }
+    },
+    "privacy": {
+      "heading": "Privacy declaration",
+      "infoLabel": "About the privacy declaration",
+      "infoImmutable": "A published version never changes. Changes need a new version; the previous one is retired.",
+      "infoConsent": "Consents must not be pre-ticked in the PDF. The text next to each field is stored as evidence.",
+      "infoControl": "The PDF needs the hidden fields ACP~RequestId, ACP~TemplateVersionId and ACP~ControllerLegalEntityId.",
+      "loadFailed": "Could not load the privacy declarations.",
+      "emptyState": "Create an autosign connection first.",
+      "emptyType": "No version yet.",
+      "version": "Version {{number}}",
+      "yes": "Yes",
+      "no": "No",
+      "consentCount": "Consent fields: {{count}}",
+      "publishedAt": "Published: {{date}}",
+      "retiredAt": "Retired: {{date}}",
+      "status": {
+        "DRAFT": "Draft",
+        "PUBLISHED": "Published",
+        "RETIRED": "Retired"
+      },
+      "customerTypes": {
+        "PRIVATE": "Private customers",
+        "COMPANY": "Business customers"
+      },
+      "kinds": {
+        "NONE": "Not used",
+        "NOTICE": "Notice",
+        "CONSENT": "Consent",
+        "CONTROL": "Control field",
+        "PREFILL": "Prefilled"
+      },
+      "pdfTypes": {
+        "CHECKBOX": "Checkbox",
+        "RADIO": "Choice",
+        "BUTTON": "Button",
+        "TEXT": "Text",
+        "CHOICE": "List",
+        "SIGNATURE": "Signature",
+        "OTHER": "Other",
+        "MISSING": "Missing in PDF"
+      },
+      "purposes": {
+        "ORDER_COMMUNICATION": "Order communication",
+        "INVOICE_DELIVERY": "Invoice delivery",
+        "PICKERL_REMINDER": "Inspection reminder",
+        "SERVICE_REMINDER": "Service reminder",
+        "REVIEW_REQUEST": "Review request",
+        "SEASONAL_OFFERS": "Seasonal offers",
+        "NEWSLETTER": "Newsletter"
+      },
+      "channels": {
+        "EMAIL": "Email",
+        "SMS": "SMS",
+        "PHONE": "Phone",
+        "POST": "Post"
+      },
+      "fields": {
+        "customerType": "Customer type",
+        "file": "PDF file",
+        "noticeVersion": "Notice text version",
+        "consentVersion": "Consent text version",
+        "requiresResign": "Re-signing required",
+        "sha": "SHA-256",
+        "kind": "Use",
+        "purpose": "Purpose",
+        "channel": "Channel",
+        "textSnapshot": "Text in the PDF",
+        "required": "Required",
+        "choose": "Choose"
+      },
+      "check": {
+        "none": "Not checked yet.",
+        "ok": "Check passed.",
+        "failed_one": "Check failed: {{count}} error",
+        "failed_other": "Check failed: {{count}} errors"
+      },
+      "rules": {
+        "PDF_FIELD_MISSING": "Field is missing in the PDF.",
+        "PDF_FIELD_WRONG_TYPE": "Wrong field type in the PDF.",
+        "CHECKBOX_PRESELECTED": "Checkbox is pre-ticked.",
+        "CONTROL_FIELD_MISSING": "Control field is missing in the PDF.",
+        "CONTROL_FIELD_NOT_HIDDEN": "Control field must be hidden.",
+        "CONSENT_TEXT_EMPTY": "Consent text is missing."
+      },
+      "actions": {
+        "upload": "+ Privacy declaration",
+        "uploadPalette": "Upload privacy declaration",
+        "validate": "Check",
+        "editManifest": "Edit manifest",
+        "publish": "Publish",
+        "retire": "Retire"
+      },
+      "disabled": {
+        "notChecked": "Check first",
+        "checkFailed": "Pass the check first",
+        "upload": {
+          "entity": "Choose a company",
+          "file": "Choose a PDF file",
+          "noticeVersion": "Enter the notice text version",
+          "consentVersion": "Enter the consent text version",
+          "tooLarge": "PDF is larger than 2 MB"
+        },
+        "manifest": {
+          "purpose": "Choose the consent purpose",
+          "channel": "Choose the consent channel",
+          "pair": "Use each purpose and channel once",
+          "version": "Enter both text versions"
+        }
+      },
+      "uploadDialog": {
+        "title": "Upload privacy declaration",
+        "submit": "Upload",
+        "uploading": "Uploading …"
+      },
+      "manifestDialog": {
+        "title": "Field manifest",
+        "save": "Save",
+        "saving": "Saving …",
+        "noFields": "The PDF has no form fields."
+      },
+      "publishDialog": {
+        "title": "Publish version?",
+        "description": "The version can no longer be changed. A previously published version is retired.",
+        "confirm": "Publish"
+      },
+      "retireDialog": {
+        "title": "Retire version?",
+        "description": "The version can no longer be used.",
+        "confirm": "Retire"
+      },
+      "toast": {
+        "uploaded": "Draft created",
+        "saved": "Manifest saved",
+        "checked": "Check finished",
+        "published": "Version published",
+        "retired": "Version retired",
+        "failed": "Action failed"
+      }
     }
   },
   "auditLogs": {

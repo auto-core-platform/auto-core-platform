@@ -1,4 +1,5 @@
 import {
+  UseGuards,
   Body,
   Controller,
   Get,
@@ -41,9 +42,11 @@ import {
 import { StockTransferDocumentService } from './stock-transfer-document.service.js';
 import { StockTransferHistoryService } from './stock-transfer-history.service.js';
 import { StockTransferService } from './stock-transfer.service.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 
 @ApiTags('stock-transfers')
 @Controller('stock-transfers')
+@UseGuards(PermissionGuard)
 export class StockTransferController {
   constructor(
     private readonly stockTransferService: StockTransferService,

@@ -615,6 +615,14 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.signatureRequest.deleteMany(),
   },
   {
+    table: 'privacy_declaration_template_versions',
+    clean: (p) => p.privacyDeclarationTemplateVersion.deleteMany(),
+  },
+  {
+    table: 'privacy_declaration_templates',
+    clean: (p) => p.privacyDeclarationTemplate.deleteMany(),
+  },
+  {
     table: 'autosign_connections',
     clean: (p) => p.autosignConnection.deleteMany(),
   },

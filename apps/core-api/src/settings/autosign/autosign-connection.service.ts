@@ -25,6 +25,7 @@ import { TenantContextService } from '../../common/services/tenant-context.servi
 import { CustomerCreateIdempotencyService } from '../../customer/customer-create-idempotency.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SignatureConnectionHealthService } from '../../signature/signature-connection-health.service.js';
+import { recordSettingsAudit } from '../settings-audit.js';
 import {
   SIGNATURE_PROVIDER,
   SignatureProviderError,
@@ -528,16 +529,14 @@ export class AutosignConnectionService {
     action: AuditLogAction,
     payload: { before?: object; after?: object },
   ) {
-    return this.audit.recordTenantMutation(
+    return recordSettingsAudit(
+      this.audit,
+      tx,
       {
         entityType: AUTOSIGN_CONNECTION_AUDIT_ENTITY_TYPE,
-        entityId,
-        action,
-        actorUserId,
         source: AUTOSIGN_CONNECTION_AUDIT_SOURCE,
-        ...payload,
       },
-      tx,
+      { entityId, actorUserId, action, ...payload },
     );
   }
 }

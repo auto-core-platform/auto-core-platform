@@ -524,6 +524,22 @@ export const CANONICAL_EN_MESSAGES = {
     'The external ID is already linked to a fitment with another make, model, years or engine. Check the row.',
   LABOR_FITMENT_STANDARD_AW_INVALID:
     'The standard time must be greater than zero (max. 2 decimals).',
+  PRIVACY_TEMPLATE_PDF_REQUIRED:
+    "Upload a PDF file.",
+  PRIVACY_TEMPLATE_PDF_INVALID:
+    "The PDF is invalid, encrypted or larger than 2 MB.",
+  PRIVACY_TEMPLATE_LEGAL_ENTITY_UNKNOWN:
+    "This company does not exist.",
+  PRIVACY_TEMPLATE_MANIFEST_INVALID:
+    "Check the field manifest: name, purpose and channel.",
+  PRIVACY_TEMPLATE_INVALID:
+    "The PDF check failed. See the check result.",
+  PRIVACY_TEMPLATE_VERSION_LOCKED:
+    "This version is published or retired and can no longer be changed.",
+  PRIVACY_TEMPLATE_VERSION_NOT_PUBLISHED:
+    "Only a published version can be retired.",
+  PRIVACY_TEMPLATE_PUBLISH_CONFLICT:
+    "The template changed at the same time. Reload.",
   AUTOSIGN_AVV_REQUIRED:
     "Confirm the AVV with AUTOSCAN first.",
   AUTOSIGN_BASE_URL_NOT_ALLOWED:

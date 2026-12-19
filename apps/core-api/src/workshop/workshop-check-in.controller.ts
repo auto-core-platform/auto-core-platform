@@ -1,4 +1,5 @@
 import {
+  UseGuards,
   Body,
   Controller,
   Get,
@@ -40,9 +41,11 @@ import {
   WorkshopCheckInMediaListDto,
 } from './dto/workshop-check-in-media.dto.js';
 import { WorkshopInspectionService } from './workshop-inspection.service.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 
 @ApiTags('Workshop')
 @Controller('workshop/orders/:orderId/check-in')
+@UseGuards(PermissionGuard)
 export class WorkshopCheckInController {
   constructor(
     private readonly checkIns: WorkshopCheckInService,

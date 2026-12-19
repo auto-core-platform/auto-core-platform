@@ -8,6 +8,7 @@ import { Phone, Clock, Key, MapPin, User } from 'lucide-react'
 import { DocumentFactsBar, type DocumentFact } from '@/components/document/DocumentFactsBar'
 import { DocumentHeader } from '@/components/document/DocumentHeader'
 import { useWorkshopCheckIn } from '@/api/workshop-check-in'
+import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useGenerateWorkshopPdf } from '@/api/workshop'
 import { formatCurrency, formatDateShort, formatDateTime, formatOdometerKm } from '@/lib/format'
@@ -166,7 +167,8 @@ const IN_HOUSE_STATUSES = ['INTAKE', 'IN_PROGRESS', 'COMPLETED', 'INVOICED']
 /** Facts bar under the header: in the workshop since, pickup promised, loaner car. Only the facts the order has. */
 export function OrderFactsBar({ order }: { order: WorkshopOrder }) {
   const { t } = useTranslation('workshop')
-  const { data: checkIn } = useWorkshopCheckIn(order.id, IN_HOUSE_STATUSES.includes(order.status))
+  const mayReadCheckIn = can(useAccess(), 'workshop.check_in.read')
+  const { data: checkIn } = useWorkshopCheckIn(order.id, mayReadCheckIn && IN_HOUSE_STATUSES.includes(order.status))
   const arrivedAt = checkIn?.status === 'COMPLETED' ? checkIn.completed_at : null
   const loaner = order.loanerBooking
   const facts: DocumentFact[] = []

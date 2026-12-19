@@ -484,7 +484,38 @@ export const ADMIN_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  // Also needs customer.consent.record: the service checks it (the model keeps one legacy role set per permission).
+  'PrivacyDeclarationTemplateController.list': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
   'AutosignConnectionController.retryFailedRequest': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'PrivacyDeclarationTemplateController.upload': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'PrivacyDeclarationTemplateController.update': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'PrivacyDeclarationTemplateController.validate': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'PrivacyDeclarationTemplateController.publish': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'PrivacyDeclarationTemplateController.retire': op(
     'settings.integrations.autosign.manage',
     ADMINS,
     'tenant',
