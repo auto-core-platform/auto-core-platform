@@ -108,9 +108,14 @@ export async function buildPrivacyDeclarationsOverview(
   prisma: PrismaService,
   tenantId: string,
   customer: Customer,
+  controllerIds: readonly string[],
 ): Promise<PrivacyDeclarationsResponseDto> {
   const entities = await prisma.legalEntity.findMany({
-    where: { tenant_id: tenantId, is_active: true },
+    where: {
+      tenant_id: tenantId,
+      is_active: true,
+      id: { in: [...controllerIds] },
+    },
     select: { id: true, name: true },
     orderBy: { createdAt: 'asc' },
   });

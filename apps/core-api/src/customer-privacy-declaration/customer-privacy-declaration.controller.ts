@@ -5,6 +5,7 @@ import {
   Headers,
   Param,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -13,6 +14,7 @@ import {
   ApiHeader,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
@@ -56,11 +58,13 @@ export class CustomerPrivacyDeclarationController {
   }
 
   @Get()
+  @ApiQuery({ name: 'controller_legal_entity_id', required: false })
   @ApiOkResponse({ type: PrivacyDeclarationsResponseDto })
   @ApiNotFoundResponse({ description: 'Customer not found.' })
   list(
     @Param('id', ResourceIdPipe) customerId: string,
+    @Query('controller_legal_entity_id') controllerLegalEntityId?: string,
   ): Promise<PrivacyDeclarationsResponseDto> {
-    return this.service.getDeclarations(customerId);
+    return this.service.getDeclarations(customerId, controllerLegalEntityId);
   }
 }

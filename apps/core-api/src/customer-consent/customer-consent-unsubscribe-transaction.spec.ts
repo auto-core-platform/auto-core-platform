@@ -25,6 +25,7 @@ describe('withdrawMarketingByUnsubscribeToken transaction ordering', () => {
       },
       $transaction: jest.fn(async (callback: (tx: unknown) => Promise<void>) => {
         const tx = {
+          customerPrivacyNoticeReceipt: { findMany: jest.fn().mockResolvedValue([]) },
           customerConsent: {
             findMany: mocks.findMany,
             findFirst: jest

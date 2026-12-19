@@ -166,13 +166,24 @@ export class PrivacyDeclarationSignatureHandler
         delivery_channel: request.channel,
         signature_request_id: request.id,
         evidence: { ...proof, fields: this.fieldOutcomes(results) },
-        retain_until: consentProofRetainUntil(
+        retain_until: this.receiptRetainUntil(
+          results,
           evidence.signedAt,
           controller?.country_iso,
         ),
       },
     });
     await this.emitSigned(tx, request, evidence);
+  }
+
+  /** Open while a grant from this request is active; the proof-chain stamp closes it when the last one ends. */
+  private receiptRetainUntil(
+    results: SignatureChoiceResult[],
+    signedAt: Date,
+    countryIso: string | null | undefined,
+  ): Date | null {
+    if (results.some((result) => result.outcome === 'GRANTED')) return null;
+    return consentProofRetainUntil(signedAt, countryIso);
   }
 
   /** The consent text version a grant is stored under: the template's own, so the exact wording is provable. */

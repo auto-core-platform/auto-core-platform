@@ -32799,6 +32799,14 @@
         "operationId": "CustomerPrivacyDeclarationController_list",
         "parameters": [
           {
+            "name": "controller_legal_entity_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "id",
             "required": true,
             "in": "path",

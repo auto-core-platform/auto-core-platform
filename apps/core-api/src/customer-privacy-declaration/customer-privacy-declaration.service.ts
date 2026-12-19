@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -96,10 +97,62 @@ export class CustomerPrivacyDeclarationService {
 
   async getDeclarations(
     customerId: string,
+    controllerLegalEntityId?: string,
   ): Promise<PrivacyDeclarationsResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
     const customer = await this.loadCustomer(tenantId, customerId);
-    return buildPrivacyDeclarationsOverview(this.prisma, tenantId, customer);
+    const controllerIds = await this.readableControllerIds(
+      tenantId,
+      controllerLegalEntityId,
+    );
+    return buildPrivacyDeclarationsOverview(
+      this.prisma,
+      tenantId,
+      customer,
+      controllerIds,
+    );
+  }
+
+  /** Same controller and site guard as the consent reads: an explicit controller must be allowed (403), otherwise only allowed ones are listed. */
+  private async readableControllerIds(
+    tenantId: string,
+    requested: string | undefined,
+  ): Promise<string[]> {
+    if (requested) {
+      const controllerId = await resolveControllerLegalEntityId(
+        this.prisma,
+        tenantId,
+        requested,
+      );
+      await this.assertControllerAccess(tenantId, controllerId);
+      return [controllerId];
+    }
+    const entities = await this.prisma.legalEntity.findMany({
+      where: { tenant_id: tenantId, is_active: true },
+      select: { id: true },
+    });
+    const allowed: string[] = [];
+    for (const entity of entities) {
+      try {
+        await this.assertControllerAccess(tenantId, entity.id);
+        allowed.push(entity.id);
+      } catch (error) {
+        if (!(error instanceof ForbiddenException)) throw error;
+      }
+    }
+    return allowed;
+  }
+
+  private async assertControllerAccess(
+    tenantId: string,
+    controllerId: string,
+  ): Promise<void> {
+    await resolveConsentActorMemberId(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+      controllerId,
+    );
   }
 
   private async loadCustomer(

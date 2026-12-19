@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { jest } from '@jest/globals';
+import { stampProofChainRetainUntil } from '../src/customer-consent/customer-consent-retention.helpers.js';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrivacyDeclarationSignatureHandler } from '../src/customer-privacy-declaration/privacy-declaration-signature.handler.js';
@@ -96,7 +97,12 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
     tenantB = await createTestTenant(basePrisma, 'pdecl-b');
     adminA = `Bearer ${createTestAuthToken(authService, tenantA)}`;
     adminB = `Bearer ${createTestAuthToken(authService, tenantB)}`;
-    salesA = await createMemberBearer(basePrisma, authService, tenantA, 'SALES');
+    salesA = await createMemberBearer(
+      basePrisma,
+      authService,
+      tenantA,
+      'SALES',
+    );
     techA = await createMemberBearer(basePrisma, authService, tenantA, 'TECH');
     accountingA = await createMemberBearer(
       basePrisma,
@@ -212,7 +218,9 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
     key?: string,
   ) => {
     const call = request(app.getHttpServer())
-      .post(`/api/customers/${customerId}/privacy-declarations/signature-requests`)
+      .post(
+        `/api/customers/${customerId}/privacy-declarations/signature-requests`,
+      )
       .set('Authorization', bearer);
     if (key) call.set('Idempotency-Key', key);
     return call.send({
@@ -320,9 +328,7 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
     });
 
   it('registers the handler for privacy declarations at the signature core', () => {
-    expect(
-      app.get(SignatureSubjectHandlerRegistry).find(KIND),
-    ).toBe(handler);
+    expect(app.get(SignatureSubjectHandlerRegistry).find(KIND)).toBe(handler);
   });
 
   describe('POST /customers/:id/privacy-declarations/signature-requests', () => {
@@ -429,6 +435,39 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
       await get(customer.id, techA).expect(403);
     });
 
+    it('WHEN the member has a site of entity A only THEN entity B is not listed and asking for it is 403', async () => {
+      const customer = await newCustomer();
+      const entityB = await prisma.legalEntity.create({
+        data: {
+          tenant_id: tenantA.tenantId,
+          name: 'Muster KG',
+          country_iso: 'DE',
+          is_active: true,
+        },
+      });
+      try {
+        const res = await get(customer.id, salesA).expect(200);
+        expect(
+          res.body.controllers.map(
+            (c: { controllerLegalEntityId: string }) =>
+              c.controllerLegalEntityId,
+          ),
+        ).toEqual([entityA]);
+
+        await request(app.getHttpServer())
+          .get(
+            `/api/customers/${customer.id}/privacy-declarations?controller_legal_entity_id=${entityB.id}`,
+          )
+          .set('Authorization', salesA)
+          .expect(403);
+      } finally {
+        await prisma.legalEntity.update({
+          where: { id: entityB.id },
+          data: { is_active: false },
+        });
+      }
+    });
+
     it('WHEN nothing was signed THEN the controller shows the published version and no receipt', async () => {
       const customer = await newCustomer();
       const res = await get(customer.id, adminA).expect(200);
@@ -437,7 +476,9 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
         expect.objectContaining({
           controllerLegalEntityId: entityA,
           customerType: 'PRIVATE',
-          currentVersion: expect.objectContaining({ templateVersionId: versionA }),
+          currentVersion: expect.objectContaining({
+            templateVersionId: versionA,
+          }),
           newVersionOpen: false,
           receipts: [],
           requests: [],
@@ -474,9 +515,9 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
       expect(keys).not.toContain(NEWSLETTER_FIELD);
       expect(keys).not.toContain(SEASONAL_FIELD);
       expect(document.formFields?.every((field) => field.readonly)).toBe(true);
-      expect(
-        createHash('sha256').update(document.file).digest('hex'),
-      ).toBe(row.document_sha256);
+      expect(createHash('sha256').update(document.file).digest('hex')).toBe(
+        row.document_sha256,
+      );
     });
   });
 
@@ -587,9 +628,13 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
       expect(newsletter.map((e) => [e.status, e.source])).toEqual([
         ['REVOKED', 'UNSUBSCRIBE'],
       ]);
-      const receipt = await prisma.customerPrivacyNoticeReceipt.findFirstOrThrow({
-        where: { tenant_id: tenantA.tenantId, customer_id: fixture.customerId },
-      });
+      const receipt =
+        await prisma.customerPrivacyNoticeReceipt.findFirstOrThrow({
+          where: {
+            tenant_id: tenantA.tenantId,
+            customer_id: fixture.customerId,
+          },
+        });
       expect(receipt.evidence).toEqual(
         expect.objectContaining({
           fields: expect.arrayContaining([
@@ -645,6 +690,44 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
       expect(service[0].retain_until).not.toBeNull();
     });
 
+    it('WHEN a signed grant is revoked later THEN the receipt is open while active and then kept at least as long as the consent', async () => {
+      const fixture = await signedFixture();
+      await applySigned(
+        fixture,
+        evidenceFor(fixture, {
+          [SERVICE_FIELD]: 'true',
+          [NEWSLETTER_FIELD]: 'false',
+          [SEASONAL_FIELD]: 'false',
+        }),
+      );
+      const receiptOf = () =>
+        prisma.customerPrivacyNoticeReceipt.findFirstOrThrow({
+          where: {
+            tenant_id: tenantA.tenantId,
+            customer_id: fixture.customerId,
+          },
+        });
+      expect((await receiptOf()).retain_until).toBeNull();
+
+      await prisma.$transaction((tx) =>
+        stampProofChainRetainUntil(tx, {
+          tenantId: tenantA.tenantId,
+          controllerLegalEntityId: entityA,
+          customerId: fixture.customerId,
+          channel: 'EMAIL',
+          purposes: ['SERVICE_REMINDER'],
+          cessationAt: new Date('2032-01-01T00:00:00.000Z'),
+        }),
+      );
+
+      const consent = (await ledger(fixture.customerId))[0];
+      const receipt = await receiptOf();
+      expect(consent.retain_until).not.toBeNull();
+      expect(receipt.retain_until?.getTime()).toBeGreaterThanOrEqual(
+        consent.retain_until?.getTime() ?? Infinity,
+      );
+    });
+
     it('WHEN ACP~RequestId does not match THEN no ledger entry and no receipt exist and an integrity alert is recorded', async () => {
       const fixture = await signedFixture();
 
@@ -660,7 +743,10 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
       expect(await ledger(fixture.customerId)).toHaveLength(0);
       expect(
         await prisma.customerPrivacyNoticeReceipt.count({
-          where: { tenant_id: tenantA.tenantId, customer_id: fixture.customerId },
+          where: {
+            tenant_id: tenantA.tenantId,
+            customer_id: fixture.customerId,
+          },
         }),
       ).toBe(0);
       const row = await prisma.signatureRequest.findFirstOrThrow({
@@ -709,7 +795,10 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
       expect(await ledger(fixture.customerId)).toHaveLength(2);
       expect(
         await prisma.customerPrivacyNoticeReceipt.count({
-          where: { tenant_id: tenantA.tenantId, customer_id: fixture.customerId },
+          where: {
+            tenant_id: tenantA.tenantId,
+            customer_id: fixture.customerId,
+          },
         }),
       ).toBe(1);
     });
@@ -730,9 +819,13 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
       expect(events.map((e) => [e.purpose, e.status])).toEqual([
         ['SEASONAL_OFFERS', 'GRANTED'],
       ]);
-      const receipt = await prisma.customerPrivacyNoticeReceipt.findFirstOrThrow({
-        where: { tenant_id: tenantA.tenantId, customer_id: fixture.customerId },
-      });
+      const receipt =
+        await prisma.customerPrivacyNoticeReceipt.findFirstOrThrow({
+          where: {
+            tenant_id: tenantA.tenantId,
+            customer_id: fixture.customerId,
+          },
+        });
       expect(receipt.evidence).toEqual(
         expect.objectContaining({
           fields: expect.arrayContaining([
@@ -784,9 +877,13 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
           [SEASONAL_FIELD]: 'false',
         }),
       );
-      const receipt = await prisma.customerPrivacyNoticeReceipt.findFirstOrThrow({
-        where: { tenant_id: tenantA.tenantId, customer_id: fixture.customerId },
-      });
+      const receipt =
+        await prisma.customerPrivacyNoticeReceipt.findFirstOrThrow({
+          where: {
+            tenant_id: tenantA.tenantId,
+            customer_id: fixture.customerId,
+          },
+        });
 
       await expect(
         prisma.customerPrivacyNoticeReceipt.update({

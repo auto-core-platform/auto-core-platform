@@ -43130,7 +43130,9 @@ export interface operations {
     };
     CustomerPrivacyDeclarationController_list: {
         parameters: {
-            query?: never;
+            query?: {
+                controller_legal_entity_id?: string;
+            };
             header?: never;
             path: {
                 id: string;
