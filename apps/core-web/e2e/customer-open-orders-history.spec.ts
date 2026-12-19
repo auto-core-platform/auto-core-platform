@@ -62,12 +62,28 @@ async function mockDetail(page: Page, openWorkshopOrders: unknown[]) {
           { id: 'wo-65', order_number: 'WO-2026-0065', status: 'INVOICED', createdAt: '2026-11-03T10:00:00.000Z', tasks: [] },
         ],
         open_workshop_orders: openWorkshopOrders,
+        sales_orders: Array.from({ length: 20 }, (_, i) => ({
+          id: `so-new-${i}`,
+          order_number: `SO-2026-${String(100 + i)}`,
+          status: 'INVOICED',
+          total_amount: 10,
+          createdAt: '2026-11-10T10:00:00.000Z',
+        })),
+        open_sales_orders: openWorkshopOrders.length ? [OLD_OPEN_SALES_ORDER] : [],
         invoices: second ? invoiceRows(21, INVOICE_TOTAL - 20) : invoiceRows(1, 20),
         invoices_meta: meta(second ? 2 : 1, !second),
       }),
     });
   });
 }
+
+const OLD_OPEN_SALES_ORDER = {
+  id: 'so-3',
+  order_number: 'SO-2026-0003',
+  status: 'CONFIRMED',
+  total_amount: 250,
+  createdAt: '2026-01-02T10:00:00.000Z',
+};
 
 const OLD_OPEN_ORDER = {
   id: 'wo-7',
@@ -90,11 +106,13 @@ for (const viewport of [
       await page.goto(`/customers/${CUSTOMER_ID}?tab=orders`);
 
       await expect(page.getByText('WO-2026-0007')).toBeVisible();
+      await expect(page.getByText('SO-2026-0003')).toBeVisible();
+      await expect(page.getByText('SO-2026-0100')).toHaveCount(0);
       // Negative: the invoiced order of the history page is not an open order.
       await expect(page.getByText('WO-2026-0065')).toHaveCount(0);
       await expectNoPageScroll(page);
       await testInfo.attach(`customer-open-order-older-than-20-de-${viewport.width}`, {
-        body: await page.screenshot(),
+        body: await page.getByRole('tabpanel').screenshot(),
         contentType: 'image/png',
       });
       expect(errors).toEqual([]);
@@ -106,7 +124,7 @@ for (const viewport of [
 
       await expect(page.getByText(DE_CUSTOMERS.detail.tables.noActiveOrders)).toBeVisible();
       await testInfo.attach(`customer-open-orders-empty-de-${viewport.width}`, {
-        body: await page.screenshot(),
+        body: await page.getByRole('tabpanel').screenshot(),
         contentType: 'image/png',
       });
     });
@@ -121,7 +139,7 @@ for (const viewport of [
       await loadMore.scrollIntoViewIfNeeded();
       expect((await loadMore.boundingBox())!.height).toBeGreaterThanOrEqual(viewport.width < 640 ? 44 : 36);
       await testInfo.attach(`customer-invoices-20-of-34-de-${viewport.width}`, {
-        body: await page.screenshot(),
+        body: await page.getByRole('tabpanel').screenshot(),
         contentType: 'image/png',
       });
 
@@ -130,7 +148,7 @@ for (const viewport of [
       await expect(page.getByText('RE-2026-0034')).toBeVisible();
       await expect(loadMore).toHaveCount(0);
       await testInfo.attach(`customer-invoices-34-of-34-de-${viewport.width}`, {
-        body: await page.screenshot(),
+        body: await page.getByRole('tabpanel').screenshot(),
         contentType: 'image/png',
       });
     });

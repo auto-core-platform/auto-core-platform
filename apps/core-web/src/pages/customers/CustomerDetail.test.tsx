@@ -801,6 +801,7 @@ describe('CustomerDetail characterization', () => {
       openTab(detail.tabs.invoices)
 
       expect(screen.getByText(detail.tables.noRecentInvoices)).toBeInTheDocument()
+      expect(screen.queryByTestId('customer-invoices-count')).not.toBeInTheDocument()
     })
 
     it('treats a missing invoice list as empty', () => {

@@ -13,7 +13,10 @@ export type CustomerInvoiceHistory = {
 
 /** Invoices of the detail response plus the pages loaded on demand. */
 export function useCustomerInvoiceHistory(customer: CustomerDetailResponse): CustomerInvoiceHistory {
-  const [extraPages, setExtraPages] = useState<{ page: number; invoices: InvoiceSummary[] }>({ page: 1, invoices: [] })
+  // Later pages belong to one customer and one invoice total: a refetch with a new total shifts the pages, so they restart.
+  const key = `${customer.id}:${customer.invoices_meta?.totalCount ?? ''}`
+  const [loaded, setLoaded] = useState<{ key: string; page: number; invoices: InvoiceSummary[] }>({ key, page: 1, invoices: [] })
+  const extraPages = loaded.key === key ? loaded : { key, page: 1, invoices: [] as InvoiceSummary[] }
   const [isLoadingMore, setIsLoadingMore] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
 
@@ -30,10 +33,11 @@ export function useCustomerInvoiceHistory(customer: CustomerDetailResponse): Cus
     const nextPage = extraPages.page + 1
     fetchCustomerInvoiceHistoryPage(customer.id, nextPage)
       .then((result) =>
-        setExtraPages((current) => ({
-          page: nextPage,
-          invoices: [...current.invoices, ...(result.invoices as unknown as InvoiceSummary[])],
-        })),
+        setLoaded((current) => {
+          const base = current.key === key ? current : { key, page: 1, invoices: [] as InvoiceSummary[] }
+          if (base.page + 1 !== nextPage) return current
+          return { key, page: nextPage, invoices: [...base.invoices, ...(result.invoices as unknown as InvoiceSummary[])] }
+        }),
       )
       .catch(() => setLoadFailed(true))
       .finally(() => setIsLoadingMore(false))

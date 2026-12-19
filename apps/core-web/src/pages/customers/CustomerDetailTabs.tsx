@@ -154,9 +154,11 @@ function InvoicesTable({ customer }: { customer: CustomerDetailResponse }) {
   return (
     <Card>
       <CardContent className='p-0'>
-        <p data-testid='customer-invoices-count' className='px-4 py-2 text-sm text-muted-foreground'>
-          {t('detail.tables.invoicesCount', { shown: invoices.length, total: totalCount })}
-        </p>
+        {totalCount > 0 && (
+          <p data-testid='customer-invoices-count' className='px-4 py-2 text-sm text-muted-foreground'>
+            {t('detail.tables.invoicesCount', { shown: invoices.length, total: totalCount })}
+          </p>
+        )}
         <Table>
           <TableHeader>
             <TableRow>
