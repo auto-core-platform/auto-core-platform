@@ -7,6 +7,7 @@ import { createGlobalValidationPipe } from '../src/common/index.js';
 import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
 import { NotificationCloudTasksService } from '../src/notifications/notification-cloud-tasks.service.js';
 import { AuthService } from '../src/auth/auth.service.js';
+import { DashboardRealtimeService } from '../src/dashboard-realtime/dashboard-realtime.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { SiteService } from '../src/site/site.service.js';
 import { WorkshopEstimatePdfRenderer } from '../src/workshop/workshop-estimate-pdf.renderer.js';
@@ -252,6 +253,64 @@ describe('Workshop estimates (e2e)', () => {
       total_tax: '32.00',
       total_gross: '192.00',
     });
+  });
+
+  it('emits an ESTIMATE realtime event with entityId and siteId on create, send and follow-up, without amounts (AUT-2530)', async () => {
+    const emit = jest.spyOn(
+      app.get(DashboardRealtimeService),
+      'emitEntityUpdated',
+    );
+    try {
+      const { orderId } = await createOrderWithLabor(2, 80);
+      const created = await createEstimate(orderId);
+      const versionId = created.body.versions[0].id as string;
+      const estimateEvents = () =>
+        emit.mock.calls
+          .map(([, input]) => input)
+          .filter((input) => input.type === 'ESTIMATE');
+
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(estimateEvents()).toEqual([
+        {
+          type: 'ESTIMATE',
+          action: 'CREATED',
+          entityId: versionId,
+          siteId: mainSiteId,
+          status: 'DRAFT',
+        },
+      ]);
+
+      await api()
+        .post(`/api/workshop/estimates/${versionId}/send`)
+        .set(adminAuth())
+        .expect(200);
+      await api()
+        .post(`/api/workshop/estimates/${versionId}/follow-ups`)
+        .set(adminAuth())
+        .send({ outcome: 'REACHED' })
+        .expect(201);
+
+      const events = estimateEvents();
+      expect(events.map((event) => event.action)).toEqual([
+        'CREATED',
+        'UPDATED',
+        'UPDATED',
+        'UPDATED',
+      ]);
+      for (const event of events) {
+        expect(event.entityId).toBe(versionId);
+        expect(event.siteId).toBe(mainSiteId);
+        expect(Object.keys(event).sort()).toEqual([
+          'action',
+          'entityId',
+          'siteId',
+          'status',
+          'type',
+        ]);
+      }
+    } finally {
+      emit.mockRestore();
+    }
   });
 
   it('keeps one estimate per order and refuses a revision while the draft is open', async () => {
