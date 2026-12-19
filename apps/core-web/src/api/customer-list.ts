@@ -27,6 +27,7 @@ function customerListFilters(queryParams: DataTableQueryParams, customFilters: C
     search: queryParams.search || undefined,
     type: queryParams.filters.find((filter) => filter.field === 'type')?.value,
     restricted: queryParams.filters.find((filter) => filter.field === 'restricted')?.value,
+    privacy_stale: queryParams.filters.find((filter) => filter.field === 'privacy_stale')?.value,
   }
 }
 
@@ -37,6 +38,7 @@ function customerEpisodeKey(queryParams: DataTableQueryParams, customFilters: Cu
     search: filters.search ?? '',
     type: filters.type ?? '',
     restricted: filters.restricted ?? '',
+    privacy_stale: filters.privacy_stale ?? '',
     sortField: queryParams.sortField ?? '',
     sortDirection: queryParams.sortDirection ?? '',
   })

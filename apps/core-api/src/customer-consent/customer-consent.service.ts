@@ -135,6 +135,8 @@ export class CustomerConsentService {
           effective_status: latest?.status ?? null,
           allowed: decision.allowed,
           reason: decision.reason,
+          source: latest?.source ?? null,
+          signature_request_id: latest?.signature_request_id ?? null,
         };
       }),
     );
@@ -186,7 +188,12 @@ export class CustomerConsentService {
     ]);
 
     return {
-      data: rows.map((row) => this.toEventSummary(row)),
+      data: rows.map((row) => ({
+        ...this.toEventSummary(row),
+        text_version: row.text_version,
+        text_snapshot: row.text_snapshot,
+        signature_request_id: row.signature_request_id,
+      })),
       meta: {
         total,
         page,
@@ -676,6 +683,8 @@ export class CustomerConsentService {
         text_version: true,
         text_snapshot: true,
         evidence: true,
+        source: true,
+        signature_request_id: true,
       },
     });
     return rows.map((row) => ({
@@ -687,6 +696,8 @@ export class CustomerConsentService {
       text_version: row.text_version,
       text_snapshot: row.text_snapshot,
       evidence: row.evidence as LedgerEventSlice['evidence'],
+      source: row.source,
+      signature_request_id: row.signature_request_id,
     }));
   }
 

@@ -9,19 +9,17 @@ import { useSignatureOptions, useSignatureRequestsOfVersions, type SignatureRequ
 import type { WorkshopEstimate } from '@/api/workshop-estimates'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { InfoHint } from '@/components/ui/info-hint'
 import {
   SignatureEvidenceDialog,
   SignatureTabletDialog,
   SigningLinkDialog,
 } from '@/components/workshop/EstimateSignatureDialogs'
-import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
+import { RegistryActionRow } from '@/features/actions/RegistryActionRow'
 import {
   buildEstimateSignatureRecord,
   createEstimateSignatureActions,
   type EstimateSignatureContext,
-  type EstimateSignatureRecord,
 } from '@/features/actions/estimate-signature-actions'
 import { ENTITY_ACTION_IDS as ids } from '@/features/actions/entity-action'
 import { latestDownloadableEstimateVersion } from '@/features/actions/work-order-estimate-actions'
@@ -36,8 +34,6 @@ import { useEstimateSignatureHandlers } from '@/features/workshop/use-estimate-s
 import { formatDateTime } from '@/lib/format'
 import { can } from '@/access/access'
 
-type Actions = ReturnType<typeof createEstimateSignatureActions>
-
 const CREATE_ACTIONS = [ids.estimateSignatureTablet, ids.estimateSignatureLinkEmail, ids.estimateSignatureLinkHandout]
 const REQUEST_ACTIONS = [
   ids.estimateSignatureShowLink,
@@ -51,86 +47,6 @@ const REQUEST_ACTIONS = [
 
 function formatOptional(value: string | null | undefined): string {
   return value ? formatDateTime(value) : '—'
-}
-
-type ButtonState = { visible: boolean; reason: string | undefined }
-
-/** Whether a registered action shows as a page button and, while disabled, why. */
-function buttonState(actions: Actions, actionId: string, record: EstimateSignatureRecord, access: Access): ButtonState {
-  const action = actions.find((candidate) => candidate.id === actionId)
-  if (!action || !action.isAllowed(access)) return { visible: false, reason: undefined }
-  const enabled = action.isEnabled(record)
-  const mode = typeof action.whenUnavailable === 'function' ? action.whenUnavailable(record) : action.whenUnavailable
-  if (!enabled && mode !== 'disable') return { visible: false, reason: undefined }
-  return { visible: true, reason: enabled ? undefined : action.unavailableReason?.(record) }
-}
-
-type ButtonProps = {
-  actions: Actions
-  record: EstimateSignatureRecord
-  context: EstimateSignatureContext
-  access: Access
-  busy: boolean
-}
-
-/**
- * One registered action as a page button; a permitted but unavailable one shows its reason right under it. With
- * `sharedReasonId` the reason line is rendered once for the whole row and the button only points to it.
- */
-function SignatureActionButton({
-  actionId,
-  state,
-  sharedReasonId,
-  ...props
-}: ButtonProps & { actionId: string; state: ButtonState; sharedReasonId?: string }) {
-  if (!state.visible) return null
-  const reasonId = sharedReasonId ?? `signature-reason-${actionId}`
-  return (
-    <div className='flex min-w-0 max-w-full flex-col gap-1'>
-      <RegistryActionByIdButton
-        definitions={props.actions}
-        actionId={actionId}
-        record={props.record}
-        runContext={props.context}
-        access={props.access}
-        whenUnavailable='disable'
-        size='sm'
-        showIcon={false}
-        disabled={props.busy}
-        aria-describedby={disabledReasonDescribedBy(reasonId, state.reason)}
-        className='min-h-11 max-sm:h-auto max-sm:whitespace-normal'
-      />
-      {sharedReasonId ? null : <DisabledReason id={reasonId} reason={state.reason} />}
-    </div>
-  )
-}
-
-/** The reason every visible button of the row shares (e.g. no connection), so it is shown once; otherwise undefined. */
-function sharedReason(states: ButtonState[]): string | undefined {
-  const visible = states.filter((state) => state.visible)
-  if (visible.length < 2) return undefined
-  const first = visible[0].reason
-  return first && visible.every((state) => state.reason === first) ? first : undefined
-}
-
-function SignatureActionRow({ ids: actionIds, ...props }: ButtonProps & { ids: string[] }) {
-  const states = actionIds.map((actionId) => buttonState(props.actions, actionId, props.record, props.access))
-  const shared = sharedReason(states)
-  const sharedId = `signature-reason-shared-${actionIds[0]}`
-  return (
-    <>
-      {actionIds.map((actionId, index) => (
-        <SignatureActionButton
-          key={actionId}
-          actionId={actionId}
-          state={states[index]}
-          sharedReasonId={shared ? sharedId : undefined}
-          {...props}
-        />
-      ))}
-      {shared ? <DisabledReason id={sharedId} reason={shared} className='basis-full' /> : null}
-    </>
-  )
 }
 
 function SignatureStatusBlock({ request }: { request: SignatureRequest }) {
@@ -250,7 +166,7 @@ export function EstimateSignatureSection(props: EstimateSignatureSectionProps) {
   const versions = props.estimate?.versions ?? []
   const hasHistory = [...history.byVersion.values()].some((requests) => requests.length > 0)
   if (!record.version || (!canRequest && !hasHistory)) return null
-  const buttonProps = { actions, record, context, access, busy: handlers.busy }
+  const buttonProps = { actions, record, context, access, busy: handlers.busy, reasonIdPrefix: 'signature-reason' }
 
   return (
     <section aria-labelledby='estimate-signature-heading' className='space-y-3 rounded-md border p-3' data-testid='estimate-signature'>
@@ -267,8 +183,8 @@ export function EstimateSignatureSection(props: EstimateSignatureSectionProps) {
       )}
       <SignatureWarningBanner request={record.request} />
       <div className='flex flex-wrap items-start gap-2' data-testid='signature-actions'>
-        <SignatureActionRow {...buttonProps} ids={CREATE_ACTIONS} />
-        <SignatureActionRow {...buttonProps} ids={REQUEST_ACTIONS} />
+        <RegistryActionRow {...buttonProps} ids={CREATE_ACTIONS} />
+        <RegistryActionRow {...buttonProps} ids={REQUEST_ACTIONS} />
       </div>
       <SignatureHistory versions={versions} byVersion={history.byVersion} />
 

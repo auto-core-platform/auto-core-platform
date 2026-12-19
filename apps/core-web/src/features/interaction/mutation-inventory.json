@@ -1163,6 +1163,13 @@
       "sourceFile": "api/estimate-signature.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Creating, refreshing, reminding, replacing and withdrawing a signature request talk to autosign and can apply a customer signature; the card shows only what the server confirmed."
+    },
+    {
+      "operationId": "customer.privacy.signature.command",
+      "owningHook": "usePrivacyCommand",
+      "sourceFile": "api/customer-privacy-declarations.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Requesting, refreshing and withdrawing a privacy declaration signature talk to autosign and can write the customer's consents; the card shows only what the server confirmed."
     }
   ]
 }

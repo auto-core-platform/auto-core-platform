@@ -1357,6 +1357,7 @@ export function WorkshopEstimateCard({
       <EstimateSendDialog
         version={sendTarget}
         customer={customer}
+        workshopOrderId={orderId}
         isSending={isSending}
         onSend={handleSend}
         onClose={() => setSendTarget(null)}

@@ -24,6 +24,8 @@ import {
   PrivacyDeclarationRequestDto,
   PrivacyDeclarationsResponseDto,
 } from './customer-privacy-declaration.dto.js';
+import { EstimateSignatureOptionsDto } from '../workshop/dto/estimate-signature-options.dto.js';
+import { CustomerPrivacyDeclarationOptionsService } from './customer-privacy-declaration-options.service.js';
 import { CustomerPrivacyDeclarationService } from './customer-privacy-declaration.service.js';
 
 /** Privacy declarations of a customer (ADR-0049 §8.1). Session auth; the permission is per route. */
@@ -31,7 +33,10 @@ import { CustomerPrivacyDeclarationService } from './customer-privacy-declaratio
 @Controller('customers/:id/privacy-declarations')
 @UseGuards(PermissionGuard)
 export class CustomerPrivacyDeclarationController {
-  constructor(private readonly service: CustomerPrivacyDeclarationService) {}
+  constructor(
+    private readonly service: CustomerPrivacyDeclarationService,
+    private readonly optionsService: CustomerPrivacyDeclarationOptionsService,
+  ) {}
 
   @Post('signature-requests')
   @ApiHeader({
@@ -66,5 +71,17 @@ export class CustomerPrivacyDeclarationController {
     @Query('controller_legal_entity_id') controllerLegalEntityId?: string,
   ): Promise<PrivacyDeclarationsResponseDto> {
     return this.service.getDeclarations(customerId, controllerLegalEntityId);
+  }
+
+  /** Tablets, default tablet and customer email for the signing choices of one controller (AUT-2736). */
+  @Get('signature-options')
+  @ApiQuery({ name: 'controller_legal_entity_id', required: true })
+  @ApiOkResponse({ type: EstimateSignatureOptionsDto })
+  @ApiNotFoundResponse({ description: 'Customer not found.' })
+  options(
+    @Param('id', ResourceIdPipe) customerId: string,
+    @Query('controller_legal_entity_id') controllerLegalEntityId?: string,
+  ): Promise<EstimateSignatureOptionsDto> {
+    return this.optionsService.options(customerId, controllerLegalEntityId);
   }
 }

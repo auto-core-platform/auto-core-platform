@@ -10350,6 +10350,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/customers/{id}/privacy-declarations/signature-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CustomerPrivacyDeclarationController_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/landing-demo/access": {
         parameters: {
             query?: never;
@@ -11889,6 +11905,13 @@ export interface components {
             effective_status: "GRANTED" | "REVOKED" | "SOFT_OPT_IN" | null;
             allowed: boolean;
             reason: string;
+            /** @enum {string|null} */
+            source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM" | "SIGNATURE" | null;
+            /**
+             * Format: uuid
+             * @description The signature request that recorded the latest entry.
+             */
+            signature_request_id: string | null;
         };
         CommunicationPreferencesResponseDto: {
             /** Format: uuid */
@@ -11918,6 +11941,10 @@ export interface components {
             /** @enum {string} */
             source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM" | "SIGNATURE";
             revoked_at?: Record<string, never> | null;
+            text_version?: string | null;
+            text_snapshot?: string | null;
+            /** Format: uuid */
+            signature_request_id?: string | null;
         };
         CommunicationHistoryResponseDto: {
             data: components["schemas"]["CommunicationEventSummaryDto"][];
@@ -11965,6 +11992,10 @@ export interface components {
             /** @enum {string} */
             source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM" | "SIGNATURE";
             revoked_at?: Record<string, never> | null;
+            text_version?: string | null;
+            text_snapshot?: string | null;
+            /** Format: uuid */
+            signature_request_id?: string | null;
             revision: number;
         };
         /** @enum {string} */
@@ -24009,7 +24040,7 @@ export interface components {
             /** @enum {string} */
             channel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
             /** Format: uuid */
-            templateVersionId: Record<string, never> | null;
+            templateVersionId: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -24047,7 +24078,7 @@ export interface components {
             /** @enum {string} */
             deliveryChannel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
             /** Format: uuid */
-            signatureRequestId: Record<string, never> | null;
+            signatureRequestId: string | null;
             fields: components["schemas"]["PrivacyDeclarationFieldOutcomeDto"][];
         };
         PrivacyDeclarationControllerStateDto: {
@@ -27875,6 +27906,8 @@ export interface operations {
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
+                /** @description Only customers whose latest privacy declaration needs a new signature (computed). */
+                privacy_stale?: "true";
                 /** @description Filter by legacy restriction status. Defaults to "false" (hides legacy-restricted customers). */
                 restricted?: "true" | "false" | "all";
                 /** @description Free-text search term for customer name, company name, email, phone, vehicle plate or VIN, or legacy ID */
@@ -27938,6 +27971,8 @@ export interface operations {
     CustomerController_cappedCount: {
         parameters: {
             query?: {
+                /** @description Only customers whose latest privacy declaration is older than a version that requires a new signature (computed). */
+                privacy_stale?: "true";
                 /** @description Filter by legacy restriction status. Defaults to "false" (hides legacy-restricted customers). */
                 restricted?: "true" | "false" | "all";
                 /** @description Same search as the customer list */
@@ -43650,6 +43685,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PrivacyDeclarationsResponseDto"];
+                };
+            };
+            /** @description Customer not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CustomerPrivacyDeclarationController_options: {
+        parameters: {
+            query: {
+                controller_legal_entity_id: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstimateSignatureOptionsDto"];
                 };
             };
             /** @description Customer not found. */

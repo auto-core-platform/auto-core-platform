@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { bookingRequestKeys } from "@/api/online-booking";
+import { consentKeys } from "@/api/customer-consent";
 import { customerKeys } from "@/api/customers";
 import { hrKeys } from "@/api/hr";
 import { employeeKeys } from "@/api/employees";
@@ -257,7 +258,7 @@ describe("entity types added by AUT-2508", () => {
     ["BAY", [bayKeys.all, workshopKeys.all]],
     ["SITE", [siteKeys.all, workshopKeys.all]],
     ["CUSTOMER_NOTE", [customerKeys.all]],
-    ["SIGNATURE_REQUEST", [workshopKeys.all]],
+    ["SIGNATURE_REQUEST", [workshopKeys.all, consentKeys.all]],
   ] as const)("maps %s to its list query keys", (type, keys) => {
     expect(getDomainQueryKeysForEntityType(type)).toEqual(keys);
   });

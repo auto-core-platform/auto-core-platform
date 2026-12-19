@@ -11,6 +11,7 @@ import {
 } from "@/features/realtime/realtime-query-roots";
 import { hashKey, type QueryKey } from "@tanstack/react-query";
 import { creditNoteKeys } from "@/api/useCreditNotes";
+import { consentKeys } from "@/api/customer-consent";
 import { customerKeys } from "@/api/customers";
 import { hrKeys } from "@/api/hr";
 import { inventoryKeys } from "@/api/inventory";
@@ -100,10 +101,10 @@ const entityInvalidationMap: Record<
     dashboardSourceKeys: [],
     domainQueryKeys: [customerKeys.all],
   },
-  // The open KVA card reloads on a signature status change without a page reload (AUT-2735).
+  // The open KVA card and the customer's privacy declaration card reload on a signature status change (AUT-2735, AUT-2736).
   SIGNATURE_REQUEST: {
     dashboardSourceKeys: [],
-    domainQueryKeys: [workshopKeys.all],
+    domainQueryKeys: [workshopKeys.all, consentKeys.all],
   },
   VENDOR: {
     dashboardSourceKeys: ["vendors"],

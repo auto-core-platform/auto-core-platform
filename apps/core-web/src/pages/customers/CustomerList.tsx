@@ -24,6 +24,7 @@ import { CustomerPeekSheet } from '@/features/peek/CustomerPeekSheet'
 import { usePeekSearchParam } from '@/features/peek/use-peek-search-param'
 import { CustomerIconCell, CustomerNameCell } from './customer-list-cells'
 import { useCustomerListRowBehaviour } from './useCustomerListRowBehaviour'
+import { CustomerPrivacyStaleFilter } from '@/components/customers/CustomerPrivacyStaleFilter'
 import { CustomerRestrictedFilter } from '@/components/customers/CustomerRestrictedFilter'
 
 export const CUSTOMER_CREATE_DIALOG_ACTION_IDS = [ENTITY_ACTION_IDS.customerCreate, 'create'] as const
@@ -93,6 +94,11 @@ export default function CustomerList() {
   const handleRestrictedToggle = (next: boolean) => {
     const otherFilters = tableState.columnFilters.filter((f) => f.id !== 'restricted')
     tableState.setColumnFilters(next ? [...otherFilters, { id: 'restricted', value: 'true' }] : otherFilters)
+  }
+  const privacyStaleOnly = queryParams.filters.some((f) => f.field === 'privacy_stale' && f.value === 'true')
+  const handlePrivacyStaleToggle = (next: boolean) => {
+    const otherFilters = tableState.columnFilters.filter((f) => f.id !== 'privacy_stale')
+    tableState.setColumnFilters(next ? [...otherFilters, { id: 'privacy_stale', value: 'true' }] : otherFilters)
   }
   const customFields = useCustomFieldList<Customer>('CUSTOMER')
   const list = useCustomerListState(queryParams, customFields.params)
@@ -171,6 +177,7 @@ export default function CustomerList() {
         toolbarFilters={
           <div className="flex min-w-0 basis-full flex-wrap items-center gap-2">
             <CustomerRestrictedFilter restrictedOnly={restrictedOnly} onToggle={handleRestrictedToggle} />
+            <CustomerPrivacyStaleFilter active={privacyStaleOnly} onToggle={handlePrivacyStaleToggle} />
             <CustomFieldListFilters definitions={customFields.definitions} filters={customFields.filters} onApply={customFields.apply} />
           </div>
         }

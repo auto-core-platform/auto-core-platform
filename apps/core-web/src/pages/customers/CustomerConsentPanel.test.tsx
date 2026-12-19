@@ -5,6 +5,7 @@ import { accessForRole } from '@/access/test-access'
 import * as consentApi from '@/api/customer-consent'
 import * as authSessionApi from '@/api/auth-session'
 import * as sitesApi from '@/api/sites'
+import * as privacyApi from '@/api/customer-privacy-declarations'
 import { CustomerConsentPanel } from './CustomerConsentPanel'
 
 vi.mock('@/api/customer-consent')
@@ -12,6 +13,7 @@ vi.mock('@/api/auth-session')
 const access = vi.hoisted(() => ({ role: null as 'OWNER' | null }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(access.role) }))
 vi.mock('@/api/sites')
+vi.mock('@/api/customer-privacy-declarations')
 
 const LE_1 = { id: 'site-1', code: 'S1', name: 'Site 1', legalEntityId: 'le-1', legalEntityName: 'Autohaus Nord GmbH' }
 const LE_2 = { id: 'site-2', code: 'S2', name: 'Site 2', legalEntityId: 'le-2', legalEntityName: 'Autohaus Süd GmbH' }
@@ -38,6 +40,16 @@ function mockQueries(
     history as unknown as ReturnType<typeof consentApi.useCustomerCommunicationHistory>,
   )
 }
+
+beforeEach(() => {
+  vi.mocked(privacyApi.usePrivacyDeclarations).mockReturnValue(
+    { data: [], isLoading: false } as unknown as ReturnType<typeof privacyApi.usePrivacyDeclarations>,
+  )
+  vi.mocked(privacyApi.usePrivacySignatureOptionsByController).mockReturnValue(new Map())
+  vi.mocked(privacyApi.usePrivacyCommand).mockReturnValue(
+    { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof privacyApi.usePrivacyCommand>,
+  )
+})
 
 describe('CustomerConsentPanel loading states (AUT-659)', () => {
   beforeEach(() => {

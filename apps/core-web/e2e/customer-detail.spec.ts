@@ -466,6 +466,7 @@ test.describe('Customer consent multi-LE (AUT-1103)', () => {
     requestedHistoryLeIds?: string[],
   ) {
     return Promise.all([
+      page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/privacy-declarations`)), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ controllers: [] }) })),
       page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-preferences`)), (route) => {
         const leId = new URL(route.request().url()).searchParams.get('controller_legal_entity_id');
         if (!leId) {
@@ -594,6 +595,7 @@ test.describe('Customer consent multi-LE (AUT-1103)', () => {
 
   test('Scenario 6: consent 400 failure does not block switching to other customer detail tabs', async ({ page }, testInfo) => {
     await mockBaseCustomerRoutes(page, [SITE_1, SITE_2], []);
+    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/privacy-declarations`)), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ controllers: [] }) }));
     await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-preferences`)), (route) =>
       route.fulfill({
         status: 400,
@@ -720,6 +722,7 @@ test.describe('Customer detail tab strip on phone (AUT-1110)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 'le-1', name: 'Demo GmbH', country_iso: 'AT', is_active: true }]) }),
     );
+    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/privacy-declarations`)), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ controllers: [] }) }));
     await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-preferences`)), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ email_opt_in: false, sms_opt_in: false, phone_opt_in: false, post_opt_in: false, whatsapp_opt_in: false }) }),
     );
@@ -835,6 +838,7 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
       page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/(activity|notes)`)), (route) =>
         route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }) }),
       ),
+      page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/privacy-declarations`)), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ controllers: [] }) })),
       page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-preferences`)), (route) =>
         route.fulfill({
           status: 200,

@@ -3,9 +3,11 @@ import { AuditModule } from '../audit/audit.module.js';
 import { CommonModule } from '../common/common.module.js';
 import { CustomerConsentModule } from '../customer-consent/customer-consent.module.js';
 import { DomainEventStoreModule } from '../domain-event-store/domain-event-store.module.js';
+import { AutosignModule } from '../integrations/autosign/autosign.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { SignatureModule } from '../signature/signature.module.js';
 import { CustomerPrivacyDeclarationController } from './customer-privacy-declaration.controller.js';
+import { CustomerPrivacyDeclarationOptionsService } from './customer-privacy-declaration-options.service.js';
 import { CustomerPrivacyDeclarationService } from './customer-privacy-declaration.service.js';
 import { PrivacyDeclarationSignatureHandler } from './privacy-declaration-signature.handler.js';
 
@@ -21,10 +23,12 @@ import { PrivacyDeclarationSignatureHandler } from './privacy-declaration-signat
     DomainEventStoreModule,
     CustomerConsentModule,
     SignatureModule,
+    AutosignModule,
   ],
   controllers: [CustomerPrivacyDeclarationController],
   providers: [
     CustomerPrivacyDeclarationService,
+    CustomerPrivacyDeclarationOptionsService,
     PrivacyDeclarationSignatureHandler,
   ],
 })

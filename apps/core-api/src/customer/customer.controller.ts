@@ -104,6 +104,7 @@ async function findAllCustomersOffset(
     },
     search,
     query.restricted,
+    query.privacy_stale === 'true',
   );
 
   return {
@@ -201,6 +202,13 @@ export class CustomerController {
     description:
       'Filter by legacy restriction status. Defaults to "false" (hides legacy-restricted customers).',
     schema: { type: 'string', enum: ['true', 'false', 'all'] },
+  })
+  @ApiQuery({
+    name: 'privacy_stale',
+    required: false,
+    description:
+      'Only customers whose latest privacy declaration needs a new signature (computed).',
+    schema: { type: 'string', enum: ['true'] },
   })
   @ApiQuery({
     name: 'limit',

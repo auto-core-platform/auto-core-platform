@@ -60,7 +60,7 @@ export class PrivacyDeclarationRequestDto {
   @ApiProperty({ enum: SignatureRequestChannel })
   channel!: SignatureRequestChannel;
 
-  @ApiProperty({ format: 'uuid', nullable: true })
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
   templateVersionId!: string | null;
 
   @ApiProperty({ type: String, format: 'date-time' })
@@ -115,7 +115,7 @@ export class PrivacyNoticeReceiptDto {
   @ApiProperty({ enum: SignatureRequestChannel })
   deliveryChannel!: SignatureRequestChannel;
 
-  @ApiProperty({ format: 'uuid', nullable: true })
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
   signatureRequestId!: string | null;
 
   @ApiProperty({ type: [PrivacyDeclarationFieldOutcomeDto] })

@@ -3,6 +3,7 @@ import { useRecordActionNavigation } from '@/features/actions/use-record-action-
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { ACTION_DIALOG_SEARCH_PARAM, useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { useAccess } from '@/access/use-access'
+import { can } from '@/access/access'
 import { canManageCustomerConsent } from '@/features/actions/action-role-predicates'
 import { createCustomerPageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useLocation } from 'react-router-dom'
@@ -11,6 +12,9 @@ import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useCustomerCommunicationHistory, useCustomerCommunicationPreferences } from '@/api/customer-consent'
+import { usePrivacyDeclarations, usePrivacySignatureOptionsByController } from '@/api/customer-privacy-declarations'
+import { ConsentSourceNote } from './privacy/ConsentSourceNote'
+import { CustomerPrivacyCards } from './privacy/CustomerPrivacyCard'
 import { useCustomerConsentActions } from './useCustomerConsentActions'
 import { CardSkeleton } from '@/components/ui/skeleton-presets'
 import { useConsentControllerSelection } from './customer-consent-controller'
@@ -20,6 +24,7 @@ import {
   ConsentHistoryCard,
   ConsentPreferencesContent,
   ConsentRevokeDialog,
+  MARKETING_PURPOSES,
 } from './customer-consent-parts'
 
 type CustomerConsentPanelProps = {
@@ -113,6 +118,15 @@ export function CustomerConsentPanel({
 
   const controller = useConsentControllerSelection(existingControllerLegalEntityIds)
   const { controllerLegalEntityId, sitesResolved } = controller
+  const access = useAccess()
+  const privacy = usePrivacyDeclarations(customerId, sitesResolved && can(access, 'customer.consent.read'))
+  const controllers = privacy.data ?? []
+  const privacyOptions = usePrivacySignatureOptionsByController(
+    customerId,
+    controllers.map((entry) => entry.controllerLegalEntityId),
+    can(access, 'customer.privacy.signature.request'),
+  )
+  const privacyState = controllers.find((entry) => entry.controllerLegalEntityId === controllerLegalEntityId)
 
   const {
     data: preferences,
@@ -170,11 +184,23 @@ export function CustomerConsentPanel({
             actions={
               <ConsentRecordButtons customerId={customerId} disabled={isPending || !preferences} />
             }
+            sources={
+              <ConsentSourceNote
+                customerId={customerId}
+                rows={(preferences?.preferences ?? []).filter((row) => MARKETING_PURPOSES.has(row.purpose))}
+                state={privacyState}
+              />
+            }
           />
         </CardContent>
       </Card>
 
+      <CustomerPrivacyCards customerId={customerId} controllers={controllers} optionsByController={privacyOptions} />
+
       <ConsentHistoryCard
+        customerId={customerId}
+        receipts={privacyState?.receipts}
+        privacyState={privacyState}
         history={history}
         loading={historyLoading}
         isError={historyIsError}

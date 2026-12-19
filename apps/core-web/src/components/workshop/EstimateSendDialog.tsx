@@ -23,6 +23,10 @@ import {
   AutosignTabletChoice,
   useEstimateAutosignOptions,
 } from '@/components/workshop/EstimateSendAutosign'
+import {
+  EstimatePrivacyAlongsideHint,
+  useEstimatePrivacyAlongside,
+} from '@/components/workshop/EstimatePrivacyAlongside'
 import { getErrorBody } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import {
@@ -89,6 +93,8 @@ function describeSendFailure(
 interface EstimateSendDialogProps {
   version: WorkshopEstimateVersionSummary | null
   customer: EstimateSendCustomer | null
+  /** The order of the estimate; only context for the privacy declaration sent along (AUT-2736). */
+  workshopOrderId?: string
   isSending: boolean
   /** Sends the version. Rejects with the API error, which the dialog shows. */
   onSend: (version: WorkshopEstimateVersionSummary, channel: EstimateSendChannel, signature?: SignatureInput) => Promise<void>
@@ -248,12 +254,17 @@ function SendFooter({
   )
 }
 
-function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose }: BodyProps) {
+function EstimateSendDialogBody({ version, customer, workshopOrderId, isSending, onSend, onClose }: BodyProps) {
   const { t } = useTranslation('workshop')
   const [emailConfirmed, setEmailConfirmed] = useState(false)
   const { email, needsConfirmation, isLoading } = useSendRecipient(customer)
-  const { error, missingFields, working, handleSend } = useEstimateSend({ version, customer, needsConfirmation, onSend })
   const autosign = useEstimateAutosignOptions(version.id, version.id !== PENDING_REVISION_ID)
+  const alongside = useEstimatePrivacyAlongside(customer?.id, workshopOrderId, autosign.options !== null)
+  const sendThenPrivacy: BodyProps['onSend'] = async (sent, channel, signature) => {
+    await onSend(sent, channel, signature)
+    if (channel === 'AUTOSIGN' && signature?.channel === 'TABLET' && signature.clientId) await alongside.sendAlong(signature.clientId)
+  }
+  const { error, missingFields, working, handleSend } = useEstimateSend({ version, customer, needsConfirmation, onSend: sendThenPrivacy })
   const busy = working !== null || isSending
   const canEmail = !busy && email.length > 0 && !isLoading && (!needsConfirmation || emailConfirmed)
 
@@ -268,6 +279,7 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
         <SendRecipientSummary email={email} />
         {needsConfirmation && <EmailConfirmation checked={emailConfirmed} disabled={busy} onChange={setEmailConfirmed} />}
         <AutosignTabletChoice autosign={autosign} disabled={busy} />
+        <EstimatePrivacyAlongsideHint alongside={alongside} disabled={busy} />
         {error && <SendErrorAlert message={error} missingFields={missingFields} customerId={customer?.id} />}
       </div>
 

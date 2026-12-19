@@ -110,6 +110,9 @@ export function useCustomers(
                         const restrictedFilter = queryParams.filters.find((f) => f.field === 'restricted')?.value
                         if (restrictedFilter) params.append('restricted', restrictedFilter)
 
+                        const privacyStaleFilter = queryParams.filters.find((f) => f.field === 'privacy_stale')?.value
+                        if (privacyStaleFilter) params.append('privacy_stale', privacyStaleFilter)
+
                         url += `?${params.toString()}`
                     }
 
