@@ -73,10 +73,10 @@ export class CustomerPrivacyDeclarationService {
     );
     const connection = await this.usableConnection(tenantId, controllerId);
     const recipientEmail = this.recipientEmail(customer, dto);
-    if (dto.workshopOrderId) {
-      await this.assertOrderInTenant(tenantId, dto.workshopOrderId);
-    }
     const siteId = await this.siteContext.getSiteId();
+    if (dto.workshopOrderId) {
+      await this.assertOrderInSite(tenantId, siteId, dto.workshopOrderId);
+    }
     const actorUserId = this.tenantContext.getAuthenticatedUser()?.userId;
     const created = await this.createReplacing({
       tenantId,
@@ -194,12 +194,13 @@ export class CustomerPrivacyDeclarationService {
     return email;
   }
 
-  private async assertOrderInTenant(
+  private async assertOrderInSite(
     tenantId: string,
+    siteId: string,
     orderId: string,
   ): Promise<void> {
     const order = await this.prisma.workshopOrder.findFirst({
-      where: { tenant_id: tenantId, id: orderId },
+      where: { tenant_id: tenantId, site_id: siteId, id: orderId },
       select: { id: true },
     });
     if (!order) throw new NotFoundException('Workshop order not found.');

@@ -121,26 +121,27 @@ describe('privacy declaration form', () => {
       });
     });
 
-    it.each(['ACP~RequestId', 'ACP~TemplateVersionId', 'ACP~ControllerLegalEntityId'])(
-      'rejects a mismatching %s',
-      (field) => {
-        const reading = readSignedForm(
-          MANIFEST,
-          EXPECTED,
-          returned(
-            { c_service: 'true', c_news: 'true' },
-            {
-              'ACP~RequestId': 'req-1',
-              'ACP~TemplateVersionId': 'ver-1',
-              'ACP~ControllerLegalEntityId': 'le-1',
-              [field]: 'other',
-            },
-          ),
-        );
+    it.each([
+      'ACP~RequestId',
+      'ACP~TemplateVersionId',
+      'ACP~ControllerLegalEntityId',
+    ])('rejects a mismatching %s', (field) => {
+      const reading = readSignedForm(
+        MANIFEST,
+        EXPECTED,
+        returned(
+          { c_service: 'true', c_news: 'true' },
+          {
+            'ACP~RequestId': 'req-1',
+            'ACP~TemplateVersionId': 'ver-1',
+            'ACP~ControllerLegalEntityId': 'le-1',
+            [field]: 'other',
+          },
+        ),
+      );
 
-        expect(reading).toEqual({ ok: false, problem: 'CONTROL_MISMATCH' });
-      },
-    );
+      expect(reading).toEqual({ ok: false, problem: 'CONTROL_MISMATCH' });
+    });
 
     it('rejects a missing control field', () => {
       const reading = readSignedForm(MANIFEST, EXPECTED, [
