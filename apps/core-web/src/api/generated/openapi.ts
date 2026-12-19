@@ -18143,6 +18143,25 @@ export interface components {
             /** @description True when the order can no longer be changed (invoiced, cancelled, completed stock prep). Such a proposal can only be rejected. */
             is_locked: boolean;
         };
+        AgentProposalSubjectRefDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description Readable name: customer name, plate, number. */
+            label: string;
+        };
+        AgentProposalSubjectContextDto: {
+            customer: components["schemas"]["AgentProposalSubjectRefDto"] | null;
+            /** @description Holder (owner customer) a vehicle proposal assigns. */
+            holder: components["schemas"]["AgentProposalSubjectRefDto"] | null;
+            vehicle: components["schemas"]["AgentProposalSubjectRefDto"] | null;
+            order: components["schemas"]["AgentProposalSubjectRefDto"] | null;
+            invoice: components["schemas"]["AgentProposalSubjectRefDto"] | null;
+            bay_name: string | null;
+            /** @description Current customer values of the fields a customer.update proposal changes, keyed by field name. */
+            customer_current: {
+                [key: string]: string | null;
+            } | null;
+        };
         AgentProposalResponseDto: {
             id: string;
             tenant_id: string;
@@ -18158,6 +18177,8 @@ export interface components {
             effective_summary: components["schemas"]["AgentProposalEffectiveSummaryDto"];
             /** @description Readable workshop order context (order number, customer, vehicle). Filled on list and detail reads; null for other proposals, on write responses, and when the order is not visible to the caller. */
             workshop_order_summary: components["schemas"]["AgentProposalWorkshopOrderSummaryDto"] | null;
+            /** @description Readable customer, vehicle, order, invoice and bay of the proposal. Filled on list and detail reads; null when nothing resolves. */
+            subject_context: components["schemas"]["AgentProposalSubjectContextDto"] | null;
             preview_json: {
                 [key: string]: unknown;
             } | null;
