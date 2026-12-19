@@ -690,10 +690,37 @@ export class PurchaseReceiptService {
     if (lineIds.length === 0) {
       return;
     }
+    // A line can be split over several reservations (stock and PO): it is staged only when all of them together
+    // cover the line, as in the pick (`findFullyStagedLineIds`).
+    const lines = await tx.workshopTaskLineItem.findMany({
+      where: { tenant_id: tenantId, id: { in: lineIds } },
+      select: {
+        id: true,
+        quantity: true,
+        parts_reservations: {
+          where: {
+            tenant_id: tenantId,
+            detached_at: null,
+            status: { not: PartsReservationStatus.CANCELLED },
+          },
+          select: { quantity_staged: true },
+        },
+      },
+    });
+    const coveredIds = lines
+      .filter((line) =>
+        line.parts_reservations
+          .reduce((sum, r) => sum.add(r.quantity_staged), new Decimal(0))
+          .gte(line.quantity),
+      )
+      .map((line) => line.id);
+    if (coveredIds.length === 0) {
+      return;
+    }
     await tx.workshopTaskLineItem.updateMany({
       where: {
         tenant_id: tenantId,
-        id: { in: lineIds },
+        id: { in: coveredIds },
         type: WorkshopLineItemType.PART,
         part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
       },
