@@ -5,10 +5,10 @@ import {
   Get,
   HttpCode,
   Param,
-  ParseUUIDPipe,
   Post,
   Put,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiAcceptedResponse,
   ApiCreatedResponse,
@@ -56,7 +56,7 @@ export class PushController {
   @HttpCode(204)
   @ApiOperation({ summary: 'Remove one of my push devices' })
   @ApiNoContentResponse()
-  revokeDevice(@Param('id', ParseUUIDPipe) id: string) {
+  revokeDevice(@Param('id', ResourceIdPipe) id: string) {
     return this.pushService.revokeDevice(id);
   }
 

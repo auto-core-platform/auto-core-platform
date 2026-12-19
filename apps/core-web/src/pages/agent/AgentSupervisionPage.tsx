@@ -41,7 +41,6 @@ export default function AgentSupervisionPage() {
               {t('header.title')}
             </h1>
             <div className="flex items-center gap-1.5">
-              <p className="text-muted-foreground">{t('header.subtitle')}</p>
               <InfoHint label={t('banner.infoAria')} data-testid="agent-safety-info">
                   {t('banner.description')}
                 </InfoHint>

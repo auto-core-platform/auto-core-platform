@@ -1,6 +1,5 @@
 import {
   Injectable,
-  BadRequestException,
   ConflictException,
   NotFoundException,
   UnprocessableEntityException,
@@ -22,6 +21,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { SiteContextService } from '../site/site-context.service.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
 import {
+  assertReceiptInput,
   createReceiptDocument,
   type ReceiptDocumentInput,
 } from './purchase-receipt-document.helpers.js';
@@ -59,7 +59,7 @@ const RECEIVABLE_STATUSES: ReadonlySet<PurchaseOrderStatus> = new Set([
 const RECEIPT_PO_INCLUDE = {
   items: {
     include: {
-      catalog_item: { select: { sku: true } },
+      catalog_item: { select: { sku: true, unit: true } },
       parts_reservation: {
         select: {
           id: true,
@@ -312,7 +312,7 @@ export class PurchaseReceiptService {
         {
           tenant_id: tenantId,
           site_id: warehouse.site_id,
-          name: 'General Bin',
+          name: 'Allgemeiner Lagerplatz',
           code,
           type: 'bin',
           parent_id: warehouse.id,
@@ -409,6 +409,7 @@ export class PurchaseReceiptService {
     warehouseRootId?: string,
     document?: ReceiptDocumentInput,
   ): Promise<ReceiptResult> {
+    assertReceiptInput(receivedItems.length, document?.receivedOn);
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
 
@@ -500,9 +501,11 @@ export class PurchaseReceiptService {
 
   private assertReceivable(order: ReceiptPurchaseOrder): void {
     if (!RECEIVABLE_STATUSES.has(order.status)) {
-      throw new BadRequestException(
-        'Only DRAFT, SENT, or PARTIAL purchase orders can receive items',
-      );
+      throw new ConflictException({
+        code: 'PURCHASE_ORDER_NOT_RECEIVABLE',
+        message: 'Purchase order cannot receive items in its current status.',
+        status: order.status,
+      });
     }
   }
 
@@ -710,6 +713,15 @@ export class PurchaseReceiptService {
     orderId: string,
     currentStatus: PurchaseOrderStatus,
   ): Promise<PurchaseOrderWithItems> {
+    // Every receipt touches the header: `updatedAt` rises and the realtime extension emits one PURCHASE_ORDER event
+    // per receipt after commit (deduplicated within the transaction), also when the status stays (AUT-2508).
+    // The write result names the site, so the event goes to the site room and shares its dedupe key with the status
+    // update of the same receipt.
+    await tx.purchaseOrder.update({
+      where: { id: orderId },
+      data: { updatedAt: new Date() },
+      select: { id: true, site_id: true },
+    });
     const updatedPO = await tx.purchaseOrder.findFirst({
       where: { id: orderId, tenant_id: tenantId, site_id: siteId },
       include: { items: PURCHASE_ORDER_ITEMS_ORDERED },

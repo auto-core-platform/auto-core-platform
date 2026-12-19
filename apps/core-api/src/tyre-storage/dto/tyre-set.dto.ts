@@ -23,6 +23,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 import {
   TyreRimType,
   TyreSeason,
@@ -140,7 +141,7 @@ export class CreateTyreSetDto {
 
   @ApiPropertyOptional({ type: String, format: 'date' })
   @IsOptional()
-  @IsDateString()
+  @IsCalendarDate('DATE_INVALID')
   plannedSwapOn?: string;
 
   @ApiPropertyOptional({
@@ -252,7 +253,7 @@ export class UpdateTyreSetDto {
 
   @ApiPropertyOptional({ type: String, format: 'date' })
   @IsOptional()
-  @IsDateString()
+  @IsCalendarDate('DATE_INVALID')
   plannedSwapOn?: string | null;
 }
 
@@ -319,7 +320,7 @@ export class TyreSetLocationActionDto {
 
   @ApiPropertyOptional({ type: String, format: 'date-time' })
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   occurredAt?: string;
 
   @ApiPropertyOptional({

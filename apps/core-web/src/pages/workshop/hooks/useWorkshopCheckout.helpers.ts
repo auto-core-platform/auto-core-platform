@@ -1,11 +1,15 @@
+import { toast } from 'sonner'
+import { runAfterSave } from '@/components/document-save/runAfterSave'
+import { i18n } from '@/lib/i18n'
 import type { CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
 import type { NavigateFunction } from 'react-router-dom'
 import type { Invoice } from '@/api/types'
+import type { MissingCustomerField } from '@/lib/customer-identity-error'
 import type { EstimateApprovalGate } from '@/features/workshop/estimate-approval-store'
 import type { GroupedCheckoutTask } from './useWorkshopCalculations'
 import type { DiscountState } from './useWorkshopCalculations'
-import { resolveCheckoutFooterTotal } from '@/lib/workshop-checkout-billing'
 import type { CheckoutFooterProps } from '../components/CheckoutFooter'
+import { fixedInvoiceTotals } from '../components/checkout-vat'
 import {
   buildCheckoutFooterProps,
   computeTaskLineDiscountOverrides,
@@ -24,6 +28,7 @@ export function createWorkshopCheckoutEventHandlers(params: {
   setIsCheckoutOpen: React.Dispatch<React.SetStateAction<boolean>>
   setIsIssueConfirmOpen: React.Dispatch<React.SetStateAction<boolean>>
   setIsIssueConfirming: React.Dispatch<React.SetStateAction<boolean>>
+  setIssueMissingFields: (fields: MissingCustomerField[]) => void
   canCreateDraftInCheckout: boolean
   canIssueInvoiceInCheckout: boolean
   orderId: string | undefined
@@ -47,6 +52,8 @@ export function createWorkshopCheckoutEventHandlers(params: {
       }
     }) => Promise<unknown>
   }
+  beginIssueRequest: () => boolean
+  endIssueRequest: () => void
   issueInvoice: {
     mutateAsync: (
       input:
@@ -101,6 +108,7 @@ export function createWorkshopCheckoutEventHandlers(params: {
       updateInvoiceDiscount: params.updateInvoiceDiscount,
       issueInvoice: params.issueInvoice,
       override: override ?? params.issueOverride,
+      onCustomerIncomplete: params.setIssueMissingFields,
     })
     if (issued) params.clearIssueOverride?.()
     return issued
@@ -108,20 +116,30 @@ export function createWorkshopCheckoutEventHandlers(params: {
 
   // Issuing is irreversible: the button only opens the confirmation, the dialog confirm issues.
   const requestIssueInvoice = async () => {
-    if (!params.activeInvoiceId || !params.canIssueInvoiceInCheckout) return
-    const saved = await saveDiscountsBeforeIssueDialog({
-      activeInvoiceId: params.activeInvoiceId,
-      fetchedInvoice: params.fetchedInvoice,
-      lineDiscountOverrides: params.lineDiscountOverrides,
-      checkoutLineRowByRowKey: params.checkoutLineRowByRowKey,
-      updateInvoiceDiscount: params.updateInvoiceDiscount,
-    })
-    if (saved) params.setIsIssueConfirmOpen(true)
+    if (!params.activeInvoiceId || !params.canIssueInvoiceInCheckout) {
+      toast.error(i18n.t('checkout.toast.issueUnavailable', { ns: 'workshop' }))
+      return
+    }
+    // Save first, then open the confirmation; a second click while saving joins the same request.
+    if (!params.beginIssueRequest()) return
+    const activeInvoiceId = params.activeInvoiceId
+    await runAfterSave(
+      () =>
+        saveDiscountsBeforeIssueDialog({
+          activeInvoiceId,
+          fetchedInvoice: params.fetchedInvoice,
+          lineDiscountOverrides: params.lineDiscountOverrides,
+          checkoutLineRowByRowKey: params.checkoutLineRowByRowKey,
+          updateInvoiceDiscount: params.updateInvoiceDiscount,
+        }),
+      () => params.setIsIssueConfirmOpen(true),
+    ).finally(params.endIssueRequest)
   }
 
   const confirmIssueInvoice = async () => {
     // Covers the whole discount-save-then-issue chain so the dialog cannot be cancelled mid-way.
     params.setIsIssueConfirming(true)
+    params.setIssueMissingFields([])
     try {
       const issued = await handleIssueInvoiceInCheckout()
       if (issued) params.setIsIssueConfirmOpen(false)
@@ -130,7 +148,10 @@ export function createWorkshopCheckoutEventHandlers(params: {
     }
   }
 
-  const cancelIssueInvoice = () => params.setIsIssueConfirmOpen(false)
+  const cancelIssueInvoice = () => {
+    params.setIssueMissingFields([])
+    params.setIsIssueConfirmOpen(false)
+  }
 
   const handleToggleGroup = (taskId: string) => {
     params.setExpandedTaskGroups((previous) => ({
@@ -204,7 +225,6 @@ export function buildWorkshopCheckoutChrome(params: {
   activeInvoiceId: string | null | undefined
   fetchedInvoice: Invoice | null | undefined
   checkoutGrossTotal: number
-  orderGrandTotal: number
   primaryCheckoutActionLabel: string
   handlers: ReturnType<typeof createWorkshopCheckoutEventHandlers>
   isInvoiceLoading: boolean
@@ -226,18 +246,8 @@ export function buildWorkshopCheckoutChrome(params: {
   onIssueOverrideChange?: (payload: CustomerBlockOverridePayload | undefined) => void
   issueBlocked?: boolean
   overrideKey?: string
-}): { checkoutFooterTotal: number; footerProps: CheckoutFooterProps } {
-  const resolvedFooterTotal = resolveCheckoutFooterTotal(
-    params.isCheckoutOpen,
-    Boolean(params.activeInvoiceId && params.fetchedInvoice),
-    params.checkoutGrossTotal,
-    params.orderGrandTotal,
-  )
-  const checkoutFooterTotal = resolvedFooterTotal.amount
-
+}): { footerProps: CheckoutFooterProps } {
   const footerProps = buildCheckoutFooterProps({
-    checkoutFooterTotal,
-    checkoutFooterTotalKind: resolvedFooterTotal.kind,
     isCheckoutOpen: params.isCheckoutOpen,
     primaryActionLabel: params.primaryCheckoutActionLabel,
     onPrimaryAction: params.handlers.handleCheckoutAction,
@@ -271,7 +281,8 @@ export function buildWorkshopCheckoutChrome(params: {
     issueBlocked: params.issueBlocked,
     overrideKey: params.overrideKey,
     onReopenTask: params.handlers.handleReopenTask,
+    fixedTotals: fixedInvoiceTotals(params.fetchedInvoice),
   })
 
-  return { checkoutFooterTotal, footerProps }
+  return { footerProps }
 }

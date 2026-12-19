@@ -1,6 +1,9 @@
+import { stripLeadingNoBrand } from '@/lib/part-line-text'
 import { Fragment, type ReactNode } from 'react'
+import { useFocusIssueAfterDraft } from './use-focus-issue-after-draft'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { buttonVariants } from '@/components/ui/button'
@@ -22,6 +25,7 @@ import {
 } from '@/components/ui/table'
 import { cn, formatCurrency } from '@/lib/utils'
 import { formatInvoiceNumber } from '@/lib/format'
+import { isDraftStale } from './draft-stale'
 import type { Invoice } from '@/api/types'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { sanitizeActionIdSegment } from '@/features/actions/work-order-row-actions'
@@ -126,6 +130,61 @@ function DraftMaintenanceButtons({
   )
 }
 
+type PrimaryButtonProps = {
+  activeInvoiceId: CheckoutInvoiceActionsProps['activeInvoiceId']
+  fetchedInvoice: CheckoutInvoiceActionsProps['fetchedInvoice']
+  binding: CheckoutInvoiceActionsProps['actionBinding']
+  page: { createDraftInvoice: () => void; issueInvoice: () => void }
+  createDisabled: boolean
+  issueDisabled: boolean
+  createPending: boolean
+  issuePending: boolean
+}
+
+/** "Rechnungsentwurf anlegen" until an invoice exists, then "Rechnung ausstellen" for a draft. */
+function CheckoutPrimaryInvoiceButton({
+  activeInvoiceId,
+  fetchedInvoice,
+  binding,
+  page,
+  createDisabled,
+  issueDisabled,
+  createPending,
+  issuePending,
+}: PrimaryButtonProps) {
+  const creating = !activeInvoiceId
+  if (!creating && fetchedInvoice?.status !== 'DRAFT') return null
+  const pending = creating ? createPending : issuePending
+  return (
+    <WorkOrderDetailActionButton
+      binding={binding}
+      actionId={creating ? ENTITY_ACTION_IDS.workOrderCreateDraftInvoice : ENTITY_ACTION_IDS.workOrderIssueInvoice}
+      page={page}
+      whenUnavailable='disable'
+      variant='default'
+      size='sm'
+      showIcon={false}
+      className='max-md:min-h-11'
+      disabled={creating ? createDisabled : issueDisabled}
+      aria-busy={pending}
+      loading={pending}
+    />
+  )
+}
+
+function CheckoutInvoiceNote({
+  activeInvoiceId,
+  isInvoiceLoading,
+}: Pick<CheckoutInvoiceActionsProps, 'activeInvoiceId' | 'isInvoiceLoading'>) {
+  const { t } = useTranslation('workshop')
+  if (!activeInvoiceId) return null
+  return (
+    <>
+      {isInvoiceLoading && <span className='text-xs text-muted-foreground'>{t('checkoutSummary.loadingInvoice')}</span>}
+    </>
+  )
+}
+
 function CheckoutInvoiceActions({
   activeInvoiceId,
   fetchedInvoice,
@@ -139,60 +198,61 @@ function CheckoutInvoiceActions({
   actionBinding,
   issueBlocked = false,
 }: CheckoutInvoiceActionsProps) {
-  const { t } = useTranslation('workshop')
   const page = { createDraftInvoice: onCreateDraftInvoice, issueInvoice: onIssueInvoice }
+  const containerRef = useFocusIssueAfterDraft({
+    issueVisible: Boolean(activeInvoiceId) && fetchedInvoice?.status === 'DRAFT',
+    createDraftPending,
+    retryKey: `${issuePending}${canIssueInvoiceInCheckout}`,
+  })
 
   return (
-    <div className='flex flex-wrap items-center gap-2'>
+    <div ref={containerRef} className='flex flex-wrap items-center gap-2'>
       <CheckoutInvoiceProgress creatingDraft={createDraftPending} issuing={issuePending} />
-      {activeInvoiceId && (
-        <span className='text-xs text-muted-foreground'>
-          {t('checkoutSummary.invoiceLabel', {
-            number: formatInvoiceNumber(fetchedInvoice),
-          })}
-        </span>
-      )}
-      {!activeInvoiceId && (
-        <WorkOrderDetailActionButton
-          binding={actionBinding}
-          actionId={ENTITY_ACTION_IDS.workOrderCreateDraftInvoice}
-          page={page}
-          whenUnavailable='disable'
-          variant='default'
-          size='sm'
-          showIcon={false}
-          className='max-md:min-h-11'
-          disabled={!canCreateDraftInCheckout || createDraftPending}
-          aria-busy={createDraftPending}
-          loading={createDraftPending}
-        />
-      )}
-      {activeInvoiceId && fetchedInvoice?.status === 'DRAFT' && (
-        <WorkOrderDetailActionButton
-          binding={actionBinding}
-          actionId={ENTITY_ACTION_IDS.workOrderIssueInvoice}
-          page={page}
-          whenUnavailable='disable'
-          variant='default'
-          size='sm'
-          showIcon={false}
-          className='max-md:min-h-11'
-          disabled={!canIssueInvoiceInCheckout || issuePending || issueBlocked}
-          aria-busy={issuePending}
-          loading={issuePending}
-        />
-      )}
+      <CheckoutPrimaryInvoiceButton
+        activeInvoiceId={activeInvoiceId}
+        fetchedInvoice={fetchedInvoice}
+        binding={actionBinding}
+        page={page}
+        createDisabled={!canCreateDraftInCheckout || createDraftPending}
+        issueDisabled={!canIssueInvoiceInCheckout || issuePending || issueBlocked}
+        createPending={createDraftPending}
+        issuePending={issuePending}
+      />
       <DraftMaintenanceButtons
         actionBinding={actionBinding}
         activeInvoiceId={activeInvoiceId}
         fetchedInvoice={fetchedInvoice}
         canChange={canIssueInvoiceInCheckout}
       />
-      {activeInvoiceId && isInvoiceLoading && (
-        <span className='text-xs text-muted-foreground'>{t('checkoutSummary.loadingInvoice')}</span>
-      )}
+      <CheckoutInvoiceNote activeInvoiceId={activeInvoiceId} isInvoiceLoading={isInvoiceLoading} />
     </div>
   )
+}
+
+/** Up-front hint that the order changed after the draft was created. */
+function DraftStaleNote({ groups, invoice }: { groups: GroupedCheckoutTask[]; invoice: Invoice | null | undefined }) {
+  const { t } = useTranslation('workshop')
+  if (!isDraftStale(groups, invoice)) return null
+  return (
+    <p role='status' className='text-sm text-muted-foreground' data-testid='checkout-draft-stale'>
+      {t('checkoutSummary.draftStale')}
+    </p>
+  )
+}
+
+/** Title by state: the billing step, the draft with its number, or the issued invoice with its number. */
+function checkoutTitle(
+  t: TFunction<'workshop'>,
+  activeInvoiceId: string | null | undefined,
+  invoice: Invoice | null | undefined,
+): string {
+  if (!activeInvoiceId) return t('checkoutSummary.title')
+  const number = formatInvoiceNumber(invoice)
+  return invoice?.status === 'DRAFT'
+    ? t('checkoutSummary.titleDraft', { number })
+    : invoice
+      ? t('checkoutSummary.titleIssued', { number })
+      : t('checkoutSummary.title')
 }
 
 export function CheckoutSummary({
@@ -231,7 +291,7 @@ export function CheckoutSummary({
       <CardHeader className='pb-3'>
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div className='flex items-center gap-2'>
-            <CardTitle as='h3' className='text-base font-semibold'>{t('checkoutSummary.title')}</CardTitle>
+            <CardTitle as='h3' className='text-base font-semibold'>{checkoutTitle(t, activeInvoiceId, fetchedInvoice)}</CardTitle>
             <InfoHint label={t('checkoutSummary.infoLabel')} data-testid='checkout-summary-hint'>
               {t('checkoutSummary.infoText')}
             </InfoHint>
@@ -252,7 +312,11 @@ export function CheckoutSummary({
         </div>
       </CardHeader>
       <CardContent className='space-y-4'>
+        <DraftStaleNote groups={groupedCheckoutTasks} invoice={fetchedInvoice} />
         {invoiceWarning}
+        <p className='text-xs text-muted-foreground md:hidden' data-testid='checkout-task-discount-caption'>
+          {t('checkoutSummary.taskDiscountCaption')}
+        </p>
         <div className='rounded-xl border overflow-hidden'>
           <Table className='max-md:block max-md:[&_thead]:hidden max-md:[&_tbody]:block max-md:[&_tr]:flex max-md:[&_tr]:flex-wrap max-md:[&_tr]:items-center max-md:[&_tr]:gap-x-4 max-md:[&_tr]:px-3 max-md:[&_tr]:py-2 max-md:[&_td]:p-0 max-md:[&_td]:py-1'>
             <TableHeader>
@@ -327,17 +391,18 @@ export function CheckoutSummary({
                       <TableCell>
                         <div className='flex justify-end'>
                           <div className='flex items-center gap-2'>
-                            <span className='text-xs text-muted-foreground whitespace-nowrap'>
-                              {t('checkoutSummary.taskDiscount')}
-                            </span>
+                            <span className='relative'>
                             <Input
                               value={taskDiscountPercent}
                               onChange={(e) => onTaskDiscountValueChange(task.id, e.target.value)}
-                              className='h-8 w-full min-w-0 text-right max-md:h-11 md:w-[110px]'
+                              className='h-8 w-full min-w-0 pr-6 text-right max-md:h-11 md:w-[110px]'
                               inputMode='decimal'
                               placeholder='0'
+                              aria-label={t('checkoutSummary.taskDiscountFor', { task: task.title })}
                               disabled={isLocked || lines.length === 0}
                             />
+                            <span aria-hidden='true' className='pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-muted-foreground'>%</span>
+                            </span>
                           </div>
                         </div>
                       </TableCell>
@@ -349,7 +414,7 @@ export function CheckoutSummary({
                     {isExpanded && lines.map((line) => (
                       <TableRow key={line.rowKey}>
                         <TableCell className='max-md:basis-full'>
-                          <div className='text-sm font-medium'>{line.lineItem.description}</div>
+                          <div className='text-sm font-medium'>{stripLeadingNoBrand(line.lineItem.description)}</div>
                           <div className='text-xs text-muted-foreground'>
                             {t('checkoutSummary.lineMeta', {
                               type: t(`taskLineEditor.type.${line.lineItem.type}`),

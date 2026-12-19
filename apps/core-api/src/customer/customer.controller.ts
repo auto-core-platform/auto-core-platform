@@ -1,4 +1,8 @@
 import {
+  CustomerCreateIdempotencyService,
+  IDEMPOTENCY_KEY_HEADER,
+} from './customer-create-idempotency.service.js';
+import {
   Controller,
   Get,
   Post,
@@ -8,7 +12,9 @@ import {
   Delete,
   Headers,
   Query,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import {
   ApiOkResponse,
   ApiCreatedResponse,
@@ -98,6 +104,7 @@ async function findAllCustomersOffset(
     },
     search,
     query.restricted,
+    query.privacy_stale === 'true',
   );
 
   return {
@@ -111,6 +118,12 @@ async function findAllCustomersOffset(
   };
 }
 
+/** File name from customer ID and date only: never a name or contact data (AUT-2674). */
+export function buildArt20ExportFilename(customerId: string, now: Date) {
+  const safeId = customerId.replace(/[^A-Za-z0-9-]/g, '');
+  return `art20-export-${safeId}-${now.toISOString().slice(0, 10)}.json`;
+}
+
 @Controller('customers')
 export class CustomerController {
   constructor(
@@ -118,13 +131,29 @@ export class CustomerController {
     private readonly customerList: CustomerListService,
     private readonly customerActivityService: CustomerActivityService,
     private readonly customFieldsGdpr: CustomFieldsGdprService,
+    private readonly createIdempotency: CustomerCreateIdempotencyService,
   ) {}
 
   @Post()
   @DryRunSupported()
   @ApiCreatedResponse({ type: CustomerResponseDto })
-  create(@Body() createCustomerDto: CreateCustomerDto) {
-    return this.customerService.create(createCustomerDto);
+  @ApiHeader({
+    name: IDEMPOTENCY_KEY_HEADER,
+    required: false,
+    description:
+      'Optional. The same key with the same body returns the first response and creates no second customer.',
+  })
+  create(
+    @Body() createCustomerDto: CreateCustomerDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    return this.createIdempotency.run(
+      idempotencyKey,
+      createCustomerDto,
+      () => this.customerService.create(createCustomerDto),
+      (customer) => customer.id,
+      (id) => this.customerService.findCreated(id),
+    );
   }
 
   @Get('capped-count')
@@ -173,6 +202,13 @@ export class CustomerController {
     description:
       'Filter by legacy restriction status. Defaults to "false" (hides legacy-restricted customers).',
     schema: { type: 'string', enum: ['true', 'false', 'all'] },
+  })
+  @ApiQuery({
+    name: 'privacy_stale',
+    required: false,
+    description:
+      'Only customers whose latest privacy declaration needs a new signature (computed).',
+    schema: { type: 'string', enum: ['true'] },
   })
   @ApiQuery({
     name: 'limit',
@@ -266,8 +302,16 @@ export class CustomerController {
   }
 
   @Get(':id/art20-export')
-  art20Export(@Param('id') id: string) {
-    return this.customFieldsGdpr.exportCustomerArt20Package(id);
+  async art20Export(
+    @Param('id') id: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const pkg = await this.customFieldsGdpr.exportCustomerArt20Package(id);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${buildArt20ExportFilename(id, new Date())}"`,
+    );
+    return pkg;
   }
 
   @Post(':id/erase')

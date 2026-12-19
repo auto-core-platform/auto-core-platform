@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useRecordSettlement } from '@/api/useInvoiceSettlement'
+import { todayInputValue } from '@/lib/date-utils'
 import { useSettlementToasts } from './useSettlementToasts'
 
 /** Method and external receipt fields of the record-settlement form, and its submit. */
@@ -11,7 +12,7 @@ export function useRecordSettlementForm(invoiceId: string, needsExternalReceipt:
   const toasts = useSettlementToasts()
   const [method, setMethod] = useState<'CASH' | 'CARD'>('CASH')
   const [externalNumber, setExternalNumber] = useState('')
-  const [externalDate, setExternalDate] = useState('')
+  const [externalDate, setExternalDate] = useState(() => todayInputValue())
 
   const submit = (paymentMethod = method) => {
     if (needsExternalReceipt && (!externalNumber.trim() || !externalDate)) {

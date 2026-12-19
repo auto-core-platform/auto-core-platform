@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TFunction } from 'i18next'
-import { formatQueueReadyBy, formatQueueSchedule } from './mechanic-queue-schedule'
+import { formatQueueReadyBy, formatQueueSchedule, isQueueReadyByOverdueToday } from './mechanic-queue-schedule'
 
 const t = ((key: string, opts?: Record<string, string>) =>
   `${key.replace('mechanic.queue.schedule.', '')}${opts ? `:${Object.keys(opts).join(',')}` : ''}`) as unknown as TFunction<'workshop'>
@@ -41,9 +41,31 @@ describe('formatQueueReadyBy', () => {
   })
 
   it.each([
-    ['today', at(6, 16), 'readyByTime:time'],
+    ['today, still ahead', at(6, 16), 'readyByTime:time'],
+    ['today, already passed', at(6, 8), 'readyByTimeOverdue:time'],
+    ['yesterday', at(5, 8), 'readyByDateTime:date,time'],
     ['another day', at(8, 16), 'readyByDateTime:date,time'],
   ])('end %s', (_name, end, expected) => {
     expect(formatQueueReadyBy({ ...base, orderScheduledEndAt: end }, t, now)).toBe(expected)
+  })
+})
+
+describe('isQueueReadyByOverdueToday', () => {
+  it.each([
+    ['no end', null, false],
+    ['today, passed', at(6, 8), true],
+    ['today, ahead', at(6, 16), false],
+    ['yesterday', at(5, 8), false],
+    ['tomorrow', at(7, 8), false],
+  ])('%s', (_name, end, expected) => {
+    expect(isQueueReadyByOverdueToday({ ...base, orderScheduledEndAt: end }, now)).toBe(expected)
+  })
+})
+
+describe('formatQueueSchedule with today and passed end', () => {
+  it('keeps the today label; overdue is shown by the ready-by label', () => {
+    const item = { ...base, orderScheduledStartAt: at(6, 7), orderScheduledEndAt: at(6, 8) }
+    expect(formatQueueSchedule(item, t, now)).toBe('todayAt:time')
+    expect(formatQueueReadyBy(item, t, now)).toBe('readyByTimeOverdue:time')
   })
 })

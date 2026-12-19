@@ -1,7 +1,8 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it, jest } from '@jest/globals';
-import { FollowUpSubjectType } from '@prisma/client';
+import { FollowUpSubjectType, WorkshopEstimateStatus } from '@prisma/client';
 import {
+  assertEstimateFollowUpAllowed,
   assertPlausibleFollowUpDay,
   FollowUpService,
 } from './follow-up.service.js';
@@ -79,8 +80,8 @@ describe('FollowUpService.recordForEstimateVersion realtime (AUT-2530)', () => {
     const tx = {
       workshopEstimateVersion: {
         findFirst: jest
-          .fn<() => Promise<{ id: string } | null>>()
-          .mockResolvedValue(versionExists ? { id: 'version-1' } : null),
+          .fn<() => Promise<{ id: string; status: string } | null>>()
+          .mockResolvedValue(versionExists ? { id: 'version-1', status: 'SENT' } : null),
       },
       followUpEntry: {
         updateMany: jest.fn<() => Promise<{ count: number }>>().mockResolvedValue({ count: 0 }),
@@ -125,5 +126,31 @@ describe('FollowUpService.recordForEstimateVersion realtime (AUT-2530)', () => {
       } as never),
     ).rejects.toThrow('Follow-up subject not found.');
     expect(emitVersion).not.toHaveBeenCalled();
+  });
+});
+
+describe('assertEstimateFollowUpAllowed (AUT-2529)', () => {
+  it.each([WorkshopEstimateStatus.SENT, WorkshopEstimateStatus.EXPIRED])(
+    'allows %s',
+    (status) => {
+      expect(() => assertEstimateFollowUpAllowed(status)).not.toThrow();
+    },
+  );
+
+  it.each([
+    WorkshopEstimateStatus.DRAFT,
+    WorkshopEstimateStatus.APPROVED,
+    WorkshopEstimateStatus.DECLINED,
+    WorkshopEstimateStatus.SUPERSEDED,
+  ])('rejects %s with ESTIMATE_FOLLOW_UP_NOT_SENT', (status) => {
+    expect.assertions(2);
+    try {
+      assertEstimateFollowUpAllowed(status);
+    } catch (error) {
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'ESTIMATE_FOLLOW_UP_NOT_SENT',
+      });
+    }
   });
 });

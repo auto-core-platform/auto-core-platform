@@ -16,12 +16,16 @@ import {
 import { formatDate, formatIsoDateOnly } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { LegacyHistoryTabContent } from '@/features/legacy-history/LegacyHistoryTab'
+import { useLegacyDocuments } from '@/api/legacy-documents'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createCustomerPageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
 import { useAccess } from '@/access/use-access'
 import { can } from '@/access/access'
+import { useLegacyOpenItemCustomerSummary } from '@/api/useLegacyOpenItems'
+import { canReadLegacyOpenItems } from '@/lib/legacy-open-items-access'
 import { EmptyValue, ValueOrDash } from '@/components/ui/empty-value'
+import { MobileOrderCard } from '@/pages/vehicles/VehicleOrderTabs'
 import { CustomerActivityTimeline } from './CustomerActivityTimeline'
 import { CustomerConsentPanel } from './CustomerConsentPanel'
 import { formatVehiclePartyRole } from '@/pages/vehicles/vehicle-party-model'
@@ -64,6 +68,40 @@ function VehicleRow({ to, ariaLabel, children }: { to: string | null; ariaLabel:
 function ActiveOrdersTable({ customer }: { customer: CustomerDetailResponse }) {
   const { t } = useTranslation('customers')
   const activeOrders = getActiveOrders(customer)
+  const isMobile = useIsMobile()
+
+  if (isMobile) {
+    return (
+      <Card>
+        <CardContent className='p-0'>
+          {activeOrders.length === 0 ? (
+            <p className='py-4 text-center text-sm text-muted-foreground'>{t('detail.tables.noActiveOrders')}</p>
+          ) : (
+            <ul data-testid='customer-orders-mobile-list' className='divide-y divide-border'>
+              {activeOrders.map((order) => {
+                const isService = order.type === 'Service'
+                return (
+                  <MobileOrderCard
+                    key={`${order.type}-${order.id}`}
+                    to={isService ? `/workshop/orders/${order.id}` : `/sales-orders/${order.id}`}
+                    ariaLabel={
+                      isService
+                        ? t('detail.aria.openServiceOrder', { number: order.number })
+                        : t('detail.aria.openSalesOrder', { number: order.number })
+                    }
+                    title={order.number}
+                    subtitle={`${t(isService ? 'detail.orderTypes.service' : 'detail.orderTypes.sales')} · ${formatDate(order.date)}`}
+                    status={order.status}
+                    total={formatCurrency(order.total)}
+                  />
+                )
+              })}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+    )
+  }
 
   return (
     <Card>
@@ -322,7 +360,14 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
   const { t } = useTranslation('customers')
   const [searchParams, setSearchParams] = useSearchParams()
   const rawTab = searchParams.get('tab')
-  const activeTab = rawTab && VALID_TABS.has(rawTab) ? rawTab : 'activity'
+  const access = useAccess()
+  const openItems = useLegacyOpenItemCustomerSummary(customer.id, canReadLegacyOpenItems(access))
+  const hasLegacyOpenItems = (openItems.data?.count ?? 0) > 0
+  const legacyDocs = useLegacyDocuments({ customerId: customer.id })
+  // An empty prior-system history is no tab; while loading or failed it stays, so it never flickers away.
+  const showHistory =
+    hasLegacyOpenItems || !legacyDocs.isSuccess || legacyDocs.data?.pages.some((page) => (page.data?.length ?? 0) > 0)
+  const activeTab = rawTab && VALID_TABS.has(rawTab) && (showHistory || rawTab !== 'history') ? rawTab : 'activity'
 
   const handleTabChange = (nextTab: string) => {
     const next = new URLSearchParams(searchParams)
@@ -342,7 +387,7 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
         <TabsTrigger value='invoices'>{t('detail.tabs.invoices')}</TabsTrigger>
         <TabsTrigger value='vehicles'>{t('detail.tabs.vehicles')}</TabsTrigger>
         <TabsTrigger value='consent'>{t('consent.tab')}</TabsTrigger>
-        <TabsTrigger value='history'>{t('legacyHistory.tab', { ns: 'common' })}</TabsTrigger>
+        {showHistory && <TabsTrigger value='history'>{t('legacyHistory.tab', { ns: 'common' })}</TabsTrigger>}
       </TabsList>
 
       <TabsContent value='activity' className='mt-4'>
@@ -369,7 +414,7 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
         />
       </TabsContent>
 
-      <LegacyHistoryTabContent customerId={customer.id} />
+      {showHistory && <LegacyHistoryTabContent customerId={customer.id} openItemsHint={hasLegacyOpenItems} />}
     </Tabs>
   )
 }

@@ -29,6 +29,7 @@ const assigned = (set: typeof winter): Assignment => ({
   state: 'ASSIGNED', pickable: true, competingOrders: [],
   set: { tyreSetId: set.id, number: set.number, label: set.label, status: 'IN_STORAGE', locationCode: 'R1', binLabel: set.binLabel },
 })
+const gone = (state: string): Assignment => ({ ...assigned(winter), state, pickable: false, set: { ...assigned(winter).set, status: 'ON_VEHICLE' } })
 const CONFLICT: Assignment = { ...assigned(winter), state: 'CONFLICT', pickable: false, competingOrders: [{ workshopOrderId: 'other', orderNumber: 'W-2044' }] }
 
 async function mockOrder(page: Page, opts: { sets: unknown[]; initial?: Assignment; role?: string; putError?: { status: number; code: string } }) {
@@ -117,6 +118,30 @@ test.describe('AUT-2440 Auszulagernder Satz am Auftrag', () => {
     expect(state.writes).toEqual(['DELETE'])
     await panel(page).scrollIntoViewIfNeeded()
     await testInfo.attach('aut-2440-outbound-conflict-removed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2661 WHEN the set was checked out for this order THEN a neutral line shows, not the red error (375px)', async ({ page }, testInfo) => {
+    await mockOrder(page, { sets: [{ ...winter, status: 'ON_VEHICLE' }], initial: gone('FULFILLED') })
+    await page.setViewportSize({ width: 375, height: 812 })
+    await openOrder(page)
+    const message = page.getByTestId('tyre-outbound-state')
+    await expect(message).toHaveText(outbound.fulfilled)
+    await expect(message).toHaveAttribute('data-state', 'FULFILLED')
+    await expect(message).not.toHaveClass(/text-destructive/)
+    await panel(page).scrollIntoViewIfNeeded()
+    await expect(message).toBeInViewport()
+    await testInfo.attach('aut-2661-outbound-fulfilled-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2661 WHEN the set left storage otherwise THEN the red error stays (1280px)', async ({ page }, testInfo) => {
+    await mockOrder(page, { sets: [{ ...winter, status: 'ON_VEHICLE' }], initial: gone('SET_UNAVAILABLE') })
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await openOrder(page)
+    const message = page.getByTestId('tyre-outbound-state')
+    await expect(message).toHaveText(outbound.unavailable)
+    await expect(message).toHaveClass(/text-destructive/)
+    await panel(page).scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-2661-outbound-unavailable-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN the server rejects the set THEN the localized reason is shown and nothing is assigned (375px)', async ({ page }, testInfo) => {

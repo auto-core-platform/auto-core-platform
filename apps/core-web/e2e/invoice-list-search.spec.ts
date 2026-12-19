@@ -110,7 +110,7 @@ test.describe('Invoice list search (AUT-1590)', () => {
   test('WHEN nothing matches the search THEN the empty state is shown', async ({ page }, testInfo) => {
     const problems = await openSearch(page, 'XY-99999ZZ');
     await expect(page.getByText('RE-2026-0006')).toHaveCount(0);
-    await expect(page.getByRole('cell', { name: DE_COMMON.dataTable.noResults })).toBeVisible();
+    await expect(page.getByRole('cell', { name: DE_COMMON.dataTable.noMatches.replace('{{term}}', 'XY-99999ZZ') })).toBeVisible();
     await attach(page, testInfo, 'invoice-search-empty-de-1280');
     expect(problems).toEqual([]);
   });

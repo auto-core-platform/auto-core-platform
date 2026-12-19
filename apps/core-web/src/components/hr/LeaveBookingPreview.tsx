@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { type LeavePreview, useLeavePreview } from '@/api/hr'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { formatNumber } from '@/lib/format/display'
-import { approxLeaveDays } from '@/lib/hr-leave-minutes'
+import { FALLBACK_AVG_WORKDAY_MINUTES, approxLeaveDays } from '@/lib/hr-leave-minutes'
 import { type LeaveDayPart, dayPartPayload, effectiveDayPart } from './leave-day-part'
 import { deductsLeave, type LeaveTypeValue } from './leave-type'
 
@@ -23,13 +23,19 @@ export type LeaveBookingPreviewState = {
   isError: boolean
   /** True when the server says the range cannot be booked (no workday or not enough leave). */
   blocked: boolean
-  /** Half day booked: the preview minutes are half a day, the rest is still counted in whole days. */
+  /** Half day booked: only the workday label changes, days are always minutes / the employee's model average. */
   halfDay: boolean
+  /** Average workday of the employee's work schedule: the one divisor shared with toast, list and detail. */
+  averageWorkdayMinutes: number
+}
+
+function hoursMinutes(minutes: number): { hours: number; minutes: string } {
+  return { hours: Math.floor(minutes / 60), minutes: String(minutes % 60).padStart(2, '0') }
 }
 
 export function useLeaveBookingPreview(
   form: { employeeId: string; startOn: string; endOn: string; leaveType?: LeaveTypeValue; dayPart?: LeaveDayPart },
-  options: { isManager: boolean; active: boolean },
+  options: { isManager: boolean; active: boolean; averageWorkdayMinutes?: number },
 ): LeaveBookingPreviewState {
   const { startOn, endOn } = form
   // Only vacation is charged against the balance, so only it has something to preview.
@@ -37,7 +43,10 @@ export function useLeaveBookingPreview(
   const dayPart = effectiveDayPart(form.dayPart ?? 'FULL', startOn, endOn)
   const query = useLeavePreview({ employeeId: options.isManager ? form.employeeId : undefined, startOn, endOn, ...dayPartPayload(dayPart) }, enabled)
   const preview = enabled ? query.data : undefined
-  return { preview, isError: enabled && query.isError, blocked: preview ? !preview.bookable : false, halfDay: dayPart !== 'FULL' }
+  return { preview, isError: enabled && query.isError, blocked: preview ? !preview.bookable : false,
+    halfDay: dayPart !== 'FULL',
+    averageWorkdayMinutes: options.averageWorkdayMinutes && options.averageWorkdayMinutes > 0 ? options.averageWorkdayMinutes : FALLBACK_AVG_WORKDAY_MINUTES,
+  }
 }
 
 /** Live "workdays and remaining leave before/after" line under the date fields. */
@@ -50,10 +59,10 @@ export function LeaveBookingPreview({ state }: { state: LeaveBookingPreviewState
       </p>
     )
   }
-  return state.preview ? <PreviewSummary preview={state.preview} halfDay={state.halfDay} /> : null
+  return state.preview ? <PreviewSummary preview={state.preview} halfDay={state.halfDay} avg={state.averageWorkdayMinutes} /> : null
 }
 
-function PreviewSummary({ preview, halfDay }: { preview: LeavePreview; halfDay: boolean }) {
+function PreviewSummary({ preview, halfDay, avg }: { preview: LeavePreview; halfDay: boolean; avg: number }) {
   const { t } = useTranslation('hr')
   if (preview.workdays === 0) {
     return (
@@ -63,10 +72,13 @@ function PreviewSummary({ preview, halfDay }: { preview: LeavePreview; halfDay: 
     )
   }
 
-  const avg = (preview.minutesCharged / preview.workdays) * (halfDay ? 2 : 1)
   const summary = (
     <>
       <span className='font-medium'>{halfDay ? t('leave.preview.halfDay') : t('leave.preview.days', { count: preview.workdays })}</span>
+      <span>
+        {' · '}
+        {t('leave.preview.hoursMinutes', hoursMinutes(preview.minutesCharged))}
+      </span>
       {preview.parts.map((part) => (
         <span key={part.year}>
           {' · '}

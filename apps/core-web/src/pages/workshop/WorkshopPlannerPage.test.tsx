@@ -7,6 +7,7 @@ import WorkshopPlannerPage from './WorkshopPlannerPage'
 import * as workshopApi from '@/api/workshop'
 import { fetchWithAuth } from '@/api/client'
 import { deWorkshop } from '@/test/de-workshop'
+import { accessForRole } from '@/access/test-access'
 import { toast } from 'sonner'
 import deCommon from '../../../../../locales/de/common.json' with { type: 'json' }
 import errorsDe from '../../../../../locales/de/errors.json' with { type: 'json' }
@@ -14,6 +15,7 @@ import errorsDe from '../../../../../locales/de/errors.json' with { type: 'json'
 const planner = deWorkshop.planner
 
 vi.mock('@/api/workshop')
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/client')>()),
   fetchWithAuth: vi.fn(),

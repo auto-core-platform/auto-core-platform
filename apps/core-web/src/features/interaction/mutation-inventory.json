@@ -163,6 +163,13 @@
       "serverConfirmedReason": "Sending e-mails the order PDF to the vendor and then marks it sent. The mail cannot be undone and delivery can fail."
     },
     {
+      "operationId": "purchase-order.cancel",
+      "owningHook": "useCancelPurchaseOrder",
+      "sourceFile": "api/purchase-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling releases reservations and locks the order; the server decides whether the order may still be cancelled."
+    },
+    {
       "operationId": "purchase-order.mark-sent",
       "owningHook": "useMarkPOSent",
       "sourceFile": "api/purchase-orders.ts",
@@ -374,6 +381,13 @@
       "sourceFile": "api/follow-up.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Recording a follow-up entry validates the resubmission day, makes it the current entry of the case (a partial unique index allows one current entry per case; a concurrent second save gets a 409) and writes an audit entry on the server."
+    },
+    {
+      "operationId": "follow-up.estimateNoCalls",
+      "owningHook": "useBlockEstimateCalls",
+      "sourceFile": "api/follow-up.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Blocking a customer for calls writes revoked phone entries with time and member plus audit entries on the server; the list rows change only after the server confirmed."
     },
     {
       "operationId": "vehicle.pickerl.hide",
@@ -906,6 +920,20 @@
       "serverConfirmedReason": "The server picks the version valid today for the vehicle and distributes the fixed price over the lines; the client cannot predict the lines."
     },
     {
+      "operationId": "autosign.connection.admin",
+      "owningHook": "useAutosignMutation",
+      "sourceFile": "api/autosign-connections.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server validates the base URL against the outbound policy, stores the key encrypted and refuses enabling without the AVV; the list shows only the confirmed result."
+    },
+    {
+      "operationId": "autosign.privacyTemplate.admin",
+      "owningHook": "usePrivacyMutation",
+      "sourceFile": "api/privacy-declaration-templates.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server reads the PDF fields, runs the publish check and keeps one published version per template; the list shows only the stored result."
+    },
+    {
       "operationId": "scanner.integration.admin",
       "owningHook": "useScannerMutation",
       "sourceFile": "api/scanner-integrations.ts",
@@ -1018,6 +1046,13 @@
       "serverConfirmedReason": "The server queues the customer email after the consent check or writes the audit entry; the planner must not clear the open-case marker before it confirms."
     },
     {
+      "operationId": "workshop.order.vehicleHandover",
+      "owningHook": "useVehicleHandover",
+      "sourceFile": "components/workshop/use-vehicle-handover.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server accepts the handover only on a completed order and sets the time and user; the order shows \"Übergeben\" and the board drops the card only after it confirmed."
+    },
+    {
       "operationId": "inventory.location.update",
       "owningHook": "useUpdateLocation",
       "sourceFile": "api/locations.ts",
@@ -1107,6 +1142,34 @@
       "sourceFile": "api/audit-integrity.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server chains pending audit entries and returns the verified chain result; the page shows it only after the response."
+    },
+    {
+      "operationId": "invoice.transfer.record",
+      "owningHook": "useRecordTransferPayment",
+      "sourceFile": "api/useTransferPayments.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A transfer changes the open amount and the invoice status. The server checks role, amount, date and period lock; the card shows the payment only after the server confirmed it."
+    },
+    {
+      "operationId": "invoice.transfer.reverse",
+      "owningHook": "useReverseTransferPayment",
+      "sourceFile": "api/useTransferPayments.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A reversal reopens the invoice and writes an audit entry. The server checks the reason and the period lock; the card marks it only after the server confirmed it."
+    },
+    {
+      "operationId": "workshop.estimate.signature.command",
+      "owningHook": "useSignatureCommand",
+      "sourceFile": "api/estimate-signature.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creating, refreshing, reminding, replacing and withdrawing a signature request talk to autosign and can apply a customer signature; the card shows only what the server confirmed."
+    },
+    {
+      "operationId": "customer.privacy.signature.command",
+      "owningHook": "usePrivacyCommand",
+      "sourceFile": "api/customer-privacy-declarations.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Requesting, refreshing and withdrawing a privacy declaration signature talk to autosign and can write the customer's consents; the card shows only what the server confirmed."
     }
   ]
 }

@@ -19,7 +19,14 @@ import {
 import { getErrorMessage } from '@/lib/error-utils'
 import { useReadyPhoneInformed } from './use-ready-phone-informed'
 import { ReadyEmailConfirmDialog } from './ReadyEmailConfirmDialog'
-import { canRecordPhoneInformed, isReadyEmailProblem, noticeText, readyEmailFix } from './ready-email-actions'
+import {
+  canRecordPhoneInformed,
+  isReadyEmailDeliveryError,
+  noticeText,
+  pendingNoticeCode,
+  phoneInformedText,
+  readyEmailFix,
+} from './ready-email-actions'
 
 export interface ReadyEmailCustomer {
   id: string
@@ -39,6 +46,23 @@ function ResendButton({ pending, onClick }: { pending: boolean; onClick: () => v
         t('readyEmail.resend')
       )}
     </Button>
+  )
+}
+
+function alertVariant(code: WorkshopReadyEmailNotice['code']) {
+  return isReadyEmailDeliveryError(code) ? 'destructive' : 'default'
+}
+
+function PhoneInformedAlert({ at }: { at: string }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <Alert>
+      <Mail className="h-4 w-4" />
+      <AlertTitle as="h3">{t('readyEmail.title')}</AlertTitle>
+      <AlertDescription>
+        <p>{phoneInformedText(t, at)}</p>
+      </AlertDescription>
+    </Alert>
   )
 }
 
@@ -157,7 +181,7 @@ export function WorkshopReadyEmailNotice({
   const navigate = useNavigate()
   const actions = useMemo(() => createWorkOrderReadyEmailActions(t), [t])
   const actionRecord = useMemo<WorkOrderReadyEmailActionRecord | null>(
-    () => (notice ? { orderId, noticeCode: notice.code } : null),
+    () => (notice ? { orderId, noticeCode: pendingNoticeCode(notice) } : null),
     [notice, orderId],
   )
   const runContext = useMemo<WorkOrderReadyEmailActionContext>(
@@ -177,8 +201,12 @@ export function WorkshopReadyEmailNotice({
     return null
   }
 
+  if (notice.phone_informed_at) {
+    return <PhoneInformedAlert at={notice.phone_informed_at} />
+  }
+
   return (
-    <Alert variant={isReadyEmailProblem(notice.code) ? 'destructive' : 'default'}>
+    <Alert variant={alertVariant(notice.code)}>
       <Mail className="h-4 w-4" />
       <AlertTitle as="h3">{t('readyEmail.title')}</AlertTitle>
       <AlertDescription className="space-y-2">

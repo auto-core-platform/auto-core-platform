@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { bankTransaction, mockBankReconciliationApis, watchBankErrors } from './pom/bank-reconciliation-mocks'
 
@@ -29,7 +30,7 @@ async function openPage(page: import('@playwright/test').Page, overrides: Record
   await page.goto(overrides.status === 'UNMATCHED' ? '/finance/bank-reconciliation' : '/finance/bank-reconciliation?status=IGNORED')
   if (overrides.status !== 'UNMATCHED') {
     const debitsRequest = page.waitForRequest((req) => req.url().includes('direction=DEBIT'))
-    await page.getByRole('button', { name: 'Abbuchungen' }).click()
+    await page.getByRole('button', { name: deFinance.bankReconciliation.ignored.debits }).click()
     await debitsRequest
   }
   return errors

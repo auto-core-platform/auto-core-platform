@@ -1,5 +1,5 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import type { Prisma, WorkshopOrderStatus } from '@prisma/client';
+import { WorkshopOrderStatus, type Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { SiteContextService } from '../site/site-context.service.js';
@@ -20,6 +20,11 @@ import {
   resolveRescheduleNoticeMarker,
   type RescheduleNoticeSubject,
 } from './workshop-reschedule-notice.helpers.js';
+import { assertAssignableBoardResources } from './workshop-board-assign.helpers.js';
+import {
+  assertHandoverConfirmed,
+  findRunningBoardWork,
+} from './workshop-board-handover.helpers.js';
 import { appendWorkshopOrderRescheduledIfMoved } from './workshop-domain-event.helpers.js';
 
 export type PositionPlanIntakeHooks = {
@@ -79,6 +84,18 @@ function pickupPromisedData(dto: UpdateWorkshopOrderDto) {
   return {
     pickup_promised_at:
       dto.pickupPromisedAt === null ? null : new Date(dto.pickupPromisedAt),
+  };
+}
+
+function basicOrderUpdateData(dto: UpdateWorkshopOrderDto) {
+  return {
+    reported_issue: dto.reportedIssue,
+    priority: dto.priority,
+    notes: dto.notes,
+    ...pickupPromisedData(dto),
+    ...(dto.billToCustomerId !== undefined
+      ? { bill_to_customer_id: dto.billToCustomerId }
+      : {}),
   };
 }
 
@@ -173,21 +190,63 @@ export async function executeRescheduleOrder(
   });
 }
 
+/** Only the mechanic changes on an INTAKE order without a window: no bay, start or end is needed (AUT-2507). */
+export function isUnscheduledMechanicChange(
+  existing: {
+    status: WorkshopOrderStatus;
+    scheduled_start_at: Date | null;
+    scheduled_end_at: Date | null;
+  },
+  dto: UpdateWorkshopOrderDto,
+): boolean {
+  return (
+    existing.status === WorkshopOrderStatus.INTAKE &&
+    existing.scheduled_start_at === null &&
+    existing.scheduled_end_at === null &&
+    dto.mechanicId !== undefined &&
+    dto.bayId === undefined &&
+    dto.scheduledStartAt === undefined &&
+    dto.scheduledEndAt === undefined
+  );
+}
+
+export async function executeUnscheduledMechanicUpdate(
+  params: ExecuteBasicOrderUpdateParams & { currentMechanicId: string | null },
+) {
+  const { prisma, tenantId, siteId, id, dto, currentMechanicId } = params;
+  return prisma.$transaction(async (tx) => {
+    await assertAssignableBoardResources({
+      tx,
+      tenantId,
+      siteId,
+      mechanicId: dto.mechanicId,
+    });
+    if (dto.mechanicId !== currentMechanicId) {
+      const running = await findRunningBoardWork(tx, tenantId, id);
+      // PATCH has no handover field: started work needs the confirmation of /workshop/board/assign.
+      assertHandoverConfirmed(running, undefined);
+    }
+    const updateResult = await tx.workshopOrder.updateMany({
+      where: { id, tenant_id: tenantId, site_id: siteId },
+      data: { ...basicOrderUpdateData(dto), mechanic_id: dto.mechanicId },
+    });
+    if (updateResult.count === 0) {
+      throw new NotFoundException(`Workshop order ${id} not found`);
+    }
+    return tx.workshopOrder.findFirstOrThrow({
+      where: { id, tenant_id: tenantId, site_id: siteId },
+      include: ORDER_WITH_INVOICE_RELATIONS,
+    });
+  });
+}
+
 export async function executeBasicOrderUpdate(
   params: ExecuteBasicOrderUpdateParams,
 ) {
   const { prisma, tenantId, siteId, id, dto } = params;
   const updateResult = await prisma.workshopOrder.updateMany({
     where: { id, tenant_id: tenantId, site_id: siteId },
-    data: {
-      reported_issue: dto.reportedIssue,
-      priority: dto.priority,
-      notes: dto.notes,
-      ...pickupPromisedData(dto),
-      ...(dto.billToCustomerId !== undefined
-        ? { bill_to_customer_id: dto.billToCustomerId }
-        : {}),
-    },
+    data: basicOrderUpdateData(dto),
   });
   if (updateResult.count === 0) {
     throw new NotFoundException(`Workshop order ${id} not found`);
@@ -285,6 +344,17 @@ export async function executeUpdateOrder(
       existing,
       persistedSiteId,
       dto,
+    });
+  }
+
+  if (isUnscheduledMechanicChange(existing, dto)) {
+    return executeUnscheduledMechanicUpdate({
+      prisma: services.prisma,
+      tenantId,
+      siteId: persistedSiteId,
+      id,
+      dto,
+      currentMechanicId: existing.mechanic_id,
     });
   }
 

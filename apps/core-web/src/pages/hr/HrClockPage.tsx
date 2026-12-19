@@ -324,7 +324,6 @@ function ManagerAttendanceSection({
             <h2 id='team-attendance-heading' className='text-lg font-semibold'>{t('clock.teamAttendance')}</h2>
             <InfoHint label={t('clock.correctionsHintLabel')}>{t('clock.correctionsHint')}</InfoHint>
           </div>
-          <p className='text-sm text-muted-foreground'>{t('clock.teamAttendanceHint')}</p>
         </div>
         <AddEntryButton t={t} employeeId={selectedEmployeeId} day={selectedDay} onAction={setEntryTarget} />
       </div>
@@ -604,6 +603,7 @@ function ManagerPunchControls({ t, selection, punch }: ManagerPunchControlsProps
       <AttendancePunchBar
         state={selection.state ?? 'CLOCKED_OUT'}
         statusLabel={selection.state ? undefined : t('clock.unavailable')}
+        clockInBlockedByLeave={selection.response?.leaveBlocksClockIn === true}
         disabled={selection.unavailable}
         pending={punch.isManagerPunchPending}
         onPunch={punch.handleManagerPunch}
@@ -629,6 +629,7 @@ function ClockHeaderActions({ t, view, canManageAttendance, ownClock, selection,
     <div className='max-lg:w-full max-lg:[&_button]:min-h-11 pointer-coarse:[&_button]:min-h-11'>
       <AttendancePunchBar
         state={ownClock.state}
+        clockInBlockedByLeave={ownClock.leaveBlocksClockIn === true}
         pending={punch.isSelfPunchPending}
         onPunch={punch.handleSelfPunch}
       />
@@ -722,7 +723,6 @@ export default function HrClockPage() {
       <div className='flex items-center justify-between gap-4 max-lg:flex-col max-lg:items-stretch' data-testid='hr-clock-header'>
         <div>
           <h2 className='text-2xl font-semibold tracking-tight'>{t('clock.pageTitle')}</h2>
-          <p className='text-muted-foreground'>{t('clock.pageDescription')}</p>
         </div>
         <ClockHeaderActions
           t={t}

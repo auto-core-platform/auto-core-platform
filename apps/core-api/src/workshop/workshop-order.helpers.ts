@@ -16,6 +16,10 @@ import {
 import { mapWorkshopOrderLoanerBookingSummary } from '../loaner-vehicles/loaner.mapper.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
+import {
+  WORKSHOP_ORDER_ALREADY_INVOICED_MESSAGE,
+  workshopOrderAlreadyInvoiced,
+} from '../common/errors/invoice-state-errors.js';
 
 export type WorkshopOrderWithTasks = Prisma.WorkshopOrderGetPayload<{
   include: {
@@ -103,7 +107,7 @@ export function deriveOrderStatus(
   return WorkshopOrderStatus.IN_PROGRESS;
 }
 
-export const ORDER_INVOICED_MESSAGE = 'Workshop order is already invoiced';
+export const ORDER_INVOICED_MESSAGE = WORKSHOP_ORDER_ALREADY_INVOICED_MESSAGE;
 export const ORDER_CANCELLED_MESSAGE = 'Workshop order is cancelled';
 export const STOCK_PREP_LOCKED_MESSAGE =
   'Completed stock-prep orders cannot be edited';
@@ -113,7 +117,7 @@ export function assertOrderEditable(order: {
   purpose?: WorkshopOrderPurpose | null;
 }) {
   if (order.status === WorkshopOrderStatus.INVOICED) {
-    throw new BadRequestException(ORDER_INVOICED_MESSAGE);
+    throw workshopOrderAlreadyInvoiced();
   }
   if (order.status === WorkshopOrderStatus.CANCELLED) {
     throw new BadRequestException(ORDER_CANCELLED_MESSAGE);

@@ -15,7 +15,7 @@ import deInventory from "../../../locales/de/inventory.json" with { type: "json"
 
 /** AUT-2168: exactly one default revenue group; a new article takes it and shows it on the article. */
 const dlg = deSettings.revenueGroups.addDialog;
-const ITEM_ID = "item-def-1";
+const ITEM_ID = "cda9dcba-19fe-559d-9ad9-bf9c58046086";
 const json = (body: unknown, status = 200) => ({
   status,
   contentType: "application/json",

@@ -16,7 +16,8 @@ export type WorkshopEstimateListPage = components['schemas']['WorkshopEstimateLi
 
 /** Filters of the estimates list (`GET /workshop/estimates`). A set status wins over the superseded rule of the API. */
 export type WorkshopEstimateListFilters = {
-  status?: WorkshopEstimateStatus
+  /** One or more statuses, comma separated: an estimate matches when it has any of them. */
+  status?: string
   customerId?: string
   /** Site-local days as YYYY-MM-DD; the API needs both or none. */
   sentFrom?: string
@@ -186,7 +187,7 @@ export function useCreateWorkshopEstimateQuote() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...workshopEstimateKeys.all, 'create-quote'],
-    mutationFn: async (input: { customerId: string; vehicleId: string }) => {
+    mutationFn: async (input: { customerId: string; vehicleId: string; requested_by_customer?: boolean }) => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/estimates`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -220,13 +221,20 @@ export function useSendWorkshopEstimateVersion() {
     mutationFn: async ({
       versionId,
       notifyCustomerByEmail,
+      signature,
     }: {
       orderId: string
       versionId: string
       notifyCustomerByEmail?: boolean
+      /** Send with autosign (tablet or link); never together with the email flag. */
+      signature?: SendWorkshopEstimateVersionBody['signature']
     }) => {
       // Without the flag the request has no body: the advisor records the send and nothing is emailed.
-      const body: SendWorkshopEstimateVersionBody | null = notifyCustomerByEmail ? { notifyCustomerByEmail: true } : null
+      const body: SendWorkshopEstimateVersionBody | null = signature
+        ? { signature }
+        : notifyCustomerByEmail
+          ? { notifyCustomerByEmail: true }
+          : null
       const response = await fetchWithAuth(
         `${WORKSHOP_API}/estimates/${versionId}/send`,
         body

@@ -787,6 +787,11 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
     });
 
     it('keeps a partially received slice ORDERED until the receipt is complete', async () => {
+      // Partial receipts are fractional, so the item must not be counted in whole pieces.
+      await fixture.prisma.catalogItem.update({
+        where: { id: fixture.catalogItemId },
+        data: { unit: 'l' },
+      });
       const { reservationId, purchaseOrder } =
         await createAllocatedPurchaseOrder(fixture);
       const purchaseOrderId = purchaseOrder.body.id;

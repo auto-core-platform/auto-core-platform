@@ -18,6 +18,7 @@ import {
   type PartyInterval,
   type PartyRuleViolation,
 } from './vehicle-party.rules.js';
+import { writeSameDayOwnerAudit } from './vehicle-party-audit.js';
 import { dateToDay, dayToDate } from './vehicle-party-date.util.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 
@@ -241,6 +242,7 @@ async function correctSameDayOwner(
     });
   }
   if (customerId === null) {
+    await writeSameDayOwnerAudit(tx, ctx.tenantId, owner, null);
     await tx.vehicleParty.deleteMany({
       where: { id: owner.id, tenant_id: ctx.tenantId },
     });
@@ -254,6 +256,7 @@ async function correctSameDayOwner(
     where: { tenant_id_id: { tenant_id: ctx.tenantId, id: owner.id } },
     data: { customer_id: customerId, notes: null },
   });
+  await writeSameDayOwnerAudit(tx, ctx.tenantId, owner, customerId);
 }
 
 /** Ends the active OWNER on `effective` and starts the next one that day. */

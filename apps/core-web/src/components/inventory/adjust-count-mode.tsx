@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
+import { parseQuantityText, quantityInputProps } from './quantity-field'
 import { formatNumber } from '@/lib/format'
 
 export type AdjustMode = 'count' | 'delta'
@@ -20,7 +22,7 @@ export function computeCountPreview(
 ): CountPreview | null {
   if (onHandText === undefined || countedText.trim() === '') return null
   const onHand = Number(onHandText)
-  const counted = Number(countedText)
+  const counted = parseQuantityText(countedText) ?? Number.NaN
   if (Number.isNaN(onHand) || Number.isNaN(counted) || counted < 0) return null
   return {
     onHand,
@@ -108,39 +110,32 @@ export function AdjustQuantityField(props: {
   quantityText: string
   onQuantityChange: (next: string) => void
   quantityError: string | null
+  /** Why the correction cannot be booked yet; shown under the button (id `adjust-submit-reason`). */
+  reason: string | null
   countPreview: CountPreview | null
 }) {
-  const { mode, quantityText, onQuantityChange, quantityError, countPreview } = props
+  const { mode, quantityText, onQuantityChange, quantityError, reason, countPreview } = props
   const { t } = useTranslation('inventory')
   const isCount = mode === 'count'
-  const hintKey = isCount
-    ? 'dialogs.adjustStock.countedQuantityHint'
-    : 'dialogs.adjustStock.signedQuantityHint'
   return (
     <div className="grid gap-2">
-      <Label htmlFor="adjust-quantity">
+      <Label htmlFor="adjust-quantity" className={REQUIRED_LABEL_CLASS}>
         {isCount ? t('dialogs.adjustStock.countedQuantity') : t('dialogs.adjustStock.signedQuantity')}
       </Label>
       <Input
         id="adjust-quantity"
         name="quantity"
-        type="number"
-        step="0.001"
-        min={isCount ? 0 : undefined}
         value={quantityText}
         onChange={(e) => onQuantityChange(e.target.value)}
         className="max-sm:min-h-11"
-        aria-invalid={quantityError ? true : undefined}
-        aria-describedby={quantityError ? 'adjust-quantity-error' : undefined}
-        required
+        {...quantityInputProps({ text: quantityText, reason, reasonId: 'adjust-submit-reason' })}
+        {...(quantityError ? { 'aria-invalid': true, 'aria-describedby': 'adjust-quantity-error' } : {})}
       />
       {quantityError ? (
         <p id="adjust-quantity-error" role="alert" className="text-xs text-destructive">
           {quantityError}
         </p>
-      ) : (
-        <p className="text-xs text-muted-foreground">{t(hintKey)}</p>
-      )}
+      ) : null}
       {countPreview ? <CountSummary preview={countPreview} /> : null}
     </div>
   )

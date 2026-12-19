@@ -110,7 +110,7 @@ function CapacityCellHeader({
 
 function CapacityMoveAction({ order, props }: { order: WorkshopCapacityOrder; props: CapacityCellProps }) {
   const { cell, timezone, moveOptionsFor, movingId, onMove } = props
-  if (!onMove || !moveOptionsFor || order.status !== 'SCHEDULED') return null
+  if (!onMove || !moveOptionsFor || order.status !== 'SCHEDULED' || order.occupancyKind === 'ONLINE_HOLD') return null
   return (
     <CapacityMoveMenu
       orderId={order.orderId}

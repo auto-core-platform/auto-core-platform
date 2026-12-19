@@ -60,6 +60,7 @@ export const buildWorkshopDocumentStyles = (): string => `
   .issue-box { background: #fee2e2; border: 1px solid #fca5a5; padding: 16px; border-radius: 8px; margin-bottom: 24px; color: #991b1b; }
   .issue-title { font-weight: 700; margin-bottom: 4px; text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px; }
 
+  .keep-together { break-inside: avoid; page-break-inside: avoid; }
   .footer-notes { margin-top: 32px; padding-top: 16px; border-top: 1px solid #e5e7eb; font-size: 11px; color: #6b7280; }
 `;
 
@@ -73,7 +74,7 @@ export const buildWorkshopBarcode = (
     return `
     <div class="scanner-barcode" data-testid="workshop-order-barcode">
       ${code128Svg(number, { height: 40, moduleWidth: 1.6 })}
-      <div class="scanner-barcode-text">${escape(number)}</div>
+      <div class="scanner-barcode-text">${escape(orderNumber)}</div>
     </div>`;
   } catch {
     return '';
@@ -135,7 +136,10 @@ export const buildWorkshopVehicleSection = (
   copy: WorkshopPdfCopy,
 ): string => {
   const makeModelYear = `${escape(vehicle?.make) || '—'} ${escape(vehicle?.model) || '—'} (${escape(knownVehicleYear(vehicle?.year)) || '—'})`;
-  const odometerDisplay = odometer != null ? `${escape(odometer)} km` : '—';
+  const odometerDisplay =
+    odometer != null
+      ? `${escape(new Intl.NumberFormat('de-AT').format(odometer))} km`
+      : '—';
   const fuelDisplay = fuelLevel != null ? `${escape(fuelLevel)}%` : '—';
 
   return `
@@ -255,7 +259,7 @@ export const buildWorkshopTasksSection = (
                 .map(
                   (line) => `
                 <tr>
-                  <td><span class="badge">${escape(line.type) || '—'}</span></td>
+                  <td><span class="badge">${escape(copy.lineItemTypeLabels[line.type] ?? line.type) || '—'}</span></td>
                   <td>${escape(line.item_no) || '—'}</td>
                   <td>${escape(line.description) || '—'}</td>
                   <td style="text-align: right">${formatLineQuantity(line.quantity, numbers, escape)}</td>
@@ -305,7 +309,7 @@ export const buildWorkshopInternalNotesSection = (
   }
 
   return `
-    <div class="section">
+    <div class="section keep-together">
       <div class="section-title">${copy.internalNotesTitle}</div>
       <div style="white-space: pre-wrap;">${escape(notes)}</div>
     </div>

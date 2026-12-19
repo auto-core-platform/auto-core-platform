@@ -40,6 +40,17 @@ function renderSlip(query = '?mechanic=Max&tote=ZZ-TOTE-W1') {
 describe('WorkshopPickToteSlipPage', () => {
   afterEach(cleanup)
 
+  it('hides a leading "N/A · " of a stored line text', () => {
+    const legacy = {
+      ...order,
+      tasks: [{ ...order.tasks[0], lineItems: [{ id: 'l9', type: 'PART', catalogItemId: 'c', itemNo: 'P-9', description: 'N/A · Dichtung', qty: 1, pickedQty: 1 }] }],
+    }
+    vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: legacy, isLoading: false, isError: false } as never)
+    renderSlip()
+    expect(screen.getByText('Dichtung')).toBeInTheDocument()
+    expect(screen.queryByText(/N\/A/)).not.toBeInTheDocument()
+  })
+
   it('shows order, plate, mechanic, tote and only the staged parts', () => {
     vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: order, isLoading: false, isError: false } as never)
     renderSlip()

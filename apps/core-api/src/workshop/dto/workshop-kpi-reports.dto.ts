@@ -77,8 +77,12 @@ export class WorkshopKpiReportRowDto {
   @ApiProperty() fees_net_revenue!: string;
   @ApiProperty({ type: String, nullable: true }) utilisation_percent!:
     string | null;
-  @ApiProperty({ type: String, nullable: true }) productivity_percent!:
-    string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Sold / clocked hours in percent; null under 1 clocked hour.',
+  })
+  productivity_percent!: string | null;
   @ApiProperty({
     type: String,
     nullable: true,
@@ -104,7 +108,8 @@ export class WorkshopKpiReportRowDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'Labour net revenue / clocked hours; null at 0 hours.',
+    description:
+      'Labour net revenue / clocked hours; null under 1 clocked hour.',
   })
   revenue_per_clocked_hour!: string | null;
   @ApiProperty() open_labor_entry_count!: number;

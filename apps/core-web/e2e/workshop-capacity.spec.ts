@@ -437,6 +437,57 @@ test.describe('Workshop capacity week board', () => {
       })
     })
 
+    test(`AUT-2515: WHEN an online request holds a bay THEN the capacity shows it as booked at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      await mockHolidays(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
+        const week = buildWeek('2026-10-12', false)
+        week.bays = week.bays.map((bay) => ({
+          ...bay,
+          days: bay.days.map((day) =>
+            bay.name === 'Bay 3' && day.date === '2026-10-16'
+              ? {
+                  ...day,
+                  bookedHours: 2,
+                  freeHours: day.capacityHours - 2,
+                  orders: [
+                    {
+                      orderId: 'hold-1',
+                      orderNumber: '',
+                      status: 'SCHEDULED' as const,
+                      occupancyKind: 'ONLINE_HOLD' as const,
+                      plate: null,
+                      vehicleLabel: null,
+                      customerName: null,
+                      mechanicName: null,
+                      taskTitles: [],
+                      plannedLaborHours: 2,
+                      plannedHoursSource: 'APPOINTMENT' as const,
+                      dayIndex: 1,
+                      dayCount: 1,
+                      scheduledStartAt: '2026-10-16T07:00:00.000Z',
+                      carriedOverFrom: null,
+                    },
+                  ],
+                }
+              : day,
+          ),
+        }))
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(week) })
+      })
+      await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+      if (width < 1024) {
+        await page.getByRole('button', { name: /Fr\.?,\s+16\./ }).click()
+      }
+      const hold = page.getByTestId('capacity-chip-online-hold')
+      await expect(hold).toHaveText('Online-Reservierung')
+      await expect(hold).toBeVisible()
+      await testInfo.attach(`capacity-online-hold-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+
     test(`AUT-2153: WHEN a bay has a kind THEN its capacity row shows it after the name at ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 812 })
       await mockHolidays(page)
@@ -1324,7 +1375,10 @@ test.describe('Workshop capacity: missing holidays hint (AUT-1913)', () => {
       await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
 
       const hint = page.getByTestId('holidays-missing')
-      await expect(hint).toContainText('Für 2026 sind keine Feiertage hinterlegt')
+      await expect(hint).toContainText('Keine Feiertage für 2026')
+      // AUT-2522: one short line; the consequence sits behind the info icon.
+      await expect(hint).not.toContainText('Öffnungstage')
+      await expect(hint.getByRole('button', { name: 'Was bedeutet das?' })).toBeVisible()
       const link = hint.getByRole('link', { name: 'Feiertage einrichten' })
       await expect(link).toHaveAttribute('href', '/settings/hours')
       expect((await link.boundingBox())!.height, 'link height').toBeGreaterThanOrEqual(44)
@@ -1333,6 +1387,27 @@ test.describe('Workshop capacity: missing holidays hint (AUT-1913)', () => {
         contentType: 'image/png',
       })
       expect(errors, 'console and network errors').toEqual([])
+    })
+  }
+})
+
+test.describe('AUT-2522: capacity shows the week total once', () => {
+  for (const { width, height } of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ]) {
+    test(`WHEN the capacity is loaded THEN the week total stands once, not per column or row (de, ${width})`, async ({ page }, testInfo) => {
+      const { consoleErrors, failedResponses } = collectFlowErrors(page)
+      await page.setViewportSize({ width, height })
+      await setupCapacityRoutes(page, [])
+      await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+      await expect(page.getByTestId('capacity-week-total')).toHaveCount(1)
+      await expect(page.getByTestId('capacity-week-total')).toBeVisible()
+      // The per-day staffing value ("x von y Mechanikern · h verfügbar") stays by PP decision: one value per day, not repeated text.
+      await testInfo.attach(`capacity-week-total-once-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(consoleErrors).toEqual([])
+      expect(failedResponses).toEqual([])
     })
   }
 })

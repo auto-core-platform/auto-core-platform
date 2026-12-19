@@ -189,11 +189,12 @@ describe('VehicleDataSettingsPanel', () => {
     expect(screen.getByText(deSettings.vehicleData.oemConcerns.partsCredential)).toBeInTheDocument()
   })
 
-  it('explains each section and the default labor category', () => {
+  it('renders no help paragraphs under the section titles', () => {
     renderTab()
 
-    expect(screen.getByText(deSettings.vehicleData.catalog.purpose)).toBeInTheDocument()
-    expect(screen.getByText(deSettings.vehicleData.oemConcerns.purpose)).toBeInTheDocument()
+    expect(screen.getByText(deSettings.vehicleData.catalog.title)).toBeInTheDocument()
+    expect(screen.queryByText(/Gilt für Katalog-Positionen/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/teilen sich eigene AW-Minuten/)).not.toBeInTheDocument()
   })
 
   it.each([

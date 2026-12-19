@@ -12,6 +12,7 @@ import type {
   EstimateCustomerSendBlocker,
   WorkshopEstimateLine,
 } from './workshop-estimate-lines.helpers.js';
+import type { EstimateListDeviation } from './workshop-estimate-list-deviation.js';
 import type { WorkshopEstimateOverrunView } from './workshop-estimate-overrun-tracking.helpers.js';
 
 /** The decision of a version. The evidence fields that stay server-side (IP address, user agent) are not selected. */
@@ -140,6 +141,10 @@ export function toWorkshopEstimateDto(params: {
   sendEnabled: boolean;
   thresholdPct: string;
   customerSendBlockers: EstimateCustomerSendBlocker[];
+  deviation?: Pick<
+    EstimateListDeviation,
+    'current_total_gross' | 'deviation_pct' | 'deviates'
+  >;
 }): WorkshopEstimateResponseDto {
   return {
     id: params.estimate.id,
@@ -152,6 +157,9 @@ export function toWorkshopEstimateDto(params: {
     send_enabled: params.sendEnabled,
     overrun_threshold_pct: params.thresholdPct,
     customer_send_blockers: params.customerSendBlockers,
+    current_total_gross: params.deviation?.current_total_gross ?? null,
+    deviation_pct: params.deviation?.deviation_pct ?? null,
+    deviates: params.deviation?.deviates ?? false,
   };
 }
 

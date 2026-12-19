@@ -9,6 +9,7 @@ import { useAccess } from '@/access/use-access'
 import {
   isOpenBankTransaction,
   useBankTransactions,
+  useBankTransactionsKey,
   useBankTransactionSuggestions,
   useConfirmBankTransaction,
   useIgnoreBankTransaction,
@@ -51,6 +52,13 @@ function allocationsOf(tx: BankTransactionItem | null): readonly BankTransaction
 }
 
 const UNDO_TOAST_DURATION_MS = 6000
+// Undo refusals whose server text names the reason and the next step.
+const UNDO_EXPLAINED_CODES: ReadonlySet<string> = new Set([
+  'FISCAL_PERIOD_LOCKED',
+  'BANK_PERIOD_LOCKED',
+  'BANK_UNDO_NOT_LATEST',
+  'BANK_UNDO_INVOICE_CHANGED',
+])
 
 function parseStatusFilter(raw: string | null): BankTransactionStatus {
   if (raw === 'MATCHED' || raw === 'IGNORED') return raw
@@ -97,6 +105,15 @@ function shouldSkipEnterShortcut(target: EventTarget | null): boolean {
   if (target.closest('[data-action-id]') !== null) return true
   if (target.closest('[data-row-id], [data-suggestion-index]') !== null) return false
   return target.closest('button, a, [role="menuitem"]') !== null
+}
+
+function openFocusedRowDetail(event: KeyboardEvent, openTxDetail: (id: string) => void): boolean {
+  const target = event.target instanceof HTMLElement ? event.target : null
+  const id = target?.closest<HTMLElement>('[data-row-id]')?.dataset.rowId
+  if (!id) return false
+  event.preventDefault()
+  openTxDetail(id)
+  return true
 }
 
 function resolveSelectedTransaction(
@@ -242,7 +259,7 @@ function useBankReconciliationUndo(
           clearMatchingUndoEntry(target.transactionId)
         }
         toast.error(
-          getErrorCode(error) === 'FISCAL_PERIOD_LOCKED'
+          UNDO_EXPLAINED_CODES.has(getErrorCode(error) ?? '')
             ? getErrorMessage(error, t('bankReconciliation.toast.undoFailed'))
             : t('bankReconciliation.toast.undoFailed'),
         )
@@ -501,7 +518,7 @@ function useBankReconciliationMutations(params: {
     try {
       const result = await confirmMutation.mutateAsync({
         transactionId: selectedTx.id,
-        transactionVersion: selectedTx.version,
+        expectedVersion: selectedTx.version,
         invoiceId: confirmTarget.invoiceId,
         amount: confirmTarget.amount ?? undefined,
         allocations: stripAllocationNumbers(confirmTarget),
@@ -626,6 +643,8 @@ function useBankRowShortcuts(params: {
   /** Compact layout with the detail sheet closed: the user cannot see what a key would act on. */
   detailHidden: boolean
   setSelectedTxId: (id: string | null) => void
+  /** Selects the row and opens its detail sheet (compact layout). */
+  openTxDetail: (id: string) => void
   setSelectedSuggestionIndex: (index: number) => void
   onConfirm: () => Promise<void>
   onIgnore: () => void
@@ -641,6 +660,7 @@ function useBankRowShortcuts(params: {
     canManageReconciliation,
     detailHidden,
     setSelectedTxId,
+    openTxDetail,
     setSelectedSuggestionIndex,
     onConfirm,
     onIgnore,
@@ -658,7 +678,8 @@ function useBankRowShortcuts(params: {
   )
 
   useShortcutHandler('row', (key, event) => {
-    // Enter stays native so a focused row opens the sheet instead of confirming blind.
+    // Detail sheet closed: Enter on a focused row opens it instead of confirming blind.
+    if (detailHidden && key === 'enter') return openFocusedRowDetail(event, openTxDetail)
     if (detailHidden && key !== 'arrowdown' && key !== 'arrowup') return false
     return dispatchBankShortcut(key, event, {
       moveSelection,
@@ -708,6 +729,7 @@ function useBankTransactionData(
   filters: BankTransactionFilters,
   selectedTxId: string | null,
   onResetSelection: () => void,
+  enabled: boolean,
 ) {
   const { ignoredKind, setIgnoredKind } = useIgnoredKind(onResetSelection)
   const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(0)
@@ -717,7 +739,8 @@ function useBankTransactionData(
     setIsSelectionExplicit(true)
   }, [])
 
-  const transactionsQuery = useBankTransactions(statusFilter, filters, true, ignoredKind)
+  const transactionsQuery = useBankTransactions(statusFilter, filters, enabled, ignoredKind)
+  const transactionsQueryKey = useBankTransactionsKey(statusFilter, filters, ignoredKind)
   const transactions = useMemo(
     () =>
       transactionsQuery.isPlaceholderData
@@ -755,6 +778,7 @@ function useBankTransactionData(
     setIgnoredKind,
     transactions,
     transactionsQuery,
+    transactionsQueryKey,
     selectedTx,
     suggestions,
     suggestionsQuery,
@@ -831,7 +855,13 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
   const canManageReconciliation = can(access, 'bank_reconciliation.manage')
 
   const { filterState, summary } = useBankFilteredSummary()
-  const data = useBankTransactionData(statusFilter, filterState.filters, selectedTxId, resetSelection)
+  const data = useBankTransactionData(
+    statusFilter,
+    filterState.filters,
+    selectedTxId,
+    resetSelection,
+    !filterState.periodReversed,
+  )
   const { isOpenTx, canIgnore } = openTransactionFlags(data.selectedTx)
   const { detailOpen, detailHidden, selectTx, closeDetail } = useDetailSheetState(
     data.selectedTx?.id,
@@ -864,6 +894,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     canManageReconciliation,
     detailHidden,
     setSelectedTxId,
+    openTxDetail: selectTx,
     setSelectedSuggestionIndex: selectSuggestion,
     onConfirm: mutations.handleConfirm,
     onIgnore: mutations.requestIgnore,

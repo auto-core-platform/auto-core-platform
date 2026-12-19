@@ -15,7 +15,6 @@ import type {
   PurchaseInvoice,
   PurchaseOrder,
   RegisterIntakePayload,
-  RevenueAnalytics,
   RevenueGroup,
   SalesOrder,
   SalesOrderItem,
@@ -60,7 +59,6 @@ export type OpenApiAliasChecks = [
   ExpectTrue<Equal<CreatePurchaseInvoiceDto, Schemas['CreatePurchaseInvoiceDto']>>,
   ExpectTrue<Equal<FinanceSettings, Schemas['FinanceSettingsResponseDto']>>,
   ExpectTrue<Equal<RevenueGroup, Schemas['RevenueGroupResponseDto']>>,
-  ExpectTrue<Equal<RevenueAnalytics, Schemas['RevenueAnalyticsResponseDto']>>,
   ExpectTrue<Equal<LaborOperationSearchItem, Schemas['LaborOperationSearchItemDto']>>,
   ExpectTrue<
     Equal<LaborOperationSearchResponse, Schemas['LaborOperationSearchResponseDto']>

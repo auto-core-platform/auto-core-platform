@@ -11,7 +11,7 @@ test.describe("Bank statement upload format hint (AUT-1324)", () => {
     { width: 375, height: 812 },
     { width: 1280, height: 800 },
   ]) {
-    test(`file picker accepts only XML and shows the camt.053 hint at ${viewport.width}px`, async ({
+    test(`file picker accepts only XML and shows the XML hint at ${viewport.width}px`, async ({
       page,
     }, testInfo) => {
       await page.addInitScript(() => {
@@ -25,8 +25,9 @@ test.describe("Bank statement upload format hint (AUT-1324)", () => {
       });
       await page.goto("/finance/bank-reconciliation");
 
-      const hint = page.getByTestId("bank-statement-format-hint");
-      await expect(hint).toHaveText(deFinance.bankReconciliation.uploadFormatHint);
+      await expect(page.getByText(deFinance.bankReconciliation.uploadFormatHint)).toHaveCount(0);
+      await page.getByTestId("bank-statement-format-hint").click();
+      await expect(page.getByText(deFinance.bankReconciliation.uploadFormatHint)).toBeVisible();
       const accept = await page
         .getByLabel(deFinance.bankReconciliation.aria.uploadInput)
         .getAttribute("accept");

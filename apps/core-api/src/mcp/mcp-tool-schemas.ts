@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import { ImportEntityType } from '@prisma/client';
+import {
+  AUDIT_ENTITY_TYPE_ALIASES,
+  MANUALLY_AUDITED_ENTITY_TYPES,
+} from '../audit/audit-entity-type.util.js';
+import { AUDITED_MODELS } from '../prisma/prisma-audit.extension.js';
 import {
   AGENT_ACTION_STATUSES,
   AGENT_ACTION_TIERS,
@@ -69,16 +75,25 @@ const pageSizeCamelSchema = z
   .max(MCP_MAX_PAGE_SIZE)
   .optional();
 
+/** AUT-2673: the search tools take snake_case `page_size`; camelCase `pageSize` stays as a deprecated alias. */
+const searchPagingInput = {
+  page: pageSchema,
+  page_size: pageSizeCamelSchema.describe(
+    'Page size, max 25 (replaces deprecated pageSize)',
+  ),
+  pageSize: pageSizeCamelSchema.describe(
+    'Deprecated alias of page_size; use page_size',
+  ),
+};
+
 export const searchCustomersInputSchema = z.object({
   search: z.string().min(1).optional(),
-  page: pageSchema,
-  pageSize: pageSizeCamelSchema,
+  ...searchPagingInput,
 });
 
 export const searchVehiclesInputSchema = z.object({
   search: z.string().min(1).optional(),
-  page: pageSchema,
-  pageSize: pageSizeCamelSchema,
+  ...searchPagingInput,
 });
 
 export const getVehicleInputSchema = z.object({
@@ -197,7 +212,7 @@ export const searchPartsInputSchema = z.object({
 
 export const getStockLevelBaseSchema = z.object({
   catalog_item_id: uuidSchema.optional(),
-  sku: z.string().min(1).optional(),
+  sku: z.string().trim().min(1).optional(),
 });
 
 export const getStockLevelInputSchema = getStockLevelBaseSchema.refine(
@@ -277,6 +292,19 @@ const auditEntityTypeSchema = z
     'entity_type must be a model name such as Customer',
   );
 
+/** Known audit types only: an unknown type is an input error, not an empty history (AUT-2621). */
+const historyEntityTypeSchema = z.enum(
+  [
+    ...new Set([
+      ...AUDITED_MODELS,
+      ...MANUALLY_AUDITED_ENTITY_TYPES,
+      ...AUDIT_ENTITY_TYPE_ALIASES,
+      // Import undo records its DELETE rows under the job's import entity type.
+      ...Object.values(ImportEntityType),
+    ]),
+  ].sort() as [string, ...string[]],
+);
+
 const auditEntityIdSchema = z.string().trim().min(1).max(128);
 
 const orderedRangeOptions = {
@@ -313,7 +341,7 @@ export const listAuditEventsInputSchema = listAuditEventsBaseSchema.refine(
 );
 
 export const getEntityHistoryInputSchema = z.object({
-  entity_type: auditEntityTypeSchema,
+  entity_type: historyEntityTypeSchema,
   entity_id: auditEntityIdSchema,
   pageSize: pageSizeCamelSchema,
   cursor: keysetCursorSchema.optional(),
@@ -524,6 +552,13 @@ export const getPurchaseOrderInputSchema = z.object({
 });
 
 export const listVendorsInputSchema = z.object({
+  query: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe('Matches the vendor name (case-insensitive, partial)'),
   pageSize: pageSizeCamelSchema,
   cursor: keysetCursorSchema.optional(),
 });
@@ -708,7 +743,7 @@ export const getRevenueReportBaseSchema = z.object({
     .boolean()
     .optional()
     .describe(
-      'When true, include the previous period of the same length ending the day before from',
+      'When true, include the previous calendar month for full months, else the previous period of the same length ending the day before from',
     ),
 });
 

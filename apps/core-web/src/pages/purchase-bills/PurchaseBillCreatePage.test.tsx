@@ -32,7 +32,11 @@ function renderPage(url: string) {
 describe('PurchaseBillCreatePage vendor preset (AUT-1843)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    asMock(vendorApi.useVendors).mockReturnValue({ data: { data: vendors }, isLoading: false })
+    // AUT-2585: the vendor is fetched by id; the (first-page) vendor list is never consulted.
+    asMock(vendorApi.useVendor).mockImplementation((id: string) => ({
+      data: vendors.find((vendor) => vendor.id === id),
+      isLoading: false,
+    }))
   })
 
   it('preselects the vendor from ?vendorId=', () => {
@@ -48,8 +52,15 @@ describe('PurchaseBillCreatePage vendor preset (AUT-1843)', () => {
     expect(screen.getByTestId('form-vendor')).toHaveTextContent('empty')
   })
 
-  it('waits for the vendor list before showing the form', () => {
-    asMock(vendorApi.useVendors).mockReturnValue({ data: undefined, isLoading: true })
+  it('preselects a vendor that is not on the first list page (AUT-2585)', () => {
+    asMock(vendorApi.useVendors).mockReturnValue({ data: { data: [] }, isLoading: false })
+    renderPage('/purchase-bills/new?vendorId=vendor-1')
+    expect(screen.getByTestId('form-vendor')).toHaveTextContent('vendor-1')
+    expect(vendorApi.useVendors).not.toHaveBeenCalled()
+  })
+
+  it('waits for the vendor before showing the form', () => {
+    asMock(vendorApi.useVendor).mockReturnValue({ data: undefined, isLoading: true })
     renderPage('/purchase-bills/new?vendorId=vendor-1')
     expect(screen.queryByTestId('form-vendor')).not.toBeInTheDocument()
   })

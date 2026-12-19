@@ -105,7 +105,7 @@ describe('DataImportSettingsTab characterization', () => {
       expect(screen.getByText('1. Quelle')).toBeInTheDocument()
       expect(screen.getByText('2. Upload')).toBeInTheDocument()
       expect(screen.getByText('3. Zuordnung')).toBeInTheDocument()
-      expect(screen.getByText('4. Probelauf')).toBeInTheDocument()
+      expect(screen.getByText('4. Testlauf')).toBeInTheDocument()
       expect(screen.getByText('5. Import')).toBeInTheDocument()
       expect(screen.getByText(di.source.title)).toBeInTheDocument()
       expect(screen.queryByText(di.upload.title)).not.toBeInTheDocument()

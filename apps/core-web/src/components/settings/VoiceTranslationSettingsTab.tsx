@@ -101,9 +101,6 @@ export function VoiceTranslationSettingsTab() {
     <Card>
       <CardContent className="pt-6">
         <form onSubmit={handleSave} className='space-y-4'>
-          <p className='text-sm text-muted-foreground'>
-            {t('voiceTranslation.purpose')}
-          </p>
           <div className='grid gap-2'>
             <div className='flex items-center gap-1.5'>
               <Label htmlFor='voice-target-language'>{t('voiceTranslation.targetLanguage')}</Label>

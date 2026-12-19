@@ -1,4 +1,5 @@
 import { assertInventoryUnit } from './inventory-unit.js';
+import { assertUnitChangeAllowed } from './catalog-item-unit-lock.js';
 import {
   BadRequestException,
   ConflictException,
@@ -34,7 +35,7 @@ import {
   assertCanMutateInventoryStock,
   inventoryMutationForbidden,
 } from './inventory-access.guards.js';
-import { assertQuantityMatchesUnit } from './stock-quantity-unit.js';
+import { assertStockQuantityValid } from './stock-quantity-unit.js';
 import {
   computeExtendedValue,
   roundUnitCost,
@@ -92,7 +93,10 @@ export class InventoryItemMutationsService {
     );
     assertStockQuantityWithinLimit(dto.initial_stock.quantity);
     const { initial_stock: initialStock, ...itemData } = dto;
-    assertQuantityMatchesUnit(itemData.unit, initialStock.quantity);
+    assertStockQuantityValid({
+      unit: itemData.unit,
+      quantity: initialStock.quantity,
+    });
     return await this.prisma.$transaction(async (tx) => {
       const created = await this.inventoryService.createItem(itemData, tx);
       await this.ledgerService.recordTransactions(
@@ -135,7 +139,7 @@ export class InventoryItemMutationsService {
     assertStockQuantityWithinLimit(dto.quantity);
     const tenantId = await this.tenantContext.getTenantId();
     const item = await this.requireCatalogItem(tenantId, itemId);
-    assertQuantityMatchesUnit(item.unit, dto.quantity);
+    assertStockQuantityValid({ unit: item.unit, quantity: dto.quantity });
     const referenceId = dto.reference || MANUAL_RECEIPT_REFERENCE;
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
 
@@ -251,10 +255,10 @@ export class InventoryItemMutationsService {
 
     const adjustItem = await this.requireCatalogItem(tenantId, itemId);
     // A count is checked on the counted quantity, so a whole count can repair fractional stock.
-    assertQuantityMatchesUnit(
-      adjustItem.unit,
-      (isCount ? dto.countedQuantity : dto.quantity) as number,
-    );
+    assertStockQuantityValid({
+      unit: adjustItem.unit,
+      quantity: (isCount ? dto.countedQuantity : dto.quantity) as number,
+    });
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     const createdByUserId = await this.resolveInternalUserId();
 
@@ -518,10 +522,18 @@ export class InventoryItemMutationsService {
       retail_price: existing.retail_price,
       brand_id: existing.brand_id,
       revenue_group_id: existing.revenue_group_id,
+      unit: existing.unit,
     };
 
     return await this.prisma
       .$transaction(async (tx) => {
+        await assertUnitChangeAllowed(
+          tx,
+          tenantId,
+          itemId,
+          existing.unit,
+          unit,
+        );
         const updated = await tx.catalogItem.update({
           where: { id: itemId, tenant_id: tenantId },
           data: {
@@ -551,6 +563,7 @@ export class InventoryItemMutationsService {
               retail_price: updated.retail_price,
               brand_id: updated.brand_id,
               revenue_group_id: updated.revenue_group_id,
+              unit: updated.unit,
             },
           },
           tx,

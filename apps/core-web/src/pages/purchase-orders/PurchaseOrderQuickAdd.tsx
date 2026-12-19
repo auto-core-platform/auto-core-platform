@@ -88,6 +88,23 @@ function OtherBrandGroup({
   );
 }
 
+function NoVendorBrandsHint({ vendorName, vendorId }: { vendorName: string | undefined; vendorId: string | undefined }) {
+  const { t } = useTranslation("finance");
+  return (
+    <div role="status" data-testid="po-no-vendor-brands-hint" className="border-b px-3 py-2 text-xs text-muted-foreground">
+      <span>{t("purchaseOrders.detail.noVendorBrands", { vendor: vendorName ?? "" })} </span>
+      {vendorId && (
+        <Link
+          to={`/vendors/${vendorId}?tab=brands`}
+          className="font-medium text-foreground underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"
+        >
+          {t("purchaseOrders.detail.noVendorBrandsLink")}
+        </Link>
+      )}
+    </div>
+  );
+}
+
 function PartSuggestions({
   items,
   otherBrandSuggestions,
@@ -107,14 +124,11 @@ function PartSuggestions({
 
   return (
     <div className="absolute left-0 top-full z-20 mt-1 w-[calc(100vw-4rem)] rounded-md sm:w-full border bg-popover shadow-md">
+      {!hasVendorBrands && <NoVendorBrandsHint vendorName={vendorName} vendorId={vendorId} />}
       <Command shouldFilter={false}>
         <CommandList className="max-h-64">
           {items.length === 0 && otherBrandSuggestions.length === 0 && (
-            <CommandEmpty>
-              {hasVendorBrands
-                ? t("purchaseOrders.detail.noPartsForBrands")
-                : t("purchaseOrders.detail.noVendorBrands")}
-            </CommandEmpty>
+            <CommandEmpty>{t("purchaseOrders.detail.noPartsForBrands")}</CommandEmpty>
           )}
           {items.length > 0 && (
             <CommandGroup heading={t("purchaseOrders.detail.partsGroup")}>

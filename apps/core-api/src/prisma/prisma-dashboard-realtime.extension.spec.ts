@@ -1,6 +1,11 @@
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { DryRunStorage } from '../dry-run/dry-run.storage.js';
 import {
+  buildAllModelsHandlers,
+  runWithTenant as runWithTenantFromSupport,
+  TENANT_ID,
+} from './prisma-dashboard-realtime.spec.support.js';
+import {
   emitRealtimeForOperation,
   runWithDeferredDashboardRealtimeEmits,
 } from './prisma-dashboard-realtime.extension.js';
@@ -160,9 +165,14 @@ describe('runWithDeferredDashboardRealtimeEmits', () => {
     await expect(
       runWithTenant('tenant-1', () =>
         runWithDeferredDashboardRealtimeEmits(async () => {
-          emitRealtimeForOperation({ emitEntityUpdated }, 'Customer', 'create', {
-            id: 'cust-1',
-          });
+          emitRealtimeForOperation(
+            { emitEntityUpdated },
+            'Customer',
+            'create',
+            {
+              id: 'cust-1',
+            },
+          );
           throw new Error('tx failed');
         }),
       ),
@@ -177,13 +187,81 @@ describe('runWithDeferredDashboardRealtimeEmits', () => {
     await DryRunStorage.run({ isDryRun: true }, () =>
       runWithTenant('tenant-1', () =>
         runWithDeferredDashboardRealtimeEmits(async () => {
-          emitRealtimeForOperation({ emitEntityUpdated }, 'Customer', 'create', {
-            id: 'cust-1',
-          });
+          emitRealtimeForOperation(
+            { emitEntityUpdated },
+            'Customer',
+            'create',
+            {
+              id: 'cust-1',
+            },
+          );
         }),
       ),
     );
 
     expect(emitEntityUpdated).not.toHaveBeenCalled();
   });
+});
+
+describe('bulk write events (AUT-2508 regression)', () => {
+  it('WORKSHOP_ORDER updateMany event carries the order id', async () => {
+    const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+    const findMany = jest.fn().mockResolvedValue([{ id: 'wo-1' }]);
+
+    await runWithTenantFromSupport(() =>
+      handlers.updateMany.call(
+        { workshopOrder: { findMany } },
+        {
+          model: 'WorkshopOrder',
+          args: { where: { id: 'wo-1' } },
+          query: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+      ),
+    );
+
+    expect(emitEntityUpdated).toHaveBeenCalledWith(
+      TENANT_ID,
+      expect.objectContaining({ type: 'WORKSHOP_ORDER', entityId: 'wo-1' }),
+    );
+  });
+
+  it.each([
+    ['CREDIT_NOTE', 'CreditNote', 'cn-1'],
+    ['INVOICE', 'Invoice', 'inv-1'],
+    ['PAYMENT', 'Payment', 'pay-1'],
+  ] as const)(
+    '%s updateMany event names the row and its site and never carries amounts (AUT-2663)',
+    async (type, model, id) => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const findMany = jest.fn().mockResolvedValue([{ id, site_id: 'site-1' }]);
+      const delegateKey = model.charAt(0).toLowerCase() + model.slice(1);
+
+      await runWithTenantFromSupport(() =>
+        handlers.updateMany.call(
+          { [delegateKey]: { findMany } },
+          {
+            model,
+            args: { where: { id }, data: { total_gross: 120, amount: 120 } },
+            query: jest.fn().mockResolvedValue({ count: 1 }),
+          },
+        ),
+      );
+
+      expect(emitEntityUpdated).toHaveBeenCalledTimes(1);
+      const payload = emitEntityUpdated.mock.calls[0][1] as Record<
+        string,
+        unknown
+      >;
+      expect(payload).toMatchObject({
+        type,
+        action: 'UPDATED',
+        entityId: id,
+        siteId: 'site-1',
+      });
+      const allowed = ['action', 'entityId', 'siteId', 'status', 'type'];
+      expect(
+        Object.keys(payload).filter((key) => !allowed.includes(key)),
+      ).toEqual([]);
+    },
+  );
 });

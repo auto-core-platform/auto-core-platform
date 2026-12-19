@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { createMockCustomer, createMockVehicle, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
+import { openVehicleServiceOrder } from './helpers/vehicle-detail-actions'
 
 /** AUT-1960: last known odometer in the Service-starten dialog, plausibility warning with confirmation, "87.450" accepted. */
 const vehicle = {
@@ -55,7 +55,7 @@ async function openDialog(page: Page, lastOdometer: unknown, viewport: { width: 
   })
   await page.setViewportSize(viewport)
   await page.goto(`/vehicles/${vehicle.id}`)
-  await page.getByRole('button', { name: deVehicles.detail.serviceOrder }).first().click()
+  await openVehicleServiceOrder(page)
   const dialog = page.getByRole('dialog', { name: oi.title })
   await expect(dialog).toBeVisible()
   return { dialog, posted }

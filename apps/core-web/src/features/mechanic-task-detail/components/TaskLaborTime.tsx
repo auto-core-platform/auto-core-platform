@@ -2,23 +2,19 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import type { MechanicTaskDetail } from '@/api/mechanic'
-import { FINDING_NOTES_ID } from '../constants'
+import { focusFindingNotes } from '../focus-finding'
 import {
   formatClockTime,
+  formatLaborActual,
   formatLaborHours,
+  isLaborMinutesDisplay,
+  laborTotalKey,
   isLaborOverrun,
   liveLaborMinutes,
   plannedLaborHours,
 } from '../labor-time'
 
 const TICK_MS = 30_000
-
-function goToFinding() {
-  const el = document.getElementById(FINDING_NOTES_ID)
-  if (!el) return
-  el.scrollIntoView({ block: 'center' })
-  el.focus()
-}
 
 export function TaskLaborTime({ task, isDone }: { task: MechanicTaskDetail; isDone: boolean }) {
   const { t, i18n } = useTranslation('workshop')
@@ -42,19 +38,18 @@ export function TaskLaborTime({ task, isDone }: { task: MechanicTaskDetail; isDo
   const minutes = liveLaborMinutes(task.laborMinutesTotal, running, fetchedAt, now)
   if (!running && minutes === 0) return null
 
-  const actual = formatLaborHours(minutes / 60, i18n.language)
+  const actual = formatLaborActual(minutes, i18n.language)
+  const totalKey = laborTotalKey(isLaborMinutesDisplay(minutes), plannedHours > 0)
   const parts = [
     running && task.laborStartedAt
       ? t('mechanic.taskDetail.header.labor.runningSince', {
           time: formatClockTime(task.laborStartedAt),
         })
       : null,
-    plannedHours > 0
-      ? t('mechanic.taskDetail.header.labor.totalOf', {
-          actual,
-          planned: formatLaborHours(plannedHours, i18n.language),
-        })
-      : t('mechanic.taskDetail.header.labor.total', { actual }),
+    t(totalKey, {
+      actual,
+      planned: formatLaborHours(plannedHours, i18n.language),
+    }),
   ].filter(Boolean)
   const overrun = !isDone && isLaborOverrun(minutes, plannedHours)
 
@@ -71,7 +66,7 @@ export function TaskLaborTime({ task, isDone }: { task: MechanicTaskDetail; isDo
       {overrun ? (
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="font-medium">{t('mechanic.taskDetail.header.labor.overrun')}</span>
-          <Button type="button" variant="outline" className="min-h-11" onClick={goToFinding}>
+          <Button type="button" variant="outline" className="min-h-11" onClick={focusFindingNotes}>
             {t('mechanic.taskDetail.header.labor.overrunAction')}
           </Button>
         </div>

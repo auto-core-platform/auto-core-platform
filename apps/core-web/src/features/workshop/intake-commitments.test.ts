@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  appointmentWindow,
   eurosToCents,
   fromLocalDateTimeValue,
   pickupQuickValues,
@@ -35,5 +36,15 @@ describe('intake commitments', () => {
     expect(eurosToCents('  ')).toBeNull()
     expect(eurosToCents('-5')).toBeNaN()
     expect(eurosToCents('abc')).toBeNaN()
+  })
+
+  it('ends an appointment at the promised pickup, or after the default length when there is none (AUT-2407)', () => {
+    const start = '2026-12-10T08:00:00.000Z'
+    expect(appointmentWindow(start, '2026-12-10T16:00:00.000Z')).toEqual({
+      scheduledStartAt: start,
+      scheduledEndAt: '2026-12-10T16:00:00.000Z',
+    })
+    expect(appointmentWindow(start, null).scheduledEndAt).toBe('2026-12-10T09:00:00.000Z')
+    expect(appointmentWindow(start, '2026-12-10T07:00:00.000Z').scheduledEndAt).toBe('2026-12-10T09:00:00.000Z')
   })
 })

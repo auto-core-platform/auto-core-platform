@@ -22,17 +22,18 @@ import {
     UserCheck,
     Users,
     Warehouse,
+    PenLine,
     Wrench,
 } from "lucide-react"
 import { can, canAny, type Access, type PermissionId } from "@/access/access"
 import type settings from "../../../../locales/de/settings.json"
 
-const SETTINGS_TABS = ["finance", "voice-translation", "revenue-groups", "brands", "legal-entities", "sites", "locations", "employees", "bays", "hours", "labor", "vehicle-data", "margin-rules", "data-import", "custom-fields", "online-booking", "tyre-storage", "team", "api-keys", "webhooks", "scanner", "audit-logs", "notifications"] as const
+const SETTINGS_TABS = ["finance", "voice-translation", "revenue-groups", "brands", "legal-entities", "sites", "locations", "employees", "bays", "hours", "labor", "vehicle-data", "margin-rules", "data-import", "custom-fields", "online-booking", "tyre-storage", "team", "api-keys", "webhooks", "scanner", "autosign", "audit-logs", "notifications"] as const
 export type SettingsTab = typeof SETTINGS_TABS[number]
 
 const SETTINGS_TAB_SET: ReadonlySet<string> = new Set(SETTINGS_TABS)
 
-export const ADMIN_ONLY_TABS: ReadonlySet<SettingsTab> = new Set(["legal-entities", "sites", "vehicle-data", "margin-rules", "data-import", "custom-fields", "team", "api-keys", "webhooks", "scanner", "audit-logs"])
+export const ADMIN_ONLY_TABS: ReadonlySet<SettingsTab> = new Set(["legal-entities", "sites", "vehicle-data", "margin-rules", "data-import", "custom-fields", "team", "api-keys", "webhooks", "scanner", "autosign", "audit-logs"])
 
 /** Members who manage the settings always see the switch; readers only once online booking is on. */
 export function canSeeOnlineBookingTab(access: Access | null | undefined, onlineBookingEnabled: boolean): boolean {
@@ -54,6 +55,7 @@ const TAB_READ_PERMISSION: Partial<Record<SettingsTab, PermissionId>> = {
     locations: "stock.location.read",
     hours: "workshop.settings.read",
     "voice-translation": "voice_translation.settings.read",
+    autosign: "settings.integrations.autosign.manage",
 }
 
 /** Any of these lets the member change the tab; without one the tab is shown read-only. */
@@ -158,7 +160,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroupDefinition[] = [
     {
         id: "system",
         labelKey: "groups.system",
-        tabs: ["voice-translation", "data-import", "api-keys", "webhooks", "scanner", "audit-logs", "notifications", "custom-fields"],
+        tabs: ["voice-translation", "data-import", "api-keys", "webhooks", "scanner", "autosign", "audit-logs", "notifications", "custom-fields"],
     },
 ]
 
@@ -188,6 +190,7 @@ export const SETTINGS_SECTION_META: Record<SettingsTab, SettingsSectionMeta> = {
     "api-keys": { labelKey: "tabs.apiKeys", descriptionKey: "descriptions.apiKeys", keywordsKey: "keywords.apiKeys", icon: KeyRound },
     "webhooks": { labelKey: "tabs.webhooks", descriptionKey: "descriptions.webhooks", keywordsKey: "keywords.webhooks", icon: Webhook },
     "scanner": { labelKey: "tabs.scanner", descriptionKey: "descriptions.scanner", keywordsKey: "keywords.scanner", icon: ScanBarcode },
+    "autosign": { labelKey: "tabs.autosign", descriptionKey: "descriptions.autosign", keywordsKey: "keywords.autosign", icon: PenLine },
     "audit-logs": { labelKey: "tabs.auditLogs", descriptionKey: "descriptions.auditLogs", keywordsKey: "keywords.auditLogs", icon: ScrollText },
     "notifications": { labelKey: "tabs.notifications", descriptionKey: "descriptions.notifications", keywordsKey: "keywords.notifications", icon: Bell },
     "custom-fields": { labelKey: "tabs.customFields", descriptionKey: "descriptions.customFields", keywordsKey: "keywords.customFields", icon: SlidersHorizontal },

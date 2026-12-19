@@ -3,6 +3,7 @@ import {
   inventoryTermWhere,
 } from './inventory-search-where.js';
 import { assertInventoryUnit } from './inventory-unit.js';
+import { hasUnitLockingActivity } from './catalog-item-unit-lock.js';
 import { catalogCodeWhere } from './catalog-code-match.js';
 import { splitSearchTerms } from '../workshop/workshop-customer-name-search.helpers.js';
 import {
@@ -17,7 +18,11 @@ import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { resolveRevenueGroupId } from './default-revenue-group.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { findSkuConflict, isUniqueViolation } from './catalog-item-sku.js';
+import {
+  findSkuConflict,
+  findSkuHolder,
+  isUniqueViolation,
+} from './catalog-item-sku.js';
 import { AtpService } from './atp.service.js';
 import { buildInventoryOrderBy } from './inventory-list-query.js';
 import {
@@ -284,10 +289,16 @@ export class InventoryService {
     sku: string,
     context: InventoryContext,
   ): Promise<AvailabilityCheckResult> {
-    const item = await this.prisma.catalogItem.findFirst({
-      where: { tenant_id: context.tenantId, sku },
-      include: buildCatalogItemInclude(context.tenantId, context.siteId),
-    });
+    // Same normalisation as REST sku-lookup (trim, case-insensitive via skuKey)
+    const match = sku.trim()
+      ? await findSkuHolder(this.prisma, context.tenantId, sku.trim())
+      : null;
+    const item = match
+      ? await this.prisma.catalogItem.findFirst({
+          where: { tenant_id: context.tenantId, id: match.id },
+          include: buildCatalogItemInclude(context.tenantId, context.siteId),
+        })
+      : null;
 
     if (!item) {
       throw new NotFoundException(`Catalog item with SKU ${sku} not found`);
@@ -534,15 +545,23 @@ export class InventoryService {
       context.siteId,
       [item.id],
     );
-    return withOnOrder(
-      transformInventoryDetailItem(
-        item,
-        this.atpService,
-        context.siteId,
-        successor,
-      ),
-      onOrder,
+    const unitLocked = await hasUnitLockingActivity(
+      this.prisma,
+      context.tenantId,
+      item.id,
     );
+    return {
+      ...withOnOrder(
+        transformInventoryDetailItem(
+          item,
+          this.atpService,
+          context.siteId,
+          successor,
+        ),
+        onOrder,
+      ),
+      unit_locked: unitLocked,
+    };
   }
 
   /** Walks the supersession chain (tenant-scoped, one row per hop, cycle-safe) to its end. */
@@ -731,9 +750,7 @@ export class InventoryService {
   async findBySku(sku: string): Promise<{ id: string } | null> {
     const tenantId = await this.tenantContext.getTenantId();
     const trimmed = sku.trim();
-    return trimmed
-      ? await findSkuConflict(this.prisma, tenantId, trimmed)
-      : null;
+    return trimmed ? await findSkuHolder(this.prisma, tenantId, trimmed) : null;
   }
 
   private async assertSkuFree(

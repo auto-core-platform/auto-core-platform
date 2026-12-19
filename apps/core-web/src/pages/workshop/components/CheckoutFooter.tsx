@@ -1,10 +1,11 @@
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
+import type { ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { isWorkOrderInvoiceOpenable } from '@/features/actions/work-order-detail-actions'
-import { cn, formatCurrency } from '@/lib/utils'
-import { useStickyBottomChromeHeight } from '@/components/layout/use-sticky-bottom-chrome-height'
-import type { CheckoutFooterTotalKind } from '@/lib/workshop-checkout-billing'
+import { formatCurrency } from '@/lib/utils'
+import { DocumentTotalsBar, type DocumentTotalLine } from '@/components/document/DocumentTotalsBar'
 import {
   CheckoutSummary,
   type CheckoutActionBindingProps,
@@ -12,13 +13,14 @@ import {
 } from "./CheckoutSummary";
 import { CheckoutDraftBlockReason } from "./CheckoutDraftBlockReason";
 import type { DraftBlockReason } from "../hooks/useWorkshopCheckout.logic";
+import { CheckoutOverrunHint } from "./CheckoutOverrunHint";
 import { WorkOrderDetailActionButton } from "./WorkOrderDetailActionButton";
+import { OrderPrimaryAction } from "./OrderMainAction";
+import { checkoutVatBuckets, type CheckoutFixedTotals } from "./checkout-vat";
 import { InvoiceIssueBlockControl } from "./InvoiceIssueBlockControl";
 import type { CustomerBlockOverridePayload } from "@/components/customers/CustomerBlockOverrideControl";
 
 export interface CheckoutFooterProps extends CheckoutSummaryProps {
-  checkoutFooterTotal: number;
-  checkoutFooterTotalKind?: CheckoutFooterTotalKind;
   isCheckoutOpen: boolean;
   primaryActionLabel: string;
   onPrimaryAction: () => void;
@@ -29,11 +31,92 @@ export interface CheckoutFooterProps extends CheckoutSummaryProps {
   issueBlocked?: boolean;
   overrideKey?: string;
   draftBlockReason?: DraftBlockReason | null;
+  /** Server totals of an issued invoice; the footer then shows them instead of the live checkout totals (AUT-2632). */
+  fixedTotals?: CheckoutFixedTotals | null;
 }
 
+type FooterSummaryProps = CheckoutSummaryProps & CheckoutActionBindingProps
+
+/** Net, VAT (per rate where the rates add up, else one line) and gross; an issued invoice's own server totals win. */
+function footerTotalLines(
+  t: TFunction<'workshop'>,
+  summaryProps: FooterSummaryProps,
+  fixedTotals: CheckoutFixedTotals | null | undefined,
+): { net: DocumentTotalLine; vat: DocumentTotalLine[]; gross: DocumentTotalLine } {
+  const netTotal = fixedTotals?.net ?? summaryProps.checkoutNetTotal
+  const taxTotal = fixedTotals?.tax ?? summaryProps.checkoutTaxTotal
+  const grossTotal = fixedTotals?.gross ?? summaryProps.checkoutGrossTotal
+  const vatBuckets = fixedTotals ? fixedTotals.vat : checkoutVatBuckets(summaryProps.groupedCheckoutTasks, taxTotal)
+  const vat: DocumentTotalLine[] = vatBuckets
+    ? vatBuckets.map((bucket) => ({
+        id: String(bucket.rate),
+        label: t('checkout.totals.vatRate', { rate: bucket.rate }),
+        text: formatCurrency(bucket.tax),
+        testId: `checkout-vat-${bucket.rate}`,
+      }))
+    : [{ id: 'vat', label: t('checkout.totals.vat'), text: formatCurrency(taxTotal), testId: 'checkout-vat' }]
+  return {
+    net: { id: 'net', label: t('checkout.totals.net'), text: formatCurrency(netTotal), testId: 'checkout-net' },
+    vat,
+    gross: { id: 'gross', label: t('checkout.totals.gross'), text: formatCurrency(grossTotal), testId: 'checkout-gross' },
+  }
+}
+
+/** The expanded checkout: title with close, the customer block control, why a draft is blocked, and the summary. */
+function CheckoutPanel({
+  onClose,
+  customerBlockLevel,
+  customerBlockReason,
+  onIssueOverrideChange,
+  overrideKey,
+  draftBlockReason,
+  summaryProps,
+}: Pick<
+  CheckoutFooterProps,
+  'onClose' | 'customerBlockLevel' | 'customerBlockReason' | 'onIssueOverrideChange' | 'overrideKey' | 'draftBlockReason'
+> & { summaryProps: FooterSummaryProps }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className="border-t px-4 pb-4 pt-4 md:px-6">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold tracking-tight">
+          {t("checkout.title")}
+        </h2>
+        <WorkOrderDetailActionButton
+          binding={summaryProps.actionBinding}
+          actionId={ENTITY_ACTION_IDS.workOrderCheckout}
+          page={{ toggleCheckout: onClose }}
+          variant="outline"
+          size="sm"
+          icon={X}
+          iconClassName="mr-1.5"
+          label={t("checkout.close")}
+          className="max-md:min-h-11"
+        />
+      </div>
+      {onIssueOverrideChange ? (
+        <InvoiceIssueBlockControl
+          key={overrideKey ?? customerBlockLevel ?? 'block'}
+          blockLevel={customerBlockLevel}
+          blockReason={customerBlockReason}
+          onChange={onIssueOverrideChange}
+        />
+      ) : null}
+      <CheckoutDraftBlockReason
+        reason={draftBlockReason}
+        onOpenTask={summaryProps.onReopenTask}
+        actionBinding={summaryProps.actionBinding}
+      />
+      <CheckoutSummary {...summaryProps} />
+    </div>
+  )
+}
+
+/**
+ * Sticky footer of the work order (`DocumentTotalsBar`): net, VAT per rate, gross, the over-approval hint and the ONE
+ * primary action of the page: "Fahrzeugannahme" while the check-in is open, afterwards the checkout ("Abrechnung").
+ */
 export function CheckoutFooter({
-  checkoutFooterTotal,
-  checkoutFooterTotalKind = 'net',
   isCheckoutOpen,
   primaryActionLabel,
   onPrimaryAction,
@@ -43,89 +126,58 @@ export function CheckoutFooter({
   onIssueOverrideChange,
   overrideKey,
   draftBlockReason,
+  fixedTotals,
+  checkInHref,
+  acceptAction,
   ...summaryProps
-}: CheckoutFooterProps & CheckoutActionBindingProps) {
+}: CheckoutFooterProps & CheckoutActionBindingProps & { checkInHref?: string | null; acceptAction?: ReactNode }) {
   const { t } = useTranslation('workshop')
-  const stickyChromeRef = useStickyBottomChromeHeight<HTMLDivElement>()
+  const record = summaryProps.actionBinding.record
+  const totals = footerTotalLines(t, summaryProps, fixedTotals)
 
   return (
-    <section
+    <DocumentTotalsBar
       id="order-checkout"
-      data-sticky-bottom-chrome=""
-      className={cn(
-        "sticky bottom-[var(--phone-nav-h)] z-20 -mx-4 bg-background/95 shadow-[0_-4px_16px_rgba(15,23,42,0.08)] backdrop-blur md:-mx-6",
-        isCheckoutOpen &&
-          "max-md:max-h-[calc(100dvh-var(--phone-nav-h))] max-md:overflow-y-auto",
-      )}
-    >
-      <div
-        ref={stickyChromeRef}
-        data-sticky-bottom-chrome-measure=""
-        className="border-t px-4 pt-3 pb-4 md:px-6 md:pb-[calc(1rem+env(safe-area-inset-bottom,0px))]"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="whitespace-nowrap text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              {t(
-                checkoutFooterTotalKind === 'gross'
-                  ? 'checkout.grossTotal'
-                  : 'checkout.netTotal',
-              )}
-            </div>
-            <div className="whitespace-nowrap text-xl font-semibold tracking-tight tabular-nums">
-              {formatCurrency(checkoutFooterTotal)}
-            </div>
-          </div>
-          <WorkOrderDetailActionButton
-            binding={summaryProps.actionBinding}
-            actionId={
-              isWorkOrderInvoiceOpenable(summaryProps.actionBinding.record)
-                ? ENTITY_ACTION_IDS.workOrderOpenInvoice
-                : ENTITY_ACTION_IDS.workOrderCheckout
-            }
-            page={{ toggleCheckout: onPrimaryAction }}
-            variant="default"
-            showIcon={false}
-            label={primaryActionLabel}
-            className="max-md:min-h-11"
-          />
-        </div>
-      </div>
-
-      {isCheckoutOpen && (
-        <div className="border-t px-4 pb-4 pt-4 md:px-6">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold tracking-tight">
-              {t("checkout.title")}
-            </h2>
+      label={t('checkout.totals.label')}
+      expanded={isCheckoutOpen}
+      compactOnPhone
+      net={totals.net}
+      vat={totals.vat}
+      gross={totals.gross}
+      hint={<CheckoutOverrunHint orderId={record.id} orderStatus={record.status} />}
+      primaryAction={
+        acceptAction ?? <OrderPrimaryAction
+          orderId={record.id}
+          checkInHref={checkInHref}
+          checkoutAction={
             <WorkOrderDetailActionButton
               binding={summaryProps.actionBinding}
-              actionId={ENTITY_ACTION_IDS.workOrderCheckout}
-              page={{ toggleCheckout: onClose }}
-              variant="outline"
-              size="sm"
-              icon={X}
-              iconClassName="mr-1.5"
-              label={t("checkout.close")}
+              actionId={
+                isWorkOrderInvoiceOpenable(record)
+                  ? ENTITY_ACTION_IDS.workOrderOpenInvoice
+                  : ENTITY_ACTION_IDS.workOrderCheckout
+              }
+              page={{ toggleCheckout: onPrimaryAction }}
+              variant="default"
+              showIcon={false}
+              label={primaryActionLabel}
               className="max-md:min-h-11"
             />
-          </div>
-          {onIssueOverrideChange ? (
-            <InvoiceIssueBlockControl
-              key={overrideKey ?? customerBlockLevel ?? 'block'}
-              blockLevel={customerBlockLevel}
-              blockReason={customerBlockReason}
-              onChange={onIssueOverrideChange}
-            />
-          ) : null}
-          <CheckoutDraftBlockReason
-            reason={draftBlockReason}
-            onOpenTask={summaryProps.onReopenTask}
-            actionBinding={summaryProps.actionBinding}
-          />
-          <CheckoutSummary {...summaryProps} />
-        </div>
-      )}
-    </section>
+          }
+        />
+      }
+    >
+      {isCheckoutOpen ? (
+        <CheckoutPanel
+          onClose={onClose}
+          customerBlockLevel={customerBlockLevel}
+          customerBlockReason={customerBlockReason}
+          onIssueOverrideChange={onIssueOverrideChange}
+          overrideKey={overrideKey}
+          draftBlockReason={draftBlockReason}
+          summaryProps={summaryProps}
+        />
+      ) : null}
+    </DocumentTotalsBar>
   );
 }

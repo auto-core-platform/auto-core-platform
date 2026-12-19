@@ -19,13 +19,13 @@ export function AccountingExportCreateAction({
   if (!enabled) {
     return (
       <Button disabled className="min-h-11">
-        {t('actions.createExport')}
+        {t('actions.openExportSettings')}
       </Button>
     )
   }
   return (
     <Button asChild className="min-h-11">
-      <Link to={buildAccountingExportCreateLink(scope)}>{t('actions.createExport')}</Link>
+      <Link to={buildAccountingExportCreateLink(scope)}>{t('actions.openExportSettings')}</Link>
     </Button>
   )
 }

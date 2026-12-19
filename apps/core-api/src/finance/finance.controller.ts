@@ -6,13 +6,13 @@ import {
   HttpCode,
   Param,
   ParseIntPipe,
-  ParseUUIDPipe,
   Patch,
   Post,
   Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { FinanceService } from './finance.service.js';
@@ -27,7 +27,6 @@ import { CreateRevenueGroupDto } from './dto/create-revenue-group.dto.js';
 import { UpdateRevenueGroupDto } from './dto/update-revenue-group.dto.js';
 import {
   FinanceSettingsResponseDto,
-  RevenueAnalyticsResponseDto,
   RevenueGroupCreatedResponseDto,
   RevenueGroupResponseDto,
   RevenueGroupTaxRatesResponseDto,
@@ -70,7 +69,7 @@ export class FinanceController {
 
   @Delete('cost-bearer-payers/:id')
   @HttpCode(204)
-  async deleteCostBearerPayer(@Param('id', ParseUUIDPipe) id: string) {
+  async deleteCostBearerPayer(@Param('id', ResourceIdPipe) id: string) {
     await this.costBearerPayers.remove(id);
   }
 
@@ -99,11 +98,5 @@ export class FinanceController {
     @Body() data: UpdateRevenueGroupDto,
   ) {
     return this.financeService.updateRevenueGroup(id, data);
-  }
-
-  @Get('analytics/revenue-by-group')
-  @ApiOkResponse({ type: RevenueAnalyticsResponseDto })
-  getRevenueAnalytics() {
-    return this.financeService.getRevenueAnalytics();
   }
 }

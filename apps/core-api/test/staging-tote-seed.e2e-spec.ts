@@ -1,9 +1,13 @@
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AppModule } from '../src/app.module.js';
+import { upsertLocationByCode } from '../src/inventory/location-upsert.helpers.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { createTenantAwarePrisma, createTestTenant } from './tenant-test-utils.js';
+import {
+  createTenantAwarePrisma,
+  createTestTenant,
+} from './tenant-test-utils.js';
 import { seedFixedStagingTotes } from '../src/prisma/seed-staging-totes.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
@@ -39,27 +43,22 @@ describe('Staging Tote Seed (e2e)', () => {
       where: { tenant_id: tenantId, code: 'MAIN' },
     });
     siteId = site.id;
-    const warehouse = await prisma.storageLocation.upsert({
-      where: {
-        tenant_id_site_id_code: {
-          tenant_id: tenantId,
-          site_id: site.id,
-          code: 'WH-STAGE-TOTE-E2E',
-        },
-      },
-      update: {
-        name: 'Staging Tote E2E Warehouse',
-        type: 'warehouse',
-        parent_id: null,
-      },
-      create: {
+    const warehouse = await upsertLocationByCode(
+      prisma,
+      { tenant_id: tenantId, site_id: site.id, code: 'WH-STAGE-TOTE-E2E' },
+      {
         tenant_id: tenantId,
         site_id: site.id,
         code: 'WH-STAGE-TOTE-E2E',
         name: 'Staging Tote E2E Warehouse',
         type: 'warehouse',
       },
-    });
+      {
+        name: 'Staging Tote E2E Warehouse',
+        type: 'warehouse',
+        parent_id: null,
+      },
+    );
 
     warehouseId = warehouse.id;
   });
@@ -130,14 +129,8 @@ describe('Staging Tote Seed (e2e)', () => {
       unchanged: 50,
     });
 
-    await prisma.storageLocation.update({
-      where: {
-        tenant_id_site_id_code: {
-          tenant_id: tenantId,
-          site_id: siteId,
-          code: 'TOTE-010',
-        },
-      },
+    await prisma.storageLocation.updateMany({
+      where: { tenant_id: tenantId, site_id: siteId, code: 'TOTE-010' },
       data: {
         name: 'Mutated Tote Name',
       },

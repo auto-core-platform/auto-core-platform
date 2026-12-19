@@ -20,8 +20,8 @@ const SEARCH_RESULT = {
 }
 
 const COPY = {
-  de: { search: 'FIN, Kennzeichen, Kunde', start: 'Annehmen', odometer: 'Kilometerstand (km)', fuel: 'Tankfüllung (%)', later: 'Check-in später', toast: 'Auftrag WO-2026-0010 angelegt. Check-in später am Tablet.', open: 'Öffnen', old: 'Service gestartet' },
-  en: { search: 'VIN, plate, customer', start: 'Accept', odometer: 'Odometer (km)', fuel: 'Fuel level (%)', later: 'Check-in later', toast: 'Order WO-2026-0010 created. Check-in later on tablet.', open: 'Open', old: 'Service started' },
+  de: { search: 'FIN, Kennzeichen, Kunde', start: 'Annehmen', odometer: 'Kilometerstand (km)', fuel: 'Tankfüllung (%)', later: 'Später am Tablet', toast: 'Auftrag WO-2026-0010 angelegt. Später am Tablet.', open: 'Öffnen', old: 'Service gestartet' },
+  en: { search: 'VIN, plate, customer', start: 'Accept', odometer: 'Odometer (km)', fuel: 'Fuel level (%)', later: 'Later on tablet', toast: 'Order WO-2026-0010 created. Later on tablet.', open: 'Open', old: 'Service started' },
 } as const
 type Locale = keyof typeof COPY
 
@@ -62,8 +62,8 @@ async function startService(page: Page, viewport: { width: number; height: numbe
   await page.goto('/workshop/intake')
   await page.getByPlaceholder(copy.search).fill('W-12345AB')
   await page.getByRole('button', { name: copy.start, exact: true }).first().click()
-  await page.getByRole('dialog').getByPlaceholder(copy.odometer).fill('87450')
-  await page.getByRole('dialog').getByPlaceholder(copy.fuel).fill('25')
+  await page.getByRole('dialog').getByLabel(copy.odometer).fill('87450')
+  await page.getByRole('dialog').getByLabel(copy.fuel).fill('25')
   await page.getByRole('dialog').getByRole('button', { name: copy.later, exact: true }).click()
 }
 

@@ -4,6 +4,7 @@ import { createMockCustomer, createMockInventoryItem, createMockListResponse, cr
 import { mockCursorList } from './utils/cursor-list-mock'
 import { ensureDefaultScopeContextHandshake, mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { pageOverflow } from './utils/phone-layout'
+import { expectPaletteActions } from './utils/palette'
 import { draftTitlePattern } from './utils/invoice-draft'
 import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import enEnums from '../../../locales/en/enums.json' with { type: 'json' }
@@ -580,7 +581,21 @@ test.describe('Sales order editor save (AUT-1202)', () => {
       contentType: 'image/png',
     })
 
-    await page.getByRole('button', { name: deSales.shared.cancel }).click()
+    // AUT-2724: cancel is a real link; finish and remove-line are registry actions, also offered in Strg+K.
+    await expect(page.getByRole('link', { name: deSales.shared.cancel })).toHaveAttribute('href', '/sales-orders')
+    await expectPaletteActions(page, [
+      deSales.orders.create.done,
+      new RegExp(deSales.orders.create.removeLineAction),
+    ], async () => {
+      await testInfo.attach('registry-parity-sales-order-new-palette-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    await page.getByRole('link', { name: deSales.shared.cancel }).scrollIntoViewIfNeeded()
+    await testInfo.attach('registry-parity-sales-order-cancel-link-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.getByRole('link', { name: deSales.shared.cancel }).click()
     await expect(page.getByRole('alertdialog')).toContainText(deSales.orders.create.leave.title)
     await testInfo.attach('sales-order-leave-confirm-de-375', {
       body: await page.screenshot(),
@@ -644,7 +659,7 @@ test.describe('Sales order draft without lines (AUT-1619)', () => {
         await testInfo.attach('sales-order-customer-picked-no-post-de-375', { body, contentType: 'image/png' })
       }
 
-      await page.getByRole('button', { name: deSales.shared.cancel }).click()
+      await page.getByRole('link', { name: deSales.shared.cancel }).click()
       await expect(page).toHaveURL(/\/sales-orders$/)
       expect(writes).toEqual([])
       expect(errors).toEqual([])
@@ -713,7 +728,7 @@ test.describe('Sales order emptied draft (AUT-1619)', () => {
     await emptied
     await testInfo.attach('sales-order-line-removed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
-    await page.getByRole('button', { name: deSales.shared.cancel }).click()
+    await page.getByRole('link', { name: deSales.shared.cancel }).click()
     await expect(page).toHaveURL(/\/sales-orders$/)
     expect(writes).toEqual(['POST', 'PATCH', 'DELETE'])
     // The list must be rendered (not a skeleton) and must not contain the deleted draft.

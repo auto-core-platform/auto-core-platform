@@ -323,6 +323,17 @@ export async function purgeAllCheckInOfflineData(): Promise<void> {
   await clearObjectStore(MECHANIC_NOTE_DRAFT_STORE)
 }
 
+/**
+ * AUT-2755: forced sign-out clears only what is already on the server. Drafts that are clean, not waiting for a sync
+ * and not a pending create hold no unsynced work; queued photos, pending creates and mechanic note drafts always
+ * stay until the same user returns or the purge prompt is answered.
+ */
+export async function purgeSyncedCheckInOfflineDrafts(): Promise<void> {
+  const drafts = await listAllCheckInOfflineDrafts()
+  const synced = drafts.filter((row) => !row.dirty && !row.pendingServerSync && !row.pendingCreate)
+  await Promise.all(synced.map((row) => withStore(DRAFT_STORE, 'readwrite', (store) => store.delete(row.scopeKey))))
+}
+
 export async function listAllCheckInOfflineDrafts(): Promise<
   CheckInOfflineDraftRecord[]
 > {

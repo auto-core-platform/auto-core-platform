@@ -1,4 +1,5 @@
 import { LeaveRequestStatus } from '@prisma/client';
+import { isShopFullyClosed } from '../common/calendar/working-days.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   formatLocalDate,
@@ -130,4 +131,24 @@ export async function resolveStaffAvailabilityDate(
   const resolved = date ?? formatLocalDate(new Date(), settings.timezone);
   parseLocalDate(resolved);
   return resolved;
+}
+
+/** True when the site is closed all day (closed holiday or closed weekday). */
+export async function isSiteClosedOnDate(
+  prisma: PrismaService,
+  workshopSettings: WorkshopSettingsService,
+  tenantId: string,
+  siteId: string,
+  date: string,
+): Promise<boolean> {
+  const [settings, holidays] = await Promise.all([
+    workshopSettings.getSettingsForSite(tenantId, siteId),
+    prisma.workshopHoliday.findMany({
+      where: { tenant_id: tenantId, site_id: siteId },
+    }),
+  ]);
+  return isShopFullyClosed(date, {
+    openingHours: settings.openingHours,
+    holidays,
+  });
 }

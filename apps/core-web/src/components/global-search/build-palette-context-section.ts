@@ -30,7 +30,7 @@ import type { WorkshopEstimate, WorkshopEstimateVersionDetail } from '@/api/work
 import type { EstimateRowActionContext } from '@/features/actions/estimate-row-actions'
 import { createEstimateRowActions } from '@/features/actions/estimate-row-actions'
 import type { NavigateFunction } from 'react-router-dom'
-import type { Invoice, SalesOrder, Vendor, WarrantyClaim, WorkshopOrder } from '@/api/types'
+import type { Invoice, InvoiceListEntry, SalesOrder, Vendor, WarrantyClaim, WorkshopOrder } from '@/api/types'
 import type { CustomerRowActionContext } from '@/features/actions/customer-row-actions'
 import { createCustomerRowActions } from '@/features/actions/customer-row-actions'
 import type { SalesOrderRowActionContext } from '@/features/actions/sales-order-row-actions'
@@ -54,7 +54,12 @@ import { createWorkshopOrderRowActions, createWorkshopOrderTyreMeasurementAction
 import { createWorkshopOrderUndoNotesAction } from '@/features/actions/work-order-undo-notes-action'
 import { createWorkOrderDetailActions, type WorkOrderNoticeTarget } from '@/features/actions/work-order-detail-actions'
 import { createWorkOrderEstimateActions } from '@/features/actions/work-order-estimate-actions'
+import type { SignatureOptions, SignatureRequest } from '@/api/estimate-signature'
+import { workOrderDetailPath } from '@/features/actions/work-order-detail-actions'
+import { buildEstimateSignatureRecord, createEstimateSignatureActions } from '@/features/actions/estimate-signature-actions'
+import { createWorkOrderHandoverActions } from '@/features/actions/work-order-handover-actions'
 import { createWorkOrderReadyEmailActions } from '@/features/actions/work-order-ready-email-actions'
+import { pendingNoticeCode } from '@/components/workshop/ready-email-actions'
 import { createWorkOrderRescheduleNoticeActions } from '@/features/actions/work-order-reschedule-notice-actions'
 import { createWorkOrderMeasurementActions } from '@/features/actions/work-order-measurement-actions'
 import { createWarrantyClaimActions } from '@/features/actions/warranty-claim-actions'
@@ -93,7 +98,7 @@ type PaletteContextRunContexts = {
   salesOrder: SalesOrderRowActionContext
   purchaseOrder?: PurchaseOrderActionContext
   vendor?: VendorDetailActionContext & VendorStatusActionContext
-  invoice?: { onDownloadPdf: (invoice: Invoice) => Promise<unknown>; navigate: NavigateFunction }
+  invoice?: { onDownloadPdf: (invoice: InvoiceListEntry) => Promise<unknown>; navigate: NavigateFunction }
   vehicleStock?: VehicleStockDetailActionContext & { openCostDialog: () => void }
 }
 
@@ -101,6 +106,7 @@ type PaletteRecords = {
   order?: WorkshopOrder
   workOrderEstimate?: WorkshopEstimate | null
   workOrderDraftHasNoLines?: boolean
+  workOrderSignature?: { request: SignatureRequest | null; options: SignatureOptions | null }
   warrantyClaims?: WarrantyClaim[]
   loanerFleet?: LoanerVehicle[]
   loanerBookings?: LoanerBooking[]
@@ -168,6 +174,30 @@ function openLoanerActionOnOrder(input: PaletteSectionInput, parentId: string, b
   )
 }
 
+/** The autosign actions of the order's KVA card for Strg+K (AUT-2735). */
+function signaturePaletteItems(
+  input: PaletteSectionInput,
+  order: WorkshopOrder,
+  describe: () => string,
+): PaletteContextAction[] {
+  const signature = input.records.workOrderSignature
+  const record = buildEstimateSignatureRecord({
+    orderId: order.id,
+    orderStatus: order.status,
+    isLocked: isWorkshopOrderLockedStatus(order.status),
+    estimate: input.records.workOrderEstimate ?? null,
+    request: signature?.request ?? null,
+    options: signature?.options ?? null,
+  })
+  return mapRegistryActionsToPalette(
+    createEstimateSignatureActions(input.translations.workshop, workOrderDetailPath),
+    input.access,
+    record,
+    { navigate: input.runContexts.workshop.navigate },
+    describe,
+  )
+}
+
 function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] {
   const order = input.records.order
   if (!order) return []
@@ -222,17 +252,25 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     describeOrder,
   )
+  const signatureItems = signaturePaletteItems(input, order, describeOrder)
   const readyEmailItems = mapRegistryActionsToPalette(
     createWorkOrderReadyEmailActions(workshop),
     input.access,
-    { orderId: order.id, noticeCode: order.ready_email_notice?.code ?? null },
+    { orderId: order.id, noticeCode: pendingNoticeCode(order.ready_email_notice) },
+    input.runContexts.workshop,
+    describeOrder,
+  )
+  const handoverItems = mapRegistryActionsToPalette(
+    createWorkOrderHandoverActions(workshop),
+    input.access,
+    { orderId: order.id, orderStatus: order.status, handedOverAt: order.vehicle_handed_over_at },
     input.runContexts.workshop,
     describeOrder,
   )
   const rescheduleNoticeItems = mapRegistryActionsToPalette(
     createWorkOrderRescheduleNoticeActions(workshop),
     input.access,
-    { orderId: order.id, customerNotInformed: order.reschedule_notice_from_start_at != null },
+    { orderId: order.id, customerNotInformed: order.status === 'SCHEDULED' && order.reschedule_notice_from_start_at != null },
     input.runContexts.workshop,
     describeOrder,
   )
@@ -299,7 +337,9 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     ...detailItems,
     ...measurementItems,
     ...estimateItemsForOrder,
+    ...signatureItems,
     ...readyEmailItems,
+    ...handoverItems,
     ...rescheduleNoticeItems,
     ...warrantyItems,
     ...swapItems,
@@ -382,7 +422,7 @@ function toteSlipItems(input: PaletteSectionInput): PaletteContextAction[] {
 function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
   const customer = input.records.customer
   if (!customer) return []
-  const { salesOrder, startService, addVehicle, grant, revoke } = createCustomerPageActions(input.translations.customers)
+  const { salesOrder, startService, addVehicle, privacy, grant, revoke } = createCustomerPageActions(input.translations.customers)
   const context = input.runContexts.customer
   const actions = createCustomerNoteActions(input.translations.customers, customer.id)
   const notes = input.records.customerNotes ?? []
@@ -417,6 +457,7 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
       salesOrder,
       { ...startService, children: customerServiceVehicleChoices(customer.vehicles ?? []) },
       addVehicle,
+      privacy,
       grant,
       revoke,
       actions.create,
@@ -557,9 +598,13 @@ function purchaseOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
   const purchaseOrder = input.records.purchaseOrder
   const runContext = input.runContexts.purchaseOrder
   if (!purchaseOrder || !runContext) return []
-  const actions = createPurchaseOrderDetailActions(input.translations.finance, purchaseOrder.unbilledCount)
+  const actions = createPurchaseOrderDetailActions(
+    input.translations.finance,
+    purchaseOrder.unbilledCount,
+    purchaseOrder.status,
+  )
   return mapRegistryActionsToPalette(
-    [actions.markAsSent, actions.send, actions.createBill, actions.receive, actions.quickAdd, actions.edit, actions.deleteItem, actions.remove],
+    [actions.markAsSent, actions.send, actions.cancel, actions.viewPdf, actions.createBill, actions.receive, actions.quickAdd, actions.edit, actions.deleteItem, actions.remove],
     input.access,
     purchaseOrder,
     runContext,
@@ -626,6 +671,7 @@ const PALETTE_ITEMS: Record<
   vehicle_sale: () => [],
   hr_leave: () => [],
   hr_employee: () => [],
+  workshop_holiday: () => [],
 }
 
 function paletteItems(input: PaletteSectionInput): PaletteContextAction[] {

@@ -32,6 +32,7 @@ const mockUseAuth = vi.fn((): { claims: { role?: string } | null } => ({
 }))
 
 vi.mock('./InvoiceBacklogPanel', () => ({ InvoiceBacklogPanel: () => null }))
+vi.mock('@/api/invoice-backlog', () => ({ useBillableOrders: () => ({ data: undefined, isError: false }) }))
 vi.mock('@/api/sales', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/sales')>()
   return {

@@ -5,7 +5,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AuditLogAction, FollowUpSubjectType, Prisma } from '@prisma/client';
+import {
+  AuditLogAction,
+  FollowUpSubjectType,
+  Prisma,
+  WorkshopEstimateStatus,
+} from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
@@ -70,12 +75,30 @@ function subjectOf(type: FollowUpSubjectType, id: string): FollowUpSubject {
   return { type, id, column: 'vehicle_sale_id' };
 }
 
+/** Only a sent estimate (or one that has run out unanswered) has something to follow up. */
+const FOLLOW_UP_ESTIMATE_STATUSES: readonly WorkshopEstimateStatus[] = [
+  WorkshopEstimateStatus.SENT,
+  WorkshopEstimateStatus.EXPIRED,
+];
+
+export function assertEstimateFollowUpAllowed(
+  status: WorkshopEstimateStatus,
+): void {
+  if (!FOLLOW_UP_ESTIMATE_STATUSES.includes(status)) {
+    throw new ConflictException({
+      code: 'ESTIMATE_FOLLOW_UP_NOT_SENT',
+      message: 'Only a sent estimate version can be followed up.',
+    });
+  }
+}
+
 /** Subject lookup scoped by tenant and active site. */
 async function subjectExists(
   db: Pick<Prisma.TransactionClient, 'vehicleSale' | 'workshopEstimateVersion'>,
   subject: FollowUpSubject,
   tenantId: string,
   siteId: string,
+  forRecord = false,
 ): Promise<boolean> {
   if (subject.column === 'vehicle_sale_id') {
     const sale = await db.vehicleSale.findFirst({
@@ -90,9 +113,11 @@ async function subjectExists(
       tenant_id: tenantId,
       estimate: { site_id: siteId },
     },
-    select: { id: true },
+    select: { id: true, status: true },
   });
-  return version !== null;
+  if (version === null) return false;
+  if (forRecord) assertEstimateFollowUpAllowed(version.status);
+  return true;
 }
 
 /** Generic follow-up building block of the due lists (AUT-1769): append-only history, the latest entry is current. */
@@ -156,7 +181,7 @@ export class FollowUpService {
 
     return this.prisma
       .$transaction(async (tx) => {
-        if (!(await subjectExists(tx, subject, tenantId, siteId))) {
+        if (!(await subjectExists(tx, subject, tenantId, siteId, true))) {
           throw new NotFoundException('Follow-up subject not found.');
         }
         await tx.followUpEntry.updateMany({

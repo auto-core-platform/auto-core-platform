@@ -219,6 +219,10 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'service_job',
     'Cloud Tasks worker. Cloud Tasks identity and notification-task guards.',
   ),
+  'SignatureDispatchWorkerController.run': classified(
+    'service_job',
+    'Cloud Tasks worker. Cloud Tasks identity and signature-dispatch task guards.',
+  ),
   'ImportWorkerController.runWorker': classified(
     'service_job',
     'Cloud Tasks worker. Cloud Tasks identity and import-task guards.',

@@ -10,7 +10,8 @@ import { Prisma, TransactionType } from '@prisma/client';
 import { SiteContextService } from '../site/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { assertQuantityMatchesUnit } from './stock-quantity-unit.js';
+import { assertStockQuantityValid } from './stock-quantity-unit.js';
+import { locationInactive } from './location-hierarchy.helpers.js';
 import { CatalogItemDefaultLocationService } from './catalog-item-default-location.service.js';
 import {
   LedgerService,
@@ -26,8 +27,6 @@ export interface MoveWithinSiteParams {
   quantity: number | string | Decimal;
   /** Makes the target bin the default of its warehouse root for this item. */
   setAsDefault?: boolean;
-  /** Set for moves a user typed in; system moves (pick release, putaway) may carry fractional remainders. */
-  requireWholeUnits?: boolean;
 }
 
 export interface MoveWithinSiteResult {
@@ -117,9 +116,7 @@ export class StockMoveService {
       select: { id: true, unit: true },
     });
     if (!item) throw new NotFoundException('Inventory item not found');
-    if (params.requireWholeUnits) {
-      assertQuantityMatchesUnit(item.unit, quantity.toString());
-    }
+    assertStockQuantityValid({ unit: item.unit, quantity });
 
     await lockStockRowsSorted(tx, tenantId, params.itemId, [
       params.fromLocationId,
@@ -204,13 +201,21 @@ export class StockMoveService {
         tenant_id: tenantId,
         id: { in: [params.fromLocationId, params.toLocationId] },
         site_id: { in: [...authorizedSiteIds] },
-        deletedAt: null,
       },
-      select: { id: true, site_id: true, type: true },
+      select: {
+        id: true,
+        site_id: true,
+        type: true,
+        is_active: true,
+        deletedAt: true,
+      },
     });
     const from = locations.find((l) => l.id === params.fromLocationId);
     const to = locations.find((l) => l.id === params.toLocationId);
-    if (!from || !to) throw new NotFoundException('Location not found');
+    if (!from || !to || from.deletedAt) {
+      throw new NotFoundException('Location not found');
+    }
+    if (to.is_active === false || to.deletedAt) throw locationInactive();
     if (from.site_id !== to.site_id) {
       throw new UnprocessableEntityException({
         code: 'STOCK_MOVE_CROSS_SITE',

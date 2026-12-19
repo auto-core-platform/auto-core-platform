@@ -11,25 +11,19 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Matches,
+  MaxLength,
   ValidateNested,
 } from 'class-validator';
-
-const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+import { IsCalendarDate } from '../../common/validation/calendar-date.js';
+import { HR_FIELD_TOO_LONG_CONTEXT } from './hr-field-limits.js';
 
 export class QueryHrAttendanceDto {
   @ApiProperty({ type: String, format: 'date', example: '2026-08-01' })
-  @IsDateString()
-  @Matches(DATE_ONLY_RE, {
-    message: 'from must be a date string in YYYY-MM-DD format',
-  })
+  @IsCalendarDate('DATE_INVALID')
   from!: string;
 
   @ApiProperty({ type: String, format: 'date', example: '2026-08-22' })
-  @IsDateString()
-  @Matches(DATE_ONLY_RE, {
-    message: 'to must be a date string in YYYY-MM-DD format',
-  })
+  @IsCalendarDate('DATE_INVALID')
   to!: string;
 
   @ApiPropertyOptional({ format: 'uuid' })
@@ -43,11 +37,11 @@ export class QueryHrAttendanceSummaryDto {
   @IsUUID()
   employeeId!: string;
 
+  /** Format and calendar validity are checked in the service (`ATTENDANCE_DAY_INVALID`), not by a generic 400. */
   @ApiProperty({ type: String, format: 'date', example: '2026-08-01' })
-  @IsDateString()
-  @Matches(DATE_ONLY_RE, {
-    message: 'day must be a date string in YYYY-MM-DD format',
-  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
   day!: string;
 }
 
@@ -62,19 +56,22 @@ export class CreateHrAttendanceDto {
 
   @ApiPropertyOptional({ type: String, format: 'date-time' })
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   occurredAt?: string;
 
   @ApiPropertyOptional({ type: String })
   @IsOptional()
   @IsString()
+  @MaxLength(500, HR_FIELD_TOO_LONG_CONTEXT)
   note?: string;
 }
 
 export class CancelHrAttendanceDto {
+  /** A missing or blank reason is rejected by the service with `ATTENDANCE_NOTE_REQUIRED`. */
   @ApiProperty({ type: String })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
+  @MaxLength(500, HR_FIELD_TOO_LONG_CONTEXT)
   reason!: string;
 
   @ApiPropertyOptional({
@@ -98,11 +95,11 @@ export class CancelHrAttendanceDto {
 
 export class HrAttendanceShiftBreakDto {
   @ApiProperty({ type: String, format: 'date-time' })
-  @IsDateString()
+  @IsDateString({ strict: true })
   startAt!: string;
 
   @ApiProperty({ type: String, format: 'date-time' })
-  @IsDateString()
+  @IsDateString({ strict: true })
   endAt!: string;
 }
 
@@ -112,16 +109,17 @@ export class CreateHrAttendanceShiftDto {
   employeeId!: string;
 
   @ApiProperty({ type: String, format: 'date-time' })
-  @IsDateString()
+  @IsDateString({ strict: true })
   clockInAt!: string;
 
   @ApiProperty({ type: String, format: 'date-time' })
-  @IsDateString()
+  @IsDateString({ strict: true })
   clockOutAt!: string;
 
   @ApiProperty({ type: String })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(500, HR_FIELD_TOO_LONG_CONTEXT)
   note!: string;
 
   @ApiPropertyOptional({ type: [HrAttendanceShiftBreakDto] })
@@ -144,11 +142,12 @@ export class CorrectHrAttendanceDto {
 
   @ApiPropertyOptional({ type: String, format: 'date-time' })
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   occurredAt?: string;
 
   @ApiProperty({ type: String })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(500, HR_FIELD_TOO_LONG_CONTEXT)
   reason!: string;
 }

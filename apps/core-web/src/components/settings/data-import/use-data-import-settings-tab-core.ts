@@ -20,7 +20,11 @@ export function useDataImportSettingsTabCore() {
   const initialEntityType = initialEntityFromParam(searchParams.get('entity'))
 
   const sourcesQuery = useImportSources()
-  const sources = sourcesQuery.data?.data ?? []
+  // Synthetic rehearsal sources (`…:synth_fixture`) are test data and never offered in the wizard.
+  const sources = React.useMemo(
+    () => (sourcesQuery.data?.data ?? []).filter((source) => !/fixture/i.test(source.key)),
+    [sourcesQuery.data],
+  )
   const defaultSource = sources.find((s) => s.is_default) ?? sources[0]
 
   const [sourceSystem, setSourceSystem] = React.useState(defaultSource?.key ?? '')

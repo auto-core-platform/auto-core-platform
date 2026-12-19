@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from '@playwrigh
 import { AutoCorePage } from './pom/AutoCorePage'
 import { trackErrors } from './utils/track-errors'
 import { mockCursorList } from './utils/cursor-list-mock'
+import { mockNovaSaleVehicle, novaSaleUrl } from './helpers/vehicle-sale-nova-mock'
 import { createMockCustomer, createMockInventoryItem, createMockListResponse, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
@@ -200,9 +201,9 @@ async function textContrast(locator: Locator) {
 
 /** AUT-1108 fixtures: enough of each surface for its controls to render at phone width. */
 const WIDGETS = [
-  { id: 'w1', name: 'Werkstattaufträge Liste', sourceKey: 'workshop-orders', sourceLabel: 'Werkstattaufträge', href: '/workshop/orders', displayType: 'list', createdAt: '2026-11-01T00:00:00.000Z' },
-  { id: 'w2', name: 'Werkstattaufträge Gesamt', sourceKey: 'workshop-orders', sourceLabel: 'Werkstattaufträge', href: '/workshop/orders', displayType: 'metric', metricCalculation: 'count', createdAt: '2026-11-01T00:00:00.000Z' },
-  { id: 'w3', name: 'Werkstattaufträge Donut-Diagramm', sourceKey: 'workshop-orders', sourceLabel: 'Werkstattaufträge', href: '/workshop/orders', displayType: 'donut', groupByField: 'status', createdAt: '2026-11-01T00:00:00.000Z' },
+  { id: 'w1', name: 'Werkstattaufträge', sourceKey: 'workshop-orders', sourceLabel: 'Werkstattaufträge', href: '/workshop/orders', displayType: 'list', createdAt: '2026-11-01T00:00:00.000Z' },
+  { id: 'w2', name: 'Werkstattaufträge gesamt', sourceKey: 'workshop-orders', sourceLabel: 'Werkstattaufträge', href: '/workshop/orders', displayType: 'metric', metricCalculation: 'count', createdAt: '2026-11-01T00:00:00.000Z' },
+  { id: 'w3', name: 'Werkstattaufträge nach Status', sourceKey: 'workshop-orders', sourceLabel: 'Werkstattaufträge', href: '/workshop/orders', displayType: 'donut', groupByField: 'status', createdAt: '2026-11-01T00:00:00.000Z' },
 ]
 
 const MOCK_TRANSFER = {
@@ -484,7 +485,7 @@ test.describe('Mobile 44px targets outside primitives (AUT-1064)', () => {
     })
     await page.setViewportSize(PHONE)
     await new AutoCorePage(page, '').navigate('/workshop/orders')
-    const pick = page.getByRole('button', { name: deWorkshop.orders.list.partsPickQueue })
+    const pick = page.locator('#main-content').getByRole('link', { name: deWorkshop.orders.list.partsPickQueue })
     const create = page.getByRole('button', { name: deWorkshop.orders.list.newOrder, exact: true })
     await expect(pick).toBeVisible()
     await expect(create).toBeVisible()
@@ -531,7 +532,8 @@ test.describe('Mobile 44px targets outside primitives (AUT-1064)', () => {
     const pencilIcon = await box(pencil)
     expect(pencilIcon.width, 'visual pencil stays small').toBeLessThanOrEqual(16)
     await expect(page.getByText('Reifensätze werden geladen…')).toHaveCount(0)
-    await tabs.first().scrollIntoViewIfNeeded()
+    // The sticky top bar covers the very top, so bring the tabs to the middle of the screen.
+    await tabs.first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
     await assertFullyOnScreen(tabs.first())
     await shot(page, testInfo, 'workshop-order-detail-tabs-de-375')
     await frameCallAndPencil(page, call, pencil)
@@ -697,7 +699,7 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
         await expect(titleButton, `dashboard title button "${widget.name}" at ${width}px`).toBeVisible()
         expect((await box(titleButton)).height, `dashboard title button "${widget.name}" height at ${width}px`).toBeGreaterThanOrEqual(44)
       }
-      const donutTitle = grid.getByRole('button', { name: 'Werkstattaufträge Donut-Diagramm', exact: true })
+      const donutTitle = grid.getByRole('button', { name: 'Werkstattaufträge nach Status', exact: true })
       await scrollFullyAboveNav(donutTitle)
       await expectNoPageScroll(page)
       await shot(page, testInfo, `dashboard-chart-toggles-de-${width}`)
@@ -844,7 +846,24 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
     }
   })
 
-  test('WHEN a vehicle detail is measured at 375 and 390 THEN the Nova radios and customer links are at least 44 px', async ({ page }, testInfo) => {
+  test('WHEN the vehicle sale page is measured at 375 and 390 THEN the Nova radios are at least 44 px', async ({ page }, testInfo) => {
+    await mockNovaSaleVehicle(page)
+
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 812 })
+      await page.goto(novaSaleUrl)
+
+      const radio = page.locator('input[type=radio]').first()
+      await expect(radio).toBeVisible()
+      const radioHit = await box(await hitArea(radio))
+      expect(radioHit.height, `sale radio hit height at ${width}px`).toBeGreaterThanOrEqual(44)
+      expect(radioHit.width, `sale radio hit width at ${width}px`).toBeGreaterThanOrEqual(44)
+      await expectNoPageScroll(page)
+      await shot(page, testInfo, `sale-nova-radio-de-${width}`)
+    }
+  })
+
+  test('WHEN a vehicle detail is measured at 375 and 390 THEN the customer links are at least 44 px', async ({ page }, testInfo) => {
     await mockVehicle(page)
 
     for (const width of WIDTHS) {
@@ -852,17 +871,11 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
       await page.goto(`/vehicles/${MOCK_VEHICLE_ID}`)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 
-      const radio = page.locator('input[type=radio]').first()
-      await expect(radio).toBeVisible()
-      const radioHit = await box(await hitArea(radio))
-      expect(radioHit.height, `vehicle-detail radio hit height at ${width}px`).toBeGreaterThanOrEqual(44)
-      expect(radioHit.width, `vehicle-detail radio hit width at ${width}px`).toBeGreaterThanOrEqual(44)
-
       const customerLink = page.getByRole('link', { name: 'Jane Doe' }).first()
       await expect(customerLink).toBeVisible()
       expect((await box(customerLink)).height, `vehicle customer link at ${width}px`).toBeGreaterThanOrEqual(44)
       await expectNoPageScroll(page)
-      await shot(page, testInfo, `vehicle-detail-nova-radio-de-${width}`)
+      await shot(page, testInfo, `vehicle-detail-customer-link-de-${width}`)
     }
   })
 
@@ -938,7 +951,8 @@ test.describe('Dashboard terminology (AUT-1263)', () => {
     await kpiTitle.scrollIntoViewIfNeeded()
     await shot(page, testInfo, 'dashboard-kpi-title-style-de-1280')
 
-    const metric = main.getByRole('button', { name: /Werkstattaufträge/ }).filter({ hasText: /^\d+\+?\s*Werkstattaufträge$/i })
+    // AUT-2691: the card title already names the source, so the number carries no caption.
+    const metric = main.getByRole('button', { name: /^\d+\+?$/ })
     await expect(metric).toBeVisible()
     await metric.scrollIntoViewIfNeeded()
     await expect(metric).toHaveAttribute('title', 'Liste öffnen')
@@ -1082,10 +1096,10 @@ test.describe('Checkbox touch hit area on tablet (AUT-2341)', () => {
     expect(flowErrors(errors)).toEqual([])
   })
 
-  test('WHEN the Nova radios on a vehicle detail are measured on a 768×1024 touch tablet THEN each radio row is at least 44 px high', async ({ page }, testInfo) => {
+  test('WHEN the Nova radios on the vehicle sale page are measured on a 768×1024 touch tablet THEN each radio row is at least 44 px high', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
-      await mockVehicle(page)
-    await page.goto(`/vehicles/${MOCK_VEHICLE_ID}`)
+    await mockNovaSaleVehicle(page)
+    await page.goto(novaSaleUrl)
     const radios = page.locator('input[type=radio]')
     await expect(radios.first()).toBeVisible()
     const count = await radios.count()
@@ -1095,7 +1109,7 @@ test.describe('Checkbox touch hit area on tablet (AUT-2341)', () => {
       expect(row.height, `radio ${index} row height at 768px`).toBeGreaterThanOrEqual(44)
       expect(row.width, `radio ${index} row width at 768px`).toBeGreaterThanOrEqual(44)
     }
-    await shot(page, testInfo, 'vehicle-detail-nova-radio-de-768-touch')
+    await shot(page, testInfo, 'sale-nova-radio-de-768-touch')
     expect(flowErrors(errors)).toEqual([])
   })
 })

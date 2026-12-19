@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { VendorCreateRequest } from './useVendorPendingCreate'
+import type { ReopenedCreate } from '@/features/interaction/use-list-pending-create'
 import { Button } from '@/components/ui/button'
 import {
     Dialog,
@@ -14,7 +15,7 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { Label } from '@/components/ui/label'
 import { BrandMultiSelect } from '@/components/BrandMultiSelect'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { VendorDuplicateHint } from './vendor-duplicate'
+import { VendorDuplicateHint, parseAccountNumberTaken } from './vendor-duplicate'
 import { VENDOR_ACCOUNT_NUMBER_MAX_LENGTH, VENDOR_NAME_MAX_LENGTH } from './vendor-fields'
 
 /** Visual required marker (no DOM text, so the accessible label name stays unchanged). */
@@ -55,13 +56,33 @@ function VendorTextField({ id, label, value, onChange, maxLength, error }: Vendo
     )
 }
 
+type Refusal = { message: string; accountNumber: boolean }
+
+/** The refusal of a create taken back with "Bearbeiten": at the account number field when it names it, else above the button. */
+function RefusalNote({ refusal, onAccountNumber = false }: { refusal: Refusal | null; onAccountNumber?: boolean }) {
+    if (!refusal || refusal.accountNumber !== onAccountNumber) return null
+    return (
+        <p
+            id={onAccountNumber ? 'accountNumber-error' : undefined}
+            role="alert"
+            className="text-sm text-destructive"
+            data-testid={onAccountNumber ? undefined : 'vendor-create-refused'}
+        >
+            {refusal.message}
+        </p>
+    )
+}
+
 interface VendorDialogProps {
     open: boolean
     onOpenChange: (open: boolean) => void
     onCreate: (input: VendorCreateRequest) => void
+    /** A refused create to edit again: opens the dialog with its entries and the refusal at the field. */
+    draft?: ReopenedCreate<VendorCreateRequest> | null
+    onDraftConsumed?: () => void
 }
 
-export function VendorDialog({ open, onOpenChange, onCreate }: VendorDialogProps) {
+export function VendorDialog({ open, onOpenChange, onCreate, draft, onDraftConsumed }: VendorDialogProps) {
     const { t } = useTranslation('finance')
     useEffect(() => {
         void ensureNamespaceLoaded('finance')
@@ -73,11 +94,24 @@ export function VendorDialog({ open, onOpenChange, onCreate }: VendorDialogProps
     const [selectedBrandIds, setSelectedBrandIds] = useState<number[]>([])
     const [showErrors, setShowErrors] = useState(false)
     const submitted = useRef(false)
+    const [refusal, setRefusal] = useState<Refusal | null>(null)
     const nameError = blankFieldError(showErrors, name, t('vendors.dialog.errors.nameRequired'))
 
     useEffect(() => {
         if (open) submitted.current = false
     }, [open])
+
+    useEffect(() => {
+        if (!draft) return
+        const { payload, error } = draft
+        setName(payload.name)
+        setEmail(payload.email ?? '')
+        setAccountNumber(payload.account_number ?? '')
+        setSelectedBrandIds(payload.brandIds)
+        setRefusal({ message: draft.message, accountNumber: Boolean(parseAccountNumberTaken(error)) })
+        onOpenChange(true)
+        onDraftConsumed?.()
+    }, [draft, onDraftConsumed, onOpenChange])
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
@@ -87,6 +121,7 @@ export function VendorDialog({ open, onOpenChange, onCreate }: VendorDialogProps
             return
         }
         submitted.current = true
+        setRefusal(null)
         onCreate({
             name: name.trim(),
             email: email.trim() || null,
@@ -106,7 +141,10 @@ export function VendorDialog({ open, onOpenChange, onCreate }: VendorDialogProps
     }
 
     const handleOpenChange = (next: boolean) => {
-        if (!next) setShowErrors(false)
+        if (!next) {
+            setShowErrors(false)
+            setRefusal(null)
+        }
         onOpenChange(next)
     }
 
@@ -145,9 +183,15 @@ export function VendorDialog({ open, onOpenChange, onCreate }: VendorDialogProps
                         <Input
                             id="accountNumber"
                             value={accountNumber}
-                            onChange={(e) => setAccountNumber(e.target.value)}
+                            onChange={(e) => {
+                                setAccountNumber(e.target.value)
+                                setRefusal((current) => (current?.accountNumber ? null : current))
+                            }}
                             maxLength={VENDOR_ACCOUNT_NUMBER_MAX_LENGTH}
+                            aria-invalid={refusal?.accountNumber ? true : undefined}
+                            aria-describedby={refusal?.accountNumber ? 'accountNumber-error' : undefined}
                         />
+                        <RefusalNote refusal={refusal} onAccountNumber />
                     </div>
                     <div className="grid gap-2">
                         <Label>{t('columns.supportedBrands')}</Label>
@@ -157,6 +201,7 @@ export function VendorDialog({ open, onOpenChange, onCreate }: VendorDialogProps
                             ariaLabel={t('vendors.dialog.supportedBrandsAria')}
                         />
                     </div>
+                    <RefusalNote refusal={refusal} />
                     <DialogFooter>
                         <Button type="submit" className="max-sm:min-h-11">
                             {t('vendors.dialog.saveVendor')}

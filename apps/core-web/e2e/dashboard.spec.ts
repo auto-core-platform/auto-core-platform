@@ -2,6 +2,7 @@ import { expectNoCriticalA11yViolations } from "./utils/a11y";
 import { test, expect } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_COMMON } from './helpers/de-common';
+import { expectPaletteActions } from './utils/palette';
 import { DE_SHELL } from './helpers/de-shell';
 import { createMockInventoryItem, createMockSalesOrder, createMockListResponse } from './utils/mock-factories';
 
@@ -75,7 +76,7 @@ test.describe('Blueprint: Dashboard Page', () => {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify(
-          createMockListResponse([createMockInventoryItem({ id: 'item-1', sku: 'BRK-001', name: 'Brake Pad Set', brand: 'Bosch', status: 'ACTIVE' })]),
+          createMockListResponse([createMockInventoryItem({ id: '00000000-0000-4000-8000-000000000001', sku: 'BRK-001', name: 'Brake Pad Set', brand: 'Bosch', status: 'ACTIVE' })]),
         ),
       });
     });
@@ -90,7 +91,7 @@ test.describe('Blueprint: Dashboard Page', () => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/dashboard');
     const link = page.getByRole('link', { name: /BRK-001/ });
-    await expect(link).toHaveAttribute('href', '/inventory/item-1/ledger');
+    await expect(link).toHaveAttribute('href', '/inventory/00000000-0000-4000-8000-000000000001/ledger');
     const box = await link.boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     await link.scrollIntoViewIfNeeded();
@@ -100,8 +101,30 @@ test.describe('Blueprint: Dashboard Page', () => {
 
     await link.focus();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/inventory\/item-1\/ledger/);
+    await expect(page).toHaveURL(/\/inventory\/00000000-0000-4000-8000-000000000001\/ledger/);
   });
+
+  // AUT-2724: "remove widget" is a registry action with one child per widget on screen, also offered in Strg+K.
+  for (const width of [375, 1280]) {
+    test(`WHEN the dashboard shows widgets at ${width}px THEN "Dashboard-Widget entfernen" is in Strg+K`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      const first = createListWidget({ id: 'w-first', name: 'First Widget', createdAt: '2026-01-01T00:00:00Z' });
+      const second = createListWidget({ id: 'w-second', name: 'Second Widget', createdAt: '2026-01-02T00:00:00Z' });
+      await seedWidgetsForApp(page, [first, second]);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) });
+      });
+      await page.goto('/dashboard');
+      await expect(
+        page.getByRole('button', { name: DE_COMMON.dashboard.removeWidgetAria.replace('{{name}}', 'Second Widget') }),
+      ).toBeVisible();
+      await expectPaletteActions(page, [
+        new RegExp(DE_COMMON.dashboard.removeWidgetAction),
+      ], async () => {
+      await testInfo.attach(`registry-parity-dashboard-palette-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    });
+    });
+  }
 
   test('undo toast restores a removed widget at its old position (AUT-1257)', async ({ page }, testInfo) => {
     // Distinct createdAt values: the server list is createdAt-ordered, and undo restores the original createdAt.
@@ -288,6 +311,11 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
     expect(errors.page, 'page errors').toEqual([]);
     expect(errors.responses, 'failed API responses').toEqual([]);
   };
+  // The customer list reads its hidden (legacy-restricted) count from the capped-count endpoint (AUT-2474).
+  const emptyCustomerCount = (page: import('@playwright/test').Page) =>
+    page.route(AutoCorePage.apiRouteMatcher('/api/customers/capped-count'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 0, isCapped: false }) }),
+    );
   const emptyInventory = (page: import('@playwright/test').Page) =>
     page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
       await route.fulfill({
@@ -446,6 +474,7 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
     const errors = watchErrors(page);
     await seedWidgetsForApp(page, [createListWidget({ id: 'w-a', name: 'Erstes Widget' })]);
     await emptyInventory(page);
+    await emptyCustomerCount(page);
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
       await route.fulfill({
         status: 200,
@@ -475,6 +504,7 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
     const errors = watchErrors(page);
     await seedWidgetsForApp(page, []);
     await emptyInventory(page);
+    await emptyCustomerCount(page);
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) });
     });
@@ -508,6 +538,7 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
   test('AUT-1264: WHEN the empty-name error shows at 375px THEN the field and buttons are at least 44px', async ({ page }, testInfo) => {
     await seedWidgetsForApp(page, []);
     await emptyInventory(page);
+    await emptyCustomerCount(page);
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) });
     });

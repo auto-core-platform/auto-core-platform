@@ -8,11 +8,13 @@ import * as inventoryApi from '@/api/inventory'
 import * as customersApi from '@/api/customers'
 import type { Customer } from '@/api/types'
 import { deSales } from '@/test/de-sales'
+import { accessForRole } from '@/access/test-access'
 import deCommon from '../../../../../locales/de/common.json'
 
 const mockNavigate = vi.fn()
 
 vi.mock('@/api/sales-orders')
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/inventory')
 vi.mock('@/api/customers')
 vi.mock('react-router-dom', async () => {
@@ -278,14 +280,14 @@ describe('SalesOrderCreate autosave', () => {
     asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     await addLine()
 
-    fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
+    fireEvent.click(screen.getByRole('link', { name: deSales.shared.cancel }))
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(deSales.orders.create.leave.title)
     expect(mockNavigate).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.leave.stay }))
     expect(mockNavigate).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
+    fireEvent.click(screen.getByRole('link', { name: deSales.shared.cancel }))
     fireEvent.click(await screen.findByRole('button', { name: deSales.orders.create.leave.discard }))
     expect(mockNavigate).toHaveBeenCalledWith('/sales-orders')
   })
@@ -309,7 +311,7 @@ describe('SalesOrderCreate autosave', () => {
 
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
     fireEvent.click((await screen.findAllByText('OIL-1')).at(-1) as HTMLElement)
-    fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
+    fireEvent.click(screen.getByRole('link', { name: deSales.shared.cancel }))
 
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(deSales.orders.create.leave.title)
     expect(mockNavigate).not.toHaveBeenCalled()
@@ -322,7 +324,7 @@ describe('SalesOrderCreate autosave', () => {
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
     await screen.findByText(deCommon.documentSave.saved)
 
-    fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
+    fireEvent.click(screen.getByRole('link', { name: deSales.shared.cancel }))
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/sales-orders'))
@@ -366,7 +368,7 @@ describe('SalesOrderCreate autosave', () => {
     asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     renderPage()
 
-    fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
+    fireEvent.click(screen.getByRole('link', { name: deSales.shared.cancel }))
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/sales-orders'))

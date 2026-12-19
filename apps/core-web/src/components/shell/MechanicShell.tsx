@@ -4,16 +4,14 @@ import type { AuthSessionTenant } from '@/api/auth-session'
 import { GlobalErrorBoundary } from '@/components/GlobalErrorBoundary'
 import { NewVersionAvailableBanner } from '@/components/NewVersionAvailableBanner'
 import { TyreLabelScanHost } from '@/features/tyre-qr/TyreLabelScanHost'
+import { GlobalSearchHost } from '@/components/global-search/GlobalSearchHost'
 import { useGlobalSearchShortcut } from '@/hooks/useGlobalSearchShortcut'
 import { MechanicPhoneNav } from '@/components/navigation/MechanicPhoneNav'
 import { InstallAppButton } from '@/components/pwa/InstallAppButton'
 import { IosInstallHint } from '@/components/pwa/IosInstallHint'
 import { Toaster } from '@/components/ui/sonner'
 import { ActiveSiteOutlet } from './ActiveSiteGate'
-
-const GlobalSearch = React.lazy(() =>
-  import('@/components/GlobalSearch').then((m) => ({ default: m.GlobalSearch })),
-)
+import { useFocusRescue } from '@/lib/focus-rescue'
 
 const LEGACY_MECHANIC_ID_KEY = 'acp:mechanic-id'
 
@@ -27,6 +25,7 @@ export type MechanicShellProps = {
 export function MechanicShell({ activeTenant, userEmail, onSignOut, children }: MechanicShellProps) {
   const { t } = useTranslation('common')
   const [searchOpen, setSearchOpen] = useGlobalSearchShortcut()
+  useFocusRescue()
 
   React.useEffect(() => {
     window.localStorage.removeItem(LEGACY_MECHANIC_ID_KEY)
@@ -35,15 +34,15 @@ export function MechanicShell({ activeTenant, userEmail, onSignOut, children }: 
   return (
     <div className="min-h-screen bg-muted/50">
       <NewVersionAvailableBanner />
-      <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-y-2 border-b border-border bg-card pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3 shadow-sm">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-border bg-card pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3 shadow-sm">
+        <div className="flex min-w-0 items-center gap-x-2 sm:gap-x-3">
           <span className="font-semibold tracking-tight text-foreground">ACP</span>
           {activeTenant ? (
-            <span className="max-w-[10rem] truncate rounded-md border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+            <span className="min-w-0 max-w-[10rem] truncate rounded-md border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
               {activeTenant.name}
             </span>
           ) : null}
-          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <span className="shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {t('shell.mechanicBadge')}
           </span>
         </div>
@@ -61,16 +60,12 @@ export function MechanicShell({ activeTenant, userEmail, onSignOut, children }: 
           </button>
         </div>
       </header>
-      <main className="pb-[var(--phone-nav-h)]">
+      <main id="main-content" tabIndex={-1} className="pb-[var(--phone-nav-h)] focus:outline-none">
         <GlobalErrorBoundary>
           <ActiveSiteOutlet>{children}</ActiveSiteOutlet>
         </GlobalErrorBoundary>
       </main>
-      {searchOpen ? (
-        <React.Suspense fallback={null}>
-          <GlobalSearch open onOpenChange={setSearchOpen} />
-        </React.Suspense>
-      ) : null}
+      <GlobalSearchHost open={searchOpen} onOpenChange={setSearchOpen} />
       <TyreLabelScanHost />
       <MechanicPhoneNav onOpenSearch={() => setSearchOpen(true)} />
       <IosInstallHint />

@@ -2,8 +2,10 @@ import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { WorkshopOrderReadyEmailService } from './workshop-order-ready-email.service.js';
+import { readyAtLegalEntity } from './workshop-estimate.service.spec.support.js';
 
 const TENANT = 'tenant-1';
 const SITE = 'site-1';
@@ -12,6 +14,8 @@ const ORDER = 'order-1';
 function build(options: {
   role?: string;
   order?: { status: string; purpose: string } | null;
+  enqueue?: jest.Mock;
+  existingPhoneAudit?: { occurred_at: Date } | null;
 }) {
   const findOrder = jest
     .fn()
@@ -25,6 +29,11 @@ function build(options: {
     user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }) },
     site: { findFirst: jest.fn().mockResolvedValue({ id: SITE }) },
     siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 'm' }) },
+    auditLog: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue(options.existingPhoneAudit ?? null),
+    },
   };
   const tenantContext = {
     getAuthenticatedUser: () => ({
@@ -41,13 +50,13 @@ function build(options: {
     prisma as never,
     tenantContext as never,
     siteContext as never,
-    {} as never,
+    { enqueueInTx: options.enqueue ?? jest.fn() } as never,
     {} as never,
     audit as never,
     {} as never,
     {} as never,
   );
-  return { service, findOrder, audit };
+  return { service, findOrder, audit, prisma };
 }
 
 describe('WorkshopOrderReadyEmailService.recordPhoneInformed', () => {
@@ -70,6 +79,25 @@ describe('WorkshopOrderReadyEmailService.recordPhoneInformed', () => {
         after: { workshop_order_id: ORDER, channel: 'PHONE' },
       }),
     );
+  });
+
+  it('records the call only once: a second call writes no second audit row (AUT-2509)', async () => {
+    const { service, audit, prisma } = build({
+      existingPhoneAudit: { occurred_at: new Date('2026-12-14T13:00:00.000Z') },
+    });
+
+    await service.recordPhoneInformed(ORDER);
+
+    expect(prisma.auditLog.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: TENANT,
+          entity_id: ORDER,
+          source: 'workshop-order-ready-phone',
+        }),
+      }),
+    );
+    expect(audit.recordTenantMutation).not.toHaveBeenCalled();
   });
 
   it('rejects a role outside the back office with 403 and writes nothing', async () => {
@@ -98,6 +126,103 @@ describe('WorkshopOrderReadyEmailService.recordPhoneInformed', () => {
     await expect(service.recordPhoneInformed(ORDER)).rejects.toBeInstanceOf(
       ConflictException,
     );
+    expect(audit.recordTenantMutation).not.toHaveBeenCalled();
+  });
+});
+
+describe('WorkshopOrderReadyEmailService.onOrderCompletedInTx (AUT-2624)', () => {
+  const OCCURRED_AT = new Date('2026-01-02T03:04:05.000Z');
+
+  function completionTx(customer: {
+    contact_email_ok: boolean;
+    email: string | null;
+  }) {
+    return {
+      workshopOrder: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: ORDER,
+          order_number: 'WO-1',
+          status: 'COMPLETED',
+          purpose: 'CUSTOMER_REPAIR',
+          customer: {
+            id: 'c-1',
+            type: 'PRIVATE',
+            first_name: 'Max',
+            last_name: 'Muster',
+            ...customer,
+          },
+          vehicle: { make: 'Skoda', model: 'Octavia' },
+        }),
+      },
+      site: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ legal_entity: readyAtLegalEntity() }),
+      },
+      tenant: {
+        findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' }),
+      },
+      user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+    };
+  }
+
+  const INPUT = {
+    tenantId: TENANT,
+    siteId: SITE,
+    orderId: ORDER,
+    occurredAt: OCCURRED_AT,
+  };
+
+  it('audits who triggered the customer email and when', async () => {
+    const enqueue = jest
+      .fn()
+      .mockResolvedValue({ id: 'outbox-1', created: false, blocked: false });
+    const { service, audit } = build({ enqueue });
+    const tx = completionTx({
+      contact_email_ok: true,
+      email: 'kunde@example.test',
+    });
+
+    const outboxId = await service.onOrderCompletedInTx(tx as never, {
+      ...INPUT,
+      explicit: true,
+    });
+
+    expect(outboxId).toBe('outbox-1');
+    expect(audit.recordTenantMutation).toHaveBeenCalledTimes(1);
+    expect(audit.recordTenantMutation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entityType: 'NotificationOutbox',
+        entityId: 'outbox-1',
+        actorUserId: 'user-1',
+        after: expect.objectContaining({
+          workshop_order_id: ORDER,
+          triggered_by_user_id: 'user-1',
+          triggered_at: '2026-01-02T03:04:05.000Z',
+        }),
+      }),
+      tx,
+    );
+  });
+
+  it('refuses an explicit choice without a confirmed address with READY_EMAIL_BLOCKED and audits nothing', async () => {
+    const enqueue = jest.fn();
+    const { service, audit } = build({ enqueue });
+    const tx = completionTx({
+      contact_email_ok: false,
+      email: 'kunde@example.test',
+    });
+
+    const attempt = service.onOrderCompletedInTx(tx as never, {
+      ...INPUT,
+      explicit: true,
+    });
+
+    await expect(attempt).rejects.toBeInstanceOf(UnprocessableEntityException);
+    await expect(attempt).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'READY_EMAIL_BLOCKED' }),
+    });
+    expect(enqueue).not.toHaveBeenCalled();
     expect(audit.recordTenantMutation).not.toHaveBeenCalled();
   });
 });

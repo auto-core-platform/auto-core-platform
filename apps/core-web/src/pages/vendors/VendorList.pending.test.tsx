@@ -100,7 +100,7 @@ beforeEach(() => {
       posts.push(JSON.parse(String(init.body)))
       return post
     }
-    if (path.startsWith('/api/vendors/payables')) return http(200, [])
+    if (path.startsWith('/api/vendors/payables') || path.startsWith('/api/vendors/duplicates')) return http(200, [])
     if (path.startsWith('/api/vendors')) {
       if (listGate) return listGate.promise
       return http(200, { data: vendors, meta: { total: vendors.length, page: 1, pageSize: 10, pageCount: 1 } })
@@ -205,6 +205,23 @@ describe('VendorList create behind a pending row (ADR-0036 R1)', () => {
     expect(alert).not.toHaveTextContent('Geheim')
     expect(screen.getByText('Nordteile')).toBeInTheDocument()
     expect(screen.queryByText('K-88')).not.toBeInTheDocument()
+    expect(posts).toHaveLength(1)
+  })
+
+  // AUT-2701: "Bearbeiten" after any refusal, with the entries back in the dialog and no second create.
+  it('AUT-2701: reopens the dialog with all entries after a 500 and does not create again on its own', async () => {
+    post = http(500, {})
+    renderList()
+    await submitVendor()
+
+    fireEvent.click(await screen.findByRole('button', { name: deCommon.dataTable.loading.edit }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText(deFinance.columns.name)).toHaveValue('Nordteile')
+    expect(within(dialog).getByLabelText(deFinance.columns.email)).toHaveValue('nord@example.test')
+    expect(within(dialog).getByLabelText(copy.dialog.accountNumber)).toHaveValue('K-88')
+    expect(within(dialog).getByTestId('vendor-create-refused')).toHaveTextContent(copy.dialog.createFailed)
+    expect(screen.queryByText(copy.dialog.createFailed, { selector: 'span' })).not.toBeInTheDocument()
     expect(posts).toHaveLength(1)
   })
 

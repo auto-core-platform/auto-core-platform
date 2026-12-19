@@ -20,13 +20,11 @@ export function getAffectedPartLines(order: BoardOrder): PartLine[] {
   return order.tasks.flatMap((task) => task.lineItems.filter((line) => ids.has(line.id)))
 }
 
-/** Text of the parts state for badge, card border and screen readers. */
+/** Text of the parts state for badge, card border and screen readers; the OK state (READY) has none. */
 export function usePartsStatusLabel(order: BoardOrder): string | null {
   const { t } = useTranslation('workshop')
   const count = order.partsAffectedLineItemIds?.length ?? 0
   switch (order.partsStatus) {
-    case 'READY':
-      return t('orderCard.parts.READY')
     case 'WAITING':
       return t('orderCard.parts.WAITING', { count })
     case 'SHORTAGE':

@@ -64,7 +64,8 @@ test.describe('Revenue groups: accounting assignment (AUT-2172)', () => {
     const errors = trackErrors(page);
     await open(page, ['revenue_group:11']);
     await expect(page.getByText(rg.intro)).toBeVisible();
-    const link = page.getByRole('link', { name: rg.table.missingAt.replace('{{entity}}', ENTITY.name) });
+    await expect(page.getByText(rg.table.missingAt.replace('{{entity}}', ENTITY.name))).toBeVisible();
+    const link = page.getByRole('link', { name: rg.table.openMappingAria.replace('{{entity}}', ENTITY.name) });
     await expect(link).toHaveAttribute('href', /subtab=accounting-export&legalEntityId=le-1/);
     await expect(page.getByText(rg.table.assigned)).toHaveCount(1);
     await expect(page.getByRole('button', { name: rg.introHintLabel }).first()).toBeVisible();
@@ -78,7 +79,7 @@ test.describe('Revenue groups: accounting assignment (AUT-2172)', () => {
   test('shows every group as assigned when nothing is unmapped', async ({ page }, testInfo) => {
     await open(page, []);
     await expect(page.getByText(rg.table.assigned)).toHaveCount(2);
-    await expect(page.getByRole('link', { name: rg.table.missingAt.replace('{{entity}}', ENTITY.name) })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: rg.table.openMappingAria.replace('{{entity}}', ENTITY.name) })).toHaveCount(0);
     await testInfo.attach('revenue-groups-assignment-all-assigned-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -94,7 +95,7 @@ test.describe('Revenue groups: accounting assignment (AUT-2172)', () => {
     await page.getByLabel(rg.addDialog.accountNumber).fill('4010');
     await page.getByRole('button', { name: rg.addDialog.create }).click();
     // The new group is a required category in the profile: never shown as assigned.
-    await expect(page.getByRole('link', { name: rg.table.missingAt.replace('{{entity}}', ENTITY.name) })).toHaveCount(1);
+    await expect(page.getByRole('link', { name: rg.table.openMappingAria.replace('{{entity}}', ENTITY.name) })).toHaveCount(1);
     const action = page.getByRole('button', { name: rg.toast.assign });
     await expect(action).toBeVisible();
     await page.locator('[data-sonner-toast][data-mounted="true"]').waitFor();

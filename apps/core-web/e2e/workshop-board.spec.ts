@@ -258,9 +258,14 @@ test.describe('Blueprint: Workshop Board', () => {
       }),
       statusOrder('st-6', 'WO-2026-0006', { status: 'COMPLETED' }),
       statusOrder('st-7', 'WO-2026-0007', { status: 'INVOICED', partsStatus: 'WAITING' }),
+      // COMPLETED with a draft invoice: not in the pickup section, so the lane keeps it (AUT-2648).
+      statusOrder('st-8', 'WO-2026-0008', { status: 'COMPLETED', hasDraftInvoice: true }),
     ]
 
-    /** Like the real API: finished orders only come back when `includeDone=true` is asked for (status view). */
+    /**
+     * Like the real API: INVOICED orders only come back when `includeDone=true` is asked for (status view). COMPLETED,
+     * uninvoiced orders are never in `data`, only in `completed` (pickup section), so they show exactly once (AUT-2648).
+     */
     async function setup(page: import('@playwright/test').Page, failBoard = false, empty = false) {
       const boardUrls: string[] = []
       await setupBoardRoutes(page)
@@ -275,8 +280,21 @@ test.describe('Blueprint: Workshop Board', () => {
         const includeDone = route.request().url().includes('includeDone=true')
         const data = empty
           ? []
-          : statusOrders.filter((order) => includeDone || !['COMPLETED', 'INVOICED'].includes(order.status as string))
-        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) })
+          : statusOrders.filter((order) => (order.status === 'COMPLETED'
+              ? includeDone && order.hasDraftInvoice === true
+              : order.status !== 'INVOICED' || includeDone))
+        const completed = empty
+          ? []
+          : [
+              {
+                id: 'st-6',
+                orderNumber: 'WO-2026-0006',
+                customer: { id: 'cust-6', type: 'PRIVATE', firstName: 'Anna', lastName: 'Leitner', companyName: null },
+                vehicle: { id: 'veh-6', make: 'Skoda', model: 'Fabia', year: 2019, plate: 'MD-818UA' },
+                completedAt: new Date().toISOString(),
+              },
+            ]
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data, completed }) })
       })
       return boardUrls
     }
@@ -297,15 +315,27 @@ test.describe('Blueprint: Workshop Board', () => {
       await expect(waiting.getByText('WO-2026-0009')).toBeVisible()
       await expect(waiting.getByText('WO-2026-0005')).toHaveCount(0)
       await expect(page.getByTestId('board-column-inProgress').getByText('WO-2026-0005')).toBeVisible()
-      // Finished orders come from includeDone=true; the other views never ask for them.
-      await expect(page.getByTestId('board-column-done').getByText('WO-2026-0006')).toBeVisible()
+      // Invoiced orders come from includeDone=true; the other views never ask for them.
       await expect(page.getByTestId('board-column-done').getByText('WO-2026-0007')).toBeVisible()
+      // A completed, uninvoiced order shows once, in the pickup section, never in the lane (AUT-2648).
+      await expect(page.getByTestId('board-column-done').getByText('WO-2026-0006')).toHaveCount(0)
+      await expect(page.getByTestId('board-column-completed').getByText('WO-2026-0006')).toHaveCount(1)
+      await expect(page.getByText('WO-2026-0006')).toHaveCount(1)
+      await expect(page.getByTestId('board-column-completed').getByText('WO-2026-0007')).toHaveCount(0)
+      // Completed with a draft invoice is not "abholbereit", so it stays in the lane and never vanishes.
+      await expect(page.getByTestId('board-column-done').getByText('WO-2026-0008')).toHaveCount(1)
+      await expect(page.getByTestId('board-column-completed').getByText('WO-2026-0008')).toHaveCount(0)
       await expect(waiting.getByText('WO-2026-0007')).toHaveCount(0)
       expect(boardUrls.some((url) => url.includes('includeDone=true'))).toBe(true)
       await expect(page.getByTestId('board-column-unassigned')).toHaveCount(0)
       await waiting.scrollIntoViewIfNeeded()
       expect(errors).toEqual([])
       await testInfo.attach('status-view-waiting-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
+      await page.getByTestId('board-column-completed').scrollIntoViewIfNeeded()
+      await expect(page.getByTestId('board-column-completed').getByText('WO-2026-0006')).toBeVisible()
+      await testInfo.attach('status-view-pickup-section-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
+      await page.getByTestId('board-column-done').scrollIntoViewIfNeeded()
+      await testInfo.attach('status-view-done-lane-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('WHEN a card waits for picking THEN the badge says "Teile: nicht kommissioniert (1)" and lists the line (AUT-1873)', async ({ page }, testInfo) => {
@@ -370,7 +400,7 @@ test.describe('Blueprint: Workshop Board', () => {
     })
   })
 
-  test('Cards show parts status badge when actionable (READY) and omit NO_PARTS', async ({ page }) => {
+  test('AUT-2522: WHEN parts are READY THEN the card shows no green "Teile: bereit" text, and NO_PARTS shows none either', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
 
     await setupBoardRoutes(page)
@@ -381,13 +411,15 @@ test.describe('Blueprint: Workshop Board', () => {
 
     await corePage.navigate('/workshop/board')
 
-    // First card has READY parts status
+    // First card has READY parts status: the OK state carries no text
     await expect(page.getByText('WO-2026-0001')).toBeVisible()
-    await expect(page.getByText(DE_STATUS.READY).first()).toBeVisible()
+    await expect(page.getByText('Teile: bereit')).toHaveCount(0)
+    await expect(page.getByTestId(`parts-status-${ORDER_ID}`)).toHaveCount(0)
 
     // Second card has NO_PARTS (omitted per AUT-952)
     await expect(page.getByText('WO-2026-0002')).toBeVisible()
     await expect(page.getByText(DE_STATUS.NO_PARTS)).toHaveCount(0)
+    await testInfo.attach('board-parts-ready-no-text-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test.describe('AUT-1860 day filter', () => {
@@ -675,6 +707,10 @@ test.describe('Blueprint: Workshop Board', () => {
 
     const scrollRight = page.getByRole('button', { name: 'Nach rechts scrollen' })
     await expect(scrollRight).toBeVisible()
+
+    // AUT-2522: the arrows stay, the explanatory scroll sentence is gone.
+    await expect(page.getByTestId('workshop-board-scroll-controls')).toBeVisible()
+    await expect(page.getByText('Scrollen oder mit den Pfeilen weitere Spalten anzeigen')).toHaveCount(0)
 
     await scrollRight.click()
 

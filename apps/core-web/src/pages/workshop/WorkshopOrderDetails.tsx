@@ -1,9 +1,9 @@
 import { OrderPartLinePalette } from "@/features/workshop/OrderPartLinePalette";
 import { revealTaskRow } from "./hooks/revealTaskRow";
 import { requestPackagePicker } from '@/components/workshop/package-picker-request';
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
-import { motion } from "framer-motion";
+import { useTranslation } from "react-i18next";
 import { FitmentSearchModal } from "@/components/workshop/FitmentSearchModal";
 import { VehicleNoticeBanner } from "@/components/vehicles/VehicleNoticeBanner";
 import { VehicleIdentityBanner } from "@/components/workshop/VehicleIdentityBanner";
@@ -13,25 +13,32 @@ import { TyreSetsSummary } from "@/features/tyre-storage/TyreSetsSummary";
 import type { SwapOrder } from "@/features/tyre-storage/use-tyre-swap";
 import { useWorkshopOrder } from "@/api/workshop";
 import { useAccess } from "@/access/use-access";
+import { can, type Access } from "@/access/access";
 import type { WorkshopOrder } from "@/api/types";
 import {
+  canAcceptWorkshopOrder,
   canManageWorkshopTasks,
+  isWorkshopAcceptOpenStatus,
   isWorkshopCheckInOpenStatus,
   isWorkshopOrderLockedStatus,
 } from "@/features/actions/action-role-predicates";
-import { OrderTopBar, CustomerVehicleInfo } from "./components/OrderHeader";
-import { OrderAdvisorPanels } from "./components/OrderAdvisorPanels";
+import { DocumentPageLayout } from "@/components/document/DocumentPageLayout";
+import { OrderTopBar, OrderFactsBar, CustomerVehicleInfo } from "./components/OrderHeader";
+import { OrderAdvisorSidePanels, OrderEstimatePanel, OrderWaitingTasksPanel } from "./components/OrderAdvisorPanels";
 import { OrderMeasurementsGroup } from "./components/OrderMeasurementsGroup";
 import { OrderOpenLoanerNotice } from "./components/OrderOpenLoanerNotice";
 import { OrderLoading, OrderNotFound } from "./components/OrderLoadStates";
-import { TaskList } from "./components/TaskList";
+import { InternalNotesCard, TaskList } from "./components/TaskList";
 import { WorkshopOrderSaveFailures } from "./components/WorkshopOrderSaveFailures";
 import { WorkshopOrderUndoNotesAction } from "./components/WorkshopOrderUndoNotesAction";
 import { CheckoutFooter } from "./components/CheckoutFooter";
+import { OrderAcceptAction } from "./components/OrderAcceptAction";
 import { DeleteTaskDialog } from "./components/DeleteTaskDialog";
+import { CancelOrderDialog } from "./components/CancelOrderDialog";
 import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialog";
 import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
 import { useWorkshopFitmentSearch } from "./hooks/useWorkshopFitmentSearch";
+import { useWorkshopOrderCancel } from "./hooks/useWorkshopOrderCancel";
 import { useWorkshopOrderActions } from "./hooks/useWorkshopOrderActions";
 import { useWorkshopPickerlPrompt } from "./hooks/useWorkshopPickerlPrompt";
 import { useWorkshopTaskActions } from "./hooks/useWorkshopTaskActions";
@@ -67,13 +74,35 @@ export function WorkshopOrderDetails() {
   return <WorkshopOrderView order={order} />;
 }
 
+/** The vehicle check-in page while the check-in can still be done (Annahme, In Bearbeitung); null otherwise. */
+function orderCheckInHref(order: WorkshopOrder): string | null {
+  return isWorkshopCheckInOpenStatus(order.status) ? APP_ROUTE_PATHS.workshopOrderCheckIn.replace(":id", order.id) : null;
+}
+
+/** The check-in read is back office only (AUT-2748): without it no check-in request is sent. */
+function orderCheckInHrefFor(order: WorkshopOrder, access: Access): string | null {
+  return can(access, "workshop.check_in.read") ? orderCheckInHref(order) : null;
+}
+
+/**
+ * The footer offers "Fahrzeugannahme" only before work starts (Annahme). From "In Bearbeitung" on it offers billing,
+ * and an open check-in stays reachable through "Check-in offen" in the header (AUT-2719).
+ */
+function footerCheckInHref(order: WorkshopOrder, checkInHref: string | null): string | null {
+  return order.status === "INTAKE" ? checkInHref : null;
+}
+
+/** "Fahrzeug annehmen" replaces the footer's primary action on a planned order for members who may create orders (AUT-2626). */
+function acceptActionOf(order: WorkshopOrder, access: Access): ReactNode {
+  return isWorkshopAcceptOpenStatus(order.status) && canAcceptWorkshopOrder(access) ? <OrderAcceptAction order={order} /> : undefined;
+}
+
 function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
+  const { t } = useTranslation("workshop");
   const isLocked = isWorkshopOrderLockedStatus(order.status);
   const access = useAccess();
   const taskWriteBlocked = isLocked || !canManageWorkshopTasks(access);
-  const checkInHref = isWorkshopCheckInOpenStatus(order.status)
-    ? APP_ROUTE_PATHS.workshopOrderCheckIn.replace(":id", order.id)
-    : null;
+  const checkInHref = orderCheckInHrefFor(order, access);
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
 
   const {
@@ -95,6 +124,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   });
   const pickerl = useWorkshopPickerlPrompt(order, checkout.tasks);
   const orderActions = useWorkshopOrderActions(order, isLocked);
+  const cancel = useWorkshopOrderCancel(order.id);
   const tech = useWorkshopTechAssignment(order);
   const schedule = useWorkshopOrderSchedule(order);
   const fitment = useWorkshopFitmentSearch(order);
@@ -119,135 +149,164 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
       requestPackagePicker(taskId);
     },
     requestDeleteTask: taskActions.requestDeleteTask,
+    requestCancel: cancel.request,
   });
 
   return (
     <div className="space-y-6">
-      <motion.div className="w-full min-w-0 space-y-6">
-        <OrderTopBar
-          order={order}
-          assignedTechName={tech.assignedTechName}
-          bayName={tech.assignedBayName}
-          catalogSearchSession={fitment.catalogSearchSession}
-          oemConcernCode={fitment.oemConcernCode}
-          checkInHref={checkInHref}
-          promisedLabel={schedule.label}
-        />
-
-        <OrderOpenLoanerNotice order={order} />
-        <OrderPartLinePalette order={order} isLocked={isLocked} />
-
-        <VehicleNoticeBanner vehicleId={order.vehicle.id} orderId={order.id} />
-
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(18rem,1fr)_2fr] gap-6 items-start">
-          <motion.div
-            className="order-2 space-y-6 lg:order-none"
-            initial={{ opacity: 0, x: -8 }}
-            animate={{
-              opacity: 1,
-              x: 0,
-              transition: { duration: 0.22, ease: "easeOut" },
-            }}
-          >
-            <CustomerVehicleInfo
+      <div className="w-full min-w-0 space-y-6">
+        <DocumentPageLayout
+          header={
+            <OrderTopBar
               order={order}
-              assignedTechName={tech.assignedTechName}
-              assignedTechId={tech.assignedTechId}
-              mechanics={tech.activeMechanics}
-              bayName={tech.assignedBayName}
-              canAssignTech={tech.canAssignTech}
-              isAssigningTech={tech.isAssigningTech}
-              onAssignedTechChange={tech.onAssignedTechChange}
-              schedule={schedule}
+              catalogSearchSession={fitment.catalogSearchSession}
+              oemConcernCode={fitment.oemConcernCode}
+              checkInHref={checkInHref}
+              onRequestCancel={cancel.request}
             />
-            <OrderAdvisorPanels order={order} isLocked={isLocked} />
-          </motion.div>
-
-          <motion.div
-            className="order-1 min-w-0 space-y-6 lg:order-none"
-            initial={{ opacity: 0, x: 8 }}
-            animate={{
-              opacity: 1,
-              x: 0,
-              transition: { duration: 0.22, ease: "easeOut", delay: 0.04 },
-            }}
-          >
-            <WorkshopOrderSaveFailures order={order} actions={orderActions} />
-            <TaskList
-              order={order}
-              tasks={checkout.tasks}
-              rawTaskTotals={checkout.rawTaskTotals}
-              isLocked={taskWriteBlocked}
-              isAddingTask={taskActions.isAddingTask}
-              newTaskTitle={taskActions.newTaskTitle}
-              expandedTaskId={expandedTaskId}
-              onNewTaskTitleChange={taskActions.setNewTaskTitle}
-              onAddTask={() => void taskActions.addTask()}
-              onToggleTask={(taskId, checked) =>
-                void taskActions.toggleTask(taskId, checked)
-              }
-              onTaskStatusChange={(taskId, status) =>
-                void taskActions.changeTaskStatus(taskId, status)
-              }
-              onExpandedTaskIdChange={setExpandedTaskId}
-              onTaskLineItemsChange={(taskId, items) =>
-                void handleTaskLineItemsChange(taskId, items)
-              }
-              onTaskMechanicNotesChange={(taskId, notes) =>
-                void taskActions.changeMechanicNotes(taskId, notes)
-              }
-              onTaskDelete={taskActions.requestDeleteTask}
-              canDeleteTask={taskActions.canDeleteTasks}
-              isDeletingTask={taskActions.isDeletingTask}
-              onSaveReportedIssue={(value) =>
-                void orderActions.saveReportedIssue(value)
-              }
-              onSavePriority={(value) => void orderActions.savePriority(value)}
-              onSaveNotes={(value) => void orderActions.saveNotes(value)}
-              undoNotesAction={
-                <WorkshopOrderUndoNotesAction
-                  order={order}
-                  runNotesUndo={orderActions.runNotesUndo}
-                />
-              }
-              onOpenFitmentSearch={
-                taskWriteBlocked ? undefined : fitment.openFitmentSearch
-              }
-              actionBinding={actionBinding}
-              newTaskInputRef={newTaskInputRef}
-            />
-          </motion.div>
-        </div>
-
-        <VehicleIdentityBanner vehicleId={order.vehicle.id} />
-        <OrderMeasurementsGroup
-          orderId={order.id}
-          vehicleId={order.vehicle.id}
-          tyreSets={<WorkshopOrderTyreSetsEmbed vehicleId={order.vehicle.id} swapOrder={swapOrderOf(order, isLocked)} />}
-        />
+          }
+          facts={<OrderFactsBar order={order} />}
+          notices={
+            <>
+              <OrderOpenLoanerNotice order={order} />
+              <OrderPartLinePalette order={order} isLocked={isLocked} />
+              <VehicleNoticeBanner vehicleId={order.vehicle.id} orderId={order.id} />
+            </>
+          }
+          asideLabel={t('orderDetail.contextLabel')}
+          aside={<OrderContextColumn order={order} isLocked={taskWriteBlocked} tech={tech} schedule={schedule} orderActions={orderActions} />}
+          below={<OrderBelowSections order={order} isLocked={isLocked} />}
+        >
+          <WorkshopOrderSaveFailures order={order} actions={orderActions} />
+          <TaskList
+            order={order}
+            tasks={checkout.tasks}
+            rawTaskTotals={checkout.rawTaskTotals}
+            isLocked={taskWriteBlocked}
+            isAddingTask={taskActions.isAddingTask}
+            newTaskTitle={taskActions.newTaskTitle}
+            expandedTaskId={expandedTaskId}
+            onNewTaskTitleChange={taskActions.setNewTaskTitle}
+            onAddTask={() => void taskActions.addTask()}
+            onToggleTask={(taskId, checked) => void taskActions.toggleTask(taskId, checked)}
+            onTaskStatusChange={(taskId, status) => void taskActions.changeTaskStatus(taskId, status)}
+            onExpandedTaskIdChange={setExpandedTaskId}
+            onTaskLineItemsChange={(taskId, items) => void handleTaskLineItemsChange(taskId, items)}
+            onTaskMechanicNotesChange={(taskId, notes) => void taskActions.changeMechanicNotes(taskId, notes)}
+            onTaskDelete={taskActions.requestDeleteTask}
+            canDeleteTask={taskActions.canDeleteTasks}
+            isDeletingTask={taskActions.isDeletingTask}
+            onSaveReportedIssue={(value) => void orderActions.saveReportedIssue(value)}
+            onSavePriority={(value) => void orderActions.savePriority(value)}
+            estimate={<OrderEstimatePanel order={order} isLocked={isLocked} />}
+            afterTasks={<OrderWaitingTasksPanel order={order} />}
+            onOpenFitmentSearch={taskWriteBlocked ? undefined : fitment.openFitmentSearch}
+            actionBinding={actionBinding}
+            newTaskInputRef={newTaskInputRef}
+          />
+        </DocumentPageLayout>
 
         <CheckoutFooter
           {...checkout.footerProps}
           actionBinding={actionBinding}
+          checkInHref={footerCheckInHref(order, checkInHref)}
+          acceptAction={acceptActionOf(order, access)}
           isLocked={isLocked}
           invoiceWarning={<InvoiceOverrunWarning orderId={order.id} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />}
         />
-      </motion.div>
+      </div>
 
-      {fitment.modalProps && <FitmentSearchModal {...fitment.modalProps} />}
-
-      <RecordPickerlDialog vehicleId={order.vehicle.id} {...pickerl.dialogProps} />
-
-      <IssueInvoiceConfirmDialog {...checkout.issueDialogProps} />
-
-      <DeleteTaskDialog
-        task={taskActions.taskPendingDelete}
-        canDelete={taskActions.canDeleteTasks}
-        isDeleting={taskActions.isDeletingTask}
-        onClose={taskActions.cancelDeleteTask}
-        onConfirm={() => void taskActions.confirmDeleteTask()}
-      />
+      <OrderDialogs order={order} fitment={fitment} pickerl={pickerl} checkout={checkout} taskActions={taskActions} cancel={cancel} />
     </div>
+  );
+}
+
+/** Context column: order info, customer and vehicle, internal notes and the advisor panels. */
+function OrderContextColumn({
+  order,
+  isLocked,
+  tech,
+  schedule,
+  orderActions,
+}: {
+  order: WorkshopOrder;
+  isLocked: boolean;
+  tech: ReturnType<typeof useWorkshopTechAssignment>;
+  schedule: ReturnType<typeof useWorkshopOrderSchedule>;
+  orderActions: ReturnType<typeof useWorkshopOrderActions>;
+}) {
+  return (
+    <>
+      <CustomerVehicleInfo
+        order={order}
+        assignedTechName={tech.assignedTechName}
+        assignedTechId={tech.assignedTechId}
+        mechanics={tech.activeMechanics}
+        bayName={tech.assignedBayName}
+        canAssignTech={tech.canAssignTech}
+        isAssigningTech={tech.isAssigningTech}
+        onAssignedTechChange={tech.onAssignedTechChange}
+        schedule={schedule}
+      />
+      <InternalNotesCard
+        order={order}
+        isLocked={isLocked}
+        onSave={(value) => void orderActions.saveNotes(value)}
+        undoNotesAction={<WorkshopOrderUndoNotesAction order={order} runNotesUndo={orderActions.runNotesUndo} />}
+      />
+      <OrderAdvisorSidePanels order={order} />
+    </>
+  );
+}
+
+/** Full-width sections below both columns: vehicle identity and measurements with tyre sets. */
+function OrderBelowSections({ order, isLocked }: { order: WorkshopOrder; isLocked: boolean }) {
+  return (
+    <>
+      <VehicleIdentityBanner vehicleId={order.vehicle.id} />
+      <OrderMeasurementsGroup
+        orderId={order.id}
+        vehicleId={order.vehicle.id}
+        tyreSets={<WorkshopOrderTyreSetsEmbed vehicleId={order.vehicle.id} swapOrder={swapOrderOf(order, isLocked)} />}
+      />
+    </>
+  );
+}
+
+/** Dialogs of the order page: fitment search, Pickerl record, invoice issue confirmation and task deletion. */
+function OrderDialogs({
+  order,
+  fitment,
+  pickerl,
+  checkout,
+  taskActions,
+  cancel,
+}: {
+  order: WorkshopOrder;
+  fitment: ReturnType<typeof useWorkshopFitmentSearch>;
+  pickerl: ReturnType<typeof useWorkshopPickerlPrompt>;
+  checkout: ReturnType<typeof useWorkshopCheckout>;
+  taskActions: ReturnType<typeof useWorkshopTaskActions>;
+  cancel: ReturnType<typeof useWorkshopOrderCancel>;
+}) {
+  return (
+    <>
+        {fitment.modalProps && <FitmentSearchModal {...fitment.modalProps} />}
+
+        <RecordPickerlDialog vehicleId={order.vehicle.id} {...pickerl.dialogProps} />
+
+        <IssueInvoiceConfirmDialog {...checkout.issueDialogProps} />
+
+        <CancelOrderDialog open={cancel.open} isCancelling={cancel.isCancelling} onClose={cancel.close} onConfirm={() => void cancel.confirm()} />
+
+        <DeleteTaskDialog
+          task={taskActions.taskPendingDelete}
+          canDelete={taskActions.canDeleteTasks}
+          isDeleting={taskActions.isDeletingTask}
+          onClose={taskActions.cancelDeleteTask}
+          onConfirm={() => void taskActions.confirmDeleteTask()}
+        />
+    </>
   );
 }
 

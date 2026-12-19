@@ -93,6 +93,18 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   pickup_promised_at?: string | Date | null;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'When the vehicle was handed to the customer; null = not handed over (AUT-2650).',
+  })
+  vehicle_handed_over_at?: string | Date | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  vehicle_handed_over_by?: string | null;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   mechanic_id?: string | null;
 

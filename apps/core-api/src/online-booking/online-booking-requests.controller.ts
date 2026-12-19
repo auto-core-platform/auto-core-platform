@@ -6,10 +6,10 @@ import {
   HttpStatus,
   Param,
   Query,
-  ParseUUIDPipe,
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
@@ -52,7 +52,7 @@ export class OnlineBookingRequestsController {
     summary: 'Preview the customer and vehicle an accept would use',
   })
   @ApiOkResponse({ type: BookingRequestMatchResponseDto })
-  match(@Param('id', ParseUUIDPipe) id: string) {
+  match(@Param('id', ResourceIdPipe) id: string) {
     return this.decisions.match(id);
   }
 
@@ -72,7 +72,7 @@ export class OnlineBookingRequestsController {
   })
   @ApiOkResponse({ type: BookingRequestDecisionResponseDto })
   accept(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: AcceptBookingRequestDto,
   ) {
     return this.decisions.accept(id, dto);
@@ -83,7 +83,7 @@ export class OnlineBookingRequestsController {
   @ApiOperation({ summary: 'Reject a held booking request and free its slot' })
   @ApiOkResponse({ type: BookingRequestDecisionResponseDto })
   reject(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: RejectBookingRequestDto,
   ) {
     return this.decisions.reject(id, dto);

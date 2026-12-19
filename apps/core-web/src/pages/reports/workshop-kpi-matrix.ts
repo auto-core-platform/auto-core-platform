@@ -60,10 +60,14 @@ export function buildKpiMatrix(report: WorkshopKpiReport): KpiMatrix {
   return { periods, periodDays, lines: [...lines.values()], columnSums, grand }
 }
 
+/** Same 1 h clocked threshold as the API for Leistungsgrad. */
+const MIN_CLOCKED_HOURS_FOR_RATIOS = 1
+
 /** Metric of a cell or of a row/column sum (ratios are recomputed from the summed hours); null without a base. */
 export function matrixMetricValue(sums: KpiMatrixSums, metric: KpiMatrixMetric): string | null {
   if (metric === 'sold') return sums.sold.toFixed(2)
   const [part, base] = metric === 'utilisation' ? [sums.clocked, sums.available] : [sums.sold, sums.clocked]
+  if (metric === 'productivity' && base < MIN_CLOCKED_HOURS_FOR_RATIOS) return null
   return base > 0 ? ((part / base) * 100).toFixed(2) : null
 }
 

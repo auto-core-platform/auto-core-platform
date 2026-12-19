@@ -62,6 +62,58 @@ describe('PushNotifierService', () => {
     );
   });
 
+  it('writes one PUSH row per active OWNER and ADMIN of the tenant for an operational alert', async () => {
+    const { service, outbox } = setup([
+      { id: 'r1', created: true },
+      { id: 'r2', created: true },
+    ]);
+    const findMany = jest
+      .fn()
+      .mockResolvedValue([{ user_id: 'owner-1' }, { user_id: 'admin-1' }]);
+    const tx = { tenantMember: { findMany } } as never;
+    const now = new Date('2026-10-28T12:00:00Z');
+
+    await expect(
+      service.enqueueTenantAdminsInTx(
+        tx,
+        {
+          tenantId: 'tenant-1',
+          eventType: NotificationEventType.AUTOSIGN_CONNECTION_PAUSED,
+          occurrenceId: 'conn-1:t',
+          sourceEntityType: 'AutosignConnection',
+          sourceEntityId: 'conn-1',
+        },
+        now,
+      ),
+    ).resolves.toEqual(['r1', 'r2']);
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 'tenant-1',
+          is_active: true,
+          role: { in: ['OWNER', 'ADMIN'] },
+        },
+      }),
+    );
+    expect(outbox.enqueueInternalManyInTx).toHaveBeenCalledWith(
+      tx,
+      [
+        expect.objectContaining({
+          channel: 'PUSH',
+          recipientKey: 'user:owner-1',
+          recipientUserId: 'owner-1',
+          eventType: 'AUTOSIGN_CONNECTION_PAUSED',
+        }),
+        expect.objectContaining({
+          recipientKey: 'user:admin-1',
+          recipientUserId: 'admin-1',
+        }),
+      ],
+      now,
+    );
+  });
+
   it('writes nothing when no one is a recipient', async () => {
     const { service, outbox } = setup([]);
 

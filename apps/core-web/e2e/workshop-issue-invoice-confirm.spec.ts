@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
+import { checkoutTask } from './utils/checkout-abrechnung'
 import { trackErrors } from './utils/track-errors'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
@@ -28,10 +29,33 @@ interface DraftTotals {
 }
 const defaultTotals: DraftTotals = { net: '100.00', tax: '20.00', gross: '120.00' }
 
-async function mockOrderAndInvoice(page: Page, issueRequests: string[], totals: DraftTotals = defaultTotals) {
+interface CheckoutMockOptions {
+  /** One billable task, so a task discount can be typed. */
+  withTask?: boolean
+  /** Reason of an invoicing block on the customer. */
+  blockReason?: string
+  /** Receives the body of each discount PATCH; the answer takes `discountDelayMs`. */
+  discountRequests?: unknown[]
+  discountDelayMs?: number
+}
+
+async function mockOrderAndInvoice(
+  page: Page,
+  issueRequests: string[],
+  totals: DraftTotals = defaultTotals,
+  options: CheckoutMockOptions = {},
+) {
   const order = {
-    ...createMockWorkshopOrder({ id: orderId, order_number: 'WO-2026-2024', status: 'COMPLETED' }),
+    ...createMockWorkshopOrder({
+      id: orderId,
+      order_number: 'WO-2026-2024',
+      status: 'COMPLETED',
+      ...(options.withTask ? { tasks: [checkoutTask('T1', 'Batterie testen', 'DONE')] } : {}),
+    }),
     invoice: { id: invoiceId },
+  }
+  if (options.blockReason) {
+    order.customer = { ...order.customer, block_level: 'INVOICING', block_reason: options.blockReason }
   }
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}`), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) }),
@@ -44,7 +68,9 @@ async function mockOrderAndInvoice(page: Page, issueRequests: string[], totals: 
     status: 'DRAFT',
     invoice_number: null,
     draft_number: totals.draftNumber ?? 'RE-D-2024',
-    items: [],
+    items: options.withTask
+      ? [{ id: 'inv-item-T1', workshop_task_line_item_id: 'l-T1', description: 'Batterie testen', quantity: '1', unit_price: '50', tax_rate: '20', line_total: '50' }]
+      : [],
     customer: { id: 'c1', type: 'PRIVATE', first_name: 'Erika', last_name: 'Muster' },
     total_net: totals.net,
     total_tax: totals.tax,
@@ -53,6 +79,11 @@ async function mockOrderAndInvoice(page: Page, issueRequests: string[], totals: 
   await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${invoiceId}`), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(draft) }),
   )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${invoiceId}/discounts`), async (route) => {
+    options.discountRequests?.push(route.request().postDataJSON())
+    if (options.discountDelayMs) await new Promise((resolve) => setTimeout(resolve, options.discountDelayMs))
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(draft) })
+  })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${invoiceId}/issue`), (route) => {
     issueRequests.push(route.request().method())
     return route.fulfill({
@@ -91,6 +122,8 @@ test.describe('Rechnung ausstellen needs confirmation (AUT-2024)', () => {
     await expect(summary).toContainText(/€\s*100,00/)
     await expect(summary).toContainText(/€\s*20,00/)
     await expect(summary).toContainText(/€\s*120,00/)
+    // AUT-2533: focus starts on the safe action "Abbrechen", not on the confirmation.
+    await expect(dialog.getByRole('button', { name: 'Abbrechen' })).toBeFocused()
     expect(issueRequests).toEqual([])
     expect(await pageOverflow(page)).toBe(0)
     expect(await controlsShorterThan44(dialog), 'dialog controls under 44px').toEqual([])
@@ -99,6 +132,17 @@ test.describe('Rechnung ausstellen needs confirmation (AUT-2024)', () => {
     await dialog.getByRole('button', { name: copy.checkoutSummary.issue, exact: true }).click()
     await expect.poll(() => issueRequests).toEqual(['PATCH'])
     expect(errors()).toEqual([])
+  })
+
+  test('AUT-2533 DE 1280px: focus starts on the safe action "Abbrechen"', async ({ page }, testInfo) => {
+    const issueRequests: string[] = []
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockOrderAndInvoice(page, issueRequests)
+    const { dialog } = await openIssueDialog(page, 'de')
+
+    await expect(dialog.getByRole('button', { name: 'Abbrechen' })).toBeFocused()
+    expect(issueRequests).toEqual([])
+    await testInfo.attach('aut-2533-issue-confirm-focus-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('EN 375px: cancel closes the dialog and issues nothing', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
@@ -116,6 +160,72 @@ test.describe('Rechnung ausstellen needs confirmation (AUT-2024)', () => {
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
     expect(issueRequests).toEqual([])
     expect(errors()).toEqual([])
+  })
+
+  // AUT-2461: a 422 CUSTOMER_IDENTITY_INCOMPLETE names the missing fields and links to the customer.
+  async function failIssueOnce(page: Page, issueRequests: string[], status: number, body: Record<string, unknown>) {
+    const draft = { id: invoiceId, status: 'ISSUED', invoice_number: 'RE-2026-0011' }
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${invoiceId}/issue`), (route) => {
+      issueRequests.push(route.request().method())
+      const failing = issueRequests.length === 1
+      return route.fulfill({
+        status: failing ? status : 200,
+        contentType: 'application/json',
+        body: JSON.stringify(failing ? body : draft),
+      })
+    })
+  }
+  const incompleteBody = {
+    statusCode: 422,
+    message: 'Customer identity is incomplete for invoice issuance.',
+    error: 'Unprocessable Entity',
+    code: 'CUSTOMER_IDENTITY_INCOMPLETE',
+    missingFields: ['address_street', 'address_zip', 'address_city'],
+  }
+
+  for (const c of [
+    { lang: 'de' as const, width: 375, fields: 'Straße, PLZ, Ort', link: 'Adresse ergänzen' },
+    { lang: 'en' as const, width: 1280, fields: 'Street, ZIP, City', link: 'Add address' },
+  ]) {
+    test(`AUT-2461 ${c.lang.toUpperCase()} ${c.width}px: incomplete customer names the fields, links to the customer, reissue succeeds`, async ({ page }, testInfo) => {
+      const issueRequests: string[] = []
+      const errors = flowErrors(page)
+      await page.setViewportSize({ width: c.width, height: c.width === 375 ? 812 : 800 })
+      await mockOrderAndInvoice(page, issueRequests)
+      await failIssueOnce(page, issueRequests, 422, incompleteBody)
+      const { dialog, copy } = await openIssueDialog(page, c.lang)
+
+      await dialog.getByRole('button', { name: copy.checkoutSummary.issue, exact: true }).click()
+      const alert = dialog.getByTestId('issue-confirm-customer-incomplete')
+      await expect(alert).toContainText(c.fields)
+      // Anti-criterion: the localized names only, never the raw keys.
+      await expect(alert).not.toContainText('address_')
+      await expect(alert.getByRole('link', { name: c.link })).toHaveAttribute('href', '/customers/c1')
+      expect(await pageOverflow(page)).toBe(0)
+      if (c.width === 375) expect(await controlsShorterThan44(dialog), 'dialog controls under 44px').toEqual([])
+      await testInfo.attach(`aut-2461-issue-customer-incomplete-${c.lang}-${c.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      // The address was fixed on the customer: the same draft is issued again, no regeneration needed.
+      await dialog.getByRole('button', { name: copy.checkoutSummary.issue, exact: true }).click()
+      await expect.poll(() => issueRequests).toEqual(['PATCH', 'PATCH'])
+      await expect(page.getByRole('alertdialog')).toHaveCount(0)
+      expect(errors().filter((e) => !/422/.test(e))).toEqual([])
+    })
+  }
+
+  test('AUT-2461 DE 375px: another issue error keeps the generic toast and shows no customer hint', async ({ page }, testInfo) => {
+    const issueRequests: string[] = []
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockOrderAndInvoice(page, issueRequests)
+    await failIssueOnce(page, issueRequests, 409, { statusCode: 409, message: 'Draft is stale.', code: 'HTTP_CONFLICT' })
+    const { dialog, copy } = await openIssueDialog(page, 'de')
+
+    await dialog.getByRole('button', { name: copy.checkoutSummary.issue, exact: true }).click()
+    await expect.poll(() => issueRequests).toEqual(['PATCH'])
+    await expect(dialog.getByTestId('issue-confirm-customer-incomplete')).toHaveCount(0)
+    await expect(page.getByText(copy.checkout.toast.invoiceIssueFailed)).toBeVisible()
+    await expect(page.getByRole('alertdialog')).toBeVisible()
+    await testInfo.attach('aut-2461-issue-other-error-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   // AUT-2423: totals are the issued invoice's total_net/tax/gross for split invoices and non-20 % VAT, at both widths.
@@ -157,5 +267,52 @@ test.describe('Rechnung ausstellen needs confirmation (AUT-2024)', () => {
     const errors = await checkTotals(page, { lang: 'en', width: 375, totals: { net: '50.00', tax: '5.00', gross: '55.00', draftNumber: 'RE-D-2024-2' }, expected: ['50,00', '5,00', '55,00'] })
     await testInfo.attach('aut-2423-issue-confirm-split-en-375', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors()).toEqual([])
+  })
+})
+
+test.describe('Rechnung ausstellen: erster Klick (AUT-2641)', () => {
+  for (const width of [1280, 375]) {
+    test(`WHEN a discount is typed and Issue is clicked while the discount saves THEN the button stays enabled and the confirmation opens once (${width}px)`, async ({ page }, testInfo) => {
+      const discountRequests: unknown[] = []
+      await page.setViewportSize({ width, height: 900 })
+      await mockOrderAndInvoice(page, [], defaultTotals, { withTask: true, discountRequests, discountDelayMs: 1500 })
+      await new AutoCorePage(page, deWorkshop.checkout.primaryAction).navigate(`/workshop/orders/${orderId}`)
+      await page.getByRole('button', { name: deWorkshop.checkout.primaryAction, exact: true }).click()
+      await page.getByPlaceholder('0').first().fill('10')
+      const issue = page.getByRole('button', { name: deWorkshop.checkoutSummary.issue, exact: true })
+
+      await issue.click()
+      await expect.poll(() => discountRequests.length).toBe(1) // the discount PATCH is running now
+      // Checked at once, not auto-waited: a button that is only enabled after the save would hide the lost click.
+      expect(await issue.isEnabled()).toBe(true)
+      await expect(issue).not.toHaveAttribute('aria-busy', 'true', { timeout: 0 })
+      await issue.click({ timeout: 500 }) // a second click joins the running save
+
+      await expect(page.getByRole('alertdialog')).toBeVisible()
+      expect(discountRequests).toHaveLength(1)
+      await testInfo.attach(`workshop-issue-dialog-after-discount-de-${width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+    })
+  }
+
+  test('WHEN the issue is confirmed with a double click THEN one issue request is sent', async ({ page }, testInfo) => {
+    const issueRequests: string[] = []
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await mockOrderAndInvoice(page, issueRequests)
+    const { dialog, copy } = await openIssueDialog(page, 'de')
+
+    await dialog.getByRole('button', { name: copy.checkoutSummary.issue, exact: true }).dblclick()
+    await expect(page.getByText('Rechnung ausgestellt (RE-2026-0011)')).toBeVisible()
+    expect(issueRequests).toEqual(['PATCH'])
+    await testInfo.attach('workshop-issue-double-click-issued-once-de-1280', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+  })
+
+  test('WHEN the customer is blocked THEN the issue link shows a toast with the reason', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await mockOrderAndInvoice(page, [], defaultTotals, { blockReason: 'Offene Mahnung' })
+    // The issue link (Cmd+K / deep link) runs the same page action as the button.
+    await new AutoCorePage(page, deWorkshop.checkout.primaryAction).navigate(`/workshop/orders/${orderId}?action=workOrder.issueInvoice`)
+
+    await expect(page.getByText('Kunde gesperrt: Offene Mahnung')).toBeVisible()
+    await testInfo.attach('workshop-issue-customer-blocked-toast-de-1280', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
   })
 })

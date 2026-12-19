@@ -38,14 +38,15 @@ const estimate = (n: number, overrides: Record<string, unknown> = {}) => ({
   decided_at: null,
   total_gross: '480.00',
   customer_phone: null,
+  phone_contact: 'UNKNOWN',
   phone_consent_allowed: false,
   follow_up: null as Entry | null,
   ...overrides,
 })
 
 const baseRows = () => [
-  estimate(1, { valid_until: inDays(2), customer_phone: '+43 660 1111111', phone_consent_allowed: true }),
-  estimate(2, { valid_until: inDays(10), customer_phone: '+43 660 2222222', phone_consent_allowed: false }),
+  estimate(1, { valid_until: inDays(2), customer_phone: '+43 660 1111111', phone_contact: 'GRANTED', phone_consent_allowed: true }),
+  estimate(2, { valid_until: inDays(10), customer_phone: '+43 660 2222222', phone_contact: 'BLOCKED', phone_consent_allowed: false }),
   estimate(3, { valid_until: inDays(1), customer_phone: null }),
 ]
 
@@ -175,4 +176,19 @@ test.describe('Kostenvoranschläge "Gesendet": Nachfassen (AUT-1929)', () => {
     await expect(dialog).toBeVisible()
     await attach(testInfo, 'estimates-follow-up-error-de-375', page)
   })
+
+  for (const width of [1280, 375]) {
+    test(`offers no follow-up action on a draft (${width}px)`, async ({ page }, testInfo) => {
+      await mockEstimates(page, {
+        rows: [estimate(1, { status: 'DRAFT', sent_at: null, valid_until: null }), estimate(2), estimate(3, { status: 'EXPIRED' })],
+      })
+      await open(page, width)
+      const action = (n: number) => rowLocator(page, width).filter({ hasText: `KV-2026-010${n}` }).getByRole('button', { name: followUp.action })
+      await expect(action(2)).toBeVisible()
+      await expect(action(3)).toBeVisible()
+      await expect(action(1)).toHaveCount(0)
+      if (width < 768) await expectNoPageScroll(page)
+      await attach(testInfo, `estimates-draft-no-follow-up-de-${width}`, page)
+    })
+  }
 })

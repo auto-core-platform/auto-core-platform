@@ -80,7 +80,7 @@ export default function WorkshopCapacityPage() {
       {capacity.isError && !week ? (
         <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-6 text-sm text-destructive">
           <p>{t('capacity.page.loadError')}</p>
-          <Button variant="outline" size="sm" className="mt-3" onClick={() => capacity.refetch()}>
+          <Button data-action-exempt="ui-state" variant="outline" size="sm" className="mt-3" onClick={() => capacity.refetch()}>
             {t('capacity.page.tryAgain')}
           </Button>
         </div>

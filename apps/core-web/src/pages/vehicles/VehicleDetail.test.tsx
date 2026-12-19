@@ -44,11 +44,6 @@ vi.mock('@/components/vehicles/VehicleGewaehrleistungSection', () => ({
     <div data-testid='gewaehrleistung'>{JSON.stringify(sales)}</div>
   ),
 }))
-vi.mock('@/components/vehicles/NovaPreviewPanel', () => ({
-  NovaPreviewPanel: (props: Record<string, unknown>) => (
-    <div data-testid='nova-preview'>{JSON.stringify(props)}</div>
-  ),
-}))
 vi.mock('@/components/vehicles/VehicleRegulatorySection', () => ({
   VehicleRegulatorySection: ({
     mode,
@@ -368,24 +363,12 @@ describe('VehicleDetail', () => {
           emission_class: null,
         },
       })
-      expect(JSON.parse(screen.getByTestId('nova-preview').textContent ?? '')).toEqual({
-        vehicleId: 'veh-12345678-abcd',
-        firstRegistrationDate: '2020-05-17',
-        co2Wltp: 120,
-        co2Nedc: null,
-        typenscheinNo: 'TS-9',
-        novaClass: 'M1',
-      })
     })
 
     it('maps an unset first registration date to null', () => {
       renderVehicle()
       const { values } = JSON.parse(screen.getByTestId('regulatory-props').textContent ?? '')
       expect(values.first_registration_date).toBeNull()
-      expect(JSON.parse(screen.getByTestId('nova-preview').textContent ?? '')).toMatchObject({
-        firstRegistrationDate: null,
-        novaClass: null,
-      })
     })
 
     it('renders regulatory inline fields through InlineEdit with the label as aria label', () => {
@@ -558,14 +541,21 @@ describe('VehicleDetail', () => {
       expect(screen.queryByRole('status')).not.toBeInTheDocument()
     })
 
-    it('closes without saving when the customer did not change', async () => {
+    it('shows no summary and disables saving with a reason while the holder is unchanged', () => {
       renderVehicle()
       fireEvent.click(screen.getByRole('button', { name: d.changeCustomer }))
-      fireEvent.click(screen.getByRole('button', { name: d.changeCustomerDialog.save }))
-      await waitFor(() =>
-        expect(screen.queryByText(d.changeCustomerDialog.title)).not.toBeInTheDocument(),
-      )
-      expect(mutateAsync).not.toHaveBeenCalled()
+      expect(screen.queryByTestId('owner-handover-summary')).not.toBeInTheDocument()
+      const save = screen.getByRole('button', { name: d.changeCustomerDialog.save })
+      expect(save).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(d.changeCustomerDialog.sameOwner)
+    })
+
+    it('shows the summary once another holder is picked', () => {
+      renderVehicle()
+      fireEvent.click(screen.getByRole('button', { name: d.changeCustomer }))
+      fireEvent.click(screen.getByRole('button', { name: 'pick-customer' }))
+      expect(screen.getByTestId('owner-handover-summary')).toBeInTheDocument()
+      expect(screen.queryByTestId('disabled-reason')).not.toBeInTheDocument()
     })
 
     it('saves a newly picked customer, confirms and closes', async () => {

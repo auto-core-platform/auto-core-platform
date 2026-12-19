@@ -1,11 +1,5 @@
-import {
-  Controller,
-  HttpCode,
-  HttpStatus,
-  Param,
-  ParseUUIDPipe,
-  Post,
-} from '@nestjs/common';
+import { Controller, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { WorkshopResumeWaitingTasksResponseDto } from './dto/workshop-waiting-tasks.dto.js';
 import { WorkshopWaitingTasksService } from './workshop-waiting-tasks.service.js';
@@ -19,7 +13,7 @@ export class WorkshopWaitingTasksController {
   @Post('orders/:id/tasks/resume-waiting')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: WorkshopResumeWaitingTasksResponseDto })
-  resumeWaitingTasks(@Param('id', ParseUUIDPipe) id: string) {
+  resumeWaitingTasks(@Param('id', ResourceIdPipe) id: string) {
     return this.waitingTasks.resumeWaitingTasks(id);
   }
 }

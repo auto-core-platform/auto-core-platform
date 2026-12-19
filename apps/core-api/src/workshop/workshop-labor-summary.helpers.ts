@@ -26,6 +26,8 @@ export type WorkshopLaborLineInput = {
 
 export type WorkshopLaborTaskInput = {
   id: string;
+  /** Closed clocked time of the task in hours (AUT-2468); read-only, never billed. */
+  trackedHours?: number | null;
   lineItems?: WorkshopLaborLineInput[] | null;
 };
 
@@ -81,6 +83,48 @@ export function summarizeWorkshopLaborLine(
   };
 }
 
+/** Closed clocked time per task in hours, rounded to 2 decimals (AUT-2468). Running entries are not counted. */
+export function sumTrackedHoursByTask(
+  entries: readonly {
+    workshop_task_id: string;
+    started_at: Date;
+    ended_at: Date | null;
+  }[],
+): Map<string, number> {
+  const msByTask = new Map<string, number>();
+  for (const entry of entries) {
+    if (entry.ended_at === null) continue;
+    const ms = Math.max(
+      0,
+      entry.ended_at.getTime() - entry.started_at.getTime(),
+    );
+    msByTask.set(
+      entry.workshop_task_id,
+      (msByTask.get(entry.workshop_task_id) ?? 0) + ms,
+    );
+  }
+  return new Map(
+    [...msByTask].map(([taskId, ms]) => [
+      taskId,
+      Math.round((ms / 3_600_000) * 100) / 100,
+    ]),
+  );
+}
+
+/**
+ * "Ist" of one task (AUT-2468): manually entered actual hours of its LABOR lines win;
+ * without any manual value the clocked time is shown. Display only, never used for pricing.
+ */
+export function resolveTaskActualHours(task: WorkshopLaborTaskInput): number {
+  const laborLines = (task.lineItems ?? []).filter(
+    (line) => line.type === WorkshopLineItemType.LABOR,
+  );
+  if (laborLines.some((line) => line.actualHours !== null)) {
+    return laborLines.reduce((sum, line) => sum + (line.actualHours ?? 0), 0);
+  }
+  return task.trackedHours ?? 0;
+}
+
 function sumLaborHours(
   tasks: readonly WorkshopLaborTaskInput[],
   pick: (line: WorkshopLaborLineInput) => number | null,
@@ -130,7 +174,10 @@ export function computeWorkshopLaborSummary(
       margin_percent:
         margin === null || revenue <= 0 ? null : (margin / revenue) * 100,
       standard_hours: sumLaborHours(tasks, (line) => line.standardAw),
-      actual_hours: sumLaborHours(tasks, (line) => line.actualHours),
+      actual_hours: tasks.reduce(
+        (sum, task) => sum + resolveTaskActualHours(task),
+        0,
+      ),
       efficiency:
         efficiencies.length === 0
           ? null

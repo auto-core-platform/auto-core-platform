@@ -113,14 +113,20 @@ describe('MoveInventoryStockDialog', () => {
     expect(await screen.findByText(move.noSource)).toBeInTheDocument()
   })
 
-  it('EMPTY: WHEN nothing is filled in THEN it shows the validation message and posts nothing', async () => {
-    renderDialog()
+  it.each([['', deInventory.quantityField.required], ['0', deInventory.quantityField.notPositive], ['-3', deInventory.quantityField.notPositive]])(
+    'EMPTY: WHEN the quantity is %j THEN the button is disabled with the reason under it and nothing is posted',
+    async (typed, reason) => {
+      renderDialog()
+      if (typed) fireEvent.change(screen.getByLabelText(move.quantity), { target: { value: typed } })
 
-    fireEvent.click(screen.getByRole('button', { name: move.submit }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(move.validation)
-    expect(postBodies).toHaveLength(0)
-  })
+      const button = screen.getByRole('button', { name: move.submit })
+      expect(button).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(reason)
+      expect(button).toHaveAccessibleDescription(reason)
+      fireEvent.click(button)
+      expect(postBodies).toHaveLength(0)
+    },
+  )
 
   it('ERROR: WHEN the server refuses the quantity THEN the message stays in the dialog and nothing is reported done', async () => {
     moveResponse = () =>
@@ -154,5 +160,34 @@ describe('MoveInventoryStockDialog', () => {
 
     fireEvent.change(field, { target: { value: '1' } })
     expect(screen.queryByText('Nur ganze Stückzahlen möglich.')).not.toBeInTheDocument()
+  })
+
+  it('WHEN an incomplete form is submitted THEN the validation message shows, and it goes away when the quantity exceeds the free stock so only the excess message stands', async () => {
+    renderDialog()
+
+    await pick(move.from, 'A — Fach A – 8 frei')
+    const field = screen.getByLabelText(move.quantity)
+    fireEvent.change(field, { target: { value: '3' } })
+    fireEvent.click(screen.getByRole('button', { name: move.submit }))
+    expect(await screen.findByText(move.validation)).toBeInTheDocument()
+    expect(postBodies).toHaveLength(0)
+
+    fireEvent.change(field, { target: { value: '99' } })
+    expect(screen.queryByText(move.validation)).not.toBeInTheDocument()
+    expect(screen.getAllByRole('alert').filter((node) => node.textContent)).toHaveLength(1)
+  })
+
+  it.each([
+    ['Von', move.from, 'A — Fach A – 8 frei'],
+    ['Nach', move.to, 'B — Fach B'],
+  ])('WHEN %s changes after a failed submit THEN the stale validation message is cleared', async (_name, label, option) => {
+    renderDialog()
+
+    fireEvent.change(screen.getByLabelText(move.quantity), { target: { value: '3' } })
+    fireEvent.click(screen.getByRole('button', { name: move.submit }))
+    expect(await screen.findByText(move.validation)).toBeInTheDocument()
+
+    await pick(label, option)
+    expect(screen.queryByText(move.validation)).not.toBeInTheDocument()
   })
 })

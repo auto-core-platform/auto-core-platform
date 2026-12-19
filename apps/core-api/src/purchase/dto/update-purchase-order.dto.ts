@@ -1,4 +1,5 @@
-import { IsOptional, IsString, Matches, ValidateIf } from 'class-validator';
+import { IsOptional, IsString, ValidateIf } from 'class-validator';
+import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class UpdatePurchaseOrderDto {
@@ -29,8 +30,6 @@ export class UpdatePurchaseOrderDto {
   })
   @IsOptional()
   @ValidateIf((_, value) => value !== null)
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
-    message: 'expectedDeliveryDate must be a YYYY-MM-DD date',
-  })
+  @IsCalendarDate('DATE_INVALID')
   expectedDeliveryDate?: string | null;
 }

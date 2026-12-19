@@ -43,6 +43,8 @@
     "didYouMean": "Meinten Sie:",
     "didYouMeanLabel": "Vorschläge",
     "noResults": "Keine Ergebnisse.",
+    "noMatches": "Keine Treffer für „{{term}}“",
+    "resetFilters": "Filter zurücksetzen",
     "rowsPerPage": "Zeilen pro Seite",
     "rowsPerPageAria": "Zeilen pro Seite",
     "previous": "Zurück",
@@ -93,6 +95,7 @@
       "refreshing": "Aktualisieren…",
       "retry": "Erneut laden",
       "dismiss": "Schließen",
+      "edit": "Bearbeiten",
       "loadFailed": "Die Tabelle konnte nicht geladen werden.",
       "scopeFailed": "Zugriffsbereich konnte nicht geladen werden",
       "noPermission": "Keine Berechtigung",
@@ -140,11 +143,13 @@
     "widgetAdded": "Widget zum Dashboard hinzugefügt.",
     "defaultWidgetName": "{{sourceLabel}} Widget",
     "builtInWidgetTitle": {
-      "list": "{{sourceLabel}} Liste",
-      "donut": "{{sourceLabel}} Donut-Diagramm",
-      "metricCount": "{{sourceLabel}} Gesamt",
+      "list": "{{sourceLabel}}",
+      "vehiclesList": "Zuletzt angelegte Fahrzeuge",
+      "donut": "{{sourceLabel}} nach {{groupLabel}}",
+      "metricCount": "{{sourceLabel}} gesamt",
       "metricSum": "{{sourceLabel}} Summe"
     },
+    "openFullList": "Alle anzeigen",
     "openSourceTitle": "Liste öffnen",
     "editWidgetTitle": "Widget bearbeiten",
     "editWidgetDescription": "Name und Darstellung dieses Widgets ändern.",
@@ -222,7 +227,8 @@
       "year": "Baujahr",
       "vehicle": "Fahrzeug",
       "dueMonth": "Fälligkeitsmonat"
-    }
+    },
+    "removeWidgetAction": "Dashboard-Widget entfernen"
   },
   "savedViews": {
     "saveButton": "Als Seitenleisten-Ansicht speichern",
@@ -300,8 +306,10 @@
       }
     }
   },
+  "commandInput": {
+    "label": "Suchen"
+  },
   "scroll": {
-    "workshopHint": "Scrollen oder mit den Pfeilen weitere Spalten anzeigen",
     "left": "Nach links scrollen",
     "right": "Nach rechts scrollen"
   },
@@ -316,6 +324,15 @@
     "hoursAgo_other": "vor {{count}} Stunden",
     "daysAgo_one": "vor {{count}} Tag",
     "daysAgo_other": "vor {{count}} Tagen"
+  },
+  "nextStep": {
+    "since": "seit {{duration}}",
+    "minutes_one": "{{count}} Min.",
+    "minutes_other": "{{count}} Min.",
+    "hours_one": "{{count}} Std.",
+    "hours_other": "{{count}} Std.",
+    "days_one": "{{count}} Tag",
+    "days_other": "{{count}} Tagen"
   },
   "profile": {
     "menuLabel": "Profilmenü",
@@ -553,7 +570,8 @@
       "deleteFailed": "Bestellung konnte nicht gelöscht werden",
       "sendFailed": "Bestellung konnte nicht per E-Mail gesendet werden",
       "pdfFailed": "Bestell-PDF konnte nicht geladen werden",
-      "updateDeliveryFailed": "Liefertermin konnte nicht gespeichert werden"
+      "updateDeliveryFailed": "Liefertermin konnte nicht gespeichert werden",
+      "cancelFailed": "Bestellung konnte nicht storniert werden"
     },
     "sales": {
       "fetchInvoiceFailed": "Rechnung konnte nicht geladen werden",
@@ -606,9 +624,9 @@
     },
     "dataImport": {
       "directUploadFailed": "Upload konnte nicht gestartet werden",
-      "dryRunFailed": "Probelauf fehlgeschlagen",
+      "dryRunFailed": "Testlauf fehlgeschlagen",
       "historyLoadFailed": "Importverlauf konnte nicht geladen werden",
-      "entityTypesLoadFailed": "Entitätstypen konnten nicht geladen werden",
+      "entityTypesLoadFailed": "Datenarten konnten nicht geladen werden",
       "templateLoadFailed": "Importvorlage konnte nicht geladen werden",
       "mappingProfilesLoadFailed": "Profile konnten nicht geladen werden",
       "mappingProfileSaveFailed": "Profil konnte nicht gespeichert werden",
@@ -659,6 +677,7 @@
     "readOnly": "Nur Ansicht",
     "title": "Altbeleg",
     "empty": "Keine Altbelege vorhanden",
+    "emptyCustomer": "Keine Altbelege (offene Posten siehe oben)",
     "loadError": "Altbelege konnten nicht geladen werden",
     "openAria": "Altbeleg {{number}} öffnen",
     "priorSystem": "Aus Vorsystem",

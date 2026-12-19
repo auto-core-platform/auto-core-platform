@@ -313,6 +313,20 @@ test.describe('AUT-1865: unassigned column first and visible without scrolling',
 
 test.describe('AUT-489: Workshop board at 768px tablet', () => {
   test.use({ hasTouch: true })
+  test('AUT-2413: WHEN the board is measured at 768×1024 with touch THEN the view toggle options are at least 44px high', async ({ page }, testInfo) => {
+    const browserErrors = collectBrowserErrors(page)
+    await openBoardAtViewport(page, 768, 1024)
+    const options = page.getByRole('radio')
+    const count = await options.count()
+    expect(count).toBeGreaterThanOrEqual(2)
+    for (let index = 0; index < count; index += 1) {
+      const box = await options.nth(index).boundingBox()
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+    }
+    await testInfo.attach('aut-2413-board-view-toggle-de-768', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(browserErrors).toEqual([])
+  })
+
   test('768×1024 — stacked columns reachable, no overlap, assign actions work, axe passes', async ({
     page,
   }, testInfo) => {
@@ -364,7 +378,7 @@ test.describe('AUT-489: Workshop board at 768px tablet', () => {
     })
 
     await test.step('horizontal scroll reaches all columns, actions work, axe passes', async () => {
-      await expect(page.getByTestId('workshop-board-scroll-hint')).toBeVisible()
+      await expect(page.getByTestId('workshop-board-scroll-controls')).toBeVisible()
       await expectAllColumnsInViewport(page)
       await expectNoOverlappingColumnHeaders(page)
 

@@ -1,3 +1,4 @@
+import { formatCustomerName } from '@/lib/format-customer-name'
 import type { components } from '@/api/generated/openapi'
 import type {
   Customer,
@@ -124,7 +125,7 @@ function getWorkshopOrderTotal(order: WorkshopOrderSummary) {
 }
 
 export function getCustomerDisplayName(customer: Pick<Customer, 'type' | 'company_name' | 'first_name' | 'last_name'>) {
-  return customer.type === 'COMPANY' ? customer.company_name : `${customer.first_name} ${customer.last_name}`
+  return formatCustomerName(customer)
 }
 
 /** Non-invoiced sales and workshop orders of the customer, newest first. */

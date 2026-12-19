@@ -74,6 +74,18 @@ describe('work order row actions', () => {
     ])
   })
 
+  it('offers "Fahrzeug annehmen" only for planned orders and members who may create orders (AUT-2626)', () => {
+    const scheduled: WorkshopOrderListRow = { ...row, status: 'SCHEDULED' as const }
+    const ids = (access: ReturnType<typeof accessForRole>, record: WorkshopOrderListRow) =>
+      filterEntityActions(definitions, access, record).map((action) => action.id)
+    expect(ids(accessForRole('ADMIN'), scheduled)).toContain(ENTITY_ACTION_IDS.workOrderAccept)
+    expect(ids(accessForRole('ADMIN'), scheduled)).not.toContain(ENTITY_ACTION_IDS.workOrderCheckIn)
+    expect(ids(accessForRole('TECH'), scheduled)).not.toContain(ENTITY_ACTION_IDS.workOrderAccept)
+    for (const status of ['INTAKE', 'IN_PROGRESS', 'COMPLETED', 'INVOICED', 'CANCELLED'] as const) {
+      expect(ids(accessForRole('ADMIN'), { ...row, status })).not.toContain(ENTITY_ACTION_IDS.workOrderAccept)
+    }
+  })
+
   it('disables check-in, assignMechanic, and taskState when the order is invoiced', () => {
     const invoiced: WorkshopOrderListRow = { ...row, status: 'INVOICED' }
     const actions = filterEntityActions(definitions, accessForRole('ADMIN'), invoiced)

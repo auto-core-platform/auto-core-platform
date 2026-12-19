@@ -14,14 +14,37 @@ import { useWorkshopKpiTargets } from '@/api/workshop-kpi-targets'
 import { formatCurrency, formatHours, formatNumber, formatPercent } from '@/lib/format'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { kpiComparisonRanges } from '@/components/workshop/workshop-kpi-ranges'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { workshopKpiReportPath } from '@/pages/reports/workshop-kpi-url'
 import { KpiTargetBadge, KpiTargetMissingHint, targetValues, type KpiTargetValues } from '@/pages/reports/workshop-kpi-targets'
 
 /** "Stand: bis gestern (05.12.)" from the 2nd on; on the 1st the running day's cutoff time from the API. */
-function useKpiAsOfLabel(ranges: ReturnType<typeof kpiComparisonRanges>, effectiveAt: string | undefined) {
+function useKpiAsOfLabel(ranges: ReturnType<typeof kpiComparisonRanges>, current: KpiQuery, previous: KpiQuery) {
   const { t } = useTranslation('workshop')
-  if (ranges.throughYesterday) return t('kpi.asOfYesterday', { date: `${ranges.asOf.slice(8)}.${ranges.asOf.slice(5, 7)}.` })
-  return effectiveAt ? t('kpi.asOfToday', { time: effectiveAt.slice(11) }) : null
+  const effectiveAt = current.data?.meta?.effective_at
+  const asOf = ranges.throughYesterday
+    ? t('kpi.asOfYesterday', { date: `${ranges.asOf.slice(8)}.${ranges.asOf.slice(5, 7)}.` })
+    : effectiveAt && t('kpi.asOfToday', { time: effectiveAt.slice(11) })
+  const comparison = current.data && !previous.isError ? t('kpi.comparisonPeriod', { day: ranges.day }) : ''
+  return [asOf, comparison].filter(Boolean).join(' · ')
+}
+
+function isEmptyKpi(value: string | null | undefined) {
+  return value == null || Number(value) === 0
+}
+
+/** One next step for an empty Leistungsgrad/Auslastung, only when the role may open the target (AUT-2455). */
+function useKpiNextStep(totals: { utilisation_percent?: string | null; productivity_percent?: string | null } | undefined) {
+  const { t } = useTranslation('workshop')
+  const access = useAccess()
+  if (!totals) return null
+  if (isEmptyKpi(totals.productivity_percent) && can(access, 'hr.attendance.punch')) {
+    return { to: APP_ROUTE_PATHS.hrClock, label: t('kpi.nextStepTime') }
+  }
+  if (isEmptyKpi(totals.utilisation_percent) && can(access, 'workshop.planner.read')) {
+    return { to: '/workshop/planner', label: t('kpi.nextStepPlanner') }
+  }
+  return null
 }
 
 function percentage(value: string | null | undefined) {
@@ -45,12 +68,25 @@ type KpiLinks = { current: string; previous: string }
 
 const VALUE_LINK = 'inline-flex min-h-6 min-w-6 items-center underline-offset-4 hover:underline max-sm:min-h-11 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
 
+function KpiNextStep({ totals }: { totals: Parameters<typeof useKpiNextStep>[0] }) {
+  const nextStep = useKpiNextStep(totals)
+  if (!nextStep) return null
+  return (
+    <Link
+      to={nextStep.to}
+      data-testid="kpi-next-step"
+      className="mt-3 flex text-sm font-medium text-primary underline-offset-4 hover:underline max-sm:min-h-11 max-sm:items-center pointer-coarse:min-h-11 pointer-coarse:items-center"
+    >
+      {nextStep.label}
+    </Link>
+  )
+}
+
 function KpiMetric({
   label,
   value,
   previous,
   previousValue,
-  day,
   links,
   badge,
 }: {
@@ -58,7 +94,6 @@ function KpiMetric({
   value: string
   previous: KpiQuery
   previousValue: string
-  day: number
   links: KpiLinks
   badge?: ReactNode
 }) {
@@ -72,7 +107,7 @@ function KpiMetric({
         </Link>{' '}
         {previous.isError ? null : (
           <Link to={links.previous} className={`text-xs font-normal text-muted-foreground ${VALUE_LINK}`}>
-            {t('kpi.previousMonth', { day, value: previousValue })}
+            {t('kpi.previousValue', { value: previousValue })}
           </Link>
         )}
       </p>
@@ -81,7 +116,7 @@ function KpiMetric({
   )
 }
 
-function KpiMetrics({ data, previous, day, links, showRevenue, targets }: { data: NonNullable<KpiQuery['data']>; previous: KpiQuery; day: number; links: KpiLinks; showRevenue: boolean; targets: KpiTargetValues }) {
+function KpiMetrics({ data, previous, links, showRevenue, targets }: { data: NonNullable<KpiQuery['data']>; previous: KpiQuery; links: KpiLinks; showRevenue: boolean; targets: KpiTargetValues }) {
   const { t } = useTranslation('workshop')
   return (
     <div className="grid grid-cols-2 gap-3 text-sm">
@@ -90,7 +125,6 @@ function KpiMetrics({ data, previous, day, links, showRevenue, targets }: { data
         value={percentage(data.totals.utilisation_percent)}
         previous={previous}
         previousValue={percentage(previous.data?.totals.utilisation_percent)}
-        day={day}
         links={links}
         badge={<KpiTargetBadge metric="utilisation" value={data.totals.utilisation_percent} target={targets.utilisation} />}
       />
@@ -99,7 +133,6 @@ function KpiMetrics({ data, previous, day, links, showRevenue, targets }: { data
         value={percentage(data.totals.productivity_percent)}
         previous={previous}
         previousValue={percentage(previous.data?.totals.productivity_percent)}
-        day={day}
         links={links}
         badge={<KpiTargetBadge metric="productivity" value={data.totals.productivity_percent} target={targets.productivity} />}
       />
@@ -109,8 +142,7 @@ function KpiMetrics({ data, previous, day, links, showRevenue, targets }: { data
           value={amount(data.totals.labor_net_revenue)}
           previous={previous}
           previousValue={amount(previous.data?.totals.labor_net_revenue)}
-          day={day}
-          links={links}
+            links={links}
         />
       ) : null}
       <KpiMetric
@@ -118,7 +150,6 @@ function KpiMetrics({ data, previous, day, links, showRevenue, targets }: { data
         value={hours(data.totals.sold_hours)}
         previous={previous}
         previousValue={hours(previous.data?.totals.sold_hours)}
-        day={day}
         links={links}
       />
       <KpiMetric
@@ -126,7 +157,6 @@ function KpiMetrics({ data, previous, day, links, showRevenue, targets }: { data
         value={count(data.totals.closed_orders)}
         previous={previous}
         previousValue={count(previous.data?.totals.closed_orders)}
-        day={day}
         links={links}
       />
       {previous.isError ? (
@@ -142,7 +172,7 @@ function KpiMetrics({ data, previous, day, links, showRevenue, targets }: { data
   )
 }
 
-function WorkshopKpiBody({ current, previous, day, links, showRevenue, targets }: { current: KpiQuery; previous: KpiQuery; day: number; links: KpiLinks; showRevenue: boolean; targets: KpiTargetValues }) {
+function WorkshopKpiBody({ current, previous, links, showRevenue, targets }: { current: KpiQuery; previous: KpiQuery; links: KpiLinks; showRevenue: boolean; targets: KpiTargetValues }) {
   const { t } = useTranslation('workshop')
   return (
     <>
@@ -160,7 +190,7 @@ function WorkshopKpiBody({ current, previous, day, links, showRevenue, targets }
           }}
         />
       ) : current.data ? (
-        <KpiMetrics data={current.data} previous={previous} day={day} links={links} showRevenue={showRevenue} targets={targets} />
+        <KpiMetrics data={current.data} previous={previous} links={links} showRevenue={showRevenue} targets={targets} />
       ) : (
         <Empty className="gap-2 p-2 md:p-2">
           <EmptyDescription>{t('kpi.empty')}</EmptyDescription>
@@ -183,7 +213,7 @@ export function WorkshopKpiDashboardWidget() {
   const current = useWorkshopKpiReport({ siteId, ...ranges.current, groupBy: 'mechanic' }, canReadReport, { cardTimeout: true })
   const previous = useWorkshopKpiReport({ siteId, ...ranges.previous, groupBy: 'mechanic' }, canReadReport, { cardTimeout: true })
 
-  const asOfLabel = useKpiAsOfLabel(ranges, current.data?.meta?.effective_at)
+  const asOfLabel = useKpiAsOfLabel(ranges, current, previous)
 
   const targets = targetValues(useWorkshopKpiTargets(siteId, canReadReport).data)
   const links = {
@@ -206,8 +236,9 @@ export function WorkshopKpiDashboardWidget() {
             {asOfLabel}
           </p>
         ) : null}
-        <WorkshopKpiBody current={current} previous={previous} day={ranges.day} links={links} showRevenue={showRevenue} targets={targets} />
+        <WorkshopKpiBody current={current} previous={previous} links={links} showRevenue={showRevenue} targets={targets} />
         {current.data ? <KpiTargetMissingHint targets={targets} siteId={siteId} className="mt-3" /> : null}
+        <KpiNextStep totals={current.data?.totals} />
         <Link
           to={links.current}
           className="mt-4 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"

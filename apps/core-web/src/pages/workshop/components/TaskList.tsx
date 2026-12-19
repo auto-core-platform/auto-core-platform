@@ -1,11 +1,14 @@
-import { Plus, Search, Trash2 } from 'lucide-react'
+import { ChevronRight, Plus, Search, Trash2 } from 'lucide-react'
 import { NEW_TASK_INPUT_ID } from '@/features/workshop/task-capture-anchor'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { cn } from '@/lib/utils'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
+import { LineGroupTable, type LineGroupColumn } from '@/components/document/LineGroupTable'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
@@ -32,11 +35,6 @@ import {
   WorkOrderDetailActionButton,
   type WorkOrderDetailActionBinding,
 } from './WorkOrderDetailActionButton'
-
-function taskFeesSegment(fees: number, segment: string) {
-  if (fees <= 0) return ''
-  return segment
-}
 
 function TaskStatusPicker({
   task,
@@ -96,19 +94,20 @@ export interface TaskListProps {
   isDeletingTask: boolean
   onSaveReportedIssue: (value: string) => void
   onSavePriority: (value: WorkshopOrder['priority']) => void
-  onSaveNotes: (value: string) => void
-  undoNotesAction?: React.ReactNode
+  /** Main column content between the reported issue and the repair tasks (the estimate card). */
+  estimate?: React.ReactNode
+  /** Main column content below the repair tasks (e.g. waiting tasks). */
+  afterTasks?: React.ReactNode
   onOpenFitmentSearch?: (taskId: string) => void
   actionBinding: WorkOrderDetailActionBinding
   /** The new-task field, focused when Cmd+K runs the add-task action. */
   newTaskInputRef?: React.Ref<HTMLInputElement>
 }
 
+/** Main column of the order: reported issue, estimate, repair tasks. The context column renders `InternalNotesCard`. */
 export function TaskList({
   onSaveReportedIssue,
   onSavePriority,
-  onSaveNotes,
-  undoNotesAction,
   onToggleTask,
   onTaskStatusChange,
   onExpandedTaskIdChange,
@@ -116,6 +115,8 @@ export function TaskList({
   onTaskMechanicNotesChange,
   onTaskDelete,
   onOpenFitmentSearch,
+  estimate,
+  afterTasks,
   ...sections
 }: TaskListProps) {
   const actions = {
@@ -141,13 +142,9 @@ export function TaskList({
         onSave={onSaveReportedIssue}
         onSavePriority={onSavePriority}
       />
+      {estimate}
       <RepairTasksCard {...sections} actions={actions} />
-      <InternalNotesCard
-        order={sections.order}
-        isLocked={sections.isLocked}
-        onSave={onSaveNotes}
-        undoNotesAction={undoNotesAction}
-      />
+      {afterTasks}
     </>
   )
 }
@@ -165,7 +162,7 @@ type TaskRowActions = Pick<
 
 type RepairTasksCardProps = Omit<
   TaskListProps,
-  'onSaveReportedIssue' | 'onSavePriority' | 'onSaveNotes' | 'undoNotesAction' | keyof TaskRowActions
+  'onSaveReportedIssue' | 'onSavePriority' | 'estimate' | 'afterTasks' | keyof TaskRowActions
 > & { actions: TaskRowActions }
 
 function RepairTasksCard({
@@ -190,6 +187,58 @@ function RepairTasksCard({
     customerId: order.customer_id,
     date: serviceDateOf(order.scheduled_start_at ?? order.scheduledStartAt),
   }
+  const totalsOf = (task: WorkshopTask) => rawTaskTotals.get(task.id) ?? EMPTY_TASK_TOTALS
+
+  const columns: LineGroupColumn<WorkshopTask>[] = [
+    {
+      id: 'task',
+      header: t('taskList.columns.task'),
+      mobileArea: 'title',
+      cell: (task, state) => (
+        <TaskTitleCell
+          task={task}
+          isLocked={isLocked}
+          expanded={state.expanded}
+          detailId={state.detailId}
+          onToggleExpanded={state.toggle}
+          onToggleTask={actions.onToggleTask}
+        />
+      ),
+    },
+    {
+      id: 'hours',
+      header: t('taskList.columns.hours'),
+      className: 'w-20',
+      cell: (task) => <TaskHoursCell hours={totalsOf(task).laborStandardHours} />,
+    },
+    {
+      id: 'parts',
+      header: t('taskList.columns.parts'),
+      className: 'w-16',
+      cell: (task) => <TaskPartsCell lineItems={toTaskLineItems(task)} />,
+    },
+    {
+      id: 'status',
+      header: t('taskList.columns.status'),
+      mobileArea: 'badge',
+      className: 'w-36',
+      cell: (task) => <TaskStatusPicker task={task} readOnly={isLocked} onChange={actions.onTaskStatusChange} />,
+    },
+    {
+      id: 'net',
+      header: t('taskList.columns.net'),
+      align: 'end',
+      mobileArea: 'amount',
+      className: 'w-24',
+      // An open task shows its sum in the line editor below, so the row does not repeat it (AUT-2449).
+      cell: (task) =>
+        expandedTaskId === task.id ? null : (
+          <span className='whitespace-nowrap font-semibold tabular-nums' data-testid={`task-net-${task.id}`}>
+            {formatCurrency(totalsOf(task).total)}
+          </span>
+        ),
+    },
+  ]
 
   return (
     <Card>
@@ -207,48 +256,132 @@ function RepairTasksCard({
           />
         </div>
       </CardHeader>
-      <CardContent className='space-y-2'>
-        {tasks.length === 0 && (
-          <Empty className='p-6 md:p-6'>
-            <EmptyDescription>{t('taskList.noTasks')}</EmptyDescription>
-          </Empty>
-        )}
-        {tasks.map((task) => (
-          <TaskAccordionRow
-            key={task.id}
-            task={task}
-            workshopOrderId={order.id}
-            laborContext={laborContext}
-            totals={rawTaskTotals.get(task.id)}
-            isExpanded={expandedTaskId === task.id}
-            isLocked={isLocked}
-            onToggleTask={actions.onToggleTask}
-            onTaskStatusChange={actions.onTaskStatusChange}
-            onToggleExpanded={() =>
-              actions.onExpandedTaskIdChange(expandedTaskId === task.id ? null : task.id)
-            }
-            onTaskLineItemsChange={actions.onTaskLineItemsChange}
-            onTaskMechanicNotesChange={actions.onTaskMechanicNotesChange}
-            onTaskDelete={actions.onTaskDelete}
-            canDeleteTask={canDeleteTask}
-            isDeletingTask={isDeletingTask}
-            onOpenFitmentSearch={actions.onOpenFitmentSearch}
-            actionBinding={actionBinding}
-          />
-        ))}
+      <CardContent>
+        <LineGroupTable
+          columns={columns}
+          rows={tasks}
+          getRowId={(task) => task.id}
+          label={t('taskList.tableLabel')}
+          expandedRowId={expandedTaskId}
+          onExpandedRowIdChange={actions.onExpandedTaskIdChange}
+          getRowProps={(task) => ({
+            'data-workshop-task-row': 'true',
+            'data-workshop-task-id': task.id,
+            tabIndex: -1,
+            className: 'scroll-mt-20',
+          })}
+          emptyState={
+            <Empty className='p-6 md:p-6'>
+              <EmptyDescription>{t('taskList.noTasks')}</EmptyDescription>
+            </Empty>
+          }
+          renderDetail={(task) => (
+            <TaskRowDetails
+              task={task}
+              workshopOrderId={order.id}
+              laborContext={laborContext}
+              lineItems={toTaskLineItems(task)}
+              isLocked={isLocked}
+              onTaskLineItemsChange={actions.onTaskLineItemsChange}
+              onTaskMechanicNotesChange={actions.onTaskMechanicNotesChange}
+              onOpenFitmentSearch={actions.onOpenFitmentSearch}
+              onTaskDelete={actions.onTaskDelete}
+              canDeleteTask={canDeleteTask}
+              isDeletingTask={isDeletingTask}
+              actionBinding={actionBinding}
+            />
+          )}
+        />
       </CardContent>
     </Card>
   )
 }
 
-interface InternalNotesCardProps {
+/** Checkbox (done) and the expand toggle with the task title: the first column of the task table. */
+function TaskTitleCell({
+  task,
+  isLocked,
+  expanded,
+  detailId,
+  onToggleExpanded,
+  onToggleTask,
+}: {
+  task: WorkshopTask
+  isLocked: boolean
+  expanded: boolean
+  detailId: string
+  onToggleExpanded: () => void
+  onToggleTask: (taskId: string, checked: boolean) => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className='flex min-w-0 items-center gap-2'>
+      {/* The 16px box stays, the label gives it the 44px touch area of the list rows (AUT-1064 convention). */}
+      <Label className='flex max-sm:size-11 pointer-coarse:size-11 shrink-0 cursor-pointer items-center justify-center'>
+        <Checkbox
+          checked={task.done}
+          onCheckedChange={(checked) => onToggleTask(task.id, checked === true)}
+          disabled={isLocked}
+          onClick={(event) => event.stopPropagation()}
+          aria-label={
+            task.done
+              ? t('taskList.markIncomplete', { title: task.title })
+              : t('taskList.markComplete', { title: task.title })
+          }
+        />
+      </Label>
+      <button
+        type='button'
+        className='flex min-h-8 min-w-0 flex-1 items-center gap-1 rounded-sm border-0 bg-transparent p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11'
+        aria-expanded={expanded}
+        aria-controls={expanded ? detailId : undefined}
+        onClick={onToggleExpanded}
+      >
+        <ChevronRight
+          className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', expanded && 'rotate-90')}
+          aria-hidden='true'
+        />
+        <span className={cn('min-w-0 break-words text-sm font-medium', task.done && 'text-muted-foreground line-through')}>
+          {task.title}
+        </span>
+      </button>
+    </div>
+  )
+}
+
+/** Planned labor time of the task in hours (the app plans in Std., not AW). */
+function TaskHoursCell({ hours }: { hours: number }) {
+  const { t } = useTranslation('workshop')
+  if (!(hours > 0)) return <span aria-label={t('taskList.noHours')}>–</span>
+  return (
+    <span className='tabular-nums'>
+      {t('taskList.hoursValue', { hours: formatNumber(hours, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })}
+    </span>
+  )
+}
+
+/** Count of the part lines and, when the data has it, how many of them are not yet staged. */
+function TaskPartsCell({ lineItems }: { lineItems: TaskLineItem[] }) {
+  const { t } = useTranslation('workshop')
+  const parts = lineItems.filter((item) => item.type === 'PART' && item.partExecutionStatus !== 'CANCELLED')
+  if (parts.length === 0) return <span aria-label={t('taskList.noParts')}>–</span>
+  const open = parts.filter((item) => item.partExecutionStatus === 'REQUESTED' || item.partExecutionStatus === 'PENDING_PICK').length
+  return (
+    <span className='tabular-nums'>
+      {parts.length}
+      {open > 0 ? <span className='ml-1.5 text-xs font-medium text-warning'>{t('taskList.partsOpen', { count: open })}</span> : null}
+    </span>
+  )
+}
+
+export interface InternalNotesCardProps {
   order: WorkshopOrder
   isLocked: boolean
   onSave: (value: string) => void
   undoNotesAction?: React.ReactNode
 }
 
-function InternalNotesCard({ order, isLocked, onSave, undoNotesAction }: InternalNotesCardProps) {
+export function InternalNotesCard({ order, isLocked, onSave, undoNotesAction }: InternalNotesCardProps) {
   const { t } = useTranslation('workshop')
 
   return (
@@ -282,7 +415,7 @@ interface ReportedIssueCardProps {
   onSavePriority: (value: WorkshopOrder['priority']) => void
 }
 
-const NO_PRIORITY = 'NONE'
+const DEFAULT_PRIORITY = 'NORMAL'
 
 function ReportedIssueCard({ order, isLocked, onSave, onSavePriority }: ReportedIssueCardProps) {
   const { t } = useTranslation('workshop')
@@ -290,25 +423,27 @@ function ReportedIssueCard({ order, isLocked, onSave, onSavePriority }: Reported
   return (
     <Card>
       <CardHeader className='pb-3'>
-        <div className='flex items-center justify-between'>
+        <div className='flex flex-col gap-2 md:flex-row md:items-center md:justify-between'>
           <CardTitle className='text-base font-semibold'>{t('taskList.reportedIssue')}</CardTitle>
-          <Select
-            value={order.priority ?? NO_PRIORITY}
-            disabled={isLocked}
-            onValueChange={(value) =>
-              onSavePriority(value === NO_PRIORITY ? null : (value as NonNullable<WorkshopOrder['priority']>))
-            }
-          >
-            <SelectTrigger className='h-8 w-auto min-w-36 max-md:h-11' aria-label={t('taskList.priorityAria')}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_PRIORITY}>{t('taskList.priority.none')}</SelectItem>
-              <SelectItem value='NORMAL'>{t('taskList.priority.NORMAL')}</SelectItem>
-              <SelectItem value='HIGH'>{t('taskList.priority.HIGH')}</SelectItem>
-              <SelectItem value='URGENT'>{t('taskList.priority.URGENT')}</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className='flex items-center gap-2'>
+            <Label htmlFor='order-priority' className='text-sm text-muted-foreground'>
+              {t('taskList.priorityAria')}
+            </Label>
+            <Select
+              value={order.priority ?? DEFAULT_PRIORITY}
+              disabled={isLocked}
+              onValueChange={(value) => onSavePriority(value as NonNullable<WorkshopOrder['priority']>)}
+            >
+              <SelectTrigger id='order-priority' className='h-8 w-auto min-w-32 max-md:h-11'>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value='NORMAL'>{t('taskList.priority.NORMAL')}</SelectItem>
+                <SelectItem value='HIGH'>{t('taskList.priority.HIGH')}</SelectItem>
+                <SelectItem value='URGENT'>{t('taskList.priority.URGENT')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </CardHeader>
       <CardContent className='text-sm leading-relaxed'>
@@ -326,6 +461,8 @@ function ReportedIssueCard({ order, isLocked, onSave, onSavePriority }: Reported
     </Card>
   )
 }
+
+const ADD_TASK_REASON_ID = 'task-add-reason'
 
 interface TaskQuickAddFormProps {
   newTaskTitle: string
@@ -347,107 +484,61 @@ function TaskQuickAddForm({
   inputRef,
 }: TaskQuickAddFormProps) {
   const { t } = useTranslation('workshop')
+  const addReason = !isLocked && newTaskTitle.trim() === '' ? t('taskList.addTaskNeedsTitle') : null
 
   return (
-    <div className='flex w-full items-center gap-2 sm:max-w-md'>
-      <Input
-        ref={inputRef}
-        id={NEW_TASK_INPUT_ID}
-        value={newTaskTitle}
-        onChange={(e) => onNewTaskTitleChange(e.target.value)}
-        enterKeyHint='send'
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault()
-            if (!isLocked && !isAddingTask) {
-              onAddTask()
+    <div className='flex w-full flex-col gap-1 sm:max-w-md'>
+      <div className='flex w-full items-center gap-2'>
+        <Input
+          ref={inputRef}
+          id={NEW_TASK_INPUT_ID}
+          value={newTaskTitle}
+          onChange={(e) => onNewTaskTitleChange(e.target.value)}
+          enterKeyHint='send'
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              if (!isLocked && !isAddingTask) {
+                onAddTask()
+              }
             }
-          }
-        }}
-        placeholder={t('taskList.newTaskPlaceholder')}
-        className='h-11 sm:h-8 min-w-0 flex-1'
-        disabled={isLocked}
-      />
-      <WorkOrderDetailActionButton
-        binding={actionBinding}
-        actionId={ENTITY_ACTION_IDS.workOrderAddTask}
-        page={{ addTask: onAddTask }}
-        whenUnavailable='disable'
-        variant='outline'
-        size='sm'
-        className='h-11 sm:h-8 shrink-0'
-        disabled={isLocked || isAddingTask}
-        icon={Plus}
-        iconClassName='mr-1 h-3.5 w-3.5'
-        label={t('taskList.addTask')}
-      />
+          }}
+          placeholder={t('taskList.newTaskPlaceholder')}
+          aria-label={t('taskList.newTaskLabel')}
+          aria-required={true}
+          aria-describedby={disabledReasonDescribedBy(ADD_TASK_REASON_ID, addReason)}
+          className='h-11 sm:h-8 min-w-0 flex-1'
+          disabled={isLocked}
+        />
+        <WorkOrderDetailActionButton
+          binding={actionBinding}
+          actionId={ENTITY_ACTION_IDS.workOrderAddTask}
+          page={{ addTask: onAddTask }}
+          whenUnavailable='disable'
+          variant='outline'
+          size='sm'
+          className='h-11 sm:h-8 shrink-0'
+          disabled={isLocked || isAddingTask || addReason !== null}
+          aria-describedby={disabledReasonDescribedBy(ADD_TASK_REASON_ID, addReason)}
+          icon={Plus}
+          iconClassName='mr-1 h-3.5 w-3.5'
+          label={t('taskList.addTask')}
+        />
+      </div>
+      <DisabledReason id={ADD_TASK_REASON_ID} reason={addReason} />
     </div>
   )
 }
 
-interface TaskAccordionRowProps {
+type TaskRowActionsProps = {
   task: WorkshopTask
-  workshopOrderId: string
-  laborContext: LaborResolveContext
-  totals: TaskTotals | undefined
-  isExpanded: boolean
   isLocked: boolean
-  onToggleTask: (taskId: string, checked: boolean) => void
-  onTaskStatusChange: (taskId: string, status: WorkshopTaskStatus) => void
-  onToggleExpanded: () => void
-  onTaskLineItemsChange: (taskId: string, items: TaskLineItem[]) => void
-  onTaskMechanicNotesChange: (taskId: string, notes: string) => void
+  onOpenFitmentSearch?: (taskId: string) => void
   onTaskDelete: (taskId: string) => void
   canDeleteTask: boolean
   isDeletingTask: boolean
-  onOpenFitmentSearch?: (taskId: string) => void
   actionBinding: WorkOrderDetailActionBinding
 }
-
-function TaskRowFace({
-  task,
-  totalLabel,
-  summary,
-  isExpanded,
-  isLocked,
-  onToggleExpanded,
-  onTaskStatusChange,
-}: {
-  task: WorkshopTask
-  totalLabel: string
-  summary: string
-  isExpanded: boolean
-  isLocked: boolean
-  onToggleExpanded: () => void
-  onTaskStatusChange: (taskId: string, status: WorkshopTaskStatus) => void
-}) {
-  const titleClass = task.done ? 'line-through text-muted-foreground' : ''
-  return (
-    <div className='relative min-w-0 flex-1'>
-      <button
-        type='button'
-        className='grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1 border-0 bg-transparent p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-        aria-expanded={isExpanded}
-        onClick={onToggleExpanded}
-      >
-        <span className={`min-w-0 text-sm ${titleClass}`}>{task.title}</span>
-        <span className='text-sm font-semibold'>{totalLabel}</span>
-        <span className='invisible col-start-3 row-start-1' aria-hidden='true'>
-          <StatusBadge status={task.status} />
-        </span>
-        <span className='col-span-3 text-xs text-muted-foreground'>{summary}</span>
-      </button>
-      <div className='absolute right-0 top-0'>
-        <TaskStatusPicker task={task} readOnly={isLocked} onChange={onTaskStatusChange} />
-      </div>
-    </div>
-  )
-}
-
-type TaskRowActionsProps = Pick<
-  TaskAccordionRowProps,
-  'task' | 'isLocked' | 'onOpenFitmentSearch' | 'onTaskDelete' | 'canDeleteTask' | 'isDeletingTask' | 'actionBinding'
->
 
 /** Fitment search and delete of an expanded task: registry actions, the same entries Cmd+K offers per task. */
 function TaskRowActions({
@@ -464,7 +555,7 @@ function TaskRowActions({
   const page = { openFitmentSearch: onOpenFitmentSearch, requestDeleteTask: onTaskDelete }
 
   return (
-    <div className='flex items-center gap-2'>
+    <div className='flex flex-wrap items-center gap-2'>
       {!isLocked && onOpenFitmentSearch && (
         <WorkOrderDetailActionButton
           binding={actionBinding}
@@ -472,7 +563,7 @@ function TaskRowActions({
           page={page}
           variant='outline'
           size='sm'
-          className='h-8'
+          className='h-11 md:h-8'
           data-testid='open-fitment-search-button'
           icon={Search}
           iconClassName='mr-1.5 h-3.5 w-3.5'
@@ -486,7 +577,7 @@ function TaskRowActions({
         whenUnavailable='disable'
         variant='ghost'
         size='sm'
-        className='h-8 text-destructive hover:text-destructive'
+        className='h-11 text-destructive hover:text-destructive md:h-8'
         disabled={!canDeleteTask || isDeletingTask}
         icon={Trash2}
         iconClassName='mr-1.5 h-3.5 w-3.5'
@@ -507,7 +598,7 @@ const EMPTY_TASK_TOTALS = {
   hasLaborCostData: false,
 }
 
-export function toTaskLineItems(task: TaskAccordionRowProps['task']): TaskLineItem[] {
+export function toTaskLineItems(task: WorkshopTask): TaskLineItem[] {
   return (task.lineItems ?? []).map((item, index) => ({
     id: item.id ?? `tmp-${task.id}-${index}`,
     type: item.type,
@@ -526,25 +617,13 @@ export function toTaskLineItems(task: TaskAccordionRowProps['task']): TaskLineIt
   }))
 }
 
-function countLineTypes(lineItems: TaskLineItem[]) {
-  const count = (type: TaskLineItem['type']) => lineItems.filter((item) => item.type === type).length
-  return { partsCount: count('PART'), feesCount: count('FEE'), laborCount: count('LABOR') }
+type TaskRowDetailsProps = TaskRowActionsProps & {
+  workshopOrderId: string
+  laborContext: LaborResolveContext
+  lineItems: TaskLineItem[]
+  onTaskLineItemsChange: (taskId: string, items: TaskLineItem[]) => void
+  onTaskMechanicNotesChange: (taskId: string, notes: string) => void
 }
-
-type TaskRowDetailsProps = Pick<
-  TaskAccordionRowProps,
-  | 'task'
-  | 'workshopOrderId'
-  | 'laborContext'
-  | 'isLocked'
-  | 'onTaskLineItemsChange'
-  | 'onTaskMechanicNotesChange'
-  | 'onOpenFitmentSearch'
-  | 'onTaskDelete'
-  | 'canDeleteTask'
-  | 'isDeletingTask'
-  | 'actionBinding'
-> & { lineItems: TaskLineItem[] }
 
 function TaskRowDetails({
   task,
@@ -562,12 +641,8 @@ function TaskRowDetails({
 }: TaskRowDetailsProps) {
   const { t } = useTranslation('workshop')
   return (
-    <div className='space-y-4 border-t px-3 py-4'>
-      <div className='flex items-center justify-between gap-3'>
-        <div>
-          <div className='text-sm font-semibold'>{task.title}</div>
-          <div className='mt-1 text-xs text-muted-foreground'>{t('taskList.taskDetails')}</div>
-        </div>
+    <div className='space-y-4 border-t px-3 py-4' data-testid={`task-details-${task.id}`}>
+      <div className='flex flex-wrap items-center justify-end gap-3'>
         <TaskRowActions
           task={task}
           isLocked={isLocked}
@@ -612,106 +687,6 @@ function TaskRowDetails({
           ariaLabel={t('taskList.mechanicNotesAria')}
         />
       </div>
-    </div>
-  )
-}
-
-function TaskAccordionRow({
-  task,
-  workshopOrderId,
-  laborContext,
-  totals,
-  isExpanded,
-  isLocked,
-  onToggleTask,
-  onTaskStatusChange,
-  onToggleExpanded,
-  onTaskLineItemsChange,
-  onTaskMechanicNotesChange,
-  onTaskDelete,
-  canDeleteTask,
-  isDeletingTask,
-  onOpenFitmentSearch,
-  actionBinding,
-}: TaskAccordionRowProps) {
-  const { t } = useTranslation('workshop')
-  const lineItems = toTaskLineItems(task)
-  const { partsCount, feesCount, laborCount } = countLineTypes(lineItems)
-  const taskTotals = totals ?? EMPTY_TASK_TOTALS
-
-  const partsLabel = t('taskList.parts', { count: partsCount })
-  const feesLabel = t('taskList.fees', { count: feesCount })
-  const laborLabel = t('taskList.labor', { count: laborCount })
-  const feesSegment = taskFeesSegment(
-    taskTotals.fees,
-    t('taskList.feesSegment', { amount: formatCurrency(taskTotals.fees) }),
-  )
-  const summary = t('taskList.taskSummary', {
-    parts: partsLabel,
-    fees: feesLabel,
-    labor: laborLabel,
-    partsTotal: formatCurrency(taskTotals.parts),
-    feesSegment,
-    laborTotal: formatCurrency(taskTotals.labor),
-    stdHours: formatNumber(taskTotals.laborStandardHours, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }),
-    actualHours: formatNumber(taskTotals.laborActualHours, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }),
-  })
-
-  return (
-    <div
-      data-workshop-task-row='true'
-      data-workshop-task-id={task.id}
-      tabIndex={-1}
-      className='w-full scroll-mt-20 rounded-lg border transition-colors hover:bg-accent focus:outline-none'
-    >
-      <div className='flex items-start gap-3 px-3 py-2.5'>
-        {/* The 16px box stays, the label gives it the 44px touch area of the list rows (AUT-1064 convention). */}
-        <Label className='flex max-sm:size-11 pointer-coarse:size-11 shrink-0 cursor-pointer items-center justify-center'>
-          <Checkbox
-            checked={task.done}
-            onCheckedChange={(checked) => onToggleTask(task.id, checked === true)}
-            disabled={isLocked}
-            onClick={(event) => event.stopPropagation()}
-            aria-label={
-              task.done
-                ? t('taskList.markIncomplete', { title: task.title })
-                : t('taskList.markComplete', { title: task.title })
-            }
-          />
-        </Label>
-        <TaskRowFace
-          task={task}
-          totalLabel={formatCurrency(taskTotals.total)}
-          summary={summary}
-          isExpanded={isExpanded}
-          isLocked={isLocked}
-          onToggleExpanded={onToggleExpanded}
-          onTaskStatusChange={onTaskStatusChange}
-        />
-      </div>
-
-      {isExpanded && (
-        <TaskRowDetails
-          task={task}
-          workshopOrderId={workshopOrderId}
-          laborContext={laborContext}
-          lineItems={lineItems}
-          isLocked={isLocked}
-          onTaskLineItemsChange={onTaskLineItemsChange}
-          onTaskMechanicNotesChange={onTaskMechanicNotesChange}
-          onOpenFitmentSearch={onOpenFitmentSearch}
-          onTaskDelete={onTaskDelete}
-          canDeleteTask={canDeleteTask}
-          isDeletingTask={isDeletingTask}
-          actionBinding={actionBinding}
-        />
-      )}
     </div>
   )
 }

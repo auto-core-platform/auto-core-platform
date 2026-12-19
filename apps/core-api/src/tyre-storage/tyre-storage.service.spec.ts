@@ -53,7 +53,11 @@ describe('TyreStorageService', () => {
       storageLocation: {
         findFirst: jest
           .fn()
-          .mockResolvedValue({ id: locationId, site_id: siteId }),
+          .mockResolvedValue({
+            id: locationId,
+            site_id: siteId,
+            type: 'customer_storage',
+          }),
       },
       tyreStorageSettings: {
         findUnique: jest.fn().mockResolvedValue({
@@ -231,6 +235,94 @@ describe('TyreStorageService', () => {
         where: { id: result.id },
       });
       expect(persisted?.status).toBe('IN_STORAGE');
+    });
+  });
+
+  describe('coded 422 answers (AUT-2477)', () => {
+    it('refuses a check-in without locationId with TYRE_SET_LOCATION_REQUIRED', async () => {
+      await service.create({ customerId, label: 'No Fach', season: 'WINTER' });
+      await expect(service.checkIn(setId, {})).rejects.toMatchObject({
+        response: { code: 'TYRE_SET_LOCATION_REQUIRED' },
+      });
+    });
+
+    describe('location type (AUT-2662)', () => {
+      const binRow = { id: otherLocationId, site_id: siteId, type: 'bin' };
+
+      it('refuses create with a non-tyre-storage location', async () => {
+        mockPrisma.storageLocation.findFirst.mockResolvedValueOnce(binRow);
+        await expect(
+          service.create({
+            customerId,
+            label: 'Bin',
+            season: 'WINTER',
+            locationId: otherLocationId,
+          }),
+        ).rejects.toMatchObject({
+          response: { code: 'TYRE_LOCATION_TYPE_INVALID' },
+        });
+        expect(mockPrisma.tyreSet.create).not.toHaveBeenCalled();
+      });
+
+      it('refuses check-in into a bin and leaves the set unchanged', async () => {
+        await service.create({ customerId, label: 'Bin', season: 'WINTER' });
+        mockPrisma.storageLocation.findFirst.mockResolvedValueOnce(binRow);
+        await expect(
+          service.checkIn(setId, { locationId: otherLocationId }),
+        ).rejects.toMatchObject({
+          response: { code: 'TYRE_LOCATION_TYPE_INVALID' },
+        });
+        const set = await service.findOne(setId);
+        expect(set.status).toBe('NEW');
+        expect(set.locationId ?? null).toBeNull();
+      });
+
+      it('refuses move into a bin and keeps the old location', async () => {
+        await service.create({ customerId, label: 'Bin', season: 'WINTER' });
+        await service.checkIn(setId, { locationId });
+        mockPrisma.storageLocation.findFirst.mockResolvedValueOnce(binRow);
+        await expect(
+          service.move(setId, { locationId: otherLocationId }),
+        ).rejects.toMatchObject({
+          response: { code: 'TYRE_LOCATION_TYPE_INVALID' },
+        });
+        const set = await service.findOne(setId);
+        expect(set.status).toBe('IN_STORAGE');
+        expect(set.locationId).toBe(locationId);
+      });
+
+      it('still reports a location of another site as TYRE_LOCATION_WRONG_SITE', async () => {
+        await service.create({ customerId, label: 'Bin', season: 'WINTER' });
+        mockPrisma.storageLocation.findFirst.mockResolvedValueOnce(null);
+        await expect(
+          service.checkIn(setId, { locationId: otherLocationId }),
+        ).rejects.toMatchObject({
+          response: { code: 'TYRE_LOCATION_WRONG_SITE' },
+        });
+      });
+
+      it('accepts check-in into a customer_storage location', async () => {
+        await service.create({ customerId, label: 'Ok', season: 'WINTER' });
+        const result = await service.checkIn(setId, { locationId });
+        expect(result.status).toBe('IN_STORAGE');
+      });
+    });
+
+    it('refuses a vehicle of another customer with TYRE_SET_VEHICLE_CUSTOMER_MISMATCH', async () => {
+      mockPrisma.vehicle.findFirst.mockResolvedValueOnce({
+        id: '00000000-0000-0000-0000-0000000000v1',
+        customer_id: '00000000-0000-0000-0000-0000000000c9',
+      });
+      await expect(
+        service.create({
+          customerId,
+          label: 'Foreign vehicle',
+          season: 'WINTER',
+          vehicleId: '00000000-0000-0000-0000-0000000000v1',
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'TYRE_SET_VEHICLE_CUSTOMER_MISMATCH' },
+      });
     });
   });
 
@@ -519,34 +611,44 @@ describe('TyreStorageService', () => {
 
       await expect(
         service.move(setId, { locationId, binLabel: ' a3 ' }),
-      ).rejects.toThrow('Destination must differ from the current location.');
+      ).rejects.toMatchObject({
+        response: { code: 'TYRE_MOVE_DESTINATION_SAME' },
+      });
     });
 
     it.each([
-      ['another rack without a Fach clears the old one', otherLocationId, undefined, null],
+      [
+        'another rack without a Fach clears the old one',
+        otherLocationId,
+        undefined,
+        null,
+      ],
       ['another rack with the new Fach', otherLocationId, ' c-02 ', 'C-02'],
       ['the same rack with a changed Fach', locationId, 'A4', 'A4'],
-    ])('move to %s (set and event)', async (_name, target, binLabel, expected) => {
-      await service.create({
-        customerId,
-        label: 'Move Fach',
-        season: 'WINTER',
-        locationId,
-        binLabel: 'A3',
-      });
-      const moved = await service.move(setId, {
-        locationId: target,
-        binLabel,
-      });
-      expect(moved.locationId).toBe(target);
-      expect(moved.binLabel).toBe(expected);
-      expect(mockPrisma.tyreSetEvent.create).toHaveBeenLastCalledWith({
-        data: expect.objectContaining({
-          event_type: 'MOVED',
-          bin_label: expected,
-        }),
-      });
-    });
+    ])(
+      'move to %s (set and event)',
+      async (_name, target, binLabel, expected) => {
+        await service.create({
+          customerId,
+          label: 'Move Fach',
+          season: 'WINTER',
+          locationId,
+          binLabel: 'A3',
+        });
+        const moved = await service.move(setId, {
+          locationId: target,
+          binLabel,
+        });
+        expect(moved.locationId).toBe(target);
+        expect(moved.binLabel).toBe(expected);
+        expect(mockPrisma.tyreSetEvent.create).toHaveBeenLastCalledWith({
+          data: expect.objectContaining({
+            event_type: 'MOVED',
+            bin_label: expected,
+          }),
+        });
+      },
+    );
 
     it('throws ConflictException with TYRE_SET_STATE_CHANGED on concurrent state change', async () => {
       await service.create({
@@ -700,13 +802,15 @@ describe('TyreStorageService', () => {
   });
 
   describe('exportDueForSwapCsv (AUT-1121)', () => {
-    function mockDueRow(overrides: {
-      season?: 'WINTER' | 'SUMMER' | 'ALL_SEASON';
-      label?: string;
-      phone?: string | null;
-      firstName?: string;
-      email?: string | null;
-    } = {}) {
+    function mockDueRow(
+      overrides: {
+        season?: 'WINTER' | 'SUMMER' | 'ALL_SEASON';
+        label?: string;
+        phone?: string | null;
+        firstName?: string;
+        email?: string | null;
+      } = {},
+    ) {
       mockPrisma.tyreSet.findMany.mockResolvedValue([
         {
           id: setId,
@@ -819,7 +923,11 @@ describe('TyreStorageService', () => {
       mockPrisma.workshopOrder = {
         findFirst: jest
           .fn()
-          .mockResolvedValue({ id: orderId, vehicle_id: null, status: 'INTAKE' }),
+          .mockResolvedValue({
+            id: orderId,
+            vehicle_id: null,
+            status: 'INTAKE',
+          }),
       };
       mockPrisma.workshopTask = {
         findFirst: jest.fn().mockResolvedValue({ id: 'task-1' }),
@@ -872,7 +980,9 @@ describe('TyreStorageService', () => {
           workshopOrderId: orderId,
           billStorageFee: true,
         }),
-      ).rejects.toThrow('No storage fee is configured');
+      ).rejects.toMatchObject({
+        response: { code: 'TYRE_FEE_NOT_CONFIGURED' },
+      });
       expect(mockPrisma.workshopTaskLineItem.create).not.toHaveBeenCalled();
     });
 
@@ -880,12 +990,18 @@ describe('TyreStorageService', () => {
       await service.create({ customerId, label: 'Set 1', season: 'WINTER' });
       await expect(
         service.checkIn(setId, { locationId, billStorageFee: true }),
-      ).rejects.toThrow('workshop order is required');
+      ).rejects.toMatchObject({
+        response: { code: 'TYRE_FEE_ORDER_REQUIRED' },
+      });
     });
 
     it('rejects a second fee for the same season', async () => {
       await service.create({ customerId, label: 'Set 1', season: 'WINTER' });
-      const body = { locationId, workshopOrderId: orderId, billStorageFee: true };
+      const body = {
+        locationId,
+        workshopOrderId: orderId,
+        billStorageFee: true,
+      };
       await service.checkIn(setId, body);
       await service.checkOut(setId, {});
       await expect(service.checkIn(setId, body)).rejects.toThrow(
@@ -907,7 +1023,9 @@ describe('TyreStorageService', () => {
           workshopOrderId: orderId,
           billStorageFee: true,
         }),
-      ).rejects.toThrow('open workshop order');
+      ).rejects.toMatchObject({
+        response: { code: 'TYRE_FEE_ORDER_NOT_OPEN' },
+      });
       expect(mockPrisma.workshopTaskLineItem.create).not.toHaveBeenCalled();
     });
 
@@ -928,14 +1046,20 @@ describe('TyreStorageService', () => {
       await service.create({ customerId, label: 'Set 1', season: 'WINTER' });
       await service.checkIn(setId, { locationId });
       await expect(
-        service.checkOut(setId, { workshopOrderId: orderId, billStorageFee: true }),
-      ).rejects.toThrow('only be billed with a check-in');
+        service.checkOut(setId, {
+          workshopOrderId: orderId,
+          billStorageFee: true,
+        }),
+      ).rejects.toMatchObject({ response: { code: 'TYRE_FEE_CHECK_IN_ONLY' } });
     });
 
     it.each(['MECHANIC', 'VIEWER'])(
       'forbids %s to change the fee settings and to bill (403)',
       async (role) => {
-        mockTenantContext.getAuthenticatedUser.mockReturnValue({ userId, role });
+        mockTenantContext.getAuthenticatedUser.mockReturnValue({
+          userId,
+          role,
+        });
         await expect(
           service.updateSettings({
             summerSwapMonth: 4,

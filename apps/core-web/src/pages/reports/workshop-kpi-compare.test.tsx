@@ -45,8 +45,8 @@ describe('deltas', () => {
   })
   it('renders sign and arrow as text', () => {
     const { rerender } = render(<KpiDelta metric="utilisation" diff={4.2} />)
-    expect(screen.getByTestId('kpi-delta-utilisation')).toHaveTextContent('▲ +4,2 Pp')
+    expect(screen.getByTestId('kpi-delta-utilisation')).toHaveTextContent('▲ +4,2 Prozentpunkte')
     rerender(<KpiDelta metric="utilisation" diff={-1.5} />)
-    expect(screen.getByTestId('kpi-delta-utilisation')).toHaveTextContent('▼ −1,5 Pp')
+    expect(screen.getByTestId('kpi-delta-utilisation')).toHaveTextContent('▼ −1,5 Prozentpunkte')
   })
 })

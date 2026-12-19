@@ -32,13 +32,15 @@ type FollowUpDialogProps = {
   caseLabel: string
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Extra block of the subject (e.g. the call rules of an estimate), shown above the history. */
+  extra?: React.ReactNode
 }
 
 /**
  * Contact result of one due-list case (result, note, optional resubmission day) with the history of earlier entries.
  * Generic: a due list passes its subject type and id (AUT-1769).
  */
-export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpenChange }: FollowUpDialogProps) {
+export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpenChange, extra }: FollowUpDialogProps) {
   const { t } = useTranslation(['vehicles', 'common'])
   const labels = useFollowUpLabels()
   const [outcome, setOutcome] = useState<FollowUpOutcome | ''>('')
@@ -118,6 +120,7 @@ export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpen
               </p>
             ) : null}
           </div>
+          {extra}
           <FollowUpHistory
             isLoading={history.isLoading}
             isError={history.isError}

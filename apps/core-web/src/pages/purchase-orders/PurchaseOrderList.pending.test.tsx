@@ -1,14 +1,16 @@
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fetchWithAuth } from '@/api/client'
 import { INTERACTION_LOADING_TIMINGS } from '@/features/interaction/loading-timings'
 import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
+import deCommon from '../../../../../locales/de/common.json'
 import deFinance from '../../../../../locales/de/finance.json'
 import errorsDe from '../../../../../locales/de/errors.json'
+import PurchaseOrderCreate from './PurchaseOrderCreate'
 import PurchaseOrderList from './PurchaseOrderList'
 import { usePurchaseOrderDraft } from './usePurchaseOrderDraft'
 import * as pendingCreate from './usePurchaseOrderPendingCreate'
@@ -46,6 +48,11 @@ const activatedSkeleton = () => document.querySelector('tbody .animate-pulse')
 /** A non-cursor sort keeps the paged offset list whose refetch lifecycle these tests cover (AUT-961). */
 const OFFSET_LIST = '/purchase-orders?sortField=vendor&sortDirection=asc'
 
+function LocationProbe() {
+  const location = useLocation()
+  return <output data-testid="location">{location.pathname + location.search}</output>
+}
+
 function renderList() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return render(
@@ -55,8 +62,10 @@ function renderList() {
           <MemoryRouter initialEntries={[OFFSET_LIST]}>
             <Routes>
               <Route path="/purchase-orders" element={<PurchaseOrderList />} />
+              <Route path="/purchase-orders/new" element={<PurchaseOrderCreate />} />
               <Route path="/purchase-orders/:id" element={<p>confirmed-order</p>} />
             </Routes>
+            <LocationProbe />
           </MemoryRouter>
         </DashboardWidgetsProvider>
       </SavedViewsProvider>
@@ -114,6 +123,19 @@ describe('PurchaseOrderList create behind a pending row (ADR-0036 R1)', () => {
     expect(screen.getByText('Nordteile')).toBeInTheDocument()
     expect(screen.queryByText('confirmed-order')).not.toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText('PO-9')).not.toBeInTheDocument())
+  })
+
+  // AUT-2701: "Bearbeiten" after any refusal returns to the vendor step with the vendor picked and the refusal shown.
+  it('AUT-2701: Bearbeiten after a 500 opens the vendor step with the refusal and creates nothing again', async () => {
+    post = http(500, {})
+    pendingCreate.queuePurchaseOrderCreate({ vendorId: 'vendor-1', vendorName: 'Nordteile' })
+    renderList()
+
+    fireEvent.click(await screen.findByRole('button', { name: deCommon.dataTable.loading.edit }))
+
+    expect(await screen.findByTestId('po-create-refused')).toHaveTextContent(deFinance.purchaseOrders.create.createFailed)
+    expect(screen.getByTestId('location')).toHaveTextContent('/purchase-orders/new?vendorId=vendor-1')
+    expect(posts).toHaveLength(1)
   })
 
   it('shows the pending order while the first list load is still unresolved', async () => {

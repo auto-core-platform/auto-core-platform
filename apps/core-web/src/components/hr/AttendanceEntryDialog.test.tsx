@@ -104,6 +104,26 @@ describe('AttendanceEntryDialog', () => {
     expect(submit).toBeEnabled()
   })
 
+  it('AUT-2574 does not send a correction while the date text is not a real day', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-04T10:00:00.000Z'))
+    render(
+      <AttendanceEntryDialog
+        target={{ mode: 'correct', event: { ...event, occurredAt: '2026-12-04T05:00:00.000Z', source: 'SELF', needsReview: false } }}
+        timezone='Europe/Vienna'
+        onClose={vi.fn()}
+      />,
+    )
+
+    const date = screen.getByLabelText(deHr.clock.entry.date)
+    fireEvent.change(date, { target: { value: '99.99.2026' } })
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.reason), { target: { value: 'Tippfehler' } })
+    fireEvent.submit(screen.getByRole('button', { name: deHr.clock.entry.correct.submit }).closest('form') as HTMLFormElement)
+
+    expect(mocks.correct).not.toHaveBeenCalled()
+    expect((date as HTMLInputElement).validity.valid).toBe(false)
+  })
+
   it('AUT-2398 names the employee in the title and the success toast when adding an entry', () => {
     mocks.punch.mockImplementation((_payload: unknown, options: { onSuccess: () => void }) => options.onSuccess())
     render(
@@ -168,6 +188,7 @@ describe('AttendanceEntryDialog', () => {
     )
 
     const submit = screen.getByRole('button', { name: deHr.clock.entry.add.submit })
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.type), { target: { value: 'CLOCK_OUT' } })
     fireEvent.change(screen.getByLabelText(deHr.clock.entry.time), { target: { value: '16:30' } })
     expect(submit).toBeDisabled()
 
@@ -325,5 +346,39 @@ describe('AttendanceEntryDialog', () => {
         expect.any(Object),
       )
     })
+  })
+
+  it('AUT-2593: "Nachtragen" without a note is disabled, says "Notiz fehlt" under the button and marks the label', () => {
+    render(<AttendanceEntryDialog target={{ mode: 'add', employeeId: 'emp-1', day: '2026-12-04' }} timezone='Europe/Vienna' onClose={vi.fn()} />)
+
+    const submit = screen.getByRole('button', { name: deHr.clock.entry.add.submit })
+    expect(submit).toBeDisabled()
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.time), { target: { value: '08:00' } })
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deHr.clock.entry.add.reasonMissing)
+    expect(submit).toHaveAttribute('aria-describedby', screen.getByTestId('disabled-reason').id)
+    expect(screen.getByText(deHr.clock.entry.note)).toHaveClass('after:content-[\'*\']')
+    expect(screen.getByLabelText(deHr.clock.entry.note)).toHaveAttribute('aria-required', 'true')
+
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.note), { target: { value: 'x' } })
+    expect(submit).toBeEnabled()
+    expect(screen.queryByTestId('disabled-reason')).not.toBeInTheDocument()
+  })
+
+  it('AUT-2593: "Korrigieren" without a reason says "Grund fehlt" under the button', () => {
+    render(<AttendanceEntryDialog target={{ mode: 'correct', event }} timezone='Europe/Vienna' onClose={vi.fn()} />)
+
+    expect(screen.getByRole('button', { name: deHr.clock.entry.correct.submit })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deHr.clock.entry.correct.reasonMissing)
+  })
+
+  it('AUT-2593: "Art" starts on "Kommen" when clocked out and on "Gehen" when clocked in', () => {
+    const open = (dayEvents: unknown[]) => render(
+      <AttendanceEntryDialog target={{ mode: 'add', employeeId: 'emp-1', day: '2026-12-04' }} timezone='Europe/Vienna' dayEvents={dayEvents as never} onClose={vi.fn()} />,
+    )
+    open([])
+    expect(screen.getByLabelText(deHr.clock.entry.type)).toHaveValue('CLOCK_IN')
+    cleanup()
+    open([{ ...event, id: 'in', type: 'CLOCK_IN', source: 'SELF' }])
+    expect(screen.getByLabelText(deHr.clock.entry.type)).toHaveValue('CLOCK_OUT')
   })
 })

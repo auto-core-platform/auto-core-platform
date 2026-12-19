@@ -133,30 +133,26 @@ export interface SocketRoomReassignable {
   data: Record<string, unknown>;
 }
 
+/**
+ * A site-context change only moves the active site. The socket stays in the room of every site its user is
+ * authorized for (AUT-2508): the gateway re-syncs those on a membership change.
+ */
 export function reassignSocketSiteRoom(
   socket: SocketRoomReassignable,
   newSiteId: string | null | undefined,
 ): void {
-  const targetRoom = newSiteId ? `${SITE_ROOM_PREFIX}${newSiteId}` : undefined;
-
-  for (const room of socket.rooms) {
-    if (room.startsWith(SITE_ROOM_PREFIX) && room !== targetRoom) {
-      void socket.leave(room);
-    }
+  if (newSiteId) {
+    void socket.join(`${SITE_ROOM_PREFIX}${newSiteId}`);
   }
-
-  if (targetRoom) {
-    void socket.join(targetRoom);
-  }
-
-  const data = socket.data;
-  data.activeSiteId = newSiteId ?? null;
+  socket.data.activeSiteId = newSiteId ?? null;
 }
 
 export interface ReassignUserSocketsInput {
   server: Server;
   userRoom: string;
   siteId: string | null | undefined;
+  /** Only sockets of this tenant move: a socket of the same user in another tenant keeps its rooms (AUT-2752). */
+  tenantId: string;
   logger: Logger;
   firebaseUid: string;
 }
@@ -167,6 +163,10 @@ export async function reassignUserSocketsSiteRoom(
   try {
     const sockets = await input.server.in(input.userRoom).fetchSockets();
     for (const s of sockets) {
+      const data = s.data as { tenantId?: string } | undefined;
+      if (data?.tenantId !== input.tenantId) {
+        continue;
+      }
       reassignSocketSiteRoom(s, input.siteId);
     }
   } catch (error) {
@@ -185,6 +185,8 @@ export function redactTransferForSockets(transfer: {
     lines: (transfer.lines ?? []).map((line) => ({
       ...line,
       sourceLocationId: null,
+      fromBinCode: null,
+      fromBinName: null,
     })),
   };
 }

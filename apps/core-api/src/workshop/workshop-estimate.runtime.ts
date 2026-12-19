@@ -13,6 +13,7 @@ import type {
   WorkshopEstimateVersionDetailDto,
 } from './dto/workshop-estimate-response.dto.js';
 import type { WorkshopOrderCommunicationsResponseDto } from './dto/workshop-order-communications.dto.js';
+import { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
 import { WorkshopEstimateOverrunService } from './workshop-estimate-overrun.service.js';
 import { resolveEstimateScope } from './workshop-estimate-scope.js';
 import {
@@ -54,11 +55,15 @@ export class WorkshopEstimateService {
     @Optional()
     @Inject(AuditService)
     private readonly auditService?: AuditService,
+    @Optional()
+    @Inject(WorkshopEstimateSignatureService)
+    private readonly signatures?: WorkshopEstimateSignatureService,
   ) {}
 
   async createForOrder(
     orderId: string,
     override?: CustomerBlockOverrideDto,
+    requestedByCustomer?: boolean,
   ): Promise<WorkshopEstimateResponseDto> {
     const scope = await this.resolveScope();
     const authUser = this.tenantContext.getAuthenticatedUser();
@@ -69,6 +74,7 @@ export class WorkshopEstimateService {
           userRole: authUser?.role,
           userId: authUser?.userId,
           auditService: this.auditService,
+          requestedByCustomer,
         }),
       )
       .catch(mapEstimateWriteError);
@@ -137,6 +143,7 @@ export class WorkshopEstimateService {
         wakeUps: this.wakeUps,
         pdf: this.pdf,
         scope,
+        signatures: this.signatures,
       },
       versionId,
       options,

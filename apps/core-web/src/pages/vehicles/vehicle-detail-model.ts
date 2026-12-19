@@ -1,3 +1,4 @@
+import { formatCustomerName } from '@/lib/format-customer-name'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import type { VehicleSale } from '@/api/vehicle-stock'
 import type {
@@ -75,10 +76,7 @@ export function toNumber(value: string | number | null | undefined) {
 }
 
 export function getCustomerName(customer: Customer) {
-  if (customer.type === 'COMPANY' && customer.company_name) {
-    return customer.company_name
-  }
-  return `${customer.first_name} ${customer.last_name}`.trim()
+  return formatCustomerName(customer)
 }
 
 export function getWorkshopOrderTotal(order: VehicleWorkshopOrderSummary) {

@@ -442,6 +442,46 @@ describe('Workshop estimate PDF (e2e)', () => {
     expect(renderSpy.mock.calls.length).toBe(rendersBefore);
   });
 
+  it('previews a draft with placeholders but refuses send and never renders a customer PDF while the address is incomplete (AUT-2461)', async () => {
+    const versionId = await createDraftEstimate();
+    const address = { address_street: 'Hauptstraße 2', address_zip: '8010' };
+    await prisma.customer.update({
+      where: { id: customerId },
+      data: { address_street: null, address_zip: null },
+    });
+    try {
+      const rendersBefore = renderSpy.mock.calls.length;
+
+      const preview = await api()
+        .get(`/api/workshop/estimates/${versionId}/preview`)
+        .set(adminAuth())
+        .expect(200);
+      expect(preview.body.html).toContain('draft-watermark');
+      expect(preview.body.html).toContain('[fehlt]');
+
+      const refused = await api()
+        .post(`/api/workshop/estimates/${versionId}/send`)
+        .set(adminAuth())
+        .expect(422);
+      expect(refused.body).toMatchObject({
+        code: 'ESTIMATE_CUSTOMER_INCOMPLETE',
+        customerId,
+        missingFields: ['address_street', 'address_zip'],
+      });
+      const row = await prisma.workshopEstimateVersion.findFirst({
+        where: { id: versionId },
+      });
+      expect(row?.status).toBe('DRAFT');
+      expect(row?.pdf_storage_key).toBeNull();
+      expect(renderSpy.mock.calls.length).toBe(rendersBefore);
+    } finally {
+      await prisma.customer.update({
+        where: { id: customerId },
+        data: address,
+      });
+    }
+  });
+
   it('refuses a TECH session and another tenant on the PDF request and the download', async () => {
     const versionId = await createDraftEstimate();
     await sendVersion(versionId);

@@ -42,6 +42,7 @@ import {
 } from './online-booking-altcha.js';
 import {
   assertWithinOnlineLimits,
+  isInsideBookingWindow,
   type PublicBookingSite,
 } from './online-booking-limits.js';
 import {
@@ -77,7 +78,6 @@ import {
 } from './online-booking.constants.js';
 
 const HOUR_MS = 3_600_000;
-const DAY_MS = 24 * HOUR_MS;
 
 function isUniqueViolation(error: unknown): boolean {
   return (
@@ -154,8 +154,8 @@ export class OnlineBookingRequestService {
     slug: string,
     now = new Date(),
   ): Promise<AltchaChallenge> {
-    await this.resolveSite(slug);
-    return createAltchaChallenge(now);
+    const site = await this.resolveSite(slug);
+    return createAltchaChallenge(site.tenantId, now);
   }
 
   async submit(
@@ -336,7 +336,9 @@ export class OnlineBookingRequestService {
     now: Date,
   ): Promise<void> {
     const solution = parseAltchaPayload(payload);
-    const check = solution ? checkAltchaSolution(solution, now) : null;
+    const check = solution
+      ? checkAltchaSolution(site.tenantId, solution, now)
+      : null;
     if (!check?.ok) {
       throw this.captchaInvalid();
     }
@@ -669,17 +671,6 @@ export class OnlineBookingRequestService {
     }
     throw slotTakenError();
   }
-}
-
-function isInsideBookingWindow(
-  start: Date,
-  now: Date,
-  site: PublicBookingSite,
-): boolean {
-  return (
-    start.getTime() >= now.getTime() + site.minLeadHours * HOUR_MS &&
-    start.getTime() <= now.getTime() + site.maxDaysAhead * DAY_MS
-  );
 }
 
 /** Bays of the required kind; no requirement keeps every bay (AUT-2153). */

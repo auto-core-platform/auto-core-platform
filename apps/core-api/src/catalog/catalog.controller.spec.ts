@@ -1,3 +1,4 @@
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CatalogController } from './catalog.controller.js';
 import { CatalogExternalService } from './catalog-external.service.js';
@@ -15,7 +16,10 @@ describe('CatalogController', () => {
         { provide: CatalogService, useValue: {} },
         { provide: CatalogExternalService, useValue: {} },
       ],
-    }).compile();
+    })
+      .overrideGuard(PermissionGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get(CatalogController);
   });

@@ -87,6 +87,8 @@ test.describe('AUT-1870: Workshop board assign menu', () => {
     const errors = trackErrors(page)
     await setup(page, 'bay', [])
     await expect(page.getByTestId('order-card-other-assignment-o1')).toHaveText('Mechaniker: Lukas Hofer')
+    // AUT-2522: the bay view carries no "Arbeitsplatz:" text on its cards (the mechanic view keeps it, see above).
+    await expect(page.getByTestId('workshop-order-card-o1')).not.toContainText('Arbeitsplatz:')
     expect(errors).toEqual([])
     await testInfo.attach('aut-1870-card-mechanic-hint-bay-view-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })

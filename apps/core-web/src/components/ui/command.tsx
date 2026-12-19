@@ -4,6 +4,7 @@ import * as React from "react"
 import { type DialogProps } from "@radix-ui/react-dialog"
 import { Command as CommandPrimitive } from "cmdk"
 import { Search } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 import { mobileFieldTextClass } from "@/lib/mobile-field-text"
 import { cn } from "@/lib/utils"
@@ -28,6 +29,8 @@ type CommandDialogProps = DialogProps & {
   title?: string
   description?: string
   shouldFilter?: boolean
+  value?: string
+  onValueChange?: (value: string) => void
   filter?: (value: string, search: string, keywords?: string[]) => number
   onEscapeKeyDown?: (event: KeyboardEvent) => void
 }
@@ -35,8 +38,10 @@ type CommandDialogProps = DialogProps & {
 const CommandDialog = ({
   children,
   title = "Command palette",
-  description = "Search and navigate the app.",
+  description,
   shouldFilter,
+  value,
+  onValueChange,
   filter,
   onEscapeKeyDown,
   ...props
@@ -46,13 +51,16 @@ const CommandDialog = ({
       <DialogContent
         className="overflow-hidden p-0 sm:max-w-2xl"
         onEscapeKeyDown={onEscapeKeyDown}
+        {...(description ? {} : { "aria-describedby": undefined })}
       >
         <DialogHeader className="sr-only">
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          {description ? <DialogDescription>{description}</DialogDescription> : null}
         </DialogHeader>
         <Command
           shouldFilter={shouldFilter}
+          value={value}
+          onValueChange={onValueChange}
           filter={filter}
           className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-group]]:px-2 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5"
         >
@@ -67,20 +75,20 @@ const CommandInput = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.Input>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.Input>
 >(({ className, ...props }, ref) => {
-  const ariaLabel = (props as { 'aria-label'?: string })['aria-label']
+  const { t } = useTranslation('common')
 
   return (
-  <div className="flex items-center border-b px-3" cmdk-input-wrapper="">
+  <div className="flex items-center border-b px-3 focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring" cmdk-input-wrapper="">
     <Search aria-hidden="true" className="mr-2 h-4 w-4 shrink-0 opacity-50" />
     <CommandPrimitive.Input
       ref={ref}
-      aria-label={ariaLabel ?? "Search"}
       className={cn(
         "flex h-10 w-full rounded-md bg-transparent py-3 outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
         mobileFieldTextClass,
         className
       )}
       {...props}
+      aria-label={props['aria-label'] ?? t('commandInput.label')}
     />
   </div>
   )

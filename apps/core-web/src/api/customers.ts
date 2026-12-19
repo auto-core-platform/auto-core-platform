@@ -15,7 +15,7 @@ import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { isCustomerUpdateOptimisticEligible } from '@/features/interaction/customer-vehicle-update-eligibility'
 import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
-import { infiniteListQueryOptions } from '@/lib/infinite-list-query'
+import { infiniteListQueryOptions, refreshInfiniteLists } from '@/lib/infinite-list-query'
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { patchRecordInCache, restoreRecordFields } from '@/lib/optimistic-record-patch'
 
@@ -104,11 +104,10 @@ export function useCustomers(
                         if (queryParams.sortField) params.append('sortField', queryParams.sortField)
                         if (queryParams.sortDirection) params.append('sortDirection', queryParams.sortDirection)
 
-                        const typeFilter = queryParams.filters.find((f) => f.field === 'type')?.value
-                        if (typeFilter) params.append('type', typeFilter)
-
-                        const restrictedFilter = queryParams.filters.find((f) => f.field === 'restricted')?.value
-                        if (restrictedFilter) params.append('restricted', restrictedFilter)
+                        for (const field of ['type', 'restricted', 'privacy_stale']) {
+                            const value = queryParams.filters.find((f) => f.field === field)?.value
+                            if (value) params.append(field, value)
+                        }
 
                         url += `?${params.toString()}`
                     }
@@ -163,6 +162,8 @@ export function useCreateCustomer() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: customerKeys.all })
+            // Cursor lists never refetch on invalidation: reload page one and the count so the counter matches the rows.
+            void refreshInfiniteLists(queryClient, customerKeys.cursorLists())
         },
     })
 }

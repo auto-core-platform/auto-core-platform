@@ -31,7 +31,8 @@ test.describe('Team list on a phone (AUT-768)', () => {
       await expect(rows.first()).toContainText('Anna Muster')
       await expect(rows.first()).toContainText('anna.muster@werkstatt.example')
       await expect(rows.first()).toContainText('Administrator')
-      await expect(rows.first()).not.toContainText('Aktiv')
+      // AUT-2613: active members show their status.
+      await expect(rows.first()).toContainText('Aktiv')
       // Title above, role below it (not swapped), and the status badge on an inactive row does not touch the list border.
       const role = (await rows.first().getByText('Administrator', { exact: true }).boundingBox())!
       const nameBox = (await rows.first().getByText('Anna Muster').boundingBox())!

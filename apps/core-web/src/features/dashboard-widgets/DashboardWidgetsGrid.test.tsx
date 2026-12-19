@@ -310,7 +310,7 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
     renderGrid()
 
     await waitFor(() => expect(screen.getByText('0')).toBeInTheDocument())
-    expect(screen.getByText('Vehicles')).toBeInTheDocument()
+    expect(screen.getByText('Fahrzeuge')).toBeInTheDocument()
     expect(screen.getAllByTitle('Liste öffnen').length).toBeGreaterThan(0)
     expect(document.body.textContent ?? '').not.toMatch(/Positionen|gespeicherte/i)
     expect(screen.queryByText('Keine Daten für dieses Widget.')).not.toBeInTheDocument()
@@ -438,9 +438,9 @@ describe('DashboardWidgetsGrid built-in widget titles (AUT-970)', () => {
     ]
     renderGrid()
 
-    await waitFor(() => expect(screen.getByText('Fahrzeuge Liste')).toBeInTheDocument())
-    expect(screen.getByText('Fahrzeuge Gesamt')).toBeInTheDocument()
-    expect(screen.getByText('Fahrzeuge Donut-Diagramm')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('Zuletzt angelegte Fahrzeuge')).toBeInTheDocument())
+    expect(screen.getByText('Fahrzeuge gesamt')).toBeInTheDocument()
+    expect(screen.getByText('Fahrzeuge nach Marke')).toBeInTheDocument()
     expect(screen.queryByText('Vehicles List')).not.toBeInTheDocument()
   })
 })
@@ -480,14 +480,34 @@ describe('DashboardWidgetsGrid empty state', () => {
   })
 
   it('WHEN DashboardWidgetsGrid renders THEN source label is not repeated as a widget subtitle', async () => {
+    mocks.widgets = [widget('list', '/vehicles', { name: 'Vehicles List', displayType: 'list' })]
+    renderGrid()
+
+    await waitFor(() => expect(screen.getByText('Zuletzt angelegte Fahrzeuge')).toBeInTheDocument())
+    expect(screen.queryByText('Fahrzeuge')).not.toBeInTheDocument()
+  })
+
+  it('AUT-2449: WHEN the Fahrzeuge Gesamt widget stores an English source label THEN the DE dashboard shows the German label, never VEHICLES, and no caption repeats the title', async () => {
     mocks.widgets = [
-      widget('list', '/vehicles', { name: 'Vehicles List', displayType: 'list' }),
-      widget('total', '/vehicles', { name: 'Vehicles Total', displayType: 'metric', metricCalculation: 'count' }),
+      widget('total', '/vehicles', { name: 'Vehicles Total', sourceLabel: 'Vehicles', displayType: 'metric', metricCalculation: 'count' }),
     ]
     renderGrid()
 
-    await waitFor(() => expect(screen.getByText('Fahrzeuge Liste')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Fahrzeuge gesamt')).toBeInTheDocument())
+    // AUT-2691: the card title already names the source, so no caption repeats it under the number.
     expect(screen.queryByText('Fahrzeuge')).not.toBeInTheDocument()
+    expect(screen.queryByText(/^vehicles$/i)).not.toBeInTheDocument()
+  })
+
+  it('AUT-2449: WHEN a custom-named count widget has an English stored label THEN its subtitle is the German source name', async () => {
+    mocks.widgets = [
+      widget('custom', '/vehicles', { name: 'Bestand heute', sourceLabel: 'Vehicles', displayType: 'metric', metricCalculation: 'count' }),
+    ]
+    renderGrid()
+
+    // AUT-2691: the card title already names the source, so no caption repeats it under the number.
+    expect(screen.queryByText('Fahrzeuge')).not.toBeInTheDocument()
+    expect(screen.queryByText(/^vehicles$/i)).not.toBeInTheDocument()
   })
 })
 

@@ -23,11 +23,12 @@ export class DashboardRealtimeService {
     input: EmitDashboardEntityUpdatedInput,
   ): void {
     SideEffectGuard.assertAllowed('NOTIFICATION');
+    const { techRecipients, ...fields } = input;
     const payload: DashboardEntityUpdatedPayload = {
-      ...input,
+      ...fields,
       timestamp: new Date().toISOString(),
     };
-    this.dashboardGateway.emitEntityUpdated(tenantId, payload);
+    this.dashboardGateway.emitEntityUpdated(tenantId, payload, techRecipients);
   }
 
   emitClaimsUpdated(firebaseUid: string): void {
@@ -44,12 +45,20 @@ export class DashboardRealtimeService {
    * socket for that user leaves the previous site room and joins the new one
    * (or no site room) before the event is delivered.
    */
-  emitSiteContextUpdated(firebaseUid: string, siteId: string | null): void {
+  emitSiteContextUpdated(
+    firebaseUid: string,
+    siteId: string | null,
+    tenantId: string,
+  ): void {
     const payload: SiteContextUpdatedPayload = {
       siteId,
       timestamp: new Date().toISOString(),
     };
-    void this.dashboardGateway.emitSiteContextUpdated(firebaseUid, payload);
+    void this.dashboardGateway.emitSiteContextUpdated(
+      firebaseUid,
+      tenantId,
+      payload,
+    );
   }
 
   /**

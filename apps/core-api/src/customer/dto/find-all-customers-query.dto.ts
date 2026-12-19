@@ -71,6 +71,15 @@ export class FindAllCustomersQueryDto {
   @IsOptional()
   @IsIn(['true', 'false', 'all'])
   restricted?: 'true' | 'false' | 'all';
+
+  @ApiPropertyOptional({
+    enum: ['true'],
+    description:
+      'Only customers whose latest privacy declaration is older than a version that requires a new signature (computed).',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  privacy_stale?: 'true';
 }
 
 export class CustomersCappedCountQueryDto {
@@ -94,4 +103,13 @@ export class CustomersCappedCountQueryDto {
   @IsOptional()
   @IsIn(['true', 'false', 'all'])
   restricted?: 'true' | 'false' | 'all';
+
+  @ApiPropertyOptional({
+    enum: ['true'],
+    description:
+      'Only customers whose latest privacy declaration is older than a version that requires a new signature (computed).',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  privacy_stale?: 'true';
 }

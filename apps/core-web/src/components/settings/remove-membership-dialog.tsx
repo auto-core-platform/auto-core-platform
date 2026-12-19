@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 
+import { formatTenantMemberRole } from '@/lib/i18n'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,7 +13,7 @@ import {
 } from '@/components/ui/alert-dialog'
 
 type RemoveMembershipDialogProps = {
-  member: { userId: string; name: string } | null
+  member: { userId: string; name: string; role: string } | null
   siteName: string | undefined
   onClose: () => void
   onConfirm: (userId: string) => void
@@ -28,6 +29,11 @@ export function RemoveMembershipDialog({ member, siteName, onClose, onConfirm }:
         <AlertDialogHeader>
           <AlertDialogTitle>{t('sites.removeDialog.title', { name })}</AlertDialogTitle>
           <AlertDialogDescription>{t('sites.removeDialog.body', { name, site: siteName })}</AlertDialogDescription>
+          {member ? (
+            <p className="text-sm text-muted-foreground">
+              {t('sites.removeDialog.role', { role: formatTenantMemberRole(member.role) })}
+            </p>
+          ) : null}
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{t('sites.dialog.cancel')}</AlertDialogCancel>
