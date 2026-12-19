@@ -17,6 +17,7 @@ import { bankReconciliationKeys } from "@/api/useBankReconciliation";
 import { stockTransferKeys } from "@/api/stock-transfers";
 import { vehicleStockKeys } from "@/api/vehicle-stock";
 import { workshopKeys } from "@/api/workshop";
+import { workshopEstimateKeys } from "@/api/workshop-estimates";
 import {
   RealtimeDashboardSyncProvider,
   resolveRealtimeConnection,
@@ -808,6 +809,48 @@ describe("RealtimeDashboardSyncProvider", () => {
       expect(listFn).toHaveBeenCalledTimes(2);
       expect(summaryFn).toHaveBeenCalledTimes(2);
     });
+    unsubscribe.forEach((stop) => stop());
+  });
+
+  it("refetches the open estimate version and the estimate list when an ESTIMATE event of another user arrives, and leaves other views alone (AUT-2530)", async () => {
+    const queryClient = createQueryClient();
+    const versionFn = vi.fn(async () => ({ status: "SENT" }));
+    const listFn = vi.fn(async () => ({ data: [] }));
+    const otherFn = vi.fn(async () => ({ items: [] }));
+    const unsubscribe = [
+      new QueryObserver(queryClient, { queryKey: workshopEstimateKeys.version("version-1"), queryFn: versionFn }),
+      new QueryObserver(queryClient, { queryKey: workshopEstimateKeys.lists(), queryFn: listFn }),
+      new QueryObserver(queryClient, { queryKey: bookingRequestKeys.all, queryFn: otherFn }),
+    ].map((observer) => observer.subscribe(() => undefined));
+
+    render(<div />, { wrapper: createWrapper(queryClient) });
+    await waitFor(() => {
+      expect(mocks.socket.on).toHaveBeenCalledWith(ENTITY_UPDATED_EVENT, expect.any(Function));
+    });
+    await waitFor(() => {
+      expect(versionFn).toHaveBeenCalledTimes(1);
+      expect(listFn).toHaveBeenCalledTimes(1);
+    });
+    const entityUpdatedHandler = mocks.socket.on.mock.calls.find(
+      ([eventName]) => eventName === ENTITY_UPDATED_EVENT,
+    )?.[1] as ((payload: unknown) => void) | undefined;
+
+    await act(async () => {
+      entityUpdatedHandler?.({
+        type: "ESTIMATE",
+        action: "UPDATED",
+        entityId: "version-1",
+        siteId: "site-1",
+        status: "APPROVED",
+        timestamp: "2026-12-16T10:00:00.000Z",
+      });
+    });
+
+    await waitFor(() => {
+      expect(versionFn).toHaveBeenCalledTimes(2);
+      expect(listFn).toHaveBeenCalledTimes(2);
+    });
+    expect(otherFn).toHaveBeenCalledTimes(1);
     unsubscribe.forEach((stop) => stop());
   });
 

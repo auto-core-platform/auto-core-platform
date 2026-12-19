@@ -11,8 +11,11 @@ import {
   REALTIME_SITE_PATHS,
 } from './prisma-dashboard-realtime.targets.js';
 
-/** Exhaustive on purpose: a new DashboardEntityType without a model here fails the typecheck (AUT-2508). */
-const MODEL_BY_TYPE: Record<DashboardEntityType, string> = {
+/**
+ * Exhaustive on purpose: a new DashboardEntityType without a model here fails the typecheck (AUT-2508). ESTIMATE is
+ * the one type with no model: it is emitted explicitly after commit by EstimateRealtimeService, never by the extension.
+ */
+const MODEL_BY_TYPE: Record<Exclude<DashboardEntityType, 'ESTIMATE'>, string> = {
   PURCHASE_ORDER: 'PurchaseOrder',
   PURCHASE_INVOICE: 'PurchaseInvoice',
   WORKSHOP_ORDER: 'WorkshopOrder',

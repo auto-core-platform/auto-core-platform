@@ -145,6 +145,7 @@ function buildService() {
   const brandingStorage = {
     readGeneration: jest.fn(),
   };
+  const estimateRealtime = { emitVersion: jest.fn().mockResolvedValue(undefined) };
   const service = new WorkshopEstimatePdfService(
     prisma as never,
     renderer as never,
@@ -152,8 +153,18 @@ function buildService() {
     cloudTasks as never,
     tenantContext as never,
     brandingStorage as never,
+    estimateRealtime as never,
   );
-  return { service, prisma, tx, renderer, storage, cloudTasks, brandingStorage };
+  return {
+    service,
+    prisma,
+    tx,
+    renderer,
+    storage,
+    cloudTasks,
+    brandingStorage,
+    estimateRealtime,
+  };
 }
 
 describe('WorkshopEstimatePdfService', () => {
@@ -308,6 +319,25 @@ describe('WorkshopEstimatePdfService', () => {
       );
       expect(renderer.render).not.toHaveBeenCalled();
       expect(storage.publishImmutableObject).not.toHaveBeenCalled();
+    });
+
+    it('emits one ESTIMATE realtime event once the PDF is stored, none for an existing archive (AUT-2530)', async () => {
+      process.env.INVOICE_PDF_BUCKET = 'test-bucket';
+      const created = buildService();
+      created.prisma.workshopEstimateVersion.findFirst.mockResolvedValue(sentRow());
+      await created.service.generateNow(VERSION_ID, TENANT_ID);
+      expect(created.estimateRealtime.emitVersion).toHaveBeenCalledTimes(1);
+      expect(created.estimateRealtime.emitVersion).toHaveBeenCalledWith(
+        TENANT_ID,
+        VERSION_ID,
+      );
+
+      const existing = buildService();
+      existing.prisma.workshopEstimateVersion.findFirst.mockResolvedValue(
+        archivedRow(),
+      );
+      await existing.service.generateNow(VERSION_ID, TENANT_ID);
+      expect(existing.estimateRealtime.emitVersion).not.toHaveBeenCalled();
     });
 
     it('never re-renders an archive that already exists', async () => {

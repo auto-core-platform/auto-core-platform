@@ -1,3 +1,4 @@
+import { estimateQueryRoots } from '@/api/estimate-query-keys'
 import { useQuery } from '@tanstack/react-query'
 import { fetchWithAuth } from '@/api/client'
 import type { components } from '@/api/generated/openapi'
@@ -6,7 +7,8 @@ export type WorkshopOrderCommunication = components['schemas']['WorkshopOrderCom
 
 /** The timeline of one order. Estimate sends and approvals refresh it through the estimate invalidation. */
 export const workshopCommunicationKeys = {
-  order: (orderId: string) => ['workshop', 'communications', orderId] as const,
+  all: estimateQueryRoots.communications,
+  order: (orderId: string) => [...workshopCommunicationKeys.all, orderId] as const,
 }
 
 /** Customer-facing communication of an order, newest first (runbook §2d). Carries no address or typed name. */

@@ -1,3 +1,5 @@
+import type { PermissionId } from '../permissions/permission-catalogue.js';
+
 export const DASHBOARD_ENTITY_UPDATED_EVENT = 'entity_updated';
 export const AUTH_CLAIMS_UPDATED_EVENT = 'auth:claims_updated';
 export const SITE_CONTEXT_UPDATED_EVENT = 'site:context_updated';
@@ -42,7 +44,8 @@ export type DashboardEntityType =
   | 'BAY'
   | 'SITE'
   | 'CUSTOMER_NOTE'
-  | 'SIGNATURE_REQUEST';
+  | 'SIGNATURE_REQUEST'
+  | 'ESTIMATE';
 
 export type DashboardEntityAction = 'CREATED' | 'UPDATED' | 'DELETED';
 
@@ -79,6 +82,16 @@ export interface SiteContextUpdatedPayload {
 export interface SiteAccessScopeUpdatedPayload {
   timestamp: string;
 }
+
+/**
+ * AUT-2530: entity types whose events reach only the sockets of the site room whose member holds the permission
+ * (resolved per socket, so TECH never receives them) and that must always carry `entityId` and `siteId`.
+ */
+export const PERMISSION_GATED_ENTITY_TYPES: Partial<
+  Record<DashboardEntityType, PermissionId>
+> = {
+  ESTIMATE: 'workshop.estimate.read',
+};
 
 export type EmitDashboardEntityUpdatedInput = DashboardEntityUpdatedFields & {
   /**

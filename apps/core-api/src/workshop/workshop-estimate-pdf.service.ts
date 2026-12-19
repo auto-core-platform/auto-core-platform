@@ -1,8 +1,11 @@
+import { EstimateRealtimeService } from '../dashboard-realtime/estimate-realtime.service.js';
 import {
   ConflictException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma, WorkshopEstimateStatus } from '@prisma/client';
 import * as Sentry from '@sentry/node';
@@ -206,6 +209,10 @@ export class WorkshopEstimatePdfService {
     private readonly cloudTasks: CloudTasksService,
     private readonly tenantContext: TenantContextService,
     private readonly brandingStorage: DocumentBrandingAssetStorage,
+    // The PDF worker process has no realtime gateway (WorkerPrismaModule omits it), so it runs without this.
+    @Optional()
+    @Inject(EstimateRealtimeService)
+    private readonly estimateRealtime?: EstimateRealtimeService,
   ) {}
 
   /**
@@ -317,6 +324,7 @@ export class WorkshopEstimatePdfService {
             new Date(),
           );
           await this.wakeSignatureDispatches(resolvedTenantId, versionId);
+          await this.estimateRealtime?.emitVersion(resolvedTenantId, versionId);
           return generated;
         } catch (error) {
           this.logger.error(
