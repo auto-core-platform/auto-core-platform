@@ -187,25 +187,17 @@ async function attach(testInfo: TestInfo, name: string, body: Buffer) {
 }
 
 /**
- * The section centred in the viewport, so neither the sticky header nor the fixed totals bar covers it. The scroll is
- * instant and the shot waits until the section stops moving and `mustShow` (the THEN state) is in the viewport, so
- * the clip matches the section.
+ * A viewport screenshot of the section with its action block (buttons and reason lines, the THEN state of every
+ * scenario) centred, so neither the sticky header nor the fixed totals bar covers it. A viewport shot instead of an
+ * element clip: the order page scrolls, and a clip computed before the scroll settles can miss the section. The shot
+ * is taken only once the whole action block and `mustShow` are in the viewport.
  */
 async function sectionShot(section: Locator, mustShow: Locator[] = []): Promise<Buffer> {
-  await section.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
-  const box = async () => JSON.stringify(await section.boundingBox())
-  let last = ''
-  await expect
-    .poll(async () => {
-      await section.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-      const current = await box()
-      const stable = current === last
-      last = current
-      return stable
-    })
-    .toBe(true)
+  const actions = section.getByTestId('signature-actions')
+  await actions.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await expect(actions).toBeInViewport({ ratio: 1 })
   for (const locator of mustShow) await expect(locator).toBeInViewport()
-  return section.screenshot()
+  return section.page().screenshot()
 }
 
 function newState(overrides: Partial<MockState> = {}): MockState {
@@ -240,7 +232,7 @@ test.describe('KVA card: autosign signature (AUT-2735)', () => {
         await expect(section.getByRole('button', { name: SIGN.actions.signedPdf })).toBeVisible()
         await expect(page.getByText('Freigegeben – elektronisch unterschrieben (autosign)')).toBeVisible()
         await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
-        await attach(testInfo, `autosign-signed-de-${viewport.width}`, await sectionShot(section))
+        await attach(testInfo, `autosign-signed-de-${viewport.width}`, await sectionShot(section, [section.getByTestId('signature-status')]))
       })
 
       test('no connection for the company: the actions are disabled with the reason underneath', async ({ page }, testInfo) => {
@@ -253,7 +245,11 @@ test.describe('KVA card: autosign signature (AUT-2735)', () => {
         for (const label of [SIGN.actions.tablet, SIGN.actions.linkEmail, SIGN.actions.handout]) {
           await expect(section.getByRole('button', { name: label })).toHaveAccessibleDescription(SIGN.reasons.noConnection)
         }
-        await attach(testInfo, `autosign-no-connection-de-${viewport.width}`, await sectionShot(section))
+        await attach(
+          testInfo,
+          `autosign-no-connection-de-${viewport.width}`,
+          await sectionShot(section, [section.getByText(SIGN.reasons.noConnection), section.getByRole('button', { name: SIGN.actions.handout })]),
+        )
       })
 
       test('customer without email: the email link is disabled with a reason and handing over stays possible', async ({ page }, testInfo) => {
@@ -302,7 +298,7 @@ test.describe('KVA card: autosign signature (AUT-2735)', () => {
         await expect(dialog).toBeHidden()
         await expect(page.getByText(SIGNING_URL)).toHaveCount(0)
         expect(await page.content()).not.toContain(SIGNING_URL)
-        await attach(testInfo, `autosign-signing-link-closed-de-${viewport.width}`, await sectionShot(section))
+        await attach(testInfo, `autosign-signing-link-closed-de-${viewport.width}`, await sectionShot(section, [section.getByTestId('signature-status')]))
       })
 
       test('TECH opens the order: the tyre report, no estimate card and no signature actions', async ({ page }, testInfo) => {
