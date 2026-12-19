@@ -1163,7 +1163,7 @@
   "ACCOUNTING_ACCOUNT_NUMBER_INVALID": "Konto ungültig. Nur Ziffern, 1 bis 9 Stellen.",
   "BANK_UNDO_NOT_LATEST": "Zuerst die zuletzt zugeordnete Zahlung dieser Rechnung rückgängig machen.",
   "BANK_UNDO_INVOICE_CHANGED": "Rechnung wurde geändert. Rechnung öffnen und dort korrigieren.",
-  "BANK_PERIOD_LOCKED": "Rechnung liegt in gesperrter Periode. Korrektur in offener Periode buchen.",
+  "BANK_PERIOD_LOCKED": "Buchungstag ist gesperrt. In offener Periode buchen.",
   "VEHICLE_SALE_PRICE_REQUIRED": "Verkaufspreis fehlt.",
   "VEHICLE_SALE_PRICE_INVALID": "Verkaufspreis muss eine Zahl sein.",
   "TYRE_SET_LOCATION_REQUIRED": "Bitte ein Lagerfach wählen.",

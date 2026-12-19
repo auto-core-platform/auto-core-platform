@@ -1096,6 +1096,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/parts-requisitions/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PartsRequisitionController_orderShortages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/parts-requisitions/{id}/create-purchase-order": {
         parameters: {
             query?: never;
@@ -3609,6 +3625,22 @@ export interface paths {
         get: operations["WorkshopController_getPickAvailability"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/pick-lines/{lineId}/release-ordered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_releaseOrderedPickLine"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11645,6 +11677,27 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        OrderRequisitionShortageItemDto: {
+            /** Format: uuid */
+            workshopTaskLineItemId: string;
+            /** @example 1.5 */
+            quantity: number;
+            /**
+             * @description Clerk-confirmed unit cost for this shortage line. Must be a JSON number.
+             * @example 10.5
+             */
+            unitCost: number;
+        };
+        OrderRequisitionShortagesDto: {
+            /**
+             * @description Vehicle-make Brand the shortages belong to. Omit for vehicles that are not linked to a brand.
+             * @example 1
+             */
+            vehicleMakeBrandId?: number;
+            /** Format: uuid */
+            vendorId: string;
+            items: components["schemas"]["OrderRequisitionShortageItemDto"][];
+        };
         RequisitionPurchaseOrderItemDto: {
             /** Format: uuid */
             reservationId: string;
@@ -15754,6 +15807,12 @@ export interface components {
             /** @description Subset of the requested orders with at least one line in Fehlmenge at the active site. */
             shortageOrderIds: string[];
         };
+        WorkshopPickAvailabilityPurchaseOrderDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example PO-2026-0007 */
+            number: string;
+        };
         WorkshopPickAvailabilityLocationDto: {
             /** Format: uuid */
             id: string;
@@ -15787,11 +15846,32 @@ export interface components {
              * @example 5
              */
             available: string;
+            /**
+             * @description Quantity bound to an open requisition or purchase order. Not pickable until released (AUT-2762).
+             * @example 4
+             */
+            ordered: string;
+            /**
+             * @description Part of the ordered quantity that "Aus Lager nehmen" can release (not yet received or staged).
+             * @example 4
+             */
+            releasable: string;
+            /** @description Purchase order carrying the ordered quantity; null while only requisitioned. */
+            purchaseOrder: components["schemas"]["WorkshopPickAvailabilityPurchaseOrderDto"] | null;
             /** @description Source bin: the reservation bin, else the bin with the most free stock. Null without stock. */
             location: components["schemas"]["WorkshopPickAvailabilityLocationDto"] | null;
         };
         WorkshopPickAvailabilityResponseDto: {
             lines: components["schemas"]["WorkshopPickAvailabilityLineDto"][];
+        };
+        ReleaseOrderedPickLineResponseDto: {
+            /** Format: uuid */
+            lineId: string;
+            /**
+             * @description Quantity released from the order binding (0 when none).
+             * @example 4
+             */
+            released: string;
         };
         WorkshopStagingToteDto: {
             /** Format: uuid */
@@ -18167,6 +18247,25 @@ export interface components {
             /** @description True when the order can no longer be changed (invoiced, cancelled, completed stock prep). Such a proposal can only be rejected. */
             is_locked: boolean;
         };
+        AgentProposalSubjectRefDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description Readable name: customer name, plate, number. */
+            label: string;
+        };
+        AgentProposalSubjectContextDto: {
+            customer: components["schemas"]["AgentProposalSubjectRefDto"] | null;
+            /** @description Holder (owner customer) a vehicle proposal assigns. */
+            holder: components["schemas"]["AgentProposalSubjectRefDto"] | null;
+            vehicle: components["schemas"]["AgentProposalSubjectRefDto"] | null;
+            order: components["schemas"]["AgentProposalSubjectRefDto"] | null;
+            invoice: components["schemas"]["AgentProposalSubjectRefDto"] | null;
+            bay_name: string | null;
+            /** @description Current customer values of the fields a customer.update proposal changes, keyed by field name. */
+            customer_current: {
+                [key: string]: string | null;
+            } | null;
+        };
         AgentProposalResponseDto: {
             id: string;
             tenant_id: string;
@@ -18182,6 +18281,8 @@ export interface components {
             effective_summary: components["schemas"]["AgentProposalEffectiveSummaryDto"];
             /** @description Readable workshop order context (order number, customer, vehicle). Filled on list and detail reads; null for other proposals, on write responses, and when the order is not visible to the caller. */
             workshop_order_summary: components["schemas"]["AgentProposalWorkshopOrderSummaryDto"] | null;
+            /** @description Readable customer, vehicle, order, invoice and bay of the proposal. Filled on list and detail reads; null when nothing resolves. */
+            subject_context: components["schemas"]["AgentProposalSubjectContextDto"] | null;
             preview_json: {
                 [key: string]: unknown;
             } | null;
@@ -26173,6 +26274,29 @@ export interface operations {
             };
         };
     };
+    PartsRequisitionController_orderShortages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderRequisitionShortagesDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderResponseDto"];
+                };
+            };
+        };
+    };
     PartsRequisitionController_createPurchaseOrder: {
         parameters: {
             query?: never;
@@ -30948,6 +31072,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopPickAvailabilityResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_releaseOrderedPickLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Releases the ordered quantity of a part line from its requisition or purchase order so free stock can be picked. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseOrderedPickLineResponseDto"];
                 };
             };
         };

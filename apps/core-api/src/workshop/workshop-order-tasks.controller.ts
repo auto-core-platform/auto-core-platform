@@ -34,6 +34,7 @@ import {
   WorkshopInspectionResponseDto,
   WorkshopPartRequestListDto,
   WorkshopPartRequestListQueryDto,
+  ReleaseOrderedPickLineResponseDto,
   WorkshopPickAvailabilityResponseDto,
   WorkshopPickShortagesQueryDto,
   WorkshopPickShortagesResponseDto,
@@ -209,6 +210,21 @@ export class WorkshopOrderTasksController {
   getPickAvailability(@Param('id') orderId: string) {
     this.logAction('getPickAvailability');
     return this.pickPartsService.getPickAvailability(orderId);
+  }
+
+  @Post('orders/:id/pick-lines/:lineId/release-ordered')
+  @ApiOperation({ operationId: 'WorkshopController_releaseOrderedPickLine' })
+  @ApiCreatedResponse({
+    description:
+      'Releases the ordered quantity of a part line from its requisition or purchase order so free stock can be picked.',
+    type: ReleaseOrderedPickLineResponseDto,
+  })
+  releaseOrderedPickLine(
+    @Param('id') orderId: string,
+    @Param('lineId') lineId: string,
+  ) {
+    this.logAction('releaseOrderedPickLine');
+    return this.pickPartsService.releaseOrderedLine(orderId, lineId);
   }
 
   @Get('orders/:id/staging-totes')

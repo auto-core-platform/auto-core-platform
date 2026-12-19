@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreatePartsRequisitionDto } from './dto/create-parts-requisition.dto.js';
 import type { CreatePartsReservationDto } from './dto/create-parts-reservation.dto.js';
 import type { CreateRequisitionPurchaseOrderDto } from './dto/create-requisition-purchase-order.dto.js';
+import type { OrderRequisitionShortagesDto } from './dto/order-requisition-shortages.dto.js';
 import type { ConsumePartsReservationDto } from './dto/consume-parts-reservation.dto.js';
 import type { ReleasePartsReservationDto } from './dto/release-parts-reservation.dto.js';
 import type { PartsRequisitionResponseDto } from './dto/parts-requisition-response.dto.js';
@@ -161,6 +162,45 @@ function createPurchaseOrderFromRequisitionCommand(
   );
 }
 
+/**
+ * Raises the requisition and orders it in ONE transaction (AUT-2758): when the order is rejected
+ * the requisition is rolled back, so the shortages stay in the queue and remain pickable.
+ */
+function orderShortagesCommand(
+  deps: PartsRequisitionServiceDeps,
+  dto: OrderRequisitionShortagesDto,
+): Promise<PurchaseOrderWithRelations> {
+  deps.logger.debug(
+    `Ordering ${dto.items.length} shortage lines for brand ${dto.vehicleMakeBrandId ?? 'none'}`,
+  );
+  assertUniqueSelections(dto.items.map((item) => item.workshopTaskLineItemId));
+  return runAuthorized(deps, async (tx, tenantId, siteId) => {
+    const sheet = await executeCreateRequisitionSheet(tx, tenantId, siteId, {
+      vehicleMakeBrandId: dto.vehicleMakeBrandId,
+      items: dto.items.map(({ workshopTaskLineItemId, quantity }) => ({
+        workshopTaskLineItemId,
+        quantity,
+      })),
+    });
+    const unitCostByLine = new Map(
+      dto.items.map((item) => [item.workshopTaskLineItemId, item.unitCost]),
+    );
+    return executeCreatePurchaseOrderForRequisition(
+      tx,
+      tenantId,
+      siteId,
+      sheet.id,
+      {
+        vendorId: dto.vendorId,
+        items: sheet.lines.map((line) => ({
+          reservationId: line.reservationId,
+          unitCost: unitCostByLine.get(line.workshopTaskLineItemId) ?? 0,
+        })),
+      },
+    );
+  });
+}
+
 @Injectable()
 export class PartsRequisitionService {
   private readonly logger = new Logger(PartsRequisitionService.name);
@@ -216,6 +256,12 @@ export class PartsRequisitionService {
       requisitionId,
       dto,
     );
+  }
+
+  orderShortages(
+    dto: OrderRequisitionShortagesDto,
+  ): Promise<PurchaseOrderWithRelations> {
+    return orderShortagesCommand(this.deps(), dto);
   }
 
   private deps(): PartsRequisitionServiceDeps {

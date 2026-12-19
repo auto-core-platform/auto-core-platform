@@ -104,6 +104,43 @@ describe('AgentProposalReadService', () => {
     );
   });
 
+  it('AUT-2790: returns the resolved customer and current values on a list', async () => {
+    h.mockPrisma.agentProposal.findMany.mockResolvedValue([
+      createMockProposal({
+        id: 'p-1',
+        action_type: 'customer.update',
+        payload_json: { customer_id: 'cu-1', changes: { phone: '+43 2' } },
+      }),
+    ]);
+    h.mockPrisma.customer.findMany.mockResolvedValue([
+      {
+        id: 'cu-1',
+        type: 'PRIVATE',
+        company_name: null,
+        first_name: 'Stefan',
+        last_name: 'Pichler',
+        phone: '+43 1',
+        email: null,
+        address_street: null,
+        address_zip: null,
+        address_city: null,
+        address_country: null,
+      },
+    ]);
+
+    const result = await h.reads.listProposals({});
+
+    expect(result.data[0].subject_context).toMatchObject({
+      customer: { id: 'cu-1', label: 'Stefan Pichler' },
+      customer_current: { phone: '+43 1' },
+    });
+    expect(h.mockPrisma.customer.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenant_id: tenantId }),
+      }),
+    );
+  });
+
   it('skips the order lookup and returns no order context without authorized sites', async () => {
     h.mockSiteContext.listAuthorizedSiteIds.mockResolvedValue([]);
     h.mockPrisma.agentProposal.findMany.mockResolvedValue([

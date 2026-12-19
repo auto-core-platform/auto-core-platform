@@ -18,7 +18,10 @@ import {
   bindStatusUpdateMany,
   guardedStatusUpdate,
 } from '../common/utils/status-transition.js';
-import { lockFinanceSettingsAndAssertOpen } from '../finance/fiscal-lock.helpers.js';
+import {
+  lockFinanceSettings,
+  lockFinanceSettingsAndAssertOpen,
+} from '../finance/fiscal-lock.helpers.js';
 import {
   computeInvoiceBalance,
   invoiceBalanceSelect,
@@ -157,7 +160,8 @@ export class TransferPaymentService {
       await lockFinanceSettingsAndAssertOpen(
         tx,
         tenantId,
-        pre.date,
+        // AUT-2907: the booking day of the payment counts, not the invoice date.
+        new Date(dto.bookingDate),
         pre.legal_entity_id,
       );
       await lockSitesAndAssertActive(tx, tenantId, [siteId]);
@@ -237,12 +241,7 @@ export class TransferPaymentService {
       tenantId,
     );
     await this.prisma.$transaction(async (tx) => {
-      await lockFinanceSettingsAndAssertOpen(
-        tx,
-        tenantId,
-        pre.date,
-        pre.legal_entity_id,
-      );
+      await lockFinanceSettings(tx, tenantId);
       await lockSitesAndAssertActive(tx, tenantId, [siteId]);
       const payment = await tx.payment.findFirst({
         where: {
@@ -253,6 +252,13 @@ export class TransferPaymentService {
         },
       });
       if (!payment) throw new NotFoundException('Payment not found');
+      // AUT-2907: reversing is booked on the payment's booking day, not the invoice date.
+      await lockFinanceSettingsAndAssertOpen(
+        tx,
+        tenantId,
+        payment.transfer_date ?? payment.createdAt,
+        pre.legal_entity_id,
+      );
       if (
         payment.method !== PaymentMethod.BANK_TRANSFER ||
         payment.bank_transaction_id !== null ||

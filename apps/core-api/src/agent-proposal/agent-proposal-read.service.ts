@@ -27,10 +27,12 @@ import {
   buildProposalFilterWhere,
 } from './agent-proposal-list-filter.js';
 import { toAgentProposalResponseDto } from './agent-proposal-response.mapper.js';
+import { loadSubjectContexts } from './agent-proposal-subject-context.js';
 import { toWorkshopOrderSummary } from './agent-proposal-order-summary.js';
 import type {
   AgentProposalListResponseDto,
   AgentProposalResponseDto,
+  AgentProposalSubjectContextDto,
   AgentProposalWorkshopOrderSummaryDto,
   QueryAgentProposalsDto,
 } from './dto/agent-proposal.dto.js';
@@ -130,9 +132,20 @@ export class AgentProposalReadService {
       tenantId,
       proposals.map((proposal) => proposal.decided_by),
     );
+    const subjectContexts = await loadSubjectContexts(
+      this.prisma,
+      tenantId,
+      await this.siteContext.listAuthorizedSiteIds(),
+      proposals,
+    );
     return {
       data: proposals.map((proposal) =>
-        toAgentProposalResponseDto(proposal, workshopOrderSummaries, deciders),
+        toAgentProposalResponseDto(
+          proposal,
+          workshopOrderSummaries,
+          deciders,
+          subjectContexts,
+        ),
       ),
     };
   }
@@ -204,10 +217,18 @@ export class AgentProposalReadService {
     const deciders = await loadTenantUserContacts(this.prisma, tenantId, [
       proposal.decided_by,
     ]);
+    const subjectContexts: Map<string, AgentProposalSubjectContextDto> =
+      await loadSubjectContexts(
+        this.prisma,
+        tenantId,
+        await this.siteContext.listAuthorizedSiteIds(),
+        [proposal],
+      );
     return toAgentProposalResponseDto(
       proposal,
       workshopOrderSummaries,
       deciders,
+      subjectContexts,
     );
   }
 

@@ -1,6 +1,7 @@
 import {
   ConflictException,
   ForbiddenException,
+  NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
@@ -1080,6 +1081,106 @@ describe('PartsRequisitionService', () => {
       ).rejects.toBeInstanceOf(UnprocessableEntityException);
 
       expect(tx.partsRequisition.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('orderShortages (AUT-2758)', () => {
+    it('raises the requisition and orders it inside one transaction, so a rejected order leaves nothing behind', async () => {
+      tx.$queryRaw.mockResolvedValue([{ id: siteId, is_active: true }]);
+      tx.brand.findFirst.mockResolvedValue({ id: 1 });
+      tx.workshopTaskLineItem.findMany.mockResolvedValue([
+        {
+          id: lineId,
+          workshop_task_id: taskId,
+          quantity: new Prisma.Decimal('2.500'),
+          workshop_task: {
+            workshop_order: {
+              id: 'order-1',
+              order_number: 'WO-1',
+              vehicle: { make_brand_id: 1 },
+            },
+          },
+        },
+      ]);
+      tx.partsRequisition.create.mockResolvedValue({ id: 'requisition-1' });
+      tx.partsRequisitionLine.create.mockResolvedValue({ id: 'line-1' });
+      tx.partsRequisition.findFirst.mockResolvedValue({
+        id: 'requisition-1',
+        tenant_id: tenantId,
+        vehicle_make_brand_id: 1,
+        status: PartsRequisitionStatus.DRAFT,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        lines: [
+          {
+            id: 'line-1',
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            reservation: {
+              id: 'reservation-1',
+              workshop_task_line_item_id: lineId,
+              quantity: new Prisma.Decimal('1'),
+              status: PartsReservationStatus.OPEN,
+              purchase_order_item_id: null,
+              createdAt: new Date(),
+              updatedAt: new Date(),
+              workshop_task_line_item: {
+                item_no: 'SKU-1',
+                description: 'Brake pad',
+                workshop_task: {
+                  workshop_order: { id: 'order-1', order_number: 'WO-1' },
+                },
+              },
+            },
+          },
+        ],
+      });
+      tx.partsReservation.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          {
+            id: 'reservation-1',
+            quantity: new Prisma.Decimal('1'),
+            status: PartsReservationStatus.OPEN,
+            kind: PartsReservationKind.REQUISITION,
+            purchase_order_item_id: null,
+            requisition_line: { requisition_id: 'requisition-1' },
+            workshop_task_line_item: {
+              catalog_item_id: 'catalog-1',
+              workshop_task: { workshop_order: { site_id: siteId } },
+            },
+          },
+        ]);
+      tx.vendor.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.orderShortages({
+          vehicleMakeBrandId: 1,
+          vendorId,
+          items: [
+            { workshopTaskLineItemId: lineId, quantity: 1, unitCost: 10 },
+          ],
+        }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      // Requisition and order share one transaction: the rejection rolls the requisition back with it.
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(tx.partsRequisition.create).toHaveBeenCalledTimes(1);
+      expect(tx.purchaseOrder.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects the same workshop line twice before touching the database', async () => {
+      expect(() =>
+        service.orderShortages({
+          vehicleMakeBrandId: 1,
+          vendorId,
+          items: [
+            { workshopTaskLineItemId: lineId, quantity: 1, unitCost: 10 },
+            { workshopTaskLineItemId: lineId, quantity: 1, unitCost: 10 },
+          ],
+        }),
+      ).toThrow(UnprocessableEntityException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
   });
 
