@@ -34,6 +34,10 @@ const shortage = {
   scheduledStartAt: '2026-12-09T08:00:00.000Z',
   catalogItemId: 'cat-1',
   suggestedUnitCost: '42.50',
+  freeQuantity: '0',
+  reserveLocationId: null,
+  openOrderQuantity: '0',
+  openOrders: [],
   catalogItemBrandId: 7,
   catalogItemBrandName: 'VW',
 }
@@ -260,6 +264,81 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.getByLabel(DE_FINANCE.columns.unitCost).fill('abc')
     await expect(page.getByRole('button', { name: text.order })).toBeDisabled()
     await expect(page.getByTestId('disabled-reason')).toHaveText(text.reason.cost)
+  })
+
+  /** AUT-2763: the line shows free stock and open orders; covered lines are not preselected and are reserved instead. */
+  const stockedLine = { ...shortage, workshopTaskLineItemId: 'line-s', itemNo: 'SP-1029-VOL', description: 'Zündkerze', shortageQuantity: '4', freeQuantity: '20', reserveLocationId: 'bin-1' }
+  const onOrderLine = {
+    ...shortage,
+    workshopTaskLineItemId: 'line-o',
+    itemNo: 'AF-1030-AUD',
+    description: 'Luftfilter',
+    shortageQuantity: '2',
+    openOrderQuantity: '10',
+    openOrders: [{ purchaseOrderId: 'po-6', orderNumber: 'PO-2026-0006', quantity: '10' }],
+  }
+
+  for (const { width, size } of [{ width: 1280, size: DESKTOP }, { width: 375, size: PHONE }]) {
+    test(`WHEN free stock covers a line THEN it shows Frei, is not preselected and is reserved; an open order shows with its link (de-${width})`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const reservations: unknown[] = []
+      let rows: unknown[] = [stockedLine, onOrderLine]
+      await mockShell(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/shortages'), (route) =>
+        route.fulfill(json({ data: rows, meta: { total: rows.length, page: 1, pageSize: 1, pageCount: 1 } })),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) => route.fulfill(json(createMockListResponse([vendor]))))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/parts-reservations'), async (route) => {
+        reservations.push(route.request().postDataJSON())
+        rows = [onOrderLine]
+        await route.fulfill(json({ id: 'res-1' }, 201))
+      })
+      await page.setViewportSize(size)
+      await page.goto('/purchase-orders/shortages')
+
+      const stocked = page.getByTestId('shortage-row').filter({ hasText: 'SP-1029-VOL' })
+      const ordered = page.getByTestId('shortage-row').filter({ hasText: 'AF-1030-AUD' })
+      await expect(stocked.getByTestId('shortage-stock')).toContainText('Frei 20')
+      await expect(ordered.getByTestId('shortage-stock')).toContainText('Bestellt 10 (PO-2026-0006)')
+      await expect(ordered.getByRole('link', { name: 'PO-2026-0006' })).toHaveAttribute('href', '/purchase-orders/po-6')
+      await expect(stocked.getByRole('checkbox')).not.toBeChecked()
+      await expect(ordered.getByRole('checkbox')).toBeChecked()
+      await expectNoPageScroll(page)
+      const reserve = stocked.getByRole('button', { name: text.reserve })
+      expect((await reserve.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(size === PHONE ? 44 : 32)
+      await testInfo.attach(`shortages-free-stock-open-order-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+      await reserve.click()
+      await expect(page.getByTestId('shortage-row')).toHaveCount(1)
+      await expect(page.getByTestId('shortage-row')).toContainText('AF-1030-AUD')
+      expect(reservations).toEqual([{ workshopTaskLineItemId: 'line-s', quantity: 4, locationId: 'bin-1' }])
+      await testInfo.attach(`shortages-reserved-line-gone-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+  }
+
+  test('a failed reservation keeps the line and shows a message (AUT-2763)', async ({ page }, testInfo) => {
+    await mockQueue(page, [stockedLine])
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-reservations'), (route) =>
+      route.fulfill(json({ statusCode: 422, message: 'No stock' }, 422)),
+    )
+    await page.setViewportSize(DESKTOP)
+    await page.goto('/purchase-orders/shortages')
+    await page.getByRole('button', { name: text.reserve }).click()
+    await expect(page.locator('[data-sonner-toast][data-mounted="true"]').first()).toBeVisible()
+    await expect(page.getByTestId('shortage-row')).toHaveCount(1)
+    await testInfo.attach('shortages-reserve-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('Cmd+K offers Reservieren for a covered line (AUT-2763)', async ({ page }, testInfo) => {
+    await mockQueue(page, [stockedLine])
+    await page.setViewportSize(DESKTOP)
+    await page.goto('/purchase-orders/shortages')
+    await expect(page.getByTestId('shortage-row')).toBeVisible()
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.getByPlaceholder(PALETTE_PLACEHOLDER).fill('reservieren')
+    await expect(page.getByRole('option', { name: /Reservieren/ }).first()).toBeVisible()
+    await testInfo.attach('shortages-cmdk-reserve-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   /** AUT-2757: the vendor choice follows the brand of the article, not of the vehicle. */

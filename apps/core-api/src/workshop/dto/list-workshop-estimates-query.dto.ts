@@ -1,17 +1,15 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { WorkshopEstimateStatus } from '@prisma/client';
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsEnum,
   IsIn,
-  IsInt,
   IsOptional,
   IsString,
   IsUUID,
-  Max,
-  Min,
+  MaxLength,
   ValidateIf,
 } from 'class-validator';
 import {
@@ -66,7 +64,7 @@ function DeviatingQueryParam(): PropertyDecorator {
   );
 }
 
-export const WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE = 25;
+export const WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE = 50;
 export const WORKSHOP_ESTIMATE_LIST_MAX_PAGE_SIZE = 100;
 
 /** Own top-level code of a wrong `sentFrom`/`sentTo`; the field issue names which of the two (AUT-2538). */
@@ -110,17 +108,17 @@ export class ListWorkshopEstimatesQueryDto {
   @DeviatingQueryParam()
   deviating?: boolean;
 
+  /** Parsed by `resolveListLimit`: invalid values answer 400 INVALID_PAGINATION, values above the maximum are capped. */
   @ApiPropertyOptional({
+    type: Number,
     minimum: 1,
     maximum: WORKSHOP_ESTIMATE_LIST_MAX_PAGE_SIZE,
     default: WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE,
   })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(WORKSHOP_ESTIMATE_LIST_MAX_PAGE_SIZE)
-  pageSize?: number;
+  @IsString()
+  @MaxLength(10)
+  pageSize?: string;
 
   /** Opaque cursor: the `next_cursor` of the previous page (or `meta.nextCursor` in cursor mode). */
   @ApiPropertyOptional()

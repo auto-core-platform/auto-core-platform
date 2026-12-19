@@ -51,8 +51,8 @@ describe('Invoice list input errors (AUT-2538 e2e)', () => {
       .set('Authorization', bearer)
       .set(SCOPE_CONTEXT_HEADER, scopeContext);
 
-  it.each(['abc', '0', '-5', '101', '100000'])(
-    'WHEN limit is %s THEN 400 LIST_LIMIT_INVALID, never a silent correction',
+  it.each(['abc', '0', '-5'])(
+    'WHEN limit is %s THEN 400 INVALID_PAGINATION, never a silent correction',
     async (limit) => {
       for (const mode of [{ pagination: 'cursor' }, {}] as Record<
         string,
@@ -60,7 +60,7 @@ describe('Invoice list input errors (AUT-2538 e2e)', () => {
       >[]) {
         const response = await list({ ...mode, limit });
         expect(response.status).toBe(400);
-        expect(response.body.code).toBe('LIST_LIMIT_INVALID');
+        expect(response.body.code).toBe('INVALID_PAGINATION');
       }
     },
   );

@@ -11,6 +11,7 @@ import {
   Delete,
   UseGuards,
 } from '@nestjs/common';
+import { parsePageModeParams } from '../../common/list-cursor/index.js';
 import {
   ApiCreatedResponse,
   ApiExtraModels,
@@ -179,14 +180,10 @@ export class SalesOrderController {
     sortDirection?: 'asc' | 'desc';
   }) {
     const queryParams = this.parseQueryParams(query.rawParams);
-    const parsedPage = query.page ? parseInt(query.page, 10) : NaN;
-    const parsedPageSize = query.pageSize ? parseInt(query.pageSize, 10) : NaN;
-
-    if (Number.isFinite(parsedPage) && parsedPage > 0) {
-      queryParams.page = parsedPage;
-    }
-    if (Number.isFinite(parsedPageSize) && parsedPageSize > 0) {
-      queryParams.pageSize = parsedPageSize;
+    const pageParams = parsePageModeParams(query.page, query.pageSize);
+    if (pageParams.page !== undefined) queryParams.page = pageParams.page;
+    if (pageParams.pageSize !== undefined) {
+      queryParams.pageSize = pageParams.pageSize;
     }
     if (query.search) queryParams.search = query.search;
     if (query.sortField) {
@@ -227,8 +224,8 @@ export class SalesOrderController {
       meta: {
         total: result.total,
         page: queryParams.page ?? 1,
-        pageSize: queryParams.pageSize ?? 25,
-        pageCount: Math.ceil(result.total / (queryParams.pageSize ?? 25)),
+        pageSize: prismaQuery.take,
+        pageCount: Math.ceil(result.total / prismaQuery.take),
       },
     };
   }

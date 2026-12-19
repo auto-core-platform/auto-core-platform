@@ -290,7 +290,7 @@ describe('Workshop estimates cursor list (AUT-959 e2e)', () => {
       .set('Authorization', bearer)
       .expect(200);
     expect(legacy.body.meta).toMatchObject({
-      page_size: 25,
+      page_size: 50,
       next_cursor: null,
     });
   });
@@ -314,16 +314,16 @@ describe('Workshop estimates cursor list (AUT-959 e2e)', () => {
     it.each([
       ['cursor mode', { pagination: 'cursor' }],
       ['load-more mode', {}],
-    ])('WHEN limit is abc, 0, -5, 101 or 100000 THEN 400 LIST_LIMIT_INVALID (%s)', async (_name, mode) => {
+    ])('WHEN limit is abc, 0 or -5 THEN 400 INVALID_PAGINATION (%s)', async (_name, mode) => {
       await seedEstimateVersions([new Date()]);
-      for (const limit of ['abc', '0', '-5', '101', '100000']) {
+      for (const limit of ['abc', '0', '-5']) {
         const response = await request(app.getHttpServer())
           .get(ESTIMATES)
           .query({ ...mode, limit })
           .set('Authorization', bearer)
           .set(SCOPE_CONTEXT_HEADER, scopeContext);
         expect(response.status).toBe(400);
-        expect(response.body.code).toBe('LIST_LIMIT_INVALID');
+        expect(response.body.code).toBe('INVALID_PAGINATION');
       }
     });
 

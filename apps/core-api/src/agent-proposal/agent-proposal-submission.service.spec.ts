@@ -39,6 +39,31 @@ describe('AgentProposalSubmissionService', () => {
     });
   });
 
+  it('stores a flat customer.update payload in the checked form (AUT-2788)', async () => {
+    h.mockPrisma.agentProposal.create.mockResolvedValue(createMockProposal());
+    h.mockSubmitPayloadNormalizer.normalize.mockResolvedValueOnce({
+      action: 'customer.update',
+      customer_id: 'c-1',
+      changes: { phone: '+43 664 1' },
+      before_digest: 'abc',
+    });
+
+    await h.submissions.createProposal({
+      action_type: 'customer.update',
+      payload_json: { customer_id: 'c-1', phone: '+43 664 1' },
+    });
+
+    expect(h.mockSubmitPayloadNormalizer.normalize).toHaveBeenCalledWith(
+      'customer.update',
+      { customer_id: 'c-1', phone: '+43 664 1' },
+    );
+    expect(h.mockPrisma.agentProposal.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        payload_json: expect.objectContaining({ before_digest: 'abc' }),
+      }),
+    });
+  });
+
   it('generates a trace id when the caller does not supply one', async () => {
     h.mockPrisma.agentProposal.create.mockResolvedValue(createMockProposal());
 
@@ -98,7 +123,9 @@ describe('AgentProposalSubmissionService', () => {
       expect.objectContaining({
         actionType: 'customer.update',
         status: 'PROPOSED',
-        resultSummary: { would_change: [{ type: 'update', entity: 'Customer' }] },
+        resultSummary: {
+          would_change: [{ type: 'update', entity: 'Customer' }],
+        },
       }),
     );
     const createdData = h.mockPrisma.agentProposal.create.mock.calls[0][0].data;

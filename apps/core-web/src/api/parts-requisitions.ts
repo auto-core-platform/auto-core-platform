@@ -34,6 +34,16 @@ export type ShortageOrderInput = {
   lines: ShortageOrderLine[]
 }
 
+async function postJson<T>(url: string, body: unknown, fallback: string): Promise<T> {
+  const response = await fetchWithAuth(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) throw await parseHttpError(response, fallback)
+  return (await response.json()) as T
+}
+
 /**
  * Raises the requisition and orders it from one vendor in a single request (AUT-2758): when the order
  * is rejected nothing is kept, so the shortages stay in the queue for every session.
@@ -43,10 +53,9 @@ export function useOrderShortages() {
   return useMutation<PurchaseOrder, Error, ShortageOrderInput>({
     mutationKey: [...partsShortageKeys.all, 'order'],
     mutationFn: async ({ vehicleMakeBrandId, vendorId, lines }) => {
-      const response = await fetchWithAuth(`${REQUISITIONS_API}/order`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      return postJson<PurchaseOrder>(
+        `${REQUISITIONS_API}/order`,
+        {
           vehicleMakeBrandId,
           vendorId,
           items: lines.map(({ shortage, unitCost }) => ({
@@ -54,14 +63,27 @@ export function useOrderShortages() {
             quantity: Number(shortage.shortageQuantity),
             unitCost,
           })),
-        }),
-      })
-      if (!response.ok) throw await parseHttpError(response, i18n.t('finance:shortages.orderFailed'))
-      return (await response.json()) as PurchaseOrder
+        },
+        i18n.t('finance:shortages.orderFailed'),
+      )
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: partsShortageKeys.all })
       void queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all })
+    },
+  })
+}
+
+export type ReserveShortageInput = { workshopTaskLineItemId: string; quantity: number; locationId: string }
+
+/** Reserves the whole shortage of one line from the bin the server named; the line leaves the queue (AUT-2763). */
+export function useReserveShortage() {
+  const queryClient = useQueryClient()
+  return useMutation<unknown, Error, ReserveShortageInput>({
+    mutationKey: [...partsShortageKeys.all, 'reserve'],
+    mutationFn: (input) => postJson('/api/parts-reservations', input, i18n.t('finance:shortages.reserveFailed')),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: partsShortageKeys.all })
     },
   })
 }

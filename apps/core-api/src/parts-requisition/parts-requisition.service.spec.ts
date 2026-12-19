@@ -58,6 +58,7 @@ function buildTransactionClient() {
     },
     purchaseOrderItem: {
       create: jest.fn(),
+      findMany: jest.fn(),
     },
     partsRequisition: {
       create: jest.fn(),
@@ -86,6 +87,7 @@ function buildTransactionClient() {
     },
     inventoryStock: {
       findFirst: jest.fn(),
+      findMany: jest.fn(),
     },
   };
 }
@@ -158,7 +160,8 @@ describe('PartsRequisitionService', () => {
   const siteContext = { getSiteId: jest.fn() };
   const atpService = {
     reserveOnHand: jest.fn(),
-  } as unknown as Pick<AtpService, 'reserveOnHand'>;
+    sumAtp: jest.fn(),
+  } as unknown as Pick<AtpService, 'reserveOnHand' | 'sumAtp'>;
   const ledgerService = {
     recordTransactions: jest.fn(),
   };
@@ -183,6 +186,20 @@ describe('PartsRequisitionService', () => {
     });
     siteContext.getSiteId.mockResolvedValue(siteId);
     jest.mocked(atpService.reserveOnHand).mockResolvedValue(undefined);
+    jest.mocked(atpService.sumAtp).mockImplementation((stocks) => {
+      const available = stocks.reduce(
+        (sum, stock) =>
+          sum.add(stock.quantity_on_hand).sub(stock.quantity_reserved),
+        new Prisma.Decimal(0),
+      );
+      return {
+        quantityOnHand: available,
+        quantityReserved: new Prisma.Decimal(0),
+        quantityAvailable: available,
+      };
+    });
+    tx.inventoryStock.findMany.mockResolvedValue([]);
+    tx.purchaseOrderItem.findMany.mockResolvedValue([]);
     ledgerService.recordTransactions.mockResolvedValue(undefined);
     tx.workshopTaskLineItem.findFirst.mockResolvedValue(buildLine());
     tx.storageLocation.findFirst.mockResolvedValue({
@@ -781,6 +798,129 @@ describe('PartsRequisitionService', () => {
         }),
       }),
     );
+  });
+
+  describe('shortage coverage (AUT-2763)', () => {
+    function shortageLine(quantity: string) {
+      return [
+        {
+          ...buildLine({ quantity: new Prisma.Decimal(quantity) }),
+          catalog_item_id: 'catalog-1',
+          parts_reservations: [],
+        },
+      ];
+    }
+
+    function binStock(id: string, onHand: string, reserved = '0') {
+      return {
+        id,
+        catalog_item_id: 'catalog-1',
+        location_id: `bin-${id}`,
+        quantity_on_hand: new Prisma.Decimal(onHand),
+        quantity_reserved: new Prisma.Decimal(reserved),
+        location: { type: LocationType.bin },
+      };
+    }
+
+    it('reports free stock and the bin that covers the whole shortage', async () => {
+      tx.workshopTaskLineItem.findMany.mockResolvedValue(shortageLine('4.000'));
+      tx.inventoryStock.findMany.mockResolvedValue([
+        binStock('a', '3'),
+        binStock('b', '25', '5'),
+      ]);
+
+      const result = await service.getShortages({});
+
+      expect(result.data[0]).toEqual(
+        expect.objectContaining({
+          freeQuantity: '23',
+          reserveLocationId: 'bin-b',
+          openOrderQuantity: '0',
+          openOrders: [],
+        }),
+      );
+      expect(tx.inventoryStock.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: tenantId,
+            site_id: siteId,
+            catalog_item_id: { in: ['catalog-1'] },
+          }),
+        }),
+      );
+    });
+
+    it('offers no reserve bin when only several bins together cover the shortage', async () => {
+      tx.workshopTaskLineItem.findMany.mockResolvedValue(shortageLine('4.000'));
+      tx.inventoryStock.findMany.mockResolvedValue([
+        binStock('a', '2'),
+        binStock('b', '3'),
+      ]);
+
+      const result = await service.getShortages({});
+
+      expect(result.data[0]?.freeQuantity).toBe('5');
+      expect(result.data[0]?.reserveLocationId).toBeNull();
+    });
+
+    it('lists open, not job-bound order quantities with their order, scoped to tenant and site', async () => {
+      tx.workshopTaskLineItem.findMany.mockResolvedValue(shortageLine('2.000'));
+      tx.purchaseOrderItem.findMany.mockResolvedValue([
+        {
+          catalog_item_id: 'catalog-1',
+          quantity: new Prisma.Decimal('10'),
+          quantity_received: new Prisma.Decimal('4'),
+          purchase_order: { id: 'po-1', order_number: 'PO-2026-0006' },
+        },
+        {
+          catalog_item_id: 'catalog-1',
+          quantity: new Prisma.Decimal('3'),
+          quantity_received: new Prisma.Decimal('3'),
+          purchase_order: { id: 'po-2', order_number: 'PO-2026-0007' },
+        },
+      ]);
+
+      const result = await service.getShortages({});
+
+      expect(result.data[0]?.freeQuantity).toBe('0');
+      expect(result.data[0]?.openOrderQuantity).toBe('6');
+      expect(result.data[0]?.openOrders).toEqual([
+        { purchaseOrderId: 'po-1', orderNumber: 'PO-2026-0006', quantity: '6' },
+      ]);
+      expect(tx.purchaseOrderItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: tenantId,
+            parts_reservation: { is: null },
+            purchase_order: expect.objectContaining({
+              tenant_id: tenantId,
+              site_id: siteId,
+              status: {
+                in: [PurchaseOrderStatus.SENT, PurchaseOrderStatus.PARTIAL],
+              },
+            }),
+          }),
+        }),
+      );
+    });
+
+    it('skips coverage lookups for lines without a catalog item', async () => {
+      tx.workshopTaskLineItem.findMany.mockResolvedValue([
+        { ...buildLine(), catalog_item_id: null, parts_reservations: [] },
+      ]);
+
+      const result = await service.getShortages({});
+
+      expect(result.data[0]).toEqual(
+        expect.objectContaining({
+          freeQuantity: '0',
+          reserveLocationId: null,
+          openOrders: [],
+        }),
+      );
+      expect(tx.inventoryStock.findMany).not.toHaveBeenCalled();
+      expect(tx.purchaseOrderItem.findMany).not.toHaveBeenCalled();
+    });
   });
 
   describe('createRequisitionSheet', () => {
