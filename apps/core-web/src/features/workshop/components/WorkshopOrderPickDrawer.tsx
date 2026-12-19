@@ -533,11 +533,7 @@ function WorkshopOrderPickDrawerBody({
     return () => window.clearTimeout(focusTimer)
   }, [open, selectedStagingLocationId])
 
-  const handlePickAll = () => {
-    setQuantityEdits({})
-    setFormError(null)
-    setLineError(null)
-  }
+  const handlePickAll = () => { setQuantityEdits({}); setFormError(null); setLineError(null) }
 
   const handleUseAvailable = () => {
     if (!lineError || lineError.available === null) return
@@ -776,11 +772,7 @@ function WorkshopOrderPickDrawerBody({
                       <div className='font-medium break-words'>{line.itemNo}</div>
                       <div className='text-xs text-muted-foreground'>{stripLeadingNoBrand(line.description)}</div>
                       <RequestedTextNote requestedText={line.requestedText} description={line.description} />
-                      <PickLineStock
-                        entry={availabilityByLineId.get(line.workshopTaskLineItemId)}
-                        lineId={line.workshopTaskLineItemId}
-                        takeFromStock={takeFromStock}
-                      />
+                      <PickLineStock entry={availabilityByLineId.get(line.workshopTaskLineItemId)} lineId={line.workshopTaskLineItemId} takeFromStock={takeFromStock} />
                       <div className='text-xs text-muted-foreground sm:hidden'>
                         {line.taskTitle} · {t('pick.drawer.colRequired')}: {fmt(line.requiredQuantity)} · {t('pick.drawer.colPicked')}: {fmt(line.pickedQuantity)} · {t('pick.drawer.colOpen')}: {fmt(line.openQuantity)}
                       </div>
