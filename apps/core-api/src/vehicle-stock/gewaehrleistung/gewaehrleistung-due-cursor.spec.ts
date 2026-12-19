@@ -46,12 +46,12 @@ describe('Gewährleistung-due cursor helpers', () => {
     expect(() => assertNoGewaehrleistungDueOffsetParams({})).not.toThrow();
   });
 
-  it('WHEN the limit is missing or out of range THEN it defaults to 50 and clamps to 1..100', () => {
+  it('WHEN the limit is missing or out of range THEN it defaults to 50 and rejects invalid values and caps at 100', () => {
     expect(resolveGewaehrleistungDueCursorLimit()).toBe(50);
-    expect(resolveGewaehrleistungDueCursorLimit('0')).toBe(1);
+    expect(() => resolveGewaehrleistungDueCursorLimit('0')).toThrow();
     expect(resolveGewaehrleistungDueCursorLimit('7')).toBe(7);
     expect(resolveGewaehrleistungDueCursorLimit('500')).toBe(100);
-    expect(resolveGewaehrleistungDueCursorLimit('abc')).toBe(50);
+    expect(() => resolveGewaehrleistungDueCursorLimit('abc')).toThrow();
   });
 
   it('WHEN the window changes THEN the filter context changes', () => {

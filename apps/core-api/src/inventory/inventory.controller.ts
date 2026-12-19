@@ -76,6 +76,11 @@ import {
   MAX_HISTORY_LIMIT,
   resolveHistoryLimit,
 } from './inventory-history-query.js';
+import {
+  assertNoPageModeLimit,
+  parsePageModeParams,
+  parsePositiveListInt,
+} from '../common/list-cursor/index.js';
 import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorator.js';
 
 @ApiExtraModels(
@@ -423,9 +428,8 @@ export class InventoryController {
     if (useCursor) {
       return await this.inventoryService.findAllWithCursor(
         {
-          page: parsePositiveInt(page, 1),
-          pageSize: parsePositiveInt(pageSize),
-          limit: parsePositiveInt(limit, 10),
+          ...parsePageModeParams(page, pageSize),
+          limit: parsePositiveListInt(limit, 'limit'),
           search,
           location,
           brand,
@@ -439,9 +443,9 @@ export class InventoryController {
         scopeContext,
       );
     }
+    assertNoPageModeLimit(limit);
     return await this.inventoryService.findAll({
-      page: parsePositiveInt(page, 1),
-      pageSize: parsePositiveInt(pageSize, 10),
+      ...parsePageModeParams(page, pageSize),
       search,
       location,
       brand,

@@ -210,19 +210,18 @@ export class CreditNoteResponseDto {
 }
 
 export class CreditNoteListQueryDto {
-  @ApiPropertyOptional({ default: 1 })
+  /** Parsed by `parsePositiveListInt` so a bad value answers 400 INVALID_PAGINATION. */
+  @ApiPropertyOptional({ type: Number, default: 1 })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number;
+  @IsString()
+  @MaxLength(10)
+  page?: string;
 
-  @ApiPropertyOptional({ default: 25, maximum: 100 })
+  @ApiPropertyOptional({ type: Number, default: 50, maximum: 100 })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  limit?: number;
+  @IsString()
+  @MaxLength(10)
+  limit?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

@@ -1012,7 +1012,7 @@ describe('Legal invoicing credit notes (e2e)', () => {
     );
     expect(listedIds).toContain(draft.body.id);
     expect(listRes.body.meta).toEqual(
-      expect.objectContaining({ page: 1, pageSize: 25 }),
+      expect.objectContaining({ page: 1, pageSize: 50 }),
     );
 
     const detailRes = await request(app.getHttpServer())

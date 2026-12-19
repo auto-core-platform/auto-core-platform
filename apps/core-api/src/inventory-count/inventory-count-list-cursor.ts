@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import {
-  GLOBAL_LIST_LIMIT_MAX,
+  resolveListLimit,
   LIST_CURSOR_ENDPOINT,
   listCursorParamForbiddenException,
   listCursorSortUnsupportedException,
@@ -11,8 +11,6 @@ import type { InventoryCountListQueryDto } from './dto/inventory-count-list-quer
 
 export const INVENTORY_COUNT_CURSOR_ENDPOINT =
   LIST_CURSOR_ENDPOINT.inventoryCounts;
-
-const INVENTORY_COUNT_CURSOR_DEFAULT_LIMIT = 50;
 
 /** Newest first: `createdAt DESC, id DESC`, the order of the former capped list. */
 const INVENTORY_COUNT_CURSOR_SORTS: Record<'createdAt', CursorSortConfig> = {
@@ -60,11 +58,7 @@ export function resolveInventoryCountCursorSort(
 }
 
 export function resolveInventoryCountCursorLimit(limit?: string): number {
-  const parsed = Number.parseInt(limit ?? '', 10);
-  const requested = Number.isFinite(parsed)
-    ? parsed
-    : INVENTORY_COUNT_CURSOR_DEFAULT_LIMIT;
-  return Math.min(Math.max(1, requested), GLOBAL_LIST_LIMIT_MAX);
+  return resolveListLimit(limit);
 }
 
 /** Exactly the filters the resolver applies; any change resets the cursor chain. */

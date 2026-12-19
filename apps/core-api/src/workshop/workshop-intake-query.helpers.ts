@@ -29,7 +29,7 @@ import {
 } from './workshop-order-estimate-state.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 
-export const DEFAULT_PAGE_SIZE = 25;
+export const DEFAULT_PAGE_SIZE = 50;
 export const MAX_PAGE_SIZE = 100;
 export const SEARCH_LIMIT = 100;
 
