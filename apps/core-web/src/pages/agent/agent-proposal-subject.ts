@@ -114,7 +114,9 @@ function buildChanges(
   const isCreate = action === 'customer.create' || action === 'vehicle.create'
   if (!isUpdate && !isCreate) return []
   const diff = parseCustomerProposalDiff(proposal.preview_json)
-  const current = proposal.subject_context?.customer_current ?? {}
+  // The stored current values are the "before" of a pending proposal only; a decided card shows the new value alone.
+  const current =
+    proposal.status === 'PENDING' ? (proposal.subject_context?.customer_current ?? {}) : {}
   const rows = flattenFields(isUpdate ? payload.changes : payload.fields)
   return rows.flatMap(([field, after]) => {
     const entry = diff.find((candidate) => candidate.field === field)

@@ -12,7 +12,7 @@ import type {
 
 type ProposalSource = Pick<
   AgentProposal,
-  'id' | 'action_type' | 'payload_json'
+  'id' | 'action_type' | 'payload_json' | 'status'
 >;
 
 type SubjectRefs = {
@@ -260,6 +260,17 @@ async function loadLookups(
 }
 
 /**
+ * Current customer values are the "before" of a proposal only while it is
+ * pending. After a decision the record holds the approved value (or has moved
+ * on), so decided cards get no current values.
+ */
+function pendingOnly(proposal: ProposalSource, refs: SubjectRefs): SubjectRefs {
+  return proposal.status === 'PENDING'
+    ? refs
+    : { ...refs, changedCustomerFields: [] };
+}
+
+/**
  * Readable subjects of proposals (customer, holder, vehicle, order, invoice,
  * bay) so a card names what is approved instead of showing ids. Every lookup
  * is scoped to the tenant (orders also to the caller's authorized sites);
@@ -274,9 +285,12 @@ export async function loadSubjectContexts(
   const result = new Map<string, AgentProposalSubjectContextDto>();
   const refsByProposal = proposals.map((proposal) => ({
     proposal,
-    refs: readSubjectRefs(
-      proposal.action_type,
-      isPlainRecord(proposal.payload_json) ? proposal.payload_json : {},
+    refs: pendingOnly(
+      proposal,
+      readSubjectRefs(
+        proposal.action_type,
+        isPlainRecord(proposal.payload_json) ? proposal.payload_json : {},
+      ),
     ),
   }));
   const lookups = await loadLookups(

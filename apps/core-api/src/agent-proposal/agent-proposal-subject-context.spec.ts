@@ -1,4 +1,4 @@
-import { CustomerType, type Prisma } from '@prisma/client';
+import { AgentProposalStatus, CustomerType, type Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   loadSubjectContexts,
@@ -52,9 +52,11 @@ const proposal = (
   id: string,
   action_type: string,
   payload_json: Record<string, unknown>,
+  status: AgentProposalStatus = AgentProposalStatus.PENDING,
 ) => ({
   id,
   action_type,
+  status,
   payload_json: payload_json as Prisma.JsonObject,
 });
 
@@ -144,6 +146,30 @@ describe('loadSubjectContexts', () => {
     );
     expect(contexts.size).toBe(0);
     expect(prisma.customer.findMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    AgentProposalStatus.APPROVED,
+    AgentProposalStatus.EXECUTED,
+    AgentProposalStatus.REJECTED,
+    AgentProposalStatus.EXPIRED,
+  ])('AUT-2790: %s customer.update gets the name but no current values', async (status) => {
+    const prisma = buildPrisma();
+    const contexts = await loadSubjectContexts(
+      prisma as unknown as PrismaService,
+      TENANT,
+      SITES,
+      [
+        proposal(
+          'p-1',
+          'customer.update',
+          { customer_id: 'cu-1', changes: { phone: '+43 660 1112233' } },
+          status,
+        ),
+      ],
+    );
+    expect(contexts.get('p-1')?.customer?.label).toBe('Stefan Pichler');
+    expect(contexts.get('p-1')?.customer_current).toBeNull();
   });
 
   it('does not look up orders without authorized sites', async () => {

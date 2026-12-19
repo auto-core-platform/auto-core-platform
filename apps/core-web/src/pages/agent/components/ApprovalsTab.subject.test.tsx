@@ -102,6 +102,27 @@ describe('ProposalCard subject (AUT-2790)', () => {
     expect(view.queryByTestId('change-preview-prop-1')).toBeNull()
   })
 
+  it.each(['APPROVED', 'EXECUTED', 'REJECTED', 'EXPIRED'])(
+    'AUT-2790: a %s customer change shows the new value without an x → x pair',
+    (status) => {
+      const view = renderCard(
+        proposal({
+          status,
+          action_type: 'customer.update',
+          payload_json: { customer_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', changes: { phone: '+43 660 1112233' } },
+          subject_context: {
+            ...noContext,
+            customer: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', label: 'Stefan Pichler' },
+            customer_current: { phone: '+43 660 1112233' },
+          },
+        }),
+      )
+      const row = view.getByTestId('subject-change-phone-prop-1')
+      expect(row).toHaveTextContent('Telefon: +43 660 1112233')
+      expect(row).not.toHaveTextContent('→')
+    },
+  )
+
   it('shows name, address and e-mail of a new customer', () => {
     const view = renderCard(
       proposal({
