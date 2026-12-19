@@ -167,7 +167,7 @@ export class AuditQueryBuilder {
     // AUT-2665: an erased customer cannot be found by search, whatever old rows still carry.
     if (searchFilter && erasedCustomerIds.length > 0) {
       where.NOT = {
-        entity_type: 'Customer',
+        entity_type: { in: auditEntityTypeSpellings('Customer') },
         entity_id: { in: [...erasedCustomerIds] },
       };
     }

@@ -602,13 +602,34 @@ describe('AuditService', () => {
       expect(prisma.customer.findMany).not.toHaveBeenCalled();
     });
 
+    it('also hides an old import-undo row spelled CUSTOMER of an erased customer', async () => {
+      prisma.auditLog.findMany.mockImplementation(
+        ({ where }: { where: { source?: string } }) =>
+          Promise.resolve(
+            where.source === 'GDPR_ERASURE'
+              ? [{ entity_id: 'cust-1' }]
+              : [{ ...customerRow, entity_type: 'CUSTOMER' }],
+          ),
+      );
+
+      const result = await service.findAll({});
+
+      expect(JSON.stringify(result.data)).not.toContain('Mustermann');
+      expect(result.data[0]).toMatchObject({
+        entityLabel: null,
+        before: null,
+        after: null,
+        diff: null,
+      });
+    });
+
     it('excludes erased customers from the search, so an old name finds nothing', async () => {
       mockRows(['cust-1']);
 
       await service.findAll({ search: 'Mustermann' });
 
       expect(listCall(prisma.auditLog.findMany).where.NOT).toEqual({
-        entity_type: 'Customer',
+        entity_type: { in: ['Customer', 'CUSTOMER'] },
         entity_id: { in: ['cust-1'] },
       });
     });

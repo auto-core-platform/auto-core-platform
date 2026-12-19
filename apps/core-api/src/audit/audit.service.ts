@@ -10,7 +10,10 @@ import {
   AuditEntityTypeListResponseDto,
   AuditIntegrityResponseDto,
 } from './dto/index.js';
-import { canonicalAuditEntityTypes } from './audit-entity-type.util.js';
+import {
+  canonicalAuditEntityType,
+  canonicalAuditEntityTypes,
+} from './audit-entity-type.util.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import {
   actorLabel,
@@ -151,7 +154,9 @@ export class AuditService {
     const customerIds = [
       ...new Set(
         response.data
-          .filter((row) => row.entityType === 'Customer')
+          .filter(
+            (row) => canonicalAuditEntityType(row.entityType) === 'Customer',
+          )
           .map((row) => row.entityId),
       ),
     ];
@@ -184,7 +189,7 @@ export class AuditService {
     return {
       ...response,
       data: response.data.map((row) => {
-        if (row.entityType !== 'Customer') return row;
+        if (canonicalAuditEntityType(row.entityType) !== 'Customer') return row;
         if (erased.has(row.entityId)) {
           return maskErasedCustomerRow(row);
         }

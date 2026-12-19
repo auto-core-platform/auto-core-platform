@@ -1,4 +1,8 @@
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { canonicalAuditEntityType } from './audit-entity-type.util.js';
+
+const isCustomerType = (entityType: string): boolean =>
+  canonicalAuditEntityType(entityType) === 'Customer';
 
 /** Source of the audit row that marks a customer as erased under GDPR Art. 17 (AUT-2665). */
 export const GDPR_ERASURE_AUDIT_SOURCE = 'GDPR_ERASURE';
@@ -51,14 +55,14 @@ export async function withoutErasedCustomerData<T extends MaskableAuditRecord>(
   const customerIds = [
     ...new Set(
       records
-        .filter((record) => record.entity_type === 'Customer')
+        .filter((record) => isCustomerType(record.entity_type))
         .map((record) => record.entity_id),
     ),
   ];
   const erased = await findErasedCustomerIds(prisma, tenantId, customerIds);
   if (erased.size === 0) return [...records];
   return records.map((record) =>
-    record.entity_type === 'Customer' && erased.has(record.entity_id)
+    isCustomerType(record.entity_type) && erased.has(record.entity_id)
       ? {
           ...record,
           entity_label: null,
