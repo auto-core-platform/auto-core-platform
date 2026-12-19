@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { json, mockConsentPage, shot } from './utils/consent-page-mock'
+import { json, mockConsentPage } from './utils/consent-page-mock'
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 
@@ -58,7 +58,8 @@ test.describe('Kunde → Einwilligungen: Marketing widerrufen (AUT-2815)', () =>
         const boxes = dialog.getByRole('checkbox')
         await expect(boxes).toHaveCount(3)
         for (const box of await boxes.all()) await expect(box).toBeChecked()
-        await shot(page, dialog, testInfo, `consent-revoke-dialog-de-${viewport.width}`)
+        await expect(dialog).toBeInViewport()
+        await testInfo.attach(`consent-revoke-dialog-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
         await dialog.getByRole('button', { name: C.confirmRevoke }).click()
         await expect(page.locator('[data-sonner-toast]').filter({ hasText: C.revoked })).toBeVisible()
@@ -82,7 +83,9 @@ test.describe('Kunde → Einwilligungen: Marketing widerrufen (AUT-2815)', () =>
         await expect(page.getByRole('button', { name: C.recordRevoke })).toBeDisabled()
         await expect(page.locator('#consent-revoke-reason')).toHaveText(C.revokeNoneGranted)
         expect(state.events).toEqual([])
-        await shot(page, page.locator('#consent-revoke-reason'), testInfo, `consent-revoke-disabled-de-${viewport.width}`)
+        await page.locator('#consent-revoke-reason').scrollIntoViewIfNeeded()
+        await expect(page.locator('#consent-revoke-reason')).toBeInViewport()
+        await testInfo.attach(`consent-revoke-disabled-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
       })
 
       test('WHEN the save fails THEN an error is shown and the granted consents stay', async ({ page }, testInfo) => {
