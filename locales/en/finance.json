@@ -551,7 +551,7 @@
         "toTote": "→ Job tote {{code}}",
         "toWarehouse": "→ {{warehouse}}",
         "chooseWarehouse": "→ Choose warehouse",
-        "noTote": "No job tote – receipt not possible",
+        "noTote": "→ Free job tote, else stock",
         "receiveAll": "Receive all",
         "quantityLabel": "Received quantity {{item}}",
         "takeRest": "Take remaining",

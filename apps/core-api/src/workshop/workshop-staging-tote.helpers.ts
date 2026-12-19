@@ -105,3 +105,53 @@ export async function assertToteNotOccupied(
     });
   }
 }
+
+/**
+ * Gives an order without a tote the next free tote of the site (AUT-2759). Each candidate's row is locked by a
+ * touch first, so two receipts never take the same tote: the second waits, then sees the first one's holder.
+ * Returns the tote, or `null` when all totes are taken.
+ */
+export async function assignFreeToteToOrder(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteId: string,
+  orderId: string,
+): Promise<StagingToteOption | null> {
+  const options = await loadStagingToteOptions(tx, tenantId, siteId, orderId);
+  for (const option of options) {
+    if (option.occupiedByOrderNumber !== null) continue;
+    const locked = await tx.storageLocation.updateMany({
+      where: {
+        id: option.id,
+        tenant_id: tenantId,
+        site_id: siteId,
+        deletedAt: null,
+      },
+      data: { updatedAt: new Date() },
+    });
+    if (locked.count !== 1) continue;
+    const [holder] = await tx.workshopOrder.findMany({
+      take: 1,
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        staging_location_id: option.id,
+        id: { not: orderId },
+        status: { in: TOTE_OCCUPYING_ORDER_STATUSES },
+      },
+      select: { id: true },
+    });
+    if (holder) continue;
+    const updated = await tx.workshopOrder.updateMany({
+      where: {
+        id: orderId,
+        tenant_id: tenantId,
+        site_id: siteId,
+        staging_location_id: null,
+      },
+      data: { staging_location_id: option.id },
+    });
+    return updated.count === 1 ? option : null;
+  }
+  return null;
+}

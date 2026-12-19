@@ -551,7 +551,7 @@
         "toTote": "→ Auftragskiste {{code}}",
         "toWarehouse": "→ {{warehouse}}",
         "chooseWarehouse": "→ Lager wählen",
-        "noTote": "Keine Auftragskiste – Wareneingang nicht möglich",
+        "noTote": "→ Freie Auftragskiste, sonst Lager",
         "receiveAll": "Alles erhalten",
         "quantityLabel": "Empfangsmenge {{item}}",
         "takeRest": "Rest übernehmen",
