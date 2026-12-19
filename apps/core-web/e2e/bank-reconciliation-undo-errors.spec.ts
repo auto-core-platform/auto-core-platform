@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
-import { bankTransaction, mockBankReconciliationApis, watchBankErrors } from './pom/bank-reconciliation-mocks'
+import { bankSuggestion, bankTransaction, mockBankReconciliationApis, watchBankErrors } from './pom/bank-reconciliation-mocks'
 
 const MATCHED = bankTransaction({
   id: 'tx-undo-1',
@@ -33,7 +33,7 @@ const REFUSALS = [
   { code: 'BANK_PERIOD_LOCKED', status: 422, name: 'period-locked' },
 ] as const
 
-async function openAndUndo(page: Page, code: string, status: number) {
+async function openAndUndo(page: Page, code: string, status: number, extra: Record<string, string> = {}) {
   const errors = watchBankErrors(page, (_url, s) => s === status)
   await page.addInitScript(() => window.localStorage.setItem('e2e-bank-reconciliation-enabled', 'true'))
   await mockBankReconciliationApis(page, {
@@ -41,7 +41,7 @@ async function openAndUndo(page: Page, code: string, status: number) {
     suggestions: [],
     transactionsFor: () => [MATCHED],
     undoStatus: status,
-    undoResponse: { statusCode: status, code, message: 'refused' },
+    undoResponse: { statusCode: status, code, message: 'refused', ...extra },
   })
   await page.goto('/finance/bank-reconciliation')
   await page.getByRole('option', { name: /Moser Karosserie/ }).click()
@@ -69,5 +69,47 @@ test.describe('Bank undo refusals name the reason and next step (AUT-2659)', () 
         expect(errors).toEqual([])
       })
     }
+  }
+})
+
+// AUT-2907: a payment on a locked booking day is refused with the lock date named in the toast.
+const LOCK_DAY_TEXT = (code: 'FISCAL_PERIOD_LOCKED' | 'BANK_PERIOD_LOCKED') =>
+  deErrors.lockedOn[code].replace('{{lockDay}}', '30.11.2026')
+
+test.describe('Bank refusals name the lock date (AUT-2907)', () => {
+  for (const viewport of [
+    { width: 375, height: 812 },
+    { width: 1280, height: 800 },
+  ]) {
+    test(`undo on a locked booking day names the lock date (${viewport.width})`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      const errors = await openAndUndo(page, 'BANK_PERIOD_LOCKED', 422, { lockDay: '2026-11-30' })
+      await expect(page.getByText(LOCK_DAY_TEXT('BANK_PERIOD_LOCKED'), { exact: true })).toBeVisible()
+      await testInfo.attach(`bank-undo-lock-date-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+
+    test(`confirm on a locked booking day names the lock date (${viewport.width})`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      const errors = watchBankErrors(page, (url, status) => url.includes('/confirm') && status === 422)
+      await page.addInitScript(() => window.localStorage.setItem('e2e-bank-reconciliation-enabled', 'true'))
+      await mockBankReconciliationApis(page, {
+        transaction: bankTransaction({ id: 'tx-lock-1', amount: '188.00', remitter_name: 'Moser Karosserie' }),
+        suggestions: [bankSuggestion('inv-1', 'RE-2026-0031', '188.00', 90)],
+        confirmStatus: 422,
+        confirmResponse: { statusCode: 422, code: 'FISCAL_PERIOD_LOCKED', message: 'locked', lockDay: '2026-11-30' },
+      })
+      await page.goto('/finance/bank-reconciliation')
+      await page.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm }).click()
+      await expect(page.getByText(LOCK_DAY_TEXT('FISCAL_PERIOD_LOCKED'), { exact: true })).toBeVisible()
+      await testInfo.attach(`bank-confirm-lock-date-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
   }
 })

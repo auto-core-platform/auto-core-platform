@@ -249,7 +249,9 @@ describe('Bank reconciliation matching (e2e)', () => {
         }),
       });
       const previous = await state();
-      const lockDate = new Date(invoice.date.toISOString().slice(0, 10));
+      const lockDate = new Date(
+        transfer.booking_date.toISOString().slice(0, 10),
+      );
       const where = { tenant_id: fixture.ownership.tenant_id };
       await seedTenantLockDate(prisma, where.tenant_id, lockDate);
       try {

@@ -194,6 +194,9 @@ function translateErrorCode(
   params?: Record<string, string>,
   interpolate?: Record<string, string | undefined>,
 ): string {
+  // AUT-2907: lock codes name the lock date when the API sends it; the plain text has no placeholder.
+  const dated = params?.lockDay ? i18n.t(`errors:lockedOn.${code}`, { defaultValue: '', ...params }) : ''
+  if (dated) return dated
   return i18n.t(`errors:codes.${code}`, {
     defaultValue: '',
     ...params,

@@ -483,8 +483,8 @@ export class SettlementService {
       await lockFinanceSettingsAndAssertOpen(
         tx,
         tenantId,
-        // AUT-2907: the cancellation is booked today, not on the invoice date.
-        new Date(),
+        // AUT-2907: the cancelled payment's booking day (signing day) counts, not the invoice date.
+        original.createdAt,
         original.payment.invoice.legal_entity_id,
       );
       await this.lockFiscalRegister(tx, tenantId, register.site_id);

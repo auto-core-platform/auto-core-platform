@@ -82,16 +82,27 @@ describe('api-error decoder', () => {
 
   it.each([
     ['FISCAL_PERIOD_LOCKED', 'Fiskalperiode ist gesperrt (Sperrdatum 30.11.2026).'],
-    ['BANK_PERIOD_LOCKED', 'Buchungstag liegt in gesperrter Periode (Sperrdatum 30.11.2026). Korrektur in offener Periode buchen.'],
+    ['BANK_PERIOD_LOCKED', 'Buchungstag ist gesperrt (Sperrdatum 30.11.2026). In offener Periode buchen.'],
   ])('AUT-2907: %s names the lock date in German', (code, expected) => {
-    const error = { response: { status: 422, data: { code, message: 'ignored', params: { lockDay: '2026-11-30' } } } }
+    const error = { response: { status: 422, data: { code, message: 'ignored', lockDay: '2026-11-30' } } }
     expect(translateApiError(error)).toBe(expected)
   })
 
-  it('AUT-2907: FISCAL_PERIOD_LOCKED names the lock date in English', async () => {
+  it.each([
+    ['FISCAL_PERIOD_LOCKED', 'Fiskalperiode ist gesperrt.'],
+    ['BANK_PERIOD_LOCKED', 'Buchungstag ist gesperrt. In offener Periode buchen.'],
+  ])('AUT-2907: %s without a lock date has no raw placeholder', (code, expected) => {
+    const error = { response: { status: 422, data: { code, message: 'ignored' } } }
+    expect(translateApiError(error)).toBe(expected)
+  })
+
+  it.each([
+    ['FISCAL_PERIOD_LOCKED', 'Fiscal period locked (lock date 30/11/2026).'],
+    ['BANK_PERIOD_LOCKED', 'Booking day locked (lock date 30/11/2026). Book in an open period.'],
+  ])('AUT-2907: %s names the lock date in English', async (code, expected) => {
     await changeUiLanguage('en')
-    const error = { response: { status: 422, data: { code: 'FISCAL_PERIOD_LOCKED', message: 'ignored', params: { lockDay: '2026-11-30' } } } }
-    expect(translateApiError(error)).toBe('Fiscal period locked (lock date 30/11/2026).')
+    const error = { response: { status: 422, data: { code, message: 'ignored', lockDay: '2026-11-30' } } }
+    expect(translateApiError(error)).toBe(expected)
   })
 
   it('AUT-1560: names the part number and open remainder for an over-receipt', () => {
