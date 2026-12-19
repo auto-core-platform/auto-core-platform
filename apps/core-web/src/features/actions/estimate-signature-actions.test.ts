@@ -129,8 +129,16 @@ describe('estimate signature actions', () => {
   })
 
   it('asks before replacing or withdrawing', () => {
-    expect(find(ids.estimateSignatureResend).confirm).toBeDefined()
-    expect(find(ids.estimateSignatureWithdraw).confirm).toBeDefined()
+    expect(find(ids.estimateSignatureResend).confirm).toMatchObject({
+      title: 'estimateSignature.confirm.resendTitle',
+      description: 'estimateSignature.confirm.resendBody',
+      confirmLabel: 'estimateSignature.actions.resend',
+    })
+    expect(find(ids.estimateSignatureWithdraw).confirm).toMatchObject({
+      title: 'estimateSignature.confirm.withdrawTitle',
+      description: 'estimateSignature.confirm.withdrawBody',
+      confirmLabel: 'estimateSignature.actions.withdraw',
+    })
     expect(find(ids.estimateSignatureWithdraw).destructive).toBe(true)
   })
 

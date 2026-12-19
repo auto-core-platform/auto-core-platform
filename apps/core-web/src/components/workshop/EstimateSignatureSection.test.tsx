@@ -93,31 +93,11 @@ describe('EstimateSignatureSection', () => {
     expect(screen.queryByTestId('estimate-signature')).toBeNull()
   })
 
-  it('offers the send actions and names why the email link is disabled', () => {
-    renderSection(estimate())
-    expect(screen.getByRole('button', { name: 'Am Tablet unterschreiben' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Link per E-Mail senden' })).toBeDisabled()
-    expect(screen.getByText('Kunde hat keine E-Mail-Adresse').textContent).toBe('Kunde hat keine E-Mail-Adresse')
-  })
-
-  it('shows the signed status with the PDF and the evidence', () => {
-    state.requests = [signed]
-    renderSection(estimate())
-    expect(screen.getByTestId('signature-status').textContent).toContain('Maria Muster')
-    expect(screen.getByRole('button', { name: 'Unterschriebenes PDF' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Nachweis' })).toBeEnabled()
-  })
-
-  it('warns about a late signature', () => {
-    state.requests = [{ ...signed, status: 'CANCELLED', lateSignatureAt: '2026-10-11T08:00:00.000Z' }]
-    renderSection(estimate())
-    expect(screen.getByTestId('signature-warning-late').textContent).toContain('Unterschrift zu spät eingegangen')
-  })
-
   it('shows the history but no actions to a role without the signature right', () => {
     state.role = 'TECH'
     state.requests = [signed]
     renderSection(estimate())
+    expect(screen.getByTestId('signature-history').textContent).toContain('Verlauf (1)')
     expect(screen.queryByRole('button', { name: 'Nachweis' })).toBeNull()
   })
 

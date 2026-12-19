@@ -1,7 +1,8 @@
-import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 
 /**
  * AUT-2735: the KVA card sends the estimate to autosign (tablet or link) and shows status, proof and history. The API
@@ -35,6 +36,7 @@ type MockState = {
   options: Options
   refreshTo: Partial<MockRequest> | null
   created: unknown[]
+  linkPosts: string[]
 }
 
 const READY_OPTIONS: Options = {
@@ -46,6 +48,8 @@ const READY_OPTIONS: Options = {
 }
 
 const SENT_AT = '2026-10-10T08:05:00.000Z'
+/** Synthetic signing link of the mock; the real one comes only from the POST signing-link route. */
+const SIGNING_URL = 'https://sign.example.test/s/mock-handout-token'
 const SIGNED_AT = '2026-10-10T09:30:00.000Z'
 
 function signatureRequest(overrides: Partial<MockRequest> = {}): MockRequest {
@@ -112,7 +116,7 @@ function json(body: unknown, status = 200) {
 }
 
 async function mockOrderPage(page: Page, state: MockState) {
-  const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0815', status: 'INTAKE', vehicle_id: 'veh-est-1' })
+  const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0815', status: 'INTAKE' })
   const route = (path: string, handler: Parameters<Page['route']>[1]) => page.route(AutoCorePage.apiRouteMatcher(path), handler)
   await route(`/api/workshop/orders/${ORDER_ID}`, (r) => r.fulfill(json(order)))
   await route(`/api/workshop/orders/${ORDER_ID}/estimates`, (r) =>
@@ -147,12 +151,26 @@ async function mockOrderPage(page: Page, state: MockState) {
     await r.fulfill(json(state.requests))
   })
   await route(`/api/workshop/estimates/${VERSION_ID}/signature-options`, (r) => r.fulfill(json(state.options)))
+  await route(`/api/signature-requests/${REQUEST_ID}/signing-link`, async (r) => {
+    state.linkPosts.push(r.request().method())
+    await r.fulfill(json({ url: SIGNING_URL }))
+  })
   await route(`/api/signature-requests/${REQUEST_ID}/refresh`, async (r) => {
     // The mock sync: autosign reports the signature, ACP applies it and approves the version.
     state.requests = state.requests.map((request) => ({ ...request, ...state.refreshTo }))
     if (state.refreshTo?.status === 'SIGNED') state.versionStatus = 'APPROVED'
     await r.fulfill(json(state.requests[0]))
   })
+}
+
+/** The endpoints of the mechanic shell and its tyre report, with the shapes the mechanic specs use. */
+async function mockMechanicOrderView(page: Page) {
+  const route = (path: string, body: unknown) => page.route(AutoCorePage.apiRouteMatcher(path), (r) => r.fulfill(json(body)))
+  for (const path of ['/api/me/sites', '/api/saved-views']) await route(path, [])
+  await route('/api/mechanic/queue', { data: [] })
+  await route(`/api/workshop-orders/${ORDER_ID}/tyre-measurements`, { data: [], total: 0, page: 1, limit: 20 })
+  await route(`/api/workshop-orders/${ORDER_ID}/tyre-measurements/media`, { data: [] })
+  await route('/api/hr/me/clock', { state: 'CLOCKED_IN', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] })
 }
 
 async function openCard(page: Page, state: MockState, viewport: (typeof VIEWPORTS)[number]) {
@@ -168,8 +186,14 @@ async function attach(testInfo: TestInfo, name: string, body: Buffer) {
   await testInfo.attach(name, { body, contentType: 'image/png' })
 }
 
+/** The section centred in the viewport, so neither the sticky header nor the fixed totals bar covers it. */
+async function sectionShot(section: Locator): Promise<Buffer> {
+  await section.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  return section.screenshot()
+}
+
 function newState(overrides: Partial<MockState> = {}): MockState {
-  return { versionStatus: 'SENT', requests: [], options: READY_OPTIONS, refreshTo: null, created: [], ...overrides }
+  return { versionStatus: 'SENT', requests: [], options: READY_OPTIONS, refreshTo: null, created: [], linkPosts: [], ...overrides }
 }
 
 async function expectTouchTarget(locator: ReturnType<Page['locator']>) {
@@ -199,7 +223,8 @@ test.describe('KVA card: autosign signature (AUT-2735)', () => {
         await expect(section.getByTestId('signature-status')).toContainText('Maria Muster')
         await expect(section.getByRole('button', { name: SIGN.actions.signedPdf })).toBeVisible()
         await expect(page.getByText('Freigegeben – elektronisch unterschrieben (autosign)')).toBeVisible()
-        await attach(testInfo, `autosign-signed-de-${viewport.width}`, await section.screenshot())
+        await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
+        await attach(testInfo, `autosign-signed-de-${viewport.width}`, await sectionShot(section))
       })
 
       test('no connection for the company: the actions are disabled with the reason underneath', async ({ page }, testInfo) => {
@@ -207,9 +232,12 @@ test.describe('KVA card: autosign signature (AUT-2735)', () => {
 
         const tabletButton = section.getByRole('button', { name: SIGN.actions.tablet })
         await expect(tabletButton).toBeDisabled()
-        await expect(section.getByText(SIGN.reasons.noConnection).first()).toBeVisible()
-        await expect(tabletButton).toHaveAccessibleDescription(SIGN.reasons.noConnection)
-        await attach(testInfo, `autosign-no-connection-de-${viewport.width}`, await section.screenshot())
+        await expect(section.getByText(SIGN.reasons.noConnection)).toHaveCount(1)
+        await expect(section.getByText(SIGN.reasons.noConnection)).toBeVisible()
+        for (const label of [SIGN.actions.tablet, SIGN.actions.linkEmail, SIGN.actions.handout]) {
+          await expect(section.getByRole('button', { name: label })).toHaveAccessibleDescription(SIGN.reasons.noConnection)
+        }
+        await attach(testInfo, `autosign-no-connection-de-${viewport.width}`, await sectionShot(section))
       })
 
       test('customer without email: the email link is disabled with a reason and handing over stays possible', async ({ page }, testInfo) => {
@@ -220,7 +248,7 @@ test.describe('KVA card: autosign signature (AUT-2735)', () => {
         await expect(emailButton).toHaveAccessibleDescription(SIGN.reasons.noEmail)
         await expect(section.getByText(SIGN.reasons.noEmail)).toBeVisible()
         await expect(section.getByRole('button', { name: SIGN.actions.handout })).toBeEnabled()
-        await attach(testInfo, `autosign-no-email-de-${viewport.width}`, await section.screenshot())
+        await attach(testInfo, `autosign-no-email-de-${viewport.width}`, await sectionShot(section))
       })
 
       test('late signature: the warning banner names the next step', async ({ page }, testInfo) => {
@@ -230,19 +258,41 @@ test.describe('KVA card: autosign signature (AUT-2735)', () => {
         const banner = section.getByTestId('signature-warning-late')
         await expect(banner).toContainText(SIGN.warning.late.title)
         await expect(banner).toContainText(SIGN.warning.late.next)
-        await attach(testInfo, `autosign-late-signature-de-${viewport.width}`, await section.screenshot())
+        await attach(testInfo, `autosign-late-signature-de-${viewport.width}`, await sectionShot(section))
       })
 
-      test('TECH opens the order: no estimate card and no signature actions', async ({ page }, testInfo) => {
-        await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'TECH'))
+      test('signing link: shown once in the dialog as text and QR code, gone after closing', async ({ page }, testInfo) => {
+        const state = newState({ requests: [signatureRequest({ channel: 'LINK_HANDOUT' })] })
+        const section = await openCard(page, state, viewport)
+        await expect(page.getByText(SIGNING_URL)).toHaveCount(0)
+
+        await section.getByRole('button', { name: SIGN.actions.showLink }).click()
+        const dialog = page.getByRole('dialog', { name: SIGN.link.title })
+        await expect(dialog.getByTestId('signing-link-text')).toHaveText(SIGNING_URL)
+        await expect(dialog.getByLabel(SIGN.link.qrLabel)).toBeVisible()
+        expect(state.linkPosts).toEqual(['POST'])
+        await attach(testInfo, `autosign-signing-link-dialog-de-${viewport.width}`, await page.screenshot())
+
+        await dialog.getByRole('button', { name: SIGN.link.close }).click()
+        await expect(dialog).toBeHidden()
+        await expect(page.getByText(SIGNING_URL)).toHaveCount(0)
+        expect(await page.content()).not.toContain(SIGNING_URL)
+        await attach(testInfo, `autosign-signing-link-closed-de-${viewport.width}`, await sectionShot(section))
+      })
+
+      test('TECH opens the order: the tyre report, no estimate card and no signature actions', async ({ page }, testInfo) => {
+        await page.addInitScript(() => {
+          window.localStorage.setItem('e2e-active-role', 'TECH')
+          window.localStorage.setItem('e2e-active-site-id', 'e2e-site-1')
+        })
         await page.setViewportSize(viewport)
         await mockOrderPage(page, newState({ requests: [signatureRequest()] }))
-        // The mechanic view of the order reads its measurements; empty lists are enough here.
-        await page.route(/\/api\/(workshop-orders|tyre-sets|vehicles)\//, (route) => route.fulfill(json([])))
-        await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+        await mockMechanicOrderView(page)
+        await new AutoCorePage(page, '').navigate(`/workshop/orders/${ORDER_ID}`)
 
-        await expect(page.getByRole('main')).toBeVisible()
-        await expect(page.getByRole('alert')).toHaveCount(0)
+        // The mechanic shell renders the tyre report under the order URL (MechanicTyreReportPage).
+        await expect(page.getByText(deWorkshop.tyreReport.title, { exact: true }).first()).toBeVisible()
+        await expect(page.getByText(deCommon.errorBoundary.unexpectedTitle)).toHaveCount(0)
         await expect(page.getByText(deWorkshop.estimateCard.title).first()).toHaveCount(0)
         await expect(page.getByTestId('estimate-signature')).toHaveCount(0)
         for (const label of Object.values(SIGN.actions)) {

@@ -53,59 +53,82 @@ function formatOptional(value: string | null | undefined): string {
   return value ? formatDateTime(value) : '—'
 }
 
-/** One registered action as a page button; a permitted but unavailable one shows its reason right under it. */
-function SignatureActionButton({
-  actions,
-  actionId,
-  record,
-  context,
-  access,
-  busy,
-}: {
+type ButtonState = { visible: boolean; reason: string | undefined }
+
+/** Whether a registered action shows as a page button and, while disabled, why. */
+function buttonState(actions: Actions, actionId: string, record: EstimateSignatureRecord, access: Access): ButtonState {
+  const action = actions.find((candidate) => candidate.id === actionId)
+  if (!action || !action.isAllowed(access)) return { visible: false, reason: undefined }
+  const enabled = action.isEnabled(record)
+  const mode = typeof action.whenUnavailable === 'function' ? action.whenUnavailable(record) : action.whenUnavailable
+  if (!enabled && mode !== 'disable') return { visible: false, reason: undefined }
+  return { visible: true, reason: enabled ? undefined : action.unavailableReason?.(record) }
+}
+
+type ButtonProps = {
   actions: Actions
-  actionId: string
   record: EstimateSignatureRecord
   context: EstimateSignatureContext
   access: Access
   busy: boolean
-}) {
-  const action = actions.find((candidate) => candidate.id === actionId)
-  if (!action || !action.isAllowed(access)) return null
-  const enabled = action.isEnabled(record)
-  const mode = typeof action.whenUnavailable === 'function' ? action.whenUnavailable(record) : action.whenUnavailable
-  if (!enabled && mode !== 'disable') return null
-  const reason = enabled ? undefined : action.unavailableReason?.(record)
-  const reasonId = `signature-reason-${actionId}`
+}
+
+/**
+ * One registered action as a page button; a permitted but unavailable one shows its reason right under it. With
+ * `sharedReasonId` the reason line is rendered once for the whole row and the button only points to it.
+ */
+function SignatureActionButton({
+  actionId,
+  state,
+  sharedReasonId,
+  ...props
+}: ButtonProps & { actionId: string; state: ButtonState; sharedReasonId?: string }) {
+  if (!state.visible) return null
+  const reasonId = sharedReasonId ?? `signature-reason-${actionId}`
   return (
     <div className='flex min-w-0 max-w-full flex-col gap-1'>
       <RegistryActionByIdButton
-        definitions={actions}
+        definitions={props.actions}
         actionId={actionId}
-        record={record}
-        runContext={context}
-        access={access}
+        record={props.record}
+        runContext={props.context}
+        access={props.access}
         whenUnavailable='disable'
         size='sm'
         showIcon={false}
-        disabled={busy}
-        aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
+        disabled={props.busy}
+        aria-describedby={disabledReasonDescribedBy(reasonId, state.reason)}
         className='min-h-11 max-sm:h-auto max-sm:whitespace-normal'
       />
-      <DisabledReason id={reasonId} reason={reason} />
+      {sharedReasonId ? null : <DisabledReason id={reasonId} reason={state.reason} />}
     </div>
   )
 }
 
-function SignatureActionRow({
-  actions,
-  ids: actionIds,
-  ...rest
-}: Omit<Parameters<typeof SignatureActionButton>[0], 'actionId'> & { ids: string[] }) {
+/** The reason every visible button of the row shares (e.g. no connection), so it is shown once; otherwise undefined. */
+function sharedReason(states: ButtonState[]): string | undefined {
+  const visible = states.filter((state) => state.visible)
+  if (visible.length < 2) return undefined
+  const first = visible[0].reason
+  return first && visible.every((state) => state.reason === first) ? first : undefined
+}
+
+function SignatureActionRow({ ids: actionIds, ...props }: ButtonProps & { ids: string[] }) {
+  const states = actionIds.map((actionId) => buttonState(props.actions, actionId, props.record, props.access))
+  const shared = sharedReason(states)
+  const sharedId = `signature-reason-shared-${actionIds[0]}`
   return (
     <>
-      {actionIds.map((actionId) => (
-        <SignatureActionButton key={actionId} actionId={actionId} actions={actions} {...rest} />
+      {actionIds.map((actionId, index) => (
+        <SignatureActionButton
+          key={actionId}
+          actionId={actionId}
+          state={states[index]}
+          sharedReasonId={shared ? sharedId : undefined}
+          {...props}
+        />
       ))}
+      {shared ? <DisabledReason id={sharedId} reason={shared} className='basis-full' /> : null}
     </>
   )
 }
