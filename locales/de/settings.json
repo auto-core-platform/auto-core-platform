@@ -905,7 +905,46 @@
       "enabled": "Verbindung aktiviert",
       "disabled": "Verbindung deaktiviert",
       "retired": "Verbindung ausgemustert",
-      "actionFailed": "Aktion fehlgeschlagen"
+      "actionFailed": "Aktion fehlgeschlagen",
+      "retried": "Neue Anfrage erstellt"
+    },
+    "paused": {
+      "title": "autosign-Verbindung unterbrochen",
+      "since": "Seit {{date}}.",
+      "auto": "Läuft von selbst weiter, sobald autosign antwortet.",
+      "reason": {
+        "UNAUTHORIZED": "Zugangsdaten abgelehnt.",
+        "SYNC_FAILURES": "Mehrere Abrufe fehlgeschlagen.",
+        "OTHER": "Verbindung gestört."
+      }
+    },
+    "failed": {
+      "heading": "Fehlgeschlagene Anfragen",
+      "infoLabel": "Hinweis zu fehlgeschlagenen Anfragen",
+      "info": "„Erneut versuchen“ erzeugt eine neue Anfrage. Die alte bleibt als fehlgeschlagen gespeichert.",
+      "empty": "Keine fehlgeschlagenen Anfragen.",
+      "loadFailed": "Liste konnte nicht geladen werden",
+      "retry": "Erneut versuchen",
+      "failedAt": "Fehlgeschlagen am {{date}}",
+      "kind": {
+        "WORKSHOP_ESTIMATE": "Kostenvoranschlag",
+        "CUSTOMER_PRIVACY_DECLARATION": "Datenschutzerklärung"
+      },
+      "channel": {
+        "TABLET": "Tablet",
+        "LINK_EMAIL": "Link per E-Mail",
+        "LINK_HANDOUT": "Link zum Weitergeben"
+      },
+      "reason": {
+        "PROVIDER_REJECTED": "autosign hat abgelehnt.",
+        "CLIENT_UNKNOWN": "Tablet nicht mehr registriert.",
+        "DOCUMENT_TOO_LARGE": "Dokument zu groß.",
+        "EXTERNAL_LINKS_DISABLED": "Links in autosign ausgeschaltet.",
+        "PROVIDER_EMAIL_FAILED": "E-Mail über autosign fehlgeschlagen.",
+        "PROVIDER_UNAVAILABLE": "autosign nicht erreichbar.",
+        "CONNECTION_UNAVAILABLE": "Verbindung nicht verfügbar.",
+        "OTHER": "Senden fehlgeschlagen."
+      }
     }
   },
   "auditLogs": {

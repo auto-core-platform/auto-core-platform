@@ -14,6 +14,7 @@ import {
   SIGNING_URL_SECRET_CONTEXT,
   SignatureConnectionCredentials,
 } from './signature-connection-credentials.js';
+import { SignatureConnectionHealthService } from './signature-connection-health.service.js';
 import { SignatureDispatchTaskService } from './signature-dispatch-task.service.js';
 import {
   SIGNATURE_PROVIDER,
@@ -26,6 +27,7 @@ import {
   dispatchBackoffSeconds,
   dispatchExhausted,
 } from './signature-status.js';
+import { SignatureTelemetry } from './signature-telemetry.js';
 import {
   SignatureSubjectHandlerRegistry,
   type SignatureDocumentPayload,
@@ -58,6 +60,8 @@ export class SignatureDispatchService {
     private readonly handlers: SignatureSubjectHandlerRegistry,
     private readonly transitions: SignatureTransitionService,
     private readonly tasks: SignatureDispatchTaskService,
+    private readonly health: SignatureConnectionHealthService,
+    private readonly telemetry: SignatureTelemetry,
   ) {}
 
   async dispatch(signatureRequestId: string, tenantId: string): Promise<void> {
@@ -141,6 +145,8 @@ export class SignatureDispatchService {
     } catch (error) {
       if (!(error instanceof SignatureProviderError)) throw error;
       await this.handleProviderError(request, creds, error, now);
+      // A refused key pauses the whole connection; the request waits for the health probe (ADR-0049 §5.5).
+      await this.health.recordProviderFailure(connection, error, now);
     }
   }
 
@@ -437,6 +443,19 @@ export class SignatureDispatchService {
         },
       }),
     );
+    this.telemetry.metric(
+      'dispatch_failures',
+      request.connection_id,
+      1,
+      failure.type,
+    );
+    if (failure.type === 'PROVIDER_REJECTED') {
+      this.telemetry.alert(
+        'PROVIDER_REJECTED',
+        request.connection_id,
+        failure.code ?? undefined,
+      );
+    }
   }
 
   private inTransaction<T>(

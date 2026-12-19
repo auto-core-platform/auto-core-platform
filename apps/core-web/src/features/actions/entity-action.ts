@@ -194,6 +194,7 @@ export const ENTITY_ACTION_IDS = {
   autosignConnectionDisable: 'autosign.connectionDisable',
   autosignConnectionReplaceKey: 'autosign.connectionReplaceKey',
   autosignConnectionRetire: 'autosign.connectionRetire',
+  autosignFailedRequestRetry: 'autosign.failedRequestRetry',
   accountingExportReadinessCurrentMonth: 'accountingExportReadiness.currentMonth',
   accountingExportReadinessResetFilters: 'accountingExportReadiness.resetFilters',
   importJobResume: 'importJob.resume',

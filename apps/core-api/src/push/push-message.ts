@@ -1,4 +1,5 @@
 import { NotificationEventType, type DisplayLanguage } from '@prisma/client';
+import { PUSH_OPERATIONAL_EVENT_TYPES } from './push.constants.js';
 
 /**
  * What a device receives (ADR-0033 §6). Only these keys ever leave the server, and none of them carries customer data:
@@ -51,6 +52,14 @@ const TEXTS: Record<DisplayLanguage, Record<string, Texts>> = {
     orderReady: { title: 'Auftrag fertig', body: '{order}' },
     partRequested: { title: 'Teil angefordert', body: '{order}' },
     partsReady: { title: 'Teile bereit', body: '{order}' },
+    autosignPaused: {
+      title: 'autosign-Verbindung unterbrochen',
+      body: 'Zugangsdaten oder Verbindung prüfen.',
+    },
+    autosignResumed: {
+      title: 'autosign-Verbindung wieder aktiv',
+      body: 'Die Signatur-Synchronisation läuft weiter.',
+    },
     test: {
       title: 'Testbenachrichtigung',
       body: 'Push ist auf diesem Gerät aktiv.',
@@ -64,6 +73,14 @@ const TEXTS: Record<DisplayLanguage, Record<string, Texts>> = {
     orderReady: { title: 'Order ready', body: '{order}' },
     partRequested: { title: 'Part requested', body: '{order}' },
     partsReady: { title: 'Parts ready', body: '{order}' },
+    autosignPaused: {
+      title: 'autosign connection paused',
+      body: 'Check the credentials or the connection.',
+    },
+    autosignResumed: {
+      title: 'autosign connection active again',
+      body: 'Signature sync is running again.',
+    },
     test: {
       title: 'Test notification',
       body: 'Push is active on this device.',
@@ -90,6 +107,10 @@ function textKey(input: PushMessageInput): string | null {
       return 'partRequested';
     case NotificationEventType.WORKSHOP_PARTS_READY:
       return 'partsReady';
+    case NotificationEventType.AUTOSIGN_CONNECTION_PAUSED:
+      return 'autosignPaused';
+    case NotificationEventType.AUTOSIGN_CONNECTION_RESUMED:
+      return 'autosignResumed';
     case NotificationEventType.PUSH_TEST:
       return 'test';
     default:
@@ -132,6 +153,9 @@ export function buildPushMessage(input: PushMessageInput): PushData | null {
       ? `${input.eventType}:${input.orderId}`
       : input.eventType,
   };
+  if (PUSH_OPERATIONAL_EVENT_TYPES.includes(input.eventType)) {
+    data.url = '/settings';
+  }
   if (input.orderId) {
     data.orderId = input.orderId;
     data.url = buildOrderLink(input.orderId, input.tenantId, input.siteId);

@@ -905,7 +905,46 @@
       "enabled": "Connection enabled",
       "disabled": "Connection disabled",
       "retired": "Connection retired",
-      "actionFailed": "Action failed"
+      "actionFailed": "Action failed",
+      "retried": "New request created"
+    },
+    "paused": {
+      "title": "autosign connection interrupted",
+      "since": "Since {{date}}.",
+      "auto": "Resumes by itself once autosign answers.",
+      "reason": {
+        "UNAUTHORIZED": "Credentials rejected.",
+        "SYNC_FAILURES": "Several syncs failed.",
+        "OTHER": "Connection disturbed."
+      }
+    },
+    "failed": {
+      "heading": "Failed requests",
+      "infoLabel": "About failed requests",
+      "info": "\"Try again\" creates a new request. The old one stays on record as failed.",
+      "empty": "No failed requests.",
+      "loadFailed": "Could not load the list",
+      "retry": "Try again",
+      "failedAt": "Failed on {{date}}",
+      "kind": {
+        "WORKSHOP_ESTIMATE": "Estimate",
+        "CUSTOMER_PRIVACY_DECLARATION": "Privacy declaration"
+      },
+      "channel": {
+        "TABLET": "Tablet",
+        "LINK_EMAIL": "Link by email",
+        "LINK_HANDOUT": "Link to hand out"
+      },
+      "reason": {
+        "PROVIDER_REJECTED": "autosign rejected it.",
+        "CLIENT_UNKNOWN": "Tablet no longer registered.",
+        "DOCUMENT_TOO_LARGE": "Document too large.",
+        "EXTERNAL_LINKS_DISABLED": "Links turned off in autosign.",
+        "PROVIDER_EMAIL_FAILED": "Email via autosign failed.",
+        "PROVIDER_UNAVAILABLE": "autosign unreachable.",
+        "CONNECTION_UNAVAILABLE": "Connection unavailable.",
+        "OTHER": "Sending failed."
+      }
     }
   },
   "auditLogs": {
