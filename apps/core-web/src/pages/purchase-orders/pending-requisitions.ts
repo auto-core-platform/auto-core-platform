@@ -8,6 +8,8 @@ export type PendingRequisition = {
   requisition: PartsRequisition
   /** Confirmed unit cost per workshop line, so a retry never depends on the current queue. */
   unitCostByLine: Record<string, number>
+  /** Article brands of the raised lines (AUT-2757); the retry offers vendors that carry all of them. */
+  articleBrandIds?: number[]
 }
 
 /** Registered in `TENANT_SESSION_STORAGE_PREFIXES`: dropped on logout, user change and tenant or site switch. */

@@ -1193,6 +1193,7 @@
   "WORKSHOP_ORDER_ALREADY_INVOICED": "Der Auftrag ist bereits abgerechnet.",
   "INVOICE_NOT_DRAFT": "Nur Rechnungsentwürfe können ausgestellt oder geändert werden.",
   "CREDIT_NOTE_STALE": "Die Gutschrift wurde zwischenzeitlich geändert. Bitte neu laden.",
+  "VENDOR_BRAND_NOT_SUPPORTED": "Der Lieferant {{vendorName}} liefert die Marke {{brandName}} nicht (Teil {{itemNo}}). Bitte anderen Lieferanten wählen.",
   "BANK_ALLOCATION_INVALID_AMOUNT": "Der Betrag muss größer als 0 sein.",
   "BANK_ALLOCATION_EXCEEDS_BALANCE": "Der Betrag übersteigt den offenen Saldo der Rechnung.",
   "BANK_ALLOCATION_EXCEEDS_TRANSFER": "Die Beträge übersteigen den nicht zugeordneten Rest der Überweisung.",

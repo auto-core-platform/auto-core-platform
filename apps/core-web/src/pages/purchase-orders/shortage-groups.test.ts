@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PartsShortage } from '@/api/types'
-import { groupShortagesByMake, isOrderable, parseUnitCost } from './shortage-groups'
+import type { Vendor } from '@/api/types'
+import { articleBrandIds, blockingShortages, groupShortagesByMake, isOrderable, parseUnitCost, vendorsForBrands } from './shortage-groups'
 
 const shortage = (overrides: Partial<PartsShortage>): PartsShortage => ({
   workshopOrderId: 'wo-1',
@@ -20,6 +21,8 @@ const shortage = (overrides: Partial<PartsShortage>): PartsShortage => ({
   scheduledStartAt: null,
   catalogItemId: 'cat-1',
   suggestedUnitCost: null,
+  catalogItemBrandId: null,
+  catalogItemBrandName: null,
   ...overrides,
 })
 
@@ -56,5 +59,28 @@ describe('shortage-groups', () => {
     ['abc', null],
   ])('parses unit cost %j as %j', (raw, expected) => {
     expect(parseUnitCost(raw)).toBe(expected)
+  })
+})
+
+describe('vendor matching by article brand (AUT-2757)', () => {
+  const vendor = (id: string, ...brandIds: number[]) =>
+    ({ id, name: id, supportedBrands: brandIds.map((brandId) => ({ id: brandId, name: `b${brandId}` })) }) as unknown as Vendor
+
+  it('keeps vendors that carry all brands; no brand means no constraint', () => {
+    const vendors = [vendor('a', 1), vendor('b', 1, 2), { id: 'c', name: 'c' } as unknown as Vendor]
+    expect(vendorsForBrands(vendors, [1, 2]).map((v) => v.id)).toEqual(['b'])
+    expect(vendorsForBrands(vendors, []).map((v) => v.id)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('collects the distinct article brands', () => {
+    const lines = [shortage({ catalogItemBrandId: 1 }), shortage({ catalogItemBrandId: 1 }), shortage({ catalogItemBrandId: null })]
+    expect(articleBrandIds(lines)).toEqual([1])
+  })
+
+  it('blames parts no vendor carries, else all branded parts', () => {
+    const bosch = shortage({ workshopTaskLineItemId: 'x', catalogItemBrandId: 1 })
+    const vw = shortage({ workshopTaskLineItemId: 'y', catalogItemBrandId: 2 })
+    expect(blockingShortages([vendor('a', 1)], [bosch, vw])).toEqual([vw])
+    expect(blockingShortages([vendor('a', 1), vendor('b', 2)], [bosch, vw])).toEqual([bosch, vw])
   })
 })
