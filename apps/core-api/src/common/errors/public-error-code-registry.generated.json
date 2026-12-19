@@ -1192,6 +1192,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_TOTAL_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_VALID_UNTIL_INVALID": {
       "public": true,
       "params": []
@@ -2392,6 +2396,18 @@
       "public": true,
       "params": []
     },
+    "LINE_ITEM_HOURS_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
+    "LINE_ITEM_PRICE_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
+    "LINE_ITEM_QUANTITY_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
     "LISTING_EXPORT_ASSERTION_REQUIRED": {
       "public": true,
       "params": []
@@ -3150,6 +3166,14 @@
       "params": []
     },
     "PRICE_JUMP_EXCEEDED": {
+      "public": true,
+      "params": []
+    },
+    "PRICE_OUT_OF_RANGE": {
+      "public": true,
+      "params": []
+    },
+    "PRICE_TOO_PRECISE": {
       "public": true,
       "params": []
     },

@@ -4,7 +4,11 @@
  */
 describe('guarded price lock graph (AUT-929)', () => {
   it('documents Tx-A order: advisory lock, then journal read/insert', () => {
-    const order = ['pg_advisory_xact_lock(J)', 'journal read/insert', 'commit Tx-A'];
+    const order = [
+      'pg_advisory_xact_lock(J)',
+      'journal read/insert',
+      'commit Tx-A',
+    ];
     expect(order[0]).toContain('J');
     expect(order).not.toContain('catalog_items FOR UPDATE');
   });

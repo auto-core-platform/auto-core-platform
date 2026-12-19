@@ -2,6 +2,8 @@ import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { formatNumber } from '@/lib/format'
+import { LINE_ITEM_LIMITS } from './task-line-item-limits'
 import { validateLineNumber, type LineNumberError, type LineNumberKind } from './line-number-input'
 
 interface LineNumberInputProps {
@@ -37,7 +39,10 @@ export function LineNumberInput({ kind, value, ariaLabel, className, onCommit, s
     if (result.value !== value) onCommit(result.value)
   }
 
-  const message = error ? t(`taskLineEditor.error.${error}`) : (serverError ?? null)
+  const errorText = error === 'tooLarge'
+    ? t(`taskLineEditor.limit.${kind}`, { max: formatNumber(LINE_ITEM_LIMITS[kind], { maximumFractionDigits: 3 }) })
+    : error && t(`taskLineEditor.error.${error}`)
+  const message = errorText || (serverError ?? null)
 
   return (
     <div className='flex flex-col items-end gap-0.5'>

@@ -12,6 +12,7 @@ import {
   partExecutionStatusForNewLine,
   resolveWorkshopLineItemType,
 } from '../workshop/workshop-line-item-type.helpers.js';
+import { assertOrderLineSumWithinCapAfterAdd } from '../workshop/workshop-line-total-cap.js';
 import { assertOrderEditable } from '../workshop/workshop-order.helpers.js';
 import { proposeLineItemInputSchema } from '../mcp/mcp-tool-schemas.js';
 import type { AgentPolicyEvaluateContext } from '../agent-policy/agent-policy.types.js';
@@ -165,6 +166,17 @@ export async function addLineItemWithoutSync(
       },
     });
   }
+  const unitPrice =
+    line.unit_price_cents !== undefined
+      ? Number(line.unit_price_cents) / 100
+      : Number(line.unit_price ?? line.unitPrice ?? 0);
+  // Locks every task of the order, so it runs before this task is touched (same lock order as the line editor).
+  await assertOrderLineSumWithinCapAfterAdd(prisma, {
+    tenantId,
+    siteId,
+    orderId,
+    added: [{ quantity: Number(line.quantity ?? 1), unit_price: unitPrice }],
+  });
   // add_line only adds: lines added meanwhile must not fail it, so the
   // optimistic lock is not applied; the version is bumped unconditionally.
   const bumped = await prisma.workshopTask.updateMany({
@@ -178,10 +190,6 @@ export async function addLineItemWithoutSync(
   if (bumped.count !== 1) {
     throw new StaleProposalTargetException();
   }
-  const unitPrice =
-    line.unit_price_cents !== undefined
-      ? Number(line.unit_price_cents) / 100
-      : Number(line.unit_price ?? line.unitPrice ?? 0);
   const lineType = resolveWorkshopLineItemType(String(line.type));
   const isLabor = lineType === WorkshopLineItemType.LABOR;
   const created = await prisma.workshopTaskLineItem.create({

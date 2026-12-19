@@ -1,4 +1,5 @@
 import { renderHook, act } from '@testing-library/react'
+import { useTaskLineItemError } from '@/lib/task-line-item-errors'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
   useWorkshopTaskLineItems,
@@ -520,6 +521,33 @@ describe('useWorkshopTaskLineItems', () => {
         queryKey: ['workshop', 'order', 'order-1'],
       })
       expect(result.current.taskLineItemOverrides['task-1']).toBeUndefined()
+    })
+
+    it('puts a refused order total (422) at the field and keeps the saved lines in the totals (AUT-2495)', async () => {
+      const tooLarge = Object.assign(new Error('Total too large'), {
+        status: 422,
+        data: { code: 'ESTIMATE_TOTAL_TOO_LARGE' },
+      })
+      mockMutateAsync.mockRejectedValueOnce(tooLarge)
+
+      const { result } = renderHook(() => ({
+        lines: useWorkshopTaskLineItems({
+          orderId: 'order-1',
+          isLocked: false,
+          getTasks: () => mockTasks,
+        }),
+        error: useTaskLineItemError('task-1'),
+      }))
+      const typed: TaskLineItemInput[] = [
+        { type: 'PART', itemNo: 'P-2', description: 'Big', qty: 2, unitPrice: 9_999_999.99 },
+      ]
+
+      await act(async () => {
+        await result.current.lines.handleTaskLineItemsChange('task-1', typed)
+      })
+
+      expect(result.current.error).toEqual(expect.any(String))
+      expect(result.current.lines.taskLineItemOverrides['task-1']).toEqual(mockTasks[0].lineItems ?? [])
     })
 
     it('rolls back overrides and shows toast on mutation failure', async () => {

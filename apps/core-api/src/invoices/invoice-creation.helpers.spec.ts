@@ -619,6 +619,31 @@ describe('invoice-creation.helpers', () => {
   });
 
   describe('buildDraftInvoiceLinesFromOrder', () => {
+    it('answers 422 ESTIMATE_TOTAL_TOO_LARGE instead of overflowing the total columns (AUT-2495)', () => {
+      const line = (id: string) => ({
+        id,
+        description: id,
+        quantity: 1,
+        unit_price: 6_000_000,
+        createdAt: new Date(1_700_000_000_000),
+      });
+
+      expect(() =>
+        buildDraftInvoiceLinesFromOrder(
+          {
+            tasks: [{ id: 'task-1', line_items: [line('a'), line('b')] }],
+          },
+          'tenant-1',
+        ),
+      ).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({
+            code: 'ESTIMATE_TOTAL_TOO_LARGE',
+          }),
+        }),
+      );
+    });
+
     it('assigns consecutive positions in task order, not by id (AUT-2540)', () => {
       const at = (ms: number) => new Date(1_700_000_000_000 + ms);
       const line = (id: string, ms: number) => ({
