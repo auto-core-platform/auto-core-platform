@@ -11,6 +11,10 @@ import { TenantContextStorage } from '../common/services/tenant-context.storage.
 const anchorNone = { anchorStatus: 'NONE', anchoredAt: null };
 const ci = (value: string) => ({ contains: value, mode: 'insensitive' });
 
+/** The list query is the audit-log lookup with paging; the erased-customer lookup has none. */
+const listCall = (findMany: jest.Mock): { where: Record<string, any> } =>
+  findMany.mock.calls.map(([arg]) => arg).find((arg) => 'take' in arg);
+
 describe('AuditService', () => {
   let service: AuditService;
   const anchors = { compare: jest.fn(), anchorVerifiedHead: jest.fn() };
@@ -66,10 +70,14 @@ describe('AuditService', () => {
     anchors.anchorVerifiedHead = jest.fn().mockResolvedValue(anchorNone);
     prisma = {
       auditLog: {
-        findMany: jest.fn(({ where }: { where: { action?: unknown } }) =>
-          Promise.resolve(
-            where.action === AuditLogAction.DELETE ? [] : [sampleAuditLog],
-          ),
+        findMany: jest.fn(
+          ({ where }: { where: { action?: unknown; source?: unknown } }) =>
+            Promise.resolve(
+              where.action === AuditLogAction.DELETE ||
+                where.source === 'GDPR_ERASURE'
+                ? []
+                : [sampleAuditLog],
+            ),
         ),
         count: jest.fn().mockResolvedValue(1),
         update: jest.fn(),
@@ -286,8 +294,9 @@ describe('AuditService', () => {
 
     const result = await service.findAll({ action: AuditLogAction.UPDATE });
 
-    expect(prisma.auditLog.findMany).toHaveBeenCalledTimes(2);
-    expect(prisma.auditLog.findMany).toHaveBeenLastCalledWith({
+    // list, DELETE lookup, erased-customer lookup
+    expect(prisma.auditLog.findMany).toHaveBeenCalledTimes(3);
+    expect(prisma.auditLog.findMany).toHaveBeenNthCalledWith(2, {
       where: {
         tenant_id: 'tenant-123',
         action: AuditLogAction.DELETE,
@@ -446,7 +455,11 @@ describe('AuditService', () => {
     await service.findAll({ search: 'huber' });
 
     const where = (
-      prisma.auditLog.findMany.mock.calls[0] as [{ where: unknown }]
+      (
+        prisma.auditLog.findMany.mock.calls as [
+          { where: unknown; take?: number },
+        ][]
+      ).find(([arg]) => arg.take !== undefined) as [{ where: unknown }]
     )[0].where;
     expect(JSON.stringify(where)).toContain(
       '"actor_user_id":{"in":["db-9","user-9"]}',
@@ -472,7 +485,7 @@ describe('AuditService', () => {
         },
       }),
     );
-    const where = prisma.auditLog.findMany.mock.calls[0][0].where;
+    const where = listCall(prisma.auditLog.findMany).where;
     expect(prisma.workshopOrder.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
@@ -518,7 +531,7 @@ describe('AuditService', () => {
           }),
         }),
       );
-      const where = prisma.auditLog.findMany.mock.calls[0][0].where;
+      const where = listCall(prisma.auditLog.findMany).where;
       expect(where.OR).toContainEqual({ entity_id: { in: ['rec-1'] } });
     },
   );
@@ -543,7 +556,99 @@ describe('AuditService', () => {
     await service.findAll({ page: 1 });
 
     expect(prisma.invoice.findMany).not.toHaveBeenCalled();
-    expect(prisma.customer.findMany).not.toHaveBeenCalled();
+    // Only the label lookup of the listed customer rows, never a name search.
+    for (const [arg] of prisma.customer.findMany.mock.calls) {
+      expect(arg.where).toEqual({
+        tenant_id: 'tenant-123',
+        id: { in: [sampleAuditLog.entity_id] },
+      });
+    }
+  });
+
+  describe('customer privacy (AUT-2665)', () => {
+    const customerRow = {
+      ...sampleAuditLog,
+      entity_type: 'Customer',
+      entity_id: 'cust-1',
+      entity_label: 'Erika Mustermann',
+      before: { last_name: 'Mustermann' },
+      after: { last_name: 'Neu' },
+      diff: { last_name: { before: 'Mustermann', after: 'Neu' } },
+    };
+
+    const mockRows = (erasedIds: string[]) =>
+      prisma.auditLog.findMany.mockImplementation(
+        ({ where }: { where: { source?: string } }) =>
+          Promise.resolve(
+            where.source === 'GDPR_ERASURE'
+              ? erasedIds.map((entity_id) => ({ entity_id }))
+              : [customerRow],
+          ),
+      );
+
+    it('hides label and snapshots of an erased customer, even on rows written before the policy', async () => {
+      mockRows(['cust-1']);
+
+      const result = await service.findAll({});
+
+      const serialized = JSON.stringify(result.data);
+      expect(serialized).not.toContain('Mustermann');
+      expect(result.data[0]).toMatchObject({
+        entityLabel: null,
+        before: null,
+        after: null,
+        diff: null,
+      });
+      expect(prisma.customer.findMany).not.toHaveBeenCalled();
+    });
+
+    it('also hides an old import-undo row spelled CUSTOMER of an erased customer', async () => {
+      prisma.auditLog.findMany.mockImplementation(
+        ({ where }: { where: { source?: string } }) =>
+          Promise.resolve(
+            where.source === 'GDPR_ERASURE'
+              ? [{ entity_id: 'cust-1' }]
+              : [{ ...customerRow, entity_type: 'CUSTOMER' }],
+          ),
+      );
+
+      const result = await service.findAll({});
+
+      expect(JSON.stringify(result.data)).not.toContain('Mustermann');
+      expect(result.data[0]).toMatchObject({
+        entityLabel: null,
+        before: null,
+        after: null,
+        diff: null,
+      });
+    });
+
+    it('excludes erased customers from the search, so an old name finds nothing', async () => {
+      mockRows(['cust-1']);
+
+      await service.findAll({ search: 'Mustermann' });
+
+      expect(listCall(prisma.auditLog.findMany).where.NOT).toEqual({
+        entity_type: { in: ['Customer', 'CUSTOMER'] },
+        entity_id: { in: ['cust-1'] },
+      });
+    });
+
+    it('resolves the label of a live customer when the log is read', async () => {
+      mockRows([]);
+      prisma.customer.findMany.mockResolvedValue([
+        {
+          id: 'cust-1',
+          company_name: null,
+          first_name: 'Erika',
+          last_name: 'Neu',
+        },
+      ]);
+
+      const result = await service.findAll({});
+
+      expect(result.data[0].entityLabel).toBe('Erika Neu');
+    });
   });
 
   it('lists the distinct entity types of the tenant only', async () => {
