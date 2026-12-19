@@ -87,6 +87,7 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
   let handler: PrivacyDeclarationSignatureHandler;
 
   beforeAll(async () => {
+    process.env.SECRET_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
     app = await createE2eApp(undefined, { productionErrorFilter: true });
     basePrisma = app.get(PrismaService);
     const authService = app.get(AuthService);

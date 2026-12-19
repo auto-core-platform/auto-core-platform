@@ -8377,7 +8377,7 @@ model CustomerPrivacyNoticeReceipt {
   delivery_channel           SignatureRequestChannel
   signature_request_id       String?
   signature_request          SignatureRequest?                 @relation(fields: [tenant_id, signature_request_id], references: [tenant_id, id], onDelete: Restrict, map: "privacy_notice_receipts_request_fkey")
-  /// { signature_request_id, folder_id, version_id, signed_pdf_sha256, evidence_json_sha256, fields: [{ purpose, channel, outcome }] }
+  /// { signature_request_id, folder_id, version_id, signed_pdf_sha256, evidence_json_sha256, per-field outcomes as a list of { purpose, channel, outcome } }
   evidence                   Json
   retain_until               DateTime?
   legal_hold                 Boolean                           @default(false)

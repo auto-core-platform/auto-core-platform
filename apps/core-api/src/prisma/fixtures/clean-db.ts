@@ -607,6 +607,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.workshopEstimateApproval.deleteMany(),
   },
   {
+    table: 'customer_privacy_notice_receipts',
+    clean: (p) => p.customerPrivacyNoticeReceipt.deleteMany(),
+  },
+  {
     table: 'signature_request_events',
     clean: (p) => p.signatureRequestEvent.deleteMany(),
   },

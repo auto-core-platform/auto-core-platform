@@ -1206,5 +1206,7 @@
   "ESTIMATE_PDF_NOT_GENERATED": "Für diesen Kostenvoranschlag gibt es noch kein PDF.",
   "WORKSHOP_PDF_NOT_GENERATED": "Für diesen Werkstattauftrag gibt es noch kein PDF.",
   "ESTIMATE_VERSION_NOT_FOUND": "Die Kostenvoranschlagsversion wurde nicht gefunden.",
-  "LIST_PAGE_INVALID": "Die Seitenzahl muss eine ganze Zahl ab 1 sein."
+  "LIST_PAGE_INVALID": "Die Seitenzahl muss eine ganze Zahl ab 1 sein.",
+  "PRIVACY_TEMPLATE_NOT_PUBLISHED": "Für diesen Kundentyp ist keine Datenschutzerklärung veröffentlicht.",
+  "PRIVACY_RECIPIENT_EMAIL_REQUIRED": "Für den Link per E-Mail wird eine E-Mail-Adresse benötigt."
 }
