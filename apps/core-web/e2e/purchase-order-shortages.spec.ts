@@ -286,11 +286,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
       vendor: boschVendor,
       items: [{ ...orderedPo.items[0], catalog_item: { sku: 'BP-1020-BOS', name: 'Bremsbeläge vorne' } }],
     }
-    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions'), async (route) => {
-      posts.push(route.request().postDataJSON())
-      await route.fulfill(json({ id: 'req-1', lines: [{ workshopTaskLineItemId: 'line-bosch', reservationId: 'res-1' }] }, 201))
-    })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/req-1/create-purchase-order'), async (route) => {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/order'), async (route) => {
       posts.push(route.request().postDataJSON())
       await route.fulfill(json(po, 201))
     })
@@ -311,8 +307,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await expect(page.getByText('BP-1020-BOS').first()).toBeVisible()
     await testInfo.attach('shortages-skoda-bosch-order-created-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(posts).toEqual([
-      { vehicleMakeBrandId: 11, items: [{ workshopTaskLineItemId: 'line-bosch', quantity: 1 }] },
-      { vendorId: 'vendor-bosch', items: [{ reservationId: 'res-1', unitCost: 42.5 }] },
+      { vehicleMakeBrandId: 11, vendorId: 'vendor-bosch', items: [{ workshopTaskLineItemId: 'line-bosch', quantity: 1, unitCost: 42.5 }] },
     ])
     expect(errors).toEqual([])
   })
