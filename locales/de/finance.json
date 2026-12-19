@@ -781,6 +781,14 @@
         "skontoNotAllowed": "Skonto über Satz oder nach Frist nicht erlaubt.",
         "noteRequired": "Abweichendes Skonto braucht eine Notiz.",
         "reasonRequired": "Bitte einen Grund angeben."
+      },
+      "skonto": {
+        "offer": "Skonto {{percent}} bis {{deadline}}: {{discount}} Abzug",
+        "used": "Skonto bereits genutzt.",
+        "expired": "Skonto-Frist {{deadline}} abgelaufen.",
+        "partial": "Teilzahlung: kein Skonto.",
+        "without": "Ohne Skonto zahlen",
+        "with": "Mit Skonto zahlen"
       }
     },
     "taxCode": {

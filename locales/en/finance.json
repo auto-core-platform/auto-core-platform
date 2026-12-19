@@ -781,6 +781,14 @@
         "skontoNotAllowed": "Skonto above rate or after deadline not allowed.",
         "noteRequired": "A deviating Skonto needs a note.",
         "reasonRequired": "Enter a reason."
+      },
+      "skonto": {
+        "offer": "Discount {{percent}} until {{deadline}}: {{discount}} off",
+        "used": "Discount already used.",
+        "expired": "Discount deadline {{deadline}} passed.",
+        "partial": "Partial payment: no discount.",
+        "without": "Pay without discount",
+        "with": "Pay with discount"
       }
     },
     "taxCode": {

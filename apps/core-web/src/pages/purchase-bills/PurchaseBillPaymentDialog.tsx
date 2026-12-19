@@ -16,12 +16,17 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/format'
 import {
     buildPaymentPayload,
+    changePaymentValue,
     initialPaymentValues,
+    withSkonto,
     type PaymentFormValues,
     type PaymentTerms,
 } from './purchase-payment-form'
 import { PurchaseBillPaymentFields } from './PurchaseBillPaymentFields'
+import { PurchaseBillPaymentSkonto } from './PurchaseBillPaymentSkonto'
 import { usePaymentGate } from './usePaymentGate'
+
+type BillTerms = Omit<PaymentTerms, 'canOverrideSkonto'>
 
 type Props = {
     open: boolean
@@ -29,7 +34,7 @@ type Props = {
     invoiceId: string
     openAmount: number
     /** Bill terms for the Skonto and date checks; the server checks again. */
-    terms?: Omit<PaymentTerms, 'canOverrideSkonto'>
+    terms?: BillTerms
 }
 
 /** "Zahlung erfassen": date (today), amount (open amount), optional Skonto and note. */
@@ -37,7 +42,7 @@ export function PurchaseBillPaymentDialog({ open, onOpenChange, invoiceId, openA
     const { t } = useTranslation('finance')
     const payMutation = usePayPurchaseInvoice()
     const [values, setValues] = useState<PaymentFormValues>(() =>
-        initialPaymentValues(format(new Date(), 'yyyy-MM-dd'), openAmount),
+        initialPaymentValues(format(new Date(), 'yyyy-MM-dd'), openAmount, terms),
     )
     const [error, setError] = useState<string | null>(null)
 
@@ -46,12 +51,13 @@ export function PurchaseBillPaymentDialog({ open, onOpenChange, invoiceId, openA
     if (open !== wasOpen) {
         setWasOpen(open)
         if (open) {
-            setValues(initialPaymentValues(format(new Date(), 'yyyy-MM-dd'), openAmount))
+            setValues(initialPaymentValues(format(new Date(), 'yyyy-MM-dd'), openAmount, terms))
             setError(null)
         }
     }
 
-    const set = (key: keyof PaymentFormValues) => (value: string) => setValues((v) => ({ ...v, [key]: value }))
+    const set = (key: keyof PaymentFormValues) => (value: string) =>
+        setValues((v) => changePaymentValue(v, key, value, openAmount, terms))
 
     const { terms: fullTerms, blocker, reason: blockerReason, noteRequired } = usePaymentGate(values, openAmount, terms)
 
@@ -83,6 +89,14 @@ export function PurchaseBillPaymentDialog({ open, onOpenChange, invoiceId, openA
                     </p>
                 </DialogHeader>
                 <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+                    {terms && (
+                        <PurchaseBillPaymentSkonto
+                            values={values}
+                            openAmount={openAmount}
+                            terms={terms}
+                            onToggle={(on) => setValues((v) => withSkonto(v, openAmount, terms, on))}
+                        />
+                    )}
                     <PurchaseBillPaymentFields
                         values={values}
                         onChange={set}
