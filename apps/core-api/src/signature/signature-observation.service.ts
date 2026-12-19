@@ -124,8 +124,9 @@ export class SignatureObservationService {
     } catch (error) {
       return this.retry(request, credentials, error, now);
     }
+    let effective: ObservationAction;
     try {
-      await this.prisma.$transaction((tx) =>
+      effective = await this.prisma.$transaction((tx) =>
         this.apply(tx, { ...ctx, stored, times }),
       );
     } catch (error) {
@@ -143,7 +144,7 @@ export class SignatureObservationService {
       if (error instanceof SignatureConcurrentChangeError) return 'CONFLICT';
       return this.retry(request, credentials, error, now);
     }
-    this.count(request, plan.action);
+    this.count(request, effective);
     await this.acknowledge(
       request,
       credentials,
@@ -250,10 +251,11 @@ export class SignatureObservationService {
     }
   }
 
+  /** Returns the action that took effect: a signature the handler did not apply counts as a late one. */
   private async apply(
     tx: Prisma.TransactionClient,
     ctx: AppliedContext,
-  ): Promise<void> {
+  ): Promise<ObservationAction> {
     const { request, observation, key, plan, now } = ctx;
     // First write: a concurrent applier of the same observation fails here on the unique key and rolls back.
     await this.transitions.recordEvent(tx, request, {
@@ -272,11 +274,12 @@ export class SignatureObservationService {
             adopted: true,
           })
         : request;
-    await this.actions[plan.action](tx, current, ctx);
+    const effective = await this.actions[plan.action](tx, current, ctx);
     await tx.signatureRequest.updateMany({
       where: { id: request.id, tenant_id: request.tenant_id },
       data: { last_observed_at: now },
     });
+    return effective ?? plan.action;
   }
 
   private readonly actions: Record<
@@ -285,7 +288,7 @@ export class SignatureObservationService {
       tx: Prisma.TransactionClient,
       current: SignatureRequest,
       ctx: AppliedContext,
-    ) => Promise<void>
+    ) => Promise<ObservationAction | void>
   > = {
     SIGN: (tx, current, ctx) => this.applySigned(tx, current, ctx),
     PARTIAL: async (tx, current, ctx) => {
@@ -334,30 +337,14 @@ export class SignatureObservationService {
     tx: Prisma.TransactionClient,
     request: SignatureRequest,
     ctx: AppliedContext,
-  ): Promise<void> {
+  ): Promise<ObservationAction> {
     const { observation, stored, times, now } = ctx;
     if (!stored) throw new SignatureEvidenceError('EVIDENCE_INVALID');
     const handler = this.handlers.find(request.kind);
     if (!handler) throw new Error('No signature handler for this request kind');
     const signee = signeeOf(observation);
-    const signed = await this.transitions.transition(tx, request, {
-      ...statusChange(ctx, 'SIGNED'),
-      details: { clientTimeClamped: times.clamped },
-      data: {
-        ...observedColumns(ctx),
-        signed_at: times.signedAt,
-        signed_observed_at: now,
-        signing_client_time: times.clientTime,
-        ...signee.columns,
-        ...evidenceColumns(stored),
-      },
-    });
-    await this.transitions.recordEvent(tx, signed, {
-      type: 'EVIDENCE_STORED',
-      at: now,
-      details: evidenceDetails(stored),
-    });
-    await handler.applySigned(tx, signed, {
+    // The handler runs while the request is still open: it may refuse to apply (late, or decided elsewhere).
+    const result = (await handler.applySigned(tx, request, {
       signedAt: times.signedAt,
       signedObservedAt: now,
       signingClientTime: times.clientTime,
@@ -366,7 +353,56 @@ export class SignatureObservationService {
       signedPdf: stored.signedPdf,
       evidence: stored.evidence,
       formFields: observation.formFields,
-    } satisfies SignatureEvidence);
+    } satisfies SignatureEvidence)) ?? { outcome: 'APPLIED' as const };
+    const signedColumns = {
+      ...observedColumns(ctx),
+      signed_at: times.signedAt,
+      signed_observed_at: now,
+      signing_client_time: times.clientTime,
+      ...signee.columns,
+      ...evidenceColumns(stored),
+    };
+    const late = result.outcome !== 'APPLIED';
+    const signed = await this.transitions.transition(
+      tx,
+      request,
+      result.outcome === 'CANCEL'
+        ? {
+            ...statusChange(ctx, 'CANCELLED'),
+            type: 'CANCELLED',
+            details: { reason: result.reason, signed: true },
+            data: {
+              ...signedColumns,
+              cancel_reason: result.reason,
+              cancelled_at: now,
+              late_signature_at: now,
+            },
+          }
+        : {
+            ...statusChange(ctx, 'SIGNED'),
+            details: { clientTimeClamped: times.clamped },
+            data: {
+              ...signedColumns,
+              ...(late ? { late_signature_at: now } : {}),
+            },
+          },
+    );
+    await this.transitions.recordEvent(tx, signed, {
+      type: 'EVIDENCE_STORED',
+      at: now,
+      details: evidenceDetails(stored),
+    });
+    if (late) {
+      await this.transitions.recordEvent(tx, signed, {
+        type: 'LATE_SIGNATURE',
+        at: now,
+        details: {
+          result: result.outcome,
+          ...(result.outcome === 'CANCEL' ? { reason: result.reason } : {}),
+        },
+      });
+    }
+    return late ? 'LATE' : 'SIGN';
   }
 
   /** A failed download or commit: acknowledge `RecoverableError` so the folder stays pending (never `Success`). */
@@ -466,7 +502,7 @@ function observedColumns(ctx: AppliedContext) {
 
 function statusChange(
   ctx: AppliedContext,
-  to: 'PARTIALLY_SIGNED' | 'EXPIRED' | 'SIGNED',
+  to: 'PARTIALLY_SIGNED' | 'EXPIRED' | 'SIGNED' | 'CANCELLED',
 ) {
   return {
     to,

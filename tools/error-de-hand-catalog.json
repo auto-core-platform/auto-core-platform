@@ -1198,5 +1198,17 @@
   "ESTIMATE_PDF_NOT_GENERATED": "Für diesen Kostenvoranschlag gibt es noch kein PDF.",
   "WORKSHOP_PDF_NOT_GENERATED": "Für diesen Werkstattauftrag gibt es noch kein PDF.",
   "ESTIMATE_VERSION_NOT_FOUND": "Die Kostenvoranschlagsversion wurde nicht gefunden.",
-  "LIST_PAGE_INVALID": "Die Seitenzahl muss eine ganze Zahl ab 1 sein."
+  "LIST_PAGE_INVALID": "Die Seitenzahl muss eine ganze Zahl ab 1 sein.",
+  "ESTIMATE_SEND_CHANNEL_CONFLICT": "Ein Kostenvoranschlag wird entweder per E-Mail-Link oder per Unterschrift (autosign) versendet, nicht beides.",
+  "SIGNATURE_CLIENT_REQUIRED": "Bitte das Tablet wählen, auf dem der Kunde unterschreibt.",
+  "SIGNATURE_LINK_EMAIL_INCOMPLETE": "Für den Unterschriftslink fehlt die E-Mail-Adresse des Kunden.",
+  "SIGNATURE_RECIPIENT_INVALID": "Die E-Mail-Adresse für den Unterschriftslink ist ungültig.",
+  "SIGNATURE_REQUEST_BUSY": "Die Unterschriftsanfrage wird gerade geändert. Bitte erneut versuchen.",
+  "SIGNATURE_REQUEST_OPEN": "Für diese Version läuft bereits eine Unterschriftsanfrage.",
+  "SIGNATURE_REQUEST_SIGNED": "Die Unterschriftsanfrage ist bereits unterschrieben.",
+  "SIGNATURE_REMINDER_NOT_POSSIBLE": "Für diese Unterschriftsanfrage ist keine Erinnerung möglich.",
+  "SIGNATURE_REMINDER_LIMIT": "Es wurden bereits drei Erinnerungen gesendet.",
+  "SIGNATURE_REMINDER_TOO_SOON": "Die letzte Erinnerung liegt weniger als 24 Stunden zurück.",
+  "SIGNATURE_REMINDER_UNSUPPORTED": "Für diese Art von Unterschriftsanfrage gibt es keine Erinnerung.",
+  "SIGNED_DOCUMENT_NOT_AVAILABLE": "Das unterschriebene Dokument ist noch nicht verfügbar."
 }

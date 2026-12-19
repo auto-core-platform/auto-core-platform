@@ -432,6 +432,48 @@ export const ADMIN_OPERATIONS: OperationTable = {
     ),
     selectedByInput: true,
   },
+  'SignatureRequestController.remind': {
+    ...op(
+      [
+        'workshop.estimate.signature.request',
+        'customer.privacy.signature.request',
+      ],
+      BACK_OFFICE,
+      'tenant',
+    ),
+    selectedByInput: true,
+  },
+  'SignatureRequestController.replace': {
+    ...op(
+      [
+        'workshop.estimate.signature.request',
+        'customer.privacy.signature.request',
+      ],
+      BACK_OFFICE,
+      'tenant',
+    ),
+    selectedByInput: true,
+  },
+  'SignatureRequestController.withdraw': {
+    ...op(
+      [
+        'workshop.estimate.signature.request',
+        'customer.privacy.signature.request',
+      ],
+      BACK_OFFICE,
+      'tenant',
+    ),
+    selectedByInput: true,
+  },
+  // Reading the stored signed PDF needs the read permission of the request's subject.
+  'SignatureRequestController.signedDocument': {
+    ...op(
+      ['workshop.estimate.read', 'customer.consent.read'],
+      BACK_OFFICE,
+      'tenant',
+    ),
+    selectedByInput: true,
+  },
   'AutosignConnectionController.clients': op(
     'settings.integrations.autosign.manage',
     ADMINS,

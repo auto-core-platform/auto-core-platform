@@ -40,6 +40,14 @@
       "subject": "Appointment confirmation {{orderNumber}}",
       "body": "we confirm your workshop appointment for your vehicle {{vehicleLabel}} on {{appointment}}.",
       "footer": "This email relates to your order no. {{orderNumber}}."
+    },
+    "estimateSignatureLink": {
+      "subject": "Estimate {{estimateNumber}} for your signature",
+      "intro": "we have prepared estimate {{estimateNumber}} for your vehicle {{vehicleLabel}}. You can review it online and sign it electronically.",
+      "link": "Sign here: {{signingUrl}}",
+      "validity": "The estimate is valid until {{validUntil}}. {{contactSentence}}",
+      "reminderSubject": "Reminder: estimate {{estimateNumber}} for your signature",
+      "reminderIntro": "your signature is still pending for estimate {{estimateNumber}} for your vehicle {{vehicleLabel}}."
     }
   },
   "landingDemo": {

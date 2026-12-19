@@ -40,6 +40,14 @@
       "subject": "Terminbestätigung {{orderNumber}}",
       "body": "wir bestätigen Ihren Werkstatttermin für Ihr Fahrzeug {{vehicleLabel}} am {{appointment}}.",
       "footer": "Diese E-Mail betrifft Ihren Auftrag Nr. {{orderNumber}}."
+    },
+    "estimateSignatureLink": {
+      "subject": "Kostenvoranschlag {{estimateNumber}} zur Unterschrift",
+      "intro": "wir haben für Ihr Fahrzeug {{vehicleLabel}} den Kostenvoranschlag {{estimateNumber}} erstellt. Sie können ihn online prüfen und elektronisch unterschreiben.",
+      "link": "Zur Unterschrift: {{signingUrl}}",
+      "validity": "Der Kostenvoranschlag ist gültig bis {{validUntil}} Uhr. {{contactSentence}}",
+      "reminderSubject": "Erinnerung: Kostenvoranschlag {{estimateNumber}} zur Unterschrift",
+      "reminderIntro": "zu Ihrem Kostenvoranschlag {{estimateNumber}} für das Fahrzeug {{vehicleLabel}} wartet noch Ihre Unterschrift."
     }
   },
   "landingDemo": {

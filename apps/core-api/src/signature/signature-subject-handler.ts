@@ -34,6 +34,16 @@ export type SignatureEvidence = {
   formFields: { key: string; value: string | null }[];
 };
 
+/**
+ * What a handler did with a completed signature. `APPLIED` is the normal case. `LATE`: the signature is stored but
+ * has no domain effect (e.g. made after the estimate's validity). `CANCEL`: another path decided the subject first,
+ * so the request ends `CANCELLED` with this reason and the late-signature marker (ADR-0049 §5.3).
+ */
+export type SignatureApplyResult =
+  | { outcome: 'APPLIED' }
+  | { outcome: 'LATE' }
+  | { outcome: 'CANCEL'; reason: SignatureCancelReason };
+
 /** What a handler decides about a still-open request after its folder was refreshed. */
 export type SignatureRefreshDecision =
   { action: 'KEEP' } | { action: 'CANCEL'; reason: SignatureCancelReason };
@@ -46,11 +56,24 @@ export type SignatureRefreshDecision =
 export interface SignatureSubjectHandler {
   readonly kind: SignatureRequestKind;
   buildDocument(request: SignatureRequest): Promise<SignatureDocumentBuild>;
+  /**
+   * Runs in the core's transaction before the request leaves its open status, so a handler can refuse to apply.
+   * Returning nothing means `APPLIED`.
+   */
   applySigned(
     tx: Prisma.TransactionClient,
     request: SignatureRequest,
     evidence: SignatureEvidence,
-  ): Promise<void>;
+  ): Promise<SignatureApplyResult | void>;
+  /**
+   * The signing link email of a `LINK_EMAIL` request (first send and reminders), written to the outbox inside the
+   * caller's transaction. Returns the outbox row id, or null when nothing was queued (e.g. a blocked contact).
+   */
+  queueSigningLink?(
+    tx: Prisma.TransactionClient,
+    request: SignatureRequest,
+    input: { signingUrl: string; reminder: boolean; now: Date },
+  ): Promise<string | null>;
   /**
    * Optional hook after a single-folder refresh (reconcile job, "Status aktualisieren", ADR-0049 §5.4). It runs only
    * for a request that is still open after the refresh applied what autosign reports, so a signature made in time

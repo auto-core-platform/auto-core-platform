@@ -5633,6 +5633,8 @@ enum NotificationEventType {
   AUTOSIGN_CONNECTION_PAUSED
   /// AUT-2731: the health probe resumed a paused autosign connection.
   AUTOSIGN_CONNECTION_RESUMED
+  /// AUT-2733: the autosign signing link of an estimate, mailed to the customer (and its reminders).
+  CUSTOMER_ESTIMATE_SIGNATURE_LINK
 }
 
 enum NotificationChannel {

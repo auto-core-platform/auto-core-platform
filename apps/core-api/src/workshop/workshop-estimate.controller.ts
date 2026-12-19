@@ -69,6 +69,9 @@ import {
   WorkshopEstimateQuoteResponseDto,
 } from './dto/create-workshop-estimate-quote.dto.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
+import { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
+import { EstimateSignatureInputDto } from './dto/estimate-signature-request.dto.js';
+import { SignatureRequestResponseDto } from '../signature/signature-request.dto.js';
 import { WorkshopEstimateApprovalService } from './workshop-estimate-approval.service.js';
 import { WorkshopOverrunNoticeService } from './workshop-overrun-notice.service.js';
 import { WorkshopMechanicFindingService } from './workshop-mechanic-finding.service.js';
@@ -106,6 +109,7 @@ export class WorkshopEstimateController {
     private readonly estimateList: WorkshopEstimateListService,
     private readonly followUps: FollowUpService,
     private readonly followUpCalls: WorkshopEstimateFollowUpCallService,
+    private readonly signatures: WorkshopEstimateSignatureService,
   ) {}
 
   @Get('orders/:id/mechanic-findings')
@@ -244,7 +248,31 @@ export class WorkshopEstimateController {
   ) {
     return this.estimates.sendVersion(versionId, {
       notifyCustomerByEmail: body?.notifyCustomerByEmail === true,
+      signature: body?.signature,
     });
+  }
+
+  /** Signature request for an already sent version, e.g. sent at the counter and signed later (ADR-0049 §8.1). */
+  @Post('estimates/:versionId/signature-requests')
+  @ApiCreatedResponse({ type: SignatureRequestResponseDto })
+  @ApiHeader({ name: 'Idempotency-Key', required: false })
+  createSignatureRequest(
+    @Param('versionId', ResourceIdPipe) versionId: string,
+    @Body() body: EstimateSignatureInputDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    return this.signatures.createForSentVersion(
+      versionId,
+      body,
+      idempotencyKey,
+    );
+  }
+
+  /** The signature requests of a version, newest first. */
+  @Get('estimates/:versionId/signature-requests')
+  @ApiOkResponse({ type: SignatureRequestResponseDto, isArray: true })
+  listSignatureRequests(@Param('versionId', ResourceIdPipe) versionId: string) {
+    return this.signatures.list(versionId);
   }
 
   /** Advisor-recorded decision on a sent version (AUT-355). TECH and other roles are refused. */
