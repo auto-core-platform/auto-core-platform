@@ -38549,6 +38549,10 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "has_contact_point": {
+            "type": "boolean",
+            "description": "False when the entry has no contact point (no address on file): it has no effect."
           }
         },
         "required": [
@@ -38760,6 +38764,10 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "has_contact_point": {
+            "type": "boolean",
+            "description": "False when the entry has no contact point (no address on file): it has no effect."
           },
           "revision": {
             "type": "number"

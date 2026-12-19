@@ -183,6 +183,12 @@ export class CommunicationEventSummaryDto {
 
   @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true })
   signature_request_id?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'False when the entry has no contact point (no address on file): it has no effect.',
+  })
+  has_contact_point?: boolean;
 }
 
 export class CommunicationHistoryResponseDto {

@@ -657,6 +657,10 @@
       "public": true,
       "params": []
     },
+    "CONSENT_CONTACT_POINT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "CONTEXT_MISMATCH": {
       "public": true,
       "params": []

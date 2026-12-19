@@ -11973,6 +11973,8 @@ export interface components {
             text_snapshot?: string | null;
             /** Format: uuid */
             signature_request_id?: string | null;
+            /** @description False when the entry has no contact point (no address on file): it has no effect. */
+            has_contact_point?: boolean;
         };
         CommunicationHistoryResponseDto: {
             data: components["schemas"]["CommunicationEventSummaryDto"][];
@@ -12024,6 +12026,8 @@ export interface components {
             text_snapshot?: string | null;
             /** Format: uuid */
             signature_request_id?: string | null;
+            /** @description False when the entry has no contact point (no address on file): it has no effect. */
+            has_contact_point?: boolean;
             revision: number;
         };
         /** @enum {string} */

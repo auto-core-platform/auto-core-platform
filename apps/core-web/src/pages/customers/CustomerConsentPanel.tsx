@@ -15,6 +15,8 @@ import { ConsentSourceNote } from './privacy/ConsentSourceNote'
 import { CustomerPrivacyCards } from './privacy/CustomerPrivacyCard'
 import { useConsentPrivacyData } from './privacy/use-consent-privacy-data'
 import { useCustomerConsentActions } from './useCustomerConsentActions'
+import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { CardSkeleton } from '@/components/ui/skeleton-presets'
 import { useConsentControllerSelection } from './customer-consent-controller'
 import {
@@ -35,6 +37,7 @@ type CustomerConsentPanelProps = {
 function useConsentDialogAction(
   ready: boolean,
   disabled: boolean,
+  grantBlocked: boolean,
   setGrantOpen: (open: boolean) => void,
   setRevokeOpen: (open: boolean) => void,
 ) {
@@ -43,33 +46,59 @@ function useConsentDialogAction(
   useActionParamOpen(ready ? [ENTITY_ACTION_IDS.customerGrantConsent, ENTITY_ACTION_IDS.customerRevokeConsent] : [], () => {
     if (disabled || !canManageCustomerConsent(access)) return
     const action = new URLSearchParams(location.search).get(ACTION_DIALOG_SEARCH_PARAM)
-    if (action === ENTITY_ACTION_IDS.customerGrantConsent) setGrantOpen(true)
+    if (action === ENTITY_ACTION_IDS.customerGrantConsent && !grantBlocked) setGrantOpen(true)
     if (action === ENTITY_ACTION_IDS.customerRevokeConsent) setRevokeOpen(true)
   })
 }
 
-function ConsentRecordButtons({ customerId, disabled }: { customerId: string; disabled: boolean }) {
+const GRANT_REASON_ID = 'consent-grant-disabled-reason'
+
+/** Scrolls to the email field of the contact card and focuses its edit control (view only, nothing is saved). */
+function focusEmailField() {
+  const field = document.getElementById('customer-email-field')
+  field?.scrollIntoView({ block: 'center' })
+  field?.querySelector<HTMLElement>('button, input')?.focus()
+}
+
+function ConsentRecordButtons({
+  customerId,
+  disabled,
+  grantBlockedReason,
+}: {
+  customerId: string
+  disabled: boolean
+  grantBlockedReason: string | null
+}) {
   const { t } = useTranslation('customers')
   const actions = createCustomerPageActions(t)
   const access = useAccess()
   const actionNavigation = useRecordActionNavigation()
   return (
-    <div className='flex flex-wrap gap-2 justify-end'>
-      <RegistryActionButton
-        action={actions.grant}
-        record={{ id: customerId }}
-        runContext={actionNavigation}
-        access={access}
-        disabled={disabled}
-      />
-      <RegistryActionButton
-        variant='secondary'
-        action={actions.revoke}
-        record={{ id: customerId }}
-        runContext={actionNavigation}
-        access={access}
-        disabled={disabled}
-      />
+    <div className='flex flex-col items-end gap-1'>
+      <div className='flex flex-wrap gap-2 justify-end'>
+        <RegistryActionButton
+          action={actions.grant}
+          record={{ id: customerId }}
+          runContext={actionNavigation}
+          access={access}
+          disabled={disabled || grantBlockedReason !== null}
+          aria-describedby={disabledReasonDescribedBy(GRANT_REASON_ID, grantBlockedReason)}
+        />
+        <RegistryActionButton
+          variant='secondary'
+          action={actions.revoke}
+          record={{ id: customerId }}
+          runContext={actionNavigation}
+          access={access}
+          disabled={disabled}
+        />
+      </div>
+      <DisabledReason id={GRANT_REASON_ID} reason={grantBlockedReason} />
+      {grantBlockedReason ? (
+        <Button type='button' variant='link' className='min-h-11' data-action-exempt='ui-state' onClick={focusEmailField}>
+          {t('consent.goToEmail')}
+        </Button>
+      ) : null}
     </div>
   )
 }
@@ -110,6 +139,7 @@ export function CustomerConsentPanel({
   existingControllerLegalEntityIds,
 }: CustomerConsentPanelProps) {
   const { t: tCommon } = useTranslation('common')
+  const { t: tCustomers } = useTranslation('customers')
   const [namespaceReady, setNamespaceReady] = useState(false)
   useEffect(() => {
     void ensureNamespaceLoaded('customers').then(() => setNamespaceReady(true))
@@ -152,7 +182,8 @@ export function CustomerConsentPanel({
   } = useCustomerConsentActions(customerId, contactEmail, preferences)
 
   const ready = namespaceReady && sitesResolved && !prefsLoading
-  useConsentDialogAction(ready, isPending || !preferences, setGrantOpen, setRevokeOpen)
+  const grantBlockedReason = contactEmail?.trim() ? null : tCustomers('consent.noEmail')
+  useConsentDialogAction(ready, isPending || !preferences, grantBlockedReason !== null, setGrantOpen, setRevokeOpen)
 
   if (!ready) {
     return (
@@ -177,7 +208,11 @@ export function CustomerConsentPanel({
             error={prefsError}
             onRetry={() => void refetchPrefs()}
             actions={
-              <ConsentRecordButtons customerId={customerId} disabled={isPending || !preferences} />
+              <ConsentRecordButtons
+                customerId={customerId}
+                disabled={isPending || !preferences}
+                grantBlockedReason={grantBlockedReason}
+              />
             }
             sources={
               <ConsentSourceNote

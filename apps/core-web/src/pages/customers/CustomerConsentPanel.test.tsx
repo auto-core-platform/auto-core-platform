@@ -300,7 +300,7 @@ describe('CustomerConsentPanel grant and revoke (AUT-2447 regression)', () => {
 
   it('WHEN the grant dialog opens THEN purposes show labels, no raw enum and no text version control', async () => {
     mockQueries({ data: blocked, isLoading: false }, { data: [], isLoading: false })
-    render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' /></MemoryRouter>)
+    render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' contactEmail='a@example.com' /></MemoryRouter>)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Marketing-Einwilligung erfassen' }))
     const select = await screen.findByLabelText('Zweck')
@@ -324,5 +324,40 @@ describe('CustomerConsentPanel grant and revoke (AUT-2447 regression)', () => {
     view.rerender(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' /></MemoryRouter>)
 
     expect(within(await screen.findByTestId('consent-preferences-matrix')).getByRole('img', { name: 'Ja' })).toBeInTheDocument()
+  })
+
+  it('WHEN the customer has no email THEN grant is disabled with a visible reason and a jump link, revoke stays usable (AUT-2816)', async () => {
+    mockQueries({ data: blocked, isLoading: false }, { data: [], isLoading: false })
+    render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' contactEmail={null} /></MemoryRouter>)
+
+    const grant = await screen.findByRole('button', { name: 'Marketing-Einwilligung erfassen' })
+    expect(grant).toBeDisabled()
+    const reason = screen.getByTestId('disabled-reason')
+    expect(reason).toHaveTextContent('Keine E-Mail-Adresse hinterlegt')
+    expect(grant).toHaveAttribute('aria-describedby', reason.id)
+    expect(screen.getByRole('button', { name: 'Zum E-Mail-Feld' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Marketing widerrufen' })).toBeEnabled()
+    fireEvent.click(grant)
+    expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the customer has an email THEN no reason line and grant is enabled (AUT-2816)', async () => {
+    mockQueries({ data: blocked, isLoading: false }, { data: [], isLoading: false })
+    render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' contactEmail='a@example.com' /></MemoryRouter>)
+
+    expect(await screen.findByRole('button', { name: 'Marketing-Einwilligung erfassen' })).toBeEnabled()
+    expect(screen.queryByTestId('disabled-reason')).toBeNull()
+  })
+
+  it('WHEN a stored grant has no contact point THEN the history marks it as without effect (AUT-2816)', async () => {
+    const event = {
+      id: 'e-1', channel: 'EMAIL', purpose: 'NEWSLETTER', status: 'GRANTED', sequence: 1,
+      recorded_at: '2026-01-01T10:00:00.000Z', occurred_at: '2026-01-01T10:00:00.000Z',
+      source: 'PROFILE', revoked_at: null, has_contact_point: false,
+    }
+    mockQueries({ data: blocked, isLoading: false }, { data: [event], isLoading: false })
+    render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' contactEmail={null} /></MemoryRouter>)
+
+    expect((await screen.findAllByTestId('consent-event-no-effect')).length).toBeGreaterThan(0)
   })
 })
