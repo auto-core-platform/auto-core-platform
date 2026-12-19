@@ -4,6 +4,7 @@ import {
   WorkshopTaskStatus,
   WorkshopEstimateStatus,
   type AgentProposal,
+  type Prisma,
 } from '@prisma/client';
 import { loadTenantUserContacts } from '../common/services/tenant-user-contact.util.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -87,6 +88,7 @@ function collectOrderIds(
 }
 
 const SCOPED_FETCH_FACTOR = 4;
+const SCOPED_MAX_ROUNDS = 25;
 
 /** Read paths for proposals: list and detail, with lazy expiry and display context. */
 @Injectable()
@@ -132,19 +134,17 @@ export class AgentProposalReadService {
       ? Math.min(query.ids.length, query.limit ?? query.ids.length)
       : (query.limit ?? 50);
     const scoped = isSiteScopedSupervisor(role);
-    const candidates = await this.prisma.agentProposal.findMany({
-      where: {
-        tenant_id: tenantId,
-        ...buildProposalFilterWhere(query, matchedOrderIds),
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-      take: scoped ? Math.min(limit * SCOPED_FETCH_FACTOR, 500) : limit,
-    });
+    const where = {
+      tenant_id: tenantId,
+      ...buildProposalFilterWhere(query, matchedOrderIds),
+    };
     const proposals = scoped
-      ? (await this.filterToScope(tenantId, candidates)).slice(0, limit)
-      : candidates;
+      ? await this.listInScope(tenantId, where, limit)
+      : await this.prisma.agentProposal.findMany({
+          where,
+          orderBy: { createdAt: 'desc' },
+          take: limit,
+        });
 
     const workshopOrderSummaries = await this.loadWorkshopOrderSummaries(
       tenantId,
@@ -165,6 +165,33 @@ export class AgentProposalReadService {
         approval_blocked_code: approvalBlockedCode(role, proposal.action_type),
       })),
     };
+  }
+
+  /**
+   * Newest-first proposals a site-scoped supervisor may see. Reads batches
+   * (keyset by position) until `limit` rows are in scope, so rows of foreign
+   * sites never hide older in-scope ones. Bounded by SCOPED_MAX_ROUNDS.
+   */
+  private async listInScope(
+    tenantId: string,
+    where: Prisma.AgentProposalWhereInput,
+    limit: number,
+  ): Promise<AgentProposal[]> {
+    const batchSize = Math.max(limit * SCOPED_FETCH_FACTOR, 100);
+    const visible: AgentProposal[] = [];
+    let cursorId: string | undefined;
+    for (let round = 0; round < SCOPED_MAX_ROUNDS; round += 1) {
+      const batch = await this.prisma.agentProposal.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: batchSize,
+        ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
+      });
+      visible.push(...(await this.filterToScope(tenantId, batch)));
+      if (visible.length >= limit || batch.length < batchSize) break;
+      cursorId = batch[batch.length - 1]?.id;
+    }
+    return visible.slice(0, limit);
   }
 
   /** Keeps what a site-scoped supervisor (SALES) may see: own sites and own submissions. */

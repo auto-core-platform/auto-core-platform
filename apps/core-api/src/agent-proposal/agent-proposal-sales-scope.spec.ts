@@ -85,13 +85,14 @@ describe('Agent proposals for SALES (AUT-2792)', () => {
       }),
     );
 
-    await expect(h.service.approveProposal(proposalId)).rejects.toMatchObject({
+    const error = await h.service
+      .approveProposal(proposalId)
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ForbiddenException);
+    expect(error).toMatchObject({
       response: { code: 'AGENT_PROPOSAL_ACTION_NOT_PERMITTED' },
       status: 403,
     });
-    await expect(h.service.approveProposal(proposalId)).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
   });
 
   it('answers 404 when approving or rejecting a proposal outside the own sites', async () => {
@@ -105,5 +106,39 @@ describe('Agent proposals for SALES (AUT-2792)', () => {
     await expect(
       h.service.rejectProposal(proposalId, { reason: 'x' }),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('pages past foreign rows until limit in-scope proposals are found', async () => {
+    const foreign = (n: number) =>
+      createMockProposal({
+        id: `f-${n}`,
+        trace_id: `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`,
+        payload_json: { order_id: 'order-out' },
+      });
+    const mine = createMockProposal({
+      id: 'p-old-in-scope',
+      trace_id: '00000000-0000-0000-0000-0000000000ff',
+      payload_json: { order_id: 'order-in' },
+    });
+    // limit 2 -> batch size 100: 100 foreign rows first, the in-scope row only in batch two.
+    const first = Array.from({ length: 100 }, (_, n) => foreign(n + 1));
+    h.mockPrisma.agentProposal.findMany
+      .mockResolvedValueOnce(first)
+      .mockResolvedValueOnce([mine]);
+    h.mockPrisma.workshopOrder.findMany.mockImplementation(
+      async (args: { select: Record<string, boolean> }) =>
+        args.select.order_number
+          ? []
+          : [{ id: 'order-in', site_id: 'site-1' }],
+    );
+
+    const result = await h.reads.listProposals({ limit: 2 });
+
+    expect(result.data.map((p) => p.id)).toEqual(['p-old-in-scope']);
+    expect(h.mockPrisma.agentProposal.findMany).toHaveBeenCalledTimes(2);
+    expect(h.mockPrisma.agentProposal.findMany.mock.calls[1][0]).toMatchObject({
+      cursor: { id: 'f-100' },
+      skip: 1,
+    });
   });
 });
