@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
+import { jest } from '@jest/globals';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
-import { PrivacyDeclarationTemplateService } from '../src/settings/privacy-declaration/privacy-declaration-template.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   buildFixturePdf,
@@ -321,21 +321,24 @@ describe('privacy declaration templates (e2e, AUT-2732)', () => {
 
   it('WHEN the manifest changes between the check and the publish THEN publish answers 409 and the version stays DRAFT', async () => {
     const id = await draft(goodFields());
-    const service = app.get<{ open: (openId: string) => Promise<unknown> }>(
-      PrivacyDeclarationTemplateService,
-    );
-    const original = service.open;
-    service.open = async function (this: unknown, openId: string) {
-      service.open = original;
-      const opened = await original.call(this, openId);
-      await basePrisma.privacyDeclarationTemplateVersion.updateMany({
-        where: { id },
-        data: { notice_text_version: '2027-01' },
-      });
-      return opened;
-    };
-    const res = await act(id, 'publish');
-    service.open = original;
+    const delegate = basePrisma.privacyDeclarationTemplateVersion;
+    const realFindFirst = delegate.findFirst.bind(delegate);
+    const spy = jest
+      .spyOn(delegate, 'findFirst')
+      .mockImplementationOnce(((args: Parameters<typeof realFindFirst>[0]) =>
+        realFindFirst(args).then(async (row) => {
+          await delegate.updateMany({
+            where: { id },
+            data: { notice_text_version: '2027-01' },
+          });
+          return row;
+        })) as unknown as typeof delegate.findFirst);
+    let res: Awaited<ReturnType<typeof act>>;
+    try {
+      res = await act(id, 'publish');
+    } finally {
+      spy.mockRestore();
+    }
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('PRIVACY_TEMPLATE_PUBLISH_CONFLICT');
     const stored =
