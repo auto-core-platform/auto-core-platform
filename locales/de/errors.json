@@ -3,6 +3,10 @@
     "unexpected": "Ein unerwarteter Fehler ist aufgetreten.",
     "requestTimeout": "Der Server antwortet nicht. Bitte erneut versuchen."
   },
+  "lockedOn": {
+    "FISCAL_PERIOD_LOCKED": "Fiskalperiode ist gesperrt (Sperrdatum {{lockDay}}).",
+    "BANK_PERIOD_LOCKED": "Buchungstag ist gesperrt (Sperrdatum {{lockDay}}). In offener Periode buchen."
+  },
   "codes": {
     "ACCOUNTING_ACCOUNT_NUMBER_INVALID": "Konto ungültig. Nur Ziffern, 1 bis 9 Stellen.",
     "ACCOUNTING_MAPPING_INCOMPLETE": "Die Buchhaltungszuordnung ist unvollständig.",
@@ -66,7 +70,7 @@
     "BANK_FOREIGN_CURRENCY": "Fremdwährung nicht zuordenbar.",
     "BANK_INVOICE_NOT_FOUND": "Die Rechnung wurde nicht gefunden.",
     "BANK_INVOICE_NOT_OPEN": "Rechnung ist nicht offen (Status: $t(enums:status.{{invoiceStatus}})).",
-    "BANK_PERIOD_LOCKED": "Rechnung liegt in gesperrter Periode. Korrektur in offener Periode buchen.",
+    "BANK_PERIOD_LOCKED": "Buchungstag ist gesperrt. In offener Periode buchen.",
     "BANK_RECONCILIATION_CONFLICT": "Die Banktransaktion oder Rechnung wurde geändert oder der Betrag überschreitet den offenen Saldo. Bitte laden Sie die Seite neu und prüfen Sie die Beträge.",
     "BANK_SETTLEMENT_PENDING": "Für diese Rechnung läuft noch eine Abrechnung.",
     "BANK_STATEMENT_ACCOUNT_AMBIGUOUS": "Der Kontoauszug passt nicht zu genau einem Konto und Rechtsträger. Bitte pro Konto eine eigene Datei hochladen.",
@@ -207,6 +211,7 @@
     "CUSTOMER_PRICE_GROUP_INACTIVE": "Die Preisgruppe ist inaktiv.",
     "CUSTOMER_PRICE_GROUP_NOT_FOUND": "Preisgruppe nicht gefunden.",
     "CUSTOMER_PROPOSAL_INVALID": "Der Kundenvorschlag ist ungültig oder unvollständig.",
+    "CUSTOMER_PROPOSAL_VALUE_INVALID": "Ein Wert im Kundenvorschlag ist leer oder ungültig.",
     "CUSTOMER_RETENTION_BLOCKS_DELETE": "Dieser Kunde kann nicht gelöscht werden, solange Kontakteinstellungen oder Einwilligungsnachweise aufbewahrt werden. Nutzen Sie die Löschverarbeitung oder warten Sie das Ende der Aufbewahrungsfrist ab.",
     "CUSTOMER_STALE_PROPOSAL": "Die Kundendaten haben sich seit dem Vorschlag geändert. Bitte neu vorschlagen.",
     "CUSTOMER_VALIDATION_FAILED": "Einige Felder sind ungültig.",

@@ -4,9 +4,11 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { SiteContextService } from '../site/site-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { MechanicMediaStorage } from '../mechanic/mechanic-media.storage.js';
+import { proposedFindingLineItemSchema } from '../mechanic/mechanic-finding-propose.schema.js';
 import { MECHANIC_FINDING_ACTION_TYPE } from '../mechanic/mechanic-finding.constants.js';
 import type {
   WorkshopMechanicFindingDto,
+  WorkshopMechanicFindingLineItemDto,
   WorkshopMechanicFindingListResponseDto,
 } from './dto/workshop-mechanic-finding.dto.js';
 import { assertEstimateRole } from './workshop-estimate-scope.js';
@@ -15,6 +17,25 @@ function asRecord(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
+}
+
+function parseProposedLineItems(
+  value: unknown,
+): WorkshopMechanicFindingLineItemDto[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.flatMap((entry) => {
+    const parsed = proposedFindingLineItemSchema.safeParse(entry);
+    return parsed.success
+      ? [
+          {
+            ...parsed.data,
+            labor_operation_id: parsed.data.labor_operation_id ?? null,
+          },
+        ]
+      : [];
+  });
 }
 
 @Injectable()
@@ -97,6 +118,7 @@ export class WorkshopMechanicFindingService {
         workshop_task_id: dto.workshop_task_id,
         finding_text: dto.finding_text,
         summary: dto.summary,
+        proposed_line_items: dto.proposed_line_items,
         created_at: proposal.createdAt.toISOString(),
         media: dto.media.map((item) => ({
           ...item,
@@ -112,6 +134,7 @@ export class WorkshopMechanicFindingService {
     workshop_task_id: string;
     finding_text: string;
     summary: string | null;
+    proposed_line_items: WorkshopMechanicFindingLineItemDto[];
     media: Array<{ id: string; mime_type: string; caption: string | null }>;
   } | null {
     const payload = asRecord(proposal.payload_json);
@@ -148,6 +171,9 @@ export class WorkshopMechanicFindingService {
       finding_text: text,
       media,
       summary: typeof finding.summary === 'string' ? finding.summary : null,
+      proposed_line_items: parseProposedLineItems(
+        finding.proposed_line_items ?? payload.proposed_line_items,
+      ),
     };
   }
 

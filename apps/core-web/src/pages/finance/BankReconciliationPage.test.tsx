@@ -1133,6 +1133,7 @@ describe('BankReconciliationPage undo wording (AUT-1105)', () => {
             statusCode: status,
             code,
             message: 'Transaction date 2026-11-10 is in a locked fiscal period.',
+            lockDay: '2026-11-30',
           },
           status,
         )
@@ -1148,7 +1149,11 @@ describe('BankReconciliationPage undo wording (AUT-1105)', () => {
     fireEvent.click(await screen.findByRole('button', { name: deFinance.bankReconciliation.undoDialog.confirm }))
 
     await waitFor(() => {
-      expect(errorSpy).toHaveBeenCalledWith(deErrors.codes[code])
+      expect(errorSpy).toHaveBeenCalledWith(
+        code in deErrors.lockedOn
+          ? deErrors.lockedOn[code as keyof typeof deErrors.lockedOn].replace('{{lockDay}}', '30.11.2026')
+          : deErrors.codes[code],
+      )
     })
     expect(errorSpy).not.toHaveBeenCalledWith(deFinance.bankReconciliation.toast.undoFailed)
     expect(screen.getByRole('option', { name: /Max Mustermann/i })).toBeInTheDocument()

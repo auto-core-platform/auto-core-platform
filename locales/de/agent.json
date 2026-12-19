@@ -96,6 +96,15 @@
     "rejectSuccess": "Vorschlag abgelehnt",
     "approveError": "Fehler beim Genehmigen des Vorschlags",
     "rejectError": "Fehler beim Ablehnen des Vorschlags",
+    "settled": {
+      "rejected": "Bereits abgelehnt",
+      "rejectedBy": "Bereits abgelehnt von {{name}}",
+      "approved": "Bereits genehmigt",
+      "approvedBy": "Bereits genehmigt von {{name}}",
+      "reasonSuffix": " – Grund: {{reason}}",
+      "expired": "Abgelaufen am {{date}}",
+      "failed": "Ausführung fehlgeschlagen"
+    },
     "targetUnknown": "Datensatz",
     "actionType": "Aktionstyp",
     "copyId": "Kopieren",
@@ -151,7 +160,21 @@
       "photosUnavailable_other": "{{count}} Fotos nicht abrufbar"
     },
     "approveProposalAction": "Vorschlag freigeben",
-    "rejectProposalAction": "Vorschlag ablehnen"
+    "rejectProposalAction": "Vorschlag ablehnen",
+    "subject": {
+      "holder": "Halter",
+      "invoice": "Rechnung",
+      "when": "Termin",
+      "bay": "Bühne",
+      "issue": "Anliegen",
+      "recipient": "Empfänger",
+      "sumGross": "Summe brutto",
+      "noticeTitle": "Titel",
+      "noticeText": "Text",
+      "percent": "Rabatt",
+      "reason": "Grund",
+      "becomes": "wird zu"
+    }
   },
   "rejectDialog": {
     "title": "Agenten-Vorschlag ablehnen",

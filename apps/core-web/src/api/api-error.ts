@@ -1,5 +1,5 @@
 import { i18n } from '@/lib/i18n'
-import { formatNumber, formatQuantityLocalized } from '@/lib/format'
+import { formatIsoDateOnlyLocalized, formatNumber, formatQuantityLocalized } from '@/lib/format'
 import { wireCodeForHttpStatus } from './http-status-fallback-codes'
 import { fetchWithAuth } from "./client";
 import { isRequestTimeoutError } from './request-timeout'
@@ -113,6 +113,8 @@ function formatNumericParams(params: Record<string, string>): Record<string, str
     const value = params[key]
     if (value && /^\d+$/.test(value)) params[key] = formatNumber(Number(value))
   }
+  const lockDay = params.lockDay
+  if (lockDay && /^\d{4}-\d{2}-\d{2}$/.test(lockDay)) params.lockDay = formatIsoDateOnlyLocalized(lockDay, i18n.language)
   for (const key of LIMIT_PARAMS) {
     const value = params[key]
     if (value && /^-?\d+\.\d+$/.test(value)) params[key] = formatQuantityLocalized(value, i18n.language)
@@ -192,6 +194,9 @@ function translateErrorCode(
   params?: Record<string, string>,
   interpolate?: Record<string, string | undefined>,
 ): string {
+  // AUT-2907: lock codes name the lock date when the API sends it; the plain text has no placeholder.
+  const dated = params?.lockDay ? i18n.t(`errors:lockedOn.${code}`, { defaultValue: '', ...params }) : ''
+  if (dated) return dated
   return i18n.t(`errors:codes.${code}`, {
     defaultValue: '',
     ...params,

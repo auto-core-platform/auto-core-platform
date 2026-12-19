@@ -6,8 +6,7 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import { toast } from 'sonner'
 import * as requisitionApi from '@/api/parts-requisitions'
 import * as vendorApi from '@/api/vendors'
-import type { PartsRequisition, PartsShortage } from '@/api/types'
-import { PENDING_REQUISITIONS_STORAGE_KEY } from './pending-requisitions'
+import type { PartsShortage } from '@/api/types'
 import PartsShortageQueue from './PartsShortageQueue'
 
 registerGermanUiForTests()
@@ -80,7 +79,6 @@ describe('PartsShortageQueue', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    window.sessionStorage.clear()
     mutate = vi.fn()
     asMock(requisitionApi.useOrderShortages).mockReturnValue({ mutate, isPending: false })
     reserveMutate = vi.fn()
@@ -220,36 +218,22 @@ describe('PartsShortageQueue', () => {
     expect(screen.queryByText(text.noVendors)).not.toBeInTheDocument()
   })
 
-  it('keeps a raised requisition orderable after the queue refetched without its lines, with the stored costs', async () => {
-    const sheet = {
-      id: 'req-1',
-      lines: [
-        { id: 'l1', reservationId: 'res-1', workshopTaskLineItemId: 'line-1', itemNo: 'BP-1', description: 'Bremsbeläge', workshopOrderNumber: 'WO-2026-0003', quantity: '1' },
-      ],
-    } as unknown as PartsRequisition
+  it('keeps the row, vendor and price after a rejected order so both can be changed (AUT-2758)', async () => {
     setShortages({ data: [brakePads] })
-    mutate.mockImplementationOnce((_vars, options) =>
-      options.onError(new requisitionApi.RequisitionOrderError('x', sheet, { 'line-1': 42.5 })),
-    )
-    const view = renderPage()
+    mutate.mockImplementationOnce((_vars, options) => options.onError(new Error('x')))
+    renderPage()
     fireEvent.click(screen.getByRole('combobox'))
     fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+    fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), { target: { value: '99999999999' } })
     fireEvent.click(screen.getByRole('button', { name: text.order }))
     expect(toast.error).toHaveBeenCalledWith(text.orderFailed)
+    expect(screen.getAllByTestId('shortage-row')).toHaveLength(1)
+    expect(screen.getByLabelText(deFinance.columns.unitCost)).toHaveValue('99999999999')
 
-    // The requisition's slices now count as reserved: the queue no longer lists the line.
-    setShortages({ data: [] })
-    view.rerender(
-      <MemoryRouter>
-        <PartsShortageQueue />
-      </MemoryRouter>,
-    )
-    expect(screen.getByTestId('pending-requisition')).toHaveTextContent('BP-1 Bremsbeläge · WO-2026-0003')
-    fireEvent.click(screen.getByRole('combobox'))
-    fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+    fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), { target: { value: '45' } })
     fireEvent.click(screen.getByRole('button', { name: text.order }))
     expect(mutate).toHaveBeenLastCalledWith(
-      { vehicleMakeBrandId: 7, vendorId: 'v-1', pending: { requisition: sheet, unitCostByLine: { 'line-1': 42.5 } } },
+      { vehicleMakeBrandId: 7, vendorId: 'v-1', lines: [{ shortage: brakePads, unitCost: 45 }] },
       expect.any(Object),
     )
   })
@@ -347,90 +331,6 @@ describe('PartsShortageQueue', () => {
       setShortages({ data: [freeText] })
       renderPage()
       expect(screen.queryByTestId('shortage-stock')).not.toBeInTheDocument()
-    })
-  })
-
-  describe('a pending requisition (AUT-1575)', () => {
-    const sheet = {
-      id: 'req-1',
-      lines: [{ id: 'l1', reservationId: 'res-1', workshopTaskLineItemId: 'line-1', itemNo: 'BP-1', description: 'Bremsbeläge', workshopOrderNumber: 'WO-2026-0003', quantity: '1' }],
-    } as unknown as PartsRequisition
-    const otherVwShortage: PartsShortage = { ...brakePads, workshopTaskLineItemId: 'line-9', itemNo: 'ZF-9', description: 'Zündkerzen' }
-
-    const seedPending = () =>
-      window.sessionStorage.setItem(
-        PENDING_REQUISITIONS_STORAGE_KEY,
-        JSON.stringify([{ brandId: 7, make: 'VW', requisition: sheet, unitCostByLine: { 'line-1': 42.5 } }]),
-      )
-
-    it('hides only its own lines: a new shortage of the same make stays orderable', () => {
-      seedPending()
-      setShortages({ data: [brakePads, otherVwShortage] })
-      renderPage()
-      expect(screen.getByTestId('pending-requisition')).toBeInTheDocument()
-      const rows = screen.getAllByTestId('shortage-row')
-      expect(rows).toHaveLength(1)
-      expect(rows[0]).toHaveTextContent('ZF-9 Zündkerzen')
-    })
-
-    it('drops the entry when the retry is rejected for good (409) and the make stays orderable', async () => {
-      seedPending()
-      setShortages({ data: [otherVwShortage] })
-      mutate.mockImplementation((_vars, options) =>
-        options.onError(new requisitionApi.RequisitionOrderError('x', sheet, {}, 409)),
-      )
-      renderPage()
-      fireEvent.click(screen.getAllByRole('combobox')[0])
-      fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
-      fireEvent.click(screen.getAllByRole('button', { name: text.order })[0])
-      expect(screen.queryByTestId('pending-requisition')).not.toBeInTheDocument()
-      expect(screen.getByTestId('shortage-group')).toBeInTheDocument()
-      expect(window.sessionStorage.getItem(PENDING_REQUISITIONS_STORAGE_KEY)).toBe('[]')
-    })
-
-    it('keeps the entry on a transient failure (500)', async () => {
-      seedPending()
-      setShortages({ data: [] })
-      mutate.mockImplementation((_vars, options) =>
-        options.onError(new requisitionApi.RequisitionOrderError('x', sheet, {}, 500)),
-      )
-      renderPage()
-      fireEvent.click(screen.getByRole('combobox'))
-      fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
-      fireEvent.click(screen.getByRole('button', { name: text.order }))
-      expect(screen.getByTestId('pending-requisition')).toBeInTheDocument()
-    })
-
-    it('keeps the entry when the vendor is not found (404): another vendor may still work', async () => {
-      seedPending()
-      setShortages({ data: [] })
-      mutate.mockImplementation((_vars, options) =>
-        options.onError(new requisitionApi.RequisitionOrderError('x', sheet, {}, 404)),
-      )
-      renderPage()
-      fireEvent.click(screen.getByRole('combobox'))
-      fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
-      fireEvent.click(screen.getByRole('button', { name: text.order }))
-      expect(screen.getByTestId('pending-requisition')).toBeInTheDocument()
-    })
-
-    it('offers the retry only vendors that carry the stored article brands (AUT-2757)', async () => {
-      window.sessionStorage.setItem(
-        PENDING_REQUISITIONS_STORAGE_KEY,
-        JSON.stringify([{ brandId: 11, make: 'Skoda', requisition: sheet, unitCostByLine: {}, articleBrandIds: [9] }]),
-      )
-      setShortages({ data: [] })
-      renderPage()
-      fireEvent.click(screen.getByRole('combobox'))
-      expect(await screen.findByRole('option', { name: 'Audi only' })).toBeInTheDocument()
-      expect(screen.queryByRole('option', { name: 'Teile Nord' })).not.toBeInTheDocument()
-    })
-
-    it('ignores stored entries of an unknown shape', () => {
-      window.sessionStorage.setItem(PENDING_REQUISITIONS_STORAGE_KEY, '[{"brandId":7}]')
-      setShortages({ data: [] })
-      renderPage()
-      expect(screen.queryByTestId('pending-requisition')).not.toBeInTheDocument()
     })
   })
 })

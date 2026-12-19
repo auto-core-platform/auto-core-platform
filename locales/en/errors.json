@@ -3,6 +3,10 @@
     "unexpected": "An unexpected error occurred.",
     "requestTimeout": "The server is not responding. Please try again."
   },
+  "lockedOn": {
+    "FISCAL_PERIOD_LOCKED": "Fiscal period locked (lock date {{lockDay}}).",
+    "BANK_PERIOD_LOCKED": "Booking day locked (lock date {{lockDay}}). Book in an open period."
+  },
   "codes": {
     "ACCOUNTING_ACCOUNT_NUMBER_INVALID": "Invalid account. Digits only, 1 to 9 characters.",
     "ACCOUNTING_MAPPING_INCOMPLETE": "Accounting mapping is incomplete.",
@@ -66,7 +70,7 @@
     "BANK_FOREIGN_CURRENCY": "Foreign-currency bookings cannot be allocated.",
     "BANK_INVOICE_NOT_FOUND": "The invoice was not found.",
     "BANK_INVOICE_NOT_OPEN": "The invoice is not open (status: $t(enums:status.{{invoiceStatus}})).",
-    "BANK_PERIOD_LOCKED": "The invoice is in a locked period. Book the correction in an open one.",
+    "BANK_PERIOD_LOCKED": "The booking day is locked. Book in an open period.",
     "BANK_RECONCILIATION_CONFLICT": "The transfer or invoice changed, or the allocation exceeds the available balance. Refresh and review the amounts.",
     "BANK_SETTLEMENT_PENDING": "A settlement of this invoice is still pending.",
     "BANK_STATEMENT_ACCOUNT_AMBIGUOUS": "The bank statement does not match exactly one account and legal entity. Upload one file per account.",
@@ -207,8 +211,9 @@
     "CUSTOMER_PRICE_GROUP_INACTIVE": "Customer price group inactive.",
     "CUSTOMER_PRICE_GROUP_NOT_FOUND": "Customer price group not found.",
     "CUSTOMER_PROPOSAL_INVALID": "CUSTOMER_PROPOSAL_INVALID: not a customer create proposal",
+    "CUSTOMER_PROPOSAL_VALUE_INVALID": "A value in the customer proposal is empty or invalid.",
     "CUSTOMER_RETENTION_BLOCKS_DELETE": "This customer cannot be deleted while contact preferences or consent proof are retained. Use erasure processing or wait for the retention period to end.",
-    "CUSTOMER_STALE_PROPOSAL": "Customer stale proposal.",
+    "CUSTOMER_STALE_PROPOSAL": "Customer data changed since the proposal. Propose again.",
     "CUSTOMER_VALIDATION_FAILED": "Some fields are invalid.",
     "CUSTOMER_VAT_ID_INVALID": "The VAT ID is invalid. Check the format for Austria or Germany.",
     "CUSTOM_FIELDS_DISABLED": "Custom fields disabled.",
