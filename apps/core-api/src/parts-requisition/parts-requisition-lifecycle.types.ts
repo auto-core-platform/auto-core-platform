@@ -47,7 +47,11 @@ export type ShortageLine = {
   description: string;
   quantity: Prisma.Decimal;
   catalog_item_id: string | null;
-  catalog_item: { cost_price: Prisma.Decimal | null } | null;
+  catalog_item: {
+    cost_price: Prisma.Decimal | null;
+    brand_id: number | null;
+    brand: { name: string } | null;
+  } | null;
   parts_reservations: Array<{
     quantity: Prisma.Decimal;
     quantity_consumed: Prisma.Decimal;
@@ -118,6 +122,7 @@ export type RequisitionDetail = {
 
 export type RequisitionCatalogItemWithBrand = {
   id: string;
+  sku: string;
   brand_id: number | null;
   brand: { id: number; name: string } | null;
 };

@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDate, formatQuantity } from '@/lib/format'
 import type { PendingRequisition } from './pending-requisitions'
-import { isOrderable, parseUnitCost, shortageGroupKey, vendorsForBrand, type ShortageGroup } from './shortage-groups'
+import { articleBrandIds, blockingShortages, isOrderable, parseUnitCost, shortageGroupKey, vendorsForBrands, type ShortageGroup } from './shortage-groups'
 
 function JobSummary({ shortage }: { shortage: PartsShortage }) {
   const { t } = useTranslation('finance')
@@ -107,16 +107,19 @@ export function VendorPicker({
   value,
   onChange,
   id,
+  emptyHint,
 }: {
   vendors: Vendor[]
   loaded: boolean
   value: string
   onChange: (id: string) => void
   id: string
+  /** Replaces the generic "no vendor" line, e.g. with the parts no vendor carries. */
+  emptyHint?: string
 }) {
   const { t } = useTranslation('finance')
   if (!loaded) return null
-  if (vendors.length === 0) return <p className="text-sm text-destructive">{t('shortages.noVendors')}</p>
+  if (vendors.length === 0) return <p className="text-sm text-destructive" data-testid="no-vendor-hint">{emptyHint ?? t('shortages.noVendors')}</p>
   return (
     <div className="grid gap-1">
       <Label htmlFor={id}>{t('columns.vendor')}</Label>
@@ -136,26 +139,31 @@ export function VendorPicker({
   )
 }
 
-function orderBlockedReason(t: TFunction<'finance'>, state: { vendorId: string; lineCount: number; costsValid: boolean }) {
+function orderBlockedReason(t: TFunction<'finance'>, state: { vendorId: string; lineCount: number; costsValid: boolean; noFit: boolean }) {
+  if (state.noFit) return t('shortages.reason.noFit')
   if (!state.vendorId) return t('shortages.reason.vendor')
   if (state.lineCount === 0) return t('shortages.reason.lines')
   return state.costsValid ? null : t('shortages.reason.cost')
 }
 
-function useGroupOrder(group: ShortageGroup, onPending: (entry: PendingRequisition) => void) {
+function useGroupOrder(group: ShortageGroup, vendors: Vendor[], onPending: (entry: PendingRequisition) => void) {
   const { t } = useTranslation('finance')
   const navigate = useNavigate()
   const order = useOrderShortages()
   const orderable = group.shortages.filter(isOrderable)
   const [deselected, setDeselected] = useState<Set<string>>(new Set())
   const [costs, setCosts] = useState<Record<string, string>>({})
-  const [vendorId, setVendorId] = useState('')
+  const [chosenVendorId, setVendorId] = useState('')
 
   const costOf = (shortage: PartsShortage) => costs[shortage.workshopTaskLineItemId] ?? shortage.suggestedUnitCost ?? ''
   const selected = orderable.filter((shortage) => !deselected.has(shortage.workshopTaskLineItemId))
   const parsed = selected.map((shortage) => ({ shortage, unitCost: parseUnitCost(costOf(shortage)) }))
+  const brandIds = articleBrandIds(selected)
+  const fittingVendors = vendorsForBrands(vendors, brandIds)
+  const vendorId = fittingVendors.some((vendor) => vendor.id === chosenVendorId) ? chosenVendorId : ''
+  const blockers = fittingVendors.length === 0 ? blockingShortages(vendors, selected) : []
   const ready = Boolean(vendorId) && parsed.length > 0 && parsed.every((line) => line.unitCost !== null)
-  const reason = orderBlockedReason(t, { vendorId, lineCount: parsed.length, costsValid: parsed.every((line) => line.unitCost !== null) })
+  const reason = orderBlockedReason(t, { vendorId, lineCount: parsed.length, costsValid: parsed.every((line) => line.unitCost !== null), noFit: vendors.length > 0 && fittingVendors.length === 0 })
 
   const submit = () => {
     if (!ready) return
@@ -169,7 +177,7 @@ function useGroupOrder(group: ShortageGroup, onPending: (entry: PendingRequisiti
         },
         onError: (error) => {
           if (error instanceof RequisitionOrderError) {
-            onPending({ brandId: group.brandId, make: group.make, requisition: error.requisition, unitCostByLine: error.unitCostByLine })
+            onPending({ brandId: group.brandId, make: group.make, requisition: error.requisition, unitCostByLine: error.unitCostByLine, articleBrandIds: brandIds })
           }
           toast.error(getErrorMessage(error, t('shortages.orderFailed')))
         },
@@ -180,6 +188,8 @@ function useGroupOrder(group: ShortageGroup, onPending: (entry: PendingRequisiti
   return {
     vendorId,
     setVendorId,
+    fittingVendors,
+    blockers,
     ready,
     reason,
     submit,
@@ -209,8 +219,11 @@ export function ShortageGroupCard({
   onPending: (entry: PendingRequisition) => void
 }) {
   const { t } = useTranslation('finance')
-  const state = useGroupOrder(group, onPending)
-  const brandVendors = vendorsForBrand(vendors, group.brandId)
+  const state = useGroupOrder(group, vendors, onPending)
+  const emptyHint =
+    state.blockers.length > 0
+      ? t('shortages.noVendorForParts', { parts: state.blockers.map((shortage) => shortage.catalogItemBrandName ? `${shortage.itemNo} (${shortage.catalogItemBrandName})` : shortage.itemNo).join(', ') })
+      : undefined
   const groupId = `shortage-${shortageGroupKey(group.brandId, group.make)}`
   return (
     <Card data-testid="shortage-group">
@@ -231,7 +244,7 @@ export function ShortageGroupCard({
           ))}
         </ul>
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <VendorPicker vendors={brandVendors} loaded={vendorsLoaded} value={state.vendorId} onChange={state.setVendorId} id={groupId} />
+          <VendorPicker vendors={state.fittingVendors} loaded={vendorsLoaded} value={state.vendorId} onChange={state.setVendorId} id={groupId} emptyHint={emptyHint} />
           <div className="grid gap-1 max-sm:w-full">
             <SubmitButtonPending
               pending={state.isPending}

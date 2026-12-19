@@ -1,4 +1,8 @@
 import { AtpService } from '../inventory/atp.service.js';
+import {
+  assertOrderLineSumWithinCapAfterAdd,
+  toCapAmounts,
+} from './workshop-line-total-cap.js';
 import { lockReservationRows } from './workshop-task.helpers.js';
 import { reserveNewPartLines } from './workshop-line-reservation.helpers.js';
 import { assertOrderEditable } from './workshop-order.helpers.js';
@@ -153,6 +157,12 @@ export class WorkshopPackageLineService {
       packageVersionId: version.id,
       packageGroupId: groupId,
       packageName: pkg.name,
+    });
+    await assertOrderLineSumWithinCapAfterAdd(tx, {
+      tenantId,
+      siteId,
+      orderId,
+      added: lines.map(toCapAmounts),
     });
     const created = [];
     // Distinct, increasing timestamps keep the package's item order stable on documents.

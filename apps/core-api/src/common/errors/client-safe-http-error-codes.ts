@@ -17,6 +17,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_ORDER_ALREADY_INVOICED',
   'INVOICE_NOT_DRAFT',
   'CREDIT_NOTE_STALE',
+  'VENDOR_BRAND_NOT_SUPPORTED',
   'BANK_ALLOCATION_INVALID_AMOUNT',
   'BANK_ALLOCATION_EXCEEDS_BALANCE',
   'BANK_ALLOCATION_EXCEEDS_TRANSFER',
@@ -522,6 +523,15 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_TRANSFER_QTY_TOO_LARGE',
   // AUT-1693: vehicle purchase/sale price cap. The forms show the message at the price field.
   'VEHICLE_PRICE_TOO_LARGE',
+  // AUT-2495: workshop line item caps (Decimal(10,3)/(10,2)). The line editor shows the message at the field.
+  'LINE_ITEM_QUANTITY_TOO_LARGE',
+  'LINE_ITEM_PRICE_TOO_LARGE',
+  'LINE_ITEM_HOURS_TOO_LARGE',
+  // AUT-2495 R6: order or document total above the cap (422). The line editor shows it at the table.
+  'ESTIMATE_TOTAL_TOO_LARGE',
+  // AUT-2495 R8: inventory price decimals/range.
+  'PRICE_TOO_PRECISE',
+  'PRICE_OUT_OF_RANGE',
   'LOANER_DAILY_RATE_TOO_LARGE',
   'LOANER_FEE_TOO_LARGE',
   'LOANER_ODOMETER_TOO_LARGE',
@@ -753,6 +763,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'RECEIPT_WAREHOUSE_REQUIRED',
   'RECEIPT_GENERAL_BIN_CONFLICT',
   'PURCHASE_RECEIPT_ACCEPT_RESERVED',
+  'PURCHASE_RECEIPT_LOCATION_REQUIRED',
+  'PURCHASE_RECEIPT_LOCATION_UNAVAILABLE',
   'PURCHASE_ORDER_COMPLETED_READ_ONLY',
   'PURCHASE_ORDER_CANCELLED_READ_ONLY',
   'PURCHASE_ORDER_LAST_ITEM_USE_CANCEL',
@@ -1556,6 +1568,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   BANK_STATEMENT_INVALID_ENTRY: ['entry', 'field'],
   // AUT-2546: the invoice status that blocks the allocation (a fixed enum value, never an id or amount).
   BANK_INVOICE_NOT_OPEN: ['invoiceStatus'],
+  // AUT-2757: vendor, article brand and article number of the refused purchase-order line.
+  VENDOR_BRAND_NOT_SUPPORTED: ['vendorName', 'brandName', 'itemNo'],
   // Names the 1-based package position and the code/SKU that matched nothing.
   LABOR_PACKAGE_OPERATION_NOT_FOUND: ['position', 'reference'],
   LABOR_PACKAGE_PART_NOT_FOUND: ['position', 'reference'],

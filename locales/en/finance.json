@@ -551,7 +551,7 @@
         "toTote": "→ Job tote {{code}}",
         "toWarehouse": "→ {{warehouse}}",
         "chooseWarehouse": "→ Choose warehouse",
-        "noTote": "No job tote – receipt not possible",
+        "noTote": "→ Free job tote, else stock",
         "receiveAll": "Receive all",
         "quantityLabel": "Received quantity {{item}}",
         "takeRest": "Take remaining",
@@ -1467,10 +1467,12 @@
     "selectLine": "Select {{item}}",
     "missing": "Missing: {{quantity}}",
     "assign": "Assign article",
-    "noVendors": "No vendor for this make.",
+    "noVendors": "No matching vendor.",
+    "noVendorForParts": "No vendor for all parts: {{parts}}",
     "vendorPlaceholder": "Choose vendor",
     "order": "Order",
     "reason": {
+      "noFit": "Order parts separately",
       "vendor": "Select a vendor",
       "cost": "Enter unit cost",
       "lines": "Select a line"

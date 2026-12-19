@@ -38,8 +38,20 @@ export function parseUnitCost(raw: string): number | null {
   return raw.trim() !== '' && Number.isFinite(value) && value >= 0 ? Math.round(value * 100) / 100 : null
 }
 
-/** Vendors offered for a group: those supporting its brand; every vendor when the make is not linked to a brand. */
-export function vendorsForBrand(vendors: Vendor[], brandId: number | null) {
-  if (brandId === null) return vendors
-  return vendors.filter((vendor) => (vendor.supportedBrands ?? []).some((brand) => brand.id === brandId))
+const carriesBrand = (vendor: Vendor, brandId: number) => (vendor.supportedBrands ?? []).some((brand) => brand.id === brandId)
+
+/** AUT-2757: the backend checks the brand of the article, not of the vehicle; an article without a brand fits every vendor. */
+export function vendorsForBrands(vendors: Vendor[], brandIds: number[]): Vendor[] {
+  return vendors.filter((vendor) => brandIds.every((id) => carriesBrand(vendor, id)))
+}
+
+export function articleBrandIds(shortages: PartsShortage[]): number[] {
+  return [...new Set(shortages.map((shortage) => shortage.catalogItemBrandId).filter((id): id is number => id != null))]
+}
+
+/** Parts to name when no vendor carries them all: those no vendor carries, else every part with a brand. */
+export function blockingShortages(vendors: Vendor[], shortages: PartsShortage[]): PartsShortage[] {
+  const branded = shortages.filter((shortage) => shortage.catalogItemBrandId != null)
+  const unserved = branded.filter((shortage) => !vendors.some((vendor) => carriesBrand(vendor, shortage.catalogItemBrandId ?? -1)))
+  return unserved.length > 0 ? unserved : branded
 }

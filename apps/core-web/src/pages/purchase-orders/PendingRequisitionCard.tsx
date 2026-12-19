@@ -8,9 +8,9 @@ import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatQuantity } from '@/lib/format'
-import { vendorsForBrand } from './shortage-groups'
 import { pendingKey, type PendingRequisition } from './pending-requisitions'
 import { VendorPicker } from './ShortageGroupCard'
+import { vendorsForBrands } from './shortage-groups'
 
 const TERMINAL_STATUSES: ReadonlySet<number> = new Set([409, 422])
 
@@ -30,7 +30,7 @@ export function PendingRequisitionCard({
   const navigate = useNavigate()
   const order = useOrderShortages()
   const [vendorId, setVendorId] = useState('')
-  const brandVendors = vendorsForBrand(vendors, pending.brandId)
+  const brandVendors = vendorsForBrands(vendors, Array.isArray(pending.articleBrandIds) ? pending.articleBrandIds : [])
 
   const retry = () =>
     order.mutate(

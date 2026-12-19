@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import {
   LocationType,
+  PartsReservationKind,
   PartsReservationStatus,
   PurchaseOrderStatus,
   TransactionType,
@@ -19,6 +20,7 @@ import {
 } from '../inventory/ledger.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import { AtpService } from '../inventory/atp.service.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
 import {
   assertReceiptInput,
@@ -47,6 +49,7 @@ import {
   lockWorkshopTaskLineItems,
   lockWorkshopTasks,
 } from './purchase-lock.helpers.js';
+import { assignFreeToteToOrder } from '../workshop/workshop-staging-tote.helpers.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -118,6 +121,8 @@ export interface ReceiptResult {
 interface PendingReceiptEntry {
   poItemId: string;
   entry: RecordTransactionParams;
+  /** The stock this entry's quantity must be reserved on after the ledger row is booked (no-tote fallback). */
+  reserveOnStock?: { catalogItemId: string; locationId: string };
 }
 
 interface ApplyReceiptItemsParams {
@@ -127,6 +132,8 @@ interface ApplyReceiptItemsParams {
   generalBinId: string;
   poItemById: Map<string, ReceiptPoItem>;
   validatedItems: ValidatedAggregatedReceiptItem[];
+  /** Tote per workshop order that got one during this receipt. */
+  assignedTotes: Map<string, string>;
 }
 
 interface StageReservationParams {
@@ -201,19 +208,8 @@ function assertOverDeliveryAcceptable(
   }
 }
 
-function requireJobTote(
-  reservation: ReceiptReservation,
-  poItemId: string,
-): string {
-  const toteId =
-    reservation.workshop_task_line_item.workshop_task.workshop_order
-      .staging_location_id;
-  if (!toteId) {
-    throw new UnprocessableEntityException(
-      `Workshop order for purchase order item ${poItemId} has no staging tote assigned.`,
-    );
-  }
-  return toteId;
+function reservationOrder(reservation: ReceiptReservation) {
+  return reservation.workshop_task_line_item.workshop_task.workshop_order;
 }
 
 @Injectable()
@@ -223,6 +219,7 @@ export class PurchaseReceiptService {
     private readonly ledgerService: LedgerService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
+    private readonly atp: AtpService,
   ) {}
 
   /**
@@ -440,6 +437,12 @@ export class PurchaseReceiptService {
       warehouseRootId,
     );
 
+    const assignedTotes = await this.assignMissingTotes(
+      tx,
+      tenantId,
+      siteId,
+      validatedItems.map((item) => poItemById.get(item.poItem.id)),
+    );
     const { pending, affectedTaskIds } = await this.applyReceiptItems(tx, {
       tenantId,
       siteId,
@@ -447,12 +450,14 @@ export class PurchaseReceiptService {
       generalBinId: generalBin.id,
       poItemById,
       validatedItems,
+      assignedTotes,
     });
 
     const ledgerRowIds = await this.ledgerService.recordTransactions(
       pending.map((p) => p.entry),
       tx,
     );
+    await this.reserveReceivedStock(tx, tenantId, siteId, pending);
     await this.incrementTaskVersions(tx, tenantId, affectedTaskIds);
     if (document) {
       await createReceiptDocument(tx, {
@@ -481,6 +486,30 @@ export class PurchaseReceiptService {
         ledgerRowId: ledgerRowIds[index],
       })),
     };
+  }
+
+  /**
+   * Orders of received reserved items that hold no tote yet get the next free one (AUT-2759). Sequential, so the
+   * totes handed out in one receipt differ. An order stays without tote when none is free.
+   */
+  private async assignMissingTotes(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    items: Array<ReceiptPoItem | undefined>,
+  ): Promise<Map<string, string>> {
+    const assigned = new Map<string, string>();
+    const tried = new Set<string>();
+    for (const item of items) {
+      const reservation = item?.parts_reservation;
+      if (!isAllocatedReservation(reservation)) continue;
+      const order = reservationOrder(reservation);
+      if (order.staging_location_id || tried.has(order.id)) continue;
+      tried.add(order.id);
+      const tote = await assignFreeToteToOrder(tx, tenantId, siteId, order.id);
+      if (tote) assigned.set(order.id, tote.id);
+    }
+    return assigned;
   }
 
   private async loadReceiptOrder(
@@ -537,7 +566,38 @@ export class PurchaseReceiptService {
 
       const reservation = poItem.parts_reservation;
       if (isAllocatedReservation(reservation)) {
-        const toteId = requireJobTote(reservation, poItem.id);
+        const order = reservationOrder(reservation);
+        const toteId =
+          order.staging_location_id ?? params.assignedTotes.get(order.id);
+        if (!toteId) {
+          // No free tote: the goods go to the general bin as an ON_HAND reservation of the order (AUT-2759).
+          const slice = await this.splitReservationToStock(tx, {
+            tenantId: params.tenantId,
+            reservation,
+            quantity: validatedItem.quantity,
+            locationId: params.generalBinId,
+          });
+          pending.push({
+            poItemId: poItem.id,
+            entry: {
+              itemId: poItem.catalog_item_id,
+              locationId: params.generalBinId,
+              quantity: validatedItem.quantity,
+              type: TransactionType.PURCHASE_RECEIPT,
+              referenceId: params.orderNumber,
+              costBasis: poItem.unit_cost,
+              partsReservationId: slice.id,
+            },
+            reserveOnStock: {
+              catalogItemId: poItem.catalog_item_id,
+              locationId: params.generalBinId,
+            },
+          });
+          affectedTaskIds.add(
+            reservation.workshop_task_line_item.workshop_task_id,
+          );
+          return;
+        }
         await this.stageReservation(tx, {
           tenantId: params.tenantId,
           reservation,
@@ -613,6 +673,91 @@ export class PurchaseReceiptService {
     }
   }
 
+  /**
+   * Splits the received quantity off the order reservation into an open ON_HAND reservation at the bin, so the
+   * order can pick it like any reserved stock. The original slice shrinks by it; an emptied slice is detached.
+   */
+  private async splitReservationToStock(
+    tx: Prisma.TransactionClient,
+    params: {
+      tenantId: string;
+      reservation: ReceiptReservation;
+      quantity: Decimal;
+      locationId: string;
+    },
+  ): Promise<{ id: string }> {
+    const { reservation } = params;
+    const remaining = new Decimal(reservation.quantity).sub(params.quantity);
+    const received = new Decimal(reservation.quantity_received);
+    const shrunk = await tx.partsReservation.updateMany({
+      where: {
+        tenant_id: params.tenantId,
+        id: reservation.id,
+        status: {
+          in: [PartsReservationStatus.OPEN, PartsReservationStatus.ORDERED],
+        },
+        detached_at: null,
+        quantity_received: received,
+      },
+      data: remaining.lte(0)
+        ? {
+            quantity: new Decimal(0),
+            status: PartsReservationStatus.CANCELLED,
+            detached_at: new Date(),
+          }
+        : {
+            quantity: remaining,
+            status: determineReceivedReservationStatus(remaining, received),
+          },
+    });
+    if (shrunk.count !== 1) {
+      throw new ConflictException(
+        `Parts reservation ${reservation.id} changed during receipt. Please refresh and try again.`,
+      );
+    }
+    return tx.partsReservation.create({
+      data: {
+        tenant_id: params.tenantId,
+        workshop_task_line_item_id: reservation.workshop_task_line_item.id,
+        quantity: params.quantity,
+        kind: PartsReservationKind.ON_HAND,
+        status: PartsReservationStatus.OPEN,
+        location_id: params.locationId,
+      },
+      select: { id: true },
+    });
+  }
+
+  /** Reserves the booked quantity on the bin stock, so it is no free ATP for other jobs or sales. */
+  private async reserveReceivedStock(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    pending: PendingReceiptEntry[],
+  ): Promise<void> {
+    for (const row of pending) {
+      if (!row.reserveOnStock) continue;
+      const stock = await tx.inventoryStock.findFirst({
+        where: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          catalog_item_id: row.reserveOnStock.catalogItemId,
+          location_id: row.reserveOnStock.locationId,
+        },
+        select: { id: true },
+      });
+      if (!stock) {
+        throw new ConflictException(
+          `No stock row for purchase order item ${row.poItemId} after receipt. Please refresh and try again.`,
+        );
+      }
+      await this.atp.reserveOnHand(
+        { stockId: stock.id, quantity: row.entry.quantity },
+        tx,
+      );
+    }
+  }
+
   private async stageReservation(
     tx: Prisma.TransactionClient,
     params: StageReservationParams,
@@ -670,17 +815,21 @@ export class PurchaseReceiptService {
         select: { id: true },
       });
       if (!location) {
-        throw new UnprocessableEntityException(
-          'Free-stock receipt location is not available in the active site.',
-        );
+        throw new UnprocessableEntityException({
+          code: PURCHASE_ERROR_CODES.PURCHASE_RECEIPT_LOCATION_UNAVAILABLE,
+          message:
+            'Free-stock receipt location is not available in the active site.',
+        });
       }
       return location.id;
     }
 
     if (params.reservation) {
-      throw new UnprocessableEntityException(
-        'locationId is required to receive a released purchase order item into free stock.',
-      );
+      throw new UnprocessableEntityException({
+        code: PURCHASE_ERROR_CODES.PURCHASE_RECEIPT_LOCATION_REQUIRED,
+        message:
+          'locationId is required to receive a released purchase order item into free stock.',
+      });
     }
 
     return params.generalBinId;
