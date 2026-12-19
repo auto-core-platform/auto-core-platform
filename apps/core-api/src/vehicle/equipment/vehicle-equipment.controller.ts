@@ -1,4 +1,5 @@
 import {
+  UseGuards,
   BadRequestException,
   Body,
   Controller,
@@ -23,6 +24,7 @@ import {
   VehicleEquipmentOptionDto,
   VehicleEquipmentOptionListResponseDto,
 } from './dto/vehicle-equipment.dto.js';
+import { PermissionGuard } from '../../permissions/permission.guard.js';
 
 function parsePositiveIntQuery(
   value: string | undefined,
@@ -50,6 +52,7 @@ function parsePositiveIntQuery(
 
 @ApiTags('vehicle-equipment')
 @Controller()
+@UseGuards(PermissionGuard)
 export class VehicleEquipmentController {
   constructor(private readonly equipment: VehicleEquipmentService) {}
 

@@ -1065,9 +1065,9 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
 
     it.each([
       ['TECH', 403],
-      ['ACCOUNTING', 404],
+      ['ACCOUNTING', 403],
     ] as const)(
-      'WHEN a %s member without site membership calls history THEN %i, same as the detail (TECH is mechanic-only, others are site-scoped)',
+      'WHEN a %s member calls history THEN %i, same as the detail (TECH is mechanic-only, ACCOUNTING lacks stock.transfer.read, AUT-2748)',
       async (role, status) => {
         const transferId = await createRequestedTransfer(1, [mainBinId]);
         const bearer = await createMemberBearer(

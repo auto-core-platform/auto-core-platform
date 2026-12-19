@@ -3304,6 +3304,21 @@ describe("WorkshopOrderDetails Characterization", () => {
         );
       });
 
+      it.each(["ACCOUNTING", "DEMO"] as const)(
+        "AUT-2748: sends no check-in request and shows no check-in link for %s",
+        (role) => {
+          accessRole.role = role;
+          setupDefaultMocks({ ...baseOrder, status: "INTAKE" });
+          renderComponent();
+
+          expect(screen.queryByTestId("workshop-order-check-in-link")).not.toBeInTheDocument();
+          expect(screen.queryByTestId("order-check-in-open")).not.toBeInTheDocument();
+          expect(
+            asMock(fetchWithAuth).mock.calls.filter(([url]) => String(url).includes("/check-in")),
+          ).toEqual([]);
+        },
+      );
+
       it.each(["SCHEDULED", "COMPLETED", "INVOICED"] as const)(
         "hides the check-in link while %s",
         (status) => {

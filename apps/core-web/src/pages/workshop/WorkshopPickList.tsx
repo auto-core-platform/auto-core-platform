@@ -18,6 +18,7 @@ import { getPickStagingProgress, PICK_PROGRESS_FILTER_FIELD, type PickStagingPro
 import { WorkshopPartRequestsPanel } from '@/features/workshop/components/WorkshopPartRequestsPanel'
 import { PickQueueHeaderActions } from '@/features/workshop/components/PickQueueHeaderActions'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
+import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
 
@@ -49,14 +50,15 @@ function CardValue({ label, children }: { label: string; children: ReactNode }) 
 export default function WorkshopPickList() {
   const { t } = useTranslation('workshop')
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null)
-  const canPick = canManageWorkshopTasks(useAccess())
+  const access = useAccess()
+  const canPick = canManageWorkshopTasks(access)
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
 
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const { data: responseData, isLoading } = useWorkshopPickList(queryParams)
 
   const pageOrderIds = useMemo(() => (responseData?.data ?? []).map((order) => order.id), [responseData])
-  const { data: shortages } = useWorkshopPickShortages(pageOrderIds)
+  const { data: shortages } = useWorkshopPickShortages(pageOrderIds, can(access, 'workshop.parts.pick'))
   const shortageIds = useMemo(() => new Set(shortages?.shortageOrderIds ?? []), [shortages])
 
   const rows = useMemo<WorkshopPickQueueRow[]>(() => {

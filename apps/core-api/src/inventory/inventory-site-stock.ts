@@ -13,6 +13,8 @@ export interface SiteItemStock {
 /**
  * Sellable stock per requested item at ONE site of the tenant (staging totes and in-transit excluded).
  * Every requested item is returned, with 0 when the site holds none. Display only.
+ * AUT-2748: access is the role gate of the route (`stock.read`, PermissionGuard). The site check below is tenant-only
+ * on purpose, not site membership: a transfer reads the source site's stock, which the member does not belong to.
  */
 export async function findStockAtSite(
   prisma: PrismaService,
