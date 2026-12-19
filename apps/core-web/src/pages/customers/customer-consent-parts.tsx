@@ -9,6 +9,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
+import { Checkbox } from '@/components/ui/checkbox'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import {
   Select,
   SelectContent,
@@ -339,10 +341,20 @@ export function ConsentGrantDialog(props: GrantDialogProps) {
   )
 }
 
-type RevokeDialogProps = Pick<GrantDialogProps, 'open' | 'onOpenChange' | 'purpose' | 'onPurposeChange' | 'pending' | 'onConfirm'>
+type RevokeTargetItem = { key: string; purpose: string; channel: string }
+
+type RevokeDialogProps = Pick<GrantDialogProps, 'open' | 'onOpenChange' | 'pending' | 'onConfirm'> & {
+  targets: readonly RevokeTargetItem[]
+  selectedCount: number
+  isSelected: (key: string) => boolean
+  onToggle: (key: string) => void
+}
 
 export function ConsentRevokeDialog(props: RevokeDialogProps) {
   const { t } = useTranslation('customers')
+  useTranslation('enums')
+  const reason =
+    props.targets.length === 0 ? t('consent.revokeNoneGranted') : props.selectedCount === 0 ? t('consent.revokeNoneSelected') : null
 
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
@@ -350,17 +362,36 @@ export function ConsentRevokeDialog(props: RevokeDialogProps) {
         <DialogHeader>
           <DialogTitle>{t('consent.revokeDialogTitle')}</DialogTitle>
         </DialogHeader>
-        <div>
-          <Label htmlFor='revoke-purpose'>{t('consent.purpose')}</Label>
-          <PurposeSelect id='revoke-purpose' value={props.purpose} onChange={props.onPurposeChange} />
-        </div>
-        <DialogFooter>
+        <ul className='space-y-1' data-testid='consent-revoke-list'>
+          {props.targets.map((target) => {
+            const id = `revoke-${target.key.replace('|', '-')}`
+            return (
+              <li key={target.key} className='flex min-h-11 items-center gap-3'>
+                <Checkbox id={id} checked={props.isSelected(target.key)} onCheckedChange={() => props.onToggle(target.key)} />
+                <Label htmlFor={id} className='flex-1 text-sm'>
+                  {translateEnumWithGenericFallback('consentPurpose', target.purpose)}
+                  {' · '}
+                  {translateEnumWithGenericFallback('consentChannel', target.channel)}
+                </Label>
+              </li>
+            )
+          })}
+        </ul>
+        <DialogFooter className='items-end sm:items-end'>
           <Button type='button' variant='outline' onClick={() => props.onOpenChange(false)}>
             {t('consent.cancel')}
           </Button>
-          <Button type='button' disabled={props.pending} onClick={props.onConfirm}>
-            {t('consent.confirmRevoke')}
-          </Button>
+          <div className='flex flex-col items-end gap-1'>
+            <Button
+              type='button'
+              disabled={props.pending || reason !== null}
+              aria-describedby={disabledReasonDescribedBy('revoke-reason', reason)}
+              onClick={props.onConfirm}
+            >
+              {t('consent.confirmRevoke')}
+            </Button>
+            <DisabledReason id='revoke-reason' reason={reason} />
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

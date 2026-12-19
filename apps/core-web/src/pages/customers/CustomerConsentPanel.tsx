@@ -15,6 +15,7 @@ import { ConsentSourceNote } from './privacy/ConsentSourceNote'
 import { CustomerPrivacyCards } from './privacy/CustomerPrivacyCard'
 import { useConsentPrivacyData } from './privacy/use-consent-privacy-data'
 import { useCustomerConsentActions } from './useCustomerConsentActions'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { CardSkeleton } from '@/components/ui/skeleton-presets'
 import { useConsentControllerSelection } from './customer-consent-controller'
 import {
@@ -35,6 +36,7 @@ type CustomerConsentPanelProps = {
 function useConsentDialogAction(
   ready: boolean,
   disabled: boolean,
+  canRevoke: boolean,
   setGrantOpen: (open: boolean) => void,
   setRevokeOpen: (open: boolean) => void,
 ) {
@@ -44,17 +46,26 @@ function useConsentDialogAction(
     if (disabled || !canManageCustomerConsent(access)) return
     const action = new URLSearchParams(location.search).get(ACTION_DIALOG_SEARCH_PARAM)
     if (action === ENTITY_ACTION_IDS.customerGrantConsent) setGrantOpen(true)
-    if (action === ENTITY_ACTION_IDS.customerRevokeConsent) setRevokeOpen(true)
+    if (action === ENTITY_ACTION_IDS.customerRevokeConsent && canRevoke) setRevokeOpen(true)
   })
 }
 
-function ConsentRecordButtons({ customerId, disabled }: { customerId: string; disabled: boolean }) {
+function ConsentRecordButtons({
+  customerId,
+  disabled,
+  canRevoke,
+}: {
+  customerId: string
+  disabled: boolean
+  canRevoke: boolean
+}) {
   const { t } = useTranslation('customers')
   const actions = createCustomerPageActions(t)
   const access = useAccess()
   const actionNavigation = useRecordActionNavigation()
+  const revokeReason = canRevoke ? null : t('consent.revokeNoneGranted')
   return (
-    <div className='flex flex-wrap gap-2 justify-end'>
+    <div className='flex flex-wrap items-start gap-2 justify-end'>
       <RegistryActionButton
         action={actions.grant}
         record={{ id: customerId }}
@@ -62,14 +73,18 @@ function ConsentRecordButtons({ customerId, disabled }: { customerId: string; di
         access={access}
         disabled={disabled}
       />
-      <RegistryActionButton
-        variant='secondary'
-        action={actions.revoke}
-        record={{ id: customerId }}
-        runContext={actionNavigation}
-        access={access}
-        disabled={disabled}
-      />
+      <div className='flex flex-col items-end gap-1'>
+        <RegistryActionButton
+          variant='secondary'
+          action={actions.revoke}
+          record={{ id: customerId }}
+          runContext={actionNavigation}
+          access={access}
+          disabled={disabled || !canRevoke}
+          aria-describedby={disabledReasonDescribedBy('consent-revoke-reason', revokeReason)}
+        />
+        <DisabledReason id='consent-revoke-reason' reason={revokeReason} />
+      </div>
     </div>
   )
 }
@@ -142,6 +157,9 @@ export function CustomerConsentPanel({
     setGrantOpen,
     revokeOpen,
     setRevokeOpen,
+    revokeTargets,
+    selectedTargets,
+    toggleRevokeTarget,
     purpose,
     setPurpose,
     textSnapshot,
@@ -152,7 +170,7 @@ export function CustomerConsentPanel({
   } = useCustomerConsentActions(customerId, contactEmail, preferences)
 
   const ready = namespaceReady && sitesResolved && !prefsLoading
-  useConsentDialogAction(ready, isPending || !preferences, setGrantOpen, setRevokeOpen)
+  useConsentDialogAction(ready, isPending || !preferences, revokeTargets.length > 0, setGrantOpen, setRevokeOpen)
 
   if (!ready) {
     return (
@@ -177,7 +195,11 @@ export function CustomerConsentPanel({
             error={prefsError}
             onRetry={() => void refetchPrefs()}
             actions={
-              <ConsentRecordButtons customerId={customerId} disabled={isPending || !preferences} />
+              <ConsentRecordButtons
+                customerId={customerId}
+                disabled={isPending || !preferences}
+                canRevoke={revokeTargets.length > 0}
+              />
             }
             sources={
               <ConsentSourceNote
@@ -217,8 +239,10 @@ export function CustomerConsentPanel({
       <ConsentRevokeDialog
         open={revokeOpen}
         onOpenChange={setRevokeOpen}
-        purpose={purpose}
-        onPurposeChange={setPurpose}
+        targets={revokeTargets}
+        selectedCount={selectedTargets.length}
+        isSelected={(key) => selectedTargets.some((target) => target.key === key)}
+        onToggle={toggleRevokeTarget}
         pending={isPending}
         onConfirm={() => void submitRevoke()}
       />
