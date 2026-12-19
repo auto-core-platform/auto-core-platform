@@ -3308,6 +3308,14 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_RECEIPT_LOCATION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_RECEIPT_LOCATION_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_TAX_RATE_UNSUPPORTED": {
       "public": false,
       "params": []
