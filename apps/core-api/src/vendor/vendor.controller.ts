@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { parsePositiveListInt } from '../common/list-cursor/index.js';
 import {
   Controller,
   Get,
@@ -72,8 +73,8 @@ function buildVendorOffsetParams(query: {
   sortDirection?: 'asc' | 'desc';
 }): QueryParams {
   const queryParams: QueryParams = {};
-  const page = positiveInt(query.page);
-  const pageSize = positiveInt(query.pageSize);
+  const page = parsePositiveListInt(query.page, 'page');
+  const pageSize = parsePositiveListInt(query.pageSize, 'pageSize');
   if (query.search) queryParams.search = query.search;
   if (page) queryParams.page = page;
   if (pageSize) queryParams.pageSize = pageSize;
@@ -258,8 +259,8 @@ export class VendorController {
       meta: {
         total: result.total,
         page: queryParams.page ?? 1,
-        pageSize: queryParams.pageSize ?? 25,
-        pageCount: Math.ceil(result.total / (queryParams.pageSize ?? 25)),
+        pageSize: prismaQuery.take,
+        pageCount: Math.ceil(result.total / prismaQuery.take),
       },
     };
   }

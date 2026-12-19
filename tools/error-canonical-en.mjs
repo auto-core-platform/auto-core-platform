@@ -698,6 +698,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Choose another sort or use page-based listing for this view.',
   LIST_CURSOR_PARAM_FORBIDDEN:
     'Page parameters are not allowed while this list loads in blocks.',
+  INVALID_PAGINATION:
+    'Page size or page number is invalid. Use whole numbers from 1.',
   LIST_PARAMS_UNSUPPORTED:
     'These filter or sort parameters are not supported while this list loads in blocks.',
   LIST_PAGE_INVALID:

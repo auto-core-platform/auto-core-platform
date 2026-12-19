@@ -1,10 +1,9 @@
 import type { Prisma, WorkshopEstimateStatus } from '@prisma/client';
 import {
-  GLOBAL_LIST_LIMIT_MAX,
+  resolveListLimit,
   LIST_CURSOR_ENDPOINT,
   listCursorParamForbiddenException,
   listCursorSortUnsupportedException,
-  parseListLimit,
   type KeysetSortDirection,
 } from '../common/list-cursor/index.js';
 import type { EstimateScope } from './workshop-estimate-scope.js';
@@ -40,7 +39,7 @@ export type WorkshopEstimateCursorQuery = {
   limit?: string;
   cursor?: string;
   page?: string;
-  pageSize?: number;
+  pageSize?: string;
 };
 
 /** Offset / legacy Load more page parameters never mix into a cursor chain (400 `LIST_CURSOR_PARAM_FORBIDDEN`). */
@@ -73,10 +72,7 @@ export function resolveWorkshopEstimateCursorSort(
 
 /** No `limit` gives the default; a value that is not a whole number from 1 to the ceiling is 400 `LIST_LIMIT_INVALID` (AUT-2538). */
 export function resolveWorkshopEstimateCursorLimit(limit?: string): number {
-  return parseListLimit(limit, {
-    defaultLimit: WORKSHOP_ESTIMATE_CURSOR_DEFAULT_LIMIT,
-    max: GLOBAL_LIST_LIMIT_MAX,
-  });
+  return resolveListLimit(limit);
 }
 
 /** Exactly the filters the resolver applies; any change resets the cursor chain. */

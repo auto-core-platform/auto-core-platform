@@ -26,8 +26,6 @@
   "catalog/dto/catalog-external-search-query.dto.ts#CatalogExternalSearchQueryDto.workshopOrderId:string-max-length",
   "credit-notes/dto/credit-note.dto.ts#CreditNoteCappedCountQueryDto.search:string-max-length",
   "credit-notes/dto/credit-note.dto.ts#CreditNoteListQueryDto.cursor:string-max-length",
-  "credit-notes/dto/credit-note.dto.ts#CreditNoteListQueryDto.limit:number-max",
-  "credit-notes/dto/credit-note.dto.ts#CreditNoteListQueryDto.page:number-max",
   "credit-notes/dto/credit-note.dto.ts#CreditNoteListQueryDto.search:string-max-length",
   "credit-notes/dto/credit-note.dto.ts#CreditNoteListQueryDto.sortField:string-max-length",
   "credit-notes/dto/credit-note.dto.ts#CreditNotePartialLineDto.netAmount:string-max-length",

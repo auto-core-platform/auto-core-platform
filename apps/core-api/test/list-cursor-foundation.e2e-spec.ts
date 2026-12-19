@@ -638,9 +638,9 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       expect(res.body.meta.limit).toBe(50);
     });
 
-    it('WHEN vehicle cursor omits limit THEN meta.limit defaults to 25', async () => {
+    it('WHEN vehicle cursor omits limit THEN meta.limit defaults to 50', async () => {
       const res = await listCursor({}).expect(200);
-      expect(res.body.meta.limit).toBe(25);
+      expect(res.body.meta.limit).toBe(50);
     });
 
     it('WHEN filters match no rows THEN cursor list returns an empty page', async () => {
@@ -1265,9 +1265,9 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       expect(res.body.meta.limit).toBe(100);
     });
 
-    it('WHEN inventory cursor omits limit THEN meta.limit defaults to 10', async () => {
+    it('WHEN inventory cursor omits limit THEN meta.limit defaults to 50', async () => {
       const res = await listInventoryCursor({}).expect(200);
-      expect(res.body.meta.limit).toBe(10);
+      expect(res.body.meta.limit).toBe(50);
     });
 
     it('WHEN inventory filters match no rows THEN cursor list returns an empty page', async () => {
@@ -1722,7 +1722,7 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       expect(new Set(desc.map((row) => row.id)).size).toBe(5);
     });
 
-    it('WHEN no sort is requested THEN the newest invoice comes first and meta.limit defaults to 25', async () => {
+    it('WHEN no sort is requested THEN the newest invoice comes first and meta.limit defaults to 50', async () => {
       await prisma.invoice.createMany({
         data: [
           invoiceRow({ date: new Date('2026-01-01T00:00:00.000Z'), invoice_number: 'OLD' }),
@@ -1736,15 +1736,15 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       expect(res.body.meta).toEqual({
         nextCursor: null,
         hasNextPage: false,
-        limit: 25,
+        limit: 50,
         scopeContextDigest: listContext.scopeContextDigest,
       });
     });
 
-    it('WHEN the requested limit exceeds the ceiling THEN 400 LIST_LIMIT_INVALID, not a clamp (AUT-2538)', async () => {
-      const res = await listInvoiceCursor({ limit: '500' }).expect(400);
+    it('WHEN the requested limit exceeds the ceiling THEN it is capped at 100 (AUT-2619)', async () => {
+      const res = await listInvoiceCursor({ limit: '500' }).expect(200);
 
-      expect(res.body.code).toBe('LIST_LIMIT_INVALID');
+      expect(res.body.meta.limit).toBe(100);
     });
 
     function listInvoicesOffset(query: Record<string, string> = {}) {
@@ -1765,7 +1765,7 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       expect(res.body).toHaveLength(2);
     });
 
-    it('WHEN 200 invoices exist and no limit is sent THEN at most 25 come back, and page 2 continues', async () => {
+    it('WHEN 200 invoices exist and no limit is sent THEN at most 50 come back, and page 2 continues', async () => {
       await prisma.invoice.createMany({
         data: Array.from({ length: 200 }, () => invoiceRow()),
       });
@@ -1773,22 +1773,22 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       const first = await listInvoicesOffset().expect(200);
       const second = await listInvoicesOffset({ page: '2' }).expect(200);
 
-      expect(first.body).toHaveLength(25);
-      expect(second.body).toHaveLength(25);
+      expect(first.body).toHaveLength(50);
+      expect(second.body).toHaveLength(50);
       const ids = [...first.body, ...second.body].map(
         (row: { id: string }) => row.id,
       );
-      expect(new Set(ids).size).toBe(50);
+      expect(new Set(ids).size).toBe(100);
     });
 
-    it('WHEN the list is read THEN entries carry no line items and 25 entries stay under 100 KB', async () => {
+    it('WHEN the list is read THEN entries carry no line items and 50 entries stay under 100 KB', async () => {
       await prisma.invoice.createMany({
         data: Array.from({ length: 30 }, () => invoiceRow()),
       });
 
       const res = await listInvoicesOffset().expect(200);
 
-      expect(res.body).toHaveLength(25);
+      expect(res.body).toHaveLength(30);
       expect(res.body[0]).not.toHaveProperty('items');
       expect(JSON.stringify(res.body).length).toBeLessThan(100_000);
     });
