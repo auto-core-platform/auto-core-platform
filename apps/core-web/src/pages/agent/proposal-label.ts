@@ -25,7 +25,7 @@ export function proposalPaletteContext(proposal: AgentProposal): string {
 
 /**
  * Palette entries for a proposal list: title as label, order · customer · plate as description.
- * Entries whose visible text still matches get an id suffix (4 characters, longer if that still collides).
+ * Entries whose visible text still matches get an id suffix on the description line (4 characters, longer if that still collides).
  */
 export function proposalPaletteItems(t: TFunction<'agent'>, proposals: readonly AgentProposal[]) {
   const items = proposals.map((proposal) => ({
@@ -37,7 +37,7 @@ export function proposalPaletteItems(t: TFunction<'agent'>, proposals: readonly 
   const duplicated = (item: (typeof items)[number]) =>
     items.filter((other) => textOf(other) === textOf(item)).length > 1
   const withSuffix = (length: number) =>
-    items.map((item) => (duplicated(item) ? { ...item, label: `${item.label} · #${item.key.slice(0, length)}` } : item))
+    items.map((item) => (duplicated(item) ? { ...item, description: [item.description, `#${item.key.slice(0, length)}`].filter(Boolean).join(' · ') } : item))
   for (const length of [4, 8]) {
     const candidate = withSuffix(length)
     if (new Set(candidate.map(textOf)).size === candidate.length) return candidate

@@ -39,6 +39,8 @@ describe('proposal palette labels', () => {
       line('cccc-3', 'Pauschale', 10),
     ])
     expect(new Set(items.map((item) => item.label + item.description)).size).toBe(3)
-    expect(items[0].label).not.toContain('#')
+    expect(items[0].description).not.toContain('#')
+    expect(items[1].description).toMatch(/ · #bbbb$/)
+    expect(items[1].label).toBe(items[2].label)
   })
 })

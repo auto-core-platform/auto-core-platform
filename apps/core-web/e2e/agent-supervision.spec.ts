@@ -316,6 +316,13 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
       await expect(entry).toContainText('W-12345X')
     }
     await expect(entries.filter({ hasText: /Teil: Bremsbeläge · €\s89,00/ })).toHaveCount(1)
+    // Visible, not only present in the DOM: no label or subline may be cut off by line clamping.
+    for (const entry of await entries.all()) {
+      for (const line of await entry.locator('span').all()) {
+        const clipped = await line.evaluate((el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)
+        expect(clipped).toBe(false)
+      }
+    }
     const texts = (await entries.allInnerTexts()).map((text) => text.replace(/\s+/g, ' ').trim())
     expect(new Set(texts).size).toBe(texts.length)
     await testInfo.attach('agent-approve-palette-three-entries-de-375', {
@@ -324,6 +331,8 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
     })
     await entries.filter({ hasText: 'Bremsbeläge' }).click()
     await expect(page.getByText(/Genehmigt: Teil: Bremsbeläge · €\s89,00/)).toBeVisible()
+    // Screenshot only once the toast has finished fading in.
+    await expect(page.getByText(/Genehmigt: Teil: Bremsbeläge/).locator('xpath=ancestor-or-self::li[1]')).toHaveCSS('opacity', '1')
     await testInfo.attach('agent-approve-toast-names-position-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
