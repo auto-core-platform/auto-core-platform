@@ -3615,6 +3615,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/pick-lines/{lineId}/release-ordered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_releaseOrderedPickLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/staging-totes": {
         parameters: {
             query?: never;
@@ -15726,6 +15742,12 @@ export interface components {
             /** @description Subset of the requested orders with at least one line in Fehlmenge at the active site. */
             shortageOrderIds: string[];
         };
+        WorkshopPickAvailabilityPurchaseOrderDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example PO-2026-0007 */
+            number: string;
+        };
         WorkshopPickAvailabilityLocationDto: {
             /** Format: uuid */
             id: string;
@@ -15759,11 +15781,27 @@ export interface components {
              * @example 5
              */
             available: string;
+            /**
+             * @description Quantity bound to an open requisition or purchase order. Not pickable until released (AUT-2762).
+             * @example 4
+             */
+            ordered: string;
+            /** @description Purchase order carrying the ordered quantity; null while only requisitioned. */
+            purchaseOrder: components["schemas"]["WorkshopPickAvailabilityPurchaseOrderDto"] | null;
             /** @description Source bin: the reservation bin, else the bin with the most free stock. Null without stock. */
             location: components["schemas"]["WorkshopPickAvailabilityLocationDto"] | null;
         };
         WorkshopPickAvailabilityResponseDto: {
             lines: components["schemas"]["WorkshopPickAvailabilityLineDto"][];
+        };
+        ReleaseOrderedPickLineResponseDto: {
+            /** Format: uuid */
+            lineId: string;
+            /**
+             * @description Quantity released from the order binding (0 when none).
+             * @example 4
+             */
+            released: string;
         };
         WorkshopStagingToteDto: {
             /** Format: uuid */
@@ -30920,6 +30958,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopPickAvailabilityResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_releaseOrderedPickLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Releases the ordered quantity of a part line from its requisition or purchase order so free stock can be picked. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseOrderedPickLineResponseDto"];
                 };
             };
         };

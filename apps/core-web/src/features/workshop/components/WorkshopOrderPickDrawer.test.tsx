@@ -83,6 +83,11 @@ describe('WorkshopOrderPickDrawer', () => {
     mocked(workshopApi.useWorkshopPickAvailability).mockReturnValue({ data: { lines: [] } } as never)
     mocked(stagingTotesApi.useWorkshopStagingTotes).mockReturnValue({ data: undefined } as never)
     mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    mocked(workshopApi.useReleaseOrderedPickLine).mockReturnValue({
+      mutateAsync: vi.fn().mockResolvedValue({ lineId: 'line-1', released: '4' }),
+      isPending: false,
+      variables: undefined,
+    } as never)
   })
 
   afterEach(() => {
@@ -195,6 +200,94 @@ describe('WorkshopOrderPickDrawer', () => {
     fireEvent.change(quantityInput, { target: { value: '0' } })
     fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.pickAll }))
     expect(screen.getByLabelText(qtyLabel)).toHaveValue(1)
+  })
+
+  describe('ordered lines (AUT-2762)', () => {
+    const orderedEntry = (overrides: Record<string, unknown> = {}) => ({
+      workshopTaskLineItemId: 'line-1',
+      remaining: '4',
+      shortage: '0',
+      reserved: '0',
+      available: '20',
+      ordered: '4',
+      purchaseOrder: { id: 'po-1', number: 'PO-2026-0007' },
+      location: null,
+      ...overrides,
+    })
+
+    function renderOrdered(entry: ReturnType<typeof orderedEntry>) {
+      mocked(workshopApi.useWorkshopOrder).mockReturnValue({
+        data: createOrder('tote-1', 4),
+        isLoading: false,
+      })
+      mocked(workshopApi.useWorkshopPickAvailability).mockReturnValue({ data: { lines: [entry] } } as never)
+      render(
+        <MemoryRouter>
+          <QueryClientProvider client={createQueryClient()}>
+            <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+          </QueryClientProvider>
+        </MemoryRouter>,
+      )
+    }
+
+    it('shows the purchase order with a link and prefills nothing', () => {
+      renderOrdered(orderedEntry())
+
+      const ordered = screen.getByTestId('pick-line-ordered')
+      expect(ordered).toHaveTextContent(deWorkshop.pick.drawer.ordered.replace('{{qty}}', '4'))
+      expect(within(ordered).getByRole('link', { name: 'PO-2026-0007' })).toHaveAttribute(
+        'href',
+        '/purchase-orders/po-1',
+      )
+      expect(screen.getByLabelText(qtyLabel)).toHaveValue(null)
+    })
+
+    it('releases the order binding with "Aus Lager nehmen" while free stock exists', async () => {
+      const mutateAsync = vi.fn().mockResolvedValue({ lineId: 'line-1', released: '4' })
+      mocked(workshopApi.useReleaseOrderedPickLine).mockReturnValue({
+        mutateAsync,
+        isPending: false,
+        variables: undefined,
+      } as never)
+      renderOrdered(orderedEntry())
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.takeFromStock }))
+      })
+
+      expect(mutateAsync).toHaveBeenCalledWith({ orderId: 'order-1', lineId: 'line-1' })
+      expect(toast.success).toHaveBeenCalledWith(deWorkshop.pick.drawer.takeFromStockDone)
+    })
+
+    it('reports a failed release and keeps the drawer usable', async () => {
+      mocked(workshopApi.useReleaseOrderedPickLine).mockReturnValue({
+        mutateAsync: vi.fn().mockRejectedValue(new Error('boom')),
+        isPending: false,
+        variables: undefined,
+      } as never)
+      renderOrdered(orderedEntry())
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.takeFromStock }))
+      })
+
+      expect(toast.error).toHaveBeenCalled()
+      expect(toast.success).not.toHaveBeenCalled()
+    })
+
+    it('offers no release without free stock', () => {
+      renderOrdered(orderedEntry({ available: '0' }))
+
+      expect(screen.getByTestId('pick-line-ordered')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: deWorkshop.pick.drawer.takeFromStock })).toBeNull()
+    })
+
+    it('prefills the open quantity again once nothing is ordered', () => {
+      renderOrdered(orderedEntry({ ordered: '0', purchaseOrder: null }))
+
+      expect(screen.queryByTestId('pick-line-ordered')).toBeNull()
+      expect(screen.getByLabelText(qtyLabel)).toHaveValue(4)
+    })
   })
 
   it('shows fully picked lines greyed with a check, without an input, and blocks confirm', () => {

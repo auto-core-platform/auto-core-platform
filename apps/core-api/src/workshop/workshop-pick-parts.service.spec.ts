@@ -921,6 +921,8 @@ describe('WorkshopPickPartsService', () => {
           shortage,
           reserved,
           available,
+          ordered: '0',
+          purchaseOrder: null,
           location: hasLocation
             ? {
                 id: 'bin-a',
@@ -949,6 +951,45 @@ describe('WorkshopPickPartsService', () => {
       });
       expect(mockAtpService.reserveOnHand).not.toHaveBeenCalled();
       expect(mockPrisma.partsReservation.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['ordered covers the line, no free stock', 4, 0, '4', '0'],
+    ['ordered covers the line, free stock exists', 4, 20, '4', '0'],
+    ['ordered covers part of the line', 4, 1, '2', '1'],
+  ])(
+    'keeps ordered quantity out of the pickable part (AUT-2762): %s',
+    async (_name, lineQuantity, freeStock, orderedQty, shortage) => {
+      arrangeShortagePick({ lineQuantity, reservations: [], freeStock });
+      mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
+        {
+          id: 'line-1',
+          catalog_item_id: 'item-1',
+          quantity: new Prisma.Decimal(lineQuantity),
+          parts_reservations: [
+            reservationRow({
+              kind: PartsReservationKind.REQUISITION,
+              status: PartsReservationStatus.ORDERED,
+              quantity: new Prisma.Decimal(orderedQty),
+              location_id: null,
+              purchase_order_item: {
+                purchase_order: { id: 'po-1', order_number: 'PO-2026-0007' },
+              },
+            }),
+          ],
+        },
+      ]);
+
+      const result = await service.getPickAvailability('wo-1');
+
+      expect(result.lines[0]).toMatchObject({
+        remaining: String(lineQuantity),
+        shortage,
+        reserved: '0',
+        ordered: orderedQty,
+        purchaseOrder: { id: 'po-1', number: 'PO-2026-0007' },
+      });
     },
   );
 

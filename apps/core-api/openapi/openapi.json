@@ -11935,6 +11935,45 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/pick-lines/{lineId}/release-ordered": {
+      "post": {
+        "operationId": "WorkshopController_releaseOrderedPickLine",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Releases the ordered quantity of a part line from its requisition or purchase order so free stock can be picked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseOrderedPickLineResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/staging-totes": {
       "get": {
         "operationId": "WorkshopController_getStagingTotes",
@@ -51223,6 +51262,23 @@
           "shortageOrderIds"
         ]
       },
+      "WorkshopPickAvailabilityPurchaseOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string",
+            "example": "PO-2026-0007"
+          }
+        },
+        "required": [
+          "id",
+          "number"
+        ]
+      },
       "WorkshopPickAvailabilityLocationDto": {
         "type": "object",
         "properties": {
@@ -51278,6 +51334,21 @@
             "example": "5",
             "description": "Free stock of the article at the active site."
           },
+          "ordered": {
+            "type": "string",
+            "example": "4",
+            "description": "Quantity bound to an open requisition or purchase order. Not pickable until released (AUT-2762)."
+          },
+          "purchaseOrder": {
+            "nullable": true,
+            "description": "Purchase order carrying the ordered quantity; null while only requisitioned.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopPickAvailabilityPurchaseOrderDto"
+              }
+            ]
+          },
           "location": {
             "nullable": true,
             "description": "Source bin: the reservation bin, else the bin with the most free stock. Null without stock.",
@@ -51295,6 +51366,8 @@
           "shortage",
           "reserved",
           "available",
+          "ordered",
+          "purchaseOrder",
           "location"
         ]
       },
@@ -51310,6 +51383,24 @@
         },
         "required": [
           "lines"
+        ]
+      },
+      "ReleaseOrderedPickLineResponseDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "released": {
+            "type": "string",
+            "example": "4",
+            "description": "Quantity released from the order binding (0 when none)."
+          }
+        },
+        "required": [
+          "lineId",
+          "released"
         ]
       },
       "WorkshopStagingToteDto": {

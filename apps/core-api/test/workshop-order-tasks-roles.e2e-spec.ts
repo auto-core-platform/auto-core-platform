@@ -794,6 +794,8 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
             shortage: '1',
             reserved: '0',
             available: '0',
+            ordered: '0',
+            purchaseOrder: null,
             location: null,
           },
         ]);
@@ -815,9 +817,103 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
           shortage: '0',
           reserved: '0',
           available: '3',
+          ordered: '0',
+          purchaseOrder: null,
           location: expect.objectContaining({ id: expect.any(String) }),
         },
       ]);
+    });
+  });
+
+  describe('POST /api/workshop/orders/:id/pick-lines/:lineId/release-ordered (AUT-2762)', () => {
+    const release = (orderId: string, lineId: string, token: string) =>
+      api()
+        .post(
+          `/api/workshop/orders/${orderId}/pick-lines/${lineId}/release-ordered`,
+        )
+        .set('Authorization', `Bearer ${token}`);
+
+    async function bindToRequisition(lineId: string) {
+      return prisma.partsReservation.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_task_line_item_id: lineId,
+          kind: 'REQUISITION',
+          status: 'ORDERED',
+          quantity: 1,
+        },
+      });
+    }
+
+    it('refuses TECH with 403', async () => {
+      const fixture = await createPickFixture({ reserve: false, onHand: 3 });
+      await release(fixture.orderId, fixture.lineId, techToken).expect(403);
+    });
+
+    it('frees an ordered line so the free stock can be picked', async () => {
+      const fixture = await createPickFixture({ reserve: false, onHand: 3 });
+      const bound = await bindToRequisition(fixture.lineId);
+
+      const before = await api()
+        .get(`/api/workshop/orders/${fixture.orderId}/pick-availability`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect(before.body.lines[0]).toMatchObject({
+        ordered: '1',
+        shortage: '0',
+      });
+      await api()
+        .post(`/api/workshop/orders/${fixture.orderId}/pick-parts`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          destinationLocationId: fixture.toteId,
+          items: [{ workshopTaskLineItemId: fixture.lineId, quantity: 1 }],
+        })
+        .expect(422);
+
+      const res = await release(
+        fixture.orderId,
+        fixture.lineId,
+        adminToken,
+      ).expect(201);
+      expect(res.body).toEqual({ lineId: fixture.lineId, released: '1' });
+
+      const after = await api()
+        .get(`/api/workshop/orders/${fixture.orderId}/pick-availability`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect(after.body.lines[0]).toMatchObject({
+        ordered: '0',
+        purchaseOrder: null,
+      });
+      await api()
+        .post(`/api/workshop/orders/${fixture.orderId}/pick-parts`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          destinationLocationId: fixture.toteId,
+          items: [{ workshopTaskLineItemId: fixture.lineId, quantity: 1 }],
+        })
+        .expect(201);
+      const reservation = await prisma.partsReservation.findFirst({
+        where: { id: bound.id, tenant_id: tenantId },
+      });
+      expect(reservation?.status).toBe('CANCELLED');
+    });
+
+    it('releases nothing for a line that is not ordered', async () => {
+      const fixture = await createPickFixture({ reserve: false, onHand: 3 });
+      const res = await release(
+        fixture.orderId,
+        fixture.lineId,
+        adminToken,
+      ).expect(201);
+      expect(res.body.released).toBe('0');
+    });
+
+    it('answers 404 for a line of another order', async () => {
+      const fixture = await createPickFixture({ reserve: false, onHand: 3 });
+      const other = await createTestOrder();
+      await release(other.orderId, fixture.lineId, adminToken).expect(404);
     });
   });
 

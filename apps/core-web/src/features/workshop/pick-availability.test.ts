@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkshopPickAvailabilityLine } from '@/api/workshop'
-import { formatPickLocation, getPickLineReason, getPickableQuantity, sortLinesByLocation } from './pick-availability'
+import {
+  canTakeFromStock,
+  formatPickLocation,
+  getPickLineReason,
+  getPickableQuantity,
+  sortLinesByLocation,
+} from './pick-availability'
 
 const entry = (overrides: Partial<WorkshopPickAvailabilityLine> = {}): WorkshopPickAvailabilityLine => ({
   workshopTaskLineItemId: 'l1',
@@ -8,6 +14,8 @@ const entry = (overrides: Partial<WorkshopPickAvailabilityLine> = {}): WorkshopP
   shortage: '0',
   reserved: '0',
   available: '0',
+  ordered: '0',
+  purchaseOrder: null,
   location: null,
   ...overrides,
 })
@@ -57,5 +65,21 @@ describe('getPickableQuantity', () => {
     expect(getPickableQuantity(39, entry({ remaining: '39', shortage: '1' }))).toBe(38)
     expect(getPickableQuantity(1, entry({ remaining: '1', shortage: '1' }))).toBe(0)
     expect(getPickableQuantity(1, entry({ remaining: '3', shortage: '5' }))).toBe(0)
+  })
+})
+
+describe('ordered quantity (AUT-2762)', () => {
+  it('prefills nothing for a fully ordered line, with or without free stock', () => {
+    expect(getPickableQuantity(4, entry({ remaining: '4', ordered: '4', available: '20' }))).toBe(0)
+    expect(getPickableQuantity(4, entry({ remaining: '4', ordered: '4', available: '0' }))).toBe(0)
+  })
+  it('keeps the part that is not ordered', () => {
+    expect(getPickableQuantity(4, entry({ remaining: '4', ordered: '2', available: '20' }))).toBe(2)
+  })
+  it('offers "Aus Lager nehmen" only for an ordered line with free stock', () => {
+    expect(canTakeFromStock(undefined)).toBe(false)
+    expect(canTakeFromStock(entry({ ordered: '0', available: '20' }))).toBe(false)
+    expect(canTakeFromStock(entry({ ordered: '4', available: '0' }))).toBe(false)
+    expect(canTakeFromStock(entry({ ordered: '4', available: '20' }))).toBe(true)
   })
 })

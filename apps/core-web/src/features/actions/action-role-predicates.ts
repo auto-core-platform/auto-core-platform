@@ -243,6 +243,10 @@ export function canManageWorkshopTasks(access: Access | null | undefined): boole
   return can(access, 'workshop.task.update')
 }
 
+export function canPickWorkshopParts(access: Access | null | undefined): boolean {
+  return can(access, 'workshop.parts.pick')
+}
+
 export function canRecordTyreMeasurement(access: Access | null | undefined): boolean {
   return can(access, 'tyre.measurement.create')
 }

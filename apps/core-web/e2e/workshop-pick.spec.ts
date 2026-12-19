@@ -1380,6 +1380,70 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     });
   });
 
+  test('shows an ordered line with its purchase order and takes free stock from it (AUT-2762)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    const stockLine = {
+      workshopTaskLineItemId: 'line-1',
+      remaining: '2',
+      shortage: '0',
+      reserved: '0',
+      available: '20',
+      location: { id: 'loc-bin-001', code: 'BIN-001', name: 'Fach 01', parentName: 'Regal A' },
+    };
+    let released = false;
+    const releaseCalls: string[] = [];
+    // Registered last, so it wins over the base mock (no ordered quantity).
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-availability(\\?.*)?$`),
+      async (route) => {
+        const line = released
+          ? { ...stockLine, ordered: '0', purchaseOrder: null }
+          : { ...stockLine, ordered: '2', purchaseOrder: { id: 'po-1', number: 'PO-2026-0007' } };
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ lines: [line] }) });
+      },
+    );
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-lines/line-1/release-ordered$`),
+      async (route) => {
+        releaseCalls.push(route.request().method());
+        released = true;
+        await route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ lineId: 'line-1', released: '2' }),
+        });
+      },
+    );
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+    await page.getByText(mockedOrder.order_number).first().click();
+
+    const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+    const ordered = dialog.getByTestId('pick-line-ordered');
+    await expect(ordered).toContainText(PICK.drawer.ordered.replace('{{qty}}', '2'));
+    await expect(ordered.getByRole('link', { name: 'PO-2026-0007' })).toHaveAttribute('href', '/purchase-orders/po-1');
+    const qtyInput = dialog.getByLabel(
+      PICK.drawer.qtyAria.replace('{{description}}', 'Oil Filter').replace('{{itemNo}}', '06J-115-403-Q'),
+    );
+    await expect(qtyInput).toHaveValue('');
+    await testInfo.attach('pick-drawer-ordered-line-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await dialog.getByRole('button', { name: PICK.drawer.takeFromStock }).click();
+
+    await expect(qtyInput).toHaveValue('2');
+    await expect(dialog.getByTestId('pick-line-ordered')).toHaveCount(0);
+    expect(releaseCalls).toEqual(['POST']);
+    await testInfo.attach('pick-drawer-taken-from-stock-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test.describe('stock facts per line', () => {
     async function mockTwoLines(page: Page, secondLocation: unknown = null) {
       const secondStock = secondLocation ? { shortage: '0', available: '3' } : { shortage: '1', available: '0' };

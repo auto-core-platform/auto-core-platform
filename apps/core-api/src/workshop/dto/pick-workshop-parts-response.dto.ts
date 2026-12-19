@@ -60,6 +60,25 @@ export class WorkshopPickAvailabilityLocationDto {
   parentName!: string | null;
 }
 
+export class WorkshopPickAvailabilityPurchaseOrderDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ example: 'PO-2026-0007' })
+  number!: string;
+}
+
+export class ReleaseOrderedPickLineResponseDto {
+  @ApiProperty({ format: 'uuid' })
+  lineId!: string;
+
+  @ApiProperty({
+    example: '4',
+    description: 'Quantity released from the order binding (0 when none).',
+  })
+  released!: string;
+}
+
 export class WorkshopPickAvailabilityLineDto {
   @ApiProperty({ format: 'uuid' })
   workshopTaskLineItemId!: string;
@@ -85,6 +104,21 @@ export class WorkshopPickAvailabilityLineDto {
     description: 'Free stock of the article at the active site.',
   })
   available!: string;
+
+  @ApiProperty({
+    example: '4',
+    description:
+      'Quantity bound to an open requisition or purchase order. Not pickable until released (AUT-2762).',
+  })
+  ordered!: string;
+
+  @ApiProperty({
+    type: () => WorkshopPickAvailabilityPurchaseOrderDto,
+    nullable: true,
+    description:
+      'Purchase order carrying the ordered quantity; null while only requisitioned.',
+  })
+  purchaseOrder!: WorkshopPickAvailabilityPurchaseOrderDto | null;
 
   @ApiProperty({
     type: () => WorkshopPickAvailabilityLocationDto,

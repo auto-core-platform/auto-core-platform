@@ -304,6 +304,43 @@ export async function reserveMissingPickQuantities(
   }
 }
 
+type OrderedSlice = Pick<
+  ReservationSlice,
+  'quantity' | 'quantity_consumed' | 'quantity_returned'
+> & {
+  purchase_order_item: {
+    purchase_order: { id: string; order_number: string };
+  } | null;
+};
+
+/** Quantity still bound to a requisition or purchase order, and the first purchase order carrying it. */
+function summarizeOrdered(slices: readonly OrderedSlice[]): {
+  quantity: Decimal;
+  purchaseOrder: { id: string; number: string } | null;
+} {
+  const quantity = slices.reduce(
+    (sum, slice) =>
+      sum.add(
+        Decimal.max(
+          slice.quantity
+            .sub(slice.quantity_consumed)
+            .sub(slice.quantity_returned),
+          0,
+        ),
+      ),
+    new Decimal(0),
+  );
+  const purchaseOrder =
+    slices.find((slice) => slice.purchase_order_item)?.purchase_order_item
+      ?.purchase_order ?? null;
+  return {
+    quantity,
+    purchaseOrder: purchaseOrder
+      ? { id: purchaseOrder.id, number: purchaseOrder.order_number }
+      : null,
+  };
+}
+
 export type PickAvailabilityLocation = {
   id: string;
   code: string;
@@ -319,6 +356,10 @@ export type PickAvailabilityLine = {
   reserved: string;
   /** Free stock of the article at the active site's bins. */
   available: string;
+  /** Quantity bound to an open requisition or purchase order; not pickable until released (AUT-2762). */
+  ordered: string;
+  /** Purchase order of the ordered quantity; null while only requisitioned or when nothing is ordered. */
+  purchaseOrder: { id: string; number: string } | null;
   /** Source bin: the open reservation's bin, else the best bin with free stock. */
   location: PickAvailabilityLocation | null;
 };
@@ -355,16 +396,41 @@ export async function calculatePickAvailability(
       parts_reservations: {
         where: {
           tenant_id: tenantId,
-          kind: PartsReservationKind.ON_HAND,
-          status: {
-            in: [PartsReservationStatus.OPEN, PartsReservationStatus.STAGED],
-          },
+          OR: [
+            {
+              kind: PartsReservationKind.ON_HAND,
+              status: {
+                in: [
+                  PartsReservationStatus.OPEN,
+                  PartsReservationStatus.STAGED,
+                ],
+              },
+            },
+            {
+              kind: PartsReservationKind.REQUISITION,
+              status: {
+                in: [
+                  PartsReservationStatus.OPEN,
+                  PartsReservationStatus.ORDERED,
+                ],
+              },
+            },
+          ],
         },
         select: {
+          kind: true,
           quantity: true,
           quantity_received: true,
+          quantity_consumed: true,
+          quantity_returned: true,
+          quantity_staged: true,
           status: true,
           location_id: true,
+          purchase_order_item: {
+            select: {
+              purchase_order: { select: { id: true, order_number: true } },
+            },
+          },
         },
       },
     },
@@ -392,20 +458,33 @@ export async function calculatePickAvailability(
       totalByItem.set(catalogItemId, total);
       firstBinByItem.set(catalogItemId, stocks[0]?.location_id ?? null);
     }
-    const received = line.parts_reservations.reduce(
+    const onHand = line.parts_reservations.filter(
+      (reservation) => reservation.kind === PartsReservationKind.ON_HAND,
+    );
+    const ordered = summarizeOrdered(
+      line.parts_reservations.filter(
+        (reservation) => reservation.kind === PartsReservationKind.REQUISITION,
+      ),
+    );
+    const received = onHand.reduce(
       (sum, reservation) => sum.add(reservation.quantity_received),
       new Decimal(0),
     );
     const remaining = Decimal.max(line.quantity.sub(received), new Decimal(0));
-    const covered = openUnstaged(line.parts_reservations);
+    const covered = openUnstaged(onHand);
     const free = freeByItem.get(catalogItemId) as Decimal;
-    // Free stock is shared by every line of the same article on the order.
-    const fromStock = Decimal.min(Decimal.max(remaining.sub(covered), 0), free);
+    // Free stock is shared by every line of the same article on the order. Ordered quantity is neither a
+    // Fehlmenge nor pickable: the pick can only book what is left after it (AUT-2762).
+    const toCover = Decimal.max(
+      remaining.sub(covered).sub(ordered.quantity),
+      0,
+    );
+    const fromStock = Decimal.min(toCover, free);
     freeByItem.set(catalogItemId, free.sub(fromStock));
-    const shortage = Decimal.max(remaining.sub(covered).sub(fromStock), 0);
+    const shortage = Decimal.max(toCover.sub(fromStock), 0);
     locationIdByLine.set(
       line.id,
-      line.parts_reservations.find(
+      onHand.find(
         (reservation) =>
           reservation.location_id &&
           reservation.status === PartsReservationStatus.OPEN,
@@ -419,6 +498,8 @@ export async function calculatePickAvailability(
       shortage: shortage.toString(),
       reserved: covered.toString(),
       available: (totalByItem.get(catalogItemId) as Decimal).toString(),
+      ordered: ordered.quantity.toString(),
+      purchaseOrder: ordered.purchaseOrder,
       location: null,
     });
   }

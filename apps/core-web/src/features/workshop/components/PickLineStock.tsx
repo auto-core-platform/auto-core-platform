@@ -1,13 +1,52 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { generatePath, Link } from 'react-router-dom'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { cn } from '@/lib/utils'
 import type { WorkshopPickAvailabilityLine } from '@/api/workshop'
-import { formatPickLocation, getPickLineReason, sortLinesByLocation } from '@/features/workshop/pick-availability'
+import {
+  canTakeFromStock,
+  formatPickLocation,
+  getOrderedQuantity,
+  getPickLineReason,
+  sortLinesByLocation,
+} from '@/features/workshop/pick-availability'
 
-/** Source bin, reserved/available quantity and the reason a line cannot be picked in full. */
-export function PickLineStock({ entry }: { entry: WorkshopPickAvailabilityLine | undefined }) {
+/** "Bestellt 4 · PO-…" with a link to the purchase order, never prefilled (AUT-2762). */
+function PickLineOrdered({ entry }: { entry: WorkshopPickAvailabilityLine }) {
+  const { t } = useTranslation('workshop')
+  const ordered = getOrderedQuantity(entry)
+  if (ordered <= 0) return null
+  const purchaseOrder = entry.purchaseOrder
+  return (
+    <div className='text-muted-foreground tabular-nums' data-testid='pick-line-ordered'>
+      {t('pick.drawer.ordered', { qty: ordered })}
+      {purchaseOrder ? (
+        <>
+          {' · '}
+          <Link
+            to={generatePath(APP_ROUTE_PATHS.purchaseOrderDetail, { id: purchaseOrder.id })}
+            className='underline underline-offset-2'
+          >
+            {purchaseOrder.number}
+          </Link>
+        </>
+      ) : null}
+    </div>
+  )
+}
+
+type PickLineStockProps = {
+  entry: WorkshopPickAvailabilityLine | undefined
+  onTakeFromStock?: () => void
+  isTakingFromStock?: boolean
+}
+
+/** Source bin, reserved/available/ordered quantity and the reason a line cannot be picked in full. */
+export function PickLineStock({ entry, onTakeFromStock, isTakingFromStock = false }: PickLineStockProps) {
   const { t } = useTranslation('workshop')
   if (!entry) return null
   const location = formatPickLocation(entry.location)
@@ -20,6 +59,20 @@ export function PickLineStock({ entry }: { entry: WorkshopPickAvailabilityLine |
       <div className='text-muted-foreground tabular-nums'>
         {t('pick.drawer.reserved')}: {entry.reserved} · {t('pick.drawer.available')}: {entry.available}
       </div>
+      <PickLineOrdered entry={entry} />
+      {onTakeFromStock && canTakeFromStock(entry) ? (
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          className='max-md:min-h-11'
+          data-action-id={ENTITY_ACTION_IDS.workshopPartLineTakeFromStock}
+          onClick={onTakeFromStock}
+          disabled={isTakingFromStock}
+        >
+          {t('pick.drawer.takeFromStock')}
+        </Button>
+      ) : null}
       {reason ? (
         <div data-testid='pick-line-blocked'>
           <StatusBadge

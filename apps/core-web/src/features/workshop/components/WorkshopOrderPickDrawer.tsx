@@ -52,6 +52,7 @@ import { cn } from '@/lib/utils'
 import { handlePickFailure } from '@/features/workshop/pick-failure'
 import type { PickLineError } from '@/features/workshop/pick-failure'
 import { getPickableQuantity } from '@/features/workshop/pick-availability'
+import { usePickTakeFromStock } from '@/features/workshop/use-pick-take-from-stock'
 import { getPickDrawerLines, getTotalOpenQuantity, normalizePickItems } from '@/features/workshop/pick-quantities'
 import { isWorkshopOrderPickEligible } from '@/features/workshop/pick-utils'
 import { getPickQuantityInputProps } from '@/features/workshop/pick-units'
@@ -458,6 +459,7 @@ function WorkshopOrderPickDrawerBody({
   const [isTotePopoverOpen, setIsTotePopoverOpen] = useState(false)
   const requiredPartLines = useMemo(() => getPickDrawerLines(order), [order])
   const { displayedLines, sortByLocation, toggleSort } = usePickLineOrder(requiredPartLines, availabilityByLineId)
+  const takeFromStock = usePickTakeFromStock(orderId, open, requiredPartLines, availabilityByLineId)
   const requiredLineCount = requiredPartLines.length
   const totalOpenQuantity = getTotalOpenQuantity(requiredPartLines)
   const isPickEligible = isWorkshopOrderPickEligible(order)
@@ -775,7 +777,11 @@ function WorkshopOrderPickDrawerBody({
                       <div className='font-medium break-words'>{line.itemNo}</div>
                       <div className='text-xs text-muted-foreground'>{stripLeadingNoBrand(line.description)}</div>
                       <RequestedTextNote requestedText={line.requestedText} description={line.description} />
-                      <PickLineStock entry={availabilityByLineId.get(line.workshopTaskLineItemId)} />
+                      <PickLineStock
+                        entry={availabilityByLineId.get(line.workshopTaskLineItemId)}
+                        onTakeFromStock={() => void takeFromStock.takeFromStock(line.workshopTaskLineItemId)}
+                        isTakingFromStock={takeFromStock.pendingLineId === line.workshopTaskLineItemId}
+                      />
                       <div className='text-xs text-muted-foreground sm:hidden'>
                         {line.taskTitle} · {t('pick.drawer.colRequired')}: {fmt(line.requiredQuantity)} · {t('pick.drawer.colPicked')}: {fmt(line.pickedQuantity)} · {t('pick.drawer.colOpen')}: {fmt(line.openQuantity)}
                       </div>
