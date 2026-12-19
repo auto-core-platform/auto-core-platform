@@ -28,7 +28,7 @@ const asMock = <T extends (...args: never[]) => unknown>(fn: T) =>
 
 const navigateMock = vi.hoisted(() => vi.fn())
 
-const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'DEMO' }))
+const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'DEMO' | 'TECH' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(roleMock.role) }))
 vi.mock('@/api/purchase-orders')
 vi.mock('@/api/purchase-order-history', () => ({
@@ -318,7 +318,7 @@ describe('PurchaseOrderDetail behavior', () => {
       await vi.advanceTimersByTimeAsync(ms)
     })
 
-  const rowFor = (sku: string) => screen.getByText(sku, { selector: 'td' }).closest('tr')!
+  const rowFor = (sku: string) => screen.getByText(sku, { selector: 'td span, td a' }).closest('tr')!
   const searchInput = () => screen.getByPlaceholderText(detail.searchPartsPlaceholder)
   const qtyInput = () => screen.getByPlaceholderText(detail.qtyPlaceholder)
   const addButton = () => screen.getByRole('button', { name: detail.addButton })
@@ -572,6 +572,24 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(row.getByText('2')).toBeInTheDocument()
       expect(row.getByText('3')).toBeInTheDocument()
       expect(row.getByText(/10,00/)).toBeInTheDocument()
+    })
+
+    it('AUT-2644: links the SKU to the part for members with stock access', () => {
+      setPo(draftPurchaseOrder)
+      renderPage()
+
+      const link = within(rowFor('BRK-001')).getByTestId('po-line-sku-link')
+      expect(link).toHaveAttribute('href', '/inventory/catalog-1')
+      expect(link).toHaveClass('whitespace-nowrap')
+    })
+
+    it('AUT-2644: shows the SKU as plain text without stock access', () => {
+      roleMock.role = 'TECH'
+      setPo(draftPurchaseOrder)
+      renderPage()
+
+      expect(screen.queryByTestId('po-line-sku-link')).not.toBeInTheDocument()
+      expect(within(rowFor('BRK-001')).getByText('BRK-001')).toBeInTheDocument()
     })
 
     it('shows the line total, the net total and the open value in de-AT format', () => {
@@ -1322,6 +1340,14 @@ describe('PurchaseOrderDetail behavior', () => {
       return within(screen.getByRole('dialog'))
     }
 
+    it('AUT-2644: names the warehouse under each line and gives the dialog no part links', () => {
+      setLocations([warehouse('wh-parts', 'WH-VIE-01', 'Teilelager')])
+      const dialog = openDialog()
+      expect(dialog.getByTestId('receive-target')).toHaveTextContent('→ Teilelager')
+      expect(dialog.queryByRole('link', { name: 'BRK-001' })).not.toBeInTheDocument()
+      expect(dialog.getByText('BRK-001')).toHaveClass('whitespace-nowrap')
+    })
+
     it('lists only lines with a remaining quantity', () => {
       const dialog = openDialog()
       expect(dialog.getByText('Wareneingang für PO-2026-0001')).toBeInTheDocument()
@@ -1514,6 +1540,18 @@ describe('PurchaseOrderDetail behavior', () => {
         expect(dialog.getByText(detail.receiveDialog.warehouseRequired)).toBeInTheDocument()
         fireEvent.click(confirm)
         expect(receiveMutate).not.toHaveBeenCalled()
+      })
+
+      it('AUT-2644: says "→ Lager wählen" until a warehouse is chosen, then names it', async () => {
+        setLocations([
+          warehouse('wh-a', 'WH-VIE-01', 'Teilelager'),
+          warehouse('wh-b', 'WH-VIE-02', 'Zentrallager'),
+        ])
+        const dialog = openDialog()
+        expect(dialog.getByTestId('receive-target')).toHaveTextContent('→ Lager wählen')
+        fireEvent.click(dialog.getByRole('combobox'))
+        fireEvent.click(await screen.findByRole('option', { name: /WH-VIE-02/ }))
+        expect(dialog.getByTestId('receive-target')).toHaveTextContent('→ Zentrallager')
       })
 
       it('marks the target warehouse as required and says "Ziellager wählen" under the confirm button', () => {

@@ -21,19 +21,19 @@ export function RelatedCreditNotesCard({ creditContext }: { creditContext?: Invo
         {creditContext.creditNotes.map((creditNote) => (
           <div
             key={creditNote.id}
-            className="flex items-center justify-between rounded-md border px-4 py-3"
+            className="flex flex-col gap-2 rounded-md border px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
           >
-            <div className="space-y-1">
+            <div className="min-w-0 space-y-1">
               <Link
                 to={APP_ROUTE_PATHS.creditNoteDetail.replace(':id', creditNote.id)}
-                className="font-medium text-primary hover:underline"
+                className="whitespace-nowrap font-medium text-primary hover:underline"
               >
                 {creditNote.creditNumber ??
                   t('shared.creditDraftLabel', { date: formatDateShort(creditNote.date, { timeZone: 'UTC' }) })}
               </Link>
               <div className="text-sm text-muted-foreground">{creditNote.reason}</div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
               <div className="text-sm font-medium">
                 {formatCurrency(Number(creditNote.totalGross))}
               </div>

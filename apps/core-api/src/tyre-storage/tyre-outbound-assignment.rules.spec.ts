@@ -5,16 +5,23 @@ import {
 
 describe('classifyOutboundAssignment', () => {
   it.each([
-    ['IN_STORAGE', 0, 'ASSIGNED'],
-    ['IN_STORAGE', 1, 'CONFLICT'],
-    ['ON_VEHICLE', 0, 'SET_UNAVAILABLE'],
-    ['ON_VEHICLE', 2, 'SET_UNAVAILABLE'],
+    ['IN_STORAGE', 0, false, 'ASSIGNED'],
+    ['IN_STORAGE', 1, false, 'CONFLICT'],
+    ['ON_VEHICLE', 0, false, 'SET_UNAVAILABLE'],
+    ['ON_VEHICLE', 2, false, 'SET_UNAVAILABLE'],
+    ['ON_VEHICLE', 0, true, 'FULFILLED'],
+    ['ON_VEHICLE', 2, true, 'FULFILLED'],
+    ['IN_STORAGE', 0, true, 'ASSIGNED'],
   ] as const)(
-    'set %s with %i competitor(s) is %s',
-    (setStatus, competingOrders, state) => {
-      expect(classifyOutboundAssignment({ setStatus, competingOrders })).toBe(
-        state,
-      );
+    'set %s with %i competitor(s), checked out for this order %s is %s',
+    (setStatus, competingOrders, checkedOutForThisOrder, state) => {
+      expect(
+        classifyOutboundAssignment({
+          setStatus,
+          competingOrders,
+          checkedOutForThisOrder,
+        }),
+      ).toBe(state);
     },
   );
 });

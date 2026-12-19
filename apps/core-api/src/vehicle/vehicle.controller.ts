@@ -7,12 +7,12 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiConflictResponse,
   ApiCreatedResponse,
@@ -188,7 +188,7 @@ export class VehicleController {
   @Post(':id/resolve-identity')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: VehicleResponseDto })
-  resolveIdentity(@Param('id', ParseUUIDPipe) id: string) {
+  resolveIdentity(@Param('id', ResourceIdPipe) id: string) {
     return this.vehicleIdentityService.resolveIdentity(id);
   }
 
@@ -197,7 +197,7 @@ export class VehicleController {
     summary: 'List stored vehicle valuations (newest first)',
   })
   @ApiOkResponse({ type: [VehicleValuationResponseDto] })
-  listValuations(@Param('id', ParseUUIDPipe) id: string) {
+  listValuations(@Param('id', ResourceIdPipe) id: string) {
     return this.vehicleValuationService.listValuations(id);
   }
 
@@ -211,7 +211,7 @@ export class VehicleController {
   @ApiConflictResponse({ type: VehicleValuationErrorResponseDto })
   @ApiServiceUnavailableResponse({ type: VehicleValuationErrorResponseDto })
   createValuation(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: CreateVehicleValuationDto,
     @Req() request: Request,
   ) {

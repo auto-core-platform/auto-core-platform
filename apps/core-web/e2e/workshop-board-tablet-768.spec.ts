@@ -378,7 +378,7 @@ test.describe('AUT-489: Workshop board at 768px tablet', () => {
     })
 
     await test.step('horizontal scroll reaches all columns, actions work, axe passes', async () => {
-      await expect(page.getByTestId('workshop-board-scroll-hint')).toBeVisible()
+      await expect(page.getByTestId('workshop-board-scroll-controls')).toBeVisible()
       await expectAllColumnsInViewport(page)
       await expectNoOverlappingColumnHeaders(page)
 

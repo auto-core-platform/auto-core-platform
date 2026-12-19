@@ -1,25 +1,5 @@
 import type { LoanerBooking } from '@/api/loaner-vehicles'
-import { toLocalDateTimeInput } from './loaner-datetime'
 import { occupancyOf } from './loaner-fleet-occupancy'
-
-export type LoanerQuickRange = 'today' | 'tomorrow'
-
-function atHour(base: Date, dayOffset: number, hour: number) {
-  const date = new Date(base)
-  date.setDate(date.getDate() + dayOffset)
-  date.setHours(hour, 0, 0, 0)
-  return date
-}
-
-/** Counter hours 08:00–17:00 of today or tomorrow; "today" starts now once 08:00 has passed. */
-export function loanerQuickRange(kind: LoanerQuickRange, now: Date = new Date()) {
-  const dayOffset = kind === 'tomorrow' ? 1 : 0
-  const opening = atHour(now, dayOffset, 8)
-  const closing = atHour(now, dayOffset, 17)
-  const from = kind === 'today' && now > opening ? now : opening
-  const to = closing > from ? closing : new Date(from.getTime() + 60 * 60_000)
-  return { from: toLocalDateTimeInput(from.toISOString()), to: toLocalDateTimeInput(to.toISOString()) }
-}
 
 /**
  * The booking that blocks a vehicle in the window, using the same rule as the booking check:

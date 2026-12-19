@@ -30,6 +30,7 @@ interface E2eTask {
   status: 'DONE' | 'IN_PROGRESS'
   lineItems: E2eLine[]
   mechanicNotes: string
+  trackedHours?: number
 }
 
 type CustomerKind = 'confirmed' | 'unconfirmed' | 'none'
@@ -40,15 +41,16 @@ const CUSTOMERS = {
   none: { email: null, contact_email_ok: false },
 } as const
 
-function buildOrder(options: { withOpenPart?: boolean; lastTaskDone?: boolean; noBillable?: boolean; customer?: CustomerKind } = {}) {
+function buildOrder(options: { clocked?: boolean; withOpenPart?: boolean; lastTaskDone?: boolean; noBillable?: boolean; customer?: CustomerKind } = {}) {
   const tasks: E2eTask[] = [
     {
       id: 'TASK-0',
       title: 'Bremsen prüfen',
       done: true,
       status: 'DONE',
-      lineItems: [{ id: 'l-0', type: 'LABOR', itemNo: 'AW-1', description: 'Bremsen prüfen', qty: 1, unitPrice: options.noBillable ? 0 : 90, actualHours: 1.5 }],
+      lineItems: [{ id: 'l-0', type: 'LABOR', itemNo: 'AW-1', description: 'Bremsen prüfen', qty: 1, unitPrice: options.noBillable ? 0 : 90, ...(options.clocked ? {} : { actualHours: 1.5 }) }],
       mechanicNotes: '',
+      ...(options.clocked ? { trackedHours: 0.5 } : {}),
     },
     {
       id: 'TASK-1',
@@ -85,7 +87,7 @@ function draftEstimate() {
   }
 }
 
-async function mockOrder(page: Page, options: { withOpenPart?: boolean; estimate?: boolean; noBillable?: boolean; customer?: CustomerKind } = {}) {
+async function mockOrder(page: Page, options: { clocked?: boolean; withOpenPart?: boolean; estimate?: boolean; noBillable?: boolean; customer?: CustomerKind } = {}) {
   // The order reads as finished once the update went out, so a refetch keeps the end state.
   let finished = false
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
@@ -151,6 +153,18 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
     await testInfo.attach('aut-2026-finish-dialog-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
+  test('WHEN a mechanic clocked 30 minutes and no hours were entered THEN the dialog shows Ist 0,50 h (AUT-2468)', async ({ page }, testInfo) => {
+    await mockOrder(page, { clocked: true })
+    await openOrder(page)
+    await page.getByRole('checkbox', { name: checkboxName }).click()
+
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog.getByText('Bremsen prüfen')).toBeVisible()
+    await expect(dialog.getByText('0,50 h').first()).toBeVisible()
+    await expect(dialog.getByText(/Keine Arbeitszeit gestempelt/)).toHaveCount(0)
+    await testInfo.attach('aut-2468-ist-from-clocked-time-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('WHEN the estimate is not approved and a part is open THEN both are listed as open items', async ({ page }, testInfo) => {
     await mockOrder(page, { withOpenPart: true, estimate: true })
     await openOrder(page)
@@ -175,6 +189,44 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
     expect(patches).toHaveLength(0)
     await testInfo.attach('aut-2026-finish-cancelled-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
   })
+
+  for (const viewport of [{ name: '1280', width: 1280, height: 900 }, { name: '375', width: 375, height: 800 }]) {
+    test(`AUT-2654: WHEN the last task is set to Erledigt via the status button THEN it keeps its status until "Fertigmelden" is confirmed (${viewport.name})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      const patches = await mockOrder(page)
+      await openOrder(page)
+      const picker = page.getByTestId('task-status-picker-TASK-1')
+      await expect(picker).toContainText('In Bearbeitung')
+      if (viewport.width === 375) expect((await picker.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect(picker.getByTestId('picker-chevron')).toBeVisible()
+
+      await picker.click()
+      await page.getByRole('option', { name: 'Erledigt' }).click()
+
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog.getByRole('heading', { name: 'Auftrag WO-2026-0009 fertigmelden?' })).toBeVisible()
+      await expect(picker).toContainText('In Bearbeitung')
+      await expect(picker).not.toContainText('Erledigt')
+      expect(patches).toHaveLength(0)
+      await testInfo.attach(`aut-2654-task-status-before-confirm-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+      // The modal covers the task row: capture it with dialog and overlay hidden for the shot only (state is unchanged).
+      await testInfo.attach(`aut-2654-task-status-while-dialog-open-de-${viewport.name}`, {
+        body: await page.screenshot({ style: '[role="alertdialog"], [data-radix-portal] > div.fixed.inset-0, div.fixed.inset-0[data-state="open"] { display: none !important }' }),
+        contentType: 'image/png',
+      })
+      await expect(dialog).toBeVisible()
+
+      await dialog.getByRole('button', { name: 'Abbrechen' }).click()
+      await expect(dialog).toHaveCount(0)
+      await expect(picker).toContainText('In Bearbeitung')
+      await expect(picker).not.toContainText('Erledigt')
+      expect(patches).toHaveLength(0)
+      await testInfo.attach(`aut-2654-task-status-cancelled-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.reload()
+      await expect(picker).toContainText('In Bearbeitung')
+    })
+  }
 
   test('WHEN the dialog opens THEN "Kunde benachrichtigen" is not ticked and the confirmed address is visible next to it (AUT-2624)', async ({ page }, testInfo) => {
     await mockOrder(page, { customer: 'confirmed' })

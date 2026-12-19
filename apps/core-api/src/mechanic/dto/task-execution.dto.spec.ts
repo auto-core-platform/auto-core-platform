@@ -41,6 +41,15 @@ describe('task-execution.dto', () => {
     );
   });
 
+  it('AUT-2612: rejects a switch without previousPauseReason, no silent default', () => {
+    const dto = plainToInstance(SwitchTaskDto, {});
+
+    expect(constraintMessages(validateSync(dto))).toContain(
+      `previousPauseReason must be one of the following values: ${SWITCH_REASON_VALUES}`,
+    );
+    expect(dto.previousPauseReason).toBeUndefined();
+  });
+
   it('accepts an allowed value for pauseReason', () => {
     const dto = plainToInstance(PauseTaskDto, {
       pauseReason: LaborPauseReason.WAITING_PARTS,

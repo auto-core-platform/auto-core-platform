@@ -1658,7 +1658,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List invoices. Unpaged array by default; `pagination=cursor` returns a keyset page. */
+        /** List invoices. An array of at most `limit` rows (default 25, maximum 100, `page` from 1), never unbounded; `pagination=cursor` returns a keyset page. */
         get: operations["SalesController_findAll"];
         put?: never;
         post: operations["SalesController_createDraft"];
@@ -1824,6 +1824,22 @@ export interface paths {
         get: operations["InvoicesController_getPdf"];
         put?: never;
         post: operations["InvoicesController_generatePdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InvoicesController_getPreview"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3876,6 +3892,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/estimates/{versionId}/no-calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopEstimateController_blockCalls"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/estimates/{versionId}/send": {
         parameters: {
             query?: never;
@@ -3886,6 +3918,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopEstimateController_send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/estimates/{versionId}/signature-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopEstimateController_listSignatureRequests"];
+        put?: never;
+        post: operations["WorkshopEstimateController_createSignatureRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/estimates/{versionId}/signature-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopEstimateController_getSignatureOptions"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3998,6 +4062,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopOrderReadyEmailController_recordPhoneInformed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_handOverVehicle"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5028,6 +5108,118 @@ export interface paths {
         get: operations["FollowUpController_history"];
         put?: never;
         post: operations["FollowUpController_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signature-requests/{id}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SignatureRequestController_refresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signature-requests/{id}/remind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SignatureRequestController_remind"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signature-requests/{id}/replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SignatureRequestController_replace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signature-requests/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SignatureRequestController_withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signature-requests/{id}/signed-document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SignatureRequestController_signedDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signature-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SignatureRequestController_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signature-requests/{id}/signing-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SignatureRequestController_signingLink"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7814,6 +8006,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/integrations/autosign/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AutosignConnectionController_list"];
+        put?: never;
+        post: operations["AutosignConnectionController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/integrations/autosign/connections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["AutosignConnectionController_update"];
+        trace?: never;
+    };
+    "/api/settings/integrations/autosign/connections/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AutosignConnectionController_test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/integrations/autosign/connections/{id}/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AutosignConnectionController_clients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/integrations/autosign/connections/{id}/failed-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AutosignConnectionController_failedRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/integrations/autosign/connections/{id}/failed-requests/{requestId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AutosignConnectionController_retryFailedRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/privacy-declaration-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PrivacyDeclarationTemplateController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/privacy-declaration-templates/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PrivacyDeclarationTemplateController_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/privacy-declaration-templates/versions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PrivacyDeclarationTemplateController_update"];
+        trace?: never;
+    };
+    "/api/settings/privacy-declaration-templates/versions/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PrivacyDeclarationTemplateController_validate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/privacy-declaration-templates/versions/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PrivacyDeclarationTemplateController_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/privacy-declaration-templates/versions/{id}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PrivacyDeclarationTemplateController_retire"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/imports": {
         parameters: {
             query?: never;
@@ -9934,6 +10318,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/customers/{id}/privacy-declarations/signature-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CustomerPrivacyDeclarationController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{id}/privacy-declarations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CustomerPrivacyDeclarationController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{id}/privacy-declarations/signature-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CustomerPrivacyDeclarationController_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/landing-demo/access": {
         parameters: {
             query?: never;
@@ -10576,6 +11008,13 @@ export interface components {
             checkedAt: string | null;
             /** @description Chain position of the first broken entry, null when OK */
             firstBrokenIndex?: number | null;
+            /**
+             * @description Chain compared with the newest external anchor: OK matches, MISMATCH deviates (e.g. rechained), NONE no anchor yet, UNAVAILABLE anchor target not readable
+             * @enum {string}
+             */
+            anchorStatus: "OK" | "MISMATCH" | "NONE" | "UNAVAILABLE";
+            /** @description When the newest external anchor was written (ISO 8601) */
+            anchoredAt: string | null;
             /** @description Minimum retention of audit entries in years */
             retentionYears: number;
         };
@@ -11466,6 +11905,13 @@ export interface components {
             effective_status: "GRANTED" | "REVOKED" | "SOFT_OPT_IN" | null;
             allowed: boolean;
             reason: string;
+            /** @enum {string|null} */
+            source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM" | "SIGNATURE" | null;
+            /**
+             * Format: uuid
+             * @description The signature request that recorded the latest entry.
+             */
+            signature_request_id: string | null;
         };
         CommunicationPreferencesResponseDto: {
             /** Format: uuid */
@@ -11493,8 +11939,12 @@ export interface components {
             recorded_at: string;
             occurred_at: string;
             /** @enum {string} */
-            source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM";
+            source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM" | "SIGNATURE";
             revoked_at?: Record<string, never> | null;
+            text_version?: string | null;
+            text_snapshot?: string | null;
+            /** Format: uuid */
+            signature_request_id?: string | null;
         };
         CommunicationHistoryResponseDto: {
             data: components["schemas"]["CommunicationEventSummaryDto"][];
@@ -11514,7 +11964,7 @@ export interface components {
             /** @enum {string} */
             basis?: "CONTRACT" | "LEGAL_OBLIGATION" | "CONSENT" | "LEGITIMATE_INTEREST";
             /** @enum {string} */
-            source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM";
+            source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM" | "SIGNATURE";
             contact_address?: string;
             occurred_at?: string;
             text_version?: string;
@@ -11540,8 +11990,12 @@ export interface components {
             recorded_at: string;
             occurred_at: string;
             /** @enum {string} */
-            source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM";
+            source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM" | "SIGNATURE";
             revoked_at?: Record<string, never> | null;
+            text_version?: string | null;
+            text_snapshot?: string | null;
+            /** Format: uuid */
+            signature_request_id?: string | null;
             revision: number;
         };
         /** @enum {string} */
@@ -12224,6 +12678,96 @@ export interface components {
             /** @description Capped preview. */
             workshop_orders: components["schemas"]["BillableOrderDto"][];
         };
+        InvoiceListEntryResponseDto: {
+            customer_id: string;
+            customer: components["schemas"]["CustomerResponseDto"];
+            vehicle_id?: string | null;
+            vehicle?: components["schemas"]["VehicleResponseDto"] | null;
+            id: string;
+            invoice_number?: string | null;
+            /** @example RE-D-1042 */
+            draft_number?: string;
+            status: components["schemas"]["InvoiceStatus"];
+            /**
+             * @description VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.
+             * @example [
+             *       20,
+             *       13,
+             *       10,
+             *       0
+             *     ]
+             */
+            allowed_tax_rates?: number[];
+            sales_order_id?: string | null;
+            workshop_order_id?: string | null;
+            vehicle_sale_id?: string | null;
+            /** @description Origin sales order number, searchable in the list. */
+            sales_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
+            /** @description Origin workshop order number, searchable in the list. */
+            workshop_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
+            /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
+            cost_bearer?: components["schemas"]["CostBearer"];
+            /** @description Warranty claim shown on WARRANTY/GOODWILL invoices. */
+            warranty_claim_id?: string | null;
+            /** Format: date-time */
+            date: string;
+            /** Format: date-time */
+            due_date: string;
+            /**
+             * @description Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty.
+             * @example 2026-11-30T00:00:00.000Z
+             */
+            supply_date_from?: string | null;
+            /**
+             * @description End of the supply period (equals the start for one day).
+             * @example 2026-11-30T00:00:00.000Z
+             */
+            supply_date_to?: string | null;
+            /** @example 100.00 */
+            total_net: string;
+            /** @example 20.00 */
+            total_tax: string;
+            /** @example 120.00 */
+            total_gross: string;
+            /**
+             * @description Settled payment total from the shared invoice balance calculation (omitted on drafts and cancelled invoices).
+             * @example 50.00
+             */
+            paid_amount?: string;
+            /**
+             * @description Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices).
+             * @example 70.00
+             */
+            outstanding_amount?: string;
+            /**
+             * @description Total of finalized credit notes (omitted on drafts and cancelled invoices). Equal to total_gross means fully credited.
+             * @example 120.00
+             */
+            credited_amount?: string;
+            /**
+             * @description Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices).
+             * @example 161.40
+             */
+            customer_credit_amount?: string;
+            /** @description Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices). */
+            payment_state?: components["schemas"]["InvoicePaymentState"];
+            /**
+             * @description Frozen rounding adjustment included in the issued gross total.
+             * @example 0.01
+             */
+            rounding_amount?: string;
+            tax_breakdown?: components["schemas"]["InvoiceTaxBucketDto"][];
+            payment_terms?: components["schemas"]["InvoicePaymentTermsDto"] | null;
+            tax_mode?: components["schemas"]["InvoiceTaxMode"];
+            global_discount_type?: components["schemas"]["DiscountType"] | null;
+            global_discount_value?: string | null;
+            notes?: string | null;
+            internal_notes?: string | null;
+            pdf_generated_at?: string | null;
+            pdf_generation_error?: string | null;
+            /** @description Country-specific margin-scheme legal notice for on-screen invoice display. */
+            margin_scheme_legal_note?: string | null;
+        };
         InvoiceCursorPageResponseDto: {
             data: components["schemas"]["InvoiceResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
@@ -12344,6 +12888,12 @@ export interface components {
             globalDiscountType?: components["schemas"]["DiscountType"] | null;
             globalDiscountValue?: number | null;
             lineItems?: components["schemas"]["UpdateInvoiceDiscountLineDto"][];
+        };
+        InvoicePreviewDto: {
+            /** @description Customer document as HTML for a sandboxed frame. */
+            html: string;
+            /** @description True for a draft: watermarked, no number. */
+            draft: boolean;
         };
         DocumentBrandThemeResponseDto: {
             /** @enum {number} */
@@ -12500,6 +13050,7 @@ export interface components {
             address_street?: string;
             address_city?: string;
             address_zip?: string;
+            /** @example AT */
             address_country?: string;
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
             salutation?: components["schemas"]["CustomerSalutation"] | null;
@@ -12682,6 +13233,7 @@ export interface components {
             address_street?: string;
             address_city?: string;
             address_zip?: string;
+            /** @example AT */
             address_country?: string;
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
             salutation?: components["schemas"]["CustomerSalutation"] | null;
@@ -13860,6 +14412,11 @@ export interface components {
             name: string;
             /** @example 2026-12-24 */
             observedOn: string;
+            /**
+             * @description Stored date of a yearly holiday; observedOn is its occurrence in the requested range.
+             * @example 2028-02-29
+             */
+            originalDate?: string;
             repeatsAnnually: boolean;
             isClosed: boolean;
             openTime?: string | null;
@@ -13892,6 +14449,11 @@ export interface components {
             name: string;
             /** @example 2026-12-24 */
             observedOn: string;
+            /**
+             * @description Stored date of a yearly holiday; observedOn is its occurrence in the requested range.
+             * @example 2028-02-29
+             */
+            originalDate?: string;
             repeatsAnnually: boolean;
             isClosed: boolean;
             openTime?: string | null;
@@ -14914,6 +15476,8 @@ export interface components {
             warranty_claim_id?: string | null;
             line_items?: components["schemas"]["WorkshopTaskLineItemResponseDto"][];
             lineItems: components["schemas"]["WorkshopTaskLineItemResponseDto"][];
+            /** @description Closed clocked time of the task in hours (AUT-2468). Order and order-edit responses; display, never billed. Feeds labor_summary.totals.actual_hours when no actual hours were entered; efficiency and cost use manual hours only. */
+            trackedHours?: number;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -14977,6 +15541,11 @@ export interface components {
             code: "NOT_APPLICABLE" | "BLOCKED_NO_CUSTOMER" | "BLOCKED_EMAIL_NOT_CONFIRMED" | "BLOCKED_EMAIL_MISSING" | "BLOCKED_EMAIL_INVALID" | "BLOCKED_VEHICLE_INCOMPLETE" | "BLOCKED_SELLER_INCOMPLETE" | "NOT_QUEUED" | "QUEUED" | "SENT" | "FAILED" | "SUPPRESSED";
             /** @description Human-readable reason for advisors when the ready notice is blocked, queued, sent or failed. */
             message: string;
+            /**
+             * Format: date-time
+             * @description When an advisor told the customer by phone that the car is ready. Set means the blocked hint is resolved.
+             */
+            phone_informed_at?: string | null;
         };
         WorkshopOrderResponseDto: {
             /**
@@ -15007,6 +15576,9 @@ export interface components {
             priority?: components["schemas"]["WorkshopOrderPriority"] | null;
             notes?: string | null;
             pickup_promised_at?: string | null;
+            /** @description When the vehicle was handed to the customer; null = not handed over (AUT-2650). */
+            vehicle_handed_over_at?: string | null;
+            vehicle_handed_over_by?: string | null;
             mechanic_id?: string | null;
             /** @description Assigned mechanic name; set on list rows and the order detail (AUT-2049, AUT-2035). */
             mechanic_name?: string | null;
@@ -15354,6 +15926,7 @@ export interface components {
             parts_net_revenue: string;
             fees_net_revenue: string;
             utilisation_percent: string | null;
+            /** @description Sold / clocked hours in percent; null under 1 clocked hour. */
             productivity_percent: string | null;
             /** @description Order time (clocked hours) divided by attended hours, in %. */
             presence_utilisation_percent: string | null;
@@ -15363,7 +15936,7 @@ export interface components {
             average_net_revenue_per_order: string | null;
             /** @description Labour net revenue / sold (invoiced) hours; null at 0 hours. */
             effective_hourly_rate: string | null;
-            /** @description Labour net revenue / clocked hours; null at 0 hours. */
+            /** @description Labour net revenue / clocked hours; null under 1 clocked hour. */
             revenue_per_clocked_hour: string | null;
             open_labor_entry_count: number;
         };
@@ -15519,6 +16092,8 @@ export interface components {
             customerId: string;
             /** Format: uuid */
             vehicleId: string;
+            /** @default true */
+            requested_by_customer: boolean;
         };
         WorkshopEstimateQuoteResponseDto: {
             /** Format: uuid */
@@ -15549,7 +16124,7 @@ export interface components {
         WorkshopEstimateApprovalDto: {
             id: string;
             /** @enum {string} */
-            channel: "LINK" | "ADVISOR_RECORDED" | "PHONE" | "IN_PERSON" | "EMAIL";
+            channel: "LINK" | "ADVISOR_RECORDED" | "PHONE" | "IN_PERSON" | "EMAIL" | "AUTOSIGN";
             /** @enum {string} */
             decision: "APPROVED" | "DECLINED";
             /** Format: date-time */
@@ -15572,7 +16147,7 @@ export interface components {
              * @description How the version reached the customer; null while a draft.
              * @enum {string|null}
              */
-            sent_channel: "EMAIL" | "IN_PERSON" | null;
+            sent_channel: "EMAIL" | "IN_PERSON" | "AUTOSIGN" | null;
             valid_from: string | null;
             valid_until: string | null;
             total_net: string | null;
@@ -15645,7 +16220,7 @@ export interface components {
              * @description How the customer answered or was told. Null for an overrun detection.
              * @enum {string|null}
              */
-            channel: "EMAIL" | "LINK" | "ADVISOR_RECORDED" | "PHONE" | "IN_PERSON" | null;
+            channel: "EMAIL" | "LINK" | "ADVISOR_RECORDED" | "PHONE" | "IN_PERSON" | "AUTOSIGN" | null;
             /** @description Estimate version the entry is about. */
             version: number | null;
             /** Format: date-time */
@@ -15747,7 +16322,7 @@ export interface components {
              * @description How the version reached the customer; null while a draft.
              * @enum {string|null}
              */
-            sent_channel: "EMAIL" | "IN_PERSON" | null;
+            sent_channel: "EMAIL" | "IN_PERSON" | "AUTOSIGN" | null;
             valid_from: string | null;
             valid_until: string | null;
             total_net: string | null;
@@ -15768,6 +16343,10 @@ export interface components {
         };
         /** @enum {string} */
         WorkshopEstimateStatus: "DRAFT" | "SENT" | "APPROVED" | "DECLINED" | "EXPIRED" | "SUPERSEDED";
+        /** @enum {string} */
+        PhoneContactState: "GRANTED" | "UNKNOWN" | "BLOCKED";
+        /** @enum {string} */
+        EstimateFollowUpCallBlockReason: "CONTACT_BLOCKED" | "NOT_REQUESTED" | "WINDOW_PASSED";
         FollowUpEntryResponseDto: {
             id: string;
             /** @enum {string} */
@@ -15810,6 +16389,9 @@ export interface components {
             draft_line_count: number | null;
             customer_phone: string | null;
             phone_consent_allowed: boolean;
+            phone_contact: components["schemas"]["PhoneContactState"];
+            requested_by_customer: boolean;
+            follow_up_call_block_reason: components["schemas"]["EstimateFollowUpCallBlockReason"] | null;
             follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
         };
         WorkshopEstimateListPageMetaDto: {
@@ -15833,9 +16415,103 @@ export interface components {
              */
             follow_up_on?: string | null;
         };
+        EstimateNoCallsResponseDto: {
+            /** Format: uuid */
+            customer_id: string;
+            /** Format: date-time */
+            blocked_at: string;
+            /** Format: uuid */
+            blocked_by_member_id: string | null;
+        };
+        EstimateSignatureInputDto: {
+            /** @enum {string} */
+            channel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
+            /**
+             * Format: uuid
+             * @description Tablet or tablet group for `TABLET`. Without it the default tablet of the site is used.
+             */
+            clientId?: string;
+            /** @description Address for `LINK_EMAIL`. Without it the confirmed email address of the customer is used. */
+            recipientEmail?: string;
+        };
         SendWorkshopEstimateVersionDto: {
             /** @default false */
             notifyCustomerByEmail: boolean;
+            signature?: components["schemas"]["EstimateSignatureInputDto"];
+        };
+        SignatureRequestResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "WORKSHOP_ESTIMATE" | "CUSTOMER_PRIVACY_DECLARATION";
+            /** @enum {string} */
+            channel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
+            /** @enum {string} */
+            status: "PREPARING" | "SENT" | "PARTIALLY_SIGNED" | "SIGNED" | "EXPIRED" | "CANCELLED" | "FAILED";
+            cancelReason: string | null;
+            recipientEmail: string | null;
+            signeeName: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            sentAt: string | null;
+            /** Format: date-time */
+            signedAt: string | null;
+            /** Format: date-time */
+            expiredAt: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            /**
+             * Format: date-time
+             * @description Set when the customer signed but ACP did not apply it (late, or decided through another channel).
+             */
+            lateSignatureAt: string | null;
+            /**
+             * Format: date-time
+             * @description Set when the signed document no longer matches the one ACP sent.
+             */
+            integrityAlertAt: string | null;
+            /** Format: date-time */
+            lastObservedAt: string | null;
+            lastErrorType: string | null;
+            lastErrorCode: string | null;
+            remindCount: number;
+            /** Format: date-time */
+            lastRemindedAt: string | null;
+            /** @description The signed PDF is stored and can be opened. */
+            hasSignedDocument: boolean;
+        };
+        AutosignClientDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description false: the tablet is registered but currently not active. */
+            active: boolean;
+            /** @enum {string} */
+            type: "CLIENT" | "GROUP";
+        };
+        EstimateSignatureOptionsDto: {
+            /**
+             * @description `NONE`: no enabled autosign connection for the seller and site. `PAUSED`: the connection is paused.
+             * @enum {string}
+             */
+            connection: "READY" | "PAUSED" | "NONE";
+            /** @description Tablets and groups; empty unless `connection` is `READY`. */
+            tablets: components["schemas"]["AutosignClientDto"][];
+            /** @description autosign could not be asked for the tablets just now. */
+            tabletsUnavailable: boolean;
+            /**
+             * Format: uuid
+             * @description The default tablet of the site, preselected in the dialog.
+             */
+            defaultClientId: string | null;
+            /** @description The customer has a confirmed email address the signing link can go to. */
+            customerHasEmail: boolean;
+            /**
+             * Format: uuid
+             * @description The seller (controller) of the estimate version; the privacy declaration sent along belongs to it.
+             */
+            legalEntityId?: string | null;
         };
         RecordWorkshopEstimateDecisionDto: {
             /** @enum {string} */
@@ -15899,6 +16575,12 @@ export interface components {
         };
         WorkshopResumeWaitingTasksResponseDto: {
             resumed_task_ids: string[];
+        };
+        WorkshopOrderHandoverDto: {
+            orderId: string;
+            /** Format: date-time */
+            vehicleHandedOverAt: string;
+            vehicleHandedOverBy: string | null;
         };
         RecordRescheduleNoticeDto: {
             /**
@@ -16862,6 +17544,97 @@ export interface components {
              * @description Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead.
              */
             follow_up_on?: string | null;
+        };
+        SignatureRefreshResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "PREPARING" | "SENT" | "PARTIALLY_SIGNED" | "SIGNED" | "EXPIRED" | "CANCELLED" | "FAILED";
+            /** Format: date-time */
+            lastObservedAt: string | null;
+            /** @description False when the request was already final, so autosign was not asked. */
+            refreshed: boolean;
+        };
+        ReplaceSignatureRequestDto: {
+            /** @enum {string} */
+            channel?: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
+            /**
+             * Format: uuid
+             * @description Tablet or tablet group.
+             */
+            clientId?: string;
+            /** @description Customer email for `LINK_EMAIL`. */
+            recipientEmail?: string;
+        };
+        SignedDocumentLinkResponseDto: {
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+            filename: string;
+        };
+        SignatureEvidenceResponseDto: {
+            /** Format: date-time */
+            signedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Device time as the tablet reported it. Display only.
+             */
+            signingClientTime: string | null;
+            signeeName: string | null;
+            signeeEmail: string | null;
+            signingLocation: string | null;
+            signingClientName: string | null;
+            signingClientTimeZone: string | null;
+            /** @description SHA-256 of the document ACP sent. */
+            documentSha256: string;
+            signedPdfSha256: string | null;
+            evidenceSha256: string | null;
+        };
+        SignatureRequestDetailResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "WORKSHOP_ESTIMATE" | "CUSTOMER_PRIVACY_DECLARATION";
+            /** @enum {string} */
+            channel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
+            /** @enum {string} */
+            status: "PREPARING" | "SENT" | "PARTIALLY_SIGNED" | "SIGNED" | "EXPIRED" | "CANCELLED" | "FAILED";
+            cancelReason: string | null;
+            recipientEmail: string | null;
+            signeeName: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            sentAt: string | null;
+            /** Format: date-time */
+            signedAt: string | null;
+            /** Format: date-time */
+            expiredAt: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            /**
+             * Format: date-time
+             * @description Set when the customer signed but ACP did not apply it (late, or decided through another channel).
+             */
+            lateSignatureAt: string | null;
+            /**
+             * Format: date-time
+             * @description Set when the signed document no longer matches the one ACP sent.
+             */
+            integrityAlertAt: string | null;
+            /** Format: date-time */
+            lastObservedAt: string | null;
+            lastErrorType: string | null;
+            lastErrorCode: string | null;
+            remindCount: number;
+            /** Format: date-time */
+            lastRemindedAt: string | null;
+            /** @description The signed PDF is stored and can be opened. */
+            hasSignedDocument: boolean;
+            evidence: components["schemas"]["SignatureEvidenceResponseDto"];
+        };
+        SignatureSigningLinkResponseDto: {
+            url: string;
         };
         WarrantyClaimLineResponseDto: {
             id: string;
@@ -18087,7 +18860,7 @@ export interface components {
             supplierPartNumber: string;
             oemNumber: string | null;
             description: string;
-            brand: string;
+            brand: string | null;
             quantityOnHand: number;
             binLocation: string | null;
             costPrice: number | null;
@@ -19728,8 +20501,8 @@ export interface components {
             /** @description Why the part is requested. */
             note?: string;
             /**
-             * @description Date the parts are needed by (YYYY-MM-DD).
-             * @example 2026-12-15
+             * @description Date the parts are needed by (YYYY-MM-DD). Must not be before today in the receiving site time zone.
+             * @example 2030-01-15
              */
             neededBy?: string;
             /** @description Workshop order of the same tenant the parts are for. */
@@ -20287,6 +21060,231 @@ export interface components {
             checks: components["schemas"]["CatalogAdapterTestCheckDto"][];
             /** Format: date-time */
             checkedAt: string;
+        };
+        AutosignConnectionResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            legalEntityId: string;
+            legalEntityName: string;
+            siteIds: string[];
+            baseUrl: string;
+            apiUserId: string;
+            /** @description The key itself is never returned; this only says that one is stored. */
+            apiKeyStored: boolean;
+            /** Format: date-time */
+            apiKeyChangedAt: string | null;
+            enabled: boolean;
+            enabledKinds: ("WORKSHOP_ESTIMATE" | "CUSTOMER_PRIVACY_DECLARATION")[];
+            defaultClientIdBySite: {
+                [key: string]: string;
+            };
+            initiatorName: string | null;
+            initiatorAddress: string | null;
+            /** Format: date-time */
+            avvConfirmedAt: string | null;
+            avvConfirmedByEmail: string | null;
+            /** Format: date-time */
+            lastSyncAt: string | null;
+            lastSyncOutcome: string | null;
+            /** Format: date-time */
+            pausedAt: string | null;
+            pausedReason: string | null;
+            /** Format: date-time */
+            retiredAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AutosignConnectionListResponseDto: {
+            data: components["schemas"]["AutosignConnectionResponseDto"][];
+        };
+        CreateAutosignConnectionDto: {
+            /** @description Site restriction; empty means all sites. */
+            siteIds?: string[];
+            enabledKinds?: ("WORKSHOP_ESTIMATE" | "CUSTOMER_PRIVACY_DECLARATION")[];
+            /** @description Site id to default tablet or group id. */
+            defaultClientIdBySite?: {
+                [key: string]: string;
+            };
+            /**
+             * Format: uuid
+             * @description Legal entity the installation belongs to.
+             */
+            legalEntityId: string;
+            /**
+             * @description HTTPS URL on port 443. Private, local and plain-HTTP targets are refused with `AUTOSIGN_BASE_URL_NOT_ALLOWED`.
+             * @example https://signing.dealer.example
+             */
+            baseUrl: string;
+            /** @description API user of this installation (one per ACP connection). */
+            apiUserId: string;
+            /** @description Write-only. Never returned. */
+            apiKey: string;
+            /**
+             * Format: uuid
+             * @description Existing connection of the same legal entity that this one replaces. It is retired in the same step.
+             */
+            replacesConnectionId?: string;
+            initiatorName?: string;
+            initiatorAddress?: string;
+        };
+        UpdateAutosignConnectionDto: {
+            /** @description Site restriction; empty means all sites. */
+            siteIds?: string[];
+            enabledKinds?: ("WORKSHOP_ESTIMATE" | "CUSTOMER_PRIVACY_DECLARATION")[];
+            /** @description Site id to default tablet or group id. */
+            defaultClientIdBySite?: {
+                [key: string]: string;
+            };
+            /** @description Replaces the stored key. Write-only. */
+            apiKey?: string;
+            /** @description Empty or null falls back to the legal entity name. */
+            initiatorName?: string | null;
+            initiatorAddress?: string | null;
+            /** @description Enabling needs the AVV confirmation (`AUTOSIGN_AVV_REQUIRED`). */
+            enabled?: boolean;
+            /**
+             * @description "AVV liegt vor": stored with user and time.
+             * @enum {boolean}
+             */
+            confirmAvv?: true;
+            /**
+             * @description Retires the connection (no new dispatches). Not reversible.
+             * @enum {boolean}
+             */
+            retire?: true;
+        };
+        AutosignConnectionTestResponseDto: {
+            /** @enum {string} */
+            status: "CONNECTED" | "CREDENTIALS_INVALID" | "UNREACHABLE";
+            /** Format: date-time */
+            checkedAt: string;
+            /** @description Tablets and groups; empty unless `status` is CONNECTED. */
+            clients: components["schemas"]["AutosignClientDto"][];
+        };
+        AutosignClientListResponseDto: {
+            data: components["schemas"]["AutosignClientDto"][];
+        };
+        AutosignFailedRequestDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "WORKSHOP_ESTIMATE" | "CUSTOMER_PRIVACY_DECLARATION";
+            /** @enum {string} */
+            channel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
+            /** Format: uuid */
+            siteId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            failedAt: string;
+            errorType: string | null;
+            errorCode: string | null;
+            attempts: number;
+        };
+        AutosignFailedRequestListResponseDto: {
+            data: components["schemas"]["AutosignFailedRequestDto"][];
+        };
+        AutosignRetryResponseDto: {
+            /**
+             * Format: uuid
+             * @description The new request.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The failed request it replaces.
+             */
+            replacesId: string;
+            /** @enum {string} */
+            status: "PREPARING" | "SENT" | "PARTIALLY_SIGNED" | "SIGNED" | "EXPIRED" | "CANCELLED" | "FAILED";
+        };
+        PrivacyManifestEntryDto: {
+            /** @example consent_email */
+            pdfField: string;
+            /** @enum {string} */
+            kind: "NOTICE" | "CONSENT" | "CONTROL" | "PREFILL";
+            /**
+             * @description Only for CONSENT.
+             * @enum {string}
+             */
+            purpose?: "ORDER_COMMUNICATION" | "INVOICE_DELIVERY" | "PICKERL_REMINDER" | "SERVICE_REMINDER" | "REVIEW_REQUEST" | "SEASONAL_OFFERS" | "NEWSLETTER";
+            /**
+             * @description Only for CONSENT.
+             * @enum {string}
+             */
+            channel?: "EMAIL" | "SMS" | "PHONE" | "POST";
+            required: boolean;
+            /** @description Exact text next to the field, kept as evidence. */
+            textSnapshot: string;
+        };
+        PrivacyCheckIssueDto: {
+            /** @enum {string} */
+            rule: "PDF_FIELD_MISSING" | "PDF_FIELD_WRONG_TYPE" | "CHECKBOX_PRESELECTED" | "CONTROL_FIELD_MISSING" | "CONTROL_FIELD_NOT_HIDDEN" | "CONSENT_TEXT_EMPTY";
+            /** @description PDF field the issue is about. */
+            field: string;
+            /** @description English reason. */
+            message: string;
+        };
+        PrivacyPdfFieldDto: {
+            name: string;
+            /** @enum {string} */
+            type: "CHECKBOX" | "RADIO" | "BUTTON" | "TEXT" | "CHOICE" | "SIGNATURE" | "OTHER";
+            checked: boolean;
+            hidden: boolean;
+        };
+        PrivacyCheckResultDto: {
+            ok: boolean;
+            /** Format: date-time */
+            checkedAt: string;
+            issues: components["schemas"]["PrivacyCheckIssueDto"][];
+            /** @description Form fields found in the PDF. */
+            fields: components["schemas"]["PrivacyPdfFieldDto"][];
+        };
+        PrivacyTemplateVersionDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            templateId: string;
+            versionNumber: number;
+            /** @enum {string} */
+            status: "DRAFT" | "PUBLISHED" | "RETIRED";
+            requiresResign: boolean;
+            noticeTextVersion: string;
+            consentTextVersion: string;
+            pdfFileName: string;
+            pdfSizeBytes: number;
+            /** @description SHA-256 of the stored PDF, lower-case hex. */
+            pdfSha256: string;
+            fieldManifest: components["schemas"]["PrivacyManifestEntryDto"][];
+            check: components["schemas"]["PrivacyCheckResultDto"] | null;
+            /** Format: date-time */
+            publishedAt: string | null;
+            /** Format: date-time */
+            retiredAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PrivacyTemplateDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            legalEntityId: string;
+            legalEntityName: string;
+            /** @enum {string} */
+            customerType: "PRIVATE" | "COMPANY";
+            /** @description Newest version first. */
+            versions: components["schemas"]["PrivacyTemplateVersionDto"][];
+        };
+        PrivacyTemplateListResponseDto: {
+            data: components["schemas"]["PrivacyTemplateDto"][];
+        };
+        UpdatePrivacyTemplateVersionDto: {
+            noticeTextVersion?: string;
+            consentTextVersion?: string;
+            requiresResign?: boolean;
+            /** @description Replaces the whole manifest. */
+            fieldManifest?: components["schemas"]["PrivacyManifestEntryDto"][];
         };
         /** @enum {string} */
         ImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "PART" | "VENDOR" | "STOCK_OPENING_BALANCE" | "OPEN_WORKSHOP_ORDER" | "LEGACY_SERVICE_ORDER" | "LEGACY_INVOICE" | "LEGACY_OPEN_ITEM" | "TYRE_SET" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LABOR_STANDARD_TIME" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE";
@@ -21227,7 +22225,7 @@ export interface components {
         TyreOutboundAssignmentStateDto: {
             workshopOrderId: string;
             /** @enum {string} */
-            state: "NONE" | "ASSIGNED" | "CONFLICT" | "SET_UNAVAILABLE";
+            state: "NONE" | "ASSIGNED" | "CONFLICT" | "SET_UNAVAILABLE" | "FULFILLED";
             /** @description True only for an unambiguous assignment on a booked order. */
             pickable: boolean;
             set?: components["schemas"]["TyreOutboundSetDto"] | null;
@@ -21651,6 +22649,11 @@ export interface components {
              * @example RE-2026-0012
              */
             q: string;
+            /**
+             * @description Language of dates in hit subtitles. Defaults to de.
+             * @enum {string}
+             */
+            lang?: "de" | "en";
             /**
              * @description Comma-separated result types. Defaults to every type the session role may see.
              * @example customer,vehicle
@@ -23012,6 +24015,92 @@ export interface components {
             total: number;
             page: number;
             pageSize: number;
+        };
+        CreatePrivacyDeclarationSignatureRequestDto: {
+            /**
+             * Format: uuid
+             * @description The controller legal entity.
+             */
+            controllerLegalEntityId: string;
+            /** @enum {string} */
+            channel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
+            /**
+             * Format: uuid
+             * @description Tablet to push to; defaults to the site tablet.
+             */
+            clientId?: string;
+            /** @description Link email recipient; defaults to the customer email. */
+            recipientEmail?: string;
+            /**
+             * Format: uuid
+             * @description Context only, never a requirement.
+             */
+            workshopOrderId?: string;
+        };
+        PrivacyDeclarationRequestDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "PREPARING" | "SENT" | "PARTIALLY_SIGNED" | "SIGNED" | "EXPIRED" | "CANCELLED" | "FAILED";
+            /** @enum {string} */
+            channel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
+            /** Format: uuid */
+            templateVersionId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            sentAt: string | null;
+            /** Format: date-time */
+            signedAt: string | null;
+            cancelReason: string | null;
+            /** @description An integrity alert is open on this request. */
+            integrityAlert: boolean;
+        };
+        PrivacyDeclarationCurrentVersionDto: {
+            /** Format: uuid */
+            templateVersionId: string;
+            versionNumber: number;
+            noticeTextVersion: string;
+        };
+        PrivacyDeclarationFieldOutcomeDto: {
+            /** @enum {string} */
+            purpose: "ORDER_COMMUNICATION" | "INVOICE_DELIVERY" | "PICKERL_REMINDER" | "SERVICE_REMINDER" | "REVIEW_REQUEST" | "SEASONAL_OFFERS" | "NEWSLETTER";
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "PHONE" | "POST";
+            /** @description GRANTED, REVOKED, DECLINED_NO_GRANT, NOT_APPLIED_NEWER_CHOICE, NOT_APPLIED_NO_CONTACT or ALREADY_APPLIED. */
+            outcome: string;
+        };
+        PrivacyNoticeReceiptDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            templateVersionId: string;
+            versionNumber: number;
+            noticeTextVersion: string;
+            language: string;
+            /** Format: date-time */
+            suppliedAt: string;
+            /** @enum {string} */
+            deliveryChannel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
+            /** Format: uuid */
+            signatureRequestId: string | null;
+            fields: components["schemas"]["PrivacyDeclarationFieldOutcomeDto"][];
+        };
+        PrivacyDeclarationControllerStateDto: {
+            /** Format: uuid */
+            controllerLegalEntityId: string;
+            controllerName: string;
+            /** @enum {string} */
+            customerType: "PRIVATE" | "COMPANY";
+            /** @description The published version for the customer type, if any. */
+            currentVersion: components["schemas"]["PrivacyDeclarationCurrentVersionDto"] | null;
+            /** @description Computed: the latest receipt is older than a published version that requires a new signature. */
+            newVersionOpen: boolean;
+            receipts: components["schemas"]["PrivacyNoticeReceiptDto"][];
+            requests: components["schemas"]["PrivacyDeclarationRequestDto"][];
+        };
+        PrivacyDeclarationsResponseDto: {
+            controllers: components["schemas"]["PrivacyDeclarationControllerStateDto"][];
         };
         LandingDemoAccessRequestDto: {
             /** @example Maria Muster */
@@ -26026,6 +27115,7 @@ export interface operations {
                 limit?: number;
                 page?: number;
                 siteId?: string;
+                status?: "open" | "all";
             };
             header?: never;
             path: {
@@ -26071,8 +27161,10 @@ export interface operations {
             query?: {
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
-                /** @description Cursor mode only. Default 25, maximum 100. */
+                /** @description Default 25, maximum 100; anything else is 400 `LIST_LIMIT_INVALID`. */
                 limit?: number;
+                /** @description Offset mode only: page from 1 (default 1). */
+                page?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
                 search?: string;
@@ -26096,7 +27188,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InvoiceResponseDto"][] | components["schemas"]["InvoiceCursorPageResponseDto"];
+                    "application/json": components["schemas"]["InvoiceListEntryResponseDto"][] | components["schemas"]["InvoiceCursorPageResponseDto"];
                 };
             };
         };
@@ -26392,6 +27484,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    InvoicesController_getPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoicePreviewDto"];
                 };
             };
         };
@@ -26798,6 +27911,8 @@ export interface operations {
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
+                /** @description Only customers whose latest privacy declaration needs a new signature (computed). */
+                privacy_stale?: "true";
                 /** @description Filter by legacy restriction status. Defaults to "false" (hides legacy-restricted customers). */
                 restricted?: "true" | "false" | "all";
                 /** @description Free-text search term for customer name, company name, email, phone, vehicle plate or VIN, or legacy ID */
@@ -26834,6 +27949,8 @@ export interface operations {
                 dry_run?: boolean;
             };
             header?: {
+                /** @description Optional. The same key with the same body returns the first response and creates no second customer. */
+                "Idempotency-Key"?: string;
                 /** @description Present and set to true when dry_run was active. */
                 "X-Dry-Run"?: string;
             };
@@ -26859,6 +27976,8 @@ export interface operations {
     CustomerController_cappedCount: {
         parameters: {
             query?: {
+                /** @description Only customers whose latest privacy declaration is older than a version that requires a new signature (computed). */
+                privacy_stale?: "true";
                 /** @description Filter by legacy restriction status. Defaults to "false" (hides legacy-restricted customers). */
                 restricted?: "true" | "false" | "all";
                 /** @description Same search as the customer list */
@@ -29192,7 +30311,7 @@ export interface operations {
             query?: {
                 /** @description Board day (YYYY-MM-DD, Europe/Vienna). Shows orders starting on or before that day, orders already on the floor and unplanned orders; later appointments are left out. Defaults to today. */
                 date?: string;
-                /** @description Also return orders completed or invoiced on the board day, for the status view. */
+                /** @description Also return orders invoiced on the board day, for the status view. */
                 includeDone?: "true" | "false";
             };
             header?: never;
@@ -29216,7 +30335,7 @@ export interface operations {
             query?: {
                 /** @description Board day (YYYY-MM-DD, Europe/Vienna). Shows orders starting on or before that day, orders already on the floor and unplanned orders; later appointments are left out. Defaults to today. */
                 date?: string;
-                /** @description Also return orders completed or invoiced on the board day, for the status view. */
+                /** @description Also return orders invoiced on the board day, for the status view. */
                 includeDone?: "true" | "false";
             };
             header?: never;
@@ -30425,6 +31544,27 @@ export interface operations {
             };
         };
     };
+    WorkshopEstimateController_blockCalls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstimateNoCallsResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopEstimateController_send: {
         parameters: {
             query?: never;
@@ -30446,6 +31586,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopEstimateVersionDetailDto"];
+                };
+            };
+        };
+    };
+    WorkshopEstimateController_listSignatureRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureRequestResponseDto"][];
+                };
+            };
+        };
+    };
+    WorkshopEstimateController_createSignatureRequest: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EstimateSignatureInputDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureRequestResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopEstimateController_getSignatureOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstimateSignatureOptionsDto"];
                 };
             };
         };
@@ -30620,6 +31829,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WorkshopController_handOverVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderHandoverDto"];
+                };
             };
         };
     };
@@ -32550,6 +33780,201 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FollowUpEntryResponseDto"];
                 };
+            };
+        };
+    };
+    SignatureRequestController_refresh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureRefreshResponseDto"];
+                };
+            };
+            /** @description The connection is paused or retired. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refreshed less than 30 s ago. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description autosign is unreachable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SignatureRequestController_remind: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureRequestResponseDto"];
+                };
+            };
+            /** @description No reminder is possible (not a sent link, too soon, limit). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SignatureRequestController_replace: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceSignatureRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureRequestResponseDto"];
+                };
+            };
+            /** @description The request was already signed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SignatureRequestController_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureRequestResponseDto"];
+                };
+            };
+        };
+    };
+    SignatureRequestController_signedDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedDocumentLinkResponseDto"];
+                };
+            };
+        };
+    };
+    SignatureRequestController_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureRequestDetailResponseDto"];
+                };
+            };
+        };
+    };
+    SignatureRequestController_signingLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureSigningLinkResponseDto"];
+                };
+            };
+            /** @description The request is not open any more. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -37961,6 +39386,307 @@ export interface operations {
             };
         };
     };
+    AutosignConnectionController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutosignConnectionListResponseDto"];
+                };
+            };
+        };
+    };
+    AutosignConnectionController_create: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. The same key with the same body returns the first response and creates no second connection. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAutosignConnectionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutosignConnectionResponseDto"];
+                };
+            };
+        };
+    };
+    AutosignConnectionController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAutosignConnectionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutosignConnectionResponseDto"];
+                };
+            };
+        };
+    };
+    AutosignConnectionController_test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutosignConnectionTestResponseDto"];
+                };
+            };
+        };
+    };
+    AutosignConnectionController_clients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutosignClientListResponseDto"];
+                };
+            };
+        };
+    };
+    AutosignConnectionController_failedRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutosignFailedRequestListResponseDto"];
+                };
+            };
+        };
+    };
+    AutosignConnectionController_retryFailedRequest: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. A repeated call returns the same new request. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutosignRetryResponseDto"];
+                };
+            };
+        };
+    };
+    PrivacyDeclarationTemplateController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyTemplateListResponseDto"];
+                };
+            };
+        };
+    };
+    PrivacyDeclarationTemplateController_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /** Format: uuid */
+                    legalEntityId: string;
+                    /** @enum {string} */
+                    customerType: "PRIVATE" | "COMPANY";
+                    noticeTextVersion: string;
+                    consentTextVersion: string;
+                    requiresResign?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description A new DRAFT version with the first check result. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyTemplateVersionDto"];
+                };
+            };
+        };
+    };
+    PrivacyDeclarationTemplateController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePrivacyTemplateVersionDto"];
+            };
+        };
+        responses: {
+            /** @description Draft only; a published or retired version answers 409. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyTemplateVersionDto"];
+                };
+            };
+        };
+    };
+    PrivacyDeclarationTemplateController_validate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyTemplateVersionDto"];
+                };
+            };
+        };
+    };
+    PrivacyDeclarationTemplateController_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Publishes a checked draft and retires the previous published version. 422 names the failing field. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyTemplateVersionDto"];
+                };
+            };
+        };
+    };
+    PrivacyDeclarationTemplateController_retire: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyTemplateVersionDto"];
+                };
+            };
+        };
+    };
     ImportController_listJobs: {
         parameters: {
             query?: {
@@ -39806,6 +41532,8 @@ export interface operations {
     SearchController_search: {
         parameters: {
             query: {
+                /** @description Language of dates in hit subtitles. Defaults to de. */
+                lang?: "de" | "en";
                 /** @description Maximum results per type. */
                 limit?: number;
                 /** @description Search text. At least 2 characters; a purely numeric input may be 1 character. */
@@ -41898,6 +43626,108 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ScannerRequestLogPageResponseDto"];
                 };
+            };
+        };
+    };
+    CustomerPrivacyDeclarationController_create: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A repeated call with the same key returns the first request. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePrivacyDeclarationSignatureRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyDeclarationRequestDto"];
+                };
+            };
+            /** @description Customer or controller not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No published template for the customer type, or autosign is not set up. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CustomerPrivacyDeclarationController_list: {
+        parameters: {
+            query?: {
+                controller_legal_entity_id?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyDeclarationsResponseDto"];
+                };
+            };
+            /** @description Customer not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CustomerPrivacyDeclarationController_options: {
+        parameters: {
+            query?: {
+                controller_legal_entity_id?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstimateSignatureOptionsDto"];
+                };
+            };
+            /** @description Customer not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -63,7 +63,9 @@ export function MediaSection({
             <span className="text-sm text-destructive">{t('mechanic.taskDetail.media.failed')}</span>
           )}
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">{t('mechanic.taskDetail.media.acceptedTypes')}</p>
+        {uploadState === 'error' && (
+          <p className="mt-2 text-xs text-muted-foreground">{t('mechanic.taskDetail.media.acceptedTypes')}</p>
+        )}
         {sentCount > 0 && (
           <p className="mt-3 text-sm text-muted-foreground">{t('mechanic.taskDetail.media.alreadySent', { count: sentCount })}</p>
         )}

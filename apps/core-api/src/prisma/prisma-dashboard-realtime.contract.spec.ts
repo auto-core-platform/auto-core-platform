@@ -47,6 +47,10 @@ const MODEL_BY_TYPE: Record<DashboardEntityType, string> = {
   INVENTORY_STOCK: 'InventoryStock',
   STORAGE_LOCATION: 'StorageLocation',
   INVENTORY_COUNT: 'InventoryCount',
+  BAY: 'Bay',
+  SITE: 'Site',
+  CUSTOMER_NOTE: 'CustomerNote',
+  SIGNATURE_REQUEST: 'SignatureRequest',
 };
 
 const BULK_OPS = [
@@ -72,7 +76,8 @@ function delegateWith(rows: unknown[]) {
 describe('entity_updated contract (AUT-2508)', () => {
   describe.each(
     Object.entries(MODEL_BY_TYPE).filter(
-      ([type]) => type !== 'SAVED_VIEW' && type !== 'TYRE_SET',
+      ([type]) =>
+        type !== 'SAVED_VIEW' && type !== 'TYRE_SET' && type !== 'SITE',
     ),
   )('%s', (type, model) => {
     it.each(BULK_OPS)(
@@ -81,8 +86,18 @@ describe('entity_updated contract (AUT-2508)', () => {
         const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
         const siteRow = siteRowOf(type as DashboardEntityType);
         const delegate = delegateWith([
-          { id: 'row-1', catalog_item_id: 'row-1', ...siteRow },
-          { id: 'row-2', catalog_item_id: 'row-2', ...siteRow },
+          {
+            id: 'row-1',
+            catalog_item_id: 'row-1',
+            customer_id: 'row-1',
+            ...siteRow,
+          },
+          {
+            id: 'row-2',
+            catalog_item_id: 'row-2',
+            customer_id: 'row-2',
+            ...siteRow,
+          },
         ]);
         const key = model.charAt(0).toLowerCase() + model.slice(1);
         const query = jest.fn().mockResolvedValue({ count: 2 });
@@ -113,7 +128,9 @@ describe('entity_updated contract (AUT-2508)', () => {
   describe.each(
     Object.entries(MODEL_BY_TYPE).filter(
       ([type]) =>
-        REALTIME_SITE_PATHS[type as DashboardEntityType] && type !== 'TYRE_SET',
+        REALTIME_SITE_PATHS[type as DashboardEntityType] &&
+        type !== 'TYRE_SET' &&
+        type !== 'SITE',
     ),
   )('%s site routing', (type, model) => {
     it('emits siteId on bulk events', async () => {

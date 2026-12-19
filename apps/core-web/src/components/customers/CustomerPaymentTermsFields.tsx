@@ -1,7 +1,7 @@
 import type { Control } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import type { Customer } from '@/api/types'
-import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import {
   CUSTOMER_PAYMENT_TERMS_MAX_DAYS,
@@ -31,6 +31,7 @@ export function CustomerPaymentTermsFields({ control }: { control: Control<Parti
                 type="number"
                 inputMode="numeric"
                 step="any"
+                placeholder={t('dialog.paymentTerms.daysPlaceholder')}
                 name={field.name}
                 ref={field.ref}
                 onBlur={field.onBlur}
@@ -38,7 +39,6 @@ export function CustomerPaymentTermsFields({ control }: { control: Control<Parti
                 value={field.value ?? ''}
               />
             </FormControl>
-            <FormDescription>{t('dialog.paymentTerms.daysHint')}</FormDescription>
             <FormMessage />
           </FormItem>
         )}

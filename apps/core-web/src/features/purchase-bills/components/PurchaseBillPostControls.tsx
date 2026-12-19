@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, Scale } from 'lucide-react'
 import {
@@ -41,10 +40,12 @@ export function PurchaseBillDifferenceTile({ difference }: { difference: number 
 
 export function PurchaseBillPostDialog({
   form,
-  children,
+  open,
+  onOpenChange,
 }: {
   form: PurchaseBillFormModel
-  children: ReactNode
+  open: boolean
+  onOpenChange: (open: boolean) => void
 }) {
   const { t } = useTranslation('finance')
   const { totalDifference, isPosting } = form
@@ -53,8 +54,7 @@ export function PurchaseBillPostDialog({
   const spinner = isPosting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null
 
   return (
-    <AlertDialog>
-      {children}
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('purchaseBills.form.postConfirmTitle')}</AlertDialogTitle>

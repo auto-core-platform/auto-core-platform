@@ -11,6 +11,7 @@ import {
   NotificationEventType,
   NotificationRecipientKind,
   type Prisma,
+  WorkshopOrderStatus,
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service.js';
@@ -36,6 +37,7 @@ import {
 const ORDER_SELECT = {
   id: true,
   order_number: true,
+  status: true,
   scheduled_start_at: true,
   reschedule_notice_from_start_at: true,
   customer: {
@@ -103,6 +105,13 @@ export class WorkshopOrderRescheduleNoticeService {
       });
       if (!order) {
         throw new NotFoundException('Workshop order not found');
+      }
+      // Only an appointment can still be told about; every other status ends here before any write (AUT-2649).
+      if (order.status !== WorkshopOrderStatus.SCHEDULED) {
+        throw new ConflictException({
+          code: 'RESCHEDULE_NOTICE_NOT_SCHEDULED',
+          message: 'The order is no longer a scheduled appointment.',
+        });
       }
       const previousStart = order.reschedule_notice_from_start_at;
       if (previousStart === null || order.scheduled_start_at === null) {

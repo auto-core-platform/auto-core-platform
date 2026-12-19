@@ -26,7 +26,7 @@ function ordersResponse(page: Page) {
 const PICKERL_WIDGET = { id: 'a3', name: 'Pickerl Liste', sourceKey: 'pickerl-due', sourceLabel: 'Pickerl fällig', href: '/vehicles/pickerl-due', displayType: 'list', createdAt: '2026-12-05T20:57:26.528Z' }
 const PICKERL_ROWS = [{ id: 'v1', plate: 'W-PK05', pickerl_due: { status: 'DUE_SOON', due_month: '2026-08' } }]
 
-async function openDashboardWithOrders(page: Page, options: { widgets?: unknown[]; pickerlRows?: unknown[] | ((url: URL) => unknown[]) } = {}) {
+async function openDashboardWithOrders(page: Page, options: { widgets?: unknown[]; pickerlRows?: unknown[] | ((url: URL) => unknown[]); billRows?: unknown[] } = {}) {
   const errors = trackErrors(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: options.widgets ?? WIDGETS }) }),
@@ -50,6 +50,7 @@ async function openDashboardWithOrders(page: Page, options: { widgets?: unknown[
   for (const path of ['/api/customers', '/api/vehicles', '/api/inventory']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json(createMockListResponse([]))))
   }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices'), (route) => route.fulfill(json(createMockListResponse(options.billRows ?? []))))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill(json({ mechanics: [], bays: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/capped-count'), (route) =>
     route.fulfill(json({ count: 3, isCapped: false, scopeContextDigest: e2eActiveScopeContextDigest(page) })),
@@ -118,4 +119,39 @@ test.describe('AUT-1254 dashboard widgets show status labels, not codes', () => 
     expect(errors).toEqual([])
     await testInfo.attach('dashboard-pickerl-donut-click-filtered-list-de', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
+
+  const BILL_WIDGET = { id: 'b1', name: 'Offene Eingangsrechnungen', sourceKey: 'purchase-bills', sourceLabel: 'Eingangsrechnungen', href: '/purchase-bills', displayType: 'list', createdAt: '2026-12-05T20:57:26.528Z' }
+  const bill = (id: string, status: string) => ({ id, vendor_invoice_number: `ER-${id}`, vendor: { name: 'Lieferant' }, status })
+
+  for (const viewport of [{ name: '375', width: 375, height: 800 }, { name: '1280', width: 1280, height: 900 }]) {
+    test(`AUT-2691 bills with the same status show no status per row (${viewport.name}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      const errors = await openDashboardWithOrders(page, { widgets: [BILL_WIDGET], billRows: [bill('1', 'POSTED'), bill('2', 'POSTED')] })
+      await expect(page.getByText('ER-1 · Lieferant', { exact: true })).toBeVisible()
+      await expect(page.getByText('ER-2 · Lieferant', { exact: true })).toBeVisible()
+      await expect(page.getByText('Gebucht')).toHaveCount(0)
+      expect(errors).toEqual([])
+      await testInfo.attach(`dashboard-bills-same-status-hidden-de-${viewport.name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    })
+
+    test(`AUT-2691 bills with different status show the status per row (${viewport.name}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      const errors = await openDashboardWithOrders(page, { widgets: [BILL_WIDGET], billRows: [bill('1', 'POSTED'), bill('2', 'DRAFT')] })
+      await expect(page.getByText('ER-1 · Lieferant · Gebucht', { exact: true })).toBeVisible()
+      await expect(page.getByText('ER-2 · Lieferant · Entwurf', { exact: true })).toBeVisible()
+      expect(errors).toEqual([])
+      await testInfo.attach(`dashboard-bills-different-status-shown-de-${viewport.name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    })
+
+    test(`AUT-2691 a count widget has no caption repeating its title (${viewport.name}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      const metric = { id: 'm1', name: 'Eingangsrechnungen gesamt', sourceKey: 'purchase-bills', sourceLabel: 'Eingangsrechnungen', href: '/purchase-bills', displayType: 'metric', metricCalculation: 'count', createdAt: '2026-12-05T20:57:26.528Z' }
+      const errors = await openDashboardWithOrders(page, { widgets: [metric], billRows: [bill('1', 'POSTED')] })
+      await expect(page.getByRole('heading', { name: 'Eingangsrechnungen gesamt' })).toBeVisible()
+      const card = page.locator('[data-slot="card"]').filter({ has: page.getByRole('heading', { name: 'Eingangsrechnungen gesamt' }) })
+      await expect(card.getByText('Eingangsrechnungen', { exact: true })).toHaveCount(0)
+      expect(errors).toEqual([])
+      await testInfo.attach(`dashboard-metric-no-repeated-caption-de-${viewport.name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    })
+  }
 })

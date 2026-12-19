@@ -1,4 +1,8 @@
-import type { Customer, CustomerType, Prisma } from '@prisma/client';
+import { CustomerType, type Customer, type Prisma } from '@prisma/client';
+import {
+  assertCustomerAddressOnUpdate,
+  assertCustomerZipForCountry,
+} from './customer-address.validation.js';
 import { confirmationAfterEmailWrite } from './customer-contact-email.js';
 import type {
   CustomerCreateFields,
@@ -6,8 +10,8 @@ import type {
 } from './customer-propose.payload.js';
 import type { CustomerProposeAddress } from './customer-propose.schema.js';
 import {
-  assertCustomerNameOnUpdate,
-  assertCustomerNamePresent,
+  assertCustomerFullNameOnUpdate,
+  assertCustomerFullNamePresent,
 } from './customer-name.validation.js';
 import {
   assertCustomerVatIdFormat,
@@ -97,9 +101,6 @@ function storedValue(customer: Customer, key: string): unknown {
   return (customer as unknown as Record<string, unknown>)[key];
 }
 
-/** Customer.address_country DB default; a create without a country is an AT customer. */
-const DEFAULT_CUSTOMER_COUNTRY = 'AT';
-
 /**
  * The REST write rules (name and UID format) for the fields of a proposal.
  * `customer` is null for a create. Runs when the proposal is created and again
@@ -110,30 +111,47 @@ export function assertCustomerProposalFieldsValid(
   fields: CustomerProposalFields,
 ): void {
   if (customer === null) {
-    assertCustomerNamePresent({
+    assertCustomerFullNamePresent({
       type: fields.customer_type as CustomerType | undefined,
       company_name: fields.company_name,
       first_name: fields.first_name,
       last_name: fields.last_name,
     });
-    assertCustomerVatIdFormat(
-      fields.address?.country ?? DEFAULT_CUSTOMER_COUNTRY,
-      fields.vat_id,
-    );
+    assertCustomerVatIdFormat(fields.address?.country, fields.vat_id);
+    assertCustomerZipForCountry(fields.address?.country, fields.address?.zip);
     return;
   }
-  assertCustomerNameOnUpdate(customer, {
+  assertCustomerFullNameOnUpdate(customer, {
     type: fields.customer_type as CustomerType | undefined,
     company_name: fields.company_name,
     first_name: fields.first_name,
     last_name: fields.last_name,
   });
-  if (fields.vat_id !== undefined || fields.address?.country !== undefined) {
-    assertCustomerVatIdFormat(
-      fields.address?.country ?? customer.address_country,
-      fields.vat_id ?? customer.vat_id,
-    );
-  }
+  assertCustomerAddressOnUpdate(customer, {
+    type: fields.customer_type,
+    address_country: fields.address?.country,
+    address_zip: fields.address?.zip,
+    vat_id: fields.vat_id,
+  });
+}
+
+/** Warning code of a create proposal without a complete address: the order needs it, the customer does not (AUT-2711). */
+export const CUSTOMER_ADDRESS_NEEDED_FOR_ORDER_WARNING =
+  'ADDRESS_NEEDED_FOR_ORDER: street, zip and city are needed before an order can be created for this customer';
+
+const hasText = (value: string | null | undefined): boolean =>
+  (value ?? '').trim().length > 0;
+
+/** A missing address is a warning, never a refusal: it is only a prerequisite of the order. */
+export function customerProposalWarnings(
+  fields: CustomerProposalFields,
+): string[] {
+  const address = fields.address;
+  return hasText(address?.street) &&
+    hasText(address?.zip) &&
+    hasText(address?.city)
+    ? []
+    : [CUSTOMER_ADDRESS_NEEDED_FOR_ORDER_WARNING];
 }
 
 /** The customer row a create proposal writes. */
@@ -183,6 +201,14 @@ export function toCustomerUpdateData(
   }
   if (changes.address) {
     assignAddress(data, changes.address);
+  }
+  // AUT-2672: turning a company private wins over any company data sent with it, as on REST.
+  if (
+    changes.customer_type === CustomerType.PRIVATE &&
+    customer.type === CustomerType.COMPANY
+  ) {
+    data.company_name = null;
+    data.vat_id = null;
   }
   if (confirmationAfterEmailWrite(customer.email, { email }) === false) {
     data.contact_email_ok = false;

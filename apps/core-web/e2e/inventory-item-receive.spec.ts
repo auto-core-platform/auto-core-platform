@@ -9,7 +9,7 @@ import { mockInventoryPageChrome } from './utils/inventory-chrome-mock'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 
-const ITEM_ID = 'catalog-demo-1'
+const ITEM_ID = 'ca741728-ea90-55d8-a2e3-91ee29520c58'
 const BIN_ID = 'bin-demo-1'
 const DE_ENUMS_SHRINKAGE = 'Schwund/Diebstahl'
 

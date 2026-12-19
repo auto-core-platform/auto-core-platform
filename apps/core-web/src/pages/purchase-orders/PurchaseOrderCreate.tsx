@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useVendor, useVendors } from '@/api/vendors'
 import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePurchaseOrderDraft } from './usePurchaseOrderDraft'
+import type { PurchaseOrderCreateErrorState } from './usePurchaseOrderPendingCreate'
 import { PurchaseOrderVendorPicker } from './PurchaseOrderVendorPicker'
 import { rememberVendorId } from './recent-vendors'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -57,6 +58,17 @@ function useVendorsWithPreset(listed: Vendor[], vendorId: string) {
     return { vendors: missing ? [presetVendor, ...listed] : listed, presetVendor, presetLoading: isLoading }
 }
 
+/** The refusal of the create that "Bearbeiten" came from, if any. */
+function CreateRefusal() {
+    const state = useLocation().state as Partial<PurchaseOrderCreateErrorState> | null
+    if (!state?.createError) return null
+    return (
+        <p role="alert" className="text-sm text-destructive" data-testid="po-create-refused">
+            {state.createError}
+        </p>
+    )
+}
+
 export default function PurchaseOrderCreate() {
     const { t } = useTranslation('finance')
     useEffect(() => {
@@ -84,6 +96,8 @@ export default function PurchaseOrderCreate() {
     return (
         <div className="space-y-6">
             <PageHeader title={t('purchaseOrders.create.title')} actions={<DocumentSaveIndicator status={saveStatus} />} />
+
+            <CreateRefusal />
 
             {isLoading || presetLoading ? (
                 <VendorsSkeleton />

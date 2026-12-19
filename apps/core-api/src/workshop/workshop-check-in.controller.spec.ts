@@ -1,3 +1,4 @@
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   ForbiddenException,
   INestApplication,
@@ -26,7 +27,10 @@ describe('WorkshopCheckInController (AUT-1034)', () => {
         { provide: WorkshopCheckInMediaService, useValue: {} },
         { provide: WorkshopInspectionService, useValue: {} },
       ],
-    }).compile();
+    })
+      .overrideGuard(PermissionGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     app = moduleRef.createNestApplication();
     await app.init();
@@ -65,7 +69,9 @@ describe('WorkshopCheckInController (AUT-1034)', () => {
   });
 
   it('returns 404 when the order is missing or in another tenant', async () => {
-    getMock.mockRejectedValue(new NotFoundException('Workshop order not found'));
+    getMock.mockRejectedValue(
+      new NotFoundException('Workshop order not found'),
+    );
 
     await request(app.getHttpServer())
       .get(`/workshop/orders/${ORDER_ID}/check-in`)

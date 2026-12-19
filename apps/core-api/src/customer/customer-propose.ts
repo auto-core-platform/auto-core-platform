@@ -15,6 +15,7 @@ import {
   assertCustomerProposalFieldsValid,
   changedFields,
   currentFields,
+  customerProposalWarnings,
   toCustomerCreateData,
   toCustomerUpdateData,
 } from './customer-propose.fields.js';
@@ -50,6 +51,7 @@ export type CustomerProposalOutcome = {
   op: 'create' | 'update';
   diff: CustomerProposalDiffEntry[];
   duplicate_candidates: CustomerMatchCandidate[];
+  warnings: string[];
 };
 
 type ProposalContext = {
@@ -344,5 +346,6 @@ async function proposalOutcome(
     duplicate_candidates: candidates.filter(
       (candidate) => candidate.customer_id !== customer.id,
     ),
+    warnings: op === 'create' ? customerProposalWarnings(after) : [],
   };
 }

@@ -127,7 +127,7 @@ test.describe('AUT-1446: Strg+K Teile und Lageraktionen', () => {
     const input = await openPalette(page);
     await input.fill('zzzzqq');
 
-    await expect(page.getByText(/passen/)).toBeVisible();
+    await expect(page.getByText('Keine Treffer für „zzzzqq“.')).toBeVisible();
     expect(errors).toEqual([]);
     await testInfo.attach('palette-part-no-match-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });

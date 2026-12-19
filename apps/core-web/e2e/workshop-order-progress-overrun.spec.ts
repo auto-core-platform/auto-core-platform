@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockEstimateSignatureReads } from './utils/workshop-order-page-mocks'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 
 /**
@@ -111,6 +112,7 @@ interface MockOrderOptions {
 }
 
 async function mockOrder(page: Page, estimates: ReturnType<typeof estimate>[], status: string, options: MockOrderOptions = {}) {
+  await mockEstimateSignatureReads(page)
   // Shell and side-panel reads this flow does not care about get an empty answer.
   const empty = { data: [] }
   const stubs: Array<[string | RegExp, unknown]> = [
@@ -368,7 +370,7 @@ test.describe('AUT-2719: work order layout', () => {
 
       // Header: status, "Kunde · Fahrzeug · Kennzeichen", only secondary actions.
       const header = page.locator('header').filter({ hasText: 'WO-2026-0003' })
-      await expect(header.getByRole('button', { name: 'Jobkarte drucken' })).toBeVisible()
+      await expect(header.getByRole('button', { name: 'Werkstattkarte (PDF)' })).toBeVisible()
       await expect(header.locator('[data-action-id="workOrder.checkIn"], [data-action-id="workOrder.checkout"]')).toHaveCount(0)
       // Facts bar: only the facts the order has.
       const facts = page.getByTestId('document-facts')

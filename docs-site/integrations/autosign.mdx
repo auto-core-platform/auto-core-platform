@@ -1,0 +1,85 @@
+---
+title: "Unterschreiben mit autosign"
+description: "autosign anbinden: eigener API-Benutzer, empfohlene Einstellungen, gesperrte Pfade, AVV und Tablets."
+---
+
+Mit **autosign** unterschreiben Kundinnen und Kunden Kostenvoranschläge und Datenschutzerklärungen auf dem Tablet in der Werkstatt oder über einen Link. ACP übernimmt die Unterschrift als Freigabe oder Einwilligung und speichert das signierte PDF samt Nachweis.
+
+Nur **OWNER** und **ADMIN** sehen die Einstellung: Zahnrad → **autosign**.
+
+<Warning>
+Nutzen Sie den Public Endpoint oder eine von AUTOSCAN gehostete Installation, ist vorher ein Auftragsverarbeitungsvertrag (AVV) mit der AUTOSCAN GmbH nötig. Ohne die Bestätigung **AVV liegt vor** lässt sich die Verbindung nicht aktivieren.
+</Warning>
+
+## Voraussetzungen
+
+- Eine autosign-Installation, die ACP über **HTTPS auf Port 443** erreicht. Eine Adresse wie `http://server:1090` ist von ACP aus nicht erreichbar. Geben Sie die Installation über Ihren Reverse Proxy oder den Public Endpoint frei.
+- Ein **eigener API-Benutzer** nur für ACP (siehe unten).
+- Mindestens ein registriertes Tablet, wenn Sie vor Ort unterschreiben lassen.
+
+## Eigenen API-Benutzer anlegen
+
+<Steps>
+  <Step title="Benutzer in autosign anlegen">
+    Legen Sie in autosign einen API-Benutzer an, der **nur ACP** gehört. Verwenden Sie keinen Benutzer eines anderen Systems mit.
+  </Step>
+  <Step title="Schlüssel in ACP hinterlegen">
+    Zahnrad → **autosign** → Verbindung anlegen: Adresse der Installation, Benutzername und Schlüssel. Der Schlüssel wird verschlüsselt gespeichert und nie wieder angezeigt.
+  </Step>
+  <Step title="Verbindung testen">
+    **Verbindung testen** prüft Adresse und Schlüssel sofort. Erst danach aktivieren.
+  </Step>
+</Steps>
+
+Schlüssel tauschen: in autosign einen neuen Schlüssel erzeugen, in ACP **Schlüssel ersetzen**, den alten Schlüssel erst nach erfolgreichem Test löschen. Schicken Sie Schlüssel nie per E-Mail oder Chat.
+
+## Empfohlene autosign-Einstellungen
+
+Diese Werte stellen Sie in der autosign-Konfiguration ein, nicht in ACP.
+
+| Einstellung | Empfehlung | Warum |
+| --- | --- | --- |
+| Ablauf der Mappe für **Link** und **Tablet** | getrennt festlegen: `SignatureFolderExpirationMinutes` für Links, `SignatureFolderExpirationForClientsMinutes` für Tablets | Ein Link darf länger offen bleiben als ein Tablet-Auftrag vor Ort. Der Standard von 12 Stunden gilt sonst für beide. `0` schaltet den Ablauf ab. |
+| `ClientRegistrationExpiryInHours` | größer als `0` | Mit `0` wird ein Tablet abgemeldet, sobald es inaktiv ist. Dann kann ACP nicht mehr darauf senden. |
+| `EmailConfirmationMode` | `UserSelection` | autosign schickt der unterschreibenden Person nur dann eine Bestätigungsmail, wenn sie das wünscht. |
+| `ExternalBaseUrl` | gesetzt, wenn Sie Links per E-Mail oder zum Übergeben nutzen | Ohne sie gibt es keinen Unterschrifts-Link. |
+
+<Note>
+ACP unterdrückt die **Bestätigungsmails von autosign nicht**. Mit `UserSelection` oder `AlwaysSend` verschickt autosign das signierte Dokument über Ihren eigenen Mailserver. Das ist Ihre Konfiguration und liegt außerhalb des ACP-Postausgangs.
+</Note>
+
+## Gesperrte Pfade
+
+autosign empfiehlt, interne Seiten von außen zu sperren. Halten Sie das so:
+
+- `/swagger` und `/internal`: **von außen gesperrt** lassen.
+- `/api`: nur für ACP erreichbar machen, zum Beispiel über eine IP-Freigabe oder Ihren Reverse Proxy. Fragen Sie AUTOSCAN oder Ihren ACP-Betreuer nach der Adresse, von der ACP aus zugreift.
+
+## Tablets registrieren
+
+<Steps>
+  <Step title="Tablet registrieren">
+    Öffnen Sie die autosign-Installation im Browser des Tablets und legen Sie sie als App auf den Startbildschirm. Damit meldet sich das Tablet als Gerät an.
+  </Step>
+  <Step title="Standard-Tablet festlegen">
+    In ACP je Standort ein Tablet oder eine Gruppe als Standard wählen. Beim Senden kann ein anderes gewählt werden.
+  </Step>
+</Steps>
+
+Ist kein Tablet gewählt und kein Standard gesetzt, scheitert das Senden mit dem Hinweis auf das fehlende Gerät. Wählen Sie dann ein Tablet oder senden Sie per Link.
+
+## Im Alltag
+
+- Eine ausgesetzte Verbindung zeigt **autosign-Verbindung unterbrochen**. ACP prüft sie in Abständen von selbst und nimmt sie wieder auf. Erhaltene Unterschriften gehen dabei nicht verloren.
+- Unterschreibt jemand erst nach Ablauf (**verspätete Unterschrift**), speichert ACP sie, wendet sie aber nicht an. Die Beratung erfasst die Entscheidung oder sendet neu.
+- **Fehlgeschlagene Anfragen** stehen unter autosign → **Fehlgeschlagene Anfragen**. **Erneut versuchen** legt eine neue Anfrage an.
+
+## Aufbewahrung und Löschung
+
+ACP speichert das signierte PDF und den Nachweis. Beides wird nach Ablauf der Aufbewahrungsfrist automatisch gelöscht:
+
+- **Kostenvoranschlag:** wie die Version des Kostenvoranschlags (3 Jahre, 7 Jahre nach Rechnung).
+- **Datenschutzerklärung:** wie die Einwilligungen, die auf sie verweisen.
+- Eine **Sperre (Legal Hold)** verhindert das Löschen.
+
+autosign selbst bietet keine Löschfunktion über die Schnittstelle. Das Löschen der Kopie in Ihrer autosign-Installation erledigen Sie in Ihrem eigenen Prozess.

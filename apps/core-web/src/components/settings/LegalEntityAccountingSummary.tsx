@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 
 import { SettingsSubsectionHeading } from './SettingsSectionHeading'
 import { SettingsTabLoadingState } from './settings-tab-shared'
-import { ReadinessBadge } from './readiness-badge'
+import { ReadinessBadge, ReadyMark } from './readiness-badge'
 import { getAccountingProfileEditPath } from './legal-entity-sections'
 
 /** Read-only status of the accounting profile; editing happens in Finance → Accounting export. */
@@ -26,7 +26,7 @@ export function LegalEntityAccountingSummary({ entity }: { entity: LegalEntityRe
       aria-labelledby="legal-entity-accounting-heading"
     >
       <SettingsSubsectionHeading id="legal-entity-accounting-heading" title={t('legalEntities.profile.title')} />
-      <div className="flex items-center gap-3" role="status">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1" role="status">
         {!isReady && !isError ? (
           <ReadinessBadge
             isReady={false}
@@ -35,13 +35,11 @@ export function LegalEntityAccountingSummary({ entity }: { entity: LegalEntityRe
             })}
           />
         ) : null}
-        <span className="text-sm font-medium">
-          {isError
-            ? t('legalEntities.detail.accounting.loadFailed')
-            : isReady
-              ? t('legalEntities.profile.ready')
-              : t('legalEntities.profile.incomplete')}
-        </span>
+        {isError ? (
+          <span className="min-w-0 text-sm font-medium">{t('legalEntities.detail.accounting.loadFailed')}</span>
+        ) : isReady ? (
+          <ReadyMark label={t('legalEntities.profile.ready')} />
+        ) : null}
       </div>
       <Button asChild variant="outline" className="min-h-11">
         <Link to={getAccountingProfileEditPath(entity.id)}>{t('legalEntities.detail.accounting.open')}</Link>

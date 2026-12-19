@@ -37,7 +37,7 @@ function LegacyDocumentRow({ doc, onOpen }: { doc: LegacyDocumentSummary; onOpen
   )
 }
 
-export function LegacyHistoryTab({ scope }: { scope: LegacyDocumentScope }) {
+export function LegacyHistoryTab({ scope, openItemsHint = false }: { scope: LegacyDocumentScope; openItemsHint?: boolean }) {
   const { t } = useTranslation()
   const [openId, setOpenId] = useState<string | null>(null)
   const query = useLegacyDocuments(scope)
@@ -54,7 +54,7 @@ export function LegacyHistoryTab({ scope }: { scope: LegacyDocumentScope }) {
               {t('legacyHistory.loadError')}
             </p>
           ) : docs.length === 0 ? (
-            <p className='py-6 text-center text-sm text-muted-foreground'>{t('legacyHistory.empty')}</p>
+            <p className='py-6 text-center text-sm text-muted-foreground'>{openItemsHint ? t('legacyHistory.emptyCustomer') : t('legacyHistory.empty')}</p>
           ) : (
             <ul className='divide-y divide-border'>
               {docs.map((doc) => (
@@ -73,10 +73,10 @@ export function LegacyHistoryTab({ scope }: { scope: LegacyDocumentScope }) {
 }
 
 /** The "history" tab panel of a vehicle or customer detail page. */
-export function LegacyHistoryTabContent(scope: LegacyDocumentScope) {
+export function LegacyHistoryTabContent({ openItemsHint, ...scope }: LegacyDocumentScope & { openItemsHint?: boolean }) {
   return (
     <TabsContent value='history' className='mt-4'>
-      <LegacyHistoryTab scope={scope} />
+      <LegacyHistoryTab scope={scope} openItemsHint={openItemsHint} />
     </TabsContent>
   )
 }

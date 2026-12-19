@@ -39,7 +39,11 @@ export type RealtimeEntityType =
   | "REVENUE_GROUP"
   | "INVENTORY_STOCK"
   | "STORAGE_LOCATION"
-  | "INVENTORY_COUNT";
+  | "INVENTORY_COUNT"
+  | "BAY"
+  | "SITE"
+  | "CUSTOMER_NOTE"
+  | "SIGNATURE_REQUEST";
 
 export type RealtimeEntityAction = "CREATED" | "UPDATED" | "DELETED";
 

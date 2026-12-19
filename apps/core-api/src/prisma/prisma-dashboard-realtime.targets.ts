@@ -39,6 +39,10 @@ export const REALTIME_SITE_PATHS: Partial<
   INVENTORY_STOCK: ['site_id'],
   STORAGE_LOCATION: ['site_id'],
   INVENTORY_COUNT: ['site_id'],
+  BAY: ['site_id'],
+  // A site event names the site itself: its id is the entityId and the siteId.
+  SITE: ['id'],
+  SIGNATURE_REQUEST: ['site_id'],
 };
 
 /**
@@ -47,6 +51,8 @@ export const REALTIME_SITE_PATHS: Partial<
  */
 const ENTITY_ID_FIELD: Partial<Record<DashboardEntityType, string>> = {
   INVENTORY_STOCK: 'catalog_item_id',
+  // A note event names the customer whose detail reloads its notes (AUT-2675); never the note text.
+  CUSTOMER_NOTE: 'customer_id',
 };
 
 /** Reads the id an event names for a row (or a write result); undefined for batch results such as `{ count }`. */

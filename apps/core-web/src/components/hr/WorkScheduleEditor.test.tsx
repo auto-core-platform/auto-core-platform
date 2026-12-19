@@ -400,4 +400,18 @@ describe('WorkScheduleEditor', () => {
 
     await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true))
   })
+
+  it('AUT-2593: WHEN Monday ends before it starts THEN the end field is marked invalid with a text at the field', () => {
+    setupEditor(true)
+    render(<WorkScheduleEditor employeeId='employee-1' canEdit />)
+
+    const end = screen.getByLabelText(deHr.workSchedule.endAria.replace('{{day}}', monday))
+    expect(end).not.toHaveAttribute('aria-invalid')
+    fireEvent.change(screen.getByLabelText(deHr.workSchedule.startAria.replace('{{day}}', monday)), { target: { value: '18:00' } })
+    fireEvent.change(end, { target: { value: '08:00' } })
+
+    expect(end).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('alert')).toHaveTextContent(deHr.workSchedule.validation.endAfterStartField)
+    expect(end).toHaveAttribute('aria-describedby', screen.getByRole('alert').id)
+  })
 })

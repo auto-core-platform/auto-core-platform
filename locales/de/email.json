@@ -40,6 +40,20 @@
       "subject": "Terminbestätigung {{orderNumber}}",
       "body": "wir bestätigen Ihren Werkstatttermin für Ihr Fahrzeug {{vehicleLabel}} am {{appointment}}.",
       "footer": "Diese E-Mail betrifft Ihren Auftrag Nr. {{orderNumber}}."
+    },
+    "privacyDeclarationSignatureLink": {
+      "subject": "Datenschutzerklärung von {{controllerName}} unterschreiben",
+      "intro": "{{controllerName}} bittet Sie, die Datenschutzerklärung zu lesen und zu unterschreiben. Dabei wählen Sie selbst, welche optionalen Einwilligungen Sie erteilen.",
+      "link": "Hier öffnen und unterschreiben: {{signingUrl}}",
+      "note": "Der Link ist nur für Sie bestimmt. Bitte geben Sie ihn nicht weiter. {{contactSentence}}"
+    },
+    "estimateSignatureLink": {
+      "subject": "Kostenvoranschlag {{estimateNumber}} zur Unterschrift",
+      "intro": "wir haben für Ihr Fahrzeug {{vehicleLabel}} den Kostenvoranschlag {{estimateNumber}} erstellt. Sie können ihn online prüfen und elektronisch unterschreiben.",
+      "link": "Zur Unterschrift: {{signingUrl}}",
+      "validity": "Der Kostenvoranschlag ist gültig bis {{validUntil}} Uhr. {{contactSentence}}",
+      "reminderSubject": "Erinnerung: Kostenvoranschlag {{estimateNumber}} zur Unterschrift",
+      "reminderIntro": "zu Ihrem Kostenvoranschlag {{estimateNumber}} für das Fahrzeug {{vehicleLabel}} wartet noch Ihre Unterschrift."
     }
   },
   "landingDemo": {

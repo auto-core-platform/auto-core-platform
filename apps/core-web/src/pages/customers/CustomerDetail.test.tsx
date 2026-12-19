@@ -29,6 +29,7 @@ vi.mock('@/api/client', () => ({
 }))
 // The legacy open items badge has its own spec; here it must not add a request.
 vi.mock('@/components/customers/LegacyOpenItemsBadge', () => ({ LegacyOpenItemsBadge: () => null }))
+vi.mock('@/api/useLegacyOpenItems', () => ({ useLegacyOpenItemCustomerSummary: () => ({ data: undefined }) }))
 vi.mock('@/components/customers/ReceivablesBadge', () => ({ ReceivablesBadge: () => null }))
 vi.mock('@/components/finance/CustomerCreditNotice', () => ({ CustomerReceivablesCredit: () => null }))
 vi.mock('@/api/customers', async (importOriginal) => {
@@ -212,6 +213,7 @@ describe('CustomerDetail', () => {
 
     expect(fetchWithAuth).toHaveBeenCalledTimes(1)
     expect(fetchWithAuth).toHaveBeenCalledWith('/api/customers/cust-100')
+    const customerCalls = () => vi.mocked(fetchWithAuth).mock.calls.filter(([url]) => url === '/api/customers/cust-100')
 
     render(
       <QueryClientProvider client={queryClient}>
@@ -226,7 +228,7 @@ describe('CustomerDetail', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(screen.queryByText(deCustomers.detail.loading)).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'John Doe' })).toBeInTheDocument()
-    expect(fetchWithAuth).toHaveBeenCalledTimes(1)
+    expect(customerCalls()).toHaveLength(1)
   })
 
   it('renders loading state when fetching customer', async () => {
@@ -473,8 +475,8 @@ describe('CustomerDetail characterization', () => {
       expect(screen.queryByText(detail.fields.companyName)).not.toBeInTheDocument()
     })
 
-    it('uses the breadcrumb fallback label when a company has no company name', () => {
-      renderDetail(baseCustomer({ type: 'COMPANY', company_name: null }))
+    it('uses the breadcrumb fallback label when a company has no company name and no person name', () => {
+      renderDetail(baseCustomer({ type: 'COMPANY', company_name: null, first_name: '', last_name: '' }))
 
       const trail = screen.getByRole('navigation', { name: 'Breadcrumb' })
       expect(within(trail).getByText(detail.breadcrumbFallback)).toHaveAttribute('aria-current', 'page')
@@ -1025,7 +1027,7 @@ describe('CustomerDetail characterization', () => {
                   title: 'UPDATE',
                   ref_id: 'aud-1',
                   ref_link: null,
-                  summary: { action: 'UPDATE' },
+                  summary: { action: 'UPDATE', changed_fields: ['phone', 'phone_digits', 'address_country', 'updatedAt'], diff: { phone: { before: 'OLD-VALUE-X1', after: 'NEW-VALUE-X2' } } },
                 },
                 {
                   id: 'mail-1',
@@ -1060,6 +1062,8 @@ describe('CustomerDetail characterization', () => {
 
       expect(screen.getByText('Aktualisiert')).toBeInTheDocument()
       expect(screen.queryByText('UPDATE')).not.toBeInTheDocument()
+      expect(screen.getByText('Telefon · Land')).toBeInTheDocument()
+      expect(screen.queryByText(/VALUE-X/)).not.toBeInTheDocument()
 
       expect(screen.getByText('Auftrag abholbereit')).toBeInTheDocument()
       expect(screen.queryByText('customer.order_ready')).not.toBeInTheDocument()

@@ -1,5 +1,5 @@
 import { signWebhook, verifyWebhook } from './standard-webhooks.js';
-import { generateWebhookSecret } from './webhook-secret-envelope.js';
+import { generateWebhookSecret } from './webhook-secret.js';
 
 const NOW = new Date('2026-12-05T10:00:00.000Z');
 const BODY = '{"type":"webhook.test"}';

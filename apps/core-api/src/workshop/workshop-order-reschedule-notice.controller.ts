@@ -4,10 +4,10 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { RecordRescheduleNoticeDto } from './dto/workshop-reschedule-notice.dto.js';
@@ -29,7 +29,7 @@ export class WorkshopOrderRescheduleNoticeController {
       'The decision is recorded in the communication timeline; an email is queued for EMAIL.',
   })
   async record(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: RecordRescheduleNoticeDto,
   ): Promise<void> {
     await this.rescheduleNotice.record(id, dto.decision);

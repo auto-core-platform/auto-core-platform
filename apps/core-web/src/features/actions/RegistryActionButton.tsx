@@ -1,4 +1,4 @@
-import type { AriaRole, ComponentProps } from 'react'
+import type { AriaRole, ComponentProps, ReactNode } from 'react'
 import { Loader2, type LucideIcon } from 'lucide-react'
 
 import type { Access } from '@/access/access'
@@ -58,6 +58,8 @@ export type RegistryActionButtonProps<TRecord, TRunContext> = Omit<
   whenUnavailable?: 'hide' | 'disable'
   /** The button's ARIA role (e.g. `tab`); `role` is the session role that gates the action. */
   ariaRole?: AriaRole
+  /** Wraps the label in a span with these classes (e.g. `max-md:sr-only` for an icon-only phone button). */
+  labelClassName?: string
 }
 
 function unavailableMode<TRecord, TRunContext>(
@@ -81,6 +83,10 @@ function isHidden<TRecord, TRunContext>(
   return !available && unavailableMode(action, record, override) === 'hide'
 }
 
+function ActionButtonLabel({ className, children }: { className?: string; children: ReactNode }) {
+  return className ? <span className={className}>{children}</span> : <>{children}</>
+}
+
 export function RegistryActionButton<TRecord, TRunContext>({
   action,
   record,
@@ -93,6 +99,7 @@ export function RegistryActionButton<TRecord, TRunContext>({
   loading = false,
   whenUnavailable,
   ariaRole,
+  labelClassName,
   variant,
   disabled,
   ...buttonProps
@@ -121,7 +128,9 @@ export function RegistryActionButton<TRecord, TRunContext>({
         showIcon={showIcon}
         loading={loading}
       />
-      {label ?? action.labelFor?.(record) ?? action.label}
+      <ActionButtonLabel className={labelClassName}>
+        {label ?? action.labelFor?.(record) ?? action.label}
+      </ActionButtonLabel>
     </Button>
   )
 }

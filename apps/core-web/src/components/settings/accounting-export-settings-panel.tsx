@@ -438,11 +438,7 @@ export function AccountingExportSettingsPanel({
       setPreview(result)
       setAcknowledgeOverlap(false)
       if (result.overlaps.length > 0) {
-        toast.message(t('accountingExport.toast.overlapDetected'), {
-          description: t('accountingExport.toast.overlapDetectedDescription', {
-            system: exportSystem,
-          }),
-        })
+        toast.message(t('accountingExport.toast.overlapDetected'))
       }
     } catch (error: unknown) {
       setPreview(null)
@@ -816,7 +812,12 @@ export function AccountingExportSettingsPanel({
 
           {preview.overlaps.length > 0 ? (
             <div className="rounded-md border border-warning/30 bg-warning/10 p-4 text-sm text-warning">
-              <p className="font-medium">{t('accountingExport.overlap.title')}</p>
+              <div className="flex items-center gap-1.5">
+                <p className="font-medium">{t('accountingExport.overlap.title')}</p>
+                <InfoHint label={t('accountingExport.overlap.infoAria')}>
+                  {t('accountingExport.overlap.warning', { system: exportSystem })}
+                </InfoHint>
+              </div>
               <ul className="mt-2 list-disc space-y-1 pl-5">
                 {preview.overlaps.map((overlap) => (
                   <li key={overlap.id}>
@@ -831,9 +832,6 @@ export function AccountingExportSettingsPanel({
                   </li>
                 ))}
               </ul>
-              <p className="mt-2">
-                {t('accountingExport.overlap.warning', { system: exportSystem })}
-              </p>
               <div className="mt-3 flex items-start gap-2">
                 <Checkbox
                   id="export-overlap-ack"
@@ -923,9 +921,6 @@ export function AccountingExportSettingsPanel({
                 <Download className="mr-2 h-4 w-4" />
                 {t('accountingExport.actions.downloadCsv')}
               </Button>
-              <p className="text-xs text-muted-foreground">
-                {t('accountingExport.detail.downloadNote')}
-              </p>
             </div>
           ) : (
             <div className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">

@@ -98,10 +98,10 @@ for (const width of [1280, 375]) {
 
     hang.on = false
     await retry.click()
-    await expect(page.getByRole('heading', { name: 'Lager Liste' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Lager', exact: true })).toBeVisible()
     await expect(error).toHaveCount(0)
     expect(errors).toEqual([])
-    await attachInView(page, testInfo, `aut2238-widget-list-retry-de-${width}`, page.getByRole('heading', { name: 'Lager Liste' }))
+    await attachInView(page, testInfo, `aut2238-widget-list-retry-de-${width}`, page.getByRole('heading', { name: 'Lager', exact: true }))
   })
 }
 

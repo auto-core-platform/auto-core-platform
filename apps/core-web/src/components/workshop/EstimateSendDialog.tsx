@@ -17,6 +17,16 @@ import { useCustomer, useUpdateCustomer } from '@/api/customers'
 import type { components } from '@/api/generated/openapi'
 import type { WorkshopEstimateVersionSummary } from '@/api/workshop-estimates'
 import type { Customer } from '@/api/types'
+import type { SignatureInput } from '@/api/estimate-signature'
+import {
+  AutosignSendButtons,
+  AutosignTabletChoice,
+  useEstimateAutosignOptions,
+} from '@/components/workshop/EstimateSendAutosign'
+import {
+  EstimatePrivacyAlongsideHint,
+  useEstimatePrivacyAlongside,
+} from '@/components/workshop/EstimatePrivacyAlongside'
 import { getErrorBody } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import {
@@ -26,8 +36,11 @@ import {
   type MissingCustomerField,
 } from '@/lib/customer-identity-error'
 
-/** How the version reaches the customer: an emailed link, or printed and handed over at the counter. */
-export type EstimateSendChannel = 'EMAIL' | 'IN_PERSON'
+/** How the version reaches the customer: an emailed link, printed and handed over at the counter, or with autosign. */
+export type EstimateSendChannel = 'EMAIL' | 'IN_PERSON' | 'AUTOSIGN'
+
+/** Id of the placeholder for a revision that is only created when the advisor confirms the send (AUT-1923). */
+export const PENDING_REVISION_ID = 'pending-revision'
 
 export type EstimateSendCustomer = components['schemas']['WorkshopCustomerSummaryDto']
 
@@ -80,9 +93,11 @@ function describeSendFailure(
 interface EstimateSendDialogProps {
   version: WorkshopEstimateVersionSummary | null
   customer: EstimateSendCustomer | null
+  /** The order of the estimate; only context for the privacy declaration sent along (AUT-2736). */
+  workshopOrderId?: string
   isSending: boolean
   /** Sends the version. Rejects with the API error, which the dialog shows. */
-  onSend: (version: WorkshopEstimateVersionSummary, channel: EstimateSendChannel) => Promise<void>
+  onSend: (version: WorkshopEstimateVersionSummary, channel: EstimateSendChannel, signature?: SignatureInput) => Promise<void>
   onClose: () => void
 }
 
@@ -146,7 +161,7 @@ function useEstimateSend({
   const [missingFields, setMissingFields] = useState<MissingCustomerField[]>([])
   const [working, setWorking] = useState<EstimateSendChannel | null>(null)
 
-  const handleSend = async (channel: EstimateSendChannel) => {
+  const handleSend = async (channel: EstimateSendChannel, signature?: SignatureInput) => {
     setError(null)
     setMissingFields([])
     setWorking(channel)
@@ -154,7 +169,7 @@ function useEstimateSend({
       if (channel === 'EMAIL' && needsConfirmation && customer) {
         await updateCustomer.mutateAsync({ id: customer.id, data: { contact_email_ok: true } })
       }
-      await onSend(version, channel)
+      await onSend(version, channel, signature)
     } catch (sendError: unknown) {
       const missing = getMissingCustomerFields(sendError)
       setMissingFields(missing)
@@ -166,15 +181,88 @@ function useEstimateSend({
   return { error, missingFields, working, handleSend }
 }
 
-function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose }: BodyProps) {
-  const { t } = useTranslation('workshop')
+/** The customer's address and whether the advisor must confirm that it may be used. */
+function useSendRecipient(customer: BodyProps['customer']) {
   const customerQuery = useCustomer<Customer>(customer?.id ?? '')
-  const [emailConfirmed, setEmailConfirmed] = useState(false)
   const email = (customerQuery.data?.email ?? customer?.email ?? '').trim()
   const needsConfirmation = email.length > 0 && customerQuery.data?.contact_email_ok !== true
-  const { error, missingFields, working, handleSend } = useEstimateSend({ version, customer, needsConfirmation, onSend })
+  return { email, needsConfirmation, isLoading: customerQuery.isLoading }
+}
+
+/** One send button; it reads "Wird gesendet…" while its own channel is working. */
+function SendChannelButton({
+  channel,
+  working,
+  label,
+  variant,
+  disabled,
+  onSend,
+}: {
+  channel: EstimateSendChannel
+  working: EstimateSendChannel | null
+  label: string
+  variant?: 'outline'
+  disabled: boolean
+  onSend: (channel: EstimateSendChannel) => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <Button variant={variant} className='min-h-11' onClick={() => onSend(channel)} disabled={disabled}>
+      {working === channel ? t('estimateSend.sending') : label}
+    </Button>
+  )
+}
+
+function SendFooter({
+  autosign,
+  working,
+  busy,
+  canEmail,
+  onSend,
+  onClose,
+}: {
+  autosign: ReturnType<typeof useEstimateAutosignOptions>
+  working: EstimateSendChannel | null
+  busy: boolean
+  canEmail: boolean
+  onSend: (channel: EstimateSendChannel, signature?: SignatureInput) => Promise<void>
+  onClose: () => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <DialogFooter className='sm:flex-wrap sm:space-x-0 sm:gap-2'>
+      <Button variant='outline' className='min-h-11' onClick={onClose} disabled={busy}>
+        {t('estimateSend.cancel')}
+      </Button>
+      <SendChannelButton
+        channel='EMAIL'
+        working={working}
+        label={t('estimateSend.sendEmail')}
+        variant='outline'
+        disabled={!canEmail}
+        onSend={(channel) => void onSend(channel)}
+      />
+      <SendChannelButton
+        channel='IN_PERSON'
+        working={working}
+        label={t('estimateSend.printHandOver')}
+        disabled={busy}
+        onSend={(channel) => void onSend(channel)}
+      />
+      <AutosignSendButtons autosign={autosign} busy={busy} onSend={(signature) => void onSend('AUTOSIGN', signature)} />
+    </DialogFooter>
+  )
+}
+
+function EstimateSendDialogBody({ version, customer, workshopOrderId, isSending, onSend, onClose }: BodyProps) {
+  const { t } = useTranslation('workshop')
+  const [emailConfirmed, setEmailConfirmed] = useState(false)
+  const { email, needsConfirmation, isLoading } = useSendRecipient(customer)
+  const autosign = useEstimateAutosignOptions(version.id, version.id !== PENDING_REVISION_ID)
+  const alongside = useEstimatePrivacyAlongside(customer?.id, workshopOrderId, autosign.options?.legalEntityId, autosign.options !== null)
+  const { error, missingFields, working, handleSend } = useEstimateSend({ version, customer, needsConfirmation, onSend: alongside.after(onSend) })
   const busy = working !== null || isSending
-  const canEmail = !busy && email.length > 0 && !customerQuery.isLoading && (!needsConfirmation || emailConfirmed)
+  const canEmail = !busy && email.length > 0 && !isLoading && (!needsConfirmation || emailConfirmed)
 
   return (
     <DialogContent>
@@ -186,20 +274,12 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
       <div className='space-y-4 text-sm'>
         <SendRecipientSummary email={email} />
         {needsConfirmation && <EmailConfirmation checked={emailConfirmed} disabled={busy} onChange={setEmailConfirmed} />}
+        <AutosignTabletChoice autosign={autosign} disabled={busy} />
+        <EstimatePrivacyAlongsideHint alongside={alongside} disabled={busy} />
         {error && <SendErrorAlert message={error} missingFields={missingFields} customerId={customer?.id} />}
       </div>
 
-      <DialogFooter className='sm:flex-wrap sm:space-x-0 sm:gap-2'>
-        <Button variant='outline' className='min-h-11' onClick={onClose} disabled={busy}>
-          {t('estimateSend.cancel')}
-        </Button>
-        <Button variant='outline' className='min-h-11' onClick={() => void handleSend('EMAIL')} disabled={!canEmail}>
-          {working === 'EMAIL' ? t('estimateSend.sending') : t('estimateSend.sendEmail')}
-        </Button>
-        <Button className='min-h-11' onClick={() => void handleSend('IN_PERSON')} disabled={busy}>
-          {working === 'IN_PERSON' ? t('estimateSend.sending') : t('estimateSend.printHandOver')}
-        </Button>
-      </DialogFooter>
+      <SendFooter autosign={autosign} working={working} busy={busy} canEmail={canEmail} onSend={handleSend} onClose={onClose} />
     </DialogContent>
   )
 }

@@ -373,7 +373,7 @@ describe('Inventory item mutations (e2e)', () => {
       { role: 'OWNER', status: 200 },
       { role: 'ADMIN', status: 200 },
       { role: 'SALES', status: 200 },
-      { role: 'ACCOUNTING', status: 200 },
+      { role: 'ACCOUNTING', status: 403 },
       { role: 'TECH', status: 403 },
     ])('answers GET /inventory/:id/history with $status for role $role', async ({ role, status }) => {
       await runWithTenantContext(tenantId, async () => {

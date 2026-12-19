@@ -260,6 +260,10 @@ test.describe("Custom fields (AUT-1043)", () => {
         await page.addInitScript(() => {
           window.localStorage.setItem("e2e-custom-fields-enabled", "true");
         });
+        // The customer list reads its hidden (legacy-restricted) count from capped-count (AUT-2474).
+        await page.route(AutoCorePage.apiRouteMatcher("/api/customers/capped-count"), async (route) => {
+          await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ count: 0, isCapped: false }) });
+        });
         await page.route(AutoCorePage.apiRouteMatcher("/api/custom-fields/definitions"), async (route) => {
           await route.fulfill({
             status: 200,

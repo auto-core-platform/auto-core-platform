@@ -19,7 +19,7 @@ export function useSubmitNewEstimate(onDone: () => void) {
   const createTask = useCreateWorkshopTask()
   const [error, setError] = useState('')
 
-  const submit = async (input: { customerId: string; vehicleId: string }) => {
+  const submit = async (input: { customerId: string; vehicleId: string; requested_by_customer?: boolean }) => {
     setError('')
     try {
       const quote = await createQuote.mutateAsync(input)

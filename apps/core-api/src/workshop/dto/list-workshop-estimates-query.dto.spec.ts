@@ -1,5 +1,6 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
+import { validationExceptionFactory } from '../../common/validation.pipe.js';
 import { ListWorkshopEstimatesQueryDto } from './list-workshop-estimates-query.dto.js';
 
 async function failing(query: Record<string, unknown>) {
@@ -37,33 +38,44 @@ describe('ListWorkshopEstimatesQueryDto', () => {
     expect(await failing({ pageSize: 'many' })).toEqual([]);
   });
 
-  it('needs both ends of the sent range, as dates', async () => {
-    expect(await failing({ sentFrom: '2026-10-01' })).toEqual([
-      'sentFrom',
-      'sentTo',
-    ]);
-    expect(await failing({ sentTo: '2026-10-31' })).toEqual([
-      'sentFrom',
-      'sentTo',
-    ]);
+  it('needs both ends of the sent range, as dates, and names only the wrong field', async () => {
+    expect(await failing({ sentFrom: '2026-10-01' })).toEqual(['sentTo']);
+    expect(await failing({ sentTo: '2026-10-31' })).toEqual(['sentFrom']);
     expect(
       await failing({ sentFrom: '1.10.2026', sentTo: '2026-10-31' }),
-    ).toEqual(['sentFrom', 'sentTo']);
+    ).toEqual(['sentFrom']);
   });
 
   it('refuses a range that ends before it starts and days that do not exist', async () => {
     expect(
       await failing({ sentFrom: '2026-10-31', sentTo: '2026-10-01' }),
-    ).toEqual(['sentFrom', 'sentTo']);
+    ).toEqual(['sentTo']);
     expect(
       await failing({ sentFrom: '2026-13-45', sentTo: '2026-10-31' }),
-    ).toEqual(['sentFrom', 'sentTo']);
+    ).toEqual(['sentFrom']);
     expect(
       await failing({ sentFrom: '2026-02-30', sentTo: '2026-03-01' }),
-    ).toEqual(['sentFrom', 'sentTo']);
+    ).toEqual(['sentFrom']);
     expect(
       await failing({ sentFrom: '2026-10-05', sentTo: '2026-10-05' }),
     ).toEqual([]);
+  });
+
+  it('WHEN sentFrom=morgen THEN one SENT_RANGE_INVALID issue names sentFrom (AUT-2538)', async () => {
+    const errors = await validate(
+      plainToInstance(ListWorkshopEstimatesQueryDto, {
+        sentFrom: 'morgen',
+        sentTo: '2026-10-31',
+      }),
+    );
+    const response = validationExceptionFactory(errors).getResponse() as {
+      code: string;
+      field_issues: { field: string; code: string }[];
+    };
+    expect(response.code).toBe('SENT_RANGE_INVALID');
+    expect(response.field_issues).toEqual([
+      { field: 'sentFrom', code: 'DATE_INVALID' },
+    ]);
   });
 
   it('refuses an unknown status and ids that are not UUIDs', async () => {

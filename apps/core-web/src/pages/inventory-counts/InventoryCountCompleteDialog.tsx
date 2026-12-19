@@ -7,6 +7,8 @@ import { getErrorMessage } from '@/lib/error-utils'
 
 type CompleteDialogProps = {
   uncounted: number
+  /** All lines of the count ("N von M ungezählt"). */
+  total: number
   /** Counters who have not reported finished yet (display names). */
   unfinished: readonly string[]
   open: boolean
@@ -17,7 +19,7 @@ type CompleteDialogProps = {
 }
 
 /** Asks before completing with uncounted lines: count them as 0, look at them, or go back to counting. */
-export function InventoryCountCompleteDialog({ uncounted, unfinished, open, onOpenChange, onShowUncounted, onCompleteAsZero, onComplete }: CompleteDialogProps) {
+export function InventoryCountCompleteDialog({ uncounted, total, unfinished, open, onOpenChange, onShowUncounted, onCompleteAsZero, onComplete }: CompleteDialogProps) {
   const { t } = useTranslation('inventory')
   const [pending, setPending] = useState(false)
 
@@ -41,7 +43,7 @@ export function InventoryCountCompleteDialog({ uncounted, unfinished, open, onOp
         </DialogHeader>
         {uncounted > 0 ? (
           <p className="text-sm" data-testid="inventory-count-complete-uncounted">
-            {t('inventoryCounts.complete.uncounted', { count: uncounted })}
+            {t('inventoryCounts.complete.uncounted', { count: uncounted, total })}
           </p>
         ) : null}
         {unfinished.length > 0 ? (

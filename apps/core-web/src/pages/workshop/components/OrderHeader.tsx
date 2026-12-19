@@ -8,6 +8,7 @@ import { Phone, Clock, Key, MapPin, User } from 'lucide-react'
 import { DocumentFactsBar, type DocumentFact } from '@/components/document/DocumentFactsBar'
 import { DocumentHeader } from '@/components/document/DocumentHeader'
 import { useWorkshopCheckIn } from '@/api/workshop-check-in'
+import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useGenerateWorkshopPdf } from '@/api/workshop'
 import { formatCurrency, formatDateShort, formatDateTime, formatOdometerKm } from '@/lib/format'
@@ -17,6 +18,8 @@ import { Button } from '@/components/ui/button'
 import { InlineEditCommandPicker } from '@/components/inline-edit/InlineEditCommandPicker'
 import type { InlineEditPickerOption } from '@/components/inline-edit/InlineEditCommandPicker'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { OrderStatusMenu } from './OrderStatusMenu'
+import { OrderHandoverControl } from '@/components/workshop/OrderHandoverControl'
 import { CatalogSourceBanner } from '@/components/workshop/CatalogSourceBanner'
 import type { CatalogProviderOemConcern, WorkshopOrder } from '@/api/types'
 import { isWorkshopOrderLockedStatus, isWorkshopTechAssignableStatus } from '@/features/actions/action-role-predicates'
@@ -30,7 +33,9 @@ import { OrderOnlineRequestBadge } from './OrderOnlineRequestBadge'
 import { OrderPickupField } from './OrderPickupField'
 import { OrderCheckInOpenBadge } from './OrderCheckInOpenBadge'
 import { OrderProgress } from './OrderProgress'
+import { OrderNextStep } from './OrderNextStep'
 import { OrderLoanerActions } from './OrderLoanerActions'
+import { formatCustomerName } from '@/lib/format-customer-name'
 import { OrderBillToField, OrderingCustomerLabel } from './OrderParties'
 
 type WorkshopMechanicOption = {
@@ -43,11 +48,7 @@ function normalizePhone(phone: string) {
 }
 
 function getCustomerName(order: WorkshopOrder, dealerStockLabel: string) {
-  if (!order.customer) return dealerStockLabel
-  if (order.customer.type === 'COMPANY' && order.customer.company_name) {
-    return order.customer.company_name
-  }
-  return `${order.customer.first_name} ${order.customer.last_name}`.trim()
+  return order.customer ? formatCustomerName(order.customer) : dealerStockLabel
 }
 
 function getVehicleLabel(order: WorkshopOrder) {
@@ -104,7 +105,6 @@ function OrderJobCardPdfButton({ order }: { order: WorkshopOrder }) {
       record={listRow}
       runContext={runContext}
       access={access}
-      label={t('orderHeader.printJobCard')}
       loading={generatePdf.isPending || isPollingPdf}
       className="min-h-11"
     />
@@ -116,13 +116,15 @@ export interface OrderTopBarProps {
   catalogSearchSession?: CatalogSearchSession
   oemConcernCode?: CatalogProviderOemConcern['code'] | null
   checkInHref?: string | null
+  /** Opens the cancel confirmation of the page (status menu). */
+  onRequestCancel: () => void
 }
 
 /**
  * Header of the work order: number and status, "Kunde · Fahrzeug · Kennzeichen", the order progress and only secondary
  * actions. The main action (check-in, then billing) sits in the footer. The breadcrumb trail comes from the page shell.
  */
-export function OrderTopBar({ order, catalogSearchSession, oemConcernCode, checkInHref }: OrderTopBarProps) {
+export function OrderTopBar({ order, catalogSearchSession, oemConcernCode, checkInHref, onRequestCancel }: OrderTopBarProps) {
   const { t } = useTranslation('workshop')
   const customerName = getCustomerName(order, t('orderHeader.dealerStock'))
   const plate = order.vehicle.plate || t('orderHeader.noPlate')
@@ -130,13 +132,20 @@ export function OrderTopBar({ order, catalogSearchSession, oemConcernCode, check
   return (
     <DocumentHeader
       title={order.order_number ?? `#${order.id}`}
-      badge={<StatusBadge className='shrink-0' status={order.status} />}
-      subtitle={joinLabelParts([customerName, getVehicleLabel(order), plate])}
+      badge={<OrderStatusMenu order={order} checkInHref={checkInHref ?? null} onRequestCancel={onRequestCancel} />}
+      subtitle={
+        <>
+          {joinLabelParts([customerName, getVehicleLabel(order)]) ? `${joinLabelParts([customerName, getVehicleLabel(order)])} · ` : null}
+          <span className='whitespace-nowrap' data-testid='order-header-plate'>{plate}</span>
+        </>
+      }
+      nextStep={<OrderNextStep order={order} checkInHref={checkInHref ?? null} />}
       progress={<OrderProgress status={order.status} />}
       meta={
         <div className='flex min-w-0 flex-col gap-2 empty:hidden'>
           <OrderOnlineRequestBadge order={order} />
           <OrderCheckInOpenBadge orderId={order.id} checkInHref={checkInHref ?? null} />
+          <OrderHandoverControl order={order} />
           {/* A booked loaner and its actions sit in the facts bar; the header only offers the booking. */}
           {order.loanerBooking ? null : <OrderLoanerActions order={order} customerName={customerName} />}
           <OrderTopBarCatalogBanners catalogSearchSession={catalogSearchSession} oemConcernCode={oemConcernCode} />
@@ -158,7 +167,8 @@ const IN_HOUSE_STATUSES = ['INTAKE', 'IN_PROGRESS', 'COMPLETED', 'INVOICED']
 /** Facts bar under the header: in the workshop since, pickup promised, loaner car. Only the facts the order has. */
 export function OrderFactsBar({ order }: { order: WorkshopOrder }) {
   const { t } = useTranslation('workshop')
-  const { data: checkIn } = useWorkshopCheckIn(order.id, IN_HOUSE_STATUSES.includes(order.status))
+  const mayReadCheckIn = can(useAccess(), 'workshop.check_in.read')
+  const { data: checkIn } = useWorkshopCheckIn(order.id, mayReadCheckIn && IN_HOUSE_STATUSES.includes(order.status))
   const arrivedAt = checkIn?.status === 'COMPLETED' ? checkIn.completed_at : null
   const loaner = order.loanerBooking
   const facts: DocumentFact[] = []

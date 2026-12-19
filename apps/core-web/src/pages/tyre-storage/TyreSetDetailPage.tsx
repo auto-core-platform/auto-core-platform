@@ -32,7 +32,7 @@ import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
 import { TyreSetRecordedData } from '@/features/tyre-storage/TyreSetRecordedData'
 import { TyreReceiptActions } from '@/features/tyre-storage/receipt/TyreReceiptActions'
 import { TyreReceiptCard } from '@/features/tyre-storage/receipt/TyreReceiptCard'
-import { isReceiptEvent } from '@/features/tyre-storage/receipt/tyre-receipt-events'
+import { showsTimelineReceiptActions } from '@/features/tyre-storage/receipt/tyre-receipt-events'
 import { useTyreReceiptPage, type TyreReceiptPage } from '@/features/tyre-storage/receipt/use-tyre-receipt-page'
 import { TyreSetPrintTag } from '@/features/tyre-storage/TyreSetPrintTag'
 import { useTyreQrScanEnabled } from '@/features/tyre-qr/use-tyre-qr-scan-enabled'
@@ -311,7 +311,7 @@ function TyreSetStorageDetails({ tyreSet, receipt }: { tyreSet: TyreSet; receipt
                   {t('tyreStorage.detail.openOrder')}
                 </Link>
               ) : null}
-              {receipt.enabled && isReceiptEvent(event) ? (
+              {receipt.enabled && showsTimelineReceiptActions(event, receipt.latestEventId, tyreSet.status === 'IN_STORAGE') ? (
                 <div className="mt-2">
                   <TyreReceiptActions
                     tyreSetId={tyreSet.id}

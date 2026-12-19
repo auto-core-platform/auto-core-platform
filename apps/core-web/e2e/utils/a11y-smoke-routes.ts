@@ -187,6 +187,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
         processing_status: 'ACTIVE',
         preferences: [],
       });
+      await mockApi(page, `/api/customers/${CUSTOMER_ID}/privacy-declarations`, { controllers: [] });
       await mockApi(page, `/api/customers/${CUSTOMER_ID}/communication-history`, {
         data: [],
         meta: { total: 0, page: 1, pageSize: 25, pageCount: 1 },

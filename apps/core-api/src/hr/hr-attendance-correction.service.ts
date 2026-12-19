@@ -23,6 +23,7 @@ import {
   ATTENDANCE_PARTNER_MISMATCH,
   deriveAttendanceState,
   assertNotInFuture,
+  assertPastDayClosed,
   assertShiftsNotTooLong,
   EFFECTIVE_ATTENDANCE_WHERE,
   findCancelPartner,
@@ -39,6 +40,16 @@ import { HrIdentityService } from './hr-identity.service.js';
 
 function apiError(status: HttpStatus, code: string, message: string) {
   return new HttpException({ statusCode: status, code, message }, status);
+}
+
+/** True when a plain cancel marker exists and no replacement row (a correction). */
+function isCancelledOnly(event: {
+  corrections: { voids_original: boolean }[];
+}): boolean {
+  return (
+    event.corrections.some((c) => c.voids_original) &&
+    !event.corrections.some((c) => !c.voids_original)
+  );
 }
 
 /**
@@ -104,7 +115,20 @@ export class HrAttendanceCorrectionService {
     const done = await runSerializableWithRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
-          const original = await this.loadOriginal(tx, tenantId, eventId);
+          const original = await this.loadOriginal(
+            tx,
+            tenantId,
+            eventId,
+            replacement === null,
+          );
+          if (isCancelledOnly(original)) {
+            // Repeated cancel is idempotent (AUT-2690): same answer as the first cancel, nothing written.
+            return {
+              employeeId: original.employee_id,
+              eventId: original.id,
+              longShift: false,
+            };
+          }
           const partner = partnerRequest
             ? await this.loadPartner(
                 tx,
@@ -187,6 +211,7 @@ export class HrAttendanceCorrectionService {
     tx: Prisma.TransactionClient,
     tenantId: string,
     eventId: string,
+    allowCancelled = false,
   ) {
     const original = await tx.attendanceEvent.findFirst({
       where: { id: eventId, tenant_id: tenantId, voids_original: false },
@@ -212,6 +237,9 @@ export class HrAttendanceCorrectionService {
           },
           HttpStatus.CONFLICT,
         );
+      }
+      if (allowCancelled) {
+        return original;
       }
       throw apiError(
         HttpStatus.CONFLICT,
@@ -319,15 +347,26 @@ export class HrAttendanceCorrectionService {
     if (next) {
       remaining.push(next);
     }
+    const timezone = await loadAttendanceTimezone(tx, tenantId);
     const violation = findSequenceViolation(remaining);
     if (violation) {
-      const timezone = await loadAttendanceTimezone(tx, tenantId);
       throw sequenceInvalid(violation, timezone, next === null);
     }
-    assertShiftsNotTooLong(remaining, [
+    const touchedAt = [
       ...removed.map((e) => e.occurred_at),
       ...(next ? [next.occurredAt] : []),
-    ]);
+    ];
+    assertShiftsNotTooLong(remaining, touchedAt);
+    assertPastDayClosed(
+      remaining,
+      {
+        touchedAt,
+        removedClockOuts: removed
+          .filter((e) => e.type === AttendanceEventType.CLOCK_OUT)
+          .map((e) => e.occurred_at),
+      },
+      timezone,
+    );
     return remaining;
   }
 

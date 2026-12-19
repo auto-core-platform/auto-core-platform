@@ -172,7 +172,8 @@ export function EmployeeAccountField({
 /** Table cell: account name + e-mail (never the UUID) and the mechanic hint. */
 export function EmployeeAccountCell({ employee, accountLabels }: { employee: Employee; accountLabels: Map<string, string> }) {
   const { t } = useTranslation('hr')
-  const text = accountText(employee, accountLabels, t)
+  const needsNoAccount = !employee.userId && !isMechanicWithoutAccount(employee)
+  const text = needsNoAccount ? '—' : accountText(employee, accountLabels, t)
 
   return (
     <div className='max-w-[22rem] space-y-0.5 text-xs'>

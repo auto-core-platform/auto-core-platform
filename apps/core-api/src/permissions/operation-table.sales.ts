@@ -81,6 +81,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'InvoicesController.getPreview': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
   'SalesOrderController.create': op('sales.order.create', BACK_OFFICE, 'site'),
   'SalesOrderController.findAll': op(
     'sales.order.read',
@@ -463,6 +469,21 @@ export const SALES_OPERATIONS: OperationTable = {
   ),
   'CustomerConsentController.recordEvent': op(
     'customer.consent.record',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerPrivacyDeclarationController.create': op(
+    'customer.privacy.signature.request',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerPrivacyDeclarationController.options': op(
+    'customer.privacy.signature.request',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerPrivacyDeclarationController.list': op(
+    'customer.consent.read',
     BACK_OFFICE,
     'tenant',
   ),

@@ -11,6 +11,8 @@ import { SaveStateIndicator } from './SaveStateIndicator'
 import { VoiceNoteControls } from './VoiceNoteControls'
 import { Textarea } from '@/components/ui/textarea'
 
+const FINDING_NOTES_TITLE_ID = 'finding-notes-title'
+
 type DiagnosticsSectionProps = {
   notesValue: string
   saveState: SaveState
@@ -112,7 +114,7 @@ export function DiagnosticsSection({
     <Card>
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-base">{t('mechanic.taskDetail.diagnostics.title')}</CardTitle>
+          <CardTitle id={FINDING_NOTES_TITLE_ID} className="text-base">{t('mechanic.taskDetail.diagnostics.title')}</CardTitle>
           <SaveStateIndicator state={saveState} />
         </div>
       </CardHeader>
@@ -130,6 +132,7 @@ export function DiagnosticsSection({
         />
         <Textarea
           id={FINDING_NOTES_ID}
+          aria-labelledby={FINDING_NOTES_TITLE_ID}
           value={notesValue}
           onChange={(event) => onNotesChange(event.target.value)}
           placeholder={t('mechanic.taskDetail.diagnostics.placeholder')}

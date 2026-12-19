@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { withoutCancelledLineItems } from '@/lib/cancelled-line-item'
+import { partBrandDescription, stripLeadingNoBrand } from '@/lib/part-line-text'
 import { LineItemTableError, useLineItemFieldError } from './useLineItemFieldError'
 import type { KeyboardEvent } from 'react'
 import { motion } from 'framer-motion'
@@ -200,7 +201,7 @@ function PartGroup({ tw, items, onSelect }: {
                     {part.oemNumber ? ` · OEM ${part.oemNumber}` : ''}
                   </div>
                   <div className='truncate text-xs text-muted-foreground'>
-                    {part.brand} · {part.description}
+                    {partBrandDescription(part.brand, part.description)}
                   </div>
                 </div>
                 <div className='shrink-0 text-right text-xs text-muted-foreground'>
@@ -237,8 +238,16 @@ function SuggestionList({
   onLabor,
   onPart,
 }: SuggestionListProps) {
+  const listRef = useRef<HTMLDivElement>(null)
+  // The list hangs below the input: keep it clear of the sticky totals bar and the phone nav.
+  useEffect(() => {
+    listRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [isSearchingCatalog, laborSuggestions.length, partSuggestions.length])
   return (
-    <div className='absolute left-0 top-full z-20 mt-1 w-max min-w-64 max-w-[calc(100vw-3rem)] rounded-md sm:w-full sm:max-w-none border bg-popover shadow-md'>
+    <div
+      ref={listRef}
+      className='scroll-mb-[calc(var(--sticky-bottom-chrome-h,0px)+var(--phone-nav-h,0px)+1rem)] absolute left-0 top-full z-20 mt-1 w-max min-w-64 max-w-[calc(100vw-3rem)] rounded-md sm:w-full sm:max-w-none border bg-popover shadow-md'
+    >
       <Command shouldFilter={false}>
         <CommandList className='max-h-64' aria-label={tw('taskLineEditor.suggestionsAria')}>
           {!isSearchingCatalog && !hasResults && (
@@ -422,7 +431,7 @@ function TaskLineItemRow({
       <TableCell className={`font-medium ${LINE_CELL_ITEM_NO}`}>{item.itemNo}</TableCell>
       <TableCell className={LINE_CELL_DESCRIPTION}>
         <div className='space-y-1'>
-          <div className='text-muted-foreground'>{item.description}</div>
+          <div className='text-muted-foreground'>{stripLeadingNoBrand(item.description)}</div>
           <RequestedTextNote requestedText={item.requestedText} description={item.description} />
           <FreeTextPartBadge item={item} label={tw('taskLineEditor.freeText')} />
           <LinePartActions item={item} readOnly={readOnly} orderId={workshopOrderId} taskId={taskId} />
@@ -596,12 +605,12 @@ export function TaskLineItemEditor({
     setStagedLineItem({
       type: 'PART',
       itemNo: part.supplierPartNumber,
-      description: `${part.brand} · ${part.description}`,
+      description: partBrandDescription(part.brand, part.description),
       unitPrice: part.retailPrice ?? 0,
-      label: `${part.supplierPartNumber} · ${part.brand} · ${part.description}`,
+      label: `${part.supplierPartNumber} · ${partBrandDescription(part.brand, part.description)}`,
       catalogItemId: part.catalogItemId ?? undefined,
     })
-    setSearchQuery(`${part.supplierPartNumber} · ${part.brand} · ${part.description}`)
+    setSearchQuery(`${part.supplierPartNumber} · ${partBrandDescription(part.brand, part.description)}`)
     setDebouncedSearchQuery('')
     resetQty()
     requestAnimationFrame(() => {

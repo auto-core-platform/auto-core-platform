@@ -106,6 +106,10 @@ const SUPPORTED_ENTITY_TYPES: Record<DashboardEntityType, true> = {
   INVENTORY_STOCK: true,
   STORAGE_LOCATION: true,
   INVENTORY_COUNT: true,
+  BAY: true,
+  SITE: true,
+  CUSTOMER_NOTE: true,
+  SIGNATURE_REQUEST: true,
 };
 
 function modelNameToEntityType(modelName: string): DashboardEntityType | null {
@@ -411,6 +415,31 @@ async function resolveAfterWrite(
   };
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object';
+}
+
+/**
+ * Row-lock writes change no data and must not emit (AUT-2605): a bay "touch" (`data: { updatedAt }`, scheduling
+ * and booking guards) and a site re-activation of an already active site (`is_active: true` where `is_active: true`).
+ */
+function isRowLockWrite(model: string, args: unknown): boolean {
+  if (!isRecord(args) || !isRecord(args.data)) {
+    return false;
+  }
+  const keys = Object.keys(args.data);
+  if (model === 'Bay') {
+    return keys.length === 1 && keys[0] === 'updatedAt';
+  }
+  const where = isRecord(args.where) ? args.where : {};
+  return (
+    model === 'Site' &&
+    keys.length === 1 &&
+    args.data.is_active === true &&
+    where.is_active === true
+  );
+}
+
 /**
  * Builds a `$allModels` handler that runs the write first and emits its realtime event after it resolves.
  * Bulk writes read the matching ids (and sites) beforehand, so every event names its row (AUT-2508); a delete of a
@@ -427,6 +456,9 @@ function emitAfterQuery(
   ) {
     // A query handler may run without an extension context; the client the extension was applied to reads then.
     const ctx = readContext(Prisma.getExtensionContext(this), client, model);
+    if (isRowLockWrite(model, args)) {
+      return query(args);
+    }
     const pre = await preReadForWrite(ctx, model, operation, args as WriteArgs);
     const flushed = new Set<string>();
     const result = await flushedDuringWrite.run(

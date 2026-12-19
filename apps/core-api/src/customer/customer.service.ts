@@ -19,6 +19,7 @@ import {
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { resolveHistoryPagination } from '../common/utils/history-pagination.util.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { CUSTOMER_CREATE_IDEMPOTENCY_SCOPE } from './customer-create-idempotency.service.js';
 import { buildCustomerDetailInclude } from './customer-detail.query.js';
 import { projectCustomerDetail } from './customer-detail.projection.js';
 import { CreateCustomerDto } from './dto/create-customer.dto.js';
@@ -37,6 +38,10 @@ import { assertCustomerPriceGroupWrite } from './customer-price-group.helpers.js
 import { withPhoneDigits } from './customer-phone.util.js';
 import { mapEmailTaken } from './customer-email-taken.js';
 import { customerNotFound } from './customer-not-found.js';
+import {
+  assertCustomerAddressOnUpdate,
+  assertCustomerZipForCountry,
+} from './customer-address.validation.js';
 import { buildCustomerUpdateData } from './customer-update-data.js';
 import {
   assertCanEditCustomerBlock,
@@ -49,6 +54,7 @@ import {
   type CustomerRestrictedFilter,
 } from './customer-legacy-restriction.js';
 import { buildCustomerSearchWhere } from './customer-search-where.js';
+import { buildPrivacyStaleWhere } from './customer-privacy-stale-filter.js';
 
 const CUSTOMER_HAS_ACTIVE_REFERENCES_CODE = 'CUSTOMER_HAS_ACTIVE_REFERENCES';
 const CUSTOMER_HAS_VEHICLES_CODE = 'CUSTOMER_HAS_VEHICLES';
@@ -238,6 +244,10 @@ export class CustomerService {
       );
     }
     assertCustomerFullNamePresent(createCustomerDto);
+    assertCustomerZipForCountry(
+      createCustomerDto.address_country,
+      createCustomerDto.address_zip,
+    );
     assertCustomerVatIdFormat(
       createCustomerDto.address_country,
       createCustomerDto.vat_id,
@@ -291,10 +301,23 @@ export class CustomerService {
     return this.maskCustomerCustomFields(created);
   }
 
+  /** The create response for an `Idempotency-Key` replay; a deleted customer answers 404. */
+  async findCreated(id: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const customer = await this.prisma.customer.findFirst({
+      where: { id, tenant_id: tenantId },
+    });
+    if (!customer) {
+      throw customerNotFound();
+    }
+    return this.maskCustomerCustomFields(customer);
+  }
+
   async findAll(
     params?: string | Prisma.CustomerFindManyArgs,
     search?: string,
     restricted?: CustomerRestrictedFilter,
+    privacyStale = false,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const searchText = typeof params === 'string' ? params : search;
@@ -311,17 +334,22 @@ export class CustomerService {
       legacyEntityIds,
       restricted,
     );
+    const staleFilters = privacyStale
+      ? [await buildPrivacyStaleWhere(this.prisma, tenantId)]
+      : [];
     const query: Prisma.CustomerFindManyArgs = isPrismaCustomerQuery(params)
       ? {
           ...params,
-          where: { AND: [params.where ?? {}, searchWhere] },
+          where: { AND: [params.where ?? {}, searchWhere, ...staleFilters] },
           take: Math.min(
             params.take ?? CUSTOMER_FIND_ALL_MAX_TAKE,
             CUSTOMER_FIND_ALL_MAX_TAKE,
           ),
         }
       : {
-          where: searchWhere,
+          where: privacyStale
+            ? { AND: [searchWhere, ...staleFilters] }
+            : searchWhere,
           orderBy: [{ company_name: 'asc' }, { last_name: 'asc' }],
           take: CUSTOMER_FIND_ALL_MAX_TAKE,
         };
@@ -397,18 +425,7 @@ export class CustomerService {
 
     assertCustomerFullNameOnUpdate(existing, updateCustomerDto);
 
-    const mergedCountry =
-      updateCustomerDto.address_country ?? existing.address_country;
-    const mergedVatId =
-      updateCustomerDto.vat_id !== undefined
-        ? updateCustomerDto.vat_id
-        : existing.vat_id;
-    if (
-      updateCustomerDto.vat_id !== undefined ||
-      updateCustomerDto.address_country !== undefined
-    ) {
-      assertCustomerVatIdFormat(mergedCountry, mergedVatId);
-    }
+    assertCustomerAddressOnUpdate(existing, updateCustomerDto);
 
     await assertDefaultBillToWrite(
       this.prisma,
@@ -436,7 +453,7 @@ export class CustomerService {
     const buildData = (validatedCustomFields?: Prisma.InputJsonValue) =>
       withPhoneDigits(
         buildCustomerUpdateData(
-          existing.email,
+          existing,
           updateCustomerDto,
           blockUpdate,
           validatedCustomFields,
@@ -539,7 +556,7 @@ export class CustomerService {
       throw new BadRequestException({
         code: CUSTOMER_HAS_ACTIVE_REFERENCES_CODE,
         message:
-          'Customer cannot be deleted because it has linked orders or invoices. Use archive/deactivate instead.',
+          'Customer cannot be deleted because it has linked orders or invoices. Block the customer (block level ALL) or use GDPR erasure instead.',
       });
     }
 
@@ -600,6 +617,13 @@ export class CustomerService {
           tenant_id: tenantId,
           customer_id: id,
           OR: [{ retain_until: { lt: now } }, { deleted_at: { not: null } }],
+        },
+      });
+      await tx.httpIdempotencyKey.deleteMany({
+        where: {
+          tenant_id: tenantId,
+          scope: CUSTOMER_CREATE_IDEMPOTENCY_SCOPE,
+          resource_id: id,
         },
       });
       return tx.customer.deleteMany({

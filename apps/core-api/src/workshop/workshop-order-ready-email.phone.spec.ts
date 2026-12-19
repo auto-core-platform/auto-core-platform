@@ -15,6 +15,7 @@ function build(options: {
   role?: string;
   order?: { status: string; purpose: string } | null;
   enqueue?: jest.Mock;
+  existingPhoneAudit?: { occurred_at: Date } | null;
 }) {
   const findOrder = jest
     .fn()
@@ -28,6 +29,11 @@ function build(options: {
     user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }) },
     site: { findFirst: jest.fn().mockResolvedValue({ id: SITE }) },
     siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 'm' }) },
+    auditLog: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue(options.existingPhoneAudit ?? null),
+    },
   };
   const tenantContext = {
     getAuthenticatedUser: () => ({
@@ -50,7 +56,7 @@ function build(options: {
     {} as never,
     {} as never,
   );
-  return { service, findOrder, audit };
+  return { service, findOrder, audit, prisma };
 }
 
 describe('WorkshopOrderReadyEmailService.recordPhoneInformed', () => {
@@ -73,6 +79,25 @@ describe('WorkshopOrderReadyEmailService.recordPhoneInformed', () => {
         after: { workshop_order_id: ORDER, channel: 'PHONE' },
       }),
     );
+  });
+
+  it('records the call only once: a second call writes no second audit row (AUT-2509)', async () => {
+    const { service, audit, prisma } = build({
+      existingPhoneAudit: { occurred_at: new Date('2026-12-14T13:00:00.000Z') },
+    });
+
+    await service.recordPhoneInformed(ORDER);
+
+    expect(prisma.auditLog.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: TENANT,
+          entity_id: ORDER,
+          source: 'workshop-order-ready-phone',
+        }),
+      }),
+    );
+    expect(audit.recordTenantMutation).not.toHaveBeenCalled();
   });
 
   it('rejects a role outside the back office with 403 and writes nothing', async () => {

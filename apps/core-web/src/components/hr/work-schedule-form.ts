@@ -97,6 +97,12 @@ export function normalizeDaysForSubmit(days: ScheduleDayFormState[]): EmployeeWo
   })
 }
 
+/** Working day whose end is not after its start (a night window is not supported). */
+export function isEndNotAfterStart(day: ScheduleDayFormState): boolean {
+  if (!day.isWorking || !day.startTime || !day.endTime) return false
+  return day.endTime <= day.startTime
+}
+
 export function validateDays(days: ScheduleDayFormState[]): string | null {
   if (days.length !== 7) {
     return i18n.t('hr:workSchedule.validation.mustHaveSevenDays')

@@ -12,6 +12,10 @@ import {
 } from './customer-propose.js';
 import { normalizePhone } from './customer-phone.util.js';
 import {
+  customerProposeAddressSchema,
+  customerProposeFieldsSchema,
+} from './customer-propose.schema.js';
+import {
   toCustomerCreateData,
   toCustomerUpdateData,
 } from './customer-propose.fields.js';
@@ -641,7 +645,7 @@ describe('customer proposal UID and name rules (AUT-1580)', () => {
     const harness = createHarness([atCustomer()]);
 
     const proposal = await update(harness, {
-      address: { country: 'DE' },
+      address: { country: 'DE', zip: '10115' },
       vat_id: 'DE123456789',
     });
     await applyCustomerUpdateProposal(
@@ -713,6 +717,53 @@ describe('customer proposal UID and name rules (AUT-1580)', () => {
     });
   });
 
+  it('rejects a private create with only a first name (AUT-2711)', async () => {
+    const harness = createHarness();
+
+    await expect(
+      create(harness, { last_name: undefined }),
+    ).rejects.toMatchObject({ name: 'ZodError' });
+    expect(harness.customer.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects an update that leaves a private customer with only one name (AUT-2711)', async () => {
+    const harness = createHarness([customerRow({ first_name: null })]);
+
+    await expect(update(harness, { last_name: 'Neu' })).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'CUSTOMER_NAME_REQUIRED',
+        field: 'first_name',
+      }),
+    });
+  });
+
+  it('creates a proposal without address and warns that an order needs it (AUT-2711)', async () => {
+    const harness = createHarness();
+    const context = { prisma: harness.prisma, tenantId: TENANT_ID };
+
+    const proposal = await create(harness, { address: undefined });
+    const outcome = await applyCustomerCreateProposal(context, proposal);
+
+    expect(proposal.fields.address).toBeUndefined();
+    expect(outcome.warnings).toEqual([
+      expect.stringContaining('ADDRESS_NEEDED_FOR_ORDER'),
+    ]);
+  });
+
+  it('gives no address warning for a complete address (AUT-2711)', async () => {
+    const harness = createHarness();
+    const proposal = await create(harness, {
+      address: { street: 'Mustergasse 1', zip: '1010', city: 'Wien' },
+    });
+
+    const outcome = await applyCustomerCreateProposal(
+      { prisma: harness.prisma, tenantId: TENANT_ID },
+      proposal,
+    );
+
+    expect(outcome.warnings).toEqual([]);
+  });
+
   it('rejects switching a customer without company name to COMPANY', async () => {
     const harness = createHarness([customerRow()]);
 
@@ -732,5 +783,63 @@ describe('customer proposal UID and name rules (AUT-1580)', () => {
     });
 
     expect(proposal.changes.customer_type).toBe('COMPANY');
+  });
+});
+
+describe('customer proposal plausibility (AUT-2672)', () => {
+  it('clears company_name and vat_id when a company turns private', () => {
+    const data = toCustomerUpdateData(
+      customerRow({
+        type: 'COMPANY',
+        company_name: 'Pilot GmbH',
+        vat_id: 'ATU12345678',
+      }) as never,
+      { customer_type: 'PRIVATE' },
+    );
+    expect(data).toMatchObject({
+      type: 'PRIVATE',
+      company_name: null,
+      vat_id: null,
+    });
+  });
+
+  it('refuses an AT zip of letters and a country change that breaks the stored zip', () => {
+    expect(() =>
+      toCustomerUpdateData(customerRow() as never, {
+        address: { zip: 'ABCD' },
+      }),
+    ).toThrow(expect.objectContaining({ response: expect.anything() }));
+    expect(() =>
+      toCustomerUpdateData(customerRow() as never, {
+        address: { country: 'DE' },
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({
+          field_issues: expect.arrayContaining([
+            expect.objectContaining({ field: 'address_country' }),
+          ]),
+        }),
+      }),
+    );
+  });
+
+  it.each(['XX', 'ZZ', 'EU', 'Österreich'])(
+    'the schema refuses country %s',
+    (country) => {
+      expect(customerProposeAddressSchema.safeParse({ country }).success).toBe(
+        false,
+      );
+    },
+  );
+
+  it('the schema upper-cases a country and refuses a line break', () => {
+    expect(customerProposeAddressSchema.parse({ country: 'at' }).country).toBe(
+      'AT',
+    );
+    expect(
+      customerProposeFieldsSchema.safeParse({ first_name: 'Max\nMuster' })
+        .success,
+    ).toBe(false);
   });
 });

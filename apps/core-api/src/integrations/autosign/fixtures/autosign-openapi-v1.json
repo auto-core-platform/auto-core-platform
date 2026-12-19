@@ -1,0 +1,1594 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "autosign API",
+    "version": "v1"
+  },
+  "paths": {
+    "/api/clients": {
+      "get": {
+        "tags": ["Clients"],
+        "summary": "List clients.",
+        "description": "Get group targets first, then registered clients, alphabetically within each section.\r\nGroups are listed only while they have a registered member, including the registration grace period.\r\nActive means any eligible member is currently active.",
+        "operationId": "Get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Client"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Client"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Client"
+                  }
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Client"
+                  }
+                }
+              },
+              "text/xml": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Client"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/clients/{clientId}/signature-folders/{id}": {
+      "put": {
+        "tags": ["Signature Folders"],
+        "summary": "Push a signature folder to a client.",
+        "description": "Creates or updates a signature folder for a given client id. If applicable, the signature folder is opened immediately on the client with given client id.\r\nPush a signature folder to a registered client or group GUID.",
+        "operationId": "CreateOrUpdateSignatureFolderForClient",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The technical id of the signature folder.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "clientId",
+            "in": "path",
+            "description": "The technical id of the client.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The signature folder payload.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateOrUpdateSignatureFolderRequestBody"
+                  }
+                ],
+                "description": "Request parameter for create or update a signature folder"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateOrUpdateSignatureFolderRequestBody"
+                  }
+                ],
+                "description": "Request parameter for create or update a signature folder"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateOrUpdateSignatureFolderRequestBody"
+                  }
+                ],
+                "description": "Request parameter for create or update a signature folder"
+              }
+            },
+            "application/xml": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateOrUpdateSignatureFolderRequestBody"
+                  }
+                ],
+                "description": "Request parameter for create or update a signature folder"
+              }
+            },
+            "text/xml": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateOrUpdateSignatureFolderRequestBody"
+                  }
+                ],
+                "description": "Request parameter for create or update a signature folder"
+              }
+            },
+            "application/*+xml": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateOrUpdateSignatureFolderRequestBody"
+                  }
+                ],
+                "description": "Request parameter for create or update a signature folder"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "text/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/signature-folders/{id}": {
+      "put": {
+        "tags": ["Signature Folders"],
+        "summary": "Create or update a signature folder.",
+        "description": "Creates or updates a signature folder.",
+        "operationId": "CreateOrUpdateSignatureFolder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The technical id of the signature folder.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The signature folder payload.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateOrUpdateSignatureFolderRequestBody"
+                  }
+                ],
+                "description": "Request parameter for create or update a signature folder"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateOrUpdateSignatureFolderRequestBody"
+                  }
+                ],
+                "description": "Request parameter for create or update a signature folder"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateOrUpdateSignatureFolderRequestBody"
+                  }
+                ],
+                "description": "Request parameter for create or update a signature folder"
+              }
+            },
+            "application/xml": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateOrUpdateSignatureFolderRequestBody"
+                  }
+                ],
+                "description": "Request parameter for create or update a signature folder"
+              }
+            },
+            "text/xml": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateOrUpdateSignatureFolderRequestBody"
+                  }
+                ],
+                "description": "Request parameter for create or update a signature folder"
+              }
+            },
+            "application/*+xml": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateOrUpdateSignatureFolderRequestBody"
+                  }
+                ],
+                "description": "Request parameter for create or update a signature folder"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateOrUpdateSignatureFolderResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateOrUpdateSignatureFolderResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateOrUpdateSignatureFolderResponse"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateOrUpdateSignatureFolderResponse"
+                }
+              },
+              "text/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateOrUpdateSignatureFolderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "text/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/signature-folders/{id}/signed-document": {
+      "get": {
+        "tags": ["Signature Folders"],
+        "summary": "Download a signed document.",
+        "description": "Downloads the signed document of the current version of the signature folder. The signed document can be downloaded when at least one signatory party has signed.",
+        "operationId": "DownloadSignedDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The technical id of the signature folder.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "text/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/signature-folders/{id}/version/{versionId}/signed-document": {
+      "get": {
+        "tags": ["Signature Folders"],
+        "summary": "Download a signed document version.",
+        "description": "Downloads the signed document of the specified version of the signature folder. The signed document can be downloaded when at least one signatory party has signed.",
+        "operationId": "DownloadSignedDocumentForVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The technical id of the signature folder.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "description": "The technical id of the signature folder version.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "text/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/signature-folders/{id}/email-pushes": {
+      "post": {
+        "tags": ["Signature Folders"],
+        "summary": "Send a signing link by email.",
+        "description": "Pushes the signature folder to a list of email recipients.\r\nNote: The email is sent to all recipients at once. If intended to send each recipient separately, the API has to be called for each recipient.",
+        "operationId": "PushSignatureFolderViaEmail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The technical id of the signature folder.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The email push payload.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PushViaEmailRequestBody"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PushViaEmailRequestBody"
+                  }
+                ]
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PushViaEmailRequestBody"
+                  }
+                ]
+              }
+            },
+            "application/xml": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PushViaEmailRequestBody"
+                  }
+                ]
+              }
+            },
+            "text/xml": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PushViaEmailRequestBody"
+                  }
+                ]
+              }
+            },
+            "application/*+xml": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PushViaEmailRequestBody"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "text/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/signature-folders/{id}/acknowledgements": {
+      "post": {
+        "tags": ["Signature Folders"],
+        "summary": "Acknowledge a signature folder.",
+        "description": "Acknowledges a signature folder.\r\n\r\nA signature folder can be acknowledged if it is (at least partially) signed or expired where the acknowledgement is scoped to the authenticated user.\r\n\r\nEach significant change of the signature folder version can be acknowledged, for example when an additional signatory party signs the folder.\r\n\r\nExample flow: push -> signed by signatory party 1 -> acknowledge (success) -> signed by signatory party 2 -> acknowledge (error)\r\n\r\nThis mechanism allows external systems to perform stateless processing of signature folders and to report back the processing result via the status (and an optional message).",
+        "operationId": "AcknowledgeSignatureFolder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The technical id of the signature folder.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "",
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Acknowledgement"
+                  }
+                ],
+                "description": "Acknowledgement for a signature folder."
+              }
+            },
+            "text/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Acknowledgement"
+                  }
+                ],
+                "description": "Acknowledgement for a signature folder."
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Acknowledgement"
+                  }
+                ],
+                "description": "Acknowledgement for a signature folder."
+              }
+            },
+            "application/xml": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Acknowledgement"
+                  }
+                ],
+                "description": "Acknowledgement for a signature folder."
+              }
+            },
+            "text/xml": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Acknowledgement"
+                  }
+                ],
+                "description": "Acknowledgement for a signature folder."
+              }
+            },
+            "application/*+xml": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Acknowledgement"
+                  }
+                ],
+                "description": "Acknowledgement for a signature folder."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "text/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/signature-folder-info/{id}": {
+      "get": {
+        "tags": ["Signature Folder Info"],
+        "summary": "Get signature folder info.",
+        "description": "Get the signature folder info for a given signature folder id.",
+        "operationId": "GetSignatureFolderInfo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The technical id of the signature folder.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignatureFolderInfo"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignatureFolderInfo"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignatureFolderInfo"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignatureFolderInfo"
+                }
+              },
+              "text/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignatureFolderInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "text/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/signature-folder-infos": {
+      "get": {
+        "tags": ["Signature Folder Infos"],
+        "summary": "List signature folder infos.",
+        "description": "Get all signature folder infos. The list can optionally be filtered by pending acknowledgements.",
+        "operationId": "GetSignatureFolderInfos",
+        "parameters": [
+          {
+            "name": "acknowledgement-pending",
+            "in": "query",
+            "description": "Optional filter for pending acknowledgements",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SignatureFolderInfo"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SignatureFolderInfo"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SignatureFolderInfo"
+                  }
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SignatureFolderInfo"
+                  }
+                }
+              },
+              "text/xml": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SignatureFolderInfo"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              },
+              "text/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Acknowledgement": {
+        "required": ["status"],
+        "type": "object",
+        "properties": {
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AcknowledgementStatus"
+              }
+            ],
+            "description": "The acknowledgement status.<p>Possible values:</p><ul><li><b>0 - Success</b>: The signature folder has successfully been acknowledged.</li><li><b>1 - RecoverableError</b>: An error happened during an acknowledgement which is recoverable and should therefore be retried. The signature folder is still in the acknowledgement-pending state.</li><li><b>2 - Error</b>: A (terminal) error happened during an acknowledgement which is not recoverable.</li><li><b>3 - Ignored</b>: The signature folder has been acknowledged without processing because it is not relevant for the external system. Has the same effect as</li></ul>"
+          },
+          "message": {
+            "type": "string",
+            "description": "Optional information message about the acknowledgement.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Acknowledgement for a signature folder."
+      },
+      "AcknowledgementStatus": {
+        "enum": [0, 1, 2, 3],
+        "type": "integer",
+        "description": "<p>Possible values:</p><ul><li><b>0 - Success</b>: The signature folder has successfully been acknowledged.</li><li><b>1 - RecoverableError</b>: An error happened during an acknowledgement which is recoverable and should therefore be retried. The signature folder is still in the acknowledgement-pending state.</li><li><b>2 - Error</b>: A (terminal) error happened during an acknowledgement which is not recoverable.</li><li><b>3 - Ignored</b>: The signature folder has been acknowledged without processing because it is not relevant for the external system. Has the same effect as</li></ul>",
+        "format": "int32"
+      },
+      "ApplicationErrorCode": {
+        "enum": [
+          1000, 1001, 1002, 1003, 1004, 1005, 1006, 2000, 3000, 3001, 3002,
+          3003, 3004, 3005, 3006, 3007, 3008, 3009
+        ],
+        "type": "integer",
+        "description": "<p>Possible values:</p><ul><li><b>1000: MissingParameter</b></li><li><b>1001: InvalidDocument</b></li><li><b>1002: TooManyPdfForms</b></li><li><b>1003: NonReadonlyFormFieldsNotAllowed</b></li><li><b>1004: InvalidId</b></li><li><b>1005: DocumentsTotalSizeExceeded</b></li><li><b>1006: TooManyDocuments</b></li><li><b>2000: ClientNotRegistered</b></li><li><b>3000: SignatureFolderAlreadySigned</b></li><li><b>3001: MissingTemplateFileId</b></li><li><b>3002: UnknownTemplateFileId</b></li><li><b>3003: TemplateFileNotFound</b></li><li><b>3004: InvalidStateForAcknowledgement</b></li><li><b>3005: ExternalBaseUrlMissing</b></li><li><b>3006: SendEmailFailed</b></li><li><b>3007: InvalidEmailAddresses</b></li><li><b>3008: EmailConfigurationMissing</b></li><li><b>3009: ConcurrentModification</b></li></ul>",
+        "format": "int32"
+      },
+      "Attribute": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The key of the attribute."
+          },
+          "displayKey": {
+            "type": "string",
+            "description": "The optional human-readable display key of the attribute.",
+            "nullable": true
+          },
+          "value": {
+            "type": "string",
+            "description": "The (technical) value of the attribute."
+          },
+          "displayValue": {
+            "type": "string",
+            "description": "The optional human-readable display value of the attribute.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Can be used to annotate a signature folder with additional information.\r\n<i>Added in v4.1.0</i>"
+      },
+      "Client": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The technical id of the client.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name of the client."
+          },
+          "active": {
+            "type": "boolean",
+            "description": "Indicates if client is currently connected."
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClientType"
+              }
+            ],
+            "description": "Target type: Client for a tablet, Group for its registered members at send time, including the grace period.<p>Possible values:</p><ul><li><b>0 - Client</b>: A single tablet.</li><li><b>1 - Group</b>: Assigned tablets registered at send time, including the registration grace period.</li></ul>"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Represents a client connection (browser on a specific device)."
+      },
+      "ClientInfo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The unique identifier of the client.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of the client.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Information about a client, including their unique identifier and name.\r\n<p><i>Added in v1.8</i></p>"
+      },
+      "ClientPushInfo": {
+        "type": "object",
+        "properties": {
+          "timestamp": {
+            "type": "string",
+            "description": "The timestamp when the push was initiated.",
+            "format": "date-time"
+          },
+          "clientInfo": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClientInfo"
+              }
+            ],
+            "description": "Information about the client the signature folder was pushed to."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Information about a signature folder pushed to a client, including the timestamp and the unique identifier of the client id.\r\n<p><i>Added in v1.8</i></p>"
+      },
+      "ClientType": {
+        "enum": ["Client", "Group"],
+        "type": "string",
+        "description": "The kind of signing target.<p>Possible values:</p><ul><li><b>0 - Client</b>: A single tablet.</li><li><b>1 - Group</b>: Assigned tablets registered at send time, including the registration grace period.</li></ul>"
+      },
+      "CreateOrUpdateSignatureFolderRequestBody": {
+        "required": ["documents", "initiator", "name", "referenceId"],
+        "type": "object",
+        "properties": {
+          "referenceId": {
+            "minLength": 1,
+            "type": "string",
+            "description": "An id used by third party systems and/or humans to identify and reference this signature folder."
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string",
+            "description": "A human-readable name of the signature folder. E.g.: Service Order 0042, Credit Memo CE001,..."
+          },
+          "date": {
+            "type": "string",
+            "description": "A descriptive date as contextual metadata. The field must be a valid date in the format yyyy-MM-dd. Used for display reasons only. E.g.: Service appointment date, order date,...",
+            "nullable": true
+          },
+          "initiator": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Initiator"
+              }
+            ],
+            "description": "The initiating party of the documents contained in this signature folder. Typically, the company requesting the signature."
+          },
+          "signatoryParties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SignatoryParty"
+            },
+            "description": "The signatory (aka signing) parties of the documents contained in this signature folder. Entities (person/company) which should sign the signature folder. Must be at least one.\r\n<i>Added in v4.0.0 (Breaking change: Replaced SignatureParty and Signee)</i>",
+            "nullable": true
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Document"
+            },
+            "description": "The list of documents contained in the signature folder."
+          },
+          "signingLocation": {
+            "type": "string",
+            "description": "Location the signature folder is about to be signed",
+            "nullable": true
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Attribute"
+            },
+            "description": "Optional attributes to annotate the signature folder with additional information in a structured manner.\r\n<p><i>Added in v4.1.0</i></p>",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Request parameter for create or update a signature folder"
+      },
+      "CreateOrUpdateSignatureFolderResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The Id of the signature folder."
+          },
+          "versionId": {
+            "type": "string",
+            "description": "The Id of this signature folder version."
+          },
+          "signingUrlPath": {
+            "type": "string",
+            "description": "The relative url to sign this version of the signature folder as an anonymous client."
+          },
+          "signingExternalUrl": {
+            "type": "string",
+            "description": "The absolute external url to sign this version of the signature folder as an anonymous client.\r\nThis is intended for remote signing the signature folder on external anonymous clients.\r\nOnly available if the ExternalBaseUrl is set in the application configuration."
+          },
+          "registeredClientSigningUrlPath": {
+            "type": "string",
+            "description": "The relative url to sign this version of the signature folder as a registered client.\r\nNote that any client opening this url will implicitly be registered if it is not already registered.\r\nTherefore this is intended for (internal) use on managed devices."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Response for autosign.Application.Features.SignatureFolder.UseCases.CreateOrUpdateSignatureFolder."
+      },
+      "Document": {
+        "required": ["id", "name"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "minLength": 1,
+            "type": "string",
+            "description": "The technical id of the document."
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string",
+            "description": ">A human-readable name of the document."
+          },
+          "fileData": {
+            "type": "string",
+            "description": "The base64 encoded data of the file (pdf) to be signed.",
+            "nullable": true
+          },
+          "fileTemplateId": {
+            "type": "string",
+            "description": "The identifier for a predefined template file to be signed. Instead of including the file data directly via FileData, this ID references a template to be used.\r\n            Templates can be added via autosign Cloud configuration. The template id is the full filename including file extension.\r\n            Document templates (file name starting with \"ui-\") can also be referenced without this prefix, e.g. \"contact-form.pdf\" for \"ui-contact-form.pdf\"; a template file with exactly the given id takes precedence.",
+            "nullable": true
+          },
+          "formFields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FormField"
+            },
+            "description": "The form fields to be filled in the document."
+          },
+          "documentType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DocumentType"
+              }
+            ],
+            "description": "Categorization of the provided document. E.g.: Terms and Conditions, Proposal, Handover,...\r\n<i>Added in v1.7</i>",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "The actual document to be signed"
+      },
+      "DocumentType": {
+        "required": ["value"],
+        "type": "object",
+        "properties": {
+          "value": {
+            "minLength": 1,
+            "type": "string",
+            "description": "The technical value."
+          },
+          "displayValue": {
+            "type": "string",
+            "description": "The display value.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Document type is commonly used for categorizing different types of documents in analysis or reporting contexts."
+      },
+      "EmailConfirmationInfo": {
+        "type": "object",
+        "properties": {
+          "signatoryPartyId": {
+            "type": "string",
+            "description": "The technical id of the signatory party who received the email confirmation after signing the signature folder.\r\n            <p><i>Added in v4.0.0</i></p>"
+          },
+          "timestamp": {
+            "type": "string",
+            "description": "The timestamp when the email confirmation was initiated.",
+            "format": "date-time"
+          },
+          "recipient": {
+            "type": "string",
+            "description": "The email address of the recipient."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Information about an email confirmation, including the timestamp and the email recipient.\r\n<p><i>Added in v1.8</i></p>"
+      },
+      "EmailPushInfo": {
+        "type": "object",
+        "properties": {
+          "timestamp": {
+            "type": "string",
+            "description": "The timestamp when the push was initiated.",
+            "format": "date-time"
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Information about the recipients the signature folder was pushed to."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Information about a signature folder pushed via email, including the timestamp and the recipients."
+      },
+      "ErrorDetails": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "description": "Either a http status code or an autosign.Application.Exceptions.ApplicationErrorCode (starting at 1000) for application specific errors.",
+            "format": "int32"
+          },
+          "type": {
+            "type": "string",
+            "description": "A human readable representation of autosign.Mvc.Entities.ErrorDetails.Code."
+          },
+          "message": {
+            "type": "string",
+            "description": "A technical description of the error."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Contains details of an error. Only returned as body of http error responses."
+      },
+      "FormField": {
+        "required": ["key"],
+        "type": "object",
+        "properties": {
+          "key": {
+            "minLength": 1,
+            "type": "string",
+            "description": "The key of the form field which must correspond to the key/name of the field in the document.\r\nE.g. for pdf documents this must correspond to the field name."
+          },
+          "value": {
+            "type": "string",
+            "description": "The serialized value of the field.\r\nFor boolean: \"true\" or \"false\""
+          },
+          "readonly": {
+            "type": "boolean",
+            "description": "Determines whether this field should be set as readonly.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "A form field of a document which should be prefilled."
+      },
+      "FormFieldInfo": {
+        "required": ["key"],
+        "type": "object",
+        "properties": {
+          "key": {
+            "minLength": 1,
+            "type": "string",
+            "description": "The key of the form field which corresponds to the key/name of the field in the document.\r\nE.g. for pdf documents this corresponds to the field name."
+          },
+          "value": {
+            "type": "string",
+            "description": "The serialized value of the field.\r\n<p>For boolean: \"true\" or \"false\"</p>"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A form field of the signature document of a signed signature folder."
+      },
+      "Initiator": {
+        "required": ["name"],
+        "type": "object",
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "type": "string",
+            "description": "Name of the initiator."
+          },
+          "address": {
+            "type": "string",
+            "description": "Address of the initiator.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "The initiating party of the signing process."
+      },
+      "PushViaEmailRequestBody": {
+        "type": "object",
+        "properties": {
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "List of recipients to push the signature folder to."
+          }
+        },
+        "additionalProperties": false
+      },
+      "SignatoryParty": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Technical id of the signatory party."
+          },
+          "name": {
+            "type": "string",
+            "description": "Name of the signatory party.",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "description": "Email address of the signatory party.",
+            "nullable": true
+          },
+          "role": {
+            "type": "string",
+            "description": "The role of this signatory party to be displayed during signing if there are multiple signatory parties.\r\n<p><i>Added in v4.0.0</i></p>",
+            "nullable": true
+          },
+          "signee": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Signee"
+              }
+            ],
+            "description": "The signee who actually signs the documents. Only set if it differs from the signatory party, e.g. if signatory party is a company or someone signs on behalf of.\r\n<p><i>Added in v4.0.0</i></p>",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "The signatory (aka signing) party of the signing process."
+      },
+      "SignatureFolderInfo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id provided by the source system."
+          },
+          "referenceId": {
+            "type": "string",
+            "description": "An id used by third party systems and/or humans to identify and reference this signature folder."
+          },
+          "name": {
+            "type": "string",
+            "description": "A human readable name of the signature folder."
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SignatureFolderStatus"
+              }
+            ],
+            "description": "The current status of the signature folder.<p>Possible values:</p><ul><li><b>0 - Pending</b>: The signature folder is pending, i.e. it has not been signed at all and is not expired.</li><li><b>1 - Signed</b>: The signature folder has been signed by all signatory parties.</li><li><b>2 - Expired</b>: The signature folder is expired.</li><li><b>3 - PartiallySigned</b>: The signature folder has been signed by at least one signatory party. Partially signed signature folders can be signed by additional signatory parties and/or expire.</li></ul>"
+          },
+          "version": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SignatureFolderVersionInfo"
+              }
+            ],
+            "description": "The current version information of the signature folder."
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SignatureFolderVersionInfo"
+            },
+            "description": "A collection of all versions of the signature folder."
+          },
+          "signingDetails": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SigningDetails"
+            },
+            "description": "Details regarding the signing process of the signature folder, if available. Contains one entry per signatory party which has signed the signature folder.\r\n<p><i>Added in v4.0.0 (Breaking change: Replaced signingDetails object)</i></p>",
+            "nullable": true
+          },
+          "signedDocument": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SignedDocument"
+              }
+            ],
+            "description": "Contains information of the signed document.\r\n\r\nContains the form fields of the signed document. Note that this collection contains all form fields present on the signed document(s). Therefore it may (and will) not correlate to the form fields provided for prefilling a form document when pushing a signature folder.\r\n<p><i>Added in v2.2.0</i></p>",
+            "nullable": true
+          },
+          "clientPushes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClientPushInfo"
+            },
+            "description": "A list of client pushes associated with the signature folder."
+          },
+          "emailPushes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmailPushInfo"
+            },
+            "description": "A list of email pushes associated with the signature folder."
+          },
+          "emailConfirmations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmailConfirmationInfo"
+            },
+            "description": "A list of email confirmation records related to the signature folder."
+          },
+          "acknowledgement": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Acknowledgement"
+              }
+            ],
+            "description": "Latest acknowledgement of the signature folder for the current user.\r\n\r\nThis always represents the latest acknowledgement of the signature folder in its current state:\r\nIt is reset whenever there are new changes to this signature folder version to be acknowledged, e.g. when it is signed by an additional signatory party.\r\n",
+            "nullable": true
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Attribute"
+            },
+            "description": "Contains additional annotations for the signature folder."
+          },
+          "actionType": {
+            "type": "string",
+            "description": "The action type of the signature folder. If a document contains a form field named `ActionType` with a value, that value is returned unchanged;\r\nwith several such documents, the value of the first one. Null if no document supplies an action type.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Contains the key information about a signature folder, including its identifiers, name, status, versions, signing details, client pushes, and email confirmations.\r\n<i>Added in v1.8</i>"
+      },
+      "SignatureFolderStatus": {
+        "enum": [0, 1, 2, 3],
+        "type": "integer",
+        "description": "The actual status of the signature folder.\r\n<p><i>Added in v1.8</i></p><p>Possible values:</p><ul><li><b>0 - Pending</b>: The signature folder is pending, i.e. it has not been signed at all and is not expired.</li><li><b>1 - Signed</b>: The signature folder has been signed by all signatory parties.</li><li><b>2 - Expired</b>: The signature folder is expired.</li><li><b>3 - PartiallySigned</b>: The signature folder has been signed by at least one signatory party. Partially signed signature folders can be signed by additional signatory parties and/or expire.</li></ul>",
+        "format": "int32"
+      },
+      "SignatureFolderVersionInfo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id of this signature folder version."
+          },
+          "number": {
+            "type": "integer",
+            "description": "The version number.",
+            "format": "int32"
+          },
+          "time": {
+            "type": "string",
+            "description": "The creation time of the Version.",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Lightweight representation of a SignatureFolderVersion, containing essential information about its identity, version number, and creation time.\r\n<p><i>Added in v1.8</i></p>"
+      },
+      "SignedDocument": {
+        "type": "object",
+        "properties": {
+          "formFields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FormFieldInfo"
+            },
+            "description": "All form fields present on the signed document(s).",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Contains information of the signed document.\r\n\r\nContains the form fields of the signed document. Note that this collection contains all form fields present on the signed document(s). Therefore it may (and will) not correlate to the form fields provided for prefilling a form document when pushing a signature folder.\r\n<p><i>Added in v2.2.0</i></p>"
+      },
+      "Signee": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the signee.",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "description": "Email address of the signee.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "An optional deviant signee to substitute the autosign.Mvc.Entities.SignatureFolder.SignatoryParty."
+      },
+      "SigningDetails": {
+        "type": "object",
+        "properties": {
+          "signatoryPartyId": {
+            "type": "string",
+            "description": "The technical id of the signatory party which signed this signature folder.\r\n<p><i>Added in v4.0.0</i></p>"
+          },
+          "clientInfo": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClientInfo"
+              }
+            ],
+            "description": "Information about the (registered) client the signature folder was signed by.",
+            "nullable": true
+          },
+          "clientTime": {
+            "type": "string",
+            "description": "The client timestamp when the signature folder was signed.",
+            "format": "date-time"
+          },
+          "clientTimeZoneId": {
+            "type": "string",
+            "description": "The time zone identifier of the client at the time of signing, if available.",
+            "nullable": true
+          },
+          "signee": {
+            "type": "string",
+            "description": "The name of the signee."
+          },
+          "signatoryParty": {
+            "type": "string",
+            "description": "The signatory (aka signing) party of the documents contained in this signature folder, if available.",
+            "nullable": true
+          },
+          "signingLocation": {
+            "type": "string",
+            "description": "The location where the signing process took place."
+          },
+          "email": {
+            "type": "string",
+            "description": "The email address the confirmation shall be sent, if provided.",
+            "nullable": true
+          },
+          "emailConfirmation": {
+            "type": "boolean",
+            "description": "A boolean indicating whether email confirmation was requested for the signing process. Can be null if no user selection was made.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Details related to the signing process, including client information, signee details, signing location, and email confirmation status.\r\n<p><i>Added in v1.8</i></p>"
+      }
+    },
+    "securitySchemes": {
+      "basic": {
+        "type": "http",
+        "description": "Basic Authorization header. Example: \"Authorization: Basic {base64(userId:apiKey)}\"",
+        "scheme": "basic"
+      },
+      "bearer": {
+        "type": "http",
+        "description": "Bearer Authorization header. Example: \"Authorization: Bearer {apiKey}\"",
+        "scheme": "bearer",
+        "bearerFormat": "API key"
+      }
+    }
+  },
+  "security": [
+    {
+      "basic": []
+    },
+    {
+      "bearer": []
+    }
+  ]
+}

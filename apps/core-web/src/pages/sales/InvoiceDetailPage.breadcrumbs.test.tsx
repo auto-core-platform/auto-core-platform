@@ -108,7 +108,7 @@ describe('InvoiceDetailPage breadcrumbs', () => {
     renderPage({ data: makeInvoice() })
 
     const trail = screen.getByRole('navigation', { name: 'Breadcrumb' })
-    expect(within(trail).getByRole('link', { name: 'Rechnungen' })).toHaveAttribute(
+    expect(within(trail).getByRole('link', { name: 'Verkaufsrechnungen' })).toHaveAttribute(
       'href',
       '/sales/invoices',
     )

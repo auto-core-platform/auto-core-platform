@@ -64,7 +64,7 @@ test.describe('AUT-1963: Fahrzeug ohne Halter', () => {
 
     await assignViaDialog(page)
     await expect.poll(() => patches[0]).toEqual({ customer_id: CUSTOMER.id })
-    await expect(page.getByPlaceholder('Kilometerstand (km)')).toBeVisible()
+    await expect(page.getByLabel('Kilometerstand (km)', { exact: true })).toBeVisible()
     await testInfo.attach('intake-no-owner-assigned-service-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     await page.getByRole('dialog').getByRole('button', { name: 'Abbrechen' }).click()
     await expect(page.getByText('Halter: Anna Muster')).toBeVisible()
@@ -84,7 +84,7 @@ test.describe('AUT-1963: Fahrzeug ohne Halter', () => {
     await testInfo.attach('intake-prefill-no-owner-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await assignViaDialog(page)
-    await expect(page.getByPlaceholder('Kilometerstand (km)')).toBeVisible()
+    await expect(page.getByLabel('Kilometerstand (km)', { exact: true })).toBeVisible()
     expect(errors).toEqual([])
   })
 

@@ -53,7 +53,7 @@ export function CustomerBillToField({ customer }: { customer: CustomerDetailResp
   const editAction = useMemo(() => createCustomerBillToAction(t), [t])
   const record = useMemo(() => ({ id: customer.id }), [customer.id])
   const runContext = useMemo(() => ({ startEditing: () => setEditing(true) }), [])
-  usePublishCurrentRecordActions('customer', record, [editAction], runContext, access, getCustomerDisplayName(customer) ?? customer.id)
+  usePublishCurrentRecordActions('customer', record, [editAction], runContext, access, getCustomerDisplayName(customer) || customer.id)
   const billTo = customer.default_bill_to_customer
   const value: Payer = billTo ? { id: billTo.id, name: getCustomerDisplayName(billTo) ?? '' } : null
 

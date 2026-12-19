@@ -29,14 +29,16 @@
   },
   "phoneNav": {
     "aria": "Quick access",
-    "orders": "Orders",
+    "orders": "Workshop",
     "appointments": "Appointments",
     "dashboard": "Dashboard",
     "myTasks": "My tasks",
     "punch": "Punch",
-    "finding": "Record finding",
+    "finding": "Finding",
+    "findingPick": "Finding for which task?",
     "findingNoTask": "No task to record a finding on",
     "create": "Create new",
+    "createShort": "New",
     "search": "Search",
     "more": "More",
     "createTitle": "Create new",
@@ -65,7 +67,7 @@
     "vehicleStock": "Vehicle Stock",
     "vehicleStockReports": "Vehicle reports",
     "salesOrders": "Sales Orders",
-    "salesInvoices": "Invoices",
+    "salesInvoices": "Sales Invoices",
     "workshopPick": "Parts Picking",
     "workshopIntake": "Intake",
     "workshopOrders": "Workshop Orders",
@@ -92,7 +94,9 @@
     "settings": "Settings",
     "openCampaigns": "Open campaigns",
     "legacyOpenItems": "Legacy open items",
-    "workshopBookingRequests": "Booking requests"
+    "workshopBookingRequests": "Booking requests",
+    "accountingExportSettings": "Accounting export",
+    "revenueGroups": "Revenue groups"
   },
   "navReportActions": {
     "age": "Open stock age report",
@@ -140,13 +144,12 @@
   },
   "globalSearch": {
     "title": "Global Search",
-    "description": "Jump to a part, customer, vehicle, job, or command.",
     "inputLabel": "Search parts, customers, vehicles, jobs, or commands",
     "placeholder": "Search parts, customers, vehicles, jobs…",
-    "emptyNoMatch": "No parts, customers, vehicles, jobs, or commands match “{{query}}”.",
-    "emptyHint": "Try a part number, a description, a full name, a plate, a VIN or an order number.",
+    "placeholderMechanic": "Tasks, plates, jobs…",
+    "inputLabelMechanic": "Search tasks",
+    "emptyNoMatch": "No results for “{{query}}”.",
     "emptyMechanic": "None of your tasks match “{{query}}”.",
-    "emptyMechanicHint": "Try a task title, plate or order number.",
     "unavailable": "Search is temporarily unavailable.",
     "groupUnavailable": "These results are temporarily unavailable.",
     "didYouMean": "Did you mean …",
@@ -161,7 +164,6 @@
     "otherSite": "Other site",
     "recent": "Recently opened",
     "removeRecent": "Remove “{{title}}” from recently opened",
-    "prefixHelp": "Search one type with a prefix:",
     "groups": {
       "customer": "Customers",
       "vehicle": "Vehicles",
@@ -218,7 +220,7 @@
       "create": "Create",
       "createKeywords": "new create add make",
       "createWorkOrder": {
-        "label": "Intake: create workshop order",
+        "label": "New order",
         "description": "Open intake for a new workshop order."
       },
       "createCustomer": {
@@ -264,17 +266,26 @@
       },
       "planner": {
         "heading": "Workshop planner",
-        "today": { "label": "Planner: Today", "description": "Jump to today." },
-        "previous": { "label": "Planner: Previous", "description": "Back one day or week." },
-        "next": { "label": "Planner: Next", "description": "Forward one day or week." }
+        "today": {
+          "label": "Planner: Today",
+          "description": "Jump to today."
+        },
+        "previous": {
+          "label": "Planner: Previous",
+          "description": "Back one day or week."
+        },
+        "next": {
+          "label": "Planner: Next",
+          "description": "Forward one day or week."
+        }
       },
       "findFreeSlot": {
         "label": "Free slot 3 h",
         "description": "Find the next free 3-hour windows."
       },
       "orderShortages": {
-        "label": "Order missing parts",
-        "description": "Order open parts requests from workshop orders."
+        "label": "Order parts demand",
+        "description": "Order the parts demand of workshop orders."
       },
       "createEstimate": {
         "label": "New estimate",
@@ -283,6 +294,7 @@
     }
   },
   "routeTitles": {
+    "partsDemand": "Parts demand",
     "inventoryLedger": "Inventory ledger",
     "vehicleStockListing": "Vehicle listing",
     "vehicleStockPurchaseNew": "New vehicle purchase",

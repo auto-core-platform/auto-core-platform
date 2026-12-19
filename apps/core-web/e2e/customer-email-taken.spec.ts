@@ -184,6 +184,8 @@ for (const viewport of [
       await page.getByRole('button', { name: DE_CUSTOMERS.dialog.createCustomer }).click();
 
       const dialog = page.getByRole('dialog');
+      // AUT-2701: the refused create keeps the dialog open; no placeholder row replaces it.
+      await expect(dialog).toBeVisible();
       await expect(dialog.getByRole('alert')).toBeInViewport();
       await expect(page.getByLabel(DE_CUSTOMERS.dialog.lastName)).toHaveValue('Pendler');
       await expect(page.getByText('Petra Pendler')).toHaveCount(0);

@@ -60,8 +60,9 @@ export const workshopKeys = {
   orderCursorLists: () => [...workshopKeys.all, 'orders-cursor'] as const,
   orderCursorList: (params: Record<string, string | undefined>) =>
     [...workshopKeys.orderCursorLists(), params] as const,
+  orderCappedCounts: () => [...workshopKeys.all, 'orders-capped-count'] as const,
   orderCappedCount: (filters: Record<string, string | undefined>) =>
-    [...workshopKeys.all, 'orders-capped-count', filters] as const,
+    [...workshopKeys.orderCappedCounts(), filters] as const,
   pickList: () => [...workshopKeys.all, 'pick-list'] as const,
   partRequests: () => [...workshopKeys.all, 'part-requests'] as const,
   pickListPage: (queryParams?: DataTableQueryParams) => [...workshopKeys.pickList(), queryParams] as const,
@@ -702,6 +703,23 @@ export const useUpdateWorkshopOrderNotes = () => {
   })
 }
 
+/** Cancels an order before work starts (SCHEDULED/INTAKE). The server enforces the same rules and permissions. */
+export const useCancelWorkshopOrder = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['workshop', 'order', 'cancel'],
+    mutationFn: async (id: string) => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}/cancel`, { method: 'POST' })
+      if (!response.ok) throw await parseErrorResponse(response, 'Failed to cancel workshop order')
+      return normalizeOrder(await response.json())
+    },
+    onSuccess: (order) => {
+      queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      queryClient.setQueryData(workshopKeys.order(order.id), order)
+    },
+  })
+}
+
 export const useUndoWorkshopOrderNotes = () => {
   const queryClient = useQueryClient()
   return useMutation({
@@ -945,7 +963,7 @@ export function useWorkshopPickAvailability(orderId: string | null, enabled: boo
 }
 
 /** Orders of the visible queue page that have a Fehlmenge: one request for the whole page. */
-export function useWorkshopPickShortages(orderIds: string[]) {
+export function useWorkshopPickShortages(orderIds: string[], allowed = true) {
   return useQuery<{ shortageOrderIds: string[] }>({
     queryKey: workshopKeys.pickShortages(orderIds),
     queryFn: async () => {
@@ -953,7 +971,7 @@ export function useWorkshopPickShortages(orderIds: string[]) {
       if (!response.ok) throw new Error('Failed to fetch pick shortages')
       return response.json()
     },
-    enabled: orderIds.length > 0,
+    enabled: allowed && orderIds.length > 0,
     retry: false,
   })
 }

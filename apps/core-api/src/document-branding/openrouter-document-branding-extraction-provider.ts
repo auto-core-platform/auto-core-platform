@@ -11,7 +11,7 @@ import type {
   DocumentBrandingExtractionProvider,
 } from './document-branding-extraction-provider.js';
 
-export const OPENROUTER_DEFAULT_MODEL = 'google/gemma-4-31b-it:free';
+export const OPENROUTER_DEFAULT_MODEL = 'google/gemma-4-31b-it';
 export const OPENROUTER_CHAT_COMPLETIONS_URL =
   'https://openrouter.ai/api/v1/chat/completions';
 const MAX_STRUCTURED_RESPONSE_BYTES = 8 * 1024;
@@ -66,6 +66,7 @@ export class OpenRouterDocumentBrandingExtractionProvider implements DocumentBra
         },
         body: JSON.stringify({
           model: this.modelId,
+          provider: { data_collection: 'deny' },
           response_format: { type: 'json_object' },
           messages: [
             {

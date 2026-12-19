@@ -8,7 +8,7 @@ import { mockEmptyLastOdometer } from './utils/start-service-mocks'
 /** AUT-1952: the intake leads into the vehicle check-in; km/fuel are entered once. */
 const ORDER_ID = 'order-aut1952'
 const E2E_SITE_ID = 'e2e-site-1'
-const PERMISSIONS = ['customer.read', 'workshop.order.read', 'workshop.order.register', 'workshop.order.create', 'invoice.read']
+const PERMISSIONS = ['customer.read', 'workshop.order.read', 'workshop.order.register', 'workshop.order.create', 'workshop.check_in.read', 'invoice.read']
 const SEARCH_RESULT = {
   data: {
     vehicles: [
@@ -79,8 +79,8 @@ async function startService(page: Page, buttonName: string) {
   await page.goto('/workshop/intake')
   await page.getByPlaceholder('FIN, Kennzeichen, Kunde').fill('Golf')
   await page.getByRole('button', { name: 'Annehmen', exact: true }).first().click()
-  await page.getByPlaceholder(DE_WORKSHOP.orderIntake.odometerPlaceholder).fill('88000')
-  await page.getByPlaceholder(DE_WORKSHOP.orderIntake.fuelPlaceholder).fill('60')
+  await page.getByLabel(DE_WORKSHOP.orderIntake.odometerPlaceholder, { exact: true }).fill('88000')
+  await page.getByLabel(DE_WORKSHOP.orderIntake.fuelPlaceholder, { exact: true }).fill('60')
   await page.getByRole('dialog').getByRole('button', { name: buttonName, exact: true }).click()
 }
 

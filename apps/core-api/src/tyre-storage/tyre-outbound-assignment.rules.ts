@@ -14,19 +14,26 @@ export const OUTBOUND_LIVE_ORDER_STATUSES = [
 ] as const satisfies readonly WorkshopOrderStatus[];
 
 export type OutboundAssignmentState =
-  'NONE' | 'ASSIGNED' | 'CONFLICT' | 'SET_UNAVAILABLE';
+  'NONE' | 'ASSIGNED' | 'CONFLICT' | 'SET_UNAVAILABLE' | 'FULFILLED';
 
 type ClassifyInput = {
   setStatus: string;
   /** Other live orders holding an open assignment for the same set. */
   competingOrders: number;
+  /** The set's latest CHECK_OUT was booked for this very order (AUT-2661). */
+  checkedOutForThisOrder: boolean;
 };
 
-/** Unambiguous = the set is stored and no other live order holds it. */
+/**
+ * Unambiguous = the set is stored and no other live order holds it. A set that left storage on a check-out for
+ * this very order is FULFILLED (neutral); any other disappearance stays SET_UNAVAILABLE.
+ */
 export function classifyOutboundAssignment(
   input: ClassifyInput,
 ): Exclude<OutboundAssignmentState, 'NONE'> {
-  if (input.setStatus !== 'IN_STORAGE') return 'SET_UNAVAILABLE';
+  if (input.setStatus !== 'IN_STORAGE') {
+    return input.checkedOutForThisOrder ? 'FULFILLED' : 'SET_UNAVAILABLE';
+  }
   return input.competingOrders > 0 ? 'CONFLICT' : 'ASSIGNED';
 }
 

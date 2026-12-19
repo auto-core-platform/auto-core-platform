@@ -108,7 +108,7 @@ test.describe('Inventory create with revenue group (AUT-2170)', () => {
 
   test('WHEN an item with a stored group is edited THEN the group shows and the changed group is patched (de, 375)', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
-    const item = createMockInventoryItem({ id: 'rg-item-1', sku: 'UIA-RG-0002', name: 'Sommerreifen 195/65', revenue_group_id: 1 })
+    const item = createMockInventoryItem({ id: '1a719e2a-1c0f-54af-9bbb-e62449709bca', sku: 'UIA-RG-0002', name: 'Sommerreifen 195/65', revenue_group_id: 1 })
     let patched: Record<string, unknown> | null = null
     await mockPage(page, () => undefined)
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${item.id}`), (route) => {

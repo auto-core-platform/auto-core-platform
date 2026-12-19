@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   collectSiteRanked,
-  tierFilter,
+  documentNumberFilters,
   tiersFor,
   type MatchTier,
   type ScoredRow,
@@ -50,8 +50,8 @@ function matchWhere(
 ): Prisma.VehicleSaleWhereInput | null {
   const or: Prisma.VehicleSaleWhereInput[] = [];
   if (query.kind === 'uuid') or.push({ id: query.text.toLowerCase() });
-  if (query.kind === 'number') {
-    or.push({ sale_number: tierFilter(tier, query.text) });
+  for (const filter of documentNumberFilters(tier, query)) {
+    or.push({ sale_number: filter });
   }
   const vehicle = vehicleMatchWhere(query, tier);
   if (vehicle) or.push({ vehicle: { ...vehicle, tenant_id: tenantId } });

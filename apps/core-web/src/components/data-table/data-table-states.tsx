@@ -24,6 +24,8 @@ interface DataTableEmptyRowProps {
   columnFilters: ColumnFiltersState
   globalFilter?: string
   onApplySearch?: (term: string) => void
+  /** Clears search and filters; offered next to the "no matches" message. */
+  onReset?: () => void
 }
 
 /** The search box writes to its column filter when the table has a `searchColumn`, else to the global filter. */
@@ -32,11 +34,16 @@ function searchTermOf(searchColumn: string | undefined, columnFilters: ColumnFil
   return typeof fromColumn === 'string' ? fromColumn : (globalFilter ?? '')
 }
 
-export function DataTableEmptyRow({ colSpan, fallbackMessage, emptyState, columnFilters, globalFilter, onApplySearch }: DataTableEmptyRowProps) {
+export function DataTableEmptyRow({ colSpan, fallbackMessage, emptyState, columnFilters, globalFilter, onApplySearch, onReset }: DataTableEmptyRowProps) {
+  const { t } = useTranslation('common')
   const isFiltered = columnFilters.length > 0 || Boolean(globalFilter)
   const shown = isFiltered ? undefined : emptyState
   const suggestions = useContext(DataTableSuggestionContext)
-  const term = suggestions ? searchTermOf(suggestions.searchColumn, columnFilters, globalFilter) : ''
+  const term = searchTermOf(suggestions?.searchColumn, columnFilters, globalFilter)
+  const shownTerm = term.trim()
+  // A page that sets its own `emptyStateMessage` (and reset) keeps its copy; only the default gets the term and reset button.
+  const isDefaultMessage = fallbackMessage === t('dataTable.noResults')
+  const message = shown?.message ?? (isFiltered && isDefaultMessage && shownTerm ? t('dataTable.noMatches', { term: shownTerm }) : fallbackMessage)
 
   return (
     <TableRow className="hover:bg-transparent">
@@ -46,10 +53,17 @@ export function DataTableEmptyRow({ colSpan, fallbackMessage, emptyState, column
             <EmptyMedia variant="icon">
               <SearchX aria-hidden="true" />
             </EmptyMedia>
-            <EmptyTitle>{shown?.message ?? fallbackMessage}</EmptyTitle>
+            <EmptyTitle className="break-words">{message}</EmptyTitle>
           </EmptyHeader>
           {shown?.action ? <EmptyContent>{shown.action}</EmptyContent> : null}
-          {term && onApplySearch ? (
+          {isFiltered && isDefaultMessage && onReset ? (
+            <EmptyContent>
+              <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" onClick={onReset}>
+                {t('dataTable.resetFilters')}
+              </Button>
+            </EmptyContent>
+          ) : null}
+          {suggestions?.type && term && onApplySearch ? (
             <DataTableSuggestions term={term} onApplySearch={onApplySearch} />
           ) : null}
         </Empty>

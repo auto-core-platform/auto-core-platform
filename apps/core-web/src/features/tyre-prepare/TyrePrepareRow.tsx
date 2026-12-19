@@ -51,7 +51,15 @@ export function TyrePrepareRow({ item, multipleSets, selected, onSelect, onToggl
         selected && 'ring-2 ring-ring',
       )}
     >
-      <p className="text-2xl font-bold leading-tight">{formatPrepareBin(item, emDash)}</p>
+      <p className="flex items-center gap-2 text-2xl font-bold leading-tight">
+        {formatPrepareBin(item, emDash)}
+        {item.prepared ? (
+          <>
+            <Check className="size-5 text-success" aria-hidden />
+            <span className="sr-only">{t('tyreStorage.prepare.prepared')}</span>
+          </>
+        ) : null}
+      </p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
         <span className="font-medium">{time}</span>
         {item.bayName ? <span>{item.bayName}</span> : null}
@@ -75,16 +83,14 @@ export function TyrePrepareRow({ item, multipleSets, selected, onSelect, onToggl
       </div>
       <Button
         type="button"
-        variant={item.prepared ? 'default' : 'outline'}
-        aria-pressed={item.prepared}
+        variant={item.prepared ? 'ghost' : 'outline'}
         // A tick still saving has no preparedAt yet, so it cannot be undone.
         disabled={item.prepared && !item.preparedAt}
         data-action-id={item.prepared ? ENTITY_ACTION_IDS.workshopTyrePrepareUnmark : ENTITY_ACTION_IDS.workshopTyrePrepareMark}
-        className="min-h-11 w-full justify-center gap-2 sm:w-auto sm:self-start"
+        className="min-h-11 w-full justify-center sm:w-auto sm:self-start"
         onClick={() => onToggle(item)}
       >
-        {item.prepared ? <Check className="size-4" aria-hidden /> : null}
-        {t('tyreStorage.prepare.prepared')}
+        {item.prepared ? t('tyreStorage.prepare.undoPrepared') : t('tyreStorage.prepare.markPrepared')}
       </Button>
     </li>
   )

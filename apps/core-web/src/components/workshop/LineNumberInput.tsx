@@ -15,15 +15,16 @@ interface LineNumberInputProps {
   serverError?: string | null
 }
 
-function initialText(value: number | null): string {
-  return value == null ? '' : String(value).replace('.', ',')
+function initialText(kind: LineNumberKind, value: number | null): string {
+  if (value == null) return ''
+  return kind === 'price' ? value.toFixed(2).replace('.', ',') : String(value).replace('.', ',')
 }
 
 /** A line number field: saves on blur or Enter, an invalid entry stays visible with an error at the field. */
 export function LineNumberInput({ kind, value, ariaLabel, className, onCommit, serverError }: LineNumberInputProps) {
   const { t } = useTranslation('workshop')
   const errorId = useId()
-  const [text, setText] = useState(() => initialText(value))
+  const [text, setText] = useState(() => initialText(kind, value))
   const [error, setError] = useState<LineNumberError | null>(null)
 
   function commit() {

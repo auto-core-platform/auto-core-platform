@@ -1,3 +1,8 @@
+import { OnEvent } from '@nestjs/event-emitter';
+import {
+  SESSION_ENDED_EVENT,
+  type SessionEndedEvent,
+} from '../auth/scope-context/session-ended.event.js';
 import {
   Inject,
   Logger,
@@ -19,6 +24,11 @@ import { AUTH_SERVICE_TOKEN } from '../auth/auth.tokens.js';
 import { Public } from '../common/decorators/public.decorator.js';
 import { resolveCorsOrigins } from '../common/http/cors-origins.js';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
+import {
+  DASHBOARD_SOCKET_LIMIT_MESSAGE,
+  DashboardSocketLimits,
+  resolveHandshakeIp,
+} from './dashboard-socket-limits.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
 import {
@@ -86,17 +96,43 @@ export function createSocketAuthMiddleware(
   logger: Logger,
   /** Runs after authentication and before the client counts as connected, so it never misses an early event. */
   prepareSocket?: (socket: Socket) => Promise<void>,
+  limits: DashboardSocketLimits = new DashboardSocketLimits(),
 ) {
   return (socket: Socket, next: (err?: Error) => void) => {
+    // The rate check runs before authentication: it is the only guard against token-checking floods.
+    if (!limits.allowHandshake(resolveHandshakeIp(socket))) {
+      next(new Error(DASHBOARD_SOCKET_LIMIT_MESSAGE));
+      return;
+    }
+    let acquired: { userId: string; socketId: string } | undefined;
+    const release = () => {
+      if (acquired) {
+        limits.release(acquired.userId, acquired.socketId);
+        acquired = undefined;
+      }
+    };
     authenticateSocketConnection(socket, authService)
       .then(async (user) => {
         const data = socket.data as { tenantId?: string; userId?: string };
         data.tenantId = user.tenantId;
         data.userId = user.userId;
+        if (user.userId) {
+          if (!limits.tryAcquire(user.userId, socket.id)) {
+            throw new Error(DASHBOARD_SOCKET_LIMIT_MESSAGE);
+          }
+          acquired = { userId: user.userId, socketId: socket.id };
+          socket.once('disconnect', release);
+          // A socket dropped during the handshake never emits `disconnect`; the engine connection still closes.
+          socket.conn.once('close', release);
+          if (socket.conn.readyState === 'closed') {
+            release();
+          }
+        }
         await prepareSocket?.(socket);
         next();
       })
       .catch((error: unknown) => {
+        release();
         const message = error instanceof Error ? error.message : String(error);
         logger.debug(
           JSON.stringify({
@@ -105,7 +141,13 @@ export function createSocketAuthMiddleware(
             reason: message,
           }),
         );
-        next(new Error('Unauthorized'));
+        next(
+          new Error(
+            message === DASHBOARD_SOCKET_LIMIT_MESSAGE
+              ? DASHBOARD_SOCKET_LIMIT_MESSAGE
+              : 'Unauthorized',
+          ),
+        );
       });
   };
 }
@@ -157,12 +199,17 @@ export function buildStockTransferPayload(
   includeSourceBin: boolean,
   redactedTransfer?: Record<string, unknown>,
   timestamp = new Date().toISOString(),
+  viewerUserId?: string,
 ): StockTransferUpdatedPayload {
+  const base = includeSourceBin
+    ? input.transfer
+    : (redactedTransfer ?? redactTransferForSockets(input.transfer));
   return {
     action: input.action,
-    transfer: includeSourceBin
-      ? input.transfer
-      : (redactedTransfer ?? redactTransferForSockets(input.transfer)),
+    transfer: {
+      ...base,
+      requestedByMe: !!viewerUserId && base.requestedByUserId === viewerUserId,
+    },
     timestamp,
   };
 }
@@ -440,7 +487,12 @@ export class DashboardGateway
   private async syncSocketRooms(
     socket: SocketRoomReassignable & { data: unknown },
     activeSiteId: string | null,
-    resolved?: { restricted: boolean; canReadHr: boolean; siteIds: string[] },
+    resolved?: {
+      restricted: boolean;
+      canReadHr: boolean;
+      accounting: boolean;
+      siteIds: string[];
+    },
   ): Promise<void> {
     const data = socket.data as Record<string, string | undefined>;
     const tenantId = data.tenantId ?? '';
@@ -458,6 +510,7 @@ export class DashboardGateway
         userId,
         restricted: access.restricted,
         canReadHr: access.canReadHr,
+        accounting: access.accounting,
         siteIds: [...siteIds],
       }),
     );
@@ -475,8 +528,40 @@ export class DashboardGateway
     return {
       restricted: isRestrictedRealtimeAccess(access),
       canReadHr: access?.permissions.has('hr.attendance.read') ?? false,
+      // Office members without catalog and purchase-order read (the ACCOUNTING profile) are left out of those events.
+      accounting:
+        !isRestrictedRealtimeAccess(access) &&
+        !access?.permissions.has('catalog.read') &&
+        !access?.permissions.has('purchase.order.read'),
       siteIds: await resolveSocketAuthorizedSiteIds(socket, this.siteContext),
     };
+  }
+
+  /** AUT-2746: a logout closes the user's sockets in the tenants it ended; the client then fails the next handshake. */
+  @OnEvent(SESSION_ENDED_EVENT)
+  async disconnectEndedUser(event: SessionEndedEvent): Promise<void> {
+    if (!this.server) {
+      return;
+    }
+    try {
+      const sockets = await this.server
+        .in(`${USER_ROOM_PREFIX}${event.userId}`)
+        .fetchSockets();
+      for (const socket of sockets) {
+        const { tenantId } = socket.data as { tenantId?: string };
+        if (tenantId && event.tenantIds.includes(tenantId)) {
+          socket.disconnect(true);
+        }
+      }
+    } catch (error) {
+      this.logger.warn(
+        JSON.stringify({
+          type: 'ws_logout_disconnect_failed',
+          userId: event.userId,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    }
   }
 
   /** After a role or site-membership change: re-sync the rooms of every connected socket of that user. */
@@ -651,6 +736,7 @@ export class DashboardGateway
 
   async emitSiteContextUpdated(
     firebaseUid: string,
+    tenantId: string,
     payload: SiteContextUpdatedPayload,
   ): Promise<void> {
     SideEffectGuard.assertAllowed('NOTIFICATION');
@@ -663,6 +749,7 @@ export class DashboardGateway
       server: this.server,
       userRoom: room,
       siteId: payload.siteId,
+      tenantId,
       logger: this.logger,
       firebaseUid,
     });
@@ -698,10 +785,7 @@ export class DashboardGateway
       return;
     }
     const byUser = new Map(
-      input.recipients.map(({ firebaseUid, includeSourceBin }) => [
-        firebaseUid,
-        includeSourceBin,
-      ]),
+      input.recipients.map((recipient) => [recipient.firebaseUid, recipient]),
     );
     const sockets = await this.server
       .in([...byUser.keys()].map((uid) => `${USER_ROOM_PREFIX}${uid}`))
@@ -711,7 +795,7 @@ export class DashboardGateway
       return data.tenantId === tenantId &&
         data.userId &&
         byUser.has(data.userId)
-        ? [{ socket, userId: data.userId }]
+        ? [{ socket, userId: data.userId, recipient: byUser.get(data.userId) }]
         : [];
     });
     if (recipients.length === 0) {
@@ -724,15 +808,16 @@ export class DashboardGateway
     );
     const timestamp = new Date().toISOString();
     const redactedTransfer = redactTransferForSockets(input.transfer);
-    for (const { socket, userId } of recipients) {
-      if (eligible.has(userId)) {
+    for (const { socket, userId, recipient } of recipients) {
+      if (eligible.has(userId) && recipient) {
         socket.emit(
           STOCK_TRANSFER_UPDATED_EVENT,
           buildStockTransferPayload(
             input,
-            byUser.get(userId) === true,
+            recipient.includeSourceBin,
             redactedTransfer,
             timestamp,
+            recipient.userId,
           ),
         );
       }

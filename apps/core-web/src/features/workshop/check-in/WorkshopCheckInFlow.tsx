@@ -4,6 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
 import type { CheckInSignaturePadHandle } from './CheckInSignaturePad'
 import { Link, useNavigate } from 'react-router-dom'
+import { CheckInCompleteButton } from './CheckInCompleteButton'
+import { CheckInRegistryButton } from './CheckInRegistryButton'
+import { createRetryCheckInCreateAction } from '@/features/actions/page-control-actions'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -49,6 +52,12 @@ type CheckInStep = (typeof STEPS)[number]
 
 type Props = {
   orderId: string
+}
+
+/** A blocked "Weiter" only reveals the open-item errors; otherwise it advances. */
+function attemptNext(blocked: boolean, markAttempted: (value: boolean) => void, advance: () => Promise<void>) {
+  if (blocked) markAttempted(true)
+  else void advance()
 }
 
 function canStartCheckIn(status: string | undefined) {
@@ -286,7 +295,9 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const sessionQuery = useAuthSession()
   const orderQuery = useWorkshopOrder(orderId)
   const checkInIdRef = useRef<string | null>(null)
+  const createStartedRef = useRef(false)
   const [conflictOpen, setConflictOpen] = useState(false)
+  const [nextAttempted, setNextAttempted] = useState(false)
   const [conflictCompletedRemotely, setConflictCompletedRemotely] = useState(false)
   const localDraftRef = useRef<CheckInDraftSnapshot | null>(null)
   const latestDraftRef = useRef<CheckInDraftSnapshot | null>(null)
@@ -478,7 +489,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     if (!canStartCheckIn(orderQuery.data.status)) {
       return
     }
-    if (checkInIdRef.current || createError) {
+    if (checkInIdRef.current || createStartedRef.current || createError) {
       return
     }
     const session = sessionQuery.data
@@ -486,6 +497,8 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       return
     }
 
+    // Set synchronously: the id is only known after an async IndexedDB read, so a second effect run must not start another create.
+    createStartedRef.current = true
     void (async () => {
       const siteId = session.activeSiteId as string
       const orderScopeKey = buildOrderOfflineScopeKey({
@@ -511,13 +524,15 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
         await clearPendingCheckInCreate(orderScopeKey)
       } catch (error: unknown) {
         const message = describeWorkshopCheckInError(error)
-        toast.error(message)
         const refetched = await checkInQuery.refetch()
         if (refetched.data) {
           setCreateError(null)
           await clearPendingCheckInCreate(orderScopeKey)
           return
         }
+        toast.error(message)
+        // Failed for real: release the guard; `createError` blocks a retry loop until the user clicks retry.
+        createStartedRef.current = false
         setCreateError(message)
       }
     })()
@@ -548,6 +563,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
           {describeWorkshopCheckInError(checkInQuery.error)}
         </p>
         <Button
+          data-action-exempt="ui-state"
           type="button"
           className="min-h-11"
           onClick={() => void checkInQuery.refetch()}
@@ -590,17 +606,19 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       return (
         <div className="space-y-4" data-testid="check-in-create-error">
           <p className="text-sm text-destructive">{createError}</p>
-          <Button
-            type="button"
+          <CheckInRegistryButton
+            createAction={createRetryCheckInCreateAction}
+            recordId={orderId}
+            enabled
+            variant="default"
+            showIcon={false}
             className="min-h-11"
-            onClick={() => {
+            onRun={() => {
               setCreateError(null)
               checkInIdRef.current = null
               void checkInQuery.refetch()
             }}
-          >
-            {t('checkIn.actions.retry')}
-          </Button>
+          />
         </div>
       )
     }
@@ -614,6 +632,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const goToStep = async (next: CheckInStep) => {
     await flushBeforeNavigate()
     setPadHasInk(false)
+    setNextAttempted(false)
     setStep(next)
   }
 
@@ -626,6 +645,9 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     step,
     readOnly,
   })
+
+  const handleNext = () =>
+    attemptNext(nextBlockedByChecklist, setNextAttempted, () => goToStep(STEPS[stepIndex + 1]))
 
   const handleComplete = async () => {
     const trimmedName = signedByName.trim()
@@ -721,6 +743,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       <nav aria-label={t('checkIn.stepNavAria')} className="flex flex-wrap gap-2">
         {STEPS.map((id) => (
           <Button
+            data-action-exempt="ui-state"
             key={id}
             type="button"
             variant={step === id ? 'default' : 'outline'}
@@ -742,6 +765,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
           orderId={orderId}
           draft={draft}
           readOnly={readOnly}
+          showChecklistErrors={nextAttempted}
           onPatch={patchDraft}
           onPatchCondition={patchCondition}
         />
@@ -817,18 +841,16 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
         message={t('tyreReport.unsavedCheckIn')}
       />
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          onClick={() => navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId))}
-        >
-          {t('checkIn.actions.exit')}
+        <Button variant="outline" className="min-h-11" asChild>
+          <Link to={APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId)}>
+            {t('checkIn.actions.exit')}
+          </Link>
         </Button>
         <div className="flex flex-col items-end gap-2">
           <div className="flex flex-wrap justify-end gap-2">
             {stepIndex > 0 && (
               <Button
+                data-action-exempt="ui-state"
                 type="button"
                 variant="outline"
                 className="min-h-11"
@@ -839,27 +861,25 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
             )}
             {stepIndex < STEPS.length - 1 && (
               <Button
+                data-action-exempt="ui-state"
                 type="button"
-                className="min-h-11"
+                className="min-h-11 aria-disabled:opacity-50"
                 data-testid="check-in-next"
-                disabled={nextBlockedByChecklist}
+                aria-disabled={nextBlockedByChecklist || undefined}
                 aria-describedby={reason ? 'check-in-footer-reason' : undefined}
-                onClick={() => void goToStep(STEPS[stepIndex + 1])}
+                onClick={handleNext}
               >
                 {t('checkIn.actions.next')}
               </Button>
             )}
             {step === 'review' && !readOnly && (
-              <Button
-                type="button"
-                className="min-h-11"
-                data-testid="check-in-complete"
+              <CheckInCompleteButton
+                orderId={orderId}
+                onComplete={() => void handleComplete()}
                 disabled={completeCheckIn.isPending || tyreMeasurementPending || missingFields.length > 0}
-                aria-describedby={reason ? 'check-in-footer-reason' : undefined}
-                onClick={() => void handleComplete()}
-              >
-                {completeCheckIn.isPending ? t('checkIn.complete.pending') : t('checkIn.complete.action')}
-              </Button>
+                pending={completeCheckIn.isPending}
+                describedBy={reason ? 'check-in-footer-reason' : undefined}
+              />
             )}
           </div>
           <CheckInFooterReasonLine reason={reason} />

@@ -14,6 +14,8 @@ export function intakeReasonText(t: TFunction<'workshop'>, reason: IntakeSubmitR
     case 'customer': return t('orderIntake.reason.customer')
     case 'names': return customerBlocked ?? t('orderIntake.reason.names')
     case 'odometer': return t('orderIntake.reason.odometer')
+    case 'odometerInvalid': return t('orderIntake.reason.odometerInvalid')
+    case 'fuelRange': return t('orderIntake.reason.fuelRange')
     case 'fuel': return t('orderIntake.reason.fuel')
     case 'override': return t('orderIntake.reason.override')
     default: return null

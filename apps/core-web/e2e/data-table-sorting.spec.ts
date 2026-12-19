@@ -21,8 +21,8 @@ import {
 
 async function mockInventory(page: Page) {
   const items = [
-    createMockInventoryItem({ id: 'item-1', sku: 'AAA-100', name: 'Brake pad', price: 45 }),
-    createMockInventoryItem({ id: 'item-2', sku: 'ZZZ-900', name: 'Air filter', price: 12 }),
+    createMockInventoryItem({ id: '00000000-0000-4000-8000-000000000001', sku: 'AAA-100', name: 'Brake pad', price: 45 }),
+    createMockInventoryItem({ id: '00000000-0000-4000-8000-000000000002', sku: 'ZZZ-900', name: 'Air filter', price: 12 }),
   ];
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
     await route.fulfill({

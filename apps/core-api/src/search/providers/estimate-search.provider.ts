@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   collectSiteRanked,
-  tierFilter,
+  documentNumberFilters,
   tiersFor,
   type MatchTier,
   type ScoredRow,
@@ -22,6 +22,12 @@ const SELECT = {
   estimate_number: true,
   site_id: true,
   workshop_order_id: true,
+  versions: {
+    where: { is_latest: true },
+    select: { version: true },
+    orderBy: { version: 'desc' },
+    take: 1,
+  },
   workshop_order: {
     select: {
       order_number: true,
@@ -42,6 +48,7 @@ type EstimateRow = {
   estimate_number: string;
   site_id: string;
   workshop_order_id: string;
+  versions: { version: number }[];
   workshop_order: {
     order_number: string;
     customer: {
@@ -60,8 +67,8 @@ function matchWhere(
 ): Prisma.WorkshopEstimateWhereInput | null {
   const or: Prisma.WorkshopEstimateWhereInput[] = [];
   if (query.kind === 'uuid') or.push({ id: query.text.toLowerCase() });
-  if (query.kind === 'number') {
-    or.push({ estimate_number: tierFilter(tier, query.text) });
+  for (const filter of documentNumberFilters(tier, query)) {
+    or.push({ estimate_number: filter });
   }
   const vehicle = vehicleMatchWhere(query, tier);
   if (vehicle) {
@@ -84,6 +91,13 @@ function matchWhere(
   return or.length > 0 ? { OR: or } : null;
 }
 
+/** Estimates have no own page: deep-link to the version card inside the work order. */
+function estimateHref(row: EstimateRow): string {
+  const base = `/workshop/orders/${row.workshop_order_id}`;
+  const version = row.versions[0]?.version;
+  return version === undefined ? base : `${base}#estimate-version-${version}`;
+}
+
 function toResult({ row, score }: ScoredRow<EstimateRow>): SearchResult {
   return {
     type: 'estimate',
@@ -96,7 +110,7 @@ function toResult({ row, score }: ScoredRow<EstimateRow>): SearchResult {
       row.workshop_order.vehicle.plate,
       row.workshop_order.order_number,
     ]),
-    href: `/workshop/orders/${row.workshop_order_id}`,
+    href: estimateHref(row),
     score,
     siteId: row.site_id,
   };

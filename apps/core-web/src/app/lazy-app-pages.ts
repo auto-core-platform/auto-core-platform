@@ -6,6 +6,9 @@ export const GewaehrleistungDueList = lazyWithRetry(() => import('@/pages/vehicl
 export const NotFoundPage = lazyWithRetry(() => import('@/pages/NotFoundPage'))
 export const loadInventoryList = () => import('@/pages/InventoryList')
 export const InventoryList = lazyWithRetry(loadInventoryList)
+export const InventoryItemIdGuard = lazyWithRetry(() =>
+  import('@/pages/inventory/InventoryItemIdGuard').then((m) => ({ default: m.InventoryItemIdGuard })),
+)
 export const InventoryLedgerPage = lazyWithRetry(() => import('@/pages/inventory/InventoryLedgerPage'))
 export const loadVendorList = () => import('@/pages/vendors/VendorList')
 export const VendorList = lazyWithRetry(loadVendorList)

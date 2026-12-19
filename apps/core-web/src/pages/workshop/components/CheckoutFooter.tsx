@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
+import type { ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { isWorkOrderInvoiceOpenable } from '@/features/actions/work-order-detail-actions'
@@ -127,8 +128,9 @@ export function CheckoutFooter({
   draftBlockReason,
   fixedTotals,
   checkInHref,
+  acceptAction,
   ...summaryProps
-}: CheckoutFooterProps & CheckoutActionBindingProps & { checkInHref?: string | null }) {
+}: CheckoutFooterProps & CheckoutActionBindingProps & { checkInHref?: string | null; acceptAction?: ReactNode }) {
   const { t } = useTranslation('workshop')
   const record = summaryProps.actionBinding.record
   const totals = footerTotalLines(t, summaryProps, fixedTotals)
@@ -138,12 +140,13 @@ export function CheckoutFooter({
       id="order-checkout"
       label={t('checkout.totals.label')}
       expanded={isCheckoutOpen}
+      compactOnPhone
       net={totals.net}
       vat={totals.vat}
       gross={totals.gross}
       hint={<CheckoutOverrunHint orderId={record.id} orderStatus={record.status} />}
       primaryAction={
-        <OrderPrimaryAction
+        acceptAction ?? <OrderPrimaryAction
           orderId={record.id}
           checkInHref={checkInHref}
           checkoutAction={

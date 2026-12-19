@@ -8,7 +8,8 @@ import {
 import type { GlobalSearchRecordRef } from '@/components/global-search/global-search-record-route'
 import type { EntityActionDefinition } from './entity-action'
 
-type RecordActions = { record: GlobalSearchRecordRef; items: PaletteContextAction[] }
+/** `record` is null for a page control that is not tied to a record (save view, add widget, ...). */
+type RecordActions = { record: GlobalSearchRecordRef | null; items: PaletteContextAction[] }
 const mountedActions = new Set<RecordActions>()
 const listeners = new Set<() => void>()
 let snapshot: RecordActions[] = []
@@ -65,6 +66,36 @@ export function usePublishMountedRecordActions<TRecord extends { id: string }, T
 
 export function useCurrentRecordActions(record: GlobalSearchRecordRef | null): PaletteContextAction[] {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
-    .filter((entry) => entry.record.entity === record?.entity && entry.record.id === record.id)
+    .filter((entry) => entry.record?.entity === record?.entity && entry.record?.id === record?.id)
     .flatMap((entry) => entry.items)
+}
+
+/**
+ * Offers the actions of a mounted page control (save view, add widget, "done" of a form) in Cmd+K while it is on screen.
+ * The page button and the palette entry run the same definition.
+ */
+export function usePublishPageActions<TRecord extends object, TContext>(
+  definitions: EntityActionDefinition<TRecord, TContext>[],
+  record: TRecord,
+  context: TContext,
+  access: Access,
+) {
+  useEffect(() => {
+    const entry = { record: null, items: mapRegistryActionsToPalette(definitions, access, record, context, () => '') }
+    mountedActions.add(entry)
+    publish()
+    return () => {
+      mountedActions.delete(entry)
+      publish()
+    }
+  }, [definitions, record, context, access])
+}
+
+/** The palette entries of every page control that is mounted right now; an action offered twice is listed once. */
+export function useMountedPageActions(): PaletteContextAction[] {
+  const entries = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+  return useMemo(
+    () => [...new Map(entries.filter((entry) => entry.record === null).flatMap((entry) => entry.items).map((item) => [item.id, item])).values()],
+    [entries],
+  )
 }

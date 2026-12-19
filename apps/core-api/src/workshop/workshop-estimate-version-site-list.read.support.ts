@@ -40,6 +40,9 @@ export function encodeEstimateKeysetCursor(row: {
   ).toString('base64url');
 }
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function decodeEstimateKeysetCursor(
   cursor: string,
 ): EstimateKeysetCursor | null {
@@ -50,10 +53,13 @@ export function decodeEstimateKeysetCursor(
     const parsed = JSON.parse(
       Buffer.from(cursor, 'base64url').toString('utf8'),
     ) as EstimateKeysetCursor;
-    if (typeof parsed.id !== 'string') {
+    if (typeof parsed.id !== 'string' || !UUID_PATTERN.test(parsed.id)) {
       return null;
     }
-    if (typeof parsed.created_at !== 'string') {
+    if (
+      typeof parsed.created_at !== 'string' ||
+      Number.isNaN(new Date(parsed.created_at).getTime())
+    ) {
       return null;
     }
     return parsed;

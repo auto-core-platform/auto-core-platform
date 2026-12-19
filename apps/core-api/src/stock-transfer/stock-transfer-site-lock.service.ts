@@ -26,7 +26,12 @@ export class StockTransferSiteLockService {
     `;
     const sites = await tx.site.findMany({
       where: { tenant_id: tenantId, id: { in: sorted } },
-      select: { id: true, is_active: true, legal_entity_id: true },
+      select: {
+        id: true,
+        is_active: true,
+        legal_entity_id: true,
+        timezone: true,
+      },
     });
     if (sites.length !== sorted.length) {
       throw new NotFoundException('Site not found in this tenant');

@@ -242,6 +242,34 @@ describe('TeamLeaveMonthGrid', () => {
       expect(screen.queryByTestId('leave-cell-employee-1-2026-12-28')).toBeNull()
     })
 
+    it('AUT-2698: draws one bar per period with the label once and keeps the status in every cell name', () => {
+      renderWeek('2026-12-21', { leaveRequests: [{ ...bookedLeave, startOn: '2026-12-21', endOn: '2026-12-24' }] })
+
+      expect(screen.getAllByText('Urlaub')).toHaveLength(1)
+      expect(screen.getByTestId('leave-bar-label-employee-1-2026-12-21')).toHaveTextContent('Urlaub')
+      for (const day of ['21', '22', '23', '24']) {
+        const cell = screen.getByTestId(`leave-cell-employee-1-2026-12-${day}`)
+        expect(cell).toHaveAttribute('data-booking-bar', 'true')
+        expect(cell).toHaveAccessibleName(expect.stringContaining('Urlaub'))
+      }
+    })
+
+    it('AUT-2698: a booking with one day in the shown week keeps its labelled cell', () => {
+      renderWeek('2026-12-21', { leaveRequests: [{ ...bookedLeave, startOn: '2026-12-27', endOn: '2026-12-28' }] })
+
+      const cell = screen.getByTestId('leave-cell-employee-1-2026-12-27')
+      expect(cell).not.toHaveAttribute('data-booking-bar')
+      expect(cell).toHaveTextContent('Urlaub')
+    })
+
+    it('AUT-2698: a single-day booking keeps its labelled cell', () => {
+      renderWeek('2026-12-21', { leaveRequests: [{ ...bookedLeave, startOn: '2026-12-21', endOn: '2026-12-21' }] })
+
+      const cell = screen.getByTestId('leave-cell-employee-1-2026-12-21')
+      expect(cell).not.toHaveAttribute('data-booking-bar')
+      expect(cell).toHaveTextContent('Urlaub')
+    })
+
     it('starts at the first week when today is outside the month and pages weeks', () => {
       renderWeek('2027-02-01')
 

@@ -111,6 +111,11 @@ const DEFINITIONS = [
     'Erase customer data (GDPR)',
   ],
   [
+    'customer.privacy.signature.request',
+    'Datenschutzerklärung per autosign unterschreiben lassen',
+    'Request a privacy declaration signature with autosign',
+  ],
+  [
     'customer.gdpr_export',
     'DSGVO-Auskunft exportieren',
     'Export GDPR Art. 15 package',
@@ -649,6 +654,11 @@ const DEFINITIONS = [
     'Katalog-Anbieter ändern',
     'Edit catalogue providers',
   ],
+  [
+    'settings.integrations.autosign.manage',
+    'autosign-Verbindungen verwalten',
+    'Manage autosign connections',
+  ],
   ['site.create', 'Standort anlegen', 'Create site'],
   ['site.delete', 'Standort löschen', 'Delete site'],
   ['site.membership.manage', 'Standortzugang verwalten', 'Manage site access'],
@@ -958,6 +968,11 @@ const DEFINITIONS = [
     'Revise estimate',
   ],
   ['workshop.estimate.send', 'Kostenvoranschlag senden', 'Send estimate'],
+  [
+    'workshop.estimate.signature.request',
+    'Kostenvoranschlag per autosign unterschreiben lassen',
+    'Request an estimate signature with autosign',
+  ],
   ['workshop.finding.propose', 'Befund vorschlagen', 'Propose finding'],
   ['workshop.finding.read', 'Befunde ansehen', 'View findings'],
   ['workshop.holiday.manage', 'Feiertage verwalten', 'Manage holidays'],

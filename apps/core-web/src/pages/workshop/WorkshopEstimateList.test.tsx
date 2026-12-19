@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,6 +17,8 @@ import WorkshopEstimateList from './WorkshopEstimateList'
 const text = deWorkshop.estimateList
 
 const authState = vi.hoisted(() => ({ role: 'SALES' as FixtureRole }))
+
+const blockCalls = vi.hoisted(() => vi.fn().mockResolvedValue({}))
 
 vi.mock('@/access/use-access', () => ({
   useAccess: () => accessForRole(authState.role),
@@ -37,6 +39,7 @@ vi.mock('@/api/follow-up', async (importOriginal) => ({
     isError: false,
   }),
   useRecordFollowUp: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useBlockEstimateCalls: () => ({ mutateAsync: blockCalls, isPending: false }),
 }))
 vi.mock('@/api/customers', () => ({
   useCustomers: () => ({ data: { data: [] }, isLoading: false }),
@@ -66,7 +69,10 @@ function row(overrides: Partial<WorkshopEstimateListRow>): WorkshopEstimateListR
     draft_preview_total_gross: null,
     draft_line_count: null,
     customer_phone: null,
+    phone_contact: 'UNKNOWN',
     phone_consent_allowed: false,
+    requested_by_customer: true,
+    follow_up_call_block_reason: null,
     follow_up: null,
     ...overrides,
   }
@@ -427,10 +433,11 @@ describe('WorkshopEstimateList', () => {
       expect(screen.getByTestId('customer-name-link')).toHaveAttribute('href', '/customers/cust-1')
     })
 
-    it('WHEN the customer has no call consent THEN the phone is plain text with a do-not-call badge', () => {
+    it('WHEN the customer is blocked THEN the phone is plain text with a do-not-call badge', () => {
       mockList([
         row({
           customer_phone: '+43 660 1234567',
+          phone_contact: 'BLOCKED',
           phone_consent_allowed: false,
         }),
       ])
@@ -438,6 +445,36 @@ describe('WorkshopEstimateList', () => {
 
       expect(screen.queryByRole('link', { name: '+43 660 1234567' })).toBeNull()
       expect(screen.getByTestId('customer-no-call-badge')).toBeInTheDocument()
+    })
+
+    it('WHEN the customer is not blocked (unknown) THEN the phone shows without a do-not-call badge (AUT-2534)', () => {
+      mockList([
+        row({ version_id: 'v-a', customer_phone: '+43 660 1234567', phone_contact: 'UNKNOWN', phone_consent_allowed: false }),
+        row({ version_id: 'v-b', customer_phone: '+43 660 7654321', phone_contact: 'GRANTED', phone_consent_allowed: true }),
+      ])
+      renderList()
+
+      expect(screen.getByText('+43 660 1234567')).toBeInTheDocument()
+      expect(screen.queryAllByTestId('customer-no-call-badge')).toHaveLength(0)
+    })
+
+    it('WHEN only some customers are blocked THEN the badge shows only on their rows, not on every row (AUT-2534)', () => {
+      mockList([
+        row({ version_id: 'v-a', customer_phone: '+43 660 1', phone_contact: 'BLOCKED', phone_consent_allowed: false }),
+        row({ version_id: 'v-b', customer_phone: '+43 660 2', phone_contact: 'UNKNOWN', phone_consent_allowed: true }),
+        row({ version_id: 'v-c', customer_phone: '+43 660 3', phone_contact: 'GRANTED', phone_consent_allowed: true }),
+      ])
+      renderList()
+
+      expect(screen.getAllByTestId('customer-no-call-badge')).toHaveLength(1)
+    })
+
+    it('WHEN the list holds a draft THEN it shows no follow-up "Stand" and no "Nachfassen" (AUT-2534)', () => {
+      mockList([row({ status: 'DRAFT', sent_at: null, total_gross: null, draft_preview_total_gross: '0.00', draft_line_count: 0 })])
+      renderList()
+
+      expect(screen.queryByText(deVehicles.followUp.stand.OPEN)).toBeNull()
+      expect(screen.queryByRole('button', { name: deVehicles.followUp.action })).toBeNull()
     })
 
     it.each([
@@ -529,6 +566,39 @@ describe('WorkshopEstimateList', () => {
       renderList('/workshop/estimates?action=estimate.followUp&version=ver-9&number=KV-2026-0099')
 
       expect(screen.getByRole('dialog')).toHaveTextContent(`${deVehicles.followUp.title} · KV-2026-0099`)
+    })
+
+    it.each(['CONTACT_BLOCKED', 'NOT_REQUESTED', 'WINDOW_PASSED'] as const)(
+      'GIVEN the call is blocked (%s) THEN "Nachfassen" is disabled and the reason stands visibly under it (AUT-2539)',
+      (reason) => {
+        mockList([row({ follow_up_call_block_reason: reason })])
+        renderList()
+
+        const button = screen.getByRole('button', { name: deVehicles.followUp.action })
+        expect(button).toBeDisabled()
+        const line = screen.getByTestId('disabled-reason')
+        expect(line).toHaveTextContent(text.followUpBlocked[reason])
+        expect(button).toHaveAttribute('aria-describedby', line.id)
+      },
+    )
+
+    it('GIVEN the call is allowed THEN "Nachfassen" is enabled and no reason line shows (AUT-2539)', () => {
+      mockList([row({})])
+      renderList()
+
+      expect(screen.getByRole('button', { name: deVehicles.followUp.action })).toBeEnabled()
+      expect(screen.queryByTestId('disabled-reason')).toBeNull()
+    })
+
+    it('WHEN "Kunde will keine Anrufe" is clicked in the dialog THEN the customer is blocked once and the dialog closes (AUT-2539)', async () => {
+      mockList([row({})])
+      renderList()
+
+      fireEvent.click(screen.getByRole('button', { name: deVehicles.followUp.action }))
+      fireEvent.click(screen.getByRole('button', { name: text.actions.noCalls }))
+
+      await waitFor(() => expect(blockCalls).toHaveBeenCalledWith('ver-1'))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     })
 
     it('GIVEN a role without estimate access THEN there is no follow-up button', () => {

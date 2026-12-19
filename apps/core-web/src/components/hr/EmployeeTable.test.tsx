@@ -244,10 +244,10 @@ async function findLeaveSaveButton() {
 }
 
 describe('EmployeeTable', () => {
-  it('names the sort order column "Reihenfolge im Planer" when shown', () => {
+  it('names the sort order column "Position im Planer" when shown', () => {
     renderEmployeeTable('OWNER')
 
-    expect(screen.getByText('Reihenfolge im Planer')).toBeInTheDocument()
+    expect(screen.getByText('Position im Planer')).toBeInTheDocument()
   })
 
   it('shows only the core columns by default', () => {
@@ -314,6 +314,24 @@ describe('EmployeeTable', () => {
     expect(screen.getByText(deHr.employees.notLinked)).toBeInTheDocument()
     expect(screen.queryByTestId('employee-account-row-warning')).not.toBeInTheDocument()
     expect(screen.queryByText(/Ohne Konto: keine Warteschlange/)).not.toBeInTheDocument()
+  })
+
+  it('AUT-2593: active rows carry no "Aktiv" badge and a non-mechanic without account no "Nicht verknüpft"', () => {
+    vi.mocked(useEmployees).mockReturnValue({
+      data: {
+        data: [
+          { ...employeeFixture, id: 'e-office', name: 'Office Person', role: 'SALES', userId: null },
+        ],
+        meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
+      },
+      isLoading: false,
+    } as ReturnType<typeof useEmployees>)
+
+    renderEmployeeTable('OWNER')
+
+    expect(screen.getByText('Office Person')).toBeInTheDocument()
+    expect(screen.queryByText(deHr.employees.notLinked)).not.toBeInTheDocument()
+    expect(within(screen.getAllByRole('row').find((row) => row.textContent?.includes('Office Person'))!).queryByText('Aktiv')).not.toBeInTheDocument()
   })
 
   it('does not load accounts for roles without employee.update and never shows a UUID', () => {

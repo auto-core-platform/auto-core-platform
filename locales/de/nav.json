@@ -29,14 +29,16 @@
   },
   "phoneNav": {
     "aria": "Schnellzugriff",
-    "orders": "Aufträge",
+    "orders": "Werkstatt",
     "appointments": "Termine",
     "dashboard": "Dashboard",
     "myTasks": "Aufgaben",
     "punch": "Stempeln",
-    "finding": "Befund erfassen",
+    "finding": "Befund",
+    "findingPick": "Befund für welche Aufgabe?",
     "findingNoTask": "Keine Aufgabe für einen Befund",
     "create": "Neu anlegen",
+    "createShort": "Neu",
     "search": "Suche",
     "more": "Mehr",
     "createTitle": "Neu anlegen",
@@ -65,7 +67,7 @@
     "vehicleStock": "Fahrzeugbestand",
     "vehicleStockReports": "Fahrzeug-Auswertungen",
     "salesOrders": "Kundenaufträge",
-    "salesInvoices": "Rechnungen",
+    "salesInvoices": "Verkaufsrechnungen",
     "workshopPick": "Teile-Kommissionierung",
     "workshopIntake": "Annahme",
     "workshopOrders": "Werkstattaufträge",
@@ -92,7 +94,9 @@
     "settings": "Einstellungen",
     "openCampaigns": "Offene Aktionen",
     "legacyOpenItems": "Offene Posten Vorsystem",
-    "workshopBookingRequests": "Buchungsanfragen"
+    "workshopBookingRequests": "Buchungsanfragen",
+    "accountingExportSettings": "Buchhaltungsexport",
+    "revenueGroups": "Erlösgruppen"
   },
   "navReportActions": {
     "age": "Standzeit-Bericht öffnen",
@@ -140,13 +144,12 @@
   },
   "globalSearch": {
     "title": "Globale Suche",
-    "description": "Teil, Kunde, Fahrzeug, Auftrag oder Befehl aufrufen.",
     "inputLabel": "Teile, Kunden, Fahrzeuge, Aufträge oder Befehle suchen",
     "placeholder": "Teile, Kunden, Fahrzeuge, Aufträge…",
-    "emptyNoMatch": "Keine Teile, Kunden, Fahrzeuge, Aufträge oder Befehle passen zu „{{query}}“.",
-    "emptyHint": "Teilenummer, Bezeichnung, vollständigen Namen, Kennzeichen, FIN oder Auftragsnummer versuchen.",
+    "placeholderMechanic": "Aufgaben, Kennzeichen, Aufträge…",
+    "inputLabelMechanic": "Aufgaben suchen",
+    "emptyNoMatch": "Keine Treffer für „{{query}}“.",
     "emptyMechanic": "Keine Ihrer Aufgaben passt zu „{{query}}“.",
-    "emptyMechanicHint": "Aufgabentitel, Kennzeichen oder Auftragsnummer versuchen.",
     "unavailable": "Suche vorübergehend nicht verfügbar.",
     "groupUnavailable": "Diese Ergebnisse sind vorübergehend nicht verfügbar.",
     "didYouMean": "Meinten Sie …",
@@ -161,7 +164,6 @@
     "otherSite": "Anderer Standort",
     "recent": "Zuletzt geöffnet",
     "removeRecent": "„{{title}}“ aus den zuletzt geöffneten Einträgen entfernen",
-    "prefixHelp": "Mit Präfix gezielt suchen:",
     "groups": {
       "customer": "Kunden",
       "vehicle": "Fahrzeuge",
@@ -218,7 +220,7 @@
       "create": "Anlegen",
       "createKeywords": "neu neue neuer neues neuen anlegen erstellen erfassen hinzufügen",
       "createWorkOrder": {
-        "label": "Annahme: Werkstattauftrag anlegen",
+        "label": "Neuer Auftrag",
         "description": "Annahme für einen neuen Werkstattauftrag öffnen."
       },
       "createCustomer": {
@@ -264,17 +266,26 @@
       },
       "planner": {
         "heading": "Werkstattplaner",
-        "today": { "label": "Planer: Heute", "description": "Zum heutigen Tag springen." },
-        "previous": { "label": "Planer: Zurück", "description": "Einen Tag bzw. eine Woche zurück." },
-        "next": { "label": "Planer: Weiter", "description": "Einen Tag bzw. eine Woche vor." }
+        "today": {
+          "label": "Planer: Heute",
+          "description": "Zum heutigen Tag springen."
+        },
+        "previous": {
+          "label": "Planer: Zurück",
+          "description": "Einen Tag bzw. eine Woche zurück."
+        },
+        "next": {
+          "label": "Planer: Weiter",
+          "description": "Einen Tag bzw. eine Woche vor."
+        }
       },
       "findFreeSlot": {
         "label": "Freier Termin 3 h",
         "description": "Nächste freie Zeitfenster für 3 Stunden suchen."
       },
       "orderShortages": {
-        "label": "Fehlteile bestellen",
-        "description": "Offene Teileanforderungen aus Werkstattaufträgen bestellen."
+        "label": "Teilebedarf bestellen",
+        "description": "Teilebedarf aus Werkstattaufträgen bestellen."
       },
       "createEstimate": {
         "label": "Neuer Kostenvoranschlag",
@@ -283,6 +294,7 @@
     }
   },
   "routeTitles": {
+    "partsDemand": "Teilebedarf",
     "inventoryLedger": "Lagerbewegungen",
     "vehicleStockListing": "Fahrzeuginserat",
     "vehicleStockPurchaseNew": "Neuer Fahrzeugankauf",

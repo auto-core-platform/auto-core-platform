@@ -36,6 +36,174 @@ const USER_B = {
 const SAVED_VIEW_A = 'A gespeicherte Ansicht'
 const DASHBOARD_WIDGET_A = 'A Dashboard Widget'
 
+/** AUT-2755: business keys of the previous user that a sign-out must remove from this browser. */
+const LEFTOVER_LOCAL_STORAGE_KEYS = [
+  'acp.inventory.priceOps.intents.v1',
+  'acp.inventory.priceOps.seen.v1',
+  'purchase-order-recent-vendors',
+  'receive-warehouse:last',
+  'tyre-storage:last-location-id',
+]
+
+const RECENT_VENDOR_ID = 'e2e-vendor-recent'
+const PRICE_OPERATION_KEY = '0198a1b2-0000-7000-8000-000000000001'
+const PRICE_OPERATION_ITEM_ID = '0198a1b2-0000-7000-8000-000000000002'
+
+/** Seeds what user A leaves behind, in the shapes the app reads: the UI would render these for the next user. */
+async function seedLeftoverLocalStorage(page: Page) {
+  await page.evaluate(
+    ({ vendorId, operationKey }) => {
+      const intent = {
+        key: operationKey,
+        itemId: 'item-a',
+        sku: 'SKU-A',
+        name: 'Teil von A',
+        basisPrice: 10,
+        targetPrice: 12,
+        targetMinorUnits: 1200,
+        expectedRevision: 1,
+        createdAt: Date.now(),
+      }
+      window.localStorage.setItem('acp.inventory.priceOps.intents.v1', JSON.stringify({ [operationKey]: intent }))
+      window.localStorage.setItem('acp.inventory.priceOps.seen.v1', JSON.stringify([operationKey]))
+      window.localStorage.setItem('purchase-order-recent-vendors', JSON.stringify([vendorId]))
+      window.localStorage.setItem('receive-warehouse:last', 'warehouse-a')
+      window.localStorage.setItem('tyre-storage:last-location-id', 'location-a')
+    },
+    { vendorId: RECENT_VENDOR_ID, operationKey: PRICE_OPERATION_KEY },
+  )
+}
+
+/** Serves the vendor and price-operation data that the previous user's leftovers would point at. */
+async function mockLeftoverTargets(page: Page) {
+  const now = '2026-10-30T10:00:00.000Z'
+  await page.route(/\/api\/vendors(\?.*)?$/, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(
+            createMockListResponse([
+              {
+                id: RECENT_VENDOR_ID,
+                name: 'Lieferant Zuletzt',
+                email: null,
+                account_number: 'K-100',
+                is_active: true,
+                supportedBrands: [],
+                createdAt: now,
+                updatedAt: now,
+              },
+            ]),
+          ),
+        })
+      : route.continue(),
+  )
+  await page.route(/\/api\/inventory\/price-operations(\?.*)?$/, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: [
+              {
+                key: PRICE_OPERATION_KEY,
+                itemId: PRICE_OPERATION_ITEM_ID,
+                sku: 'SKU-B',
+                partName: 'Bremsscheibe',
+                brand: null,
+                partNumber: 'SKU-B',
+                state: 'APPLIED',
+                kind: 'RETAIL_PRICE',
+                expectedRevision: 1,
+                retail_price: '12.00',
+                basis_retail_price: '10.00',
+                acceptedAt: now,
+                finalAt: now,
+                errorCode: null,
+              },
+            ],
+            meta: { nextCursor: null, hasNextPage: false, limit: 25 },
+          }),
+        })
+      : route.continue(),
+  )
+}
+
+/** Client-side navigation: a reload would sign the fixture token's user A in again. */
+async function navigateInApp(page: Page, path: string) {
+  await page.evaluate((target) => {
+    window.history.pushState({}, '', target)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }, path)
+}
+
+async function leftoverLocalStorageKeys(page: Page): Promise<string[]> {
+  return page.evaluate(
+    (keys) => keys.filter((key) => window.localStorage.getItem(key) !== null),
+    LEFTOVER_LOCAL_STORAGE_KEYS,
+  )
+}
+
+/** Name and version mirror CHECK_IN_OFFLINE_DB_NAME / _VERSION in src/features/workshop/check-in/check-in-offline-constants.ts. */
+/** Writes one synced check-in draft into the app's offline database. */
+async function seedSyncedCheckInDraft(page: Page) {
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('auto-core-check-in-offline', 3)
+      request.onupgradeneeded = () => {
+        const next = request.result
+        if (!next.objectStoreNames.contains('drafts')) next.createObjectStore('drafts', { keyPath: 'scopeKey' })
+        if (!next.objectStoreNames.contains('photoQueue')) {
+          next.createObjectStore('photoQueue', { keyPath: 'clientUploadId' }).createIndex('scopeKey', 'scopeKey')
+        }
+        if (!next.objectStoreNames.contains('pendingCreates')) {
+          next.createObjectStore('pendingCreates', { keyPath: 'orderScopeKey' })
+        }
+        if (!next.objectStoreNames.contains('mechanicNoteDrafts')) {
+          next.createObjectStore('mechanicNoteDrafts', { keyPath: 'scopeKey' })
+        }
+      }
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const row = (orderId: string) => ({
+      scopeKey: `u/t/s/${orderId}/${orderId}`,
+      scope: { userId: 'u', tenantId: 't', siteId: 's', orderId, checkInId: orderId },
+      serverBaseRevision: 1,
+      draft: {},
+      dirty: false,
+      pendingServerSync: false,
+      pendingCreate: false,
+      lastLocalSavedAt: Date.now(),
+    })
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('drafts', 'readwrite')
+      tx.objectStore('drafts').put(row('synced-order'))
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => reject(tx.error)
+    })
+    db.close()
+  })
+}
+
+async function checkInDraftKeys(page: Page): Promise<string[]> {
+  return page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('auto-core-check-in-offline', 3)
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const keys = await new Promise<IDBValidKey[]>((resolve, reject) => {
+      const request = db.transaction('drafts', 'readonly').objectStore('drafts').getAllKeys()
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    db.close()
+    return keys.map(String).sort()
+  })
+}
+
 type SessionBody = Record<string, unknown>
 type Membership = { tenantId: string }
 
@@ -307,7 +475,7 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
     await expect(page.getByText(TENANT_B_CUSTOMER_LABEL)).toBeVisible()
   })
 
-  test('the next user signing in on the same tab never sees the previous user\'s data', async ({ page }) => {
+  test('the next user signing in on the same tab never sees the previous user\'s data', async ({ page }, testInfo) => {
     const fixture = loadE2eFullstackFixture()
     const { uid: userAUid, email: userAEmail } = resolveE2ETestTokenIdentity(fixture.authToken)
     if (!userAEmail) throw new Error('The full-stack test token carries no e-mail claim.')
@@ -373,6 +541,7 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
       })
     })
     await routeCustomerListAfterSwitch(page, state, customersGate.promise)
+    await mockLeftoverTargets(page)
 
     await gotoWithReadySession(page, '/customers')
     await expect(
@@ -384,6 +553,10 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
     await expect(
       page.locator('[data-table-row="true"]').filter({ hasText: fixture.customerLabel }),
     ).toBeVisible()
+
+    // AUT-2755: user A leaves price actions and last-used picks behind in this browser.
+    await seedLeftoverLocalStorage(page)
+    expect(await leftoverLocalStorageKeys(page)).toEqual(LEFTOVER_LOCAL_STORAGE_KEYS)
 
     // AUT-1269: a real logout ends the session lineage of the fixture token, which every other full-stack spec shares.
     // This spec tests the client reset only, so the server call is answered locally.
@@ -398,6 +571,7 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
     await expect(page.getByText(fixture.customerLabel)).toHaveCount(0)
     await expect(page.getByRole('link', { name: SAVED_VIEW_A })).toHaveCount(0)
     await scanA11y(page, 'login-screen')
+    expect(await leftoverLocalStorageKeys(page)).toEqual([])
 
     // User B signs in on the same tab; the harness has no Firebase, so this uses the test-token sign-in seam.
     state.switched = true
@@ -416,12 +590,64 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
 
     customersGate.resolve()
     await expect(page.getByText(TENANT_B_CUSTOMER_LABEL)).toBeVisible()
+    // AUT-2755: B finds none of A's price actions or last-used vendors, warehouse or tyre location.
+    expect(await leftoverLocalStorageKeys(page)).toEqual([])
+    // Price actions: B's own operation is listed; A's "seen" mark would have hidden it.
+    await navigateInApp(page, '/inventory')
+    const priceActions = page.getByRole('region', { name: 'Letzte Preisänderungen' })
+    await expect(priceActions).toBeVisible()
+    await expect(priceActions.getByText('Bremsscheibe')).toBeVisible()
+    await testInfo.attach('next-user-inventory-price-actions-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    // Recent vendors: A's last-used vendor is listed under all vendors only, never in a "recent" group.
+    await navigateInApp(page, '/purchase-orders/new')
+    await expect(page.getByText('Lieferant Zuletzt')).toBeVisible()
+    await expect(page.getByText('Zuletzt genutzt', { exact: true })).toHaveCount(0)
+    await testInfo.attach('next-user-purchase-order-vendors-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
 
     // The dashboard layout is B's own (role defaults), never A's.
     await page.getByRole('link', { name: 'Dashboard' }).first().click()
     await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
     await expect(page.getByText(DASHBOARD_WIDGET_A)).toHaveCount(0)
   })
+
+  for (const viewport of [
+    { width: 375, height: 812 },
+    { width: 1280, height: 800 },
+  ]) {
+    test(`AUT-2755: sign-out removes local business keys and the synced check-in draft at ${viewport.width}px`, async ({ page }, testInfo) => {
+      const fixture = loadE2eFullstackFixture()
+      const { email: userAEmail } = resolveE2ETestTokenIdentity(fixture.authToken)
+      if (!userAEmail) throw new Error('The full-stack test token carries no e-mail claim.')
+      await page.route('**/api/auth/logout', (route) => route.fulfill({ status: 204 }))
+
+      // The ready check reads the tenant name, which the collapsed 375px sidebar hides: load wide, then resize.
+      await gotoWithReadySession(page, '/customers')
+      await page.setViewportSize(viewport)
+      await seedLeftoverLocalStorage(page)
+      // Only synced data: an unsynced draft makes the interactive sign-out ask first (unit-tested for forced sign-outs).
+      await seedSyncedCheckInDraft(page)
+      expect(await checkInDraftKeys(page)).toEqual(['u/t/s/synced-order/synced-order'])
+
+      // Below the sidebar breakpoint the user menu sits in the sidebar sheet.
+      if (viewport.width < 768) await page.locator('[data-sidebar="trigger"]').click()
+      await page.getByRole('button', { name: userAEmail }).click()
+      await page.getByRole('menuitem', { name: 'Abmelden' }).click()
+
+      await expect(page.getByRole('heading', { name: 'Anmelden', level: 2 })).toBeVisible()
+      await expect.poll(() => leftoverLocalStorageKeys(page)).toEqual([])
+      await expect.poll(() => checkInDraftKeys(page)).toEqual([])
+      await testInfo.attach(`sign-out-local-data-cleared-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
 
   test('the user menu shows the admin token user, then the TECH token user', async ({ page }, testInfo) => {
     const fixture = loadE2eFullstackFixture()

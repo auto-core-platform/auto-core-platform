@@ -18,8 +18,17 @@ import {
   resolveTestMainSiteId,
   type TestTenantResult,
 } from './tenant-test-utils.js';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  AUDIT_ANCHOR_STORE,
+  AuditAnchorExistsError,
+  LocalAuditAnchorStore,
+} from '../src/audit/audit-anchor.store.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import { AuditLogAction, TenantMemberRole } from '@prisma/client';
+import { AUDIT_OMITTED_MARKER } from '../src/audit/audit-field-policy.js';
 import type { UserRecord } from 'firebase-admin/auth';
 import { getFirebaseAdminAuth } from '../src/auth/firebase-admin.js';
 import { stubFirebaseAdminAuthForCustomClaimsE2e } from './helpers/firebase-auth-e2e-mocks.js';
@@ -39,6 +48,8 @@ describe('Audit Tracing and Governance (e2e)', () => {
   let prismaB: PrismaService;
   let systemPrisma: SystemPrismaService;
   let demoAccessRequestId: string | undefined;
+  let anchorRoot: string;
+  let anchorStore: LocalAuditAnchorStore;
 
   /** A DEMO session needs a landing demo sign-in grant to authenticate at all. */
   async function grantDemoSignIn(): Promise<void> {
@@ -66,9 +77,14 @@ describe('Audit Tracing and Governance (e2e)', () => {
   }
 
   beforeAll(async () => {
+    anchorRoot = await mkdtemp(join(tmpdir(), 'audit-anchor-e2e-'));
+    anchorStore = new LocalAuditAnchorStore(anchorRoot, 'audit-anchors');
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(AUDIT_ANCHOR_STORE)
+      .useValue(anchorStore)
+      .compile();
 
     app = moduleFixture.createNestApplication();
     app.useGlobalPipes(createGlobalValidationPipe());
@@ -105,6 +121,7 @@ describe('Audit Tracing and Governance (e2e)', () => {
     await cleanupTestTenantGraph(prisma, tenantA);
     await cleanupTestTenantGraph(prisma, tenantB);
     await teardownTestApp(app, prisma);
+    await rm(anchorRoot, { recursive: true, force: true });
   });
 
   it('1. Updating a tenant master record creates one AuditLog row with before/after/diff snapshots', async () => {
@@ -503,6 +520,99 @@ describe('Audit Tracing and Governance (e2e)', () => {
       });
       expect(rows.length).toBeGreaterThan(0);
       expect(rows.every((row) => row.actor_email === null)).toBe(true);
+    });
+  });
+
+  describe('AUT-2668: external anchor of the chain head', () => {
+    const runCheck = (authHeader: string) =>
+      request(app.getHttpServer())
+        .post('/audit-logs/integrity/check')
+        .set('Authorization', authHeader)
+        .expect(200);
+
+    const seed = async (authHeader: string) => {
+      const created = await request(app.getHttpServer())
+        .post('/customers')
+        .set('Authorization', authHeader)
+        .send({
+          first_name: 'Anchor',
+          last_name: 'Probe',
+          email: `anchor-${Date.now()}@example.com`,
+        })
+        .expect(201);
+      await request(app.getHttpServer())
+        .patch(`/customers/${created.body.id}`)
+        .set('Authorization', authHeader)
+        .send({ first_name: 'AnchorUpdated' })
+        .expect(200);
+    };
+
+    /** Edits one entry and recomputes every hash behind it, as someone with database access would. */
+    const tamperAndRechain = async (tenantId: string, chainIndex: number) => {
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT set_config('acp.allow_purge', 'on', true)`;
+        await tx.$executeRaw`UPDATE audit_logs SET entity_id = 'rewritten' WHERE tenant_id = ${tenantId} AND chain_index = ${chainIndex}`;
+        const rows = await tx.$queryRaw<{ id: string; prev_hash: string | null }[]>`
+          SELECT id, prev_hash FROM audit_logs
+          WHERE tenant_id = ${tenantId} AND chain_index >= ${chainIndex} ORDER BY chain_index`;
+        let prev = rows[0]?.prev_hash ?? null;
+        for (const row of rows) {
+          await tx.$executeRaw`UPDATE audit_logs SET prev_hash = ${prev} WHERE id = ${row.id}`;
+          const [updated] = await tx.$queryRaw<{ hash: string }[]>`
+            UPDATE audit_logs a SET hash = audit_logs_compute_hash(a) WHERE id = ${row.id} RETURNING a.hash`;
+          prev = updated?.hash ?? null;
+        }
+      });
+      await prisma.$executeRaw`UPDATE audit_integrity_checks SET full_checked_at = now() - interval '2 days' WHERE tenant_id = ${tenantId}`;
+    };
+
+    it('reports OK against the anchor written by the check, and a rechained chain as a deviation', async () => {
+      const fresh = await createTestTenant(prisma, 'audit-anchor');
+      const header = `Bearer ${createTestAuthToken(authService, fresh)}`;
+      try {
+        await seed(header);
+        await seed(header);
+        await seed(header);
+        const first = await runCheck(header);
+        expect(first.body).toMatchObject({ status: 'OK', anchorStatus: 'OK' });
+        expect(first.body.checkedEntries).toBeGreaterThanOrEqual(2);
+        const anchor = await anchorStore.latest(fresh.tenantId);
+        expect(anchor?.chainIndex).toBe(first.body.checkedEntries);
+
+        const again = await request(app.getHttpServer())
+          .get('/audit-logs/integrity')
+          .set('Authorization', header)
+          .expect(200);
+        expect(again.body).toMatchObject({ status: 'OK', anchorStatus: 'OK' });
+
+        await tamperAndRechain(fresh.tenantId, 1);
+        const rewritten = await runCheck(header);
+        expect(rewritten.body).toMatchObject({
+          status: 'OK',
+          anchorStatus: 'MISMATCH',
+        });
+        expect(await anchorStore.latest(fresh.tenantId)).toEqual(anchor);
+      } finally {
+        await cleanupTestTenantGraph(prisma, fresh.tenantId);
+      }
+    });
+
+    it('never lets the application overwrite an existing anchor', async () => {
+      const fresh = await createTestTenant(prisma, 'audit-anchor-fixed');
+      const header = `Bearer ${createTestAuthToken(authService, fresh)}`;
+      try {
+        await seed(header);
+        await runCheck(header);
+        const anchor = await anchorStore.latest(fresh.tenantId);
+        if (!anchor) throw new Error('expected an anchor');
+
+        await expect(
+          anchorStore.append({ ...anchor, hash: 'forged' }),
+        ).rejects.toBeInstanceOf(AuditAnchorExistsError);
+        expect(await anchorStore.latest(fresh.tenantId)).toEqual(anchor);
+      } finally {
+        await cleanupTestTenantGraph(prisma, fresh.tenantId);
+      }
     });
   });
 
@@ -1003,6 +1113,7 @@ describe('Audit Tracing and Governance (e2e)', () => {
       demo_access_expires_at: persisted.demo_access_expires_at
         ? persisted.demo_access_expires_at.toISOString()
         : null,
+      demo_cleanup_disabled_at: AUDIT_OMITTED_MARKER,
       is_owner: persisted.is_owner,
       is_demo: persisted.is_demo,
       authorization_version: persisted.authorization_version,
@@ -1058,6 +1169,30 @@ describe('Audit Tracing and Governance (e2e)', () => {
     ).toEqual({ before: true, after: false });
   });
 
+  it('AUT-2604: re-inviting an open invitation answers 409 INVITATION_PENDING with the member id', async () => {
+    stubFirebaseAdminAuthForCustomClaimsE2e();
+    const { user, membership } = await seedTenantMember(
+      TenantMemberRole.TECH,
+      true,
+    );
+    const firebaseAuth = getFirebaseAdminAuth();
+    jest.spyOn(firebaseAuth, 'getUser').mockResolvedValue({
+      uid: user.firebaseUid,
+      customClaims: {},
+      metadata: {},
+    } as unknown as UserRecord);
+
+    const res = await request(app.getHttpServer())
+      .post('/tenant-members/invite')
+      .set('Authorization', authHeaderA)
+      .send({ email: user.email, role: TenantMemberRole.ADMIN })
+      .expect(409);
+
+    expect(res.body.code).toBe('INVITATION_PENDING');
+    // This app has no global filter: the raw exception body carries the field at top level.
+    expect(res.body.memberId).toBe(membership.id);
+  });
+
   it('AUT-1010: re-inviting an inactive member with another role writes one audit diff', async () => {
     stubFirebaseAdminAuthForCustomClaimsE2e();
     const { user, membership } = await seedTenantMember(
@@ -1070,6 +1205,12 @@ describe('Audit Tracing and Governance (e2e)', () => {
       email: user.email,
       emailVerified: true,
     } as UserRecord);
+    // AUT-2604: a member who has signed in is re-invited; an open invitation answers 409 instead.
+    jest.spyOn(firebaseAuth, 'getUser').mockResolvedValue({
+      uid: user.firebaseUid,
+      customClaims: {},
+      metadata: { lastSignInTime: 'Mon, 01 Jun 2026 10:00:00 GMT' },
+    } as unknown as UserRecord);
 
     await request(app.getHttpServer())
       .post('/tenant-members/invite')

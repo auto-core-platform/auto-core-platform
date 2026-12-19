@@ -21,7 +21,12 @@ import {
   applyAuditFieldPolicyToDiff,
 } from './audit-field-policy.js';
 import { findAuditNoiseRowIds } from './audit-noise.query.js';
+import {
+  AuditAnchorService,
+  type AuditAnchorState,
+} from './audit-anchor.service.js';
 import { AuditQueryBuilder } from './audit-query.builder.js';
+import { resolveAuditEntityLabels } from './audit-entity-label.resolver.js';
 
 const SEARCH_RESOLVE_LIMIT = 50;
 export type RecordTenantAuditParams = {
@@ -50,6 +55,7 @@ export class AuditService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
+    private readonly anchors: AuditAnchorService,
   ) {}
 
   async findAll(query: QueryAuditLogsDto): Promise<AuditLogListResponseDto> {
@@ -100,12 +106,19 @@ export class AuditService {
 
     const deleted = await this.findDeletedEntityKeys(tenantId, records);
     const actorNames = await this.resolveActorNames(tenantId, records);
+    const entityLabels = await resolveAuditEntityLabels(
+      this.prisma,
+      tenantId,
+      await this.siteContext.listAuthorizedSiteIds(),
+      records,
+    );
     return AuditQueryBuilder.buildPaginatedResponse(
       records,
       total,
       pagination,
       deleted,
       actorNames,
+      entityLabels,
     );
   }
 
@@ -250,7 +263,7 @@ export class AuditService {
     const check = await this.prisma.auditIntegrityCheck.findFirst({
       where: { tenant_id: tenantId },
     });
-    return toIntegrityResponse(check);
+    return toIntegrityResponse(check, await this.anchors.compare(tenantId));
   }
 
   /**
@@ -264,7 +277,14 @@ export class AuditService {
       create: { tenant_id: tenantId },
       update: { checked_at: new Date() },
     });
-    return toIntegrityResponse(check);
+    const anchor =
+      check.status === 'OK'
+        ? await this.anchors.anchorVerifiedHead(tenantId, {
+            index: check.verified_index,
+            hash: check.verified_hash,
+          })
+        : await this.anchors.compare(tenantId);
+    return toIntegrityResponse(check, anchor);
   }
 
   async recordTenantMutation(
@@ -309,6 +329,7 @@ type IntegrityRow = {
 
 function toIntegrityResponse(
   check: IntegrityRow | null,
+  anchor: AuditAnchorState,
 ): AuditIntegrityResponseDto {
   if (!check) {
     return {
@@ -316,6 +337,7 @@ function toIntegrityResponse(
       checkedEntries: 0,
       checkedAt: null,
       firstBrokenIndex: null,
+      ...anchor,
       retentionYears: AUDIT_RETENTION_YEARS,
     };
   }
@@ -324,6 +346,7 @@ function toIntegrityResponse(
     checkedEntries: check.checked_entries,
     checkedAt: check.checked_at.toISOString(),
     firstBrokenIndex: check.first_broken_index,
+    ...anchor,
     retentionYears: AUDIT_RETENTION_YEARS,
   };
 }

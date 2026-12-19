@@ -131,6 +131,14 @@ function SalesOrderListContent() {
       ),
     },
   ]
+  const emptyState = list.isError ? undefined : {
+    message: t('orders.list.empty'),
+    action: canCreateSalesOrder(access) ? (
+      <Button asChild className="min-h-11">
+        <Link to="/sales-orders/new">{t('orders.list.emptyAction')}</Link>
+      </Button>
+    ) : undefined,
+  }
   const columns = singleStatusFilter
     ? allColumns.filter((column) => (column as { accessorKey?: string }).accessorKey !== 'status')
     : allColumns
@@ -175,6 +183,7 @@ function SalesOrderListContent() {
             />
           </>
         }
+        emptyState={emptyState}
         rowBehaviour={rowBehaviour}
         {...tableState}
       />

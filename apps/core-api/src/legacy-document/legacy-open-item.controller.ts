@@ -3,12 +3,12 @@ import {
   Get,
   Header,
   Param,
-  ParseUUIDPipe,
   Query,
   Req,
   StreamableFile,
   UseGuards,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import type { Request } from 'express';
 import { Readable } from 'node:stream';
 import { ApiHeader, ApiOkResponse, ApiProduces } from '@nestjs/swagger';
@@ -64,13 +64,13 @@ export class LegacyOpenItemController {
 
   @Get('customers/:customerId/summary')
   @ApiOkResponse({ type: LegacyOpenItemCustomerSummaryDto })
-  customerSummary(@Param('customerId', ParseUUIDPipe) customerId: string) {
+  customerSummary(@Param('customerId', ResourceIdPipe) customerId: string) {
     return this.service.customerSummary(customerId);
   }
 
   @Get('customers/:customerId/overdue-flag')
   @ApiOkResponse({ type: LegacyOpenItemOverdueFlagDto })
-  customerOverdueFlag(@Param('customerId', ParseUUIDPipe) customerId: string) {
+  customerOverdueFlag(@Param('customerId', ResourceIdPipe) customerId: string) {
     return this.service.customerOverdueFlag(customerId);
   }
 }

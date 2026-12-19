@@ -25,6 +25,24 @@ export function techUserRoom(userId: string, siteId?: string): string {
 }
 /** Office and HR roles (permission hr.attendance.read): the audience of HR events. */
 export const HR_ROOM_PREFIX = 'hr_';
+/** ACCOUNTING sockets of a tenant: left out of the events of entity types ACCOUNTING may not read (AUT-2752). */
+export const ACCOUNTING_ROOM_PREFIX = 'accounting_';
+
+/** Entity types for which ACCOUNTING holds no read permission (ids only, but still outside its rights). */
+const ACCOUNTING_EXCLUDED_TYPES: ReadonlySet<DashboardEntityType> = new Set([
+  'PURCHASE_ORDER',
+  'CATALOG_ITEM',
+  'INVENTORY_STOCK',
+  'STORAGE_LOCATION',
+  'VEHICLE',
+  'VEHICLE_PURCHASE',
+  'BAY',
+  'PARTS_RESERVATION',
+  'PARTS_REQUISITION',
+  'WORKSHOP_TASK',
+  'WORKSHOP_TASK_LINE_ITEM',
+  'LABOR_ENTRY',
+]);
 
 /**
  * Who may receive an event type (AUT-2508, Security Watch: allowlist for TECH, default-deny, checked on every emit).
@@ -75,12 +93,18 @@ export const ENTITY_AUDIENCE: Record<DashboardEntityType, AudienceRule> = {
   INVENTORY_STOCK: OFFICE,
   STORAGE_LOCATION: OFFICE,
   INVENTORY_COUNT: OFFICE,
+  BAY: OFFICE,
+  SITE: OFFICE,
+  // Customer notes are office data; the event carries the customer id only, never the note text (AUT-2675).
+  CUSTOMER_NOTE: OFFICE,
+  // A signature request event names the request id and site only; no signee, link or document data (AUT-2735).
+  SIGNATURE_REQUEST: OFFICE,
 };
 
 export type EntityDelivery = {
   rooms: string | string[];
-  /** Room whose members are left out of this delivery. */
-  except?: string;
+  /** Rooms whose members are left out of this delivery. */
+  except?: string | string[];
 };
 
 /** The deliveries of one `entity_updated` event; the gateway sends each as one Socket.IO emit. */
@@ -99,8 +123,14 @@ export function planEntityDelivery(
   const base = payload.siteId
     ? `${SITE_ROOM_PREFIX}${payload.siteId}`
     : `${TENANT_ROOM_PREFIX}${tenantId}`;
+  const techRoom = `${TECH_ROOM_PREFIX}${tenantId}`;
   const deliveries: EntityDelivery[] = [
-    { rooms: base, except: `${TECH_ROOM_PREFIX}${tenantId}` },
+    {
+      rooms: base,
+      except: ACCOUNTING_EXCLUDED_TYPES.has(payload.type)
+        ? [techRoom, `${ACCOUNTING_ROOM_PREFIX}${tenantId}`]
+        : techRoom,
+    },
   ];
   if (techRooms.length > 0) {
     deliveries.push({ rooms: techRooms });
@@ -114,6 +144,7 @@ export type SocketRoomInput = {
   /** TECH, or a member without a valid role (fails closed). */
   restricted: boolean;
   canReadHr: boolean;
+  accounting?: boolean;
   siteIds: readonly string[];
 };
 
@@ -132,6 +163,9 @@ export function desiredSocketRooms(input: SocketRoomInput): Set<string> {
       rooms.add(techUserRoom(input.userId, siteId));
     }
   }
+  if (input.accounting) {
+    rooms.add(`${ACCOUNTING_ROOM_PREFIX}${input.tenantId}`);
+  }
   if (input.canReadHr) {
     rooms.add(`${HR_ROOM_PREFIX}${input.tenantId}`);
   }
@@ -143,6 +177,7 @@ const MANAGED_PREFIXES = [
   TECH_ROOM_PREFIX,
   TECH_USER_ROOM_PREFIX,
   HR_ROOM_PREFIX,
+  ACCOUNTING_ROOM_PREFIX,
 ];
 
 /** Joins the missing rooms and leaves the managed rooms (site, tech, hr) the socket no longer qualifies for. */

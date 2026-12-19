@@ -68,7 +68,9 @@ describe('document sort excerpt', () => {
   });
 
   it('reports the length and SHA-256 of the excerpt that is sent', () => {
-    const excerpt = buildDocumentSortExcerpt('Hallo Werkstatt, Tel +43 660 1234567');
+    const excerpt = buildDocumentSortExcerpt(
+      'Hallo Werkstatt, Tel +43 660 1234567',
+    );
 
     expect(excerpt.length).toBe(excerpt.text.length);
     expect(excerpt.sha256).toBe(
@@ -77,7 +79,9 @@ describe('document sort excerpt', () => {
   });
 
   it('audits only the length and hash, never the text', () => {
-    const excerpt = buildDocumentSortExcerpt('Hallo Werkstatt, Tel +43 660 1234567');
+    const excerpt = buildDocumentSortExcerpt(
+      'Hallo Werkstatt, Tel +43 660 1234567',
+    );
     const audit = documentSortExcerptAudit(excerpt);
 
     expect(audit).toEqual({
@@ -91,7 +95,27 @@ describe('document sort excerpt', () => {
     expect(redactDocumentSortText('VIN wvwzzz1jz3w386752 Halter')).toBe(
       'VIN [VIN] Halter',
     );
-    expect(redactDocumentSortText('FIN WVW ZZZ 1JZ 3W3 86752')).toBe('FIN [VIN]');
+    expect(redactDocumentSortText('FIN WVW ZZZ 1JZ 3W3 86752')).toBe(
+      'FIN [VIN]',
+    );
+  });
+
+  it('redacts a VIN printed with hyphens', () => {
+    expect(redactDocumentSortText('FIN WVW-ZZZ-1JZ-3W3-86752 ok')).toBe(
+      'FIN [VIN] ok',
+    );
+  });
+
+  it('redacts street addresses and postcode with place, keeps years', () => {
+    expect(
+      redactDocumentSortText('Hauptstraße 12a, 80331 München Rechnung'),
+    ).toBe('[ADDRESS], [ADDRESS] Rechnung');
+    expect(redactDocumentSortText('Mariahilfer Gasse 5, 1010 Wien')).toBe(
+      'Mariahilfer [ADDRESS], [ADDRESS]',
+    );
+    expect(redactDocumentSortText('Rechnung 2026 Seite 12')).toBe(
+      'Rechnung 2026 Seite 12',
+    );
   });
 
   it('redacts phone numbers with colons, minus signs, longer separators and full-width digits', () => {

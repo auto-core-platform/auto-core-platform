@@ -130,3 +130,26 @@ export async function resolveConsentActorMemberId(
 
   return member.id;
 }
+
+/** Tenant, customer check, controller and acting member of a consent read: the common start of every consent query. */
+export async function resolveConsentScope(
+  prisma: PrismaService,
+  tenantContext: TenantContextService,
+  customerId: string,
+  controllerLegalEntityId: string | undefined,
+): Promise<{ tenantId: string; controllerId: string }> {
+  const tenantId = await tenantContext.getTenantId();
+  await assertCustomerInTenant(prisma, tenantId, customerId);
+  const controllerId = await resolveControllerLegalEntityId(
+    prisma,
+    tenantId,
+    controllerLegalEntityId,
+  );
+  await resolveConsentActorMemberId(
+    prisma,
+    tenantContext,
+    tenantId,
+    controllerId,
+  );
+  return { tenantId, controllerId };
+}

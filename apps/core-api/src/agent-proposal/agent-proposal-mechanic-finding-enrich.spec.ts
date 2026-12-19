@@ -24,6 +24,7 @@ describe('enrichMechanicFindingSubmitPayload', () => {
       mockPrisma as never,
       mockTenant as never,
       mockSite as never,
+      { assertFindingTarget: jest.fn() } as never,
     );
     mockPrisma.workshopTask.findFirst.mockResolvedValue({
       id: TASK_ID,

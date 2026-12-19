@@ -180,9 +180,12 @@ describe('OnlineBookingSettingsTab', () => {
     expect(screen.getByText('Kunden: 60 Min.')).toBeVisible()
 
     fireEvent.click(screen.getByRole('button', { name: 'Terminart' }))
-    expect(await screen.findByText('Kunden sehen 60 Min. (Raster 30 Min.)')).toBeVisible()
-    fireEvent.change(screen.getByLabelText('Dauer (Min.)'), { target: { value: '30' } })
-    expect(screen.getByText('Kunden sehen 30 Min. (Raster 30 Min.)')).toBeVisible()
+    const duration = await screen.findByLabelText('Dauer (Min.)')
+    expect(screen.queryByText(/Kunden sehen/)).not.toBeInTheDocument()
+    fireEvent.change(duration, { target: { value: '45' } })
+    expect(screen.getByText('Kunden sehen 60 Min. (Raster 30 Min.)')).toBeVisible()
+    fireEvent.change(duration, { target: { value: '30' } })
+    expect(screen.queryByText(/Kunden sehen/)).not.toBeInTheDocument()
   })
 
   it('explains an invalid duration with the allowed range', async () => {
@@ -322,6 +325,22 @@ describe('OnlineBookingSettingsTab', () => {
     })
   })
 
+  it('shows the normalized link in the dialog and the reason under a too-short slug (AUT-2606)', async () => {
+    serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })
+    renderTab()
+
+    const input = await screen.findByLabelText('Kennung')
+    expect(document.getElementById('online-booking-slug-reason')).toBeNull()
+    fireEvent.change(input, { target: { value: 'a' } })
+    expect(document.getElementById('online-booking-slug-reason')).toHaveTextContent('Mindestens 3 Zeichen')
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+
+    fireEvent.change(input, { target: { value: 'A b' } })
+    expect(document.getElementById('online-booking-slug-reason')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    expect(await screen.findByTestId('online-booking-slug-dialog-preview')).toHaveTextContent('/book/a-b')
+  })
+
   it('shows a field error with the specific message when the slug is taken', async () => {
     mockFetchJsonWithAuth.mockImplementation(async (url: string, _fallback: unknown, init?: { method?: string }) => {
       if (url === '/api/online-booking/settings' && init?.method === 'PATCH') {
@@ -396,6 +415,35 @@ describe('OnlineBookingSettingsTab', () => {
 
       fireEvent.change(await screen.findByLabelText('Reservierung (Std.)'), { target: { value: '1' } })
       expect(screen.getByLabelText('Reservierung (Std.)')).toHaveAttribute('aria-invalid', 'true')
+      expect(screen.getByRole('button', { name: 'Regeln speichern' })).toBeDisabled()
+    })
+
+    it('shows the bookable window and a visible reason while the save button is disabled (AUT-2630)', async () => {
+      serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })
+      renderTab()
+
+      expect(await screen.findByTestId('online-booking-window')).toHaveTextContent(/^Buchbar ab .+ bis .+$/)
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent('Noch nichts geändert')
+      expect(screen.getByRole('button', { name: 'Regeln speichern' })).toHaveAttribute(
+        'aria-describedby',
+        screen.getByTestId('disabled-reason').id,
+      )
+
+      fireEvent.change(screen.getByLabelText('Vorlauf (Std.)'), { target: { value: '48' } })
+      expect(screen.queryByTestId('disabled-reason')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Regeln speichern' })).toBeEnabled()
+    })
+
+    it('blocks a lead time beyond the horizon and names the reason at the field (AUT-2630)', async () => {
+      serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })
+      renderTab()
+
+      fireEvent.change(await screen.findByLabelText('Vorlauf (Std.)'), { target: { value: '720' } })
+      fireEvent.change(screen.getByLabelText('Horizont (Tage)'), { target: { value: '7' } })
+      expect(screen.getByLabelText('Vorlauf (Std.)')).toHaveAttribute('aria-invalid', 'true')
+      expect(screen.getAllByText('Vorlauf liegt jenseits des Horizonts')).toHaveLength(1)
+      expect(screen.queryByTestId('online-booking-window')).not.toBeInTheDocument()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent('Vorlauf größer als Horizont')
       expect(screen.getByRole('button', { name: 'Regeln speichern' })).toBeDisabled()
     })
 

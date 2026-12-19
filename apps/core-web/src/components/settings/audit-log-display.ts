@@ -6,7 +6,10 @@ import type { AuditLog } from '@/api/audit'
 
 type AuditT = TFunction<'enums'>
 
-const TECHNICAL_FIELD = /^(id|updated_?at|created_?at|tenant_?id|.*_digits|.*_normalized|.*_snapshot)$/i
+const TECHNICAL_FIELD = /^(id|updated_?at|created_?at|tenant_?id|.*_digits|.*_normalized|.*_snapshot|.*_search)$/i
+
+/** Internal columns that never reach the UI, not even in the folded technical table. */
+const HIDDEN_FIELD = /^(pdf_.*|.*_sha256|.*_hash|.*_jti|snapshot_json|line_items_version|.*_digits|.*_normalized|.*_search|(?!hourly_rate_|cost_basis_).*_snapshot)$/i
 
 /** Normalises `phoneDigits` and `phone_digits` to `phone_digits`, the key form used in the locale files. */
 function toSnake(field: string): string {
@@ -16,17 +19,26 @@ function toSnake(field: string): string {
     .toLowerCase()
 }
 
-export function isTechnicalAuditField(field: string): boolean {
-  return TECHNICAL_FIELD.test(toSnake(field)) || TECHNICAL_FIELD.test(field)
+function isHiddenAuditField(field: string): boolean {
+  return HIDDEN_FIELD.test(toSnake(field)) || HIDDEN_FIELD.test(field)
 }
 
-/** Unmapped names are shown as-is (language-neutral) instead of invented English words. */
+export function isTechnicalAuditField(field: string): boolean {
+  return isHiddenAuditField(field) || TECHNICAL_FIELD.test(toSnake(field)) || TECHNICAL_FIELD.test(field)
+}
+
+/** Readable fallback for unmapped columns: `some_new_column` becomes `Some new column` (never empty, never snake_case). */
+function humanizeAuditField(field: string): string {
+  const words = toSnake(field).split('_').filter(Boolean).join(' ')
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : field
+}
+
 /** Entity-specific labels (`auditFieldByEntity`) win over the generic `auditField` ones. */
 export function auditFieldLabel(t: AuditT, field: string, entityType?: string): string {
   const key = toSnake(field)
   const entityKey = (entityType ?? '').replace(/[^A-Za-z0-9]/g, '').toLowerCase()
   const specific = entityKey ? t(`auditFieldByEntity.${entityKey}.${key}`, { defaultValue: '' }) : ''
-  return specific || t(`auditField.${key}`, { defaultValue: field })
+  return specific || t(`auditField.${key}`, { defaultValue: humanizeAuditField(field) })
 }
 
 export function auditActorTypeLabel(t: AuditT, actorType: string): string {
@@ -59,6 +71,7 @@ export function buildAuditDiffRows(log: Pick<AuditLog, 'diff' | 'before' | 'afte
   const rows: AuditDiffRow[] = []
   const technical: AuditDiffRow[] = []
   for (const field of fields) {
+    if (isHiddenAuditField(field)) continue
     const entry = diff[field]
     const row: AuditDiffRow = isChange(entry)
       ? { field, before: entry.before, after: entry.after }

@@ -26,7 +26,7 @@ describe('invoice vehicle cell (AUT-1599)', () => {
     ['the Fahrzeug column is hidden', { plate: 'L-AB 123', make: 'VW', model: 'Crafter' }, false, null],
     ['the invoice has no vehicle', null, true, null],
   ])('WHEN %s THEN the customer cell vehicle line is %s', (_name, vehicle, showVehicle, line) => {
-    render(<InvoiceCustomerCell invoice={withVehicle(vehicle)} onDismiss={() => undefined} showVehicle={showVehicle} />)
+    render(<InvoiceCustomerCell invoice={withVehicle(vehicle)} onDismiss={() => undefined} onEdit={() => undefined} showVehicle={showVehicle} />)
     const element = screen.queryByTestId('invoice-customer-vehicle')
     if (line === null) expect(element).not.toBeInTheDocument()
     else expect(element).toHaveTextContent(line)

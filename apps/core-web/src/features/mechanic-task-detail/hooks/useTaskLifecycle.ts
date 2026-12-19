@@ -273,8 +273,8 @@ export function useTaskLifecycle({
 
   const [pauseDialogOpen, setPauseDialogOpen] = useState(false)
   const [switchDialogOpen, setSwitchDialogOpen] = useState(false)
-  const [selectedSwitchReason, setSelectedSwitchReason] =
-    useState<SwitchReason>('SWITCHED_TO_HIGHER_PRIORITY')
+  // No preselection: the mechanic picks the reason (AUT-2612), the server rejects a switch without one.
+  const [selectedSwitchReason, setSelectedSwitchReason] = useState<SwitchReason | null>(null)
   const [switchRetrying, setSwitchRetrying] = useState(false)
   const [completeDialogOpen, setCompleteDialogOpen] = useState(false)
   const [clockInStartOpen, setClockInStartOpen] = useState(false)
@@ -284,6 +284,7 @@ export function useTaskLifecycle({
   const [justCompleted, setJustCompleted] = useState(false)
 
   const openSwitchDialog = () => {
+    setSelectedSwitchReason(null)
     setSwitchRetrying(false)
     setSwitchDialogOpen(true)
   }
@@ -312,7 +313,7 @@ export function useTaskLifecycle({
 
   // AUT-1492: one tap books "Kommen" and starts (or switches to) the task; the sheet stays open on failure.
   const handleClockInStart = async () => {
-    if (clockInForSwitch) {
+    if (clockInForSwitch && selectedSwitchReason) {
       await executeTaskSwitch({
         taskId,
         reason: selectedSwitchReason,
@@ -347,6 +348,7 @@ export function useTaskLifecycle({
   }
 
   const handleSwitchConfirm = async () => {
+    if (!selectedSwitchReason) return
     await executeTaskSwitch({
       taskId,
       reason: selectedSwitchReason,

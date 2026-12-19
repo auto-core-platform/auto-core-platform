@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { buildFleetRows, fleetVehicleLabel, type FleetRow } from './loaner-fleet-rows'
 import { Plus } from 'lucide-react'
-import { LoanerAvailabilityCard } from './LoanerAvailabilityCard'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { useLoanerSelectedVehicle } from './use-loaner-selected-vehicle'
@@ -33,6 +32,7 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { Badge } from '@/components/ui/badge'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { LoanerReturnDialog } from './LoanerReturnDialog'
+import { loanerFleetEmptyState } from './loaner-fleet-empty'
 
 export default function LoanerVehiclesPage() {
   const { t } = useTranslation('workshop')
@@ -40,7 +40,7 @@ export default function LoanerVehiclesPage() {
     defaultPageSize: 25,
   })
   const fleetManagement = useLoanerFleetManagement()
-  const { data: fleetData, isLoading: fleetLoading } = useLoanerFleet(fleetManagement.fleetOptions)
+  const { data: fleetData, isLoading: fleetLoading, isError: fleetError } = useLoanerFleet(fleetManagement.fleetOptions)
   const { data: overdueData } = useOverdueLoanerBookings()
   const { data: notPickedUpData } = useNotPickedUpLoanerBookings()
   const { data: bookingsData } = useLoanerBookings()
@@ -134,11 +134,6 @@ export default function LoanerVehiclesPage() {
     setReturnBooking(booking)
   }
 
-  function bookFromAvailability(vehicleId: string, range: { from: string; to: string }) {
-    selectVehicle(vehicleId)
-    setBookingTarget({ kind: 'create', vehicleId, range })
-  }
-
 
   const { fleetButtonProps, bookingButtonProps, getFleetRowActions, getLoanRowActions } = useLoanerPageActions({
     bookingsData,
@@ -181,8 +176,6 @@ export default function LoanerVehiclesPage() {
         />
       </div>
 
-      <LoanerAvailabilityCard onBook={bookFromAvailability} buttonProps={bookingButtonProps} />
-
       <DataTable
         columns={columns}
         data={rows}
@@ -190,6 +183,7 @@ export default function LoanerVehiclesPage() {
         pageCount={1}
         pageSizeOptions={[]}
         searchPlaceholder={t('loaner.searchPlaceholder')}
+        emptyState={loanerFleetEmptyState(t, fleetError, fleetButtonProps)}
         toolbarFilters={
           <LoanerInactiveFilter checked={fleetManagement.showInactive} onChange={fleetManagement.setShowInactive} />
         }

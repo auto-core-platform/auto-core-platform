@@ -611,13 +611,13 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(screen.queryByTestId("order-online-request")).not.toBeInTheDocument();
     });
 
-    it("puts Jobkarte drucken in the header and keeps invoice actions out of it", () => {
+    it("puts Werkstattkarte (PDF) in the header and keeps invoice actions out of it", () => {
       renderComponent();
 
       const header = screen.getByRole("banner");
 
       expect(
-        within(header).getByRole("button", { name: /Jobkarte drucken/i }),
+        within(header).getByRole("button", { name: /Werkstattkarte \(PDF\)/i }),
       ).toBeInTheDocument();
       expect(
         within(header).queryByRole("button", { name: /Generate Invoice/i }),
@@ -1850,7 +1850,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       setupDefaultMocks(completedOrder);
       renderAt("?action=workOrder.checkout");
 
-      expect(screen.getByText(checkoutSummaryCopy.title)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 3, name: checkoutSummaryCopy.title })).toBeInTheDocument();
     });
 
     it("waits for the linked invoice before issuing it from Cmd+K", async () => {
@@ -1968,7 +1968,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
 
-      expect(screen.getByText(checkoutSummaryCopy.title)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 3, name: checkoutSummaryCopy.title })).toBeInTheDocument();
       expect(screen.getAllByText("Oil Change").length).toBeGreaterThan(0);
     });
 
@@ -1985,10 +1985,10 @@ describe("WorkshopOrderDetails Characterization", () => {
       renderComponent();
 
       fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
-      expect(screen.getByText(checkoutSummaryCopy.title)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 3, name: checkoutSummaryCopy.title })).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole("button", { name: checkoutCopy.close }));
-      expect(screen.queryByText(checkoutSummaryCopy.title)).not.toBeInTheDocument();
+      expect(screen.queryByRole("heading", { level: 3, name: checkoutSummaryCopy.title })).not.toBeInTheDocument();
     });
 
     it("shows Create Draft Invoice button when no invoice linked", () => {
@@ -2054,7 +2054,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
 
-      expect(screen.getByText("Rechnung: RE-D-1042")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Rechnungsentwurf RE-D-1042" })).toBeInTheDocument();
       expect(screen.queryByText(new RegExp(invoiceId))).not.toBeInTheDocument();
     });
 
@@ -2472,7 +2472,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       renderComponent();
 
-      expect(screen.getAllByText("Jobkarte drucken")[0]?.closest("button")).toBeDisabled();
+      expect(screen.getAllByText("Werkstattkarte (PDF)")[0]?.closest("button")).toBeDisabled();
     });
 
     it("calls PDF generation and triggers download", async () => {
@@ -2488,7 +2488,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       renderComponent();
 
-      const printButtons = screen.getAllByText("Jobkarte drucken");
+      const printButtons = screen.getAllByText("Werkstattkarte (PDF)");
       expect(printButtons[0]?.closest("button")).toHaveAttribute(
         "data-action-id",
         "workOrder.jobCardPdf",
@@ -2521,7 +2521,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       renderComponent();
 
-      const button = screen.getAllByText("Jobkarte drucken")[0]?.closest("button") as HTMLButtonElement;
+      const button = screen.getAllByText("Werkstattkarte (PDF)")[0]?.closest("button") as HTMLButtonElement;
       fireEvent.click(button);
 
       await waitFor(() => {
@@ -2610,7 +2610,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       renderComponent();
 
       const trigger = screen.getAllByRole("combobox", { name: "Priorität" })[0];
-      expect(trigger).toHaveTextContent("Keine Priorität");
+      expect(trigger).toHaveTextContent("Normal");
       fireEvent.keyDown(trigger, { key: "ArrowDown" });
       fireEvent.click(await screen.findByRole("option", { name: "Dringend" }));
 
@@ -2996,7 +2996,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         window.URL.revokeObjectURL = vi.fn();
         renderComponent();
 
-        fireEvent.click(screen.getAllByText("Jobkarte drucken")[0]!);
+        fireEvent.click(screen.getAllByText("Werkstattkarte (PDF)")[0]!);
 
         await waitFor(() =>
           expect(toast.success).toHaveBeenCalledWith(orderDetailToast.jobCardPdfDownloaded, {
@@ -3021,7 +3021,7 @@ describe("WorkshopOrderDetails Characterization", () => {
           });
         renderComponent();
 
-        fireEvent.click(screen.getAllByText("Jobkarte drucken")[0]!);
+        fireEvent.click(screen.getAllByText("Werkstattkarte (PDF)")[0]!);
 
         await waitFor(() =>
           expect(toast.success).toHaveBeenCalledWith(orderDetailToast.jobCardPdfDownloaded, {
@@ -3038,7 +3038,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         );
         renderComponent();
 
-        fireEvent.click(screen.getAllByText("Jobkarte drucken")[0]!);
+        fireEvent.click(screen.getAllByText("Werkstattkarte (PDF)")[0]!);
 
         await waitFor(() =>
           expect(toast.error).toHaveBeenCalledWith(orderDetailToast.jobCardPdfFailed, {
@@ -3303,6 +3303,21 @@ describe("WorkshopOrderDetails Characterization", () => {
           "/workshop/orders/order-1/check-in",
         );
       });
+
+      it.each(["ACCOUNTING", "DEMO"] as const)(
+        "AUT-2748: sends no check-in request and shows no check-in link for %s",
+        (role) => {
+          accessRole.role = role;
+          setupDefaultMocks({ ...baseOrder, status: "INTAKE" });
+          renderComponent();
+
+          expect(screen.queryByTestId("workshop-order-check-in-link")).not.toBeInTheDocument();
+          expect(screen.queryByTestId("order-check-in-open")).not.toBeInTheDocument();
+          expect(
+            asMock(fetchWithAuth).mock.calls.filter(([url]) => String(url).includes("/check-in")),
+          ).toEqual([]);
+        },
+      );
 
       it.each(["SCHEDULED", "COMPLETED", "INVOICED"] as const)(
         "hides the check-in link while %s",

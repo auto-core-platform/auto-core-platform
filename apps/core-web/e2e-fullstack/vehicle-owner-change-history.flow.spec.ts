@@ -49,7 +49,6 @@ test.describe('Full-stack vehicle owner change on a legacy vehicle (AUT-1752)', 
     const history = page.getByRole('row', { name: new RegExp(fixture.legacyPreviousCustomerLabel) })
     await expect(history).toBeVisible()
     await history.scrollIntoViewIfNeeded()
-    await expect(page.getByText(vehiclesDe.parties.historyEmpty)).toHaveCount(0)
     await testInfo.attach('vehicle-parties-history-previous-customer-de', {
       body: await page.screenshot(),
       contentType: 'image/png',

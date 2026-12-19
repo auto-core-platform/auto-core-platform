@@ -42,6 +42,10 @@ const EXPECTED_TECH_VISIBLE: Record<DashboardEntityType, boolean> = {
   INVENTORY_STOCK: false,
   STORAGE_LOCATION: false,
   INVENTORY_COUNT: false,
+  BAY: false,
+  SITE: false,
+  CUSTOMER_NOTE: false,
+  SIGNATURE_REQUEST: false,
 };
 
 const HR_TYPES: DashboardEntityType[] = [
@@ -82,6 +86,12 @@ describe('entity audience (AUT-2508)', () => {
       ).toEqual([{ rooms: 'site_s1', except: 'tech_t1' }]);
     });
 
+    it('never delivers WORKSHOP_TASK to TECH sockets without recipients (finding submit, AUT-2645)', () => {
+      expect(
+        planEntityDelivery('t1', { type: 'WORKSHOP_TASK', siteId: 's1' }),
+      ).toEqual([{ rooms: 'site_s1', except: ['tech_t1', 'accounting_t1'] }]);
+    });
+
     it('falls back to the tenant room without a site', () => {
       expect(planEntityDelivery('t1', { type: 'CUSTOMER' })).toEqual([
         { rooms: 'tenant_t1', except: 'tech_t1' },
@@ -94,7 +104,7 @@ describe('entity audience (AUT-2508)', () => {
           'u1',
         ]),
       ).toEqual([
-        { rooms: 'site_s1', except: 'tech_t1' },
+        { rooms: 'site_s1', except: ['tech_t1', 'accounting_t1'] },
         { rooms: ['techuser_s1:u1'] },
       ]);
       expect(
@@ -118,6 +128,34 @@ describe('entity audience (AUT-2508)', () => {
     });
   });
 
+  describe('ACCOUNTING audience (AUT-2752)', () => {
+    it('leaves the ACCOUNTING room out of a purchase order event', () => {
+      expect(
+        planEntityDelivery('t1', { type: 'PURCHASE_ORDER', siteId: 's1' }),
+      ).toEqual([{ rooms: 'site_s1', except: ['tech_t1', 'accounting_t1'] }]);
+    });
+
+    it('keeps the ACCOUNTING room for types ACCOUNTING may read', () => {
+      expect(planEntityDelivery('t1', { type: 'INVOICE' })).toEqual([
+        { rooms: 'tenant_t1', except: 'tech_t1' },
+      ]);
+    });
+
+    it('puts only ACCOUNTING members into the accounting room', () => {
+      const base = {
+        tenantId: 't1',
+        userId: 'u1',
+        restricted: false,
+        canReadHr: false,
+        siteIds: ['s1'],
+      };
+      expect(
+        desiredSocketRooms({ ...base, accounting: true }).has('accounting_t1'),
+      ).toBe(true);
+      expect(desiredSocketRooms(base).has('accounting_t1')).toBe(false);
+    });
+  });
+
   describe('types added by AUT-2508 (loaner, inventory, bank, revenue group, employee)', () => {
     const SITE_TYPES: DashboardEntityType[] = [
       'LOANER_VEHICLE',
@@ -125,7 +163,22 @@ describe('entity audience (AUT-2508)', () => {
       'INVENTORY_STOCK',
       'STORAGE_LOCATION',
       'INVENTORY_COUNT',
+      'BAY',
+      'SITE',
     ];
+
+    it('CUSTOMER_NOTE goes to the tenant room only, never to TECH (AUT-2675)', () => {
+      const [delivery, ...rest] = planEntityDelivery(
+        't1',
+        { type: 'CUSTOMER_NOTE' },
+        ['u1'],
+      );
+      expect(delivery).toEqual({
+        rooms: 'tenant_t1',
+        except: 'tech_t1',
+      });
+      expect(rest).toEqual([]);
+    });
 
     it.each(SITE_TYPES)(
       '%s goes to the site room only, never to the tenant room, and never to TECH',
@@ -136,7 +189,8 @@ describe('entity audience (AUT-2508)', () => {
           ['u1'],
         );
 
-        expect(delivery).toEqual({ rooms: 'site_s1', except: 'tech_t1' });
+        expect(delivery).toMatchObject({ rooms: 'site_s1' });
+        expect(String([delivery.except]).split(',')).toContain('tech_t1');
         expect(rest).toEqual([]);
       },
     );

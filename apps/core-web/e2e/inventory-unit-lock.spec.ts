@@ -9,7 +9,7 @@ import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { pageOverflow } from './utils/phone-layout'
 
 // AUT-2554: the unit of a booked part is locked; the edit dialog says why right under the field.
-const ITEM_ID = 'catalog-demo-1'
+const ITEM_ID = 'ca741728-ea90-55d8-a2e3-91ee29520c58'
 const SIZES = [
   { name: '375', width: 375, height: 812 },
   { name: '1280', width: 1280, height: 800 },

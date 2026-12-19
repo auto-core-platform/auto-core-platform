@@ -1,7 +1,7 @@
 import { OrderPartLinePalette } from "@/features/workshop/OrderPartLinePalette";
 import { revealTaskRow } from "./hooks/revealTaskRow";
 import { requestPackagePicker } from '@/components/workshop/package-picker-request';
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { FitmentSearchModal } from "@/components/workshop/FitmentSearchModal";
@@ -13,9 +13,12 @@ import { TyreSetsSummary } from "@/features/tyre-storage/TyreSetsSummary";
 import type { SwapOrder } from "@/features/tyre-storage/use-tyre-swap";
 import { useWorkshopOrder } from "@/api/workshop";
 import { useAccess } from "@/access/use-access";
+import { can, type Access } from "@/access/access";
 import type { WorkshopOrder } from "@/api/types";
 import {
+  canAcceptWorkshopOrder,
   canManageWorkshopTasks,
+  isWorkshopAcceptOpenStatus,
   isWorkshopCheckInOpenStatus,
   isWorkshopOrderLockedStatus,
 } from "@/features/actions/action-role-predicates";
@@ -29,10 +32,13 @@ import { InternalNotesCard, TaskList } from "./components/TaskList";
 import { WorkshopOrderSaveFailures } from "./components/WorkshopOrderSaveFailures";
 import { WorkshopOrderUndoNotesAction } from "./components/WorkshopOrderUndoNotesAction";
 import { CheckoutFooter } from "./components/CheckoutFooter";
+import { OrderAcceptAction } from "./components/OrderAcceptAction";
 import { DeleteTaskDialog } from "./components/DeleteTaskDialog";
+import { CancelOrderDialog } from "./components/CancelOrderDialog";
 import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialog";
 import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
 import { useWorkshopFitmentSearch } from "./hooks/useWorkshopFitmentSearch";
+import { useWorkshopOrderCancel } from "./hooks/useWorkshopOrderCancel";
 import { useWorkshopOrderActions } from "./hooks/useWorkshopOrderActions";
 import { useWorkshopPickerlPrompt } from "./hooks/useWorkshopPickerlPrompt";
 import { useWorkshopTaskActions } from "./hooks/useWorkshopTaskActions";
@@ -73,6 +79,11 @@ function orderCheckInHref(order: WorkshopOrder): string | null {
   return isWorkshopCheckInOpenStatus(order.status) ? APP_ROUTE_PATHS.workshopOrderCheckIn.replace(":id", order.id) : null;
 }
 
+/** The check-in read is back office only (AUT-2748): without it no check-in request is sent. */
+function orderCheckInHrefFor(order: WorkshopOrder, access: Access): string | null {
+  return can(access, "workshop.check_in.read") ? orderCheckInHref(order) : null;
+}
+
 /**
  * The footer offers "Fahrzeugannahme" only before work starts (Annahme). From "In Bearbeitung" on it offers billing,
  * and an open check-in stays reachable through "Check-in offen" in the header (AUT-2719).
@@ -81,12 +92,17 @@ function footerCheckInHref(order: WorkshopOrder, checkInHref: string | null): st
   return order.status === "INTAKE" ? checkInHref : null;
 }
 
+/** "Fahrzeug annehmen" replaces the footer's primary action on a planned order for members who may create orders (AUT-2626). */
+function acceptActionOf(order: WorkshopOrder, access: Access): ReactNode {
+  return isWorkshopAcceptOpenStatus(order.status) && canAcceptWorkshopOrder(access) ? <OrderAcceptAction order={order} /> : undefined;
+}
+
 function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   const { t } = useTranslation("workshop");
   const isLocked = isWorkshopOrderLockedStatus(order.status);
   const access = useAccess();
   const taskWriteBlocked = isLocked || !canManageWorkshopTasks(access);
-  const checkInHref = orderCheckInHref(order);
+  const checkInHref = orderCheckInHrefFor(order, access);
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
 
   const {
@@ -108,6 +124,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   });
   const pickerl = useWorkshopPickerlPrompt(order, checkout.tasks);
   const orderActions = useWorkshopOrderActions(order, isLocked);
+  const cancel = useWorkshopOrderCancel(order.id);
   const tech = useWorkshopTechAssignment(order);
   const schedule = useWorkshopOrderSchedule(order);
   const fitment = useWorkshopFitmentSearch(order);
@@ -132,6 +149,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
       requestPackagePicker(taskId);
     },
     requestDeleteTask: taskActions.requestDeleteTask,
+    requestCancel: cancel.request,
   });
 
   return (
@@ -144,6 +162,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
               catalogSearchSession={fitment.catalogSearchSession}
               oemConcernCode={fitment.oemConcernCode}
               checkInHref={checkInHref}
+              onRequestCancel={cancel.request}
             />
           }
           facts={<OrderFactsBar order={order} />}
@@ -191,12 +210,13 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           {...checkout.footerProps}
           actionBinding={actionBinding}
           checkInHref={footerCheckInHref(order, checkInHref)}
+          acceptAction={acceptActionOf(order, access)}
           isLocked={isLocked}
           invoiceWarning={<InvoiceOverrunWarning orderId={order.id} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />}
         />
       </div>
 
-      <OrderDialogs order={order} fitment={fitment} pickerl={pickerl} checkout={checkout} taskActions={taskActions} />
+      <OrderDialogs order={order} fitment={fitment} pickerl={pickerl} checkout={checkout} taskActions={taskActions} cancel={cancel} />
     </div>
   );
 }
@@ -260,12 +280,14 @@ function OrderDialogs({
   pickerl,
   checkout,
   taskActions,
+  cancel,
 }: {
   order: WorkshopOrder;
   fitment: ReturnType<typeof useWorkshopFitmentSearch>;
   pickerl: ReturnType<typeof useWorkshopPickerlPrompt>;
   checkout: ReturnType<typeof useWorkshopCheckout>;
   taskActions: ReturnType<typeof useWorkshopTaskActions>;
+  cancel: ReturnType<typeof useWorkshopOrderCancel>;
 }) {
   return (
     <>
@@ -274,6 +296,8 @@ function OrderDialogs({
         <RecordPickerlDialog vehicleId={order.vehicle.id} {...pickerl.dialogProps} />
 
         <IssueInvoiceConfirmDialog {...checkout.issueDialogProps} />
+
+        <CancelOrderDialog open={cancel.open} isCancelling={cancel.isCancelling} onClose={cancel.close} onConfirm={() => void cancel.confirm()} />
 
         <DeleteTaskDialog
           task={taskActions.taskPendingDelete}

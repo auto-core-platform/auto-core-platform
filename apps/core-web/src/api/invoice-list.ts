@@ -4,7 +4,7 @@ import { getInvoiceOverdueDays } from '@/lib/invoice-overdue'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { invoiceKeys, isInvoiceCursorSort, isKnownInvoiceCursorSort, useInvoiceCursorList, useInvoices } from './sales'
 import { scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
-import type { Invoice } from './types'
+import type { InvoiceListEntry } from './types'
 import { parseStatusFilterValues } from '@/components/data-table/data-table-status-filter-chips'
 
 /** Status values the invoice list API filters on; `OPEN` (issued or finalized, balance > 0) and `OVERDUE` (open, due date passed) are derived. */
@@ -25,13 +25,13 @@ export function splitInvoiceStatusFilter(filters: { field: string; value: string
   }
 }
 
-function matchesStatus(invoice: Invoice, statuses: string[], now: number) {
+function matchesStatus(invoice: InvoiceListEntry, statuses: string[], now: number) {
   if (statuses.includes(invoice.status)) return true
   if (!OVERDUE_BASE_STATUSES.has(invoice.status) || !(Number(invoice.outstanding_amount) > 0)) return false
   return statuses.includes('OPEN') || (statuses.includes('OVERDUE') && getInvoiceOverdueDays(invoice, now) > 0)
 }
 
-export function formatInvoiceCustomerName(invoice: Invoice) {
+export function formatInvoiceCustomerName(invoice: InvoiceListEntry) {
   const customer = invoice.customer
   if (customer.type === 'COMPANY' && customer.company_name) return customer.company_name
   return `${customer.first_name} ${customer.last_name}`.trim()
@@ -57,7 +57,7 @@ export function parseSearchAmount(search: string): string | null {
   return `${integer}.${fraction.padEnd(2, '0')}`
 }
 
-function matchesVehicle(invoice: Invoice, search: string) {
+function matchesVehicle(invoice: InvoiceListEntry, search: string) {
   const vehicle = invoice.vehicle
   const plate = normalizePlate(search)
   if (plate.length >= 3 && /\d/.test(plate) && normalizePlate(vehicle?.plate ?? '').includes(plate)) return true
@@ -65,21 +65,21 @@ function matchesVehicle(invoice: Invoice, search: string) {
   return vin.length >= 6 && (vehicle?.vin ?? '').toLowerCase().includes(vin)
 }
 
-function matchesOrderOrAmount(invoice: Invoice, search: string) {
+function matchesOrderOrAmount(invoice: InvoiceListEntry, search: string) {
   const orders = [invoice.sales_order?.order_number, invoice.workshop_order?.order_number]
   if (orders.some((number) => number?.toLowerCase().includes(search))) return true
   const amount = parseSearchAmount(search)
   return amount !== null && Number(invoice.total_gross) === Number(amount)
 }
 
-function matchesSearch(invoice: Invoice, search: string) {
+function matchesSearch(invoice: InvoiceListEntry, search: string) {
   return (
     [formatInvoiceNumber(invoice), formatInvoiceCustomerName(invoice)].join(' ').toLowerCase().includes(search) ||
     matchesVehicle(invoice, search) || matchesOrderOrAmount(invoice, search)
   )
 }
 
-function sortValue(invoice: Invoice, field: string) {
+function sortValue(invoice: InvoiceListEntry, field: string) {
   if (field === 'customer') return formatInvoiceCustomerName(invoice)
   return String((invoice as unknown as Record<string, unknown>)[field] ?? '')
 }

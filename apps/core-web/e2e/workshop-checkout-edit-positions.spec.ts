@@ -5,7 +5,7 @@ import { openAbrechnung } from './utils/checkout-abrechnung'
 
 const ids = { orderId: 'wo-aut-2030', orderNumber: 'WO-2026-2030' }
 
-test.describe('Abrechnung: Aufgabe-Button heißt „Positionen bearbeiten“ (AUT-2030)', () => {
+test.describe('Abrechnung: Aufgabe-Button heißt „Zu den Positionen“ (AUT-2030, AUT-2634)', () => {
   for (const [language, width] of [['de', 375], ['en', 1280]] as const) {
     test(`${language} ${width}px: label matches effect and scrolls to the opened task`, async ({ page }, testInfo) => {
       const errors = trackErrors(page)

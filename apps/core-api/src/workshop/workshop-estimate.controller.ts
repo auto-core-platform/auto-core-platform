@@ -6,13 +6,13 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Post,
   Query,
   Res,
   UseGuards,
 } from '@nestjs/common';
 import { resolveListLimit } from '../common/list-cursor/index.js';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiBody,
   ApiCreatedResponse,
@@ -43,12 +43,15 @@ import { WorkshopEstimatePreviewDto } from './dto/workshop-estimate-preview.dto.
 import { WorkshopEstimatePreviewThrottlerGuard } from './workshop-estimate-preview.throttling.js';
 import { WorkshopEstimateListPageResponseDto } from './dto/workshop-estimate-list-page.dto.js';
 import { toEstimateListRowDto } from './workshop-estimate-list-page.mapper.js';
+import { EstimateNoCallsResponseDto } from './dto/estimate-no-calls.dto.js';
+import { WorkshopEstimateFollowUpCallService } from './workshop-estimate-follow-up-call.service.js';
 import { FollowUpService } from '../follow-up/follow-up.service.js';
 import {
   FollowUpEntryResponseDto,
   FollowUpHistoryResponseDto,
   RecordEstimateFollowUpDto,
 } from '../follow-up/follow-up.dto.js';
+import { resolveWorkshopEstimateCursorLimit } from './workshop-estimate-list-cursor.js';
 import { WorkshopEstimateListService } from './workshop-estimate-list.service.js';
 import { WorkshopEstimateSiteVersionListService } from './workshop-estimate-site-version-list.service.js';
 import { WorkshopOrderCommunicationsResponseDto } from './dto/workshop-order-communications.dto.js';
@@ -68,10 +71,16 @@ import {
   WorkshopEstimateQuoteResponseDto,
 } from './dto/create-workshop-estimate-quote.dto.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
+import { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
+import { WorkshopEstimateSignatureOptionsService } from './workshop-estimate-signature-options.service.js';
+import { EstimateSignatureOptionsDto } from './dto/estimate-signature-options.dto.js';
+import { EstimateSignatureInputDto } from './dto/estimate-signature-request.dto.js';
+import { SignatureRequestResponseDto } from '../signature/signature-request.dto.js';
 import { WorkshopEstimateApprovalService } from './workshop-estimate-approval.service.js';
 import { WorkshopOverrunNoticeService } from './workshop-overrun-notice.service.js';
 import { WorkshopMechanicFindingService } from './workshop-mechanic-finding.service.js';
 import { WorkshopMechanicFindingListResponseDto } from './dto/workshop-mechanic-finding.dto.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 
 async function servePdfDownload(
   estimates: WorkshopEstimateService,
@@ -93,6 +102,7 @@ async function servePdfDownload(
 
 @ApiTags('Workshop')
 @Controller('workshop')
+@UseGuards(PermissionGuard)
 export class WorkshopEstimateController {
   constructor(
     private readonly estimates: WorkshopEstimateService,
@@ -104,6 +114,9 @@ export class WorkshopEstimateController {
     private readonly siteVersionList: WorkshopEstimateSiteVersionListService,
     private readonly estimateList: WorkshopEstimateListService,
     private readonly followUps: FollowUpService,
+    private readonly followUpCalls: WorkshopEstimateFollowUpCallService,
+    private readonly signatures: WorkshopEstimateSignatureService,
+    private readonly signatureOptions: WorkshopEstimateSignatureOptionsService,
   ) {}
 
   @Get('orders/:id/mechanic-findings')
@@ -175,11 +188,18 @@ export class WorkshopEstimateController {
     if (query.pagination === 'cursor') {
       return this.estimateList.listWithCursor(query, scopeContext);
     }
-    const pageSize = resolveListLimit(
-      query.pageSize,
-      WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE,
-      WORKSHOP_ESTIMATE_LIST_MAX_PAGE_SIZE,
-    );
+    const limit =
+      query.limit === undefined
+        ? undefined
+        : resolveWorkshopEstimateCursorLimit(query.limit);
+    const pageSize =
+      query.pageSize === undefined
+        ? (limit ?? WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE)
+        : resolveListLimit(
+            query.pageSize,
+            WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE,
+            WORKSHOP_ESTIMATE_LIST_MAX_PAGE_SIZE,
+          );
     const { rows, nextCursor, deviations } =
       await this.siteVersionList.listPageWithDeviations({
         customerId: query.customerId,
@@ -209,17 +229,26 @@ export class WorkshopEstimateController {
   /** Follow-up history of a sent estimate version (who, when, result, note), newest first (AUT-1929). */
   @Get('estimates/:versionId/follow-ups')
   @ApiOkResponse({ type: FollowUpHistoryResponseDto })
-  followUpHistory(@Param('versionId', ParseUUIDPipe) versionId: string) {
+  followUpHistory(@Param('versionId', ResourceIdPipe) versionId: string) {
     return this.followUps.historyForEstimateVersion(versionId);
   }
 
   @Post('estimates/:versionId/follow-ups')
   @ApiCreatedResponse({ type: FollowUpEntryResponseDto })
-  recordFollowUp(
-    @Param('versionId', ParseUUIDPipe) versionId: string,
+  async recordFollowUp(
+    @Param('versionId', ResourceIdPipe) versionId: string,
     @Body() body: RecordEstimateFollowUpDto,
   ) {
+    await this.followUpCalls.assertCallAllowed(versionId);
     return this.followUps.recordForEstimateVersion(versionId, body);
+  }
+
+  /** "Kunde will keine Anrufe" (AUT-2539): blocks the phone contact at once, with date and member in the audit. */
+  @Post('estimates/:versionId/no-calls')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: EstimateNoCallsResponseDto })
+  blockCalls(@Param('versionId', ResourceIdPipe) versionId: string) {
+    return this.followUpCalls.blockCustomerCalls(versionId);
   }
 
   @Post('estimates/:versionId/send')
@@ -227,19 +256,50 @@ export class WorkshopEstimateController {
   @ApiBody({ type: SendWorkshopEstimateVersionDto, required: false })
   @ApiOkResponse({ type: WorkshopEstimateVersionDetailDto })
   send(
-    @Param('versionId') versionId: string,
+    @Param('versionId', ResourceIdPipe) versionId: string,
     @Body() body?: SendWorkshopEstimateVersionDto,
   ) {
     return this.estimates.sendVersion(versionId, {
       notifyCustomerByEmail: body?.notifyCustomerByEmail === true,
+      signature: body?.signature,
     });
+  }
+
+  /** Signature request for an already sent version, e.g. sent at the counter and signed later (ADR-0049 §8.1). */
+  @Post('estimates/:versionId/signature-requests')
+  @ApiCreatedResponse({ type: SignatureRequestResponseDto })
+  @ApiHeader({ name: 'Idempotency-Key', required: false })
+  createSignatureRequest(
+    @Param('versionId', ResourceIdPipe) versionId: string,
+    @Body() body: EstimateSignatureInputDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    return this.signatures.createForSentVersion(
+      versionId,
+      body,
+      idempotencyKey,
+    );
+  }
+
+  /** Tablets, default tablet and customer email for the autosign send choices of a version (AUT-2735). */
+  @Get('estimates/:versionId/signature-options')
+  @ApiOkResponse({ type: EstimateSignatureOptionsDto })
+  getSignatureOptions(@Param('versionId', ResourceIdPipe) versionId: string) {
+    return this.signatureOptions.options(versionId);
+  }
+
+  /** The signature requests of a version, newest first. */
+  @Get('estimates/:versionId/signature-requests')
+  @ApiOkResponse({ type: SignatureRequestResponseDto, isArray: true })
+  listSignatureRequests(@Param('versionId', ResourceIdPipe) versionId: string) {
+    return this.signatures.list(versionId);
   }
 
   /** Advisor-recorded decision on a sent version (AUT-355). TECH and other roles are refused. */
   @Post('estimates/:versionId/approve-advisor')
   @ApiCreatedResponse({ type: WorkshopEstimateVersionDetailDto })
   recordAdvisorDecision(
-    @Param('versionId', ParseUUIDPipe) versionId: string,
+    @Param('versionId', ResourceIdPipe) versionId: string,
     @Body() body: RecordWorkshopEstimateDecisionDto,
   ) {
     return this.approvals.recordAdvisorDecision(versionId, body);
@@ -249,7 +309,7 @@ export class WorkshopEstimateController {
   @Post('orders/:id/overrun/notify')
   @ApiCreatedResponse({ type: WorkshopOverrunNoticeDto })
   recordOverrunNotice(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() body: RecordWorkshopOverrunNoticeDto,
   ) {
     return this.overrunNotices.recordNotice(id, body);
@@ -257,7 +317,7 @@ export class WorkshopEstimateController {
 
   @Post('estimates/:versionId/pdf')
   @ApiCreatedResponse({ type: WorkshopPdfGenerationResponseDto })
-  async requestPdf(@Param('versionId', ParseUUIDPipe) versionId: string) {
+  async requestPdf(@Param('versionId', ResourceIdPipe) versionId: string) {
     const result = await this.estimates.requestVersionPdf(versionId);
     if (result.mode === 'enqueued') {
       return {
@@ -278,14 +338,14 @@ export class WorkshopEstimateController {
    */
   @Post('estimates/:id/pdf/worker')
   @PdfWorker('workshop-estimate')
-  async generatePdfWorker(@Param('id', ParseUUIDPipe) id: string) {
+  async generatePdfWorker(@Param('id', ResourceIdPipe) id: string) {
     await this.pdfService.generateNow(id);
   }
 
   @Get('estimates/:versionId/pdf')
   @ApiProduces('application/pdf')
   async getPdf(
-    @Param('versionId', ParseUUIDPipe) versionId: string,
+    @Param('versionId', ResourceIdPipe) versionId: string,
     @Res() res: Response,
   ) {
     await servePdfDownload(this.estimates, versionId, res);
@@ -295,7 +355,7 @@ export class WorkshopEstimateController {
   @Get('estimates/:versionId/preview')
   @UseGuards(WorkshopEstimatePreviewThrottlerGuard)
   @ApiOkResponse({ type: WorkshopEstimatePreviewDto })
-  getPreview(@Param('versionId', ParseUUIDPipe) versionId: string) {
+  getPreview(@Param('versionId', ResourceIdPipe) versionId: string) {
     return this.estimates.getDraftPreview(versionId);
   }
 }

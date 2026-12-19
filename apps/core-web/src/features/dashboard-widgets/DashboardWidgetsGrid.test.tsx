@@ -438,9 +438,9 @@ describe('DashboardWidgetsGrid built-in widget titles (AUT-970)', () => {
     ]
     renderGrid()
 
-    await waitFor(() => expect(screen.getByText('Fahrzeuge Liste')).toBeInTheDocument())
-    expect(screen.getByText('Fahrzeuge Gesamt')).toBeInTheDocument()
-    expect(screen.getByText('Fahrzeuge Donut-Diagramm')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('Zuletzt angelegte Fahrzeuge')).toBeInTheDocument())
+    expect(screen.getByText('Fahrzeuge gesamt')).toBeInTheDocument()
+    expect(screen.getByText('Fahrzeuge nach Marke')).toBeInTheDocument()
     expect(screen.queryByText('Vehicles List')).not.toBeInTheDocument()
   })
 })
@@ -483,18 +483,19 @@ describe('DashboardWidgetsGrid empty state', () => {
     mocks.widgets = [widget('list', '/vehicles', { name: 'Vehicles List', displayType: 'list' })]
     renderGrid()
 
-    await waitFor(() => expect(screen.getByText('Fahrzeuge Liste')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Zuletzt angelegte Fahrzeuge')).toBeInTheDocument())
     expect(screen.queryByText('Fahrzeuge')).not.toBeInTheDocument()
   })
 
-  it('AUT-2449: WHEN the Fahrzeuge Gesamt widget stores an English source label THEN the DE dashboard shows the German label, never VEHICLES', async () => {
+  it('AUT-2449: WHEN the Fahrzeuge Gesamt widget stores an English source label THEN the DE dashboard shows the German label, never VEHICLES, and no caption repeats the title', async () => {
     mocks.widgets = [
       widget('total', '/vehicles', { name: 'Vehicles Total', sourceLabel: 'Vehicles', displayType: 'metric', metricCalculation: 'count' }),
     ]
     renderGrid()
 
-    await waitFor(() => expect(screen.getByText('Fahrzeuge Gesamt')).toBeInTheDocument())
-    expect(await screen.findByText('Fahrzeuge')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('Fahrzeuge gesamt')).toBeInTheDocument())
+    // AUT-2691: the card title already names the source, so no caption repeats it under the number.
+    expect(screen.queryByText('Fahrzeuge')).not.toBeInTheDocument()
     expect(screen.queryByText(/^vehicles$/i)).not.toBeInTheDocument()
   })
 
@@ -504,7 +505,8 @@ describe('DashboardWidgetsGrid empty state', () => {
     ]
     renderGrid()
 
-    expect(await screen.findByText('Fahrzeuge')).toBeInTheDocument()
+    // AUT-2691: the card title already names the source, so no caption repeats it under the number.
+    expect(screen.queryByText('Fahrzeuge')).not.toBeInTheDocument()
     expect(screen.queryByText(/^vehicles$/i)).not.toBeInTheDocument()
   })
 })
