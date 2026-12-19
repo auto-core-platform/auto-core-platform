@@ -19,6 +19,6 @@ describe('customer grant-consent action (AUT-2816)', () => {
   })
 
   it('WHEN the customer has no email THEN revoke stays enabled', () => {
-    expect(revoke.isEnabled({ id: 'c-1', email: null })).toBe(true)
+    expect(revoke.isEnabled({ id: 'c-1' })).toBe(true)
   })
 })

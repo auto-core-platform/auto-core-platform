@@ -41,7 +41,9 @@ export function openRecordActionDialog(
   }
 }
 
-type RecordTarget = { id: string; /** Set for customers: without an email no email consent can be recorded (AUT-2816). */ email?: string | null }
+type RecordTarget = { id: string }
+/** Customer records may carry the email: without one no email consent can be recorded (AUT-2816). */
+type CustomerEmailTarget = RecordTarget & { email?: string | null }
 type RecordAction = EntityActionDefinition<RecordTarget, RecordActionNavigation>
 
 function dialogAction(
@@ -64,7 +66,7 @@ function dialogAction(
 }
 
 /** Records that carry the email field and have none; records without the field are not judged. */
-function lacksEmail(record: RecordTarget): boolean {
+function lacksEmail(record: CustomerEmailTarget): boolean {
   return record.email !== undefined && !record.email?.trim()
 }
 
@@ -138,10 +140,10 @@ export function createCustomerPageActions(t: TFunction<'customers'>) {
     } satisfies RecordAction,
     grant: {
       ...dialogAction(ids.customerGrantConsent, t('consent.recordGrant'), customerPath, canManageCustomerConsent, undefined, 'consent'),
-      isEnabled: (record) => !lacksEmail(record),
+      isEnabled: (record: CustomerEmailTarget) => !lacksEmail(record),
       whenUnavailable: 'disable',
-      unavailableReason: (record) => (lacksEmail(record) ? t('consent.noEmail') : undefined),
-    } satisfies RecordAction,
+      unavailableReason: (record: CustomerEmailTarget) => (lacksEmail(record) ? t('consent.noEmail') : undefined),
+    } as EntityActionDefinition<CustomerEmailTarget, RecordActionNavigation>,
     revoke: dialogAction(ids.customerRevokeConsent, t('consent.recordRevoke'), customerPath, canManageCustomerConsent, undefined, 'consent'),
   }
 }

@@ -6,7 +6,7 @@ import { useAccess } from '@/access/use-access'
 import { canManageCustomerConsent } from '@/features/actions/action-role-predicates'
 import { createCustomerPageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useLocation } from 'react-router-dom'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -54,7 +54,7 @@ function useConsentDialogAction(
 /** Why granting is blocked: the registry action `grant` owns the rule (page button, Cmd+K and list rows share it). */
 function useGrantBlockedReason(customerId: string, contactEmail: string | null | undefined): string | null {
   const { t } = useTranslation('customers')
-  return createCustomerPageActions(t).grant.unavailableReason({ id: customerId, email: contactEmail ?? null }) ?? null
+  return createCustomerPageActions(t).grant.unavailableReason?.({ id: customerId, email: contactEmail ?? null }) ?? null
 }
 
 const GRANT_REASON_ID = 'consent-grant-disabled-reason'
@@ -66,17 +66,27 @@ function focusEmailField() {
   field?.querySelector<HTMLElement>('button, input')?.focus()
 }
 
+type MarketingSourceNoteProps = {
+  customerId: string
+  preferences: ReturnType<typeof useCustomerCommunicationPreferences>['data']
+  state: ComponentProps<typeof ConsentSourceNote>['state']
+}
+
+function MarketingSourceNote({ customerId, preferences, state }: MarketingSourceNoteProps) {
+  const rows = (preferences?.preferences ?? []).filter((row) => MARKETING_PURPOSES.has(row.purpose))
+  return <ConsentSourceNote customerId={customerId} rows={rows} state={state} />
+}
+
 function ConsentRecordButtons({
   customerId,
   email,
   disabled,
-  grantBlockedReason,
 }: {
   customerId: string
-  email: string | null
+  email: string | null | undefined
   disabled: boolean
-  grantBlockedReason: string | null
 }) {
+  const grantBlockedReason = useGrantBlockedReason(customerId, email)
   const { t } = useTranslation('customers')
   const actions = createCustomerPageActions(t)
   const access = useAccess()
@@ -86,7 +96,7 @@ function ConsentRecordButtons({
       <div className='flex flex-wrap gap-2 justify-end'>
         <RegistryActionButton
           action={actions.grant}
-          record={{ id: customerId, email }}
+          record={{ id: customerId, email: email ?? null }}
           runContext={actionNavigation}
           access={access}
           disabled={disabled}
@@ -217,17 +227,12 @@ export function CustomerConsentPanel({
             actions={
               <ConsentRecordButtons
                 customerId={customerId}
-                email={contactEmail ?? null}
+                email={contactEmail}
                 disabled={isPending || !preferences}
-                grantBlockedReason={grantBlockedReason}
               />
             }
             sources={
-              <ConsentSourceNote
-                customerId={customerId}
-                rows={(preferences?.preferences ?? []).filter((row) => MARKETING_PURPOSES.has(row.purpose))}
-                state={privacyState}
-              />
+              <MarketingSourceNote customerId={customerId} preferences={preferences} state={privacyState} />
             }
           />
         </CardContent>
