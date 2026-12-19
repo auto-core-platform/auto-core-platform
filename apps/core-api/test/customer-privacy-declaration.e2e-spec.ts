@@ -573,7 +573,8 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
           supplied_at: fixture.signedAt,
         }),
       );
-      expect(receipts[0].retain_until).not.toBeNull();
+      // A grant from this request is still active, so the receipt stays open.
+      expect(receipts[0].retain_until).toBeNull();
       expect(receipts[0].evidence).toEqual(
         expect.objectContaining({
           fields: expect.arrayContaining([
@@ -716,7 +717,9 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
           customerId: fixture.customerId,
           channel: 'EMAIL',
           purposes: ['SERVICE_REMINDER'],
-          cessationAt: new Date('2032-01-01T00:00:00.000Z'),
+          cessationAt: new Date(
+            fixture.signedAt.getTime() + 6 * 365 * 24 * 60 * 60 * 1000,
+          ),
         }),
       );
 
