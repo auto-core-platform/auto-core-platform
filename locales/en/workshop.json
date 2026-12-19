@@ -971,6 +971,12 @@
       "reserved": "Reserved",
       "available": "Available",
       "sortByLocation": "By bin",
+      "ordered": "Ordered {{qty}}",
+      "takeFromStock": "Take from stock",
+      "takeFromStockDone": "Released from the order",
+      "takeFromStockFailed": "Release failed",
+      "takeFromStockNothing": "Nothing to release: parts already received",
+      "paletteHeading": "Picking",
       "reason": {
         "noStock": "no stock",
         "partialStock": "not enough stock"
@@ -1459,7 +1465,19 @@
   "mechanicFinding": {
     "title": "Mechanic findings",
     "description": "Evidence from the bay. Map local labor and parts lines, then apply through approvals.",
-    "openMedia": "Open {{mimeType}}"
+    "openMedia": "Open {{mimeType}}",
+    "lines": {
+      "title": "Proposed lines",
+      "hintLabel": "Note on lines",
+      "total": "Net total: {{total}}",
+      "adoptAction": "Add to order",
+      "alreadyAdopted": "Already added to the order",
+      "adopted_one": "{{count}} line added",
+      "adopted_other": "{{count}} lines added",
+      "adoptFailed": "Lines not added",
+      "unitPrice": "{{price}} each",
+      "approveNote": "“Approve” does not add them."
+    }
   },
   "capacity": {
     "weekGrid": {
@@ -2299,12 +2317,18 @@
     "newQtyAria": "Quantity of the new item",
     "notAddedYet": "Not added yet: click “+ Add”",
     "addNeedsItem": "Pick an item first",
+    "limit": {
+      "qty": "Quantity too high (max. {{max}}).",
+      "price": "Price too high (max. {{max}}).",
+      "hours": "Hours too high (max. {{max}})."
+    },
     "error": {
       "qtyPositive": "Quantity must be greater than 0",
       "priceNegative": "Price must not be negative",
       "hoursNegative": "Hours must not be negative",
       "notANumber": "Enter a number, e.g. 2.5",
-      "tooManyDecimals": "Too many decimal places"
+      "tooManyDecimals": "Too many decimal places",
+      "tooLarge": "Value too high"
     }
   },
   "estimateCard": {

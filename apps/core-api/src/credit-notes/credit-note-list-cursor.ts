@@ -1,5 +1,5 @@
 import {
-  GLOBAL_LIST_LIMIT_MAX,
+  resolveListLimit,
   LIST_CURSOR_ENDPOINT,
   listCursorParamForbiddenException,
   listCursorSortUnsupportedException,
@@ -10,9 +10,6 @@ import type { CreditNoteStatus, Prisma } from '@prisma/client';
 import { customerNameWhere } from '../search/providers/customer-match.js';
 
 export const CREDIT_NOTE_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.creditNotes;
-
-/** Block size of the infinite list; the ceiling is the global list ceiling. */
-const CREDIT_NOTE_CURSOR_DEFAULT_LIMIT = 50;
 
 /**
  * Cursor-capable credit note sorts (ADR-0035 §3): `createdAt` (the offset default, newest first) and the
@@ -30,9 +27,9 @@ export type CreditNoteCursorQuery = {
   status?: CreditNoteStatus;
   sortField?: string;
   sortDirection?: KeysetSortDirection;
-  limit?: number;
+  limit?: string;
   cursor?: string;
-  page?: number;
+  page?: string;
 };
 
 /** Offset paging parameters never mix into a cursor chain (400 `LIST_CURSOR_PARAM_FORBIDDEN`). */
@@ -60,11 +57,8 @@ export function resolveCreditNoteCursorSort(
   };
 }
 
-export function resolveCreditNoteCursorLimit(limit?: number): number {
-  const requested = Number.isFinite(limit)
-    ? (limit as number)
-    : CREDIT_NOTE_CURSOR_DEFAULT_LIMIT;
-  return Math.min(Math.max(1, requested), GLOBAL_LIST_LIMIT_MAX);
+export function resolveCreditNoteCursorLimit(limit?: string): number {
+  return resolveListLimit(limit);
 }
 
 /** Exactly the filters the resolver applies; any change resets the cursor chain. */

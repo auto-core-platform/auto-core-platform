@@ -38,8 +38,6 @@ export const LIST_CURSOR_PARAM_FORBIDDEN_CODE =
   'LIST_CURSOR_PARAM_FORBIDDEN' as const;
 export const LIST_PARAMS_UNSUPPORTED_CODE = 'LIST_PARAMS_UNSUPPORTED' as const;
 export const LIST_STATUS_INVALID_CODE = 'LIST_STATUS_INVALID' as const;
-export const LIST_LIMIT_INVALID_CODE = 'LIST_LIMIT_INVALID' as const;
-export const LIST_PAGE_INVALID_CODE = 'LIST_PAGE_INVALID' as const;
 
 export const LIST_COUNT_CAP = 1000 as const;
 export const LIST_COUNT_PROBE_TAKE = 1001 as const;

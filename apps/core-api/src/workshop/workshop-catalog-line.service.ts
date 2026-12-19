@@ -1,6 +1,10 @@
 import { hasUnitLockingActivity } from '../inventory/catalog-item-unit-lock.js';
 import { resolveRevenueGroupId } from '../inventory/default-revenue-group.js';
 import {
+  assertOrderLineSumWithinCapAfterAdd,
+  toCapAmounts,
+} from './workshop-line-total-cap.js';
+import {
   awToHours,
   DEFAULT_AW_MINUTES,
   resolveAwMinutes,
@@ -181,6 +185,12 @@ export class WorkshopCatalogLineService {
                     vehicleId: task.workshop_order.vehicle_id,
                     requestedCategoryId: dto.laborCategoryId,
                   });
+            await assertOrderLineSumWithinCapAfterAdd(tx, {
+              tenantId,
+              siteId,
+              orderId,
+              added: [toCapAmounts(lineData)],
+            });
             const line = await tx.workshopTaskLineItem.create({
               data: lineData,
             });

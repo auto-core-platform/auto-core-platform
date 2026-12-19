@@ -13,6 +13,7 @@ import {
   Headers,
   Query,
   Res,
+  HttpStatus,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import {
@@ -42,6 +43,10 @@ import { CustomerActivityQueryDto } from './dto/customer-activity-query.dto.js';
 import { CustomerActivityResponseDto } from './dto/customer-activity-response.dto.js';
 import { CustomerDetailResponseDto } from './dto/customer-detail-response.dto.js';
 import { CustomerResponseDto } from './dto/customer-response.dto.js';
+import {
+  assertNoPageModeLimit,
+  parsePageModeParams,
+} from '../common/list-cursor/index.js';
 import { ApiPaginatedResponse } from '../common/dto/paginated-response.dto.js';
 import {
   ApiListCursorModeQuery,
@@ -60,15 +65,10 @@ async function findAllCustomersOffset(
 ) {
   const { search, type, page, pageSize, sortField, sortDirection } = query;
   const queryParams: QueryParams = {};
-  const parsedPage = page ? parseInt(page, 10) : NaN;
-  const parsedPageSize = pageSize ? parseInt(pageSize, 10) : NaN;
-
-  if (Number.isFinite(parsedPage) && parsedPage > 0) {
-    queryParams.page = parsedPage;
-  }
-  if (Number.isFinite(parsedPageSize) && parsedPageSize > 0) {
-    queryParams.pageSize = parsedPageSize;
-  }
+  assertNoPageModeLimit(query.limit);
+  const pageParams = parsePageModeParams(page, pageSize);
+  queryParams.page = pageParams.page;
+  queryParams.pageSize = pageParams.pageSize;
   if (sortField) {
     queryParams.sorting = [
       {
@@ -315,8 +315,16 @@ export class CustomerController {
   }
 
   @Post(':id/erase')
-  erase(@Param('id') id: string) {
-    return this.customFieldsGdpr.eraseCustomerPersonalData(id);
+  async erase(
+    @Param('id') id: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.customFieldsGdpr.eraseCustomerPersonalData(id);
+    // A repeated erase changed nothing: 200 instead of 201 (AUT-2665).
+    if (result.already_erased) {
+      res.status(HttpStatus.OK);
+    }
+    return result;
   }
 
   @Delete(':id')

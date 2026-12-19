@@ -31,5 +31,20 @@ tags:
 ## Open points
 
 - Confirm the 7-year retention with management / tax advisor.
-- GDPR erasure of personal data inside `before`/`after`/`diff`: redaction already applies at write time; an erasure job would need the purge flag plus a re-chain step and is out of scope here.
+- GDPR erasure of personal data inside `before`/`after`/`diff`: redaction applies at write time (AUT-2667); existing rows are cleaned once per tenant by the maintenance script below (AUT-2666).
 - `scripts/purge-empty-vehicle-update-audits.ts` now fails (append-only); it was a one-off clean-up and would otherwise leave a chain gap.
+
+## Maintenance: one-off redaction of existing rows (AUT-2666)
+
+`apps/core-api/scripts/redact-audit-log-history.ts` (`npm run audit:redact-history -w core-api`) applies the current field policy to rows written before it and re-chains the tenant. It is a CLI only: no endpoint, no scheduler, nothing in `src/` imports it, and it never deletes a row.
+
+- **Order:** the read mask for erased customers (AUT-2665) is live first. Run on QA first (dry run, then real run); production only with Dejan's explicit approval, after the backup/PITR window question is answered (backups keep old values until their window ends).
+- **Dry run (default):** `--tenant <id>` reports the number of rows to change, the affected `{entityType, entityId}` pairs and the head before; it writes nothing (the transaction is rolled back).
+- **Real run:** `AUDIT_REDACTION_CONFIRM=<tenantId>` and `--execute --operator <actor id>` (an id, never a name or e-mail). One transaction under the tenant's audit advisory lock: abort if the chain is already broken; replace values by the marker and set `entity_label` to null; recompute `prev_hash`/`hash` from the first changed row to the head; append ONE row (`source = AUDIT_HISTORY_REDACTION`, ids and counts plus the old head index and hash); replace the tenant's `audit_integrity_checks` row so the trigger re-walks the whole chain; roll back unless it is OK.
+- **Report (JSON on stdout):** head before and after (index, hash, status), changed rows, entities, maintenance row id.
+- **Anchor:** after the commit the new head is appended to the external anchor store (`AUDIT_ANCHOR_BUCKET` must be configured, otherwise `--execute` refuses to start). Older anchors of the tenant no longer match the re-chained rows; only the newest anchor is compared.
+- **Anchor check first:** before touching anything the script compares the newest external anchor with the stored row hash (same rule as the integrity view). The status (`NONE`/`OK`/`MISMATCH`/`UNAVAILABLE`/`NOT_CONFIGURED`, index, hash) is part of `before` in the dry run and the real run. A real run aborts on `MISMATCH` (the chain may have been recomputed) and when the store cannot be read.
+- **Recovery if anchoring fails after the commit:** the script prints the full report (changed rows, entities, old and new head) to stdout together with the error and exits non-zero; keep that output. The database is re-chained but the newest anchor is stale. A plain second `--execute` is refused on purpose (MISMATCH), there is no implicit retry. Run `AUDIT_REDACTION_CONFIRM=<tenantId> npm run audit:redact-history -w core-api -- --tenant <id> --anchor-only --expect-head <index>:<hash>` with the head from that report. It writes no audit row; it requires a valid chain, that the row at `<index>` has `<hash>` and is the maintenance row, and that the newest anchor is not newer than the head that run replaced. This also covers tenants that had no anchor (`NONE`) or an anchor before the first changed row (`OK`). An anchor already present at that index must carry the same hash.
+- The dry run also builds the anchor store: with `STORAGE_DRIVER=local`, `STORAGE_LOCAL_ROOT` must be set.
+- A second run without such a leftover changes nothing and adds no row.
+- QA run: record duration and row count (every row from the first change to the head is rewritten while the tenant lock is held; integrity checks wait) to plan the production window.

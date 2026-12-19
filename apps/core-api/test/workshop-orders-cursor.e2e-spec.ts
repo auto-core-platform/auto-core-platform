@@ -247,7 +247,7 @@ describe('Workshop orders cursor list (AUT-956 e2e)', () => {
       .get(ORDERS)
       .set('Authorization', bearer)
       .expect(200);
-    expect(offset.body.meta).toMatchObject({ page: 1, pageSize: 25 });
+    expect(offset.body.meta).toMatchObject({ page: 1, pageSize: 50 });
   });
 
   // Regression: GET /workshop/orders?vehicleId= returns orders of other vehicles or closed/cancelled orders (AUT-1127).

@@ -1,10 +1,11 @@
 import { parseDecimalInput } from '@/lib/decimal-input'
 import { parseEuroInput } from '@/lib/euro-input'
+import { exceedsLineItemLimit } from './task-line-item-limits'
 
 export type LineNumberKind = 'qty' | 'price' | 'hours'
 
 /** i18n keys (workshop, `taskLineEditor.error.*`) of an invalid line number. */
-export type LineNumberError = 'qtyPositive' | 'priceNegative' | 'hoursNegative' | 'notANumber' | 'tooManyDecimals'
+export type LineNumberError = 'qtyPositive' | 'priceNegative' | 'hoursNegative' | 'notANumber' | 'tooManyDecimals' | 'tooLarge'
 
 export type LineNumberResult = { ok: true; value: number | null } | { ok: false; error: LineNumberError }
 
@@ -25,7 +26,7 @@ function validatePrice(raw: string): LineNumberResult {
   const text = raw.trim()
   if (text.startsWith('-')) return { ok: false, error: 'priceNegative' }
   const parsed = parseEuroInput(text)
-  if (parsed !== null) return { ok: true, value: parsed }
+  if (parsed !== null) return exceedsLineItemLimit('price', parsed) ? { ok: false, error: 'tooLarge' } : { ok: true, value: parsed }
   return { ok: false, error: /,\d{3,}$/.test(text) ? 'tooManyDecimals' : 'notANumber' }
 }
 
@@ -41,5 +42,7 @@ export function validateLineNumber(kind: LineNumberKind, raw: string): LineNumbe
   if (kind === 'qty' && parsed <= 0) return { ok: false, error: 'qtyPositive' }
   if (kind === 'hours' && parsed < 0) return { ok: false, error: 'hoursNegative' }
   if (decimalPlaces(raw) > MAX_DECIMALS[kind]) return { ok: false, error: 'tooManyDecimals' }
+  // Above the column size the API answers 400; the field keeps the typed value and says why (AUT-2495).
+  if (exceedsLineItemLimit(kind, parsed)) return { ok: false, error: 'tooLarge' }
   return { ok: true, value: parsed }
 }

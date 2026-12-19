@@ -290,4 +290,126 @@ test.describe('AUT-1526: Zahlung zu Eingangsrechnung erfassen und stornieren', (
       })
     }
   })
+
+  /** Day relative to today on the browser clock (the dialog pre-fills today), never a literal date. */
+  const dayFromToday = (days: number) => {
+    const d = new Date()
+    d.setDate(d.getDate() + days)
+    return d
+  }
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const german = (d: Date) => `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`
+  const skontoBill = (deadlineInDays: number) => ({ skonto_percent: '2.00', skonto_deadline: iso(dayFromToday(deadlineInDays)) })
+
+  test.describe('AUT-2765: Skonto vorbelegt', () => {
+    test('WHEN Zahlung in der Frist THEN Betrag und Skonto vorbelegt, Zahlung ohne Tippen, Status Bezahlt', async ({ page }, testInfo) => {
+      const { requests } = await mockBill(page, 3000, skontoBill(7))
+      await openBill(page)
+      await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
+      const dialog = page.getByRole('dialog', { name: PAYMENT.title })
+
+      await expect(dialog.getByLabel(PAYMENT.amount)).toHaveValue('2940,00')
+      await expect(dialog.getByLabel(PAYMENT.discount)).toHaveValue('60,00')
+      await expect(dialog.getByTestId('payment-skonto-info')).toContainText(german(dayFromToday(7)))
+      await expect(dialog.getByTestId('payment-skonto-info')).toContainText('2 %')
+      await testInfo.attach('purchase-payment-skonto-prefilled-de', { body: await page.screenshot(), contentType: 'image/png' })
+
+      await dialog.getByRole('button', { name: PAYMENT.save }).click()
+      await expect.poll(() => requests.length).toBe(1)
+      expect(requests[0]).toMatchObject({ amount: 2940, discountAmount: 60 })
+      await expect(page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid })).toHaveCount(0)
+      await expect(page.getByTestId('purchase-payment-pay-1')).toContainText('2.940,00')
+      await expect(page.getByTestId('purchase-payment-pay-1')).toContainText('60,00')
+      await testInfo.attach('purchase-payment-skonto-paid-de', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN ein Klick auf Ohne Skonto THEN voller Rest ohne Abzug, und zurück', async ({ page }, testInfo) => {
+      const { requests } = await mockBill(page, 3000, skontoBill(7))
+      await openBill(page)
+      await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
+      const dialog = page.getByRole('dialog', { name: PAYMENT.title })
+
+      await dialog.getByRole('button', { name: PAYMENT.skonto.without }).click()
+      await expect(dialog.getByLabel(PAYMENT.amount)).toHaveValue('3000,00')
+      await expect(dialog.getByLabel(PAYMENT.discount)).toHaveValue('')
+      await testInfo.attach('purchase-payment-skonto-without-de', { body: await page.screenshot(), contentType: 'image/png' })
+
+      await dialog.getByRole('button', { name: PAYMENT.skonto.with }).click()
+      await expect(dialog.getByLabel(PAYMENT.amount)).toHaveValue('2940,00')
+      expect(requests).toHaveLength(0)
+    })
+
+    test('WHEN Zahlungsdatum nach der Frist THEN voller Rest ohne Skonto, Hinweis Frist abgelaufen', async ({ page }, testInfo) => {
+      await mockBill(page, 3000, skontoBill(1))
+      await openBill(page)
+      await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
+      const dialog = page.getByRole('dialog', { name: PAYMENT.title })
+      await expect(dialog.getByLabel(PAYMENT.amount)).toHaveValue('2940,00')
+
+      const late = german(dayFromToday(3))
+      await dialog.getByRole('textbox', { name: PAYMENT.date }).fill(late)
+      await dialog.getByRole('textbox', { name: PAYMENT.date }).blur()
+      await expect(dialog.getByLabel(PAYMENT.amount)).toHaveValue('3000,00')
+      await expect(dialog.getByLabel(PAYMENT.discount)).toHaveValue('')
+      await expect(dialog.getByTestId('payment-skonto-info')).toContainText(german(dayFromToday(1)))
+      await expect(dialog.getByRole('button', { name: PAYMENT.save })).toBeEnabled()
+      await testInfo.attach('purchase-payment-skonto-after-deadline-de', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN Skonto schon gebucht THEN voller Rest vorbelegt, Hinweis Skonto bereits genutzt', async ({ page }, testInfo) => {
+      await mockBill(page, 3000, skontoBill(7))
+      await openBill(page)
+      await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
+      const dialog = page.getByRole('dialog', { name: PAYMENT.title })
+      await dialog.getByLabel(PAYMENT.amount).fill('1000')
+      await dialog.getByLabel(PAYMENT.discount).fill('60')
+      await dialog.getByRole('button', { name: PAYMENT.save }).click()
+      await expect(page.getByTestId('purchase-payment-pay-1')).toContainText('60,00')
+
+      await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
+      await expect(dialog.getByLabel(PAYMENT.amount)).toHaveValue('1940,00')
+      await expect(dialog.getByLabel(PAYMENT.discount)).toHaveValue('')
+      await expect(dialog.getByTestId('payment-skonto-info')).toHaveText(PAYMENT.skonto.used)
+      await testInfo.attach('purchase-payment-skonto-used-de', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN Teilzahlung THEN kein Skonto vorbelegt oder gebucht, Dialog nennt den Grund', async ({ page }, testInfo) => {
+      const { requests } = await mockBill(page, 3000, skontoBill(7))
+      await openBill(page)
+      await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
+      const dialog = page.getByRole('dialog', { name: PAYMENT.title })
+
+      await dialog.getByLabel(PAYMENT.amount).fill('1000')
+      await expect(dialog.getByLabel(PAYMENT.discount)).toHaveValue('')
+      await expect(dialog.getByTestId('payment-skonto-info')).toContainText(PAYMENT.skonto.partial)
+      await testInfo.attach('purchase-payment-skonto-partial-de', { body: await page.screenshot(), contentType: 'image/png' })
+
+      await dialog.getByRole('button', { name: PAYMENT.save }).click()
+      await expect.poll(() => requests.length).toBe(1)
+      expect(requests[0]).not.toHaveProperty('discountAmount')
+    })
+
+    test('WHEN Rechnung ohne Skonto THEN kein Skonto-Block und voller Rest', async ({ page }, testInfo) => {
+      await mockBill(page, 3000)
+      await openBill(page)
+      await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
+      const dialog = page.getByRole('dialog', { name: PAYMENT.title })
+      await expect(dialog.getByLabel(PAYMENT.amount)).toHaveValue('3000,00')
+      await expect(dialog.getByTestId('payment-skonto-info')).toHaveCount(0)
+      await testInfo.attach('purchase-payment-no-skonto-terms-de', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN Zahlungsdialog mit Skonto auf 375px THEN kein Seiten-Scroll, Ziele mindestens 44px', async ({ page }, testInfo) => {
+      await mockBill(page, 3000, skontoBill(7))
+      await page.setViewportSize({ width: 375, height: 812 })
+      await openBill(page)
+      await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
+      const dialog = page.getByRole('dialog', { name: PAYMENT.title })
+      await expect(dialog.getByTestId('payment-skonto-info')).toBeVisible()
+      expect(await controlsShorterThan44(dialog), 'controls under 44px').toEqual([])
+      expect(await contentClippedByAncestor(dialog), 'clipped content').toEqual([])
+      expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0)
+      await testInfo.attach('purchase-payment-skonto-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  })
 })

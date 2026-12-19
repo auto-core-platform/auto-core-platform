@@ -3,12 +3,14 @@ import { useTranslation } from 'react-i18next'
 import type { AgentProposal } from '@/api/agent-proposals'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useOrderMechanicFindings } from '@/components/workshop/MechanicFindingAdvisorPanel'
+import { MechanicFindingLines } from '@/components/workshop/MechanicFindingLines'
+import { parseFindingLines, type FindingLine } from '@/lib/mechanic-finding-lines'
 
 const MECHANIC_FINDING_ACTION = 'workshop_order.mechanic_finding'
 
 export const isMechanicFindingAction = (actionType: string) => actionType === MECHANIC_FINDING_ACTION
 
-type FindingPayload = { orderId: string | null; text: string | null; mediaCount: number }
+type FindingPayload = { orderId: string | null; text: string | null; mediaCount: number; lines: FindingLine[] }
 
 const asRecord = (value: unknown): Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
@@ -21,6 +23,7 @@ export function parseFindingPayload(payload: unknown): FindingPayload {
     orderId: typeof record.workshop_order_id === 'string' ? record.workshop_order_id : null,
     text: typeof finding.text === 'string' && finding.text.trim() ? finding.text : null,
     mediaCount: Array.isArray(finding.media) ? finding.media.length : 0,
+    lines: parseFindingLines(finding.proposed_line_items ?? record.proposed_line_items),
   }
 }
 
@@ -70,7 +73,7 @@ type PhotoRef = { id: string; caption: string | null; read_url: string; mime_typ
 /** Finding text up front, photos as thumbnails (signed URLs of the order's findings); no raw JSON. */
 export function MechanicFindingEvidence({ proposal }: { proposal: AgentProposal }) {
   const { t } = useTranslation('agent')
-  const { orderId, text, mediaCount } = parseFindingPayload(proposal.payload_json)
+  const { orderId, text, mediaCount, lines } = parseFindingPayload(proposal.payload_json)
   const query = useOrderMechanicFindings(mediaCount > 0 ? orderId : null)
   const photos = (query.data?.find((entry) => entry.proposal_id === proposal.id)?.media ?? []).filter(
     (item) => item.read_url && item.mime_type.startsWith('image/'),
@@ -79,6 +82,7 @@ export function MechanicFindingEvidence({ proposal }: { proposal: AgentProposal 
   return (
     <div className="space-y-2" data-testid={`finding-evidence-${proposal.id}`}>
       {text && <p className="whitespace-pre-wrap text-sm text-foreground">{text}</p>}
+      <MechanicFindingLines lines={lines} testId={`finding-lines-${proposal.id}`} />
       {mediaCount > 0 && query.isLoading && (
         <p className="text-xs text-muted-foreground">{t('approvals.finding.photosLoading')}</p>
       )}

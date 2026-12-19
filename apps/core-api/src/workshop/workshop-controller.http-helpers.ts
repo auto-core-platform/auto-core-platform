@@ -1,29 +1,15 @@
-import { applyDecorators, BadRequestException } from '@nestjs/common';
+import { applyDecorators } from '@nestjs/common';
 import { ApiQuery } from '@nestjs/swagger';
+import { parsePageModeParams } from '../common/list-cursor/index.js';
 import type { Response } from 'express';
 import { pipeline } from 'node:stream/promises';
 import type { WorkshopPdfService } from './workshop-pdf.service.js';
-
-function parsePositiveInteger(value?: string): number | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (!/^\d+$/.test(value) || parseInt(value, 10) <= 0) {
-    throw new BadRequestException(
-      'page and pageSize must be positive integers',
-    );
-  }
-  return parseInt(value, 10);
-}
 
 export function parsePaginationParams(
   page?: string,
   pageSize?: string,
 ): { page?: number; pageSize?: number } {
-  return {
-    page: parsePositiveInteger(page),
-    pageSize: parsePositiveInteger(pageSize),
-  };
+  return parsePageModeParams(page, pageSize);
 }
 
 export function ApiWorkshopPaginationQueries() {

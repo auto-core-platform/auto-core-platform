@@ -5,6 +5,7 @@ import {
   CustomerNoteRetentionClass,
 } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
+import { GDPR_ERASURE_AUDIT_SOURCE } from '../audit/audit-erased-customers.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { auditEntityTypeSpellings } from '../audit/audit-entity-type.util.js';
@@ -22,6 +23,30 @@ export interface Art15CustomFieldEntry {
   archived: boolean;
   value: unknown;
 }
+
+/** Customer columns the erasure clears; the audit row names them and never holds their values. */
+const ERASED_CUSTOMER_FIELDS = [
+  'company_name',
+  'first_name',
+  'last_name',
+  'email',
+  'phone',
+  'vat_id',
+  'address_street',
+  'address_zip',
+  'address_city',
+  'salutation',
+  'title',
+  'title_suffix',
+  'letter_salutation',
+  'block_reason',
+  'legacy_restricted_reason',
+  'payment_terms_text',
+  'custom_fields',
+] as const;
+
+/** Thrown inside the erase transaction to roll it back when another erase already finished. */
+class CustomerAlreadyErasedError extends Error {}
 
 @Injectable()
 export class CustomFieldsGdprService {
@@ -397,83 +422,121 @@ export class CustomFieldsGdprService {
       throw new NotFoundException(`Customer with ID ${customerId} not found`);
     }
 
-    await this.prisma.$transaction(async (tx) => {
-      // Vehicle rows first: a vehicle PATCH locks its row and then the customer row (FK check), so erasing the
-      // customer row before the vehicles lets both transactions wait on each other (deadlock).
-      await tx.vehicle.updateMany({
-        where: { tenant_id: tenantId, customer_id: customerId },
-        data: { custom_fields: {} },
-      });
+    // A second erase is a no-op: no write and no audit row (AUT-2665).
+    if (await this.isCustomerErased(tenantId, customerId)) {
+      return { id: customerId, erased: true, already_erased: true };
+    }
 
-      await tx.customer.updateMany({
-        where: { id: customerId, tenant_id: tenantId },
-        data: withPhoneDigits({
-          company_name: null,
-          first_name: 'Anonymisiert',
-          last_name: 'Kunde',
-          email: null,
-          phone: null,
-          vat_id: null,
-          address_street: null,
-          address_zip: null,
-          address_city: null,
-          salutation: null,
-          title: null,
-          title_suffix: null,
-          letter_salutation: null,
-          block_reason: null,
-          legacy_restricted_reason: null,
-          payment_terms_text: null,
-          contact_email_ok: false,
-          custom_fields: {},
-        }),
-      });
+    const alreadyErased = await this.prisma
+      .$transaction(async (tx) => {
+        // Vehicle rows first: a vehicle PATCH locks its row and then the customer row (FK check), so erasing the
+        // customer row before the vehicles lets both transactions wait on each other (deadlock).
+        await tx.vehicle.updateMany({
+          where: { tenant_id: tenantId, customer_id: customerId },
+          data: { custom_fields: {} },
+        });
 
-      await tx.customerContactPoint.updateMany({
-        where: { tenant_id: tenantId, customer_id: customerId },
-        data: {
-          encrypted_address: 'ERASED',
-          is_current: false,
-        },
-      });
+        await tx.customer.updateMany({
+          where: { id: customerId, tenant_id: tenantId },
+          data: withPhoneDigits({
+            company_name: null,
+            first_name: 'Anonymisiert',
+            last_name: 'Kunde',
+            email: null,
+            phone: null,
+            vat_id: null,
+            address_street: null,
+            address_zip: null,
+            address_city: null,
+            salutation: null,
+            title: null,
+            title_suffix: null,
+            letter_salutation: null,
+            block_reason: null,
+            legacy_restricted_reason: null,
+            payment_terms_text: null,
+            contact_email_ok: false,
+            custom_fields: {},
+          }),
+        });
 
-      await tx.customerNote.deleteMany({
-        where: {
-          tenant_id: tenantId,
-          customer_id: customerId,
-          legal_hold: false,
-          retention_class: CustomerNoteRetentionClass.OPERATIONAL,
-        },
-      });
+        // The customer update above holds the row lock until commit, so a concurrent erase that finished first is
+        // visible here; roll back this attempt instead of writing a second erasure row.
+        if (await this.isCustomerErased(tenantId, customerId, tx)) {
+          throw new CustomerAlreadyErasedError();
+        }
 
-      await tx.customerNote.updateMany({
-        where: {
-          tenant_id: tenantId,
-          customer_id: customerId,
-          OR: [
-            { legal_hold: true },
-            { retention_class: CustomerNoteRetentionClass.CLAIMS_3Y },
-          ],
-        },
-        data: {
-          erasure_restricted: true,
-          pinned: false,
-        },
-      });
+        await tx.customerContactPoint.updateMany({
+          where: { tenant_id: tenantId, customer_id: customerId },
+          data: {
+            encrypted_address: 'ERASED',
+            is_current: false,
+          },
+        });
 
-      await this.auditService.recordTenantMutation(
-        {
-          entityType: 'Customer',
-          entityId: customerId,
-          action: AuditLogAction.UPDATE,
-          actorUserId,
-          source: 'GDPR_ERASURE',
-          after: { erased: true, custom_fields_cleared: true },
+        await tx.customerNote.deleteMany({
+          where: {
+            tenant_id: tenantId,
+            customer_id: customerId,
+            legal_hold: false,
+            retention_class: CustomerNoteRetentionClass.OPERATIONAL,
+          },
+        });
+
+        await tx.customerNote.updateMany({
+          where: {
+            tenant_id: tenantId,
+            customer_id: customerId,
+            OR: [
+              { legal_hold: true },
+              { retention_class: CustomerNoteRetentionClass.CLAIMS_3Y },
+            ],
+          },
+          data: {
+            erasure_restricted: true,
+            pinned: false,
+          },
+        });
+
+        await this.auditService.recordTenantMutation(
+          {
+            entityType: 'Customer',
+            entityId: customerId,
+            action: AuditLogAction.UPDATE,
+            actorUserId,
+            source: GDPR_ERASURE_AUDIT_SOURCE,
+            after: { erased: true },
+            redactedFields: [...ERASED_CUSTOMER_FIELDS],
+          },
+          tx,
+        );
+      })
+      .then(
+        () => false,
+        (error: unknown) => {
+          if (error instanceof CustomerAlreadyErasedError) return true;
+          throw error;
         },
-        tx,
       );
-    });
 
-    return { id: customerId, erased: true };
+    return { id: customerId, erased: true, already_erased: alreadyErased };
+  }
+
+  /** True once a GDPR_ERASURE audit row exists for the customer (the customer table has no erased flag). */
+  private async isCustomerErased(
+    tenantId: string,
+    customerId: string,
+    client: Pick<PrismaService, 'auditLog'> = this.prisma,
+  ): Promise<boolean> {
+    const row = await client.auditLog.findFirst({
+      where: {
+        tenant_id: tenantId,
+        entity_type: 'Customer',
+        entity_id: customerId,
+        source: GDPR_ERASURE_AUDIT_SOURCE,
+      },
+      select: { id: true },
+    });
+    return row !== null;
   }
 }

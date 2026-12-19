@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildPaymentPayload, initialPaymentValues } from './purchase-payment-form'
+import { buildPaymentPayload, changePaymentValue, initialPaymentValues, withSkonto } from './purchase-payment-form'
+import { skontoState } from './purchase-payment-skonto'
 
 describe('purchase payment form (AUT-1526)', () => {
     it('WHEN the dialog opens THEN date is today and amount is the open amount with comma', () => {
@@ -116,6 +117,69 @@ describe('purchase payment form (AUT-1526)', () => {
                 error: 'dateBeforeInvoice',
             })
             expect('payload' in buildPaymentPayload({ ...values, paidAt: '2026-12-01' }, 100, terms)).toBe(true)
+        })
+    })
+})
+
+describe('Skonto pre-fill (AUT-2765)', () => {
+    const terms = { total: 3000, skontoPercent: 2, skontoDeadline: '2026-12-26', discountUsed: 0 }
+
+    it('WHEN the date is inside the deadline THEN amount and Skonto are pre-filled (2.940,00 + 60,00)', () => {
+        expect(initialPaymentValues('2026-12-19', 3000, terms)).toEqual({
+            paidAt: '2026-12-19',
+            amount: '2940,00',
+            discount: '60,00',
+            note: '',
+        })
+        expect(buildPaymentPayload(initialPaymentValues('2026-12-19', 3000, terms), 3000, { ...terms, invoiceDate: '2026-12-01', canOverrideSkonto: false })).toEqual({
+            payload: { paidAt: '2026-12-19', amount: 2940, discountAmount: 60 },
+        })
+    })
+
+    it('WHEN the deadline passed or Skonto is used THEN the full rest is pre-filled', () => {
+        expect(initialPaymentValues('2026-12-27', 3000, terms)).toMatchObject({ amount: '3000,00', discount: '' })
+        expect(initialPaymentValues('2026-12-19', 1500, { ...terms, discountUsed: 60 })).toMatchObject({
+            amount: '1500,00',
+            discount: '',
+        })
+    })
+
+    it('WHEN the bill has no Skonto terms THEN nothing changes', () => {
+        expect(initialPaymentValues('2026-12-19', 100, { ...terms, skontoPercent: null, skontoDeadline: null })).toMatchObject({
+            amount: '100,00',
+            discount: '',
+        })
+    })
+
+    it('WHEN the date moves past the deadline and back THEN the deduction follows a full payment', () => {
+        const start = initialPaymentValues('2026-12-19', 3000, terms)
+        const late = changePaymentValue(start, 'paidAt', '2026-12-27', 3000, terms)
+        expect(late).toMatchObject({ amount: '3000,00', discount: '' })
+        expect(changePaymentValue(late, 'paidAt', '2026-12-26', 3000, terms)).toMatchObject({
+            amount: '2940,00',
+            discount: '60,00',
+        })
+    })
+
+    it('WHEN the amount is lowered to a partial payment THEN the pre-filled Skonto is dropped', () => {
+        const start = initialPaymentValues('2026-12-19', 3000, terms)
+        const partial = changePaymentValue(start, 'amount', '1000', 3000, terms)
+        expect(partial).toMatchObject({ amount: '1000', discount: '' })
+        expect(changePaymentValue(partial, 'paidAt', '2026-12-20', 3000, terms)).toMatchObject({ amount: '1000', discount: '' })
+    })
+
+    it('WHEN switching to "without Skonto" and back THEN full rest and offer alternate', () => {
+        const start = initialPaymentValues('2026-12-19', 3000, terms)
+        const without = withSkonto(start, 3000, terms, false)
+        expect(without).toMatchObject({ amount: '3000,00', discount: '' })
+        expect(withSkonto(without, 3000, terms, true)).toMatchObject({ amount: '2940,00', discount: '60,00' })
+    })
+
+    it('rounds the Skonto half up to cents like the backend', () => {
+        expect(skontoState('2026-12-19', 100.5, { ...terms, total: 100.5, skontoPercent: 3 })).toMatchObject({
+            kind: 'offer',
+            discount: 3.02,
+            pay: 97.48,
         })
     })
 })

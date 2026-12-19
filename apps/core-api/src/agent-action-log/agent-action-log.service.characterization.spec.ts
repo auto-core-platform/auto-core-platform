@@ -424,6 +424,35 @@ describe('AgentActionLogService characterization', () => {
       occurred_at: new Date(Date.UTC(2026, 9, 10, 10, 0, 0)),
     });
 
+    it('returns no old values of an erased customer in the trace audit entries (AUT-2665)', async () => {
+      prisma.agentActionLog.findMany.mockResolvedValue([logRow()]);
+      const prePolicyRow = {
+        ...auditRow(1),
+        entity_label: 'Erika Mustermann',
+        before: { last_name: 'Mustermann' },
+        after: { last_name: 'Neu' },
+        diff: { last_name: { before: 'Mustermann', after: 'Neu' } },
+      };
+      prisma.auditLog.findMany.mockImplementation(
+        ({ where }: { where: { source?: string } }) =>
+          Promise.resolve(
+            where.source === 'GDPR_ERASURE'
+              ? [{ entity_id: 'customer-1' }]
+              : [prePolicyRow],
+          ),
+      );
+
+      const result = await service.findByTraceId(traceId);
+
+      expect(JSON.stringify(result.auditEntries)).not.toContain('Mustermann');
+      expect(result.auditEntries[0]).toMatchObject({
+        entityLabel: null,
+        before: null,
+        after: null,
+        diff: null,
+      });
+    });
+
     it('queries audit entries with the lowercase trace id for an uppercase UUID', async () => {
       const upper = traceId.toUpperCase();
       prisma.agentActionLog.findMany.mockResolvedValue([logRow()]);

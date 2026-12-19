@@ -1,5 +1,6 @@
 import { parseEuroInput } from '@/lib/euro-input'
 import type { RecordPurchaseInvoicePaymentDto } from '@/api/types'
+import { skontoAmount, skontoState, type SkontoTerms } from './purchase-payment-skonto'
 
 export type PaymentFormValues = {
     paidAt: string
@@ -19,13 +20,9 @@ export type PaymentFormError =
     | 'noteRequired'
 
 /** Terms of the bill the dialog checks against; the server stays the authority (AUT-2573). */
-export type PaymentTerms = {
+export type PaymentTerms = SkontoTerms & {
     /** ISO day (yyyy-MM-dd) of the invoice date: payments before it are rejected. */
     invoiceDate: string
-    total: number
-    skontoPercent: number | null
-    /** ISO day (yyyy-MM-dd): last day with Skonto. */
-    skontoDeadline: string | null
     /** Holder of `purchase.invoice.skonto_override`: may deviate with a note. */
     canOverrideSkonto: boolean
 }
@@ -37,7 +34,7 @@ export function skontoDeviates(values: PaymentFormValues, terms: PaymentTerms): 
     const discount = values.discount.trim() === '' ? 0 : parseEuroInput(values.discount)
     if (discount === null || discount <= 0) return false
     if (terms.skontoPercent === null) return true
-    const allowed = Math.round(terms.total * terms.skontoPercent) / 100
+    const allowed = skontoAmount(terms.total, terms.skontoPercent)
     const late = terms.skontoDeadline !== null && values.paidAt > terms.skontoDeadline
     return late || toCents(discount) > toCents(allowed) + 1
 }
@@ -96,7 +93,51 @@ export function buildPaymentPayload(
     }
 }
 
-/** Opening values: today and the full open amount (German decimal comma). */
-export function initialPaymentValues(today: string, openAmount: number): PaymentFormValues {
-    return { paidAt: today, amount: openAmount.toFixed(2).replace('.', ','), discount: '', note: '' }
+const formatInput = (value: number) => value.toFixed(2).replace('.', ',')
+
+/** Amount and Skonto for a payment date: Skonto only inside the deadline, else the full open amount. */
+function fullPaymentFields(paidAt: string, openAmount: number, terms?: SkontoTerms) {
+    const offer = terms ? skontoState(paidAt, openAmount, terms) : null
+    return offer?.kind === 'offer'
+        ? { amount: formatInput(offer.pay), discount: formatInput(offer.discount) }
+        : { amount: formatInput(openAmount), discount: '' }
+}
+
+/** Opening values: today and the full open amount (German decimal comma), minus Skonto inside the deadline. */
+export function initialPaymentValues(today: string, openAmount: number, terms?: SkontoTerms): PaymentFormValues {
+    return { paidAt: today, ...fullPaymentFields(today, openAmount, terms), note: '' }
+}
+
+/** Pays the full rest with or without the offered Skonto (one click in the dialog). */
+export function withSkonto(values: PaymentFormValues, openAmount: number, terms: SkontoTerms, on: boolean) {
+    const fields = on ? fullPaymentFields(values.paidAt, openAmount, terms) : { amount: formatInput(openAmount), discount: '' }
+    return { ...values, ...fields }
+}
+
+/**
+ * Applies one edit. A new date re-fits a full payment to the Skonto deadline; a partial amount drops the Skonto the
+ * dialog pre-filled (product decision: Skonto only for a full payment inside the deadline).
+ */
+export function changePaymentValue(
+    values: PaymentFormValues,
+    key: keyof PaymentFormValues,
+    value: string,
+    openAmount: number,
+    terms?: SkontoTerms,
+): PaymentFormValues {
+    const next = { ...values, [key]: value }
+    if (!terms) return next
+    if (key === 'paidAt') {
+        const amount = parseEuroInput(values.amount)
+        const discount = values.discount.trim() === '' ? 0 : parseEuroInput(values.discount)
+        const full = amount !== null && discount !== null && toCents(amount) + toCents(discount) === toCents(openAmount)
+        return full ? { ...next, ...fullPaymentFields(value, openAmount, terms) } : next
+    }
+    if (key === 'amount') {
+        const offer = skontoState(values.paidAt, openAmount, terms)
+        const preset = offer?.kind === 'offer' && values.discount === formatInput(offer.discount)
+        const typed = parseEuroInput(value)
+        if (preset && (typed === null || toCents(typed) !== toCents(offer.pay))) return { ...next, discount: '' }
+    }
+    return next
 }

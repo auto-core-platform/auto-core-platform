@@ -156,7 +156,7 @@ export function useApproveAgentProposal() {
 
       return response.json()
     },
-    onSuccess: () => {
+    onSettled: () => {
       invalidateProposalQueries(queryClient)
     },
   })
@@ -219,7 +219,7 @@ export function useRejectAgentProposal() {
 
       return response.json()
     },
-    onSuccess: () => {
+    onSettled: () => {
       invalidateProposalQueries(queryClient)
     },
   })

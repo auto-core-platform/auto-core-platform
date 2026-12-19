@@ -5,6 +5,7 @@ import { useApproveAgentProposal, type AgentProposal } from '@/api/agent-proposa
 import { getApiErrorBody } from '@/api/api-error'
 import { getErrorMessage } from '@/lib/error-utils'
 import { useReasonLocalizer } from '../proposal-reason'
+import { loadSettledProposalMessage } from '../settled-proposal'
 
 const serverMessageOf = (err: unknown): string | undefined => {
   const message = getApiErrorBody(err)?.message
@@ -21,8 +22,11 @@ export function useApproveProposal() {
       await approveMutation.mutateAsync(proposal.id)
       toast.success(t('approvals.approveSuccess'))
     } catch (err: unknown) {
+      const settled = await loadSettledProposalMessage(proposal.id, t, localize)
       toast.error(
-        localize(null, serverMessageOf(err)) ?? getErrorMessage(err, t('approvals.approveError')),
+        settled ??
+          localize(null, serverMessageOf(err)) ??
+          getErrorMessage(err, t('approvals.approveError')),
       )
     }
   }
