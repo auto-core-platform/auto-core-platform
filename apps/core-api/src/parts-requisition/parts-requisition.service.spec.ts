@@ -1,6 +1,7 @@
 import {
   ConflictException,
   ForbiddenException,
+  NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
@@ -972,7 +973,7 @@ describe('PartsRequisitionService', () => {
             { workshopTaskLineItemId: lineId, quantity: 1, unitCost: 10 },
           ],
         }),
-      ).rejects.toThrow();
+      ).rejects.toBeInstanceOf(NotFoundException);
 
       // Requisition and order share one transaction: the rejection rolls the requisition back with it.
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
@@ -990,7 +991,7 @@ describe('PartsRequisitionService', () => {
             { workshopTaskLineItemId: lineId, quantity: 1, unitCost: 10 },
           ],
         }),
-      ).toThrow();
+      ).toThrow(UnprocessableEntityException);
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
   });

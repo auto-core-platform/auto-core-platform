@@ -319,6 +319,28 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       expect(response.status).toBe(403);
     });
 
+    it('rejects TECH sessions on the one-request order (AUT-2758)', async () => {
+      const techIdentity = await createTechIdentity(fixture);
+
+      const response = await request(app.getHttpServer())
+        .post('/api/parts-requisitions/order')
+        .set('Authorization', `Bearer ${techIdentity.authToken}`)
+        .send({
+          vehicleMakeBrandId: fixture.brandId,
+          vendorId: fixture.vendorId,
+          items: [
+            {
+              workshopTaskLineItemId: fixture.lineId,
+              quantity: 1,
+              unitCost: 10,
+            },
+          ],
+        });
+
+      expect(response.status).toBe(403);
+      expect(await fixture.prisma.partsRequisition.count()).toBe(0);
+    });
+
     it.each(['TECH', 'ACCOUNTING'] as const)(
       'rejects %s on the shortages list',
       async (role) => {
@@ -473,7 +495,7 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
             },
           ],
         });
-      expect(rejected.status).toBeGreaterThanOrEqual(400);
+      expect(rejected.status).toBe(404);
       expect(await fixture.prisma.partsRequisition.count()).toBe(0);
       expect(
         await fixture.prisma.partsReservation.count({
@@ -490,6 +512,27 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
         ),
       ).toContain(fixture.lineId);
 
+      // The original symptom: after a rejected order the free stock must be pickable (no 422 WORKSHOP_PICK_QUANTITY_EXCEEDS_LINE).
+      const picked = await request(app.getHttpServer())
+        .post(`/api/workshop/orders/${fixture.orderId}/pick-parts`)
+        .set('Authorization', `Bearer ${fixture.authToken}`)
+        .send({
+          destinationLocationId: fixture.stagingLocationId,
+          items: [
+            {
+              workshopTaskLineItemId: fixture.lineId,
+              quantity: 1,
+              sourceLocationId: fixture.sourceLocationId,
+            },
+          ],
+        });
+      expect(picked.status).toBe(201);
+      expect(JSON.stringify(picked.body)).not.toContain(
+        'WORKSHOP_PICK_QUANTITY_EXCEEDS_LINE',
+      );
+    });
+
+    it('orders a shortage in one request and links the slice to the new purchase order item (AUT-2758)', async () => {
       const ordered = await request(app.getHttpServer())
         .post('/api/parts-requisitions/order')
         .set('Authorization', `Bearer ${fixture.authToken}`)
