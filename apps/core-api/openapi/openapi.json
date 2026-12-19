@@ -37110,6 +37110,16 @@
             "nullable": true,
             "example": "12.50",
             "description": "Catalog cost price, offered as a default unit cost."
+          },
+          "catalogItemBrandId": {
+            "type": "number",
+            "nullable": true,
+            "description": "Brand of the catalog article (AUT-2757); the vendor must carry it, not the vehicle make."
+          },
+          "catalogItemBrandName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the article brand, for messages."
           }
         },
         "required": [
@@ -37128,7 +37138,9 @@
           "plate",
           "scheduledStartAt",
           "catalogItemId",
-          "suggestedUnitCost"
+          "suggestedUnitCost",
+          "catalogItemBrandId",
+          "catalogItemBrandName"
         ]
       },
       "PartsRequisitionItemDto": {

@@ -17,6 +17,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_ORDER_ALREADY_INVOICED',
   'INVOICE_NOT_DRAFT',
   'CREDIT_NOTE_STALE',
+  'VENDOR_BRAND_NOT_SUPPORTED',
   'BANK_ALLOCATION_INVALID_AMOUNT',
   'BANK_ALLOCATION_EXCEEDS_BALANCE',
   'BANK_ALLOCATION_EXCEEDS_TRANSFER',
@@ -1556,6 +1557,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   BANK_STATEMENT_INVALID_ENTRY: ['entry', 'field'],
   // AUT-2546: the invoice status that blocks the allocation (a fixed enum value, never an id or amount).
   BANK_INVOICE_NOT_OPEN: ['invoiceStatus'],
+  // AUT-2757: vendor, article brand and article number of the refused purchase-order line.
+  VENDOR_BRAND_NOT_SUPPORTED: ['vendorName', 'brandName', 'itemNo'],
   // Names the 1-based package position and the code/SKU that matched nothing.
   LABOR_PACKAGE_OPERATION_NOT_FOUND: ['position', 'reference'],
   LABOR_PACKAGE_PART_NOT_FOUND: ['position', 'reference'],

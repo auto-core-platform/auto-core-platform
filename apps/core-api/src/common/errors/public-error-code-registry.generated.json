@@ -4785,6 +4785,14 @@
       "public": true,
       "params": []
     },
+    "VENDOR_BRAND_NOT_SUPPORTED": {
+      "public": true,
+      "params": [
+        "vendorName",
+        "brandName",
+        "itemNo"
+      ]
+    },
     "VENDOR_COUNTRY_INVALID": {
       "public": true,
       "params": []

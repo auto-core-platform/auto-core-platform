@@ -225,7 +225,11 @@ describe('parts-requisition-lifecycle.helpers', () => {
         description: 'Oil Filter',
         quantity: new Prisma.Decimal(5),
         catalog_item_id: 'cat-1',
-        catalog_item: { cost_price: new Prisma.Decimal('3.5') },
+        catalog_item: {
+          cost_price: new Prisma.Decimal('3.5'),
+          brand_id: 7,
+          brand: { name: 'Bosch' },
+        },
         parts_reservations: [
           {
             quantity: new Prisma.Decimal(2),
@@ -270,6 +274,8 @@ describe('parts-requisition-lifecycle.helpers', () => {
         scheduledStartAt: new Date('2026-12-09T08:00:00.000Z'),
         catalogItemId: 'cat-1',
         suggestedUnitCost: '3.5',
+        catalogItemBrandId: 7,
+        catalogItemBrandName: 'Bosch',
       });
     });
 
@@ -432,6 +438,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
           findMany: jest.fn().mockResolvedValue([
             {
               id: 'cat-1',
+              sku: 'BP-1020-DEN',
               brand_id: 8,
               brand: { id: 8, name: 'Denso' },
             },
@@ -471,7 +478,15 @@ describe('parts-requisition-lifecycle.helpers', () => {
           vendor,
           reservations as any,
         ),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toMatchObject({
+        status: 400,
+        response: {
+          code: 'VENDOR_BRAND_NOT_SUPPORTED',
+          vendorName: 'Bosch Dealer',
+          brandName: 'Denso',
+          itemNo: 'BP-1020-DEN',
+        },
+      });
     });
   });
 
