@@ -21,6 +21,7 @@ import {
   useUpdateLeave,
   useUpdateWorkSchedule,
 } from './hr'
+import { accessForRole } from '@/access/test-access'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { employeeKeys } from './employees'
 import { workshopKeys } from './workshop'
@@ -31,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   fetchWithAuth: vi.fn(),
 }))
 
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('OWNER') }))
 vi.mock('./client', () => ({
   fetchWithAuth: mocks.fetchWithAuth,
 }))

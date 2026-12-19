@@ -85,6 +85,7 @@ import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorato
   UpdateInventoryItemDto,
 )
 @Controller('inventory')
+@UseGuards(PermissionGuard)
 export class InventoryController {
   constructor(
     private readonly inventoryService: InventoryService,
@@ -103,7 +104,6 @@ export class InventoryController {
   }
 
   @Get('sku-lookup/:sku')
-  @UseGuards(PermissionGuard)
   @ApiOperation({
     summary:
       'Find the item that already holds a part number (trimmed, case-insensitive)',
@@ -286,7 +286,6 @@ export class InventoryController {
   }
 
   @Post(':id/move')
-  @UseGuards(PermissionGuard)
   @ApiCreatedResponse({ type: MoveInventoryStockResponseDto })
   async moveStock(
     @Param('id', ResourceIdPipe) id: string,
@@ -302,7 +301,6 @@ export class InventoryController {
   }
 
   @Delete(':id/default-location')
-  @UseGuards(PermissionGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiQuery({
     name: 'warehouseRootId',
@@ -456,7 +454,6 @@ export class InventoryController {
   }
 
   @Post()
-  @UseGuards(PermissionGuard)
   @ApiCreatedResponse({ type: CatalogItemResponseDto })
   async createItem(@Body() createInventoryItemDto: CreateInventoryItemDto) {
     const { initial_stock: initialStock, ...itemData } = createInventoryItemDto;

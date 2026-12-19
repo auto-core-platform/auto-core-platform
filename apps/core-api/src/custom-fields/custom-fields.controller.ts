@@ -24,9 +24,10 @@ import {
   ReorderCustomFieldDefinitionsDto,
   UpdateCustomFieldDefinitionDto,
 } from './dto/custom-field.dto.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 
 @Controller('custom-fields')
-@UseGuards(CustomFieldsEnabledGuard)
+@UseGuards(CustomFieldsEnabledGuard, PermissionGuard)
 export class CustomFieldsController {
   constructor(private readonly customFieldsService: CustomFieldsService) {}
 

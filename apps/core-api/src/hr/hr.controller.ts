@@ -1,4 +1,5 @@
 import {
+  UseGuards,
   Body,
   Controller,
   Get,
@@ -55,9 +56,11 @@ import { HrAttendanceService } from './hr-attendance.service.js';
 import { HrAttendanceShiftService } from './hr-attendance-shift.service.js';
 import { HrLeaveService } from './hr-leave.service.js';
 import { HrWorkScheduleService } from './hr-work-schedule.service.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 
 @ApiTags('HR')
 @Controller('hr')
+@UseGuards(PermissionGuard)
 export class HrController {
   constructor(
     private readonly attendance: HrAttendanceService,

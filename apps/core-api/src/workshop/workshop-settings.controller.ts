@@ -1,4 +1,12 @@
-import { Body, Controller, Get, HttpCode, Post, Put } from '@nestjs/common';
+import {
+  UseGuards,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Post,
+  Put,
+} from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   UpdateWorkshopSettingsDto,
@@ -7,9 +15,11 @@ import {
 import { CopyFromSiteDto } from './dto/workshop-copy-from-site.dto.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 import { WorkshopSiteCopyService } from './workshop-site-copy.service.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 
 @ApiTags('Workshop')
 @Controller('workshop/settings')
+@UseGuards(PermissionGuard)
 export class WorkshopSettingsController {
   constructor(
     private readonly settingsService: WorkshopSettingsService,

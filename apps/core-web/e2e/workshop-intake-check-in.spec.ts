@@ -8,7 +8,7 @@ import { mockEmptyLastOdometer } from './utils/start-service-mocks'
 /** AUT-1952: the intake leads into the vehicle check-in; km/fuel are entered once. */
 const ORDER_ID = 'order-aut1952'
 const E2E_SITE_ID = 'e2e-site-1'
-const PERMISSIONS = ['customer.read', 'workshop.order.read', 'workshop.order.register', 'workshop.order.create', 'invoice.read']
+const PERMISSIONS = ['customer.read', 'workshop.order.read', 'workshop.order.register', 'workshop.order.create', 'workshop.check_in.read', 'invoice.read']
 const SEARCH_RESULT = {
   data: {
     vehicles: [

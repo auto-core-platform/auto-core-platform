@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
 import {
   useCustomFieldDefinitions,
@@ -189,7 +191,8 @@ export function CustomFieldsSection({
   onSaveField,
 }: CustomFieldsSectionProps) {
   const { data: session } = useAuthSession()
-  if (!session?.customFieldsEnabled) {
+  const allowed = can(useAccess(), 'custom_field.definition.read')
+  if (!session?.customFieldsEnabled || !allowed) {
     return null
   }
 

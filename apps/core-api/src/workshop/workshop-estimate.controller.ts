@@ -73,6 +73,7 @@ import { WorkshopEstimateApprovalService } from './workshop-estimate-approval.se
 import { WorkshopOverrunNoticeService } from './workshop-overrun-notice.service.js';
 import { WorkshopMechanicFindingService } from './workshop-mechanic-finding.service.js';
 import { WorkshopMechanicFindingListResponseDto } from './dto/workshop-mechanic-finding.dto.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 
 async function servePdfDownload(
   estimates: WorkshopEstimateService,
@@ -94,6 +95,7 @@ async function servePdfDownload(
 
 @ApiTags('Workshop')
 @Controller('workshop')
+@UseGuards(PermissionGuard)
 export class WorkshopEstimateController {
   constructor(
     private readonly estimates: WorkshopEstimateService,
