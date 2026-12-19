@@ -191,6 +191,13 @@
       "serverConfirmedReason": "Ordering raises a requisition, reserves parts for the jobs and creates the purchase order with its number. The page opens the created order only after the server answers."
     },
     {
+      "operationId": "parts-requisition.reserve-shortage",
+      "owningHook": "useReserveShortage",
+      "sourceFile": "api/parts-requisitions.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Reserving books stock for the job and shrinks the free quantity of the bin. The server checks the free stock again, so the line only leaves the queue after it answers."
+    },
+    {
       "operationId": "purchase-order.item.add",
       "owningHook": "useAddPOItems",
       "sourceFile": "api/purchase-orders.ts",

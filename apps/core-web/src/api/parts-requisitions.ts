@@ -120,3 +120,17 @@ export function useOrderShortages() {
     },
   })
 }
+
+export type ReserveShortageInput = { workshopTaskLineItemId: string; quantity: number; locationId: string }
+
+/** Reserves the whole shortage of one line from the bin the server named; the line leaves the queue (AUT-2763). */
+export function useReserveShortage() {
+  const queryClient = useQueryClient()
+  return useMutation<unknown, Error, ReserveShortageInput>({
+    mutationKey: [...partsShortageKeys.all, 'reserve'],
+    mutationFn: (input) => postJson('/api/parts-reservations', input, i18n.t('finance:shortages.reserveFailed')),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: partsShortageKeys.all })
+    },
+  })
+}

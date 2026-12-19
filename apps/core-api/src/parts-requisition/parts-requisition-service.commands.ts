@@ -72,7 +72,7 @@ function queryPartsShortagesCommand(
     `Querying part shortages for order ${query.workshopOrderId ?? 'all'}`,
   );
   return runAuthorized(deps, (tx, tenantId, siteId) =>
-    fetchShortages(tx, tenantId, siteId, query),
+    fetchShortages(tx, tenantId, siteId, query, deps.atpService),
   );
 }
 

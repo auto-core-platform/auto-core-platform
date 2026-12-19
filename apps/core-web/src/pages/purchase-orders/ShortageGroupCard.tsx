@@ -18,7 +18,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDate, formatQuantity } from '@/lib/format'
 import type { PendingRequisition } from './pending-requisitions'
-import { articleBrandIds, blockingShortages, isOrderable, parseUnitCost, vendorsForBrands, type ShortageGroup } from './shortage-groups'
+import { ShortageReserveButton, ShortageStockLine } from './ShortageStockLine'
+import { articleBrandIds, blockingShortages, isCoveredByStock, isOrderable, parseUnitCost, vendorsForBrands, type ShortageGroup } from './shortage-groups'
 
 function JobSummary({ shortage }: { shortage: PartsShortage }) {
   const { t } = useTranslation('finance')
@@ -66,7 +67,9 @@ function ShortageRow({
         <div className="font-medium break-words">{label}</div>
         <JobSummary shortage={shortage} />
         {shortage.catalogItemId && !orderable ? <div className="text-sm text-warning">{t('shortages.noBrand')}</div> : null}
+        <ShortageStockLine shortage={shortage} />
       </div>
+      <ShortageReserveButton shortage={shortage} />
       {shortage.catalogItemId ? null : (
         <>
           <Button type="button" variant="outline" size="sm" className="max-sm:min-h-11" data-action-id={ENTITY_ACTION_IDS.workshopPartRequestAssign} onClick={() => setAssigning(true)}>
@@ -152,12 +155,14 @@ function useGroupOrder(group: ShortageGroup, vendors: Vendor[], onPending: (entr
   const navigate = useNavigate()
   const order = useOrderShortages()
   const orderable = group.shortages.filter(isOrderable)
-  const [deselected, setDeselected] = useState<Set<string>>(new Set())
+  // Lines the free stock already covers start unselected, so stock on the shelf is not bought twice (AUT-2763).
+  const [toggled, setToggled] = useState<Set<string>>(new Set())
   const [costs, setCosts] = useState<Record<string, string>>({})
   const [chosenVendorId, setVendorId] = useState('')
 
   const costOf = (shortage: PartsShortage) => costs[shortage.workshopTaskLineItemId] ?? shortage.suggestedUnitCost ?? ''
-  const selected = orderable.filter((shortage) => !deselected.has(shortage.workshopTaskLineItemId))
+  const isSelected = (shortage: PartsShortage) => !isCoveredByStock(shortage) !== toggled.has(shortage.workshopTaskLineItemId)
+  const selected = orderable.filter(isSelected)
   const parsed = selected.map((shortage) => ({ shortage, unitCost: parseUnitCost(costOf(shortage)) }))
   const brandIds = articleBrandIds(selected)
   const fittingVendors = vendorsForBrands(vendors, brandIds)
@@ -195,12 +200,12 @@ function useGroupOrder(group: ShortageGroup, vendors: Vendor[], onPending: (entr
     reason,
     submit,
     isPending: order.isPending,
-    isSelected: (shortage: PartsShortage) => !deselected.has(shortage.workshopTaskLineItemId),
+    isSelected,
     costOf,
     setCost: (shortage: PartsShortage, value: string) =>
       setCosts((previous) => ({ ...previous, [shortage.workshopTaskLineItemId]: value })),
     toggle: (shortage: PartsShortage) =>
-      setDeselected((previous) => {
+      setToggled((previous) => {
         const next = new Set(previous)
         if (!next.delete(shortage.workshopTaskLineItemId)) next.add(shortage.workshopTaskLineItemId)
         return next
