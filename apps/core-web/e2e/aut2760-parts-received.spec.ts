@@ -47,6 +47,7 @@ function detail(lineItem: unknown, blockedByParts: boolean) {
 }
 
 async function mockMechanic(page: Page, task: () => unknown) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/auth/scope-context'), (route) => route.fulfill(json({})))
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
   }
@@ -74,6 +75,7 @@ const pickPart = (id: string, status: string) => ({
 async function mockPickList(page: Page, orders: unknown[]) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/auth/scope-context'), (route) => route.fulfill({ json: {} }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/part-requests'), (route) => route.fulfill({ json: { data: [] } }))
   await page.route(/.*\/api\/workshop\/pick-shortages(\?.*)?$/, (route) => route.fulfill({ json: { shortageOrderIds: [] } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), (route) =>
