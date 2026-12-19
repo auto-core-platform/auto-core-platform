@@ -1303,7 +1303,13 @@
       "ESTIMATE_CUSTOMER_INCOMPLETE": "Die Kundendaten sind für den Versand unvollständig. Bitte ergänzen Sie sie.",
       "SELLER_IDENTITY_INCOMPLETE": "Die Angaben zum Betrieb sind für den Versand unvollständig. Bitte ergänzen Sie sie.",
       "WORKSHOP_ORDER_NOT_ESTIMATABLE": "Dieser Auftrag ist nicht mehr offen. Kostenvoranschläge werden nur für offene Aufträge gesendet.",
-      "ESTIMATE_ROLE_FORBIDDEN": "Für diese Aktion fehlt Ihnen die Berechtigung."
+      "ESTIMATE_ROLE_FORBIDDEN": "Für diese Aktion fehlt Ihnen die Berechtigung.",
+      "ESTIMATE_SEND_CHANNEL_CONFLICT": "Mit autosign und E-Mail-Link gleichzeitig ist nicht möglich."
+    },
+    "autosign": {
+      "TABLET": "Am Tablet",
+      "LINK_EMAIL": "Link per E-Mail",
+      "LINK_HANDOUT": "Link übergeben"
     }
   },
   "kpi": {
@@ -1757,7 +1763,8 @@
       "advisorRecorded": {
         "approved": "Vom Berater erfasst: Freigabe{{via}}",
         "declined": "Vom Berater erfasst: Ablehnung{{via}}"
-      }
+      },
+      "autosign": "Freigegeben – elektronisch unterschrieben (autosign), {{at}}"
     },
     "errors": {
       "record": {
@@ -2362,7 +2369,8 @@
       "sentWithEmail": "Version {{version}} gesendet, die E-Mail an den Kunden wird versendet",
       "sent": "Version {{version}} festgeschrieben",
       "pdfDownloaded": "Kostenvoranschlag-PDF heruntergeladen",
-      "pdfFailed": "PDF-Erstellung fehlgeschlagen"
+      "pdfFailed": "PDF-Erstellung fehlgeschlagen",
+      "sentWithSignature": "Version {{version}} zur Unterschrift gesendet."
     },
     "sendBlocked_one": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Position).",
     "sendBlocked_other": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Positionen).",
@@ -3405,5 +3413,131 @@
     "invoiceOpen": "Rechnung offen",
     "success": "Fahrzeug als übergeben vermerkt.",
     "error": "Übergabe konnte nicht gespeichert werden."
+  },
+  "estimateSignature": {
+    "title": "Unterschrift (autosign)",
+    "hintLabel": "Hinweis zur Unterschrift",
+    "none": "Noch keine Unterschrift angefordert.",
+    "cancel": "Abbrechen",
+    "fields": {
+      "channel": "Kanal",
+      "sentAt": "Gesendet",
+      "lastChecked": "Zuletzt geprüft",
+      "signedAt": "Unterschrieben",
+      "signee": "Unterzeichner"
+    },
+    "channel": {
+      "TABLET": "Tablet",
+      "LINK_EMAIL": "Link per E-Mail",
+      "LINK_EMAIL_TO": "Link per E-Mail an {{email}}",
+      "LINK_HANDOUT": "Link zum Übergeben"
+    },
+    "actions": {
+      "tablet": "Am Tablet unterschreiben",
+      "linkEmail": "Link per E-Mail senden",
+      "handout": "Link übergeben",
+      "showLink": "Link anzeigen",
+      "remind": "Erinnerung senden",
+      "resend": "Neu senden",
+      "withdraw": "Anfrage zurückziehen",
+      "refresh": "Status aktualisieren",
+      "signedPdf": "Unterschriebenes PDF",
+      "evidence": "Nachweis"
+    },
+    "reasons": {
+      "noConnection": "Keine autosign-Verbindung für diese Firma",
+      "paused": "autosign-Verbindung pausiert",
+      "requestOpen": "Eine Anfrage läuft bereits",
+      "pdfPending": "KVA-PDF wird noch erstellt",
+      "noTablet": "Kein Tablet aktiv",
+      "linksOff": "Externe Links in autosign nicht eingerichtet",
+      "noEmail": "Kunde hat keine E-Mail-Adresse",
+      "linkPreparing": "Link wird noch vorbereitet",
+      "remindLimit": "Höchstens 3 Erinnerungen",
+      "remindSoon": "Nächste Erinnerung nach 24 Stunden"
+    },
+    "confirm": {
+      "resendTitle": "Neu senden?",
+      "resendBody": "Die laufende Anfrage wird ersetzt.",
+      "withdrawTitle": "Anfrage zurückziehen?",
+      "withdrawBody": "Der Kunde kann dann nicht mehr unterschreiben."
+    },
+    "tablet": {
+      "title": "Am Tablet unterschreiben",
+      "legend": "Tablet wählen",
+      "active": "aktiv",
+      "inactive": "nicht aktiv",
+      "send": "An Tablet senden",
+      "noneChosen": "Bitte ein aktives Tablet wählen"
+    },
+    "send": {
+      "tabletLegend": "Tablet für die Unterschrift"
+    },
+    "link": {
+      "title": "Link zur Unterschrift",
+      "hintLabel": "Hinweis zum Link",
+      "loading": "Wird geladen…",
+      "copy": "Link kopieren",
+      "copied": "Link kopiert",
+      "close": "Schließen",
+      "qrLabel": "QR-Code des Links",
+      "infoText": "Der Link wird nur jetzt angezeigt. Wer ihn hat, kann unterschreiben."
+    },
+    "evidence": {
+      "title": "Nachweis",
+      "signedAt": "Unterschrieben",
+      "deviceTime": "Gerätezeit",
+      "timeZone": "Zeitzone",
+      "signee": "Unterzeichner",
+      "email": "E-Mail",
+      "device": "Gerät",
+      "location": "Ort",
+      "documentHash": "Hash Original",
+      "signedHash": "Hash unterschrieben",
+      "evidenceHash": "Hash Nachweis"
+    },
+    "warning": {
+      "late": {
+        "title": "Unterschrift zu spät eingegangen",
+        "next": "Aktuelle Version erneut senden oder die Entscheidung erfassen."
+      },
+      "integrity": {
+        "title": "Dokument weicht ab",
+        "next": "Nachweis prüfen und Version neu senden."
+      }
+    },
+    "history": {
+      "title": "Verlauf ({{count}})"
+    },
+    "toast": {
+      "tabletSent": "An das Tablet gesendet",
+      "linkEmailSent": "Link per E-Mail gesendet",
+      "handoutCreated": "Link wird vorbereitet",
+      "reminded": "Erinnerung gesendet",
+      "withdrawn": "Anfrage zurückgezogen",
+      "refreshed": "Status aktualisiert",
+      "resent": "Neu gesendet"
+    },
+    "errors": {
+      "generic": "Aktion nicht möglich. Bitte erneut versuchen.",
+      "SIGNATURE_REQUEST_OPEN": "Für diese Version läuft schon eine Anfrage.",
+      "AUTOSIGN_NOT_CONFIGURED": "autosign ist für diese Firma nicht eingerichtet.",
+      "SIGNATURE_CLIENT_REQUIRED": "Bitte ein Tablet wählen.",
+      "SIGNATURE_RECIPIENT_INVALID": "Die E-Mail-Adresse ist ungültig.",
+      "ESTIMATE_CUSTOMER_EMAIL_NOT_CONFIRMED": "Die E-Mail-Adresse des Kunden ist nicht bestätigt.",
+      "ESTIMATE_CUSTOMER_EMAIL_MISSING": "Kunde hat keine E-Mail-Adresse.",
+      "SIGNATURE_REFRESH_THROTTLED": "Bitte 30 Sekunden warten.",
+      "SIGNATURE_REMINDER_TOO_SOON": "Nächste Erinnerung nach 24 Stunden.",
+      "SIGNATURE_REMINDER_LIMIT": "Höchstens 3 Erinnerungen.",
+      "SIGNATURE_REMINDER_NOT_POSSIBLE": "Erinnerung ist nicht möglich.",
+      "SIGNATURE_REQUEST_SIGNED": "Die Anfrage ist schon unterschrieben.",
+      "SIGNATURE_REQUEST_BUSY": "Die Anfrage wird gerade bearbeitet.",
+      "SIGNATURE_LINK_NOT_AVAILABLE": "Der Link ist nicht mehr verfügbar.",
+      "SIGNED_DOCUMENT_NOT_AVAILABLE": "Kein unterschriebenes PDF vorhanden.",
+      "AUTOSIGN_UNREACHABLE": "autosign ist nicht erreichbar.",
+      "AUTOSIGN_CONNECTION_PAUSED": "Die autosign-Verbindung ist pausiert.",
+      "ESTIMATE_VERSION_NOT_DECIDABLE": "Diese Version ist nicht mehr offen."
+    },
+    "infoText": "Die Unterschrift des Kunden gilt als Freigabe dieser Version."
   }
 }

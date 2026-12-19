@@ -16,6 +16,7 @@ vi.mock('@/api/workshop', () => ({
 }))
 vi.mock('@/api/workshop-estimates', () => ({
   draftPreviewState: () => ({ total: null, hasNoLines: false }),
+  workshopEstimateKeys: { all: ['workshop', 'estimates'] },
   useWorkshopEstimateVersion: () => ({ isLoading: false }),
   useWorkshopOrderEstimate: () => ({ isLoading: false }),
 }))

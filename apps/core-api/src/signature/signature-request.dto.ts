@@ -77,6 +77,15 @@ export class SignatureRequestResponseDto {
   })
   lateSignatureAt!: string | null;
 
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'Set when the signed document no longer matches the one ACP sent.',
+  })
+  integrityAlertAt!: string | null;
+
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   lastObservedAt!: string | null;
 
@@ -128,4 +137,54 @@ export class ReplaceSignatureRequestDto {
   @IsEmail()
   @MaxLength(254)
   recipientEmail?: string;
+}
+
+/** The evidence of a request as "Nachweis" shows it: times, device, place and hashes. No signing URL, no storage keys. */
+export class SignatureEvidenceResponseDto {
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  signedAt!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'Device time as the tablet reported it. Display only.',
+  })
+  signingClientTime!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  signeeName!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  signeeEmail!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  signingLocation!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  signingClientName!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  signingClientTimeZone!: string | null;
+
+  @ApiProperty({ description: 'SHA-256 of the document ACP sent.' })
+  documentSha256!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  signedPdfSha256!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  evidenceSha256!: string | null;
+}
+
+/** One request with its evidence (staff view; read permission of the subject). */
+export class SignatureRequestDetailResponseDto extends SignatureRequestResponseDto {
+  @ApiProperty({ type: SignatureEvidenceResponseDto })
+  evidence!: SignatureEvidenceResponseDto;
+}
+
+/** The signing link of an open request, for the advisor to hand over. Shown once; never stored or logged by ACP's UI. */
+export class SignatureSigningLinkResponseDto {
+  @ApiProperty()
+  url!: string;
 }

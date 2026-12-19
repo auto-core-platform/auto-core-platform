@@ -6,11 +6,12 @@ import { useTyreSet } from '@/api/tyre-storage'
 import { useCreditNote } from '@/api/useCreditNotes'
 import { useOpenPickerlWorkshopOrder, useVehicle, useVehicleParties } from '@/api/vehicles'
 import { useInspectionSourceConnections } from '@/api/vehicle-inspection-imports'
-import type { Access } from '@/access/access'
+import { can, type Access } from '@/access/access'
 import { canManageCustomerNotes, canManageVehicleParties, canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
 import { useWorkshopOrder } from '@/api/workshop'
-import { latestEstimateVersion } from '@/features/actions/work-order-estimate-actions'
+import { latestDownloadableEstimateVersion, latestEstimateVersion } from '@/features/actions/work-order-estimate-actions'
+import { useSignatureOptions, useSignatureRequests } from '@/api/estimate-signature'
 import {
   draftPreviewState,
   type WorkshopEstimate,
@@ -88,16 +89,32 @@ function useLatestDraftLineState(estimate: WorkshopEstimate | null | undefined) 
   return { hasNoLines: draftPreviewState(query.data).hasNoLines, isLoading: query.isLoading }
 }
 
+function lastSentVersionRef(estimate: WorkshopEstimate | null | undefined) {
+  const version = latestDownloadableEstimateVersion(estimate ?? null)
+  return { versionId: version?.id ?? null, isSent: version?.status === 'SENT' }
+}
+
+/** The newest autosign request and the send options of the order's last sent version, for the KVA signature actions. */
+function useOrderSignaturePaletteData(estimate: WorkshopEstimate | null | undefined, access: Access | null | undefined) {
+  const { versionId, isSent } = lastSentVersionRef(estimate)
+  const canRequest = can(access, 'workshop.estimate.signature.request')
+  const requests = useSignatureRequests(versionId, canRequest)
+  const options = useSignatureOptions(versionId, canRequest && isSent)
+  return { request: requests.data?.[0] ?? null, options: options.data ?? null }
+}
+
 function useOrderPaletteData(workshopOrderId: string, access: Access | null | undefined) {
   const orderQuery = useWorkshopOrder(workshopOrderId)
   const estimateQuery = useWorkshopOrderEstimate(workshopOrderId)
   const draft = useLatestDraftLineState(estimateQuery.data)
   const notices = useVehicleNotices(canOpenBackOfficeDetail(access) ? (orderQuery.data?.vehicle?.id ?? '') : '', 'OPEN')
+  const signature = useOrderSignaturePaletteData(estimateQuery.data, access)
   return {
     order: orderQuery.data,
     noticeTargets: selectNoticeTargets(notices.data?.data ?? []),
     workOrderEstimate: estimateQuery.data,
     workOrderDraftHasNoLines: draft.hasNoLines,
+    workOrderSignature: signature,
     isLoading: orderQuery.isLoading || estimateQuery.isLoading || draft.isLoading,
   }
 }
@@ -180,6 +197,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     order: orderData.order,
     workOrderEstimate: orderData.workOrderEstimate,
     workOrderDraftHasNoLines: orderData.workOrderDraftHasNoLines,
+    workOrderSignature: orderData.workOrderSignature,
     ...actionLists,
     loanerBooking: loanerBookingQuery.data,
     customer: customerQuery.data,

@@ -42,7 +42,8 @@ export type RealtimeEntityType =
   | "INVENTORY_COUNT"
   | "BAY"
   | "SITE"
-  | "CUSTOMER_NOTE";
+  | "CUSTOMER_NOTE"
+  | "SIGNATURE_REQUEST";
 
 export type RealtimeEntityAction = "CREATED" | "UPDATED" | "DELETED";
 

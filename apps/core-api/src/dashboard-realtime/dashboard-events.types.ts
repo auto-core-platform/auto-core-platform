@@ -41,7 +41,8 @@ export type DashboardEntityType =
   | 'INVENTORY_COUNT'
   | 'BAY'
   | 'SITE'
-  | 'CUSTOMER_NOTE';
+  | 'CUSTOMER_NOTE'
+  | 'SIGNATURE_REQUEST';
 
 export type DashboardEntityAction = 'CREATED' | 'UPDATED' | 'DELETED';
 

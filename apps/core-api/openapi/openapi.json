@@ -13247,6 +13247,36 @@
         ]
       }
     },
+    "/api/workshop/estimates/{versionId}/signature-options": {
+      "get": {
+        "operationId": "WorkshopEstimateController_getSignatureOptions",
+        "parameters": [
+          {
+            "name": "versionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstimateSignatureOptionsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/estimates/{versionId}/approve-advisor": {
       "post": {
         "operationId": "WorkshopEstimateController_recordAdvisorDecision",
@@ -17025,6 +17055,69 @@
                 }
               }
             }
+          }
+        },
+        "tags": [
+          "signature"
+        ]
+      }
+    },
+    "/api/signature-requests/{id}": {
+      "get": {
+        "operationId": "SignatureRequestController_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignatureRequestDetailResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "signature"
+        ]
+      }
+    },
+    "/api/signature-requests/{id}/signing-link": {
+      "post": {
+        "operationId": "SignatureRequestController_signingLink",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignatureSigningLinkResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request is not open any more."
           }
         },
         "tags": [
@@ -53537,6 +53630,12 @@
             "nullable": true,
             "description": "Set when the customer signed but ACP did not apply it (late, or decided through another channel)."
           },
+          "integrityAlertAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set when the signed document no longer matches the one ACP sent."
+          },
           "lastObservedAt": {
             "type": "string",
             "format": "date-time",
@@ -53577,12 +53676,84 @@
           "expiredAt",
           "cancelledAt",
           "lateSignatureAt",
+          "integrityAlertAt",
           "lastObservedAt",
           "lastErrorType",
           "lastErrorCode",
           "remindCount",
           "lastRemindedAt",
           "hasSignedDocument"
+        ]
+      },
+      "AutosignClientDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean",
+            "description": "false: the tablet is registered but currently not active."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "CLIENT",
+              "GROUP"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "active",
+          "type"
+        ]
+      },
+      "EstimateSignatureOptionsDto": {
+        "type": "object",
+        "properties": {
+          "connection": {
+            "type": "string",
+            "enum": [
+              "READY",
+              "PAUSED",
+              "NONE"
+            ],
+            "description": "`NONE`: no enabled autosign connection for the seller and site. `PAUSED`: the connection is paused."
+          },
+          "tablets": {
+            "description": "Tablets and groups; empty unless `connection` is `READY`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutosignClientDto"
+            }
+          },
+          "tabletsUnavailable": {
+            "type": "boolean",
+            "description": "autosign could not be asked for the tablets just now."
+          },
+          "defaultClientId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The default tablet of the site, preselected in the dialog."
+          },
+          "customerHasEmail": {
+            "type": "boolean",
+            "description": "The customer has a confirmed email address the signing link can go to."
+          }
+        },
+        "required": [
+          "connection",
+          "tablets",
+          "tabletsUnavailable",
+          "defaultClientId",
+          "customerHasEmail"
         ]
       },
       "RecordWorkshopEstimateDecisionDto": {
@@ -57374,6 +57545,212 @@
           "url",
           "expiresAt",
           "filename"
+        ]
+      },
+      "SignatureEvidenceResponseDto": {
+        "type": "object",
+        "properties": {
+          "signedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "signingClientTime": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Device time as the tablet reported it. Display only."
+          },
+          "signeeName": {
+            "type": "string",
+            "nullable": true
+          },
+          "signeeEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "signingLocation": {
+            "type": "string",
+            "nullable": true
+          },
+          "signingClientName": {
+            "type": "string",
+            "nullable": true
+          },
+          "signingClientTimeZone": {
+            "type": "string",
+            "nullable": true
+          },
+          "documentSha256": {
+            "type": "string",
+            "description": "SHA-256 of the document ACP sent."
+          },
+          "signedPdfSha256": {
+            "type": "string",
+            "nullable": true
+          },
+          "evidenceSha256": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "signedAt",
+          "signingClientTime",
+          "signeeName",
+          "signeeEmail",
+          "signingLocation",
+          "signingClientName",
+          "signingClientTimeZone",
+          "documentSha256",
+          "signedPdfSha256",
+          "evidenceSha256"
+        ]
+      },
+      "SignatureRequestDetailResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "WORKSHOP_ESTIMATE",
+              "CUSTOMER_PRIVACY_DECLARATION"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "TABLET",
+              "LINK_EMAIL",
+              "LINK_HANDOUT"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PREPARING",
+              "SENT",
+              "PARTIALLY_SIGNED",
+              "SIGNED",
+              "EXPIRED",
+              "CANCELLED",
+              "FAILED"
+            ]
+          },
+          "cancelReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "recipientEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "signeeName": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "signedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "expiredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "cancelledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lateSignatureAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set when the customer signed but ACP did not apply it (late, or decided through another channel)."
+          },
+          "integrityAlertAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set when the signed document no longer matches the one ACP sent."
+          },
+          "lastObservedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastErrorType": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastErrorCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "remindCount": {
+            "type": "number"
+          },
+          "lastRemindedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "hasSignedDocument": {
+            "type": "boolean",
+            "description": "The signed PDF is stored and can be opened."
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/SignatureEvidenceResponseDto"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "channel",
+          "status",
+          "cancelReason",
+          "recipientEmail",
+          "signeeName",
+          "createdAt",
+          "sentAt",
+          "signedAt",
+          "expiredAt",
+          "cancelledAt",
+          "lateSignatureAt",
+          "integrityAlertAt",
+          "lastObservedAt",
+          "lastErrorType",
+          "lastErrorCode",
+          "remindCount",
+          "lastRemindedAt",
+          "hasSignedDocument",
+          "evidence"
+        ]
+      },
+      "SignatureSigningLinkResponseDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
         ]
       },
       "WarrantyClaimLineResponseDto": {
@@ -68647,35 +69024,6 @@
             "description": "Retires the connection (no new dispatches). Not reversible."
           }
         }
-      },
-      "AutosignClientDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "active": {
-            "type": "boolean",
-            "description": "false: the tablet is registered but currently not active."
-          },
-          "type": {
-            "type": "string",
-            "enum": [
-              "CLIENT",
-              "GROUP"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "active",
-          "type"
-        ]
       },
       "AutosignConnectionTestResponseDto": {
         "type": "object",

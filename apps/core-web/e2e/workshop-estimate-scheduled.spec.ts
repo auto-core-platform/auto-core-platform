@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockEstimateSignatureReads } from './utils/workshop-order-page-mocks'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
 
 /**
@@ -84,6 +85,8 @@ async function openOrder(page: Page, status: 'SCHEDULED' | 'COMPLETED', state: M
   const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0001', status })
   const customer = createMockCustomer()
   const customerState = { contact_email_ok: false }
+
+  await mockEstimateSignatureReads(page)
 
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
     route.fulfill(json(order)),

@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockEstimateSignatureReads } from './utils/workshop-order-page-mocks'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 
 /**
@@ -111,6 +112,7 @@ interface MockOrderOptions {
 }
 
 async function mockOrder(page: Page, estimates: ReturnType<typeof estimate>[], status: string, options: MockOrderOptions = {}) {
+  await mockEstimateSignatureReads(page)
   // Shell and side-panel reads this flow does not care about get an empty answer.
   const empty = { data: [] }
   const stubs: Array<[string | RegExp, unknown]> = [

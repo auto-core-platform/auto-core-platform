@@ -14,11 +14,13 @@ import {
 } from '@/components/customers/CustomerBlockOverrideControl'
 import { EstimatePreviewDialog } from '@/components/workshop/EstimatePreviewDialog'
 import { EstimateNextSteps } from '@/components/workshop/EstimateNextSteps'
-import { EstimateSendDialog } from '@/components/workshop/EstimateSendDialog'
+import { EstimateSendDialog, PENDING_REVISION_ID } from '@/components/workshop/EstimateSendDialog'
+import { EstimateSignatureSection } from '@/components/workshop/EstimateSignatureSection'
 import { RecordEstimateDecisionDialog } from '@/components/workshop/RecordEstimateDecisionDialog'
 import { EstimateCostFrame } from '@/components/workshop/EstimateCostFrame'
 import { RecordOverrunNoticeDialog } from '@/components/workshop/RecordOverrunNoticeDialog'
 import type { EstimateSendChannel, EstimateSendCustomer } from '@/components/workshop/EstimateSendDialog'
+import type { SignatureInput } from '@/api/estimate-signature'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -72,9 +74,6 @@ import { formatDateTime, formatPercent } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { i18n } from '@/lib/i18n'
 import type { TFunction } from 'i18next'
-
-/** Id of the send dialog's placeholder for a revision that is only created when the advisor confirms (AUT-1923). */
-const PENDING_REVISION_ID = 'pending-revision'
 
 /** Phone: 44px target, and the label wraps instead of widening the page. */
 const estimatePhoneButton = 'max-sm:h-auto max-sm:min-h-11 max-sm:min-w-0 max-sm:max-w-full max-sm:whitespace-normal'
@@ -1123,16 +1122,24 @@ function useEstimateCardHandlers({
     toast.success(t('estimateCard.toast.noticeRecorded'))
   }
 
-  const handleSend = async (version: WorkshopEstimateVersionSummary, channel: EstimateSendChannel) => {
+  const handleSend = async (
+    version: WorkshopEstimateVersionSummary,
+    channel: EstimateSendChannel,
+    signature?: SignatureInput,
+  ) => {
     const notifyCustomerByEmail = channel === 'EMAIL'
     if (version.id === PENDING_REVISION_ID && !createdRevision.current) {
       createdRevision.current = await draftActions.createRevision()
     }
     const target = version.id === PENDING_REVISION_ID ? createdRevision.current : version
     if (!target) return
-    await sendVersion.mutateAsync({ orderId, versionId: target.id, notifyCustomerByEmail })
+    await sendVersion.mutateAsync({ orderId, versionId: target.id, notifyCustomerByEmail, signature })
     createdRevision.current = null
     setSendTarget(null)
+    if (channel === 'AUTOSIGN') {
+      toast.success(t('estimateCard.toast.sentWithSignature', { version: version.version }))
+      return
+    }
     toast.success(
       notifyCustomerByEmail
         ? t('estimateCard.toast.sentWithEmail', { version: version.version })
@@ -1322,6 +1329,7 @@ export function WorkshopEstimateCard({
           onSend={setSendTarget}
           onDownload={onDownloadSync}
         />
+        <EstimateSignatureSection orderId={orderId} orderStatus={orderStatus} isLocked={isLocked} estimate={estimate} />
         <EstimateNextSteps
           status={latest?.status}
           canEdit={canEdit}
