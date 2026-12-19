@@ -172,6 +172,21 @@ test.describe('AUT-1526: Zahlung zu Eingangsrechnung erfassen und stornieren', (
     await testInfo.attach('purchase-payment-thousand-dot-booked-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
+  test('WHEN Skonto „1.000“ THEN Zahlung speicherbar, Skonto gebucht (AUT-2764)', async ({ page }, testInfo) => {
+    const { requests } = await mockBill(page, 14814.8, { skonto_percent: '10.00', skonto_deadline: '2099-12-31' })
+    await openBill(page)
+    await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
+    const dialog = page.getByRole('dialog', { name: PAYMENT.title })
+    await dialog.getByLabel(PAYMENT.amount).fill('13.814,80')
+    await dialog.getByLabel(PAYMENT.discount).fill('1.000')
+    await expect(dialog.getByRole('button', { name: PAYMENT.save })).toBeEnabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
+    await testInfo.attach('purchase-payment-skonto-thousand-dot-de', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: PAYMENT.save }).click()
+    await expect.poll(() => requests.length).toBe(1)
+    expect(requests[0]).toMatchObject({ amount: 13814.8, discountAmount: 1000 })
+  })
+
   test('WHEN Betrag über offenem Betrag THEN Button deaktiviert mit Grund und kein Request', async ({ page }, testInfo) => {
     const { requests } = await mockBill(page)
     await openBill(page)

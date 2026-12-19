@@ -12,6 +12,8 @@ describe('euro input', () => {
     ['1.250,5', 125050],
     ['14.814,80', 1481480],
     ['1.200', 120000],
+    ['1234.50', 123450],
+    ['1.234,50', 123450],
   ])('parses %j as %d cents', (raw, cents) => {
     expect(parseEuroToCents(raw)).toBe(cents)
   })

@@ -249,6 +249,17 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await expect(page.getByTestId('disabled-reason')).toHaveText(text.reason.cost)
   })
 
+  test('WHEN Stückpreis „1.234,50“ THEN Bestellen aktiv, kein Grund (AUT-2764)', async ({ page }, testInfo) => {
+    await mockQueue(page, [shortage])
+    await page.setViewportSize(DESKTOP)
+    await page.goto('/purchase-orders/shortages')
+    await pickVendor(page)
+    await page.getByLabel(DE_FINANCE.columns.unitCost).fill('1.234,50')
+    await expect(page.getByRole('button', { name: text.order })).toBeEnabled()
+    await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
+    await testInfo.attach('shortages-unit-cost-thousand-dot-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('shows the empty state', async ({ page }, testInfo) => {
     await mockQueue(page, [])
     await page.setViewportSize(DESKTOP)
