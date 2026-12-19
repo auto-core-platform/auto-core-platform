@@ -160,7 +160,21 @@
       "photosUnavailable_other": "{{count}} Fotos nicht abrufbar"
     },
     "approveProposalAction": "Vorschlag freigeben",
-    "rejectProposalAction": "Vorschlag ablehnen"
+    "rejectProposalAction": "Vorschlag ablehnen",
+    "subject": {
+      "holder": "Halter",
+      "invoice": "Rechnung",
+      "when": "Termin",
+      "bay": "Bühne",
+      "issue": "Anliegen",
+      "recipient": "Empfänger",
+      "sumGross": "Summe brutto",
+      "noticeTitle": "Titel",
+      "noticeText": "Text",
+      "percent": "Rabatt",
+      "reason": "Grund",
+      "becomes": "wird zu"
+    }
   },
   "rejectDialog": {
     "title": "Agenten-Vorschlag ablehnen",

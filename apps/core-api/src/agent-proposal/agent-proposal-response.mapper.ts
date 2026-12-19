@@ -9,6 +9,7 @@ import { agentProposalReasonCode } from './agent-proposal-reason-code.js';
 import { extractPolicyContext } from './agent-proposal-policy-context.js';
 import type {
   AgentProposalResponseDto,
+  AgentProposalSubjectContextDto,
   AgentProposalWorkshopOrderSummaryDto,
 } from './dto/agent-proposal.dto.js';
 
@@ -19,6 +20,7 @@ export function toAgentProposalResponseDto(
     AgentProposalWorkshopOrderSummaryDto
   > = new Map(),
   deciders: Map<string, TenantUserContact> = new Map(),
+  subjectContexts: Map<string, AgentProposalSubjectContextDto> = new Map(),
 ): AgentProposalResponseDto {
   const payload = (proposal.payload_json ?? {}) as Record<string, unknown>;
   const decider = resolveDeciderFields(proposal.decided_by, deciders);
@@ -35,6 +37,7 @@ export function toAgentProposalResponseDto(
       resolveWorkshopOrderId(proposal.action_type, payload),
       workshopOrderSummaries,
     ),
+    subject_context: subjectContexts.get(proposal.id) ?? null,
     preview_json: (proposal.preview_json ?? null) as Record<
       string,
       unknown

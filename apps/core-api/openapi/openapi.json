@@ -59556,6 +59556,96 @@
           "is_locked"
         ]
       },
+      "AgentProposalSubjectRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string",
+            "description": "Readable name: customer name, plate, number."
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ]
+      },
+      "AgentProposalSubjectContextDto": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentProposalSubjectRefDto"
+              }
+            ]
+          },
+          "holder": {
+            "nullable": true,
+            "description": "Holder (owner customer) a vehicle proposal assigns.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentProposalSubjectRefDto"
+              }
+            ]
+          },
+          "vehicle": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentProposalSubjectRefDto"
+              }
+            ]
+          },
+          "order": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentProposalSubjectRefDto"
+              }
+            ]
+          },
+          "invoice": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentProposalSubjectRefDto"
+              }
+            ]
+          },
+          "bay_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer_current": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "nullable": true
+            },
+            "nullable": true,
+            "description": "Current customer values of the fields a customer.update proposal changes, keyed by field name."
+          }
+        },
+        "required": [
+          "customer",
+          "holder",
+          "vehicle",
+          "order",
+          "invoice",
+          "bay_name",
+          "customer_current"
+        ]
+      },
       "AgentProposalResponseDto": {
         "type": "object",
         "properties": {
@@ -59604,6 +59694,16 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/AgentProposalWorkshopOrderSummaryDto"
+              }
+            ]
+          },
+          "subject_context": {
+            "nullable": true,
+            "description": "Readable customer, vehicle, order, invoice and bay of the proposal. Filled on list and detail reads; null when nothing resolves.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentProposalSubjectContextDto"
               }
             ]
           },
@@ -59663,6 +59763,7 @@
           "payload_json",
           "effective_summary",
           "workshop_order_summary",
+          "subject_context",
           "preview_json",
           "created_by_agent",
           "decided_by",

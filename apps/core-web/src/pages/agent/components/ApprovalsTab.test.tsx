@@ -80,6 +80,7 @@ const proposal = (overrides: Overrides = {}) => ({
     amount_eur: 150,
   },
   workshop_order_summary: null,
+  subject_context: null,
   preview_json: null,
   decided_by: null,
   decided_by_name: null,
