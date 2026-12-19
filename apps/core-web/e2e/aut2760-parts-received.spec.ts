@@ -241,11 +241,11 @@ for (const viewport of [
       const dialog = page.getByRole('dialog', { name: PICK.drawer.title })
       await expect(dialog).toBeVisible()
       if (viewport.width < 640) {
-        await expect(dialog.getByText(`${PICK.drawer.colPicked}: 1 · ${PICK.drawer.colOpen}: 1`)).toBeVisible()
+        await expect(dialog.getByText(`${PICK.drawer.colPicked}: 1 Stk. · ${PICK.drawer.colOpen}: 1 Stk.`)).toBeVisible()
       } else {
         const cells = dialog.getByRole('row').filter({ hasText: 'AF-1030-AUD' }).getByRole('cell')
-        await expect(cells.nth(3)).toHaveText('1')
-        await expect(cells.nth(4)).toHaveText('1')
+        await expect(cells.nth(3)).toHaveText('1 Stk.')
+        await expect(cells.nth(4)).toHaveText('1 Stk.')
       }
       await expect(dialog.getByText(PICK.drawer.linePicked)).toHaveCount(0)
       await expect(dialog.getByText(PICK.queue.progress.shortage, { exact: true })).toHaveCount(0)
