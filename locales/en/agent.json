@@ -93,6 +93,7 @@
       "AGENT_PROPOSAL_PENDING": "Agent proposal pending approval"
     },
     "approveSuccess": "Proposal approved",
+    "approveSuccessNamed": "Approved: {{title}}",
     "rejectSuccess": "Proposal rejected",
     "approveError": "Failed to approve proposal",
     "rejectError": "Failed to reject proposal",

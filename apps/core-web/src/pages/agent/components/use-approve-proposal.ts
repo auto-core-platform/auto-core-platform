@@ -4,6 +4,8 @@ import { toast } from 'sonner'
 import { useApproveAgentProposal, type AgentProposal } from '@/api/agent-proposals'
 import { getApiErrorBody } from '@/api/api-error'
 import { getErrorMessage } from '@/lib/error-utils'
+import { isLineProposal } from '../proposal-groups'
+import { proposalTitle } from '../proposal-label'
 import { useReasonLocalizer } from '../proposal-reason'
 
 const serverMessageOf = (err: unknown): string | undefined => {
@@ -19,7 +21,11 @@ export function useApproveProposal() {
   const handleApprove = async (proposal: AgentProposal) => {
     try {
       await approveMutation.mutateAsync(proposal.id)
-      toast.success(t('approvals.approveSuccess'))
+      toast.success(
+        isLineProposal(proposal)
+          ? t('approvals.approveSuccessNamed', { title: proposalTitle(t, proposal) })
+          : t('approvals.approveSuccess'),
+      )
     } catch (err: unknown) {
       toast.error(
         localize(null, serverMessageOf(err)) ?? getErrorMessage(err, t('approvals.approveError')),

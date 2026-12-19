@@ -1,5 +1,4 @@
 import { useMemo } from 'react'
-import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 
 import { useActionAccess } from '@/features/actions/use-action-access'
@@ -7,15 +6,8 @@ import type { AgentProposal } from '@/api/agent-proposals'
 import { createAgentProposalDecisionActions } from '@/features/actions/page-control-actions'
 import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
 import { useStableRun } from '@/features/actions/use-stable-run'
-import { resolveActionLabel } from './agent-action-label'
+import { proposalPaletteItems } from './proposal-label'
 import { isBatchApprovable } from './proposal-groups'
-
-function proposalItem(t: TFunction<'agent'>, proposal: AgentProposal) {
-  return {
-    key: proposal.id,
-    label: resolveActionLabel(t, proposal.action_type, proposal.workshop_order_summary?.order_number),
-  }
-}
 
 /** The approve and reject definitions of an agent proposal, shared by the card buttons and Cmd+K. */
 export function useProposalDecisionDefinitions() {
@@ -36,13 +28,13 @@ export function useProposalDecisionPalette(
   const access = useActionAccess()
   const { approveList, rejectList } = useProposalDecisionDefinitions()
   const approveRecord = useMemo(
-    () => ({ id: 'approvals', proposals: proposals.filter(isBatchApprovable).map((proposal) => proposalItem(t, proposal)) }),
+    () => ({ id: 'approvals', proposals: proposalPaletteItems(t, proposals.filter(isBatchApprovable)) }),
     [proposals, t],
   )
   const rejectRecord = useMemo(
     () => ({
       id: 'approvals',
-      proposals: proposals.filter((proposal) => proposal.status === 'PENDING').map((proposal) => proposalItem(t, proposal)),
+      proposals: proposalPaletteItems(t, proposals.filter((proposal) => proposal.status === 'PENDING')),
     }),
     [proposals, t],
   )
