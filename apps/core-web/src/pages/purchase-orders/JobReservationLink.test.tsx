@@ -45,10 +45,11 @@ describe('receive target', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('warns instead of naming the stock when a live reservation has no tote (the receipt would be rejected)', () => {
+  it('AUT-2759: announces a free tote (else stock) instead of blocking when the job has no tote', () => {
     const noTote = item({ ...job, toteId: null, toteCode: null })
     expect(receiveTargetOf(noTote)).toEqual({ kind: 'no-tote' })
     render(<ReceiveTarget item={noTote} warehouseName='Hauptlager' needsWarehouse={false} />)
-    expect(screen.getByTestId('receive-target')).toHaveTextContent('Keine Auftragskiste – Wareneingang nicht möglich')
+    expect(screen.getByTestId('receive-target')).toHaveTextContent('→ Freie Auftragskiste, sonst Lager')
+    expect(screen.getByTestId('receive-target')).not.toHaveClass('text-destructive')
   })
 })

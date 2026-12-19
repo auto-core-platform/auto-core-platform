@@ -208,6 +208,59 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
     ]);
   });
 
+  it('lists a free-text line without status, assigns an article and orders it', async () => {
+    const freeText = await createReservationFixture('parts-free-text');
+    createdTenants.push(freeText.tenant);
+    // Free text of the service advisor: no status, no article, no stock to reserve.
+    await freeText.prisma.workshopTaskLineItem.update({
+      where: { id: freeText.lineId },
+      data: {
+        part_execution_status: null,
+        catalog_item_id: null,
+        item_no: 'FREI-1',
+        description: 'FREI-1',
+      },
+    });
+    await freeText.prisma.inventoryStock.delete({
+      where: { id: freeText.stockId },
+    });
+
+    const shortages = await request(app.getHttpServer())
+      .get('/api/parts-requisitions/shortages')
+      .set('Authorization', `Bearer ${freeText.authToken}`)
+      .expect(200);
+    expect(shortages.body.data).toEqual([
+      expect.objectContaining({
+        workshopTaskLineItemId: freeText.lineId,
+        catalogItemId: null,
+      }),
+    ]);
+
+    await request(app.getHttpServer())
+      .post(`/api/workshop/part-requests/${freeText.lineId}/assign`)
+      .set('Authorization', `Bearer ${freeText.authToken}`)
+      .send({ catalogItemId: freeText.catalogItemId })
+      .expect(200);
+
+    const sheet = await postRequisitionSheet(freeText, [
+      { lineId: freeText.lineId, quantity: 1 },
+    ]);
+    expect(sheet.status).toBe(201);
+  });
+
+  it('keeps cancelled lines out of the shortages list', async () => {
+    await fixture.prisma.workshopTaskLineItem.update({
+      where: { id: fixture.lineId },
+      data: { part_execution_status: 'CANCELLED' },
+    });
+
+    const shortages = await request(app.getHttpServer())
+      .get('/api/parts-requisitions/shortages')
+      .set('Authorization', `Bearer ${fixture.authToken}`)
+      .expect(200);
+    expect(shortages.body.data).toEqual([]);
+  });
+
   it('fails closed for a legacy order without persisted site ownership', async () => {
     const legacyFixture = await createReservationFixture(
       'parts-reservation-legacy-null-site',

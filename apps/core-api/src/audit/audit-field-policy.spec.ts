@@ -263,3 +263,68 @@ describe('audit field policy (AUT-2667)', () => {
     },
   );
 });
+
+describe('audit field policy for Customer (AUT-2665)', () => {
+  const PERSONAL = [
+    'Mustermann',
+    'Erika',
+    'erika@example.com',
+    '+43 660 1234567',
+    'Hauptstrasse 1',
+    'Wien',
+    'ATU12345678',
+    'Hans Huber GmbH',
+  ];
+  const row = (overrides: Record<string, unknown> = {}) => ({
+    id: 'cust-1',
+    tenant_id: 'tenant-1',
+    type: 'PRIVATE',
+    first_name: 'Erika',
+    last_name: 'Mustermann',
+    company_name: 'Hans Huber GmbH',
+    email: 'erika@example.com',
+    phone: '+43 660 1234567',
+    vat_id: 'ATU12345678',
+    address_street: 'Hauptstrasse 1',
+    address_city: 'Wien',
+    custom_fields: { note: 'Mustermann' },
+    block_level: 'NONE',
+    ...overrides,
+  });
+
+  it('contract: no Customer before/after/diff carries a personal value', () => {
+    const before = applyAuditFieldPolicy('Customer', row());
+    const after = applyAuditFieldPolicy(
+      'Customer',
+      row({ last_name: 'Neuname', email: 'neu@example.com' }),
+    );
+    const diff = applyAuditFieldPolicyToDiff('Customer', {
+      last_name: { before: 'Mustermann', after: 'Neuname' },
+      email: { before: 'erika@example.com', after: 'neu@example.com' },
+      block_level: { before: 'NONE', after: 'WARN' },
+    });
+    const serialized = JSON.stringify({ before, after, diff });
+    for (const value of [...PERSONAL, 'Neuname', 'neu@example.com']) {
+      expect(serialized).not.toContain(value);
+    }
+    expect(diff).toMatchObject({
+      last_name: { before: AUDIT_OMITTED_MARKER, after: AUDIT_OMITTED_MARKER },
+      block_level: { before: 'NONE', after: 'WARN' },
+    });
+    expect(before).toMatchObject({ id: 'cust-1', block_level: 'NONE' });
+  });
+
+  it('masks a new Customer column that has no allowlist entry', () => {
+    expect(
+      applyAuditFieldPolicy('Customer', { id: 'cust-1', brand_new: 'secret' }),
+    ).toEqual({ id: 'cust-1', brand_new: AUDIT_OMITTED_MARKER });
+  });
+
+  it('writes no name-based label for customers, also for the import spelling', () => {
+    expect(isAuditLabelSuppressed('Customer')).toBe(true);
+    expect(isAuditLabelSuppressed('CUSTOMER')).toBe(true);
+    expect(
+      applyAuditFieldPolicy('CUSTOMER', { id: 'c', email: 'a@example.com' }),
+    ).toEqual({ id: 'c', email: AUDIT_OMITTED_MARKER });
+  });
+});

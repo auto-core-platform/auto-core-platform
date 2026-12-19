@@ -107,9 +107,14 @@ export async function findRequisitionCandidateLines(
       tenant_id: tenantId,
       id: { in: [...lineIds] },
       type: WorkshopLineItemType.PART,
-      part_execution_status: {
-        not: WorkshopPartLineExecutionStatus.CANCELLED,
-      },
+      OR: [
+        { part_execution_status: null },
+        {
+          part_execution_status: {
+            not: WorkshopPartLineExecutionStatus.CANCELLED,
+          },
+        },
+      ],
       catalog_item_id: { not: null },
       workshop_task: {
         tenant_id: tenantId,

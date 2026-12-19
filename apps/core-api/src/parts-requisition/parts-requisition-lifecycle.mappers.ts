@@ -159,5 +159,7 @@ export function toShortageResponse(
     scheduledStartAt: line.workshop_task.workshop_order.scheduled_start_at,
     catalogItemId: line.catalog_item_id,
     suggestedUnitCost: line.catalog_item?.cost_price?.toString() ?? null,
+    catalogItemBrandId: line.catalog_item?.brand_id ?? null,
+    catalogItemBrandName: line.catalog_item?.brand?.name ?? null,
   };
 }

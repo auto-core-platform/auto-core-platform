@@ -11581,6 +11581,10 @@ export interface components {
              * @example 12.50
              */
             suggestedUnitCost: string | null;
+            /** @description Brand of the catalog article (AUT-2757); the vendor must carry it, not the vehicle make. */
+            catalogItemBrandId: number | null;
+            /** @description Name of the article brand, for messages. */
+            catalogItemBrandName: string | null;
         };
         PartsRequisitionItemDto: {
             /** Format: uuid */

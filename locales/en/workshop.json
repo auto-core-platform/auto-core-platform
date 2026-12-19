@@ -2299,12 +2299,18 @@
     "newQtyAria": "Quantity of the new item",
     "notAddedYet": "Not added yet: click “+ Add”",
     "addNeedsItem": "Pick an item first",
+    "limit": {
+      "qty": "Quantity too high (max. {{max}}).",
+      "price": "Price too high (max. {{max}}).",
+      "hours": "Hours too high (max. {{max}})."
+    },
     "error": {
       "qtyPositive": "Quantity must be greater than 0",
       "priceNegative": "Price must not be negative",
       "hoursNegative": "Hours must not be negative",
       "notANumber": "Enter a number, e.g. 2.5",
-      "tooManyDecimals": "Too many decimal places"
+      "tooManyDecimals": "Too many decimal places",
+      "tooLarge": "Value too high"
     }
   },
   "estimateCard": {
