@@ -135,10 +135,10 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
   })
 
   const receiveDialogCases = [
-    { name: 'stock', job: null, target: null },
-    { name: 'no-tote', job: { ...jobReservation, toteId: null, toteCode: null }, target: '→ Freie Auftragskiste, sonst Lager' },
+    { name: 'stock', job: null, target: null, shot: 'receive-target-stock-de-1280' },
+    { name: 'no-tote', job: { ...jobReservation, toteId: null, toteCode: null }, target: '→ Freie Auftragskiste, sonst Lager', shot: 'receive-target-no-tote-de-1280' },
   ]
-  for (const { name, job, target } of receiveDialogCases) {
+  for (const { name, job, target, shot } of receiveDialogCases) {
     test(`goods receipt names the target for ${name}`, async ({ page }, testInfo) => {
       await mockShell(page)
       const po = { ...orderedPo, items: [{ ...orderedPo.items[0], job_reservation: job }] }
@@ -150,7 +150,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
       await page.getByRole('button', { name: DE_FINANCE.actions.receiveGoods }).click()
       if (target) await expect(page.getByTestId('receive-target')).toHaveText(target)
       else await expect(page.getByTestId('receive-target')).toHaveCount(0)
-      await testInfo.attach(`receive-target-${name}-de-1280`, { body: await page.screenshot(), contentType: 'image/png' })
+      await testInfo.attach(shot, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 
