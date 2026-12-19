@@ -9,7 +9,10 @@
  *  3. recomputes `prev_hash`/`hash` from the first changed row to the head,
  *  4. appends ONE maintenance row (ids and counts only),
  *  5. re-runs the integrity check from scratch and aborts unless it is OK.
- * After the commit the new head hash is appended to the external anchor store (`AUDIT_ANCHOR_BUCKET`).
+ * Before it touches anything it compares the newest external anchor with the stored chain (MISMATCH or an unreadable
+ * store abort an execute; the status is part of the report). After the commit the new head hash is appended to the
+ * anchor store (`AUDIT_ANCHOR_BUCKET`). If that append fails, run `--execute` again: it finds the maintenance row,
+ * changes nothing and only anchors the head.
  *
  * Default is a dry run: it reports the rows and entity ids it would change and rolls everything back.
  *
@@ -119,10 +122,16 @@ export type ChainState = {
   brokenReason: string | null;
 };
 
+export type AnchorCheck = {
+  status: 'NOT_CONFIGURED' | 'NONE' | 'OK' | 'MISMATCH' | 'UNAVAILABLE';
+  chainIndex: number | null;
+  hash: string | null;
+};
+
 export type RedactionReport = {
   mode: 'dry-run' | 'execute';
   tenantId: string;
-  before: ChainState;
+  before: ChainState & { anchor: AnchorCheck };
   changedRows: number;
   rechainedRows: number;
   firstChangedChainIndex: number | null;
@@ -322,24 +331,107 @@ async function finishExecute(
   report.after = after;
 }
 
+/** Compares the newest external anchor with the stored row hash at its position (same rule as the integrity view). */
+async function checkAnchor(
+  client: PoolClient,
+  store: AuditAnchorStore | null,
+  tenantId: string,
+): Promise<AnchorCheck> {
+  if (!store) return { status: 'NOT_CONFIGURED', chainIndex: null, hash: null };
+  try {
+    const anchor = await store.latest(tenantId);
+    if (!anchor) return { status: 'NONE', chainIndex: null, hash: null };
+    const { rows } = await client.query<{ hash: string | null }>(
+      'SELECT hash FROM audit_logs WHERE tenant_id = $1 AND chain_index = $2',
+      [tenantId, anchor.chainIndex],
+    );
+    return {
+      status: rows[0]?.hash === anchor.hash ? 'OK' : 'MISMATCH',
+      chainIndex: anchor.chainIndex,
+      hash: anchor.hash,
+    };
+  } catch {
+    return { status: 'UNAVAILABLE', chainIndex: null, hash: null };
+  }
+}
+
+/**
+ * A mismatching anchor is legitimate only as the left-over of an earlier run whose anchoring failed: a maintenance row
+ * exists after the chain position the anchor covers, and the anchor is not newer than the head that run recorded.
+ */
+async function isInterruptedRunAnchor(
+  client: PoolClient,
+  tenantId: string,
+  anchor: AnchorCheck,
+): Promise<boolean> {
+  const { rows } = await client.query<{
+    after: { oldHeadIndex?: number; oldHeadHash?: string | null } | null;
+  }>(
+    `SELECT "after" FROM audit_logs WHERE tenant_id = $1 AND source = $2
+      ORDER BY chain_index DESC LIMIT 1`,
+    [tenantId, AUDIT_REDACTION_SOURCE],
+  );
+  const run = rows[0]?.after;
+  if (!run || anchor.chainIndex === null) return false;
+  if (typeof run.oldHeadIndex !== 'number') return false;
+  if (anchor.chainIndex > run.oldHeadIndex) return false;
+  return (
+    anchor.chainIndex < run.oldHeadIndex || anchor.hash === run.oldHeadHash
+  );
+}
+
+type AnchorGate = 'proceed' | 'anchor-only';
+
+function gateAnchor(
+  options: RedactionOptions,
+  anchor: AnchorCheck,
+  interrupted: boolean,
+): AnchorGate {
+  if (!options.execute) return 'proceed';
+  if (anchor.status === 'UNAVAILABLE') {
+    throw new Error(
+      'The external anchor store could not be read; not touching the chain.',
+    );
+  }
+  if (anchor.status !== 'MISMATCH') return 'proceed';
+  if (!interrupted) {
+    throw new Error(
+      `The newest external anchor (index ${anchor.chainIndex}) does not match the stored chain; the chain may have been recomputed. Not touching it.`,
+    );
+  }
+  return 'anchor-only';
+}
+
 async function redactInTransaction(
   client: PoolClient,
   options: RedactionOptions,
+  anchorStore: AuditAnchorStore | null,
 ): Promise<RedactionReport> {
   await client.query("SELECT set_config('acp.allow_purge', 'on', true)");
   await client.query('SELECT audit_logs_chain_pending($1)', [options.tenantId]);
-  const before = await chainState(client, options.tenantId);
-  if (before.status !== 'OK') {
+  const state = await chainState(client, options.tenantId);
+  if (state.status !== 'OK') {
     throw new Error(
-      `Chain of tenant ${options.tenantId} is broken at ${before.firstBrokenIndex} (${before.brokenReason}); not touching it.`,
+      `Chain of tenant ${options.tenantId} is broken at ${state.firstBrokenIndex} (${state.brokenReason}); not touching it.`,
     );
   }
+  const anchor = await checkAnchor(client, anchorStore, options.tenantId);
+  const interrupted =
+    anchor.status === 'MISMATCH' &&
+    (await isInterruptedRunAnchor(client, options.tenantId, anchor));
+  const gate = gateAnchor(options, anchor, interrupted);
+  const before = { ...state, anchor };
+  const scan: Scan =
+    gate === 'anchor-only'
+      ? { changedRows: 0, rechainedRows: 0, firstChangedChainIndex: null, entities: [] }
+      : await scanAndRechain(client, options);
   const report: RedactionReport = {
     mode: options.execute ? 'execute' : 'dry-run',
     tenantId: options.tenantId,
     before,
-    ...(await scanAndRechain(client, options)),
-    after: null,
+    ...scan,
+    // Anchor-only retry: the chain is already re-chained, only the new head is still to be anchored.
+    after: gate === 'anchor-only' ? state : null,
     maintenanceRowId: null,
     anchor: null,
   };
@@ -353,11 +445,12 @@ async function redactInTransaction(
 async function runTransaction(
   pool: Pool,
   options: RedactionOptions,
+  anchorStore: AuditAnchorStore | null,
 ): Promise<RedactionReport> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const report = await redactInTransaction(client, options);
+    const report = await redactInTransaction(client, options, anchorStore);
     await client.query(report.after ? 'COMMIT' : 'ROLLBACK');
     return report;
   } catch (error) {
@@ -368,7 +461,7 @@ async function runTransaction(
   }
 }
 
-/** Appends the new head to the external anchor store; an existing anchor at that position counts as done. */
+/** Appends the new head to the external anchor store; an anchor already there counts as done only if it matches. */
 async function anchorHead(
   store: AuditAnchorStore,
   tenantId: string,
@@ -383,6 +476,13 @@ async function anchorHead(
     });
   } catch (error) {
     if (!(error instanceof AuditAnchorExistsError)) throw error;
+    const stored = await store.latest(tenantId);
+    if (stored?.chainIndex !== head.index || stored.hash !== head.hash) {
+      throw new Error(
+        `An anchor at index ${head.index} already exists with a different hash.`,
+        { cause: error },
+      );
+    }
   }
 }
 
@@ -399,7 +499,7 @@ export async function redactAuditHistory(
       'AUDIT_ANCHOR_BUCKET is not configured: the new head hash must be anchored externally before running with --execute.',
     );
   }
-  const report = await runTransaction(pool, options);
+  const report = await runTransaction(pool, options, anchorStore);
   const head = report.after;
   if (head?.headHash && anchorStore) {
     await anchorHead(anchorStore, options.tenantId, {
@@ -424,7 +524,7 @@ export async function runRedactAuditHistoryCli(
     return await redactAuditHistory(
       pool,
       options,
-      options.execute ? createAuditAnchorStore() : null,
+      createAuditAnchorStore(),
     );
   } finally {
     await pool.end();

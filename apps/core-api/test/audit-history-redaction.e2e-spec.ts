@@ -124,66 +124,77 @@ describe('Audit history redaction script (AUT-2666, e2e)', () => {
     expect(await rows()).toEqual(before);
   });
 
-  it('Scenario 2+3: the real run leaves field names and markers, a valid chain and one maintenance row', async () => {
-    const before = await rows();
-    const report = await redactAuditHistory(
-      pool,
-      { ...options, execute: true },
-      anchors,
-    );
-    const after = await rows();
+  describe('real run', () => {
+    let before: Awaited<ReturnType<typeof rows>>;
+    let after: Awaited<ReturnType<typeof rows>>;
+    let report: Awaited<ReturnType<typeof redactAuditHistory>>;
 
-    const serialized = JSON.stringify(after);
-    for (const value of PERSONAL_VALUES) {
-      expect(serialized).not.toContain(value);
-    }
-    const customer = after.find((row) => row.entity_id === 'cust-1');
-    expect(customer?.entity_label).toBeNull();
-    expect(customer?.diff).toEqual({
-      last_name: { before: '[OMITTED]', after: '[OMITTED]' },
-    });
-    expect(customer?.after).toMatchObject({
-      last_name: '[OMITTED]',
-      type: 'PRIVATE',
+    beforeAll(async () => {
+      before = await rows();
+      report = await redactAuditHistory(
+        pool,
+        { ...options, execute: true },
+        anchors,
+      );
+      after = await rows();
     });
 
-    // Full-row entity types stay as they were; only the hash chain behind the first change moves.
-    const vehicles = after.filter((row) => row.entity_type === 'Vehicle');
-    expect(vehicles.map((row) => row.after)).toEqual([
-      { plate: 'W-12345' },
-      { plate: 'W-99999' },
-    ]);
-    expect(after[0].hash).toBe(before[0].hash);
-
-    const maintenance = after.filter((row) => row.source === AUDIT_REDACTION_SOURCE);
-    expect(maintenance).toHaveLength(1);
-    expect(maintenance[0].entity_label).toBeNull();
-    expect(maintenance[0].after).toMatchObject({
-      changedRows: 2,
-      oldHeadIndex: before.length,
-      oldHeadHash: before[before.length - 1].hash,
+    it('Scenario 2: only field names and markers remain, no entity_label, the chain is valid', async () => {
+      const serialized = JSON.stringify(after);
+      for (const value of PERSONAL_VALUES) {
+        expect(serialized).not.toContain(value);
+      }
+      const customer = after.find((row) => row.entity_id === 'cust-1');
+      expect(customer?.entity_label).toBeNull();
+      expect(customer?.diff).toEqual({
+        last_name: { before: '[OMITTED]', after: '[OMITTED]' },
+      });
+      expect(customer?.after).toMatchObject({
+        last_name: '[OMITTED]',
+        type: 'PRIVATE',
+      });
+      // Full-row entity types stay as they were; only the hash chain behind the first change moves.
+      expect(
+        after.filter((row) => row.entity_type === 'Vehicle').map((row) => row.after),
+      ).toEqual([{ plate: 'W-12345' }, { plate: 'W-99999' }]);
+      expect(after[0].hash).toBe(before[0].hash);
+      expect(report.after?.status).toBe('OK');
+      const check = await verify();
+      expect(check.broken_chain_index).toBeNull();
+      expect(check.verified_hash).toBe(report.after?.headHash);
     });
-    expect(JSON.stringify(maintenance[0])).not.toMatch(/@|Altzeile/);
 
-    expect(report.before.headHash).toBe(before[before.length - 1].hash);
-    expect(report.after?.status).toBe('OK');
-    expect(report.after?.headHash).toBe(maintenance[0].hash);
-    expect(report.after?.headHash).not.toBe(report.before.headHash);
-    const check = await verify();
-    expect(check.broken_chain_index).toBeNull();
-    expect(check.verified_hash).toBe(report.after?.headHash);
-
-    // Scenario 4: the new head is anchored outside the database.
-    expect(report.anchor).toEqual({
-      chainIndex: after.length,
-      hash: report.after?.headHash,
+    it('Scenario 3: exactly one ids-only maintenance row; the report names old and new head', () => {
+      const maintenance = after.filter(
+        (row) => row.source === AUDIT_REDACTION_SOURCE,
+      );
+      expect(maintenance).toHaveLength(1);
+      expect(maintenance[0].entity_label).toBeNull();
+      expect(maintenance[0].after).toMatchObject({
+        changedRows: 2,
+        oldHeadIndex: before.length,
+        oldHeadHash: before[before.length - 1].hash,
+      });
+      expect(JSON.stringify(maintenance[0])).not.toMatch(/@|Altzeile/);
+      expect(report.before.headHash).toBe(before[before.length - 1].hash);
+      expect(report.before.anchor.status).toBe('NONE');
+      expect(report.after?.headHash).toBe(maintenance[0].hash);
+      expect(report.after?.headHash).not.toBe(report.before.headHash);
     });
-    expect(await anchors.latest(tenantId)).toMatchObject(report.anchor!);
 
-    // Anti-criterion: no audit row is ever deleted.
-    expect(after.length).toBe(before.length + 1);
-    const ids = new Set(after.map((row) => row.id));
-    expect(before.every((row) => ids.has(row.id))).toBe(true);
+    it('Scenario 4: the new head is anchored outside the database', async () => {
+      expect(report.anchor).toEqual({
+        chainIndex: after.length,
+        hash: report.after?.headHash,
+      });
+      expect(await anchors.latest(tenantId)).toMatchObject(report.anchor!);
+    });
+
+    it('anti-criterion: no audit row is deleted', () => {
+      expect(after.length).toBe(before.length + 1);
+      const ids = new Set(after.map((row) => row.id));
+      expect(before.every((row) => ids.has(row.id))).toBe(true);
+    });
   });
 
   it('a second run finds nothing to change and adds no maintenance row', async () => {
@@ -227,5 +238,110 @@ describe('Audit history redaction script (AUT-2666, e2e)', () => {
       redactAuditHistory(pool, { ...options, execute: true }, anchors),
     ).rejects.toThrow(/is broken/);
     expect(await rows()).toEqual(before);
+  });
+
+  describe('external anchor guards', () => {
+    const tenants: string[] = [];
+    afterAll(async () => {
+      for (const id of tenants) await cleanupTestTenantGraph(basePrisma, id);
+    });
+
+    const legacyTenant = async () => {
+      const id = (await createTestTenant(basePrisma, 'aut2666a')).tenantId;
+      tenants.push(id);
+      await createTenantAwarePrisma(basePrisma, id).auditLog.create({
+        data: {
+          tenant_id: id,
+          entity_type: 'Customer',
+          entity_id: 'cust-a',
+          entity_label: LABEL,
+          action: 'UPDATE',
+          actor_type: 'SYSTEM',
+          after: { last_name: LAST_NAME },
+          changed_fields: [],
+          redacted_fields: [],
+        },
+      });
+      await pool.query('SELECT audit_logs_chain_pending($1)', [id]);
+      return { tenantId: id, options: { tenantId: id, execute: true, operator: 'ops-aut2666' } };
+    };
+    const headOf = async (id: string) =>
+      (
+        await pool.query(
+          'SELECT chain_index, hash FROM audit_logs WHERE tenant_id = $1 ORDER BY chain_index DESC LIMIT 1',
+          [id],
+        )
+      ).rows[0] as { chain_index: number; hash: string };
+    const rowCount = async (id: string) =>
+      Number(
+        (await pool.query('SELECT count(*) FROM audit_logs WHERE tenant_id = $1', [id]))
+          .rows[0].count,
+      );
+
+    it('refuses a chain whose existing anchor no longer matches, and reports the status in a dry run', async () => {
+      const t = await legacyTenant();
+      const head = await headOf(t.tenantId);
+      await anchors.append({
+        tenantId: t.tenantId,
+        chainIndex: head.chain_index,
+        hash: 'recomputed-chain-hash',
+        anchoredAt: new Date().toISOString(),
+      });
+      const dry = await redactAuditHistory(
+        pool,
+        { ...t.options, execute: false },
+        anchors,
+      );
+      expect(dry.before.anchor).toMatchObject({ status: 'MISMATCH', chainIndex: head.chain_index });
+      await expect(redactAuditHistory(pool, t.options, anchors)).rejects.toThrow(
+        /does not match/,
+      );
+      expect(await rowCount(t.tenantId)).toBe(1);
+      expect((await headOf(t.tenantId)).hash).toBe(head.hash);
+    });
+
+    it('refuses to run when the anchor store cannot be read', async () => {
+      const t = await legacyTenant();
+      const broken = {
+        append: anchors.append.bind(anchors),
+        latest: () => Promise.reject(new Error('store down')),
+      };
+      await expect(redactAuditHistory(pool, t.options, broken)).rejects.toThrow(
+        /could not be read/,
+      );
+      expect(await rowCount(t.tenantId)).toBe(1);
+    });
+
+    it('a failed anchor write is completed by running again, without a second maintenance row', async () => {
+      const t = await legacyTenant();
+      const oldHead = await headOf(t.tenantId);
+      await anchors.append({
+        tenantId: t.tenantId,
+        chainIndex: oldHead.chain_index,
+        hash: oldHead.hash,
+        anchoredAt: new Date().toISOString(),
+      });
+      let failNext = true;
+      const flaky = {
+        latest: anchors.latest.bind(anchors),
+        append: (anchor: Parameters<typeof anchors.append>[0]) => {
+          if (!failNext) return anchors.append(anchor);
+          failNext = false;
+          return Promise.reject(new Error('GCS outage'));
+        },
+      };
+      await expect(redactAuditHistory(pool, t.options, flaky)).rejects.toThrow(
+        /GCS outage/,
+      );
+      expect(await rowCount(t.tenantId)).toBe(2);
+
+      const retry = await redactAuditHistory(pool, t.options, flaky);
+      const newHead = await headOf(t.tenantId);
+      expect(retry.before.anchor.status).toBe('MISMATCH');
+      expect(retry.changedRows).toBe(0);
+      expect(retry.anchor).toEqual({ chainIndex: newHead.chain_index, hash: newHead.hash });
+      expect(await anchors.latest(t.tenantId)).toMatchObject(retry.anchor!);
+      expect(await rowCount(t.tenantId)).toBe(2);
+    });
   });
 });
