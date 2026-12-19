@@ -5,7 +5,6 @@ import {
   checkLoanerReturnCost,
   centsToEuroInput,
   initialReturnCostForm,
-  parseEuroToCents,
 } from './loaner-return-cost'
 
 const preview: LoanerReturnCostPreview = {
@@ -21,26 +20,6 @@ const preview: LoanerReturnCostPreview = {
 }
 
 describe('loaner return cost', () => {
-  it('parses euro input with comma or dot', () => {
-    expect(parseEuroToCents('39,50')).toBe(3950)
-    expect(parseEuroToCents('39.5')).toBe(3950)
-    expect(parseEuroToCents('')).toBeNull()
-    expect(parseEuroToCents('-1')).toBeNull()
-    expect(parseEuroToCents('abc')).toBeNull()
-  })
-
-  it('reads thousand separators and never turns 1.250 into 1,25 EUR', () => {
-    expect(parseEuroToCents('1.250')).toBe(125000)
-    expect(parseEuroToCents('1.250,00')).toBe(125000)
-    expect(parseEuroToCents('1250')).toBe(125000)
-    expect(parseEuroToCents('25,5')).toBe(2550)
-    expect(parseEuroToCents('1.250,5')).toBe(125050)
-    expect(parseEuroToCents('1.25.0')).toBeNull()
-    expect(parseEuroToCents('1,2,3')).toBeNull()
-    expect(parseEuroToCents('12,345')).toBeNull()
-    expect(parseEuroToCents('1.2500')).toBeNull()
-  })
-
   it('prefills amounts with a decimal comma', () => {
     expect(centsToEuroInput(3900)).toBe('39,00')
     expect(centsToEuroInput(125000)).toBe('1250,00')

@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next'
 import { formatCurrency } from '@/lib/format'
+import { parseEuroToCents } from '@/lib/euro-input'
 import type { LoanerReturnCostPreview } from '@/api/loaner-vehicles'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   loanerCostNeedsReason,
-  parseEuroToCents,
   type LoanerCostBearer,
   type LoanerReturnCostForm,
 } from './loaner-return-cost'

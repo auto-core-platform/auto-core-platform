@@ -774,6 +774,7 @@
       "cancelledBy": "Cancelled by {{user}}: {{reason}}",
       "errors": {
         "dateRequired": "Choose a date.",
+        "amountFormat": "Enter amount like 1,234.50 or 1234,50",
         "amountInvalid": "Enter an amount above 0.",
         "exceedsOpen": "At most {{open}} possible.",
         "dateBeforeInvoice": "Date must not precede the invoice date.",

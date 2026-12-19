@@ -1,4 +1,5 @@
 import type { PartsShortage } from '@/api/types'
+import { parseEuroInput } from '@/lib/euro-input'
 
 export type ShortageGroup = {
   /** Vehicle-make brand the requisition sheet is raised for; null when the make is not mapped to a brand. */
@@ -27,8 +28,7 @@ export function groupShortagesByMake(shortages: PartsShortage[]): ShortageGroup[
   return [...groups.values()]
 }
 
-/** Parses a unit-cost input (comma or dot); null when it is empty, negative or not a number. */
+/** Parses a unit-cost input in German or English style ("1.234,50" = 1234.5); null when empty, negative or malformed. */
 export function parseUnitCost(raw: string): number | null {
-  const value = Number(raw.trim().replace(',', '.'))
-  return raw.trim() !== '' && Number.isFinite(value) && value >= 0 ? Math.round(value * 100) / 100 : null
+  return parseEuroInput(raw)
 }

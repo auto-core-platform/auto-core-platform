@@ -1,5 +1,6 @@
 import type { LoanerVehicle } from '@/api/loaner-vehicles'
-import { centsToEuroInput, parseEuroToCents } from './loaner-return-cost'
+import { parseEuroToCents } from '@/lib/euro-input'
+import { centsToEuroInput } from './loaner-return-cost'
 
 export type LoanerVehicleEditFields = { name: string; rate: string; insurance: string; prepare: boolean }
 

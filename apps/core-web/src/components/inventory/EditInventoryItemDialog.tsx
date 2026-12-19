@@ -21,7 +21,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
-import { parseDecimalInput } from '@/lib/decimal-input'
+import { parseEuroInput } from '@/lib/euro-input'
 import { trimInventoryTextFields } from './blank-field-errors'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -35,7 +35,7 @@ type EditInventoryItemDialogProps = {
 /** Cost and retail price as typed; a price is valid at 0 or more, comma or dot. Null marks the invalid one. */
 function checkPrices(costText: string, retailText: string): { cost: number | null; retail: number | null } {
   const valid = (text: string) => {
-    const value = parseDecimalInput(text)
+    const value = parseEuroInput(text)
     return value !== null && value >= 0 ? value : null
   }
   return { cost: valid(costText), retail: valid(retailText) }
@@ -195,7 +195,7 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
               costText={costText === String(item.cost_price) ? '' : costText}
               brandId={brandId}
               revenueGroupId={revenueGroup.value}
-              currentRetail={parseDecimalInput(retailText)}
+              currentRetail={parseEuroInput(retailText)}
               onApply={(price) => setRetailText(String(price))}
             />
           </div>

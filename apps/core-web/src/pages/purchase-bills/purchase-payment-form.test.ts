@@ -27,12 +27,32 @@ describe('purchase payment form (AUT-1526)', () => {
         })
     })
 
-    it('WHEN the amount is empty, zero or malformed THEN amountInvalid', () => {
-        for (const amount of ['', '0', 'abc', '-5']) {
+    it('WHEN the amount is empty, zero or negative THEN amountInvalid', () => {
+        for (const amount of ['', '0', '-5']) {
             expect(buildPaymentPayload({ paidAt: '2026-12-06', amount, discount: '', note: '' }, 100)).toEqual({
                 error: 'amountInvalid',
             })
         }
+    })
+
+    it('WHEN the amount or Skonto is malformed THEN amountFormat, not "above 0"', () => {
+        for (const amount of ['abc', '1.2.3', '12,345']) {
+            expect(buildPaymentPayload({ paidAt: '2026-12-06', amount, discount: '', note: '' }, 100000)).toEqual({
+                error: 'amountFormat',
+            })
+        }
+        expect(buildPaymentPayload({ paidAt: '2026-12-06', amount: '5', discount: 'x', note: '' }, 100)).toEqual({
+            error: 'amountFormat',
+        })
+    })
+
+    it('WHEN the amount has a thousand dot THEN "1.200" is 1200 and "14.814,80" is 14814.80 (AUT-2764)', () => {
+        expect(buildPaymentPayload({ paidAt: '2026-12-06', amount: '1.200', discount: '', note: '' }, 20000)).toEqual({
+            payload: { paidAt: '2026-12-06', amount: 1200 },
+        })
+        expect(buildPaymentPayload({ paidAt: '2026-12-06', amount: '14.814,80', discount: '1.000', note: '' }, 20000)).toEqual({
+            payload: { paidAt: '2026-12-06', amount: 14814.8, discountAmount: 1000 },
+        })
     })
 
     it('WHEN the date is missing THEN dateRequired', () => {
