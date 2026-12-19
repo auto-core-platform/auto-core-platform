@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { changeUiLanguage } from '@/lib/i18n'
 import { MechanicFindingAdvisorPanel } from './MechanicFindingAdvisorPanel'
@@ -14,6 +14,22 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+})
+
+const LINES = [
+  { type: 'PART', item_no: 'RL-1', description: 'Radlager', quantity: 1, unit_price_cents: 8900 },
+  { type: 'LABOR', item_no: 'AW', description: 'Einbau', quantity: 1.5, unit_price_cents: 12800 },
+]
+const finding = (lines: unknown[]) => ({
+  proposal_id: 'p1',
+  trace_id: 't1',
+  status: 'APPROVED',
+  workshop_task_id: 'task-1',
+  finding_text: 'Radlager hinten links hat Spiel',
+  media: [],
+  summary: null,
+  proposed_line_items: lines,
+  created_at: '2026-08-27T10:00:00.000Z',
 })
 
 function renderPanel() {
@@ -49,5 +65,28 @@ describe('MechanicFindingAdvisorPanel', () => {
 
     expect(await screen.findByText('Bremsscheibe verschlissen')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'image/jpeg öffnen' })).toHaveAttribute('href', 'https://storage.test/m1.jpg')
+  })
+
+  it('lists the proposed lines with quantity, price and net total', async () => {
+    fetchWithAuth.mockResolvedValue({ ok: true, json: async () => ({ data: [finding(LINES)] }) })
+    renderPanel()
+    const lines = await screen.findByTestId('mechanic-finding-lines-p1')
+    expect(lines).toHaveTextContent('1 × Radlager')
+    expect(lines).toHaveTextContent('1,5 × Einbau')
+    expect(lines).toHaveTextContent('281,00')
+  })
+
+  it('shows no lines block for a finding without proposed lines', async () => {
+    fetchWithAuth.mockResolvedValue({ ok: true, json: async () => ({ data: [finding([])] }) })
+    renderPanel()
+    await screen.findByText('Radlager hinten links hat Spiel')
+    expect(screen.queryByTestId('mechanic-finding-lines-p1')).not.toBeInTheDocument()
+  })
+
+  it('shows the error state when the findings cannot be loaded', async () => {
+    fetchWithAuth.mockResolvedValue({ ok: false, status: 500, json: async () => ({}), text: async () => '' })
+    renderPanel()
+    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalled())
+    expect(screen.queryByTestId('mechanic-finding-advisor-panel')).not.toBeInTheDocument()
   })
 })

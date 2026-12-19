@@ -131,6 +131,7 @@ export const ENTITY_ACTION_IDS = {
   loanerBookingPrint: 'loanerBooking.print',
   pickToteSlipPrint: 'pickToteSlip.print',
   agentProposalBatchApprove: 'agentProposal.batchApprove',
+  workshopFindingAdoptLines: 'workshopFinding.adoptLines',
   agentProposalClearSelection: 'agentProposal.clearSelection',
   agentProposalSwitchSite: 'agentProposal.switchSite',
   bookingRequestAccept: 'bookingRequest.accept',
