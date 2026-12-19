@@ -54,6 +54,9 @@ import { createWorkshopOrderRowActions, createWorkshopOrderTyreMeasurementAction
 import { createWorkshopOrderUndoNotesAction } from '@/features/actions/work-order-undo-notes-action'
 import { createWorkOrderDetailActions, type WorkOrderNoticeTarget } from '@/features/actions/work-order-detail-actions'
 import { createWorkOrderEstimateActions } from '@/features/actions/work-order-estimate-actions'
+import type { SignatureOptions, SignatureRequest } from '@/api/estimate-signature'
+import { workOrderDetailPath } from '@/features/actions/work-order-detail-actions'
+import { buildEstimateSignatureRecord, createEstimateSignatureActions } from '@/features/actions/estimate-signature-actions'
 import { createWorkOrderHandoverActions } from '@/features/actions/work-order-handover-actions'
 import { createWorkOrderReadyEmailActions } from '@/features/actions/work-order-ready-email-actions'
 import { pendingNoticeCode } from '@/components/workshop/ready-email-actions'
@@ -103,6 +106,7 @@ type PaletteRecords = {
   order?: WorkshopOrder
   workOrderEstimate?: WorkshopEstimate | null
   workOrderDraftHasNoLines?: boolean
+  workOrderSignature?: { request: SignatureRequest | null; options: SignatureOptions | null }
   warrantyClaims?: WarrantyClaim[]
   loanerFleet?: LoanerVehicle[]
   loanerBookings?: LoanerBooking[]
@@ -170,6 +174,30 @@ function openLoanerActionOnOrder(input: PaletteSectionInput, parentId: string, b
   )
 }
 
+/** The autosign actions of the order's KVA card for Strg+K (AUT-2735). */
+function signaturePaletteItems(
+  input: PaletteSectionInput,
+  order: WorkshopOrder,
+  describe: () => string,
+): PaletteContextAction[] {
+  const signature = input.records.workOrderSignature
+  const record = buildEstimateSignatureRecord({
+    orderId: order.id,
+    orderStatus: order.status,
+    isLocked: isWorkshopOrderLockedStatus(order.status),
+    estimate: input.records.workOrderEstimate ?? null,
+    request: signature?.request ?? null,
+    options: signature?.options ?? null,
+  })
+  return mapRegistryActionsToPalette(
+    createEstimateSignatureActions(input.translations.workshop, workOrderDetailPath),
+    input.access,
+    record,
+    { navigate: input.runContexts.workshop.navigate },
+    describe,
+  )
+}
+
 function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] {
   const order = input.records.order
   if (!order) return []
@@ -224,6 +252,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     describeOrder,
   )
+  const signatureItems = signaturePaletteItems(input, order, describeOrder)
   const readyEmailItems = mapRegistryActionsToPalette(
     createWorkOrderReadyEmailActions(workshop),
     input.access,
@@ -308,6 +337,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     ...detailItems,
     ...measurementItems,
     ...estimateItemsForOrder,
+    ...signatureItems,
     ...readyEmailItems,
     ...handoverItems,
     ...rescheduleNoticeItems,

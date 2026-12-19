@@ -53534,6 +53534,12 @@
             "nullable": true,
             "description": "Set when the customer signed but ACP did not apply it (late, or decided through another channel)."
           },
+          "integrityAlertAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set when the signed document no longer matches the one ACP sent."
+          },
           "lastObservedAt": {
             "type": "string",
             "format": "date-time",
@@ -53574,6 +53580,7 @@
           "expiredAt",
           "cancelledAt",
           "lateSignatureAt",
+          "integrityAlertAt",
           "lastObservedAt",
           "lastErrorType",
           "lastErrorCode",
@@ -57489,12 +57496,6 @@
           "evidenceSha256": {
             "type": "string",
             "nullable": true
-          },
-          "integrityAlertAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "Set when the signed document no longer matches the sent one."
           }
         },
         "required": [
@@ -57507,8 +57508,7 @@
           "signingClientTimeZone",
           "documentSha256",
           "signedPdfSha256",
-          "evidenceSha256",
-          "integrityAlertAt"
+          "evidenceSha256"
         ]
       },
       "SignatureRequestDetailResponseDto": {
@@ -57587,6 +57587,12 @@
             "nullable": true,
             "description": "Set when the customer signed but ACP did not apply it (late, or decided through another channel)."
           },
+          "integrityAlertAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set when the signed document no longer matches the one ACP sent."
+          },
           "lastObservedAt": {
             "type": "string",
             "format": "date-time",
@@ -57630,6 +57636,7 @@
           "expiredAt",
           "cancelledAt",
           "lateSignatureAt",
+          "integrityAlertAt",
           "lastObservedAt",
           "lastErrorType",
           "lastErrorCode",

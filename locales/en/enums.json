@@ -1,5 +1,12 @@
 {
   "status": {
+    "SIGNATURE_PREPARING": "Preparing",
+    "SIGNATURE_SENT": "Sent for signature",
+    "SIGNATURE_PARTIAL": "Partly signed",
+    "SIGNATURE_SIGNED": "Signed",
+    "SIGNATURE_EXPIRED": "Expired",
+    "SIGNATURE_WITHDRAWN": "Withdrawn",
+    "SIGNATURE_FAILED": "Failed",
     "KVA_DRAFT": "Estimate draft",
     "KVA_PENDING": "Estimate pending",
     "KVA_APPROVED": "Estimate approved",

@@ -1156,6 +1156,13 @@
       "sourceFile": "api/useTransferPayments.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "A reversal reopens the invoice and writes an audit entry. The server checks the reason and the period lock; the card marks it only after the server confirmed it."
+    },
+    {
+      "operationId": "workshop.estimate.signature.command",
+      "owningHook": "useSignatureCommand",
+      "sourceFile": "api/estimate-signature.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creating, refreshing, reminding, replacing and withdrawing a signature request talk to autosign and can apply a customer signature; the card shows only what the server confirmed."
     }
   ]
 }

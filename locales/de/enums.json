@@ -1,5 +1,12 @@
 {
   "status": {
+    "SIGNATURE_PREPARING": "Vorbereitung",
+    "SIGNATURE_SENT": "Zur Unterschrift gesendet",
+    "SIGNATURE_PARTIAL": "Teilweise unterschrieben",
+    "SIGNATURE_SIGNED": "Unterschrieben",
+    "SIGNATURE_EXPIRED": "Abgelaufen",
+    "SIGNATURE_WITHDRAWN": "Zurückgezogen",
+    "SIGNATURE_FAILED": "Fehlgeschlagen",
     "KVA_DRAFT": "KVA Entwurf",
     "KVA_PENDING": "KVA ausstehend",
     "KVA_APPROVED": "KVA freigegeben",

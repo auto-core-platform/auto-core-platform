@@ -1212,6 +1212,7 @@
   "SIGNATURE_CLIENT_REQUIRED": "Bitte das Tablet wählen, auf dem der Kunde unterschreibt.",
   "SIGNATURE_LINK_EMAIL_INCOMPLETE": "Für den Unterschriftslink fehlt die E-Mail-Adresse des Kunden.",
   "SIGNATURE_RECIPIENT_INVALID": "Die E-Mail-Adresse für den Unterschriftslink ist ungültig.",
+  "SIGNATURE_LINK_NOT_AVAILABLE": "Der Link dieser Unterschriftsanfrage kann nicht mehr angezeigt werden.",
   "SIGNATURE_REQUEST_BUSY": "Die Unterschriftsanfrage wird gerade geändert. Bitte erneut versuchen.",
   "SIGNATURE_REQUEST_OPEN": "Für diese Version läuft bereits eine Unterschriftsanfrage.",
   "SIGNATURE_REQUEST_SIGNED": "Die Unterschriftsanfrage ist bereits unterschrieben.",

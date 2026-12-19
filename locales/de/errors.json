@@ -920,6 +920,7 @@
     "SETTLEMENT_NOT_IN_SLICE": "Abrechnung liegt nicht im Slice.",
     "SIGNATURE_CLIENT_REQUIRED": "Bitte das Tablet wählen, auf dem der Kunde unterschreibt.",
     "SIGNATURE_LINK_EMAIL_INCOMPLETE": "Für den Unterschriftslink fehlt die E-Mail-Adresse des Kunden.",
+    "SIGNATURE_LINK_NOT_AVAILABLE": "Der Link dieser Unterschriftsanfrage kann nicht mehr angezeigt werden.",
     "SIGNATURE_RECIPIENT_INVALID": "Die E-Mail-Adresse für den Unterschriftslink ist ungültig.",
     "SIGNATURE_REFRESH_THROTTLED": "Der Status wurde gerade aktualisiert. Bitte in 30 Sekunden erneut versuchen.",
     "SIGNATURE_REMINDER_LIMIT": "Es wurden bereits drei Erinnerungen gesendet.",

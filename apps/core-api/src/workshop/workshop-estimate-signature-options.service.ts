@@ -10,7 +10,11 @@ import {
 } from '../signature/signature-provider.port.js';
 import { isPlainEmailAddress } from '../notifications/email/email-address.js';
 import type { EstimateSignatureOptionsDto } from './dto/estimate-signature-options.dto.js';
-import { resolveEstimateScope } from './workshop-estimate-scope.js';
+import {
+  resolveEstimateScope,
+  scopedVersionWhere,
+  type EstimateScope,
+} from './workshop-estimate-scope.js';
 import { defaultClientId } from './workshop-estimate-signature.service.js';
 
 /** The autosign choices of one estimate version: connection state, tablets, default tablet, customer email. */
@@ -34,12 +38,29 @@ export class WorkshopEstimateSignatureOptionsService {
       tenantContext: this.tenantContext,
       siteContext: this.siteContext,
     });
+    const version = await this.loadVersion(versionId, scope);
+    const customer = version.estimate.workshop_order.customer;
+    const customerHasEmail =
+      !!customer?.contact_email_ok && isPlainEmailAddress(customer.email ?? '');
+    const connection = await this.usableConnection(
+      scope,
+      version.legal_entity_id,
+    );
+    if (!connection) return empty('NONE', customerHasEmail);
+    if (connection.paused_at) return empty('PAUSED', customerHasEmail);
+    const { tablets, tabletsUnavailable } = await this.tablets(connection);
+    return {
+      connection: 'READY',
+      tablets,
+      tabletsUnavailable,
+      defaultClientId: defaultClientId(connection, scope.siteId) ?? null,
+      customerHasEmail,
+    };
+  }
+
+  private async loadVersion(versionId: string, scope: EstimateScope) {
     const version = await this.prisma.workshopEstimateVersion.findFirst({
-      where: {
-        id: versionId,
-        tenant_id: scope.tenantId,
-        estimate: { site_id: scope.siteId },
-      },
+      where: scopedVersionWhere(versionId, scope),
       select: {
         legal_entity_id: true,
         estimate: {
@@ -59,46 +80,42 @@ export class WorkshopEstimateSignatureOptionsService {
         message: 'Workshop estimate version not found',
       });
     }
-    const customer = version.estimate.workshop_order.customer;
-    const customerHasEmail =
-      !!customer?.contact_email_ok && isPlainEmailAddress(customer.email ?? '');
-    const connection = version.legal_entity_id
-      ? await this.prisma.autosignConnection.findFirst({
-          where: {
-            tenant_id: scope.tenantId,
-            legal_entity_id: version.legal_entity_id,
-            enabled: true,
-            retired_at: null,
-          },
-        })
-      : null;
-    const usable =
+    return version;
+  }
+
+  /** The enabled connection of the seller that serves estimates at this site, or null. */
+  private async usableConnection(
+    scope: EstimateScope,
+    legalEntityId: string | null,
+  ) {
+    if (!legalEntityId) return null;
+    const connection = await this.prisma.autosignConnection.findFirst({
+      where: {
+        tenant_id: scope.tenantId,
+        legal_entity_id: legalEntityId,
+        enabled: true,
+        retired_at: null,
+      },
+    });
+    const servesSite =
       connection &&
       connection.enabled_kinds.includes('WORKSHOP_ESTIMATE') &&
       (connection.site_ids.length === 0 ||
         connection.site_ids.includes(scope.siteId));
-    if (!connection || !usable) {
-      return empty('NONE', customerHasEmail);
-    }
-    if (connection.paused_at) {
-      return empty('PAUSED', customerHasEmail);
-    }
-    let tablets: SignatureClient[] = [];
-    let tabletsUnavailable = false;
+    return servesSite ? connection : null;
+  }
+
+  private async tablets(
+    connection: Parameters<SignatureConnectionCredentials['resolve']>[0],
+  ): Promise<{ tablets: SignatureClient[]; tabletsUnavailable: boolean }> {
     try {
-      tablets = await this.provider.listClients(
+      const tablets = await this.provider.listClients(
         this.credentials.resolve(connection),
       );
+      return { tablets, tabletsUnavailable: false };
     } catch {
-      tabletsUnavailable = true;
+      return { tablets: [], tabletsUnavailable: true };
     }
-    return {
-      connection: 'READY',
-      tablets,
-      tabletsUnavailable,
-      defaultClientId: defaultClientId(connection, scope.siteId) ?? null,
-      customerHasEmail,
-    };
   }
 }
 

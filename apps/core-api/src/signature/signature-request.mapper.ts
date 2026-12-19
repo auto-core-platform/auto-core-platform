@@ -24,6 +24,7 @@ export function toSignatureRequestDto(
     expiredAt: iso(request.expired_at),
     cancelledAt: iso(request.cancelled_at),
     lateSignatureAt: iso(request.late_signature_at),
+    integrityAlertAt: iso(request.integrity_alert_at),
     lastObservedAt: iso(request.last_observed_at),
     lastErrorType: request.last_error_type,
     lastErrorCode: request.last_error_code,
@@ -50,7 +51,6 @@ export function toSignatureRequestDetailDto(
       documentSha256: request.document_sha256,
       signedPdfSha256: request.signed_pdf_sha256,
       evidenceSha256: request.evidence_sha256,
-      integrityAlertAt: iso(request.integrity_alert_at),
     },
   };
 }

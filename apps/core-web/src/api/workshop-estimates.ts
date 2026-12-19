@@ -220,13 +220,20 @@ export function useSendWorkshopEstimateVersion() {
     mutationFn: async ({
       versionId,
       notifyCustomerByEmail,
+      signature,
     }: {
       orderId: string
       versionId: string
       notifyCustomerByEmail?: boolean
+      /** Send with autosign (tablet or link); never together with the email flag. */
+      signature?: SendWorkshopEstimateVersionBody['signature']
     }) => {
       // Without the flag the request has no body: the advisor records the send and nothing is emailed.
-      const body: SendWorkshopEstimateVersionBody | null = notifyCustomerByEmail ? { notifyCustomerByEmail: true } : null
+      const body: SendWorkshopEstimateVersionBody | null = signature
+        ? { signature }
+        : notifyCustomerByEmail
+          ? { notifyCustomerByEmail: true }
+          : null
       const response = await fetchWithAuth(
         `${WORKSHOP_API}/estimates/${versionId}/send`,
         body

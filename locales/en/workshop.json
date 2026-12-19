@@ -1303,7 +1303,13 @@
       "ESTIMATE_CUSTOMER_INCOMPLETE": "Customer data is incomplete for send. Complete it.",
       "SELLER_IDENTITY_INCOMPLETE": "Business details are incomplete for send. Complete them.",
       "WORKSHOP_ORDER_NOT_ESTIMATABLE": "This job is no longer open. Estimates are sent only for open jobs.",
-      "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action."
+      "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action.",
+      "ESTIMATE_SEND_CHANNEL_CONFLICT": "autosign and the email link cannot be combined."
+    },
+    "autosign": {
+      "TABLET": "On tablet",
+      "LINK_EMAIL": "Link by email",
+      "LINK_HANDOUT": "Hand over link"
     }
   },
   "kpi": {
@@ -1757,7 +1763,8 @@
       "advisorRecorded": {
         "approved": "Recorded by advisor: approval{{via}}",
         "declined": "Recorded by advisor: decline{{via}}"
-      }
+      },
+      "autosign": "Approved – signed electronically (autosign), {{at}}"
     },
     "errors": {
       "record": {
@@ -2362,7 +2369,8 @@
       "sentWithEmail": "Version {{version}} sent; customer email is being sent",
       "sent": "Version {{version}} finalized",
       "pdfDownloaded": "Estimate PDF downloaded",
-      "pdfFailed": "PDF generation failed"
+      "pdfFailed": "PDF generation failed",
+      "sentWithSignature": "Version {{version}} sent for signature."
     },
     "sendBlocked_one": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} line).",
     "sendBlocked_other": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} lines).",
@@ -3405,5 +3413,131 @@
     "invoiceOpen": "Invoice open",
     "success": "Vehicle recorded as handed over.",
     "error": "Handover could not be saved."
+  },
+  "estimateSignature": {
+    "title": "Signature (autosign)",
+    "hintLabel": "Signature note",
+    "none": "No signature requested yet.",
+    "cancel": "Cancel",
+    "fields": {
+      "channel": "Channel",
+      "sentAt": "Sent",
+      "lastChecked": "Last checked",
+      "signedAt": "Signed",
+      "signee": "Signee"
+    },
+    "channel": {
+      "TABLET": "Tablet",
+      "LINK_EMAIL": "Link by email",
+      "LINK_EMAIL_TO": "Link by email to {{email}}",
+      "LINK_HANDOUT": "Link to hand over"
+    },
+    "actions": {
+      "tablet": "Sign on tablet",
+      "linkEmail": "Send link by email",
+      "handout": "Hand over link",
+      "showLink": "Show link",
+      "remind": "Send reminder",
+      "resend": "Send again",
+      "withdraw": "Withdraw request",
+      "refresh": "Refresh status",
+      "signedPdf": "Signed PDF",
+      "evidence": "Evidence"
+    },
+    "reasons": {
+      "noConnection": "No autosign connection for this company",
+      "paused": "autosign connection paused",
+      "requestOpen": "A request is already open",
+      "pdfPending": "Estimate PDF is still being created",
+      "noTablet": "No tablet active",
+      "linksOff": "External links not set up in autosign",
+      "noEmail": "Customer has no email address",
+      "linkPreparing": "Link is still being prepared",
+      "remindLimit": "At most 3 reminders",
+      "remindSoon": "Next reminder after 24 hours"
+    },
+    "confirm": {
+      "resendTitle": "Send again?",
+      "resendBody": "The open request will be replaced.",
+      "withdrawTitle": "Withdraw request?",
+      "withdrawBody": "The customer can no longer sign."
+    },
+    "tablet": {
+      "title": "Sign on tablet",
+      "legend": "Choose tablet",
+      "active": "active",
+      "inactive": "not active",
+      "send": "Send to tablet",
+      "noneChosen": "Choose an active tablet"
+    },
+    "send": {
+      "tabletLegend": "Tablet for the signature"
+    },
+    "link": {
+      "title": "Signing link",
+      "hintLabel": "Link note",
+      "loading": "Loading…",
+      "copy": "Copy link",
+      "copied": "Link copied",
+      "close": "Close",
+      "qrLabel": "QR code of the link",
+      "infoText": "The link is shown only now. Anyone with it can sign."
+    },
+    "evidence": {
+      "title": "Evidence",
+      "signedAt": "Signed",
+      "deviceTime": "Device time",
+      "timeZone": "Time zone",
+      "signee": "Signee",
+      "email": "Email",
+      "device": "Device",
+      "location": "Location",
+      "documentHash": "Hash original",
+      "signedHash": "Hash signed",
+      "evidenceHash": "Hash evidence"
+    },
+    "warning": {
+      "late": {
+        "title": "Signature arrived late",
+        "next": "Send the current version again or record the decision."
+      },
+      "integrity": {
+        "title": "Document differs",
+        "next": "Check the evidence and send the version again."
+      }
+    },
+    "history": {
+      "title": "History ({{count}})"
+    },
+    "toast": {
+      "tabletSent": "Sent to the tablet",
+      "linkEmailSent": "Link sent by email",
+      "handoutCreated": "Link is being prepared",
+      "reminded": "Reminder sent",
+      "withdrawn": "Request withdrawn",
+      "refreshed": "Status refreshed",
+      "resent": "Sent again"
+    },
+    "errors": {
+      "generic": "Action not possible. Please try again.",
+      "SIGNATURE_REQUEST_OPEN": "This version already has an open request.",
+      "AUTOSIGN_NOT_CONFIGURED": "autosign is not set up for this company.",
+      "SIGNATURE_CLIENT_REQUIRED": "Choose a tablet.",
+      "SIGNATURE_RECIPIENT_INVALID": "The email address is not valid.",
+      "ESTIMATE_CUSTOMER_EMAIL_NOT_CONFIRMED": "The customer email address is not confirmed.",
+      "ESTIMATE_CUSTOMER_EMAIL_MISSING": "Customer has no email address.",
+      "SIGNATURE_REFRESH_THROTTLED": "Please wait 30 seconds.",
+      "SIGNATURE_REMINDER_TOO_SOON": "Next reminder after 24 hours.",
+      "SIGNATURE_REMINDER_LIMIT": "At most 3 reminders.",
+      "SIGNATURE_REMINDER_NOT_POSSIBLE": "A reminder is not possible.",
+      "SIGNATURE_REQUEST_SIGNED": "The request is already signed.",
+      "SIGNATURE_REQUEST_BUSY": "The request is being processed.",
+      "SIGNATURE_LINK_NOT_AVAILABLE": "The link is no longer available.",
+      "SIGNED_DOCUMENT_NOT_AVAILABLE": "No signed PDF available.",
+      "AUTOSIGN_UNREACHABLE": "autosign cannot be reached.",
+      "AUTOSIGN_CONNECTION_PAUSED": "The autosign connection is paused.",
+      "ESTIMATE_VERSION_NOT_DECIDABLE": "This version is no longer open."
+    },
+    "infoText": "The customer signature counts as approval of this version."
   }
 }

@@ -77,6 +77,15 @@ export class SignatureRequestResponseDto {
   })
   lateSignatureAt!: string | null;
 
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'Set when the signed document no longer matches the one ACP sent.',
+  })
+  integrityAlertAt!: string | null;
+
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   lastObservedAt!: string | null;
 
@@ -166,14 +175,6 @@ export class SignatureEvidenceResponseDto {
 
   @ApiProperty({ type: String, nullable: true })
   evidenceSha256!: string | null;
-
-  @ApiProperty({
-    type: String,
-    format: 'date-time',
-    nullable: true,
-    description: 'Set when the signed document no longer matches the sent one.',
-  })
-  integrityAlertAt!: string | null;
 }
 
 /** One request with its evidence (staff view; read permission of the subject). */

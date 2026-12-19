@@ -3864,6 +3864,10 @@
       "public": true,
       "params": []
     },
+    "SIGNATURE_LINK_NOT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
     "SIGNATURE_RECIPIENT_INVALID": {
       "public": true,
       "params": []

@@ -28,6 +28,7 @@ import {
   findActorUserId,
   resolveEstimateScope,
   type EstimateScope,
+  scopedVersionWhere,
 } from './workshop-estimate-scope.js';
 import { queueEstimatePdfAfterSend } from './workshop-estimate-after-send.js';
 import { WorkshopEstimatePdfService } from './workshop-estimate-pdf.service.js';
@@ -177,11 +178,7 @@ export class WorkshopEstimateSignatureService {
       siteContext: this.siteContext,
     });
     const version = await this.prisma.workshopEstimateVersion.findFirst({
-      where: {
-        id: versionId,
-        tenant_id: scope.tenantId,
-        estimate: { site_id: scope.siteId },
-      },
+      where: scopedVersionWhere(versionId, scope),
       select: { id: true },
     });
     if (!version) {

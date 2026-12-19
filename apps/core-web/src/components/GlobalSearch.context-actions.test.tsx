@@ -78,6 +78,7 @@ vi.mock('@/api/workshop-estimates', async () => {
   return { ...actual, useWorkshopEstimateVersion: vi.fn() }
 })
 vi.mock('@/api/tyre-storage', () => ({
+  workshopEstimateKeys: { all: ['workshop', 'estimates'] },
   useTyreSet: () => ({ data: undefined, isLoading: false }),
   useDueTyreSets: () => ({ data: { data: [{ id: 'due-1' }, { id: 'due-2' }] }, isLoading: false }),
 }))

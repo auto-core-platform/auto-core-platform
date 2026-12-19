@@ -16403,6 +16403,11 @@ export interface components {
              * @description Set when the customer signed but ACP did not apply it (late, or decided through another channel).
              */
             lateSignatureAt: string | null;
+            /**
+             * Format: date-time
+             * @description Set when the signed document no longer matches the one ACP sent.
+             */
+            integrityAlertAt: string | null;
             /** Format: date-time */
             lastObservedAt: string | null;
             lastErrorType: string | null;
@@ -17516,11 +17521,6 @@ export interface components {
             documentSha256: string;
             signedPdfSha256: string | null;
             evidenceSha256: string | null;
-            /**
-             * Format: date-time
-             * @description Set when the signed document no longer matches the sent one.
-             */
-            integrityAlertAt: string | null;
         };
         SignatureRequestDetailResponseDto: {
             /** Format: uuid */
@@ -17549,6 +17549,11 @@ export interface components {
              * @description Set when the customer signed but ACP did not apply it (late, or decided through another channel).
              */
             lateSignatureAt: string | null;
+            /**
+             * Format: date-time
+             * @description Set when the signed document no longer matches the one ACP sent.
+             */
+            integrityAlertAt: string | null;
             /** Format: date-time */
             lastObservedAt: string | null;
             lastErrorType: string | null;

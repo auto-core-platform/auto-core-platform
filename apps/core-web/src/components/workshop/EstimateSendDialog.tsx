@@ -17,6 +17,12 @@ import { useCustomer, useUpdateCustomer } from '@/api/customers'
 import type { components } from '@/api/generated/openapi'
 import type { WorkshopEstimateVersionSummary } from '@/api/workshop-estimates'
 import type { Customer } from '@/api/types'
+import type { SignatureInput } from '@/api/estimate-signature'
+import {
+  AutosignSendButtons,
+  AutosignTabletChoice,
+  useEstimateAutosignOptions,
+} from '@/components/workshop/EstimateSendAutosign'
 import { getErrorBody } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import {
@@ -26,8 +32,11 @@ import {
   type MissingCustomerField,
 } from '@/lib/customer-identity-error'
 
-/** How the version reaches the customer: an emailed link, or printed and handed over at the counter. */
-export type EstimateSendChannel = 'EMAIL' | 'IN_PERSON'
+/** How the version reaches the customer: an emailed link, printed and handed over at the counter, or with autosign. */
+export type EstimateSendChannel = 'EMAIL' | 'IN_PERSON' | 'AUTOSIGN'
+
+/** Id of the placeholder for a revision that is only created when the advisor confirms the send (AUT-1923). */
+export const PENDING_REVISION_ID = 'pending-revision'
 
 export type EstimateSendCustomer = components['schemas']['WorkshopCustomerSummaryDto']
 
@@ -82,7 +91,7 @@ interface EstimateSendDialogProps {
   customer: EstimateSendCustomer | null
   isSending: boolean
   /** Sends the version. Rejects with the API error, which the dialog shows. */
-  onSend: (version: WorkshopEstimateVersionSummary, channel: EstimateSendChannel) => Promise<void>
+  onSend: (version: WorkshopEstimateVersionSummary, channel: EstimateSendChannel, signature?: SignatureInput) => Promise<void>
   onClose: () => void
 }
 
@@ -146,7 +155,7 @@ function useEstimateSend({
   const [missingFields, setMissingFields] = useState<MissingCustomerField[]>([])
   const [working, setWorking] = useState<EstimateSendChannel | null>(null)
 
-  const handleSend = async (channel: EstimateSendChannel) => {
+  const handleSend = async (channel: EstimateSendChannel, signature?: SignatureInput) => {
     setError(null)
     setMissingFields([])
     setWorking(channel)
@@ -154,7 +163,7 @@ function useEstimateSend({
       if (channel === 'EMAIL' && needsConfirmation && customer) {
         await updateCustomer.mutateAsync({ id: customer.id, data: { contact_email_ok: true } })
       }
-      await onSend(version, channel)
+      await onSend(version, channel, signature)
     } catch (sendError: unknown) {
       const missing = getMissingCustomerFields(sendError)
       setMissingFields(missing)
@@ -173,6 +182,7 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
   const email = (customerQuery.data?.email ?? customer?.email ?? '').trim()
   const needsConfirmation = email.length > 0 && customerQuery.data?.contact_email_ok !== true
   const { error, missingFields, working, handleSend } = useEstimateSend({ version, customer, needsConfirmation, onSend })
+  const autosign = useEstimateAutosignOptions(version.id, version.id !== PENDING_REVISION_ID)
   const busy = working !== null || isSending
   const canEmail = !busy && email.length > 0 && !customerQuery.isLoading && (!needsConfirmation || emailConfirmed)
 
@@ -186,6 +196,7 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
       <div className='space-y-4 text-sm'>
         <SendRecipientSummary email={email} />
         {needsConfirmation && <EmailConfirmation checked={emailConfirmed} disabled={busy} onChange={setEmailConfirmed} />}
+        <AutosignTabletChoice autosign={autosign} disabled={busy} />
         {error && <SendErrorAlert message={error} missingFields={missingFields} customerId={customer?.id} />}
       </div>
 
@@ -199,6 +210,7 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
         <Button className='min-h-11' onClick={() => void handleSend('IN_PERSON')} disabled={busy}>
           {working === 'IN_PERSON' ? t('estimateSend.sending') : t('estimateSend.printHandOver')}
         </Button>
+        <AutosignSendButtons autosign={autosign} busy={busy} onSend={(signature) => void handleSend('AUTOSIGN', signature)} />
       </DialogFooter>
     </DialogContent>
   )
