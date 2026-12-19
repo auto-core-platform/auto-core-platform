@@ -2251,7 +2251,7 @@
       "title": "Vorschauergebnisse",
       "summary": "Profil v{{version}} · {{documents}} Belege · {{rows}} Buchungszeilen",
       "blockers": "Blockierende Probleme",
-      "blockersNote": "Behebbare Probleme sperren den Export. Belege, die das Profil nicht buchen kann, fehlen in der Datei und stehen unter „Nicht in der Datei“.",
+      "blockersNote": "Behebbare Probleme sperren den Export. Belege, die das Profil nicht buchen kann, fehlen in der Datei und stehen im Block „Belege fehlen in der Datei“.",
       "blockersInfoAria": "Hinweis zu blockierenden Belegen anzeigen",
       "emptyPeriod": "Keine exportierbaren Belege im Zeitraum.",
       "columns": {
@@ -2337,7 +2337,20 @@
       "download": "Liste herunterladen",
       "noNumber": "Ohne Nummer",
       "historySummary_one": "{{count}} Beleg nicht in der Datei ({{amount}})",
-      "historySummary_other": "{{count}} Belege nicht in der Datei ({{amount}})"
+      "historySummary_other": "{{count}} Belege nicht in der Datei ({{amount}})",
+      "csv": {
+        "number": "Belegnummer",
+        "date": "Datum",
+        "kind": "Belegart",
+        "reason": "Grund",
+        "gross": "Brutto (EUR)"
+      },
+      "kind": {
+        "INVOICE": "Rechnung",
+        "CREDIT_NOTE": "Gutschrift",
+        "STOCK_ADJUSTMENT": "Lagerkorrektur",
+        "PURCHASE_INVOICE": "Eingangsrechnung"
+      }
     }
   },
   "dataImport": {

@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type { components } from '@/api/generated/openapi'
 import { getErrorMessage } from '@/lib/error-utils'
-import { formatCurrency, formatIsoDateOnly } from '@/lib/format'
+import { formatCurrency, formatIsoDateOnly, formatNumber } from '@/lib/format'
 
 export type LeftOutDocument = components['schemas']['AccountingExportLeftOutDocumentDto']
 
@@ -11,23 +11,35 @@ function csvCell(value: string): string {
   return /[";\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
 }
 
-/** Semicolon CSV with BOM, so Excel in DE/AT opens umlauts and columns correctly. */
-function leftOutCsvHref(documents: LeftOutDocument[]): string {
+/** Semicolon CSV with BOM and German amounts, headers and kinds in the UI language, so Excel in DE/AT opens it as is. */
+export function buildLeftOutCsv(documents: LeftOutDocument[], t: TFunction<'settings'>): string {
   const lines = [
-    ['number', 'date', 'kind', 'reason', 'gross'].join(';'),
+    [
+      t('accountingExport.leftOut.csv.number'),
+      t('accountingExport.leftOut.csv.date'),
+      t('accountingExport.leftOut.csv.kind'),
+      t('accountingExport.leftOut.csv.reason'),
+      t('accountingExport.leftOut.csv.gross'),
+    ].join(';'),
     ...documents.map((document) =>
       [
         document.number ?? '',
-        document.date,
-        document.kind,
+        formatIsoDateOnly(document.date),
+        t(`accountingExport.leftOut.kind.${document.kind}`),
         getErrorMessage({ data: document }),
-        document.grossTotal ?? '',
+        document.grossTotal === null
+          ? ''
+          : formatNumber(document.grossTotal, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false }),
       ]
         .map(csvCell)
         .join(';'),
     ),
   ]
-  return `data:text/csv;charset=utf-8,${encodeURIComponent(`\ufeff${lines.join('\r\n')}`)}`
+  return `\ufeff${lines.join('\r\n')}`
+}
+
+function leftOutCsvHref(documents: LeftOutDocument[], t: TFunction<'settings'>): string {
+  return `data:text/csv;charset=utf-8,${encodeURIComponent(buildLeftOutCsv(documents, t))}`
 }
 
 /** The documents the profile cannot book: number, reason and amount, with a CSV download for the manual booking. */
@@ -50,7 +62,7 @@ export function LeftOutList({ documents, filename }: { documents: LeftOutDocumen
         ))}
       </ul>
       <a
-        href={leftOutCsvHref(documents)}
+        href={leftOutCsvHref(documents, t)}
         download={filename}
         className="inline-flex min-h-11 items-center gap-2 text-sm font-medium underline underline-offset-2"
       >

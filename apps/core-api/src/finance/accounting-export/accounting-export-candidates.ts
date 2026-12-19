@@ -181,6 +181,7 @@ export function collectBlockersForInvoice(
   const marginIssue = marginDocumentIssue({
     isMarginDocument,
     availability: marginAvailability,
+    switchable: rules.marginScheme.switchable,
     notSupportedMessage:
       'Margin-scheme invoices are not supported by the active export profile.',
     margin: snapshot.margin,
@@ -224,6 +225,7 @@ export function collectBlockersForInvoice(
     const marginLine = marginLineIssue({
       isMarginDocument,
       availability: marginAvailability,
+      switchable: rules.marginScheme.switchable,
       allocationTaxMode: allocation.taxMode,
       allocationTaxTreatment: allocation.taxTreatment,
     });
@@ -298,6 +300,7 @@ export function collectBlockersForCreditNote(
   const marginIssue = marginDocumentIssue({
     isMarginDocument,
     availability: marginAvailability,
+    switchable: rules.marginScheme.switchable,
     notSupportedMessage:
       'Margin-scheme credits are not supported by the active export profile.',
     margin: snapshot.margin,
@@ -336,6 +339,7 @@ export function collectBlockersForCreditNote(
     const marginLine = marginLineIssue({
       isMarginDocument,
       availability: marginAvailability,
+      switchable: rules.marginScheme.switchable,
       allocationTaxMode: allocation.taxMode,
       allocationTaxTreatment: allocation.taxTreatment,
     });

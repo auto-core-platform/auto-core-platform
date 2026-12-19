@@ -590,18 +590,17 @@ describe('Accounting export (e2e)', () => {
       dateTo: '2026-12-31',
     }).expect(200);
 
-    // AUT-2876: a document the profile cannot book is left out and reported, it does not block.
-    expect(marginPreview.body.blockers).toEqual([]);
-    expect(marginPreview.body.leftOut).toMatchObject({
-      documentCount: 1,
-      documents: [
-        {
-          id: marginInvoice.id,
-          code: 'UNSUPPORTED_EXPORT_TAX_MODE',
-          number: storedInvoice.invoice_number,
-        },
-      ],
-    });
+    // AUT-2876: DATEV can book it once the entity switches the margin scheme on, so it still blocks.
+    expect(marginPreview.body.leftOut.documentCount).toBe(0);
+    expect(marginPreview.body.blockers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+          documentId: marginInvoice.id,
+        }),
+      ]),
+    );
+    expect(marginPreview.body.canGenerate).toBe(false);
   });
 
   it('EX-07/EX-10: replays identical requests and rejects conflicts/overlap', async () => {
@@ -1036,9 +1035,7 @@ describe('Accounting export (e2e)', () => {
     expect(minusLine!.split(';')[8]).toBe('');
 
     const invoiceLine1 = lines1.find(
-      (l) =>
-        !l.includes(bvNumber(plusTx)) &&
-        !l.includes(bvNumber(minusTx)),
+      (l) => !l.includes(bvNumber(plusTx)) && !l.includes(bvNumber(minusTx)),
     );
     expect(invoiceLine1).toBeDefined();
 
@@ -1067,22 +1064,17 @@ describe('Accounting export (e2e)', () => {
     const lines2 = csv2.trimEnd().split('\r\n').slice(2);
     expect(lines2).toHaveLength(3);
 
-    const plusLine2 = lines2.find((line) =>
-      line.includes(bvNumber(plusTx)),
-    );
+    const plusLine2 = lines2.find((line) => line.includes(bvNumber(plusTx)));
     expect(plusLine2).toBe(plusLine);
     expect(plusLine2!.split(';')[8]).toBe('');
 
-    const minusLine2 = lines2.find((line) =>
-      line.includes(bvNumber(minusTx)),
-    );
+    const minusLine2 = lines2.find((line) => line.includes(bvNumber(minusTx)));
     expect(minusLine2).toBe(minusLine);
     expect(minusLine2!.split(';')[8]).toBe('');
 
     const invoiceLine2 = lines2.find(
       (line) =>
-        !line.includes(bvNumber(plusTx)) &&
-        !line.includes(bvNumber(minusTx)),
+        !line.includes(bvNumber(plusTx)) && !line.includes(bvNumber(minusTx)),
     );
     expect(invoiceLine2).toBe(invoiceLine1);
     expect(csv2).not.toContain(bvNumber(unvaluedTx));
@@ -1250,16 +1242,13 @@ describe('Accounting export (e2e)', () => {
     expect(lines2).toHaveLength(3);
     expect(csv2).toContain(bvNumber(original));
     expect(csv2).toContain(bvNumber(added));
-    const addedLine = lines2.find((line) =>
-      line.includes(bvNumber(added)),
-    );
+    const addedLine = lines2.find((line) => line.includes(bvNumber(added)));
     expect(addedLine!.split(';')[0]).toBe('10,00');
     expect(addedLine!.split(';')[8]).toBe('');
     expect(
       lines2.find(
         (line) =>
-          !line.includes(bvNumber(original)) &&
-          !line.includes(bvNumber(added)),
+          !line.includes(bvNumber(original)) && !line.includes(bvNumber(added)),
       ),
     ).toBe(firstInvoiceLine);
   });
