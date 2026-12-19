@@ -13205,6 +13205,10 @@ export interface components {
             sales_orders?: components["schemas"]["SalesOrderSummaryDto"][];
             workshop_orders?: components["schemas"]["WorkshopOrderSummaryDto"][];
             invoices?: components["schemas"]["InvoiceSummaryDto"][];
+            /** @description All open sales orders, independent of the history page. */
+            open_sales_orders?: components["schemas"]["SalesOrderSummaryDto"][];
+            /** @description All open workshop orders, independent of the history page. */
+            open_workshop_orders?: components["schemas"]["WorkshopOrderSummaryDto"][];
             workshop_orders_meta: components["schemas"]["CustomerHistoryMetaDto"];
             invoices_meta: components["schemas"]["CustomerHistoryMetaDto"];
             legacy_restricted_at?: string | null;

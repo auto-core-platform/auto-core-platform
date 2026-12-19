@@ -132,11 +132,25 @@ export function customerDetailQueryOptions<TCustomer = NormalizedCustomer>(id: s
             return {
                 ...json,
                 workshop_orders: normalizeWorkshopOrders(json.workshop_orders),
+                open_workshop_orders: json.open_workshop_orders ? normalizeWorkshopOrders(json.open_workshop_orders) : undefined,
             } as TCustomer
         },
         staleTime: CUSTOMER_DETAIL_STALE_MS,
         gcTime: DETAIL_PREFETCH_GC_MS,
     }
+}
+
+export type CustomerInvoiceHistoryPage = {
+    invoices: Array<Record<string, unknown> & { id: string }>
+    invoices_meta: { page: number; totalCount: number; hasMore: boolean }
+}
+
+/** One further page of the customer's invoice history (page size = server default). */
+export async function fetchCustomerInvoiceHistoryPage(id: string, page: number): Promise<CustomerInvoiceHistoryPage> {
+    const response = await fetchWithAuth(`/api/customers/${id}?historyPage=${page}`)
+    if (!response.ok) throw new Error('Failed to fetch customer invoices')
+    const json = await response.json()
+    return { invoices: json.invoices ?? [], invoices_meta: json.invoices_meta }
 }
 
 export function useCustomer<TCustomer = NormalizedCustomer>(id: string) {
