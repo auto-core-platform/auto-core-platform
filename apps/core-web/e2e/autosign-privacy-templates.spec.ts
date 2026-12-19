@@ -115,6 +115,9 @@ async function mockConnections(page: Page) {
       ],
     }),
   );
+  await page.route(/\/api\/settings\/integrations\/autosign\/connections\/[^/]+\/failed-requests(\?.*)?$/, (route) =>
+    json(route, 200, { data: [] }),
+  );
   await page.route(AutoCorePage.apiRouteMatcher("/api/legal-entities"), (route) =>
     json(route, 200, [{ id: ENTITY_ID, tenant_id: "t1", name: "Autohaus Nord GmbH", country_iso: "AT", is_active: true }]),
   );
