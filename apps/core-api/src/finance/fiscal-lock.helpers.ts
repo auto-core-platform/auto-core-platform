@@ -34,6 +34,8 @@ export function assertNotInLockedFiscalPeriod(
       code: 'FISCAL_PERIOD_LOCKED',
       message: `Transaction date ${date.toISOString()} is in a locked fiscal period.`,
       lockDate: lockDate.toISOString(),
+      // Calendar day for the client copy (DE/EN), so the message can name the lock date.
+      lockDay: lockDate.toISOString().slice(0, 10),
     });
   }
 }

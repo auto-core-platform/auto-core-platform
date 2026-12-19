@@ -483,7 +483,8 @@ export class SettlementService {
       await lockFinanceSettingsAndAssertOpen(
         tx,
         tenantId,
-        original.payment.invoice.date,
+        // AUT-2907: the cancellation is booked today, not on the invoice date.
+        new Date(),
         original.payment.invoice.legal_entity_id,
       );
       await this.lockFiscalRegister(tx, tenantId, register.site_id);
@@ -571,7 +572,8 @@ export class SettlementService {
       await lockFinanceSettingsAndAssertOpen(
         tx,
         params.tenantId,
-        params.invoice.date,
+        // AUT-2907: the payment day counts (external receipt date), not the invoice date.
+        new Date(params.dto.externalReceiptDate!),
         params.invoice.legal_entity_id,
       );
       const bankPayment = await tx.payment.findFirst({
@@ -682,7 +684,8 @@ export class SettlementService {
       await lockFinanceSettingsAndAssertOpen(
         tx,
         params.tenantId,
-        params.invoice.date,
+        // AUT-2907: the cash payment is booked today, not on the invoice date.
+        new Date(),
         params.invoice.legal_entity_id,
       );
       await this.lockFiscalRegister(tx, params.tenantId, register.site_id);

@@ -1556,6 +1556,9 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   BANK_STATEMENT_INVALID_ENTRY: ['entry', 'field'],
   // AUT-2546: the invoice status that blocks the allocation (a fixed enum value, never an id or amount).
   BANK_INVOICE_NOT_OPEN: ['invoiceStatus'],
+  // AUT-2907: the lock day (YYYY-MM-DD) that closes the booking day of a payment.
+  FISCAL_PERIOD_LOCKED: ['lockDay'],
+  BANK_PERIOD_LOCKED: ['lockDay'],
   // Names the 1-based package position and the code/SKU that matched nothing.
   LABOR_PACKAGE_OPERATION_NOT_FOUND: ['position', 'reference'],
   LABOR_PACKAGE_PART_NOT_FOUND: ['position', 'reference'],

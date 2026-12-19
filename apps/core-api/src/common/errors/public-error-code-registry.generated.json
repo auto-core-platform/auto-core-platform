@@ -268,7 +268,9 @@
     },
     "BANK_PERIOD_LOCKED": {
       "public": true,
-      "params": []
+      "params": [
+        "lockDay"
+      ]
     },
     "BANK_RECONCILIATION_CONFLICT": {
       "public": true,
@@ -1336,7 +1338,9 @@
     },
     "FISCAL_PERIOD_LOCKED": {
       "public": true,
-      "params": []
+      "params": [
+        "lockDay"
+      ]
     },
     "FISCAL_RECEIPT_ENV_MISMATCH": {
       "public": true,
