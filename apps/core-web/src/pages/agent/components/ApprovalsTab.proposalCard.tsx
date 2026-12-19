@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
@@ -36,7 +37,7 @@ import {
 } from './ApprovalsTab.proposedLines'
 import { SwitchSiteButton } from './ApprovalsTab.switchSite'
 import { ProposalSubjectSummary } from './ApprovalsTab.subjectSummary'
-import { buildProposalSubject } from '../agent-proposal-subject'
+import { buildProposalSubject, type ProposalSubject } from '../agent-proposal-subject'
 import { MechanicFindingEvidence, isMechanicFindingAction } from './ApprovalsTab.mechanicFinding'
 
 type Payload = Record<string, unknown>
@@ -659,6 +660,26 @@ function ReasonNotices({ proposal, failureReason }: { proposal: AgentProposal; f
   ) : null
 }
 
+/**
+ * The subject block of a card and the generic change list. Field changes of
+ * customers and vehicles are named in the subject block (old → new), so the
+ * generic list is left out there.
+ */
+function resolveCardSubject(
+  proposal: AgentProposal,
+  compactLine: boolean,
+  t: TFunction<'agent'>,
+): { subject: ProposalSubject | null; changes: ProposalWouldChange[] } {
+  const subject = compactLine ? null : buildProposalSubject(proposal, t)
+  if (subject?.changes.length) return { subject, changes: [] }
+  const changes = supervisionChangesForProposal(
+    proposal.action_type,
+    proposal.preview_json,
+    parseWouldChangeFromPreview(proposal.preview_json),
+  )
+  return { subject, changes }
+}
+
 export function ProposalCard({
   proposal,
   isExpanded,
@@ -675,15 +696,7 @@ export function ProposalCard({
   const payload = (proposal.payload_json ?? {}) as Payload
   const isWorkshopOrderLine = isWorkshopOrderLineAction(proposal.action_type)
   const compactLine = inGroup && isWorkshopOrderLine
-  const subject = compactLine ? null : buildProposalSubject(proposal, t)
-  // Field changes of customers and vehicles are named in the subject block (old → new).
-  const defaultChanges = subject?.changes.length
-    ? []
-    : supervisionChangesForProposal(
-        proposal.action_type,
-        proposal.preview_json,
-        parseWouldChangeFromPreview(proposal.preview_json),
-      )
+  const { subject, changes: defaultChanges } = resolveCardSubject(proposal, compactLine, t)
 
   return (
     <div
