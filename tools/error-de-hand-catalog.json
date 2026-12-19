@@ -1223,5 +1223,11 @@
   "SIGNATURE_REMINDER_LIMIT": "Es wurden bereits drei Erinnerungen gesendet.",
   "SIGNATURE_REMINDER_TOO_SOON": "Die letzte Erinnerung liegt weniger als 24 Stunden zurück.",
   "SIGNATURE_REMINDER_UNSUPPORTED": "Für diese Art von Unterschriftsanfrage gibt es keine Erinnerung.",
-  "SIGNED_DOCUMENT_NOT_AVAILABLE": "Das unterschriebene Dokument ist noch nicht verfügbar."
+  "SIGNED_DOCUMENT_NOT_AVAILABLE": "Das unterschriebene Dokument ist noch nicht verfügbar.",
+  "LINE_ITEM_QUANTITY_TOO_LARGE": "Menge zu hoch (max. 9.999.999,999).",
+  "LINE_ITEM_PRICE_TOO_LARGE": "Preis zu hoch (max. 99.999.999,99).",
+  "LINE_ITEM_HOURS_TOO_LARGE": "Stunden zu hoch (max. 99.999.999,99).",
+  "PRICE_TOO_PRECISE": "Preis mit höchstens 2 Nachkommastellen angeben.",
+  "PRICE_OUT_OF_RANGE": "Preis zu hoch (max. 9.999.999,99).",
+  "ESTIMATE_TOTAL_TOO_LARGE": "Die Summe der Positionen ist zu hoch (max. 9.999.999,99)."
 }

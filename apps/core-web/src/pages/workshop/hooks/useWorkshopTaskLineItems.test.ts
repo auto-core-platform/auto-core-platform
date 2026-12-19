@@ -1,4 +1,5 @@
 import { renderHook, act } from '@testing-library/react'
+import { getRefusedLineValue, useTaskLineItemError } from '@/lib/task-line-item-errors'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
   useWorkshopTaskLineItems,
@@ -520,6 +521,36 @@ describe('useWorkshopTaskLineItems', () => {
         queryKey: ['workshop', 'order', 'order-1'],
       })
       expect(result.current.taskLineItemOverrides['task-1']).toBeUndefined()
+    })
+
+    it('puts a refused order total (422) at the field and keeps the saved lines in the totals (AUT-2495)', async () => {
+      const tooLarge = Object.assign(new Error('Total too large'), {
+        status: 422,
+        data: { code: 'ESTIMATE_TOTAL_TOO_LARGE' },
+      })
+      mockMutateAsync.mockRejectedValueOnce(tooLarge)
+
+      const { result } = renderHook(() => ({
+        lines: useWorkshopTaskLineItems({
+          orderId: 'order-1',
+          isLocked: false,
+          getTasks: () => mockTasks,
+        }),
+        error: useTaskLineItemError('task-1'),
+      }))
+      const saved = mockTasks[0].lineItems ?? []
+      const typed: TaskLineItemInput[] = saved.map((line, index) =>
+        index === 0 ? { ...line, unitPrice: 9_999_999.99 } : line,
+      )
+
+      await act(async () => {
+        await result.current.lines.handleTaskLineItemsChange('task-1', typed)
+      })
+
+      // The reason names the limit, and the refused value is kept for the field.
+      expect(result.current.error).toMatch(/9[.,]999[.,]999[.,]99/)
+      expect(getRefusedLineValue('task-1', saved[0].id, 'unitPrice')).toBe(9_999_999.99)
+      expect(result.current.lines.taskLineItemOverrides['task-1']).toEqual(mockTasks[0].lineItems ?? [])
     })
 
     it('rolls back overrides and shows toast on mutation failure', async () => {
