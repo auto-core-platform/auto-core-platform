@@ -273,7 +273,8 @@ test.describe('KVA card: autosign signature (AUT-2735)', () => {
         expect(state.linkPosts).toEqual(['POST'])
         await attach(testInfo, `autosign-signing-link-dialog-de-${viewport.width}`, await page.screenshot())
 
-        await dialog.getByRole('button', { name: SIGN.link.close }).click()
+        // The footer button; the corner X of the dialog has the same accessible name.
+        await dialog.getByRole('button', { name: SIGN.link.close, exact: true }).first().click()
         await expect(dialog).toBeHidden()
         await expect(page.getByText(SIGNING_URL)).toHaveCount(0)
         expect(await page.content()).not.toContain(SIGNING_URL)
