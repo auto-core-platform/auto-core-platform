@@ -13,8 +13,8 @@ describe('DecisionShadowLogAuthorization', () => {
       getAuthenticatedUser: jest.fn().mockReturnValue(user),
     }) as unknown as TenantContextService;
 
-  it('allows OWNER, ADMIN, and ADVISOR roles', () => {
-    for (const role of ['OWNER', 'ADMIN', 'ADVISOR']) {
+  it('allows OWNER and ADMIN roles', () => {
+    for (const role of ['OWNER', 'ADMIN']) {
       const auth = new DecisionShadowLogAuthorization(
         createMockTenantContext({
           userId: 'u-1',

@@ -553,30 +553,30 @@ export const ADMIN_OPERATIONS: OperationTable = {
   ),
   'AgentProposalController.listProposals': op(
     'agent.proposal.read',
-    ADMINS,
+    BACK_OFFICE,
     'tenant',
   ),
   'AgentProposalController.approveProposal': op(
     'agent.proposal.approve',
-    ADMINS,
+    BACK_OFFICE,
     'tenant',
     ['agent_policy'],
   ),
   'AgentProposalController.applyProposal': op(
     'agent.proposal.apply',
-    ADMINS,
+    BACK_OFFICE,
     'tenant',
     ['agent_policy'],
   ),
   'AgentProposalController.batchApplyProposals': op(
     'agent.proposal.apply',
-    ADMINS,
+    BACK_OFFICE,
     'tenant',
     ['agent_policy'],
   ),
   'AgentProposalController.rejectProposal': op(
     'agent.proposal.reject',
-    ADMINS,
+    BACK_OFFICE,
     'tenant',
   ),
   'AgentProposalController.createProposal': op(
@@ -599,7 +599,7 @@ export const ADMIN_OPERATIONS: OperationTable = {
   ),
   'AgentSupervisionController.listTriage': op(
     'agent.supervision.read',
-    ADMINS,
+    BACK_OFFICE,
     'tenant',
   ),
   'DomainEventFeedController.list': op(

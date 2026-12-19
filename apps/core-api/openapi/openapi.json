@@ -18366,7 +18366,7 @@
             }
           }
         },
-        "summary": "List agent proposals (OWNER/ADMIN/ADVISOR)",
+        "summary": "List agent proposals (OWNER/ADMIN; SALES for its own sites)",
         "tags": [
           "Agent Proposals"
         ]
@@ -18806,7 +18806,7 @@
             }
           }
         },
-        "summary": "List agent action logs (OWNER/ADMIN/ADVISOR)",
+        "summary": "List agent action logs (OWNER/ADMIN)",
         "tags": [
           "Agent Actions"
         ]
@@ -18838,7 +18838,7 @@
             }
           }
         },
-        "summary": "Get agent action trace detail (OWNER/ADMIN/ADVISOR)",
+        "summary": "Get agent action trace detail (OWNER/ADMIN)",
         "tags": [
           "Agent Actions"
         ]
@@ -31351,7 +31351,7 @@
             }
           }
         },
-        "summary": "List decision shadow logs (OWNER/ADMIN/ADVISOR)",
+        "summary": "List decision shadow logs (OWNER/ADMIN)",
         "tags": [
           "Decision Shadow Logs"
         ]
@@ -59841,6 +59841,11 @@
             "additionalProperties": true,
             "nullable": true
           },
+          "approval_blocked_code": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set on list and detail reads when the caller may see the card but not approve it (AGENT_PROPOSAL_ACTION_NOT_PERMITTED: the target action is closed to the caller role). Null otherwise."
+          },
           "created_by_agent": {
             "type": "string",
             "nullable": true
@@ -59894,6 +59899,7 @@
           "workshop_order_summary",
           "subject_context",
           "preview_json",
+          "approval_blocked_code",
           "created_by_agent",
           "decided_by",
           "decided_by_name",

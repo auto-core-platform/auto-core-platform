@@ -374,6 +374,15 @@ describe('AgentSupervisionPage', () => {
     expect(screen.getByText(deAgent.banner.description)).toBeInTheDocument()
   })
 
+  it('shows SALES (service advisor) only the approvals tab (AUT-2792)', () => {
+    vi.mocked(useActionAccess).mockReturnValue(accessForRole('SALES'))
+    renderSupervisionPage()
+
+    expect(screen.getByTestId('tab-approvals')).toBeInTheDocument()
+    expect(screen.queryByTestId('tab-activity')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('tab-decision-shadow')).not.toBeInTheDocument()
+  })
+
   it('keeps each tab label whole and wraps the row on a phone', () => {
     renderSupervisionPage()
 

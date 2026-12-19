@@ -27,7 +27,7 @@ import {
   formatSupervisionChangeLabel,
   supervisionChangesForProposal,
 } from './ApprovalsTab.customerChangePreview'
-import { isApprovalBlocked, isOtherSiteProposal } from '../proposal-groups'
+import { isApprovalBlocked, isOtherSiteProposal, isRoleBlockedProposal } from '../proposal-groups'
 import { isReasonBearingStatus, isLockedOrderProposal, useReasonLocalizer } from '../proposal-reason'
 import { RecordLink, resolveRecordPath } from './ApprovalsTab.recordLink'
 import {
@@ -303,7 +303,9 @@ function ManualHint() {
 /** Why a pending proposal cannot be approved here: order of another site or order no longer editable. */
 function ApprovalBlockHint({ proposal }: { proposal: AgentProposal }) {
   const { t } = useTranslation('agent')
-  const hint = isLockedOrderProposal(proposal)
+  const hint = isRoleBlockedProposal(proposal)
+    ? { id: 'role-blocked-hint', text: t('approvals.roleBlockedHint') }
+    : isLockedOrderProposal(proposal)
     ? { id: 'locked-hint', text: t('approvals.lockedHint') }
     : isOtherSiteProposal(proposal)
       ? {

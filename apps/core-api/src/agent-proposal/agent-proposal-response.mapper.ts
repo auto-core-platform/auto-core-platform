@@ -49,6 +49,7 @@ export function toAgentProposalResponseDto(
     decided_at: toIsoStringOrNull(proposal.decided_at),
     reason: proposal.reason,
     reason_code: agentProposalReasonCode(proposal.reason),
+    approval_blocked_code: null,
     expires_at: proposal.expires_at.toISOString(),
     created_at: proposal.createdAt.toISOString(),
     updated_at: proposal.updatedAt.toISOString(),
