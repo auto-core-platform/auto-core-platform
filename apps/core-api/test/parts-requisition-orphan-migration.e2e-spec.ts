@@ -32,29 +32,34 @@ const MIGRATION_STATEMENTS = MIGRATION_SQL.replace(/--.*$/gm, '')
 describe('AUT-2758 orphan requisition release migration (e2e)', () => {
   let app: INestApplication;
   let basePrisma: PrismaService;
-  let tenant: TestTenantResult;
+  let tenant: TestTenantResult | undefined;
+  let prisma: PrismaService;
+  let seeded: {
+    orphan: { requisitionId: string; reservationIds: string[] };
+    ordered: { requisitionId: string; reservationIds: string[] };
+    received: { requisitionId: string; reservationIds: string[] };
+    mixed: { requisitionId: string; reservationIds: string[] };
+    onHandId: string;
+    lineIds: Record<'orphan' | 'ordered' | 'received' | 'onHand', string>;
+    shortageLineIds: string[];
+    shortageStatus: number;
+  };
 
-  beforeAll(async () => {
-    app = await createE2eApp();
-    basePrisma = app.get(PrismaService);
-  });
-
-  afterEach(async () => {
+  afterAll(async () => {
     if (tenant) {
       await cleanupTestTenantGraph(basePrisma, tenant.tenantId).catch(
         () => undefined,
       );
     }
-  });
-
-  afterAll(async () => {
     await teardownTestApp(app);
   });
 
-  it('releases only true orphans and leaves every other reservation and requisition alone', async () => {
+  beforeAll(async () => {
+    app = await createE2eApp();
+    basePrisma = app.get(PrismaService);
     tenant = await createTestTenant(basePrisma, 'aut2758-orphan');
     const tenantId = tenant.tenantId;
-    const prisma = createTenantAwarePrisma(basePrisma, tenantId);
+    prisma = createTenantAwarePrisma(basePrisma, tenantId);
     const site = await prisma.site.findFirstOrThrow({
       where: { code: 'MAIN' },
     });
@@ -236,25 +241,6 @@ describe('AUT-2758 orphan requisition release migration (e2e)', () => {
       await basePrisma.$executeRawUnsafe(statement);
     }
 
-    const reservationStatus = async (id: string) =>
-      (await prisma.partsReservation.findFirstOrThrow({ where: { id } }))
-        .status;
-    const requisitionStatus = async (id: string) =>
-      (await prisma.partsRequisition.findFirstOrThrow({ where: { id } }))
-        .status;
-
-    expect(await reservationStatus(orphan.reservationIds[0])).toBe('CANCELLED');
-    expect(await requisitionStatus(orphan.requisitionId)).toBe('CANCELLED');
-
-    expect(await reservationStatus(ordered.reservationIds[0])).toBe('ORDERED');
-    expect(await requisitionStatus(ordered.requisitionId)).toBe('DRAFT');
-    expect(await reservationStatus(received.reservationIds[0])).toBe('OPEN');
-    expect(await requisitionStatus(received.requisitionId)).toBe('DRAFT');
-    expect(await reservationStatus(mixed.reservationIds[0])).toBe('CANCELLED');
-    expect(await reservationStatus(mixed.reservationIds[1])).toBe('ORDERED');
-    expect(await requisitionStatus(mixed.requisitionId)).toBe('DRAFT');
-    expect(await reservationStatus(onHand.id)).toBe('OPEN');
-
     const authService = app.get(AuthService);
     const shortages = await request(app.getHttpServer())
       .get('/api/parts-requisitions/shortages')
@@ -265,10 +251,72 @@ describe('AUT-2758 orphan requisition release migration (e2e)', () => {
     const shortageLineIds = shortages.body.data.map(
       (row: { workshopTaskLineItemId: string }) => row.workshopTaskLineItemId,
     );
-    expect(shortages.status).toBe(200);
-    expect(shortageLineIds).toContain(orphanLine.id);
-    expect(shortageLineIds).not.toContain(orderedLine.id);
-    expect(shortageLineIds).not.toContain(receivedLine.id);
-    expect(shortageLineIds).not.toContain(onHandLine.id);
+    seeded = {
+      orphan,
+      ordered,
+      received,
+      mixed,
+      onHandId: onHand.id,
+      lineIds: {
+        orphan: orphanLine.id,
+        ordered: orderedLine.id,
+        received: receivedLine.id,
+        onHand: onHandLine.id,
+      },
+      shortageLineIds,
+      shortageStatus: shortages.status,
+    };
+  });
+
+  const reservationStatus = async (id: string) =>
+    (await prisma.partsReservation.findFirstOrThrow({ where: { id } })).status;
+  const requisitionStatus = async (id: string) =>
+    (await prisma.partsRequisition.findFirstOrThrow({ where: { id } })).status;
+
+  it('cancels the orphan slice and its emptied requisition', async () => {
+    expect(await reservationStatus(seeded.orphan.reservationIds[0])).toBe(
+      'CANCELLED',
+    );
+    expect(await requisitionStatus(seeded.orphan.requisitionId)).toBe(
+      'CANCELLED',
+    );
+  });
+
+  it('leaves an ORDERED slice with a purchase order item alone', async () => {
+    expect(await reservationStatus(seeded.ordered.reservationIds[0])).toBe(
+      'ORDERED',
+    );
+    expect(await requisitionStatus(seeded.ordered.requisitionId)).toBe('DRAFT');
+  });
+
+  it('leaves a slice that already received stock alone', async () => {
+    expect(await reservationStatus(seeded.received.reservationIds[0])).toBe(
+      'OPEN',
+    );
+    expect(await requisitionStatus(seeded.received.requisitionId)).toBe(
+      'DRAFT',
+    );
+  });
+
+  it('keeps a requisition that still has an active slice', async () => {
+    expect(await reservationStatus(seeded.mixed.reservationIds[0])).toBe(
+      'CANCELLED',
+    );
+    expect(await reservationStatus(seeded.mixed.reservationIds[1])).toBe(
+      'ORDERED',
+    );
+    expect(await requisitionStatus(seeded.mixed.requisitionId)).toBe('DRAFT');
+  });
+
+  it('leaves ON_HAND reservations alone', async () => {
+    expect(await reservationStatus(seeded.onHandId)).toBe('OPEN');
+  });
+
+  it('lists the released line in the shortages again and no covered line', async () => {
+    expect(seeded.shortageStatus).toBe(200);
+    expect(seeded.shortageLineIds).toContain(seeded.lineIds.orphan);
+    expect(seeded.shortageLineIds).not.toContain(seeded.lineIds.ordered);
+    expect(seeded.shortageLineIds).not.toContain(seeded.lineIds.received);
+    expect(seeded.shortageLineIds).not.toContain(seeded.lineIds.onHand);
   });
 });
