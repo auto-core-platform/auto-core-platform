@@ -20,7 +20,7 @@ Includes both read-only tools (phase 1) and write tools (phase 2) with policy ev
 |------|--------|
 | `OWNER` | Yes |
 | `ADMIN` | Yes |
-| `SALES` (ADVISOR) | Yes |
+| `SALES` (service advisor) | Yes |
 | `TECH` | Only the mechanic tools below (AUT-2510); every other tool is refused |
 
 ### TECH (mechanic) allowlist (AUT-2510)

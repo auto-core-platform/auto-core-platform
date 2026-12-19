@@ -1274,7 +1274,27 @@ describe('ApprovalsTab bulk approval (AUT-1227)', () => {
     expect(screen.queryByTestId('batch-failure-line-labor')).not.toBeInTheDocument()
   })
 
-  it.each(['SALES', 'TECH'] as const)('role matrix: %s sees groups but no bulk controls', (role) => {
+  it('role matrix: SALES (service advisor) decides like an admin (AUT-2792)', () => {
+    renderTab({ proposals: two(), role: 'SALES' })
+
+    expect(screen.getByTestId('approve-group-order-1')).toBeEnabled()
+    expect(screen.getByTestId('select-line-part')).toBeInTheDocument()
+  })
+
+  it('shows an action closed to the role with a reason, approve disabled and reject possible (AUT-2792)', () => {
+    renderTab({
+      proposals: [
+        orderLine('line-a', 10, { approval_blocked_code: 'AGENT_PROPOSAL_ACTION_NOT_PERMITTED' }),
+      ],
+      role: 'SALES',
+    })
+
+    expect(screen.getByTestId('role-blocked-hint-line-a')).toHaveTextContent(deAgent.approvals.roleBlockedHint)
+    expect(screen.getByTestId('approve-btn-line-a')).toBeDisabled()
+    expect(screen.getByTestId('reject-btn-line-a')).toBeEnabled()
+  })
+
+  it.each(['TECH'] as const)('role matrix: %s sees groups but no bulk controls', (role) => {
     renderTab({ proposals: two(), role })
 
     expect(screen.getByTestId('proposal-group-order-1')).toBeInTheDocument()

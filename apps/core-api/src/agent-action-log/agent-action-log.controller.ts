@@ -18,7 +18,7 @@ export class AgentActionLogController {
 
   @Get()
   @ApiOperation({
-    summary: 'List agent action logs (OWNER/ADMIN/ADVISOR)',
+    summary: 'List agent action logs (OWNER/ADMIN)',
     description:
       'Returns cursor-paginated agent action log rows for the authenticated tenant.',
   })
@@ -32,7 +32,7 @@ export class AgentActionLogController {
 
   @Get(':traceId')
   @ApiOperation({
-    summary: 'Get agent action trace detail (OWNER/ADMIN/ADVISOR)',
+    summary: 'Get agent action trace detail (OWNER/ADMIN)',
     description:
       'Returns all log rows for a trace ID plus audit entries correlated on the same trace.',
   })

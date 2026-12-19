@@ -2,7 +2,7 @@
 
 ## Summary
 
-The Agent Supervision feature (AE6) provides a human-in-the-loop review queue for proposed agent actions (`AgentProposal`) and an interactive activity log viewer (`AgentActionLog`). It gives workshop supervisors and advisors full oversight over autonomous and proposed operations, ensuring no high-risk or human-only action executes without manual authorization.
+The Agent Supervision feature (AE6) provides a human-in-the-loop review queue for proposed agent actions (`AgentProposal`) and an interactive activity log viewer (`AgentActionLog`). It gives workshop supervisors and service advisors (tenant role `SALES`) oversight over autonomous and proposed operations, ensuring no high-risk or human-only action executes without manual authorization.
 
 ## Architecture & Workflows
 
@@ -55,7 +55,15 @@ The Agent Supervision feature (AE6) provides a human-in-the-loop review queue fo
 
 ## API Endpoints (`/api/agent-proposals`)
 
-Authorization: Accessible to `OWNER`, `ADMIN`, and `ADVISOR`. Forbidden for `SALES` and `TECH` (`403 Forbidden`).
+Authorization (AUT-2792): `OWNER`, `ADMIN` and `SALES` (the service advisor). There is no `ADVISOR` tenant role (`TenantMemberRole`: `OWNER`, `ADMIN`, `TECH`, `SALES`, `DEMO`, `ACCOUNTING`). `TECH`, `ACCOUNTING` and `DEMO` get `403 FORBIDDEN_PERMISSION`.
+
+Decision (19.12.2026): service advisors see proposals and approve or reject them. Rules for `SALES`:
+
+- **Scope:** `OWNER` and `ADMIN` see every proposal of the tenant. `SALES` sees proposals of its authorized sites (order site or simulation site), tenant-wide actions without a site binding (customer, vehicle changes), and every proposal it submitted itself (matched by `trace_id` in the agent action log), including its decided state. Other proposals answer `404` on detail and on approve/reject, and are missing from the list. Every query stays `tenant_id`-scoped.
+- **No extra rights:** an approval never extends rights. What `SALES` may not do in the target module, `SALES` cannot trigger by approving. Today these are the pending actions `decision.import_row_match` and `decision.document_sort` (bank import and document sorting). The card stays visible, `approval_blocked_code` is `AGENT_PROPOSAL_ACTION_NOT_PERMITTED`, the UI shows the hint "Not approvable with your role" with Approve disabled, and `POST …/approve`, `…/apply` and `batch-apply` answer `403 AGENT_PROPOSAL_ACTION_NOT_PERMITTED` (batch reports it as `error_code` per ID). Rejecting stays possible.
+- **Not for SALES:** `POST /api/agent-proposals` (seeding), the Activity tab (`agent.action.read`) and the Decision shadow tab (`decision_shadow_log.read`) stay `OWNER`/`ADMIN`. The tabs are hidden for `SALES`.
+
+Permission matrix (`agent.supervision.read`, `agent.proposal.read`, `.approve`, `.apply`, `.reject`; generated into `role-permissions.generated.json`): `OWNER`, `ADMIN`, `SALES` yes. `TECH`, `ACCOUNTING`, `DEMO` no. `agent.proposal.create`, `agent.action.read`, `decision_shadow_log.read`: `OWNER`, `ADMIN` only. `GET /api/agent-supervision/triage` follows `agent.supervision.read`.
 
 | Method | Endpoint | Description |
 |---|---|---|

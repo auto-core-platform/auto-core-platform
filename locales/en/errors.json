@@ -11,6 +11,7 @@
     "AGENT_POLICY_LOOSER_THAN_PLATFORM": "Agent policy looser than platform.",
     "AGENT_POLICY_UNKNOWN_ACTION_TYPE": "Agent policy unknown action type.",
     "AGENT_POLICY_VERSION_CONFLICT": "Agent policy version conflict.",
+    "AGENT_PROPOSAL_ACTION_NOT_PERMITTED": "You cannot approve this action with your role.",
     "AGENT_PROPOSAL_ORDER_CANCELLED": "Order is cancelled.",
     "AGENT_PROPOSAL_ORDER_INVOICED": "Order is already invoiced.",
     "AGENT_PROPOSAL_ORDER_LOCKED": "Order can no longer be changed.",

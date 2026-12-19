@@ -290,6 +290,14 @@ export class AgentProposalResponseDto {
   })
   preview_json!: Record<string, unknown> | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Set on list and detail reads when the caller may see the card but not approve it (AGENT_PROPOSAL_ACTION_NOT_PERMITTED: the target action is closed to the caller role). Null otherwise.',
+  })
+  approval_blocked_code!: string | null;
+
   @ApiProperty({ type: String, nullable: true })
   created_by_agent!: string | null;
 

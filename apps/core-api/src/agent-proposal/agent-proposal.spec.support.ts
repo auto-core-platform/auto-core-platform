@@ -57,6 +57,7 @@ export function createAgentProposalSpecHarness() {
       create: jest.fn(),
       update: jest.fn(),
     },
+    agentActionLog: { findMany: jest.fn().mockResolvedValue([]) },
     user: {
       findUnique: jest.fn().mockResolvedValue({ id: userId }),
       findMany: jest.fn().mockResolvedValue([]),

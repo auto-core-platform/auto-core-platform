@@ -30,6 +30,7 @@
     "otherSiteHint": "Nur in „{{site}}“ genehmigbar – Standort wechseln",
     "switchSite": "Zu „{{site}}“ wechseln",
     "lockedHint": "Auftrag nicht mehr änderbar – nur ablehnen",
+    "roleBlockedHint": "Mit Ihrer Rolle nicht freigebbar – nur ablehnen",
     "reasons": {
       "AGENT_PROPOSAL_ORDER_INVOICED": "Auftrag schon abgerechnet – Position per Nachtrag erfassen",
       "AGENT_PROPOSAL_ORDER_CANCELLED": "Auftrag ist storniert – Vorschlag ablehnen",

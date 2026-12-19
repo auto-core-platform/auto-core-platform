@@ -5619,7 +5619,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List agent proposals (OWNER/ADMIN/ADVISOR)
+         * List agent proposals (OWNER/ADMIN; SALES for its own sites)
          * @description Returns agent proposals for the authenticated tenant with lazy expiration handling.
          */
         get: operations["AgentProposalController_listProposals"];
@@ -5794,7 +5794,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List agent action logs (OWNER/ADMIN/ADVISOR)
+         * List agent action logs (OWNER/ADMIN)
          * @description Returns cursor-paginated agent action log rows for the authenticated tenant.
          */
         get: operations["AgentActionLogController_findAll"];
@@ -5814,7 +5814,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get agent action trace detail (OWNER/ADMIN/ADVISOR)
+         * Get agent action trace detail (OWNER/ADMIN)
          * @description Returns all log rows for a trace ID plus audit entries correlated on the same trace.
          */
         get: operations["AgentActionLogController_findByTraceId"];
@@ -9681,7 +9681,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List decision shadow logs (OWNER/ADMIN/ADVISOR)
+         * List decision shadow logs (OWNER/ADMIN)
          * @description Returns cursor-paginated, read-only Jev/decision-adapter shadow rows for the authenticated tenant. Suggestions are never applied.
          */
         get: operations["DecisionShadowLogController_findAll"];
@@ -18185,6 +18185,8 @@ export interface components {
             preview_json: {
                 [key: string]: unknown;
             } | null;
+            /** @description Set on list and detail reads when the caller may see the card but not approve it (AGENT_PROPOSAL_ACTION_NOT_PERMITTED: the target action is closed to the caller role). Null otherwise. */
+            approval_blocked_code: string | null;
             created_by_agent: string | null;
             decided_by: string | null;
             /** @description Name of the user who decided (first and last name). Null when the proposal is undecided or the user has no name set. */
