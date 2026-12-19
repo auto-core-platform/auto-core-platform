@@ -40,10 +40,10 @@ test.describe('Full-stack AUT-2408: scheduled appointment keeps "Geplant" when w
     const bayId = resources.bays[0]?.id
     expect(bayId).toBeTruthy()
 
-    // At least two days ahead, derived from the clock and moved to a weekday morning
-    // (workshop opening hours), so the appointment is always in the future and bookable.
-    const startAt = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000)
-    startAt.setUTCHours(8, 0, 0, 0)
+    // A weekday 3 to 12 weeks ahead, varying per run, in the afternoon: the bay is shared with
+    // seeded and earlier orders, so a fixed near-term slot can already be occupied.
+    const startAt = new Date(Date.now() + (21 + (Date.now() % 63)) * 24 * 60 * 60 * 1000)
+    startAt.setUTCHours(13, 0, 0, 0)
     while (startAt.getUTCDay() === 0 || startAt.getUTCDay() === 6) {
       startAt.setUTCDate(startAt.getUTCDate() + 1)
     }
