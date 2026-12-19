@@ -100,6 +100,19 @@ const CASES: Case[] = [
     row: { id: 'note-1', customer_id: 'cust-1', body: 'Private remark' },
     entityId: 'cust-1',
   },
+  // The event names the request and its site only, never the signee or the signing link (AUT-2735).
+  {
+    type: 'SIGNATURE_REQUEST',
+    model: 'SignatureRequest',
+    row: {
+      id: 'sig-1',
+      site_id: 'site-a',
+      status: 'SIGNED',
+      signee_name: 'Max Muster',
+    },
+    siteId: 'site-a',
+    entityId: 'sig-1',
+  },
 ];
 
 async function bulkUpdate(model: string, rows: unknown[]) {

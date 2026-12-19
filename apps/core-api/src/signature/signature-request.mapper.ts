@@ -1,5 +1,8 @@
 import type { SignatureRequest } from '@prisma/client';
-import type { SignatureRequestResponseDto } from './signature-request.dto.js';
+import type {
+  SignatureRequestDetailResponseDto,
+  SignatureRequestResponseDto,
+} from './signature-request.dto.js';
 
 const iso = (value: Date | null): string | null => value?.toISOString() ?? null;
 
@@ -27,5 +30,27 @@ export function toSignatureRequestDto(
     remindCount: request.remind_count,
     lastRemindedAt: iso(request.last_reminded_at),
     hasSignedDocument: request.signed_pdf_key !== null,
+  };
+}
+
+/** The request with its evidence metadata ("Nachweis"): times, device, place and hashes only. */
+export function toSignatureRequestDetailDto(
+  request: SignatureRequest,
+): SignatureRequestDetailResponseDto {
+  return {
+    ...toSignatureRequestDto(request),
+    evidence: {
+      signedAt: iso(request.signed_at),
+      signingClientTime: iso(request.signing_client_time),
+      signeeName: request.signee_name,
+      signeeEmail: request.signee_email,
+      signingLocation: request.signing_location,
+      signingClientName: request.signing_client_name,
+      signingClientTimeZone: request.signing_client_time_zone,
+      documentSha256: request.document_sha256,
+      signedPdfSha256: request.signed_pdf_sha256,
+      evidenceSha256: request.evidence_sha256,
+      integrityAlertAt: iso(request.integrity_alert_at),
+    },
   };
 }

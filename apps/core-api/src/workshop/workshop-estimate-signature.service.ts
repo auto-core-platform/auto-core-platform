@@ -420,7 +420,7 @@ function resolveTarget(
   return {};
 }
 
-function defaultClientId(
+export function defaultClientId(
   connection: Pick<AutosignConnection, 'default_client_id_by_site'>,
   siteId: string,
 ): string | undefined {

@@ -3940,6 +3940,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/estimates/{versionId}/signature-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopEstimateController_getSignatureOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/estimates/{versionId}/approve-advisor": {
         parameters: {
             query?: never;
@@ -5172,6 +5188,38 @@ export interface paths {
         get: operations["SignatureRequestController_signedDocument"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signature-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SignatureRequestController_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signature-requests/{id}/signing-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SignatureRequestController_signingLink"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16365,6 +16413,33 @@ export interface components {
             /** @description The signed PDF is stored and can be opened. */
             hasSignedDocument: boolean;
         };
+        AutosignClientDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description false: the tablet is registered but currently not active. */
+            active: boolean;
+            /** @enum {string} */
+            type: "CLIENT" | "GROUP";
+        };
+        EstimateSignatureOptionsDto: {
+            /**
+             * @description `NONE`: no enabled autosign connection for the seller and site. `PAUSED`: the connection is paused.
+             * @enum {string}
+             */
+            connection: "READY" | "PAUSED" | "NONE";
+            /** @description Tablets and groups; empty unless `connection` is `READY`. */
+            tablets: components["schemas"]["AutosignClientDto"][];
+            /** @description autosign could not be asked for the tablets just now. */
+            tabletsUnavailable: boolean;
+            /**
+             * Format: uuid
+             * @description The default tablet of the site, preselected in the dialog.
+             */
+            defaultClientId: string | null;
+            /** @description The customer has a confirmed email address the signing link can go to. */
+            customerHasEmail: boolean;
+        };
         RecordWorkshopEstimateDecisionDto: {
             /** @enum {string} */
             decision: "APPROVED" | "DECLINED";
@@ -17423,6 +17498,70 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
             filename: string;
+        };
+        SignatureEvidenceResponseDto: {
+            /** Format: date-time */
+            signedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Device time as the tablet reported it. Display only.
+             */
+            signingClientTime: string | null;
+            signeeName: string | null;
+            signeeEmail: string | null;
+            signingLocation: string | null;
+            signingClientName: string | null;
+            signingClientTimeZone: string | null;
+            /** @description SHA-256 of the document ACP sent. */
+            documentSha256: string;
+            signedPdfSha256: string | null;
+            evidenceSha256: string | null;
+            /**
+             * Format: date-time
+             * @description Set when the signed document no longer matches the sent one.
+             */
+            integrityAlertAt: string | null;
+        };
+        SignatureRequestDetailResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "WORKSHOP_ESTIMATE" | "CUSTOMER_PRIVACY_DECLARATION";
+            /** @enum {string} */
+            channel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
+            /** @enum {string} */
+            status: "PREPARING" | "SENT" | "PARTIALLY_SIGNED" | "SIGNED" | "EXPIRED" | "CANCELLED" | "FAILED";
+            cancelReason: string | null;
+            recipientEmail: string | null;
+            signeeName: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            sentAt: string | null;
+            /** Format: date-time */
+            signedAt: string | null;
+            /** Format: date-time */
+            expiredAt: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            /**
+             * Format: date-time
+             * @description Set when the customer signed but ACP did not apply it (late, or decided through another channel).
+             */
+            lateSignatureAt: string | null;
+            /** Format: date-time */
+            lastObservedAt: string | null;
+            lastErrorType: string | null;
+            lastErrorCode: string | null;
+            remindCount: number;
+            /** Format: date-time */
+            lastRemindedAt: string | null;
+            /** @description The signed PDF is stored and can be opened. */
+            hasSignedDocument: boolean;
+            evidence: components["schemas"]["SignatureEvidenceResponseDto"];
+        };
+        SignatureSigningLinkResponseDto: {
+            url: string;
         };
         WarrantyClaimLineResponseDto: {
             id: string;
@@ -20941,15 +21080,6 @@ export interface components {
              * @enum {boolean}
              */
             retire?: true;
-        };
-        AutosignClientDto: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            /** @description false: the tablet is registered but currently not active. */
-            active: boolean;
-            /** @enum {string} */
-            type: "CLIENT" | "GROUP";
         };
         AutosignConnectionTestResponseDto: {
             /** @enum {string} */
@@ -31345,6 +31475,27 @@ export interface operations {
             };
         };
     };
+    WorkshopEstimateController_getSignatureOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstimateSignatureOptionsDto"];
+                };
+            };
+        };
+    };
     WorkshopEstimateController_recordAdvisorDecision: {
         parameters: {
             query?: never;
@@ -33612,6 +33763,55 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SignedDocumentLinkResponseDto"];
                 };
+            };
+        };
+    };
+    SignatureRequestController_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureRequestDetailResponseDto"];
+                };
+            };
+        };
+    };
+    SignatureRequestController_signingLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureSigningLinkResponseDto"];
+                };
+            };
+            /** @description The request is not open any more. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

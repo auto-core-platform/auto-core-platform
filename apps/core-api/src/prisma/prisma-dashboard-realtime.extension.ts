@@ -109,6 +109,7 @@ const SUPPORTED_ENTITY_TYPES: Record<DashboardEntityType, true> = {
   BAY: true,
   SITE: true,
   CUSTOMER_NOTE: true,
+  SIGNATURE_REQUEST: true,
 };
 
 function modelNameToEntityType(modelName: string): DashboardEntityType | null {

@@ -50,6 +50,7 @@ const MODEL_BY_TYPE: Record<DashboardEntityType, string> = {
   BAY: 'Bay',
   SITE: 'Site',
   CUSTOMER_NOTE: 'CustomerNote',
+  SIGNATURE_REQUEST: 'SignatureRequest',
 };
 
 const BULK_OPS = [

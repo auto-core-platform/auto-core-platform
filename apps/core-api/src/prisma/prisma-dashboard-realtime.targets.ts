@@ -42,6 +42,7 @@ export const REALTIME_SITE_PATHS: Partial<
   BAY: ['site_id'],
   // A site event names the site itself: its id is the entityId and the siteId.
   SITE: ['id'],
+  SIGNATURE_REQUEST: ['site_id'],
 };
 
 /**

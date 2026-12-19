@@ -18,6 +18,7 @@ import { SignatureObservationService } from './signature-observation.service.js'
 import { SignatureReconcileService } from './signature-reconcile.service.js';
 import { SignatureRefreshService } from './signature-refresh.service.js';
 import { SignatureReminderService } from './signature-reminder.service.js';
+import { SignatureSigningLinkService } from './signature-signing-link.service.js';
 import { SignatureSignedDocumentService } from './signature-signed-document.service.js';
 import { SignatureRequestController } from './signature-request.controller.js';
 import { SignatureRequestService } from './signature-request.service.js';
@@ -60,8 +61,10 @@ import { SignatureTransitionService } from './signature-transition.service.js';
     SignatureRefreshService,
     SignatureReminderService,
     SignatureSignedDocumentService,
+    SignatureSigningLinkService,
   ],
   exports: [
+    SignatureConnectionCredentials,
     SignatureRequestService,
     SignatureSubjectHandlerRegistry,
     SignatureConnectionHealthService,

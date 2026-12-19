@@ -70,6 +70,8 @@ import {
 } from './dto/create-workshop-estimate-quote.dto.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
 import { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
+import { WorkshopEstimateSignatureOptionsService } from './workshop-estimate-signature-options.service.js';
+import { EstimateSignatureOptionsDto } from './dto/estimate-signature-options.dto.js';
 import { EstimateSignatureInputDto } from './dto/estimate-signature-request.dto.js';
 import { SignatureRequestResponseDto } from '../signature/signature-request.dto.js';
 import { WorkshopEstimateApprovalService } from './workshop-estimate-approval.service.js';
@@ -112,6 +114,7 @@ export class WorkshopEstimateController {
     private readonly followUps: FollowUpService,
     private readonly followUpCalls: WorkshopEstimateFollowUpCallService,
     private readonly signatures: WorkshopEstimateSignatureService,
+    private readonly signatureOptions: WorkshopEstimateSignatureOptionsService,
   ) {}
 
   @Get('orders/:id/mechanic-findings')
@@ -268,6 +271,13 @@ export class WorkshopEstimateController {
       body,
       idempotencyKey,
     );
+  }
+
+  /** Tablets, default tablet and customer email for the autosign send choices of a version (AUT-2735). */
+  @Get('estimates/:versionId/signature-options')
+  @ApiOkResponse({ type: EstimateSignatureOptionsDto })
+  getSignatureOptions(@Param('versionId', ResourceIdPipe) versionId: string) {
+    return this.signatureOptions.options(versionId);
   }
 
   /** The signature requests of a version, newest first. */

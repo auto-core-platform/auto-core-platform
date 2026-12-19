@@ -376,6 +376,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopEstimateController.getSignatureOptions': op(
+    'workshop.estimate.signature.request',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopEstimateController.listSignatureRequests': op(
     'workshop.estimate.read',
     BACK_OFFICE,

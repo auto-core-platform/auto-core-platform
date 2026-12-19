@@ -4,6 +4,7 @@ import {
   Get,
   Headers,
   HttpCode,
+  NotFoundException,
   Param,
   Post,
   UseGuards,
@@ -28,10 +29,16 @@ import { resolveAutosignActorUserId } from '../settings/autosign/autosign-actor.
 import {
   ReplaceSignatureRequestDto,
   SignatureRefreshResponseDto,
+  SignatureRequestDetailResponseDto,
   SignatureRequestResponseDto,
+  SignatureSigningLinkResponseDto,
   SignedDocumentLinkResponseDto,
 } from './signature-request.dto.js';
-import { toSignatureRequestDto } from './signature-request.mapper.js';
+import {
+  toSignatureRequestDetailDto,
+  toSignatureRequestDto,
+} from './signature-request.mapper.js';
+import { SignatureSigningLinkService } from './signature-signing-link.service.js';
 import { SignatureRefreshService } from './signature-refresh.service.js';
 import { SignatureReminderService } from './signature-reminder.service.js';
 import { SignatureRequestService } from './signature-request.service.js';
@@ -61,6 +68,7 @@ export class SignatureRequestController {
     private readonly requests: SignatureRequestService,
     private readonly reminders: SignatureReminderService,
     private readonly signedDocuments: SignatureSignedDocumentService,
+    private readonly signingLinks: SignatureSigningLinkService,
     private readonly prisma: PrismaService,
   ) {}
 
@@ -169,6 +177,35 @@ export class SignatureRequestController {
       expiresAt: link.expiresAt.toISOString(),
       filename: link.filename,
     };
+  }
+
+  /** "Nachweis": the request with times, device, place and hashes of its evidence. */
+  @Get(':id')
+  @ApiOkResponse({ type: SignatureRequestDetailResponseDto })
+  async detail(
+    @Param('id', ResourceIdPipe) id: string,
+  ): Promise<SignatureRequestDetailResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const authorize = await this.authorizer(READ_PERMISSION);
+    const request = await this.prisma.signatureRequest.findFirst({
+      where: { id, tenant_id: tenantId },
+    });
+    if (!request) throw new NotFoundException('Signature request not found');
+    authorize(request);
+    return toSignatureRequestDetailDto(request);
+  }
+
+  /** "Link anzeigen": the signing link of an open request, in the response only (POST: never cached or logged). */
+  @Post(':id/signing-link')
+  @HttpCode(200)
+  @ApiOkResponse({ type: SignatureSigningLinkResponseDto })
+  @ApiConflictResponse({ description: 'The request is not open any more.' })
+  async signingLink(
+    @Param('id', ResourceIdPipe) id: string,
+  ): Promise<SignatureSigningLinkResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const authorize = await this.authorizer(REFRESH_PERMISSION);
+    return { url: await this.signingLinks.reveal(id, tenantId, authorize) };
   }
 
   private actorUserId(tenantId: string): Promise<string> {

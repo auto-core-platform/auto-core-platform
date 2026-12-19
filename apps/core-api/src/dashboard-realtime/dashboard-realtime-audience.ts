@@ -97,6 +97,8 @@ export const ENTITY_AUDIENCE: Record<DashboardEntityType, AudienceRule> = {
   SITE: OFFICE,
   // Customer notes are office data; the event carries the customer id only, never the note text (AUT-2675).
   CUSTOMER_NOTE: OFFICE,
+  // A signature request event names the request id and site only; no signee, link or document data (AUT-2735).
+  SIGNATURE_REQUEST: OFFICE,
 };
 
 export type EntityDelivery = {

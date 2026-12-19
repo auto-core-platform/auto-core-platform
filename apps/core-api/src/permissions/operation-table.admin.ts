@@ -454,6 +454,26 @@ export const ADMIN_OPERATIONS: OperationTable = {
     ),
     selectedByInput: true,
   },
+  'SignatureRequestController.signingLink': {
+    ...op(
+      [
+        'workshop.estimate.signature.request',
+        'customer.privacy.signature.request',
+      ],
+      BACK_OFFICE,
+      'tenant',
+    ),
+    selectedByInput: true,
+  },
+  // Evidence metadata needs the read permission of the request's subject, like the signed PDF.
+  'SignatureRequestController.detail': {
+    ...op(
+      ['workshop.estimate.read', 'customer.consent.read'],
+      BACK_OFFICE,
+      'tenant',
+    ),
+    selectedByInput: true,
+  },
   'SignatureRequestController.withdraw': {
     ...op(
       [

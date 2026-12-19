@@ -100,6 +100,11 @@ const entityInvalidationMap: Record<
     dashboardSourceKeys: [],
     domainQueryKeys: [customerKeys.all],
   },
+  // The open KVA card reloads on a signature status change without a page reload (AUT-2735).
+  SIGNATURE_REQUEST: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [workshopKeys.all],
+  },
   VENDOR: {
     dashboardSourceKeys: ["vendors"],
     domainQueryKeys: [vendorKeys.all],
