@@ -186,9 +186,25 @@ async function attach(testInfo: TestInfo, name: string, body: Buffer) {
   await testInfo.attach(name, { body, contentType: 'image/png' })
 }
 
-/** The section centred in the viewport, so neither the sticky header nor the fixed totals bar covers it. */
-async function sectionShot(section: Locator): Promise<Buffer> {
-  await section.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+/**
+ * The section centred in the viewport, so neither the sticky header nor the fixed totals bar covers it. The scroll is
+ * instant and the shot waits until the section stops moving and `mustShow` (the THEN state) is in the viewport, so
+ * the clip matches the section.
+ */
+async function sectionShot(section: Locator, mustShow: Locator[] = []): Promise<Buffer> {
+  await section.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  const box = async () => JSON.stringify(await section.boundingBox())
+  let last = ''
+  await expect
+    .poll(async () => {
+      await section.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      const current = await box()
+      const stable = current === last
+      last = current
+      return stable
+    })
+    .toBe(true)
+  for (const locator of mustShow) await expect(locator).toBeInViewport()
   return section.screenshot()
 }
 
@@ -248,7 +264,11 @@ test.describe('KVA card: autosign signature (AUT-2735)', () => {
         await expect(emailButton).toHaveAccessibleDescription(SIGN.reasons.noEmail)
         await expect(section.getByText(SIGN.reasons.noEmail)).toBeVisible()
         await expect(section.getByRole('button', { name: SIGN.actions.handout })).toBeEnabled()
-        await attach(testInfo, `autosign-no-email-de-${viewport.width}`, await sectionShot(section))
+        await attach(
+          testInfo,
+          `autosign-no-email-de-${viewport.width}`,
+          await sectionShot(section, [section.getByText(SIGN.reasons.noEmail), section.getByRole('button', { name: SIGN.actions.handout })]),
+        )
       })
 
       test('late signature: the warning banner names the next step', async ({ page }, testInfo) => {
@@ -258,7 +278,11 @@ test.describe('KVA card: autosign signature (AUT-2735)', () => {
         const banner = section.getByTestId('signature-warning-late')
         await expect(banner).toContainText(SIGN.warning.late.title)
         await expect(banner).toContainText(SIGN.warning.late.next)
-        await attach(testInfo, `autosign-late-signature-de-${viewport.width}`, await sectionShot(section))
+        await attach(
+          testInfo,
+          `autosign-late-signature-de-${viewport.width}`,
+          await sectionShot(section, [banner, section.getByRole('button', { name: SIGN.actions.evidence })]),
+        )
       })
 
       test('signing link: shown once in the dialog as text and QR code, gone after closing', async ({ page }, testInfo) => {
