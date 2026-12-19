@@ -37110,6 +37110,16 @@
             "nullable": true,
             "example": "12.50",
             "description": "Catalog cost price, offered as a default unit cost."
+          },
+          "catalogItemBrandId": {
+            "type": "number",
+            "nullable": true,
+            "description": "Brand of the catalog article (AUT-2757); the vendor must carry it, not the vehicle make."
+          },
+          "catalogItemBrandName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the article brand, for messages."
           }
         },
         "required": [
@@ -37128,7 +37138,9 @@
           "plate",
           "scheduledStartAt",
           "catalogItemId",
-          "suggestedUnitCost"
+          "suggestedUnitCost",
+          "catalogItemBrandId",
+          "catalogItemBrandName"
         ]
       },
       "PartsRequisitionItemDto": {
@@ -51625,17 +51637,20 @@
             "type": "number",
             "example": 1.5,
             "minimum": 0,
+            "maximum": 9999999.999,
             "multipleOf": 0.001,
             "description": "At least 0.001; 0 is accepted only for an already cancelled line, which is ignored."
           },
           "unitPrice": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 99999999.99
           },
           "grossUnitPrice": {
             "type": "number",
             "nullable": true,
             "minimum": 0,
+            "maximum": 99999999.99,
             "multipleOf": 0.01,
             "description": "Gross unit price including VAT. Overrides unitPrice. Send null to switch to net pricing."
           },
@@ -51650,15 +51665,18 @@
           },
           "standardAw": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 99999999.99
           },
           "actualHours": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 99999999.99
           },
           "internalCostRate": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 99999999.99
           },
           "costBearer": {
             "type": "string",

@@ -222,6 +222,69 @@ describe('McpAuditReadService', () => {
   });
 
   describe('getEntityHistory', () => {
+    it('returns no old values for an erased customer, even from rows written before the field policy (AUT-2665)', async () => {
+      const { service, prisma } = build();
+      const prePolicyRow = {
+        ...auditRow(1, '2026-10-10T10:00:00.000Z'),
+        entity_label: 'Erika Mustermann',
+        before: { first_name: 'Erika', last_name: 'Mustermann', vat_id: 'ATU12345678' },
+        after: { first_name: 'Erika', last_name: 'Neu', vat_id: 'ATU12345678' },
+        diff: { last_name: { before: 'Mustermann', after: 'Neu' } },
+        changed_fields: ['last_name'],
+        redacted_fields: [],
+      };
+      prisma.auditLog.findMany.mockImplementation(
+        ({ where }: { where: { source?: string } }) =>
+          Promise.resolve(
+            where.source === 'GDPR_ERASURE'
+              ? [{ entity_id: prePolicyRow.entity_id }]
+              : [prePolicyRow],
+          ),
+      );
+
+      const result = await service.getEntityHistory({
+        entity_type: 'Customer',
+        entity_id: prePolicyRow.entity_id,
+      });
+
+      const serialized = JSON.stringify(result);
+      for (const value of ['Mustermann', 'Erika', 'ATU12345678', 'Neu']) {
+        expect(serialized).not.toContain(value);
+      }
+    });
+
+    it('also masks an old import-undo row spelled CUSTOMER of an erased customer (AUT-2665)', async () => {
+      const { service, prisma } = build();
+      const oldRow = {
+        ...auditRow(1, '2026-10-10T10:00:00.000Z'),
+        entity_type: 'CUSTOMER',
+        entity_label: 'Erika Mustermann',
+        before: { last_name: 'Mustermann' },
+        after: { last_name: 'Neu' },
+        diff: { last_name: { before: 'Mustermann', after: 'Neu' } },
+        changed_fields: ['last_name'],
+        redacted_fields: [],
+      };
+      prisma.auditLog.findMany.mockImplementation(
+        ({ where }: { where: { source?: string } }) =>
+          Promise.resolve(
+            where.source === 'GDPR_ERASURE'
+              ? [{ entity_id: oldRow.entity_id }]
+              : [oldRow],
+          ),
+      );
+
+      const result = await service.getEntityHistory({
+        entity_type: 'Customer',
+        entity_id: oldRow.entity_id,
+      });
+
+      const serialized = JSON.stringify(result);
+      for (const value of ['Mustermann', 'Neu']) {
+        expect(serialized).not.toContain(value);
+      }
+    });
+
     it('reads one entity within the session tenant, newest first', async () => {
       const { service, prisma } = build({ tenantId: TENANT_B });
 

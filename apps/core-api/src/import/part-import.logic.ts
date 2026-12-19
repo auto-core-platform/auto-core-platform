@@ -69,7 +69,8 @@ export type NormalizedPartRow = {
   is_core_part: boolean;
 };
 
-const NON_NEGATIVE_MONEY = /^(0|[1-9][0-9]{0,7})(\.\d{1,2})?$/;
+/** At most 2 decimals and 9.999.999,99, the same cap as the REST price DTOs (AUT-2495). */
+const NON_NEGATIVE_MONEY = /^(0|[1-9][0-9]{0,6})(\.\d{1,2})?$/;
 const EAN_LENGTHS = new Set([8, 12, 13, 14]);
 
 export function isValidGs1Ean(ean: string): boolean {

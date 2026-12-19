@@ -10,7 +10,6 @@ const MAX_LABEL_LENGTH = 200;
  * are not stored; showing them when the log is read is tracked in AUT-2656.
  */
 const LABEL_FIELDS: Readonly<Record<string, readonly (readonly string[])[]>> = {
-  Customer: [['company_name'], ['first_name', 'last_name']],
   Vehicle: [['plate'], ['make', 'model']],
   CatalogItem: [['sku', 'name']],
   PurchaseOrder: [['order_number']],

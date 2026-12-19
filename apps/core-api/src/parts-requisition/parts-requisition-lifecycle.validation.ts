@@ -18,6 +18,9 @@ import {
   ZERO,
 } from './parts-requisition-lifecycle.types.js';
 
+/** AUT-2757: the vendor does not carry the article's brand (400, own code; vendorName, brandName, itemNo). */
+export const VENDOR_BRAND_NOT_SUPPORTED = 'VENDOR_BRAND_NOT_SUPPORTED';
+
 export function assertUniqueSelections(ids: readonly string[]): void {
   if (new Set(ids).size !== ids.length) {
     throw new UnprocessableEntityException(
@@ -143,9 +146,13 @@ function assertReservationEligibleForPoItem(
       (brand: { id: number }) => brand.id === catalogItem.brand_id,
     )
   ) {
-    throw new BadRequestException(
-      `Vendor ${vendor.name} does not support brand ${catalogItem.brand.name}.`,
-    );
+    throw new BadRequestException({
+      code: VENDOR_BRAND_NOT_SUPPORTED,
+      message: `Vendor ${vendor.name} does not support brand ${catalogItem.brand.name}.`,
+      vendorName: vendor.name,
+      brandName: catalogItem.brand.name,
+      itemNo: catalogItem.sku,
+    });
   }
 }
 

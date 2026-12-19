@@ -76,11 +76,13 @@ describe('WorkshopCatalogLineService', () => {
     $transaction: jest.fn(),
     $queryRaw: jest.fn(),
     workshopTask: {
+      findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn(),
       updateMany: jest.fn(),
     },
     workshopTaskLineItem: {
       findFirst: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn(),
       create: jest.fn(),
     },
@@ -248,6 +250,31 @@ describe('WorkshopCatalogLineService', () => {
     await expect(
       service.addLineFromCatalog(ORDER_ID, TASK_ID, { hitToken: 'tampered' }),
     ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('answers 422 ESTIMATE_TOTAL_TOO_LARGE and creates no line when the order is already at the cap (AUT-2495)', async () => {
+    mockPrisma.brand.findFirst.mockResolvedValue({ id: BRAND_ID });
+    mockPrisma.catalogItem.findFirst.mockResolvedValue(null);
+    mockPrisma.catalogItem.create.mockResolvedValue({
+      id: 'catalog-item-1',
+      sku: 'tecdoc-BOSCH-BP-001-12345678',
+    });
+    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValueOnce([
+      {
+        quantity: new Prisma.Decimal(1),
+        unit_price: new Prisma.Decimal('9999999.99'),
+        gross_unit_price: null,
+      },
+    ]);
+
+    await expect(
+      service.addLineFromCatalog(ORDER_ID, TASK_ID, {
+        hitToken: createPartToken(),
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'ESTIMATE_TOTAL_TOO_LARGE' },
+    });
+    expect(mockPrisma.workshopTaskLineItem.create).not.toHaveBeenCalled();
   });
 
   it('creates a part line and preserves a null signed cost', async () => {

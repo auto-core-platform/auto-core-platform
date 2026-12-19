@@ -313,14 +313,10 @@ function fetchLoanerBookingList(path: 'overdue' | 'not-picked-up', errorMessage:
   )
 }
 
+/** Every booking change also re-reads the work orders: the order header badge shows the `loanerBooking` summary. */
 export function invalidateLoanerBooking(queryClient: QueryClient, booking: LoanerBooking) {
   queryClient.invalidateQueries({ queryKey: loanerKeys.all })
   queryClient.invalidateQueries({ queryKey: loanerKeys.booking(booking.id) })
-}
-
-/** A cancelled or no-show booking also leaves the `loanerBooking` summary of its work order (notice, header badge). */
-function invalidateClosedLoanerBooking(queryClient: QueryClient, booking: LoanerBooking) {
-  invalidateLoanerBooking(queryClient, booking)
   queryClient.invalidateQueries({ queryKey: workshopKeys.all })
 }
 
@@ -328,7 +324,7 @@ export function useCancelLoanerBooking() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => postLoanerBookingAction(id, 'cancel', 'Failed to cancel loaner booking'),
-    onSuccess: (booking) => invalidateClosedLoanerBooking(queryClient, booking),
+    onSuccess: (booking) => invalidateLoanerBooking(queryClient, booking),
   });
 }
 
@@ -337,7 +333,7 @@ export function useNoShowLoanerBooking() {
   return useMutation({
     mutationKey: ['loaner', 'no-show'],
     mutationFn: (id: string) => postLoanerBookingAction(id, 'no-show', 'Failed to record no-show'),
-    onSuccess: (booking) => invalidateClosedLoanerBooking(queryClient, booking),
+    onSuccess: (booking) => invalidateLoanerBooking(queryClient, booking),
   });
 }
 

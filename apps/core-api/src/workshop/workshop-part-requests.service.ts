@@ -165,9 +165,11 @@ export class WorkshopPartRequestsService {
       if (!line) {
         throw new NotFoundException(`Part request ${lineItemId} was not found`);
       }
+      // Free-text lines of the service advisor have no execution status (null).
       if (
-        line.part_execution_status !==
-          WorkshopPartLineExecutionStatus.REQUESTED ||
+        (line.part_execution_status !== null &&
+          line.part_execution_status !==
+            WorkshopPartLineExecutionStatus.REQUESTED) ||
         line.catalog_item_id
       ) {
         throw new UnprocessableEntityException(
@@ -196,7 +198,12 @@ export class WorkshopPartRequestsService {
         where: {
           id: line.id,
           tenant_id: tenantId,
-          part_execution_status: WorkshopPartLineExecutionStatus.REQUESTED,
+          OR: [
+            { part_execution_status: null },
+            {
+              part_execution_status: WorkshopPartLineExecutionStatus.REQUESTED,
+            },
+          ],
           catalog_item_id: null,
         },
         data: {

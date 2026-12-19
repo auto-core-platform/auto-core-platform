@@ -1,3 +1,4 @@
+import { withoutErasedCustomerData } from '../audit/audit-erased-customers.js';
 import {
   BadRequestException,
   ForbiddenException,
@@ -125,11 +126,15 @@ export class McpAuditReadService {
       where.AND = [auditOlderThan(decodeCursorOrThrow(input.cursor))];
     }
 
-    const records = await this.prisma.auditLog.findMany({
-      where,
-      orderBy: AUDIT_NEWEST_FIRST,
-      take: pageSize + 1,
-    });
+    const records = await withoutErasedCustomerData(
+      this.prisma,
+      tenantId,
+      await this.prisma.auditLog.findMany({
+        where,
+        orderBy: AUDIT_NEWEST_FIRST,
+        take: pageSize + 1,
+      }),
+    );
     return buildMcpKeysetPage({
       records,
       pageSize,
@@ -151,11 +156,15 @@ export class McpAuditReadService {
       where.AND = [auditOlderThan(decodeCursorOrThrow(input.cursor))];
     }
 
-    const records = await this.prisma.auditLog.findMany({
-      where,
-      orderBy: AUDIT_NEWEST_FIRST,
-      take: pageSize + 1,
-    });
+    const records = await withoutErasedCustomerData(
+      this.prisma,
+      tenantId,
+      await this.prisma.auditLog.findMany({
+        where,
+        orderBy: AUDIT_NEWEST_FIRST,
+        take: pageSize + 1,
+      }),
+    );
     return buildMcpKeysetPage({
       records,
       pageSize,
@@ -189,11 +198,15 @@ export class McpAuditReadService {
       );
     }
 
-    const auditRecords = await this.prisma.auditLog.findMany({
-      where: { tenant_id: tenantId, request_id: traceId },
-      orderBy: AUDIT_OLDEST_FIRST,
-      take: TRACE_AUDIT_ENTRY_LIMIT + 1,
-    });
+    const auditRecords = await withoutErasedCustomerData(
+      this.prisma,
+      tenantId,
+      await this.prisma.auditLog.findMany({
+        where: { tenant_id: tenantId, request_id: traceId },
+        orderBy: AUDIT_OLDEST_FIRST,
+        take: TRACE_AUDIT_ENTRY_LIMIT + 1,
+      }),
+    );
     return buildMcpKeysetPage({
       records: logs,
       pageSize,
