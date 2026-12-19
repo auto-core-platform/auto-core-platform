@@ -20,6 +20,7 @@ export const CUSTOMER_TEMPLATE_VERSION = 1;
 export const CUSTOMER_TEMPLATE_IDS = {
   estimateSent: 'customer.estimate_sent',
   estimateApprovalConfirmed: 'customer.estimate_approval_confirmed',
+  estimateSignatureLink: 'customer.estimate_signature_link',
   orderReady: 'customer.order_ready',
   tyreSwapReminder: 'customer.tyre_swap_reminder',
   appointmentRescheduled: 'customer.appointment_rescheduled',
@@ -60,6 +61,16 @@ export interface EstimateSentInput extends CustomerMessageContext {
   approvalUrl: string;
   /** The instant the estimate expires (valid_until). */
   validUntil: Date;
+}
+
+export interface EstimateSignatureLinkInput extends CustomerMessageContext {
+  estimateNumber: string;
+  vehicleLabel: string;
+  /** The autosign signing link (a bearer capability): it goes into the body and nowhere else. */
+  signingUrl: string;
+  validUntil: Date;
+  /** A reminder says that the signature is still pending. */
+  reminder?: boolean;
 }
 
 export interface EstimateApprovalConfirmedInput extends CustomerMessageContext {
@@ -160,6 +171,44 @@ export function renderEstimateSentEmail(input: EstimateSentInput): EmailDraft {
       }),
     ],
   });
+}
+
+export function renderEstimateSignatureLinkEmail(
+  input: EstimateSignatureLinkInput,
+): EmailDraft {
+  const documentLocale = resolveDocumentLocale(input);
+  const t = createEmailTranslator(documentLocale);
+  const estimateNumber = requiredText('estimateNumber', input.estimateNumber);
+  const vehicleLabel = requiredText('vehicleLabel', input.vehicleLabel);
+  const signingUrl = requiredHttpsUrl('signingUrl', input.signingUrl);
+  const validUntil = requiredInstant('validUntil', input.validUntil);
+  const reminder = input.reminder === true;
+  return draft(
+    input,
+    CUSTOMER_TEMPLATE_IDS.estimateSignatureLink,
+    documentLocale,
+    {
+      subject: t(
+        reminder
+          ? 'customer.estimateSignatureLink.reminderSubject'
+          : 'customer.estimateSignatureLink.subject',
+        { estimateNumber },
+      ),
+      paragraphs: [
+        t(
+          reminder
+            ? 'customer.estimateSignatureLink.reminderIntro'
+            : 'customer.estimateSignatureLink.intro',
+          { vehicleLabel, estimateNumber },
+        ),
+        t('customer.estimateSignatureLink.link', { signingUrl }),
+        t('customer.estimateSignatureLink.validity', {
+          validUntil: formatWorkshopEstimateValidUntil(validUntil),
+          contactSentence: t('shared.contactSentence'),
+        }),
+      ],
+    },
+  );
 }
 
 export function renderEstimateApprovalConfirmedEmail(

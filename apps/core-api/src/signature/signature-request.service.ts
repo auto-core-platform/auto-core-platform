@@ -17,7 +17,10 @@ import {
   canonicalFolderId,
   isTerminalSignatureStatus,
 } from './signature-status.js';
-import { SignatureTransitionService } from './signature-transition.service.js';
+import {
+  SignatureConcurrentChangeError,
+  SignatureTransitionService,
+} from './signature-transition.service.js';
 
 export type CreateSignatureRequestInput = {
   tenantId: string;
@@ -37,7 +40,23 @@ export type CreateSignatureRequestInput = {
   /** The request this one replaces ("Neu senden", "Erneut versuchen"); a request is replaced at most once. */
   replacesRequestId?: string;
   createdByUserId?: string | null;
+  /** The subject's retention, copied so the evidence lives as long as the subject (ADR-0049 §7.1). */
+  retainUntil?: Date | null;
+  legalHold?: boolean;
 };
+
+/** Which open requests a subject-side hook cancels (all estimate versions of one estimate, or one version). */
+export type OpenRequestScope = {
+  tenantId: string;
+  workshopEstimateVersionId?: string;
+  /** Every version of this estimate except `exceptVersionId`. */
+  estimateId?: string;
+  exceptVersionId?: string;
+  exceptRequestId?: string;
+};
+
+const OPEN_STATUSES = ['PREPARING', 'SENT', 'PARTIALLY_SIGNED'] as const;
+const CANCEL_ATTEMPTS = 3;
 
 export type SignatureCancelReason =
   | 'WITHDRAWN'
@@ -97,6 +116,8 @@ export class SignatureRequestService {
         document_sha256: input.documentSha256,
         next_dispatch_at: now,
         created_by_user_id: input.createdByUserId ?? null,
+        retain_until: input.retainUntil ?? null,
+        legal_hold: input.legalHold ?? false,
       },
     });
     await this.transitions.recordEvent(tx, request, {
@@ -151,19 +172,78 @@ export class SignatureRequestService {
     });
   }
 
+  /**
+   * Subject-side abort hook (ADR-0049 §4): cancels every open request in `scope` inside the caller's transaction
+   * (a newer version was sent, another channel decided). A request that a worker changed in the meantime is read
+   * again, so the user's action does not fail for it. Returns the cancelled requests.
+   */
+  async cancelOpenInTx(
+    tx: Prisma.TransactionClient,
+    scope: OpenRequestScope,
+    reason: SignatureCancelReason,
+    actorUserId: string | null,
+    now = new Date(),
+  ): Promise<SignatureRequest[]> {
+    const open = await tx.signatureRequest.findMany({
+      where: openRequestWhere(scope),
+      orderBy: { created_at: 'asc' },
+    });
+    const cancelled: SignatureRequest[] = [];
+    for (const request of open) {
+      const done = await this.cancelWithRetry(
+        tx,
+        request,
+        reason,
+        actorUserId,
+        now,
+      );
+      if (done) cancelled.push(done);
+    }
+    return cancelled;
+  }
+
+  private async cancelWithRetry(
+    tx: Prisma.TransactionClient,
+    first: SignatureRequest,
+    reason: SignatureCancelReason,
+    actorUserId: string | null,
+    now: Date,
+  ): Promise<SignatureRequest | null> {
+    let current: SignatureRequest | null = first;
+    for (let attempt = 0; attempt < CANCEL_ATTEMPTS && current; attempt += 1) {
+      try {
+        return await this.cancelInTx(tx, current, reason, actorUserId, now);
+      } catch (error) {
+        if (!(error instanceof SignatureConcurrentChangeError)) throw error;
+        current = await tx.signatureRequest.findFirst({
+          where: { id: first.id, tenant_id: first.tenant_id },
+        });
+        if (current && isTerminalSignatureStatus(current.status)) return null;
+      }
+    }
+    throw new ConflictException({
+      code: 'SIGNATURE_REQUEST_BUSY',
+      message: 'The signature request is being processed. Try again.',
+    });
+  }
+
   async withdraw(
     signatureRequestId: string,
     actorUserId: string,
     tenantId: string,
+    authorize: (request: SignatureRequest) => void = () => undefined,
   ): Promise<SignatureRequest> {
-    return this.prisma.$transaction(async (tx) =>
-      this.cancelInTx(
+    return this.prisma.$transaction(async (tx) => {
+      const request = await this.load(tx, signatureRequestId, tenantId);
+      authorize(request);
+      return this.cancelWithRetry(
         tx,
-        await this.load(tx, signatureRequestId, tenantId),
+        request,
         'WITHDRAWN',
         actorUserId,
-      ),
-    );
+        new Date(),
+      ).then((cancelled) => cancelled ?? request);
+    });
   }
 
   /** "Neu senden": the old request is cancelled and a new one (new folder) is created in one transaction. */
@@ -177,9 +257,17 @@ export class SignatureRequestService {
         'channel' | 'targetClientId' | 'recipientEmail' | 'clientRequestKey'
       >
     > = {},
+    authorize: (request: SignatureRequest) => void = () => undefined,
   ): Promise<SignatureRequest> {
     const created = await this.prisma.$transaction(async (tx) => {
       const old = await this.load(tx, signatureRequestId, tenantId);
+      authorize(old);
+      if (old.status === 'SIGNED') {
+        throw new ConflictException({
+          code: 'SIGNATURE_REQUEST_SIGNED',
+          message: 'A signed request cannot be sent again.',
+        });
+      }
       await this.cancelInTx(tx, old, 'REPLACED', actorUserId);
       return this.createInTx(tx, {
         tenantId,
@@ -201,6 +289,8 @@ export class SignatureRequestService {
         clientRequestKey: overrides.clientRequestKey,
         replacesRequestId: old.id,
         createdByUserId: actorUserId,
+        retainUntil: old.retain_until,
+        legalHold: old.legal_hold,
       });
     });
     await this.enqueueDispatch(created);
@@ -266,6 +356,29 @@ export class SignatureRequestService {
     if (!request) throw new NotFoundException('Signature request not found');
     return request;
   }
+}
+
+function openRequestWhere(
+  scope: OpenRequestScope,
+): Prisma.SignatureRequestWhereInput {
+  return {
+    tenant_id: scope.tenantId,
+    status: { in: [...OPEN_STATUSES] },
+    ...(scope.exceptRequestId ? { id: { not: scope.exceptRequestId } } : {}),
+    ...(scope.workshopEstimateVersionId
+      ? { workshop_estimate_version_id: scope.workshopEstimateVersionId }
+      : {}),
+    ...(scope.estimateId
+      ? {
+          workshop_estimate_version: {
+            estimate_id: scope.estimateId,
+            ...(scope.exceptVersionId
+              ? { id: { not: scope.exceptVersionId } }
+              : {}),
+          },
+        }
+      : {}),
+  };
 }
 
 function isUniqueViolation(error: unknown): boolean {

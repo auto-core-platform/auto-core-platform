@@ -1180,6 +1180,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_SEND_CHANNEL_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_SEND_CHANNEL_UNSUPPORTED": {
       "public": true,
       "params": []
@@ -3852,11 +3856,55 @@
       "public": true,
       "params": []
     },
+    "SIGNATURE_CLIENT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "SIGNATURE_LINK_EMAIL_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "SIGNATURE_RECIPIENT_INVALID": {
+      "public": true,
+      "params": []
+    },
     "SIGNATURE_REFRESH_THROTTLED": {
       "public": true,
       "params": []
     },
+    "SIGNATURE_REMINDER_LIMIT": {
+      "public": true,
+      "params": []
+    },
+    "SIGNATURE_REMINDER_NOT_POSSIBLE": {
+      "public": true,
+      "params": []
+    },
+    "SIGNATURE_REMINDER_TOO_SOON": {
+      "public": true,
+      "params": []
+    },
+    "SIGNATURE_REMINDER_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "SIGNATURE_REQUEST_BUSY": {
+      "public": true,
+      "params": []
+    },
     "SIGNATURE_REQUEST_NOT_FAILED": {
+      "public": true,
+      "params": []
+    },
+    "SIGNATURE_REQUEST_OPEN": {
+      "public": true,
+      "params": []
+    },
+    "SIGNATURE_REQUEST_SIGNED": {
+      "public": true,
+      "params": []
+    },
+    "SIGNED_DOCUMENT_NOT_AVAILABLE": {
       "public": true,
       "params": []
     },

@@ -370,6 +370,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopEstimateController.createSignatureRequest': op(
+    'workshop.estimate.signature.request',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopEstimateController.listSignatureRequests': op(
+    'workshop.estimate.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopEstimateController.recordAdvisorDecision': op(
     'workshop.estimate.decide',
     BACK_OFFICE,

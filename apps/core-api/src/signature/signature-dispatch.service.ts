@@ -40,6 +40,8 @@ import {
 /** How long one worker holds a request before another may take it over (a crashed worker's claim lapses). */
 const DISPATCH_CLAIM_MS = 5 * 60 * 1000;
 const PAUSED_RETRY_SECONDS = 600;
+/** `document_sha256` of a request whose document did not exist at creation; the dispatch pins the real hash. */
+export const PENDING_DOCUMENT_SHA256 = '';
 
 type Failure = { type: string; code: string | null };
 
@@ -201,10 +203,11 @@ export class SignatureDispatchService {
     const documents = build.payload.documents;
     const totalBytes = documents.reduce((sum, d) => sum + d.file.length, 0);
     const limit = connection.max_total_document_megabytes * 1024 * 1024;
+    const actualSha256 = sha256(documents[0]?.file);
     const problem =
       totalBytes > limit
         ? 'DOCUMENT_TOO_LARGE'
-        : sha256(documents[0]?.file) !== request.document_sha256
+        : !(await this.documentHashMatches(request, actualSha256))
           ? 'DOCUMENT_HASH_MISMATCH'
           : null;
     if (problem) {
@@ -212,6 +215,32 @@ export class SignatureDispatchService {
       return null;
     }
     return build.payload;
+  }
+
+  /**
+   * A request created before its document existed (the estimate PDF renders after the send) carries an empty hash:
+   * the first build pins the bytes it verified. Any later build must produce the same bytes.
+   */
+  private async documentHashMatches(
+    request: SignatureRequest,
+    actualSha256: string,
+  ): Promise<boolean> {
+    if (request.document_sha256 !== PENDING_DOCUMENT_SHA256) {
+      return actualSha256 === request.document_sha256;
+    }
+    await this.prisma.signatureRequest.updateMany({
+      where: {
+        id: request.id,
+        tenant_id: request.tenant_id,
+        document_sha256: PENDING_DOCUMENT_SHA256,
+      },
+      data: { document_sha256: actualSha256 },
+    });
+    const pinned = await this.prisma.signatureRequest.findFirst({
+      where: { id: request.id, tenant_id: request.tenant_id },
+      select: { document_sha256: true },
+    });
+    return pinned?.document_sha256 === actualSha256;
   }
 
   private async credentialsOrRetry(
@@ -278,6 +307,7 @@ export class SignatureDispatchService {
       versionId: created.versionId,
       adopted: false,
       signingUrl: created.signingExternalUrl,
+      queueLink: true,
     });
   }
 
@@ -317,7 +347,13 @@ export class SignatureDispatchService {
   private async markSent(
     request: SignatureRequest,
     now: Date,
-    input: { versionId: string; adopted: boolean; signingUrl?: string },
+    input: {
+      versionId: string;
+      adopted: boolean;
+      signingUrl?: string;
+      /** Queue the signing-link email together with the status change (a `LINK_EMAIL` request, first send only). */
+      queueLink?: boolean;
+    },
   ): Promise<void> {
     const signingUrlEnvelope = input.signingUrl
       ? encryptSecretEnvelope(
@@ -330,14 +366,27 @@ export class SignatureDispatchService {
           this.credentials.requireKek(),
         )
       : null;
-    await this.inTransaction((tx) =>
-      this.transitions.markSent(tx, request, {
+    await this.inTransaction(async (tx) => {
+      await this.transitions.markSent(tx, request, {
         versionId: input.versionId,
         at: now,
         adopted: input.adopted,
         signingUrlEnvelope,
-      }),
-    );
+      });
+      if (
+        input.queueLink &&
+        input.signingUrl &&
+        request.channel === 'LINK_EMAIL'
+      ) {
+        await this.handlers
+          .find(request.kind)
+          ?.queueSigningLink?.(tx, request, {
+            signingUrl: input.signingUrl,
+            reminder: false,
+            now,
+          });
+      }
+    });
   }
 
   private async handleProviderError(

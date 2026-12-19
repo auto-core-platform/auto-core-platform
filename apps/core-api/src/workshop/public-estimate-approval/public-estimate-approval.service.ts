@@ -3,8 +3,10 @@ import {
   GoneException,
   HttpException,
   HttpStatus,
+  Inject,
   Injectable,
   NotFoundException,
+  Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
@@ -48,6 +50,7 @@ import {
   projectPublicEstimate,
   type PublicEstimateView,
 } from './public-estimate-approval.projection.js';
+import { WorkshopEstimateSignatureService } from '../workshop-estimate-signature.service.js';
 
 /** Request facts kept as evidence on a decision. Truncated to the column sizes the evidence row allows. */
 export type PublicApprovalRequestMeta = {
@@ -104,6 +107,9 @@ export class PublicEstimateApprovalService {
     private readonly estimateDecidedConsumer: WorkshopEstimateDecidedConsumerService,
     private readonly estimateDecidedConsumerWakeUps: DomainEventConsumerCloudTasksService,
     private readonly mediaStorage: MechanicMediaStorage,
+    @Optional()
+    @Inject(WorkshopEstimateSignatureService)
+    private readonly signatures?: WorkshopEstimateSignatureService,
   ) {}
 
   async read(
@@ -247,6 +253,11 @@ export class PublicEstimateApprovalService {
   ): Promise<void> {
     await this.consumeToken(tx, approval, now);
     await this.moveVersion(tx, approval, input.approve);
+    await this.signatures?.cancelDecidedInTx(tx, {
+      tenantId: approval.tenantId,
+      versionId: approval.versionId,
+      actorUserId: null,
+    });
     const created = await this.createEvidence(
       tx,
       approval,

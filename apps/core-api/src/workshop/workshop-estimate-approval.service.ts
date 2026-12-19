@@ -3,13 +3,21 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
+  AuditActorType,
   AuditLogAction,
+  EstimateApprovalChannel,
   EstimateApprovalDecision,
   Prisma,
   WorkshopEstimateStatus,
 } from '@prisma/client';
+import type { SignatureRequest } from '@prisma/client';
+import type {
+  SignatureApplyResult,
+  SignatureEvidence,
+} from '../signature/signature-subject-handler.js';
 import { AuditService } from '../audit/audit.service.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { DomainEventConsumerCloudTasksService } from '../domain-event-consumer/domain-event-consumer-cloud-tasks.service.js';
@@ -22,8 +30,10 @@ import type { WorkshopEstimateVersionDetailDto } from './dto/workshop-estimate-r
 import {
   assertAmountQuoted,
   assertReactionFits,
+  assertSentSnapshot,
   assertVersionDecidable,
   buildAdvisorApprovalData,
+  signatureDecisionBlock,
   decisionToVersionStatus,
   appendEstimateDecisionDomainEvent,
   resolveAdvisorDecidedAt,
@@ -37,6 +47,7 @@ import {
   type EstimateScope,
 } from './workshop-estimate-scope.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
+import { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
 
 const DECISION_VERSION_SELECT = {
   id: true,
@@ -79,6 +90,9 @@ export class WorkshopEstimateApprovalService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(WorkshopEstimateService)
     private readonly estimates: WorkshopEstimateService,
+    @Optional()
+    @Inject(WorkshopEstimateSignatureService)
+    private readonly signatures?: WorkshopEstimateSignatureService,
   ) {}
 
   async recordAdvisorDecision(
@@ -134,6 +148,11 @@ export class WorkshopEstimateApprovalService {
     const decision = dto.decision;
     const channel = dto.channel;
     await this.moveVersion(tx, scope, versionId, decision);
+    await this.signatures?.cancelDecidedInTx(tx, {
+      tenantId: scope.tenantId,
+      versionId,
+      actorUserId,
+    });
 
     const approval = await tx.workshopEstimateApproval.create({
       data: buildAdvisorApprovalData({
@@ -184,6 +203,101 @@ export class WorkshopEstimateApprovalService {
       traceId: this.requestContext.getTraceId() ?? approval.id,
       domainEventStore: this.domainEventStore,
     });
+  }
+
+  /**
+   * A completed autosign signature as the approval of the version (ADR-0049 §5.3), inside the worker's transaction.
+   * Tenant and site come from the request, there is no staff actor, and the lazy expiry is not run: a signature made
+   * before `valid_until` approves a `SENT` version and, only here, an `EXPIRED` one. A signature that cannot be
+   * applied is not an error: `LATE` stores it without effect, `CANCEL` says another channel decided first.
+   */
+  async recordSignatureDecisionInTx(
+    tx: Prisma.TransactionClient,
+    request: SignatureRequest,
+    evidence: SignatureEvidence,
+  ): Promise<SignatureApplyResult> {
+    const scope = { tenantId: request.tenant_id, siteId: request.site_id };
+    const version = await this.loadVersion(
+      tx,
+      scope,
+      request.workshop_estimate_version_id ?? '',
+    );
+    const block = signatureDecisionBlock(version, evidence.signedAt);
+    if (block === 'DECIDED') {
+      return { outcome: 'CANCEL', reason: 'ESTIMATE_DECIDED' };
+    }
+    if (block === 'LATE') return { outcome: 'LATE' };
+    assertSentSnapshot(version);
+    const moved = await tx.workshopEstimateVersion.updateMany({
+      where: {
+        id: version.id,
+        tenant_id: scope.tenantId,
+        status: {
+          in: [WorkshopEstimateStatus.SENT, WorkshopEstimateStatus.EXPIRED],
+        },
+      },
+      data: { status: WorkshopEstimateStatus.APPROVED },
+    });
+    if (moved.count !== 1) {
+      // Another channel moved the version between the read and the guarded update.
+      return { outcome: 'CANCEL', reason: 'ESTIMATE_DECIDED' };
+    }
+    const approval = await tx.workshopEstimateApproval.create({
+      data: {
+        tenant_id: scope.tenantId,
+        workshop_estimate_version_id: version.id,
+        channel: EstimateApprovalChannel.AUTOSIGN,
+        decision: EstimateApprovalDecision.APPROVED,
+        decided_at: evidence.signedAt,
+        content_sha256: version.snapshot_sha256,
+        pdf_sha256: version.pdf_sha256,
+        legal_text_version: version.legal_text_version,
+        legal_text_sha256: version.legal_text_sha256,
+        legal_blocks_accepted: false,
+        b2c_declaration_accepted: false,
+        recipient_email: evidence.signeeEmail,
+        typed_full_name: evidence.signeeName,
+        amount_quoted_gross: version.total_gross,
+        signature_request_id: request.id,
+      },
+      select: { id: true },
+    });
+    await this.audit.recordTenantMutation(
+      {
+        entityType: 'WorkshopEstimateApproval',
+        entityId: approval.id,
+        action: AuditLogAction.CREATE,
+        actorType: AuditActorType.SYSTEM,
+        source: 'workshop-estimate-signature',
+        after: {
+          workshop_estimate_version_id: version.id,
+          decision: EstimateApprovalDecision.APPROVED,
+          channel: EstimateApprovalChannel.AUTOSIGN,
+          decided_at: evidence.signedAt.toISOString(),
+          content_sha256: version.snapshot_sha256,
+          signature_request_id: request.id,
+        },
+      },
+      tx,
+    );
+    await appendEstimateDecisionDomainEvent(tx, {
+      tenantId: scope.tenantId,
+      siteId: scope.siteId,
+      approvalId: approval.id,
+      versionId: version.id,
+      workshopOrderId: version.estimate.workshop_order_id,
+      decision: EstimateApprovalDecision.APPROVED,
+      decidedAt: evidence.signedAt,
+      traceId: this.requestContext.getTraceId() ?? approval.id,
+      domainEventStore: this.domainEventStore,
+    });
+    await this.signatures?.cancelDecidedInTx(tx, {
+      tenantId: scope.tenantId,
+      versionId: version.id,
+      actorUserId: null,
+      exceptRequestId: request.id,
+    });
+    return { outcome: 'APPLIED' };
   }
 
   private async loadVersion(

@@ -43,6 +43,9 @@ import { WorkshopCheckInController } from './workshop-check-in.controller.js';
 import { WorkshopCheckInService } from './workshop-check-in.service.js';
 import { WorkshopCheckInMediaService } from './workshop-check-in-media.service.js';
 import { WorkshopCheckInOrphanUploadCleanupService } from './workshop-check-in-orphan-upload-cleanup.service.js';
+import { SignatureModule } from '../signature/signature.module.js';
+import { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
+import { EstimateSignatureHandler } from './estimate-signature.handler.js';
 import { WorkshopEstimateApprovalService } from './workshop-estimate-approval.service.js';
 import { WorkshopEstimateDecidedConsumerService } from './workshop-estimate-decided-consumer.service.js';
 import { WorkshopEstimateDecidedConsumerWorkerController } from './workshop-estimate-decided-consumer.worker.controller.js';
@@ -120,6 +123,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     MechanicMcpModule,
     FollowUpModule,
     CustomerConsentModule,
+    SignatureModule,
   ],
   controllers: [
     PublicEstimateApprovalController,
@@ -158,6 +162,8 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopCheckInOrphanUploadCleanupService,
     MechanicMediaStorage,
     WorkshopEstimateApprovalService,
+    WorkshopEstimateSignatureService,
+    EstimateSignatureHandler,
     WorkshopEstimateDecidedConsumerService,
     WorkshopEstimateDecisionTriageService,
     DomainEventConsumerRecoveryService,
