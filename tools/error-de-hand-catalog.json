@@ -611,6 +611,7 @@
   "IDEMPOTENCY_KEY_REUSED": "Dieser Wiederholschlüssel wurde schon mit anderen Daten verwendet.",
   "IDEMPOTENCY_KEY_IN_PROGRESS": "Die Anfrage mit diesem Wiederholschlüssel läuft noch. Bitte kurz warten.",
   "RATE_LIMITED": "Zu viele Anfragen. Bitte versuchen Sie es später erneut.",
+  "MCP_SESSION_LIMIT_REACHED": "Zu viele offene MCP-Sitzungen. Bitte eine Sitzung schließen.",
   "TENANT_INACTIVE": "Ihr Autohaus-Zugang ist derzeit deaktiviert. Bitte wenden Sie sich an Ihre Werkstattleitung oder den Support.",
   "LOCALE_UNSUPPORTED": "Diese Sprache wird für Werkstattbefehle nicht unterstützt.",
   "MANUAL_EXPIRY_AMBIGUITY": "Am selben Tag mehrere manuelle Begutachtungen mit unterschiedlicher Plaketten-Gültigkeit.",
