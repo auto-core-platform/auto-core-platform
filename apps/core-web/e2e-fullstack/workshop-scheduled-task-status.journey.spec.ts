@@ -40,8 +40,13 @@ test.describe('Full-stack AUT-2408: scheduled appointment keeps "Geplant" when w
     const bayId = resources.bays[0]?.id
     expect(bayId).toBeTruthy()
 
-    // Two days ahead, derived from the clock so the appointment is always in the future.
+    // At least two days ahead, derived from the clock and moved to a weekday morning
+    // (workshop opening hours), so the appointment is always in the future and bookable.
     const startAt = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000)
+    startAt.setUTCHours(8, 0, 0, 0)
+    while (startAt.getUTCDay() === 0 || startAt.getUTCDay() === 6) {
+      startAt.setUTCDate(startAt.getUTCDate() + 1)
+    }
     const endAt = new Date(startAt.getTime() + 4 * 60 * 60 * 1000)
     const scheduledResponse = await request.post(`${apiBase()}/workshop/orders`, {
       headers,
