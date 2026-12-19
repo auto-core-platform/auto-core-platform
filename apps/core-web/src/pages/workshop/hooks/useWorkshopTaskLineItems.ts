@@ -115,6 +115,14 @@ function lineItemsErrorMessage(error: unknown, status: number | null): string {
   return getErrorMessage(error, i18n.t('taskLineItems.toast.updateFailed', { ns: 'workshop' }))
 }
 
+/** The one field the user changed, with the value that was refused. */
+function refusedInput(previous: TaskLineItemInput[], next: TaskLineItemInput[]) {
+  const edit = detectLineEdit(previous, next)
+  const item = edit && next.find((candidate) => candidate.id === edit.id)
+  if (!edit || !item) return null
+  return { ...edit, value: item[edit.field as 'qty' | 'unitPrice' | 'actualHours'] ?? null }
+}
+
 export interface UseWorkshopTaskLineItemsOptions {
   orderId: string | undefined
   isLocked: boolean
@@ -209,7 +217,7 @@ export function useWorkshopTaskLineItems({
         }))
 
         const message = lineItemsErrorMessage(error, status)
-        setTaskLineItemError(taskId, message)
+        setTaskLineItemError(taskId, message, refusedInput(previousItems, items))
         toast.error(message)
       }
     }

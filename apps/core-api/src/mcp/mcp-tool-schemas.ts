@@ -955,8 +955,8 @@ export const proposeLineItemInputSchema = z
         type: z.enum(['PART', 'LABOR', 'FEE']),
         item_no: z.string().min(1),
         description: z.string().min(1),
-        quantity: z.number().min(0.001),
-        unit_price_cents: z.number().int().min(0),
+        quantity: z.number().min(0.001).max(9_999_999.999),
+        unit_price_cents: z.number().int().min(0).max(9_999_999_999),
         labor_operation_id: uuidSchema.optional(),
       })
       .strict()

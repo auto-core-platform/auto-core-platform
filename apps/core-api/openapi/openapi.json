@@ -5141,7 +5141,7 @@
             "name": "limit",
             "required": false,
             "in": "query",
-            "description": "Default 25, maximum 100; anything else is 400 `LIST_LIMIT_INVALID`.",
+            "description": "Default 50, maximum 100 (larger values are capped); anything else is 400 `INVALID_PAGINATION`.",
             "schema": {
               "type": "integer",
               "minimum": 1,
@@ -12695,7 +12695,7 @@
             "schema": {
               "minimum": 1,
               "maximum": 100,
-              "default": 25,
+              "default": 50,
               "type": "number"
             }
           },
@@ -18853,7 +18853,7 @@
             "in": "query",
             "schema": {
               "maximum": 100,
-              "default": 25,
+              "default": 50,
               "type": "number"
             }
           },
@@ -37035,6 +37035,28 @@
           }
         }
       },
+      "ShortageOpenOrderDto": {
+        "type": "object",
+        "properties": {
+          "purchaseOrderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string",
+            "example": "PO-2026-0006"
+          },
+          "quantity": {
+            "type": "string",
+            "example": "10.000"
+          }
+        },
+        "required": [
+          "purchaseOrderId",
+          "orderNumber",
+          "quantity"
+        ]
+      },
       "PartsShortageResponseDto": {
         "type": "object",
         "properties": {
@@ -37110,6 +37132,38 @@
             "nullable": true,
             "example": "12.50",
             "description": "Catalog cost price, offered as a default unit cost."
+          },
+          "catalogItemBrandId": {
+            "type": "number",
+            "nullable": true,
+            "description": "Brand of the catalog article (AUT-2757); the vendor must carry it, not the vehicle make."
+          },
+          "catalogItemBrandName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the article brand, for messages."
+          },
+          "freeQuantity": {
+            "type": "string",
+            "example": "20.000",
+            "description": "Sellable stock of the active site for the catalog item (staging totes and in-transit excluded); 0 without a catalog item."
+          },
+          "reserveLocationId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid",
+            "description": "Bin of the active site whose free stock alone covers the whole shortage; null when no single bin does."
+          },
+          "openOrderQuantity": {
+            "type": "string",
+            "example": "10.000",
+            "description": "Quantity of the item still to arrive on sent, not job-bound purchase orders of the active site."
+          },
+          "openOrders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShortageOpenOrderDto"
+            }
           }
         },
         "required": [
@@ -37128,7 +37182,13 @@
           "plate",
           "scheduledStartAt",
           "catalogItemId",
-          "suggestedUnitCost"
+          "suggestedUnitCost",
+          "catalogItemBrandId",
+          "catalogItemBrandName",
+          "freeQuantity",
+          "reserveLocationId",
+          "openOrderQuantity",
+          "openOrders"
         ]
       },
       "PartsRequisitionItemDto": {
@@ -51730,17 +51790,20 @@
             "type": "number",
             "example": 1.5,
             "minimum": 0,
+            "maximum": 9999999.999,
             "multipleOf": 0.001,
             "description": "At least 0.001; 0 is accepted only for an already cancelled line, which is ignored."
           },
           "unitPrice": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 99999999.99
           },
           "grossUnitPrice": {
             "type": "number",
             "nullable": true,
             "minimum": 0,
+            "maximum": 99999999.99,
             "multipleOf": 0.01,
             "description": "Gross unit price including VAT. Overrides unitPrice. Send null to switch to net pricing."
           },
@@ -51755,15 +51818,18 @@
           },
           "standardAw": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 99999999.99
           },
           "actualHours": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 99999999.99
           },
           "internalCostRate": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 99999999.99
           },
           "costBearer": {
             "type": "string",

@@ -60,13 +60,17 @@ export class AgentProposalSubmissionService {
     assertSupervisorAccess(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const traceId = dto.trace_id ?? randomUUID();
+    const payload =
+      dto.action_type === 'customer.update'
+        ? await this.normalizeSubmitPayload(dto.action_type, dto.payload_json)
+        : dto.payload_json;
 
     const created = await this.prisma.agentProposal.create({
       data: {
         tenant_id: tenantId,
         trace_id: traceId,
         action_type: dto.action_type,
-        payload_json: dto.payload_json as Prisma.InputJsonValue,
+        payload_json: payload as Prisma.InputJsonValue,
         preview_json: dto.preview_json
           ? (dto.preview_json as Prisma.InputJsonValue)
           : Prisma.JsonNull,

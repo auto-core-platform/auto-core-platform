@@ -11,6 +11,7 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
+import { resolveListLimit } from '../common/list-cursor/index.js';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiBody,
@@ -36,6 +37,7 @@ import {
   ListWorkshopEstimatesQueryDto,
   WorkshopEstimatesCappedCountQueryDto,
   WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE,
+  WORKSHOP_ESTIMATE_LIST_MAX_PAGE_SIZE,
 } from './dto/list-workshop-estimates-query.dto.js';
 import { WorkshopEstimatePreviewDto } from './dto/workshop-estimate-preview.dto.js';
 import { WorkshopEstimatePreviewThrottlerGuard } from './workshop-estimate-preview.throttling.js';
@@ -191,7 +193,13 @@ export class WorkshopEstimateController {
         ? undefined
         : resolveWorkshopEstimateCursorLimit(query.limit);
     const pageSize =
-      query.pageSize ?? limit ?? WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE;
+      query.pageSize === undefined
+        ? (limit ?? WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE)
+        : resolveListLimit(
+            query.pageSize,
+            WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE,
+            WORKSHOP_ESTIMATE_LIST_MAX_PAGE_SIZE,
+          );
     const { rows, nextCursor, deviations } =
       await this.siteVersionList.listPageWithDeviations({
         customerId: query.customerId,

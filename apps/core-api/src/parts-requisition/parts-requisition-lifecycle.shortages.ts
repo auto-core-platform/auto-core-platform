@@ -3,9 +3,11 @@ import {
   WorkshopLineItemType,
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
+import type { AtpService } from '../inventory/atp.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { PartsShortageResponseDto } from './dto/parts-shortage-response.dto.js';
 import type { PartsShortagesQueryDto } from './dto/parts-shortages-query.dto.js';
+import { loadItemCoverage } from './parts-requisition-lifecycle.coverage.js';
 import { toShortageResponse } from './parts-requisition-lifecycle.mappers.js';
 import {
   OPEN_WORKSHOP_ORDER_STATUSES,
@@ -17,6 +19,7 @@ export async function fetchShortages(
   tenantId: string,
   siteId: string,
   query: PartsShortagesQueryDto,
+  atpService: AtpService,
 ): Promise<{
   data: PartsShortageResponseDto[];
   meta: Record<string, number>;
@@ -25,9 +28,14 @@ export async function fetchShortages(
     where: {
       tenant_id: tenantId,
       type: WorkshopLineItemType.PART,
-      part_execution_status: {
-        not: WorkshopPartLineExecutionStatus.CANCELLED,
-      },
+      OR: [
+        { part_execution_status: null },
+        {
+          part_execution_status: {
+            not: WorkshopPartLineExecutionStatus.CANCELLED,
+          },
+        },
+      ],
       workshop_task: {
         tenant_id: tenantId,
         workshop_order: {
@@ -46,7 +54,13 @@ export async function fetchShortages(
       description: true,
       quantity: true,
       catalog_item_id: true,
-      catalog_item: { select: { cost_price: true } },
+      catalog_item: {
+        select: {
+          cost_price: true,
+          brand_id: true,
+          brand: { select: { name: true } },
+        },
+      },
       parts_reservations: {
         where: { tenant_id: tenantId },
         select: {
@@ -81,8 +95,25 @@ export async function fetchShortages(
     orderBy: [{ workshop_task_id: 'asc' }, { id: 'asc' }],
   });
 
+  const coverage = await loadItemCoverage(prisma, atpService, {
+    tenantId,
+    siteId,
+    itemIds: [
+      ...new Set(
+        lines.flatMap((line) =>
+          line.catalog_item_id ? [line.catalog_item_id] : [],
+        ),
+      ),
+    ],
+  });
+
   const data = lines
-    .map((line) => toShortageResponse(line as ShortageLine))
+    .map((line) =>
+      toShortageResponse(
+        line as ShortageLine,
+        line.catalog_item_id ? coverage.get(line.catalog_item_id) : undefined,
+      ),
+    )
     .filter(
       (shortage): shortage is PartsShortageResponseDto => shortage !== null,
     );

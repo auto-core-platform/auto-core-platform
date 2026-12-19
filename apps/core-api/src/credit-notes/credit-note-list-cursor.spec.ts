@@ -30,14 +30,14 @@ describe('credit note list cursor helpers', () => {
   });
 
   it('WHEN page is sent in cursor mode THEN it is forbidden', () => {
-    expect(() => assertNoCreditNoteOffsetParams({ page: 2 })).toThrow();
+    expect(() => assertNoCreditNoteOffsetParams({ page: '2' })).toThrow();
     expect(() => assertNoCreditNoteOffsetParams({})).not.toThrow();
   });
 
-  it('WHEN a limit is sent THEN it defaults to 50 and is clamped to 1..100', () => {
+  it('WHEN a limit is sent THEN it defaults to 50 and rejects invalid values and caps at 100', () => {
     expect(resolveCreditNoteCursorLimit(undefined)).toBe(50);
-    expect(resolveCreditNoteCursorLimit(0)).toBe(1);
-    expect(resolveCreditNoteCursorLimit(500)).toBe(100);
+    expect(() => resolveCreditNoteCursorLimit('0')).toThrow();
+    expect(resolveCreditNoteCursorLimit('500')).toBe(100);
   });
 
   it('WHEN the search has two terms THEN each must hit the customer name, scoped to the tenant', () => {

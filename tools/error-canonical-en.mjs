@@ -698,12 +698,10 @@ export const CANONICAL_EN_MESSAGES = {
     'Choose another sort or use page-based listing for this view.',
   LIST_CURSOR_PARAM_FORBIDDEN:
     'Page parameters are not allowed while this list loads in blocks.',
+  INVALID_PAGINATION:
+    'Page size or page number is invalid. Use whole numbers from 1.',
   LIST_PARAMS_UNSUPPORTED:
     'These filter or sort parameters are not supported while this list loads in blocks.',
-  LIST_PAGE_INVALID:
-    'The page number must be a whole number from 1.',
-  LIST_LIMIT_INVALID:
-    'The page size must be a whole number from 1 to 100.',
   SENT_RANGE_INVALID:
     'Choose a valid sent period: both days as YYYY-MM-DD, start not after end.',
   ESTIMATE_PDF_NOT_GENERATED:
@@ -835,6 +833,10 @@ export const CANONICAL_EN_MESSAGES = {
   SETTLEMENT_NOTHING_OUTSTANDING: 'Nothing is outstanding on this invoice.',
   INVOICE_PAYMENT_TERMS_MISSING:
     'No payment term is set for the customer or the business. Please add a payment term.',
+  PURCHASE_RECEIPT_LOCATION_REQUIRED:
+    'Please choose a storage bin for this item. It is no longer reserved for an order.',
+  PURCHASE_RECEIPT_LOCATION_UNAVAILABLE:
+    'The chosen storage bin is not available at this site. Please choose another bin.',
   RECEIPT_GENERAL_BIN_CONFLICT:
     'The code of the general bin is already used by another location. Please change the code of the other location or choose another warehouse.',
   RECEIPT_WAREHOUSE_REQUIRED:
@@ -938,6 +940,7 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_ORDER_ALREADY_INVOICED: "The order is already invoiced.",
   INVOICE_NOT_DRAFT: "Only draft invoices can be issued or changed.",
   CREDIT_NOTE_STALE: "The credit note was changed in the meantime. Reload it.",
+  VENDOR_BRAND_NOT_SUPPORTED: "Vendor {{vendorName}} does not supply brand {{brandName}} (part {{itemNo}}). Choose another vendor.",
   BANK_ALLOCATION_INVALID_AMOUNT: "The amount must be greater than 0.",
   BANK_ALLOCATION_EXCEEDS_BALANCE: "The amount is higher than the open balance of the invoice.",
   BANK_ALLOCATION_EXCEEDS_TRANSFER: "The amounts are higher than the unallocated part of the transfer.",

@@ -123,7 +123,7 @@ export class SalesController {
     name: 'limit',
     required: false,
     description:
-      'Default 25, maximum 100; anything else is 400 `LIST_LIMIT_INVALID`.',
+      'Default 50, maximum 100 (larger values are capped); anything else is 400 `INVALID_PAGINATION`.',
     schema: { type: 'integer', minimum: 1, maximum: 100 },
   })
   @ApiQuery({

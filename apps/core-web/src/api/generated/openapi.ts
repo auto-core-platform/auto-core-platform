@@ -11524,6 +11524,14 @@ export interface components {
             /** Format: uuid */
             returnLocationId?: string;
         };
+        ShortageOpenOrderDto: {
+            /** Format: uuid */
+            purchaseOrderId: string;
+            /** @example PO-2026-0006 */
+            orderNumber: string;
+            /** @example 10.000 */
+            quantity: string;
+        };
         PartsShortageResponseDto: {
             /** Format: uuid */
             workshopOrderId: string;
@@ -11565,6 +11573,26 @@ export interface components {
              * @example 12.50
              */
             suggestedUnitCost: string | null;
+            /** @description Brand of the catalog article (AUT-2757); the vendor must carry it, not the vehicle make. */
+            catalogItemBrandId: number | null;
+            /** @description Name of the article brand, for messages. */
+            catalogItemBrandName: string | null;
+            /**
+             * @description Sellable stock of the active site for the catalog item (staging totes and in-transit excluded); 0 without a catalog item.
+             * @example 20.000
+             */
+            freeQuantity: string;
+            /**
+             * Format: uuid
+             * @description Bin of the active site whose free stock alone covers the whole shortage; null when no single bin does.
+             */
+            reserveLocationId: string | null;
+            /**
+             * @description Quantity of the item still to arrive on sent, not job-bound purchase orders of the active site.
+             * @example 10.000
+             */
+            openOrderQuantity: string;
+            openOrders: components["schemas"]["ShortageOpenOrderDto"][];
         };
         PartsRequisitionItemDto: {
             /** Format: uuid */
@@ -27188,7 +27216,7 @@ export interface operations {
             query?: {
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
-                /** @description Default 25, maximum 100; anything else is 400 `LIST_LIMIT_INVALID`. */
+                /** @description Default 50, maximum 100 (larger values are capped); anything else is 400 `INVALID_PAGINATION`. */
                 limit?: number;
                 /** @description Offset mode only: page from 1 (default 1). */
                 page?: number;

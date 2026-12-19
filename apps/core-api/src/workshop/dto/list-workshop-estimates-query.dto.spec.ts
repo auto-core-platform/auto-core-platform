@@ -32,10 +32,10 @@ describe('ListWorkshopEstimatesQueryDto', () => {
     expect(await failing({ status: 'SENT,WAITING' })).toEqual(['status']);
   });
 
-  it('allows up to 100 per page for the UI and refuses more, zero and text', async () => {
-    expect(await failing({ pageSize: '101' })).toEqual(['pageSize']);
-    expect(await failing({ pageSize: '0' })).toEqual(['pageSize']);
-    expect(await failing({ pageSize: 'many' })).toEqual(['pageSize']);
+  it('passes pageSize on as text; resolveListLimit answers INVALID_PAGINATION and caps at 100 (AUT-2619)', async () => {
+    expect(await failing({ pageSize: '100' })).toEqual([]);
+    expect(await failing({ pageSize: '500' })).toEqual([]);
+    expect(await failing({ pageSize: 'many' })).toEqual([]);
   });
 
   it('needs both ends of the sent range, as dates, and names only the wrong field', async () => {

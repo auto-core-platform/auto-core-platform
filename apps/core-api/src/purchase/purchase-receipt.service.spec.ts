@@ -6,16 +6,19 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
+  PartsReservationKind,
   PartsReservationStatus,
   PurchaseOrderStatus,
   TransactionType,
   Prisma,
 } from '@prisma/client';
 import { PurchaseReceiptService } from './purchase-receipt.service.js';
+import { PushNotifierService } from '../push/push-notifier.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import { AtpService } from '../inventory/atp.service.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -27,6 +30,10 @@ describe('PurchaseReceiptService', () => {
       .fn()
       .mockImplementation((cb: (tx: any) => any) => cb(mockPrismaService)),
     $queryRaw: jest.fn().mockResolvedValue([]),
+    workshopOrder: {
+      findMany: jest.fn(),
+      updateMany: jest.fn(),
+    },
     purchaseOrder: {
       findFirst: jest.fn(),
       update: jest.fn().mockResolvedValue({ id: 'po-1' }),
@@ -38,13 +45,26 @@ describe('PurchaseReceiptService', () => {
     },
     partsReservation: {
       updateMany: jest.fn(),
+      create: jest.fn(),
+    },
+    inventoryStock: {
+      findFirst: jest.fn(),
     },
     workshopTask: {
       updateMany: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    workshopTaskLineItem: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findMany: jest.fn(),
+    },
+    notificationOutbox: {
+      createMany: jest.fn(),
     },
     storageLocation: {
       findFirst: jest.fn(),
       findMany: jest.fn(),
+      updateMany: jest.fn(),
       create: jest.fn(),
       createMany: jest.fn(),
     },
@@ -69,6 +89,15 @@ describe('PurchaseReceiptService', () => {
   const mockTenantContextService = {
     getTenantId: jest.fn().mockResolvedValue('tenant-1'),
     getAuthenticatedUser: jest.fn().mockReturnValue(undefined),
+  };
+
+  const mockPushNotifier = {
+    enqueueInTx: jest.fn().mockResolvedValue(['push-1']),
+    wakeUp: jest.fn().mockResolvedValue(undefined),
+  };
+
+  const mockAtpService = {
+    reserveOnHand: jest.fn(),
   };
 
   const mockSiteContextService = {
@@ -96,6 +125,8 @@ describe('PurchaseReceiptService', () => {
         { provide: LedgerService, useValue: mockLedgerService },
         { provide: TenantContextService, useValue: mockTenantContextService },
         { provide: SiteContextService, useValue: mockSiteContextService },
+        { provide: PushNotifierService, useValue: mockPushNotifier },
+        { provide: AtpService, useValue: mockAtpService },
       ],
     }).compile();
 
@@ -110,10 +141,22 @@ describe('PurchaseReceiptService', () => {
     mockPrismaService.purchaseOrder.updateMany.mockReset();
     mockPrismaService.purchaseOrderItem.updateMany.mockReset();
     mockPrismaService.partsReservation.updateMany.mockReset();
+    mockPrismaService.partsReservation.create
+      .mockReset()
+      .mockResolvedValue({ id: 'slice-1' });
+    mockPrismaService.inventoryStock.findFirst
+      .mockReset()
+      .mockResolvedValue({ id: 'stock-1' });
+    mockAtpService.reserveOnHand.mockReset().mockResolvedValue(undefined);
     mockPrismaService.workshopTask.updateMany.mockReset();
+    mockPrismaService.workshopOrder.findMany.mockReset().mockResolvedValue([]);
+    mockPrismaService.workshopOrder.updateMany.mockReset();
     mockPrismaService.storageLocation.findFirst.mockReset();
     mockPrismaService.storageLocation.findMany.mockReset();
     mockPrismaService.storageLocation.create.mockReset();
+    mockPrismaService.storageLocation.updateMany
+      .mockReset()
+      .mockResolvedValue({ count: 1 });
     mockPrismaService.purchaseReceipt.create
       .mockReset()
       .mockResolvedValue({ id: 'receipt-1' });
@@ -199,6 +242,16 @@ describe('PurchaseReceiptService', () => {
       },
     );
   }
+
+  const lineWithStaged = (staged: number[]) => [
+    {
+      id: 'line-1',
+      quantity: new Decimal(4),
+      parts_reservations: staged.map((quantity_staged) => ({
+        quantity_staged: new Decimal(quantity_staged),
+      })),
+    },
+  ];
 
   describe('resolveWarehouseAndGeneralBin', () => {
     const siteScope = {
@@ -433,6 +486,9 @@ describe('PurchaseReceiptService', () => {
       mockPrismaService.workshopTask.updateMany.mockResolvedValue({
         count: 1,
       });
+      mockPrismaService.workshopTaskLineItem.findMany
+        .mockReset()
+        .mockResolvedValue(lineWithStaged([4]));
     });
 
     it('throws NotFoundException if purchase order not found (also for an order of another tenant)', async () => {
@@ -599,7 +655,7 @@ describe('PurchaseReceiptService', () => {
       mockPrismaService.$transaction.mockClear();
 
       const result = await service.receiveItemsInTransaction(
-        mockPrismaService as never,
+        mockPrismaService as unknown as Prisma.TransactionClient,
         'order-1',
         [{ itemId: 'poi-1', quantity: 4 }],
       );
@@ -659,6 +715,296 @@ describe('PurchaseReceiptService', () => {
       });
     });
 
+    it('AUT-2760: a fully received tote line becomes STAGED in the tenant scope and the mechanic gets the parts-ready notice', async () => {
+      mockReceiptOrder([buildPoItem(buildReservation())]);
+      mockPrismaService.workshopTaskLineItem.findMany.mockResolvedValue(
+        lineWithStaged([4]),
+      );
+      mockPrismaService.workshopTask.findMany.mockResolvedValueOnce([
+        {
+          id: 'task-1',
+          mechanic_id: 'mech-1',
+          line_items_version: 7,
+          workshop_order: {
+            id: 'order-1',
+            mechanic_id: null,
+            stagingLocation: { code: 'TOTE-1' },
+          },
+          line_items: [{ part_execution_status: 'STAGED' }],
+        },
+      ]);
+
+      await service.receiveItems('order-1', [{ itemId: 'poi-1', quantity: 4 }]);
+
+      expect(
+        mockPrismaService.workshopTaskLineItem.updateMany,
+      ).toHaveBeenCalledWith({
+        where: {
+          tenant_id: 'tenant-1',
+          id: { in: ['line-1'] },
+          type: 'PART',
+          part_execution_status: 'PENDING_PICK',
+        },
+        data: { part_execution_status: 'STAGED' },
+      });
+      expect(mockPrismaService.notificationOutbox.createMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: [
+            expect.objectContaining({
+              tenant_id: 'tenant-1',
+              event_type: 'WORKSHOP_PARTS_READY',
+              source_entity_id: 'task-1',
+            }),
+          ],
+        }),
+      );
+      expect(mockPushNotifier.enqueueInTx).toHaveBeenCalledWith(
+        mockPrismaService,
+        expect.objectContaining({
+          tenantId: 'tenant-1',
+          eventType: 'WORKSHOP_PARTS_READY',
+          extraEmployeeIds: ['mech-1'],
+        }),
+        expect.any(Date),
+      );
+      expect(mockPushNotifier.wakeUp).toHaveBeenCalledWith('tenant-1', [
+        'push-1',
+      ]);
+    });
+
+    it('AUT-2760: a split line stays open when the receipt fills only the PO slice', async () => {
+      mockReceiptOrder([
+        buildPoItem(buildReservation({ quantity: new Decimal(2) })),
+      ]);
+      // 2 of 4 are staged (the PO slice); the stock slice is not picked yet.
+      mockPrismaService.workshopTaskLineItem.findMany.mockResolvedValue(
+        lineWithStaged([0, 2]),
+      );
+
+      await service.receiveItems('order-1', [{ itemId: 'poi-1', quantity: 4 }]);
+
+      expect(
+        mockPrismaService.workshopTaskLineItem.updateMany,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('AUT-2760: a partial delivery leaves the line status untouched', async () => {
+      mockReceiptOrder([
+        buildPoItem(buildReservation({ quantity: new Decimal(4) })),
+      ]);
+
+      await service.receiveItems('order-1', [{ itemId: 'poi-1', quantity: 2 }]);
+
+      expect(
+        mockPrismaService.workshopTaskLineItem.updateMany,
+      ).not.toHaveBeenCalled();
+    });
+
+    describe('order without a tote (AUT-2759)', () => {
+      const noToteReservation = () =>
+        buildReservation({
+          workshop_task_line_item: {
+            id: 'line-1',
+            workshop_task_id: 'task-1',
+            workshop_task: {
+              id: 'task-1',
+              workshop_order: {
+                id: 'order-1',
+                site_id: 'site-1',
+                staging_location_id: null,
+              },
+            },
+          },
+        });
+
+      it('assigns the next free tote of the site to the order and stages into it', async () => {
+        mockReceiptOrder([buildPoItem(noToteReservation())]);
+        mockPrismaService.storageLocation.findMany
+          .mockReset()
+          .mockResolvedValueOnce([warehouse])
+          .mockResolvedValueOnce([
+            { id: 'tote-2', code: 'VIE-TOTE-02', name: 'Kiste 2' },
+            { id: 'tote-3', code: 'VIE-TOTE-03', name: 'Kiste 3' },
+          ]);
+        mockPrismaService.workshopOrder.findMany.mockResolvedValueOnce([
+          { staging_location_id: 'tote-2', order_number: 'WO-0002' },
+        ]);
+        mockPrismaService.workshopOrder.updateMany.mockResolvedValue({
+          count: 1,
+        });
+
+        await service.receiveItems('order-1', [
+          { itemId: 'poi-1', quantity: 4 },
+        ]);
+
+        expect(mockPrismaService.workshopOrder.updateMany).toHaveBeenCalledWith(
+          {
+            where: {
+              id: 'order-1',
+              tenant_id: 'tenant-1',
+              site_id: 'site-1',
+              staging_location_id: null,
+            },
+            data: { staging_location_id: 'tote-3' },
+          },
+        );
+        expect(mockLedgerService.recordTransactions).toHaveBeenCalledWith(
+          [
+            expect.objectContaining({
+              locationId: 'tote-3',
+              partsReservationId: 'res-1',
+            }),
+          ],
+          mockPrismaService,
+        );
+        expect(
+          mockPrismaService.partsReservation.updateMany,
+        ).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              location_id: 'tote-3',
+              status: PartsReservationStatus.STAGED,
+            }),
+          }),
+        );
+      });
+
+      it('receives into the general bin as a reserved ON_HAND slice of the order when no tote is free', async () => {
+        mockReceiptOrder([buildPoItem(noToteReservation())]);
+        mockPrismaService.storageLocation.findMany
+          .mockReset()
+          .mockResolvedValueOnce([warehouse])
+          .mockResolvedValueOnce([
+            { id: 'tote-2', code: 'VIE-TOTE-02', name: 'Kiste 2' },
+          ]);
+        mockPrismaService.workshopOrder.findMany.mockResolvedValue([
+          { staging_location_id: 'tote-2', order_number: 'WO-0002' },
+        ]);
+
+        await service.receiveItems('order-1', [
+          { itemId: 'poi-1', quantity: 4 },
+        ]);
+
+        expect(
+          mockPrismaService.workshopOrder.updateMany,
+        ).not.toHaveBeenCalled();
+        expect(mockLedgerService.recordTransactions).toHaveBeenCalledWith(
+          [
+            {
+              itemId: 'cat-1',
+              locationId: 'bin-1',
+              quantity: new Decimal(4),
+              type: TransactionType.PURCHASE_RECEIPT,
+              referenceId: 'PO-2026-0001',
+              costBasis: new Decimal(10),
+              partsReservationId: 'slice-1',
+            },
+          ],
+          mockPrismaService,
+        );
+        expect(
+          mockPrismaService.partsReservation.updateMany,
+        ).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              status: PartsReservationStatus.CANCELLED,
+              quantity: new Decimal(0),
+            }),
+          }),
+        );
+        expect(mockPrismaService.partsReservation.create).toHaveBeenCalledWith({
+          data: {
+            tenant_id: 'tenant-1',
+            workshop_task_line_item_id: 'line-1',
+            quantity: new Decimal(4),
+            kind: PartsReservationKind.ON_HAND,
+            status: PartsReservationStatus.OPEN,
+            location_id: 'bin-1',
+          },
+          select: { id: true },
+        });
+        // The stock is reserved, so it is no free ATP for other jobs or sales.
+        expect(mockAtpService.reserveOnHand).toHaveBeenCalledWith(
+          { stockId: 'stock-1', quantity: new Decimal(4) },
+          mockPrismaService,
+        );
+      });
+
+      it('shrinks the order reservation by a partial no-tote receipt and keeps the rest ORDERED', async () => {
+        mockReceiptOrder([buildPoItem(noToteReservation())]);
+        mockPrismaService.storageLocation.findMany
+          .mockReset()
+          .mockResolvedValueOnce([warehouse])
+          .mockResolvedValueOnce([]);
+
+        await service.receiveItems('order-1', [
+          { itemId: 'poi-1', quantity: 1 },
+        ]);
+
+        expect(
+          mockPrismaService.partsReservation.updateMany,
+        ).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: {
+              quantity: new Decimal(3),
+              status: PartsReservationStatus.ORDERED,
+            },
+          }),
+        );
+        expect(mockAtpService.reserveOnHand).toHaveBeenCalledWith(
+          { stockId: 'stock-1', quantity: new Decimal(1) },
+          mockPrismaService,
+        );
+      });
+
+      it('skips a tote that a parallel receipt took while it was locked', async () => {
+        mockReceiptOrder([buildPoItem(noToteReservation())]);
+        mockPrismaService.storageLocation.findMany
+          .mockReset()
+          .mockResolvedValueOnce([warehouse])
+          .mockResolvedValueOnce([
+            { id: 'tote-1', code: 'VIE-TOTE-01', name: 'Kiste 1' },
+          ]);
+        mockPrismaService.workshopOrder.findMany
+          .mockResolvedValueOnce([])
+          .mockResolvedValueOnce([{ id: 'order-9' }]);
+
+        await service.receiveItems('order-1', [
+          { itemId: 'poi-1', quantity: 4 },
+        ]);
+
+        expect(
+          mockPrismaService.workshopOrder.updateMany,
+        ).not.toHaveBeenCalled();
+        expect(mockLedgerService.recordTransactions).toHaveBeenCalledWith(
+          [expect.objectContaining({ locationId: 'bin-1' })],
+          mockPrismaService,
+        );
+      });
+
+      it('keeps the reservation without tote when a parallel receipt took the order tote', async () => {
+        mockReceiptOrder([buildPoItem(noToteReservation())]);
+        mockPrismaService.storageLocation.findMany
+          .mockReset()
+          .mockResolvedValueOnce([warehouse])
+          .mockResolvedValueOnce([
+            { id: 'tote-1', code: 'VIE-TOTE-01', name: 'Kiste 1' },
+          ]);
+        mockPrismaService.workshopOrder.updateMany.mockResolvedValue({
+          count: 0,
+        });
+
+        await service.receiveItems('order-1', [
+          { itemId: 'poi-1', quantity: 4 },
+        ]);
+
+        expect(mockLedgerService.recordTransactions).toHaveBeenCalledWith(
+          [expect.objectContaining({ locationId: 'bin-1' })],
+          mockPrismaService,
+        );
+      });
+    });
+
     it('touches the order header in each receipt, so every receipt raises updatedAt and emits one event (AUT-2508)', async () => {
       mockPrismaService.purchaseOrder.update.mockClear();
       mockReceiptOrder([buildPoItem(buildReservation({}))]);
@@ -707,20 +1053,33 @@ describe('PurchaseReceiptService', () => {
       });
     });
 
-    it('requires locationId to receive a released reservation as free stock', async () => {
-      const items = [
+    it.each([
+      {
+        name: 'a released reservation without locationId',
+        locationId: undefined,
+        code: 'PURCHASE_RECEIPT_LOCATION_REQUIRED',
+      },
+      {
+        name: 'a locationId outside the site',
+        locationId: 'bin-elsewhere',
+        code: 'PURCHASE_RECEIPT_LOCATION_UNAVAILABLE',
+      },
+    ])('rejects $name with $code', async ({ locationId, code }) => {
+      mockReceiptOrder([
         buildPoItem(
           buildReservation({
             status: PartsReservationStatus.CANCELLED,
             detached_at: new Date(),
           }),
         ),
-      ];
-      mockReceiptOrder(items);
+      ]);
+      mockPrismaService.storageLocation.findFirst.mockResolvedValue(null);
 
       await expect(
-        service.receiveItems('order-1', [{ itemId: 'poi-1', quantity: 4 }]),
-      ).rejects.toThrow(UnprocessableEntityException);
+        service.receiveItems('order-1', [
+          { itemId: 'poi-1', quantity: 4, locationId },
+        ]),
+      ).rejects.toMatchObject({ response: { code } });
       expect(
         mockPrismaService.partsReservation.updateMany,
       ).not.toHaveBeenCalled();
