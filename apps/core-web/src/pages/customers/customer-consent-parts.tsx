@@ -364,7 +364,7 @@ export function ConsentRevokeDialog(props: RevokeDialogProps) {
         </DialogHeader>
         <ul className='space-y-1' data-testid='consent-revoke-list'>
           {props.targets.map((target) => {
-            const id = `revoke-${target.key.replace('|', '-')}`
+            const id = `revoke-${target.purpose}-${target.channel}`
             return (
               <li key={target.key} className='flex min-h-11 items-center gap-3'>
                 <Checkbox id={id} checked={props.isSelected(target.key)} onCheckedChange={() => props.onToggle(target.key)} />
