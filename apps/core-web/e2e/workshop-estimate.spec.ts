@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockEstimateSignatureReads } from './utils/workshop-order-page-mocks'
 import { collectFlowErrors } from './helpers/flow-errors'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
@@ -89,6 +90,7 @@ test.describe('Workshop order: Kostenvoranschlag', () => {
       [`/api/workshop/orders/${ORDER_ID}/mechanic-findings`, { data: [] }],
       ['/api/workshop/resources', { mechanics: [], bays: [] }],
     ]
+    await mockEstimateSignatureReads(page)
     for (const [path, body] of emptyPanels) {
       await page.route(AutoCorePage.apiRouteMatcher(path), async (route) => {
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })

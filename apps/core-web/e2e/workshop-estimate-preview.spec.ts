@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockEstimateSignatureReads } from './utils/workshop-order-page-mocks'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { createMockCustomerDetailResponse, createMockWorkshopOrder } from './utils/mock-factories'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
@@ -71,6 +72,7 @@ async function mockUnrelatedReads(page: Page) {
 async function mockDraftOrder(page: Page) {
   const writes: string[] = []
   await mockUnrelatedReads(page)
+  await mockEstimateSignatureReads(page)
   const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0777', status: 'INTAKE' })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) })
