@@ -1469,8 +1469,7 @@
       "adopted_one": "{{count}} Position übernommen",
       "adopted_other": "{{count}} Positionen übernommen",
       "adoptFailed": "Positionen nicht übernommen",
-      "paletteDescription": "Positionen der Befunde in den Auftrag",
-      "unitPrice": "je {{price}} netto",
+      "unitPrice": "je {{price}}",
       "approveNote": "„Genehmigen“ übernimmt sie nicht."
     }
   },

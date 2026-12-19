@@ -1,17 +1,16 @@
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
 import { useReplaceWorkshopTaskLineItems } from '@/api/workshop'
 import type { WorkshopTask } from '@/api/types'
-import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
 import {
   createMechanicFindingAdoptAction,
   type MechanicFindingAdoptContext,
 } from '@/features/actions/mechanic-finding-actions'
-import { publishSelectionPaletteSection } from '@/features/actions/selection-palette-store'
+import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
 import { getErrorMessage } from '@/lib/error-utils'
-import { buildAdoptPayload, findingLinesAdopted, type FindingLine } from '@/lib/mechanic-finding-lines'
+import { buildAdoptPayload, findingLinesAdopted, missingFindingLines, type FindingLine } from '@/lib/mechanic-finding-lines'
 
 export type AdoptableFinding = { proposalId: string; taskId: string; lines: FindingLine[] }
 
@@ -34,16 +33,18 @@ export function useAdoptFindingLines(orderId: string, tasks: WorkshopTask[] | un
   const adopt = useCallback(
     async (proposalId: string | null) => {
       const wanted = findings.filter((finding) => isOpen(finding) && (proposalId === null || finding.proposalId === proposalId))
+      let latest = tasks
       for (const finding of wanted) {
-        const task = tasks?.find((entry) => entry.id === finding.taskId)
+        const task = latest?.find((entry) => entry.id === finding.taskId)
         if (!task) continue
         try {
-          await replace.mutateAsync({
+          const updated = await replace.mutateAsync({
             orderId,
             taskId: task.id,
             expectedLineItemsVersion: task.lineItemsVersion,
-            items: buildAdoptPayload(task, finding.lines),
+            items: buildAdoptPayload(task, missingFindingLines(task, finding.lines)),
           })
+          latest = updated.tasks ?? latest
           toast.success(t('mechanicFinding.lines.adopted', { count: finding.lines.length }))
         } catch (error: unknown) {
           toast.error(getErrorMessage(error, t('mechanicFinding.lines.adoptFailed')))
@@ -57,17 +58,9 @@ export function useAdoptFindingLines(orderId: string, tasks: WorkshopTask[] | un
   const runContext = useMemo<MechanicFindingAdoptContext>(() => ({ adopt }), [adopt])
   const hasOpen = openIds.length > 0
 
-  useEffect(() => {
-    const items = mapRegistryActionsToPalette(
-      [action],
-      access,
-      { proposalId: null, adoptable: hasOpen },
-      runContext,
-      () => t('mechanicFinding.lines.paletteDescription'),
-    ).filter((item) => !item.disabled)
-    publishSelectionPaletteSection(items.length > 0 ? { heading: t('mechanicFinding.title'), items } : null)
-    return () => publishSelectionPaletteSection(null)
-  }, [action, access, hasOpen, runContext, t])
+  const definitions = useMemo(() => (hasOpen ? [action] : []), [action, hasOpen])
+  const record = useMemo(() => ({ proposalId: null, adoptable: true }), [])
+  usePublishPageActions(definitions, record, runContext, access)
 
   return { action, runContext, isOpen, isPending: replace.isPending }
 }

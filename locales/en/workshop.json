@@ -1469,8 +1469,7 @@
       "adopted_one": "{{count}} line added",
       "adopted_other": "{{count}} lines added",
       "adoptFailed": "Lines not added",
-      "paletteDescription": "Add finding lines to the order",
-      "unitPrice": "{{price}} net each",
+      "unitPrice": "{{price}} each",
       "approveNote": "“Approve” does not add them."
     }
   },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkshopTask } from '@/api/types'
-import { buildAdoptPayload, findingLinesAdopted, findingLinesTotalNet, parseFindingLines } from './mechanic-finding-lines'
+import { buildAdoptPayload, findingLinesAdopted, missingFindingLines, findingLinesTotalNet, parseFindingLines } from './mechanic-finding-lines'
 
 const RAW = [
   { type: 'PART', item_no: 'RL-1', description: 'Radlager', quantity: 1, unit_price_cents: 8900 },
@@ -40,5 +40,11 @@ describe('mechanic finding lines', () => {
     expect(findingLinesAdopted(task(on), lines)).toBe(true)
     expect(findingLinesAdopted(task([]), lines)).toBe(false)
     expect(findingLinesAdopted(undefined, lines)).toBe(false)
+  })
+
+  it('adds only the lines the task does not have yet', () => {
+    const lines = parseFindingLines(RAW)
+    const on = [{ id: 'a', itemNo: 'RL-1', description: 'Radlager' }] as WorkshopTask['lineItems']
+    expect(missingFindingLines(task(on), lines).map((line) => line.itemNo)).toEqual(['AW'])
   })
 })

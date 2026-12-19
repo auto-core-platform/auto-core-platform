@@ -83,10 +83,10 @@ describe('MechanicFindingAdvisorPanel', () => {
     expect(screen.queryByTestId('mechanic-finding-lines-p1')).not.toBeInTheDocument()
   })
 
-  it('shows the error state when the findings cannot be loaded', async () => {
+  it('renders nothing when the findings cannot be loaded', async () => {
     fetchWithAuth.mockResolvedValue({ ok: false, status: 500, json: async () => ({}), text: async () => '' })
     renderPanel()
-    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalled())
+    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalledWith('/api/workshop/orders/order-1/mechanic-findings'))
     expect(screen.queryByTestId('mechanic-finding-advisor-panel')).not.toBeInTheDocument()
   })
 })

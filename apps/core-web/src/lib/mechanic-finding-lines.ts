@@ -48,6 +48,12 @@ export function findingLinesTotalNet(lines: FindingLine[]): number {
 const sameLine = (a: { itemNo?: string; description?: string }, b: FindingLine) =>
   a.itemNo === b.itemNo && a.description === b.description
 
+/** The proposed lines the task does not have yet (matched by item number and text). */
+export function missingFindingLines(task: WorkshopTask, lines: FindingLine[]): FindingLine[] {
+  const existing = task.lineItems ?? []
+  return lines.filter((line) => !existing.some((item) => sameLine(item, line)))
+}
+
 /** True once every proposed line is on the task (matched by item number and text), so a second click adds nothing. */
 export function findingLinesAdopted(task: WorkshopTask | undefined, lines: FindingLine[]): boolean {
   if (!task || lines.length === 0) return false
