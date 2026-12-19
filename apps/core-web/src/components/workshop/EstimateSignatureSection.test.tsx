@@ -97,7 +97,7 @@ describe('EstimateSignatureSection', () => {
     renderSection(estimate())
     expect(screen.getByRole('button', { name: 'Am Tablet unterschreiben' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Link per E-Mail senden' })).toBeDisabled()
-    expect(screen.getByText('Kunde hat keine E-Mail-Adresse')).toBeTruthy()
+    expect(screen.getByText('Kunde hat keine E-Mail-Adresse').textContent).toBe('Kunde hat keine E-Mail-Adresse')
   })
 
   it('shows the signed status with the PDF and the evidence', () => {
@@ -111,7 +111,7 @@ describe('EstimateSignatureSection', () => {
   it('warns about a late signature', () => {
     state.requests = [{ ...signed, status: 'CANCELLED', lateSignatureAt: '2026-10-11T08:00:00.000Z' }]
     renderSection(estimate())
-    expect(screen.getByTestId('signature-warning-late')).toBeTruthy()
+    expect(screen.getByTestId('signature-warning-late').textContent).toContain('Unterschrift zu spät eingegangen')
   })
 
   it('shows the history but no actions to a role without the signature right', () => {
