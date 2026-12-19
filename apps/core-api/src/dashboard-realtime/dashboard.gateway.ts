@@ -450,7 +450,12 @@ export class DashboardGateway
   private async syncSocketRooms(
     socket: SocketRoomReassignable & { data: unknown },
     activeSiteId: string | null,
-    resolved?: { restricted: boolean; canReadHr: boolean; siteIds: string[] },
+    resolved?: {
+      restricted: boolean;
+      canReadHr: boolean;
+      accounting: boolean;
+      siteIds: string[];
+    },
   ): Promise<void> {
     const data = socket.data as Record<string, string | undefined>;
     const tenantId = data.tenantId ?? '';
@@ -468,6 +473,7 @@ export class DashboardGateway
         userId,
         restricted: access.restricted,
         canReadHr: access.canReadHr,
+        accounting: access.accounting,
         siteIds: [...siteIds],
       }),
     );
@@ -485,6 +491,11 @@ export class DashboardGateway
     return {
       restricted: isRestrictedRealtimeAccess(access),
       canReadHr: access?.permissions.has('hr.attendance.read') ?? false,
+      // Office members without catalog and purchase-order read (the ACCOUNTING profile) are left out of those events.
+      accounting:
+        !isRestrictedRealtimeAccess(access) &&
+        !access?.permissions.has('catalog.read') &&
+        !access?.permissions.has('purchase.order.read'),
       siteIds: await resolveSocketAuthorizedSiteIds(socket, this.siteContext),
     };
   }
@@ -688,6 +699,7 @@ export class DashboardGateway
 
   async emitSiteContextUpdated(
     firebaseUid: string,
+    tenantId: string,
     payload: SiteContextUpdatedPayload,
   ): Promise<void> {
     SideEffectGuard.assertAllowed('NOTIFICATION');
@@ -700,6 +712,7 @@ export class DashboardGateway
       server: this.server,
       userRoom: room,
       siteId: payload.siteId,
+      tenantId,
       logger: this.logger,
       firebaseUid,
     });

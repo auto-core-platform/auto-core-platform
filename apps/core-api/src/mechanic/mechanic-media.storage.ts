@@ -37,6 +37,8 @@ export const IMAGE_MIME_TYPES = new Set<string>([
   'image/jpeg',
   'image/png',
   'image/webp',
+  'image/heic',
+  'image/heif',
 ]);
 
 /**

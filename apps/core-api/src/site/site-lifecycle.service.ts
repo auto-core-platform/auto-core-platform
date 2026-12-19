@@ -166,7 +166,11 @@ export class SiteLifecycleService {
 
     for (const user of clearedUsers) {
       if (!user.firebaseUid) continue;
-      this.dashboardRealtime?.emitSiteContextUpdated(user.firebaseUid, null);
+      this.dashboardRealtime?.emitSiteContextUpdated(
+        user.firebaseUid,
+        null,
+        tenantId,
+      );
       this.dashboardRealtime?.emitSiteAccessScopeUpdated(user.firebaseUid);
     }
 

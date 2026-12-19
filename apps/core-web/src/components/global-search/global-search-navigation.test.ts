@@ -229,7 +229,7 @@ describe('palette create entries (shared with the phone Create button)', () => {
     }
   })
 
-  it('WHEN a create synonym is typed THEN non-create entries like Fehlteile bestellen stay out (AUT-1637)', async () => {
+  it('WHEN a create synonym is typed THEN non-create entries like Teilebedarf bestellen stay out (AUT-1637)', async () => {
     await ensureNamespaceLoaded('nav')
     const found = getPaletteSections(context('OWNER'), 'neu anlegen').flatMap((section) => hrefs(section))
     expect(found).toContain('/customers?action=customer.create')
@@ -255,7 +255,7 @@ describe('palette create entries (shared with the phone Create button)', () => {
     }
   })
 
-  it('offers Fehlteile bestellen only to roles that may order requisitions (AUT-1575)', () => {
+  it('offers Teilebedarf bestellen only to roles that may order requisitions (AUT-1575)', () => {
     const href = '/purchase-orders/shortages'
     for (const role of ['OWNER', 'ADMIN', 'SALES'] as const) {
       expect(createHrefs(role)).toContain(href)

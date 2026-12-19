@@ -1,8 +1,8 @@
 import type { TFunction } from 'i18next'
-import { CheckCircle2, KeyRound, Plus, Power, PowerOff, ShieldCheck, Trash2 } from 'lucide-react'
+import { CheckCircle2, KeyRound, Plus, Power, PowerOff, RotateCw, ShieldCheck, Trash2 } from 'lucide-react'
 
 import { can, type Access } from '@/access/access'
-import type { AutosignConnection } from '@/api/autosign-connections'
+import type { AutosignConnection, AutosignFailedRequest } from '@/api/autosign-connections'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
 
 export type AutosignPageContext = { openCreate: () => void }
@@ -13,6 +13,8 @@ export type AutosignConnectionContext = {
   replaceKey: (connection: AutosignConnection) => void
   retire: (connection: AutosignConnection) => void
 }
+
+export type AutosignFailedRequestContext = { retry: (request: AutosignFailedRequest) => void }
 
 const canManageAutosign = (access: Access | null | undefined) => can(access, 'settings.integrations.autosign.manage')
 
@@ -100,6 +102,21 @@ export function createAutosignConnectionActions(t: TFunction<'settings'>): Entit
       isAllowed: canManageAutosign,
       isEnabled: open,
       run: (connection, { retire }) => retire(connection),
+    },
+  ]
+}
+
+/** "Erneut versuchen" on a failed request: a new request replaces it, the old one stays failed. */
+export function createAutosignFailedRequestActions(t: TFunction<'settings'>): EntityActionDefinition<AutosignFailedRequest, AutosignFailedRequestContext>[] {
+  return [
+    {
+      id: ids.autosignFailedRequestRetry,
+      kind: 'run',
+      label: t('autosign.failed.retry'),
+      icon: RotateCw,
+      isAllowed: canManageAutosign,
+      isEnabled: () => true,
+      run: (request, { retry }) => retry(request),
     },
   ]
 }

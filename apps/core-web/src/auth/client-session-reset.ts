@@ -33,6 +33,12 @@ const SESSION_LOCAL_STORAGE_KEYS = [
   'acp.push.keep-alive',
   'emailForSignIn',
   'acp:mechanic-id',
+  // AUT-2755: price actions (SKU, name, prices), last-used vendor, warehouse and tyre location of the previous user.
+  'acp.inventory.priceOps.intents.v1',
+  'acp.inventory.priceOps.seen.v1',
+  'purchase-order-recent-vendors',
+  'receive-warehouse:last',
+  'tyre-storage:last-location-id',
 ] as const
 
 /** Brand-extraction ids per legal entity and raised-but-unordered requisitions (AUT-1575) belong to the active tenant. */
@@ -162,6 +168,11 @@ export async function resetClientSession(
         SESSION_LOCAL_STORAGE_KEYS,
       )
       clearSentryUser()
+      // Forced sign-outs end here too: only synced check-in data goes, unsynced work stays (AUT-2755).
+      // Loaded on demand so the offline store stays out of the startup bundle.
+      await import('@/features/workshop/check-in/check-in-offline-store')
+        .then((store) => store.purgeSyncedCheckInOfflineDrafts())
+        .catch(() => undefined)
     }
 
     clearPersistedQueryCache()

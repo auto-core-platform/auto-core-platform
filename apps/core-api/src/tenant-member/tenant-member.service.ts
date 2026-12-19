@@ -119,6 +119,7 @@ interface MembershipChange {
   securitySensitive: boolean;
   deactivated: boolean;
   wasActiveTenant: boolean;
+  tenantId: string;
 }
 
 @Injectable()
@@ -491,6 +492,7 @@ export class TenantMemberService {
       wasActiveTenant:
         existingMembership.tenant_id ===
         existingMembership.user.active_tenant_id,
+      tenantId: existingMembership.tenant_id,
     });
 
     return mapTenantMember(updatedMembership);
@@ -530,6 +532,7 @@ export class TenantMemberService {
       wasActiveTenant:
         existingMembership.tenant_id ===
         existingMembership.user.active_tenant_id,
+      tenantId: existingMembership.tenant_id,
     });
   }
 
@@ -683,7 +686,11 @@ export class TenantMemberService {
     // socket leaves the tenant's site room.
     this.dashboardRealtime.emitSiteAccessScopeUpdated(firebaseUid);
     if (change.wasActiveTenant) {
-      this.dashboardRealtime.emitSiteContextUpdated(firebaseUid, null);
+      this.dashboardRealtime.emitSiteContextUpdated(
+        firebaseUid,
+        null,
+        change.tenantId,
+      );
     }
   }
 

@@ -455,6 +455,32 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
     expect(evidence.typed_full_name).toBeNull();
   });
 
+  it('answers not found for GET, POST and tyre photo while the tenant is deactivated', async () => {
+    const { rawToken } = await estimateSentByEmail();
+    const photoUrl = `/api/public/estimate-approvals/${rawToken}/tyre-photos/FL`;
+    await publicRead(rawToken).expect(200);
+
+    await basePrisma.tenant.update({
+      where: { id: tenantId },
+      data: { is_active: false },
+    });
+    try {
+      const read = await publicRead(rawToken).expect(404);
+      const decide = await publicDecide(rawToken, APPROVE).expect(404);
+      const photo = await api().get(photoUrl).expect(404);
+      for (const body of [read.body, decide.body, photo.body]) {
+        expect(body.code).toBe('ESTIMATE_APPROVAL_NOT_FOUND');
+      }
+    } finally {
+      await basePrisma.tenant.update({
+        where: { id: tenantId },
+        data: { is_active: true },
+      });
+    }
+
+    await publicRead(rawToken).expect(200);
+  });
+
   it('answers gone and marks the version expired once its validity has passed', async () => {
     const { versionId, rawToken } = await estimateSentByEmail();
     await prisma.workshopEstimateVersion.update({

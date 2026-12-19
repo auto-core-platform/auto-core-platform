@@ -2,7 +2,7 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { useAutosignMutation, useAutosignConnections, type AutosignConnection, type AutosignTestResult } from '@/api/autosign-connections'
+import { useAutosignMutation, useAutosignConnections, type AutosignConnection, type AutosignFailedRequest, type AutosignRetryResult, type AutosignTestResult } from '@/api/autosign-connections'
 import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading'
 import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -22,7 +22,7 @@ export function AutosignSettingsTab() {
   const { t } = useTranslation('settings')
   const access = useActionAccess()
   const { data, error, isLoading, refetch } = useAutosignConnections()
-  const mutation = useAutosignMutation<AutosignConnection | AutosignTestResult>(t('autosign.toast.actionFailed'))
+  const mutation = useAutosignMutation<AutosignConnection | AutosignTestResult | AutosignRetryResult>(t('autosign.toast.actionFailed'))
   const [createOpen, setCreateOpen] = React.useState(false)
   const [keyTarget, setKeyTarget] = React.useState<AutosignConnection | null>(null)
   const [setupTarget, setSetupTarget] = React.useState<AutosignConnection | null>(null)
@@ -57,6 +57,9 @@ export function AutosignSettingsTab() {
     retire: (connection) => void run({ kind: 'update', id: connection.id, payload: { retire: true } }, t('autosign.toast.retired')),
   }
 
+  const retryFailed = (connection: AutosignConnection, request: AutosignFailedRequest) =>
+    void run({ kind: 'retry', id: connection.id, requestId: request.id, idempotencyKey: crypto.randomUUID() }, t('autosign.toast.retried'))
+
   return (
     <div className='space-y-6'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
@@ -79,7 +82,7 @@ export function AutosignSettingsTab() {
       ) : null}
       {!isLoading && !error && connections.length === 0 ? <p className='text-sm text-muted-foreground'>{t('autosign.emptyState')}</p> : null}
       {connections.map((connection) => (
-        <AutosignConnectionCard key={connection.id} connection={connection} access={access} context={context} onOpenSetup={setSetupTarget} testResult={results[connection.id]} busy={mutation.isPending} />
+        <AutosignConnectionCard key={connection.id} connection={connection} access={access} context={context} onOpenSetup={setSetupTarget} onRetryFailed={retryFailed} testResult={results[connection.id]} busy={mutation.isPending} />
       ))}
 
       <AutosignCreateDialog open={createOpen} onOpenChange={setCreateOpen} connections={connections} />

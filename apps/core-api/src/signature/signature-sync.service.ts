@@ -6,6 +6,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { runForEachTenant } from '../scheduler/run-for-each-tenant.js';
 import { SignatureConnectionCredentials } from './signature-connection-credentials.js';
+import { SignatureConnectionHealthService } from './signature-connection-health.service.js';
 import { SignatureDispatchService } from './signature-dispatch.service.js';
 import {
   SignatureObservationService,
@@ -16,6 +17,7 @@ import {
   type SignatureProviderPort,
 } from './signature-provider.port.js';
 import { SYNC_MAX_FOLDERS_PER_CONNECTION } from './signature-status.js';
+import { SignatureTelemetry } from './signature-telemetry.js';
 
 export const AUTOSIGN_SIGNATURE_SYNC_JOB = 'autosign-signature-sync';
 
@@ -43,6 +45,8 @@ export class SignatureSyncService {
     private readonly credentials: SignatureConnectionCredentials,
     private readonly observations: SignatureObservationService,
     private readonly dispatch: SignatureDispatchService,
+    private readonly health: SignatureConnectionHealthService,
+    private readonly telemetry: SignatureTelemetry,
   ) {}
 
   @Cron('*/2 * * * *', { name: AUTOSIGN_SIGNATURE_SYNC_JOB })
@@ -68,6 +72,8 @@ export class SignatureSyncService {
   }
 
   async syncTenant(tenantId: string, now: Date): Promise<void> {
+    // A paused connection is probed first, so one that answers again is synced in this very run (ADR-0049 §5.5).
+    await this.health.probeDue(tenantId, now);
     const connections = await this.prisma.autosignConnection.findMany({
       where: {
         tenant_id: tenantId,
@@ -88,9 +94,17 @@ export class SignatureSyncService {
     connection: AutosignConnection,
     now: Date,
   ): Promise<ConnectionSyncSummary | null> {
+    const startedAt = Date.now();
     try {
       const summary = await this.pollConnection(connection, now);
       await this.recordOutcome(connection, now, 'OK');
+      await this.health.recordSyncSuccess(connection);
+      this.telemetry.metric(
+        'sync_duration',
+        connection.id,
+        Date.now() - startedAt,
+      );
+      this.telemetry.metric('pending_backlog', connection.id, summary.backlog);
       this.logger.log(
         `autosign sync: pending_backlog=${summary.backlog} processed=${summary.processed} ${JSON.stringify(summary.results)}`,
       );
@@ -99,6 +113,7 @@ export class SignatureSyncService {
       const name = error instanceof Error ? error.name : 'unknown error';
       this.logger.error(`autosign sync failed for one connection: ${name}`);
       await this.recordOutcome(connection, now, `ERROR:${name}`);
+      await this.health.recordSyncFailure(connection, error, now);
       return null;
     }
   }

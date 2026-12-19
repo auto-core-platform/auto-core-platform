@@ -36,6 +36,7 @@ export type LedgerEventSlice = {
   channel: CustomerConsentChannel;
   status: CustomerConsentStatus;
   sequence: number;
+  recorded_at?: Date;
   basis?: CustomerConsentBasis | null;
   text_version?: string | null;
   text_snapshot?: string | null;
