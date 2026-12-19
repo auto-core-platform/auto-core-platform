@@ -247,6 +247,11 @@ export function canPickWorkshopParts(access: Access | null | undefined): boolean
   return can(access, 'workshop.parts.pick')
 }
 
+/** Mirrors the backend `parts.reservation.create` permission (the server still decides per request). */
+export function canCreatePartsReservation(access: Access | null | undefined): boolean {
+  return can(access, 'parts.reservation.create')
+}
+
 export function canRecordTyreMeasurement(access: Access | null | undefined): boolean {
   return can(access, 'tyre.measurement.create')
 }

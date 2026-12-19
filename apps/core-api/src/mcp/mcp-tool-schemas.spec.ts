@@ -12,6 +12,7 @@ import {
   encodeMcpKeysetCursor,
   toMcpJsonObject,
 } from './mcp-output.util.js';
+import { proposeLineItemInputSchema } from './mcp-tool-schemas.js';
 import { mcpToolOutputSchemas } from './mcp-tool-output-schemas.js';
 import { toMcpInvoiceDetail } from './mcp-invoice-read.mapper.js';
 import {
@@ -708,5 +709,25 @@ describe('MCP tool output schemas (AUT-427)', () => {
         }),
       ),
     );
+  });
+});
+
+describe('proposeLineItemInputSchema caps (AUT-2495)', () => {
+  const base = {
+    workshop_order_id: '00000000-0000-4000-8000-000000000001',
+    workshop_task_id: '00000000-0000-4000-8000-000000000002',
+    expected_line_items_version: 0,
+  };
+  const line = (quantity: number, unit_price_cents: number) => ({
+    ...base,
+    line_item: { type: 'PART', item_no: 'X', description: 'X', quantity, unit_price_cents },
+  });
+
+  it.each([
+    ['quantity above Decimal(10,3)', 1e9, 100, false],
+    ['unit_price_cents of 1e13', 1, 1e13, false],
+    ['the column maximum', 9_999_999.999, 9_999_999_999, true],
+  ])('%s -> valid=%s', (_name, quantity, cents, valid) => {
+    expect(proposeLineItemInputSchema.safeParse(line(quantity, cents)).success).toBe(valid);
   });
 });

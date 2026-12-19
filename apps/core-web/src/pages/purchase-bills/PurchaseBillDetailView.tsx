@@ -72,6 +72,9 @@ export function PurchaseBillDetailView({ invoice }: { invoice: PurchaseInvoice }
                     total: parseFloat(invoice.total_amount),
                     skontoPercent: invoice.skonto_percent == null ? null : parseFloat(invoice.skonto_percent),
                     skontoDeadline: invoice.skonto_deadline ? invoice.skonto_deadline.slice(0, 10) : null,
+                    discountUsed: (invoice.payments ?? [])
+                        .filter((payment) => !payment.cancelled_at)
+                        .reduce((sum, payment) => sum + parseFloat(payment.discount_amount), 0),
                 }}
             />
         </div>

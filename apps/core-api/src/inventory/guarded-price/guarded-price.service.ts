@@ -33,7 +33,10 @@ import {
   frozenIntentMatchesRow,
   type GuardedPriceIntent,
 } from './guarded-price-intent.js';
-import { retailMajorToMinorUnits } from './guarded-price.money.js';
+import {
+  MAX_TARGET_MINOR,
+  retailMajorToMinorUnits,
+} from './guarded-price.money.js';
 import { receiptFromAppliedJournal } from './guarded-price-receipt.js';
 import { revisionToDb } from './guarded-price.revision.js';
 import { executeGuardedPriceTxE } from './guarded-price-txe.js';
@@ -64,7 +67,7 @@ export class GuardedPriceService {
       idempotencyHeader,
       operationKeyQuery,
     );
-    const targetMinor = retailMajorToMinorUnits(retailPrice);
+    const targetMinor = retailMajorToMinorUnits(retailPrice, MAX_TARGET_MINOR);
 
     const replayReceipt = await this.tryReplayWithoutCatalogItem(
       itemId,

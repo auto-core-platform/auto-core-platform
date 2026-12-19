@@ -2305,12 +2305,18 @@
     "newQtyAria": "Menge der neuen Position",
     "notAddedYet": "Noch nicht hinzugefügt: „+ Hinzufügen“ klicken",
     "addNeedsItem": "Erst eine Position wählen",
+    "limit": {
+      "qty": "Menge zu hoch (max. {{max}}).",
+      "price": "Preis zu hoch (max. {{max}}).",
+      "hours": "Stunden zu hoch (max. {{max}})."
+    },
     "error": {
       "qtyPositive": "Menge muss größer als 0 sein",
       "priceNegative": "Preis darf nicht negativ sein",
       "hoursNegative": "Stunden dürfen nicht negativ sein",
       "notANumber": "Zahl eingeben, z. B. 2,5",
-      "tooManyDecimals": "Zu viele Nachkommastellen"
+      "tooManyDecimals": "Zu viele Nachkommastellen",
+      "tooLarge": "Wert zu hoch"
     }
   },
   "estimateCard": {

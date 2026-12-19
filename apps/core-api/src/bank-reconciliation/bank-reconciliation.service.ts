@@ -50,6 +50,7 @@ import type {
   ListBankTransactionsQueryDto,
 } from './bank-reconciliation.dto.js';
 import { BANK_FOLLOW_UP_WHERE } from './bank-follow-up.service.js';
+import { bankRefLookupKeys, dedupeBankEntries } from './bank-import-dedupe.js';
 import { loadBankIgnoreInfo, type BankIgnoreInfo } from './bank-ignore-info.js';
 import {
   normalizeIban,
@@ -655,23 +656,21 @@ export class BankReconciliationService {
     entries: ParsedCamt053Entry[],
   ): Promise<ParsedCamt053Entry[]> {
     if (entries.length === 0) return [];
-    const refs = entries.map((e) => e.bankRef);
     const existing = await tx.bankTransaction.findMany({
       where: {
         tenant_id: tenantId,
         legal_entity_id: legalEntityId,
         receiving_iban: receivingIban,
-        bank_ref: { in: refs },
+        bank_ref: { in: bankRefLookupKeys(entries) },
       },
-      select: { bank_ref: true },
+      select: {
+        bank_ref: true,
+        booking_date: true,
+        is_credit: true,
+        amount: true,
+        currency: true,
+      },
     });
-    const seen = new Set(existing.map((r) => r.bank_ref));
-    const uniqueNew: ParsedCamt053Entry[] = [];
-    for (const entry of entries) {
-      if (seen.has(entry.bankRef)) continue;
-      seen.add(entry.bankRef);
-      uniqueNew.push(entry);
-    }
-    return uniqueNew;
+    return dedupeBankEntries(entries, existing).entries;
   }
 }

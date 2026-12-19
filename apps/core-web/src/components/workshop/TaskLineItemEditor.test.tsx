@@ -8,6 +8,7 @@ import { deWorkshop } from '@/test/de-workshop'
 
 const tle = deWorkshop.taskLineEditor
 import { TaskLineItemEditor } from './TaskLineItemEditor'
+import { markTaskLineItemEdit, setTaskLineItemError } from '@/lib/task-line-item-errors'
 
 vi.mock('@/api/workshop')
 vi.mock('@/api/labor')
@@ -345,6 +346,79 @@ describe('TaskLineItemEditor labor metadata', () => {
 
     expect(screen.getByText('Fees')).toBeInTheDocument()
     expect(screen.getAllByText(/70[,.]00/).length).toBeGreaterThanOrEqual(2)
+  })
+
+  describe('values above the column cap (AUT-2495)', () => {
+    function renderEditor(onLineItemsChange = vi.fn()) {
+      render(
+        <TaskLineItemEditor
+          workshopOrderId='wo-1'
+          taskId='task-1'
+          lineItems={[
+            { id: 'p-1', type: 'PART', itemNo: 'PAD-1', description: 'Pad', qty: 2, unitPrice: 74 },
+          ]}
+          readOnly={false}
+          onLineItemsChange={onLineItemsChange}
+        />,
+      )
+      return onLineItemsChange
+    }
+
+    it('shows the field error, keeps the typed price and does not save', async () => {
+      await changeUiLanguage('de')
+      const onChange = renderEditor()
+      const input = screen.getByLabelText('Einzelpreis für Position Pad')
+      fireEvent.change(input, { target: { value: '99999999999' } })
+      fireEvent.blur(input)
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Preis zu hoch (max. 99.999.999,99)')
+      expect(input).toHaveValue('99999999999')
+      expect(input).toHaveAttribute('aria-invalid', 'true')
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('shows the quantity error and keeps the value', async () => {
+      await changeUiLanguage('en')
+      const onChange = renderEditor()
+      const input = screen.getByLabelText('Quantity for item Pad')
+      fireEvent.change(input, { target: { value: '1000000000000000' } })
+      fireEvent.blur(input)
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Quantity too high')
+      expect(input).toHaveValue('1000000000000000')
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('goes back to the saved price when the refusal is dropped by a later save', async () => {
+      await changeUiLanguage('de')
+      markTaskLineItemEdit('task-1', { id: 'p-1', field: 'unitPrice' })
+      act(() => setTaskLineItemError('task-1', 'Die Summe ist zu hoch', { id: 'p-1', field: 'unitPrice', value: 9_999_999.99 }))
+      renderEditor()
+      const input = screen.getByLabelText('Einzelpreis für Position Pad')
+      expect(input).toHaveValue('9999999,99')
+      expect(await screen.findByRole('alert')).toHaveTextContent('Die Summe ist zu hoch')
+
+      act(() => setTaskLineItemError('task-1', null))
+
+      await waitFor(() => expect(input).toHaveValue('74,00'))
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(input).not.toHaveAttribute('aria-invalid')
+    })
+
+    it('saves the exact maximum and clears the error', async () => {
+      await changeUiLanguage('de')
+      const onChange = renderEditor()
+      const input = screen.getByLabelText('Einzelpreis für Position Pad')
+      fireEvent.change(input, { target: { value: '100000000' } })
+      fireEvent.blur(input)
+      expect(await screen.findByRole('alert')).toBeInTheDocument()
+
+      fireEvent.change(input, { target: { value: '99999999.99' } })
+      fireEvent.blur(input)
+
+      await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+      expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ id: 'p-1', unitPrice: 99_999_999.99 })])
+    })
   })
 
   describe('resolved labor time and rate', () => {

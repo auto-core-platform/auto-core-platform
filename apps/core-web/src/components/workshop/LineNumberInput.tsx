@@ -1,7 +1,9 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { formatNumber } from '@/lib/format'
+import { LINE_ITEM_LIMITS } from './task-line-item-limits'
 import { validateLineNumber, type LineNumberError, type LineNumberKind } from './line-number-input'
 
 interface LineNumberInputProps {
@@ -13,6 +15,8 @@ interface LineNumberInputProps {
   onCommit: (value: number | null) => void
   /** A reason from the server for the saved value, shown like a field error. */
   serverError?: string | null
+  /** The value the server refused; it stays in the field next to the reason. */
+  refusedValue?: number | null
 }
 
 function initialText(kind: LineNumberKind, value: number | null): string {
@@ -20,11 +24,23 @@ function initialText(kind: LineNumberKind, value: number | null): string {
   return kind === 'price' ? value.toFixed(2).replace('.', ',') : String(value).replace('.', ',')
 }
 
+/** The field text: the saved value, or the refused value while its error stands, and back to the saved value when the refusal is dropped. */
+function useFieldText(kind: LineNumberKind, value: number | null, refusedValue: number | null | undefined) {
+  const [text, setText] = useState(() => initialText(kind, refusedValue === undefined ? value : refusedValue))
+  const hadRefusal = useRef(refusedValue !== undefined)
+  useEffect(() => {
+    if (refusedValue !== undefined) setText(initialText(kind, refusedValue))
+    else if (hadRefusal.current) setText(initialText(kind, value))
+    hadRefusal.current = refusedValue !== undefined
+  }, [kind, refusedValue, value])
+  return [text, setText] as const
+}
+
 /** A line number field: saves on blur or Enter, an invalid entry stays visible with an error at the field. */
-export function LineNumberInput({ kind, value, ariaLabel, className, onCommit, serverError }: LineNumberInputProps) {
+export function LineNumberInput({ kind, value, ariaLabel, className, onCommit, serverError, refusedValue }: LineNumberInputProps) {
   const { t } = useTranslation('workshop')
   const errorId = useId()
-  const [text, setText] = useState(() => initialText(kind, value))
+  const [text, setText] = useFieldText(kind, value, refusedValue)
   const [error, setError] = useState<LineNumberError | null>(null)
 
   function commit() {
@@ -37,7 +53,10 @@ export function LineNumberInput({ kind, value, ariaLabel, className, onCommit, s
     if (result.value !== value) onCommit(result.value)
   }
 
-  const message = error ? t(`taskLineEditor.error.${error}`) : (serverError ?? null)
+  const errorText = error === 'tooLarge'
+    ? t(`taskLineEditor.limit.${kind}`, { max: formatNumber(LINE_ITEM_LIMITS[kind], { maximumFractionDigits: 3 }) })
+    : error && t(`taskLineEditor.error.${error}`)
+  const message = errorText || (serverError ?? null)
 
   return (
     <div className='flex flex-col items-end gap-0.5'>
