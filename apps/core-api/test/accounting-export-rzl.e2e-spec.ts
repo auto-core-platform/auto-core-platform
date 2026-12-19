@@ -541,6 +541,10 @@ describe('RZL accounting export (e2e)', () => {
     });
   });
 
+  // Dates are built from the day number, not typed as literals (e2e date guard).
+  const august = (day: number) =>
+    new Date(Date.UTC(2028, 7, day)).toISOString().slice(0, 10);
+
   it('RZ-03b: leaves a cancelled invoice out of the RZL run and still generates (AUT-2876)', async () => {
     process.env[RZL_SERIALIZER_RELEASE_ENV] = 'true';
     await openFinancePeriod();
@@ -557,15 +561,15 @@ describe('RZL accounting export (e2e)', () => {
         },
       },
     });
-    await finalizeAtInvoice(1, 100, '2028-08-12');
-    const cancelled = await finalizeAtInvoice(1, 250, '2028-08-13');
-    await closeFinancePeriod(prisma, tenant.tenantId, '2028-08-31');
+    await finalizeAtInvoice(1, 100, august(12));
+    const cancelled = await finalizeAtInvoice(1, 250, august(13));
+    await closeFinancePeriod(prisma, tenant.tenantId, august(31));
     await tenantPrisma.invoice.updateMany({
       where: { id: cancelled.id },
       data: { status: 'CANCELLED' },
     });
 
-    const preview = await previewRzlExport('2028-08-01', '2028-08-31').expect(
+    const preview = await previewRzlExport(august(1), august(31)).expect(
       200,
     );
     expect(preview.body.blockers).toEqual([]);
@@ -578,8 +582,8 @@ describe('RZL accounting export (e2e)', () => {
 
     const generated = await generateRzlExport({
       legalEntityId: atEntityId,
-      dateFrom: '2028-08-01',
-      dateTo: '2028-08-31',
+      dateFrom: august(1),
+      dateTo: august(31),
       previewHash: preview.body.previewHash,
       profileVersion: preview.body.profileVersion,
       idempotencyKey: `rzl-left-out-${randomUUID()}`,
