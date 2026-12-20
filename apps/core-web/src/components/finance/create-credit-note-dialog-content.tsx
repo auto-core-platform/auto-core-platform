@@ -327,6 +327,14 @@ function useCreditDate(open: boolean, invoiceDate: string, siteTimezone: string)
   }
 }
 
+/** Nothing left to refund (e.g. only +50 and -50 remain): no draft can be created, so say so up front. */
+function useNothingLeftToCredit(coverageStatus: string | undefined) {
+  const { t } = useTranslation('finance')
+  const blocked = coverageStatus === 'FULLY_CREDITED'
+  const reason = blocked ? t('creditNotes.createDialog.fullyCredited') : null
+  return { blocked, reason, describedBy: disabledReasonDescribedBy('credit-fully-credited', reason) }
+}
+
 export function CreateCreditNoteDialog({
   invoice,
   open,
@@ -420,9 +428,7 @@ export function CreateCreditNoteDialog({
     onlyNegativeLinesSelected(partialLines),
   )
 
-  // Nothing left to refund (e.g. only +50 and -50 remain): no draft can be created, so say so up front.
-  const fullyCredited = creditContext?.coverageStatus === 'FULLY_CREDITED'
-  const fullyCreditedReason = fullyCredited ? t('creditNotes.createDialog.fullyCredited') : null
+  const nothingLeft = useNothingLeftToCredit(creditContext?.coverageStatus)
 
   const handleCreate = async () => {
     if (credit.invalid) return
@@ -519,8 +525,8 @@ export function CreateCreditNoteDialog({
           </Button>
           <Button
             onClick={() => void handleCreate()}
-            disabled={createMutation.isPending || credit.invalid || fullyCredited}
-            aria-describedby={disabledReasonDescribedBy('credit-fully-credited', fullyCreditedReason)}
+            disabled={createMutation.isPending || credit.invalid || nothingLeft.blocked}
+            aria-describedby={nothingLeft.describedBy}
           >
             {createMutation.isPending ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -528,7 +534,7 @@ export function CreateCreditNoteDialog({
             {t('actions.createDraft')}
           </Button>
         </DialogFooter>
-        <DisabledReason id="credit-fully-credited" reason={fullyCreditedReason} className="text-right" />
+        <DisabledReason id="credit-fully-credited" reason={nothingLeft.reason} className="text-right" />
       </DialogContent>
     </Dialog>
   )
