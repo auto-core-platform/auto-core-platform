@@ -719,11 +719,15 @@ describe('Bank Reconciliation Import (e2e)', () => {
 
   describe('two receiving accounts of one legal entity (AUT-2922)', () => {
     const secondIban = 'AT022050302101023600';
+    // Yesterday: never future-dated, whatever the UTC day.
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
     const credit = (bankRef: string, amount: string) => ({
       amount,
       currency: 'EUR',
       cdtDbtInd: 'CRDT' as const,
-      bookingDate: '2026-11-10',
+      bookingDate: yesterday,
       bankRef,
       remitterName: 'Muster GmbH',
     });
@@ -808,22 +812,21 @@ describe('Bank Reconciliation Import (e2e)', () => {
         }),
       );
       try {
-        await request(app.getHttpServer())
-          .post(`/api/legal-entities/${legalEntityAId}/bank-accounts`)
-          .set('Authorization', ownerHeaderA)
-          .send({ iban: secondIban })
-          .expect(409)
-          .expect((res) => {
-            expect(res.body.code).toBe('LEGAL_ENTITY_IBAN_IN_USE');
-          });
-        await request(app.getHttpServer())
-          .patch(`/api/legal-entities/${legalEntityAId}`)
-          .set('Authorization', ownerHeaderA)
-          .send({ iban: secondIban })
-          .expect(409)
-          .expect((res) => {
-            expect(res.body.code).toBe('LEGAL_ENTITY_IBAN_IN_USE');
-          });
+        const attempts = [
+          request(app.getHttpServer()).post(
+            `/api/legal-entities/${legalEntityAId}/bank-accounts`,
+          ),
+          request(app.getHttpServer()).patch(
+            `/api/legal-entities/${legalEntityAId}`,
+          ),
+        ];
+        for (const attempt of attempts) {
+          const res = await attempt
+            .set('Authorization', ownerHeaderA)
+            .send({ iban: secondIban })
+            .expect(409);
+          expect(res.body.code).toBe('LEGAL_ENTITY_IBAN_IN_USE');
+        }
       } finally {
         await runWithTenantContext(tenantAId, async () => {
           await prismaA.legalEntity.delete({ where: { id: other.id } });

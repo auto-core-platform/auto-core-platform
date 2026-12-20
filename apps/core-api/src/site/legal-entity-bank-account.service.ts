@@ -135,10 +135,9 @@ export class LegalEntityBankAccountService {
   }
 
   private async requireEntity(tenantId: string, id: string): Promise<void> {
-    const entity = await this.prisma.legalEntity.findFirst({
-      where: { id, tenant_id: tenantId },
-      select: { id: true },
+    const found = await this.prisma.legalEntity.count({
+      where: { tenant_id: tenantId, id },
     });
-    if (!entity) throw new NotFoundException('Legal entity not found');
+    if (found === 0) throw new NotFoundException('Legal entity not found');
   }
 }

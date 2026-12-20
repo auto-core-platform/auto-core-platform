@@ -7,6 +7,7 @@ const IBAN = 'AT611904300234573201';
 function build(opts: { other?: 'main' | 'account'; own?: boolean } = {}) {
   const prisma = {
     legalEntity: {
+      count: jest.fn().mockResolvedValue(1),
       findFirst: jest.fn((args: { where: { id?: unknown; iban?: string } }) => {
         if (args.where.iban) {
           // own-main lookup has a plain id, the other-owner lookup has id: { not }.
