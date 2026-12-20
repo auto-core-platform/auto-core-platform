@@ -86,13 +86,15 @@ test.describe('AUT-2846 dashboard across midnight', () => {
       await expect(card(page, 'Überfällig').getByText('0', { exact: true })).toBeVisible()
       await attachCards(page, testInfo, `dashboard-evening-before-midnight-de-${width}`)
 
+      // The tab is shown again in the morning: no timer jump, so no card request runs into its timeout.
       await page.clock.setFixedTime(MORNING)
-      await page.clock.runFor(60_000)
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')))
 
       await expect.poll(() => requestedDays).toContain(`${DAY_20_START}|${DAY_20_END}`)
       await expect.poll(() => requestedDays).toContain(`|${DAY_20_START}`)
       await expect(card(page, 'Heute geplant').getByText('1', { exact: true })).toBeVisible()
       await expect(card(page, 'Überfällig').getByText('4', { exact: true })).toBeVisible()
+      await expect(page.getByText('Konnte nicht geladen werden')).toHaveCount(0)
       await attachCards(page, testInfo, `dashboard-morning-new-day-de-${width}`)
     })
   }

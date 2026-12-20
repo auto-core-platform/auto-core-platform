@@ -6,7 +6,7 @@ describe('resolveRelativeDay', () => {
     vi.useRealTimers()
   })
 
-    const now = '2026-12-07'
+  const now = '2026-12-07'
 
   it('resolves today to the Vienna midnight', () => {
     expect(resolveRelativeDay('today', now)).toBe('2026-12-06T23:00:00.000Z')

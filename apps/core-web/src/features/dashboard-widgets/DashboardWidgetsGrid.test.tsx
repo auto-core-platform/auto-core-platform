@@ -634,7 +634,10 @@ describe('DashboardWidgetsGrid day change (AUT-2846)', () => {
     expect(scheduledParams().slice(2)).toEqual(expect.arrayContaining(['2026-12-19T23:00:00.000Z|2026-12-20T23:00:00.000Z', '|2026-12-19T23:00:00.000Z']))
   })
 
-  it('WHEN the tab is shown again after midnight THEN the widgets ask with the new day without waiting for a timer', async () => {
+  it.each([
+    ['the tab gets focus', 'focus'],
+    ['the page becomes visible', 'visibilitychange'],
+  ])('WHEN %s after midnight THEN the widgets ask with the new day without waiting for a timer', async (_label, eventName) => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-19T21:30:00Z') })
     mocks.widgets = [widget('overdue', OVERDUE_HREF, { sourceKey: 'workshop-orders' })]
     renderGrid()
@@ -642,21 +645,8 @@ describe('DashboardWidgetsGrid day change (AUT-2846)', () => {
 
     vi.setSystemTime(new Date('2026-12-20T06:45:00Z'))
     await act(async () => {
-      window.dispatchEvent(new Event('focus'))
-    })
-    await waitFor(() => expect(requestedUrls().length).toBe(2))
-    expect(scheduledParams()[1]).toBe('|2026-12-19T23:00:00.000Z')
-  })
-
-  it('WHEN the page becomes visible again after midnight THEN the widgets ask with the new day', async () => {
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-19T21:30:00Z') })
-    mocks.widgets = [widget('overdue', OVERDUE_HREF, { sourceKey: 'workshop-orders' })]
-    renderGrid()
-    await waitFor(() => expect(requestedUrls().length).toBe(1))
-
-    vi.setSystemTime(new Date('2026-12-20T06:45:00Z'))
-    await act(async () => {
-      document.dispatchEvent(new Event('visibilitychange'))
+      const target = eventName === 'focus' ? window : document
+      target.dispatchEvent(new Event(eventName))
     })
     await waitFor(() => expect(requestedUrls().length).toBe(2))
     expect(scheduledParams()[1]).toBe('|2026-12-19T23:00:00.000Z')
