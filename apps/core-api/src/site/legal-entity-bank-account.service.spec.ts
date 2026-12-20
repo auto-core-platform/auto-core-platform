@@ -8,6 +8,7 @@ function build(opts: { other?: 'main' | 'account'; own?: boolean } = {}) {
   const prisma = {
     legalEntity: {
       count: jest.fn().mockResolvedValue(1),
+      update: jest.fn(),
       findFirst: jest.fn((args: { where: { id?: unknown; iban?: string } }) => {
         if (args.where.iban) {
           // own-main lookup has a plain id, the other-owner lookup has id: { not }.
@@ -60,6 +61,12 @@ describe('LegalEntityBankAccountService (AUT-2922)', () => {
         },
       }),
     );
+  });
+
+  it('never touches the main IBAN of the legal entity (invoice IBAN)', async () => {
+    const { service, prisma } = build();
+    await service.add('le-1', { iban: IBAN });
+    expect(prisma.legalEntity.update).not.toHaveBeenCalled();
   });
 
   it('rejects an invalid IBAN', async () => {
@@ -170,7 +177,11 @@ describe('LegalEntityService IBAN conflict on save (AUT-2922)', () => {
   it('changes the main IBAN and drops the same IBAN from the additional accounts', async () => {
     const { service, update, deleteMany } = build(false);
     await service.updateLegalEntity('le-1', { iban: IBAN });
-    expect(update).toHaveBeenCalled();
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ iban: IBAN }),
+      }),
+    );
     expect(deleteMany).toHaveBeenCalledWith({
       where: { tenant_id: 'tenant-1', legal_entity_id: 'le-1', iban: IBAN },
     });

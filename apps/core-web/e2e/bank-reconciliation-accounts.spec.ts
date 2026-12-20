@@ -127,6 +127,8 @@ test.describe("Bank reconciliation with two accounts (AUT-2922)", () => {
   }, testInfo) => {
     const problems = watchBankErrors(page);
     await mockApis(page, [IBAN_MAIN, IBAN_SECOND]);
+    // Tall enough that both rows and their accounts are in the screenshot.
+    await page.setViewportSize({ width: 1280, height: 1400 });
     await page.goto("/finance/bank-reconciliation");
 
     await expect(row(page, "Johanna Huber")).toBeVisible();
@@ -157,11 +159,15 @@ test.describe("Bank reconciliation with two accounts (AUT-2922)", () => {
     await page.goto("/finance/bank-reconciliation");
     const filter = page.getByRole("combobox", { name: "Konto" });
     await expect(filter).toBeVisible();
-    expect((await filter.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect((await filter.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
+      44,
+    );
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
     );
     expect(overflow).toBeLessThanOrEqual(0);
+    await filter.scrollIntoViewIfNeeded();
+    await expect(filter).toBeInViewport();
     await attach(page, testInfo, "bank-two-accounts-de-375");
   });
 

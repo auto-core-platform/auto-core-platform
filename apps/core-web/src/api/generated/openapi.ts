@@ -11905,6 +11905,7 @@ export interface components {
             label: string | null;
         };
         CreateLegalEntityBankAccountDto: {
+            /** @description IBAN, spaces allowed */
             iban: string;
             /** @description e.g. bank name */
             label?: string;
@@ -26630,7 +26631,7 @@ export interface operations {
             };
         };
         responses: {
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

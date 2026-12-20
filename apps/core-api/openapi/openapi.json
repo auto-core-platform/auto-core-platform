@@ -3848,7 +3848,7 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
@@ -38220,7 +38220,8 @@
         "properties": {
           "iban": {
             "type": "string",
-            "maxLength": 34
+            "maxLength": 42,
+            "description": "IBAN, spaces allowed"
           },
           "label": {
             "type": "string",

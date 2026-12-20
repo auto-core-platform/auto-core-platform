@@ -12,6 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
   ApiQuery,
@@ -104,7 +105,7 @@ export class LegalEntityController {
   @ApiOperation({
     summary: 'Add an additional receiving account (OWNER/ADMIN)',
   })
-  @ApiOkResponse({ type: LegalEntityBankAccountDto })
+  @ApiCreatedResponse({ type: LegalEntityBankAccountDto })
   addBankAccount(
     @Param('id') id: string,
     @Body() dto: CreateLegalEntityBankAccountDto,

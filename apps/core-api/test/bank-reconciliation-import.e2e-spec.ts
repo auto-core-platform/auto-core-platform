@@ -770,6 +770,12 @@ describe('Bank Reconciliation Import (e2e)', () => {
         .set('Authorization', ownerHeaderA)
         .send({ iban: 'at02 2050 3021 0102 3600', label: 'Sparkasse' })
         .expect(201);
+      // The invoice IBAN stays the main account.
+      const entity = await request(app.getHttpServer())
+        .get(`/api/legal-entities/${legalEntityAId}`)
+        .set('Authorization', ownerHeaderA)
+        .expect(200);
+      expect(entity.body.iban).toBe(receivingIbanA);
 
       await importStatement(receivingIbanA, 'S1', 'REF-1-1').expect(200);
       await importStatement(secondIban, 'S2', 'REF-2-2').expect(200);

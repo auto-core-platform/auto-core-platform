@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class CreateLegalEntityBankAccountDto {
-  @ApiProperty({ maxLength: 34 })
+  @ApiProperty({ maxLength: 42, description: 'IBAN, spaces allowed' })
   @IsString()
   @MaxLength(42)
   iban!: string;
