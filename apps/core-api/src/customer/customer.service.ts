@@ -62,6 +62,8 @@ const CUSTOMER_HAS_VEHICLE_PARTIES_CODE = 'CUSTOMER_HAS_VEHICLE_PARTIES';
 const CUSTOMER_IS_BILL_TO_CODE = 'CUSTOMER_IS_BILL_TO';
 const CUSTOMER_RETENTION_BLOCKS_DELETE_CODE =
   'CUSTOMER_RETENTION_BLOCKS_DELETE';
+const CUSTOMER_IS_COST_BEARER_PAYER_CODE = 'CUSTOMER_IS_COST_BEARER_PAYER';
+const CUSTOMER_HAS_SIGNATURE_PROOF_CODE = 'CUSTOMER_HAS_SIGNATURE_PROOF';
 
 function isPrismaCustomerQuery(
   params: unknown,
@@ -113,6 +115,72 @@ async function queryTenantCustomers(
   };
 }
 
+/**
+ * Every model with a required foreign key on `customers` and how `remove` deals with it. The schema guard spec
+ * fails when a new table joins this list without being handled (AUT-2817).
+ */
+export const CUSTOMER_DELETE_REFERENCE_MODELS = [
+  'CostBearerPayer',
+  'CustomerCommunicationState',
+  'CustomerConsent',
+  'CustomerConsentUnsubscribeToken',
+  'CustomerContactPoint',
+  'CustomerDunningBlock',
+  'CustomerNote',
+  'CustomerPrivacyNoticeReceipt',
+  'Invoice',
+  'LegacyDocument',
+  'LoanerBooking',
+  'SalesOrder',
+  'SignatureRequest',
+  'TyreSet',
+  'VehicleParty',
+  'VehicleSale',
+  'WorkshopOrder',
+] as const;
+
+/**
+ * A signature request that carries no proof: a privacy declaration that was never signed and holds no evidence or
+ * legal hold. Deleting the customer ends these (AUT-2817); everything else blocks the delete.
+ */
+const signatureRequestDeletableWhere: Prisma.SignatureRequestWhereInput = {
+  kind: 'CUSTOMER_PRIVACY_DECLARATION',
+  status: { not: 'SIGNED' },
+  signed_at: null,
+  late_signature_at: null,
+  signed_pdf_key: null,
+  evidence_key: null,
+  legal_hold: false,
+};
+
+async function deleteUnsignedSignatureRequests(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  customerId: string,
+) {
+  const where: Prisma.SignatureRequestWhereInput = {
+    tenant_id: tenantId,
+    customer_id: customerId,
+    ...signatureRequestDeletableWhere,
+  };
+  const requests = await tx.signatureRequest.findMany({
+    where,
+    select: { id: true },
+  });
+  if (requests.length === 0) return;
+  const ids = requests.map((request) => request.id);
+  await tx.signatureRequest.updateMany({
+    where: { tenant_id: tenantId, id: { in: ids } },
+    data: { replaces_request_id: null },
+  });
+  await tx.signatureRequestEvent.deleteMany({
+    where: { tenant_id: tenantId, signature_request_id: { in: ids } },
+  });
+  await tx.signatureRequest.deleteMany({
+    where: { tenant_id: tenantId, id: { in: ids } },
+  });
+}
+
 async function getCustomerReferenceCounts(
   prisma: PrismaService,
   tenantId: string,
@@ -136,6 +204,9 @@ async function getCustomerReferenceCounts(
     loanerBookings,
     tyreSets,
     legacyDocuments,
+    costBearerPayers,
+    signatureProofs,
+    privacyReceipts,
   ] = await Promise.all([
     // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
     prisma.salesOrder.count({ where: tenantScoped }),
@@ -172,6 +243,17 @@ async function getCustomerReferenceCounts(
         OR: [{ customer_id: customerId }, { bill_to_customer_id: customerId }],
       },
     }),
+    prisma.costBearerPayer.count({
+      where: { tenant_id: tenantId, payer_customer_id: customerId },
+    }),
+    prisma.signatureRequest.count({
+      where: {
+        tenant_id: tenantId,
+        customer_id: customerId,
+        NOT: signatureRequestDeletableWhere,
+      },
+    }),
+    prisma.customerPrivacyNoticeReceipt.count({ where: tenantScoped }),
   ]);
   return {
     salesOrders,
@@ -188,6 +270,9 @@ async function getCustomerReferenceCounts(
     loanerBookings,
     tyreSets,
     legacyDocuments,
+    costBearerPayers,
+    signatureProofs,
+    privacyReceipts,
   };
 }
 
@@ -568,6 +653,22 @@ export class CustomerService {
       });
     }
 
+    if (counts.costBearerPayers > 0) {
+      throw new ConflictException({
+        code: CUSTOMER_IS_COST_BEARER_PAYER_CODE,
+        message:
+          'Customer cannot be deleted while it is a cost bearer payer. Remove the payer assignment first.',
+      });
+    }
+
+    if (counts.signatureProofs > 0 || counts.privacyReceipts > 0) {
+      throw new ConflictException({
+        code: CUSTOMER_HAS_SIGNATURE_PROOF_CODE,
+        message:
+          'Customer cannot be deleted while signature proof exists. Use erasure processing or wait for retention expiry.',
+      });
+    }
+
     if (counts.vehicles > 0) {
       throw new BadRequestException({
         code: CUSTOMER_HAS_VEHICLES_CODE,
@@ -603,6 +704,7 @@ export class CustomerService {
       await tx.customerConsentUnsubscribeToken.deleteMany({
         where: { tenant_id: tenantId, customer_id: id },
       });
+      await deleteUnsignedSignatureRequests(tx, tenantId, id);
       await tx.customerCommunicationState.deleteMany({
         where: { tenant_id: tenantId, customer_id: id },
       });
