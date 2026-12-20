@@ -1,6 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { AttendanceEventSource, AttendanceEventType } from '@prisma/client';
+import {
+  AttendanceEventSource,
+  AttendanceEventType,
+  Prisma,
+} from '@prisma/client';
 import { isRetryableTransactionError } from '../common/prisma/is-retryable-transaction-error.js';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { EFFECTIVE_ATTENDANCE_WHERE } from './hr-attendance-sequence.js';
@@ -11,11 +15,47 @@ const MAX_CLOSE_SHIFT_ATTEMPTS = 3;
 const INACTIVE_AUTO_CLOSE_NOTE =
   'Auto-Close: Mitarbeiter inaktiv, Ende unbekannt – bitte prüfen';
 
+type ShiftTx = Pick<Prisma.TransactionClient, 'attendanceEvent'>;
+
 /**
- * Nightly scheduled job that force-closes open/orphaned attendance shifts.
+ * Start of the open shift: first effective CLOCK_IN after the last CLOCK_OUT.
+ * Falls back to the latest event when no CLOCK_IN is found.
+ */
+async function findOpenShiftStart(
+  tx: ShiftTx,
+  tenantId: string,
+  employeeId: string,
+  fallback: Date,
+): Promise<Date> {
+  const lastOut = await tx.attendanceEvent.findFirst({
+    where: {
+      tenant_id: tenantId,
+      employee_id: employeeId,
+      type: AttendanceEventType.CLOCK_OUT,
+      ...EFFECTIVE_ATTENDANCE_WHERE,
+    },
+    orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
+    select: { occurred_at: true },
+  });
+  const firstIn = await tx.attendanceEvent.findFirst({
+    where: {
+      tenant_id: tenantId,
+      employee_id: employeeId,
+      type: AttendanceEventType.CLOCK_IN,
+      ...(lastOut ? { occurred_at: { gt: lastOut.occurred_at } } : {}),
+      ...EFFECTIVE_ATTENDANCE_WHERE,
+    },
+    orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
+    select: { occurred_at: true },
+  });
+  return new Date(firstIn?.occurred_at ?? fallback);
+}
+
+/**
+ * Hourly scheduled job that force-closes open/orphaned attendance shifts.
  *
  * Runs hourly (ADR-0020 §4.2, Feature Spec ruling 13, AUT-3007) and closes only
- * shifts whose latest event is older than 14 hours, so night shifts across
+ * shifts that have been open for more than 14 hours (counted from the shift start), so night shifts across
  * midnight stay open.
  * Sets type = CLOCK_OUT, source = AUTO_SHIFT_CLOSE, occurred_at = now.
  *
@@ -59,9 +99,12 @@ export class HrAttendanceSchedulerService {
       _max: { occurred_at: true },
     });
 
+    // The 14-hour rule counts from the shift start (first CLOCK_IN after the
+    // last CLOCK_OUT), not from the latest event, so it is checked per open
+    // shift inside the close transaction.
     const cutoff = openShiftCutoff(now);
     const activePastGroups = grouped.filter(
-      (g) => g._max.occurred_at && new Date(g._max.occurred_at) < cutoff,
+      (g) => g._max.occurred_at && new Date(g._max.occurred_at) < now,
     );
 
     if (activePastGroups.length === 0) {
@@ -150,8 +193,18 @@ export class HrAttendanceSchedulerService {
             if (
               !latest ||
               latest.type === AttendanceEventType.CLOCK_OUT ||
-              new Date(latest.occurred_at) >= cutoff
+              new Date(latest.occurred_at) >= now
             ) {
+              return false;
+            }
+
+            const shiftStart = await findOpenShiftStart(
+              tx,
+              tenantId,
+              employeeId,
+              latest.occurred_at,
+            );
+            if (shiftStart >= cutoff) {
               return false;
             }
 

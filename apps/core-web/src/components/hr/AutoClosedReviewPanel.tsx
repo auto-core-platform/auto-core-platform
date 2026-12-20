@@ -17,7 +17,7 @@ type AutoClosedReviewPanelProps = {
   onReview: (employeeId: string, day: string) => void
 }
 
-/** Open task for the manager: shifts the 23:59 job closed that nobody has checked or corrected yet. */
+/** Open task for the manager: shifts the auto-close job (open more than 14 hours) closed that nobody has checked or corrected yet. */
 export function AutoClosedReviewPanel({ today, timezone, employeeNames, onReview }: AutoClosedReviewPanelProps) {
   const { t } = useTranslation('hr')
   const { data: events = [] } = useHrAttendance(addLocalDays(today, -LOOKBACK_DAYS), today)

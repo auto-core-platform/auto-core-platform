@@ -60,7 +60,7 @@ describe('MechanicSchedulerService', () => {
     expect(call2.data.pause_reason).toBe(LaborPauseReason.AUTO_SHIFT_CLOSE);
   });
 
-  it('AUT-3007: queries only open entries started more than 14 hours ago (22:00 night shift stays open, 07:00 is closed)', async () => {
+  it('AUT-3007: queries only open entries started more than 14 hours ago (cutoff filter of the query)', async () => {
     (mockSystemPrisma.laborEntry.findMany as jest.Mock).mockResolvedValue([]);
     const before = Date.now();
 

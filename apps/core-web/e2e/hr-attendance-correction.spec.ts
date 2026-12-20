@@ -5,7 +5,7 @@ import { formatLocalDateInZone, zonedWallClockToUtc } from '../src/lib/format/ti
 
 /**
  * AUT-1377: the workshop manager adds a forgotten clock-out with time and note, cancels a wrong entry with a reason
- * (the original stays visible), and checks and corrects shifts the 23:59 job closed. Invalid sequences show a
+ * (the original stays visible), and checks and corrects shifts the auto-close job closed. Invalid sequences show a
  * German error. Dates come from the real clock in the tenant time zone, never from literals.
  */
 const ZONE = 'Europe/Vienna'

@@ -18,9 +18,11 @@ describe('shift-close @Cron time zone', () => {
   ])('%s runs hourly in Europe/Vienna', (name, handler) => {
     const options = Reflect.getMetadata(SCHEDULE_CRON_OPTIONS, handler) as {
       name?: string;
+      cronTime?: string;
       timeZone?: string;
     };
     expect(options.name).toBe(name);
+    expect(options.cronTime).toBe('0 * * * *');
     expect(options.timeZone).toBe('Europe/Vienna');
   });
 });

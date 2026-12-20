@@ -54,7 +54,7 @@ The registry holds 25 names; QA runs 18 Scheduler jobs. The rows marked "not yet
 2. Pause (do not delete) the `cron-*` Scheduler jobs so nothing calls the internal endpoint twice. Jobs are guarded by an advisory lock, but pausing keeps the load predictable.
 3. Check in the logs that the in-process crons fire again.
 
-Time zone: the in-process `@Cron` decorators set no `timeZone`, so they run in container time (UTC on Cloud Run), while the Scheduler jobs run in `Europe/Vienna`. Daily jobs such as `customer-consent-proof-purge` (`23 3 * * *`) therefore fire at a different absolute time after a rollback.
+Time zone: the in-process `@Cron` decorators set no `timeZone` (except `hr-shift-close` and `mechanic-shift-close`, which use `Europe/Vienna`), so the others run in container time (UTC on Cloud Run), while the Scheduler jobs run in `Europe/Vienna`. Daily jobs such as `customer-consent-proof-purge` (`23 3 * * *`) therefore fire at a different absolute time after a rollback.
 
 To go back to HTTP mode, set `_SCHEDULER_MODE: http` and resume the Scheduler jobs.
 
