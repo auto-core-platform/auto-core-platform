@@ -2685,6 +2685,28 @@
         ]
       }
     },
+    "/api/purchase-invoices/tax-policy": {
+      "get": {
+        "operationId": "PurchaseInvoiceController_taxPolicy",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseTaxPolicyResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "VAT rates of the active site legal entity country for incoming bills (AUT-2883)",
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
     "/api/purchase-invoices/duplicate-check": {
       "get": {
         "operationId": "PurchaseInvoiceController_duplicateCheck",
@@ -36859,6 +36881,34 @@
           "createdAt"
         ]
       },
+      "PurchaseTaxPolicyResponseDto": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ]
+          },
+          "allowedRates": {
+            "description": "VAT rates a domestic bill line may carry, standard rate first.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "defaultRate": {
+            "type": "number",
+            "description": "Standard rate preselected for new lines."
+          }
+        },
+        "required": [
+          "country",
+          "allowedRates",
+          "defaultRate"
+        ]
+      },
       "PurchaseInvoiceSummaryBucketDto": {
         "type": "object",
         "properties": {
@@ -38035,6 +38085,12 @@
               "$ref": "#/components/schemas/SourceCategoryDefinitionDto"
             }
           },
+          "optional_source_categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceCategoryDefinitionDto"
+            }
+          },
           "mapping_readiness": {
             "$ref": "#/components/schemas/AccountingProfileReadinessDto"
           }
@@ -38050,6 +38106,7 @@
           "export_missing_fields",
           "mapping_rules",
           "required_source_categories",
+          "optional_source_categories",
           "mapping_readiness"
         ]
       },
@@ -45292,6 +45349,10 @@
           "profileVersion": {
             "type": "number"
           },
+          "profileCode": {
+            "type": "string",
+            "example": "ACP-RZL-AT-EUR-1"
+          },
           "previewHash": {
             "type": "string"
           },
@@ -45336,6 +45397,7 @@
           "dateFrom",
           "dateTo",
           "profileVersion",
+          "profileCode",
           "previewHash",
           "documentCount",
           "leftOut",
@@ -46866,6 +46928,11 @@
             "type": "string",
             "nullable": true
           },
+          "collective_count": {
+            "type": "number",
+            "nullable": true,
+            "description": "Payments of a collective booking kept as one row (AUT-2911); null otherwise."
+          },
           "bank_ref": {
             "type": "string"
           },
@@ -46935,6 +47002,7 @@
           "remitter_name",
           "remitter_iban_last4",
           "reference_text",
+          "collective_count",
           "bank_ref",
           "status",
           "version",

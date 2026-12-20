@@ -199,6 +199,7 @@ export type AccountingProfileRecord = {
   export_missing_fields: string[]
   mapping_rules: AccountingMappingRule[]
   required_source_categories: SourceCategoryDefinition[]
+  optional_source_categories: SourceCategoryDefinition[]
   mapping_readiness: AccountingProfileReadiness
 }
 

@@ -168,6 +168,10 @@ The preview returns `leftOut` (count, signed gross sum, documents with number, d
 - **Global export blockers** (`ACCOUNTING_MAPPING_INCOMPLETE`, no document attached) appear in preview and block generation while any of these is missing: firm number, a Steuercode for 20%, 13% or 10% VAT, the pinned format identifier `RZL-FIBU-IMPORT-ACP-DRAFT-1`, chart, account length or default debtor account. The UI pins the format identifier when the profile code is RZL.
 - **Issuance is unaffected.** RZL export settings are not part of `mapping_readiness`, which gates issuance. AT entities already default to the RZL profile code, so putting these fields there would have blocked invoicing.
 
+## UI marking of the draft format (AUT-2887)
+
+The RZL profile block (settings, export tab) says "Vorläufiges Format. Bitte vor dem ersten Import mit dem Steuerberater abstimmen." (DE/EN) with an info hint listing the 13 draft columns. The same one-line mark also sits in the export card next to Vorschau/Erstellen. It reads the profile code from the profile, or from the preview response (`profileCode`) for export-only roles without profile access. The official RZL import format is a separate effort.
+
 ## Release gate
 
 - Environment variable `ACCOUNTING_EXPORT_RZL_SERIALIZER_ENABLED`, default **off** (listed in `.env.example` and the env schema).

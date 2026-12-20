@@ -3361,7 +3361,9 @@
     },
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": {
       "public": true,
-      "params": []
+      "params": [
+        "rates"
+      ]
     },
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE": {
       "public": true,

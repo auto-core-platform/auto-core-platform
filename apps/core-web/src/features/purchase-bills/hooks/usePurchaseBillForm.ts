@@ -13,6 +13,7 @@ import {
   useUpdatePurchaseInvoice,
 } from '@/api/usePurchaseInvoices'
 import { useVendor } from '@/api/vendors'
+import { usePurchaseTaxPolicy } from './usePurchaseTaxPolicy'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { getSaveErrorMessage } from '@/lib/save-error-message'
 import { i18n } from '@/lib/i18n'
@@ -36,7 +37,7 @@ import {
   parseDocumentTotal,
   toLocalDateIsoString,
 } from '../bill-utils'
-import type { BillLine, StagedBillItem } from '../types'
+import type { BillLine, PurchaseBillSnapshot, StagedBillItem } from '../types'
 import { computeDueDate, computeSkonto, type VendorPaymentTerms } from '../payment-terms'
 import { usePurchaseBillAutosave } from './usePurchaseBillAutosave'
 import { uploadNewPurchaseInvoiceDocument } from '@/api/purchase-invoice-document'
@@ -674,25 +675,149 @@ export function useBillPaymentTerms(params: {
   }
 }
 
+function initialBillFields(initialData: PurchaseInvoice | undefined, initialVendorId?: string) {
+  return {
+    vendorId: resolveInitialVendorId(initialData?.vendor_id, initialVendorId),
+    vendorInvoiceNumber: initialData?.vendor_invoice_number ?? '',
+    invoiceDate: formatDateField(initialData?.invoice_date, () => format(new Date(), 'yyyy-MM-dd')),
+    documentTotal: formatDocumentTotalInput(initialData?.document_total),
+  }
+}
+
+type SnapshotSaveContext = {
+  initialData: PurchaseInvoice | undefined
+  updateMutation: ReturnType<typeof useUpdatePurchaseInvoice>
+  vendor: Parameters<typeof buildPurchaseInvoiceMutationPayload>[6]
+  setServerInvoice: (invoice: PurchaseInvoice) => void
+}
+
+/** Autosave of an edited bill: sends the snapshot and keeps the server's amounts. */
+async function saveBillSnapshot(
+  { initialData, updateMutation, vendor, setServerInvoice }: SnapshotSaveContext,
+  snapshot: Omit<PurchaseBillSnapshot, 'immediate'> & { signal: AbortSignal },
+) {
+  if (!initialData) return
+  const saved = (await updateMutation.mutateAsync({
+    id: initialData.id,
+    payload: buildPurchaseInvoiceMutationPayload(
+      snapshot.vendorId,
+      snapshot.vendorInvoiceNumber,
+      snapshot.invoiceDate,
+      snapshot.dueDate,
+      snapshot.lines,
+      snapshot.documentTotal,
+      vendor,
+    ),
+    signal: snapshot.signal,
+  })) as PurchaseInvoice | undefined
+  if (saved?.total_amount != null) setServerInvoice(saved)
+}
+
+type QueuedBillFields = {
+  vendorId?: string
+  vendorInvoiceNumber?: string
+  invoiceDate?: string
+  dueDate?: string
+  documentTotal?: string
+  lines?: BillLine[]
+}
+
+/** Autosave snapshot: the fields a change names win, every other field keeps its current value. */
+function mergeQueuedBillFields(
+  current: Required<QueuedBillFields>,
+  next: QueuedBillFields,
+): Required<QueuedBillFields> {
+  const changed = Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined))
+  return { ...current, ...changed }
+}
+
+/** Site VAT policy and the line defaults it gives for the chosen supplier (AUT-2883). */
+function usePurchaseTaxDefaults(vendor: Parameters<typeof taxDefaultsForVendor>[0]) {
+  const taxPolicy = usePurchaseTaxPolicy()
+  return { taxPolicy, taxDefaults: taxDefaultsForVendor(vendor, taxPolicy) }
+}
+
+type SubmitParams = {
+  isEdit: boolean
+  initialId: string | undefined
+  fields: Pick<QueuedBillFieldsAll, 'vendorId' | 'vendorInvoiceNumber' | 'invoiceDate' | 'dueDate' | 'documentTotal'>
+  lines: BillLine[]
+  vendorTerms: Parameters<typeof buildPurchaseInvoiceMutationPayload>[6]
+  documentFile: File | null
+  acknowledgeTotalDifference: boolean
+  mutations: {
+    createMutation: ReturnType<typeof useCreatePurchaseInvoice>
+    updateMutation: ReturnType<typeof useUpdatePurchaseInvoice>
+    postMutation: ReturnType<typeof usePostPurchaseInvoice>
+    deleteLineMutation: ReturnType<typeof useDeletePurchaseInvoiceLine>
+  }
+  flush: Parameters<typeof executePostPurchaseBill>[0]['flush']
+  onSuccess: Parameters<typeof executePostPurchaseBill>[0]['onSuccess']
+  onInvalid: Parameters<typeof executePostPurchaseBill>[0]['onInvalid']
+}
+
+type QueuedBillFieldsAll = Required<QueuedBillFields>
+
+/** Create-draft and post actions with their busy flags; the main action only locks while posting or creating (AUT-2641). */
+function usePurchaseBillSubmit(params: SubmitParams) {
+  const [isPosting, setIsPosting] = useState(false)
+  const [isCreating, setIsCreating] = useState(false)
+  const { createMutation, updateMutation, postMutation, deleteLineMutation } = params.mutations
+
+  const handleCreateDraft = () =>
+    executeCreatePurchaseBillDraft({
+      ...params.fields,
+      onInvalid: params.onInvalid,
+      lines: params.lines,
+      vendorTerms: params.vendorTerms,
+      createMutation,
+      documentFile: params.documentFile,
+      onSuccess: params.onSuccess,
+      setIsCreating,
+    })
+
+  const handlePost = () => {
+    if (!params.isEdit || !params.initialId || isPosting) return
+    return executePostPurchaseBill({
+      ...params.fields,
+      initialId: params.initialId,
+      acknowledgeTotalDifference: params.acknowledgeTotalDifference,
+      lines: params.lines,
+      vendorTerms: params.vendorTerms,
+      updateMutation,
+      postMutation,
+      flush: params.flush,
+      onSuccess: params.onSuccess,
+      setIsPosting,
+      onInvalid: params.onInvalid,
+    })
+  }
+
+  const isPending = [
+    createMutation.isPending,
+    updateMutation.isPending,
+    postMutation.isPending,
+    deleteLineMutation.isPending,
+    isPosting,
+    isCreating,
+  ].some(Boolean)
+  const isPostLocked = [isPosting, postMutation.isPending, isCreating].some(Boolean)
+
+  return { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost }
+}
+
 export function usePurchaseBillForm({ initialData, initialVendorId, initialReceiptId, onSuccess, onCancel }: PurchaseBillFormProps) {
   const isEdit = Boolean(initialData)
 
-  const [vendorId, setVendorId] = useState(() => resolveInitialVendorId(initialData?.vendor_id, initialVendorId))
-  const [vendorInvoiceNumber, setVendorInvoiceNumber] = useState(
-    initialData?.vendor_invoice_number ?? '',
-  )
-  const [invoiceDate, setInvoiceDate] = useState(() =>
-    formatDateField(initialData?.invoice_date, () => format(new Date(), 'yyyy-MM-dd')),
-  )
-  const [documentTotal, setDocumentTotal] = useState(() =>
-    formatDocumentTotalInput(initialData?.document_total),
-  )
+  const [initial] = useState(() => initialBillFields(initialData, initialVendorId))
+  const [vendorId, setVendorId] = useState(initial.vendorId)
+  const [vendorInvoiceNumber, setVendorInvoiceNumber] = useState(initial.vendorInvoiceNumber)
+  const [invoiceDate, setInvoiceDate] = useState(initial.invoiceDate)
+  const [documentTotal, setDocumentTotal] = useState(initial.documentTotal)
   // Amounts always come from the server (AUT-2570): the saved bill, refreshed after every autosave.
   const [serverInvoice, setServerInvoice] = useState<PurchaseInvoice | undefined>(initialData)
   const [receiptFilter, setReceiptFilter] = useState('')
   const [documentFile, setDocumentFile] = useState<File | null>(null)
-  const [isPosting, setIsPosting] = useState(false)
-  const [isCreating, setIsCreating] = useState(false)
 
   const quickEntry = usePurchaseBillQuickEntry()
   const vendorData = usePurchaseBillVendorData(
@@ -702,6 +827,8 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     receiptFilter,
   )
 
+  const { taxPolicy, taxDefaults } = usePurchaseTaxDefaults(vendorData.selectedVendor)
+
   const createMutation = useCreatePurchaseInvoice()
   const updateMutation = useUpdatePurchaseInvoice()
   const postMutation = usePostPurchaseInvoice()
@@ -710,43 +837,16 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const { saveStatus, triggerAutoSave, flush, clearPendingSave, abortInFlightSave } =
     usePurchaseBillAutosave({
       enabled: isEdit,
-      save: async (snapshot) => {
-        if (!initialData) return
-        const saved = (await updateMutation.mutateAsync({
-          id: initialData.id,
-          payload: buildPurchaseInvoiceMutationPayload(
-            snapshot.vendorId,
-            snapshot.vendorInvoiceNumber,
-            snapshot.invoiceDate,
-            snapshot.dueDate,
-            snapshot.lines,
-            snapshot.documentTotal,
-            vendorData.selectedVendor,
-          ),
-          signal: snapshot.signal,
-        })) as PurchaseInvoice | undefined
-        if (saved?.total_amount != null) setServerInvoice(saved)
-      },
+      save: (snapshot) =>
+        saveBillSnapshot({ initialData, updateMutation, vendor: vendorData.selectedVendor, setServerInvoice }, snapshot),
     })
 
-  const queueSave = (
-    next: {
-      vendorId?: string
-      vendorInvoiceNumber?: string
-      invoiceDate?: string
-      dueDate?: string
-      documentTotal?: string
-      lines?: BillLine[]
-    },
-    immediate = false,
-  ) => {
+  const queueSave = (next: QueuedBillFields, immediate = false) => {
     triggerAutoSave({
-      vendorId: next.vendorId ?? vendorId,
-      vendorInvoiceNumber: next.vendorInvoiceNumber ?? vendorInvoiceNumber,
-      invoiceDate: next.invoiceDate ?? invoiceDate,
-      dueDate: next.dueDate ?? dueDate,
-      documentTotal: next.documentTotal ?? documentTotal,
-      lines: next.lines ?? linesManager.lines,
+      ...mergeQueuedBillFields(
+        { vendorId, vendorInvoiceNumber, invoiceDate, dueDate, documentTotal, lines: linesManager.lines },
+        next,
+      ),
       immediate,
     })
   }
@@ -757,7 +857,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     isEdit,
     unbilledItems: vendorData.unbilledItems,
     stagedItem: quickEntry.stagedItem,
-    taxDefaults: taxDefaultsForVendor(vendorData.selectedVendor),
+    taxDefaults,
     newQty: quickEntry.newQty,
     onClearQuickEntry: quickEntry.clearQuickEntry,
     onQueueSave: queueSave,
@@ -799,57 +899,24 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
 
   const required = useRequiredFieldErrors(vendorId, vendorInvoiceNumber, linesManager.lines.length)
 
-  const handleCreateDraft = () =>
-    executeCreatePurchaseBillDraft({
-      onInvalid: required.handleInvalid,
-      vendorId,
-      vendorInvoiceNumber,
-      invoiceDate,
-      dueDate,
-      documentTotal,
-      lines: linesManager.lines,
-      vendorTerms: vendorData.selectedVendor,
-      createMutation,
-      documentFile,
-      onSuccess,
-      setIsCreating,
-    })
-
-  const handlePost = () => {
-    if (!isEdit || !initialData || isPosting) return
-    return executePostPurchaseBill({
-      initialId: initialData.id,
-      vendorId,
-      vendorInvoiceNumber,
-      invoiceDate,
-      dueDate,
-      documentTotal,
-      acknowledgeTotalDifference: totalDifference !== null && totalDifference !== 0,
-      lines: linesManager.lines,
-      vendorTerms: vendorData.selectedVendor,
-      updateMutation,
-      postMutation,
-      flush,
-      onSuccess,
-      setIsPosting,
-      onInvalid: required.handleInvalid,
-    })
-  }
-
-  const isPending = [
-    createMutation.isPending,
-    updateMutation.isPending,
-    postMutation.isPending,
-    deleteLineMutation.isPending,
-    isPosting,
-    isCreating,
-  ].some(Boolean)
-  /** The main action stays clickable while autosave runs (AUT-2641): only posting itself locks it. */
-  const isPostLocked = [isPosting, postMutation.isPending, isCreating].some(Boolean)
+  const { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost } = usePurchaseBillSubmit({
+    isEdit,
+    initialId: initialData?.id,
+    fields: { vendorId, vendorInvoiceNumber, invoiceDate, dueDate, documentTotal },
+    lines: linesManager.lines,
+    vendorTerms: vendorData.selectedVendor,
+    documentFile,
+    acknowledgeTotalDifference: Boolean(totalDifference),
+    mutations: { createMutation, updateMutation, postMutation, deleteLineMutation },
+    flush,
+    onSuccess,
+    onInvalid: required.handleInvalid,
+  })
 
   return {
     isEdit,
     initialData,
+    taxPolicy,
     onCancel,
     requiredErrors: required.requiredErrors,
     vendorId,

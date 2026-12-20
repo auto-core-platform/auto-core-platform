@@ -803,7 +803,7 @@
     "PURCHASE_INVOICE_QTY_TOO_LARGE": "Menge zu groß (max. {{max}}).",
     "PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE": "Die Menge einer Zeile darf nicht 0 sein (mit Bestellbezug größer als 0).",
     "PURCHASE_INVOICE_QUANTITY_TOO_MANY_DECIMALS": "Die Menge darf höchstens 3 Nachkommastellen haben.",
-    "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": "Der Steuersatz muss 0, 10, 13 oder 20 Prozent betragen.",
+    "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": "Der Steuersatz muss einer von {{rates}} Prozent sein.",
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE": "Bei innergemeinschaftlichem Erwerb, Reverse Charge und Drittland muss der Steuersatz 0 % sein.",
     "PURCHASE_INVOICE_TOTAL_MISMATCH": "Die Summe weicht vom Betrag laut Beleg ab. Bitte bestätigen.",
     "PURCHASE_INVOICE_TOTAL_NOT_POSITIVE": "Die Rechnungssumme muss größer als 0 sein. Eine Lieferantengutschrift wird später als eigener Beleg erfasst.",

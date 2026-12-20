@@ -1131,6 +1131,7 @@
     "unknownPayee": "Unbekannter Empfänger",
     "ibanMask": "IBAN •••• {{last4}}",
     "referenceLabel": "Verwendungszweck",
+    "collectiveBooking": "Sammelbuchung, {{n}} Zahlungen",
     "bankRefLabel": "Bankreferenz",
     "bookingDateLabel": "Buchungstag",
     "suggestionsHeading": "Vorschläge",

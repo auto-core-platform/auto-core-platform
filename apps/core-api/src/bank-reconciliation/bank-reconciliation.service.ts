@@ -175,6 +175,7 @@ function toTransactionDto(row: {
   remitter_name: string | null;
   remitter_iban_last4: string | null;
   reference_text: string | null;
+  collective_count?: number | null;
   bank_ref: string;
   status: BankTransactionStatus;
   version: number;
@@ -210,6 +211,7 @@ function toTransactionDto(row: {
     remitter_name: row.remitter_name,
     remitter_iban_last4: row.remitter_iban_last4,
     reference_text: row.reference_text,
+    collective_count: row.collective_count ?? null,
     bank_ref: row.bank_ref,
     status: row.status,
     version: row.version,
@@ -387,6 +389,7 @@ export class BankReconciliationService {
               ? entry.remitterIban.slice(-4)
               : null,
             reference_text: entry.referenceText,
+            collective_count: entry.collectiveCount ?? null,
             bank_ref: entry.bankRef,
             status: entry.isCredit
               ? BankTransactionStatus.UNMATCHED

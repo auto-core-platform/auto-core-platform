@@ -22,8 +22,8 @@ import {
   PURCHASE_INVOICE_CANCEL_ERROR_CODES,
   PurchaseInvoiceLifecycleService,
 } from './purchase-invoice-lifecycle.service.js';
-import { resolveCurrentUser } from '../site/site.authorization.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import { resolveCurrentUser } from '../site/site.authorization.js';
 import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
 import {
   toListRowWithPaymentSummary,
@@ -34,6 +34,7 @@ import {
   aggregatePoItemTotals,
   assertPurchaseInvoiceInput,
   calculateLineAmounts,
+  resolvePurchaseTaxPolicy,
   validatePoItemsAvailability,
   normalizeVendorInvoiceNumber,
   PoItemWithOrderVendor,
@@ -73,6 +74,21 @@ export class PurchaseInvoiceService {
     private readonly paymentService: PurchaseInvoicePaymentService,
     private readonly siteContext: SiteContextService,
   ) {}
+
+  /** VAT rates of the legal entity country behind the caller's active site. */
+  private async resolveTaxPolicy(tenantId: string) {
+    return resolvePurchaseTaxPolicy(
+      this.prisma,
+      tenantId,
+      await this.siteContext.getSiteId(),
+    );
+  }
+
+  /** Allowed VAT rates and the preselected standard rate for the bill form. */
+  async getTaxPolicy() {
+    const tenantId = await this.tenantContext.getTenantId();
+    return this.resolveTaxPolicy(tenantId);
+  }
 
   async getUnbilledReceipts(vendorId: string, invoiceId?: string) {
     const tenantId = await this.tenantContext.getTenantId();
@@ -295,6 +311,7 @@ export class PurchaseInvoiceService {
       tenantId,
       data.legalEntityId,
     );
+    const taxPolicy = await this.resolveTaxPolicy(tenantId);
     const poItemTotals = aggregatePoItemTotals(items);
 
     const invoice = await this.prisma.$transaction(async (tx) => {
@@ -311,7 +328,11 @@ export class PurchaseInvoiceService {
         poItemTotals,
       );
 
-      const { linesData, totalAmount } = calculateLineAmounts(items, tenantId);
+      const { linesData, totalAmount } = calculateLineAmounts(
+        items,
+        tenantId,
+        taxPolicy,
+      );
 
       const created = await tx.purchaseInvoice.create({
         data: {
@@ -360,6 +381,7 @@ export class PurchaseInvoiceService {
     const requestedLegalEntityId = data.legalEntityId
       ? await this.resolveLegalEntityId(tenantId, data.legalEntityId)
       : null;
+    const taxPolicy = await this.resolveTaxPolicy(tenantId);
     const poItemTotals = aggregatePoItemTotals(items);
 
     const updatedInvoice = await this.prisma.$transaction(async (tx) => {
@@ -415,7 +437,11 @@ export class PurchaseInvoiceService {
       });
 
       // 4. Update invoice header and create new lines
-      const { linesData, totalAmount } = calculateLineAmounts(items, tenantId);
+      const { linesData, totalAmount } = calculateLineAmounts(
+        items,
+        tenantId,
+        taxPolicy,
+      );
 
       await tx.purchaseInvoice.updateMany({
         where: { id, tenant_id: tenantId },

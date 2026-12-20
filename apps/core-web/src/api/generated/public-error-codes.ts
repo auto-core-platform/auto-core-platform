@@ -1173,6 +1173,7 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
   PLATFORM_TENANT_SLUG_TAKEN: ["existingTenantName","suggestedSlug"],
   PURCHASE_INVOICE_QTY_EXCEEDS_PENDING: ["sku","requested","pending"],
   PURCHASE_INVOICE_QTY_TOO_LARGE: ["max"],
+  PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED: ["rates"],
   PURCHASE_INVOICE_TOTAL_TOO_LARGE: ["max"],
   PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE: ["max"],
   PURCHASE_ORDER_NOT_RECEIVABLE: ["status"],

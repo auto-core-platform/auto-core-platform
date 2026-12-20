@@ -819,6 +819,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-invoices/tax-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** VAT rates of the active site legal entity country for incoming bills (AUT-2883) */
+        get: operations["PurchaseInvoiceController_taxPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-invoices/duplicate-check": {
         parameters: {
             query?: never;
@@ -11477,6 +11494,14 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        PurchaseTaxPolicyResponseDto: {
+            /** @enum {string} */
+            country: "AT" | "DE";
+            /** @description VAT rates a domestic bill line may carry, standard rate first. */
+            allowedRates: number[];
+            /** @description Standard rate preselected for new lines. */
+            defaultRate: number;
+        };
         PurchaseInvoiceSummaryBucketDto: {
             count: number;
             /** @example 763.20 */
@@ -11870,6 +11895,7 @@ export interface components {
             export_missing_fields: string[];
             mapping_rules: components["schemas"]["AccountingMappingRuleDto"][];
             required_source_categories: components["schemas"]["SourceCategoryDefinitionDto"][];
+            optional_source_categories: components["schemas"]["SourceCategoryDefinitionDto"][];
             mapping_readiness: components["schemas"]["AccountingProfileReadinessDto"];
         };
         UpdateAccountingProfileDto: {
@@ -14000,6 +14026,8 @@ export interface components {
             dateFrom: string;
             dateTo: string;
             profileVersion: number;
+            /** @example ACP-RZL-AT-EUR-1 */
+            profileCode: string;
             previewHash: string;
             documentCount: number;
             /** @description Documents the profile cannot book; not in the file. */
@@ -14458,6 +14486,8 @@ export interface components {
             remitter_name: string | null;
             remitter_iban_last4: string | null;
             reference_text: string | null;
+            /** @description Payments of a collective booking kept as one row (AUT-2911); null otherwise. */
+            collective_count: number | null;
             bank_ref: string;
             status: components["schemas"]["BankTransactionStatus"];
             version: number;
@@ -25887,6 +25917,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseInvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseInvoiceController_taxPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseTaxPolicyResponseDto"];
                 };
             };
         };
