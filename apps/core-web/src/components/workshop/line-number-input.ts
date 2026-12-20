@@ -27,7 +27,7 @@ function validatePrice(raw: string): LineNumberResult {
   if (text.startsWith('-')) return { ok: false, error: 'priceNegative' }
   const parsed = parseEuroInput(text)
   if (parsed !== null) return exceedsLineItemLimit('price', parsed) ? { ok: false, error: 'tooLarge' } : { ok: true, value: parsed }
-  return { ok: false, error: /,\d{3,}$/.test(text) ? 'tooManyDecimals' : 'notANumber' }
+  return { ok: false, error: /[.,]\d{3,}$/.test(text) ? 'tooManyDecimals' : 'notANumber' }
 }
 
 /** Validates a typed quantity, price or hours value (comma or dot). Never corrects the value silently. */

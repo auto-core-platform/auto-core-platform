@@ -17,6 +17,7 @@ describe('validateLineNumber', () => {
   it.each([
     ['price', '-1', 'priceNegative'],
     ['price', '12,345', 'tooManyDecimals'],
+    ['price', '1.2345', 'tooManyDecimals'],
     ['price', 'abc', 'notANumber'],
     ['price', '', 'priceNegative'],
     ['qty', '0', 'qtyPositive'],
