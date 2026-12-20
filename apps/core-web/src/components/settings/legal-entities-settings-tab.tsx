@@ -62,6 +62,8 @@ import {
   applySuggestedRevenueAccounts,
   countApplicableSuggestions,
   findCategoriesWithoutAccount,
+  isSameCategory,
+  mergeOptionalCategories,
 } from './accounting-mapping-suggestions'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { ShopSuppliesCard } from './ShopSuppliesCard'
@@ -1050,7 +1052,11 @@ export function LegalEntityAccountingProfileForm({
           </Button>
         </div>
         <AccountingMappingRulesList
-          categories={profile.required_source_categories}
+          categories={mergeOptionalCategories(
+            profile.required_source_categories,
+            profile.optional_source_categories,
+          )}
+          optionalCategories={profile.optional_source_categories}
           mappingRules={form.mappingRules}
           onUpdateMappingField={updateMappingField}
         />
@@ -1065,10 +1071,13 @@ function RevenueAccountField({
   id,
   category,
   rule,
+  optional = false,
   onUpdateMappingField,
 }: {
   id?: string
   category: SourceCategoryDefinition
+  /** Optional extra-rate rows may stay empty: no missing styling or text. */
+  optional?: boolean
   rule: AccountingMappingRule | undefined
   onUpdateMappingField: (
     category: SourceCategoryDefinition,
@@ -1077,7 +1086,7 @@ function RevenueAccountField({
 }) {
   const { t } = useTranslation('settings')
   const value = rule?.revenueAccount ?? ''
-  const isMissing = value.trim().length === 0
+  const isMissing = !optional && value.trim().length === 0
   const suggestion = category.suggestedRevenueAccount?.trim() ?? ''
 
   return (
@@ -1108,10 +1117,12 @@ function RevenueAccountField({
 function AccountingMappingRuleCard({
   category,
   rule,
+  optional,
   onUpdateMappingField,
 }: {
   category: SourceCategoryDefinition
   rule: AccountingMappingRule | undefined
+  optional: boolean
   onUpdateMappingField: (
     category: SourceCategoryDefinition,
     updates: Partial<AccountingMappingRule>,
@@ -1138,6 +1149,7 @@ function AccountingMappingRuleCard({
             id={`mapping-rev-${rowKey}`}
             category={category}
             rule={rule}
+            optional={optional}
             onUpdateMappingField={onUpdateMappingField}
           />
         </div>
@@ -1179,10 +1191,12 @@ function AccountingMappingRuleCard({
 
 function AccountingMappingRulesList({
   categories,
+  optionalCategories,
   mappingRules,
   onUpdateMappingField,
 }: {
   categories: SourceCategoryDefinition[]
+  optionalCategories: SourceCategoryDefinition[]
   mappingRules: AccountingMappingRule[]
   onUpdateMappingField: (
     category: SourceCategoryDefinition,
@@ -1191,6 +1205,8 @@ function AccountingMappingRulesList({
 }) {
   const { t } = useTranslation('settings')
   const isMobile = useIsMobile()
+  const isOptional = (category: SourceCategoryDefinition) =>
+    optionalCategories.some((candidate) => isSameCategory(candidate, category))
 
   if (isMobile) {
     return (
@@ -1200,6 +1216,7 @@ function AccountingMappingRulesList({
             key={`${category.key}:${category.taxMode}:${category.taxRate}`}
             category={category}
             rule={findMappingRule(mappingRules, category)}
+            optional={isOptional(category)}
             onUpdateMappingField={onUpdateMappingField}
           />
         ))}
@@ -1233,6 +1250,7 @@ function AccountingMappingRulesList({
                 <RevenueAccountField
                   category={category}
                   rule={rule}
+                  optional={isOptional(category)}
                   onUpdateMappingField={onUpdateMappingField}
                 />
               </TableCell>

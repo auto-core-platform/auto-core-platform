@@ -11878,6 +11878,7 @@ export interface components {
             export_missing_fields: string[];
             mapping_rules: components["schemas"]["AccountingMappingRuleDto"][];
             required_source_categories: components["schemas"]["SourceCategoryDefinitionDto"][];
+            optional_source_categories: components["schemas"]["SourceCategoryDefinitionDto"][];
             mapping_readiness: components["schemas"]["AccountingProfileReadinessDto"];
         };
         UpdateAccountingProfileDto: {

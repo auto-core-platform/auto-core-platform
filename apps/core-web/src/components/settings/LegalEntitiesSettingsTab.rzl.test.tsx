@@ -54,6 +54,7 @@ function rzlProfile(overrides: Partial<AccountingProfileRecord> = {}): Accountin
     export_missing_fields: ['steuercode_vat13', 'steuercode_vat10'],
     mapping_rules: [],
     required_source_categories: [],
+    optional_source_categories: [],
     mapping_readiness: { is_ready: true, missing_fields: [], unmapped_categories: [] },
     ...overrides,
   } as AccountingProfileRecord
