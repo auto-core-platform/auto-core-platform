@@ -162,6 +162,12 @@ export class WorkScheduleLeavePreviewResponseDto {
   })
   applies!: boolean;
 
+  @ApiProperty({
+    description:
+      'True for a future-dated version that changes the weekly minutes; it cannot be saved yet.',
+  })
+  blocked!: boolean;
+
   @ApiProperty({ description: 'Open leave before the change, in minutes.' })
   remainingBeforeMinutes!: number;
 

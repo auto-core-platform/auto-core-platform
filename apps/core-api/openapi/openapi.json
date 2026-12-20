@@ -67405,6 +67405,10 @@
             "type": "boolean",
             "description": "True when the new version is already in effect and rescales the open leave."
           },
+          "blocked": {
+            "type": "boolean",
+            "description": "True for a future-dated version that changes the weekly minutes; it cannot be saved yet."
+          },
           "remainingBeforeMinutes": {
             "type": "number",
             "description": "Open leave before the change, in minutes."
@@ -67424,6 +67428,7 @@
         },
         "required": [
           "applies",
+          "blocked",
           "remainingBeforeMinutes",
           "remainingAfterMinutes",
           "averageBeforeMinutes",

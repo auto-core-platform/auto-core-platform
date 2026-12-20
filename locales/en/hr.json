@@ -552,7 +552,8 @@
     "leavePreview": {
       "summary": "Leave left before {{before}}, after {{after}}",
       "rule": "Leave is kept in weeks; the rest is converted on the effective date.",
-      "future": "Applies from the effective date; no conversion before.",
+      "blocked": "With other weekly hours, create it on the effective date.",
+      "ruleLabel": "Conversion note",
       "loading": "Calculating preview …",
       "failed": "Preview unavailable"
     },

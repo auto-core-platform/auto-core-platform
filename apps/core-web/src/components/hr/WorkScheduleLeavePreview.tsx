@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useWorkScheduleLeavePreview } from '@/api/hr'
 import { normalizeDaysForSubmit, validateDays, type ScheduleDayFormState } from '@/components/hr/work-schedule-form'
+import { InfoHint } from '@/components/ui/info-hint'
 import { formatNumber } from '@/lib/format'
 import { approxLeaveDays } from '@/lib/hr-leave-minutes'
 
@@ -34,7 +35,7 @@ export function WorkScheduleLeavePreview({ employeeId, effectiveFrom, siteId, da
     return <p role='status' className='text-sm text-muted-foreground'>{t('workSchedule.leavePreview.loading')}</p>
   }
 
-  const { applies, remainingBeforeMinutes, remainingAfterMinutes, averageBeforeMinutes, averageAfterMinutes } =
+  const { blocked, remainingBeforeMinutes, remainingAfterMinutes, averageBeforeMinutes, averageAfterMinutes } =
     preview.data
   const toDays = (minutes: number, average: number) =>
     t('leaveMinutes.days', {
@@ -42,17 +43,23 @@ export function WorkScheduleLeavePreview({ employeeId, effectiveFrom, siteId, da
       days: formatNumber(approxLeaveDays(minutes, average) ?? 0, { maximumFractionDigits: 1 }),
     })
 
+  if (blocked) {
+    return (
+      <p role='alert' data-testid='schedule-leave-preview' className='text-sm text-destructive'>
+        {t('workSchedule.leavePreview.blocked')}
+      </p>
+    )
+  }
+
   return (
-    <div className='space-y-1 rounded-md border bg-muted/40 p-3 text-sm' data-testid='schedule-leave-preview'>
+    <div className='flex items-center gap-1 rounded-md border bg-muted/40 p-3 text-sm' data-testid='schedule-leave-preview'>
       <p role='status' className='font-medium'>
         {t('workSchedule.leavePreview.summary', {
           before: toDays(remainingBeforeMinutes, averageBeforeMinutes),
-          after: toDays(remainingAfterMinutes, applies ? averageAfterMinutes : averageBeforeMinutes),
+          after: toDays(remainingAfterMinutes, averageAfterMinutes),
         })}
       </p>
-      <p className='text-muted-foreground'>
-        {applies ? t('workSchedule.leavePreview.rule') : t('workSchedule.leavePreview.future')}
-      </p>
+      <InfoHint label={t('workSchedule.leavePreview.ruleLabel')}>{t('workSchedule.leavePreview.rule')}</InfoHint>
     </div>
   )
 }

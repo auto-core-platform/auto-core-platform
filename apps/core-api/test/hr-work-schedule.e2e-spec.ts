@@ -59,7 +59,16 @@ describe('HR Work Schedule API (e2e)', () => {
     emitEntityUpdatedSpy = jest.spyOn(realtimeService, 'emitEntityUpdated');
     const tenant = await createTestTenant(prisma, 'hr-schedule');
     tenantId = tenant.tenantId;
-    siteId = await runWithTenantContext(tenantId, async () => (await prisma.site.findFirstOrThrow({ where: { tenant_id: tenantId }, select: { id: true } })).id);
+    siteId = await runWithTenantContext(
+      tenantId,
+      async () =>
+        (
+          await prisma.site.findFirstOrThrow({
+            where: { tenant_id: tenantId },
+            select: { id: true },
+          })
+        ).id,
+    );
     unauthorizedSiteId = await runWithTenantContext(tenantId, async () => {
       const mainSite = await prisma.site.findFirstOrThrow({
         where: { tenant_id: tenantId },
@@ -83,7 +92,16 @@ describe('HR Work Schedule API (e2e)', () => {
     ownerToken = createTestAuthToken(authService, tenant);
     const foreignTenant = await createTestTenant(prisma, 'hr-schedule-foreign');
     foreignTenantId = foreignTenant.tenantId;
-    foreignSiteId = await runWithTenantContext(foreignTenantId, async () => (await prisma.site.findFirstOrThrow({ where: { tenant_id: foreignTenantId }, select: { id: true } })).id);
+    foreignSiteId = await runWithTenantContext(
+      foreignTenantId,
+      async () =>
+        (
+          await prisma.site.findFirstOrThrow({
+            where: { tenant_id: foreignTenantId },
+            select: { id: true },
+          })
+        ).id,
+    );
 
     await runWithTenantContext(tenantId, async () => {
       const salesFirebaseUid = `e2e-sales-schedule-${Date.now()}`;
@@ -245,6 +263,35 @@ describe('HR Work Schedule API (e2e)', () => {
       .expect(403);
   });
 
+  it('rejects the leave preview from SALES and TECH', async () => {
+    for (const token of [salesToken, techToken]) {
+      await request(app.getHttpServer())
+        .post(`/api/hr/employees/${employeeId}/work-schedule/leave-preview`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ siteId, effectiveFrom: '2026-10-01', days: scheduleDays })
+        .expect(403);
+    }
+  });
+
+  it('returns the leave preview to OWNER and ADMIN', async () => {
+    for (const token of [ownerToken, adminToken]) {
+      const response = await request(app.getHttpServer())
+        .post(`/api/hr/employees/${employeeId}/work-schedule/leave-preview`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ siteId, effectiveFrom: '2026-10-01', days: scheduleDays })
+        .expect(200);
+
+      expect(response.body).toEqual(
+        expect.objectContaining({
+          applies: expect.any(Boolean),
+          blocked: expect.any(Boolean),
+          remainingBeforeMinutes: expect.any(Number),
+          remainingAfterMinutes: expect.any(Number),
+        }),
+      );
+    }
+  });
+
   it('rejects schedule corrections from SALES', async () => {
     const { id: scheduleId } = await createOwnerVersion('2026-11-01');
 
@@ -259,7 +306,11 @@ describe('HR Work Schedule API (e2e)', () => {
     await request(app.getHttpServer())
       .post(`/api/hr/employees/${employeeId}/work-schedule`)
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ siteId, effectiveFrom: '2026-10-01', days: scheduleDays.slice(0, 6) })
+      .send({
+        siteId,
+        effectiveFrom: '2026-10-01',
+        days: scheduleDays.slice(0, 6),
+      })
       .expect(400);
   });
 
@@ -387,7 +438,11 @@ describe('HR Work Schedule API (e2e)', () => {
     await request(app.getHttpServer())
       .post(`/api/hr/employees/${foreignEmployeeId}/work-schedule`)
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ siteId: foreignSiteId, effectiveFrom: '2027-03-01', days: scheduleDays })
+      .send({
+        siteId: foreignSiteId,
+        effectiveFrom: '2027-03-01',
+        days: scheduleDays,
+      })
       .expect(404);
 
     await request(app.getHttpServer())

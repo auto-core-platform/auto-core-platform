@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import {
   convertLeaveMinutes,
   HrWorkScheduleLeaveConversion,
@@ -26,7 +27,8 @@ function convert(
   return convertLeaveMinutes({
     allowanceMinutes: 12000,
     carryoverMinutes: 0,
-    bookedMinutes: 0,
+    bookedBeforeMinutes: 0,
+    bookedAfterMinutes: 0,
     hiredOn: null,
     year: 2026,
     weeklyBefore: weeklyScheduleMinutes(from),
@@ -57,12 +59,30 @@ describe('convertLeaveMinutes', () => {
   });
 
   it('leaves booked leave untouched and converts only the rest', () => {
-    const result = convert(FULL, HALF, { bookedMinutes: 5100 });
+    const result = convert(FULL, HALF, { bookedBeforeMinutes: 5100 });
     expect(result.remainingBeforeMinutes).toBe(6900);
     expect(result.remainingAfterMinutes).toBe(Math.round(6900 * (1200 / 2550)));
     expect(result.newAllowanceMinutes + result.newCarryoverMinutes - 5100).toBe(
       result.remainingAfterMinutes,
     );
+  });
+
+  it('rescales bookings after the switch so a cancel gives back the right days', () => {
+    // 2550 min booked before the switch, one 5-day week (2550) after it.
+    const result = convert(FULL, HALF, {
+      bookedBeforeMinutes: 2550,
+      bookedAfterMinutes: 2550,
+    });
+    const bookedAfterNew = Math.round(2550 * (1200 / 2550));
+    expect(bookedAfterNew).toBe(1200);
+    const remaining =
+      result.newAllowanceMinutes +
+      result.newCarryoverMinutes -
+      2550 -
+      bookedAfterNew;
+    expect(remaining).toBe(result.remainingAfterMinutes);
+    // Cancelling the rescaled booking returns 5 new days (1200 min), not 10.6.
+    expect(bookedAfterNew / 240).toBe(5);
   });
 
   it('scales carryover with the weekly minutes', () => {
@@ -103,9 +123,8 @@ describe('HrWorkScheduleLeaveConversion', () => {
         upsert: jest.fn(),
       },
       leaveRequest: {
-        aggregate: jest
-          .fn()
-          .mockResolvedValue({ _sum: { minutes_charged: 0 } }),
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn(),
       },
       ...prismaOverrides,
     };
@@ -114,8 +133,6 @@ describe('HrWorkScheduleLeaveConversion', () => {
       service: new HrWorkScheduleLeaveConversion(prisma as never),
     };
   }
-
-  const toRows = (days: ReturnType<typeof week>) => days;
 
   beforeEach(() => {
     jest.useFakeTimers().setSystemTime(new Date('2026-06-15T10:00:00.000Z'));
@@ -128,7 +145,7 @@ describe('HrWorkScheduleLeaveConversion', () => {
       'tenant-1',
       'employee-1',
       new Date('2026-06-01T00:00:00.000Z'),
-      toRows(HALF),
+      HALF,
     );
 
     expect(result.applies).toBe(true);
@@ -143,21 +160,87 @@ describe('HrWorkScheduleLeaveConversion', () => {
       prisma.employeeLeaveBalance,
       prisma.leaveRequest,
     ]) {
-      const call = Object.values(model)[0] as jest.Mock;
+      const call = Object.values(model).find(
+        (fn) => (fn as jest.Mock).mock.calls.length > 0,
+      ) as jest.Mock;
       expect(call.mock.calls[0][0].where.tenant_id).toBe('tenant-1');
     }
   });
 
-  it('does not convert a version that starts in the future', async () => {
-    const { service } = build();
+  it('blocks a future version that changes the weekly minutes', async () => {
+    const { prisma, service } = build();
     const result = await service.preview(
       'tenant-1',
       'employee-1',
       new Date('2026-09-01T00:00:00.000Z'),
-      toRows(HALF),
+      HALF,
     );
     expect(result.applies).toBe(false);
+    expect(result.blocked).toBe(true);
     expect(result.remainingAfterMinutes).toBe(result.remainingBeforeMinutes);
+    await expect(
+      service.applyOnCreate(
+        prisma as never,
+        'tenant-1',
+        'employee-1',
+        new Date('2026-09-01T00:00:00.000Z'),
+        HALF,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.employeeLeaveBalance.upsert).not.toHaveBeenCalled();
+  });
+
+  it('allows a future version with the same weekly minutes without converting', async () => {
+    const { prisma, service } = build();
+    const effectiveFrom = new Date('2026-09-01T00:00:00.000Z');
+    const result = await service.preview(
+      'tenant-1',
+      'employee-1',
+      effectiveFrom,
+      FULL,
+    );
+    expect(result.blocked).toBe(false);
+    await service.applyOnCreate(
+      prisma as never,
+      'tenant-1',
+      'employee-1',
+      effectiveFrom,
+      FULL,
+    );
+    expect(prisma.employeeLeaveBalance.upsert).not.toHaveBeenCalled();
+  });
+
+  it('rescales bookings that end on or after the effective date, not earlier ones', async () => {
+    const { prisma, service } = build();
+    prisma.leaveRequest.findMany.mockResolvedValue([
+      {
+        id: 'before',
+        minutes_charged: 2550,
+        end_on: new Date('2026-05-15T00:00:00.000Z'),
+      },
+      {
+        id: 'after',
+        minutes_charged: 2550,
+        end_on: new Date('2026-10-09T00:00:00.000Z'),
+      },
+    ]);
+    await service.applyOnCreate(
+      prisma as never,
+      'tenant-1',
+      'employee-1',
+      new Date('2026-06-01T00:00:00.000Z'),
+      HALF,
+    );
+    expect(prisma.leaveRequest.updateMany).toHaveBeenCalledTimes(1);
+    expect(prisma.leaveRequest.updateMany).toHaveBeenCalledWith({
+      where: { id: 'after', tenant_id: 'tenant-1' },
+      data: { minutes_charged: 1200 },
+    });
+    const balance = prisma.employeeLeaveBalance.upsert.mock.calls[0][0].update;
+    // remaining before: 12000 - 5100 = 6900 -> 3247; booked 2550 + 1200.
+    expect(balance.allowance_minutes - 2550 - 1200).toBe(
+      Math.round(6900 * (1200 / 2550)),
+    );
   });
 
   it('writes the converted balance when the version is in effect', async () => {
@@ -167,7 +250,7 @@ describe('HrWorkScheduleLeaveConversion', () => {
       'tenant-1',
       'employee-1',
       new Date('2026-06-01T00:00:00.000Z'),
-      toRows(HALF),
+      HALF,
     );
     const call = prisma.employeeLeaveBalance.upsert.mock.calls[0][0];
     expect(call.where.tenant_id_employee_id_year.tenant_id).toBe('tenant-1');
@@ -176,17 +259,7 @@ describe('HrWorkScheduleLeaveConversion', () => {
     );
   });
 
-  it('writes nothing for a future version or without a previous version', async () => {
-    const future = build();
-    await future.service.applyOnCreate(
-      future.prisma as never,
-      'tenant-1',
-      'employee-1',
-      new Date('2026-09-01T00:00:00.000Z'),
-      toRows(HALF),
-    );
-    expect(future.prisma.employeeLeaveBalance.upsert).not.toHaveBeenCalled();
-
+  it('writes nothing without a previous version', async () => {
     const first = build({
       employeeWorkSchedule: { findFirst: jest.fn().mockResolvedValue(null) },
     });
@@ -195,7 +268,7 @@ describe('HrWorkScheduleLeaveConversion', () => {
       'tenant-1',
       'employee-1',
       new Date('2026-06-01T00:00:00.000Z'),
-      toRows(HALF),
+      HALF,
     );
     expect(first.prisma.employeeLeaveBalance.upsert).not.toHaveBeenCalled();
   });

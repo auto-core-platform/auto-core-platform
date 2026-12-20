@@ -552,7 +552,8 @@
     "leavePreview": {
       "summary": "Resturlaub bisher {{before}}, neu {{after}}",
       "rule": "Anspruch wird in Wochen geführt, der Rest am Stichtag umgerechnet.",
-      "future": "Gilt erst ab dem Stichtag, bis dahin keine Umrechnung.",
+      "blocked": "Bei anderen Wochenstunden erst am Stichtag anlegen.",
+      "ruleLabel": "Hinweis zur Umrechnung",
       "loading": "Vorschau wird berechnet …",
       "failed": "Vorschau nicht verfügbar"
     },

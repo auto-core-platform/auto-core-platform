@@ -100,7 +100,9 @@ describe('HrWorkScheduleWriter', () => {
         'tenant-1',
         'employee-1',
         new Date('2026-09-01T00:00:00.000Z'),
-        expect.any(Array),
+        expect.arrayContaining([
+          expect.objectContaining({ weekday: 7, is_working: false }),
+        ]),
       );
     });
   });
@@ -157,9 +159,13 @@ describe('HrWorkScheduleWriter', () => {
         'tenant-1',
         'employee-1',
         new Date('2026-09-01T00:00:00.000Z'),
-        expect.arrayContaining([
-          expect.objectContaining({ weekday: 1, is_working: true }),
-        ]),
+        [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+          weekday,
+          is_working: weekday <= 5,
+          start_time: weekday <= 5 ? '07:30' : null,
+          end_time: weekday <= 5 ? '17:00' : null,
+          break_minutes: 0,
+        })),
       );
     });
 

@@ -20649,6 +20649,8 @@ export interface components {
         WorkScheduleLeavePreviewResponseDto: {
             /** @description True when the new version is already in effect and rescales the open leave. */
             applies: boolean;
+            /** @description True for a future-dated version that changes the weekly minutes; it cannot be saved yet. */
+            blocked: boolean;
             /** @description Open leave before the change, in minutes. */
             remainingBeforeMinutes: number;
             /** @description Open leave after the change, in minutes. */

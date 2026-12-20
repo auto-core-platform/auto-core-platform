@@ -30,6 +30,7 @@ describe('WorkScheduleLeavePreview', () => {
       isError: false,
       data: {
         applies: true,
+        blocked: false,
         remainingBeforeMinutes: 12000,
         remainingAfterMinutes: 5647,
         averageBeforeMinutes: 510,
@@ -39,14 +40,17 @@ describe('WorkScheduleLeavePreview', () => {
     render(<WorkScheduleLeavePreview {...props} />)
 
     expect(screen.getByText('Resturlaub bisher 23,5 Tage, neu 23,5 Tage')).toBeInTheDocument()
-    expect(screen.getByText(deHr.workSchedule.leavePreview.rule)).toBeInTheDocument()
+    // The rule text sits behind the info hint, not in the OK state.
+    expect(screen.queryByText(deHr.workSchedule.leavePreview.rule)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deHr.workSchedule.leavePreview.ruleLabel })).toBeInTheDocument()
   })
 
-  it('WHEN the version starts in the future THEN it says nothing is converted yet', () => {
+  it('WHEN a future version changes the weekly hours THEN only the blocked note is shown', () => {
     previewMock.mockReturnValue({
       isError: false,
       data: {
         applies: false,
+        blocked: true,
         remainingBeforeMinutes: 12000,
         remainingAfterMinutes: 12000,
         averageBeforeMinutes: 510,
@@ -55,8 +59,8 @@ describe('WorkScheduleLeavePreview', () => {
     })
     render(<WorkScheduleLeavePreview {...props} />)
 
-    expect(screen.getByText('Resturlaub bisher 23,5 Tage, neu 23,5 Tage')).toBeInTheDocument()
-    expect(screen.getByText(deHr.workSchedule.leavePreview.future)).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(deHr.workSchedule.leavePreview.blocked)
+    expect(screen.queryByText(/Resturlaub bisher/)).not.toBeInTheDocument()
   })
 
   it('WHEN the preview fails THEN a short unavailable note is shown', () => {
