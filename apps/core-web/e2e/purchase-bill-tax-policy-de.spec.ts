@@ -61,6 +61,7 @@ test.describe('AUT-2883: purchase bill VAT rates follow the country of the activ
     expect(await optionLabels(page)).toEqual(['19 %', '7 %', '0 %']);
     expect(consoleErrors).toEqual([]);
     expect(failedRequests).toEqual([]);
+    await taxSelect(page).scrollIntoViewIfNeeded();
     await testInfo.attach('purchase-bill-tax-rates-de-entity-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -90,6 +91,7 @@ test.describe('AUT-2883: purchase bill VAT rates follow the country of the activ
 
     await expect(taxSelect(page)).toHaveValue('20');
     expect(await optionLabels(page)).toEqual(['20 %', '13 %', '10 %', '0 %']);
+    await taxSelect(page).scrollIntoViewIfNeeded();
     await testInfo.attach('purchase-bill-tax-rates-at-entity-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
