@@ -304,7 +304,7 @@ export class BankPayableService {
     debits: readonly (PayableDebit | null)[],
   ): Promise<Set<number>> {
     const hits = new Set<number>();
-    if (debits.length === 0) return hits;
+    if (!debits.some((debit) => debit !== null)) return hits;
     const secret = readIbanHmacSecret();
     await forEachPayablePage(
       db,
