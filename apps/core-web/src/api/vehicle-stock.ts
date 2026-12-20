@@ -780,7 +780,7 @@ export function useVehicleSaleReversal(saleId: string | null | undefined, enable
     queryKey: vehicleStockKeys.saleReversal(saleId ?? ''),
     queryFn: async () => {
       const response = await fetchWithAuth(`/api/vehicle-sales/${saleId}/reversal`)
-      if (!response.ok) await throwHttpError(response, 'Failed to load vehicle sale reversal')
+      if (!response.ok) await throwHttpError(response)
       return response.json() as Promise<VehicleSaleReversalStatus>
     },
     enabled: enabled && !!saleId,
@@ -793,7 +793,7 @@ export function useReverseVehicleSale() {
     mutationKey: [...vehicleStockKeys.all, 'sale', 'reverse'],
     mutationFn: async (id: string) => {
       const response = await fetchWithAuth(`/api/vehicle-sales/${id}/reverse`, { method: 'POST' })
-      if (!response.ok) await throwHttpError(response, 'Failed to take vehicle back into stock')
+      if (!response.ok) await throwHttpError(response)
       return response.json() as Promise<VehicleSaleReversalStatus>
     },
     onSuccess: () => {
