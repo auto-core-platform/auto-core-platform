@@ -810,6 +810,7 @@
     "PURCHASE_INVOICE_UNIT_PRICE_NEGATIVE": "Der Stückpreis darf nicht negativ sein.",
     "PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE": "Preis zu hoch (max. {{max}}).",
     "PURCHASE_INVOICE_UNIT_PRICE_TOO_MANY_DECIMALS": "Der Preis darf höchstens 2 Nachkommastellen haben.",
+    "PURCHASE_NUMBER_UNWRITABLE": "Die Rechnungsnummer des Lieferanten kann nicht in die Exportdatei geschrieben werden.",
     "PURCHASE_ORDER_CANCELLED_READ_ONLY": "Diese Bestellung ist storniert und kann nicht mehr geändert werden. Legen Sie stattdessen eine neue Bestellung an.",
     "PURCHASE_ORDER_CANCEL_NOT_ALLOWED": "Nur gesendete Bestellungen lassen sich stornieren. Einen Entwurf löschen Sie.",
     "PURCHASE_ORDER_COMPLETED_READ_ONLY": "Diese Bestellung ist abgeschlossen und kann nicht mehr geändert werden. Legen Sie stattdessen eine neue Bestellung beim Lieferanten an.",
