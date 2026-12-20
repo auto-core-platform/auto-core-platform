@@ -350,13 +350,15 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       expect(res.body.event.source).toBe('MANAGER');
       expect(res.body.event.employeeId).toBe(otherEmployeeId);
 
-      const audit = await basePrisma.auditLog.findMany({
-        where: {
-          tenant_id: tenantId,
-          entity_type: 'AttendanceEvent',
-          entity_id: res.body.event.id,
-        },
-      });
+      const audit = await runWithTenantContext(tenantId, () =>
+        basePrisma.auditLog.findMany({
+          where: {
+            tenant_id: tenantId,
+            entity_type: 'AttendanceEvent',
+            entity_id: res.body.event.id,
+          },
+        }),
+      );
       expect(audit).toHaveLength(1);
       expect(audit[0].actor_user_id).toBe(ownerUserId);
       expect(audit[0].source).toBe('ATTENDANCE_MANAGER_PUNCH');
