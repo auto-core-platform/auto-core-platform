@@ -34,7 +34,8 @@ import {
 } from '@/components/ui/select'
 import { isAfterDateInput, isBeforeDateInput, latestNotFutureDateInput } from '@/lib/date-utils'
 import { sumGross, sumPartialPreview } from '@/lib/credit-note-amounts'
-import { formatDateShort } from '@/lib/format'
+import { DEFAULT_SITE_TIMEZONE, defaultCreditNoteDate, isCreditDateLocked, readFiscalLockDay } from '@/lib/credit-note-date'
+import { formatDateShort, formatIsoDateOnlyLocalized } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { toApiDecimalString } from '@/lib/decimal-input'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -50,6 +51,8 @@ type CreateCreditNoteDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   onCreated: (creditNoteId: string) => void
+  /** Site time zone for the pre-filled date (today there); defaults to the platform site. */
+  siteTimezone?: string
 }
 
 type DialogMode = 'FULL' | 'PARTIAL' | 'AMOUNT'
@@ -231,6 +234,7 @@ function CreditDateField({
   invoiceDate,
   latestDate,
   beforeInvoice,
+  lockedDay,
   invalid,
 }: {
   value: string
@@ -238,9 +242,11 @@ function CreditDateField({
   invoiceDate: string
   latestDate: string
   beforeInvoice: boolean
+  /** Lock day the API reported for the entered date, shown at the field. */
+  lockedDay: string | null
   invalid: boolean
 }) {
-  const { t } = useTranslation('finance')
+  const { t, i18n } = useTranslation('finance')
   return (
     <div className="space-y-2">
       <Label htmlFor="credit-date">{t('creditNotes.createDialog.creditDate')}</Label>
@@ -255,9 +261,11 @@ function CreditDateField({
       />
       {invalid ? (
         <p id="credit-date-hint" role="alert" className="text-xs text-destructive">
-          {beforeInvoice
-            ? t('creditNotes.createDialog.beforeInvoiceDateHint', { date: formatDateShort(invoiceDate) })
-            : t('creditNotes.createDialog.futureDateHint')}
+          {lockedDay
+            ? t('creditNotes.createDialog.lockedDateHint', { date: formatIsoDateOnlyLocalized(lockedDay, i18n.language) })
+            : beforeInvoice
+              ? t('creditNotes.createDialog.beforeInvoiceDateHint', { date: formatDateShort(invoiceDate) })
+              : t('creditNotes.createDialog.futureDateHint')}
         </p>
       ) : null}
     </div>
@@ -292,11 +300,39 @@ function CorrectionTypeField({
   )
 }
 
+/** Credit date state of the dialog: pre-filled with today, checked against invoice date, today and a reported lock. */
+function useCreditDate(open: boolean, invoiceDate: string, siteTimezone: string) {
+  const [date, setDate] = React.useState(() => defaultCreditNoteDate(invoiceDate, siteTimezone))
+  const [lockDay, setLockDay] = React.useState<string | null>(null)
+  React.useEffect(() => {
+    if (!open) return
+    setDate(defaultCreditNoteDate(invoiceDate, siteTimezone))
+    setLockDay(null)
+  }, [invoiceDate, open, siteTimezone])
+
+  const beforeInvoice = isBeforeDateInput(date, invoiceDate)
+  // The invoice date was set in the site time zone, so it is never in the future for the API even when the
+  // browser-local today is still the day before.
+  const latestDate = latestNotFutureDateInput(defaultCreditNoteDate(invoiceDate, siteTimezone))
+  const locked = isCreditDateLocked(date, lockDay)
+  return {
+    date,
+    setDate,
+    setLockDay,
+    invoiceDate,
+    latestDate,
+    beforeInvoice,
+    lockedDay: locked ? lockDay : null,
+    invalid: isAfterDateInput(date, latestDate) || beforeInvoice || locked,
+  }
+}
+
 export function CreateCreditNoteDialog({
   invoice,
   open,
   onOpenChange,
   onCreated,
+  siteTimezone = DEFAULT_SITE_TIMEZONE,
 }: CreateCreditNoteDialogProps) {
   const { t } = useTranslation('finance')
   React.useEffect(() => {
@@ -308,14 +344,13 @@ export function CreateCreditNoteDialog({
     useInvoiceCreditContext(open ? invoice.id : '')
   const isMarginScheme = invoice.tax_mode === 'MARGIN_SCHEME'
   const [mode, setMode] = React.useState<DialogMode>('FULL')
-  const [date, setDate] = React.useState(() => invoice.date.slice(0, 10))
+  const credit = useCreditDate(open, invoice.date.slice(0, 10), siteTimezone)
   const [reason, setReason] = React.useState('')
   const [partialLines, setPartialLines] = React.useState<PartialLineState[]>([])
 
   React.useEffect(() => {
     if (!open) return
     setMode('FULL')
-    setDate(invoice.date.slice(0, 10))
     setReason('')
     setPartialLines([])
   }, [invoice.date, open])
@@ -385,19 +420,12 @@ export function CreateCreditNoteDialog({
     onlyNegativeLinesSelected(partialLines),
   )
 
-  const invoiceDate = invoice.date.slice(0, 10)
-  const dateBeforeInvoice = isBeforeDateInput(date, invoiceDate)
-  // The invoice date was set in the site time zone, so it is never in the future for the API even when the
-  // browser-local today is still the day before.
-  const latestDate = latestNotFutureDateInput(invoiceDate)
-  const dateInvalid = isAfterDateInput(date, latestDate) || dateBeforeInvoice
-
   // Nothing left to refund (e.g. only +50 and -50 remain): no draft can be created, so say so up front.
   const fullyCredited = creditContext?.coverageStatus === 'FULLY_CREDITED'
   const fullyCreditedReason = fullyCredited ? t('creditNotes.createDialog.fullyCredited') : null
 
   const handleCreate = async () => {
-    if (dateInvalid) return
+    if (credit.invalid) return
     if (!guard.check()) return
 
     try {
@@ -405,7 +433,7 @@ export function CreateCreditNoteDialog({
         invoiceId: invoice.id,
         payload: buildCreatePayload({
           mode,
-          date,
+          date: credit.date,
           reason,
           amountLines: amount.apiLines,
           quantityLines: selectedPartialLines,
@@ -415,7 +443,10 @@ export function CreateCreditNoteDialog({
       onOpenChange(false)
       onCreated(creditNote.id)
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('creditNotes.createDialog.toast.createFailed')))
+      const lockDay = readFiscalLockDay(error)
+      credit.setLockDay(lockDay)
+      // The field hint names the lock day, so the toast would only repeat it.
+      if (!lockDay) toast.error(getErrorMessage(error, t('creditNotes.createDialog.toast.createFailed')))
     }
   }
 
@@ -438,16 +469,17 @@ export function CreateCreditNoteDialog({
 
         <div className="space-y-4 py-2">
           <CreditDateField
-            value={date}
-            onChange={setDate}
-            invoiceDate={invoiceDate}
-            latestDate={latestDate}
-            beforeInvoice={dateBeforeInvoice}
-            invalid={dateInvalid}
+            value={credit.date}
+            onChange={credit.setDate}
+            invoiceDate={credit.invoiceDate}
+            latestDate={credit.latestDate}
+            beforeInvoice={credit.beforeInvoice}
+            lockedDay={credit.lockedDay}
+            invalid={credit.invalid}
           />
 
           <div className="space-y-2">
-            <ReasonField inputRef={guard.reasonRef} value={reason} invalid={guard.reasonInvalid} dateFilled={date !== ''} onChange={setReason} />
+            <ReasonField inputRef={guard.reasonRef} value={reason} invalid={guard.reasonInvalid} dateFilled={credit.date !== ''} onChange={setReason} />
           </div>
 
           <CorrectionTypeField mode={mode} onChange={setMode} locked={isMarginScheme} />
@@ -487,7 +519,7 @@ export function CreateCreditNoteDialog({
           </Button>
           <Button
             onClick={() => void handleCreate()}
-            disabled={createMutation.isPending || dateInvalid || fullyCredited}
+            disabled={createMutation.isPending || credit.invalid || fullyCredited}
             aria-describedby={disabledReasonDescribedBy('credit-fully-credited', fullyCreditedReason)}
           >
             {createMutation.isPending ? (
