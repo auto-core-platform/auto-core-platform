@@ -4,7 +4,7 @@ import { useInventoryItem, useUpdateInventoryItem } from '@/api/inventory'
 import { usePriceJumpThreshold, useRetailSuggestion } from '@/api/margin-rules'
 import { Checkbox } from '@/components/ui/checkbox'
 import { formatCurrency } from '@/lib/format'
-import { useDebouncedCost } from './RetailSuggestion'
+import { useDebouncedValue } from './RetailSuggestion'
 
 export type RetailOffer = { suggested: number; current: number }
 
@@ -17,7 +17,7 @@ export function exceedsPriceJump(current: number, suggested: number, thresholdPe
 /** Rule retail price for the unit cost of a goods receipt; null unless it jumps past the threshold. */
 export function useReceiveRetailOffer(itemId: string, open: boolean, enteredCost: number | null): RetailOffer | null {
   const { data: item } = useInventoryItem(open ? itemId : '')
-  const cost = useDebouncedCost(enteredCost === null ? '' : String(enteredCost))
+  const cost = useDebouncedValue(enteredCost)
   const { data } = useRetailSuggestion({ cost, brandId: item?.brand_id, itemId }, open)
   const suggested = data?.retail_price
   const { data: threshold } = usePriceJumpThreshold(suggested != null)

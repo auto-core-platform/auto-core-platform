@@ -774,6 +774,7 @@
       "cancelledBy": "Storniert von {{user}}: {{reason}}",
       "errors": {
         "dateRequired": "Bitte ein Datum wählen.",
+        "amountFormat": "Betrag so eingeben: 1.234,50",
         "amountInvalid": "Bitte einen Betrag über 0 eingeben.",
         "exceedsOpen": "Maximal {{open}} möglich.",
         "dateBeforeInvoice": "Datum nicht vor dem Rechnungsdatum.",
