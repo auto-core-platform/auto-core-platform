@@ -14,7 +14,7 @@ const CURSOR_SORT_FIELDS: Record<string, string> = {
   vin: 'vin',
   plate: 'plate',
 }
-const VEHICLE_SEARCH_FILTER_FIELDS = ['make', 'model', 'vin', 'plate']
+export const VEHICLE_SEARCH_FILTER_FIELDS = ['make', 'model', 'vin', 'plate']
 
 const NO_VEHICLES: VehicleListApiRow[] = []
 

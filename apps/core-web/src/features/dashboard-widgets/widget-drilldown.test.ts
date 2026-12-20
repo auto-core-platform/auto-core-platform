@@ -1,49 +1,83 @@
 import { describe, expect, it } from 'vitest'
-import { dashboardWidgetSourcesByKey } from '@/features/dashboard-widgets/sources'
+import { customerListFilters } from '@/api/customer-list'
+import { resolveListSearch } from '@/api/data-table-query'
+import { splitInvoiceStatusFilter } from '@/api/invoice-list'
+import { purchaseInvoiceStatusFilter } from '@/api/purchase-invoice-filters'
+import { purchaseOrderStatusFilter } from '@/api/purchase-order-status-filter'
+import { salesOrderFilters } from '@/api/sales-order-list'
+import { VEHICLE_SEARCH_FILTER_FIELDS } from '@/api/vehicle-list'
+import { vendorFilters } from '@/api/vendor-list'
+import { WORKSHOP_ORDER_SEARCH_FILTER_FIELDS } from '@/api/workshop'
+import { resolveWorkshopOrderQuickFilter } from '@/api/workshop-order-filters'
+import { buildPickerlDueQueryParams } from '@/components/vehicles/pickerl-due-columns'
 import { resolveWidgetRequest } from '@/features/dashboard-widgets/data-source-registry'
+import { dashboardWidgetSourcesByKey } from '@/features/dashboard-widgets/sources'
+import { parseDataTableQueryParams } from '@/features/dashboard-widgets/utils'
 import { canDrillDown, groupableFields, segmentHref } from '@/features/dashboard-widgets/widget-drilldown'
+import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 
 /**
- * `filter_<field>` values the list page behind a source narrows by: a grouping outside this table would open the
- * unfiltered list (AUT-2847). Add a field here only together with the list reading it.
+ * The segment link of a field goes through the filter reading of the list behind the source (the list's own exported
+ * helper, not a copy of its fields) and must come out as that value (AUT-2847). A grouping without an entry here is
+ * a field its list ignores and must be `listFilter: false`.
  */
-const LIST_FILTERS: Record<string, string[]> = {
-  'workshop-orders': ['order_number', 'customer.last_name', 'vehicle.make', 'status'],
-  'purchase-bills': ['vendor_invoice_number', 'status'],
-  invoices: ['invoice_number', 'customer.last_name', 'status'],
-  'purchase-orders': ['order_number', 'status'],
-  'sales-orders': ['order_number', 'customer.last_name', 'status'],
-  inventory: ['name', 'brand'],
-  customers: ['type'],
-  vendors: ['name', 'email', 'account_number'],
-  vehicles: ['make', 'model', 'plate', 'year'],
-  'pickerl-due': ['plate', 'vehicle', 'customer', 'status', 'pickerl_due.due_month'],
-  'gewaehrleistung-due': ['vehicle.plate', 'customer.last_name', 'gewaehrleistung_ends_on'],
+type Reader = (query: DataTableQueryParams, field: string) => string | undefined
+const searchReader = (fallbacks: string[]): Reader => (query) => resolveListSearch(query, fallbacks)
+const exactFilter = (field: string): Reader => (query) => query.filters.find((filter) => filter.field === field)?.value
+const LIST_READERS: Record<string, Record<string, Reader>> = {
+  'workshop-orders': {
+    ...Object.fromEntries(
+      ['order_number', 'customer.last_name', 'vehicle.make'].map((field) => [field, searchReader(WORKSHOP_ORDER_SEARCH_FILTER_FIELDS)]),
+    ),
+    status: (query) => resolveWorkshopOrderQuickFilter(query).filters.find((filter) => filter.field === 'statuses')?.value,
+  },
+  'purchase-bills': { status: (query) => purchaseInvoiceStatusFilter(query) },
+  invoices: { status: (query) => splitInvoiceStatusFilter(query.filters).single },
+  'purchase-orders': { status: (query) => purchaseOrderStatusFilter(query) },
+  'sales-orders': { status: (query) => salesOrderFilters(query).status },
+  // The parts list reads `filter_brand` inline (InventoryList); the e2e spec drives the real list.
+  inventory: { brand: exactFilter('brand') },
+  customers: { type: (query) => customerListFilters(query, {}).type },
+  vendors: { name: (query) => vendorFilters(query, false).search },
+  vehicles: Object.fromEntries(['make', 'model', 'plate'].map((field) => [field, searchReader(VEHICLE_SEARCH_FILTER_FIELDS)])),
+  'pickerl-due': {
+    status: (query) =>
+      buildPickerlDueQueryParams({}, query.filters.map((filter) => ({ id: filter.field, value: filter.value }))).status,
+  },
+  'gewaehrleistung-due': {},
+}
+
+/** Values a segment of a field can carry; the status of purchase lists is only drillable for the values it shows. */
+const SAMPLE: Record<string, string> = {
+  'workshop-orders.status': 'INTAKE',
+  'purchase-bills.status': 'POSTED',
+  'purchase-orders.status': 'DRAFT',
+  'invoices.status': 'PAID',
+  'pickerl-due.status': 'DUE_SOON',
 }
 
 describe('widget drill-down (AUT-2847)', () => {
   const sources = Object.values(dashboardWidgetSourcesByKey)
 
-  it('covers every source in the matrix', () => {
-    expect(Object.keys(LIST_FILTERS).sort()).toEqual(sources.map((source) => source.sourceKey).sort())
+  it('covers every source', () => {
+    expect(Object.keys(LIST_READERS).sort()).toEqual(sources.map((source) => source.sourceKey).sort())
   })
 
   it.each(sources.map((source) => [source.sourceKey, source] as const))(
-    '%s: every offered grouping is a field its list filters by',
+    '%s: every offered grouping reaches its list as the segment value',
     (key, source) => {
-      for (const field of groupableFields(source)) {
-        expect(LIST_FILTERS[key], `${key}.${field.key}`).toContain(field.key)
+      const offered = groupableFields(source).map((field) => field.key)
+      // No grouping is offered that the list cannot read, and every list reading is offered.
+      expect(offered.sort()).toEqual(Object.keys(LIST_READERS[key]).sort())
+      for (const field of offered) {
+        const value = SAMPLE[`${key}.${field}`] ?? 'Segment Wert'
+        expect(canDrillDown(source, field, value), `${key}.${field}`).toBe(true)
+        const url = new URL(segmentHref(`/${key}`, field, value), 'http://localhost')
+        const query = { ...parseDataTableQueryParams(url.searchParams), page: 1, pageSize: 10 }
+        expect(LIST_READERS[key][field](query, field), `${key}.${field}`).toBe(value)
       }
     },
   )
-
-  it('does not offer the groupings the list cannot filter', () => {
-    const offered = (key: string) => groupableFields(dashboardWidgetSourcesByKey[key]).map((field) => field.key)
-    expect(offered('inventory')).toEqual(['name', 'brand'])
-    expect(offered('customers')).toEqual(['type'])
-    expect(offered('purchase-bills')).not.toContain('vendor.name')
-    expect(offered('purchase-orders')).not.toContain('vendor.name')
-  })
 
   it('opens a segment only for statuses the list shows exactly', () => {
     const orders = dashboardWidgetSourcesByKey['purchase-orders']
@@ -52,14 +86,12 @@ describe('widget drill-down (AUT-2847)', () => {
     const bills = dashboardWidgetSourcesByKey['purchase-bills']
     expect(canDrillDown(bills, 'status', 'POSTED')).toBe(true)
     expect(canDrillDown(bills, 'status', 'UNKNOWN')).toBe(false)
-    expect(canDrillDown(dashboardWidgetSourcesByKey.inventory, 'brand', 'Porsche')).toBe(true)
     expect(canDrillDown(dashboardWidgetSourcesByKey.inventory, 'status', 'IN_STOCK')).toBe(false)
   })
 
   it('builds the brand segment link the parts list reads', () => {
     const href = segmentHref('/inventory', 'brand', 'Porsche')
     expect(href).toBe('/inventory?filter_brand=Porsche')
-    // The widget request of that link carries the brand to the API, like the list does.
     expect(resolveWidgetRequest(href)?.apiUrl).toContain('brand=Porsche')
   })
 })

@@ -39,7 +39,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
     labelKey: 'dashboard.sources.purchase-bills',
     listPreviewFields: ['vendor_invoice_number', 'vendor.name', 'status'],
     fields: [
-      { key: 'vendor_invoice_number', labelKey: 'dashboard.fields.billNumber', type: 'categorical' },
+      { key: 'vendor_invoice_number', labelKey: 'dashboard.fields.billNumber', type: 'categorical', listFilter: false },
       { key: 'vendor.name', labelKey: 'dashboard.fields.vendor', type: 'categorical', listFilter: false },
       { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'status', listFilter: isPurchaseBillSegmentStatus },
       { key: 'total_amount', labelKey: 'dashboard.fields.totalAmount', type: 'currency' },
@@ -51,8 +51,8 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
     labelKey: 'dashboard.sources.invoices',
     listPreviewFields: ['invoice_number', 'customer.last_name', 'status'],
     fields: [
-      { key: 'invoice_number', labelKey: 'dashboard.fields.invoiceNumber', type: 'categorical' },
-      { key: 'customer.last_name', labelKey: 'dashboard.fields.customerLastName', type: 'categorical' },
+      { key: 'invoice_number', labelKey: 'dashboard.fields.invoiceNumber', type: 'categorical', listFilter: false },
+      { key: 'customer.last_name', labelKey: 'dashboard.fields.customerLastName', type: 'categorical', listFilter: false },
       { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'status' },
       { key: 'outstanding_amount', labelKey: 'dashboard.fields.outstandingAmount', type: 'currency' },
       { key: 'total_gross', labelKey: 'dashboard.fields.totalAmount', type: 'currency' },
@@ -64,7 +64,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
     labelKey: 'dashboard.sources.purchase-orders',
     listPreviewFields: ['order_number', 'vendor.name', 'status'],
     fields: [
-      { key: 'order_number', labelKey: 'dashboard.fields.orderNumberShort', type: 'categorical' },
+      { key: 'order_number', labelKey: 'dashboard.fields.orderNumberShort', type: 'categorical', listFilter: false },
       { key: 'vendor.name', labelKey: 'dashboard.fields.vendor', type: 'categorical', listFilter: false },
       { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'status', listFilter: isPurchaseOrderSegmentStatus },
       { key: 'items.length', labelKey: 'dashboard.fields.items', type: 'number' },
@@ -76,8 +76,8 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
     labelKey: 'dashboard.sources.sales-orders',
     listPreviewFields: ['order_number', 'customer.last_name', 'status'],
     fields: [
-      { key: 'order_number', labelKey: 'dashboard.fields.orderNumberShort', type: 'categorical' },
-      { key: 'customer.last_name', labelKey: 'dashboard.fields.customerLastName', type: 'categorical' },
+      { key: 'order_number', labelKey: 'dashboard.fields.orderNumberShort', type: 'categorical', listFilter: false },
+      { key: 'customer.last_name', labelKey: 'dashboard.fields.customerLastName', type: 'categorical', listFilter: false },
       { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'status' },
       { key: 'total_amount', labelKey: 'dashboard.fields.totalAmount', type: 'currency' },
     ],
@@ -89,7 +89,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
     listPreviewFields: ['sku', 'name', 'status'],
     fields: [
       { key: 'sku', labelKey: 'dashboard.fields.partNumber', type: 'categorical', listFilter: false },
-      { key: 'name', labelKey: 'dashboard.fields.description', type: 'categorical' },
+      { key: 'name', labelKey: 'dashboard.fields.description', type: 'categorical', listFilter: false },
       { key: 'brand', labelKey: 'dashboard.fields.brand', type: 'categorical' },
       { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'status', listFilter: false },
       { key: 'price', labelKey: 'dashboard.fields.price', type: 'currency' },
@@ -114,8 +114,8 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
     listPreviewFields: ['name', 'email', 'account_number'],
     fields: [
       { key: 'name', labelKey: 'dashboard.fields.name', type: 'categorical' },
-      { key: 'email', labelKey: 'dashboard.fields.email', type: 'categorical' },
-      { key: 'account_number', labelKey: 'dashboard.fields.accountNumber', type: 'categorical' },
+      { key: 'email', labelKey: 'dashboard.fields.email', type: 'categorical', listFilter: false },
+      { key: 'account_number', labelKey: 'dashboard.fields.accountNumber', type: 'categorical', listFilter: false },
     ],
   },
   {
@@ -136,11 +136,11 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
     labelKey: 'dashboard.sources.pickerl-due',
     listPreviewFields: ['plate', 'vehicle', 'customer', 'status', 'pickerl_due.due_month'],
     fields: [
-      { key: 'plate', labelKey: 'dashboard.fields.plate', type: 'categorical' },
-      { key: 'vehicle', labelKey: 'dashboard.fields.vehicle', type: 'categorical' },
-      { key: 'customer', labelKey: 'dashboard.fields.customer', type: 'categorical' },
+      { key: 'plate', labelKey: 'dashboard.fields.plate', type: 'categorical', listFilter: false },
+      { key: 'vehicle', labelKey: 'dashboard.fields.vehicle', type: 'categorical', listFilter: false },
+      { key: 'customer', labelKey: 'dashboard.fields.customer', type: 'categorical', listFilter: false },
       { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'pickerlStatus' },
-      { key: 'pickerl_due.due_month', labelKey: 'dashboard.fields.dueMonth', type: 'categorical', enumFormat: 'isoMonth' },
+      { key: 'pickerl_due.due_month', labelKey: 'dashboard.fields.dueMonth', type: 'categorical', enumFormat: 'isoMonth', listFilter: false },
     ],
   },
   {
@@ -152,9 +152,9 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
     labelKey: 'dashboard.sources.gewaehrleistung-due',
     listPreviewFields: ['vehicle.plate', 'customer.last_name', 'gewaehrleistung_ends_on'],
     fields: [
-      { key: 'vehicle.plate', labelKey: 'dashboard.fields.plate', type: 'categorical' },
-      { key: 'customer.last_name', labelKey: 'dashboard.fields.customerLastName', type: 'categorical' },
-      { key: 'gewaehrleistung_ends_on', labelKey: 'dashboard.fields.warrantyEnds', type: 'categorical' },
+      { key: 'vehicle.plate', labelKey: 'dashboard.fields.plate', type: 'categorical', listFilter: false },
+      { key: 'customer.last_name', labelKey: 'dashboard.fields.customerLastName', type: 'categorical', listFilter: false },
+      { key: 'gewaehrleistung_ends_on', labelKey: 'dashboard.fields.warrantyEnds', type: 'categorical', listFilter: false },
     ],
   },
 ]

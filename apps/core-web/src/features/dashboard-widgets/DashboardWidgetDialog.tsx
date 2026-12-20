@@ -99,7 +99,7 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
     setNameInvalid(false)
     if (widget) {
       setDisplayType(widget.displayType)
-      setGroupByField(widget.groupByField ?? categoricalFields[0]?.key ?? '')
+      setGroupByField(categoricalFields.find((field) => field.key === widget.groupByField)?.key ?? categoricalFields[0]?.key ?? '')
       setMetricCalculation(widget.metricCalculation ?? 'count')
       setMetricField(widget.metricField ?? numericFields[0]?.key ?? '')
       // Prefill what the card shows: built-in and legacy names are translated, so they stay recognisable as defaults.

@@ -21,7 +21,7 @@ function isCustomerCursorSort(sortField?: string): boolean {
   return sortField === undefined || Object.hasOwn(CURSOR_SORT_FIELDS, sortField)
 }
 
-function customerListFilters(queryParams: DataTableQueryParams, customFilters: CursorListQueryParams) {
+export function customerListFilters(queryParams: DataTableQueryParams, customFilters: CursorListQueryParams) {
   return {
     ...customFilters,
     search: queryParams.search || undefined,
