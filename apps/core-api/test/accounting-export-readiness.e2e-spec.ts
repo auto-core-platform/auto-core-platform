@@ -629,6 +629,9 @@ describe('Accounting export readiness (e2e)', () => {
     expect(onlyChosenLocked.body.periodClosed).toBe(true);
     expect(onlyChosenLocked.body.lockDate).toBe(periodEndLock.toISOString());
     await previewRequest().expect(200);
+
+    // Leave both entities open for the tests after this one.
+    await setLock(deEntityId, null);
   });
 
   it('RD-05: refuses callers without accounting_export permission, and members without active site access', async () => {

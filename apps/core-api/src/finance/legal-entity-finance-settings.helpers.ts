@@ -140,8 +140,9 @@ export async function loadLegalEntityLockDate(
 
 /**
  * Lock date the accounting export applies to one legal entity: its own settings row. Without a row
- * (data from before AUT-1651) only the primary entity falls back to the tenant-wide value, other
- * entities have no lock yet, matching how bookings treat them.
+ * (data from before AUT-1651) only the primary entity falls back to the tenant-wide value; other
+ * entities have no lock yet. Bookings read the row only (AUT-1651 backfilled every entity), so the
+ * fallback differs only for a primary entity without a row.
  */
 export async function loadExportLockDate(
   db: Pick<
