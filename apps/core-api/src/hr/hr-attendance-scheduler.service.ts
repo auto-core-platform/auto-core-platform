@@ -5,6 +5,7 @@ import { isRetryableTransactionError } from '../common/prisma/is-retryable-trans
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { EFFECTIVE_ATTENDANCE_WHERE } from './hr-attendance-sequence.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
+import { openShiftCutoff } from '../scheduler/open-shift-max-age.js';
 
 const MAX_CLOSE_SHIFT_ATTEMPTS = 3;
 const INACTIVE_AUTO_CLOSE_NOTE =
@@ -13,7 +14,9 @@ const INACTIVE_AUTO_CLOSE_NOTE =
 /**
  * Nightly scheduled job that force-closes open/orphaned attendance shifts.
  *
- * Runs at 23:59 every day (ADR-0020 §4.2, Feature Spec ruling 13).
+ * Runs hourly (ADR-0020 §4.2, Feature Spec ruling 13, AUT-3007) and closes only
+ * shifts whose latest event is older than 14 hours, so night shifts across
+ * midnight stay open.
  * Sets type = CLOCK_OUT, source = AUTO_SHIFT_CLOSE, occurred_at = now.
  *
  * Uses `SystemPrismaService` (plain PrismaClient without the tenant-isolation
@@ -27,7 +30,7 @@ export class HrAttendanceSchedulerService {
 
   constructor(private readonly systemPrisma: SystemPrismaService) {}
 
-  @Cron('59 23 * * *', {
+  @Cron('0 * * * *', {
     name: 'hr-shift-close',
     timeZone: 'Europe/Vienna',
   })
@@ -56,8 +59,9 @@ export class HrAttendanceSchedulerService {
       _max: { occurred_at: true },
     });
 
+    const cutoff = openShiftCutoff(now);
     const activePastGroups = grouped.filter(
-      (g) => g._max.occurred_at && new Date(g._max.occurred_at) < now,
+      (g) => g._max.occurred_at && new Date(g._max.occurred_at) < cutoff,
     );
 
     if (activePastGroups.length === 0) {
@@ -105,7 +109,12 @@ export class HrAttendanceSchedulerService {
     );
 
     const results = await chunkedPromiseAll(orphaned, (event) =>
-      this.closeEmployeeShiftWithRetry(event.tenant_id, event.employee_id, now),
+      this.closeEmployeeShiftWithRetry(
+        event.tenant_id,
+        event.employee_id,
+        now,
+        cutoff,
+      ),
     );
 
     const closedCount = results.filter(Boolean).length;
@@ -118,6 +127,7 @@ export class HrAttendanceSchedulerService {
     tenantId: string,
     employeeId: string,
     now: Date,
+    cutoff: Date,
   ): Promise<boolean> {
     for (let attempt = 1; attempt <= MAX_CLOSE_SHIFT_ATTEMPTS; attempt++) {
       try {
@@ -140,7 +150,7 @@ export class HrAttendanceSchedulerService {
             if (
               !latest ||
               latest.type === AttendanceEventType.CLOCK_OUT ||
-              new Date(latest.occurred_at) >= now
+              new Date(latest.occurred_at) >= cutoff
             ) {
               return false;
             }

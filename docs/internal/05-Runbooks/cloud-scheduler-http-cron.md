@@ -13,7 +13,7 @@ Each job in `CORE_API_CRON_JOB_NAMES` has one `google_cloud_scheduler_job` in
 - Invoker SA has `roles/run.invoker` on core-api only. The Cloud Scheduler service agent has
   `roles/iam.serviceAccountTokenCreator` on the invoker SA.
 - Overlapping or retried invocations are serialized by the per-job advisory lock (AUT-611); a held lock returns `skipped`.
-- `hr-shift-close` and `mechanic-shift-close` run at 23:59 `Europe/Vienna`; other jobs use UTC like the in-process crons.
+- `hr-shift-close` and `mechanic-shift-close` run hourly (`0 * * * *`, `Europe/Vienna`) and close only shifts open for more than 14 hours (AUT-3007); other jobs use UTC like the in-process crons.
 - Recovery jobs use `var.cron_recovery_schedule` (default every minute); relax it on cost-constrained environments.
 
 ## Rollout checklist

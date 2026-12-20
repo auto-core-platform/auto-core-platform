@@ -124,7 +124,7 @@ These are binding for implementation unless Product Owner overrides them in revi
 9. **Clocking in does not start a job; starting a job does not require being clocked in.**
 11. **Out of scope:** payroll, wages, earnings, overtime, works council, school holidays, OpenHolidays from HR, merging HR into the kanban.
 12. **Session identity is Firebase UID, not `Employee.user_id`.** Resolve "me" via `User.firebaseUid` / `email`. Do **not** call `resolveMechanic()` for HR.
-13. **Nightly auto-close matches `LaborEntry`.** Cron `59 23 * * *`, `CLOCK_OUT` / `AUTO_SHIFT_CLOSE` with `occurred_at = now()`.
+13. **Auto-close after 14 hours, same rule as `LaborEntry`.** Decision 2026-12-20 (AUT-3007): cron `0 * * * *` (hourly) closes only shifts whose latest event is older than 14 hours, so night shifts across midnight stay open. `CLOCK_OUT` / `AUTO_SHIFT_CLOSE` with `occurred_at = now()`, flagged for review.
 14. **Clock-in is allowed on a BOOKED leave day.** No 409 from leave onto attendance.
 17. **`created_by_user_id` is Postgres `User.id`**, not Firebase UID. Nullable; no FK.
 

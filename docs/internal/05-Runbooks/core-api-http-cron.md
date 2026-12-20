@@ -17,13 +17,13 @@ Source: `CORE_API_CRON_SCHEDULER_SCHEDULES` in `apps/core-api/src/scheduler/core
 | `cron-document-branding-extraction-recovery` | `*/20 * * * *` | Europe/Vienna |
 | `cron-document-branding-upload-recovery` | `*/20 * * * *` | Europe/Vienna |
 | `cron-domain-event-consumer-recovery` | `*/20 * * * *` | Europe/Vienna |
-| `cron-hr-shift-close` | `59 23 * * *` | Europe/Vienna |
+| `cron-hr-shift-close` | `0 * * * *` | Europe/Vienna |
 | `cron-import-job-row-purge` | `31 3 * * *` | Europe/Vienna |
 | `cron-import-job-upload-purge` | `47 3 * * *` | Europe/Vienna |
 | `cron-import-job-worker-recovery` | `*/20 * * * *` | Europe/Vienna |
 | `cron-inventory-price-ops-job` | `0 * * * *` | Europe/Vienna (not yet created on QA, added after 2026-11-02) |
 | `cron-landing-demo-access-cleanup` | `0 3 * * *` | Europe/Vienna |
-| `cron-mechanic-shift-close` | `59 23 * * *` | Europe/Vienna |
+| `cron-mechanic-shift-close` | `0 * * * *` | Europe/Vienna |
 | `cron-notification-outbox-recovery` | `*/20 * * * *` | Europe/Vienna |
 | `cron-notification-outbox-body-purge` | `17 3 * * *` | Europe/Vienna |
 | `cron-push-device-cleanup` | `37 3 * * *` | Europe/Vienna |
@@ -54,7 +54,7 @@ The registry holds 25 names; QA runs 18 Scheduler jobs. The rows marked "not yet
 2. Pause (do not delete) the `cron-*` Scheduler jobs so nothing calls the internal endpoint twice. Jobs are guarded by an advisory lock, but pausing keeps the load predictable.
 3. Check in the logs that the in-process crons fire again.
 
-Time zone: the in-process `@Cron` decorators set no `timeZone`, so they run in container time (UTC on Cloud Run), while the Scheduler jobs run in `Europe/Vienna`. Daily jobs such as `hr-shift-close` (`59 23 * * *`) therefore fire at a different absolute time after a rollback.
+Time zone: the in-process `@Cron` decorators set no `timeZone`, so they run in container time (UTC on Cloud Run), while the Scheduler jobs run in `Europe/Vienna`. Daily jobs such as `customer-consent-proof-purge` (`23 3 * * *`) therefore fire at a different absolute time after a rollback.
 
 To go back to HTTP mode, set `_SCHEDULER_MODE: http` and resume the Scheduler jobs.
 

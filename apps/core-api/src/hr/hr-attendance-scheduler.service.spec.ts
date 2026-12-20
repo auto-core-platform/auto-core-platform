@@ -173,7 +173,7 @@ describe('HrAttendanceSchedulerService', () => {
         occurred_at: new Date('2026-08-22T14:00:00Z'),
       });
 
-    const closeTime = new Date('2026-08-22T23:59:00Z');
+    const closeTime = new Date('2026-08-23T05:00:00Z');
     await service.run(closeTime);
 
     expect(systemPrisma.attendanceEvent.create).toHaveBeenCalledTimes(2);
@@ -195,6 +195,54 @@ describe('HrAttendanceSchedulerService', () => {
         occurred_at: closeTime,
       },
     });
+  });
+
+  it('AUT-3007: keeps a night shift 22:00 open after midnight but closes a forgotten 07:00 shift', async () => {
+    const nightIn = new Date('2026-08-22T20:00:00Z');
+    const morningIn = new Date('2026-08-22T05:00:00Z');
+    systemPrisma.attendanceEvent.groupBy.mockResolvedValue([
+      {
+        tenant_id: 'tenant-1',
+        employee_id: 'night',
+        _max: { occurred_at: nightIn },
+      },
+      {
+        tenant_id: 'tenant-1',
+        employee_id: 'morning',
+        _max: { occurred_at: morningIn },
+      },
+    ]);
+    systemPrisma.attendanceEvent.findMany.mockResolvedValue([
+      {
+        id: 'm1',
+        tenant_id: 'tenant-1',
+        employee_id: 'morning',
+        type: AttendanceEventType.CLOCK_IN,
+        occurred_at: morningIn,
+      },
+    ]);
+    systemPrisma.attendanceEvent.findFirst.mockResolvedValue({
+      type: AttendanceEventType.CLOCK_IN,
+      occurred_at: morningIn,
+    });
+
+    const closeTime = new Date('2026-08-22T22:30:00Z');
+    await service.run(closeTime);
+
+    expect(systemPrisma.attendanceEvent.create).toHaveBeenCalledTimes(1);
+    expect(systemPrisma.attendanceEvent.create).toHaveBeenCalledWith({
+      data: {
+        tenant_id: 'tenant-1',
+        employee_id: 'morning',
+        type: AttendanceEventType.CLOCK_OUT,
+        source: AttendanceEventSource.AUTO_SHIFT_CLOSE,
+        occurred_at: closeTime,
+      },
+    });
+    const filter = systemPrisma.attendanceEvent.findMany.mock.calls[0][0] as {
+      where: { OR: { tenant_id: string; employee_id: string }[] };
+    };
+    expect(filter.where.OR.map((c) => c.employee_id)).toEqual(['morning']);
   });
 
   it('skips employees whose latest event is CLOCK_OUT', async () => {
