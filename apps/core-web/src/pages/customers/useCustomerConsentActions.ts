@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useRecordCommunicationEvent, type useCustomerCommunicationPreferences } from '@/api/customer-consent'
 import { getErrorMessage } from '@/lib/error-utils'
+import { grantedRevokeTargets, selectedRevokeTargets, toggleDeselected } from './consent-revoke'
 
 /** Current consent text version; set by the system, never chosen by the user. */
 const CONSENT_TEXT_VERSION = 'mkt-v1'
@@ -18,7 +19,8 @@ export function useCustomerConsentActions(customerId: string, contactEmail: stri
   const { t, i18n } = useTranslation('customers')
   const recordEvent = useRecordCommunicationEvent(customerId)
   const [grantOpen, setGrantOpen] = useState(false)
-  const [revokeOpen, setRevokeOpen] = useState(false)
+  const [revokeOpen, setRevokeOpenState] = useState(false)
+  const [deselected, setDeselected] = useState<ReadonlySet<string>>(new Set())
   const [purpose, setPurpose] = useState('NEWSLETTER')
   const [textSnapshot, setTextSnapshot] = useState('')
 
@@ -50,20 +52,33 @@ export function useCustomerConsentActions(customerId: string, contactEmail: stri
     }
   }
 
+  const revokeTargets = grantedRevokeTargets(preferences?.preferences)
+  const selectedTargets = selectedRevokeTargets(revokeTargets, deselected)
+
+  const setRevokeOpen = useCallback((open: boolean) => {
+    if (open) setDeselected((current) => (current.size === 0 ? current : new Set()))
+    setRevokeOpenState(open)
+  }, [])
+
+  /** One event per selected purpose and channel; each event bumps the revision, so the next one continues from the answer. */
   const submitRevoke = async () => {
-    if (!preferences) return
+    if (!preferences || selectedTargets.length === 0) return
+    let revision = preferences.revision
     try {
-      await recordEvent.mutateAsync({
-        controller_legal_entity_id: preferences.controller_legal_entity_id,
-        expected_revision: preferences.revision,
-        idempotency_key: `revoke-${purpose}-${Date.now()}`,
-        channel: 'EMAIL',
-        purpose,
-        status: 'REVOKED',
-        source: 'PROFILE',
-        contact_address: contactEmail ?? undefined,
-      })
-      toast.success(t('consent.saved'))
+      for (const target of selectedTargets) {
+        const saved = (await recordEvent.mutateAsync({
+          controller_legal_entity_id: preferences.controller_legal_entity_id,
+          expected_revision: revision,
+          idempotency_key: `revoke-${target.purpose}-${target.channel}-${Date.now()}`,
+          channel: target.channel,
+          purpose: target.purpose,
+          status: 'REVOKED',
+          source: 'PROFILE',
+          contact_address: target.channel === 'EMAIL' ? (contactEmail ?? undefined) : undefined,
+        })) as { revision?: number } | undefined
+        revision = saved?.revision ?? revision + 1
+      }
+      toast.success(t('consent.revoked'))
       setRevokeOpen(false)
     } catch (error: unknown) {
       toast.error(failureMessage(error, t('consent.failed')))
@@ -75,6 +90,9 @@ export function useCustomerConsentActions(customerId: string, contactEmail: stri
     setGrantOpen,
     revokeOpen,
     setRevokeOpen,
+    revokeTargets,
+    selectedTargets,
+    toggleRevokeTarget: (key: string) => setDeselected((current) => toggleDeselected(current, key)),
     purpose,
     setPurpose,
     textSnapshot,

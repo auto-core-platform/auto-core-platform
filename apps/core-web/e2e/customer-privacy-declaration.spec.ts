@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockCustomerDetailResponse, createMockCustomer } from './utils/mock-factories'
+import { createMockCustomer } from './utils/mock-factories'
+import { json, mockConsentPage, shot } from './utils/consent-page-mock'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
 import { DE_STATUS } from './helpers/de-enums'
@@ -44,8 +45,6 @@ const OPTIONS = {
   defaultClientId: TABLET_ID,
   customerHasEmail: true,
 }
-
-const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
 function request(overrides: Record<string, unknown> = {}) {
   return {
@@ -92,71 +91,41 @@ type Mocks = { revoked?: boolean }
 
 async function mockCustomerPage(page: Page, state: State, mocks: Mocks = {}) {
   const route = (path: string | RegExp, handler: Parameters<Page['route']>[1]) => page.route(AutoCorePage.apiRouteMatcher(path), handler)
-  const detail = { ...createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Maria', last_name: 'Huber', email: 'maria.huber@example.com' }), communication_controller_legal_entity_ids: [LE_ID] }
-  await route('/api/me/sites', (r) => r.fulfill(json([{ id: 'site-1', code: 'S1', name: 'Site 1', legalEntityId: LE_ID, legalEntityName: 'Demo GmbH' }])))
-  await route(/\/api\/tyre-sets\/by-customer\/.*/, (r) => r.fulfill(json([])))
-  await route(`/api/customers/${CUSTOMER_ID}`, (r) => r.fulfill(json(detail)))
-  await route(new RegExp(`/api/customers/${CUSTOMER_ID}/(activity|notes)`), (r) => r.fulfill(json({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } })))
-  await route(new RegExp(`/api/customers/${CUSTOMER_ID}/privacy-declarations/signature-options`), (r) => r.fulfill(json(OPTIONS)))
+  await mockConsentPage(page, {
+    customerId: CUSTOMER_ID,
+    legalEntityId: LE_ID,
+    signatureOptions: OPTIONS,
+    revision: () => 2,
+    isGranted: (purpose, channel) => state.signed && !mocks.revoked && purpose === 'PICKERL_REMINDER' && channel === 'EMAIL',
+    grantedExtras: () => ({ source: 'SIGNATURE', signature_request_id: REQUEST_ID }),
+    privacyControllers: () => [
+      {
+        controllerLegalEntityId: LE_ID,
+        controllerName: 'Demo GmbH',
+        customerType: 'PRIVATE',
+        currentVersion: state.currentVersion,
+        newVersionOpen: state.newVersionOpen,
+        receipts: state.receipts,
+        requests: state.requests,
+      },
+    ],
+    history: () => {
+      const grant = { id: 'ev-1', channel: 'EMAIL', purpose: 'PICKERL_REMINDER', status: 'GRANTED', sequence: 1, recorded_at: SIGNED_AT, occurred_at: SIGNED_AT, source: 'SIGNATURE', revoked_at: null, text_version: 'v1', text_snapshot: null, signature_request_id: REQUEST_ID }
+      const revoke = { id: 'ev-2', channel: 'EMAIL', purpose: 'PICKERL_REMINDER', status: 'REVOKED', sequence: 2, recorded_at: '2026-10-11T08:00:00.000Z', occurred_at: '2026-10-11T08:00:00.000Z', source: 'PROFILE', revoked_at: null, text_version: null, text_snapshot: null, signature_request_id: null }
+      return mocks.revoked ? [revoke, grant] : state.signed ? [grant] : []
+    },
+  })
   await route(new RegExp(`/api/customers/${CUSTOMER_ID}/privacy-declarations/signature-requests`), async (r) => {
     state.created.push(r.request().postDataJSON())
     state.requests = [request(), ...state.requests]
     await r.fulfill(json(state.requests[0], 201))
   })
-  await route(new RegExp(`/api/customers/${CUSTOMER_ID}/privacy-declarations$`), (r) =>
-    r.fulfill(
-      json({
-        controllers: [
-          {
-            controllerLegalEntityId: LE_ID,
-            controllerName: 'Demo GmbH',
-            customerType: 'PRIVATE',
-            currentVersion: state.currentVersion,
-            newVersionOpen: state.newVersionOpen,
-            receipts: state.receipts,
-            requests: state.requests,
-          },
-        ],
-      }),
-    ),
-  )
   await route(`/api/signature-requests/${REQUEST_ID}/refresh`, async (r) => {
     // The mock sync: autosign reports the signature, ACP applies it.
     state.signed = true
     state.requests = state.requests.map((entry) => ({ ...entry, status: 'SIGNED', signedAt: SIGNED_AT }))
     state.receipts = [receipt(1, TEMPLATE_V1)]
     await r.fulfill(json(state.requests[0]))
-  })
-  await route(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-preferences`), (r) =>
-    r.fulfill(
-      json({
-        customer_id: CUSTOMER_ID,
-        controller_legal_entity_id: LE_ID,
-        controller_legal_entity_name: 'Demo GmbH',
-        revision: 2,
-        processing_status: 'ACTIVE',
-        preferences: ['PICKERL_REMINDER', 'SERVICE_REMINDER', 'REVIEW_REQUEST', 'SEASONAL_OFFERS', 'NEWSLETTER'].flatMap((purpose) =>
-          ['EMAIL', 'SMS', 'PHONE'].map((channel) => {
-            const granted = state.signed && !mocks.revoked && purpose === 'PICKERL_REMINDER' && channel === 'EMAIL'
-            return {
-              channel,
-              purpose,
-              effective_status: granted ? 'GRANTED' : null,
-              allowed: granted,
-              reason: granted ? 'ALLOWED' : 'MARKETING_PERMISSION_MISSING',
-              source: granted ? 'SIGNATURE' : null,
-              signature_request_id: granted ? REQUEST_ID : null,
-            }
-          }),
-        ),
-      }),
-    ),
-  )
-  await route(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-history`), (r) => {
-    const grant = { id: 'ev-1', channel: 'EMAIL', purpose: 'PICKERL_REMINDER', status: 'GRANTED', sequence: 1, recorded_at: SIGNED_AT, occurred_at: SIGNED_AT, source: 'SIGNATURE', revoked_at: null, text_version: 'v1', text_snapshot: null, signature_request_id: REQUEST_ID }
-    const revoke = { id: 'ev-2', channel: 'EMAIL', purpose: 'PICKERL_REMINDER', status: 'REVOKED', sequence: 2, recorded_at: '2026-10-11T08:00:00.000Z', occurred_at: '2026-10-11T08:00:00.000Z', source: 'PROFILE', revoked_at: null, text_version: null, text_snapshot: null, signature_request_id: null }
-    const data = mocks.revoked ? [revoke, grant] : state.signed ? [grant] : []
-    return r.fulfill(json({ data, meta: { total: data.length, page: 1, pageSize: 25, pageCount: 1 } }))
   })
 }
 
@@ -169,12 +138,6 @@ async function openConsent(page: Page, state: State, viewport: (typeof VIEWPORTS
   const card = page.getByTestId('customer-privacy-card')
   await expect(card).toBeVisible()
   return card
-}
-
-async function shot(page: Page, locator: ReturnType<Page['locator']>, testInfo: import('@playwright/test').TestInfo, name: string) {
-  await locator.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
-  await expect(locator).toBeInViewport()
-  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
 test.describe('Kunde → Einwilligungen: Datenschutzerklärung (AUT-2736)', () => {

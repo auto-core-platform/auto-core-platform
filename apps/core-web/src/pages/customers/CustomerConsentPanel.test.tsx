@@ -6,7 +6,10 @@ import * as consentApi from '@/api/customer-consent'
 import * as authSessionApi from '@/api/auth-session'
 import * as sitesApi from '@/api/sites'
 import * as privacyApi from '@/api/customer-privacy-declarations'
+import { toast } from 'sonner'
 import { CustomerConsentPanel } from './CustomerConsentPanel'
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 vi.mock('@/api/customer-consent')
 vi.mock('@/api/auth-session')
@@ -268,15 +271,17 @@ describe('CustomerConsentPanel grant and revoke (AUT-2447 regression)', () => {
   })
   afterEach(() => {
     access.role = null
-    mutateAsync.mockClear()
+    mutateAsync.mockReset().mockResolvedValue({})
+    vi.mocked(toast.success).mockClear()
+    vi.mocked(toast.error).mockClear()
     cleanup()
   })
 
   it.each([
-    { name: 'grant', open: 'Marketing-Einwilligung erfassen', confirm: 'Bestätigen und speichern', status: 'GRANTED', extra: { text_version: 'mkt-v1' } },
-    { name: 'revoke', open: 'Marketing widerrufen', confirm: 'Widerruf bestätigen', status: 'REVOKED', extra: {} },
-  ])('WHEN a user records a $name THEN the event is sent for channel, purpose and controller', async ({ open, confirm, status, extra }) => {
-    mockQueries({ data: blocked, isLoading: false }, { data: [], isLoading: false })
+    { name: 'grant', open: 'Marketing-Einwilligung erfassen', confirm: 'Bestätigen und speichern', status: 'GRANTED', extra: { text_version: 'mkt-v1' }, prefs: blocked, revision: 4 },
+    { name: 'revoke', open: 'Marketing widerrufen', confirm: 'Widerruf bestätigen', status: 'REVOKED', extra: {}, prefs: granted, revision: 5 },
+  ])('WHEN a user records a $name THEN the event is sent for channel, purpose and controller', async ({ open, confirm, status, extra, prefs, revision }) => {
+    mockQueries({ data: prefs, isLoading: false }, { data: [], isLoading: false })
     render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' contactEmail='a@example.com' /></MemoryRouter>)
 
     fireEvent.click(await screen.findByRole('button', { name: open }))
@@ -289,7 +294,7 @@ describe('CustomerConsentPanel grant and revoke (AUT-2447 regression)', () => {
     expect(mutateAsync).toHaveBeenCalledWith(
       expect.objectContaining({
         controller_legal_entity_id: 'le-1',
-        expected_revision: 4,
+        expected_revision: revision,
         channel: 'EMAIL',
         purpose: 'NEWSLETTER',
         status,
@@ -324,6 +329,94 @@ describe('CustomerConsentPanel grant and revoke (AUT-2447 regression)', () => {
     view.rerender(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' /></MemoryRouter>)
 
     expect(within(await screen.findByTestId('consent-preferences-matrix')).getByRole('img', { name: 'Ja' })).toBeInTheDocument()
+  })
+
+  describe('revoke all granted consents (AUT-2815)', () => {
+    const row = (purpose: string, channel: string, on: boolean) => ({
+      channel,
+      purpose,
+      effective_status: on ? 'GRANTED' : null,
+      allowed: on,
+      reason: on ? 'ALLOWED' : 'MARKETING_PERMISSION_MISSING',
+    })
+    const multi = {
+      ...blocked,
+      revision: 7,
+      preferences: [
+        row('NEWSLETTER', 'EMAIL', true),
+        row('NEWSLETTER', 'SMS', true),
+        row('NEWSLETTER', 'PHONE', false),
+        row('PICKERL_REMINDER', 'EMAIL', false),
+        row('PICKERL_REMINDER', 'PHONE', true),
+      ],
+    }
+    const view = () =>
+      render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' contactEmail='a@example.com' /></MemoryRouter>)
+
+    it('WHEN the dialog opens THEN every granted purpose/channel is checked and one confirm revokes all of them', async () => {
+      mutateAsync.mockResolvedValueOnce({ revision: 8 }).mockResolvedValueOnce({ revision: 9 }).mockResolvedValueOnce({ revision: 10 })
+      mockQueries({ data: multi, isLoading: false }, { data: [], isLoading: false })
+      view()
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Marketing widerrufen' }))
+      const list = await screen.findByTestId('consent-revoke-list')
+      expect(within(list).getAllByRole('checkbox')).toHaveLength(3)
+      for (const box of within(list).getAllByRole('checkbox')) expect(box).toBeChecked()
+      expect(screen.queryByTestId('disabled-reason')).toBeNull()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Widerruf bestätigen' }))
+
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(3))
+      const sent = mutateAsync.mock.calls.map(([body]) => body)
+      expect(sent.map((b) => `${b.purpose}|${b.channel}|${b.status}|${b.expected_revision}`)).toEqual([
+        'NEWSLETTER|EMAIL|REVOKED|7',
+        'NEWSLETTER|SMS|REVOKED|8',
+        'PICKERL_REMINDER|PHONE|REVOKED|9',
+      ])
+      expect(sent[0].contact_address).toBe('a@example.com')
+      expect(sent[1].contact_address).toBeUndefined()
+      expect(toast.success).toHaveBeenCalledWith('Widerruf gespeichert')
+    })
+
+    it('WHEN an entry is unchecked THEN only the remaining entries are revoked', async () => {
+      mutateAsync.mockResolvedValue({})
+      mockQueries({ data: multi, isLoading: false }, { data: [], isLoading: false })
+      view()
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Marketing widerrufen' }))
+      fireEvent.click(within(await screen.findByTestId('consent-revoke-list')).getAllByRole('checkbox')[1])
+      fireEvent.click(screen.getByRole('button', { name: 'Widerruf bestätigen' }))
+
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2))
+      expect(mutateAsync.mock.calls.map(([b]) => `${b.purpose}|${b.channel}`)).toEqual(['NEWSLETTER|EMAIL', 'PICKERL_REMINDER|PHONE'])
+    })
+
+    it('WHEN all entries are unchecked THEN confirm is disabled and says why', async () => {
+      mockQueries({ data: multi, isLoading: false }, { data: [], isLoading: false })
+      view()
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Marketing widerrufen' }))
+      for (const box of within(await screen.findByTestId('consent-revoke-list')).getAllByRole('checkbox')) fireEvent.click(box)
+
+      const confirm = screen.getByRole('button', { name: 'Widerruf bestätigen' })
+      expect(confirm).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent('Mindestens eine Einwilligung auswählen')
+      expect(confirm).toHaveAttribute('aria-describedby', 'revoke-reason')
+    })
+
+    it('WHEN the second of three events fails THEN the first stays sent, the failure message is shown and the dialog stays open', async () => {
+      mutateAsync.mockResolvedValueOnce({ revision: 8 }).mockRejectedValueOnce(new Error('boom'))
+      mockQueries({ data: multi, isLoading: false }, { data: [], isLoading: false })
+      view()
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Marketing widerrufen' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Widerruf bestätigen' }))
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Einwilligung konnte nicht gespeichert werden'))
+      expect(mutateAsync).toHaveBeenCalledTimes(2)
+      expect(toast.success).not.toHaveBeenCalled()
+      expect(screen.getByTestId('consent-revoke-list')).toBeInTheDocument()
+    })
   })
 
   it('WHEN the customer has no email THEN clicking grant records nothing (AUT-2816)', async () => {
