@@ -520,7 +520,7 @@ describe('WorkScheduleEditor', () => {
       fireEvent.change(screen.getByLabelText(deHr.workSchedule.effectiveFrom), { target: { value: '2026-09-01' } })
       fireEvent.click(screen.getByRole('button', { name: deHr.workSchedule.createVersion }))
 
-      await waitFor(() => expect(createSchedule).toHaveBeenCalled())
+      await waitFor(() => expect(createSchedule).toHaveBeenCalledWith(expect.objectContaining({ effectiveFrom: '2026-09-01' })))
       expect(screen.queryByTestId('schedule-far-future-dialog')).not.toBeInTheDocument()
     })
   })

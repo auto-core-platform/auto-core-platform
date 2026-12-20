@@ -61,6 +61,6 @@ export async function deleteScheduleVersion(
 }
 
 export function versionSaveLabel(t: TFunction<'hr'>, saving: boolean, editing: boolean): string {
-  if (saving) return t('workSchedule.creating')
+  if (saving) return t(editing ? 'workSchedule.saving' : 'workSchedule.creating')
   return t(editing ? 'workSchedule.saveVersion' : 'workSchedule.createVersion')
 }

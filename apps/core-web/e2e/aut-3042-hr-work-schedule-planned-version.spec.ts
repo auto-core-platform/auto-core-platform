@@ -9,7 +9,7 @@ const EMPLOYEE_ID = '33333333-3333-4333-8333-333333333333'
 const json = (status: number, body: unknown) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
 async function mockScheduleWrites(page: Page, planned: string[]) {
-  const state = { planned: [...planned], deletes: [] as string[], posts: [] as unknown[] }
+  const state = { planned: [...planned], deletes: [] as string[], posts: [] as unknown[], patches: [] as unknown[] }
   await page.route(new RegExp(`/api/hr/employees/${EMPLOYEE_ID}/work-schedule`), (route) => {
     const request = route.request()
     if (request.method() === 'DELETE') {
@@ -17,6 +17,10 @@ async function mockScheduleWrites(page: Page, planned: string[]) {
       state.deletes.push(id)
       state.planned.splice(Number(id.replace('sched-planned-', '')), 1)
       return route.fulfill({ status: 204 })
+    }
+    if (request.method() === 'PATCH') {
+      state.patches.push(request.postDataJSON())
+      return route.fulfill(json(200, scheduleOf(standard).current))
     }
     if (request.method() === 'POST') {
       state.posts.push(request.postDataJSON())
@@ -47,6 +51,34 @@ test.describe('AUT-3042 planned work schedule versions', () => {
       await expect(page.getByTestId('schedule-upcoming-versions')).toHaveCount(0)
       expect(state.deletes).toEqual(['sched-planned-0'])
       await testInfo.attach(`hr-work-schedule-version-deleted-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
+  }
+
+  for (const width of [375, 1280]) {
+    test(`WHEN a planned version is edited THEN the panel opens with its date and the corrected date is saved (${width}px)`, async ({ page }, testInfo) => {
+      const problems = await openSchedule(page, standard, width, ['2062-01-01'])
+      const state = await mockScheduleWrites(page, ['2062-01-01'])
+      const corrected = new Date(Date.now() + 90 * 86_400_000)
+      const iso = corrected.toISOString().slice(0, 10)
+      const [year, month, day] = iso.split('-')
+
+      await page.getByTestId('schedule-upcoming-versions').getByRole('button', { name: /bearbeiten/ }).click()
+      const panel = page.getByTestId('new-schedule-version')
+      await expect(panel.getByLabel('Gültig ab')).toHaveValue('01.01.2062')
+      await expect(panel.getByText('Standortzuweisung', { exact: true })).toBeVisible()
+      await testInfo.attach(`hr-work-schedule-edit-planned-open-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await panel.getByLabel('Gültig ab').fill(`${day}.${month}.${year}`)
+      await expect(panel.getByLabel('Gültig ab')).toHaveValue(`${day}.${month}.${year}`)
+      await testInfo.attach(`hr-work-schedule-edit-planned-date-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await panel.getByRole('button', { name: 'Änderung speichern' }).click()
+      await expect.poll(() => state.patches.length).toBe(1)
+      expect(state.patches[0]).toMatchObject({ effectiveFrom: iso })
+      expect(state.posts).toEqual([])
+      await expect(page.getByTestId('new-schedule-version')).toHaveCount(0)
+      await testInfo.attach(`hr-work-schedule-edit-planned-saved-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems).toEqual([])
     })
   }

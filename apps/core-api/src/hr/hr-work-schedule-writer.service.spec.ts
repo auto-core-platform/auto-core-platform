@@ -183,7 +183,13 @@ describe('HrWorkScheduleWriter', () => {
         createPayload({ effectiveFrom: '2026-09-01' }),
       );
 
-      expect(transaction.employeeWorkSchedule.create).toHaveBeenCalled();
+      expect(transaction.employeeWorkSchedule.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            effective_from: new Date('2026-09-01T00:00:00.000Z'),
+          }),
+        }),
+      );
       expect(response.id).toBe('schedule-2');
     });
 
