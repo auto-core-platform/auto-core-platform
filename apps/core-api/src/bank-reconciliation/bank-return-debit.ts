@@ -1,9 +1,6 @@
 import type { BankTransaction } from '@prisma/client';
 import type { BANK_RETURN_REASONS } from './bank-matching.dto.js';
 
-/** Reason shown on the credit that a returned direct debit took back (no locale on the server). */
-export const RETURN_IGNORE_REASON = 'Rücklastschrift / Direct debit return';
-
 type ReturnReason = (typeof BANK_RETURN_REASONS)[number];
 
 /** The credit a return debit may take back: a matched EUR credit of the same account and amount. */

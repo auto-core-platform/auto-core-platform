@@ -989,7 +989,12 @@ export function TransactionDetailPane({
           </p>
         ) : null}
         {returnDebit.isReturnDebit ? (
-          <BankReturnDebitPanel state={returnDebit} canManage={canManageReturn} />
+          <BankReturnDebitPanel
+            state={returnDebit}
+            canManage={canManageReturn}
+            isIgnoring={pane.isIgnoring}
+            onIgnore={pane.onIgnore}
+          />
         ) : null}
         {isOpen ? <ReferencedInvoicesNotice invoices={referencedInvoices} /> : null}
         {isOpen ? (

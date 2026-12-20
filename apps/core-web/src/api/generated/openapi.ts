@@ -14518,6 +14518,11 @@ export interface components {
             ignored_by: string | null;
             /** @description When the credit was ignored (ISO timestamp). */
             ignored_at: string | null;
+            /**
+             * Format: uuid
+             * @description The return debit that took this payment back (AUT-2912); then the credit is settled, not restorable.
+             */
+            ignored_return_debit_id: string | null;
         };
         ListBankTransactionsResponseDto: {
             data: components["schemas"]["BankTransactionItemDto"][];

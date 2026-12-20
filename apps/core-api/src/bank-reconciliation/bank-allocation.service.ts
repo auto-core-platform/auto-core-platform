@@ -57,7 +57,7 @@ import {
 } from './bank-matching.query.js';
 import { isAllocatableCredit } from './bank-outstanding.js';
 import { BANK_IGNORE_EVENT } from './bank-ignore-info.js';
-import { isReturnTarget, RETURN_IGNORE_REASON } from './bank-return-debit.js';
+import { isReturnTarget } from './bank-return-debit.js';
 import {
   invoiceMatchEvidence,
   settledTransferPayments,
@@ -347,9 +347,10 @@ export class BankAllocationService {
       assertBankVersion(context.transfer.version, bankVersionOf(dto));
       if (
         context.transfer.status === BankTransactionStatus.IGNORED &&
-        context.transfer.is_credit &&
+        (context.transfer.is_credit || context.transfer.is_return_debit) &&
         !dto.allocationId
       ) {
+        await this.assertNotTakenBackByReturn(context);
         return this.commitAction(context, BankTransactionStatus.UNMATCHED, {
           event: 'bank_reconciliation.restore',
         });
@@ -365,7 +366,7 @@ export class BankAllocationService {
     return this.runAction(id, (context) => {
       assertBankVersion(context.transfer.version, bankVersionOf(dto));
       if (
-        !context.transfer.is_credit ||
+        !(context.transfer.is_credit || context.transfer.is_return_debit) ||
         context.transfer.status !== BankTransactionStatus.UNMATCHED ||
         context.payments.length
       ) {
@@ -376,6 +377,20 @@ export class BankAllocationService {
         reason: dto.reason.trim(),
       });
     });
+  }
+
+  // A payment a return debit took back must stay settled: restoring it would let it be matched twice.
+  private async assertNotTakenBackByReturn(context: ActionContext) {
+    const { tx, transfer, access } = context;
+    const taken = await tx.bankTransaction.findFirst({
+      where: {
+        tenant_id: access.tenantId,
+        legal_entity_id: transfer.legal_entity_id,
+        returns_transaction_id: transfer.id,
+      },
+      select: { id: true },
+    });
+    if (taken) throw bankMatchConflict();
   }
 
   /** AUT-2912: a returned direct debit reopens the invoice of the credit it takes back and settles both rows. */
@@ -418,7 +433,6 @@ export class BankAllocationService {
           status: BankTransactionStatus.IGNORED,
           after: {
             event: BANK_IGNORE_EVENT,
-            reason: RETURN_IGNORE_REASON,
             returnDebitId: transfer.id,
           },
         },

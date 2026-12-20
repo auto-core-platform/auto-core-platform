@@ -1346,7 +1346,9 @@
         "INVOICE_REFERENCE": "Rechnungsnr. im Text",
         "SAME_IBAN": "Gleiche IBAN",
         "SAME_AMOUNT": "Gleicher Betrag"
-      }
+      },
+      "takenBack": "Rücklastschrift: Zahlung zurückgenommen",
+      "noPayment": "Keine Zahlung – ignorieren möglich."
     }
   },
   "legacyOpenItems": {

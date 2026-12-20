@@ -47026,6 +47026,12 @@
             "type": "string",
             "nullable": true,
             "description": "When the credit was ignored (ISO timestamp)."
+          },
+          "ignored_return_debit_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The return debit that took this payment back (AUT-2912); then the credit is settled, not restorable."
           }
         },
         "required": [
@@ -47055,7 +47061,8 @@
           "createdAt",
           "ignored_reason",
           "ignored_by",
-          "ignored_at"
+          "ignored_at",
+          "ignored_return_debit_id"
         ]
       },
       "ListBankTransactionsResponseDto": {

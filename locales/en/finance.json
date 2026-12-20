@@ -1346,7 +1346,9 @@
         "INVOICE_REFERENCE": "Invoice no. in text",
         "SAME_IBAN": "Same IBAN",
         "SAME_AMOUNT": "Same amount"
-      }
+      },
+      "takenBack": "Direct debit return: payment taken back",
+      "noPayment": "No payment – you can ignore it."
     }
   },
   "legacyOpenItems": {

@@ -68,7 +68,9 @@ function parseStatusFilter(raw: string | null): BankTransactionStatus {
 
 function isBankTransactionUndoEligible(tx: BankTransactionItem | null): boolean {
   if (!tx) return false
-  if (tx.is_return_debit) return false
+  // A confirmed return debit and the payment it took back stay settled (AUT-2912); an ignored return debit can be restored.
+  if (tx.is_return_debit) return tx.status === 'IGNORED'
+  if (tx.ignored_return_debit_id) return false
   return tx.status === 'MATCHED' || (tx.status === 'IGNORED' && tx.is_credit)
 }
 
@@ -825,7 +827,8 @@ function useBankConfirmTarget(data: ReturnType<typeof useBankTransactionData>) {
 /** A partially allocated transfer stays open for more allocations; only an untouched one can be ignored. */
 function openTransactionFlags(tx: BankTransactionItem | null) {
   const isOpenTx = isOpenBankTransaction(tx)
-  return { isOpenTx, canIgnore: isOpenTx && tx?.status === 'UNMATCHED' }
+  const isOpenReturnDebit = Boolean(tx?.is_return_debit && tx.status === 'UNMATCHED')
+  return { isOpenTx, canIgnore: isOpenReturnDebit || (isOpenTx && tx?.status === 'UNMATCHED') }
 }
 
 function undoPermissions(canManage: boolean, selectedTx: BankTransactionItem | null, hasUndoEntry: boolean) {

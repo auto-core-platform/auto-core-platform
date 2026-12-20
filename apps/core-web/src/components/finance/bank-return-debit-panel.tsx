@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Loader2 } from 'lucide-react'
+import { Check, EyeOff, Loader2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -86,10 +86,23 @@ function SuggestionBody({ state }: { state: BankReturnDebitState }) {
 }
 
 /** Detail panel of an open return debit: the original payment is suggested, one click settles both. */
-export function BankReturnDebitPanel({ state, canManage }: { state: BankReturnDebitState; canManage: boolean }) {
+export function BankReturnDebitPanel({
+  state,
+  canManage,
+  isIgnoring,
+  onIgnore,
+}: {
+  state: BankReturnDebitState
+  canManage: boolean
+  isIgnoring: boolean
+  onIgnore: () => void
+}) {
   const { t } = useTranslation('finance')
   const reasonId = useId()
-  const reason = state.selectedId ? null : t('bankReconciliation.returnDebit.pickPayment')
+  const noPayment = state.suggestions.length === 0
+  const reason = state.selectedId
+    ? null
+    : t(noPayment ? 'bankReconciliation.returnDebit.noPayment' : 'bankReconciliation.returnDebit.pickPayment')
   return (
     <section className="space-y-3" data-testid="bank-return-panel">
       <div className="flex items-center gap-2">
@@ -99,6 +112,21 @@ export function BankReturnDebitPanel({ state, canManage }: { state: BankReturnDe
       <SuggestionBody state={state} />
       {canManage ? (
         <div className="flex flex-col items-end gap-1 border-t border-border pt-4">
+          <div className="flex flex-wrap justify-end gap-2">
+          <Button
+            variant="outline"
+            className="max-sm:min-h-11"
+            data-action-id={ENTITY_ACTION_IDS.bankTransactionIgnore}
+            disabled={isIgnoring || state.isConfirming}
+            onClick={onIgnore}
+          >
+            {isIgnoring ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <EyeOff className="mr-2 h-4 w-4" aria-hidden="true" />
+            )}
+            {isIgnoring ? t('bankReconciliation.actions.ignoring') : t('bankReconciliation.actions.ignore')}
+          </Button>
           <Button
             className="max-sm:min-h-11"
             data-action-id={ENTITY_ACTION_IDS.bankTransactionConfirmReturn}
@@ -113,6 +141,7 @@ export function BankReturnDebitPanel({ state, canManage }: { state: BankReturnDe
             )}
             {state.isConfirming ? t('bankReconciliation.returnDebit.confirming') : t('bankReconciliation.returnDebit.confirm')}
           </Button>
+          </div>
           <DisabledReason id={reasonId} reason={state.isLoading ? null : reason} />
         </div>
       ) : null}

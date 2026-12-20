@@ -915,6 +915,7 @@ model BankTransaction {
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, legal_entity_id, receiving_iban, bank_ref])
+  @@index([tenant_id, returns_transaction_id])
   @@index([tenant_id, has_open_remainder, booking_date(sort: Desc), id(sort: Desc)])
   @@index([tenant_id, status, booking_date(sort: Desc), id(sort: Desc)])
   @@index([tenant_id, booking_date(sort: Desc), id(sort: Desc)])

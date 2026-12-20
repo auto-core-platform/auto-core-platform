@@ -329,13 +329,18 @@ function toTransactionDto(row: {
       .map(toAllocationDto),
     createdAt: row.createdAt.toISOString(),
     ignored_reason: row.ignore?.reason ?? null,
+    ignored_return_debit_id: row.ignore?.returnDebitId ?? null,
     ignored_by: row.ignore?.by ?? null,
     ignored_at: row.ignore?.at.toISOString() ?? null,
   };
 }
 
+/** Return debits (AUT-2912) are worked like credits: they count as CREDIT here. */
+const PLAIN_DEBIT = { is_credit: false, is_return_debit: false } as const;
+
 function directionWhere(direction: ListBankTransactionsQueryDto['direction']) {
-  return direction ? { is_credit: direction === 'CREDIT' } : {};
+  if (!direction) return {};
+  return direction === 'CREDIT' ? { NOT: PLAIN_DEBIT } : PLAIN_DEBIT;
 }
 
 const SETTLED_BANK_PAYMENTS = {
@@ -572,10 +577,10 @@ export class BankReconciliationService {
         }),
       }),
       this.prisma.bankTransaction.count({
-        // The Ignored tab lists manually ignored credits only.
+        // The Ignored tab lists manually ignored credits and return debits only.
         where: this.listWhere(tenantId, query, {
           status: BankTransactionStatus.IGNORED,
-          is_credit: true,
+          NOT: PLAIN_DEBIT,
         }),
       }),
       this.prisma.bankTransaction.aggregate({
@@ -659,7 +664,10 @@ export class BankReconciliationService {
       },
     });
     const ignoredIds = rows
-      .filter((row) => row.is_credit && row.status === 'IGNORED')
+      .filter(
+        (row) =>
+          (row.is_credit || row.is_return_debit) && row.status === 'IGNORED',
+      )
       .map((row) => row.id);
     const info = await loadBankIgnoreInfo(this.prisma, tenantId, ignoredIds);
     return rows.map((row) => ({ ...row, ignore: info.get(row.id) }));

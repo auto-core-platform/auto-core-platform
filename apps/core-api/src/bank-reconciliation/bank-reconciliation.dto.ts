@@ -219,6 +219,15 @@ export class BankTransactionItemDto {
     description: 'When the credit was ignored (ISO timestamp).',
   })
   ignored_at!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'The return debit that took this payment back (AUT-2912); then the credit is settled, not restorable.',
+  })
+  ignored_return_debit_id!: string | null;
 }
 
 /** Filters shared by the transaction list and its summary. */
