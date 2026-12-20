@@ -264,6 +264,38 @@ describe('AccountingExportSettingsPanel', () => {
     expect(screen.getByRole('button', { name: deSettings.accountingExport.actions.generate })).toBeEnabled()
   })
 
+  it.each([
+    ['mixed reasons: no reason filter', ['CANCELLED_DOCUMENT', 'UNSUPPORTED_EXPORT_TAX_MODE'], null],
+    [
+      'one shared reason: filtered by it',
+      ['PURCHASE_TAX_RATE_UNSUPPORTED', 'PURCHASE_TAX_RATE_UNSUPPORTED'],
+      'PURCHASE_TAX_RATE_UNSUPPORTED',
+    ],
+  ])('AUT-2877: readiness link with %s', async (_name, codes, expectedReason) => {
+    previewMutateAsync.mockResolvedValue({
+      ...previewResult,
+      leftOut: {
+        documentCount: 2,
+        grossTotal: '16675.20',
+        documents: leftOutDocuments.map((document, index) => ({ ...document, code: codes[index] })),
+      },
+    })
+    render(
+      <MemoryRouter>
+        <AccountingExportSettingsPanel canManageExports />
+      </MemoryRouter>,
+    )
+
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateFrom), { target: { value: '01.01.2026' } })
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateTo), { target: { value: '31.01.2026' } })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.accountingExport.actions.preview }))
+
+    const link = await screen.findByRole('link', { name: deSettings.accountingExport.leftOut.showInReadiness })
+    const params = new URL(link.getAttribute('href') ?? '', 'http://localhost').searchParams
+    expect(params.get('reason')).toBe(expectedReason)
+    expect(params.get('dateFrom')).toBe('2026-01-01')
+  })
+
   it('AUT-2876: shows no left-out block when nothing is left out', async () => {
     previewMutateAsync.mockResolvedValue(previewResult)
     render(
