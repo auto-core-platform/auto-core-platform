@@ -1,0 +1,102 @@
+import { ApiProperty } from '@nestjs/swagger';
+import type { ErasureBlockerCategory } from '../../custom-fields/customer-erasure-blockers.js';
+import type { CustomerErasureWorkflowState } from '../../custom-fields/custom-fields-gdpr.service.js';
+
+export class ErasureBlockerItemDto {
+  @ApiProperty({
+    enum: [
+      'OPEN_INVOICE',
+      'OPEN_LEGACY_ITEM',
+      'OPEN_CREDIT',
+      'OPEN_WORKSHOP_ORDER',
+      'OPEN_SALES_ORDER',
+      'OPEN_WARRANTY_CLAIM',
+    ],
+  })
+  category!: ErasureBlockerCategory;
+
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  reference!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  amount!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  currency!: string | null;
+}
+
+export class ErasureBlockerSummaryDto {
+  @ApiProperty()
+  blocked!: boolean;
+
+  @ApiProperty()
+  totalCount!: number;
+
+  @ApiProperty()
+  totalAmount!: string;
+
+  @ApiProperty()
+  currency!: string;
+
+  @ApiProperty({ type: [ErasureBlockerItemDto] })
+  items!: ErasureBlockerItemDto[];
+
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'number' } })
+  countsByCategory!: Partial<Record<ErasureBlockerCategory, number>>;
+}
+
+export class CustomerErasureTaskDto {
+  @ApiProperty({
+    enum: ['REPLY_TO_CUSTOMER', 'ERASURE_READY_FOR_CONFIRMATION'],
+  })
+  kind!: 'REPLY_TO_CUSTOMER' | 'ERASURE_READY_FOR_CONFIRMATION';
+
+  @ApiProperty({ type: String, nullable: true })
+  dueAt!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  completedAt!: string | null;
+}
+
+export class CustomerErasureStatusDto {
+  @ApiProperty()
+  customerId!: string;
+
+  @ApiProperty({
+    enum: [
+      'ELIGIBLE',
+      'BLOCKED',
+      'PENDING_BLOCKED',
+      'READY_FOR_ERASURE',
+      'ERASED',
+    ],
+  })
+  state!: CustomerErasureWorkflowState;
+
+  @ApiProperty()
+  erased!: boolean;
+
+  @ApiProperty({ type: String, nullable: true })
+  erasureRequestedAt!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  erasureResponseDueAt!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  erasureResponseCompletedAt!: string | null;
+
+  @ApiProperty()
+  countryIso!: string;
+
+  @ApiProperty()
+  retentionYears!: number;
+
+  @ApiProperty({ type: ErasureBlockerSummaryDto })
+  blockers!: ErasureBlockerSummaryDto;
+
+  @ApiProperty({ type: [CustomerErasureTaskDto] })
+  tasks!: CustomerErasureTaskDto[];
+}

@@ -210,6 +210,7 @@
     "CUSTOMER_BLOCK_OVERRIDE_FORBIDDEN": "Only an OWNER can override a customer block.",
     "CUSTOMER_BLOCK_OVERRIDE_REASON_REQUIRED": "A reason is required to override a customer block.",
     "CUSTOMER_EMAIL_TAKEN": "This email already belongs to {{existingCustomerName}}.",
+    "CUSTOMER_ERASURE_BLOCKED": "GDPR erasure blocked: {{count}} open items ({{totalAmount}} {{currency}}). Complete the open items or schedule erasure instead.",
     "CUSTOMER_HAS_ACTIVE_REFERENCES": "This customer has linked orders or invoices and cannot be deleted. Block it (All blocked) or use GDPR erasure.",
     "CUSTOMER_HAS_SIGNATURE_PROOF": "This customer cannot be deleted: signature proof exists, for example the signed privacy declaration. Use erasure processing or wait for the retention period to end.",
     "CUSTOMER_HAS_VEHICLES": "This customer is still linked to vehicles and cannot be deleted. Reassign or remove the vehicles first.",

@@ -2278,6 +2278,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/customers/{id}/erasure-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CustomerController_erasureStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{id}/erase-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CustomerController_requestErasure"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{id}/erasure-response-complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CustomerController_completeErasureResponse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/customers/{id}/erase": {
         parameters: {
             query?: never;
@@ -13622,6 +13670,43 @@ export interface components {
                 [key: string]: unknown;
             };
             contact_email_ok?: boolean;
+        };
+        ErasureBlockerItemDto: {
+            /** @enum {string} */
+            category: "OPEN_INVOICE" | "OPEN_LEGACY_ITEM" | "OPEN_CREDIT" | "OPEN_WORKSHOP_ORDER" | "OPEN_SALES_ORDER" | "OPEN_WARRANTY_CLAIM";
+            id: string;
+            reference: string;
+            amount: string | null;
+            currency: string | null;
+        };
+        ErasureBlockerSummaryDto: {
+            blocked: boolean;
+            totalCount: number;
+            totalAmount: string;
+            currency: string;
+            items: components["schemas"]["ErasureBlockerItemDto"][];
+            countsByCategory: {
+                [key: string]: number;
+            };
+        };
+        CustomerErasureTaskDto: {
+            /** @enum {string} */
+            kind: "REPLY_TO_CUSTOMER" | "ERASURE_READY_FOR_CONFIRMATION";
+            dueAt: string | null;
+            completedAt: string | null;
+        };
+        CustomerErasureStatusDto: {
+            customerId: string;
+            /** @enum {string} */
+            state: "ELIGIBLE" | "BLOCKED" | "PENDING_BLOCKED" | "READY_FOR_ERASURE" | "ERASED";
+            erased: boolean;
+            erasureRequestedAt: string | null;
+            erasureResponseDueAt: string | null;
+            erasureResponseCompletedAt: string | null;
+            countryIso: string;
+            retentionYears: number;
+            blockers: components["schemas"]["ErasureBlockerSummaryDto"];
+            tasks: components["schemas"]["CustomerErasureTaskDto"][];
         };
         /** @enum {string} */
         CustomerNoteRetentionClass: "OPERATIONAL" | "CLAIMS_3Y";
@@ -28877,6 +28962,69 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    CustomerController_erasureStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerErasureStatusDto"];
+                };
+            };
+        };
+    };
+    CustomerController_requestErasure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerErasureStatusDto"];
+                };
+            };
+        };
+    };
+    CustomerController_completeErasureResponse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerErasureStatusDto"];
+                };
             };
         };
     };

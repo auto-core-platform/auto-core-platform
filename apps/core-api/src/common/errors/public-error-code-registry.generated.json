@@ -858,6 +858,14 @@
         "existingCustomerName"
       ]
     },
+    "CUSTOMER_ERASURE_BLOCKED": {
+      "public": true,
+      "params": [
+        "count",
+        "totalAmount",
+        "currency"
+      ]
+    },
     "CUSTOMER_HAS_ACTIVE_REFERENCES": {
       "public": true,
       "params": []

@@ -31,6 +31,7 @@ export const customerKeys = {
     cappedCount: (filters: CursorListQueryParams) =>
         [...customerKeys.cappedCounts(), filters] as const,
     detail: (id: string) => [...customerKeys.all, 'detail', id] as const,
+    erasureStatus: (id: string) => [...customerKeys.detail(id), 'erasure-status'] as const,
     notes: (id: string) => [...customerKeys.detail(id), 'notes'] as const,
     activity: (id: string, types?: readonly string[]) =>
         [...customerKeys.detail(id), 'activity', ...(types && types.length > 0 ? [types.join(',')] : [])] as const,
@@ -437,3 +438,129 @@ export function useLiftCustomerLegacyRestriction() {
         },
     })
 }
+
+export type CustomerErasureBlockerCategory =
+    | 'OPEN_INVOICE'
+    | 'OPEN_LEGACY_ITEM'
+    | 'OPEN_CREDIT'
+    | 'OPEN_WORKSHOP_ORDER'
+    | 'OPEN_SALES_ORDER'
+    | 'OPEN_WARRANTY_CLAIM'
+
+export type CustomerErasureBlockerItem = {
+    category: CustomerErasureBlockerCategory
+    id: string
+    reference: string
+    amount: string | null
+    currency: string | null
+}
+
+export type CustomerErasureWorkflowState =
+    | 'ELIGIBLE'
+    | 'BLOCKED'
+    | 'PENDING_BLOCKED'
+    | 'READY_FOR_ERASURE'
+    | 'ERASED'
+
+export type CustomerErasureTask = {
+    kind: 'REPLY_TO_CUSTOMER' | 'ERASURE_READY_FOR_CONFIRMATION'
+    dueAt: string | null
+    completedAt: string | null
+}
+
+export type CustomerErasureStatus = {
+    customerId: string
+    state: CustomerErasureWorkflowState
+    erased: boolean
+    erasureRequestedAt: string | null
+    erasureResponseDueAt: string | null
+    erasureResponseCompletedAt: string | null
+    countryIso: string
+    retentionYears: number
+    blockers: {
+        blocked: boolean
+        totalCount: number
+        totalAmount: string
+        currency: string
+        items: CustomerErasureBlockerItem[]
+        countsByCategory: Partial<Record<CustomerErasureBlockerCategory, number>>
+    }
+    tasks: CustomerErasureTask[]
+}
+
+export function useCustomerErasureStatus(customerId: string, enabled = true) {
+    return useQuery<CustomerErasureStatus>({
+        queryKey: customerKeys.erasureStatus(customerId),
+        enabled: enabled && Boolean(customerId),
+        queryFn: async () => {
+            const response = await fetchWithAuth(`/api/customers/${customerId}/erasure-status`)
+            if (!response.ok) {
+                await throwApiResponseError(response, 'Failed to load GDPR erasure status')
+            }
+            return response.json()
+        },
+    })
+}
+
+export function useRequestCustomerErasure(customerId: string) {
+    const queryClient = useQueryClient()
+    return useMutation<CustomerErasureStatus, Error, void>({
+        mutationKey: ['customers', 'erase-request', customerId],
+        mutationFn: async () => {
+            const response = await fetchWithAuth(`/api/customers/${customerId}/erase-request`, {
+                method: 'POST',
+            })
+            if (!response.ok) {
+                await throwApiResponseError(response, i18n.t('customers:erasure.requestFailed'))
+            }
+            return response.json()
+        },
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: customerKeys.erasureStatus(customerId) })
+            void queryClient.invalidateQueries({ queryKey: customerKeys.detail(customerId) })
+        },
+    })
+}
+
+export function useCompleteErasureResponseTask(customerId: string) {
+    const queryClient = useQueryClient()
+    return useMutation<CustomerErasureStatus, Error, void>({
+        mutationKey: ['customers', 'erasure-response-complete', customerId],
+        mutationFn: async () => {
+            const response = await fetchWithAuth(`/api/customers/${customerId}/erasure-response-complete`, {
+                method: 'POST',
+            })
+            if (!response.ok) {
+                await throwApiResponseError(response, i18n.t('customers:erasure.responseCompleteFailed'))
+            }
+            return response.json()
+        },
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: customerKeys.erasureStatus(customerId) })
+        },
+    })
+}
+
+export function useEraseCustomer(customerId: string) {
+    const queryClient = useQueryClient()
+    return useMutation<{ id: string; erased: boolean; already_erased?: boolean }, Error, void>({
+        mutationKey: ['customers', 'erase', customerId],
+        mutationFn: async () => {
+            const response = await fetchWithAuth(`/api/customers/${customerId}/erase`, {
+                method: 'POST',
+            })
+            if (!response.ok) {
+                await throwApiResponseError(response, i18n.t('customers:erasure.eraseFailed'))
+            }
+            return response.json()
+        },
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: customerKeys.erasureStatus(customerId) })
+            void queryClient.invalidateQueries({ queryKey: customerKeys.detail(customerId) })
+            void queryClient.invalidateQueries({ queryKey: customerKeys.lists() })
+            void queryClient.invalidateQueries({ queryKey: customerKeys.cursorLists() })
+            void queryClient.invalidateQueries({ queryKey: customerKeys.cappedCounts() })
+        },
+    })
+}
+

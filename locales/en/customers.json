@@ -507,5 +507,55 @@
       "version": "Edition {{version}}",
       "showText": "Show text shown"
     }
+  },
+  "erasure": {
+    "cardTitle": "GDPR erasure",
+    "cardDescription": "Checks open items and orders before anonymizing.",
+    "actionLabel": "GDPR erasure",
+    "searchKeywords": "GDPR erasure anonymize Art 17 schedule",
+    "dialogTitle": "GDPR erasure (Art. 17)",
+    "dialogDescription": "Open receivables and orders block immediate anonymization.",
+    "legalHintLabel": "Legal retention notice",
+    "legalHintText": "Under Art. 17(3) GDPR, data for open matters is retained; invoices are subject to statutory retention ({{years}} years).",
+    "loadFailed": "Failed to load erasure status.",
+    "close": "Close",
+    "requestButton": "Schedule erasure",
+    "confirmErase": "Erase permanently now",
+    "disabledBlockedReason": "Open items block immediate erasure",
+    "blockedSummary": "Erasure blocked: {{count}} open items ({{amount}}).",
+    "readyToEraseHint": "No open items. Personal data can now be anonymized.",
+    "readyBanner": "Erasure now possible – confirm to execute.",
+    "pendingSummary": "Erasure scheduled on {{requestedAt}}. Response due: {{dueAt}}.",
+    "marketingLocked": "Marketing locked",
+    "noOpenItems": "no open items",
+    "replyTaskTitle": "Task: Reply to customer",
+    "replyDue": "Due: {{date}}",
+    "replyCompleted": "Replied",
+    "copyReply": "Copy text",
+    "replyCopied": "Reply draft copied.",
+    "replyCopyFailed": "Copy failed.",
+    "markReplied": "Mark as replied",
+    "responseCompleteSuccess": "Task marked as replied.",
+    "responseCompleteFailed": "Failed to complete task.",
+    "requestSuccess": "Erasure scheduled and marketing locked.",
+    "requestFailed": "Failed to schedule erasure.",
+    "eraseSuccess": "Customer data anonymized under GDPR.",
+    "eraseFailed": "GDPR erasure failed.",
+    "replyDraft": "You requested the erasure of your data on {{date}}. Currently still open: {{list}}. Until these are resolved, we need your name, contact details and related records to complete the matter and assert our claims (Art. 17(3)(e) GDPR). We do not use this data for anything else and will no longer send you marketing. Afterwards we will erase your data. Invoices must be retained by law for {{years}} years (Art. 17(3)(b) GDPR). You may lodge a complaint with the data protection authority or pursue your rights in court.",
+    "states": {
+      "eligible": "Erasure eligible",
+      "blocked": "Blocked",
+      "pendingBlocked": "Erasure scheduled",
+      "readyForErasure": "Erasure now possible",
+      "erased": "Anonymized"
+    },
+    "categories": {
+      "OPEN_INVOICE": "Open invoice",
+      "OPEN_LEGACY_ITEM": "Open legacy item",
+      "OPEN_CREDIT": "Open credit",
+      "OPEN_WORKSHOP_ORDER": "Open workshop order",
+      "OPEN_SALES_ORDER": "Open sales order",
+      "OPEN_WARRANTY_CLAIM": "Open warranty claim"
+    }
   }
 }

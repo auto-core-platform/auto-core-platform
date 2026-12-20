@@ -507,5 +507,55 @@
       "version": "Fassung {{version}}",
       "showText": "Gezeigten Text anzeigen"
     }
+  },
+  "erasure": {
+    "cardTitle": "DSGVO-Löschung",
+    "cardDescription": "Prüft offene Posten und Aufträge vor der Anonymisierung.",
+    "actionLabel": "DSGVO-Löschung",
+    "searchKeywords": "DSGVO Löschung Anonymisierung Art 17 vormerken",
+    "dialogTitle": "DSGVO-Löschung (Art. 17)",
+    "dialogDescription": "Offene Forderungen und Aufträge sperren die sofortige Anonymisierung.",
+    "legalHintLabel": "Rechtlicher Hinweis zur Aufbewahrung",
+    "legalHintText": "Nach Art. 17 Abs. 3 DSGVO bleiben Daten für offene Vorgänge erhalten; Rechnungen unterliegen der gesetzlichen Aufbewahrungspflicht ({{years}} Jahre).",
+    "loadFailed": "Löschstatus konnte nicht geladen werden.",
+    "close": "Schließen",
+    "requestButton": "Löschung vormerken",
+    "confirmErase": "Jetzt endgültig löschen",
+    "disabledBlockedReason": "Offene Vorgänge verhindern die sofortige Löschung",
+    "blockedSummary": "Löschung gesperrt: {{count}} offene Vorgänge ({{amount}}).",
+    "readyToEraseHint": "Keine offenen Vorgänge. Die personenbezogenen Daten können jetzt anonymisiert werden.",
+    "readyBanner": "Löschung jetzt möglich – bitte durch Bestätigung auslösen.",
+    "pendingSummary": "Löschung vorgemerkt am {{requestedAt}}. Antwortfrist: {{dueAt}}.",
+    "marketingLocked": "Werbung gesperrt",
+    "noOpenItems": "keine offenen Vorgänge",
+    "replyTaskTitle": "Aufgabe: Antwort an den Kunden",
+    "replyDue": "Frist: {{date}}",
+    "replyCompleted": "Beantwortet",
+    "copyReply": "Text kopieren",
+    "replyCopied": "Antwortentwurf kopiert.",
+    "replyCopyFailed": "Kopieren fehlgeschlagen.",
+    "markReplied": "Als beantwortet markieren",
+    "responseCompleteSuccess": "Aufgabe als beantwortet markiert.",
+    "responseCompleteFailed": "Aufgabe konnte nicht abgeschlossen werden.",
+    "requestSuccess": "Löschung vorgemerkt und Werbung gesperrt.",
+    "requestFailed": "Löschung konnte nicht vorgemerkt werden.",
+    "eraseSuccess": "Kundendaten wurden nach DSGVO anonymisiert.",
+    "eraseFailed": "DSGVO-Löschung fehlgeschlagen.",
+    "replyDraft": "Sie haben am {{date}} die Löschung Ihrer Daten verlangt. Derzeit ist noch offen: {{list}}. Solange brauchen wir Ihren Namen, Ihre Kontaktdaten und die zugehörigen Unterlagen, um den Vorgang abzuschließen und unsere Ansprüche geltend zu machen (Art. 17 Abs. 3 lit. e DSGVO). Wir nutzen diese Daten für nichts anderes und senden Ihnen keine Werbung mehr. Danach löschen wir Ihre Daten. Rechnungen müssen wir gesetzlich {{years}} Jahre aufbewahren (Art. 17 Abs. 3 lit. b DSGVO). Sie können sich bei der Datenschutzbehörde beschweren oder Ihr Recht bei Gericht geltend machen.",
+    "states": {
+      "eligible": "Löschung möglich",
+      "blocked": "Gesperrt",
+      "pendingBlocked": "Löschung vorgemerkt",
+      "readyForErasure": "Löschung jetzt möglich",
+      "erased": "Anonymisiert"
+    },
+    "categories": {
+      "OPEN_INVOICE": "Offene Rechnung",
+      "OPEN_LEGACY_ITEM": "Offener Altposten",
+      "OPEN_CREDIT": "Offenes Guthaben",
+      "OPEN_WORKSHOP_ORDER": "Offener Werkstattauftrag",
+      "OPEN_SALES_ORDER": "Offener Verkaufsauftrag",
+      "OPEN_WARRANTY_CLAIM": "Offener Gewährleistungsfall"
+    }
   }
 }

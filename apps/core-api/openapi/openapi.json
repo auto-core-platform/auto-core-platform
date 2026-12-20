@@ -7095,6 +7095,96 @@
         ]
       }
     },
+    "/api/customers/{id}/erasure-status": {
+      "get": {
+        "operationId": "CustomerController_erasureStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerErasureStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Customer"
+        ]
+      }
+    },
+    "/api/customers/{id}/erase-request": {
+      "post": {
+        "operationId": "CustomerController_requestErasure",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerErasureStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Customer"
+        ]
+      }
+    },
+    "/api/customers/{id}/erasure-response-complete": {
+      "post": {
+        "operationId": "CustomerController_completeErasureResponse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerErasureStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Customer"
+        ]
+      }
+    },
     "/api/customers/{id}/erase": {
       "post": {
         "operationId": "CustomerController_erase",
@@ -43877,6 +43967,165 @@
             "type": "boolean"
           }
         }
+      },
+      "ErasureBlockerItemDto": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "OPEN_INVOICE",
+              "OPEN_LEGACY_ITEM",
+              "OPEN_CREDIT",
+              "OPEN_WORKSHOP_ORDER",
+              "OPEN_SALES_ORDER",
+              "OPEN_WARRANTY_CLAIM"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "category",
+          "id",
+          "reference",
+          "amount",
+          "currency"
+        ]
+      },
+      "ErasureBlockerSummaryDto": {
+        "type": "object",
+        "properties": {
+          "blocked": {
+            "type": "boolean"
+          },
+          "totalCount": {
+            "type": "number"
+          },
+          "totalAmount": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ErasureBlockerItemDto"
+            }
+          },
+          "countsByCategory": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "blocked",
+          "totalCount",
+          "totalAmount",
+          "currency",
+          "items",
+          "countsByCategory"
+        ]
+      },
+      "CustomerErasureTaskDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "REPLY_TO_CUSTOMER",
+              "ERASURE_READY_FOR_CONFIRMATION"
+            ]
+          },
+          "dueAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "dueAt",
+          "completedAt"
+        ]
+      },
+      "CustomerErasureStatusDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ELIGIBLE",
+              "BLOCKED",
+              "PENDING_BLOCKED",
+              "READY_FOR_ERASURE",
+              "ERASED"
+            ]
+          },
+          "erased": {
+            "type": "boolean"
+          },
+          "erasureRequestedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "erasureResponseDueAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "erasureResponseCompletedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "countryIso": {
+            "type": "string"
+          },
+          "retentionYears": {
+            "type": "number"
+          },
+          "blockers": {
+            "$ref": "#/components/schemas/ErasureBlockerSummaryDto"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerErasureTaskDto"
+            }
+          }
+        },
+        "required": [
+          "customerId",
+          "state",
+          "erased",
+          "erasureRequestedAt",
+          "erasureResponseDueAt",
+          "erasureResponseCompletedAt",
+          "countryIso",
+          "retentionYears",
+          "blockers",
+          "tasks"
+        ]
       },
       "CustomerNoteRetentionClass": {
         "type": "string",

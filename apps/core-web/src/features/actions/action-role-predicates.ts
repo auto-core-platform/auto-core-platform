@@ -58,6 +58,10 @@ export function canLiftCustomerLegacyRestriction(access: Access | null | undefin
   return can(access, 'customer.update') && can(access, 'invoice.issue')
 }
 
+export function canEraseCustomer(access: Access | null | undefined): boolean {
+  return can(access, 'customer.erase')
+}
+
 /** Mirrors list delete access: any signed-in role that can open the customer list. */
 export function canDeleteCustomerFromList(access: Access | null | undefined): boolean {
   return isSignedInMember(access)

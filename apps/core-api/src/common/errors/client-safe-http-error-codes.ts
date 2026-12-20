@@ -655,6 +655,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOMER_RETENTION_BLOCKS_DELETE',
   'CUSTOMER_IS_COST_BEARER_PAYER',
   'CUSTOMER_HAS_SIGNATURE_PROOF',
+  'CUSTOMER_ERASURE_BLOCKED',
   'COMMUNICATION_CONTROLLER_REQUIRED',
   // Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy.
   'ESTIMATE_APPROVAL_NOT_FOUND',
@@ -1676,6 +1677,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Names the first line, and all lines (comma-joined), without an average or last purchase cost.
   INVENTORY_COUNT_POSTING_NO_VALUATION: ['sku', 'locationCode', 'blockedLines'],
+  CUSTOMER_ERASURE_BLOCKED: ['count', 'totalAmount', 'currency'],
 };
 
 /** Allowlisted fields that may also report an explicit null, meaning there is nothing to report. */

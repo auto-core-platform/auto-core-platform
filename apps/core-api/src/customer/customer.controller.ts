@@ -13,6 +13,7 @@ import {
   Headers,
   Query,
   Res,
+  HttpCode,
   HttpStatus,
 } from '@nestjs/common';
 import type { Response } from 'express';
@@ -43,6 +44,7 @@ import { CustomerActivityQueryDto } from './dto/customer-activity-query.dto.js';
 import { CustomerActivityResponseDto } from './dto/customer-activity-response.dto.js';
 import { CustomerDetailResponseDto } from './dto/customer-detail-response.dto.js';
 import { CustomerResponseDto } from './dto/customer-response.dto.js';
+import { CustomerErasureStatusDto } from './dto/customer-erasure.dto.js';
 import {
   assertNoPageModeLimit,
   parsePageModeParams,
@@ -312,6 +314,28 @@ export class CustomerController {
       `attachment; filename="${buildArt20ExportFilename(id, new Date())}"`,
     );
     return pkg;
+  }
+
+  @Get(':id/erasure-status')
+  @ApiOkResponse({ type: CustomerErasureStatusDto })
+  erasureStatus(@Param('id') id: string): Promise<CustomerErasureStatusDto> {
+    return this.customFieldsGdpr.getCustomerErasureStatus(id);
+  }
+
+  @Post(':id/erase-request')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: CustomerErasureStatusDto })
+  requestErasure(@Param('id') id: string): Promise<CustomerErasureStatusDto> {
+    return this.customFieldsGdpr.requestCustomerErasure(id);
+  }
+
+  @Post(':id/erasure-response-complete')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: CustomerErasureStatusDto })
+  completeErasureResponse(
+    @Param('id') id: string,
+  ): Promise<CustomerErasureStatusDto> {
+    return this.customFieldsGdpr.completeErasureResponseTask(id);
   }
 
   @Post(':id/erase')

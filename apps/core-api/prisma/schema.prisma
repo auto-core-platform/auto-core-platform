@@ -2793,7 +2793,11 @@ model Customer {
   pickerl_contact_logs       PickerlContactLog[]
   customer_notes             CustomerNote[]
   dunning_block              CustomerDunningBlock?
-  custom_fields              Json                              @default("{}")
+  erasure_requested_at           DateTime?
+  erasure_requested_by_user_id   String?
+  erasure_response_due_at        DateTime?
+  erasure_response_completed_at  DateTime?
+  custom_fields                  Json                              @default("{}")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
