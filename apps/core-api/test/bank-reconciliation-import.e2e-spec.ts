@@ -29,6 +29,8 @@ function buildCamt053Fixture(params: {
     remitterName?: string;
     remitterIban?: string;
     referenceText?: string;
+    /** camt.053 RvslInd: a debit the bank booked as a reversal (returned direct debit). */
+    reversal?: boolean;
   }>;
 }): Buffer {
   const entryXml = params.entries
@@ -37,6 +39,7 @@ function buildCamt053Fixture(params: {
       <Ntry>
         <Amt Ccy="${e.currency}">${e.amount}</Amt>
         <CdtDbtInd>${e.cdtDbtInd}</CdtDbtInd>
+        ${e.reversal ? '<RvslInd>true</RvslInd>' : ''}
         <Sts>BOOK</Sts>
         <BookgDt><Dt>${e.bookingDate}</Dt></BookgDt>
         <${e.refElement ?? 'AcctSvcrRef'}>${e.bankRef}</${e.refElement ?? 'AcctSvcrRef'}>
@@ -932,5 +935,71 @@ describe('Bank Reconciliation Import (e2e)', () => {
       receivingIban: receivingIbanA,
       importedCount: 1,
     });
+  });
+  it('imports a returned direct debit as open work and counts it (AUT-2912)', async () => {
+    await runWithTenantContext(tenantAId, async () => {
+      await prismaA.financeSettings.update({
+        where: { tenant_id: tenantAId },
+        data: { bank_reconciliation_enabled: true },
+      });
+    });
+    const yesterday = new Date(Date.now() - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const response = await request(app.getHttpServer())
+      .post('/api/bank-reconciliation/imports')
+      .set('Authorization', ownerHeaderA)
+      .attach(
+        'file',
+        buildCamt053Fixture({
+          receivingIban: receivingIbanA,
+          statementId: 'STMT-A-RETURN',
+          entries: [
+            {
+              amount: '2734.08',
+              currency: 'EUR',
+              cdtDbtInd: 'DBIT',
+              bookingDate: yesterday,
+              bankRef: 'BANK-REF-A-RETURN',
+              referenceText: 'RUECKLASTSCHRIFT RE-2026-0017 mangels Deckung',
+              reversal: true,
+            },
+            {
+              amount: '12.00',
+              currency: 'EUR',
+              cdtDbtInd: 'DBIT',
+              bookingDate: yesterday,
+              bankRef: 'BANK-REF-A-PLAIN-DEBIT',
+            },
+          ],
+        }),
+        'camt053-return.xml',
+      )
+      .expect(200);
+    expect(response.body).toMatchObject({
+      importedCount: 2,
+      importedDebitCount: 1,
+      importedReturnDebitCount: 1,
+    });
+
+    const open = await request(app.getHttpServer())
+      .get('/api/bank-reconciliation/transactions?status=UNMATCHED&limit=50')
+      .set('Authorization', ownerHeaderA)
+      .expect(200);
+    const returned = open.body.data.filter(
+      (tx: { is_return_debit: boolean }) => tx.is_return_debit,
+    );
+    expect(returned).toHaveLength(1);
+    expect(returned[0]).toMatchObject({
+      status: 'UNMATCHED',
+      is_credit: false,
+      amount: '2734.08',
+      unallocated_amount: '0.00',
+    });
+    expect(
+      open.body.data.some(
+        (tx: { bank_ref: string }) => tx.bank_ref === 'BANK-REF-A-PLAIN-DEBIT',
+      ),
+    ).toBe(false);
   });
 });

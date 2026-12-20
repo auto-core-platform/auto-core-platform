@@ -4,6 +4,7 @@ import { BankExportService } from './bank-export.service.js';
 import { BankFollowUpService } from './bank-follow-up.service.js';
 import { BankAllocationService } from './bank-allocation.service.js';
 import { BankSuggestionsService } from './bank-suggestions.service.js';
+import { BankReturnSuggestionsService } from './bank-return-suggestions.service.js';
 import { BankCandidatesService } from './bank-candidates.service.js';
 import { BankReconciliationController } from './bank-reconciliation.controller.js';
 import { BankReconciliationEnabledGuard } from './bank-reconciliation.guard.js';
@@ -19,6 +20,7 @@ import { BankReconciliationService } from './bank-reconciliation.service.js';
     BankReconciliationService,
     BankReconciliationEnabledGuard,
     BankSuggestionsService,
+    BankReturnSuggestionsService,
     BankCandidatesService,
   ],
   exports: [BankReconciliationService],

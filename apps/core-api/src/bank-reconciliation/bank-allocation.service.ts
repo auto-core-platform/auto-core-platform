@@ -24,6 +24,7 @@ import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import {
   bankVersionOf,
   type BankTransactionActionDto,
+  type ConfirmBankReturnDto,
   type ConfirmBankTransactionDto,
   type IgnoreBankTransactionDto,
   type LinkBankPaymentDto,
@@ -58,6 +59,8 @@ import {
   type BankInvoice,
 } from './bank-matching.query.js';
 import { isAllocatableCredit } from './bank-outstanding.js';
+import { BANK_IGNORE_EVENT } from './bank-ignore-info.js';
+import { isReturnTarget } from './bank-return-debit.js';
 import {
   hasRecordedTransferOfAmount,
   recordedTransferWhere,
@@ -295,6 +298,49 @@ function isMatchingRetry(context: ActionContext, command: ConfirmCommand) {
   );
 }
 
+// One allocation, the latest confirmation batch, or (a returned direct debit) every settled allocation.
+function paymentsToReverse(
+  payments: Payment[],
+  allocationId: string | undefined,
+  all = false,
+) {
+  if (all) return payments;
+  if (allocationId) return payments.filter(({ id }) => id === allocationId);
+  const latest = Math.max(
+    ...payments.map((payment) => payment.bank_confirm_version ?? 0),
+  );
+  return payments.filter((payment) => payment.bank_confirm_version === latest);
+}
+
+type UndoFinish = {
+  status: BankTransactionStatus;
+  after: Prisma.InputJsonObject;
+};
+
+// A plain undo reopens or keeps the transfer; a returned direct debit settles it as given.
+function undoOutcome(
+  selected: Payment[],
+  remaining: number,
+  unlinkedIds: string[],
+  finish: UndoFinish | undefined,
+): UndoFinish {
+  if (finish) return finish;
+  return {
+    status: remaining
+      ? BankTransactionStatus.MATCHED
+      : BankTransactionStatus.UNMATCHED,
+    after: {
+      event: 'bank_reconciliation.undo',
+      allocations: selected.map((payment) => ({
+        id: payment.id,
+        invoiceId: payment.invoice_id,
+        amount: payment.amount.toFixed(2),
+      })),
+      unlinkedIds,
+    },
+  };
+}
+
 @Injectable()
 export class BankAllocationService {
   constructor(
@@ -318,9 +364,10 @@ export class BankAllocationService {
       assertBankVersion(context.transfer.version, bankVersionOf(dto));
       if (
         context.transfer.status === BankTransactionStatus.IGNORED &&
-        context.transfer.is_credit &&
+        (context.transfer.is_credit || context.transfer.is_return_debit) &&
         !dto.allocationId
       ) {
+        await this.assertNotTakenBackByReturn(context);
         return this.commitAction(context, BankTransactionStatus.UNMATCHED, {
           event: 'bank_reconciliation.restore',
         });
@@ -341,7 +388,7 @@ export class BankAllocationService {
     return this.runAction(id, (context) => {
       assertBankVersion(context.transfer.version, bankVersionOf(dto));
       if (
-        !context.transfer.is_credit ||
+        !(context.transfer.is_credit || context.transfer.is_return_debit) ||
         context.transfer.status !== BankTransactionStatus.UNMATCHED ||
         context.payments.length
       ) {
@@ -352,6 +399,82 @@ export class BankAllocationService {
         reason: dto.reason.trim(),
       });
     });
+  }
+
+  // A payment a return debit took back must stay settled: restoring it would let it be matched twice.
+  private async assertNotTakenBackByReturn(context: ActionContext) {
+    const { tx, transfer, access } = context;
+    const taken = await tx.bankTransaction.findFirst({
+      where: {
+        tenant_id: access.tenantId,
+        legal_entity_id: transfer.legal_entity_id,
+        returns_transaction_id: transfer.id,
+      },
+      select: { id: true },
+    });
+    if (taken) throw bankMatchConflict();
+  }
+
+  /** AUT-2912: a returned direct debit reopens the invoice of the credit it takes back and settles both rows. */
+  confirmReturn(
+    id: string,
+    dto: ConfirmBankReturnDto,
+  ): Promise<BankTransactionActionDto> {
+    return this.runAction(id, (context) => this.settleReturn(context, dto));
+  }
+
+  private async settleReturn(
+    context: ActionContext,
+    dto: ConfirmBankReturnDto,
+  ) {
+    const { tx, transfer, access } = context;
+    assertBankVersion(transfer.version, bankVersionOf(dto));
+    if (!transfer.is_return_debit || transfer.status !== 'UNMATCHED') {
+      throw bankMatchConflict();
+    }
+    const original = await loadBankTransaction(
+      tx,
+      access.tenantId,
+      dto.originalTransactionId,
+    );
+    const originalPayments = await settledTransferPayments(tx, original);
+    // A manual transfer linked later keeps the invoice paid when unlinked: not a return target (AUT-2913).
+    if (
+      !isReturnTarget(transfer, original) ||
+      !originalPayments.length ||
+      originalPayments.some(isLinkedRecordedTransfer)
+    ) {
+      throw bankMatchConflict();
+    }
+    const reopened = originalPayments.map((payment) => ({
+      id: payment.id,
+      invoiceId: payment.invoice_id,
+      amount: payment.amount.toFixed(2),
+    }));
+    await this.reverse(
+      { tx, transfer: original, access, payments: originalPayments },
+      undefined,
+      {
+        all: true,
+        finish: {
+          status: BankTransactionStatus.IGNORED,
+          after: {
+            event: BANK_IGNORE_EVENT,
+            returnDebitId: transfer.id,
+          },
+        },
+      },
+    );
+    return this.commitAction(
+      context,
+      BankTransactionStatus.MATCHED,
+      {
+        event: 'bank_reconciliation.return_debit_confirm',
+        originalTransactionId: original.id,
+        reopened,
+      },
+      { returns_transaction_id: original.id },
+    );
   }
 
   private async runAction(
@@ -569,17 +692,14 @@ export class BankAllocationService {
     });
   }
 
-  private async reverse(context: ActionContext, allocationId?: string) {
+  private async reverse(
+    context: ActionContext,
+    allocationId?: string,
+    options: { all?: boolean; finish?: UndoFinish } = {},
+  ) {
     const { tx, payments, access, transfer } = context;
     if (!payments.length) throw bankMatchConflict();
-    const latest = Math.max(
-      ...payments.map((payment) => payment.bank_confirm_version ?? 0),
-    );
-    const selected = payments.filter((payment) =>
-      allocationId
-        ? payment.id === allocationId
-        : payment.bank_confirm_version === latest,
-    );
+    const selected = paymentsToReverse(payments, allocationId, options.all);
     if (
       !selected.length ||
       selected.some((payment) => !access.siteIds.includes(payment.site_id))
@@ -602,20 +722,16 @@ export class BankAllocationService {
 
     const ids = selected.map(({ id }) => id);
     const remaining = payments.filter((payment) => !ids.includes(payment.id));
+    const outcome = undoOutcome(
+      selected,
+      remaining.length,
+      linked.map(({ id }) => id),
+      options.finish,
+    );
     return this.commitAction(
       { ...context, payments: remaining },
-      remaining.length
-        ? BankTransactionStatus.MATCHED
-        : BankTransactionStatus.UNMATCHED,
-      {
-        event: 'bank_reconciliation.undo',
-        allocations: selected.map((payment) => ({
-          id: payment.id,
-          invoiceId: payment.invoice_id,
-          amount: payment.amount.toFixed(2),
-        })),
-        unlinkedIds: linked.map(({ id }) => id),
-      },
+      outcome.status,
+      outcome.after,
     );
   }
 
@@ -719,6 +835,7 @@ export class BankAllocationService {
     context: ActionContext,
     status: BankTransactionStatus,
     after: Prisma.InputJsonObject,
+    extra: Prisma.BankTransactionUpdateManyMutationInput = {},
   ): Promise<BankTransactionActionDto> {
     const { tx, transfer, access } = context;
     const version = transfer.version + 1;
@@ -736,8 +853,10 @@ export class BankAllocationService {
         accounting_handled_at: null,
         accounting_handled_by: null,
         accounting_handled_note: null,
+        ...extra,
         has_open_remainder:
           status === BankTransactionStatus.MATCHED &&
+          transfer.is_credit &&
           unallocatedAmount(transfer, context.payments).gt(0),
       },
     });
