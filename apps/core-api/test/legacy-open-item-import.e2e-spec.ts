@@ -148,7 +148,7 @@ describe('Legacy open item import (e2e)', () => {
     return open.applyJob(job.id);
   }
 
-  /** Dry-runs a good row plus a blocked one, checks the block reason, then checks that apply is refused. */
+  /** Dry-runs a good row plus a blocked one, checks the block reason, then checks that apply is refused and the job is not applied. */
   async function applyWithBlockedSecondRow(
     good: Record<string, string>,
     blocked: Record<string, string>,
@@ -170,7 +170,7 @@ describe('Legacy open item import (e2e)', () => {
       where: { id: job.id, tenant_id: suite.tenant.tenantId },
       select: { status: true, migration_run_id: true },
     });
-    expect(stored).toEqual({ status: 'DRY_RUN_DONE', migration_run_id: null });
+    expect(stored).toEqual({ status: 'FAILED', migration_run_id: null });
   }
 
   async function countFinancialRows() {
