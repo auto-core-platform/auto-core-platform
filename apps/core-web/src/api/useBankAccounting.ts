@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useScopeContextDigest } from '@/auth/use-scope-context-digest'
-import { getErrorMessageFromResponse, throwHttpError } from '@/lib/error-utils'
+import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
@@ -18,7 +18,7 @@ const accountingKeys = {
 }
 
 async function readJson<T>(response: Response, fallback: string): Promise<T> {
-  if (!response.ok) throw new Error(await getErrorMessageFromResponse(response, fallback))
+  if (!response.ok) await throwHttpError(response, fallback)
   return (await response.json()) as T
 }
 

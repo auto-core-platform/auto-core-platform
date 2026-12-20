@@ -11,7 +11,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { lockFinanceSettings } from '../finance/fiscal-lock.helpers.js';
 import { customerName } from '../finance/receivables/receivables-items.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { assertTenantAdmin } from '../site/site.authorization.js';
+import { assertBankReconciliationRole } from './bank-access.js';
 import {
   bankExportFileName,
   buildBankExportCsv,
@@ -242,7 +242,7 @@ export class BankExportService {
 
   /** Creates the next incremental batch; entries are marked exported in the same transaction. */
   async createBatch(legalEntityId: string): Promise<BankExportBatchDto> {
-    assertTenantAdmin(this.tenantContext);
+    assertBankReconciliationRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     return this.prisma.$transaction(async (tx) => {
       // The same lock confirm and undo take, so a retry or a parallel export cannot skip or duplicate an entry.
@@ -349,7 +349,7 @@ export class BankExportService {
     cursor: string | undefined,
     limit = DEFAULT_HISTORY_LIMIT,
   ): Promise<ListBankExportBatchesResponseDto> {
-    assertTenantAdmin(this.tenantContext);
+    assertBankReconciliationRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const rows = await this.prisma.bankExportBatch.findMany({
       where: {
@@ -373,7 +373,7 @@ export class BankExportService {
 
   /** The stored file of a batch, byte for byte. */
   async download(id: string): Promise<{ fileName: string; content: string }> {
-    assertTenantAdmin(this.tenantContext);
+    assertBankReconciliationRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const batch = await this.prisma.bankExportBatch.findFirst({
       where: { tenant_id: tenantId, id },
