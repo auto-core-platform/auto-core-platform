@@ -1,3 +1,7 @@
+import {
+  listReadRoles,
+  SEARCH_READ_OPERATIONS,
+} from '../provider-read-roles.js';
 import { WorkshopBookingRequestStatus, type Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
@@ -114,7 +118,7 @@ function toResult(
  */
 export class BookingRequestSearchProvider implements SearchProvider {
   readonly type = 'booking_request';
-  readonly allowedRoles = ['OWNER', 'ADMIN', 'SALES'] as const;
+  readonly allowedRoles = listReadRoles(SEARCH_READ_OPERATIONS.booking_request);
 
   constructor(private readonly prisma: PrismaService) {}
 
