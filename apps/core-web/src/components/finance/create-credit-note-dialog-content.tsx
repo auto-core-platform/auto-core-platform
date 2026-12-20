@@ -327,6 +327,33 @@ function useCreditDate(open: boolean, invoiceDate: string, siteTimezone: string)
   }
 }
 
+/** Invoice lines that still have a quantity and a (positive or negative) net left; negative lines are listed too. */
+function buildPartialLines(
+  items: Invoice['items'],
+  remainingLines: NonNullable<ReturnType<typeof useInvoiceCreditContext>['data']>['remainingLines'],
+): PartialLineState[] {
+  const remainingByItemId = new Map(remainingLines.map((line) => [line.originalItemId, line]))
+  return items.flatMap((item): PartialLineState[] => {
+    const remaining = remainingByItemId.get(item.id)
+    if (!remaining || Number(remaining.remainingQuantity) <= 0 || Number(remaining.remainingNet) === 0) return []
+    return [
+      {
+        originalItemId: item.id,
+        description: item.description,
+        remainingQuantity: remaining.remainingQuantity,
+        quantity: '',
+        unitPrice: item.unit_price,
+        remainingGross: remaining.remainingGross,
+        remainingNet: remaining.remainingNet,
+        remainingTax: remaining.remainingTax,
+        originalQuantity: remaining.originalQuantity,
+        originalNet: remaining.originalNet,
+        originalTax: remaining.originalTax,
+      },
+    ]
+  })
+}
+
 /** Nothing left to refund (e.g. only +50 and -50 remain): no draft can be created, so say so up front. */
 function useNothingLeftToCredit(coverageStatus: string | undefined) {
   const { t } = useTranslation('finance')
@@ -366,34 +393,7 @@ export function CreateCreditNoteDialog({
   React.useEffect(() => {
     if (!open || mode !== 'PARTIAL' || !creditContext) return
 
-    const remainingByItemId = new Map(
-      creditContext.remainingLines.map((line) => [line.originalItemId, line]),
-    )
-
-    setPartialLines(
-      invoice.items
-        .map((item): PartialLineState | null => {
-          const remaining = remainingByItemId.get(item.id)
-          if (!remaining || Number(remaining.remainingQuantity) <= 0 || Number(remaining.remainingNet) === 0) {
-            return null
-          }
-
-          return {
-            originalItemId: item.id,
-            description: item.description,
-            remainingQuantity: remaining.remainingQuantity,
-            quantity: '',
-            unitPrice: item.unit_price,
-            remainingGross: remaining.remainingGross,
-            remainingNet: remaining.remainingNet,
-            remainingTax: remaining.remainingTax,
-            originalQuantity: remaining.originalQuantity,
-            originalNet: remaining.originalNet,
-            originalTax: remaining.originalTax,
-          }
-        })
-        .filter((line): line is PartialLineState => line !== null),
-    )
+    setPartialLines(buildPartialLines(invoice.items, creditContext.remainingLines))
   }, [creditContext, invoice.items, mode, open])
 
   const partialLineErrors = React.useMemo(() => {
