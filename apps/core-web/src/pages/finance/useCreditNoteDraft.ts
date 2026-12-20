@@ -2,6 +2,7 @@ import * as React from 'react'
 import { useUpdateCreditNoteDraft, type CreditNoteResponseDto } from '@/api/useCreditNotes'
 import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
 import { formatQuantityInput } from '@/lib/format'
+import { isCreditDateLocked, readFiscalLockDay } from '@/lib/credit-note-date'
 import { isBeforeDateInput } from '@/lib/date-utils'
 import { toApiDecimalString } from '@/lib/decimal-input'
 import { readCreditAmountNet } from '@/lib/credit-note-net-amount'
@@ -34,6 +35,8 @@ export function useCreditNoteDraft({
   const [reason, setReason] = React.useState('')
   const [lines, setLines] = React.useState<DraftLineState[]>([])
   const [version, setVersion] = React.useState(1)
+  /** Lock day the API named when it rejected the draft date; the field shows it until another date is chosen. */
+  const [lockDay, setLockDay] = React.useState<string | null>(null)
   const lastSavedRef = React.useRef<string | null>(null)
   /** Newest server version, also while a save is still updating the `version` state. */
   const versionRef = React.useRef(1)
@@ -111,7 +114,12 @@ export function useCreditNoteDraft({
 
   const persistDraft = React.useCallback(
     async (snapshot: DraftSnapshot, signal: AbortSignal) => {
-      await saveDraft(snapshot, signal)
+      try {
+        await saveDraft(snapshot, signal)
+      } catch (error: unknown) {
+        setLockDay(readFiscalLockDay(error))
+        throw error
+      }
     },
     [saveDraft],
   )
@@ -156,6 +164,7 @@ export function useCreditNoteDraft({
     lineValidationErrors,
     hasInvalidLines: lineValidationErrors.size > 0,
     dateBeforeInvoice: isBeforeDateInput(date, minDate),
+    dateLockedDay: isCreditDateLocked(date, lockDay) ? lockDay : null,
     saveStatus,
     saveDraft,
     flush,
