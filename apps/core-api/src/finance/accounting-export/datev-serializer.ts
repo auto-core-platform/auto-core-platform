@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { fiscalYearForDate } from './accounting-export-period.js';
 import {
   buildReadableExportFilename,
   hasReadableFilenameInput,
@@ -52,7 +53,11 @@ function emptyAdminHeaderFields(): string[] {
 function buildAdminHeader(input: DatevSerializerInput): string[] {
   const fields = emptyAdminHeaderFields();
   const fiscalYearStartMonth = input.profile.fiscalYearStartMonth ?? 1;
-  const fiscalYearStart = `${input.dateFrom.slice(0, 4)}${String(fiscalYearStartMonth).padStart(2, '0')}01`;
+  const fiscalYear = fiscalYearForDate(
+    new Date(`${input.dateFrom}T00:00:00Z`),
+    fiscalYearStartMonth,
+  );
+  const fiscalYearStart = `${fiscalYear}${String(fiscalYearStartMonth).padStart(2, '0')}01`;
 
   fields[0] = quoteDatevField('EXTF');
   fields[1] = String(DATEV_EXTF_VERSION);
