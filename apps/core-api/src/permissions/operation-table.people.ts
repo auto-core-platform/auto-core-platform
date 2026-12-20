@@ -117,6 +117,11 @@ export const PEOPLE_OPERATIONS: OperationTable = {
   ),
   'HrController.getWorkSchedule': op('hr.schedule.read', BACK_OFFICE, 'site'),
   'HrController.createWorkSchedule': op('hr.schedule.create', ADMINS, 'site'),
+  'HrController.previewWorkScheduleLeave': op(
+    'hr.schedule.create',
+    ADMINS,
+    'site',
+  ),
   'HrController.updateWorkSchedule': op('hr.schedule.update', ADMINS, 'site'),
   // The employee detail lists accounts to link, so employee.update holders (SALES) may read the list too.
   'TenantMemberController.findAll': op(
