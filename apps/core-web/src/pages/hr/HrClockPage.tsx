@@ -60,6 +60,7 @@ type AttendanceEventType = components['schemas']['AttendanceEventType']
 type EmployeeOption = {
   id: string
   name: string
+  isActive: boolean
 }
 
 type AttendanceTableRow = {
@@ -412,11 +413,12 @@ function buildEmployeeOptions(
   me: HrMeResponse | undefined,
 ): EmployeeOption[] {
   const options = employees
-    .filter((employee) => employee.isActive)
-    .map((employee) => ({ id: employee.id, name: employee.name }))
+    .map((employee) => ({ id: employee.id, name: employee.name, isActive: employee.isActive }))
+    // Active employees first so the default selection and the top of the list stay unchanged.
+    .sort((a, b) => Number(b.isActive) - Number(a.isActive))
 
   if (me && !options.some((employee) => employee.id === me.employee.id)) {
-    options.unshift({ id: me.employee.id, name: me.employee.name })
+    options.unshift({ id: me.employee.id, name: me.employee.name, isActive: true })
   }
 
   return options
@@ -436,25 +438,26 @@ function resolveClockView(
 }
 
 function useClockEmployeeOptions(me: HrMeResponse | undefined) {
-  const { data: employeeResponse, isLoading: isEmployeesLoading } = useEmployees({
-    includeInactive: false,
+  const { data: employeeResponse, isLoading: isEmployeesLoading, isError } = useEmployees({
+    includeInactive: true,
     limit: 100,
   })
   const employees = employeeResponse?.data
   const employeeOptions = useMemo(() => buildEmployeeOptions(employees ?? [], me), [employees, me])
 
-  return { employeeOptions, isEmployeesLoading }
+  return { employeeOptions, isEmployeesLoading, optionsReady: !isEmployeesLoading && !isError }
 }
 
-function useSelectedEmployeeId(meEmployeeId: string, employeeOptions: readonly EmployeeOption[]) {
+function useSelectedEmployeeId(meEmployeeId: string, employeeOptions: readonly EmployeeOption[], optionsReady: boolean) {
   const [employeeParam, setSelectedEmployeeId] = useSearchParamValue('employee')
-  const selectedEmployeeId = resolveEmployeeParam(
+  const { id: selectedEmployeeId, unknown: isEmployeeUnknown } = resolveEmployeeParam(
     employeeParam,
     employeeOptions,
     meEmployeeId || employeeOptions[0]?.id || '',
+    optionsReady,
   )
 
-  return { selectedEmployeeId, setSelectedEmployeeId }
+  return { selectedEmployeeId, isEmployeeUnknown, setSelectedEmployeeId }
 }
 
 function useSelectedEmployeeClock(
@@ -479,13 +482,22 @@ function useSelectedEmployeeClock(
 
 function useEmployeeSelection(me: HrMeResponse | undefined, ownClockQuery: ClockQuery) {
   const meEmployeeId = me?.employee.id ?? ''
-  const { employeeOptions, isEmployeesLoading } = useClockEmployeeOptions(me)
-  const { selectedEmployeeId, setSelectedEmployeeId } = useSelectedEmployeeId(meEmployeeId, employeeOptions)
+  const { employeeOptions, isEmployeesLoading, optionsReady } = useClockEmployeeOptions(me)
+  const { selectedEmployeeId, isEmployeeUnknown, setSelectedEmployeeId } = useSelectedEmployeeId(meEmployeeId, employeeOptions, optionsReady)
   const selectedClock = useSelectedEmployeeClock(selectedEmployeeId, meEmployeeId, ownClockQuery)
 
-  const selectedEmployeeName = employeeOptions.find((employee) => employee.id === selectedEmployeeId)?.name
+  const selectedOption = employeeOptions.find((employee) => employee.id === selectedEmployeeId)
 
-  return { employeeOptions, isEmployeesLoading, selectedEmployeeId, selectedEmployeeName, setSelectedEmployeeId, ...selectedClock }
+  return {
+    employeeOptions,
+    isEmployeesLoading,
+    isEmployeeUnknown,
+    selectedEmployeeId,
+    selectedEmployeeName: selectedOption?.name,
+    isSelectedInactive: selectedOption?.isActive === false,
+    setSelectedEmployeeId,
+    ...selectedClock,
+  }
 }
 
 type EmployeeSelection = ReturnType<typeof useEmployeeSelection>
@@ -595,8 +607,11 @@ function ManagerPunchControls({ t, selection, punch }: ManagerPunchControlsProps
           onChange={(event) => selection.setSelectedEmployeeId(event.target.value)}
           className='flex h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base max-lg:min-h-11 pointer-coarse:min-h-11 sm:w-auto sm:min-w-48 md:text-sm'
         >
+          {selection.isEmployeeUnknown ? <option value='' disabled>{t('clock.employeeNotFound.placeholder')}</option> : null}
           {selection.employeeOptions.map((employee) => (
-            <option key={employee.id} value={employee.id}>{employee.name}</option>
+            <option key={employee.id} value={employee.id}>
+              {employee.isActive ? employee.name : `${employee.name} (${t('clock.inactiveSuffix')})`}
+            </option>
           ))}
         </select>
       </div>
@@ -604,6 +619,7 @@ function ManagerPunchControls({ t, selection, punch }: ManagerPunchControlsProps
         state={selection.state ?? 'CLOCKED_OUT'}
         statusLabel={selection.state ? undefined : t('clock.unavailable')}
         clockInBlockedByLeave={selection.response?.leaveBlocksClockIn === true}
+        clockInBlockedReason={selection.isSelectedInactive ? t('punchBar.clockInInactive') : undefined}
         disabled={selection.unavailable}
         pending={punch.isManagerPunchPending}
         onPunch={punch.handleManagerPunch}
@@ -659,8 +675,18 @@ type ClockPageBodyProps = {
   todaySummary: HrClockResponse['summary'] | undefined
   timezone: string
   managerEmployeeId: string
+  employeeNotFound: boolean
   employeeNames: ReadonlyMap<string, string>
   onSelectEmployee: (employeeId: string) => void
+}
+
+function EmployeeNotFoundAlert({ t }: { t: TFunction<'hr'> }) {
+  return (
+    <Alert data-testid='clock-employee-not-found'>
+      <AlertTitle>{t('clock.employeeNotFound.title')}</AlertTitle>
+      <AlertDescription>{t('clock.employeeNotFound.description')}</AlertDescription>
+    </Alert>
+  )
 }
 
 function ClockPageBody({
@@ -672,6 +698,7 @@ function ClockPageBody({
   todaySummary,
   timezone,
   managerEmployeeId,
+  employeeNotFound,
   employeeNames,
   onSelectEmployee,
 }: ClockPageBodyProps) {
@@ -687,6 +714,8 @@ function ClockPageBody({
       </Alert>
     )
   }
+
+  if (employeeNotFound) return <EmployeeNotFoundAlert t={t} />
 
   return (
     <>
@@ -743,6 +772,7 @@ export default function HrClockPage() {
         todaySummary={own.todaySummary}
         timezone={resolveClockTimezone(selection.response, own.me)}
         managerEmployeeId={own.canManageAttendance ? selection.selectedEmployeeId : ''}
+        employeeNotFound={own.canManageAttendance && selection.isEmployeeUnknown}
         employeeNames={employeeNames}
         onSelectEmployee={selection.setSelectedEmployeeId}
       />

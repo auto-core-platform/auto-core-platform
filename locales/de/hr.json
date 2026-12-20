@@ -170,6 +170,12 @@
   "clock": {
     "pageTitle": "Zeiterfassung",
     "employee": "Mitarbeiter",
+    "inactiveSuffix": "inaktiv",
+    "employeeNotFound": {
+      "title": "Mitarbeiter nicht gefunden",
+      "description": "Der Link verweist auf keinen Mitarbeiter. Bitte oben einen auswählen.",
+      "placeholder": "Mitarbeiter wählen"
+    },
     "unavailable": "Nicht verfügbar",
     "todayTimeline": "Heutiger Verlauf",
     "todayTimelineHint": "Ereignisse werden in der lokalen Zeit des Mandanten angezeigt.",
@@ -328,6 +334,7 @@
   },
   "punchBar": {
     "clockIn": "Kommen",
+    "clockInInactive": "Inaktiv: Kommen gesperrt",
     "clockInOnLeave": "Urlaub gebucht: Kommen nicht möglich.",
     "pause": "Pause",
     "doctor": "Arzt",

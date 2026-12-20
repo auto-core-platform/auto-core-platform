@@ -11,17 +11,18 @@ export function parseDayParam(value: string | null): string | null {
 }
 
 /**
- * Resolves the employee from `?employee=`. Until the employee options are loaded (and for an unknown or inactive id)
- * it falls back to the own employee.
+ * Resolves the employee from `?employee=`. While the options are loading it falls back to the own employee; once
+ * they are loaded an id that is not among them is `unknown` (never a silent switch to another person).
  */
 export function resolveEmployeeParam(
   param: string | null,
   options: readonly { id: string }[],
   fallbackId: string,
-): string {
-  if (!param) return fallbackId
-  if (options.length === 0) return fallbackId
-  return options.some((option) => option.id === param) ? param : fallbackId
+  optionsReady: boolean,
+): { id: string; unknown: boolean } {
+  if (!param) return { id: fallbackId, unknown: false }
+  if (options.some((option) => option.id === param)) return { id: param, unknown: false }
+  return optionsReady ? { id: '', unknown: true } : { id: fallbackId, unknown: false }
 }
 
 /** Reads/writes one URL search param; changes create a history entry so Back restores the earlier selection. */

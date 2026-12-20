@@ -68,6 +68,7 @@ const linkedEmployee = {
   id: 'employee-1',
   name: 'Ada Lovelace',
   role: 'SERVICE_ADVISOR' as const,
+  isActive: true,
   hiredOn: '2026-01-01',
   annualLeaveMinutes: HR_TEST_ANNUAL_LEAVE_MINUTES,
 }
@@ -705,7 +706,7 @@ describe('HrClockPage page states and side effects', () => {
     expect(screen.queryByText(deHr.clock.todayTimeline)).not.toBeInTheDocument()
   })
 
-  it('lists active employees only and puts the linked employee first when missing from the list', () => {
+  it('AUT-2998: lists inactive employees last with a suffix and puts the linked employee first when missing from the list', () => {
     setupMocks('OWNER')
     apiMocks.useEmployees.mockReturnValue(
       createQueryResult({ data: [inactiveEmployee, secondEmployee], meta: { total: 2 } }),
@@ -714,7 +715,11 @@ describe('HrClockPage page states and side effects', () => {
     renderPage()
 
     const options = within(screen.getByLabelText(deHr.clock.employee)).getAllByRole('option')
-    expect(options.map((option) => option.textContent)).toEqual([linkedEmployee.name, secondEmployee.name])
+    expect(options.map((option) => option.textContent)).toEqual([
+      linkedEmployee.name,
+      secondEmployee.name,
+      `${inactiveEmployee.name} (${deHr.clock.inactiveSuffix})`,
+    ])
     expect(screen.getByLabelText(deHr.clock.employee)).toHaveValue(linkedEmployee.id)
   })
 
@@ -905,20 +910,38 @@ describe('HrClockPage page states and side effects', () => {
     expect(apiMocks.useHrAttendance).toHaveBeenCalledWith('2026-12-05', '2026-12-05')
   })
 
-  it.each([
-    ['an unknown employee or invalid day', '/hr/clock?employee=does-not-exist&day=2026-13-45', false],
-    ['an inactive employee', `/hr/clock?employee=${secondEmployee.id}`, true],
-  ])('AUT-1385: WHEN the URL carries %s THEN own name and today are used', (_label, url, inactive) => {
+  it('AUT-1385: WHEN the URL carries an invalid day THEN today is used', () => {
     setupMocks('ADMIN')
-    if (inactive) {
-      apiMocks.useEmployees.mockReturnValue(
-        createQueryResult({ data: [linkedEmployee, { ...secondEmployee, isActive: false }], meta: { total: 2 } }),
-      )
-    }
-    renderPage(url)
+    renderPage('/hr/clock?day=2026-13-45')
 
     expect(screen.getByLabelText(deHr.clock.employee)).toHaveValue(linkedEmployee.id)
     expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('23.08.2026')
+  })
+
+  it('AUT-2998: WHEN the URL carries an unknown employee THEN a not-found hint shows and nobody else is selected', () => {
+    setupMocks('ADMIN')
+    renderPage('/hr/clock?employee=does-not-exist')
+
+    expect(screen.getByTestId('clock-employee-not-found')).toHaveTextContent(deHr.clock.employeeNotFound.title)
+    expect(screen.getByLabelText(deHr.clock.employee)).toHaveValue('')
+    expect(screen.queryByTestId('attendance-employee-heading')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deHr.punchBar.pause })).toBeDisabled()
+  })
+
+  it('AUT-2998: WHEN the URL carries an inactive employee THEN exactly that employee opens, clock-in is blocked with a reason', () => {
+    setupMocks('ADMIN')
+    apiMocks.useEmployees.mockReturnValue(
+      createQueryResult({ data: [linkedEmployee, { ...secondEmployee, isActive: false }], meta: { total: 2 } }),
+    )
+    renderPage(`/hr/clock?employee=${secondEmployee.id}&day=2026-12-05`)
+
+    const select = screen.getByLabelText(deHr.clock.employee)
+    expect(select).toHaveValue(secondEmployee.id)
+    expect(within(select).getByRole('option', { name: `${secondEmployee.name} (${deHr.clock.inactiveSuffix})` })).toBeInTheDocument()
+    expect(screen.getByTestId('attendance-employee-heading')).toHaveTextContent(secondEmployee.name)
+    expect(screen.getByRole('button', { name: deHr.punchBar.clockIn })).toBeDisabled()
+    expect(screen.getByText(deHr.punchBar.clockInInactive)).toBeInTheDocument()
+    expect(apiMocks.useEmployees).toHaveBeenCalledWith(expect.objectContaining({ includeInactive: true }))
   })
 
   it('AUT-1385: WHEN employee and day are changed THEN both are written to the URL', () => {

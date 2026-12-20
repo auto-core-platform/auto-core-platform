@@ -25,6 +25,8 @@ export type AttendancePunchBarProps = {
   statusLabel?: string
   /** Booked leave blocks clock-in (AUT-2685): the button is disabled and the reason shows under the bar. */
   clockInBlockedByLeave?: boolean
+  /** Other fixed reason that blocks CLOCK_IN (AUT-2998: deactivated employee); shown under the bar. */
+  clockInBlockedReason?: string
   size?: 'default' | 'compact'
   /** 44px minimum targets for tablet mechanic queue (does not change global Button sizes). */
   touchFriendly?: boolean
@@ -84,9 +86,9 @@ function resolveActionState(
   action: AttendancePunchAction,
   state: AttendanceState,
   busy: boolean,
-  leaveBlocksClockIn: boolean,
+  clockInBlocked: boolean,
 ): { enabled: boolean; isPrimary: boolean; describedBy: boolean } {
-  const blockedByLeave = action.type === 'CLOCK_IN' && leaveBlocksClockIn
+  const blockedByLeave = action.type === 'CLOCK_IN' && clockInBlocked
   const enabled = isActionEnabled(action, state, busy) && !blockedByLeave
   return { enabled, isPrimary: action.type === 'CLOCK_IN' && enabled, describedBy: blockedByLeave }
 }
@@ -97,6 +99,7 @@ export function AttendancePunchBar({
   disabled = false,
   statusLabel,
   clockInBlockedByLeave = false,
+  clockInBlockedReason,
   size = 'default',
   touchFriendly = false,
   onPunch,
@@ -110,7 +113,12 @@ export function AttendancePunchBar({
 
   const isCompact = size === 'compact'
   const leaveBlocksClockIn = clockInBlockedByLeave && state === 'CLOCKED_OUT'
-  const leaveReason = leaveBlocksClockIn ? t('punchBar.clockInOnLeave') : null
+  const clockInCanStart = attendanceActions[0].enabledStates.includes(state)
+  const otherBlocksClockIn = Boolean(clockInBlockedReason) && clockInCanStart
+  const leaveReason = leaveBlocksClockIn
+    ? t('punchBar.clockInOnLeave')
+    : otherBlocksClockIn ? (clockInBlockedReason ?? null) : null
+  const clockInBlocked = leaveBlocksClockIn || Boolean(clockInBlockedReason)
 
   return (
     <div className='flex flex-col gap-1'>
@@ -125,7 +133,7 @@ export function AttendancePunchBar({
         {attendanceActions.map((action) => {
           const { type, Icon } = action
           const label = t(resolvePunchLabelKey(action, state))
-          const { enabled, isPrimary, describedBy } = resolveActionState(action, state, pending || disabled, leaveBlocksClockIn)
+          const { enabled, isPrimary, describedBy } = resolveActionState(action, state, pending || disabled, clockInBlocked)
 
           return (
             <Button
