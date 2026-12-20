@@ -207,43 +207,49 @@ describe('accounting-profile-readiness', () => {
 });
 
 describe('buildOptionalSourceCategories', () => {
-  const group = {
-    id: 1,
-    name: 'Teile',
-    tax_rate: new Prisma.Decimal('20'),
+  const group = (id: number, rate: string) => ({
+    id,
+    name: `Gruppe ${id}`,
+    tax_rate: new Prisma.Decimal(rate),
     account_number: '4000',
-  };
+  });
+  const keyed = (
+    categories: { key: string; taxRate: string }[],
+  ): string[] => categories.map((c) => `${c.key}:${c.taxRate}`);
 
-  it('offers the other AT rates for labor and manual lines, never the required one', () => {
-    const required = buildRequiredSourceCategories([group]);
-    const optional = buildOptionalSourceCategories('AT', required);
+  it.each([
+    [
+      'AT',
+      '20',
+      ['13.00', '10.00', '0.00'],
+    ],
+    ['DE', '19', ['7.00', '0.00']],
+  ] as const)(
+    'offers the other %s rates for labor and manual lines, never the required one',
+    (country, normalRate, others) => {
+      const required = buildRequiredSourceCategories([group(1, normalRate)]);
+      const optional = buildOptionalSourceCategories(country, required);
+
+      expect(keyed(optional)).toEqual([
+        ...others.map((rate) => `labor:${rate}`),
+        ...others.map((rate) => `manual_line:${rate}`),
+      ]);
+    },
+  );
+
+  it('also offers the other rates for the default revenue group of free lines', () => {
+    const required = buildRequiredSourceCategories([
+      group(1, '20'),
+      group(2, '20'),
+    ]);
+    const optional = buildOptionalSourceCategories('AT', required, [2]);
 
     expect(
-      optional.map((category) => `${category.key}:${category.taxRate}`),
+      keyed(optional).filter((entry) => entry.startsWith('revenue_group:')),
     ).toEqual([
-      'labor:13.00',
-      'labor:10.00',
-      'labor:0.00',
-      'manual_line:13.00',
-      'manual_line:10.00',
-      'manual_line:0.00',
+      'revenue_group:2:13.00',
+      'revenue_group:2:10.00',
+      'revenue_group:2:0.00',
     ]);
-  });
-
-  it('offers the DE rates and keeps optional rows out of the readiness check', () => {
-    const required = buildRequiredSourceCategories([
-      { ...group, tax_rate: new Prisma.Decimal('19') },
-    ]);
-    const optional = buildOptionalSourceCategories('DE', required);
-
-    expect(optional.map((category) => category.taxRate)).toEqual([
-      '7.00',
-      '0.00',
-      '7.00',
-      '0.00',
-    ]);
-    expect(required.some((category) => category.taxRate === '7.00')).toBe(
-      false,
-    );
   });
 });

@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { PICK_NOW, dotted, monthEnd } from './utils/period-quick-select';
 import { DE_SETTINGS } from './helpers/de-settings';
 import { AutoCorePage } from './pom/AutoCorePage';
+import { trackErrors } from './utils/track-errors';
 import { expectNoPageScroll } from './utils/phone-layout';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants';
@@ -594,40 +595,57 @@ test.describe('Accounting export settings', () => {
   }
 
   for (const width of [1280, 375]) {
-    test(`AUT-2886: WHEN the profile is opened at ${width} THEN labor offers optional rows for 13, 10 and 0 % beside the required 20 %`, async ({ page }, testInfo) => {
+    test(`AUT-2886: WHEN the profile is opened at ${width} THEN labor and free lines offer optional rows for 13, 10 and 0 % beside the required 20 %`, async ({ page }, testInfo) => {
+      const problems = trackErrors(page);
       await page.setViewportSize({ width, height: 900 });
-      const labor = (taxRate: string) => ({
-        key: 'labor',
-        label: 'Arbeit',
+      const category = (key: string, label: string, taxRate: string) => ({
+        key,
+        label,
         taxMode: 'STANDARD' as const,
         taxRate,
         suggestedRevenueAccount: null,
       });
+      const optionalRates = (key: string, label: string) =>
+        ['13.00', '10.00', '0.00'].map((rate) => category(key, label, rate));
       await installAccountingExportMocks(page, {
         profileCode: 'ACP-RZL-AT-EUR-1',
-        requiredSourceCategories: [labor('20.00')],
-        optionalSourceCategories: [labor('13.00'), labor('10.00'), labor('0.00')],
-        unmappedCategoryKeys: ['labor'],
+        requiredSourceCategories: [
+          category('labor', 'Arbeit', '20.00'),
+          category('manual_line', 'Manuelle Positionen', '20.00'),
+        ],
+        optionalSourceCategories: [
+          ...optionalRates('labor', 'Arbeit'),
+          ...optionalRates('manual_line', 'Manuelle Positionen'),
+        ],
+        unmappedCategoryKeys: ['labor', 'manual_line'],
       });
       for (const path of ['/api/me/sites', '/api/saved-views']) {
         await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
           route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
         );
       }
+      await ensureDefaultScopeContextHandshake(page);
       await page.goto('/settings/finance?subtab=accounting-export');
 
-      const heading = page.locator('#profile-mappings');
-      await heading.scrollIntoViewIfNeeded();
-      await expect(
-        page.getByLabel(DE_SETTINGS.legalEntities.profile.mappings.revenueAccount),
-      ).toHaveCount(4);
-      for (const rate of [/^20\s*%$/, /^13\s*%$/, /^10\s*%$/, /^0\s*%$/]) {
-        await expect(page.getByText(rate).first()).toBeVisible();
-      }
-      await testInfo.attach(`aut-2886-optional-tax-rates-de-${width}`, {
-        body: await page.screenshot({ fullPage: true }),
+      await page.locator('#profile-mappings').scrollIntoViewIfNeeded();
+      const accountFields = page.getByLabel(DE_SETTINGS.legalEntities.profile.mappings.revenueAccount);
+      await expect(accountFields).toHaveCount(8);
+      // Only the two required 20 % rows are marked as missing, the six optional rates are not.
+      await expect(page.locator('#profile-mappings').locator('xpath=ancestor::div[contains(@class,"space-y-3")][1]').getByText(DE_SETTINGS.legalEntities.profile.mappings.rowMissing, { exact: true })).toHaveCount(2);
+      await expect(accountFields.nth(0)).toHaveAttribute('aria-invalid', 'true');
+      await expect(accountFields.nth(1)).toHaveAttribute('aria-invalid', 'false');
+      await accountFields.nth(2).scrollIntoViewIfNeeded();
+      await testInfo.attach(`aut-2886-optional-tax-rates-labor-de-${width}`, {
+        body: await page.screenshot(),
         contentType: 'image/png',
       });
+      await accountFields.nth(4).scrollIntoViewIfNeeded();
+      await expect(accountFields.nth(4)).toBeVisible();
+      await testInfo.attach(`aut-2886-optional-tax-rates-manual-line-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(problems).toEqual([]);
     });
   }
 

@@ -149,6 +149,11 @@ describe('LegalEntityAccountingProfileForm revenue account suggestions', () => {
 
     expect(screen.getAllByLabelText(mappings.revenueAccount)).toHaveLength(3)
     expect(screen.getAllByText(/^Fehlend: /)).toHaveLength(1)
+    // Only the required 20 % row is marked as missing; the optional rates are not.
+    expect(screen.getAllByText(new RegExp(`^${mappings.rowMissing}`))).toHaveLength(1)
+    const [required, optional] = screen.getAllByLabelText(mappings.revenueAccount)
+    expect(required).toHaveAttribute('aria-invalid', 'true')
+    expect(optional).toHaveAttribute('aria-invalid', 'false')
 
     fireEvent.change(screen.getAllByLabelText(mappings.revenueAccount)[1], {
       target: { value: '4100' },
