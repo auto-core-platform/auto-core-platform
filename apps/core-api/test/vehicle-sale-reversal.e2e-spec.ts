@@ -64,16 +64,24 @@ describe('Vehicle sale reversal after a full credit note (e2e)', () => {
       .expect(201);
   }
 
-  it('takes the vehicle back at its cost basis and sells it again', async () => {
+  let vehicleId = '';
+  let first = { saleId: '', invoiceId: '' };
+  const snapshot = async () =>
+    (
+      await suite.prisma.vehicleSale.findFirstOrThrow({
+        where: { id: first.saleId },
+      })
+    ).cost_basis_snapshot?.toFixed(2);
+
+  it('offers nothing and refuses the take-back before the sale is fully credited', async () => {
     const received = await suite.createAndReceive({
       vin: vin('REV-2946'),
       sellerType: 'VENDOR',
       price: 10000,
     });
-    const vehicleId = received.received.vehicle_id as string;
-    const first = await sellAndFinalize(vehicleId);
+    vehicleId = received.received.vehicle_id as string;
+    first = await sellAndFinalize(vehicleId);
 
-    // Not credited yet: the offer is blocked and the reversal is refused.
     const before = await request(http())
       .get(`/api/vehicle-sales/${first.saleId}/reversal`)
       .set('Authorization', auth())
@@ -87,7 +95,9 @@ describe('Vehicle sale reversal after a full credit note (e2e)', () => {
       .post(`/api/vehicle-sales/${first.saleId}/reverse`)
       .set('Authorization', auth())
       .expect(409);
+  });
 
+  it('takes the vehicle back into stock at the original cost basis after a full credit', async () => {
     await fullCredit(first.invoiceId);
     const offered = await request(http())
       .get(`/api/vehicle-sales/${first.saleId}/reversal`)
@@ -101,51 +111,43 @@ describe('Vehicle sale reversal after a full credit note (e2e)', () => {
       .expect(201);
     expect(reversed.body.status).toBe('REVERSED');
 
-    const sale = await suite.prisma.vehicleSale.findFirstOrThrow({
-      where: { id: first.saleId },
-    });
-    expect(sale.status).toBe('REVERSED');
     const vehicle = await suite.prisma.vehicle.findFirstOrThrow({
       where: { id: vehicleId },
     });
     expect(vehicle.inventory_role).toBe('USED');
     expect(vehicle.stock_status).toBe('IN_STOCK');
-    expect(vehicle.stock_cost_basis?.toFixed(2)).toBe(
-      sale.cost_basis_snapshot?.toFixed(2),
-    );
-    // The vehicle page counts the cost basis once, not purchase plus carry-back.
-    const detail = await request(http())
-      .get(`/api/vehicle-stock/${vehicleId}`)
-      .set('Authorization', auth())
-      .expect(200);
-    expect(Number(detail.body.cost_basis).toFixed(2)).toBe(
-      sale.cost_basis_snapshot?.toFixed(2),
-    );
+    expect(vehicle.stock_cost_basis?.toFixed(2)).toBe(await snapshot());
     const reversing = await suite.prisma.vehicleLedgerEntry.findMany({
       where: { vehicle_sale_id: first.saleId, entry_type: 'SALE' },
     });
     expect(reversing.some((row) => row.reversal_of_id !== null)).toBe(true);
+  });
 
-    // A second take-back is refused, and the vehicle can be sold and invoiced again.
+  it('shows the cost basis once on the vehicle page, not purchase plus carry-back', async () => {
+    const detail = await request(http())
+      .get(`/api/vehicle-stock/${vehicleId}`)
+      .set('Authorization', auth())
+      .expect(200);
+    expect(Number(detail.body.cost_basis).toFixed(2)).toBe(await snapshot());
+  });
+
+  it('refuses a second take-back and sells the vehicle again at the original cost basis', async () => {
     await request(http())
       .post(`/api/vehicle-sales/${first.saleId}/reverse`)
       .set('Authorization', auth())
       .expect(409);
+    const expected = await snapshot();
     const second = await sellAndFinalize(vehicleId, async (saleId) => {
       const draft = await request(http())
         .get(`/api/vehicle-sales/${saleId}`)
         .set('Authorization', auth())
         .expect(200);
-      expect(Number(draft.body.cost_basis_preview).toFixed(2)).toBe(
-        sale.cost_basis_snapshot?.toFixed(2),
-      );
+      expect(Number(draft.body.cost_basis_preview).toFixed(2)).toBe(expected);
     });
     const resold = await suite.prisma.vehicleSale.findFirstOrThrow({
       where: { id: second.saleId },
     });
     expect(resold.status).toBe('INVOICED');
-    expect(resold.cost_basis_snapshot?.toFixed(2)).toBe(
-      sale.cost_basis_snapshot?.toFixed(2),
-    );
+    expect(resold.cost_basis_snapshot?.toFixed(2)).toBe(expected);
   });
 });
