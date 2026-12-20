@@ -1,0 +1,206 @@
+import { jest } from '@jest/globals';
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  Prisma,
+  VehicleInventoryRole,
+  VehicleLedgerEntryType,
+  VehicleSaleStatus,
+  VehicleStockStatus,
+} from '@prisma/client';
+
+type AnyFn = (...args: unknown[]) => Promise<unknown>;
+const setOwnerInTx = jest.fn<AnyFn>().mockResolvedValue(undefined);
+jest.unstable_mockModule('../vehicle/vehicle-party.writer.js', () => ({
+  partyWriteContext: (tenantId: string) => ({ tenantId }),
+  setOwnerInTx,
+}));
+jest.unstable_mockModule('../site/document-retarget.helpers.js', () => ({
+  assertPersistedSiteId: (id: string) => id,
+  lockSitesAndAssertActive: jest.fn<AnyFn>().mockResolvedValue(undefined),
+}));
+jest.unstable_mockModule('./vehicle-sale.audit.js', () => ({
+  findAuditActorId: jest.fn<AnyFn>().mockResolvedValue('actor-1'),
+}));
+const { VehicleSaleReversalService } =
+  await import('./vehicle-sale-reversal.service.js');
+
+const dec = (value: string) => new Prisma.Decimal(value);
+
+const buildSale = (overrides: Record<string, unknown> = {}) => ({
+  id: 'sale-1',
+  tenant_id: 'tenant-1',
+  site_id: 'site-1',
+  sale_number: 'VS-2026-0001',
+  status: VehicleSaleStatus.INVOICED,
+  vehicle_id: 'vehicle-1',
+  customer_id: 'buyer-1',
+  sale_price: dec('19900.00'),
+  cost_basis_snapshot: dec('15000.00'),
+  inventory_role_snapshot: VehicleInventoryRole.USED,
+  trade_in_purchase_id: null,
+  vehicle: {
+    inventory_role: VehicleInventoryRole.CUSTOMER,
+    stock_status: null,
+    customer_id: 'buyer-1',
+  },
+  invoice: {
+    total_net: dec('16583.33'),
+    credit_notes: [{ total_net: dec('16583.33') }],
+  },
+  ...overrides,
+});
+
+function setup(sale: ReturnType<typeof buildSale> | null) {
+  const tx = {
+    vehicleSale: {
+      findFirst: jest.fn<AnyFn>().mockResolvedValue(sale),
+      count: jest.fn<AnyFn>().mockResolvedValue(0),
+      updateMany: jest.fn<AnyFn>().mockResolvedValue({ count: 1 }),
+    },
+    vehicle: { updateMany: jest.fn<AnyFn>().mockResolvedValue({ count: 1 }) },
+    vehicleLedgerEntry: {
+      findFirst: jest.fn<AnyFn>().mockResolvedValue({ id: 'ledger-sale-1' }),
+    },
+  };
+  const prisma = {
+    ...tx,
+    $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
+  };
+  const ledger = { append: jest.fn<AnyFn>().mockResolvedValue({}) };
+  const audit = {
+    recordTenantMutation: jest.fn<AnyFn>().mockResolvedValue(undefined),
+  };
+  const service = new VehicleSaleReversalService(
+    prisma as never,
+    { getTenantId: jest.fn<AnyFn>().mockResolvedValue('tenant-1') } as never,
+    {
+      listAuthorizedSiteIds: jest.fn<AnyFn>().mockResolvedValue(['site-1']),
+    } as never,
+    ledger as never,
+    audit as never,
+    { getSource: () => 'API' } as never,
+  );
+  return { service, tx, ledger, audit };
+}
+
+describe('VehicleSaleReversalService (AUT-2946)', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('reports an eligible fully credited sale with its cost basis', async () => {
+    const { service } = setup(buildSale());
+    await expect(service.getStatus('sale-1')).resolves.toMatchObject({
+      eligible: true,
+      blockedCode: null,
+      costBasis: '15000.00',
+    });
+  });
+
+  it('scopes the sale lookup to tenant and authorized sites', async () => {
+    const { service, tx } = setup(buildSale());
+    await service.getStatus('sale-1');
+    expect(tx.vehicleSale.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          site_id: { in: ['site-1'] },
+        }),
+      }),
+    );
+  });
+
+  it('throws 404 for a sale outside the scope', async () => {
+    const { service } = setup(null);
+    await expect(service.getStatus('missing')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('takes the vehicle back into stock at the original cost basis', async () => {
+    const { service, tx, ledger, audit } = setup(buildSale());
+    await service.reverse('sale-1');
+
+    expect(tx.vehicleSale.updateMany.mock.calls[0][0]).toMatchObject({
+      where: { id: 'sale-1', tenant_id: 'tenant-1', status: 'INVOICED' },
+      data: { status: VehicleSaleStatus.REVERSED },
+    });
+    expect(tx.vehicle.updateMany.mock.calls[0][0]).toMatchObject({
+      where: { id: 'vehicle-1', tenant_id: 'tenant-1', customer_id: 'buyer-1' },
+      data: {
+        inventory_role: VehicleInventoryRole.USED,
+        stock_status: VehicleStockStatus.IN_STOCK,
+        stock_cost_basis: dec('15000.00'),
+      },
+    });
+    expect(setOwnerInTx).toHaveBeenCalledWith(
+      tx,
+      expect.anything(),
+      'vehicle-1',
+      null,
+      expect.anything(),
+    );
+    expect(ledger.append).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entryType: VehicleLedgerEntryType.SALE,
+        amount: dec('19900.00'),
+        reversalOfId: 'ledger-sale-1',
+      }),
+      tx,
+    );
+    expect(audit.recordTenantMutation).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [
+      'partial credit',
+      {
+        invoice: {
+          total_net: dec('100'),
+          credit_notes: [{ total_net: dec('50') }],
+        },
+      },
+      'VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED',
+    ],
+    [
+      'trade-in',
+      { trade_in_purchase_id: 'purchase-1' },
+      'VEHICLE_SALE_REVERSAL_TRADE_IN',
+    ],
+    [
+      'already reversed',
+      { status: VehicleSaleStatus.REVERSED },
+      'VEHICLE_SALE_REVERSAL_NOT_INVOICED',
+    ],
+    [
+      'resold vehicle',
+      {
+        vehicle: {
+          inventory_role: VehicleInventoryRole.USED,
+          stock_status: VehicleStockStatus.IN_STOCK,
+          customer_id: null,
+        },
+      },
+      'VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD',
+    ],
+  ])(
+    'refuses with a code and changes nothing: %s',
+    async (_name, patch, code) => {
+      const { service, tx, ledger } = setup(buildSale(patch));
+      const error = await service.reverse('sale-1').catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code,
+      });
+      expect(tx.vehicleSale.updateMany).not.toHaveBeenCalled();
+      expect(tx.vehicle.updateMany).not.toHaveBeenCalled();
+      expect(ledger.append).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refuses when a concurrent sale took the vehicle in the meantime', async () => {
+    const { service, tx } = setup(buildSale());
+    tx.vehicle.updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.reverse('sale-1')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+});

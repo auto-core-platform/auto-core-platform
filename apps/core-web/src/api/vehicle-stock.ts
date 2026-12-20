@@ -58,6 +58,7 @@ export const vehicleStockKeys = {
   purchases: () => [...vehicleStockKeys.all, 'purchases'] as const,
   purchase: (id: string) => [...vehicleStockKeys.purchases(), id] as const,
   sale: (id: string) => [...vehicleStockKeys.all, 'sales', id] as const,
+  saleReversal: (id: string) => [...vehicleStockKeys.all, 'sales', id, 'reversal'] as const,
   stockAgeReport: (filters: VehicleStockAgeReportFilters) =>
     [...vehicleStockKeys.all, 'reports', 'stock-age', filters] as const,
   marginReport: (filters: VehicleStockMarginReportFilters) =>
@@ -765,6 +766,38 @@ export function useUpdateVehicleSale() {
     onSuccess: (sale) => {
       queryClient.setQueryData(vehicleStockKeys.sale(sale.id), sale)
       void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.sale(sale.id) })
+      void queryClient.invalidateQueries({ queryKey: vehicleKeys.all })
+      void queryClient.invalidateQueries({ queryKey: vehicleGewaehrleistungKeys.all })
+    },
+  })
+}
+
+export type VehicleSaleReversalStatus = components['schemas']['VehicleSaleReversalStatusDto']
+
+/** Whether a sale may be taken back into stock after a full credit note (AUT-2946). */
+export function useVehicleSaleReversal(saleId: string | null | undefined, enabled = true) {
+  return useQuery<VehicleSaleReversalStatus>({
+    queryKey: vehicleStockKeys.saleReversal(saleId ?? ''),
+    queryFn: async () => {
+      const response = await fetchWithAuth(`/api/vehicle-sales/${saleId}/reversal`)
+      if (!response.ok) await throwHttpError(response, 'Failed to load vehicle sale reversal')
+      return response.json() as Promise<VehicleSaleReversalStatus>
+    },
+    enabled: enabled && !!saleId,
+  })
+}
+
+export function useReverseVehicleSale() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleStockKeys.all, 'sale', 'reverse'],
+    mutationFn: async (id: string) => {
+      const response = await fetchWithAuth(`/api/vehicle-sales/${id}/reverse`, { method: 'POST' })
+      if (!response.ok) await throwHttpError(response, 'Failed to take vehicle back into stock')
+      return response.json() as Promise<VehicleSaleReversalStatus>
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
       void queryClient.invalidateQueries({ queryKey: vehicleKeys.all })
       void queryClient.invalidateQueries({ queryKey: vehicleGewaehrleistungKeys.all })
     },

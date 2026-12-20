@@ -4845,6 +4845,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-sales/{id}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleSaleController_getReversalStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleSaleController_reverse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-sales/{id}/trade-in": {
         parameters: {
             query?: never;
@@ -17464,6 +17496,19 @@ export interface components {
             /** @description Voluntary Garantie duration in months. Null removes the Garantie block (DRAFT only). */
             garantie_months?: number | null;
             garantie_terms?: string | null;
+        };
+        /** @enum {string} */
+        VehicleSaleStatus: "DRAFT" | "INVOICED" | "CANCELLED" | "REVERSED";
+        VehicleSaleReversalStatusDto: {
+            saleId: string;
+            saleNumber: string;
+            vehicleId: string;
+            status: components["schemas"]["VehicleSaleStatus"];
+            eligible: boolean;
+            /** @enum {string|null} */
+            blockedCode: "VEHICLE_SALE_REVERSAL_NOT_INVOICED" | "VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED" | "VEHICLE_SALE_REVERSAL_TRADE_IN" | "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK" | "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD" | null;
+            /** @description Cost basis the vehicle returns to stock with. */
+            costBasis: string | null;
         };
         UpsertVehicleSaleTradeInDto: {
             /** @description Trade-in allowance credited to the buyer for their own vehicle (EUR). Greater than zero and not above the sale price. */
@@ -33487,6 +33532,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    VehicleSaleController_getReversalStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleSaleReversalStatusDto"];
+                };
+            };
+        };
+    };
+    VehicleSaleController_reverse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleSaleReversalStatusDto"];
+                };
             };
         };
     };

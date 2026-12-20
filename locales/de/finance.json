@@ -239,6 +239,25 @@
         "action": "Ins Lager buchen",
         "readOnlyTitle": "Vom Teiledienst ins Lager zu buchen"
       },
+      "vehicleReturn": {
+        "title": "Fahrzeug zurück in den Bestand nehmen? ({{sale}})",
+        "action": "Zurück in den Bestand",
+        "confirmTitle": "Fahrzeug zurück in den Bestand nehmen?",
+        "confirmDescription": "Der Verkauf gilt als rückabgewickelt, die Gewährleistung endet. Das Fahrzeug steht mit dem ursprünglichen Einstandswert wieder im Bestand.",
+        "confirm": "Zurücknehmen",
+        "openVehicle": "Fahrzeug öffnen",
+        "doneTitle": "Verkauf {{sale}} rückabgewickelt, Fahrzeug im Bestand.",
+        "readOnly": "Das erledigt die Buchhaltung oder der Verkauf.",
+        "toast": {
+          "done": "Fahrzeug ist wieder im Bestand.",
+          "failed": "Rücknahme fehlgeschlagen."
+        },
+        "blocked": {
+          "VEHICLE_SALE_REVERSAL_TRADE_IN": "Mit Inzahlungnahme nicht automatisch möglich. Inzahlungnahme zuerst klären.",
+          "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Kein Bestand mit Differenzbesteuerung oder Einstandswert fehlt.",
+          "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": "Fahrzeug gehört nicht mehr der Käuferin oder dem Käufer."
+        }
+      },
       "pdfNotGeneratedHint": "PDF noch nicht verfügbar – Admin kann es erzeugen.",
       "pdfFailedHint": "PDF-Erzeugung fehlgeschlagen – erneut versuchen.",
       "pdfFailedReadOnlyHint": "PDF-Erzeugung fehlgeschlagen – Admin kann neu erzeugen.",

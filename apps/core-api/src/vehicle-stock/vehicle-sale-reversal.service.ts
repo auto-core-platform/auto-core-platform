@@ -1,0 +1,269 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  AuditLogAction,
+  CreditNoteStatus,
+  Prisma,
+  VehicleInventoryRole,
+  VehicleLedgerEntryType,
+  VehicleRecordSource,
+  VehicleSaleStatus,
+  VehicleStockStatus,
+} from '@prisma/client';
+import type { VehicleSaleReversalStatusDto } from './dto/vehicle-sale-reversal-status.dto.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
+import {
+  assertPersistedSiteId,
+  lockSitesAndAssertActive,
+} from '../site/document-retarget.helpers.js';
+import { AuditService } from '../audit/audit.service.js';
+import { RequestContextService } from '../common/services/request-context.service.js';
+import {
+  bindStatusUpdateMany,
+  guardedStatusUpdate,
+} from '../common/utils/status-transition.js';
+import {
+  partyWriteContext,
+  setOwnerInTx,
+} from '../vehicle/vehicle-party.writer.js';
+import { VehicleLedgerService } from './vehicle-ledger.service.js';
+import { SALE_STATE_CHANGED_MESSAGE } from './vehicle-sale.guards.js';
+import { findAuditActorId } from './vehicle-sale.audit.js';
+import {
+  VEHICLE_SALE_REVERSAL_BLOCKED,
+  findReversalBlock,
+  type VehicleSaleReversalBlockedCode,
+} from './vehicle-sale.reversal.js';
+
+const BLOCKED_MESSAGES: Record<VehicleSaleReversalBlockedCode, string> = {
+  VEHICLE_SALE_REVERSAL_NOT_INVOICED:
+    'Only an invoiced vehicle sale can be reversed.',
+  VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED:
+    'The sale invoice is not fully credited.',
+  VEHICLE_SALE_REVERSAL_TRADE_IN:
+    'A sale with a trade-in cannot be reversed automatically.',
+  VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK:
+    'The vehicle was not sold from margin-scheme stock with a known cost basis.',
+  VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD:
+    'The vehicle no longer belongs to the buyer or was sold again.',
+};
+
+type VehicleSaleReversalStatus = VehicleSaleReversalStatusDto;
+
+/** Takes a vehicle back into stock after its sale invoice was fully credited. Never runs automatically. */
+@Injectable()
+export class VehicleSaleReversalService {
+  private readonly prisma: PrismaService;
+  private readonly tenantContext: TenantContextService;
+  private readonly siteContext: SiteContextService;
+  private readonly ledger: VehicleLedgerService;
+  private readonly auditService: AuditService;
+  private readonly requestContext: RequestContextService;
+
+  // Fields are assigned in the body: cohesion analysis counts parameter-property constructors separately.
+  constructor(
+    prisma: PrismaService,
+    tenantContext: TenantContextService,
+    siteContext: SiteContextService,
+    ledger: VehicleLedgerService,
+    auditService: AuditService,
+    requestContext: RequestContextService,
+  ) {
+    this.prisma = prisma;
+    this.tenantContext = tenantContext;
+    this.siteContext = siteContext;
+    this.ledger = ledger;
+    this.auditService = auditService;
+    this.requestContext = requestContext;
+  }
+
+  async getStatus(id: string): Promise<VehicleSaleReversalStatus> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteIds = await this.siteContext.listAuthorizedSiteIds();
+    return this.evaluate(this.prisma, id, tenantId, siteIds);
+  }
+
+  async reverse(id: string): Promise<VehicleSaleReversalStatus> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteIds = await this.siteContext.listAuthorizedSiteIds();
+    await this.prisma.$transaction(async (tx) => {
+      const found = await this.loadSale(tx, id, tenantId, siteIds);
+      const siteId = assertPersistedSiteId(
+        found.site_id,
+        'Vehicle sale site ownership is required',
+      );
+      await lockSitesAndAssertActive(tx, tenantId, [siteId]);
+      const current = await this.evaluate(tx, id, tenantId, siteIds);
+      if (current.blockedCode) {
+        throw new ConflictException({
+          code: current.blockedCode,
+          message: BLOCKED_MESSAGES[current.blockedCode],
+        });
+      }
+      await this.applyReversal(tx, found, tenantId, siteId);
+    });
+    return this.getStatus(id);
+  }
+
+  private async applyReversal(
+    tx: Prisma.TransactionClient,
+    sale: Awaited<ReturnType<VehicleSaleReversalService['loadSale']>>,
+    tenantId: string,
+    siteId: string,
+  ): Promise<void> {
+    await guardedStatusUpdate(bindStatusUpdateMany(tx.vehicleSale), {
+      id: sale.id,
+      tenantId,
+      from: VehicleSaleStatus.INVOICED,
+      to: VehicleSaleStatus.REVERSED,
+      extraWhere: { site_id: siteId },
+      conflictMessage: SALE_STATE_CHANGED_MESSAGE,
+    });
+    const restored = await tx.vehicle.updateMany({
+      where: {
+        id: sale.vehicle_id,
+        tenant_id: tenantId,
+        inventory_role: VehicleInventoryRole.CUSTOMER,
+        stock_status: null,
+        customer_id: sale.customer_id,
+      },
+      data: {
+        inventory_role: VehicleInventoryRole.USED,
+        stock_status: VehicleStockStatus.IN_STOCK,
+        stock_received_at: new Date(),
+        stock_cost_basis: sale.cost_basis_snapshot,
+      },
+    });
+    if (restored.count === 0) {
+      throw new ConflictException({
+        code: VEHICLE_SALE_REVERSAL_BLOCKED.vehicleResold,
+        message: BLOCKED_MESSAGES.VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD,
+      });
+    }
+    // Dealer stock has no owner, as after a stock intake.
+    await setOwnerInTx(
+      tx,
+      partyWriteContext(tenantId),
+      sale.vehicle_id,
+      null,
+      VehicleRecordSource.MANUAL,
+    );
+    const saleEntry = await tx.vehicleLedgerEntry.findFirst({
+      where: {
+        tenant_id: tenantId,
+        vehicle_sale_id: sale.id,
+        entry_type: VehicleLedgerEntryType.SALE,
+        reversal_of_id: null,
+      },
+      select: { id: true },
+    });
+    await this.ledger.append(
+      {
+        vehicleId: sale.vehicle_id,
+        entryType: VehicleLedgerEntryType.SALE,
+        amount: sale.sale_price,
+        vehicleSaleId: sale.id,
+        reversalOfId: saleEntry?.id,
+        notes: 'Reversed by full credit note (AUT-2946)',
+      },
+      tx,
+    );
+    await this.auditService.recordTenantMutation(
+      {
+        entityType: 'VehicleSale',
+        entityId: sale.id,
+        action: AuditLogAction.UPDATE,
+        actorUserId: await findAuditActorId(tx, this.tenantContext, tenantId),
+        source: this.requestContext.getSource() ?? 'API',
+        before: { status: VehicleSaleStatus.INVOICED },
+        after: {
+          status: VehicleSaleStatus.REVERSED,
+          stock_cost_basis: sale.cost_basis_snapshot?.toFixed(2) ?? null,
+        },
+        diff: { status: VehicleSaleStatus.REVERSED },
+      },
+      tx,
+    );
+  }
+
+  private loadSale(
+    db: Prisma.TransactionClient | PrismaService,
+    id: string,
+    tenantId: string,
+    siteIds: string[],
+  ) {
+    return db.vehicleSale
+      .findFirst({
+        where: {
+          id,
+          tenant_id: tenantId,
+          site_id: { in: siteIds },
+          vehicle: { is: { tenant_id: tenantId } },
+        },
+        include: {
+          vehicle: true,
+          invoice: {
+            include: {
+              credit_notes: {
+                where: {
+                  tenant_id: tenantId,
+                  status: CreditNoteStatus.FINALIZED,
+                },
+                select: { total_net: true },
+              },
+            },
+          },
+        },
+      })
+      .then((sale) => {
+        if (!sale) {
+          throw new NotFoundException(`Vehicle sale ${id} not found`);
+        }
+        return sale;
+      });
+  }
+
+  private async evaluate(
+    db: Prisma.TransactionClient | PrismaService,
+    id: string,
+    tenantId: string,
+    siteIds: string[],
+  ): Promise<VehicleSaleReversalStatus> {
+    const sale = await this.loadSale(db, id, tenantId, siteIds);
+    const otherInvoicedSales = await db.vehicleSale.count({
+      where: {
+        tenant_id: tenantId,
+        site_id: { in: siteIds },
+        vehicle_id: sale.vehicle_id,
+        status: VehicleSaleStatus.INVOICED,
+        id: { not: sale.id },
+      },
+    });
+    const blockedCode = findReversalBlock({
+      status: sale.status,
+      customer_id: sale.customer_id,
+      trade_in_purchase_id: sale.trade_in_purchase_id,
+      inventory_role_snapshot: sale.inventory_role_snapshot,
+      cost_basis_snapshot: sale.cost_basis_snapshot,
+      invoiceTotalNet: sale.invoice?.total_net ?? null,
+      finalizedCreditsNet:
+        sale.invoice?.credit_notes.map((c) => c.total_net) ?? [],
+      vehicle: sale.vehicle,
+      otherInvoicedSales,
+    });
+    return {
+      saleId: sale.id,
+      saleNumber: sale.sale_number,
+      vehicleId: sale.vehicle_id,
+      status: sale.status,
+      eligible: blockedCode === null,
+      blockedCode,
+      costBasis: sale.cost_basis_snapshot?.toFixed(2) ?? null,
+    };
+  }
+}

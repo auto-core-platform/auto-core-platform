@@ -15721,6 +15721,66 @@
         ]
       }
     },
+    "/api/vehicle-sales/{id}/reversal": {
+      "get": {
+        "operationId": "VehicleSaleController_getReversalStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleSaleReversalStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/reverse": {
+      "post": {
+        "operationId": "VehicleSaleController_reverse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleSaleReversalStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
     "/api/vehicle-sales/{id}/trade-in": {
       "put": {
         "operationId": "VehicleSaleController_upsertTradeIn",
@@ -57050,6 +57110,64 @@
             "maxLength": 2000
           }
         }
+      },
+      "VehicleSaleStatus": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "INVOICED",
+          "CANCELLED",
+          "REVERSED"
+        ]
+      },
+      "VehicleSaleReversalStatusDto": {
+        "type": "object",
+        "properties": {
+          "saleId": {
+            "type": "string"
+          },
+          "saleNumber": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleSaleStatus"
+              }
+            ]
+          },
+          "eligible": {
+            "type": "boolean"
+          },
+          "blockedCode": {
+            "type": "string",
+            "enum": [
+              "VEHICLE_SALE_REVERSAL_NOT_INVOICED",
+              "VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED",
+              "VEHICLE_SALE_REVERSAL_TRADE_IN",
+              "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK",
+              "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD"
+            ],
+            "nullable": true
+          },
+          "costBasis": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cost basis the vehicle returns to stock with."
+          }
+        },
+        "required": [
+          "saleId",
+          "saleNumber",
+          "vehicleId",
+          "status",
+          "eligible",
+          "blockedCode",
+          "costBasis"
+        ]
       },
       "UpsertVehicleSaleTradeInDto": {
         "type": "object",
