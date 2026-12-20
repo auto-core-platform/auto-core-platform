@@ -138,6 +138,36 @@ export async function loadLegalEntityLockDate(
   return row?.lock_date ?? null;
 }
 
+/**
+ * Lock date the accounting export applies to one legal entity: its own settings row. Without a row
+ * (data from before AUT-1651) only the primary entity falls back to the tenant-wide value, other
+ * entities have no lock yet, matching how bookings treat them.
+ */
+export async function loadExportLockDate(
+  db: Pick<
+    Db,
+    'legalEntity' | 'legalEntityFinanceSettings' | 'financeSettings'
+  >,
+  tenantId: string,
+  legalEntityId: string,
+): Promise<Date | null> {
+  const row = await db.legalEntityFinanceSettings.findFirst({
+    where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
+    select: { lock_date: true },
+  });
+  if (row) {
+    return row.lock_date;
+  }
+  if ((await primaryLegalEntityId(db, tenantId)) !== legalEntityId) {
+    return null;
+  }
+  const tenantWide = await db.financeSettings.findFirst({
+    where: { tenant_id: tenantId },
+    select: { lock_date: true },
+  });
+  return tenantWide?.lock_date ?? null;
+}
+
 /** Mirrors the primary entity's values into the tenant-wide row (single-entity tenants see no change). */
 export async function mirrorPrimaryToTenantSettings(
   db: Db,

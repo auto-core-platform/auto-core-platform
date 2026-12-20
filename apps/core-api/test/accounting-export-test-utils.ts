@@ -7,10 +7,15 @@ import {
   revenueGroupSourceCategoryKey,
 } from '../src/finance/accounting-profile/accounting-profile.types.js';
 import { createTenantAwarePrisma } from './tenant-test-utils.js';
+import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 
 export function buildDeMappingRules(
   taxRate = '19.00',
-  revenueGroups: { id: number; name: string; tax_rate: { toString(): string } }[] = [],
+  revenueGroups: {
+    id: number;
+    name: string;
+    tax_rate: { toString(): string };
+  }[] = [],
 ) {
   const revenueGroupRules = revenueGroups.map((group) => ({
     sourceCategoryKey: revenueGroupSourceCategoryKey(group.id),
@@ -46,7 +51,10 @@ export async function seedDeAccountingExportProfile(
   prisma: PrismaService,
   tenantId: string,
   legalEntityId: string,
-  options: { isEnabled?: boolean; serializerParams?: Prisma.InputJsonObject } = {},
+  options: {
+    isEnabled?: boolean;
+    serializerParams?: Prisma.InputJsonObject;
+  } = {},
 ) {
   const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
   const revenueGroups = await tenantPrisma.revenueGroup.findMany({
@@ -104,7 +112,7 @@ export async function closeFinancePeriod(
 ) {
   const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
   const currentYear = new Date().getFullYear();
-  return tenantPrisma.financeSettings.upsert({
+  const settings = await tenantPrisma.financeSettings.upsert({
     where: { tenant_id: tenantId },
     update: { lock_date: new Date(`${lockDate}T23:59:59.999Z`) },
     create: {
@@ -119,6 +127,13 @@ export async function closeFinancePeriod(
       workshop_order_prefix: `WO-${currentYear}-`,
     },
   });
+  // The export reads the lock of each legal entity (AUT-2881), so every entity gets it.
+  await seedTenantLockDate(
+    tenantPrisma,
+    tenantId,
+    new Date(`${lockDate}T23:59:59.999Z`),
+  );
+  return settings;
 }
 
 export async function createAccountingExportInvoice(
@@ -218,4 +233,5 @@ export async function openAccountingExportFinancePeriod(
       workshop_order_prefix: `WO-${currentYear}-`,
     },
   });
+  await seedTenantLockDate(tenantPrisma, tenantId, null);
 }
