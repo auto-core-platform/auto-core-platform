@@ -178,6 +178,44 @@ function importedCounts(entries: ParsedCamt053Entry[]) {
   };
 }
 
+function toImportRecord(p: {
+  tenantId: string;
+  legalEntityId: string;
+  uploadedByUserId: string | undefined;
+  fileName: string | undefined;
+  fileSha256: string;
+  receivingIban: string;
+  statementId: string | null;
+  allEntries: ParsedCamt053Entry[];
+  creditEntries: number;
+  debitEntries: number;
+  newCount: number;
+  duplicateCount: number;
+  screened: ReturnType<typeof screenBankEntries>;
+  bookingPeriod: { from: Date; to: Date } | null;
+}): Prisma.BankStatementImportUncheckedCreateInput {
+  return {
+    tenant_id: p.tenantId,
+    legal_entity_id: p.legalEntityId,
+    uploaded_by_user_id: p.uploadedByUserId ?? null,
+    file_name: p.fileName || 'statement.xml',
+    file_sha256: p.fileSha256,
+    receiving_iban: p.receivingIban,
+    statement_id: p.statementId,
+    format: 'camt.053',
+    total_entries: p.allEntries.length,
+    credit_entries: p.creditEntries,
+    debit_entries: p.debitEntries,
+    imported_count: p.newCount,
+    duplicate_count: p.duplicateCount,
+    skipped_zero_count: p.screened.skippedZeroCount,
+    rejected_future_count: p.screened.rejectedFutureCount,
+    warnings: p.screened.warnings,
+    booking_from: p.bookingPeriod?.from ?? null,
+    booking_to: p.bookingPeriod?.to ?? null,
+  };
+}
+
 function toBankTransactionRow(
   entry: ParsedCamt053Entry,
   scope: {
@@ -408,26 +446,22 @@ export class BankReconciliationService {
       const duplicateCount = screened.accepted.length - newEntries.length;
 
       const createdImport = await tx.bankStatementImport.create({
-        data: {
-          tenant_id: tenantId,
-          legal_entity_id: legalEntityId,
-          uploaded_by_user_id: currentUser?.id ?? null,
-          file_name: file.originalname || 'statement.xml',
-          file_sha256: fileSha256,
-          receiving_iban: receivingIban,
-          statement_id: statementId,
-          format: 'camt.053',
-          total_entries: allEntries.length,
-          credit_entries: creditEntries,
-          debit_entries: debitEntries,
-          imported_count: newEntries.length,
-          duplicate_count: duplicateCount,
-          skipped_zero_count: screened.skippedZeroCount,
-          rejected_future_count: screened.rejectedFutureCount,
-          warnings: screened.warnings,
-          booking_from: bookingPeriod?.from ?? null,
-          booking_to: bookingPeriod?.to ?? null,
-        },
+        data: toImportRecord({
+          tenantId,
+          legalEntityId,
+          uploadedByUserId: currentUser?.id,
+          fileName: file.originalname,
+          fileSha256,
+          receivingIban,
+          statementId,
+          allEntries,
+          creditEntries,
+          debitEntries,
+          newCount: newEntries.length,
+          duplicateCount,
+          screened,
+          bookingPeriod,
+        }),
       });
 
       if (newEntries.length > 0) {
