@@ -443,7 +443,10 @@ export async function executePostPurchaseBill(params: {
     params.onSuccess(posted)
   } catch (error: unknown) {
     toast.error(i18n.t('purchaseBills.form.toast.postFailed', { ns: 'finance' }), {
-      description: getSaveErrorMessage(error),
+      description:
+        getErrorCode(error) === 'FISCAL_PERIOD_LOCKED'
+          ? `${getSaveErrorMessage(error)} ${i18n.t('purchaseBills.form.toast.periodLockedHint', { ns: 'finance' })}`
+          : getSaveErrorMessage(error),
     })
   } finally {
     params.setIsPosting(false)
