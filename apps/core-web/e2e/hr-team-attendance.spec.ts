@@ -29,9 +29,9 @@ const event = (id: string, employeeId: string, type: string, time: string) => ({
   correctsEventId: null, voided: false, voidReason: null, voidedAt: null, needsReview: false,
 })
 
-type Mock = { events?: ReturnType<typeof event>[]; leave?: unknown[]; failAttendance?: boolean }
+type Mock = { events?: ReturnType<typeof event>[]; leave?: unknown[]; failAttendance?: boolean; dayTotals?: unknown[]; summary?: unknown }
 
-async function mockHr(page: Page, { events = [], leave = [], failAttendance = false }: Mock = {}) {
+async function mockHr(page: Page, { events = [], leave = [], failAttendance = false, dayTotals = [], summary = { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false } }: Mock = {}) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) =>
@@ -48,7 +48,8 @@ async function mockHr(page: Page, { events = [], leave = [], failAttendance = fa
     route.fulfill(json({ data: TEAM.map((member) => ({ ...member, role: 'MECHANIC', isActive: true })), meta: { total: 3, page: 1, limit: 100, pageCount: 1 } })),
   )
   await page.route(/\/api\/hr\/leave(\?.*)?$/, (route) => route.fulfill(json(leave)))
-  await page.route(/\/api\/hr\/attendance\/summary/, (route) => route.fulfill(json({ workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false })))
+  await page.route(/\/api\/hr\/attendance\/summary/, (route) => route.fulfill(json(summary)))
+  await page.route(/\/api\/hr\/attendance\/day-totals/, (route) => route.fulfill(json(dayTotals)))
   await page.route(/\/api\/hr\/attendance(\?.*)?$/, (route) =>
     failAttendance
       ? route.fulfill(json({ statusCode: 500, message: 'x' }, 500))
@@ -127,3 +128,25 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 
     }
   })
 }
+
+test('WHEN a night shift ended on the shown day THEN tile and team row both show 5:30 h (AUT-2997)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const shown = new Date(Date.UTC(Y, M - 1, D - 1))
+  const dayText = `${shown.getUTCFullYear()}-${String(shown.getUTCMonth() + 1).padStart(2, '0')}-${String(shown.getUTCDate()).padStart(2, '0')}`
+  const stamp = (offset: number, hour: number, minute: number) => {
+    const d = new Date(Date.UTC(Y, M - 1, D - 1 + offset))
+    return zonedWallClockToUtc(ZONE, d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), hour, minute).toISOString()
+  }
+  const at2 = (id: string, type: string, iso: string) => ({ ...event(id, ANNA.id, type, '00:00'), occurredAt: iso, createdAt: iso })
+  await mockHr(page, {
+    events: [at2('n1', 'PAUSE', stamp(0, 2, 0)), at2('n2', 'CLOCK_IN', stamp(0, 2, 30)), at2('n3', 'CLOCK_OUT', stamp(0, 6, 0))],
+    dayTotals: [{ employeeId: ANNA.id, day: dayText, workMinutes: 330, pauseMinutes: 30, doctorMinutes: 0, incomplete: false }],
+    summary: { workMinutes: 330, pauseMinutes: 30, doctorMinutes: 0, runningSince: null, breakMissing: false },
+  })
+  await new AutoCorePage(page, '').navigate(`/hr/clock?employee=${ANNA.id}&day=${dayText}`)
+  const row = page.getByTestId(`team-attendance-row-${ANNA.id}`)
+  await expect(row).toContainText('5:30')
+  await expect(page.getByTestId('attendance-day-summary').first()).toContainText('5:30')
+  await row.scrollIntoViewIfNeeded()
+  await attach(page, testInfo, 'team-attendance-night-shift-tile-and-row-de-1280')
+})

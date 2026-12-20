@@ -44,6 +44,7 @@ async function mockHr(page: Page, options: MockOptions) {
     route.fulfill(json({ timezone: ZONE, state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [], summary: options.own })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => route.fulfill(json([])))
+  await page.route(/\/api\/hr\/attendance\/day-totals/, (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/attendance'), (route) => route.fulfill(json(options.events ?? [])))
   await page.route(/\/api\/hr\/attendance\/summary/, (route) => {
     const url = new URL(route.request().url())

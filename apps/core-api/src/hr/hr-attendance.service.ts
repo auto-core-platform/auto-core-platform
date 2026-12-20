@@ -25,6 +25,7 @@ import {
   CreateHrAttendanceDto,
   QueryHrAttendanceDto,
   QueryHrAttendanceSummaryDto,
+  AttendanceDayTotalsDto,
 } from './dto/hr-attendance.dto.js';
 import {
   AttendanceDaySummaryDto,
@@ -69,7 +70,11 @@ import {
   toPausedTaskDtos,
   type PausedTaskWithSite,
 } from './hr-attendance-labor.js';
-import { summarizeAttendanceDay } from './hr-attendance-summary.js';
+import {
+  summarizeAttendanceDay,
+  summarizeAttendanceDays,
+  type AttendanceDayWindow,
+} from './hr-attendance-summary.js';
 import { HrIdentityService } from './hr-identity.service.js';
 import { toScheduleDateOnly } from './hr-work-schedule.mapper.js';
 import { averageExpectedMinutesPerWorkday } from './hr-work-schedule.time.js';
@@ -463,6 +468,106 @@ export class HrAttendanceService {
         dayEnd,
       ),
     };
+  }
+
+  /**
+   * Day totals per employee and local day for [from, to] (AUT-2997): one rule for month view, CSV and team rows.
+   * Shifts over midnight are cut at the day borders; carry-in and the next event are loaded beyond the range.
+   */
+  async getAttendanceDayTotals(
+    query: QueryHrAttendanceDto,
+  ): Promise<AttendanceDayTotalsDto[]> {
+    this.identity.assertOwnerAdmin();
+    const tenantId = await this.tenantContext.getTenantId();
+    const timezone = await this.getTenantTimezone(tenantId);
+    const from = parseLocalDate(query.from);
+    const to = parseLocalDate(query.to);
+    const dayCount =
+      Math.round(
+        (Date.UTC(to.year, to.month - 1, to.day) -
+          Date.UTC(from.year, from.month - 1, from.day)) /
+          86_400_000,
+      ) + 1;
+    if (dayCount < 1) {
+      throw new BadRequestException(
+        'to date must be greater than or equal to from date',
+      );
+    }
+    if (dayCount > 31) {
+      throw new BadRequestException('Date range cannot exceed 31 days');
+    }
+    const windows: AttendanceDayWindow[] = Array.from(
+      { length: dayCount },
+      (_, i) => {
+        const d = new Date(Date.UTC(from.year, from.month - 1, from.day + i));
+        const [y, m, dd] = [
+          d.getUTCFullYear(),
+          d.getUTCMonth() + 1,
+          d.getUTCDate(),
+        ];
+        return {
+          day: `${y}-${String(m).padStart(2, '0')}-${String(dd).padStart(2, '0')}`,
+          start: zonedWallClockToUtc(timezone, y, m, dd, 0, 0),
+          end: zonedWallClockToUtc(timezone, y, m, dd + 1, 0, 0),
+        };
+      },
+    );
+    const rangeStart = windows[0].start;
+    const rangeEnd = windows[windows.length - 1].end;
+    const margin = 3 * 24 * 3_600_000;
+    const base = {
+      tenant_id: tenantId,
+      ...(query.employeeId ? { employee_id: query.employeeId } : {}),
+      ...EFFECTIVE_ATTENDANCE_WHERE,
+    };
+    const select = { employee_id: true, type: true, occurred_at: true };
+    const [before, inside, after] = await Promise.all([
+      this.prisma.attendanceEvent.findMany({
+        where: {
+          ...base,
+          occurred_at: {
+            gte: new Date(rangeStart.getTime() - margin),
+            lt: rangeStart,
+          },
+        },
+        orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
+        distinct: ['employee_id'],
+        select,
+      }),
+      this.prisma.attendanceEvent.findMany({
+        where: { ...base, occurred_at: { gte: rangeStart, lt: rangeEnd } },
+        orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
+        select,
+      }),
+      this.prisma.attendanceEvent.findMany({
+        where: {
+          ...base,
+          occurred_at: {
+            gte: rangeEnd,
+            lt: new Date(rangeEnd.getTime() + margin),
+          },
+        },
+        orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
+        distinct: ['employee_id'],
+        select,
+      }),
+    ]);
+    const byEmployee = new Map<
+      string,
+      { type: AttendanceEventType; occurredAt: Date }[]
+    >();
+    for (const e of [...before, ...inside, ...after]) {
+      const list = byEmployee.get(e.employee_id) ?? [];
+      list.push({ type: e.type, occurredAt: e.occurred_at });
+      byEmployee.set(e.employee_id, list);
+    }
+    const now = new Date();
+    return [...byEmployee.entries()].flatMap(([employeeId, events]) =>
+      summarizeAttendanceDays(events, windows, now).map((row) => ({
+        employeeId,
+        ...row,
+      })),
+    );
   }
 
   async getAttendance(
