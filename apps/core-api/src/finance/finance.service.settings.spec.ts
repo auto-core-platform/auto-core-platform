@@ -1,6 +1,9 @@
 import { ForbiddenException } from '@nestjs/common';
 import { FinanceService } from './finance.service.js';
-import { calendarYearInTimeZone } from '../sales/helpers/invoice-number.helpers.js';
+import {
+  calendarYearInTimeZone,
+  generateInvoiceNumber,
+} from '../sales/helpers/invoice-number.helpers.js';
 import { createFinanceFakeTx } from './legal-entity-finance-settings.spec.support.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { SiteContextService } from '../site/site-context.service.js';
@@ -502,13 +505,47 @@ describe('invoice number in the new year (AUT-3467)', () => {
     expect(sequenceRows.filter((r) => r.year === 2027)).toEqual([]);
   });
 
-  it('keeps the stored number for a prefix without year', async () => {
-    const { service, row } = buildStale();
+  it('ignores the 2027 counter of another tenant', async () => {
+    const { service, sequenceRows } = buildStale();
+    sequenceRows.push({
+      id: 'seq-other-tenant',
+      tenant_id: 'tenant-2',
+      legal_entity_id: LE_SALES,
+      year: 2027,
+      current: 40,
+    });
+    await expect(service.getSettings(LE_SALES)).resolves.toMatchObject({
+      next_invoice_number: 1,
+    });
+  });
+
+  it('shows the number the issuance gives for a prefix without year', async () => {
+    const { service, row, sequenceRows } = buildStale();
     const entity = row(LE_SALES);
     if (entity) entity.invoice_prefix = 'RE-';
     await expect(service.getSettings(LE_SALES)).resolves.toMatchObject({
-      next_invoice_number: 78,
+      next_invoice_number: 1,
+    });
+    sequenceRows.push({
+      id: 'seq-year-0',
+      tenant_id: TENANT_ID,
+      legal_entity_id: LE_SALES,
+      year: 0,
+      current: 4,
+    });
+    await expect(service.getSettings(LE_SALES)).resolves.toMatchObject({
+      next_invoice_number: 5,
+    });
+  });
+
+  it('issues RE-2027-0001 after only the lock date was saved', async () => {
+    const { service, tx } = buildStale();
+    await service.updateSettings({ lock_date: '2026-12-31' }, LE_SALES);
+    await expect(
+      generateInvoiceNumber(tx, TENANT_ID, { legalEntityId: LE_SALES }),
+    ).resolves.toBe('RE-2027-0001');
+    await expect(service.getSettings(LE_SALES)).resolves.toMatchObject({
+      next_invoice_number: 2,
     });
   });
 });
-
