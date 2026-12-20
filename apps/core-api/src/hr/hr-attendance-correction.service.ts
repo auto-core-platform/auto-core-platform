@@ -147,29 +147,11 @@ export class HrAttendanceCorrectionService {
             next,
           );
 
-          let replacementId: string | null = null;
-          for (const event of removed) {
-            await tx.attendanceEvent.create({
-              data: this.row(event, reason, true),
-            });
-          }
-          if (next) {
-            const replacementRow = await tx.attendanceEvent.create({
-              data: {
-                ...this.row(original, reason, false),
-                type: next.type,
-                occurred_at: next.occurredAt,
-              },
-            });
-            replacementId = replacementRow.id;
-            await shortenAutoClosedLaborEntries(
-              tx,
-              this.audit,
-              original,
-              next,
-              reason,
-            );
-          }
+          const replacementId = await this.writeRows(
+            tx,
+            { original, removed, next },
+            reason,
+          );
           for (const event of removed) {
             await this.recordAudit(
               tx,
@@ -213,6 +195,36 @@ export class HrAttendanceCorrectionService {
       state: deriveAttendanceState(last?.type),
       event: mapAttendanceEvent(event, done.longShift),
     };
+  }
+
+  /** Marker rows for everything removed, plus the replacement row (and the task-time shortening) of a correction. */
+  private async writeRows(
+    tx: Prisma.TransactionClient,
+    change: {
+      original: AttendanceEvent;
+      removed: AttendanceEvent[];
+      next: SequenceEvent | null;
+    },
+    reason: string,
+  ): Promise<string | null> {
+    const { original, removed, next } = change;
+    for (const event of removed) {
+      await tx.attendanceEvent.create({
+        data: this.row(event, reason, true),
+      });
+    }
+    if (!next) {
+      return null;
+    }
+    const replacementRow = await tx.attendanceEvent.create({
+      data: {
+        ...this.row(original, reason, false),
+        type: next.type,
+        occurred_at: next.occurredAt,
+      },
+    });
+    await shortenAutoClosedLaborEntries(tx, this.audit, original, next, reason);
+    return replacementRow.id;
   }
 
   private async loadOriginal(
