@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
@@ -18,6 +18,10 @@ async function openWithConflict(page: import('@playwright/test').Page, action: '
   const handledElsewhere = { value: false }
   await page.addInitScript(() => window.localStorage.setItem('e2e-bank-reconciliation-enabled', 'true'))
   await mockBankReconciliationApis(page, {
+    summaryFor: () => ({
+      unmatchedCount: handledElsewhere.value ? 0 : 1,
+      unmatchedOpenAmount: handledElsewhere.value ? '0.00' : '188.00',
+    }),
     transaction: TX,
     suggestions: [bankSuggestion('inv-1', 'RE-2026-0031', '188.00', 90)],
     transactionsFor: (status) => (status === 'UNMATCHED' && !handledElsewhere.value ? [TX] : []),
@@ -36,6 +40,15 @@ async function openWithConflict(page: import('@playwright/test').Page, action: '
   return errors
 }
 
+/** Waits until the toast finished its enter animation, so the screenshot shows it fully opaque. */
+async function settledToast(page: import('@playwright/test').Page, text: string): Promise<Locator> {
+  const toast = page.locator('[data-sonner-toast]').filter({ hasText: text })
+  await expect(toast).toBeVisible()
+  await expect(toast).toHaveAttribute('data-mounted', 'true')
+  await expect(toast).toHaveCSS('opacity', '1')
+  return toast
+}
+
 test.describe('Bank conflict names the reason and reloads the list (AUT-2910)', () => {
   for (const viewport of [
     { width: 375, height: 812 },
@@ -45,9 +58,10 @@ test.describe('Bank conflict names the reason and reloads the list (AUT-2910)', 
       await page.setViewportSize(viewport)
       const errors = await openWithConflict(page, 'confirm')
       await page.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm }).click()
-      await expect(page.getByText(deErrors.codes.BANK_RECONCILIATION_CONFLICT, { exact: true })).toBeVisible()
+      await settledToast(page, deErrors.codes.BANK_RECONCILIATION_CONFLICT)
       await expect(page.getByText(deFinance.bankReconciliation.toast.confirmFailed, { exact: true })).toHaveCount(0)
       await expect(page.getByRole('option', { name: /Moser Karosserie/ })).toHaveCount(0)
+      await expect(page.getByRole('tab', { name: /Offen/ })).toContainText('0')
       await testInfo.attach(`bank-confirm-conflict-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -61,9 +75,10 @@ test.describe('Bank conflict names the reason and reloads the list (AUT-2910)', 
       await page.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore }).click()
       await page.getByRole('button', { name: deFinance.bankReconciliation.ignoreDialog.reasons.insuranceLeasing }).click()
       await page.getByRole('button', { name: deFinance.bankReconciliation.ignoreDialog.confirm }).click()
-      await expect(page.getByText(deErrors.codes.BANK_RECONCILIATION_CONFLICT, { exact: true })).toBeVisible()
+      await settledToast(page, deErrors.codes.BANK_RECONCILIATION_CONFLICT)
       await expect(page.getByText(deFinance.bankReconciliation.toast.ignoreFailed, { exact: true })).toHaveCount(0)
       await expect(page.getByRole('option', { name: /Moser Karosserie/ })).toHaveCount(0)
+      await expect(page.getByRole('tab', { name: /Offen/ })).toContainText('0')
       await testInfo.attach(`bank-ignore-conflict-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

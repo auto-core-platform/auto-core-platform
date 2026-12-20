@@ -1,12 +1,17 @@
 import { createElement } from 'react'
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchWithAuth } from '@/api/client'
 import { initI18n } from '@/lib/i18n'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
-import { useConfirmBankTransaction, useIgnoreBankTransaction } from './useBankReconciliation'
+import {
+  bankReconciliationKeys,
+  useBankTransactions,
+  useConfirmBankTransaction,
+  useIgnoreBankTransaction,
+} from './useBankReconciliation'
 
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
 vi.mock('@/auth/use-scope-context-digest', () => ({ useScopeContextDigest: () => 'scope' }))
@@ -51,14 +56,27 @@ describe('bank reconciliation action errors (AUT-2910)', () => {
     ['ignore', () => useIgnoreBankTransaction(), ignoreInput],
   ] as const)('%s keeps the code on 409 and reloads list, counters and suggestions', async (_name, useHook, input) => {
     const { wrapper, invalidate } = setup()
-    const { result } = renderHook(() => useHook(), { wrapper })
-    reply(409, { code: 'BANK_RECONCILIATION_CONFLICT', message: 'conflict' })
+    const { result } = renderHook(() => ({ list: useBankTransactions('UNMATCHED'), action: useHook() }), { wrapper })
+    const listCalls = () => mockedFetch.mock.calls.filter(([url]) => String(url).includes('/transactions?')).length
+    mockedFetch.mockImplementation(async (url) =>
+      String(url).includes('/transactions?')
+        ? new Response(JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false } }), { status: 200 })
+        : new Response(JSON.stringify({ code: 'BANK_RECONCILIATION_CONFLICT', message: 'conflict' }), { status: 409 }),
+    )
+    await waitFor(() => expect(listCalls()).toBe(1))
 
-    const error = await failWith(() => result.current.mutateAsync(input as never))
+    const error = await failWith(() => result.current.action.mutateAsync(input as never))
 
     expect(getErrorCode(error)).toBe('BANK_RECONCILIATION_CONFLICT')
     expect(getErrorMessage(error, 'Fallback')).not.toBe('Fallback')
-    expect(invalidate).toHaveBeenCalled()
+    await waitFor(() => expect(listCalls()).toBeGreaterThan(1))
+    await waitFor(() => {
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: bankReconciliationKeys.summaryAll }, { cancelRefetch: false })
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: bankReconciliationKeys.suggestions('scope', 'tx-1'),
+        exact: true,
+      })
+    })
   })
 
   it.each([

@@ -1548,19 +1548,6 @@ describe('BankReconciliationPage ignore reason (AUT-1320)', () => {
     expect(ignoreCalls()).toHaveLength(0)
   })
 
-  it('shows the translated reason when the ignore request hits a 409 conflict (AUT-2910)', async () => {
-    const errorSpy = vi.spyOn(toast, 'error')
-    mockIgnoreApi(409)
-    renderPage()
-    expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
-
-    await ignoreViaDialog()
-
-    await waitFor(() => {
-      expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining(deErrors.codes.BANK_RECONCILIATION_CONFLICT))
-    })
-  })
-
   it('shows the ignoreFailed toast when the ignore request fails', async () => {
     const errorSpy = vi.spyOn(toast, 'error')
     mockIgnoreApi(0)

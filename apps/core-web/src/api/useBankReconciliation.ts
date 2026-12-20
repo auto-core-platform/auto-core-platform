@@ -137,14 +137,15 @@ function dropTransactionAndSuggestions(
 }
 
 /** A 409 means another user already handled the transaction: reload list, counters and suggestions (AUT-2910). */
-async function reloadAfterConflict(
+function reloadAfterConflict(
   queryClient: QueryClient,
   scopeDigest: string | undefined,
   transactionId: string,
   error: unknown,
 ) {
   if (getHttpErrorStatus(error) !== 409) return
-  await Promise.all([
+  // Fire and forget: the conflict toast must not wait for the reload, and a failing reload must not replace the 409.
+  void Promise.all([
     refreshBankTransactions(queryClient, scopeDigest, 'UNMATCHED'),
     refreshBankTransactions(queryClient, scopeDigest, 'MATCHED'),
     refreshBankTransactions(queryClient, scopeDigest, 'IGNORED'),
@@ -152,7 +153,7 @@ async function reloadAfterConflict(
       queryKey: bankReconciliationKeys.suggestions(scopeDigest, transactionId),
       exact: true,
     }),
-  ])
+  ]).catch(() => undefined)
 }
 
 async function parseJsonOrThrow<T>(response: Response, fallbackMessage: string): Promise<T> {
