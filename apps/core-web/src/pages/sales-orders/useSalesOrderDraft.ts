@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { UseFormReturn } from 'react-hook-form'
 import { useCreateSalesOrder, useUpdateSalesOrder } from '@/api/sales-orders'
+import { getHttpErrorStatus } from '@/lib/error-utils'
 import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
 import { hasInvalidLines, type SalesOrderForm, type SalesOrderPayload } from './sales-order-form'
 import { recordSavedLines } from './sales-order-item-ids'
@@ -24,16 +25,15 @@ async function flushDraft(form: UseFormReturn<SalesOrderForm>, deps: FlushDeps) 
   return !deps.hasUnsavedEntries()
 }
 
-/** Stored order: the live form values and no abort signal (see the save queue); nothing to save while invalid. */
-function saveTarget(
-  form: UseFormReturn<SalesOrderForm>,
-  stored: boolean,
-  given: SalesOrderForm,
-  givenSignal: AbortSignal | undefined,
-) {
-  if (!stored) return { snapshot: given, signal: givenSignal }
+/**
+ * The live form values (see the save queue), or null when nothing can be saved: invalid lines, or a new order
+ * that has no customer or no line yet.
+ */
+function saveTarget(form: UseFormReturn<SalesOrderForm>, isStored: boolean) {
   const snapshot = form.getValues()
-  return hasInvalidLines(snapshot.items) ? null : { snapshot, signal: undefined }
+  if (hasInvalidLines(snapshot.items)) return null
+  const complete = Boolean(snapshot.customer_id) && snapshot.items.length > 0
+  return isStored || complete ? snapshot : null
 }
 
 function initialSaved(
@@ -46,22 +46,124 @@ function initialSaved(
 
 type SavedOrder = { id: string; items: { id: string }[] }
 
-/** Updates the stored order, or creates it on the first save (and remembers its id). */
+type PendingCreate = { key: string; payload: SalesOrderPayload }
+type Mutations = {
+  create: { mutateAsync: (data: SalesOrderPayload & { idempotencyKey?: string }) => Promise<SavedOrder> }
+  update: { mutateAsync: (args: { id: string; data: SalesOrderPayload }) => Promise<SavedOrder> }
+}
+
+/** No response (network, timeout), a server error or a running first request: the order may exist already. */
+function isOutcomeUnknown(error: unknown) {
+  const status = getHttpErrorStatus(error)
+  return status === null || status >= 500 || status === 409
+}
+
+/**
+ * Updates the stored order, or creates it on the first save (and remembers its id). The create is never aborted and
+ * carries an idempotency key. A create whose response was lost is retried with the same key AND the same payload
+ * (the server then replays the stored order); newer edits go out as an update afterwards. Returns what was sent.
+ */
 async function persistDraft(
   orderIdRef: { current: string | null },
-  mutations: {
-    create: { mutateAsync: (data: SalesOrderPayload & { signal?: AbortSignal }) => Promise<SavedOrder> }
-    update: { mutateAsync: (args: { id: string; data: SalesOrderPayload; signal?: AbortSignal }) => Promise<SavedOrder> }
-  },
+  pendingRef: { current: PendingCreate | null },
+  mutations: Mutations,
   payload: SalesOrderPayload,
-  signal: AbortSignal | undefined,
-): Promise<SavedOrder> {
+): Promise<{ saved: SavedOrder; sent: SalesOrderPayload }> {
   if (orderIdRef.current) {
-    return mutations.update.mutateAsync({ id: orderIdRef.current, data: payload, signal })
+    return { saved: await mutations.update.mutateAsync({ id: orderIdRef.current, data: payload }), sent: payload }
   }
-  const saved = await mutations.create.mutateAsync({ ...payload, signal })
+  const pending = (pendingRef.current ??= { key: crypto.randomUUID(), payload })
+  const saved = await mutations.create
+    .mutateAsync({ ...pending.payload, idempotencyKey: pending.key })
+    .catch((error: unknown) => {
+      // Only an unknown outcome keeps the payload; a clear rejection frees the key, so the next save sends the live form.
+      if (!isOutcomeUnknown(error)) pendingRef.current = null
+      throw error
+    })
   orderIdRef.current = saved.id
-  return saved
+  pendingRef.current = null
+  return { saved, sent: pending.payload }
+}
+
+/** A new order needs a customer and a line; an existing draft keeps saving (e.g. after its last line was removed). */
+function canSave(snapshot: SalesOrderForm, isStored: boolean) {
+  return Boolean(snapshot.customer_id) && (isStored || snapshot.items.length > 0)
+}
+
+/** Entries the server does not have yet: never saved, or changed since the last confirmed save. */
+function hasUnsaved(values: SalesOrderForm, lastSaved: string | null, toPayload: (data: SalesOrderForm) => SalesOrderPayload) {
+  if (lastSaved === null) return values.items.length > 0
+  return JSON.stringify(toPayload(values)) !== lastSaved
+}
+
+/** "Done": saves now, then opens the stored order (or the list when nothing was stored). */
+async function finishDraft(
+  deps: Pick<FlushDeps, 'markInvalid' | 'triggerAutoSave'> & {
+    navigate: (to: string) => void
+    orderIdRef: { current: string | null }
+  },
+  snapshot: SalesOrderForm,
+) {
+  if (hasInvalidLines(snapshot.items)) {
+    deps.markInvalid()
+    return
+  }
+  await deps.triggerAutoSave(snapshot, { immediate: true })
+  deps.navigate(deps.orderIdRef.current ? `/sales-orders/${deps.orderIdRef.current}` : '/sales-orders')
+}
+
+/**
+ * One save of the live form: skipped when nothing can be saved or the server already has this content.
+ * Saves run one after the other and are never aborted, so a new order is created exactly once.
+ */
+async function saveLiveDraft(
+  form: UseFormReturn<SalesOrderForm>,
+  toPayload: (data: SalesOrderForm) => SalesOrderPayload,
+  refs: {
+    orderIdRef: { current: string | null }
+    pendingCreateRef: { current: PendingCreate | null }
+    lastSavedRef: { current: string | null }
+  },
+  mutations: Mutations,
+): Promise<void> {
+  const snapshot = saveTarget(form, refs.orderIdRef.current !== null)
+  if (!snapshot) return
+  const payload = toPayload(snapshot)
+  if (JSON.stringify(payload) === refs.lastSavedRef.current) return
+  const { saved, sent } = await persistDraft(refs.orderIdRef, refs.pendingCreateRef, mutations, payload)
+  refs.lastSavedRef.current = recordSavedLines(form, sent, saved.items ?? [])
+  // A retried create carried older content: send the current form as an update of the created order.
+  if (sent !== payload) await saveLiveDraft(form, toPayload, refs, mutations)
+}
+
+/**
+ * Schedules an autosave when the form content changes. `watch` returns new references on every render, so the
+ * effect is keyed on the serialized content: otherwise each save (which re-renders) would schedule the next one.
+ */
+function useAutoSaveOnChange(
+  form: UseFormReturn<SalesOrderForm>,
+  triggerAutoSave: FlushDeps['triggerAutoSave'],
+  markInvalid: () => void,
+  contentKey: string,
+) {
+  const isDirty = form.formState.isDirty
+  useEffect(() => {
+    if (!isDirty) return
+    const values = form.getValues()
+    if (hasInvalidLines(values.items)) markInvalid()
+    else void triggerAutoSave(values)
+  }, [contentKey, isDirty, form, triggerAutoSave, markInvalid])
+}
+
+/** The current create and update mutations, readable from callbacks without re-creating them. */
+function useLatestMutations() {
+  const create = useCreateSalesOrder()
+  const update = useUpdateSalesOrder()
+  const ref = useRef({ create, update })
+  useEffect(() => {
+    ref.current = { create, update }
+  })
+  return ref
 }
 
 /** Debounced draft autosave for the sales order form, plus the "done" navigation. */
@@ -72,89 +174,35 @@ export function useSalesOrderDraft(
   existingOrderId?: string,
 ) {
   const navigate = useNavigate()
-  const createMutation = useCreateSalesOrder()
-  const updateMutation = useUpdateSalesOrder()
   const orderIdRef = useRef<string | null>(existingOrderId ?? null)
+  const pendingCreateRef = useRef<PendingCreate | null>(null)
   const lastSavedRef = useRef<string | null>(initialSaved(form, toPayload, existingOrderId))
-  const createMutationRef = useRef(createMutation)
-  const updateMutationRef = useRef(updateMutation)
+  const mutationsRef = useLatestMutations()
 
-  useEffect(() => {
-    createMutationRef.current = createMutation
-    updateMutationRef.current = updateMutation
-  })
+  const { customer_id: customerId, vehicle_id: vehicleId, notes, items } = form.watch()
 
-  const customerId = form.watch('customer_id')
-  const vehicleId = form.watch('vehicle_id')
-  const notes = form.watch('notes')
-  const items = form.watch('items')
+  // Saves run one after the other on the live form and are never aborted: leaving the page cannot cancel a
+  // request halfway, a new line is not sent twice and a new order is created exactly once, however slow the line.
+  const saveDraftNow = useCallback(
+    () =>
+      saveLiveDraft(form, toPayload, { orderIdRef, pendingCreateRef, lastSavedRef }, mutationsRef.current),
+    [toPayload, form, mutationsRef],
+  )
 
-  // Stored order (detail page): saves run one after the other on the live form and are never aborted, so
-  // leaving the page cannot cancel a request halfway or send a new line twice.
-  const saveDraftNow = useCallback(async (given: SalesOrderForm, givenSignal: AbortSignal | undefined) => {
-    const target = saveTarget(form, Boolean(existingOrderId), given, givenSignal)
-    if (!target) return
-    const { snapshot, signal } = target
-    const payload = toPayload(snapshot)
-    const serialized = JSON.stringify(payload)
-    if (serialized === lastSavedRef.current) return
-
-    const saved = await persistDraft(orderIdRef, { create: createMutationRef.current, update: updateMutationRef.current }, payload, signal)
-    lastSavedRef.current = recordSavedLines(form, payload, saved.items ?? [])
-  }, [toPayload, form, existingOrderId])
-
-  const saveDraft = useSerializedSave(saveDraftNow, Boolean(existingOrderId))
+  const saveDraft = useSerializedSave(saveDraftNow)
   useSaveOnLeave(form, existingOrderId, saveDraft)
 
   const { saveStatus, triggerAutoSave, markInvalid } = useDebouncedAutoSave<SalesOrderForm>({
     save: saveDraft,
-    // A new order is only created once it has a customer and a line; an existing draft keeps
-    // saving (e.g. after its last line was removed).
-    shouldSave: (snapshot) => Boolean(snapshot.customer_id) && (orderIdRef.current !== null || snapshot.items.length > 0),
+    shouldSave: (snapshot) => canSave(snapshot, orderIdRef.current !== null),
   })
 
-  useEffect(() => {
-    if (!form.formState.isDirty) return
-    if (hasInvalidLines(items)) {
-      markInvalid()
-      return
-    }
-    triggerAutoSave({
-      customer_id: customerId,
-      vehicle_id: vehicleId,
-      notes,
-      items,
-    })
-  }, [customerId, vehicleId, notes, items, form.formState.isDirty, triggerAutoSave, markInvalid])
+  useAutoSaveOnChange(form, triggerAutoSave, markInvalid, JSON.stringify({ customerId, vehicleId, notes, items }))
 
-  const finish = async () => {
-    if (hasInvalidLines(items)) {
-      markInvalid()
-      return
-    }
-    await triggerAutoSave(
-      {
-        customer_id: customerId,
-        vehicle_id: vehicleId,
-        notes,
-        items,
-      },
-      { immediate: true },
-    )
-    if (orderIdRef.current) {
-      navigate(`/sales-orders/${orderIdRef.current}`)
-      return
-    }
-    navigate('/sales-orders')
-  }
+  const finish = () =>
+    finishDraft({ markInvalid, triggerAutoSave, navigate, orderIdRef }, { customer_id: customerId, vehicle_id: vehicleId, notes, items })
 
-  // Entries the server does not have yet: never saved, or changed since the last confirmed save
-  // (pending, in flight or failed saves all leave lastSavedRef behind).
-  const hasUnsavedEntries = () => {
-    const values = form.getValues()
-    if (lastSavedRef.current === null) return values.items.length > 0
-    return JSON.stringify(toPayload(values)) !== lastSavedRef.current
-  }
+  const hasUnsavedEntries = () => hasUnsaved(form.getValues(), lastSavedRef.current, toPayload)
 
   const flush = () => flushDraft(form, { markInvalid, triggerAutoSave, hasUnsavedEntries })
 

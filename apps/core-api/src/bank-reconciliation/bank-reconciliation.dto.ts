@@ -109,6 +109,12 @@ export class BankTransactionAllocationDto {
 
   @ApiProperty()
   confirmed_at!: string;
+
+  @ApiProperty({
+    description:
+      'AUT-2913: a transfer recorded by hand and linked to this line; undo only removes the link.',
+  })
+  recorded_transfer!: boolean;
 }
 
 export class BankTransactionItemDto {
@@ -150,6 +156,14 @@ export class BankTransactionItemDto {
 
   @ApiProperty({ type: String, nullable: true })
   reference_text!: string | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Payments of a collective booking kept as one row (AUT-2911); null otherwise.',
+  })
+  collective_count!: number | null;
 
   @ApiProperty()
   bank_ref!: string;

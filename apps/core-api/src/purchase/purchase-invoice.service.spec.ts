@@ -6,6 +6,7 @@ import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.servic
 import { PurchaseInvoiceLifecycleService } from './purchase-invoice-lifecycle.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import {
   BadRequestException,
@@ -40,6 +41,11 @@ describe('PurchaseInvoiceService', () => {
         findMany: jest.fn(),
         count: jest.fn(),
         updateMany: jest.fn(),
+      },
+      site: {
+        findFirst: jest.fn().mockResolvedValue({
+          legal_entity: { country_iso: 'AT' },
+        }),
       },
       user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
       tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'm-1' }) },
@@ -76,6 +82,10 @@ describe('PurchaseInvoiceService', () => {
         { provide: PrismaService, useValue: mockPrisma },
         { provide: DashboardRealtimeService, useValue: mockRealtime },
         { provide: TenantContextService, useValue: mockTenantContext },
+        {
+          provide: SiteContextService,
+          useValue: { getSiteId: jest.fn().mockResolvedValue('site-1') },
+        },
         { provide: PurchaseInvoiceLifecycleService, useValue: mockLifecycle },
         { provide: PurchaseInvoicePaymentService, useValue: mockPayments },
       ],
@@ -176,6 +186,72 @@ describe('PurchaseInvoiceService', () => {
       });
 
       expect(mockPrisma.purchaseInvoice.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('AUT-2883: books a 19 % bill at a site of a German legal entity', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+      mockPrisma.site.findFirst.mockResolvedValue({
+        legal_entity: { country_iso: 'DE' },
+      });
+      mockPrisma.purchaseInvoice.create.mockResolvedValue({
+        id: 'inv-de',
+        status: PurchaseInvoiceStatus.DRAFT,
+        lines: [],
+      });
+
+      await service.create({
+        vendorId: 'vendor-1',
+        vendorInvoiceNumber: 'INV-DE-1',
+        invoiceDate: '2026-09-01',
+        dueDate: '2026-09-30',
+        items: [
+          { description: 'Teil', quantity: 1, unitPrice: 100, taxRate: 19 },
+        ],
+      });
+
+      expect(mockPrisma.site.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'site-1', tenant_id: 'tenant-1' },
+        }),
+      );
+      const data = mockPrisma.purchaseInvoice.create.mock.calls[0][0].data;
+      expect(data.total_amount.toFixed(2)).toBe('119.00');
+    });
+
+    it('AUT-2883: rejects the Austrian 20 % at a German site and names the allowed rates', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+      mockPrisma.site.findFirst.mockResolvedValue({
+        legal_entity: { country_iso: 'DE' },
+      });
+
+      await expect(
+        service.create({
+          vendorId: 'vendor-1',
+          vendorInvoiceNumber: 'INV-DE-2',
+          invoiceDate: '2026-09-01',
+          dueDate: '2026-09-30',
+          items: [
+            { description: 'Teil', quantity: 1, unitPrice: 100, taxRate: 20 },
+          ],
+        }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED',
+          rates: '19, 7, 0',
+        },
+      });
+      expect(mockPrisma.purchaseInvoice.create).not.toHaveBeenCalled();
+    });
+
+    it('AUT-2883: reports the tax policy of the active site country', async () => {
+      mockPrisma.site.findFirst.mockResolvedValue({
+        legal_entity: { country_iso: 'DE' },
+      });
+      await expect(service.getTaxPolicy()).resolves.toEqual({
+        country: 'DE',
+        allowedRates: [19, 7, 0],
+        defaultRate: 19,
+      });
     });
 
     it('stores the Skonto snapshot sent with the bill and clears it without one (AUT-1537)', async () => {

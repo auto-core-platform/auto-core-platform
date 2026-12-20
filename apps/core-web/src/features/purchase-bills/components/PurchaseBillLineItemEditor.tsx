@@ -215,6 +215,7 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                   </TableCell>
                   <PurchaseBillTaxCells
                     line={line}
+                    allowedRates={form.taxPolicy.allowedRates}
                     onChange={(updates) => form.updateLine(line.tempId, updates)}
                   />
                   <TableCell

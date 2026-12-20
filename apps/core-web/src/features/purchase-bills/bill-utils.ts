@@ -5,8 +5,16 @@ import type { BillLine, PurchaseTaxCode, ReceiptSummary } from './types'
 
 export const DEFAULT_TAX_RATE = 20
 export const DEFAULT_TAX_CODE: PurchaseTaxCode = 'DOMESTIC'
-/** Valid Austrian VAT rates (AUT-1536); the API rejects anything else. */
-export const ALLOWED_TAX_RATES = [20, 13, 10, 0] as const
+
+/** VAT policy of the active site's legal entity country (AUT-2883); the API rejects any other rate. */
+export interface PurchaseTaxPolicy {
+  country: 'AT' | 'DE'
+  allowedRates: readonly number[]
+  defaultRate: number
+}
+
+/** Austrian rates (AUT-1536): used until the policy of the active site has loaded. */
+export const AT_TAX_POLICY: PurchaseTaxPolicy = { country: 'AT', allowedRates: [20, 13, 10, 0], defaultRate: 20 }
 export const TAX_CODES: readonly PurchaseTaxCode[] = [
   'DOMESTIC',
   'INTRA_COMMUNITY',
@@ -14,8 +22,8 @@ export const TAX_CODES: readonly PurchaseTaxCode[] = [
   'THIRD_COUNTRY',
 ]
 
-const EU_COUNTRIES_EXCL_AT = new Set([
-  'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE', 'IT', 'LT',
+const EU_COUNTRIES = new Set([
+  'AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE', 'IT', 'LT',
   'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK',
 ])
 
@@ -24,26 +32,32 @@ export interface LineTaxDefaults {
   taxCode: PurchaseTaxCode
 }
 
-/** Default rate and tax code of a new line from the supplier's country / VAT ID (AUT-1536). */
+/** Default rate and tax code of a new line from the supplier's country / VAT ID (AUT-1536); the home country is the policy's. */
 export function taxDefaultsForVendor(
   vendor?: { address_country?: string | null; vat_id?: string | null } | null,
+  policy: PurchaseTaxPolicy = AT_TAX_POLICY,
 ): LineTaxDefaults {
+  const domestic = { taxRate: policy.defaultRate, taxCode: DEFAULT_TAX_CODE }
   const country = vendor?.address_country?.trim().toUpperCase()
-  if (!country || country === 'AT') return { taxRate: DEFAULT_TAX_RATE, taxCode: DEFAULT_TAX_CODE }
-  if (EU_COUNTRIES_EXCL_AT.has(country) && vendor?.vat_id?.trim()) {
+  if (!country || country === policy.country) return domestic
+  if (EU_COUNTRIES.has(country) && vendor?.vat_id?.trim()) {
     return { taxRate: 0, taxCode: 'INTRA_COMMUNITY' }
   }
-  if (EU_COUNTRIES_EXCL_AT.has(country)) return { taxRate: DEFAULT_TAX_RATE, taxCode: DEFAULT_TAX_CODE }
+  if (EU_COUNTRIES.has(country)) return domestic
   return { taxRate: 0, taxCode: 'THIRD_COUNTRY' }
 }
 
 /** Rates offered in the picker (only 0 % for non-domestic codes, the server rejects more); a stored legacy rate stays visible so it can be corrected. */
-export function taxRateOptions(current: number, taxCode: PurchaseTaxCode = 'DOMESTIC'): number[] {
-  const allowed: number[] = taxCode === 'DOMESTIC' ? [...ALLOWED_TAX_RATES] : [0]
+export function taxRateOptions(
+  current: number,
+  taxCode: PurchaseTaxCode = 'DOMESTIC',
+  allowedRates: readonly number[] = AT_TAX_POLICY.allowedRates,
+): number[] {
+  const allowed: number[] = taxCode === 'DOMESTIC' ? [...allowedRates] : [0]
   return allowed.includes(current) ? allowed : [...allowed, current]
 }
 
-/** Non-domestic codes carry no Austrian VAT on the bill: the rate follows. */
+/** Non-domestic codes carry no domestic VAT on the bill: the rate follows. */
 export function taxCodeUpdates(taxCode: PurchaseTaxCode): Pick<BillLine, 'taxCode'> & Partial<BillLine> {
   return taxCode === 'DOMESTIC' ? { taxCode } : { taxCode, taxRate: 0 }
 }

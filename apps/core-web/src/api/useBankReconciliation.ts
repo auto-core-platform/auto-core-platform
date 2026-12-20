@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { type InfiniteData, type QueryClient, hashKey, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useScopeContextDigest } from '@/auth/use-scope-context-digest'
-import { getErrorMessageFromResponse, throwHttpError } from '@/lib/error-utils'
+import { getErrorMessageFromResponse, getHttpErrorStatus, throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { cancelInfiniteList, infiniteListQueryOptions, refreshInfiniteList } from '@/lib/infinite-list-query'
 import { fetchWithAuth } from './client'
@@ -12,6 +12,7 @@ export type BankTransactionItem = components['schemas']['BankTransactionItemDto'
 export type ListBankTransactionsResponse = components['schemas']['ListBankTransactionsResponseDto']
 export type BankSuggestion = components['schemas']['BankSuggestionDto']
 export type BankReferencedInvoice = components['schemas']['BankReferencedInvoiceDto']
+export type BankRecordedTransfer = components['schemas']['BankRecordedTransferDto']
 export type BankSuggestionsResponse = components['schemas']['BankSuggestionsDto']
 export type BankCandidate = components['schemas']['BankCandidatesDto']['data'][number]
 export type BankTransactionActionResult = components['schemas']['BankTransactionActionDto']
@@ -134,6 +135,26 @@ function dropTransactionAndSuggestions(
     queryKey: bankReconciliationKeys.suggestions(scopeDigest, transactionId),
     exact: true,
   })
+}
+
+/** A 409 means another user already handled the transaction: reload list, counters and suggestions (AUT-2910). */
+function reloadAfterConflict(
+  queryClient: QueryClient,
+  scopeDigest: string | undefined,
+  transactionId: string,
+  error: unknown,
+) {
+  if (getHttpErrorStatus(error) !== 409) return
+  // Fire and forget: the conflict toast must not wait for the reload, and a failing reload must not replace the 409.
+  void Promise.all([
+    refreshBankTransactions(queryClient, scopeDigest, 'UNMATCHED'),
+    refreshBankTransactions(queryClient, scopeDigest, 'MATCHED'),
+    refreshBankTransactions(queryClient, scopeDigest, 'IGNORED'),
+    queryClient.invalidateQueries({
+      queryKey: bankReconciliationKeys.suggestions(scopeDigest, transactionId),
+      exact: true,
+    }),
+  ]).catch(() => undefined)
 }
 
 async function parseJsonOrThrow<T>(response: Response, fallbackMessage: string): Promise<T> {
@@ -354,6 +375,8 @@ export function useConfirmBankTransaction() {
       amount?: string
       /** Several invoices in one atomic request; takes precedence over invoiceId. */
       allocations?: { invoiceId: string; amount: string }[]
+      /** Deliberate second booking although the invoice holds a recorded transfer of the same amount (AUT-2913). */
+      acknowledgeRecordedTransfer?: boolean
     }) => {
       const response = await fetchWithAuth(
         `/api/bank-reconciliation/transactions/${input.transactionId}/confirm`,
@@ -363,6 +386,7 @@ export function useConfirmBankTransaction() {
           body: JSON.stringify({
             expectedVersion: input.expectedVersion,
             ...confirmSelection(input),
+            ...(input.acknowledgeRecordedTransfer ? { acknowledgeRecordedTransfer: true } : {}),
             source: 'MANUAL',
           }),
         },
@@ -383,6 +407,33 @@ export function useConfirmBankTransaction() {
       } else {
         dropTransactionAndSuggestions(queryClient, scopeDigest, variables.transactionId)
       }
+      await refreshBankTransactions(queryClient, scopeDigest, 'MATCHED')
+    },
+    onError: (error, variables) => reloadAfterConflict(queryClient, scopeDigest, variables.transactionId, error),
+  })
+}
+
+/** Connects a transfer recorded by hand to the statement line; nothing is booked again (AUT-2913). */
+export function useLinkBankPayment() {
+  const queryClient = useQueryClient()
+  const scopeDigest = useScopeContextDigest()
+
+  return useMutation({
+    mutationKey: ['bank-reconciliation', 'link-payment'],
+    mutationFn: async (input: { transactionId: string; expectedVersion: number; paymentId: string }) => {
+      const response = await fetchWithAuth(
+        `/api/bank-reconciliation/transactions/${input.transactionId}/link-payment`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ expectedVersion: input.expectedVersion, paymentId: input.paymentId }),
+        },
+      )
+      if (!response.ok) await throwHttpError(response, i18n.t('finance:bankReconciliation.recorded.linkFailed'))
+      return (await response.json()) as BankTransactionActionResult
+    },
+    onSuccess: async (_data, variables) => {
+      dropTransactionAndSuggestions(queryClient, scopeDigest, variables.transactionId)
       await refreshBankTransactions(queryClient, scopeDigest, 'MATCHED')
     },
   })
@@ -410,15 +461,14 @@ export function useIgnoreBankTransaction() {
           }),
         },
       )
-      return parseJsonOrThrow<BankTransactionActionResult>(
-        response,
-        i18n.t('finance:bankReconciliation.toast.ignoreFailed'),
-      )
+      if (!response.ok) await throwHttpError(response, i18n.t('finance:bankReconciliation.toast.ignoreFailed'))
+      return (await response.json()) as BankTransactionActionResult
     },
     onSuccess: async (_data, variables) => {
       dropTransactionAndSuggestions(queryClient, scopeDigest, variables.transactionId)
       await refreshBankTransactions(queryClient, scopeDigest, 'IGNORED')
     },
+    onError: (error, variables) => reloadAfterConflict(queryClient, scopeDigest, variables.transactionId, error),
   })
 }
 

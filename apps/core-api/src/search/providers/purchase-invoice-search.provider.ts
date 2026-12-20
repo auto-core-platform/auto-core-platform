@@ -1,3 +1,7 @@
+import {
+  listReadRoles,
+  SEARCH_READ_OPERATIONS,
+} from '../provider-read-roles.js';
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
@@ -79,7 +83,9 @@ function toResult({ row, score }: ScoredRow<PurchaseInvoiceRow>): SearchResult {
 /** Purchase invoices have no site_id on the schema, so results are tenant-wide. */
 export class PurchaseInvoiceSearchProvider implements SearchProvider {
   readonly type = 'purchase_invoice';
-  readonly allowedRoles = ['OWNER', 'ADMIN', 'SALES', 'DEMO'] as const;
+  readonly allowedRoles = listReadRoles(
+    SEARCH_READ_OPERATIONS.purchase_invoice,
+  );
 
   constructor(private readonly prisma: PrismaService) {}
 
