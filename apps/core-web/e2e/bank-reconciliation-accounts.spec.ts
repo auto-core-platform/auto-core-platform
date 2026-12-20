@@ -166,8 +166,18 @@ test.describe("Bank reconciliation with two accounts (AUT-2922)", () => {
       () => document.documentElement.scrollWidth - window.innerWidth,
     );
     expect(overflow).toBeLessThanOrEqual(0);
-    await filter.scrollIntoViewIfNeeded();
-    await expect(filter).toBeInViewport();
+    // Centre it: at the bottom edge the fixed mobile nav would cover the select.
+    await filter.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await expect(filter).toBeInViewport({ ratio: 1 });
+    const covered = await filter.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const top = document.elementFromPoint(
+        box.left + box.width / 2,
+        box.top + box.height / 2,
+      );
+      return !el.contains(top);
+    });
+    expect(covered).toBe(false);
     await attach(page, testInfo, "bank-two-accounts-de-375");
   });
 
