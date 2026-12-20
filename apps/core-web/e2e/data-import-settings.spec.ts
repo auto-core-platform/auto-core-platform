@@ -97,13 +97,13 @@ test('AUT-1037: import history shows its empty message only after a successful e
   await testInfo.attach('import-history-load-failed-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
-test('AUT-2966: open-item import with an error row shows Nicht übernommen, only the published run is the current snapshot (375px)', async ({ page }, testInfo) => {
+test('AUT-2966: open-item import with an error row shows Nicht übernommen, the reason, and the published run of each legal entity is current (375px)', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await installSettingsShellMocks(page)
   await installImportMocks(page, {})
   const history = DE_SETTINGS.dataImport.history
-  const openItemJob = (id: string, error: number, createdAt: string) =>
-    createMockImportJob({
+  const openItemJob = (id: string, error: number, isCurrent: boolean, createdAt: string) => ({
+    ...createMockImportJob({
       id,
       entity_type: 'LEGACY_OPEN_ITEM',
       file_name: `${id}.csv`,
@@ -111,11 +111,17 @@ test('AUT-2966: open-item import with an error row shows Nicht übernommen, only
       totals: { rows: 3, create: 2, update: 0, skip: 0, error },
       created_at: createdAt,
       applied_at: createdAt,
-    })
+    }),
+    is_current_snapshot: isCurrent,
+    undoable: false,
+    cancellable: false,
+  })
   await page.route(AutoCorePage.apiRouteMatcher('/api/imports'), (route) => {
     const data = [
-      openItemJob('stand-mit-fehler', 1, '2026-10-03T12:00:00.000Z'),
-      openItemJob('stand-ok', 0, '2026-10-02T12:00:00.000Z'),
+      openItemJob('stand-mit-fehler', 1, false, '2026-10-04T12:00:00.000Z'),
+      openItemJob('stand-rechtstraeger-zwei', 0, true, '2026-10-03T12:00:00.000Z'),
+      openItemJob('stand-rechtstraeger-eins', 0, true, '2026-10-02T12:00:00.000Z'),
+      openItemJob('stand-alt', 0, false, '2026-10-01T12:00:00.000Z'),
     ]
     return route.fulfill({ json: { data, meta: { total: data.length, page: 1, limit: 20 } } })
   })
@@ -123,7 +129,10 @@ test('AUT-2966: open-item import with an error row shows Nicht übernommen, only
   await page.goto('/settings/data-import')
   await page.getByRole('tab', { name: DE_SETTINGS.dataImport.view.history }).click()
   await expect(page.getByText(history.notApplied, { exact: true })).toBeVisible()
-  await expect(page.getByText(history.currentSnapshot, { exact: true })).toHaveCount(1)
+  await expect(page.getByTestId('import-not-applied-reason')).toHaveText(
+    DE_SETTINGS.dataImport.dryRun.snapshotBlocked.reason,
+  )
+  await expect(page.getByText(history.currentSnapshot, { exact: true })).toHaveCount(2)
   await testInfo.attach('open-item-history-not-applied-current-de-375', {
     body: await page.screenshot(),
     contentType: 'image/png',
@@ -854,6 +863,87 @@ test.describe('AUT-1045: custom fields import mapping', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+  })
+})
+
+test('AUT-2966: open-item file with one faulty row shows reason and next step and a disabled apply button with its reason (375px)', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await installSettingsShellMocks(page)
+  const openItemJob = createMockImportJob({
+    id: 'import-job-open-items-1',
+    file_name: 'open_items.csv',
+    mapping: { external_id: 'external_id', customer_external_id: 'customer_external_id' },
+    totals: { rows: 3, create: 2, update: 0, skip: 0, error: 1 },
+  })
+  await installImportMocks(page, {
+    job: { ...openItemJob, entity_type: 'LEGACY_OPEN_ITEM' },
+    rows: [
+      { row_no: 1, external_id: 'OI-1', action: 'CREATE', entity_id: null, errors: [], warnings: [] },
+      { row_no: 2, external_id: 'OI-2', action: 'CREATE', entity_id: null, errors: [], warnings: [] },
+      {
+        row_no: 3,
+        external_id: 'OI-3',
+        action: 'ERROR',
+        entity_id: null,
+        errors: [{ code: 'IMPORT_VALUE_REQUIRED', field: 'customer_external_id', message: 'Unknown customer' }],
+        warnings: [],
+      },
+    ],
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/imports/entity-types'), async (route) => {
+    await route.fulfill({
+      json: {
+        data: [
+          { entity_type: 'CUSTOMER', wizard: true, required_fields: ['external_id'] },
+          {
+            entity_type: 'LEGACY_OPEN_ITEM',
+            wizard: true,
+            required_fields: ['external_id', 'customer_external_id'],
+          },
+        ],
+      },
+    })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/imports/templates/LEGACY_OPEN_ITEM'), async (route) => {
+    await route.fulfill({
+      json: {
+        entity_type: 'LEGACY_OPEN_ITEM',
+        fields: [{ key: 'external_id', label_de: 'Posten-Nr', required: true }],
+        csv: 'external_id;customer_external_id\n',
+      },
+    })
+  })
+
+  await page.goto('/settings/data-import')
+  await page.locator('#import-entity').click()
+  await page.getByRole('option', { name: 'Offene Posten Vorsystem' }).click()
+  await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.continue }).click()
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'open_items.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('external_id;customer_external_id\nOI-1;C1\nOI-2;C1\nOI-3;C999\n', 'utf8'),
+  })
+  await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
+  await page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun }).click()
+
+  const blocked = page.getByTestId('open-item-snapshot-blocked')
+  await expect(blocked).toContainText(DE_SETTINGS.dataImport.dryRun.snapshotBlocked.nextStep)
+  const apply = page.getByRole('button', { name: DE_SETTINGS.dataImport.dryRun.applyImport })
+  await expect(apply).toBeDisabled()
+  await expect(page.getByTestId('disabled-reason')).toHaveText(
+    DE_SETTINGS.dataImport.dryRun.snapshotBlocked.reason,
+  )
+  await apply.scrollIntoViewIfNeeded()
+  await testInfo.attach('open-item-dry-run-blocked-apply-de-375', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+  await blocked.scrollIntoViewIfNeeded()
+  await testInfo.attach('open-item-dry-run-blocked-alert-de-375', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
   })
 })
 

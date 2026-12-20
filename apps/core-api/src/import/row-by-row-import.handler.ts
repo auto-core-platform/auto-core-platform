@@ -27,7 +27,10 @@ export abstract class RowByRowImportHandler implements ImportTypeHandler {
     return Promise.resolve();
   }
 
-  prepareApply(): Promise<ImportApplyPreparation> {
+  prepareApply(
+    input: Parameters<ImportTypeHandler['prepareApply']>[0],
+  ): Promise<ImportApplyPreparation> {
+    void input;
     return Promise.resolve({ vendor: null });
   }
 

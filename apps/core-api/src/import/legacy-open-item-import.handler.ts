@@ -12,8 +12,10 @@ import type { ParsedCsv } from './csv-parse.util.js';
 import type { SerializedImportJob } from './import-job.serializer.js';
 import type {
   ImportApplyInput,
+  ImportApplyPreparation,
   ImportApplyRow,
   ImportDryRunInput,
+  ImportTypeHandler,
 } from './import-type-handler.js';
 import type { DryRunRowResult } from './import.types.js';
 import {
@@ -95,15 +97,31 @@ export class LegacyOpenItemImportHandler extends RowByRowImportHandler {
     return run.id;
   }
 
-  async apply(input: ImportApplyInput): Promise<SerializedImportJob> {
-    // An incomplete snapshot is never published, so it is not applied at all.
-    if (input.rows.some((row) => row.action === ImportRowAction.ERROR)) {
+  /**
+   * An incomplete snapshot is never published, so a job with stored error rows is refused before it is
+   * locked: the check covers the whole file, not just one apply batch.
+   */
+  override async prepareApply(
+    input: Parameters<ImportTypeHandler['prepareApply']>[0],
+  ): Promise<ImportApplyPreparation> {
+    const failed = await this.prisma.importJobRow.count({
+      where: {
+        tenant_id: input.tenantId,
+        import_job_id: input.job.id,
+        action: ImportRowAction.ERROR,
+      },
+    });
+    if (failed > 0) {
       throw new BadRequestException({
         code: IMPORT_ERROR_CODES.OPEN_ITEM_SNAPSHOT_HAS_ERRORS,
         message:
           'Open items with error rows are not applied: fix the file and import it again',
       });
     }
+    return { vendor: null };
+  }
+
+  async apply(input: ImportApplyInput): Promise<SerializedImportJob> {
     const runId = await this.ensureRun(input);
     const result = await super.apply(input);
     if (runId && result.status === ImportJobStatus.APPLIED) {

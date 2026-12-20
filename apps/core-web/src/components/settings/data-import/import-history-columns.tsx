@@ -12,14 +12,13 @@ import type { ImplementedImportEntityType } from '@/lib/i18n/enum-registry'
 /** Columns of the import history table; on a phone the shared list mode shows file, entity, status and date. */
 export function createImportHistoryColumns(
   t: TFunction<'settings'>,
-  currentOpenItemJobId: string | null = null,
 ): ColumnDef<ImportJobListItem>[] {
   return [
     {
       accessorKey: 'status',
       meta: { mobile: 'status', label: t('dataImport.history.columns.status') },
       header: t('dataImport.history.columns.status'),
-      cell: ({ row }) => <ImportStatusBadge job={row.original} currentJobId={currentOpenItemJobId} />,
+      cell: ({ row }) => <ImportStatusBadge job={row.original} />,
     },
     {
       accessorKey: 'file_name',
@@ -68,30 +67,25 @@ export function createImportHistoryColumns(
   ]
 }
 
-/** The newest published open-item snapshot, so the history shows which job is the current state. */
-export function findCurrentOpenItemJobId(jobs: ImportJobListItem[]): string | null {
-  const current = jobs.find(
-    (job) =>
-      job.entity_type === 'LEGACY_OPEN_ITEM' &&
-      job.status === 'APPLIED' &&
-      !isOpenItemSnapshotNotApplied(job),
-  )
-  return current?.id ?? null
-}
-
 function ImportStatusBadge(props: {
   job: ImportJobListItem
-  currentJobId: string | null
 }) {
   const { t } = useTranslation('settings')
-  const { job, currentJobId } = props
+  const { job } = props
   if (isOpenItemSnapshotNotApplied(job)) {
-    return <StatusBadge status="PARTIAL" label={t('dataImport.history.notApplied')} />
+    return (
+      <span className="flex flex-col items-start gap-1">
+        <StatusBadge status="PARTIAL" label={t('dataImport.history.notApplied')} />
+        <span className="text-xs text-muted-foreground" data-testid="import-not-applied-reason">
+          {t('dataImport.dryRun.snapshotBlocked.reason')}
+        </span>
+      </span>
+    )
   }
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       <StatusBadge status={job.status} />
-      {job.id === currentJobId ? (
+      {job.is_current_snapshot ? (
         <StatusBadge status="ACTIVE" label={t('dataImport.history.currentSnapshot')} />
       ) : null}
     </span>

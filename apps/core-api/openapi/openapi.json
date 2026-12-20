@@ -71213,6 +71213,10 @@
           "undoable": {
             "type": "boolean"
           },
+          "is_current_snapshot": {
+            "type": "boolean",
+            "description": "Open-item imports only: the published snapshot is still the current one of its legal entity."
+          },
           "apply_failure_code": {
             "type": "string"
           }
@@ -71229,7 +71233,8 @@
           "created_at",
           "applied_at",
           "cancellable",
-          "undoable"
+          "undoable",
+          "is_current_snapshot"
         ]
       },
       "ImportJobListMetaDto": {
