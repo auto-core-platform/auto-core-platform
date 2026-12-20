@@ -8514,6 +8514,7 @@
                 "CANCELLED_DOCUMENT",
                 "INACTIVE_SITE_BLOCKED",
                 "MISSING_CREDITOR_ACCOUNT",
+                "PURCHASE_NUMBER_UNWRITABLE",
                 "PURCHASE_PROFILE_UNSUPPORTED",
                 "PURCHASE_TAX_RATE_UNSUPPORTED"
               ]
@@ -45133,6 +45134,7 @@
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
               "MISSING_CREDITOR_ACCOUNT",
+              "PURCHASE_NUMBER_UNWRITABLE",
               "PURCHASE_PROFILE_UNSUPPORTED",
               "PURCHASE_TAX_RATE_UNSUPPORTED"
             ]
@@ -45227,6 +45229,7 @@
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
               "MISSING_CREDITOR_ACCOUNT",
+              "PURCHASE_NUMBER_UNWRITABLE",
               "PURCHASE_PROFILE_UNSUPPORTED",
               "PURCHASE_TAX_RATE_UNSUPPORTED"
             ]

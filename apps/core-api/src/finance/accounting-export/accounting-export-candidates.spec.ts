@@ -1035,7 +1035,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       expect(candidates[0].rows).toEqual([]);
       expect(candidates[0].blockers).toEqual([
         expect.objectContaining({
-          code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+          code: 'PURCHASE_NUMBER_UNWRITABLE',
           documentKind: 'PURCHASE_INVOICE',
           documentNumber: vendorInvoiceNumber,
         }),

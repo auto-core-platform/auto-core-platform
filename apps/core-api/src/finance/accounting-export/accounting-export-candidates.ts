@@ -94,6 +94,28 @@ function stockAdjustmentAccountBlockers(
   ];
 }
 
+/**
+ * An incoming bill's number comes from the vendor and cannot be changed once
+ * posted, so the blocker names the bill and its own fix: cancel and re-enter (AUT-2880).
+ */
+function withPurchaseNumberBlocker(
+  candidate: AccountingExportCandidate,
+  rules: AccountingExportAllocationRules,
+): AccountingExportCandidate {
+  const blocked = withRowTextBlocker(candidate, rules);
+  if (blocked === candidate) {
+    return candidate;
+  }
+  return {
+    ...blocked,
+    blockers: blocked.blockers.map((entry) => ({
+      ...entry,
+      code: 'PURCHASE_NUMBER_UNWRITABLE',
+      message: `Vendor invoice number ${candidate.number ?? ''} cannot be written to the export file.`,
+    })),
+  };
+}
+
 function withRowTextBlocker<
   T extends {
     id: string;
@@ -787,7 +809,7 @@ export async function loadAccountingExportCandidates(
     ...creditCandidates,
     ...stockAdjustmentCandidates,
     ...purchaseCandidates.map((candidate) =>
-      withRowTextBlocker(candidate, rules),
+      withPurchaseNumberBlocker(candidate, rules),
     ),
   ].sort((left, right) => {
     if (left.date !== right.date) {
