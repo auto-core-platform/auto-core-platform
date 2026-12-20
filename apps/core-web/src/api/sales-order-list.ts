@@ -20,7 +20,7 @@ export function isSalesOrderCursorEligible(query: DataTableQueryParams): boolean
   return sortOk && query.filters.every((filter) => CURSOR_FILTER_FIELDS.has(filter.field))
 }
 
-function salesOrderFilters(query: DataTableQueryParams) {
+export function salesOrderFilters(query: DataTableQueryParams) {
   return {
     search: resolveListSearch(query, SEARCH_FALLBACK_FIELDS),
     status: query.filters.find((filter) => filter.field === 'status')?.value,

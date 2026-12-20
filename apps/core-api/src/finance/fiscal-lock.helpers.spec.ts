@@ -55,7 +55,7 @@ describe('lockFinanceSettingsAndAssertOpen', () => {
         'tenant-1',
         new Date('2026-02-01'),
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual(new Date('2026-02-01'));
   });
 
   it('rejects dates on or before the lock date with FISCAL_PERIOD_LOCKED', async () => {
@@ -92,7 +92,7 @@ describe('lockFinanceSettingsAndAssertOpen', () => {
           new Date('2026-06-01'),
           'le-workshop',
         ),
-      ).resolves.toBeUndefined();
+      ).resolves.toEqual(new Date('2026-06-01'));
       expect(tx.legalEntityFinanceSettings.findFirst).toHaveBeenCalledWith({
         where: { tenant_id: 'tenant-1', legal_entity_id: 'le-workshop' },
         select: { lock_date: true },
@@ -124,20 +124,61 @@ describe('lockFinanceSettingsAndAssertOpen', () => {
         'tenant-1',
         new Date('2020-01-01'),
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual(new Date('2020-01-01'));
   });
 
-  it('locks the finance settings row before reading lock_date', async () => {
-    tx.financeSettings.findFirst.mockResolvedValue({ lock_date: null });
+  describe('fallback date (AUT-3314)', () => {
+    const issueDay = new Date('2026-12-20T12:00:00.000Z');
 
-    await lockFinanceSettingsAndAssertOpen(
-      tx as never,
-      'tenant-1',
-      new Date('2026-06-01'),
-    );
+    it.each([
+      {
+        name: 'draft locked, issue day open: returns the issue day',
+        lock: '2026-11-30',
+        date: '2026-11-28T12:00:00.000Z',
+        fallback: issueDay,
+        expected: issueDay.toISOString(),
+      },
+      {
+        name: 'draft open: keeps the draft date',
+        lock: '2026-11-30',
+        date: '2026-12-05T12:00:00.000Z',
+        fallback: issueDay,
+        expected: '2026-12-05T12:00:00.000Z',
+      },
+      {
+        name: 'issue day locked as well: no bypass',
+        lock: '2026-12-31',
+        date: '2026-11-28T12:00:00.000Z',
+        fallback: issueDay,
+        expected: 'FISCAL_PERIOD_LOCKED',
+      },
+      {
+        name: 'no fallback: locked draft still rejected',
+        lock: '2026-11-30',
+        date: '2026-11-28T12:00:00.000Z',
+        fallback: undefined,
+        expected: 'FISCAL_PERIOD_LOCKED',
+      },
+    ])('$name', async ({ lock, date, fallback, expected }) => {
+      tx.legalEntityFinanceSettings.findFirst.mockResolvedValue({
+        lock_date: new Date(lock),
+      });
+      const result = lockFinanceSettingsAndAssertOpen(
+        tx as never,
+        'tenant-1',
+        new Date(date),
+        'le-1',
+        fallback,
+      );
 
-    expect(tx.$queryRaw).toHaveBeenCalled();
-    expect(tx.financeSettings.findFirst).toHaveBeenCalled();
+      if (expected === 'FISCAL_PERIOD_LOCKED') {
+        await expect(result).rejects.toMatchObject({
+          response: { code: expected },
+        });
+      } else {
+        await expect(result).resolves.toEqual(new Date(expected));
+      }
+    });
   });
 
   it('rejects a timestamp on the lock day itself (AUT-2225)', async () => {

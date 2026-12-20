@@ -15,6 +15,7 @@ import { canEditInventoryItems } from '@/features/actions/action-role-predicates
 import { useOpenInventoryLedger } from '@/features/inventory/inventory-list-return'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { DASHBOARD_WIDGET_SOURCE_INVENTORY } from '@/features/dashboard-widgets/sources'
+import { InventoryBrandFilterChip } from './inventory-brand-filter'
 import { InventoryLocationFilter } from './inventory-location-filter'
 import { useInventoryColumns } from './inventory-list-columns'
 import { useInfiniteListRefresh } from '@/hooks/useInfiniteListRefresh'
@@ -35,9 +36,11 @@ export default function InventoryList() {
     const searchFromNameFilter = queryParams.filters.find((f) => f.field === 'name')?.value
     const locationFilter = queryParams.filters.find((f) => f.field === 'location')?.value
 
+    const brandFilter = queryParams.filters.find((f) => f.field === 'brand')?.value
     const list = useInventoryListState(queryParams, {
         search: queryParams.search ?? searchFromNameFilter,
         location: locationFilter,
+        brand: brandFilter,
     })
     const infiniteKey = 'infinite' in list.tableProps ? list.tableProps.infinite?.queryKey : undefined
     const { refresh: refreshList } = useInfiniteListRefresh(infiniteKey)
@@ -81,6 +84,10 @@ export default function InventoryList() {
             {rowMove.dialog}
 
             <InventoryLocationFilter columnFilters={columnFilters} setColumnFilters={setColumnFilters} />
+            <InventoryBrandFilterChip
+                brand={brandFilter}
+                onRemove={() => setColumnFilters((previous) => previous.filter((filter) => filter.id !== 'brand'))}
+            />
 
             <InventoryScannerScope list={list} columnFilters={columnFilters} queryParams={queryParams} onOpen={openLedger}>
             <DataTable

@@ -12,9 +12,13 @@ import {
   makeRequest,
 } from './signature.spec.support.js';
 
-function setup(request?: Parameters<typeof makeRequest>[0]) {
+function setup(
+  request?: Parameters<typeof makeRequest>[0],
+  erasedCustomerIds: string[] = [],
+) {
   const db = createFakeSignatureDb({
     requests: request ? [makeRequest(request)] : [],
+    erasedCustomerIds,
   });
   const { transitions, domainEvents } = createTransitionHarness(
     SignatureTransitionService,
@@ -58,6 +62,37 @@ describe('SignatureRequestService', () => {
       signatureRequestId: created.id,
       tenantId: TENANT_ID,
     });
+  });
+
+  it('refuses a new request for an erased customer with SIGNATURE_CUSTOMER_ERASED (AUT-2818)', async () => {
+    const { db, tasks, service } = setup(undefined, ['cust-1']);
+    await expect(service.create(input)).rejects.toMatchObject({
+      response: { code: 'SIGNATURE_CUSTOMER_ERASED' },
+    });
+    expect(db.requests.size).toBe(0);
+    expect(tasks.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("cancelOpenInTx with a customer scope cancels only that customer's open requests (AUT-2818)", async () => {
+    const { db, service } = setup({ status: 'PREPARING' });
+    db.requests.set(
+      'other',
+      makeRequest({ id: 'other', customer_id: 'cust-2', status: 'PREPARING' }),
+    );
+    const cancelled = await db.prisma.$transaction((tx) =>
+      service.cancelOpenInTx(
+        tx as never,
+        { tenantId: TENANT_ID, customerId: 'cust-1' },
+        'CUSTOMER_ERASED',
+        'user-1',
+      ),
+    );
+    expect(cancelled.map((r) => r.id)).toEqual([REQUEST_ID]);
+    expect(db.request()).toMatchObject({
+      status: 'CANCELLED',
+      cancel_reason: 'CUSTOMER_ERASED',
+    });
+    expect(db.request('other').status).toBe('PREPARING');
   });
 
   it('a failed enqueue does not fail the creation (the sync re-enqueues)', async () => {

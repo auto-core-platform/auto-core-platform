@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { Invoice } from '@/api/types'
 import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { useWorkshopOrder } from '@/api/workshop'
+import { useInvoiceSite } from './use-invoice-site'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -27,7 +28,9 @@ type RemainingLine = InvoiceCreditContextResponseDto['remainingLines'][number]
 /** Line math and, for workshop invoices, the grouping of lines under the order's tasks. */
 function useInvoiceLines(invoice: Invoice) {
   const { t } = useTranslation('sales')
-  const workshopOrderId = invoice.workshop_order_id ?? ''
+  const { isOtherSite } = useInvoiceSite(invoice)
+  // The workshop order is bound to the invoice's site: at another site the read would 404 (AUT-2848).
+  const workshopOrderId = isOtherSite ? '' : (invoice.workshop_order_id ?? '')
   const {
     data: workshopOrder,
     isLoading: isWorkshopOrderLoading,
@@ -38,12 +41,12 @@ function useInvoiceLines(invoice: Invoice) {
   const lineSummaries = useMemo(() => invoice.items.map(summarizeInvoiceLine), [invoice])
 
   const taskGroups = useMemo(() => {
-    if (!isWorkshopInvoice || isWorkshopOrderLoading || workshopOrderError) return []
+    if (!isWorkshopInvoice || isOtherSite || isWorkshopOrderLoading || workshopOrderError) return []
     return groupLinesByTask(workshopOrder?.tasks, lineSummaries, {
       additionalItems: t('invoices.detail.additionalItems'),
       workshopTasks: t('invoices.detail.workshopTasks'),
     })
-  }, [isWorkshopInvoice, isWorkshopOrderLoading, lineSummaries, workshopOrder, workshopOrderError])
+  }, [isWorkshopInvoice, isOtherSite, isWorkshopOrderLoading, lineSummaries, workshopOrder, workshopOrderError])
 
   return {
     lineSummaries,

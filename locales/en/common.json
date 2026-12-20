@@ -176,6 +176,7 @@
     "noWidgetDataPartial": "No matches in the first {{count}} of {{total}} entries.",
     "noPreviewData": "No preview data",
     "summedValue": "Summed value",
+    "unsupportedFilter": "Filter not supported here: {{filters}}",
     "partialResult": "First {{count}} of {{total}}",
     "emptyWidgets": "No widgets configured yet.",
     "emptyWidgetsHint": "Open a list view, apply filters, then click Add to dashboard.",

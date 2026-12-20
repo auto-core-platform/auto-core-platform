@@ -132,6 +132,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'TENANT_MEMBER_IDP_UNAVAILABLE',
   'CONTEXT_REQUIRED',
   'CONTEXT_MISMATCH',
+  // AUT-3220: a write from a page that shows another tenant than the active one.
+  'TENANT_CONTEXT_MISMATCH',
   'CAPABILITY_UNAVAILABLE',
   // Workshop command operational codes
   'AUDIO_EMPTY',
@@ -341,6 +343,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // KVA per autosign (AUT-2733).
   'ESTIMATE_SEND_CHANNEL_CONFLICT',
   'SIGNATURE_CLIENT_REQUIRED',
+  'SIGNATURE_CUSTOMER_ERASED',
   'SIGNATURE_LINK_EMAIL_INCOMPLETE',
   'SIGNATURE_LINK_NOT_AVAILABLE',
   'SIGNATURE_RECIPIENT_INVALID',
@@ -1552,6 +1555,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   LEAVE_BEFORE_HIRE_DATE: ['hiredOn'],
   LEAVE_NO_WORK_SCHEDULE: ['date'],
   // Names the booked period (dd.MM.yyyy HH:mm), the follow-up customer's display name only, and the lowest valid return odometer.
+  // AUT-3220: the tenant the user works in now; the web notice names it.
+  TENANT_CONTEXT_MISMATCH: ['activeTenantId'],
   LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo', 'bookedBy'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],
   LOANER_ODOMETER_OUT_BELOW_LAST: ['minOdometer'],

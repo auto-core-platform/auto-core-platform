@@ -1,0 +1,107 @@
+import { Prisma } from '@prisma/client';
+import {
+  ERASED_BOOKING_EMAIL,
+  anonymizeBookingRequests,
+  anonymizeImportRows,
+} from './customer-erasure-residue.js';
+
+const TENANT = 'tenant-1';
+const CUSTOMER = 'cust-1';
+
+function makeTx() {
+  return {
+    site: { findMany: jest.fn().mockResolvedValue([{ id: 'site-1' }]) },
+    workshopOrder: {
+      findMany: jest.fn().mockResolvedValue([
+        { id: 'wo-1', online_booking_request_id: 'br-1' },
+        { id: 'wo-2', online_booking_request_id: null },
+      ]),
+    },
+    workshopBookingRequest: {
+      findMany: jest.fn().mockResolvedValue([{ id: 'br-2' }, { id: 'br-1' }]),
+      updateMany: jest.fn().mockResolvedValue({ count: 2 }),
+    },
+    importJob: { findMany: jest.fn().mockResolvedValue([{ id: 'job-1' }]) },
+    importJobRow: { updateMany: jest.fn().mockResolvedValue({ count: 2 }) },
+  };
+}
+
+describe('customer erasure residue (AUT-2818)', () => {
+  it('anonymises the booking requests of the customer, tenant-scoped, matching by order link and e-mail', async () => {
+    const tx = makeTx();
+    const count = await anonymizeBookingRequests(
+      tx as never,
+      TENANT,
+      CUSTOMER,
+      '  Max@Example.com ',
+    );
+    expect(count).toBe(2);
+    expect(tx.workshopOrder.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: TENANT,
+          customer_id: CUSTOMER,
+          OR: [{ site_id: { in: ['site-1'] } }, { site_id: null }],
+        },
+      }),
+    );
+    expect(tx.workshopBookingRequest.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: TENANT,
+          OR: [
+            { attached_order_id: { in: ['wo-1', 'wo-2'] } },
+            { email_normalized: 'max@example.com' },
+          ],
+        },
+      }),
+    );
+    const update = tx.workshopBookingRequest.updateMany.mock.calls[0][0];
+    expect(update.where).toEqual({
+      tenant_id: TENANT,
+      id: { in: ['br-1', 'br-2'] },
+    });
+    expect(update.data).toMatchObject({
+      customer_name: 'Anonymisiert',
+      email: ERASED_BOOKING_EMAIL,
+      email_normalized: ERASED_BOOKING_EMAIL,
+      phone: null,
+      message: null,
+      otp_hash: null,
+    });
+  });
+
+  it('writes nothing when the customer has no booking request', async () => {
+    const tx = makeTx();
+    tx.workshopOrder.findMany.mockResolvedValue([]);
+    tx.workshopBookingRequest.findMany.mockResolvedValue([]);
+    await expect(
+      anonymizeBookingRequests(tx as never, TENANT, CUSTOMER, null),
+    ).resolves.toBe(0);
+    expect(tx.workshopBookingRequest.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('clears the personal payload of the customer import rows in this tenant only', async () => {
+    const tx = makeTx();
+    await expect(
+      anonymizeImportRows(tx as never, TENANT, CUSTOMER),
+    ).resolves.toBe(2);
+    expect(tx.importJob.findMany).toHaveBeenCalledWith({
+      where: { tenant_id: TENANT, entity_type: 'CUSTOMER' },
+      select: { id: true },
+    });
+    expect(tx.importJobRow.updateMany).toHaveBeenCalledWith({
+      where: {
+        tenant_id: TENANT,
+        import_job_id: { in: ['job-1'] },
+        entity_id: CUSTOMER,
+      },
+      data: {
+        normalized_json: Prisma.DbNull,
+        before_snapshot_json: Prisma.DbNull,
+        errors_json: Prisma.DbNull,
+        warnings_json: Prisma.DbNull,
+      },
+    });
+  });
+});

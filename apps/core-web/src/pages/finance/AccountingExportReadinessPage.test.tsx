@@ -189,7 +189,7 @@ describe('AccountingExportReadinessPage', () => {
       expect(Boolean(within(summary).queryByText(/^Gesperrt bis/))).toBe(periodClosed)
       expect(
         within(summary).getByRole('link', { name: deFinance.accountingExportReadiness.lockSettingsLink }),
-      ).toHaveAttribute('href', `${APP_ROUTE_PATHS.settings}/finance`)
+      ).toHaveAttribute('href', `${APP_ROUTE_PATHS.settings}/finance?legalEntityId=le-berlin`)
       const rule = within(summary).queryByText(deFinance.accountingExportReadiness.lockExportRule)
       expect(Boolean(rule)).toBe(!periodClosed)
     },
@@ -759,6 +759,7 @@ describe('AccountingExportReadinessPage', () => {
       ['MISSING_OWNERSHIP_EVIDENCE', 'actionDocument', 'Invoice detail page'],
       ['MISSING_CREDITOR_ACCOUNT', 'actionDocument', 'Invoice detail page'],
       ['MISSING_LEGAL_ENTITY', 'actionDocument', 'Invoice detail page'],
+      ['PURCHASE_NUMBER_UNWRITABLE', 'actionDocument', 'Invoice detail page'],
       ['PURCHASE_PROFILE_UNSUPPORTED', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
       ['PURCHASE_TAX_RATE_UNSUPPORTED', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
       ['CANCELLED_DOCUMENT', null, null],

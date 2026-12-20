@@ -2375,6 +2375,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/signature-requests/{id}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SignatureRequestController_refresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signature-requests/{id}/remind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SignatureRequestController_remind"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signature-requests/{id}/replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SignatureRequestController_replace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signature-requests/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SignatureRequestController_withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signature-requests/{id}/signed-document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SignatureRequestController_signedDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signature-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SignatureRequestController_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signature-requests/{id}/signing-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SignatureRequestController_signingLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/settings": {
         parameters: {
             query?: never;
@@ -5156,118 +5268,6 @@ export interface paths {
         get: operations["FollowUpController_history"];
         put?: never;
         post: operations["FollowUpController_record"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/signature-requests/{id}/refresh": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["SignatureRequestController_refresh"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/signature-requests/{id}/remind": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["SignatureRequestController_remind"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/signature-requests/{id}/replace": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["SignatureRequestController_replace"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/signature-requests/{id}/withdraw": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["SignatureRequestController_withdraw"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/signature-requests/{id}/signed-document": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["SignatureRequestController_signedDocument"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/signature-requests/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["SignatureRequestController_detail"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/signature-requests/{id}/signing-link": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["SignatureRequestController_signingLink"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11093,7 +11093,7 @@ export interface components {
              * @example 123e4567-e89b-12d3-a456-426614174000
              */
             vendorId: string;
-            /** @description Items to include in the purchase order */
+            /** @description Items to include in the purchase order. May be empty: an empty DRAFT is filled in the detail; sending and receiving stay blocked until a line exists. */
             items: components["schemas"]["PurchaseOrderItemDto"][];
         };
         VendorContactResponseDto: {
@@ -12623,6 +12623,10 @@ export interface components {
         };
         /** @enum {string} */
         InvoiceStatus: "DRAFT" | "FINALIZED" | "ISSUED" | "PAID" | "CANCELLED";
+        InvoiceSiteRefDto: {
+            /** @example Graz */
+            name: string;
+        };
         InvoiceOrderRefDto: {
             /** @example SO-2026-1001 */
             order_number: string;
@@ -12698,6 +12702,10 @@ export interface components {
              *     ]
              */
             allowed_tax_rates?: number[];
+            /** @description Site the invoice belongs to (AUT-2848). Payments are recorded at this site. */
+            site_id?: string | null;
+            /** @description Name of the invoice site, set on list and detail. */
+            site?: components["schemas"]["InvoiceSiteRefDto"] | null;
             sales_order_id?: string | null;
             workshop_order_id?: string | null;
             vehicle_sale_id?: string | null;
@@ -12812,6 +12820,10 @@ export interface components {
              *     ]
              */
             allowed_tax_rates?: number[];
+            /** @description Site the invoice belongs to (AUT-2848). Payments are recorded at this site. */
+            site_id?: string | null;
+            /** @description Name of the invoice site, set on list and detail. */
+            site?: components["schemas"]["InvoiceSiteRefDto"] | null;
             sales_order_id?: string | null;
             workshop_order_id?: string | null;
             vehicle_sale_id?: string | null;
@@ -12917,6 +12929,10 @@ export interface components {
              *     ]
              */
             allowed_tax_rates?: number[];
+            /** @description Site the invoice belongs to (AUT-2848). Payments are recorded at this site. */
+            site_id?: string | null;
+            /** @description Name of the invoice site, set on list and detail. */
+            site?: components["schemas"]["InvoiceSiteRefDto"] | null;
             sales_order_id?: string | null;
             workshop_order_id?: string | null;
             vehicle_sale_id?: string | null;
@@ -13469,6 +13485,139 @@ export interface components {
             entity: components["schemas"]["CustomFieldEntity"];
             orderedIds: string[];
         };
+        SignatureRefreshResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "PREPARING" | "SENT" | "PARTIALLY_SIGNED" | "SIGNED" | "EXPIRED" | "CANCELLED" | "FAILED";
+            /** Format: date-time */
+            lastObservedAt: string | null;
+            /** @description False when the request was already final, so autosign was not asked. */
+            refreshed: boolean;
+        };
+        SignatureRequestResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "WORKSHOP_ESTIMATE" | "CUSTOMER_PRIVACY_DECLARATION";
+            /** @enum {string} */
+            channel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
+            /** @enum {string} */
+            status: "PREPARING" | "SENT" | "PARTIALLY_SIGNED" | "SIGNED" | "EXPIRED" | "CANCELLED" | "FAILED";
+            cancelReason: string | null;
+            recipientEmail: string | null;
+            signeeName: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            sentAt: string | null;
+            /** Format: date-time */
+            signedAt: string | null;
+            /** Format: date-time */
+            expiredAt: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            /**
+             * Format: date-time
+             * @description Set when the customer signed but ACP did not apply it (late, or decided through another channel).
+             */
+            lateSignatureAt: string | null;
+            /**
+             * Format: date-time
+             * @description Set when the signed document no longer matches the one ACP sent.
+             */
+            integrityAlertAt: string | null;
+            /** Format: date-time */
+            lastObservedAt: string | null;
+            lastErrorType: string | null;
+            lastErrorCode: string | null;
+            remindCount: number;
+            /** Format: date-time */
+            lastRemindedAt: string | null;
+            /** @description The signed PDF is stored and can be opened. */
+            hasSignedDocument: boolean;
+        };
+        ReplaceSignatureRequestDto: {
+            /** @enum {string} */
+            channel?: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
+            /**
+             * Format: uuid
+             * @description Tablet or tablet group.
+             */
+            clientId?: string;
+            /** @description Customer email for `LINK_EMAIL`. */
+            recipientEmail?: string;
+        };
+        SignedDocumentLinkResponseDto: {
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+            filename: string;
+        };
+        SignatureEvidenceResponseDto: {
+            /** Format: date-time */
+            signedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Device time as the tablet reported it. Display only.
+             */
+            signingClientTime: string | null;
+            signeeName: string | null;
+            signeeEmail: string | null;
+            signingLocation: string | null;
+            signingClientName: string | null;
+            signingClientTimeZone: string | null;
+            /** @description SHA-256 of the document ACP sent. */
+            documentSha256: string;
+            signedPdfSha256: string | null;
+            evidenceSha256: string | null;
+        };
+        SignatureRequestDetailResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "WORKSHOP_ESTIMATE" | "CUSTOMER_PRIVACY_DECLARATION";
+            /** @enum {string} */
+            channel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
+            /** @enum {string} */
+            status: "PREPARING" | "SENT" | "PARTIALLY_SIGNED" | "SIGNED" | "EXPIRED" | "CANCELLED" | "FAILED";
+            cancelReason: string | null;
+            recipientEmail: string | null;
+            signeeName: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            sentAt: string | null;
+            /** Format: date-time */
+            signedAt: string | null;
+            /** Format: date-time */
+            expiredAt: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            /**
+             * Format: date-time
+             * @description Set when the customer signed but ACP did not apply it (late, or decided through another channel).
+             */
+            lateSignatureAt: string | null;
+            /**
+             * Format: date-time
+             * @description Set when the signed document no longer matches the one ACP sent.
+             */
+            integrityAlertAt: string | null;
+            /** Format: date-time */
+            lastObservedAt: string | null;
+            lastErrorType: string | null;
+            lastErrorCode: string | null;
+            remindCount: number;
+            /** Format: date-time */
+            lastRemindedAt: string | null;
+            /** @description The signed PDF is stored and can be opened. */
+            hasSignedDocument: boolean;
+            evidence: components["schemas"]["SignatureEvidenceResponseDto"];
+        };
+        SignatureSigningLinkResponseDto: {
+            url: string;
+        };
         FinanceLegalEntityOptionDto: {
             id: string;
             name: string;
@@ -13953,7 +14102,7 @@ export interface components {
         };
         AccountingExportReadinessReasonDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
             /** @description Distinct documents in the period blocked by this reason. */
             documentCount: number;
         };
@@ -13982,7 +14131,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentBlockerDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
             message: string;
         };
         AccountingExportReadinessDocumentDto: {
@@ -16626,48 +16775,6 @@ export interface components {
             notifyCustomerByEmail: boolean;
             signature?: components["schemas"]["EstimateSignatureInputDto"];
         };
-        SignatureRequestResponseDto: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            kind: "WORKSHOP_ESTIMATE" | "CUSTOMER_PRIVACY_DECLARATION";
-            /** @enum {string} */
-            channel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
-            /** @enum {string} */
-            status: "PREPARING" | "SENT" | "PARTIALLY_SIGNED" | "SIGNED" | "EXPIRED" | "CANCELLED" | "FAILED";
-            cancelReason: string | null;
-            recipientEmail: string | null;
-            signeeName: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            sentAt: string | null;
-            /** Format: date-time */
-            signedAt: string | null;
-            /** Format: date-time */
-            expiredAt: string | null;
-            /** Format: date-time */
-            cancelledAt: string | null;
-            /**
-             * Format: date-time
-             * @description Set when the customer signed but ACP did not apply it (late, or decided through another channel).
-             */
-            lateSignatureAt: string | null;
-            /**
-             * Format: date-time
-             * @description Set when the signed document no longer matches the one ACP sent.
-             */
-            integrityAlertAt: string | null;
-            /** Format: date-time */
-            lastObservedAt: string | null;
-            lastErrorType: string | null;
-            lastErrorCode: string | null;
-            remindCount: number;
-            /** Format: date-time */
-            lastRemindedAt: string | null;
-            /** @description The signed PDF is stored and can be opened. */
-            hasSignedDocument: boolean;
-        };
         AutosignClientDto: {
             /** Format: uuid */
             id: string;
@@ -17731,97 +17838,6 @@ export interface components {
              * @description Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead.
              */
             follow_up_on?: string | null;
-        };
-        SignatureRefreshResponseDto: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            status: "PREPARING" | "SENT" | "PARTIALLY_SIGNED" | "SIGNED" | "EXPIRED" | "CANCELLED" | "FAILED";
-            /** Format: date-time */
-            lastObservedAt: string | null;
-            /** @description False when the request was already final, so autosign was not asked. */
-            refreshed: boolean;
-        };
-        ReplaceSignatureRequestDto: {
-            /** @enum {string} */
-            channel?: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
-            /**
-             * Format: uuid
-             * @description Tablet or tablet group.
-             */
-            clientId?: string;
-            /** @description Customer email for `LINK_EMAIL`. */
-            recipientEmail?: string;
-        };
-        SignedDocumentLinkResponseDto: {
-            url: string;
-            /** Format: date-time */
-            expiresAt: string;
-            filename: string;
-        };
-        SignatureEvidenceResponseDto: {
-            /** Format: date-time */
-            signedAt: string | null;
-            /**
-             * Format: date-time
-             * @description Device time as the tablet reported it. Display only.
-             */
-            signingClientTime: string | null;
-            signeeName: string | null;
-            signeeEmail: string | null;
-            signingLocation: string | null;
-            signingClientName: string | null;
-            signingClientTimeZone: string | null;
-            /** @description SHA-256 of the document ACP sent. */
-            documentSha256: string;
-            signedPdfSha256: string | null;
-            evidenceSha256: string | null;
-        };
-        SignatureRequestDetailResponseDto: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            kind: "WORKSHOP_ESTIMATE" | "CUSTOMER_PRIVACY_DECLARATION";
-            /** @enum {string} */
-            channel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
-            /** @enum {string} */
-            status: "PREPARING" | "SENT" | "PARTIALLY_SIGNED" | "SIGNED" | "EXPIRED" | "CANCELLED" | "FAILED";
-            cancelReason: string | null;
-            recipientEmail: string | null;
-            signeeName: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            sentAt: string | null;
-            /** Format: date-time */
-            signedAt: string | null;
-            /** Format: date-time */
-            expiredAt: string | null;
-            /** Format: date-time */
-            cancelledAt: string | null;
-            /**
-             * Format: date-time
-             * @description Set when the customer signed but ACP did not apply it (late, or decided through another channel).
-             */
-            lateSignatureAt: string | null;
-            /**
-             * Format: date-time
-             * @description Set when the signed document no longer matches the one ACP sent.
-             */
-            integrityAlertAt: string | null;
-            /** Format: date-time */
-            lastObservedAt: string | null;
-            lastErrorType: string | null;
-            lastErrorCode: string | null;
-            remindCount: number;
-            /** Format: date-time */
-            lastRemindedAt: string | null;
-            /** @description The signed PDF is stored and can be opened. */
-            hasSignedDocument: boolean;
-            evidence: components["schemas"]["SignatureEvidenceResponseDto"];
-        };
-        SignatureSigningLinkResponseDto: {
-            url: string;
         };
         WarrantyClaimLineResponseDto: {
             id: string;
@@ -28664,6 +28680,201 @@ export interface operations {
             };
         };
     };
+    SignatureRequestController_refresh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureRefreshResponseDto"];
+                };
+            };
+            /** @description The connection is paused or retired. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refreshed less than 30 s ago. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description autosign is unreachable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SignatureRequestController_remind: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureRequestResponseDto"];
+                };
+            };
+            /** @description No reminder is possible (not a sent link, too soon, limit). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SignatureRequestController_replace: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceSignatureRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureRequestResponseDto"];
+                };
+            };
+            /** @description The request was already signed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SignatureRequestController_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureRequestResponseDto"];
+                };
+            };
+        };
+    };
+    SignatureRequestController_signedDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedDocumentLinkResponseDto"];
+                };
+            };
+        };
+    };
+    SignatureRequestController_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureRequestDetailResponseDto"];
+                };
+            };
+        };
+    };
+    SignatureRequestController_signingLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureSigningLinkResponseDto"];
+                };
+            };
+            /** @description The request is not open any more. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     FinanceController_getSettings: {
         parameters: {
             query?: {
@@ -29182,7 +29393,7 @@ export interface operations {
                 legalEntityId: string;
                 limit?: number;
                 page?: number;
-                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
+                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "number" | "kind" | "date" | "site" | "status" | "party" | "gross";
@@ -34061,201 +34272,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FollowUpEntryResponseDto"];
                 };
-            };
-        };
-    };
-    SignatureRequestController_refresh: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignatureRefreshResponseDto"];
-                };
-            };
-            /** @description The connection is paused or retired. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Refreshed less than 30 s ago. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description autosign is unreachable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    SignatureRequestController_remind: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignatureRequestResponseDto"];
-                };
-            };
-            /** @description No reminder is possible (not a sent link, too soon, limit). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    SignatureRequestController_replace: {
-        parameters: {
-            query?: never;
-            header: {
-                "idempotency-key": string;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReplaceSignatureRequestDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignatureRequestResponseDto"];
-                };
-            };
-            /** @description The request was already signed. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    SignatureRequestController_withdraw: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignatureRequestResponseDto"];
-                };
-            };
-        };
-    };
-    SignatureRequestController_signedDocument: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignedDocumentLinkResponseDto"];
-                };
-            };
-        };
-    };
-    SignatureRequestController_detail: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignatureRequestDetailResponseDto"];
-                };
-            };
-        };
-    };
-    SignatureRequestController_signingLink: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignatureSigningLinkResponseDto"];
-                };
-            };
-            /** @description The request is not open any more. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };

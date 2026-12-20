@@ -65,6 +65,34 @@ test.describe('Accounting export readiness: incoming bills (AUT-1541)', () => {
     expect(consoleErrors, 'console errors').toEqual([]);
   });
 
+  test('WHEN a vendor invoice number cannot be written THEN the bill is blocked with its number and a cancel-and-re-enter hint (AUT-2880)', async ({ page }, testInfo) => {
+    const numbers = ['ZT;104b', '-105b', 'ZT\u2192106'];
+    const bills = numbers.map((number, index) =>
+      bill(`pi-number-${index}`, number, { status: 'BLOCKED', blockerCode: 'PURCHASE_NUMBER_UNWRITABLE' }),
+    );
+    const { consoleErrors, failedResponses } = await mockAccountingReadinessPage(page, bills, {
+      ...ADMIN_SESSION,
+      summary: { reasons: [{ code: 'PURCHASE_NUMBER_UNWRITABLE', documentCount: bills.length }] },
+    });
+    await page.goto(READINESS_URL);
+    await page.waitForLoadState('networkidle');
+
+    for (const [index, number] of numbers.entries()) {
+      const row = page.getByRole('row', { name: new RegExp(number.replace(/[;\-\u2192]/g, '.')) });
+      await expect(row.getByText('Rechnungsnummer nicht exportierbar')).toBeVisible();
+      await row.getByText('Was tun?').click();
+      await expect(row.getByText(/Gebuchte Rechnung stornieren und mit gültiger Nummer neu erfassen/)).toBeVisible();
+      await expect(row.getByRole('link', { name: 'Beleg öffnen' })).toHaveAttribute('href', `/purchase-bills/pi-number-${index}`);
+      await expect(row.getByRole('link', { name: 'Exportprofil öffnen' })).toHaveCount(0);
+    }
+    await testInfo.attach('purchase-bills-number-unwritable-de-desktop', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    });
+    expect(failedResponses, 'failed API responses').toEqual([]);
+    expect(consoleErrors, 'console errors').toEqual([]);
+  });
+
   test('WHEN bills are posted THEN they are listed as Eingangsrechnung with vendor and credit amount', async ({ page }, testInfo) => {
     const { consoleErrors, failedResponses } = await mockAccountingReadinessPage(page, BILLS);
     await page.goto(READINESS_URL);

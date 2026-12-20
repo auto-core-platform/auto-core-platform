@@ -122,6 +122,8 @@
     "description": "Manage your automotive parts and stock levels.",
     "searchPlaceholder": "Search parts…",
     "locationAria": "Storage location",
+    "brandFilterChip": "Brand: {{brand}}",
+    "brandFilterRemove": "Remove brand filter",
     "allLocations": "All storage locations",
     "saveViewTitle": "Inventory",
     "columns": {

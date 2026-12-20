@@ -31,6 +31,7 @@ import {
 import { exportProfileCountryMismatch } from './accounting-export-profile-country.js';
 import type { AccountingExportReadinessQueryDto } from './dto/accounting-export-readiness.dto.js';
 import { REVENUE_GROUPS_REQUIRING_MAPPING } from '../revenue-group.mapper.js';
+import { loadExportLockDate } from '../legal-entity-finance-settings.helpers.js';
 
 const DEFAULT_PAGE_SIZE = 25;
 
@@ -212,7 +213,7 @@ async function loadPeriodSettings(
 ) {
   const settings = await prisma.financeSettings.findFirst({
     where: { tenant_id: tenantId },
-    select: { lock_date: true, fiscal_year_start_month: true },
+    select: { fiscal_year_start_month: true },
   });
   const profile = await prisma.legalEntityAccountingProfile.findFirst({
     where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
@@ -231,7 +232,7 @@ async function loadPeriodSettings(
     },
   });
   return {
-    lock_date: settings?.lock_date ?? null,
+    lock_date: await loadExportLockDate(prisma, tenantId, legalEntityId),
     fiscal_year_start_month: settings?.fiscal_year_start_month,
     profile,
   };

@@ -1,8 +1,10 @@
 import { Download } from 'lucide-react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import type { components } from '@/api/generated/openapi'
 import { getErrorMessage } from '@/lib/error-utils'
+import { buildAccountingExportReadinessLink, type AccountingExportScope } from '@/pages/finance/accounting-export-links'
 import { formatCurrency, formatIsoDateOnly, formatNumber } from '@/lib/format'
 
 export type LeftOutDocument = components['schemas']['AccountingExportLeftOutDocumentDto']
@@ -79,20 +81,34 @@ export function LeftOutNotice({
   gross,
   documents,
   filename,
+  scope,
 }: {
   count: number
   gross: string
   documents: LeftOutDocument[]
   filename: string
+  scope: AccountingExportScope
 }) {
   const { t } = useTranslation('settings')
   if (count === 0) return null
+  const codes = new Set(documents.map((document) => document.code))
+  const reason = codes.size === 1 ? [...codes][0] : undefined
   return (
-    <div className="space-y-2 rounded-md border bg-muted/40 p-3" role="status">
-      <p className="text-sm font-medium text-foreground">
+    <div
+      className="space-y-2 rounded-md border border-warning bg-muted/40 p-3 text-foreground"
+      role="status"
+      data-testid="accounting-export-left-out-notice"
+    >
+      <p className="text-sm font-medium">
         {t('accountingExport.leftOut.summary', { count, amount: formatCurrency(gross) })}
       </p>
       <LeftOutList documents={documents} filename={filename} />
+      <Link
+        to={buildAccountingExportReadinessLink(scope, reason)}
+        className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-2"
+      >
+        {t('accountingExport.leftOut.showInReadiness')}
+      </Link>
     </div>
   )
 }
