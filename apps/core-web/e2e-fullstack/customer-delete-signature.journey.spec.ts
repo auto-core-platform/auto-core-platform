@@ -9,7 +9,7 @@ import { gotoWithReadySession } from './harness.ts'
 // Pre-existing app-shell React warning, not part of this flow (same as customer-phonetic-search).
 const KNOWN_SHELL_WARNING = 'Encountered a script tag while rendering React component'
 
-/** Console errors and failed requests; the 409 the proof case provokes on purpose is the only allowed status. */
+/** Console errors and failed requests; the one status a case provokes on purpose is allowed. */
 function collectErrors(page: Page, allowedStatus?: number): string[] {
   const errors: string[] = []
   page.on('console', (msg) => {
@@ -43,7 +43,8 @@ test.describe('Full-stack customer delete with a privacy signature (AUT-2817)', 
     page,
     request,
   }, testInfo) => {
-    const errors = collectErrors(page)
+    // The peek sheet still shows the customer for a moment and re-reads it: that 404 is the proof of the delete.
+    const errors = collectErrors(page, 404)
     const fixture = loadE2eFullstackFixture()
     await deleteFromPeek(page, fixture.deleteOpenCustomerId)
 
