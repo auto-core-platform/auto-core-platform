@@ -1,7 +1,8 @@
 {
   "generic": {
     "unexpected": "Ein unerwarteter Fehler ist aufgetreten.",
-    "requestTimeout": "Der Server antwortet nicht. Bitte erneut versuchen."
+    "requestTimeout": "Der Server antwortet nicht. Bitte erneut versuchen.",
+    "offline": "Kein Netz. Nicht gespeichert, bitte erneut versuchen."
   },
   "lockedOn": {
     "FISCAL_PERIOD_LOCKED": "Fiskalperiode ist gesperrt (Sperrdatum {{lockDay}}).",
@@ -183,14 +184,18 @@
     "CONTRACT_VERSION_UNSUPPORTED": "Diese Version des Befehlsschemas wird nicht unterstützt.",
     "COST_BEARER_PAYER_AMBIGUOUS": "Für diesen Kostenträger sind mehrere Rechnungsempfänger hinterlegt. Bitte bereinigen Sie die Finanzeinstellungen.",
     "COST_BEARER_PAYER_MISSING": "Für diesen Kostenträger ist kein Rechnungsempfänger hinterlegt. Hinterlegen Sie ihn in den Finanzeinstellungen.",
+    "CREDIT_AMOUNT_EXCEEDS_CREDIT": "Der Betrag ist höher als das Guthaben.",
     "CREDIT_AMOUNT_INVALID": "Der Gutschriftsbetrag ist ungültig. Bitte einen Betrag größer als null mit Punkt und höchstens zwei Nachkommastellen eingeben.",
     "CREDIT_DATE_BEFORE_INVOICE": "Das Gutschriftsdatum darf nicht vor dem Rechnungsdatum liegen.",
     "CREDIT_DATE_IN_FUTURE": "Das Gutschriftsdatum darf nicht in der Zukunft liegen.",
     "CREDIT_LIMIT_EXCEEDED": "Der Gutschriftsbetrag übersteigt den noch gutschreibbaren Betrag. Bei Minuspositionen (z. B. Altteilpfand) die Minusposition mitnehmen.",
     "CREDIT_LINE_KIND_INVALID": "Pro Gutschriftsposition entweder eine Menge oder einen Betrag angeben.",
+    "CREDIT_MOVEMENT_NOT_REVERSIBLE": "Diese Buchung kann nicht storniert werden.",
     "CREDIT_NOTE_REASON_REQUIRED": "Für die Gutschrift ist ein Grund erforderlich.",
     "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": "Gutschriften gibt es nur für ausgestellte Rechnungen.",
     "CREDIT_NOTE_STALE": "Die Gutschrift wurde zwischenzeitlich geändert. Bitte neu laden.",
+    "CREDIT_NOT_AVAILABLE": "Für diese Rechnung gibt es kein Guthaben.",
+    "CREDIT_OFFSET_TARGET_INVALID": "Diese Rechnung kann nicht verrechnet werden.",
     "CREDIT_QUANTITY_INVALID": "Die Gutschriftsmenge ist ungültig. Bitte eine Zahl mit Punkt und höchstens drei Nachkommastellen eingeben.",
     "CREDIT_QUANTITY_NOT_POSITIVE": "Die Gutschriftsmenge muss größer als 0 sein.",
     "CRUISE_CONTROL": "Tempomat.",
@@ -441,6 +446,7 @@
     "IMPORT_MODEL_REQUIRED": "Das Fahrzeugmodell fehlt. Bitte ergänzen Sie es in dieser Zeile.",
     "IMPORT_NATURAL_KEY_CONFLICT": "Ein Eintrag mit denselben Angaben ist bereits vorhanden. Bitte prüfen Sie doppelte Zeilen und bestehende Fahrzeugdaten.",
     "IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION": "Die Datei ist älter als die aktuellen offenen Posten. Bitte bestätigen Sie das Ersetzen.",
+    "IMPORT_OPEN_ITEM_SNAPSHOT_HAS_ERRORS": "Der Stand enthält fehlerhafte Zeilen und wird nicht übernommen. Korrigieren Sie die Datei und spielen Sie sie ganz neu ein.",
     "IMPORT_OWNER_CONTACT_CONFLICT": "Die Halterzuordnung widerspricht dem Hauptkontakt des Fahrzeugs. Bitte prüfen Sie den Halter und den Gültigkeitszeitraum.",
     "IMPORT_PACKAGE_VERSION_OVERLAP": "Der Gültigkeitszeitraum überschneidet sich mit einer anderen Version dieses Pakets. Bitte prüfen Sie die Datumswerte.",
     "IMPORT_PART_NAME_REQUIRED": "Die Bezeichnung fehlt. Bitte ergänzen Sie sie in dieser Zeile.",

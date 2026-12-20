@@ -10,8 +10,8 @@ import { mechanicTaskDetailQueryOptions, useMechanicQueue } from '@/api/mechanic
 import { useHrMeClock, usePunchClock } from '@/api/hr'
 import type { PunchClockPayload } from '@/api/hr'
 import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
+import { getPunchErrorMessage } from '@/components/hr/punch-error'
 import { MECHANIC_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { getErrorMessage } from '@/lib/error-utils'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { MechanicNotificationsSheet } from './MechanicNotificationsSheet'
 import { filterMechanicQueue, getMechanicQueueView } from './mechanic-queue-view'
@@ -41,7 +41,7 @@ export default function MechanicQueuePage() {
       {
         onSuccess: (response) => confirmPunch(response),
         onError: (error) => {
-          toast.error(getErrorMessage(error, t('mechanic.queue.punchError')))
+          toast.error(getPunchErrorMessage(error, t('mechanic.queue.punchError')))
         },
       },
     )

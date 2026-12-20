@@ -46,3 +46,32 @@ export class ReverseTransferPaymentDto {
   @MaxLength(500)
   reason!: string;
 }
+
+/** AUT-2945: payout of customer credit (the amount defaults client-side to the credit of the invoice). */
+export class RecordCreditPayoutDto extends RecordTransferPaymentDto {}
+
+/** AUT-2945: offset of the credit of this invoice against an open invoice of the same customer. */
+export class RecordCreditOffsetDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID('4')
+  idempotencyKey!: string;
+
+  @ApiProperty({ format: 'date', example: '2026-12-14' })
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  bookingDate!: string;
+
+  @ApiProperty({
+    format: 'uuid',
+    description: 'Open invoice that receives the credit.',
+  })
+  @IsUUID('4')
+  targetInvoiceId!: string;
+
+  @ApiProperty({
+    example: '60.00',
+    description: 'EUR, up to credit and open amount.',
+  })
+  @Matches(/^\d{1,8}(\.\d{1,2})?$/)
+  amount!: string;
+}

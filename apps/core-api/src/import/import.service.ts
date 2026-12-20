@@ -30,6 +30,7 @@ import {
   type SerializedImportJob,
 } from './import-job.serializer.js';
 import { findUndoableJobIds } from './import-undo.helpers.js';
+import { findCurrentOpenItemJobIds } from './legacy-open-item-current.js';
 import { ImportJobStore } from './import-job.store.js';
 import { ImportAuditWriter } from './import-audit.writer.js';
 import { RowByRowApplyRunner } from './import-row-apply.runner.js';
@@ -205,13 +206,15 @@ export class ImportService {
         jobs.flatMap((job) => (job.created_by ? [job.created_by] : [])),
       ),
     ];
-    const [undoableIds, creatorNames] = await Promise.all([
+    const [undoableIds, currentSnapshotIds, creatorNames] = await Promise.all([
       findUndoableJobIds(this.prisma, tenantId, jobs),
+      findCurrentOpenItemJobIds(this.prisma, tenantId, jobs),
       this.jobStore.findUserDisplayNames(tenantId, creatorIds),
     ]);
     return {
       data: jobs.map((job) =>
         serializeImportJobListItem(job, undoableIds.has(job.id), {
+          isCurrentSnapshot: currentSnapshotIds.has(job.id),
           createdByName: job.created_by
             ? (creatorNames.get(job.created_by) ?? null)
             : null,

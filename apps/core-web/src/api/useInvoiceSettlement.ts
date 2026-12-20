@@ -97,12 +97,16 @@ export type SettlementResponse = {
   siteTimezone?: string
   /** Gross minus finalized credit notes minus settled payments; set on GET only. */
   outstanding?: string
+  /** Customer credit of this invoice (AUT-2945); the cap for a payout or offset. GET only. */
+  invoiceCredit?: string
   payment: SettlementPaymentSummary | null
   bankPayments?: BankPaymentHistoryItem[]
 }
 
 export const invoiceSettlementKeys = {
   detail: (invoiceId: string) => [...invoiceKeys.detail(invoiceId), 'settlement'] as const,
+  creditOffsetCandidates: (invoiceId: string) =>
+    [...invoiceKeys.detail(invoiceId), 'settlement', 'credit-offset-candidates'] as const,
 }
 
 async function fetchSettlement(invoiceId: string): Promise<SettlementResponse> {

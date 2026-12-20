@@ -4,6 +4,7 @@ import { AlertTriangle } from 'lucide-react'
 import type { ImportJob, ImportJobRow, ImportJobRowsMeta } from '@/api/imports'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { formatNumber } from '@/lib/format'
 
 import { DataImportDryRunRows } from './data-import-dry-run-rows'
@@ -17,6 +18,7 @@ import type { ImportEntityTypeUi } from './import-field-labels'
 import {
   isDryRunExpired,
   isJobRowsPurged,
+  isOpenItemSnapshotBlocked,
   type ImportRowFilter,
   type ImportWizardOptions,
 } from './import-wizard-logic'
@@ -63,6 +65,8 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
   const isExpired = isDryRunExpired(job)
   const isPurged = isJobRowsPurged(job)
   const isExpiredOrPurged = isExpired || isPurged
+  const snapshotBlocked = isOpenItemSnapshotBlocked(job)
+  const applyReason = snapshotBlocked ? t('dataImport.dryRun.snapshotBlocked.reason') : null
   const catalogOptionChanged =
     props.options.create_new_catalog_items !==
     Boolean((job.options as ImportWizardOptions)?.create_new_catalog_items)
@@ -102,6 +106,16 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
       ) : null}
 
       <DataImportDryRunTotalsBadges job={job} />
+
+      {snapshotBlocked ? (
+        <Alert variant="destructive" data-testid="open-item-snapshot-blocked">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertTitle as="h5">
+            {t('dataImport.dryRun.snapshotBlocked.title', { count: job.totals.error })}
+          </AlertTitle>
+          <AlertDescription>{t('dataImport.dryRun.snapshotBlocked.nextStep')}</AlertDescription>
+        </Alert>
+      ) : null}
 
       <DataImportDryRunSupplierPanels
         entityType={props.entityType}
@@ -178,9 +192,17 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
             <Button type="button" variant="outline" onClick={props.onEditMapping}>
               {t('dataImport.dryRun.editMapping')}
             </Button>
-            <Button type="button" disabled={!props.applyEnabled} onClick={props.onApply}>
-              {t('dataImport.dryRun.applyImport')}
-            </Button>
+            <div className="space-y-1">
+              <Button
+                type="button"
+                disabled={!props.applyEnabled}
+                aria-describedby={disabledReasonDescribedBy('import-apply-reason', applyReason)}
+                onClick={props.onApply}
+              >
+                {t('dataImport.dryRun.applyImport')}
+              </Button>
+              <DisabledReason id="import-apply-reason" reason={applyReason} />
+            </div>
           </>
         )}
       </div>

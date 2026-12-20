@@ -281,7 +281,7 @@ export class VehicleSaleService {
         update: {},
         create: {
           tenant_id: tenantId,
-          workshop_order_prefix: `WO-${year}-`,
+          workshop_order_prefix: 'WO-{YYYY}-',
           vehicle_sale_prefix: 'VS-{YYYY}-',
         },
       });

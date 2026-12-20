@@ -9,9 +9,12 @@ import {
 } from './dto/record-settlement.dto.js';
 import { SettlementResponseDto } from './dto/settlement-response.dto.js';
 import {
+  RecordCreditOffsetDto,
+  RecordCreditPayoutDto,
   RecordTransferPaymentDto,
   ReverseTransferPaymentDto,
 } from './dto/transfer-payment.dto.js';
+import { CustomerCreditMovementService } from './customer-credit-movement.service.js';
 import { TransferPaymentService } from './transfer-payment.service.js';
 
 @Controller('invoices')
@@ -20,6 +23,7 @@ export class SettlementController {
   constructor(
     private readonly settlementService: SettlementService,
     private readonly transferPayments: TransferPaymentService,
+    private readonly creditMovements: CustomerCreditMovementService,
   ) {}
 
   @Get(':id/settlement')
@@ -64,6 +68,55 @@ export class SettlementController {
     @Body() dto: ReverseTransferPaymentDto,
   ) {
     return this.transferPayments.reverse(id, paymentId, dto);
+  }
+
+  @Post(':id/credit-payouts')
+  @ApiOperation({
+    summary:
+      'Record the payout of customer credit of an invoice (OWNER/ADMIN/ACCOUNTING)',
+  })
+  @ApiOkResponse({ type: SettlementResponseDto })
+  recordCreditPayout(
+    @Param('id') id: string,
+    @Body() dto: RecordCreditPayoutDto,
+  ) {
+    return this.creditMovements.payout(id, dto);
+  }
+
+  @Get(':id/credit-offset-candidates')
+  @ApiOperation({
+    summary:
+      'Open invoices of the same customer that can take the credit (OWNER/ADMIN/ACCOUNTING)',
+  })
+  creditOffsetCandidates(@Param('id') id: string) {
+    return this.creditMovements.offsetCandidates(id);
+  }
+
+  @Post(':id/credit-offsets')
+  @ApiOperation({
+    summary:
+      'Offset customer credit against an open invoice of the same customer (OWNER/ADMIN/ACCOUNTING)',
+  })
+  @ApiOkResponse({ type: SettlementResponseDto })
+  recordCreditOffset(
+    @Param('id') id: string,
+    @Body() dto: RecordCreditOffsetDto,
+  ) {
+    return this.creditMovements.offset(id, dto);
+  }
+
+  @Post(':id/credit-movements/:paymentId/reverse')
+  @ApiOperation({
+    summary:
+      'Reverse a credit payout or offset with a reason (OWNER/ADMIN/ACCOUNTING)',
+  })
+  @ApiOkResponse({ type: SettlementResponseDto })
+  reverseCreditMovement(
+    @Param('id') id: string,
+    @Param('paymentId') paymentId: string,
+    @Body() dto: ReverseTransferPaymentDto,
+  ) {
+    return this.creditMovements.reverse(id, paymentId, dto);
   }
 
   @Post(':id/settlement/reconcile')

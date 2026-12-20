@@ -54,6 +54,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { formatAttendanceEventType, formatAttendanceSource } from '@/lib/i18n/enum-labels'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { staleStateMessage } from './clock-stale-state'
+import { getPunchErrorMessage } from '@/components/hr/punch-error'
 
 type AttendanceEventType = components['schemas']['AttendanceEventType']
 
@@ -540,7 +541,7 @@ function useClockPunchHandlers(t: TFunction<'hr'>, selection: EmployeeSelection)
       {
         onSuccess: (response) => confirmPunch(response),
         onError: (error: HrApiError) => {
-          toast.error(staleStateMessage(t, error, timezone) ?? getErrorMessage(error, t('clock.toast.punchFailed')))
+          toast.error(staleStateMessage(t, error, timezone) ?? getPunchErrorMessage(error, t('clock.toast.punchFailed')))
         },
       },
     )
@@ -559,7 +560,7 @@ function useClockPunchHandlers(t: TFunction<'hr'>, selection: EmployeeSelection)
       {
         onSuccess: (response) => confirmPunch(response, selection.selectedEmployeeName),
         onError: (error) => {
-          toast.error(staleStateMessage(t, error, timezone) ?? getErrorMessage(error, t('clock.toast.punchEmployeeFailed')))
+          toast.error(staleStateMessage(t, error, timezone) ?? getPunchErrorMessage(error, t('clock.toast.punchEmployeeFailed')))
         },
       },
     )

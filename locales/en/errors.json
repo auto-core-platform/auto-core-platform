@@ -1,7 +1,8 @@
 {
   "generic": {
     "unexpected": "An unexpected error occurred.",
-    "requestTimeout": "The server is not responding. Please try again."
+    "requestTimeout": "The server is not responding. Please try again.",
+    "offline": "No network. Not saved, please try again."
   },
   "lockedOn": {
     "FISCAL_PERIOD_LOCKED": "Fiscal period locked (lock date {{lockDay}}).",
@@ -183,14 +184,18 @@
     "CONTRACT_VERSION_UNSUPPORTED": "This command schema version is not supported.",
     "COST_BEARER_PAYER_AMBIGUOUS": "Several payers are set for this cost bearer. Clean up the finance settings.",
     "COST_BEARER_PAYER_MISSING": "No payer is set for this cost bearer. Set one in the finance settings.",
+    "CREDIT_AMOUNT_EXCEEDS_CREDIT": "The amount exceeds the credit.",
     "CREDIT_AMOUNT_INVALID": "Credit amount must be a positive decimal number with a dot and up to two decimal places.",
     "CREDIT_DATE_BEFORE_INVOICE": "The credit date cannot be before the invoice date.",
     "CREDIT_DATE_IN_FUTURE": "Credit date cannot be in the future.",
     "CREDIT_LIMIT_EXCEEDED": "The credit exceeds the remaining creditable amount. For invoices with a negative line (e.g. core deposit return), include the negative line.",
     "CREDIT_LINE_KIND_INVALID": "Send either a quantity or a net amount for a credit line.",
+    "CREDIT_MOVEMENT_NOT_REVERSIBLE": "This booking cannot be reversed.",
     "CREDIT_NOTE_REASON_REQUIRED": "A credit note requires a reason.",
     "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": "Credit notes are only possible for issued invoices.",
     "CREDIT_NOTE_STALE": "The credit note was changed in the meantime. Reload it.",
+    "CREDIT_NOT_AVAILABLE": "This invoice has no credit.",
+    "CREDIT_OFFSET_TARGET_INVALID": "This invoice cannot be offset.",
     "CREDIT_QUANTITY_INVALID": "Credit quantity must be a decimal number with a dot and up to three decimal places.",
     "CREDIT_QUANTITY_NOT_POSITIVE": "The credit quantity must be greater than 0.",
     "CRUISE_CONTROL": "Cruise control.",
@@ -441,6 +446,7 @@
     "IMPORT_MODEL_REQUIRED": "The vehicle model is missing. Enter the model for this row.",
     "IMPORT_NATURAL_KEY_CONFLICT": "A record with the same details already exists. Check duplicate rows and existing vehicle data.",
     "IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION": "The file is older than the current open items. Confirm to replace them.",
+    "IMPORT_OPEN_ITEM_SNAPSHOT_HAS_ERRORS": "The snapshot has faulty rows and is not applied. Fix the file and import the whole file again.",
     "IMPORT_OWNER_CONTACT_CONFLICT": "The owner assignment conflicts with the vehicle main contact. Check the owner and validity period.",
     "IMPORT_PACKAGE_VERSION_OVERLAP": "The validity period overlaps another version of this package. Check the dates.",
     "IMPORT_PART_NAME_REQUIRED": "The item name is missing. Enter a name for this row.",

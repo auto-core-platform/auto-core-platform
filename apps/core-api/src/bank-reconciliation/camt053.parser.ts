@@ -345,8 +345,18 @@ function extractRemitterName(
   );
 }
 
-function extractRemitterIban(txDtls: XmlNode | undefined): string | null {
-  const raw = pathText(txDtls, 'RltdPties', 'DbtrAcct', 'Id', 'IBAN');
+function extractRemitterIban(
+  txDtls: XmlNode | undefined,
+  isCredit: boolean,
+): string | null {
+  // On a debit DbtrAcct is our own account; the payee's account is CdtrAcct (AUT-2914).
+  const raw = pathText(
+    txDtls,
+    'RltdPties',
+    isCredit ? 'DbtrAcct' : 'CdtrAcct',
+    'Id',
+    'IBAN',
+  );
   return raw ? normalizeIban(raw) : null;
 }
 
@@ -457,7 +467,7 @@ function parseEntry(entry: XmlNode, entryIndex: number): ParsedCamt053Entry[] {
     valueDate,
     bankRef,
     remitterName: extractRemitterName(txDtls, isCredit),
-    remitterIban: extractRemitterIban(txDtls),
+    remitterIban: extractRemitterIban(txDtls, isCredit),
     referenceText: extractReferenceText(entry, txDtls),
   };
   if (txList.length < 2) return [base];
@@ -524,7 +534,7 @@ function expandCollective(
       amount: amounts[i]!.toFixed(2),
       bankRef: `${base.bankRef}/${refs[i]}`,
       remitterName: extractRemitterName(tx, base.isCredit),
-      remitterIban: extractRemitterIban(tx),
+      remitterIban: extractRemitterIban(tx, base.isCredit),
       referenceText: extractReferenceText(entry, tx),
       collectiveParent: { bankRef: base.bankRef, amount: base.amount },
     }));

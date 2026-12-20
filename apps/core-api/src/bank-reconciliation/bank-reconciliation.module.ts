@@ -3,6 +3,7 @@ import { BankImportHistoryService } from './bank-import-history.service.js';
 import { BankExportService } from './bank-export.service.js';
 import { BankFollowUpService } from './bank-follow-up.service.js';
 import { BankAllocationService } from './bank-allocation.service.js';
+import { BankPayableService } from './bank-payable.service.js';
 import { BankSuggestionsService } from './bank-suggestions.service.js';
 import { BankReturnSuggestionsService } from './bank-return-suggestions.service.js';
 import { BankCandidatesService } from './bank-candidates.service.js';
@@ -17,6 +18,7 @@ import { BankReconciliationService } from './bank-reconciliation.service.js';
     BankExportService,
     BankFollowUpService,
     BankImportHistoryService,
+    BankPayableService,
     BankReconciliationService,
     BankReconciliationEnabledGuard,
     BankSuggestionsService,

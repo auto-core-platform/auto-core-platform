@@ -1199,6 +1199,27 @@
       "serverConfirmedReason": "A reversal reopens the invoice and writes an audit entry. The server checks the reason and the period lock; the card marks it only after the server confirmed it."
     },
     {
+      "operationId": "invoice.credit.payout",
+      "owningHook": "usePayoutCredit",
+      "sourceFile": "api/useCreditMovements.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A payout lowers the customer credit. The server checks role, amount, date and period lock under a lock; the card shows it only after the server confirmed it."
+    },
+    {
+      "operationId": "invoice.credit.offset",
+      "owningHook": "useOffsetCredit",
+      "sourceFile": "api/useCreditMovements.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "An offset moves credit to another open invoice and may close it. The server checks customer, legal entity, amount and period lock; the card shows it only after the server confirmed it."
+    },
+    {
+      "operationId": "invoice.credit.reverse",
+      "owningHook": "useReverseCreditMovement",
+      "sourceFile": "api/useCreditMovements.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A reversal restores the credit and may reopen an invoice. The server checks the reason and the period lock; the card marks it only after the server confirmed it."
+    },
+    {
       "operationId": "workshop.estimate.signature.command",
       "owningHook": "useSignatureCommand",
       "sourceFile": "api/estimate-signature.ts",
