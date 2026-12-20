@@ -71818,6 +71818,11 @@
             "items": {
               "type": "number"
             }
+          },
+          "accept_older_snapshot": {
+            "type": "boolean",
+            "description": "Confirm that an open items file older than the current snapshot replaces it",
+            "example": true
           }
         }
       },

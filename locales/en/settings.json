@@ -2576,6 +2576,9 @@
       "priceJumps": "Price jumps accepted: {{value}}",
       "priceJumpsAll": "All",
       "priceJumpsRows": "{{rows}} rows",
+      "olderSnapshotHint": "The file is older than the current state. Applying replaces it.",
+      "olderSnapshotAccept": "I confirm replacing the newer state",
+      "olderSnapshotReason": "Confirm the replacement first",
       "confirm": "Confirm"
     },
     "toast": {

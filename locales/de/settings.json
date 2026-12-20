@@ -2576,6 +2576,9 @@
       "priceJumps": "Preissprünge akzeptiert: {{value}}",
       "priceJumpsAll": "Alle",
       "priceJumpsRows": "{{rows}} Zeilen",
+      "olderSnapshotHint": "Die Datei ist älter als der aktuelle Stand. Das Anwenden ersetzt ihn.",
+      "olderSnapshotAccept": "Ich bestätige das Ersetzen des neueren Stands",
+      "olderSnapshotReason": "Bitte das Ersetzen bestätigen",
       "confirm": "Bestätigen"
     },
     "toast": {

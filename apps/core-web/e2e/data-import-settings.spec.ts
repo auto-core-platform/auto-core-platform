@@ -318,6 +318,62 @@ test.describe('Data import settings wizard', () => {
     expect(getApplyCount()).toBe(1)
   })
 
+  test('AUT-2965: an older open items file asks for a confirmation before it replaces the current state', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await installSettingsShellMocks(page)
+    await installImportMocks(page, {})
+    const applyBodies: string[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports/import-job-1/apply'), async (route) => {
+      applyBodies.push(route.request().postData() ?? '')
+      if (applyBodies.length === 1) {
+        await route.fulfill({
+          status: 400,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 'IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION', message: 'confirm' }),
+        })
+        return
+      }
+      await route.fallback()
+    })
+
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title)
+    await corePage.navigate('/settings/data-import')
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.continue }).first().click()
+    await page.setInputFiles('#import-file', {
+      name: 'open_items.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('Kunden-Nr;Nachname\n100;Demo\n101;Error\n', 'utf8'),
+    })
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun }).click()
+    await page.getByLabel(DE_SETTINGS.dataImport.dryRun.maxErrors).fill('1')
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.dryRun.applyImport }).click()
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.confirm.confirm }).click()
+
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog.getByText(DE_SETTINGS.dataImport.confirm.olderSnapshotHint)).toBeVisible()
+    const confirm = dialog.getByRole('button', { name: DE_SETTINGS.dataImport.confirm.confirm })
+    await expect(confirm).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(DE_SETTINGS.dataImport.confirm.olderSnapshotReason)
+    await testInfo.attach('open-items-older-file-confirmation-required-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await dialog.getByRole('checkbox').click()
+    await expect(confirm).toBeEnabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
+    await testInfo.attach('open-items-older-file-confirmed-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await confirm.click()
+    await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.result.title })).toBeVisible({
+      timeout: 15_000,
+    })
+    expect(JSON.parse(applyBodies[1])).toEqual({ accept_older_snapshot: true })
+  })
+
   test('AUT-2208: Windows-1252 CSV shows correct umlauts in preview and a conversion hint at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     // Unmocked shell endpoints (sites, saved views) answer 502 without a backend; only app errors and failing import calls count.
