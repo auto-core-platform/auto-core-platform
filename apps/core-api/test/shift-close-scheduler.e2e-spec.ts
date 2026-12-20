@@ -178,6 +178,24 @@ describe('Shift-close scheduler 14-hour rule (e2e)', () => {
     await teardownTestApp(app);
   });
 
+  // Runs first: a later Gehen of the night employee closes their labor entry.
+  it('closes only the labor entry that was open for more than 14 hours', async () => {
+    const entries = await runWithTenantContext(tenantId, () =>
+      basePrisma.laborEntry.findMany({
+        where: {
+          tenant_id: tenantId,
+          id: { in: [nightEntryId, forgottenEntryId] },
+        },
+      }),
+    );
+    const night = entries.find((e) => e.id === nightEntryId);
+    const forgotten = entries.find((e) => e.id === forgottenEntryId);
+    expect(night?.ended_at).toBeNull();
+    expect(night?.pause_reason).toBeNull();
+    expect(forgotten?.ended_at).toBeInstanceOf(Date);
+    expect(forgotten?.pause_reason).toBe('AUTO_SHIFT_CLOSE');
+  });
+
   it('keeps the night shift open and lets Gehen succeed afterwards', async () => {
     const before = await events(nightEmployeeId);
     expect(before.map((e) => e.type)).toEqual(['CLOCK_IN']);
@@ -198,22 +216,5 @@ describe('Shift-close scheduler 14-hour rule (e2e)', () => {
     // Next morning Kommen is accepted (no 409 because the shift is closed).
     const res = await punch(forgottenEmployeeId, 'CLOCK_IN').expect(201);
     expect(res.body.state).toBe('CLOCKED_IN');
-  });
-
-  it('closes only the labor entry that was open for more than 14 hours', async () => {
-    const entries = await runWithTenantContext(tenantId, () =>
-      basePrisma.laborEntry.findMany({
-        where: {
-          tenant_id: tenantId,
-          id: { in: [nightEntryId, forgottenEntryId] },
-        },
-      }),
-    );
-    const night = entries.find((e) => e.id === nightEntryId);
-    const forgotten = entries.find((e) => e.id === forgottenEntryId);
-    expect(night?.ended_at).toBeNull();
-    expect(night?.pause_reason).toBeNull();
-    expect(forgotten?.ended_at).toBeInstanceOf(Date);
-    expect(forgotten?.pause_reason).toBe('AUTO_SHIFT_CLOSE');
   });
 });
