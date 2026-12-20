@@ -102,7 +102,7 @@ function resolveClockInBlock(
 ): { reason: string | null; blocked: boolean } {
   const leaveBlocks = blockedByLeave && state === 'CLOCKED_OUT'
   if (leaveBlocks) return { reason: leaveText, blocked: true }
-  const reason = otherReason && attendanceActions[0].enabledStates.includes(state) ? otherReason : null
+  const reason = otherReason && attendanceActions.some((action) => action.type === 'CLOCK_IN' && action.enabledStates.includes(state)) ? otherReason : null
   return { reason, blocked: Boolean(otherReason) }
 }
 

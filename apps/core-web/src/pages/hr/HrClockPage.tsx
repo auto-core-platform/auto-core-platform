@@ -440,7 +440,7 @@ function resolveClockView(
 function useClockEmployeeOptions(me: HrMeResponse | undefined) {
   const { data: employeeResponse, isLoading: isEmployeesLoading, isError } = useEmployees({
     includeInactive: true,
-    limit: 100,
+    fetchAll: true,
   })
   const employees = employeeResponse?.data
   const employeeOptions = useMemo(() => buildEmployeeOptions(employees ?? [], me), [employees, me])

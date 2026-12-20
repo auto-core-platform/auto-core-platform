@@ -217,4 +217,10 @@ describe('AttendancePunchBar inactive employee (AUT-2998)', () => {
     expect(getActionButton(deHr.punchBar.clockOut)).toBeEnabled()
     expect(screen.queryByTestId('disabled-reason')).toBeNull()
   })
+
+  it('also blocks ending a pause and keeps Gehen enabled', () => {
+    render(<AttendancePunchBar state='PAUSED' clockInBlockedReason={deHr.punchBar.clockInInactive} onPunch={vi.fn()} />)
+    expect(getActionButton(deHr.punchBar.resumeFromPause)).toBeDisabled()
+    expect(getActionButton(deHr.punchBar.clockOut)).toBeEnabled()
+  })
 })

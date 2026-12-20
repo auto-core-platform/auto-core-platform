@@ -941,7 +941,7 @@ describe('HrClockPage page states and side effects', () => {
     expect(screen.getByTestId('attendance-employee-heading')).toHaveTextContent(secondEmployee.name)
     expect(screen.getByRole('button', { name: deHr.punchBar.clockIn })).toBeDisabled()
     expect(screen.getByText(deHr.punchBar.clockInInactive)).toBeInTheDocument()
-    expect(apiMocks.useEmployees).toHaveBeenCalledWith(expect.objectContaining({ includeInactive: true }))
+    expect(apiMocks.useEmployees).toHaveBeenCalledWith(expect.objectContaining({ includeInactive: true, fetchAll: true }))
   })
 
   it('AUT-1385: WHEN employee and day are changed THEN both are written to the URL', () => {
