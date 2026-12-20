@@ -12,6 +12,7 @@ export type BankReconciliationActionContext = {
   uploadStatement?: () => void | Promise<void>
   openAccounting?: () => void | Promise<void>
   confirmTransaction?: () => void | Promise<void>
+  confirmReturn?: () => void | Promise<void>
   linkRecordedTransfer?: () => void | Promise<void>
   ignoreTransaction?: () => void | Promise<void>
   undoTransaction?: () => void | Promise<void>
@@ -54,6 +55,17 @@ export function createBankReconciliationActions<
       isEnabled: () => true,
       run: (_record, context) => {
         void context.confirmTransaction?.()
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.bankTransactionConfirmReturn,
+      kind: 'run',
+      label: t('bankReconciliation.returnDebit.confirm'),
+      icon: Check,
+      isAllowed: (access) => can(access, 'bank_reconciliation.manage'),
+      isEnabled: () => true,
+      run: (_record, context) => {
+        void context.confirmReturn?.()
       },
     },
     {

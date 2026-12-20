@@ -8,6 +8,7 @@ const base: BankImportResult = {
   importedCount: 8,
   importedCreditCount: 7,
   importedDebitCount: 1,
+  importedReturnDebitCount: 0,
   duplicateCount: 0,
   skippedZeroCount: 0,
   rejectedFutureCount: 0,
@@ -36,6 +37,22 @@ const CASES: ReadonlyArray<{
     lng: 'de',
     result: base,
     expected: { kind: 'success', message: '7 Zahlungseingänge zum Abgleich, 1 Zahlungsausgang übersprungen.', showOpen: true },
+  },
+  {
+    name: 'names returned direct debits and keeps the open action (AUT-2912)',
+    lng: 'de',
+    result: { ...base, importedCount: 2, importedCreditCount: 0, importedDebitCount: 0, importedReturnDebitCount: 2 },
+    expected: { kind: 'success', message: '2 Rücklastschriften zu prüfen.', showOpen: true },
+  },
+  {
+    name: 'uses the singular for one returned direct debit in English (AUT-2912)',
+    lng: 'en',
+    result: { ...base, importedCount: 2, importedCreditCount: 1, importedDebitCount: 0, importedReturnDebitCount: 1 },
+    expected: {
+      kind: 'success',
+      message: '1 incoming payment to reconcile, 1 direct debit return to review.',
+      showOpen: true,
+    },
   },
   {
     name: 'uses singular forms and duplicates',

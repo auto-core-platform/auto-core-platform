@@ -230,6 +230,8 @@ export default function BankReconciliationPage() {
                     onRequestUndo={review.requestUndoConfirmation}
                     onRequestAllocationUndo={review.requestAllocationUndo}
                     canUndoTransaction={review.canUndoTransaction}
+                    returnDebit={review.returnDebit}
+                    canManageReturn={review.canManageReconciliation}
                     isConfirming={review.isConfirming}
                     isIgnoring={review.isIgnoring}
                     isUndoing={review.isUndoing}

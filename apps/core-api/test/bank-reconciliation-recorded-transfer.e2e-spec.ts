@@ -157,4 +157,52 @@ describe('Bank reconciliation: manually recorded transfer (AUT-2913, e2e)', () =
     await link(transfer.id, recorded.id, sales).expect(403);
     expect((await payments(invoice.id))[0].bank_transaction_id).toBeNull();
   });
+
+  it('does not let a return debit take back a linked manual transfer (AUT-2912)', async () => {
+    const invoice = await fixture.invoice('RE-LINK-1005');
+    const transfer = await fixture.transfer('RE-LINK-1005');
+    await record(invoice.id, '120.00');
+    const [recorded] = await payments(invoice.id);
+    await link(transfer.id, recorded.id).expect(200);
+    const linked = await prisma.bankTransaction.findFirstOrThrow({
+      where: { ...fixture.ownership, id: transfer.id },
+    });
+    const debit = await prisma.bankTransaction.create({
+      data: {
+        ...fixture.ownership,
+        import_id: linked.import_id,
+        receiving_iban: fixture.receivingIban,
+        booking_date: fixture.date,
+        amount: 120,
+        currency: 'EUR',
+        is_credit: false,
+        is_return_debit: true,
+        bank_ref: 'RETURN-RE-LINK-1005',
+      },
+    });
+
+    const offered = await request(app.getHttpServer())
+      .get(`${path(debit.id)}/return-suggestions`)
+      .set('Authorization', admin)
+      .expect(200);
+    expect(offered.body.data).toEqual([]);
+    await request(app.getHttpServer())
+      .post(`${path(debit.id)}/confirm-return`)
+      .set('Authorization', admin)
+      .send({ originalTransactionId: transfer.id, expectedVersion: 1 })
+      .expect(409);
+
+    const [after] = await payments(invoice.id);
+    expect(after).toMatchObject({
+      status: 'SETTLED',
+      bank_transaction_id: transfer.id,
+    });
+    expect(
+      (
+        await prisma.bankTransaction.findFirstOrThrow({
+          where: { ...fixture.ownership, id: debit.id },
+        })
+      ).status,
+    ).toBe('UNMATCHED');
+  });
 });

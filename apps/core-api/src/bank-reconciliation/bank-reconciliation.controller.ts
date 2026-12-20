@@ -44,8 +44,10 @@ import { BankAllocationService } from './bank-allocation.service.js';
 import {
   BankCandidatesDto,
   BankCandidatesQueryDto,
+  BankReturnSuggestionsDto,
   BankSuggestionsDto,
   BankTransactionActionDto,
+  ConfirmBankReturnDto,
   ConfirmBankTransactionDto,
   IgnoreBankTransactionDto,
   LinkBankPaymentDto,
@@ -53,6 +55,7 @@ import {
 } from './bank-matching.dto.js';
 import { BankCandidatesService } from './bank-candidates.service.js';
 import { BankSuggestionsService } from './bank-suggestions.service.js';
+import { BankReturnSuggestionsService } from './bank-return-suggestions.service.js';
 import { BankImportHistoryService } from './bank-import-history.service.js';
 import { BankReconciliationEnabledGuard } from './bank-reconciliation.guard.js';
 import { BankReconciliationService } from './bank-reconciliation.service.js';
@@ -66,6 +69,7 @@ export class BankReconciliationController {
   constructor(
     private readonly bankReconciliation: BankReconciliationService,
     private readonly suggestions: BankSuggestionsService,
+    private readonly returnSuggestions: BankReturnSuggestionsService,
     private readonly allocations: BankAllocationService,
     private readonly candidates: BankCandidatesService,
     private readonly importHistory: BankImportHistoryService,
@@ -77,6 +81,21 @@ export class BankReconciliationController {
   @ApiOkResponse({ type: BankSuggestionsDto })
   listSuggestions(@Param('id') id: string): Promise<BankSuggestionsDto> {
     return this.suggestions.list(id);
+  }
+
+  @Get('transactions/:id/return-suggestions')
+  @ApiOkResponse({ type: BankReturnSuggestionsDto })
+  listReturnSuggestions(
+    @Param('id') id: string,
+  ): Promise<BankReturnSuggestionsDto> {
+    return this.returnSuggestions.list(id);
+  }
+
+  @Post('transactions/:id/confirm-return')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: BankTransactionActionDto })
+  confirmReturn(@Param('id') id: string, @Body() dto: ConfirmBankReturnDto) {
+    return this.allocations.confirmReturn(id, dto);
   }
 
   @Get('transactions/:id/candidates')

@@ -1089,6 +1089,8 @@
     "uploadCredits_other": "{{count}} Zahlungseingänge zum Abgleich",
     "uploadDebitsSkipped_one": "{{count}} Zahlungsausgang übersprungen",
     "uploadDebitsSkipped_other": "{{count}} Zahlungsausgänge übersprungen",
+    "uploadReturnDebits_one": "{{count}} Rücklastschrift zu prüfen",
+    "uploadReturnDebits_other": "{{count}} Rücklastschriften zu prüfen",
     "uploadDuplicatesSkipped_one": "{{count}} Duplikat übersprungen",
     "uploadDuplicatesSkipped_other": "{{count}} Duplikate übersprungen",
     "uploadZeroSkipped_one": "{{count}} 0-€-Buchung übersprungen",
@@ -1345,6 +1347,28 @@
       "duplicateMessage": "Auf dieser Rechnung ist schon eine gleich hohe Überweisung erfasst. Trotzdem ein zweites Mal buchen?",
       "duplicateCancel": "Abbrechen",
       "duplicateConfirm": "Trotzdem buchen"
+    },
+    "returnDebit": {
+      "badge": "Rücklastschrift",
+      "heading": "Ursprüngliche Zahlung",
+      "infoText": "Bestätigen nimmt die Zahlung zurück, öffnet die Rechnung wieder und erledigt beide Umsätze.",
+      "noMatch": "Keine passende Zahlung gefunden.",
+      "loadFailed": "Vorschläge konnten nicht geladen werden.",
+      "invoices": "Rechnung: {{numbers}}",
+      "noInvoice": "Ohne Rechnung",
+      "confirm": "Rücklastschrift bestätigen",
+      "confirming": "Wird bestätigt…",
+      "pickPayment": "Zahlung auswählen.",
+      "confirmed": "Rechnung wieder offen, beide Umsätze erledigt.",
+      "confirmFailed": "Rücklastschrift konnte nicht bestätigt werden.",
+      "linked": "Bestätigt: Zahlung zurückgenommen, Rechnung wieder offen.",
+      "reason": {
+        "INVOICE_REFERENCE": "Rechnungsnr. im Text",
+        "SAME_IBAN": "Gleiche IBAN",
+        "SAME_AMOUNT": "Gleicher Betrag"
+      },
+      "takenBack": "Rücklastschrift: Zahlung zurückgenommen",
+      "noPayment": "Keine Zahlung – ignorieren möglich."
     }
   },
   "legacyOpenItems": {

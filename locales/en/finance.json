@@ -1089,6 +1089,8 @@
     "uploadCredits_other": "{{count}} incoming payments to reconcile",
     "uploadDebitsSkipped_one": "{{count}} outgoing payment skipped",
     "uploadDebitsSkipped_other": "{{count}} outgoing payments skipped",
+    "uploadReturnDebits_one": "{{count}} direct debit return to review",
+    "uploadReturnDebits_other": "{{count}} direct debit returns to review",
     "uploadDuplicatesSkipped_one": "{{count}} duplicate skipped",
     "uploadDuplicatesSkipped_other": "{{count}} duplicates skipped",
     "uploadZeroSkipped_one": "{{count}} 0 € entry skipped",
@@ -1345,6 +1347,28 @@
       "duplicateMessage": "A transfer of the same amount is already recorded on this invoice. Book it a second time anyway?",
       "duplicateCancel": "Cancel",
       "duplicateConfirm": "Book anyway"
+    },
+    "returnDebit": {
+      "badge": "Direct debit return",
+      "heading": "Original payment",
+      "infoText": "Confirming takes the payment back, reopens the invoice and settles both entries.",
+      "noMatch": "No matching payment found.",
+      "loadFailed": "Suggestions could not be loaded.",
+      "invoices": "Invoice: {{numbers}}",
+      "noInvoice": "No invoice",
+      "confirm": "Confirm return",
+      "confirming": "Confirming…",
+      "pickPayment": "Select a payment.",
+      "confirmed": "Invoice open again, both entries settled.",
+      "confirmFailed": "The return could not be confirmed.",
+      "linked": "Confirmed: payment taken back, invoice open again.",
+      "reason": {
+        "INVOICE_REFERENCE": "Invoice no. in text",
+        "SAME_IBAN": "Same IBAN",
+        "SAME_AMOUNT": "Same amount"
+      },
+      "takenBack": "Direct debit return: payment taken back",
+      "noPayment": "No payment – you can ignore it."
     }
   },
   "legacyOpenItems": {
