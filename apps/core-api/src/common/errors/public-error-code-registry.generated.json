@@ -33,6 +33,10 @@
       "public": true,
       "params": []
     },
+    "AGENT_PROPOSAL_ACTION_TYPE_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
     "AGENT_PROPOSAL_ORDER_CANCELLED": {
       "public": true,
       "params": []
@@ -42,6 +46,10 @@
       "params": []
     },
     "AGENT_PROPOSAL_ORDER_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_PAYLOAD_INVALID": {
       "public": true,
       "params": []
     },

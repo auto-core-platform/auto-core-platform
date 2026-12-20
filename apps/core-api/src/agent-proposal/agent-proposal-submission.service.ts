@@ -21,6 +21,12 @@ import {
   type PersistPendingAgentProposalInput,
 } from './agent-proposal-persistence.util.js';
 import { AgentProposalSubmitPayloadNormalizer } from './agent-proposal-submit-payload-normalizer.service.js';
+import { isHumanOnlyFloorAction } from '../agent-policy/agent-policy-floor.js';
+import { AgentPolicyService } from '../agent-policy/agent-policy.service.js';
+import {
+  sanitizeValidatorError,
+  unknownActionTypeException,
+} from './agent-proposal-submit-validation.js';
 
 /** Extra fields only server-side callers (e.g. the workshop command) may attach. */
 export type SubmitPendingActionOptions = {
@@ -45,6 +51,7 @@ export class AgentProposalSubmissionService {
     private readonly pendingActionExecutors: PendingActionExecutorService,
     private readonly policyEvaluator: AgentProposalPolicyEvaluator,
     private readonly submitPayloadNormalizer: AgentProposalSubmitPayloadNormalizer,
+    private readonly agentPolicy: AgentPolicyService,
   ) {}
 
   private async normalizeSubmitPayload(
@@ -60,10 +67,7 @@ export class AgentProposalSubmissionService {
     assertTenantWideSupervisor(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const traceId = dto.trace_id ?? randomUUID();
-    const payload =
-      dto.action_type === 'customer.update'
-        ? await this.normalizeSubmitPayload(dto.action_type, dto.payload_json)
-        : dto.payload_json;
+    const { tier, payload } = await this.validateCreateInput(dto);
 
     const created = await this.prisma.agentProposal.create({
       data: {
@@ -74,12 +78,54 @@ export class AgentProposalSubmissionService {
         preview_json: dto.preview_json
           ? (dto.preview_json as Prisma.InputJsonValue)
           : Prisma.JsonNull,
-        tier: dto.tier ?? AgentPolicyTier.PROPOSE,
+        tier,
         status: AgentProposalStatus.PENDING,
       },
     });
 
     return toAgentProposalResponseDto(created);
+  }
+
+  /**
+   * Only executable actions can be approved: an unknown type is rejected, a known type
+   * without an executor is recorded as manual-only (HUMAN_ONLY), and an executable
+   * type must pass its own payload validation (simulated in a rolled-back transaction).
+   */
+  private async validateCreateInput(
+    dto: CreateAgentProposalDto,
+  ): Promise<{ tier: AgentPolicyTier; payload: unknown }> {
+    const requestedTier = dto.tier ?? AgentPolicyTier.PROPOSE;
+    const executor = this.tryResolveExecutor(dto.action_type);
+    if (!executor) {
+      const known =
+        isHumanOnlyFloorAction(dto.action_type) ||
+        (await this.agentPolicy.getEffectiveRule(dto.action_type)) !== null;
+      if (!known) throw unknownActionTypeException(dto.action_type);
+      return { tier: AgentPolicyTier.HUMAN_ONLY, payload: dto.payload_json };
+    }
+    if (requestedTier === AgentPolicyTier.HUMAN_ONLY) {
+      return { tier: requestedTier, payload: dto.payload_json };
+    }
+    try {
+      const payload = await this.normalizeSubmitPayload(
+        dto.action_type,
+        dto.payload_json,
+      );
+      await this.simulatePendingAction(executor, payload);
+      return { tier: requestedTier, payload };
+    } catch (error) {
+      throw sanitizeValidatorError(error);
+    }
+  }
+
+  private tryResolveExecutor(
+    actionType: string,
+  ): ReturnType<PendingActionExecutorService['resolve']> | null {
+    try {
+      return this.pendingActionExecutors.resolve(actionType);
+    } catch {
+      return null;
+    }
   }
 
   async persistPendingAction(

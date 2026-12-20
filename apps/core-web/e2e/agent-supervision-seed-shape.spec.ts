@@ -32,11 +32,13 @@ const LINE_A = addLine('wo03-line-a', 'task-a', 'Bremsscheiben vorne', 17980)
 const LINE_B = addLine('wo03-line-b', 'task-b', 'Prüfplakette Ersatz', 450)
 const VEHICLE = agentProposal('vehicle-create', {
   actionType: 'vehicle.create',
+  tier: 'HUMAN_ONLY',
   payload: { customer_id: 'c-1', make: 'Skoda', model: 'Kodiaq', plate: 'W 24224 A' },
   order: null,
 })
 const DISCOUNT = agentProposal('apply-discount', {
   actionType: 'sales_order.apply_discount',
+  tier: 'HUMAN_ONLY',
   payload: { sales_order_id: 'so-1', discount_percent: 5, reason: 'Treuerabatt' },
   order: null,
 })
@@ -69,7 +71,7 @@ test.describe('UI audit seed proposals in "Nur ausstehend" (AUT-2224)', () => {
     expect(errors, 'console or network errors').toEqual([])
   })
 
-  test('WHEN tenant-wide proposals are open THEN vehicle, discount and the HUMAN_ONLY refund show without site and without approve', async ({ page }, testInfo) => {
+  test('WHEN tenant-wide proposals are open THEN vehicle, discount and refund are manual-only: no approve, discount shows "Nur manuell"', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 900 })
     const errors = watchErrors(page)
     await openSupervision(page, [VEHICLE, DISCOUNT, REFUND])
@@ -79,13 +81,14 @@ test.describe('UI audit seed proposals in "Nur ausstehend" (AUT-2224)', () => {
       await expect(card).toBeVisible()
       await expect(card.getByTestId(`other-site-hint-${proposal.id}`)).toHaveCount(0)
     }
-    await expect(page.getByTestId(`approve-btn-${VEHICLE.id}`)).toBeEnabled()
-    await expect(page.getByTestId(`approve-btn-${DISCOUNT.id}`)).toBeEnabled()
-    await expect(page.getByTestId(`approve-btn-${REFUND.id}`)).toHaveCount(0)
-    await expect(page.getByTestId(`select-${REFUND.id}`)).toHaveCount(0)
+    for (const proposal of [VEHICLE, DISCOUNT, REFUND]) {
+      await expect(page.getByTestId(`approve-btn-${proposal.id}`)).toHaveCount(0)
+      await expect(page.getByTestId(`select-${proposal.id}`)).toHaveCount(0)
+      await expect(page.getByTestId(`proposal-card-${proposal.id}`).getByText(DE_AGENT.approvals.doManually)).toBeVisible()
+    }
+    await expect(page.getByTestId(`reject-btn-${DISCOUNT.id}`)).toBeEnabled()
     await expect(page.getByTestId(`reject-btn-${REFUND.id}`)).toBeEnabled()
-    await expect(page.getByTestId(`proposal-card-${REFUND.id}`).getByText(DE_AGENT.approvals.doManually)).toBeVisible()
-    await testInfo.attach('seed-tenant-wide-human-only-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    await testInfo.attach('seed-discount-manual-only-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
     expect(errors, 'console or network errors').toEqual([])
   })
 
