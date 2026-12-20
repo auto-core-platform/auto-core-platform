@@ -62,67 +62,59 @@ describe('useSalesOrderDraft', () => {
   })
 })
 
-describe('useSalesOrderDraft slow first save (AUT-3351)', () => {
+describe('useSalesOrderDraft create retry (AUT-3351)', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  const setup = (createDelayMs: number) => {
-    const create = vi.fn(
-      () => new Promise((resolve) => setTimeout(() => resolve({ id: 'so-1', items: [{ id: 'line-1' }] }), createDelayMs)),
-    )
-    const update = vi.fn().mockResolvedValue({ id: 'so-1', items: [{ id: 'line-1' }] })
+  const setup = (create: ReturnType<typeof vi.fn>, update: ReturnType<typeof vi.fn>) => {
     asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: create })
     asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: update })
-    const hook = renderHook(() => {
+    return renderHook(() => {
       const form = useForm<SalesOrderForm>({ defaultValues: { customer_id: 'cust-1', notes: '', items: [row] } })
       void form.formState.isDirty
       const draft = useSalesOrderDraft(form, toSalesOrderPayload)
       return { form, draft }
     })
-    return { create, update, ...hook }
   }
 
-  it('creates the order once when the first save takes longer than the debounce, without further input', async () => {
-    const { create, update, result } = setup(1600)
-    act(() => {
-      result.current.form.setValue('notes', 'a', { shouldDirty: true })
-    })
-    await new Promise((resolve) => setTimeout(resolve, 4500))
-    expect(create).toHaveBeenCalledTimes(1)
-    expect(update).not.toHaveBeenCalled()
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({ idempotencyKey: expect.any(String) }))
-    expect(create.mock.calls[0]).not.toContainEqual(expect.objectContaining({ signal: expect.anything() }))
-  }, 10000)
+  it('retries a create whose response was lost with the same key and payload, then updates the edit', async () => {
+    const create = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValue({ id: 'so-1', items: [{ id: 'line-1' }] })
+    const update = vi.fn().mockResolvedValue({ id: 'so-1', items: [{ id: 'line-1' }] })
+    const { result } = setup(create, update)
 
-  it('sends an edit made during the create as one update of the same order', async () => {
-    const { create, update, result } = setup(1600)
-    act(() => {
-      result.current.form.setValue('notes', 'a', { shouldDirty: true })
+    await act(async () => {
+      await result.current.draft.flush()
     })
-    await waitFor(() => expect(create).toHaveBeenCalledTimes(1), { timeout: 3000 })
-    act(() => {
-      result.current.form.setValue('items.0.quantity', 7, { shouldDirty: true })
-    })
-    await waitFor(() => expect(update).toHaveBeenCalledTimes(1), { timeout: 5000 })
-    await new Promise((resolve) => setTimeout(resolve, 2000))
     expect(create).toHaveBeenCalledTimes(1)
-    expect(update).toHaveBeenCalledTimes(1)
-    expect(update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: 'so-1',
-        data: expect.objectContaining({ items: [expect.objectContaining({ quantity: 7 })] }),
-      }),
-    )
-  }, 12000)
 
-  it('creates exactly one order on a double click on done', async () => {
-    const { create, result } = setup(300)
     act(() => {
-      result.current.form.setValue('notes', 'a', { shouldDirty: true })
+      result.current.form.setValue('items.0.quantity', 5, { shouldDirty: true })
     })
     await act(async () => {
-      await Promise.all([result.current.draft.finish(), result.current.draft.finish()])
+      await result.current.draft.flush()
+    })
+
+    expect(create).toHaveBeenCalledTimes(2)
+    const [first, second] = create.mock.calls.map(([arg]) => arg)
+    expect(second.idempotencyKey).toBe(first.idempotencyKey)
+    expect(second.items[0].quantity).toBe(first.items[0].quantity)
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(update).toHaveBeenCalledWith({
+      id: 'so-1',
+      data: expect.objectContaining({ items: [expect.objectContaining({ id: 'line-1', quantity: 5 })] }),
+    })
+  })
+
+  it('never passes an abort signal to the create, so a new order cannot be cut off halfway', async () => {
+    const create = vi.fn().mockResolvedValue({ id: 'so-1', items: [{ id: 'line-1' }] })
+    const { result } = setup(create, vi.fn())
+    await act(async () => {
+      await result.current.draft.flush()
     })
     expect(create).toHaveBeenCalledTimes(1)
+    expect(create.mock.calls[0][0]).not.toHaveProperty('signal')
   })
 })
 

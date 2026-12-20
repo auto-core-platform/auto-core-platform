@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockInventoryItem, createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
 const PHONE = { width: 375, height: 812 }
@@ -37,7 +38,7 @@ async function mockSlowOrders(page: Page, delayMs: number) {
     if (route.request().method() === 'PATCH') patches.push(route.request().postDataJSON())
     await route.fulfill({ json: saved('so-slow-1') })
   })
-  return { created, keys, patches }
+  return { created, keys, patches, customer }
 }
 
 async function pickCustomerAndPart(page: Page) {
@@ -68,25 +69,31 @@ test.describe('New sales order on a slow connection (AUT-3351)', () => {
     })
   }
 
-  test('WHEN a quantity is typed while the order is being created THEN it is saved afterwards as one change to the same order', async ({ page }, testInfo) => {
-    const server = await mockSlowOrders(page, 1500)
-    await pickCustomerAndPart(page)
-    await expect.poll(() => server.created.length).toBe(1)
+  for (const delayMs of [400, 800, 1500, 5000]) {
+    test(`WHEN a quantity is typed while the order is being created (${delayMs} ms) THEN it is saved afterwards as one change to the same order`, async ({ page }, testInfo) => {
+      const server = await mockSlowOrders(page, delayMs)
+      await pickCustomerAndPart(page)
+      await expect.poll(() => server.created.length).toBe(1)
 
-    await page.locator('input[type="number"]').first().fill('3')
-    await expect.poll(() => server.patches.length, { timeout: 10000 }).toBe(1)
-    await page.waitForTimeout(2500)
+      const quantity = page.locator('input[type="number"]').first()
+      await quantity.fill('3')
+      await expect.poll(() => server.patches.length, { timeout: delayMs + 10000 }).toBe(1)
+      await page.waitForTimeout(2500)
 
-    expect(server.created).toHaveLength(1)
-    expect(server.patches).toHaveLength(1)
-    expect(server.patches[0].items[0]).toMatchObject({ id: 'line-1', quantity: 3 })
-    await testInfo.attach('sales-order-slow-edit-during-create-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-  })
+      expect(server.created).toHaveLength(1)
+      expect(server.patches).toHaveLength(1)
+      expect(server.patches[0].items[0]).toMatchObject({ id: 'line-1', quantity: 3 })
+      await quantity.scrollIntoViewIfNeeded()
+      await expect(quantity).toHaveValue('3')
+      await expect(page.getByText(deCommon.documentSave.saved)).toBeVisible()
+      await testInfo.attach(`sales-order-slow-${delayMs}ms-edit-during-create-de-375`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
 
   test('WHEN Done is double-clicked quickly THEN exactly one order is created and its detail page opens', async ({ page }, testInfo) => {
     const server = await mockSlowOrders(page, 600)
     await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-slow-1'), (route) =>
-      route.fulfill({ json: { ...createMockSalesOrder({ id: 'so-slow-1', order_number: 'SO-2026-0800', status: 'DRAFT' }), items: [] } }),
+      route.fulfill({ json: { ...createMockSalesOrder({ id: 'so-slow-1', order_number: 'SO-2026-0800', status: 'DRAFT', customer: server.customer }), items: [] } }),
     )
     await pickCustomerAndPart(page)
     await page.getByRole('button', { name: deSales.orders.create.done }).dblclick({ delay: 20 })

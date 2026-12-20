@@ -45,26 +45,31 @@ function initialSaved(
 
 type SavedOrder = { id: string; items: { id: string }[] }
 
+type PendingCreate = { key: string; payload: SalesOrderPayload }
+type Mutations = {
+  create: { mutateAsync: (data: SalesOrderPayload & { idempotencyKey?: string }) => Promise<SavedOrder> }
+  update: { mutateAsync: (args: { id: string; data: SalesOrderPayload }) => Promise<SavedOrder> }
+}
+
 /**
  * Updates the stored order, or creates it on the first save (and remembers its id). The create is never aborted and
- * carries an idempotency key, so a repeated request cannot make a second order; the key is renewed once it succeeded.
+ * carries an idempotency key. A create whose response was lost is retried with the same key AND the same payload
+ * (the server then replays the stored order); newer edits go out as an update afterwards. Returns what was sent.
  */
 async function persistDraft(
   orderIdRef: { current: string | null },
-  keyRef: { current: string },
-  mutations: {
-    create: { mutateAsync: (data: SalesOrderPayload & { idempotencyKey?: string }) => Promise<SavedOrder> }
-    update: { mutateAsync: (args: { id: string; data: SalesOrderPayload }) => Promise<SavedOrder> }
-  },
+  pendingRef: { current: PendingCreate | null },
+  mutations: Mutations,
   payload: SalesOrderPayload,
-): Promise<SavedOrder> {
+): Promise<{ saved: SavedOrder; sent: SalesOrderPayload }> {
   if (orderIdRef.current) {
-    return mutations.update.mutateAsync({ id: orderIdRef.current, data: payload })
+    return { saved: await mutations.update.mutateAsync({ id: orderIdRef.current, data: payload }), sent: payload }
   }
-  const saved = await mutations.create.mutateAsync({ ...payload, idempotencyKey: keyRef.current })
+  const pending = (pendingRef.current ??= { key: crypto.randomUUID(), payload })
+  const saved = await mutations.create.mutateAsync({ ...pending.payload, idempotencyKey: pending.key })
   orderIdRef.current = saved.id
-  keyRef.current = crypto.randomUUID()
-  return saved
+  pendingRef.current = null
+  return { saved, sent: pending.payload }
 }
 
 /** A new order needs a customer and a line; an existing draft keeps saving (e.g. after its last line was removed). */
@@ -103,17 +108,19 @@ async function saveLiveDraft(
   toPayload: (data: SalesOrderForm) => SalesOrderPayload,
   refs: {
     orderIdRef: { current: string | null }
-    createKeyRef: { current: string }
+    pendingCreateRef: { current: PendingCreate | null }
     lastSavedRef: { current: string | null }
   },
-  mutations: Parameters<typeof persistDraft>[2],
-) {
+  mutations: Mutations,
+): Promise<void> {
   const snapshot = saveTarget(form, refs.orderIdRef.current !== null)
   if (!snapshot) return
   const payload = toPayload(snapshot)
   if (JSON.stringify(payload) === refs.lastSavedRef.current) return
-  const saved = await persistDraft(refs.orderIdRef, refs.createKeyRef, mutations, payload)
-  refs.lastSavedRef.current = recordSavedLines(form, payload, saved.items ?? [])
+  const { saved, sent } = await persistDraft(refs.orderIdRef, refs.pendingCreateRef, mutations, payload)
+  refs.lastSavedRef.current = recordSavedLines(form, sent, saved.items ?? [])
+  // A retried create carried older content: send the current form as an update of the created order.
+  if (sent !== payload) await saveLiveDraft(form, toPayload, refs, mutations)
 }
 
 /**
@@ -155,7 +162,7 @@ export function useSalesOrderDraft(
 ) {
   const navigate = useNavigate()
   const orderIdRef = useRef<string | null>(existingOrderId ?? null)
-  const createKeyRef = useRef(crypto.randomUUID())
+  const pendingCreateRef = useRef<PendingCreate | null>(null)
   const lastSavedRef = useRef<string | null>(initialSaved(form, toPayload, existingOrderId))
   const mutationsRef = useLatestMutations()
 
@@ -165,7 +172,7 @@ export function useSalesOrderDraft(
   // request halfway, a new line is not sent twice and a new order is created exactly once, however slow the line.
   const saveDraftNow = useCallback(
     () =>
-      saveLiveDraft(form, toPayload, { orderIdRef, createKeyRef, lastSavedRef }, mutationsRef.current),
+      saveLiveDraft(form, toPayload, { orderIdRef, pendingCreateRef, lastSavedRef }, mutationsRef.current),
     [toPayload, form, mutationsRef],
   )
 
