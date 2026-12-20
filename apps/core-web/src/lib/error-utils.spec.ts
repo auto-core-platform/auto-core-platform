@@ -191,7 +191,7 @@ describe('getErrorMessage', () => {
       thrown = error
     }
 
-    expect(getErrorMessage(thrown, 'fallback')).toBe('Fiskalperiode ist gesperrt (Sperrdatum 30.11.2026). Buchen Sie mit Datum im offenen Monat oder korrigieren Sie per Gegenbuchung im offenen Monat.')
+    expect(getErrorMessage(thrown, 'fallback')).toBe('Fiskalperiode ist gesperrt (Sperrdatum 30.11.2026). Datum im offenen Monat wählen.')
   })
 
   it('does not leak raw backend message from Response and maps known code', async () => {

@@ -27,6 +27,7 @@ async function mockBill(page: Page, options: Options = {}) {
     : []
   const view = () => ({
     ...createMockPurchaseBill({ id: BILL_ID, vendor_invoice_number: 'UIA-ER-02', vendor, status: state.status, total_amount: '100.00', lines: LINES }),
+    invoice_date: '2026-11-14',
     paid_amount: payments.length ? '100.00' : '0.00',
     open_amount: payments.length ? '0.00' : '100.00',
     payments,
@@ -174,7 +175,7 @@ test.describe('AUT-1539: Gebuchte Eingangsrechnung stornieren und als Entwurf ko
     await dialog.getByRole('button', { name: CANCEL.confirm }).click()
 
     await expect(dialog.getByRole('alert')).toContainText('Sperrdatum 30.11.2026')
-    await expect(dialog.getByRole('alert')).toContainText('im offenen Monat')
+    await expect(dialog.getByRole('alert')).toContainText('Datum im offenen Monat')
     await testInfo.attach('purchase-bill-cancel-period-locked-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 

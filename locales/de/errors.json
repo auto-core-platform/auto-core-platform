@@ -4,7 +4,7 @@
     "requestTimeout": "Der Server antwortet nicht. Bitte erneut versuchen."
   },
   "lockedOn": {
-    "FISCAL_PERIOD_LOCKED": "Fiskalperiode ist gesperrt (Sperrdatum {{lockDay}}). Buchen Sie mit Datum im offenen Monat oder korrigieren Sie per Gegenbuchung im offenen Monat.",
+    "FISCAL_PERIOD_LOCKED": "Fiskalperiode ist gesperrt (Sperrdatum {{lockDay}}). Datum im offenen Monat wählen.",
     "BANK_PERIOD_LOCKED": "Buchungstag ist gesperrt (Sperrdatum {{lockDay}}). In offener Periode buchen."
   },
   "codes": {

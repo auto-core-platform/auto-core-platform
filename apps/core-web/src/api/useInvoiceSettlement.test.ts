@@ -58,7 +58,7 @@ describe('throwIfSettlementResponseNotOk', () => {
     }
 
     expect(getErrorCode(thrown)).toBe('FISCAL_PERIOD_LOCKED')
-    expect(getErrorMessage(thrown, 'Reconciliation failed')).toBe('Fiskalperiode ist gesperrt (Sperrdatum 30.11.2026). Buchen Sie mit Datum im offenen Monat oder korrigieren Sie per Gegenbuchung im offenen Monat.')
+    expect(getErrorMessage(thrown, 'Reconciliation failed')).toBe('Fiskalperiode ist gesperrt (Sperrdatum 30.11.2026). Datum im offenen Monat wählen.')
   })
 
   it('maps SETTLEMENT_NOTHING_OUTSTANDING to the localized German error line', () => {

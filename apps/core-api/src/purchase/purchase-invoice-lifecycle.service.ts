@@ -24,19 +24,45 @@ export const PURCHASE_INVOICE_CANCEL_ERROR_CODES = {
 
 /**
  * AUT-2878: posting or cancelling a bill changes the books of the bill's period, so the lock date applies.
- * Bills carry no site or legal entity yet, so the tenant's primary legal entity decides (tenant-scoped).
+ * Bills carry no legal entity of their own; like the accounting export, the owner is the entity of the sites of
+ * the bill's purchase orders. A bill spanning several entities must be open in every one of them; a bill
+ * without order sites falls back to the tenant's primary entity.
  */
 async function assertBillPeriodOpen(
   tx: Prisma.TransactionClient,
   tenantId: string,
+  invoiceId: string,
   invoiceDate: Date,
 ): Promise<void> {
-  await lockFinanceSettingsAndAssertOpen(
-    tx,
-    tenantId,
-    invoiceDate,
-    await resolveLegalEntityId(tx, tenantId),
+  const lines = await tx.purchaseInvoiceLine.findMany({
+    where: { purchase_invoice_id: invoiceId, tenant_id: tenantId },
+    select: {
+      purchase_order_item: {
+        select: {
+          purchase_order: {
+            select: { site: { select: { legal_entity_id: true } } },
+          },
+        },
+      },
+    },
+  });
+  const entityIds = new Set(
+    (lines ?? []).flatMap((line) => {
+      const id = line.purchase_order_item?.purchase_order.site?.legal_entity_id;
+      return id ? [id] : [];
+    }),
   );
+  if (entityIds.size === 0) {
+    const primary = await resolveLegalEntityId(tx, tenantId);
+    if (primary) entityIds.add(primary);
+  }
+  if (entityIds.size === 0) {
+    await lockFinanceSettingsAndAssertOpen(tx, tenantId, invoiceDate, null);
+    return;
+  }
+  for (const entityId of entityIds) {
+    await lockFinanceSettingsAndAssertOpen(tx, tenantId, invoiceDate, entityId);
+  }
 }
 
 function fail(code: string, message: string): never {
@@ -75,7 +101,7 @@ export class PurchaseInvoiceLifecycleService {
         });
       }
 
-      await assertBillPeriodOpen(tx, tenantId, invoice.invoice_date);
+      await assertBillPeriodOpen(tx, tenantId, id, invoice.invoice_date);
 
       // 2. Count lines atomically
       const lineCount = await tx.purchaseInvoiceLine.count({
@@ -149,13 +175,11 @@ export class PurchaseInvoiceLifecycleService {
         );
       }
 
-      const bill = await tx.purchaseInvoice.findFirst({
+      const bill = await tx.purchaseInvoice.findFirstOrThrow({
         where: { id, tenant_id: tenantId },
         select: { invoice_date: true },
       });
-      if (bill) {
-        await assertBillPeriodOpen(tx, tenantId, bill.invoice_date);
-      }
+      await assertBillPeriodOpen(tx, tenantId, id, bill.invoice_date);
 
       const activePayments = await tx.purchaseInvoicePayment.count({
         where: {

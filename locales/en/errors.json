@@ -4,7 +4,7 @@
     "requestTimeout": "The server is not responding. Please try again."
   },
   "lockedOn": {
-    "FISCAL_PERIOD_LOCKED": "Fiscal period locked (lock date {{lockDay}}). Post with a date in the open month, or correct with a counter-entry in the open month.",
+    "FISCAL_PERIOD_LOCKED": "Fiscal period locked (lock date {{lockDay}}). Use a date in the open month.",
     "BANK_PERIOD_LOCKED": "Booking day locked (lock date {{lockDay}}). Book in an open period."
   },
   "codes": {
