@@ -62,6 +62,21 @@ describe('import wizard logic', () => {
     ).toBe(true)
   })
 
+  it('WHEN an open-item file has an error row THEN apply stays blocked even above the error threshold', () => {
+    const job = mockJob({ totals: { rows: 3, create: 2, update: 0, skip: 0, error: 1 } })
+    const base = { dryRunJob: job, dryRunStale: false, errorThreshold: 5, isApplying: false }
+
+    expect(canApplyImport({ ...base, entityType: 'LEGACY_OPEN_ITEM' })).toBe(false)
+    expect(canApplyImport({ ...base, entityType: 'CUSTOMER' })).toBe(true)
+    expect(
+      canApplyImport({
+        ...base,
+        entityType: 'LEGACY_OPEN_ITEM',
+        dryRunJob: mockJob({ totals: { rows: 3, create: 3, update: 0, skip: 0, error: 0 } }),
+      }),
+    ).toBe(true)
+  })
+
   it('blocks apply when errors exceed threshold or dry-run is stale', () => {
     const job = mockJob({ totals: { rows: 1, create: 0, update: 0, skip: 0, error: 2 } })
 

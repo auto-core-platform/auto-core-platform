@@ -8,7 +8,7 @@ import { trackFlowErrors } from './helpers/flow-errors'
 
 type ImportJobMock = {
   id: string
-  entity_type: 'CUSTOMER' | 'VEHICLE'
+  entity_type: 'CUSTOMER' | 'VEHICLE' | 'LEGACY_OPEN_ITEM'
   source_system: string
   file_name: string
   file_sha256: string
@@ -95,6 +95,39 @@ test('AUT-1037: import history shows its empty message only after a successful e
   await expect(empty).toHaveCount(0)
   await expect(page.getByText(DE_COMMON.dataTable.noResults, { exact: true })).toHaveCount(0)
   await testInfo.attach('import-history-load-failed-375', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
+test('AUT-2966: open-item import with an error row shows Nicht übernommen, only the published run is the current snapshot (375px)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await installSettingsShellMocks(page)
+  await installImportMocks(page, {})
+  const history = DE_SETTINGS.dataImport.history
+  const openItemJob = (id: string, error: number, createdAt: string) =>
+    createMockImportJob({
+      id,
+      entity_type: 'LEGACY_OPEN_ITEM',
+      file_name: `${id}.csv`,
+      status: 'APPLIED',
+      totals: { rows: 3, create: 2, update: 0, skip: 0, error },
+      created_at: createdAt,
+      applied_at: createdAt,
+    })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/imports'), (route) => {
+    const data = [
+      openItemJob('stand-mit-fehler', 1, '2026-10-03T12:00:00.000Z'),
+      openItemJob('stand-ok', 0, '2026-10-02T12:00:00.000Z'),
+    ]
+    return route.fulfill({ json: { data, meta: { total: data.length, page: 1, limit: 20 } } })
+  })
+
+  await page.goto('/settings/data-import')
+  await page.getByRole('tab', { name: DE_SETTINGS.dataImport.view.history }).click()
+  await expect(page.getByText(history.notApplied, { exact: true })).toBeVisible()
+  await expect(page.getByText(history.currentSnapshot, { exact: true })).toHaveCount(1)
+  await testInfo.attach('open-item-history-not-applied-current-de-375', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
 })
 
 async function installImportMocks(

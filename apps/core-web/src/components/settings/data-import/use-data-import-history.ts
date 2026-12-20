@@ -19,7 +19,7 @@ import {
 import { triggerBlobDownload } from '@/lib/download'
 import { getErrorMessage } from '@/lib/error-utils'
 
-import { createImportHistoryColumns } from './import-history-columns'
+import { createImportHistoryColumns, findCurrentOpenItemJobId } from './import-history-columns'
 
 const HISTORY_POLL_MS = 5000
 
@@ -94,9 +94,10 @@ export function useDataImportHistory(openJob: (jobId: string) => void) {
   )
 
   const rowBehaviour = useRegistryRowBehaviour({ access, definitions, runContext, tableBehaviour })
+  const currentOpenItemJobId = findCurrentOpenItemJobId(jobsQuery.data?.data ?? [])
   const columns = React.useMemo(
-    () => createImportHistoryColumns(t),
-    [t],
+    () => createImportHistoryColumns(t, currentOpenItemJobId),
+    [t, currentOpenItemJobId],
   )
 
   const rows = jobsQuery.data?.data ?? []

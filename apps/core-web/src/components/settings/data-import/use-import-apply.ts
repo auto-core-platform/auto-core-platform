@@ -45,6 +45,7 @@ function canStartApply(params: {
 }
 
 function applyIsEnabled(params: {
+  entityType: ImportEntityTypeUi
   dryRunJob: ImportJob | null
   dryRunStale: boolean
   errorThreshold: number
@@ -55,6 +56,7 @@ function applyIsEnabled(params: {
   return (
     params.sourceIsCurrent &&
     canApplyImport({
+      entityType: params.entityType,
       dryRunJob: params.dryRunJob,
       dryRunStale: params.dryRunStale,
       errorThreshold: params.errorThreshold,
@@ -98,6 +100,7 @@ export function useImportApply(params: {
   const applyInFlightRef = React.useRef(false)
 
   const applyEnabled = applyIsEnabled({
+    entityType: params.entityType,
     dryRunJob: params.dryRunJob,
     dryRunStale: params.dryRunStale,
     errorThreshold: params.errorThreshold,

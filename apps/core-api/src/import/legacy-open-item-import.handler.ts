@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { BadRequestException } from '@nestjs/common';
 import {
   ImportEntityType,
   ImportJobStatus,
@@ -6,6 +7,7 @@ import {
   MigrationRunStatus,
   type Prisma,
 } from '@prisma/client';
+import { IMPORT_ERROR_CODES } from './import.constants.js';
 import type { ParsedCsv } from './csv-parse.util.js';
 import type { SerializedImportJob } from './import-job.serializer.js';
 import type {
@@ -94,6 +96,14 @@ export class LegacyOpenItemImportHandler extends RowByRowImportHandler {
   }
 
   async apply(input: ImportApplyInput): Promise<SerializedImportJob> {
+    // An incomplete snapshot is never published, so it is not applied at all.
+    if (input.rows.some((row) => row.action === ImportRowAction.ERROR)) {
+      throw new BadRequestException({
+        code: IMPORT_ERROR_CODES.OPEN_ITEM_SNAPSHOT_HAS_ERRORS,
+        message:
+          'Open items with error rows are not applied: fix the file and import it again',
+      });
+    }
     const runId = await this.ensureRun(input);
     const result = await super.apply(input);
     if (runId && result.status === ImportJobStatus.APPLIED) {

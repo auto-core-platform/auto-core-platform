@@ -123,6 +123,33 @@ describe('DataImportHistoryView', () => {
     expect(screen.queryByText(di.history.description)).toBeNull()
   })
 
+  it('WHEN an open-item import had error rows THEN the history says Nicht übernommen and marks only the published job as current', async () => {
+    const openItem = (id: string, error: number, createdAt: string): ImportJobListItem => ({
+      ...jobs[1],
+      id,
+      entity_type: 'LEGACY_OPEN_ITEM',
+      file_name: `${id}.csv`,
+      totals: { create: 2, update: 0, skip: 0, error },
+      created_at: createdAt,
+    })
+    renderHistory('ADMIN', {
+      data: {
+        data: [
+          openItem('failed-run', 1, '2026-01-03T00:00:00.000Z'),
+          openItem('published-run', 0, '2026-01-02T00:00:00.000Z'),
+          openItem('older-run', 0, '2026-01-01T00:00:00.000Z'),
+        ],
+        meta: { total: 3, page: 1, limit: 20 },
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    expect(await screen.findByText(di.history.notApplied)).toBeInTheDocument()
+    expect(screen.getAllByText(deEnums.status.APPLIED)).toHaveLength(2)
+    expect(screen.getAllByText(di.history.currentSnapshot)).toHaveLength(1)
+  })
+
   it('WHEN an import run by a known user is listed THEN the user column shows that user name', async () => {
     renderHistory()
 

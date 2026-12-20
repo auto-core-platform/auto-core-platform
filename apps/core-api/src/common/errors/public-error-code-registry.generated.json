@@ -1798,6 +1798,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_OPEN_ITEM_SNAPSHOT_HAS_ERRORS": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_OWNER_CONTACT_CONFLICT": {
       "public": true,
       "params": []

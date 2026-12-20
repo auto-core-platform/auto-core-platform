@@ -2520,6 +2520,12 @@
         "badge": "Preissprung > {{percent}} %",
         "acceptRow": "Preissprung akzeptieren"
       },
+      "snapshotBlocked": {
+        "title_one": "{{count}} Zeile fehlerhaft",
+        "title_other": "{{count}} Zeilen fehlerhaft",
+        "description": "Der neue Stand wird erst übernommen, wenn alle Zeilen stimmen. Fehlerliste laden, Datei korrigieren und ganz neu einspielen.",
+        "reason": "Fehlerzeilen: Datei korrigieren und neu einspielen"
+      },
       "maxErrors": "Max. Fehler für Import",
       "rowFilter": "Zeilenfilter",
       "filter": {
@@ -2604,6 +2610,8 @@
       "description": "Alle Importe dieses Mandanten, neueste zuerst.",
       "empty": "Noch keine Importe vorhanden.",
       "loadFailed": "Importverlauf konnte nicht geladen werden.",
+      "notApplied": "Nicht übernommen",
+      "currentSnapshot": "Aktueller Stand",
       "anonymousUser": "Unbekannt",
       "rowAria": "Import {{file}}",
       "totals": "Neu {{create}} · Aktualisiert {{update}} · Übersprungen {{skip}} · Fehler {{error}}",
