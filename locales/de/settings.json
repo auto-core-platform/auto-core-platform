@@ -2334,6 +2334,7 @@
     "leftOut": {
       "summary_one": "{{count}} Beleg fehlt in der Datei ({{amount}}), bitte manuell buchen.",
       "summary_other": "{{count}} Belege fehlen in der Datei ({{amount}}), bitte manuell buchen.",
+      "showInReadiness": "In der Bereitschaft anzeigen",
       "download": "Liste herunterladen",
       "noNumber": "Ohne Nummer",
       "historySummary_one": "{{count}} Beleg nicht in der Datei ({{amount}})",

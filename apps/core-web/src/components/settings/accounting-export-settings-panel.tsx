@@ -786,6 +786,7 @@ export function AccountingExportSettingsPanel({
             gross={preview.leftOut.grossTotal}
             documents={preview.leftOut.documents}
             filename={`left-out-documents_${preview.dateFrom}_${preview.dateTo}.csv`}
+            scope={{ legalEntityId, dateFrom, dateTo }}
           />
 
           {preview.documentCount === 0 && preview.blockers.length === 0 && preview.leftOut.documentCount === 0 ? (
