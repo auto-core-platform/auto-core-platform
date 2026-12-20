@@ -15,7 +15,7 @@ import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { isCustomerUpdateOptimisticEligible } from '@/features/interaction/customer-vehicle-update-eligibility'
 import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
-import { infiniteListQueryOptions, refreshInfiniteLists } from '@/lib/infinite-list-query'
+import { infiniteListQueryOptions, refreshInfiniteLists, removeRowFromInfiniteLists } from '@/lib/infinite-list-query'
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { patchRecordInCache, restoreRecordFields } from '@/lib/optimistic-record-patch'
 
@@ -224,7 +224,9 @@ export function useDeleteCustomer() {
             }
             return response.json()
         },
-        onSuccess: () => {
+        onSuccess: (_result, id) => {
+            // Cursor lists keep their loaded pages: the row is removed and the count adjusted, not refetched (AUT-2817).
+            removeRowFromInfiniteLists(queryClient, customerKeys.cursorLists(), id)
             queryClient.invalidateQueries({ queryKey: customerKeys.all })
         },
     })
