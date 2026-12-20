@@ -1279,4 +1279,103 @@ describe('Accounting export (e2e)', () => {
     );
     expect(response.body.fiscalYearStartMonth).toBe('1');
   });
+
+  it('AUT-2879: creates the export for a bill with a return line instead of failing with 500', async () => {
+    await seedDeAccountingExportProfile(prisma, tenantA.tenantId, deEntityId, {
+      isEnabled: true,
+      serializerParams: {
+        ...STOCK_ACCOUNT_PARAMS,
+        purchaseExpenseAccount: '3400',
+      },
+    });
+    const vendor = await tenantPrisma.vendor.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        name: 'Rueckgabe Lieferant',
+        email: `aut2879-${randomUUID()}@example.com`,
+        account_number: '70001',
+      },
+    });
+    const order = await tenantPrisma.purchaseOrder.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        site_id: deSiteId,
+        vendor_id: vendor.id,
+        order_number: `PO-2879-${randomUUID().slice(0, 8)}`,
+        items: {
+          create: {
+            tenant_id: tenantA.tenantId,
+            catalog_item_id: catalogItemId,
+            quantity: 2,
+          },
+        },
+      },
+      select: { items: { select: { id: true } } },
+    });
+    const orderItemId = order.items[0].id;
+    const bill = await tenantPrisma.purchaseInvoice.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        vendor_id: vendor.id,
+        vendor_invoice_number: 'ER-2879-RET',
+        status: 'POSTED',
+        invoice_date: new Date(Date.UTC(2026, 7, 10)),
+        due_date: new Date(Date.UTC(2026, 8, 10)),
+        total_amount: 205.9,
+      },
+    });
+    await tenantPrisma.purchaseInvoiceLine.createMany({
+      data: [
+        {
+          description: 'Teil',
+          quantity: 2,
+          unit_price: 100,
+          tax_rate: 19,
+          line_total: 238,
+        },
+        {
+          description: 'Rueckgabe',
+          quantity: -1,
+          unit_price: 30,
+          tax_rate: 7,
+          line_total: -32.1,
+        },
+      ].map((line) => ({
+        ...line,
+        tenant_id: tenantA.tenantId,
+        purchase_invoice_id: bill.id,
+        purchase_order_item_id: orderItemId,
+      })),
+    });
+    await openFinancePeriod();
+    await closeFinancePeriod(prisma, tenantA.tenantId, '2026-08-31');
+
+    const range = {
+      legalEntityId: deEntityId,
+      dateFrom: '2026-08-01',
+      dateTo: '2026-08-31',
+    };
+    const preview = await previewExport(range).expect(200);
+    expect(preview.body.blockers).toEqual([]);
+    expect(preview.body.canGenerate).toBe(true);
+
+    const generated = await generateExport({
+      ...range,
+      previewHash: preview.body.previewHash,
+      profileVersion: preview.body.profileVersion,
+      idempotencyKey: `export-${randomUUID()}`,
+      acknowledgeOverlap: true,
+    }).expect(201);
+
+    const download = await downloadExport(generated.body.id);
+    const lines = decodeDatevCsv(download.body as Buffer)
+      .trimEnd()
+      .split('\r\n')
+      .slice(2)
+      .map((line) => line.split(';'));
+    expect(lines.map((fields) => [fields[1], fields[0]])).toEqual([
+      ['"S"', '32,10'],
+      ['"H"', '238,00'],
+    ]);
+  });
 });
