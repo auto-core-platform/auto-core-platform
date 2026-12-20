@@ -37023,6 +37023,14 @@
                 "$ref": "#/components/schemas/PurchaseTaxCode"
               }
             ]
+          },
+          "exportTaxRate": {
+            "type": "number",
+            "nullable": true,
+            "enum": [
+              19,
+              7
+            ]
           }
         },
         "required": [
@@ -37166,6 +37174,10 @@
                 "$ref": "#/components/schemas/PurchaseTaxCode"
               }
             ]
+          },
+          "export_tax_rate": {
+            "type": "number",
+            "nullable": true
           },
           "line_total": {
             "type": "string",
@@ -38383,6 +38395,39 @@
           }
         }
       },
+      "DatevPurchaseTaxKeysDto": {
+        "type": "object",
+        "properties": {
+          "intraCommunity19": {
+            "type": "string",
+            "nullable": true
+          },
+          "intraCommunity7": {
+            "type": "string",
+            "nullable": true
+          },
+          "reverseCharge19": {
+            "type": "string",
+            "nullable": true
+          },
+          "reverseCharge7": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "DatevSerializerParamsDto": {
+        "type": "object",
+        "properties": {
+          "purchaseTaxKeys": {
+            "$ref": "#/components/schemas/DatevPurchaseTaxKeysDto"
+          },
+          "thirdCountryExpenseAccount": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
       "MarginSchemeSerializerParamsDto": {
         "type": "object",
         "properties": {
@@ -38431,6 +38476,9 @@
           },
           "bmd": {
             "$ref": "#/components/schemas/BmdSerializerParamsDto"
+          },
+          "datev": {
+            "$ref": "#/components/schemas/DatevSerializerParamsDto"
           },
           "marginScheme": {
             "$ref": "#/components/schemas/MarginSchemeSerializerParamsDto"

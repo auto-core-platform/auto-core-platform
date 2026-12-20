@@ -44,4 +44,45 @@ describe('PurchaseBillTaxCells (AUT-2570)', () => {
   it('offers 19, 7 and 0 % for a domestic line of a German entity (AUT-2883)', () => {
     expect(renderCells({ taxCode: 'DOMESTIC', taxRate: 19 }, [19, 7, 0])).toEqual(['19 %', '7 %', '0 %'])
   })
+
+  it('offers 19 % (default) or 7 % export tax rate for DE IG and RC lines while keeping 0 % payable rate (AUT-2885)', () => {
+    for (const taxCode of ['INTRA_COMMUNITY', 'REVERSE_CHARGE'] as const) {
+      const { unmount } = render(
+        <table>
+          <tbody>
+            <tr aria-label="Zeile">
+              <PurchaseBillTaxCells
+                line={{ ...line, taxCode }}
+                allowedRates={[19, 7, 0]}
+                onChange={vi.fn()}
+              />
+            </tr>
+          </tbody>
+        </table>,
+      )
+      const combos = screen.getAllByRole('combobox')
+      expect(combos).toHaveLength(3)
+      expect(within(combos[0]).getAllByRole('option').map((o) => o.textContent)).toEqual(['0 %'])
+      expect(within(combos[2]).getAllByRole('option').map((o) => o.textContent)).toEqual(['19 %', '7 %'])
+      expect(combos[2]).toHaveValue('19')
+      unmount()
+    }
+  })
+
+  it('does not show export tax rate selector for AT entities or THIRD_COUNTRY lines (AUT-2885)', () => {
+    render(
+      <table>
+        <tbody>
+          <tr aria-label="Zeile">
+            <PurchaseBillTaxCells
+              line={{ ...line, taxCode: 'INTRA_COMMUNITY' }}
+              allowedRates={[20, 13, 10, 0]}
+              onChange={vi.fn()}
+            />
+          </tr>
+        </tbody>
+      </table>,
+    )
+    expect(screen.getAllByRole('combobox')).toHaveLength(2)
+  })
 })

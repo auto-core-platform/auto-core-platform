@@ -257,10 +257,76 @@ describe('purchase-invoice.helpers', () => {
           unit_price: 50,
           tax_rate: 20,
           tax_code: 'DOMESTIC',
+          export_tax_rate: null,
           line_total: expect.anything(),
         },
       ]);
       expect(result.linesData[0].line_total.toNumber()).toBe(120);
+    });
+
+    it('defaults export_tax_rate to 19 for DE IG/RC lines, allows 7, and keeps null for AT or domestic/third-country (AUT-2885)', () => {
+      const deResult = calculateLineAmountsWithPolicy(
+        [
+          {
+            description: 'IG 19 default',
+            quantity: 1,
+            unitPrice: 100,
+            taxCode: 'INTRA_COMMUNITY',
+          },
+          {
+            description: 'RC 7 explicit',
+            quantity: 1,
+            unitPrice: 50,
+            taxCode: 'REVERSE_CHARGE',
+            exportTaxRate: 7,
+          },
+          {
+            description: 'Drittland',
+            quantity: 1,
+            unitPrice: 40,
+            taxCode: 'THIRD_COUNTRY',
+          },
+        ],
+        'tenant-1',
+        DE_POLICY,
+      );
+      expect(deResult.linesData.map((l) => [l.tax_rate, l.export_tax_rate])).toEqual([
+        [0, 19],
+        [0, 7],
+        [0, null],
+      ]);
+
+      const atResult = calculateLineAmountsWithPolicy(
+        [
+          {
+            description: 'AT IG',
+            quantity: 1,
+            unitPrice: 100,
+            taxCode: 'INTRA_COMMUNITY',
+          },
+        ],
+        'tenant-1',
+        AT_POLICY,
+      );
+      expect(atResult.linesData[0].export_tax_rate).toBeNull();
+    });
+
+    it('rejects exportTaxRate other than 19 or 7 on IG/RC lines (AUT-2885)', () => {
+      expect(() =>
+        calculateLineAmountsWithPolicy(
+          [
+            {
+              description: 'IG invalid rate',
+              quantity: 1,
+              unitPrice: 100,
+              taxCode: 'INTRA_COMMUNITY',
+              exportTaxRate: 20,
+            },
+          ],
+          'tenant-1',
+          DE_POLICY,
+        ),
+      ).toThrow();
     });
 
     it('should compute net, tax, and line total with custom tax rate', () => {

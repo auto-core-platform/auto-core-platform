@@ -7,6 +7,12 @@ import { toast } from 'sonner'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { LegalEntityBankAccounts } from './legal-entity-bank-accounts'
 import { LegalEntityDeactivateDialog } from './legal-entity-deactivate-dialog'
+import {
+  buildDatevSerializerParams,
+  DatevPurchaseTaxSettings,
+  toDatevPurchaseTaxFormState,
+  type DatevPurchaseTaxFormValues,
+} from './datev-purchase-tax-settings'
 
 import {
   type AccountingMappingRule,
@@ -261,6 +267,7 @@ type ProfileFormState = {
   purchaseExpenseAccount: string
   stockAdjustmentStockAccount: string
   stockAdjustmentAccount: string
+  datevPurchaseTax: DatevPurchaseTaxFormValues
   /** Stored serializer keys this form does not edit; a save replaces the whole object, so they are sent back. */
   serializerParamsRest: AccountingSerializerParams
 }
@@ -275,6 +282,7 @@ const ACCOUNT_PARAM_KEYS = [
 function splitAccountParams(params: AccountingSerializerParams) {
   const rest = { ...params }
   delete rest.rzl
+  delete rest.datev
   const accounts = { purchaseExpenseAccount: '', stockAdjustmentStockAccount: '', stockAdjustmentAccount: '' }
   for (const key of ACCOUNT_PARAM_KEYS) {
     accounts[key] = params[key] ?? ''
@@ -310,6 +318,7 @@ function toProfileFormState(profile: AccountingProfileRecord): ProfileFormState 
     rzlSteuercodeVat20: profile.serializer_params.rzl?.steuercodes?.vat20 ?? '',
     rzlSteuercodeVat13: profile.serializer_params.rzl?.steuercodes?.vat13 ?? '',
     rzlSteuercodeVat10: profile.serializer_params.rzl?.steuercodes?.vat10 ?? '',
+    datevPurchaseTax: toDatevPurchaseTaxFormState(profile.serializer_params.datev),
   }
 }
 
@@ -377,7 +386,11 @@ function buildSerializerParams(form: ProfileFormState, isRzl: boolean): Accounti
     stockAdjustmentStockAccount: blankToNull(form.stockAdjustmentStockAccount),
     stockAdjustmentAccount: blankToNull(form.stockAdjustmentAccount),
   }
-  if (!isRzl) return base
+  if (!isRzl) {
+    return form.profileCode === DATEV_PROFILE_CODE
+      ? { ...base, datev: buildDatevSerializerParams(form.datevPurchaseTax) }
+      : base
+  }
   const costCenterLength =
     form.rzlCostCenterLength.trim() === ''
       ? null
@@ -891,14 +904,27 @@ export function LegalEntityAccountingProfileForm({
       </div>
 
       {form.profileCode === DATEV_PROFILE_CODE && entity.country_iso === 'DE' ? (
-        <div className="flex items-center justify-between rounded-md border border-border p-4">
-          <div>
-            <p className="text-sm font-medium text-foreground">{t('legalEntities.profile.datev.title')}</p>
+        <div className="space-y-4">
+          <div className="flex items-center justify-between rounded-md border border-border p-4">
+            <div>
+              <p className="text-sm font-medium text-foreground">{t('legalEntities.profile.datev.title')}</p>
+            </div>
+            <Checkbox
+              checked={form.isEnabled}
+              onCheckedChange={(checked) =>
+                updateForm((current) => ({ ...current, isEnabled: checked === true }))
+              }
+            />
           </div>
-          <Checkbox
-            checked={form.isEnabled}
-            onCheckedChange={(checked) =>
-              updateForm((current) => ({ ...current, isEnabled: checked === true }))
+          <DatevPurchaseTaxSettings
+            legalEntityId={entity.id}
+            purchaseExpenseAccount={form.purchaseExpenseAccount}
+            values={form.datevPurchaseTax}
+            onChange={(patch) =>
+              updateForm((current) => ({
+                ...current,
+                datevPurchaseTax: { ...current.datevPurchaseTax, ...patch },
+              }))
             }
           />
         </div>

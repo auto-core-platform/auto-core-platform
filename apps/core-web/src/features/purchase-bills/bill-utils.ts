@@ -59,7 +59,10 @@ export function taxRateOptions(
 
 /** Non-domestic codes carry no domestic VAT on the bill: the rate follows. */
 export function taxCodeUpdates(taxCode: PurchaseTaxCode): Pick<BillLine, 'taxCode'> & Partial<BillLine> {
-  return taxCode === 'DOMESTIC' ? { taxCode } : { taxCode, taxRate: 0 }
+  if (taxCode === 'INTRA_COMMUNITY' || taxCode === 'REVERSE_CHARGE') {
+    return { taxCode, taxRate: 0, exportTaxRate: 19 }
+  }
+  return taxCode === 'DOMESTIC' ? { taxCode, exportTaxRate: null } : { taxCode, taxRate: 0, exportTaxRate: null }
 }
 export const AUTO_SAVE_DEBOUNCE_MS = 750
 
@@ -198,6 +201,9 @@ export function mapInvoiceLinesToBillLines(lines: PurchaseInvoiceLine[]): BillLi
     // Prisma Decimal arrives as a JSON string ("20"); the DTO needs a number.
     taxRate: parseNumber(String(line.tax_rate), DEFAULT_TAX_RATE),
     taxCode: line.tax_code ?? DEFAULT_TAX_CODE,
+    ...(line.export_tax_rate === 19 || line.export_tax_rate === 7
+      ? { exportTaxRate: line.export_tax_rate }
+      : {}),
   }))
 }
 
@@ -209,6 +215,7 @@ export function buildInvoiceItems(lines: BillLine[]): PurchaseInvoiceLineDto[] {
     unitPrice: Number(line.unitCost),
     taxRate: Number(line.taxRate),
     taxCode: line.taxCode,
+    ...(line.exportTaxRate != null ? { exportTaxRate: line.exportTaxRate } : {}),
   }))
 }
 

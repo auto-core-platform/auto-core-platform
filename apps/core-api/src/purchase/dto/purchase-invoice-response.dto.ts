@@ -58,6 +58,9 @@ export class PurchaseInvoiceLineResponseDto {
   @ApiProperty({ enum: PurchaseTaxCode, enumName: 'PurchaseTaxCode' })
   tax_code!: PurchaseTaxCode;
 
+  @ApiProperty({ type: Number, required: false, nullable: true })
+  export_tax_rate?: number | null;
+
   @ApiProperty({ type: String, example: '10.00' })
   line_total!: string;
 }

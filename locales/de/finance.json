@@ -101,6 +101,7 @@
     "lastRrp": "Letzter UVP",
     "creditQty": "Gutschriftmenge",
     "taxCode": "Steuerkennz.",
+    "exportTaxRate": "Export-Steuersatz",
     "deliveryDate": "Liefertermin",
     "openAmount": "Offen",
     "overdueAmount": "Überfällig"

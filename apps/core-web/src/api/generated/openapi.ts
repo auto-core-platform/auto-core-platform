@@ -11581,6 +11581,8 @@ export interface components {
             unitPrice: number;
             taxRate?: number;
             taxCode?: components["schemas"]["PurchaseTaxCode"];
+            /** @enum {number|null} */
+            exportTaxRate?: 19 | 7 | null;
         };
         CreatePurchaseInvoiceDto: {
             /** Format: uuid */
@@ -11619,6 +11621,7 @@ export interface components {
             unit_price: string;
             tax_rate: number;
             tax_code: components["schemas"]["PurchaseTaxCode"];
+            export_tax_rate?: number | null;
             /** @example 10.00 */
             line_total: string;
         };
@@ -12020,6 +12023,16 @@ export interface components {
         BmdSerializerParamsDto: {
             steuercodes?: components["schemas"]["BmdSteuercodesDto"];
         };
+        DatevPurchaseTaxKeysDto: {
+            intraCommunity19?: string | null;
+            intraCommunity7?: string | null;
+            reverseCharge19?: string | null;
+            reverseCharge7?: string | null;
+        };
+        DatevSerializerParamsDto: {
+            purchaseTaxKeys?: components["schemas"]["DatevPurchaseTaxKeysDto"];
+            thirdCountryExpenseAccount?: string | null;
+        };
         MarginSchemeSerializerParamsDto: {
             /** @description Lifts the margin-scheme export block for this legal entity on the DATEV profile (AUT-369). Off by default. */
             enabled?: boolean;
@@ -12039,6 +12052,7 @@ export interface components {
             purchaseExpenseAccount?: string | null;
             rzl?: components["schemas"]["RzlSerializerParamsDto"];
             bmd?: components["schemas"]["BmdSerializerParamsDto"];
+            datev?: components["schemas"]["DatevSerializerParamsDto"];
             marginScheme?: components["schemas"]["MarginSchemeSerializerParamsDto"];
         };
         AccountingMappingRuleDto: {

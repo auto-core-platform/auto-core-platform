@@ -519,6 +519,8 @@ export class PurchaseInvoiceService {
             ? Number(line.tax_rate)
             : 0,
         taxCode: line.tax_code,
+        exportTaxRate:
+          line.export_tax_rate != null ? Number(line.export_tax_rate) : null,
       })),
     });
   }

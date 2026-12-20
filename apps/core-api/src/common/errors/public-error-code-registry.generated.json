@@ -3377,6 +3377,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_EXPORT_TAX_RATE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_HAS_PAYMENTS": {
       "public": true,
       "params": []

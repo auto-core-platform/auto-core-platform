@@ -809,6 +809,7 @@
     "PURCHASE_INVOICE_CANCEL_REASON_REQUIRED": "Bitte einen Grund für die Stornierung angeben.",
     "PURCHASE_INVOICE_DUE_BEFORE_INVOICE_DATE": "Die Fälligkeit darf nicht vor dem Rechnungsdatum liegen.",
     "PURCHASE_INVOICE_DUPLICATE_NUMBER": "Zu diesem Lieferanten gibt es bereits eine Rechnung mit dieser Rechnungsnummer.",
+    "PURCHASE_INVOICE_EXPORT_TAX_RATE_INVALID": "Der Export-Steuersatz muss 19 % oder 7 % sein.",
     "PURCHASE_INVOICE_HAS_PAYMENTS": "Die Rechnung hat Zahlungen. Bitte zuerst die Zahlungen stornieren.",
     "PURCHASE_INVOICE_LINE_DESCRIPTION_REQUIRED": "Jede Position braucht eine Beschreibung.",
     "PURCHASE_INVOICE_NOT_CANCELLABLE": "Nur gebuchte, nicht bezahlte Rechnungen lassen sich stornieren.",

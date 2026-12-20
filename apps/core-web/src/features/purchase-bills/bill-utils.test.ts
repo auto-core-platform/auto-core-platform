@@ -392,8 +392,20 @@ describe('tax rate and tax code (AUT-1536)', () => {
   )
 
   it('sets the rate to 0 for non-domestic codes and leaves it for domestic', () => {
-    expect(taxCodeUpdates('REVERSE_CHARGE')).toEqual({ taxCode: 'REVERSE_CHARGE', taxRate: 0 })
-    expect(taxCodeUpdates('DOMESTIC')).toEqual({ taxCode: 'DOMESTIC' })
+    expect(taxCodeUpdates('REVERSE_CHARGE')).toEqual({
+      taxCode: 'REVERSE_CHARGE',
+      taxRate: 0,
+      exportTaxRate: 19,
+    })
+    expect(taxCodeUpdates('THIRD_COUNTRY')).toEqual({
+      taxCode: 'THIRD_COUNTRY',
+      taxRate: 0,
+      exportTaxRate: null,
+    })
+    expect(taxCodeUpdates('DOMESTIC')).toEqual({
+      taxCode: 'DOMESTIC',
+      exportTaxRate: null,
+    })
   })
 
   it('sends the tax code in the invoice payload', () => {

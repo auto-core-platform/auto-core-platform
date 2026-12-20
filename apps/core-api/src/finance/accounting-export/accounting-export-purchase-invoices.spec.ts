@@ -184,7 +184,11 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
     ]);
   });
 
-  it('writes the tax code marker into the serialized DATEV file (AUT-2570)', () => {
+  it('writes the tax code marker and configured DATEV keys/accounts into the serialized DATEV file (AUT-2570, AUT-2885)', () => {
+    const datevRules = allocationRulesForProfile(null, {
+      purchaseExpenseAccount: '3400',
+      datev: { thirdCountryExpenseAccount: '3550' },
+    });
     const candidate = buildPurchaseInvoiceCandidate(
       {
         invoice: bill({
@@ -198,7 +202,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         legalEntityId: 'le-1',
         siteId: null,
       },
-      RULES,
+      datevRules,
     );
     const result = serializeDatevBuchungsstapel({
       profile: {
@@ -219,17 +223,158 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       createdAt: new Date('2026-04-01T00:00:00.000Z'),
       rows: candidate.rows,
     });
-    const texts = result.csvText
+    const dataRows = result.csvText
       .trimEnd()
       .split('\r\n')
       .slice(2)
-      .map((row) => row.split(';')[13]);
-    expect(texts).toEqual([
-      '"ER LR-2026-001 IG"',
-      '"ER LR-2026-001 RC"',
-      '"ER LR-2026-001 DL"',
-      '"ER LR-2026-001"',
+      .map((row) => row.split(';'));
+    expect(dataRows.map((fields) => [fields[7], fields[8], fields[13]])).toEqual([
+      ['3400', '19', '"ER LR-2026-001 IG"'],
+      ['3400', '94', '"ER LR-2026-001 RC"'],
+      ['3550', '', '"ER LR-2026-001 DL"'],
+      ['3400', '', '"ER LR-2026-001"'],
     ]);
+  });
+
+  describe('AUT-2885: DATEV IG, RC and third-country keys and blocking', () => {
+    const lineWithExportRate = (
+      id: string,
+      net: string,
+      taxCode: PurchaseTaxCode,
+      exportTaxRate: number | null,
+    ) => ({
+      ...line(id, '0', net, null, taxCode),
+      export_tax_rate: exportTaxRate !== null ? D(String(exportTaxRate)) : null,
+    });
+
+    it('uses default keys 19/18 (IG) and 94/91 (RC) by line export_tax_rate and thirdCountryExpenseAccount for Drittland', () => {
+      const rules = allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {
+        purchaseExpenseAccount: '3400',
+        datev: { thirdCountryExpenseAccount: '3550' },
+      });
+      const candidate = buildPurchaseInvoiceCandidate(
+        {
+          invoice: bill({
+            lines: [
+              lineWithExportRate('l-1', '100.00', PurchaseTaxCode.INTRA_COMMUNITY, 19),
+              lineWithExportRate('l-2', '50.00', PurchaseTaxCode.INTRA_COMMUNITY, 7),
+              lineWithExportRate('l-3', '80.00', PurchaseTaxCode.REVERSE_CHARGE, 19),
+              lineWithExportRate('l-4', '30.00', PurchaseTaxCode.REVERSE_CHARGE, 7),
+              lineWithExportRate('l-5', '40.00', PurchaseTaxCode.THIRD_COUNTRY, null),
+            ],
+          }),
+          legalEntityId: 'le-1',
+          siteId: null,
+        },
+        rules,
+      );
+      expect(candidate.blockers).toEqual([]);
+      expect(
+        candidate.rows.map((row) => [row.taxCode, row.revenueAccount, row.buKey, row.net]),
+      ).toEqual([
+        ['INTRA_COMMUNITY', '3400', '19', '100.00'],
+        ['INTRA_COMMUNITY', '3400', '18', '50.00'],
+        ['REVERSE_CHARGE', '3400', '94', '80.00'],
+        ['REVERSE_CHARGE', '3400', '91', '30.00'],
+        ['THIRD_COUNTRY', '3550', null, '40.00'],
+      ]);
+    });
+
+    it('uses custom keys configured in the DATEV profile', () => {
+      const rules = allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {
+        purchaseExpenseAccount: '3400',
+        datev: {
+          purchaseTaxKeys: {
+            intraCommunity19: '119',
+            reverseCharge7: '191',
+          },
+        },
+      });
+      const candidate = buildPurchaseInvoiceCandidate(
+        {
+          invoice: bill({
+            lines: [
+              lineWithExportRate('l-1', '100.00', PurchaseTaxCode.INTRA_COMMUNITY, 19),
+              lineWithExportRate('l-2', '30.00', PurchaseTaxCode.REVERSE_CHARGE, 7),
+            ],
+          }),
+          legalEntityId: 'le-1',
+          siteId: null,
+        },
+        rules,
+      );
+      expect(candidate.blockers).toEqual([]);
+      expect(candidate.rows.map((r) => r.buKey)).toEqual(['119', '191']);
+    });
+
+    it('blocks the bill in readiness and export preview (not left out) when a DATEV key is cleared or Drittland account is empty', () => {
+      const rulesWithClearedIg = allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {
+        purchaseExpenseAccount: '3400',
+        datev: { purchaseTaxKeys: { intraCommunity19: null } },
+      });
+      const igCandidate = buildPurchaseInvoiceCandidate(
+        {
+          invoice: bill({
+            lines: [lineWithExportRate('l-1', '100.00', PurchaseTaxCode.INTRA_COMMUNITY, 19)],
+          }),
+          legalEntityId: 'le-1',
+          siteId: null,
+        },
+        rulesWithClearedIg,
+      );
+      expect(igCandidate.blockers).toEqual([
+        expect.objectContaining({
+          code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+          message: expect.stringContaining('intra-community'),
+        }),
+      ]);
+      expect(isLeftOutOfExport(igCandidate)).toBe(false);
+
+      const drittlandCandidate = buildPurchaseInvoiceCandidate(
+        {
+          invoice: bill({
+            lines: [lineWithExportRate('l-2', '40.00', PurchaseTaxCode.THIRD_COUNTRY, null)],
+          }),
+          legalEntityId: 'le-1',
+          siteId: null,
+        },
+        RULES,
+      );
+      expect(drittlandCandidate.blockers).toEqual([
+        expect.objectContaining({
+          code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+          message: expect.stringContaining('Third-country'),
+        }),
+      ]);
+      expect(isLeftOutOfExport(drittlandCandidate)).toBe(false);
+
+      const readiness = buildAccountingExportReadiness({
+        candidates: [igCandidate],
+        ownershipBlockers: [],
+        sites: [],
+        filters: {},
+        page: 1,
+        limit: 25,
+        hrefFor: accountingExportDocumentHref,
+      });
+      expect(readiness.data[0].status).toBe('BLOCKED');
+    });
+
+    it('keeps AT (RZL) without prefill so 0% IG/RC bills stay blocked as before', () => {
+      const rzlCandidate = buildPurchaseInvoiceCandidate(
+        {
+          invoice: bill({
+            lines: [line('l-1', '0', '100.00', null, PurchaseTaxCode.INTRA_COMMUNITY)],
+          }),
+          legalEntityId: 'le-1',
+          siteId: null,
+        },
+        RZL_RULES,
+      );
+      expect(rzlCandidate.blockers.map((b) => b.code)).toEqual([
+        'PURCHASE_TAX_RATE_UNSUPPORTED',
+      ]);
+    });
   });
 
   describe('AUT-2879: return line with a negative sum per VAT rate', () => {

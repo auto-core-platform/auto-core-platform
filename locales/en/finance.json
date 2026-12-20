@@ -101,6 +101,7 @@
     "lastRrp": "Last RRP",
     "creditQty": "Credit qty",
     "taxCode": "Tax code",
+    "exportTaxRate": "Export tax rate",
     "deliveryDate": "Delivery date",
     "openAmount": "Open",
     "overdueAmount": "Overdue"

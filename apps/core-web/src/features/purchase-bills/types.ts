@@ -14,6 +14,8 @@ export interface BillLine {
   orderUnitCost?: number
   taxRate: number
   taxCode: PurchaseTaxCode
+  /** Reference VAT rate (19 or 7) for DE IG/RC DATEV export; payable rate remains 0. */
+  exportTaxRate?: 19 | 7 | null
   maxQuantity?: number
 }
 

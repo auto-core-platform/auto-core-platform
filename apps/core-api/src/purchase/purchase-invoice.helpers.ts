@@ -27,6 +27,7 @@ export type LineInput = {
   unitPrice: number;
   taxRate?: number;
   taxCode?: PurchaseTaxCode;
+  exportTaxRate?: number | null;
 };
 
 /** VAT rates an incoming bill may carry; `defaultRate` is the standard rate preselected for domestic lines. */
@@ -68,6 +69,7 @@ export type CalculatedLineData = {
   unit_price: number;
   tax_rate: number;
   tax_code: PurchaseTaxCode;
+  export_tax_rate: number | null;
   line_total: Prisma.Decimal;
 };
 
@@ -284,12 +286,40 @@ export function calculateLineAmounts(
       unit_price: line.unitPrice,
       tax_rate: taxRate,
       tax_code: taxCode,
+      export_tax_rate: resolveExportTaxRate(
+        taxCode,
+        line.exportTaxRate,
+        policy,
+      ),
       line_total: lineTotal,
     };
   });
   if (linesData.length > 0) assertPurchaseInvoiceTotalPositive(totalAmount);
 
   return { linesData, totalAmount };
+}
+
+function resolveExportTaxRate(
+  taxCode: PurchaseTaxCode,
+  exportTaxRate: number | null | undefined,
+  policy: PurchaseTaxPolicy,
+): number | null {
+  if (
+    taxCode !== PurchaseTaxCode.INTRA_COMMUNITY &&
+    taxCode !== PurchaseTaxCode.REVERSE_CHARGE
+  ) {
+    return null;
+  }
+  if (exportTaxRate !== undefined && exportTaxRate !== null) {
+    if (exportTaxRate !== 19 && exportTaxRate !== 7) {
+      throw new BadRequestException({
+        code: 'PURCHASE_INVOICE_EXPORT_TAX_RATE_INVALID',
+        message: 'Der Export-Steuersatz muss 19 % oder 7 % sein.',
+      });
+    }
+    return exportTaxRate;
+  }
+  return policy.country === 'DE' ? 19 : null;
 }
 
 function poItemNotFound(): NotFoundException {

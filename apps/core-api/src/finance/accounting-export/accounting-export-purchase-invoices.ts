@@ -1,5 +1,6 @@
 import { Prisma, PurchaseInvoiceStatus, PurchaseTaxCode } from '@prisma/client';
 import { ACCOUNT_NUMBER_PATTERN } from '../revenue-group.rules.js';
+import { DEFAULT_DATEV_PURCHASE_TAX_KEYS } from '../accounting-profile/accounting-profile.serializer-params.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
 import { DATEV_INPUT_TAX_KEY_BY_RATE } from './datev-format.constants.js';
@@ -22,6 +23,7 @@ type PurchaseInvoiceLineFacts = {
   unit_price: Prisma.Decimal;
   tax_rate: Prisma.Decimal;
   tax_code: PurchaseTaxCode;
+  export_tax_rate?: Prisma.Decimal | null;
   line_total: Prisma.Decimal;
   purchase_order_item: {
     purchase_order: {
@@ -105,6 +107,7 @@ export async function loadOwnedPurchaseInvoices(
             unit_price: true,
             tax_rate: true,
             tax_code: true,
+            export_tax_rate: true,
             line_total: true,
             purchase_order_item: {
               select: {
@@ -154,6 +157,130 @@ function blocker(
   };
 }
 
+function resolveLineExportTaxRate(
+  line: PurchaseInvoiceLineFacts,
+): '19.00' | '7.00' {
+  if (
+    line.export_tax_rate !== undefined &&
+    line.export_tax_rate !== null &&
+    Number(line.export_tax_rate) === 7
+  ) {
+    return '7.00';
+  }
+  return '19.00';
+}
+
+type ResolvedPurchaseLineTarget = {
+  expenseAccount: string;
+  buKey: string | null;
+  groupRate: string;
+  blocker?: { code: AccountingExportBlocker['code']; message: string };
+};
+
+function resolveDatevDomesticLineTarget(
+  rate: string,
+  baseExpenseAccount: string,
+  rules: AccountingExportAllocationRules,
+): ResolvedPurchaseLineTarget {
+  if (!rules.purchaseTaxRateSupported(rate)) {
+    return {
+      expenseAccount: baseExpenseAccount,
+      buKey: null,
+      groupRate: rate,
+      blocker: {
+        code: 'PURCHASE_TAX_RATE_UNSUPPORTED',
+        message: `VAT rate ${rate}% has no input tax key in the export profile.`,
+      },
+    };
+  }
+  return {
+    expenseAccount: baseExpenseAccount,
+    buKey: DATEV_INPUT_TAX_KEY_BY_RATE.get(rate) ?? null,
+    groupRate: rate,
+  };
+}
+
+function resolveDatevKeyedLineTarget(
+  exportRate: '19.00' | '7.00',
+  key: string | null | undefined,
+  baseExpenseAccount: string,
+  label: string,
+): ResolvedPurchaseLineTarget {
+  if (!key) {
+    const pct = exportRate === '7.00' ? '7' : '19';
+    return {
+      expenseAccount: baseExpenseAccount,
+      buKey: null,
+      groupRate: exportRate,
+      blocker: {
+        code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+        message: `DATEV input tax key for ${label} (${pct}%) is missing in the export profile.`,
+      },
+    };
+  }
+  return {
+    expenseAccount: baseExpenseAccount,
+    buKey: key,
+    groupRate: exportRate,
+  };
+}
+
+function resolveDatevThirdCountryTarget(
+  rate: string,
+  rules: AccountingExportAllocationRules,
+): ResolvedPurchaseLineTarget {
+  const thirdCountryAccount = rules.thirdCountryExpenseAccount?.trim() ?? '';
+  if (!thirdCountryAccount) {
+    return {
+      expenseAccount: '',
+      buKey: null,
+      groupRate: rate,
+      blocker: {
+        code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+        message:
+          'Third-country expense account is missing in the export profile.',
+      },
+    };
+  }
+  return { expenseAccount: thirdCountryAccount, buKey: null, groupRate: rate };
+}
+
+function resolveDatevPurchaseLineTarget(
+  line: PurchaseInvoiceLineFacts,
+  rules: AccountingExportAllocationRules,
+): ResolvedPurchaseLineTarget {
+  const rate = line.tax_rate.toFixed(2);
+  const baseExpenseAccount = rules.purchaseExpenseAccount ?? '';
+  const keys = rules.datevPurchaseTaxKeys ?? DEFAULT_DATEV_PURCHASE_TAX_KEYS;
+
+  if (line.tax_code === PurchaseTaxCode.DOMESTIC) {
+    return resolveDatevDomesticLineTarget(rate, baseExpenseAccount, rules);
+  }
+  if (line.tax_code === PurchaseTaxCode.INTRA_COMMUNITY) {
+    const exportRate = resolveLineExportTaxRate(line);
+    const key =
+      exportRate === '7.00' ? keys.intraCommunity7 : keys.intraCommunity19;
+    return resolveDatevKeyedLineTarget(
+      exportRate,
+      key,
+      baseExpenseAccount,
+      'intra-community acquisition',
+    );
+  }
+  if (line.tax_code === PurchaseTaxCode.REVERSE_CHARGE) {
+    const exportRate = resolveLineExportTaxRate(line);
+    const key =
+      exportRate === '7.00' ? keys.reverseCharge7 : keys.reverseCharge19;
+    return resolveDatevKeyedLineTarget(
+      exportRate,
+      key,
+      baseExpenseAccount,
+      'reverse charge',
+    );
+  }
+  return resolveDatevThirdCountryTarget(rate, rules);
+}
+
 /**
  * Blockers of one incoming bill. A bill the profile cannot carry is shown as
  * blocked with its reason, never left out silently (AUT-2430).
@@ -171,6 +298,18 @@ export function collectBlockersForPurchaseInvoice(
         'The export profile cannot export incoming bills. Set a purchase expense account in a DATEV or RZL profile.',
       ),
     );
+  } else if (rules.countryIso === 'DE') {
+    const seen = new Set<string>();
+    for (const line of invoice.lines) {
+      const target = resolveDatevPurchaseLineTarget(line, rules);
+      if (!target.blocker) continue;
+      const dedupeKey = `${target.blocker.code}:${target.blocker.message}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      blockers.push(
+        blocker(invoice, target.blocker.code, target.blocker.message),
+      );
+    }
   } else {
     const rates = [
       ...new Set(invoice.lines.map((line) => line.tax_rate.toFixed(2))),
@@ -224,12 +363,14 @@ export function buildPurchaseInvoiceRows(
   documentDate: string,
   rules: AccountingExportAllocationRules,
 ): AccountingExportBookingRow[] {
-  const expenseAccount = rules.purchaseExpenseAccount ?? '';
+  const fallbackExpenseAccount = rules.purchaseExpenseAccount ?? '';
   const buckets = new Map<
     string,
     {
       rate: string;
       taxCode: PurchaseTaxCode;
+      expenseAccount: string;
+      buKey: string | null;
       net: Prisma.Decimal;
       gross: Prisma.Decimal;
       lineId: string;
@@ -237,10 +378,20 @@ export function buildPurchaseInvoiceRows(
   >();
   for (const line of invoice.lines) {
     const rate = line.tax_rate.toFixed(2);
-    const key = `${rate}|${line.tax_code}`;
+    const target =
+      rules.countryIso === 'DE'
+        ? resolveDatevPurchaseLineTarget(line, rules)
+        : {
+            expenseAccount: fallbackExpenseAccount,
+            buKey: null,
+            groupRate: rate,
+          };
+    const key = `${rate}|${line.tax_code}|${target.groupRate}|${target.expenseAccount}|${target.buKey ?? ''}`;
     const bucket = buckets.get(key) ?? {
       rate,
       taxCode: line.tax_code,
+      expenseAccount: target.expenseAccount,
+      buKey: target.buKey,
       net: new Prisma.Decimal(0),
       gross: new Prisma.Decimal(0),
       lineId: line.id,
@@ -271,12 +422,8 @@ export function buildPurchaseInvoiceRows(
         taxCode: bucket.taxCode,
         gross: money(bucket.gross),
         debtorAccount: (invoice.vendor.account_number ?? '').trim(),
-        revenueAccount: expenseAccount,
-        // Only DATEV carries Vorsteuer keys; AT profiles resolve a Steuercode from the rate.
-        buKey:
-          rules.countryIso === 'DE'
-            ? (DATEV_INPUT_TAX_KEY_BY_RATE.get(bucket.rate) ?? null)
-            : null,
+        revenueAccount: bucket.expenseAccount,
+        buKey: bucket.buKey,
         bookingText: purchaseBookingText(
           invoice.vendor_invoice_number,
           bucket.taxCode,
@@ -308,6 +455,9 @@ export function buildPurchaseInvoiceCandidate(
         id: line.id,
         net: netOf(line).toFixed(2),
         rate: line.tax_rate.toFixed(2),
+        ...(line.export_tax_rate != null
+          ? { exportRate: line.export_tax_rate.toFixed(2) }
+          : {}),
         gross: line.line_total.toFixed(2),
       })),
     }),
