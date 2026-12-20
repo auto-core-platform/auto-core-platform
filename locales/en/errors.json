@@ -1231,7 +1231,7 @@
     "WORKSHOP_SCHEDULE_START_REQUIRED": "Please enter a start for the appointment.",
     "WORKSHOP_SLOT_MINUTES_INVALID": "The slot length must be 15, 30 or 60 minutes.",
     "WORKSHOP_TASK_CHANGED": "The tasks changed while they were being resumed. Reload the order and try again.",
-    "WORKSHOP_TASK_LABOR_RUNNING": "{{mechanicName}} is working on this task. End the time and change the status?",
+    "WORKSHOP_TASK_LABOR_RUNNING": "{{mechanicName}} is working on this task. End the time first.",
     "WORKSHOP_TASK_PARTS_INCOMPLETE": "Cannot complete: parts not yet issued ({{parts}}). Pick and issue them first.",
     "WORKSHOP_TIMEZONE_INVALID": "The time zone is invalid.",
     "ZERO_UNIT_PRICE": "Zero unit price."

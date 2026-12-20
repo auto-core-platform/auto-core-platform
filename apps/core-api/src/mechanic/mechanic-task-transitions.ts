@@ -54,13 +54,13 @@ export interface CloseLaborAndTransitionParams {
 }
 
 /**
- * Atomically closes an active labor entry and transitions the task status
- * with concurrency protection.
+ * Atomically closes an active labor entry and transitions the task status.
+ * Returns whether the task status actually changed (false when the office moved the task off IN_PROGRESS first).
  */
 export async function closeLaborEntryAndTransitionTask(
   tx: Prisma.TransactionClient,
   params: CloseLaborAndTransitionParams,
-): Promise<void> {
+): Promise<boolean> {
   const { tenantId, openEntryId, taskId, pauseReason, nextTaskStatus } = params;
   const pauseNote = params.pauseNote ?? null;
 
@@ -83,17 +83,19 @@ export async function closeLaborEntryAndTransitionTask(
     );
   }
 
-  if (nextTaskStatus !== null) {
-    // AUT-3185: a task the office already moved off IN_PROGRESS keeps its status; the entry above is closed either way.
-    await tx.workshopTask.updateMany({
-      where: {
-        id: taskId,
-        tenant_id: tenantId,
-        status: WorkshopTaskStatus.IN_PROGRESS,
-      },
-      data: { status: nextTaskStatus },
-    });
+  if (nextTaskStatus === null) {
+    return false;
   }
+  // AUT-3185: a task the office already moved off IN_PROGRESS keeps its status; the entry above is closed either way.
+  const moved = await tx.workshopTask.updateMany({
+    where: {
+      id: taskId,
+      tenant_id: tenantId,
+      status: WorkshopTaskStatus.IN_PROGRESS,
+    },
+    data: { status: nextTaskStatus },
+  });
+  return moved.count > 0;
 }
 
 /**

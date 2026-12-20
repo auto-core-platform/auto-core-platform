@@ -93,7 +93,7 @@ describe('mechanic-task-transitions', () => {
           pauseReason: LaborPauseReason.WAITING_PARTS,
           nextTaskStatus: WorkshopTaskStatus.WAITING_PARTS,
         }),
-      ).resolves.toBeUndefined();
+      ).resolves.toBe(false);
 
       expect(mockTx.laborEntry.updateMany).toHaveBeenCalledTimes(1);
     });

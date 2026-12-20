@@ -1032,7 +1032,7 @@
   "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": "Das Fahrzeug kann nur bei einem abgeschlossenen Auftrag übergeben werden.",
   "WORKSHOP_ORDER_NOT_ESTIMATABLE": "Dieser Auftrag ist nicht mehr offen. Kostenvoranschläge werden nur für offene Aufträge gesendet.",
   "WORKSHOP_ORDER_NOT_OPEN": "Wartende Aufgaben können nur fortgesetzt werden, solange der Auftrag offen ist.",
-  "WORKSHOP_TASK_LABOR_RUNNING": "{{mechanicName}} arbeitet gerade daran. Zeit beenden und Status ändern?",
+  "WORKSHOP_TASK_LABOR_RUNNING": "{{mechanicName}} arbeitet gerade daran. Erst die Zeit beenden.",
   "WORKSHOP_TASK_PARTS_INCOMPLETE": "Abschließen nicht möglich: Teile noch nicht ausgegeben ({{parts}}). Erst kommissionieren und ausgeben.",
   "TASK_HAS_OPEN_PART_REQUEST": "Abschließen nicht möglich: offene Teileanforderung ({{parts}}). Erst erfüllen oder stornieren.",
   "WORKSHOP_INVALID_CATALOG_ITEM": "Der gewählte Lagerartikel existiert nicht. Teil neu suchen.",

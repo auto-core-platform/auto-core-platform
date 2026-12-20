@@ -756,7 +756,7 @@ export const CANONICAL_EN_MESSAGES = {
   MECHANIC_TASK_PARTS_OPEN:
     'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',
   WORKSHOP_TASK_LABOR_RUNNING:
-    '{{mechanicName}} is working on this task. End the time and change the status?',
+    '{{mechanicName}} is working on this task. End the time first.',
   WORKSHOP_TASK_PARTS_INCOMPLETE:
     'Cannot complete: parts not yet issued ({{parts}}). Pick and issue them first.',
   TASK_HAS_OPEN_PART_REQUEST:

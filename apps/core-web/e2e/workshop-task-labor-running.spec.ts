@@ -2,6 +2,17 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
 import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout'
+import { watchForErrors } from './utils/hr-employee-mocks'
+
+/**
+ * Only the one expected refusal of the first status change may show up as an error. Side endpoints of the page that this
+ * mocked setup does not serve answer 502 and are not part of the flow.
+ */
+function unexpectedProblems(problems: string[]): string[] {
+  return problems.filter(
+    (problem) => !/502/.test(problem) && !/^409: .*\/tasks\/TASK-1/.test(problem) && !/status of 409/.test(problem),
+  )
+}
 
 /**
  * AUT-3185: the office completes a task a mechanic still has time running on. The page asks first, naming the mechanic;
@@ -66,6 +77,7 @@ for (const width of [375, 1280]) {
     })
 
     test('asks naming the mechanic, then ends the time with the status change', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
       let done = false
       await mockOrderPage(page, () => orderWith(done ? 'DONE' : 'IN_PROGRESS'))
       const bodies = await mockTaskPatch(page, () => {
@@ -91,6 +103,7 @@ for (const width of [375, 1280]) {
       await expect(dialog).toHaveCount(0)
       await expect(page.getByRole('checkbox', { name: 'Aufgabe „Kupplung“ als offen markieren' })).toBeChecked()
       expect(bodies.map((body) => body.endOpenLabor ?? null)).toEqual([null, true])
+      expect(unexpectedProblems(problems)).toEqual([])
       await testInfo.attach(`office-labor-running-ended-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -98,6 +111,7 @@ for (const width of [375, 1280]) {
     })
 
     test('cancelling the question changes nothing and ends no time', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
       await mockOrderPage(page, () => orderWith('IN_PROGRESS'))
       const bodies = await mockTaskPatch(page, () => undefined)
 
@@ -109,6 +123,7 @@ for (const width of [375, 1280]) {
       await expect(dialog).toHaveCount(0)
       await expect(page.getByRole('checkbox', { name: 'Aufgabe „Kupplung“ als erledigt markieren' })).not.toBeChecked()
       expect(bodies).toHaveLength(1)
+      expect(unexpectedProblems(problems)).toEqual([])
       await testInfo.attach(`office-labor-running-cancelled-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

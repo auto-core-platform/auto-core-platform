@@ -379,7 +379,10 @@ export class MechanicExecutionService {
       select: { id: true },
     });
 
-    if (openEntryForTask) {
+    // AUT-3185: a time on this task while it is not IN_PROGRESS is stuck (the office moved the task); it never blocks.
+    const stuckOnTarget =
+      openEntryForTask && task.status !== WorkshopTaskStatus.IN_PROGRESS;
+    if (openEntryForTask && !stuckOnTarget) {
       throw new UnprocessableEntityException({
         code: LABOR_ENTRY_ALREADY_OPEN,
         message: 'This task already has an active labor entry.',
@@ -397,14 +400,12 @@ export class MechanicExecutionService {
       },
     });
 
-    // AUT-3185: a time on a task that is no longer IN_PROGRESS is stuck (the office moved the task); it never blocks a start.
-    const stuckEntryId =
+    // The same applies to the mechanic's own time on another task.
+    const stuckElsewhere =
       openEntryElsewhere &&
-      openEntryElsewhere.workshop_task.status !== WorkshopTaskStatus.IN_PROGRESS
-        ? openEntryElsewhere.id
-        : null;
-
-    if (openEntryElsewhere && stuckEntryId === null) {
+      openEntryElsewhere.workshop_task.status !==
+        WorkshopTaskStatus.IN_PROGRESS;
+    if (openEntryElsewhere && !stuckElsewhere) {
       throw new ConflictException({
         code: LABOR_ENTRY_ALREADY_OPEN,
         message:
@@ -412,6 +413,10 @@ export class MechanicExecutionService {
         runningTaskId: openEntryElsewhere.workshop_task_id,
       });
     }
+    const stuckEntryIds = [
+      ...(stuckOnTarget ? [openEntryForTask.id] : []),
+      ...(stuckElsewhere ? [openEntryElsewhere.id] : []),
+    ];
 
     const taskWasAlreadyInProgress =
       task.status === WorkshopTaskStatus.IN_PROGRESS;
@@ -422,8 +427,8 @@ export class MechanicExecutionService {
         employeeId: mechanicId,
         clockIn,
       });
-      if (stuckEntryId !== null) {
-        await closeStuckLaborEntry(tx, { tenantId, openEntryId: stuckEntryId });
+      for (const openEntryId of stuckEntryIds) {
+        await closeStuckLaborEntry(tx, { tenantId, openEntryId });
       }
       await startLaborAndTransitionTask(tx, {
         tenantId,
@@ -516,7 +521,11 @@ export class MechanicExecutionService {
       select: { id: true },
     });
 
-    if (openEntryForTarget) {
+    // AUT-3185: a time on the target while it is not IN_PROGRESS is stuck (the office moved the task); it never blocks.
+    const stuckOnTarget =
+      openEntryForTarget &&
+      targetTask.status !== WorkshopTaskStatus.IN_PROGRESS;
+    if (openEntryForTarget && !stuckOnTarget) {
       throw new UnprocessableEntityException({
         code: LABOR_ENTRY_ALREADY_OPEN,
         message: 'The target task already has an active labor entry.',
@@ -562,16 +571,23 @@ export class MechanicExecutionService {
         clockIn: dto.clockIn === true,
       });
       // Close previous labor entry and transition previous task.
-      await closeLaborEntryAndTransitionTask(tx, {
+      const previousMoved = await closeLaborEntryAndTransitionTask(tx, {
         tenantId,
         openEntryId: openEntry.id,
         taskId: previousTaskId,
         pauseReason: dto.previousPauseReason,
         nextTaskStatus: previousTaskNextStatus,
       });
+      if (stuckOnTarget) {
+        await closeStuckLaborEntry(tx, {
+          tenantId,
+          openEntryId: openEntryForTarget.id,
+        });
+      }
 
-      // Advisor notice for the shelved task, in the same transaction as its transition.
+      // Advisor notice for the shelved task, in the same transaction as its transition (only if it really moved).
       const waitingRows =
+        previousMoved &&
         dto.previousPauseReason === LaborPauseReason.WAITING_CUSTOMER
           ? await this.writeWaitingCustomerNotices(tx, {
               tenantId,
@@ -666,7 +682,7 @@ export class MechanicExecutionService {
     const nextTaskStatus = pauseReasonToTaskStatus(dto.pauseReason);
 
     const pushRowIds = await this.prisma.$transaction(async (tx) => {
-      await closeLaborEntryAndTransitionTask(tx, {
+      const moved = await closeLaborEntryAndTransitionTask(tx, {
         tenantId,
         openEntryId: openEntry.id,
         taskId,
@@ -678,7 +694,7 @@ export class MechanicExecutionService {
         nextTaskStatus,
       });
 
-      return dto.pauseReason === LaborPauseReason.WAITING_CUSTOMER
+      return moved && dto.pauseReason === LaborPauseReason.WAITING_CUSTOMER
         ? this.writeWaitingCustomerNotices(tx, {
             tenantId,
             taskId,
