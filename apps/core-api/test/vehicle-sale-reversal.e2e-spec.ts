@@ -149,5 +149,19 @@ describe('Vehicle sale reversal after a full credit note (e2e)', () => {
     });
     expect(resold.status).toBe('INVOICED');
     expect(resold.cost_basis_snapshot?.toFixed(2)).toBe(expected);
+
+    // After the resale, the vehicle page and both sale pages still show the cost basis once.
+    const detail = await request(http())
+      .get(`/api/vehicle-stock/${vehicleId}`)
+      .set('Authorization', auth())
+      .expect(200);
+    expect(Number(detail.body.cost_basis).toFixed(2)).toBe(expected);
+    for (const id of [second.saleId, first.saleId]) {
+      const page = await request(http())
+        .get(`/api/vehicle-sales/${id}`)
+        .set('Authorization', auth())
+        .expect(200);
+      expect(Number(page.body.cost_basis_preview).toFixed(2)).toBe(expected);
+    }
   });
 });
