@@ -60,8 +60,18 @@ vi.mock('@/api/sales-orders', () => ({
 vi.mock('@/api/invoices', () => ({
   fetchInvoicePdfGenerationError: vi.fn().mockResolvedValue(null),
 }))
+const mockUseInvoiceSettlement = vi.fn((_invoiceId: string | undefined) => ({ data: undefined, isLoading: false }))
+let mockSites = [
+  { id: 'wien', name: 'Wien' },
+  { id: 'graz', name: 'Graz' },
+]
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeSiteId: 'wien' } }) }))
+vi.mock('@/api/sites', () => ({
+  useMySites: () => ({ data: mockSites }),
+  useSetActiveSite: () => ({ mutateAsync: vi.fn().mockResolvedValue({}), isPending: false }),
+}))
 vi.mock('@/api/useInvoiceSettlement', () => ({
-  useInvoiceSettlement: () => ({ data: undefined, isLoading: false }),
+  useInvoiceSettlement: (invoiceId: string | undefined) => mockUseInvoiceSettlement(invoiceId),
   useRecordSettlement: () => ({ mutate: vi.fn(), isPending: false }),
   useReconcileSettlement: () => ({ mutate: vi.fn(), isPending: false }),
   useCancelFiscalReceipt: () => ({ mutate: vi.fn(), isPending: false }),
@@ -685,5 +695,34 @@ describe('InvoiceDetailPage per-rate VAT breakdown and payment terms (AUT-1094)'
   })
 })
 
+describe('InvoiceDetailPage site gating (AUT-2848)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockActiveRole = 'ACCOUNTING'
+    mockCreditContext = undefined
+    mockSites = [
+      { id: 'wien', name: 'Wien' },
+      { id: 'graz', name: 'Graz' },
+    ]
+  })
 
+  afterEach(() => {
+    cleanup()
+  })
 
+  it.each([
+    { name: 'the active site', siteId: 'wien', siteName: 'Wien', member: true, notice: null, switchButton: false, reads: true },
+    { name: 'another site with access', siteId: 'graz', siteName: 'Graz', member: true, notice: 'Gehört zu Graz', switchButton: true, reads: false },
+    { name: 'another site without access', siteId: 'linz', siteName: 'Linz', member: false, notice: 'Kein Zugriff auf den Standort', switchButton: false, reads: false },
+  ])('an invoice of $name: notice, switch and settlement read', ({ siteId, siteName, member, notice, switchButton, reads }) => {
+    mockSites = member ? mockSites : [{ id: 'wien', name: 'Wien' }]
+    renderPage(makeInvoice({ site_id: siteId, site: { name: siteName } }))
+
+    const shown = screen.queryByTestId('invoice-other-site-notice')
+    if (notice) expect(shown).toHaveTextContent(notice)
+    else expect(shown).toBeNull()
+    expect(screen.queryByRole('button', { name: /wechseln/ }) !== null).toBe(switchButton)
+    // The settlement read is site-bound: it must not run for an invoice of another site.
+    expect(mockUseInvoiceSettlement.mock.calls.some(([id]) => id === 'inv-1')).toBe(reads)
+  })
+})

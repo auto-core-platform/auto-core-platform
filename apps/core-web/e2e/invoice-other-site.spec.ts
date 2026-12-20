@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Request } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { mockScopeContextHandshake } from './utils/cursor-list-mock'
+import { mockCursorList, mockScopeContextHandshake } from './utils/cursor-list-mock'
+import { createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 
 /** AUT-2848: an invoice of another allowed site shows its site and offers the switch instead of a dead-end payment form. */
@@ -97,18 +98,73 @@ test('WHEN the accountant has no access to the invoice site THEN the notice says
   })
 })
 
-test('WHEN the switch is chosen THEN the active site is set to Graz', async ({ page }, testInfo) => {
+test('WHEN the switch is chosen THEN Graz is active and the transfer is recorded without a 404', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 800 })
-  await openGrazInvoice(page)
-  const switchRequest = page.waitForRequest(
-    (request) => request.url().includes('/api/me/active-site') && request.method() === 'PATCH',
+  const siteBoundReads = await openGrazInvoice(page)
+  expect(siteBoundReads).toEqual([])
+
+  // After the switch the session reports Graz as the active site and the site-bound endpoints answer.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/active-site'), async (route) => {
+    await page.evaluate(() => window.localStorage.setItem('e2e-active-site-id', 'site-graz'))
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ activeSiteId: 'site-graz' }) })
+  })
+  let recorded = false
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/settlement`), (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        invoiceId: INVOICE_ID,
+        invoiceStatus: 'ISSUED',
+        rksvMode: 'OFF',
+        outstanding: recorded ? '0.00' : '1566.72',
+        payment: null,
+        bankPayments: recorded
+          ? [{ id: 'mt1', method: 'BANK_TRANSFER', status: 'SETTLED', amount: '1566.72', currency: 'EUR', bookingDate: '2026-12-14', reference: 'Überweisung 12/2026', manual: true, reversalReason: null }]
+          : [],
+      }),
+    }),
   )
-  await page.route(AutoCorePage.apiRouteMatcher('/api/me/active-site'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ activeSiteId: 'site-graz' }) }),
+  await mockJson(page, '/api/workshop/orders/wo-graz-1', createMockWorkshopOrder({ id: 'wo-graz-1', order_number: 'WO-2026-0031' }))
+  const transfer = page.waitForResponse(
+    (response) => response.url().includes(`/api/invoices/${INVOICE_ID}/transfer-payments`) && response.request().method() === 'POST',
   )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/transfer-payments`), (route) => {
+    recorded = true
+    return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ invoiceId: INVOICE_ID, invoiceStatus: 'ISSUED', outstanding: '0.00', payment: null, bankPayments: [] }) })
+  })
+
   await page.getByRole('button', { name: 'Zu Graz wechseln' }).click()
-  expect((await switchRequest).postDataJSON()).toEqual({ siteId: 'site-graz' })
-  await testInfo.attach('invoice-other-site-switch-requested-de-1280', {
+  await expect(page.getByTestId('invoice-other-site-notice')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Überweisung erfassen' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Betrag (EUR)').fill('1566,72')
+  await dialog.getByLabel('Referenz', { exact: true }).fill('Überweisung 12/2026')
+  await dialog.getByRole('button', { name: 'Erfassen' }).click()
+
+  expect((await transfer).status()).toBe(201)
+  await expect(page.getByTestId('invoice-payment-row')).toContainText('Überweisung (manuell)')
+  await testInfo.attach('invoice-other-site-transfer-recorded-de-1280', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+})
+
+test('WHEN a tenant with two sites opens the invoice list THEN the Standort column shows the site of each invoice', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await mockJson(page, '/api/me/sites', SITES)
+  await mockJson(page, '/api/saved-views', [])
+  await mockCursorList(page, {
+    path: '/api/sales/invoices',
+    rows: [grazInvoice, { ...grazInvoice, id: 'inv-wien-1', invoice_number: 'RE-2026-0064', site_id: 'e2e-site-id', site: { name: 'Wien' } }],
+    unpaged: 'array',
+  })
+  await page.goto('/sales/invoices')
+  await expect(page.getByRole('columnheader', { name: /Standort/ })).toBeVisible()
+  const graz = page.locator('[data-table-row]', { hasText: 'RE-2026-0063' })
+  await expect(graz).toContainText('Graz')
+  await expect(page.locator('[data-table-row]', { hasText: 'RE-2026-0064' })).toContainText('Wien')
+  await testInfo.attach('invoice-list-site-column-de-1280', {
     body: await page.screenshot(),
     contentType: 'image/png',
   })
