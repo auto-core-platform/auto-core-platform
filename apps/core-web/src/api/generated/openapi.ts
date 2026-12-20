@@ -903,6 +903,22 @@ export interface paths {
         patch: operations["PurchaseInvoiceController_update"];
         trace?: never;
     };
+    "/api/purchase-invoices/{id}/legal-entity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PurchaseInvoiceController_assignLegalEntity"];
+        trace?: never;
+    };
     "/api/purchase-invoices/{id}/document": {
         parameters: {
             query?: never;
@@ -11602,6 +11618,11 @@ export interface components {
         CreatePurchaseInvoiceDto: {
             /** Format: uuid */
             vendorId: string;
+            /**
+             * Format: uuid
+             * @description Legal entity of the bill. Omit to use the active site (AUT-2882).
+             */
+            legalEntityId?: string;
             vendorInvoiceNumber: string;
             invoiceDate: string;
             dueDate: string;
@@ -11673,6 +11694,8 @@ export interface components {
             id: string;
             vendor_id: string;
             vendor: components["schemas"]["VendorResponseDto"];
+            /** Format: uuid */
+            legal_entity_id?: string | null;
             /** @description Internal ER-YYYY-NNNN number, assigned when the bill is posted. */
             invoice_number?: string | null;
             vendor_invoice_number: string;
@@ -11731,6 +11754,10 @@ export interface components {
         PurchaseInvoiceCursorPageResponseDto: {
             data: components["schemas"]["PurchaseInvoiceResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        AssignPurchaseInvoiceLegalEntityDto: {
+            /** Format: uuid */
+            legalEntityId: string;
         };
         PostPurchaseInvoiceDto: {
             /** @description Confirms posting although the bill total differs from the document total. */
@@ -14350,7 +14377,7 @@ export interface components {
         };
         AccountingExportReadinessReasonDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
             /** @description Distinct documents in the period blocked by this reason. */
             documentCount: number;
         };
@@ -14379,7 +14406,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentBlockerDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
             message: string;
         };
         AccountingExportReadinessDocumentDto: {
@@ -26474,6 +26501,31 @@ export interface operations {
             };
         };
     };
+    PurchaseInvoiceController_assignLegalEntity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignPurchaseInvoiceLegalEntityDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceResponseDto"];
+                };
+            };
+        };
+    };
     PurchaseInvoiceController_downloadDocument: {
         parameters: {
             query?: never;
@@ -29876,7 +29928,7 @@ export interface operations {
                 legalEntityId: string;
                 limit?: number;
                 page?: number;
-                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
+                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "number" | "kind" | "date" | "site" | "status" | "party" | "gross";

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { getLegalEntityChoice } from '../legal-entity-choice'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
 import { generateId } from '@/lib/id'
@@ -250,7 +251,9 @@ export function buildPurchaseInvoiceMutationPayload(
   vendorTerms?: VendorPaymentTerms | null,
 ) {
   const skonto = computeSkonto(invoiceDate, vendorTerms, 0)
+  const legalEntityId = getLegalEntityChoice()
   return {
+    ...(legalEntityId ? { legalEntityId } : {}),
     skontoDeadline: skonto?.deadline ?? null,
     skontoPercent: skonto?.percent ?? null,
     vendorId,

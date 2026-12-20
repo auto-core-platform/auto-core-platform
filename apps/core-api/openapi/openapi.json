@@ -2966,6 +2966,46 @@
         ]
       }
     },
+    "/api/purchase-invoices/{id}/legal-entity": {
+      "patch": {
+        "operationId": "PurchaseInvoiceController_assignLegalEntity",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignPurchaseInvoiceLegalEntityDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
     "/api/purchase-invoices/{id}/document": {
       "post": {
         "operationId": "PurchaseInvoiceController_uploadDocument",
@@ -8887,6 +8927,7 @@
                 "CANCELLED_DOCUMENT",
                 "INACTIVE_SITE_BLOCKED",
                 "MISSING_CREDITOR_ACCOUNT",
+                "MISSING_LEGAL_ENTITY",
                 "PURCHASE_NUMBER_UNWRITABLE",
                 "EXPORT_AMOUNT_UNWRITABLE",
                 "PURCHASE_PROFILE_UNSUPPORTED",
@@ -37093,6 +37134,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Legal entity of the bill. Omit to use the active site (AUT-2882)."
+          },
           "vendorInvoiceNumber": {
             "type": "string"
           },
@@ -37365,6 +37411,11 @@
           "vendor": {
             "$ref": "#/components/schemas/VendorResponseDto"
           },
+          "legal_entity_id": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
           "invoice_number": {
             "type": "string",
             "nullable": true,
@@ -37573,6 +37624,18 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "AssignPurchaseInvoiceLegalEntityDto": {
+        "type": "object",
+        "properties": {
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "legalEntityId"
         ]
       },
       "PostPurchaseInvoiceDto": {
@@ -46352,6 +46415,7 @@
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
               "MISSING_CREDITOR_ACCOUNT",
+              "MISSING_LEGAL_ENTITY",
               "PURCHASE_NUMBER_UNWRITABLE",
               "EXPORT_AMOUNT_UNWRITABLE",
               "PURCHASE_PROFILE_UNSUPPORTED",
@@ -46448,6 +46512,7 @@
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
               "MISSING_CREDITOR_ACCOUNT",
+              "MISSING_LEGAL_ENTITY",
               "PURCHASE_NUMBER_UNWRITABLE",
               "EXPORT_AMOUNT_UNWRITABLE",
               "PURCHASE_PROFILE_UNSUPPORTED",

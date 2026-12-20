@@ -2958,6 +2958,10 @@
       "public": false,
       "params": []
     },
+    "MISSING_LEGAL_ENTITY": {
+      "public": false,
+      "params": []
+    },
     "MISSING_OWNERSHIP_EVIDENCE": {
       "public": false,
       "params": []
