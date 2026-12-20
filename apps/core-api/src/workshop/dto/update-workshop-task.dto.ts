@@ -58,4 +58,12 @@ export class UpdateWorkshopTaskDto {
   @IsBoolean()
   @IsOptional()
   notifyCustomer?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS is refused with 409 WORKSHOP_TASK_LABOR_RUNNING.',
+  })
+  @IsBoolean()
+  @IsOptional()
+  endOpenLabor?: boolean;
 }

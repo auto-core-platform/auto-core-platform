@@ -9,6 +9,7 @@ import type { DomainEventStoreService } from '../domain-event-store/domain-event
 import type { VehicleLedgerService } from '../vehicle-stock/vehicle-ledger.service.js';
 import {
   closeLaborEntryAndTransitionTask,
+  closeStuckLaborEntry,
   completeLaborAndTask,
   ensureOrderInProgress,
   pauseReasonToTaskStatus,
@@ -74,7 +75,7 @@ describe('mechanic-task-transitions', () => {
       ).rejects.toThrow(ConflictException);
     });
 
-    it('throws ConflictException when task update count is 0', async () => {
+    it('closes the entry without error when the office already moved the task off IN_PROGRESS (AUT-3185)', async () => {
       const mockTx = {
         laborEntry: {
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -92,7 +93,9 @@ describe('mechanic-task-transitions', () => {
           pauseReason: LaborPauseReason.WAITING_PARTS,
           nextTaskStatus: WorkshopTaskStatus.WAITING_PARTS,
         }),
-      ).rejects.toThrow(ConflictException);
+      ).resolves.toBe(false);
+
+      expect(mockTx.laborEntry.updateMany).toHaveBeenCalledTimes(1);
     });
 
     it('succeeds without task update when nextTaskStatus is null', async () => {
@@ -116,6 +119,23 @@ describe('mechanic-task-transitions', () => {
       ).resolves.not.toThrow();
 
       expect(mockTx.workshopTask.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('closeStuckLaborEntry', () => {
+    it('ends the open entry of the tenant (AUT-3185)', async () => {
+      const mockTx = {
+        laborEntry: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      } as unknown as Prisma.TransactionClient;
+
+      await expect(
+        closeStuckLaborEntry(mockTx, { tenantId, openEntryId: 'entry-1' }),
+      ).resolves.toBe(true);
+      expect(mockTx.laborEntry.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'entry-1', tenant_id: tenantId, ended_at: null },
+        }),
+      );
     });
   });
 
