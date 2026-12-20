@@ -1,5 +1,8 @@
 {
   "consent": {
+    "noEffect": "Ohne Wirkung: keine Adresse hinterlegt",
+    "noEmail": "Keine E-Mail-Adresse hinterlegt",
+    "goToEmail": "Zum E-Mail-Feld",
     "tab": "Kontaktpräferenzen",
     "title": "Kontaktpräferenzen",
     "description": "Marketing- und Auftragskontakt für diesen Kunden (je Rechtsträger).",
@@ -209,6 +212,9 @@
       "noOrders": "Keine Aufträge",
       "noInvoices": "Keine Rechnungen",
       "noRecentInvoices": "Keine aktuellen Rechnungen",
+      "invoicesCount": "{{shown}} von {{total}} Rechnungen",
+      "invoicesLoadMore": "Mehr laden",
+      "invoicesLoadFailed": "Weitere Rechnungen konnten nicht geladen werden.",
       "makeModel": "Marke/Modell",
       "year": "Baujahr",
       "vin": "FIN",

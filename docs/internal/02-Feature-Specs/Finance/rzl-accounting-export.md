@@ -142,9 +142,21 @@ These codes are ACP draft labels. S1 uses `Belegkreis` `AR` on sales invoice **a
 
 ## Zero-rate (0%) decision
 
-**Decision (best-effort, recorded as AUT-350 requires; no accountant wait):** a line with VAT rate 0.00 and a non-zero gross **blocks the whole run** with `UNSUPPORTED_EXPORT_TAX_MODE`. A zero-gross zero-rate line is ignored and does not block.
+**Decision (best-effort, recorded as AUT-350 requires; no accountant wait):** a line with VAT rate 0.00 and a non-zero gross is **left out of the file** (code `UNSUPPORTED_EXPORT_TAX_MODE`, AUT-2876) instead of blocking the run. A zero-gross zero-rate line is ignored and does not block.
 
-Reasons: ADR-0023 forbids inferring an exempt, reverse-charge or intra-community treatment from a zero tax amount or from the country. Mapping 0% to codes `01`, `02` or `03` needs an approved treatment decision for the specific case. Until one exists, ACP fails closed, which matches the rule that an export never silently drops or partially includes documents. AUT-368 confirms or changes this decision.
+Reasons: ADR-0023 forbids inferring an exempt, reverse-charge or intra-community treatment from a zero tax amount or from the country. Mapping 0% to codes `01`, `02` or `03` needs an approved treatment decision for the specific case. Until one exists, ACP does not guess a code: the document is left out and reported, never posted wrongly. It is not dropped silently (see "Documents left out of the file"). AUT-368 confirms or changes this decision.
+
+## Documents left out of the file (AUT-2876)
+
+Documents the profile cannot book however it is configured do not block the run. They are left out of the file and reported with the run:
+
+- `UNSUPPORTED_EXPORT_TAX_MODE` (margin scheme without an enabled margin profile, 0 % lines, negative rounding with RZL),
+- `CANCELLED_DOCUMENT` (a cancelled invoice has no posting; it is not exported, with or without a credit note),
+- `PURCHASE_PROFILE_UNSUPPORTED` and `PURCHASE_TAX_RATE_UNSUPPORTED` (AUT-2430).
+
+A document that also has a fixable blocker (for example `ACCOUNTING_MAPPING_INCOMPLETE`) stays blocked, so the fix is not hidden. Fixable blockers (missing account, ownership evidence, creditor account) still block.
+
+The preview returns `leftOut` (count, signed gross sum, documents with number, date, amount and reason); the left-out ids are part of the preview hash. The run stores the same in `accounting_exports.left_out`; history and detail show count, amount and numbers, and the UI offers the list as a CSV for manual booking.
 
 ## Other profile rules
 
@@ -169,7 +181,7 @@ Unchanged from [[datev-accounting-export]]: OWNER/ADMIN with an active membershi
 
 ## Database impact
 
-None. Firm number and Steuercodes are stored in the existing `serializer_params` JSON column, which already carries `rzl.firmNumber` and `rzl.costCenterLength`. No migration is added, so the expand-only rule is met trivially. New blockers reuse existing codes. The OpenAPI contract gains `serializer_released`, `export_missing_fields` and `serializer_params.rzl.steuercodes`.
+Firm number and Steuercodes are stored in the existing `serializer_params` JSON column, which already carries `rzl.firmNumber` and `rzl.costCenterLength`. AUT-2876 adds one nullable `accounting_exports.left_out` JSONB column (expand-only). New blockers reuse existing codes. The OpenAPI contract gains `serializer_released`, `export_missing_fields` and `serializer_params.rzl.steuercodes`.
 
 ## Acceptance mapping (AUT-350)
 

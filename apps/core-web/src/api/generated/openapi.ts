@@ -1096,6 +1096,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/parts-requisitions/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PartsRequisitionController_orderShortages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/parts-requisitions/{id}/create-purchase-order": {
         parameters: {
             query?: never;
@@ -3615,6 +3631,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/pick-lines/{lineId}/release-ordered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_releaseOrderedPickLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/staging-totes": {
         parameters: {
             query?: never;
@@ -5619,7 +5651,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List agent proposals (OWNER/ADMIN/ADVISOR)
+         * List agent proposals (OWNER/ADMIN; SALES for its own sites)
          * @description Returns agent proposals for the authenticated tenant with lazy expiration handling.
          */
         get: operations["AgentProposalController_listProposals"];
@@ -5794,7 +5826,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List agent action logs (OWNER/ADMIN/ADVISOR)
+         * List agent action logs (OWNER/ADMIN)
          * @description Returns cursor-paginated agent action log rows for the authenticated tenant.
          */
         get: operations["AgentActionLogController_findAll"];
@@ -5814,7 +5846,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get agent action trace detail (OWNER/ADMIN/ADVISOR)
+         * Get agent action trace detail (OWNER/ADMIN)
          * @description Returns all log rows for a trace ID plus audit entries correlated on the same trace.
          */
         get: operations["AgentActionLogController_findByTraceId"];
@@ -9681,7 +9713,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List decision shadow logs (OWNER/ADMIN/ADVISOR)
+         * List decision shadow logs (OWNER/ADMIN)
          * @description Returns cursor-paginated, read-only Jev/decision-adapter shadow rows for the authenticated tenant. Suggestions are never applied.
          */
         get: operations["DecisionShadowLogController_findAll"];
@@ -10782,6 +10814,8 @@ export interface components {
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;
+            /** @description Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123) */
+            availability_clamped?: boolean;
             /** @description Unit of measure (pcs, l, m, kg, set) */
             unit: string;
             warehouse_location: string | null;
@@ -10880,6 +10914,8 @@ export interface components {
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;
+            /** @description Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123) */
+            availability_clamped?: boolean;
             /** @description Unit of measure (pcs, l, m, kg, set) */
             unit: string;
             warehouse_location: string | null;
@@ -11602,10 +11638,10 @@ export interface components {
         };
         CreatePartsRequisitionDto: {
             /**
-             * @description Vehicle-make Brand the sheet is raised for.
+             * @description Vehicle-make Brand the sheet is raised for. Omit for vehicles that are not linked to a brand; then every line must belong to such a vehicle.
              * @example 1
              */
-            vehicleMakeBrandId: number;
+            vehicleMakeBrandId?: number;
             items: components["schemas"]["PartsRequisitionItemDto"][];
         };
         PartsRequisitionLineResponseDto: {
@@ -11636,7 +11672,7 @@ export interface components {
             id: string;
             /** Format: uuid */
             tenantId: string;
-            vehicleMakeBrandId: number;
+            vehicleMakeBrandId: number | null;
             /** @enum {string} */
             status: "DRAFT" | "ORDERED" | "COMPLETED" | "CANCELLED";
             lines: components["schemas"]["PartsRequisitionLineResponseDto"][];
@@ -11644,6 +11680,27 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        OrderRequisitionShortageItemDto: {
+            /** Format: uuid */
+            workshopTaskLineItemId: string;
+            /** @example 1.5 */
+            quantity: number;
+            /**
+             * @description Clerk-confirmed unit cost for this shortage line. Must be a JSON number.
+             * @example 10.5
+             */
+            unitCost: number;
+        };
+        OrderRequisitionShortagesDto: {
+            /**
+             * @description Vehicle-make Brand the shortages belong to. Omit for vehicles that are not linked to a brand.
+             * @example 1
+             */
+            vehicleMakeBrandId?: number;
+            /** Format: uuid */
+            vendorId: string;
+            items: components["schemas"]["OrderRequisitionShortageItemDto"][];
         };
         RequisitionPurchaseOrderItemDto: {
             /** Format: uuid */
@@ -11952,7 +12009,7 @@ export interface components {
             processing_status: "ACTIVE" | "RESTRICTED" | "ERASURE_PENDING" | "TOMBSTONED";
             preferences: components["schemas"]["ChannelPreferenceDto"][];
         };
-        CommunicationEventSummaryDto: {
+        CommunicationHistoryEventDto: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
@@ -11973,9 +12030,11 @@ export interface components {
             text_snapshot?: string | null;
             /** Format: uuid */
             signature_request_id?: string | null;
+            /** @description False when the entry has no contact point (no address on file): it has no effect. */
+            has_contact_point: boolean;
         };
         CommunicationHistoryResponseDto: {
-            data: components["schemas"]["CommunicationEventSummaryDto"][];
+            data: components["schemas"]["CommunicationHistoryEventDto"][];
             meta: components["schemas"]["PaginationMetaDto"];
         };
         RecordCommunicationEventDto: {
@@ -13229,6 +13288,10 @@ export interface components {
             sales_orders?: components["schemas"]["SalesOrderSummaryDto"][];
             workshop_orders?: components["schemas"]["WorkshopOrderSummaryDto"][];
             invoices?: components["schemas"]["InvoiceSummaryDto"][];
+            /** @description All open sales orders, independent of the history page. */
+            open_sales_orders?: components["schemas"]["SalesOrderSummaryDto"][];
+            /** @description All open workshop orders, independent of the history page. */
+            open_workshop_orders?: components["schemas"]["WorkshopOrderSummaryDto"][];
             workshop_orders_meta: components["schemas"]["CustomerHistoryMetaDto"];
             invoices_meta: components["schemas"]["CustomerHistoryMetaDto"];
             legacy_restricted_at?: string | null;
@@ -13716,6 +13779,23 @@ export interface components {
             /** @example 2026-01-31 */
             dateTo: string;
         };
+        AccountingExportLeftOutDocumentDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+            number: string | null;
+            date: string;
+            grossTotal: string | null;
+            /** @description Why the profile cannot book the document. */
+            code: string;
+            message: string;
+        };
+        AccountingExportLeftOutDto: {
+            documentCount: number;
+            /** @description Signed gross sum of the left-out documents. */
+            grossTotal: string;
+            documents: components["schemas"]["AccountingExportLeftOutDocumentDto"][];
+        };
         AccountingExportTotalsBucketDto: {
             account: string;
             taxRate: string;
@@ -13746,6 +13826,8 @@ export interface components {
             profileVersion: number;
             previewHash: string;
             documentCount: number;
+            /** @description Documents the profile cannot book; not in the file. */
+            leftOut: components["schemas"]["AccountingExportLeftOutDto"];
             rowCount: number;
             totals: components["schemas"]["AccountingExportTotalsBucketDto"][];
             blockers: components["schemas"]["AccountingExportBlockerDto"][];
@@ -13780,6 +13862,7 @@ export interface components {
             sha256: string;
             documentCount: number;
             rowCount: number;
+            leftOutCount: number;
             createdAt: string;
         };
         AccountingExportSummaryDto: {
@@ -13792,6 +13875,9 @@ export interface components {
             documentCount: number;
             rowCount: number;
             byteLength: number;
+            leftOutCount: number;
+            /** @description Signed gross sum of the left-out documents. */
+            leftOutGross: string;
             createdAt: string;
             createdByUserId: string | null;
         };
@@ -13805,10 +13891,14 @@ export interface components {
             documentCount: number;
             rowCount: number;
             byteLength: number;
+            leftOutCount: number;
+            /** @description Signed gross sum of the left-out documents. */
+            leftOutGross: string;
             createdAt: string;
             createdByUserId: string | null;
             profileSnapshot: Record<string, never>;
             documentManifest: Record<string, never>;
+            leftOutDocuments: components["schemas"]["AccountingExportLeftOutDocumentDto"][];
             siteIds: string[];
         };
         AccountingExportReadinessProfileGapDto: {
@@ -15754,6 +15844,12 @@ export interface components {
             /** @description Subset of the requested orders with at least one line in Fehlmenge at the active site. */
             shortageOrderIds: string[];
         };
+        WorkshopPickAvailabilityPurchaseOrderDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example PO-2026-0007 */
+            number: string;
+        };
         WorkshopPickAvailabilityLocationDto: {
             /** Format: uuid */
             id: string;
@@ -15787,11 +15883,32 @@ export interface components {
              * @example 5
              */
             available: string;
+            /**
+             * @description Quantity bound to an open requisition or purchase order. Not pickable until released (AUT-2762).
+             * @example 4
+             */
+            ordered: string;
+            /**
+             * @description Part of the ordered quantity that "Aus Lager nehmen" can release (not yet received or staged).
+             * @example 4
+             */
+            releasable: string;
+            /** @description Purchase order carrying the ordered quantity; null while only requisitioned. */
+            purchaseOrder: components["schemas"]["WorkshopPickAvailabilityPurchaseOrderDto"] | null;
             /** @description Source bin: the reservation bin, else the bin with the most free stock. Null without stock. */
             location: components["schemas"]["WorkshopPickAvailabilityLocationDto"] | null;
         };
         WorkshopPickAvailabilityResponseDto: {
             lines: components["schemas"]["WorkshopPickAvailabilityLineDto"][];
+        };
+        ReleaseOrderedPickLineResponseDto: {
+            /** Format: uuid */
+            lineId: string;
+            /**
+             * @description Quantity released from the order binding (0 when none).
+             * @example 4
+             */
+            released: string;
         };
         WorkshopStagingToteDto: {
             /** Format: uuid */
@@ -15856,6 +15973,8 @@ export interface components {
             estimateOverrideReason?: string;
             /** @description AUT-2624: true sends the ready email to the confirmed customer address when this update completes the order, and is refused with READY_EMAIL_BLOCKED without one. Default false: no email without this explicit choice. */
             notifyCustomer?: boolean;
+            /** @description AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS is refused with 409 WORKSHOP_TASK_LABOR_RUNNING. */
+            endOpenLabor?: boolean;
         };
         WorkshopInspectionItemResponseDto: {
             /** Format: uuid */
@@ -16096,6 +16215,17 @@ export interface components {
             /** @description Short-lived signed URL for the advisor to open the bay photo or video. */
             read_url: string;
         };
+        WorkshopMechanicFindingLineItemDto: {
+            /** @enum {string} */
+            type: "PART" | "LABOR";
+            item_no: string;
+            description: string;
+            quantity: number;
+            /** @description Net unit price in cents. */
+            unit_price_cents: number;
+            /** Format: uuid */
+            labor_operation_id: string | null;
+        };
         WorkshopMechanicFindingDto: {
             /** Format: uuid */
             proposal_id: string;
@@ -16108,6 +16238,8 @@ export interface components {
             finding_text: string;
             media: components["schemas"]["WorkshopMechanicFindingMediaDto"][];
             summary: string | null;
+            /** @description Lines the mechanic proposed with the finding. Approving the proposal does not add them to the task. */
+            proposed_line_items: components["schemas"]["WorkshopMechanicFindingLineItemDto"][];
             created_at: string;
         };
         WorkshopMechanicFindingListResponseDto: {
@@ -18167,6 +18299,25 @@ export interface components {
             /** @description True when the order can no longer be changed (invoiced, cancelled, completed stock prep). Such a proposal can only be rejected. */
             is_locked: boolean;
         };
+        AgentProposalSubjectRefDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description Readable name: customer name, plate, number. */
+            label: string;
+        };
+        AgentProposalSubjectContextDto: {
+            customer: components["schemas"]["AgentProposalSubjectRefDto"] | null;
+            /** @description Holder (owner customer) a vehicle proposal assigns. */
+            holder: components["schemas"]["AgentProposalSubjectRefDto"] | null;
+            vehicle: components["schemas"]["AgentProposalSubjectRefDto"] | null;
+            order: components["schemas"]["AgentProposalSubjectRefDto"] | null;
+            invoice: components["schemas"]["AgentProposalSubjectRefDto"] | null;
+            bay_name: string | null;
+            /** @description Current customer values of the fields a customer.update proposal changes, keyed by field name. */
+            customer_current: {
+                [key: string]: string | null;
+            } | null;
+        };
         AgentProposalResponseDto: {
             id: string;
             tenant_id: string;
@@ -18182,9 +18333,13 @@ export interface components {
             effective_summary: components["schemas"]["AgentProposalEffectiveSummaryDto"];
             /** @description Readable workshop order context (order number, customer, vehicle). Filled on list and detail reads; null for other proposals, on write responses, and when the order is not visible to the caller. */
             workshop_order_summary: components["schemas"]["AgentProposalWorkshopOrderSummaryDto"] | null;
+            /** @description Readable customer, vehicle, order, invoice and bay of the proposal. Filled on list and detail reads; null when nothing resolves. */
+            subject_context: components["schemas"]["AgentProposalSubjectContextDto"] | null;
             preview_json: {
                 [key: string]: unknown;
             } | null;
+            /** @description Set on list and detail reads when the caller may see the card but not approve it (AGENT_PROPOSAL_ACTION_NOT_PERMITTED: the target action is closed to the caller role). Null otherwise. */
+            approval_blocked_code: string | null;
             created_by_agent: string | null;
             decided_by: string | null;
             /** @description Name of the user who decided (first and last name). Null when the proposal is undecided or the user has no name set. */
@@ -26173,6 +26328,29 @@ export interface operations {
             };
         };
     };
+    PartsRequisitionController_orderShortages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderRequisitionShortagesDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderResponseDto"];
+                };
+            };
+        };
+    };
     PartsRequisitionController_createPurchaseOrder: {
         parameters: {
             query?: never;
@@ -30948,6 +31126,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopPickAvailabilityResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_releaseOrderedPickLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Releases the ordered quantity of a part line from its requisition or purchase order so free stock can be picked. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseOrderedPickLineResponseDto"];
                 };
             };
         };

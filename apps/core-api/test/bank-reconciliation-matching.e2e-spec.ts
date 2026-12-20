@@ -249,7 +249,9 @@ describe('Bank reconciliation matching (e2e)', () => {
         }),
       });
       const previous = await state();
-      const lockDate = new Date(invoice.date.toISOString().slice(0, 10));
+      const lockDate = new Date(
+        transfer.booking_date.toISOString().slice(0, 10),
+      );
       const where = { tenant_id: fixture.ownership.tenant_id };
       await seedTenantLockDate(prisma, where.tenant_id, lockDate);
       try {
@@ -261,12 +263,35 @@ describe('Bank reconciliation matching (e2e)', () => {
         expect(result.body.code).toBe(
           operation === 'undo' ? 'BANK_PERIOD_LOCKED' : 'FISCAL_PERIOD_LOCKED',
         );
+        expect(result.body.lockDay).toBe(lockDate.toISOString().slice(0, 10));
         expect(await state()).toEqual(previous);
       } finally {
         await seedTenantLockDate(prisma, where.tenant_id, null);
       }
     },
   );
+
+  it('allocates and undoes a payment booked after the lock date on an invoice dated before it (AUT-2907)', async () => {
+    const invoice = await fixture.invoice('RE-LOCK-OLD-INVOICE');
+    const day = 86_400_000;
+    const invoiceDay = new Date(Date.now() - 10 * day);
+    await prisma.invoice.update({
+      where: { id: invoice.id },
+      data: { date: invoiceDay, due_date: invoiceDay },
+    });
+    const transfer = await fixture.transfer('RE-LOCK-OLD-INVOICE');
+    const lockDate = new Date(
+      new Date(Date.now() - 5 * day).toISOString().slice(0, 10),
+    );
+    await seedTenantLockDate(prisma, tenantId, lockDate);
+    try {
+      await confirm(transfer.id, invoice.id).expect(200);
+      const undone = await undo(transfer.id).expect(200);
+      expect(undone.body).toMatchObject({ status: 'UNMATCHED' });
+    } finally {
+      await seedTenantLockDate(prisma, tenantId, null);
+    }
+  });
 
   it('excludes an invoice with an unresolved fiscal settlement from suggestions', async () => {
     const invoice = await fixture.invoice('RE-PENDING');
@@ -601,13 +626,13 @@ describe('Bank reconciliation matching (e2e)', () => {
       const first = await undo(latest.id).expect(200);
       expect(first.body).toMatchObject({ status: 'UNMATCHED' });
       expect((await invoiceState(invoice.id))?.status).toBe('ISSUED');
-      expect((await getSettlement(invoice.id).expect(200)).body.outstanding).toBe(
-        '68.00',
-      );
+      expect(
+        (await getSettlement(invoice.id).expect(200)).body.outstanding,
+      ).toBe('68.00');
       await undo(older.id).expect(200);
-      expect((await getSettlement(invoice.id).expect(200)).body.outstanding).toBe(
-        '168.00',
-      );
+      expect(
+        (await getSettlement(invoice.id).expect(200)).body.outstanding,
+      ).toBe('168.00');
       expect(await invoiceState(invoice.id)).toMatchObject({
         status: 'ISSUED',
         payments: [{ status: 'REVERSED' }, { status: 'REVERSED' }],

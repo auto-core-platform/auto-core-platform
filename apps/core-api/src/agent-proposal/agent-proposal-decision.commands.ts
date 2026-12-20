@@ -12,6 +12,7 @@ import { PendingActionExecutorService } from '../pending-action-executor/pending
 import { SiteContextService } from '../site/site-context.service.js';
 import { AgentProposalPolicyEvaluator } from './agent-proposal-policy-evaluator.service.js';
 import { AgentProposalReadService } from './agent-proposal-read.service.js';
+import { assertRoleMayApprove } from './agent-proposal.authorization.js';
 import { claimAndExecuteProposal } from './agent-proposal-decision-claim.js';
 import { loadSupervisorDecisionContext } from './agent-proposal-decision-context.js';
 import { resolveUnclaimedRejection } from './agent-proposal-decision-lifecycle.js';
@@ -64,7 +65,12 @@ export class AgentProposalDecisionService {
     dto?: RejectAgentProposalDto,
   ): Promise<AgentProposalResponseDto> {
     const { tenantId, currentUser, proposal } =
-      await loadSupervisorDecisionContext(this.prisma, this.tenantContext, id);
+      await loadSupervisorDecisionContext(
+        this.prisma,
+        this.tenantContext,
+        id,
+        this.reads.siteScope,
+      );
 
     if (proposal.status === AgentProposalStatus.REJECTED) {
       return this.reads.toResponseWithDecider(tenantId, proposal);
@@ -94,8 +100,13 @@ export class AgentProposalDecisionService {
   }
 
   async approveProposal(id: string): Promise<AgentProposalResponseDto> {
-    const { tenantId, currentUser, proposal } =
-      await loadSupervisorDecisionContext(this.prisma, this.tenantContext, id);
+    const { role, tenantId, currentUser, proposal } =
+      await loadSupervisorDecisionContext(
+        this.prisma,
+        this.tenantContext,
+        id,
+        this.reads.siteScope,
+      );
 
     if (
       proposal.status === AgentProposalStatus.APPROVED ||
@@ -112,6 +123,8 @@ export class AgentProposalDecisionService {
         `Proposal is in status ${proposal.status} and cannot be approved`,
       );
     }
+
+    assertRoleMayApprove(role, proposal.action_type);
 
     if (proposal.tier === AgentPolicyTier.HUMAN_ONLY) {
       throw new UnprocessableEntityException(

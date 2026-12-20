@@ -167,12 +167,12 @@
     "actionDocument": "Beleg öffnen",
     "whatToDo": {
       "LEGACY_DOCUMENT_UNSUPPORTED": "Wird nicht exportiert, keine Aktion nötig.",
-      "UNSUPPORTED_EXPORT_TAX_MODE": "Mit diesem Profil nicht exportierbar. Manuell buchen. Differenzbesteuerung gibt es nur im DATEV-Profil.",
+      "UNSUPPORTED_EXPORT_TAX_MODE": "Mit diesem Profil nicht buchbar (z. B. Differenzbesteuerung, 0 %). Fehlt in der Datei, bitte manuell buchen.",
       "EXPORT_PROFILE_COUNTRY_MISMATCH": "Exportprofil auf das Land des Rechtsträgers umstellen (DE: DATEV, AT: RZL oder BMD).",
       "UNSUPPORTED_EXPORT_COUNTRY": "Land des Belegs mit dem Land des Exportprofils abgleichen (DATEV: DE, RZL/BMD: AT).",
-      "ACCOUNTING_MAPPING_INCOMPLETE": "Erlöskonto für die Kategorie im Exportprofil hinterlegen.",
+      "ACCOUNTING_MAPPING_INCOMPLETE": "Erlöskonto für die Kategorie im Exportprofil hinterlegen. Bei Differenzbesteuerung (DATEV) die Differenzbesteuerung im Exportprofil einschalten.",
       "MISSING_OWNERSHIP_EVIDENCE": "Im Beleg Rechtsträger, Standort und Nummer prüfen und ergänzen.",
-      "CANCELLED_DOCUMENT": "Wird nicht exportiert, keine Aktion nötig.",
+      "CANCELLED_DOCUMENT": "Stornierte Rechnung: fehlt in der Datei. Nur bei Bedarf manuell buchen.",
       "INACTIVE_SITE_BLOCKED": "Beleg einem aktiven Standort zuordnen.",
       "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto beim Lieferanten hinterlegen (nur Ziffern).",
       "PURCHASE_PROFILE_UNSUPPORTED": "Im Exportprofil ein Aufwandskonto für Eingangsrechnungen hinterlegen. BMD unterstützt keine Eingangsrechnungen: manuell buchen.",
@@ -774,6 +774,7 @@
       "cancelledBy": "Storniert von {{user}}: {{reason}}",
       "errors": {
         "dateRequired": "Bitte ein Datum wählen.",
+        "amountFormat": "Betrag so eingeben: 1.234,50",
         "amountInvalid": "Bitte einen Betrag über 0 eingeben.",
         "exceedsOpen": "Maximal {{open}} möglich.",
         "dateBeforeInvoice": "Datum nicht vor dem Rechnungsdatum.",
@@ -1483,7 +1484,6 @@
     "reserved": "Reserviert",
     "reserveFailed": "Reservierung fehlgeschlagen.",
     "assign": "Artikel zuordnen",
-    "noBrand": "Marke des Fahrzeugs unbekannt.",
     "noVendors": "Kein passender Lieferant.",
     "noVendorForParts": "Kein Lieferant für alle Teile: {{parts}}",
     "vendorPlaceholder": "Lieferant wählen",
@@ -1495,8 +1495,6 @@
       "lines": "Position wählen"
     },
     "ordered": "Bestellung {{orderNumber}} angelegt",
-    "requisitionFailed": "Teileanforderung konnte nicht angelegt werden.",
-    "orderFailed": "Bestellung konnte nicht angelegt werden.",
-    "pendingNotice": "Bestellung fehlgeschlagen – erneut bestellen"
+    "orderFailed": "Bestellung konnte nicht angelegt werden."
   }
 }

@@ -971,6 +971,12 @@
       "reserved": "Reserviert",
       "available": "Verfügbar",
       "sortByLocation": "Nach Lagerplatz",
+      "ordered": "Bestellt {{qty}}",
+      "takeFromStock": "Aus Lager nehmen",
+      "takeFromStockDone": "Von der Bestellung gelöst",
+      "takeFromStockFailed": "Lösen fehlgeschlagen",
+      "takeFromStockNothing": "Nichts zu lösen: Teile schon geliefert",
+      "paletteHeading": "Kommissionierung",
       "reason": {
         "noStock": "kein Bestand",
         "partialStock": "Bestand reicht nicht"
@@ -1246,6 +1252,11 @@
     "undoNotes": {
       "action": "Rückgängig"
     },
+    "laborRunning": {
+      "title": "Zeit beenden?",
+      "body": "{{name}} arbeitet gerade daran. Zeit beenden und Status ändern?",
+      "confirm": "Zeit beenden"
+    },
     "toast": {
       "notesSaved": "Interne Notizen gespeichert",
       "notesSaveFailed": "Notizen konnten nicht gespeichert werden",
@@ -1459,7 +1470,19 @@
   "mechanicFinding": {
     "title": "Mechaniker-Befunde",
     "description": "Nachweise aus der Werkstatt. Lokale Arbeits- und Teilepositionen zuordnen und über Freigaben anwenden.",
-    "openMedia": "{{mimeType}} öffnen"
+    "openMedia": "{{mimeType}} öffnen",
+    "lines": {
+      "title": "Vorgeschlagene Positionen",
+      "hintLabel": "Hinweis zu Positionen",
+      "total": "Summe netto: {{total}}",
+      "adoptAction": "In Auftrag übernehmen",
+      "alreadyAdopted": "Schon im Auftrag übernommen",
+      "adopted_one": "{{count}} Position übernommen",
+      "adopted_other": "{{count}} Positionen übernommen",
+      "adoptFailed": "Positionen nicht übernommen",
+      "unitPrice": "je {{price}}",
+      "approveNote": "„Genehmigen“ übernimmt sie nicht."
+    }
   },
   "capacity": {
     "weekGrid": {

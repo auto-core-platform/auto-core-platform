@@ -590,12 +590,16 @@ describe('Accounting export (e2e)', () => {
       dateTo: '2026-12-31',
     }).expect(200);
 
-    expect(
-      marginPreview.body.blockers.some(
-        (blocker: { code: string }) =>
-          blocker.code === 'UNSUPPORTED_EXPORT_TAX_MODE',
-      ),
-    ).toBe(true);
+    // AUT-2876: DATEV can book it once the entity switches the margin scheme on, so it still blocks.
+    expect(marginPreview.body.leftOut.documentCount).toBe(0);
+    expect(marginPreview.body.blockers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+          documentId: marginInvoice.id,
+        }),
+      ]),
+    );
     expect(marginPreview.body.canGenerate).toBe(false);
   });
 
@@ -772,7 +776,7 @@ describe('Accounting export (e2e)', () => {
     });
   });
 
-  it('EX-04/EX-09: blocks cancelled invoices and tenant missing-ownership without leaking IDs', async () => {
+  it('EX-04/EX-09: leaves out cancelled invoices (AUT-2876) and blocks tenant missing-ownership without leaking IDs', async () => {
     await openFinancePeriod();
     const invoice = await finalizeSalesInvoice(1, 50, '2026-05-10');
     await closeFinancePeriod(prisma, tenantA.tenantId, '2026-05-31');
@@ -788,11 +792,12 @@ describe('Accounting export (e2e)', () => {
       dateTo: '2026-05-31',
     }).expect(200);
 
-    expect(
-      cancelledPreview.body.blockers.some(
-        (blocker: { code: string }) => blocker.code === 'CANCELLED_DOCUMENT',
-      ),
-    ).toBe(true);
+    // AUT-2876: a cancelled invoice is left out and reported, it does not block the run.
+    expect(cancelledPreview.body.blockers).toEqual([]);
+    expect(cancelledPreview.body.leftOut).toMatchObject({
+      documentCount: 1,
+      documents: [{ id: invoice.id, code: 'CANCELLED_DOCUMENT' }],
+    });
 
     await openFinancePeriod();
     const orphanInvoice = await finalizeSalesInvoice(
@@ -1030,9 +1035,7 @@ describe('Accounting export (e2e)', () => {
     expect(minusLine!.split(';')[8]).toBe('');
 
     const invoiceLine1 = lines1.find(
-      (l) =>
-        !l.includes(bvNumber(plusTx)) &&
-        !l.includes(bvNumber(minusTx)),
+      (l) => !l.includes(bvNumber(plusTx)) && !l.includes(bvNumber(minusTx)),
     );
     expect(invoiceLine1).toBeDefined();
 
@@ -1061,22 +1064,17 @@ describe('Accounting export (e2e)', () => {
     const lines2 = csv2.trimEnd().split('\r\n').slice(2);
     expect(lines2).toHaveLength(3);
 
-    const plusLine2 = lines2.find((line) =>
-      line.includes(bvNumber(plusTx)),
-    );
+    const plusLine2 = lines2.find((line) => line.includes(bvNumber(plusTx)));
     expect(plusLine2).toBe(plusLine);
     expect(plusLine2!.split(';')[8]).toBe('');
 
-    const minusLine2 = lines2.find((line) =>
-      line.includes(bvNumber(minusTx)),
-    );
+    const minusLine2 = lines2.find((line) => line.includes(bvNumber(minusTx)));
     expect(minusLine2).toBe(minusLine);
     expect(minusLine2!.split(';')[8]).toBe('');
 
     const invoiceLine2 = lines2.find(
       (line) =>
-        !line.includes(bvNumber(plusTx)) &&
-        !line.includes(bvNumber(minusTx)),
+        !line.includes(bvNumber(plusTx)) && !line.includes(bvNumber(minusTx)),
     );
     expect(invoiceLine2).toBe(invoiceLine1);
     expect(csv2).not.toContain(bvNumber(unvaluedTx));
@@ -1244,16 +1242,13 @@ describe('Accounting export (e2e)', () => {
     expect(lines2).toHaveLength(3);
     expect(csv2).toContain(bvNumber(original));
     expect(csv2).toContain(bvNumber(added));
-    const addedLine = lines2.find((line) =>
-      line.includes(bvNumber(added)),
-    );
+    const addedLine = lines2.find((line) => line.includes(bvNumber(added)));
     expect(addedLine!.split(';')[0]).toBe('10,00');
     expect(addedLine!.split(';')[8]).toBe('');
     expect(
       lines2.find(
         (line) =>
-          !line.includes(bvNumber(original)) &&
-          !line.includes(bvNumber(added)),
+          !line.includes(bvNumber(original)) && !line.includes(bvNumber(added)),
       ),
     ).toBe(firstInvoiceLine);
   });

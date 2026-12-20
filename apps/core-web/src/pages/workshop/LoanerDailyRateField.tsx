@@ -8,7 +8,8 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { centsToEuroInput, parseEuroToCents } from './loaner-return-cost'
+import { parseEuroToCents } from '@/lib/euro-input'
+import { centsToEuroInput } from './loaner-return-cost'
 import { loanerLimitIssues, loanerLimitMessage } from './loaner-limit-issues'
 
 export function LoanerDailyRateField({ vehicle }: { vehicle: LoanerVehicle }) {

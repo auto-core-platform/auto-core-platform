@@ -4,13 +4,23 @@ import {
   WorkshopTaskStatus,
   WorkshopEstimateStatus,
   type AgentProposal,
+  type Prisma,
 } from '@prisma/client';
 import { loadTenantUserContacts } from '../common/services/tenant-user-contact.util.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { isSiteBoundPendingAction } from './site-bound-pending-actions.js';
-import { assertSupervisorAccess } from './agent-proposal.authorization.js';
+import {
+  approvalBlockedCode,
+  isSiteScopedSupervisor,
+  readSupervisorRole,
+} from './agent-proposal.authorization.js';
+import { resolveCurrentUser } from '../site/site.authorization.js';
+import {
+  isProposalInScope,
+  loadProposalScope,
+} from './agent-proposal-site-scope.js';
 import { expirePendingProposal } from './agent-proposal-decision-lifecycle.js';
 import {
   isWorkshopOrderLineAction,
@@ -27,10 +37,12 @@ import {
   buildProposalFilterWhere,
 } from './agent-proposal-list-filter.js';
 import { toAgentProposalResponseDto } from './agent-proposal-response.mapper.js';
+import { loadSubjectContexts } from './agent-proposal-subject-context.js';
 import { toWorkshopOrderSummary } from './agent-proposal-order-summary.js';
 import type {
   AgentProposalListResponseDto,
   AgentProposalResponseDto,
+  AgentProposalSubjectContextDto,
   AgentProposalWorkshopOrderSummaryDto,
   QueryAgentProposalsDto,
 } from './dto/agent-proposal.dto.js';
@@ -77,6 +89,9 @@ function collectOrderIds(
   return [...orderIds];
 }
 
+const SCOPED_FETCH_FACTOR = 4;
+const SCOPED_MAX_ROUNDS = 25;
+
 /** Read paths for proposals: list and detail, with lazy expiry and display context. */
 @Injectable()
 export class AgentProposalReadService {
@@ -86,10 +101,19 @@ export class AgentProposalReadService {
     private readonly siteContext: SiteContextService,
   ) {}
 
+  /** Visibility check for decisions by a site-scoped supervisor (SALES). */
+  readonly siteScope = {
+    isVisible: async (
+      tenantId: string,
+      proposal: AgentProposal,
+    ): Promise<boolean> =>
+      (await this.filterToScope(tenantId, [proposal])).length > 0,
+  };
+
   async listProposals(
     query: QueryAgentProposalsDto,
   ): Promise<AgentProposalListResponseDto> {
-    assertSupervisorAccess(this.tenantContext);
+    const role = readSupervisorRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
 
     const now = new Date();
@@ -108,18 +132,21 @@ export class AgentProposalReadService {
       ? await this.findOrderIdsMatching(tenantId, query.q)
       : [];
 
-    const proposals = await this.prisma.agentProposal.findMany({
-      where: {
-        tenant_id: tenantId,
-        ...buildProposalFilterWhere(query, matchedOrderIds),
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-      take: query.ids?.length
-        ? Math.min(query.ids.length, query.limit ?? query.ids.length)
-        : (query.limit ?? 50),
-    });
+    const limit = query.ids?.length
+      ? Math.min(query.ids.length, query.limit ?? query.ids.length)
+      : (query.limit ?? 50);
+    const scoped = isSiteScopedSupervisor(role);
+    const where = {
+      tenant_id: tenantId,
+      ...buildProposalFilterWhere(query, matchedOrderIds),
+    };
+    const proposals = scoped
+      ? await this.listInScope(tenantId, where, limit)
+      : await this.prisma.agentProposal.findMany({
+          where,
+          orderBy: { createdAt: 'desc' },
+          take: limit,
+        });
 
     const workshopOrderSummaries = await this.loadWorkshopOrderSummaries(
       tenantId,
@@ -130,11 +157,72 @@ export class AgentProposalReadService {
       tenantId,
       proposals.map((proposal) => proposal.decided_by),
     );
+    const subjectContexts = await loadSubjectContexts(
+      this.prisma,
+      tenantId,
+      await this.siteContext.listAuthorizedSiteIds(),
+      proposals,
+    );
     return {
-      data: proposals.map((proposal) =>
-        toAgentProposalResponseDto(proposal, workshopOrderSummaries, deciders),
-      ),
+      data: proposals.map((proposal) => ({
+        ...toAgentProposalResponseDto(
+          proposal,
+          workshopOrderSummaries,
+          deciders,
+          subjectContexts,
+        ),
+        approval_blocked_code: approvalBlockedCode(role, proposal.action_type),
+      })),
     };
+  }
+
+  /**
+   * Newest-first proposals a site-scoped supervisor may see. Reads batches
+   * (keyset by position) until `limit` rows are in scope, so rows of foreign
+   * sites never hide older in-scope ones. Bounded by SCOPED_MAX_ROUNDS.
+   */
+  private async listInScope(
+    tenantId: string,
+    where: Prisma.AgentProposalWhereInput,
+    limit: number,
+  ): Promise<AgentProposal[]> {
+    const batchSize = Math.max(limit * SCOPED_FETCH_FACTOR, 100);
+    const visible: AgentProposal[] = [];
+    let cursorId: string | undefined;
+    for (let round = 0; round < SCOPED_MAX_ROUNDS; round += 1) {
+      const batch = await this.prisma.agentProposal.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: batchSize,
+        ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
+      });
+      visible.push(...(await this.filterToScope(tenantId, batch)));
+      if (visible.length >= limit || batch.length < batchSize) break;
+      cursorId = batch[batch.length - 1]?.id;
+    }
+    return visible.slice(0, limit);
+  }
+
+  /** Keeps what a site-scoped supervisor (SALES) may see: own sites and own submissions. */
+  async filterToScope(
+    tenantId: string,
+    proposals: AgentProposal[],
+  ): Promise<AgentProposal[]> {
+    const authUser = this.tenantContext.getAuthenticatedUser();
+    const currentUser = await resolveCurrentUser(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
+    const scope = await loadProposalScope(this.prisma, {
+      tenantId,
+      siteIds: await this.siteContext.listAuthorizedSiteIds(),
+      userIds: [authUser?.userId, currentUser?.id].filter(
+        (id): id is string => typeof id === 'string',
+      ),
+      proposals,
+    });
+    return proposals.filter((proposal) => isProposalInScope(proposal, scope));
   }
 
   /** Orders in the caller's sites whose number, customer or plate match the search. */
@@ -160,13 +248,17 @@ export class AgentProposalReadService {
   }
 
   async getProposalById(id: string): Promise<AgentProposalResponseDto> {
-    assertSupervisorAccess(this.tenantContext);
+    const role = readSupervisorRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
 
     const proposal = await this.prisma.agentProposal.findFirst({
       where: { id, tenant_id: tenantId },
     });
-    if (!proposal) {
+    if (
+      !proposal ||
+      (isSiteScopedSupervisor(role) &&
+        (await this.filterToScope(tenantId, [proposal])).length === 0)
+    ) {
       throw new NotFoundException('Proposal not found');
     }
 
@@ -182,11 +274,14 @@ export class AgentProposalReadService {
       tenantId,
       [proposal],
     );
-    return this.toResponseWithDecider(
-      tenantId,
-      proposal,
-      workshopOrderSummaries,
-    );
+    return {
+      ...(await this.toResponseWithDecider(
+        tenantId,
+        proposal,
+        workshopOrderSummaries,
+      )),
+      approval_blocked_code: approvalBlockedCode(role, proposal.action_type),
+    };
   }
 
   /**
@@ -204,10 +299,18 @@ export class AgentProposalReadService {
     const deciders = await loadTenantUserContacts(this.prisma, tenantId, [
       proposal.decided_by,
     ]);
+    const subjectContexts: Map<string, AgentProposalSubjectContextDto> =
+      await loadSubjectContexts(
+        this.prisma,
+        tenantId,
+        await this.siteContext.listAuthorizedSiteIds(),
+        [proposal],
+      );
     return toAgentProposalResponseDto(
       proposal,
       workshopOrderSummaries,
       deciders,
+      subjectContexts,
     );
   }
 

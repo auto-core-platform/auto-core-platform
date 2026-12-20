@@ -30,11 +30,27 @@ export function sortLinesByLocation<T extends { workshopTaskLineItemId: string }
   })
 }
 
-/** Largest quantity bookable now: the open quantity capped by remaining minus Fehlmenge (AUT-2307). */
+/** Quantity bound to a requisition or purchase order; the backend refuses to pick it (AUT-2762). */
+export function getOrderedQuantity(entry: WorkshopPickAvailabilityLine | undefined): number {
+  const ordered = Number(entry?.ordered)
+  return Number.isFinite(ordered) && ordered > 0 ? ordered : 0
+}
+
+/** "Aus Lager nehmen" is offered when a releasable part of the line is ordered while free stock exists. */
+export function canTakeFromStock(entry: WorkshopPickAvailabilityLine | undefined): boolean {
+  return Number(entry?.releasable) > 0 && Number(entry?.available) > 0
+}
+
+/**
+ * Largest quantity bookable now: the open quantity capped by remaining minus Fehlmenge (AUT-2307) and minus the
+ * ordered quantity (AUT-2762), so "Offen" matches what the backend accepts.
+ */
 export function getPickableQuantity(openQuantity: number, entry: WorkshopPickAvailabilityLine | undefined): number {
   if (!entry) return openQuantity
   const remaining = Number(entry.remaining)
   const shortage = Number(entry.shortage)
-  if (!Number.isFinite(remaining) || !Number.isFinite(shortage) || shortage <= 0) return openQuantity
-  return Math.max(0, Math.min(openQuantity, remaining - shortage))
+  if (!Number.isFinite(remaining) || !Number.isFinite(shortage)) return openQuantity
+  const ordered = getOrderedQuantity(entry)
+  if (shortage <= 0 && ordered <= 0) return openQuantity
+  return Math.max(0, Math.min(openQuantity, remaining - shortage - ordered))
 }

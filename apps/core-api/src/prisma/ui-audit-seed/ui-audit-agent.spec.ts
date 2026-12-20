@@ -131,6 +131,10 @@ describe('ui-audit-agent seed (AUT-2224)', () => {
     expect(byAction['sales_order.apply_discount'].payload_json).toMatchObject({
       sales_order_id: 'so-1',
     });
+    expect(byAction['vehicle.create'].tier).toBe(AgentPolicyTier.HUMAN_ONLY);
+    expect(byAction['sales_order.apply_discount'].tier).toBe(
+      AgentPolicyTier.HUMAN_ONLY,
+    );
     expect(byAction['payment.refund_customer'].tier).toBe(
       AgentPolicyTier.HUMAN_ONLY,
     );

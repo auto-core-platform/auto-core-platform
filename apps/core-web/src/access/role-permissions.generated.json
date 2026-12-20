@@ -776,7 +776,12 @@
     "vehicle.notice.read"
   ],
   "SALES": [
+    "agent.proposal.apply",
+    "agent.proposal.approve",
+    "agent.proposal.read",
+    "agent.proposal.reject",
     "agent.proposal.submit",
+    "agent.supervision.read",
     "bay.create",
     "bay.delete",
     "bay.read",

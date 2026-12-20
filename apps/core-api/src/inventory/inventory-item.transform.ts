@@ -136,6 +136,7 @@ export function transformInventoryListItem(
     vendor_costs: toVendorCosts(item.vendorArticles),
     status,
     quantity_available: available,
+    ...(totals.availabilityClamped ? { availability_clamped: true } : {}),
     unit: item.unit,
     warehouse_location: primaryLocation?.label ?? null,
     warehouse_location_quantity: primaryLocation?.quantity ?? null,

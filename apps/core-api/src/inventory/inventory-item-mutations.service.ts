@@ -17,6 +17,8 @@ import {
 } from './catalog-item-sku.js';
 import {
   AuditLogAction,
+  PartsReservationKind,
+  PartsReservationStatus,
   Prisma,
   StockAdjustmentReason,
   StockAdjustmentValueSource,
@@ -760,7 +762,11 @@ export class InventoryItemMutationsService {
         location_id: locationId,
         site_id: { in: [...authorizedSiteIds] },
       },
-      select: { quantity_on_hand: true, location: { select: { name: true } } },
+      select: {
+        quantity_on_hand: true,
+        quantity_reserved: true,
+        location: { select: { name: true } },
+      },
     });
   }
 
@@ -859,7 +865,7 @@ export class InventoryItemMutationsService {
     }
   }
 
-  /** A correction below zero names the bin and its on-hand quantity instead of a generic ledger error. */
+  /** A correction below zero or below the reserved quantity names the bin and says why (AUT-3123). */
   private async assertAdjustmentKeepsStockNonNegative(
     tx: Prisma.TransactionClient,
     tenantId: string,
@@ -877,22 +883,73 @@ export class InventoryItemMutationsService {
       authorizedSiteIds,
     );
     const onHand = new Decimal(stock?.quantity_on_hand ?? 0);
-    if (onHand.add(quantity).gte(0)) return;
-    const location =
-      stock?.location ??
-      (await tx.storageLocation.findFirst({
-        where: {
-          tenant_id: tenantId,
-          id: locationId,
-          site_id: { in: [...authorizedSiteIds] },
-        },
-        select: { name: true },
-      }));
+    const result = onHand.add(quantity);
+    if (result.gte(0)) {
+      const reserved = new Decimal(stock?.quantity_reserved ?? 0);
+      if (result.gte(reserved)) return;
+      throw await this.belowReserved(tx, tenantId, itemId, locationId, {
+        reserved,
+        locationName: stock?.location.name ?? '',
+      });
+    }
+    const locationName = await this.resolveBinName(
+      tx,
+      tenantId,
+      locationId,
+      authorizedSiteIds,
+      stock,
+    );
     throw new BadRequestException({
       code: 'STOCK_ADJUST_INSUFFICIENT_ON_HAND',
       message: 'Adjustment would take the bin below zero.',
-      locationName: location?.name ?? '',
+      locationName,
       available: onHand.toString(),
+    });
+  }
+
+  /** Names the open workshop orders that hold the reserved quantity, tenant-scoped, same transaction. */
+  private async belowReserved(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    itemId: string,
+    locationId: string,
+    bin: { reserved: Decimal; locationName: string },
+  ): Promise<BadRequestException> {
+    const reservations = await tx.partsReservation.findMany({
+      where: {
+        tenant_id: tenantId,
+        kind: PartsReservationKind.ON_HAND,
+        status: PartsReservationStatus.OPEN,
+        location_id: locationId,
+        workshop_task_line_item: {
+          tenant_id: tenantId,
+          catalog_item_id: itemId,
+        },
+      },
+      select: {
+        workshop_task_line_item: {
+          select: {
+            workshop_task: {
+              select: {
+                workshop_order: { select: { id: true, order_number: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    const orders = new Map<string, string>();
+    for (const row of reservations) {
+      const order = row.workshop_task_line_item.workshop_task.workshop_order;
+      orders.set(order.id, order.order_number);
+    }
+    return new BadRequestException({
+      code: 'STOCK_ADJUST_BELOW_RESERVED',
+      message: 'Adjustment would take the bin below its reserved quantity.',
+      locationName: bin.locationName,
+      reserved: bin.reserved.toString(),
+      orderNumbers: [...orders.values()].join(', '),
+      orderIds: [...orders.keys()].join(','),
     });
   }
 

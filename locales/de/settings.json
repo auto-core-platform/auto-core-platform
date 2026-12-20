@@ -2251,7 +2251,7 @@
       "title": "Vorschauergebnisse",
       "summary": "Profil v{{version}} · {{documents}} Belege · {{rows}} Buchungszeilen",
       "blockers": "Blockierende Probleme",
-      "blockersNote": "Exporte lassen blockierte Belege nie aus.",
+      "blockersNote": "Behebbare Probleme sperren den Export. Belege, die das Profil nicht buchen kann, fehlen in der Datei und stehen im Block „Belege fehlen in der Datei“.",
       "blockersInfoAria": "Hinweis zu blockierenden Belegen anzeigen",
       "emptyPeriod": "Keine exportierbaren Belege im Zeitraum.",
       "columns": {
@@ -2289,7 +2289,8 @@
         "documents": "Belege",
         "created": "Erstellt",
         "generatedBy": "Erstellt von",
-        "checksum": "Prüfsumme"
+        "checksum": "Prüfsumme",
+        "leftOut": "Ausgelassen"
       }
     },
     "detail": {
@@ -2317,7 +2318,8 @@
       "blocked": "Der Export ist blockiert. Beheben Sie alle Blocker oder aktivieren Sie das DATEV-Profil, bevor Sie ihn erstellen.",
       "generated": "Export erstellt",
       "generatedDescription": "{{documents}} Belege · SHA-256 {{hash}}",
-      "generateFailed": "Erstellung fehlgeschlagen"
+      "generateFailed": "Erstellung fehlgeschlagen",
+      "generatedLeftOutDescription": "{{documents}} Belege · {{leftOut}} nicht in der Datei · SHA-256 {{hash}}"
     },
     "period": {
       "reversed": "Bis liegt vor Von.",
@@ -2328,6 +2330,27 @@
       "previewFirst": "Zuerst die Vorschau erstellen.",
       "profileSaving": "Profil wird noch gespeichert.",
       "blocked": "Vorschau enthält Blocker."
+    },
+    "leftOut": {
+      "summary_one": "{{count}} Beleg fehlt in der Datei ({{amount}}), bitte manuell buchen.",
+      "summary_other": "{{count}} Belege fehlen in der Datei ({{amount}}), bitte manuell buchen.",
+      "download": "Liste herunterladen",
+      "noNumber": "Ohne Nummer",
+      "historySummary_one": "{{count}} Beleg nicht in der Datei ({{amount}})",
+      "historySummary_other": "{{count}} Belege nicht in der Datei ({{amount}})",
+      "csv": {
+        "number": "Belegnummer",
+        "date": "Datum",
+        "kind": "Belegart",
+        "reason": "Grund",
+        "gross": "Brutto (EUR)"
+      },
+      "kind": {
+        "INVOICE": "Rechnung",
+        "CREDIT_NOTE": "Gutschrift",
+        "STOCK_ADJUSTMENT": "Lagerkorrektur",
+        "PURCHASE_INVOICE": "Eingangsrechnung"
+      }
     }
   },
   "dataImport": {

@@ -971,6 +971,12 @@
       "reserved": "Reserved",
       "available": "Available",
       "sortByLocation": "By bin",
+      "ordered": "Ordered {{qty}}",
+      "takeFromStock": "Take from stock",
+      "takeFromStockDone": "Released from the order",
+      "takeFromStockFailed": "Release failed",
+      "takeFromStockNothing": "Nothing to release: parts already received",
+      "paletteHeading": "Picking",
       "reason": {
         "noStock": "no stock",
         "partialStock": "not enough stock"
@@ -1246,6 +1252,11 @@
     "undoNotes": {
       "action": "Undo"
     },
+    "laborRunning": {
+      "title": "End time?",
+      "body": "{{name}} is working on this task. End the time and change the status?",
+      "confirm": "End time"
+    },
     "toast": {
       "notesSaved": "Internal notes saved",
       "notesSaveFailed": "Failed to save notes",
@@ -1459,7 +1470,19 @@
   "mechanicFinding": {
     "title": "Mechanic findings",
     "description": "Evidence from the bay. Map local labor and parts lines, then apply through approvals.",
-    "openMedia": "Open {{mimeType}}"
+    "openMedia": "Open {{mimeType}}",
+    "lines": {
+      "title": "Proposed lines",
+      "hintLabel": "Note on lines",
+      "total": "Net total: {{total}}",
+      "adoptAction": "Add to order",
+      "alreadyAdopted": "Already added to the order",
+      "adopted_one": "{{count}} line added",
+      "adopted_other": "{{count}} lines added",
+      "adoptFailed": "Lines not added",
+      "unitPrice": "{{price}} each",
+      "approveNote": "“Approve” does not add them."
+    }
   },
   "capacity": {
     "weekGrid": {

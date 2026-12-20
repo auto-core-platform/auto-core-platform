@@ -10,6 +10,7 @@ import {
   DATEV_ALLOCATION_RULES,
   type AccountingExportAllocationRules,
 } from './accounting-export-allocation-rules.js';
+import { isLeftOutOfExport } from './accounting-export-left-out.js';
 import { marginSchemeAvailability } from './accounting-export-margin.js';
 import type { AccountingExportCandidate } from './accounting-export.types.js';
 
@@ -19,7 +20,7 @@ const PERIOD_FROM = new Date('2026-03-01T00:00:00.000Z');
 const PERIOD_TO = new Date('2026-03-31T00:00:00.000Z');
 
 const marginEnabledRules = allocationRulesForProfile(DATEV_CODE, {
-  marginScheme: { enabled: true, vatAccount: '1776' },
+  marginScheme: { enabled: true, switchable: true, vatAccount: '1776' },
 });
 
 type LineFixture = {
@@ -196,10 +197,15 @@ describe('accounting-export margin-scheme lift (AUT-369)', () => {
       marginInvoice(),
     ]);
 
-    expect(codesOf(candidate)).toEqual(['UNSUPPORTED_EXPORT_TAX_MODE']);
-    expect(candidate.blockers[0].message).toBe(
+    // Fixable: the entity can switch the scheme on, so the run stays blocked (AUT-2876).
+    expect(codesOf(candidate)).toEqual(['ACCOUNTING_MAPPING_INCOMPLETE']);
+    expect(candidate.blockers[0].message).toContain(
       'Margin-scheme invoices are not supported by the active export profile.',
     );
+    expect(candidate.blockers[0].message).toContain(
+      'Switch on the margin scheme',
+    );
+    expect(isLeftOutOfExport(candidate)).toBe(false);
     expect(candidate.blockers.map((blocker) => blocker.message)).toContain(
       'Margin-scheme allocations cannot be exported with the active profile.',
     );
@@ -332,7 +338,9 @@ describe('accounting-export margin-scheme lift (AUT-369)', () => {
       }),
     ]);
 
+    // No setting makes RZL book it: the document is left out, not blocked (AUT-2876).
     expect(codesOf(candidate)).toEqual(['UNSUPPORTED_EXPORT_TAX_MODE']);
+    expect(isLeftOutOfExport(candidate)).toBe(true);
     expect(candidate.rows).toEqual([]);
   });
 
@@ -357,7 +365,7 @@ describe('accounting-export margin-scheme lift (AUT-369)', () => {
       },
     ]);
 
-    expect(codesOf(candidate)).toEqual(['UNSUPPORTED_EXPORT_TAX_MODE']);
+    expect(codesOf(candidate)).toEqual(['ACCOUNTING_MAPPING_INCOMPLETE']);
     expect(candidate.rows).toEqual([]);
   });
 
@@ -424,7 +432,7 @@ describe('accounting-export margin-scheme lift (AUT-369)', () => {
       [marginCreditNote()],
     );
 
-    expect(candidate.blockers.map((blocker) => blocker.message)).toContain(
+    expect(candidate.blockers[0].message).toContain(
       'Margin-scheme credits are not supported by the active export profile.',
     );
   });
@@ -464,7 +472,7 @@ describe('accounting-export margin-scheme lift (AUT-369)', () => {
       [marginCreditNote()],
     );
 
-    expect(codesOf(candidate)).toEqual(['UNSUPPORTED_EXPORT_TAX_MODE']);
+    expect(codesOf(candidate)).toEqual(['ACCOUNTING_MAPPING_INCOMPLETE']);
     expect(candidate.rows).toEqual([]);
   });
 });
@@ -487,10 +495,12 @@ describe('allocationRulesForProfile margin scheme', () => {
   it('leaves the margin scheme disabled by default on DATEV and RZL', () => {
     expect(DATEV_ALLOCATION_RULES.marginScheme).toEqual({
       enabled: false,
+      switchable: true,
       vatAccount: null,
     });
     expect(allocationRulesForProfile(DATEV_CODE, null).marginScheme).toEqual({
       enabled: false,
+      switchable: true,
       vatAccount: null,
     });
   });
@@ -498,6 +508,7 @@ describe('allocationRulesForProfile margin scheme', () => {
   it('reads the DATEV margin setting from the stored serializer params', () => {
     expect(marginEnabledRules.marginScheme).toEqual({
       enabled: true,
+      switchable: true,
       vatAccount: '1776',
     });
   });
@@ -505,7 +516,7 @@ describe('allocationRulesForProfile margin scheme', () => {
   it('never enables the margin scheme on the RZL profile', () => {
     expect(
       allocationRulesForProfile(RZL_CODE, {
-        marginScheme: { enabled: true, vatAccount: '1776' },
+        marginScheme: { enabled: true, switchable: true, vatAccount: '1776' },
       }).marginScheme.enabled,
     ).toBe(false);
   });

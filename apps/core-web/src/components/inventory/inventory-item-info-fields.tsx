@@ -144,6 +144,7 @@ export function AvailabilityField({ item, editable }: Pick<ItemFieldProps, 'item
       </div>
       <SupersededByLink item={item} />
       <AvailableSuccessorLink item={item} />
+      <Hint show={item.availability_clamped === true}>{t('itemInfoCard.availabilityClamped')}</Hint>
       <Hint show={editable}>{t('itemInfoCard.availabilityReadOnlyHint')}</Hint>
     </div>
   )

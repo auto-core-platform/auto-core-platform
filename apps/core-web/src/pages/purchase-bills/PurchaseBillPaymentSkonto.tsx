@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { formatCurrency, formatIsoDateOnlyLocalized, formatTaxRatePercent } from '@/lib/format'
-import { parseDecimalInput } from '@/lib/decimal-input'
+import { parseEuroInput } from '@/lib/euro-input'
 import type { PaymentFormValues } from './purchase-payment-form'
 import { skontoState, type SkontoTerms } from './purchase-payment-skonto'
 
@@ -29,7 +29,7 @@ export function PurchaseBillPaymentSkonto({ values, openAmount, terms, onToggle 
             </p>
         )
     }
-    const amount = parseDecimalInput(values.amount)
+    const amount = parseEuroInput(values.amount)
     const applied = values.discount.trim() !== ''
     const full = !applied && amount !== null && Math.round(amount * 100) === Math.round(openAmount * 100)
     return (

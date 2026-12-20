@@ -1,5 +1,8 @@
 {
   "consent": {
+    "noEffect": "No effect: no address on file",
+    "noEmail": "No email address on file",
+    "goToEmail": "Go to email field",
     "tab": "Contact preferences",
     "title": "Contact preferences",
     "description": "Marketing and transactional contact choices for this customer (per controller).",
@@ -209,6 +212,9 @@
       "noOrders": "No orders",
       "noInvoices": "No invoices",
       "noRecentInvoices": "No recent invoices",
+      "invoicesCount": "{{shown}} of {{total}} invoices",
+      "invoicesLoadMore": "Load more",
+      "invoicesLoadFailed": "Could not load more invoices.",
       "makeModel": "Make/Model",
       "year": "Year",
       "vin": "VIN",

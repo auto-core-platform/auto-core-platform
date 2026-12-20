@@ -37,6 +37,7 @@ export function planAccountingExport(
     profileVersion: context.profile.version,
     siteIds: context.sites.map((site) => site.id),
     documents: manifest,
+    leftOutIds: context.leftOut.documents.map((document) => document.id),
   });
   return { bookingRows, blockers, manifest, previewHash };
 }

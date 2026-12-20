@@ -1,6 +1,7 @@
 import {
   ConflictException,
   InternalServerErrorException,
+  Logger,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { LocationType, Prisma } from '@prisma/client';
@@ -292,10 +293,7 @@ describe('AtpService', () => {
       catalog_item: { unit: 'l' },
     });
     const loggerError = jest
-      .spyOn(
-        (service as unknown as { logger: { error: jest.Mock } }).logger,
-        'error',
-      )
+      .spyOn(Logger.prototype, 'error')
       .mockImplementation();
 
     await expect(
@@ -322,10 +320,7 @@ describe('AtpService', () => {
       catalog_item: { unit: 'l' },
     });
     const loggerError = jest
-      .spyOn(
-        (service as unknown as { logger: { error: jest.Mock } }).logger,
-        'error',
-      )
+      .spyOn(Logger.prototype, 'error')
       .mockImplementation();
 
     await expect(
@@ -333,6 +328,27 @@ describe('AtpService', () => {
     ).rejects.toBeInstanceOf(InternalServerErrorException);
 
     expect(prisma.$executeRaw).not.toHaveBeenCalled();
+    expect(loggerError).toHaveBeenCalledWith(
+      expect.stringContaining('atp_negative'),
+    );
+  });
+
+  it('sums read-side availability as 0 for a bin reserved above on-hand instead of failing (AUT-3123)', () => {
+    const loggerError = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation();
+
+    const totals = service.sumAtp(
+      [
+        { quantity_on_hand: '0', quantity_reserved: '2' },
+        { quantity_on_hand: '5', quantity_reserved: '1' },
+      ],
+      { operation: 'inventory_list' },
+    );
+
+    expect(totals.quantityAvailable.toString()).toBe('4');
+    expect(totals.quantityReserved.toString()).toBe('3');
+    expect(totals.availabilityClamped).toBe(true);
     expect(loggerError).toHaveBeenCalledWith(
       expect.stringContaining('atp_negative'),
     );

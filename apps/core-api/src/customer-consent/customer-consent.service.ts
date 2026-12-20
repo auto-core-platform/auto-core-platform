@@ -180,6 +180,7 @@ export class CustomerConsentService {
         text_version: row.text_version,
         text_snapshot: row.text_snapshot,
         signature_request_id: row.signature_request_id,
+        has_contact_point: row.contact_point_id !== null,
       })),
       meta: {
         total,
@@ -260,6 +261,7 @@ export class CustomerConsentService {
           dto.channel,
           dto.contact_address,
         );
+        assertContactPointForGrant(dto, contactPoint);
 
         const lastSequence = await tx.customerConsent.findFirst({
           where: {
@@ -1525,6 +1527,20 @@ function readGrantWording(params: {
     textSnapshot,
     textLanguage: params.textLanguage ?? null,
   };
+}
+
+/** A grant without a contact point never takes effect; reject it instead of storing a dead entry (AUT-2816). */
+function assertContactPointForGrant(
+  dto: Pick<RecordCommunicationEventDto, 'status' | 'channel'>,
+  contactPoint: unknown,
+): void {
+  if (dto.status !== 'GRANTED' || dto.channel === 'POST' || contactPoint) {
+    return;
+  }
+  throw new BadRequestException({
+    code: 'CONSENT_CONTACT_POINT_REQUIRED',
+    message: 'Consent needs a contact address for this channel.',
+  });
 }
 
 function throwPhoneConsentBlocked(): never {

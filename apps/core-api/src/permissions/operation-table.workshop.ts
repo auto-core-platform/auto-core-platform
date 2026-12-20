@@ -204,6 +204,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopOrderTasksController.releaseOrderedPickLine': op(
+    'workshop.parts.pick',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopOrderTasksController.listPartRequests': op(
     'workshop.parts.pick',
     BACK_OFFICE_DEMO,

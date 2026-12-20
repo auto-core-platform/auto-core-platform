@@ -49,6 +49,7 @@ const previewResult = {
   totals: [{ account: '8400', taxRate: '19.00', net: '100.00', tax: '19.00', gross: '119.00' }],
   blockers: [],
   overlaps: [],
+  leftOut: { documentCount: 0, grossTotal: '0.00', documents: [] },
   canGenerate: true,
 }
 
@@ -62,6 +63,8 @@ const historyRun = {
   documentCount: 1,
   rowCount: 1,
   byteLength: 10,
+  leftOutCount: 2,
+  leftOutGross: '16675.20',
   createdAt: '2026-09-21T12:00:00.000Z',
   createdByUserId: 'user-admin-1',
 }
@@ -70,6 +73,8 @@ const secondEntity = { ...mockEntity, id: 'legal-entity-2', name: 'Zweite GmbH' 
 
 const previewMutateAsync = vi.fn()
 const generateMutateAsync = vi.fn()
+
+const detailState = vi.hoisted(() => ({ data: null as unknown }))
 
 const profileState = vi.hoisted(() => ({ code: 'ACP-DATEV-DE-EUR-1' }))
 
@@ -120,7 +125,7 @@ vi.mock('@/api/useAccountingExports', () => ({
     data: { data: [historyRun], meta: { pageCount: 1, total: 1, page: 1, limit: 10 } },
     isLoading: false,
   }),
-  useAccountingExportDetail: () => ({ data: null, isLoading: false }),
+  useAccountingExportDetail: () => ({ data: detailState.data, isLoading: false }),
   downloadAccountingExportCsv: vi.fn(),
 }))
 
@@ -206,6 +211,92 @@ describe('AccountingExportSettingsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: deSettings.accountingExport.actions.preview }))
 
     expect(await screen.findByText(deErrors.codes.CANCELLED_DOCUMENT)).toBeInTheDocument()
+  })
+
+  const leftOutDocuments = [
+    {
+      id: 'inv-9',
+      kind: 'INVOICE',
+      number: 'RE-2026-0075',
+      date: '2026-12-03',
+      grossTotal: '1200.00',
+      code: 'CANCELLED_DOCUMENT',
+      message: 'Cancelled invoices cannot be exported.',
+    },
+    {
+      id: 'inv-10',
+      kind: 'INVOICE',
+      number: 'RE-2026-0080',
+      date: '2026-12-04',
+      grossTotal: '15475.20',
+      code: 'UNSUPPORTED_EXPORT_TAX_MODE',
+      message: 'Margin scheme is not supported.',
+    },
+  ]
+
+  it('AUT-2876: names count, numbers and amount of left-out documents and keeps Generate enabled', async () => {
+    previewMutateAsync.mockResolvedValue({
+      ...previewResult,
+      leftOut: { documentCount: 2, grossTotal: '16675.20', documents: leftOutDocuments },
+    })
+    render(
+      <MemoryRouter>
+        <AccountingExportSettingsPanel canManageExports />
+      </MemoryRouter>,
+    )
+
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateFrom), { target: { value: '01.01.2026' } })
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateTo), { target: { value: '31.01.2026' } })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.accountingExport.actions.preview }))
+
+    const list = await screen.findByTestId('accounting-export-left-out-list')
+    expect(within(list).getByText('RE-2026-0075')).toBeInTheDocument()
+    expect(within(list).getByText('RE-2026-0080')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(/2 Belege fehlen in der Datei \(€ 16\.675,20\)/)
+    expect(screen.getByRole('link', { name: deSettings.accountingExport.leftOut.download })).toHaveAttribute(
+      'download',
+      'left-out-documents_2026-01-01_2026-01-31.csv',
+    )
+    expect(screen.getByRole('button', { name: deSettings.accountingExport.actions.generate })).toBeEnabled()
+  })
+
+  it('AUT-2876: shows no left-out block when nothing is left out', async () => {
+    previewMutateAsync.mockResolvedValue(previewResult)
+    render(
+      <MemoryRouter>
+        <AccountingExportSettingsPanel canManageExports />
+      </MemoryRouter>,
+    )
+
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateFrom), { target: { value: '01.01.2026' } })
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateTo), { target: { value: '31.01.2026' } })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.accountingExport.actions.preview }))
+
+    await screen.findByText(deSettings.accountingExport.preview.title)
+    expect(screen.queryByTestId('accounting-export-left-out-list')).not.toBeInTheDocument()
+  })
+
+  it('AUT-2876: run history shows the left-out count and the detail lists the documents', async () => {
+    detailState.data = {
+      ...historyRun,
+      profileSnapshot: {},
+      documentManifest: {},
+      siteIds: [],
+      leftOutDocuments,
+    }
+    render(
+      <MemoryRouter>
+        <AccountingExportSettingsPanel canManageExports />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('columnheader', { name: deSettings.accountingExport.history.columns.leftOut })).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('cell', { name: 'Ada Admin' }))
+
+    const list = await screen.findByTestId('accounting-export-left-out-list')
+    expect(within(list).getByText('RE-2026-0075')).toBeInTheDocument()
+    expect(within(list).getByText('RE-2026-0080')).toBeInTheDocument()
+    detailState.data = null
   })
 
   it('clears preview after profile autosave so Generate stays disabled', async () => {

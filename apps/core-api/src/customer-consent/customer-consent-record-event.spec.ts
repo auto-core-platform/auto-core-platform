@@ -1,10 +1,11 @@
 import { Prisma } from '@prisma/client';
-import { CustomerConsentService } from './customer-consent.service.js';
+import {
+  buildConsentServiceMocks,
+  CONSENT_TEST_IDS,
+} from './customer-consent-service.spec.support.js';
 
 describe('CustomerConsentService.recordCommunicationEvent P2002 replay', () => {
-  const tenantId = 'tenant-1';
-  const customerId = 'customer-1';
-  const controllerId = 'controller-1';
+  const { tenantId, customerId, controllerId } = CONSENT_TEST_IDS;
 
   const dto = {
     controller_legal_entity_id: controllerId,
@@ -46,33 +47,10 @@ describe('CustomerConsentService.recordCommunicationEvent P2002 replay', () => {
       // idempotency pre-check: no row yet (parallel insert wins the race later)
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(replayRow);
-    const stateFindFirst = jest.fn().mockResolvedValue({ revision: 4 });
-    const stateUpsert = jest.fn().mockResolvedValue({});
-    const prisma = {
-      customer: {
-        findFirst: jest.fn().mockResolvedValue({ id: customerId }),
-      },
-      legalEntity: {
-        findMany: jest.fn().mockResolvedValue([{ id: controllerId }]),
-        findFirst: jest.fn().mockResolvedValue({ id: controllerId }),
-      },
+    const { service, prisma, stateUpsert } = buildConsentServiceMocks({
+      transaction: jest.fn().mockRejectedValue(transactionError),
       customerConsent: { findFirst: consentFindFirst },
-      customerCommunicationState: {
-        findFirst: stateFindFirst,
-        upsert: stateUpsert,
-      },
-      $transaction: jest.fn().mockRejectedValue(transactionError),
-    };
-    const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(tenantId),
-      getAuthenticatedUser: jest.fn().mockReturnValue(undefined),
-    };
-    const service = new CustomerConsentService(
-      prisma as never,
-      {} as never,
-      tenantContext as never,
-      {} as never,
-    );
+    });
     return { service, prisma, consentFindFirst, stateUpsert };
   }
 

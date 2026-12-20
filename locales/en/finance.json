@@ -167,12 +167,12 @@
     "actionDocument": "Open document",
     "whatToDo": {
       "LEGACY_DOCUMENT_UNSUPPORTED": "Not exported, no action needed.",
-      "UNSUPPORTED_EXPORT_TAX_MODE": "Cannot be exported with this profile. Post manually. Margin scheme is only available in the DATEV profile.",
+      "UNSUPPORTED_EXPORT_TAX_MODE": "This profile cannot book it (e.g. margin scheme, 0 %). Missing from the file, please book manually.",
       "EXPORT_PROFILE_COUNTRY_MISMATCH": "Switch the export profile to the legal entity's country (DE: DATEV, AT: RZL or BMD).",
       "UNSUPPORTED_EXPORT_COUNTRY": "Check the document's country against the export profile country (DATEV: DE, RZL/BMD: AT).",
-      "ACCOUNTING_MAPPING_INCOMPLETE": "Set the revenue account for the category in the export profile.",
+      "ACCOUNTING_MAPPING_INCOMPLETE": "Set the revenue account for the category in the export profile. For margin-scheme invoices (DATEV), switch on the margin scheme in the export profile.",
       "MISSING_OWNERSHIP_EVIDENCE": "Check and complete legal entity, site and number in the document.",
-      "CANCELLED_DOCUMENT": "Not exported, no action needed.",
+      "CANCELLED_DOCUMENT": "Cancelled invoice: missing from the file. Book manually only if needed.",
       "INACTIVE_SITE_BLOCKED": "Assign the document to an active site.",
       "MISSING_CREDITOR_ACCOUNT": "Enter the creditor account on the vendor (digits only).",
       "PURCHASE_PROFILE_UNSUPPORTED": "Set a purchase expense account in the export profile. BMD has no purchase bills: post manually.",
@@ -774,6 +774,7 @@
       "cancelledBy": "Cancelled by {{user}}: {{reason}}",
       "errors": {
         "dateRequired": "Choose a date.",
+        "amountFormat": "Enter amount like 1234.50 or 1.234,50",
         "amountInvalid": "Enter an amount above 0.",
         "exceedsOpen": "At most {{open}} possible.",
         "dateBeforeInvoice": "Date must not precede the invoice date.",
@@ -1483,7 +1484,6 @@
     "reserved": "Reserved",
     "reserveFailed": "Reservation failed.",
     "assign": "Assign article",
-    "noBrand": "Vehicle make unknown.",
     "noVendors": "No matching vendor.",
     "noVendorForParts": "No vendor for all parts: {{parts}}",
     "vendorPlaceholder": "Choose vendor",
@@ -1495,8 +1495,6 @@
       "lines": "Select a line"
     },
     "ordered": "Purchase order {{orderNumber}} created",
-    "requisitionFailed": "Parts request could not be created.",
-    "orderFailed": "Purchase order could not be created.",
-    "pendingNotice": "Order failed – order again"
+    "orderFailed": "Purchase order could not be created."
   }
 }

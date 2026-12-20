@@ -147,6 +147,46 @@ test.describe('AUT-1526: Zahlung zu Eingangsrechnung erfassen und stornieren', (
     })
   })
 
+  test('WHEN „1.200“ und „14.814,80“ eingegeben THEN 1.200,00 € gebucht, Format-Fehler eigener Text (AUT-2764)', async ({ page }, testInfo) => {
+    const { requests } = await mockBill(page, 14814.8)
+    await openBill(page)
+    await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
+    const dialog = page.getByRole('dialog', { name: PAYMENT.title })
+    const save = dialog.getByRole('button', { name: PAYMENT.save })
+
+    await dialog.getByLabel(PAYMENT.amount).fill('14.814,80')
+    await expect(save).toBeEnabled()
+    await testInfo.attach('purchase-payment-thousand-dot-full-de', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByLabel(PAYMENT.amount).fill('12,345')
+    await expect(save).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(PAYMENT.errors.amountFormat)
+    await testInfo.attach('purchase-payment-format-error-de', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByLabel(PAYMENT.amount).fill('1.200')
+    await expect(save).toBeEnabled()
+    await save.click()
+    await expect.poll(() => requests.length).toBe(1)
+    expect(requests[0]).toMatchObject({ amount: 1200 })
+    await expect(page.getByTestId('purchase-payment-pay-1')).toContainText('1.200,00')
+    await testInfo.attach('purchase-payment-thousand-dot-booked-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN Skonto „1.000“ THEN Zahlung speicherbar, Skonto gebucht (AUT-2764)', async ({ page }, testInfo) => {
+    const { requests } = await mockBill(page, 14814.8, { skonto_percent: '10.00', skonto_deadline: '2099-12-31' })
+    await openBill(page)
+    await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
+    const dialog = page.getByRole('dialog', { name: PAYMENT.title })
+    await dialog.getByLabel(PAYMENT.amount).fill('13.814,80')
+    await dialog.getByLabel(PAYMENT.discount).fill('1.000')
+    await expect(dialog.getByRole('button', { name: PAYMENT.save })).toBeEnabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
+    await testInfo.attach('purchase-payment-skonto-thousand-dot-de', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: PAYMENT.save }).click()
+    await expect.poll(() => requests.length).toBe(1)
+    expect(requests[0]).toMatchObject({ amount: 13814.8, discountAmount: 1000 })
+  })
+
   test('WHEN Betrag über offenem Betrag THEN Button deaktiviert mit Grund und kein Request', async ({ page }, testInfo) => {
     const { requests } = await mockBill(page)
     await openBill(page)

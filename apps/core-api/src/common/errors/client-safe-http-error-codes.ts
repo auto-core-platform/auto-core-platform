@@ -67,6 +67,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'FORBIDDEN_PERMISSION',
   'LIST_CURSOR_INVALID',
   'PICKERL_CONSENT_BLOCKED',
+  'CONSENT_CONTACT_POINT_REQUIRED',
   'LIST_CURSOR_SORT_UNSUPPORTED',
   'LIST_CURSOR_STOCK_FILTER_REQUIRED',
   'LIST_CURSOR_PARAM_FORBIDDEN',
@@ -505,6 +506,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_QUANTITY_TOO_LARGE',
   'STOCK_QUANTITY_LIMIT_EXCEEDED',
   'STOCK_ADJUST_COUNT_CONFLICT',
+  // AUT-3123: a correction below the reserved quantity names the orders that hold it.
+  'STOCK_ADJUST_BELOW_RESERVED',
   'STOCK_LOCATION_NOT_STOCKABLE',
   // AUT-1486: part request quantity cap. The request dialog shows the message at the quantity field.
   'PART_REQUEST_QTY_TOO_LARGE',
@@ -528,6 +531,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LINE_ITEM_HOURS_TOO_LARGE',
   // AUT-2495 R6: order or document total above the cap (422). The line editor shows it at the table.
   'ESTIMATE_TOTAL_TOO_LARGE',
+  // AUT-2792: SALES sees the card but may not approve an action closed to its role. The card shows the hint.
+  'AGENT_PROPOSAL_ACTION_NOT_PERMITTED',
   // AUT-2495 R8: inventory price decimals/range.
   'PRICE_TOO_PRECISE',
   'PRICE_OUT_OF_RANGE',
@@ -636,6 +641,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOMER_BILL_TO_CHAIN',
   'CUSTOMER_BILL_TO_NOT_FOUND',
   'CUSTOMER_RETENTION_BLOCKS_DELETE',
+  'CUSTOMER_IS_COST_BEARER_PAYER',
+  'CUSTOMER_HAS_SIGNATURE_PROOF',
   'COMMUNICATION_CONTROLLER_REQUIRED',
   // Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy.
   'ESTIMATE_APPROVAL_NOT_FOUND',
@@ -673,6 +680,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Back-office workshop role gate (task writes, checklist, waiting tasks, completion). UI maps it to the errors:codes copy.
   'WORKSHOP_ROLE_FORBIDDEN',
   // AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines.
+  'WORKSHOP_TASK_LABOR_RUNNING',
   'WORKSHOP_TASK_PARTS_INCOMPLETE',
   'TASK_HAS_OPEN_PART_REQUEST',
   'WORKSHOP_INVALID_CATALOG_ITEM',
@@ -850,9 +858,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'AGENT_POLICY_LOOSER_THAN_PLATFORM',
   'AGENT_POLICY_UNKNOWN_ACTION_TYPE',
   'AGENT_POLICY_VERSION_CONFLICT',
+  'AGENT_PROPOSAL_ACTION_TYPE_UNKNOWN',
   'AGENT_PROPOSAL_ORDER_CANCELLED',
   'AGENT_PROPOSAL_ORDER_INVOICED',
   'AGENT_PROPOSAL_ORDER_LOCKED',
+  'AGENT_PROPOSAL_PAYLOAD_INVALID',
   'AGENT_PROPOSAL_TARGET_CHANGED',
   'BRAND_ASSET_INVALID',
   'BRAND_ASSET_NOT_ATTACHABLE',
@@ -1140,6 +1150,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CREDIT_QUANTITY_INVALID',
   'CUSTOMER_IDENTITY_INCOMPLETE',
   'CUSTOMER_NO_CHANGES',
+  'CUSTOMER_PROPOSAL_VALUE_INVALID',
+  'CUSTOMER_STALE_PROPOSAL',
   'CUSTOMER_VAT_ID_INVALID',
   'WORKSHOP_HOLIDAY_REGION_INVALID',
   'PUSH_QUIET_HOURS_EQUAL',
@@ -1532,6 +1544,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // The task the mechanic is already clocked in on, so the client can offer to switch.
   LABOR_ENTRY_ALREADY_OPEN: ['runningTaskId'],
   // Comma-joined part lines (number, description, quantity) that block completing a workshop task.
+  // Mechanics with time still running on a task the office moves off IN_PROGRESS.
+  WORKSHOP_TASK_LABOR_RUNNING: ['mechanicName'],
   WORKSHOP_TASK_PARTS_INCOMPLETE: ['parts'],
   TASK_HAS_OPEN_PART_REQUEST: ['parts'],
   LEAVE_OVERLAP: ['startOn', 'endOn'],
@@ -1567,6 +1581,9 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   BANK_STATEMENT_INVALID_ENTRY: ['entry', 'field'],
   // AUT-2546: the invoice status that blocks the allocation (a fixed enum value, never an id or amount).
   BANK_INVOICE_NOT_OPEN: ['invoiceStatus'],
+  // AUT-2907: the lock day (YYYY-MM-DD) that closes the booking day of a payment.
+  FISCAL_PERIOD_LOCKED: ['lockDay'],
+  BANK_PERIOD_LOCKED: ['lockDay'],
   // AUT-2757: vendor, article brand and article number of the refused purchase-order line.
   VENDOR_BRAND_NOT_SUPPORTED: ['vendorName', 'brandName', 'itemNo'],
   // Names the 1-based package position and the code/SKU that matched nothing.
@@ -1578,6 +1595,13 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   STOCK_ADJUST_INSUFFICIENT_ON_HAND: ['locationName', 'available'],
   // Count-mode correction: names the bin and its current on-hand quantity.
   STOCK_ADJUST_COUNT_CONFLICT: ['locationName', 'available'],
+  // Names the bin, its reserved quantity and the holding orders (comma-joined numbers and ids).
+  STOCK_ADJUST_BELOW_RESERVED: [
+    'locationName',
+    'reserved',
+    'orderNumbers',
+    'orderIds',
+  ],
   // Names the first line, and all lines (comma-joined), whose posting would take on-hand below reserved.
   INVENTORY_COUNT_POSTING_BELOW_RESERVED: [
     'sku',

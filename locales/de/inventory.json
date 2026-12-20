@@ -108,6 +108,7 @@
     "name": "Bezeichnung",
     "price": "Preis",
     "availability": "Verfügbarkeit",
+    "availabilityClamped": "Mehr reserviert als vorhanden. Bestand korrigieren oder Reservierung lösen.",
     "availabilityReadOnlyHint": "Die Verfügbarkeit wird aus dem Bestandsbuch abgeleitet und ist nur lesbar.",
     "category": "Kategorie",
     "location": "Lagerort",
@@ -298,7 +299,9 @@
       "modeDelta": "Zu- oder Abgang",
       "countedQuantity": "Gezählte Menge",
       "countSummary": "Aktuell: {{current}} Stk. → Gezählt: {{counted}} → Differenz {{difference}}",
-      "currentStock": "Aktueller Bestand: {{onHand}}"
+      "currentStock": "Aktueller Bestand: {{onHand}}",
+      "reservedStock": "Reserviert: {{reserved}}",
+      "reservedFor": "Reserviert für:"
     },
     "receiveStock": {
       "title": "Wareneingang buchen",
