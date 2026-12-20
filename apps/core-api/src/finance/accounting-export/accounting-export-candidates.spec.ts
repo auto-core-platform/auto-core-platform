@@ -2,6 +2,8 @@ import { InvoiceStatus, InvoiceTaxMode, Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   allocationRulesForProfile,
+  buildDatevAllocationRules,
+  buildRzlAllocationRules,
   DATEV_ALLOCATION_RULES,
 } from './accounting-export-allocation-rules.js';
 import {
@@ -969,6 +971,77 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       cost_basis: { not: null },
     });
   });
+
+  it.each([
+    ['ACP-RZL-AT-EUR-1', 'ZT;104b'],
+    ['ACP-RZL-AT-EUR-1', '-105b'],
+    ['ACP-RZL-AT-EUR-1', 'ZT\u2192106'],
+    ['ACP-DATEV-DE-EUR-1', 'ZT;104b'],
+    ['ACP-DATEV-DE-EUR-1', '-105b'],
+    ['ACP-DATEV-DE-EUR-1', 'ZT\u2192106'],
+  ])(
+    'AUT-2880: blocks an incoming bill whose number is not writable for %s: %s',
+    async (profile, vendorInvoiceNumber) => {
+      const prismaMock = {
+        invoice: { findMany: jest.fn().mockResolvedValue([]) },
+        creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+        inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
+        purchaseInvoice: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: 'pi-1',
+              vendor_invoice_number: vendorInvoiceNumber,
+              invoice_date: new Date('2026-03-10T00:00:00.000Z'),
+              total_amount: new Prisma.Decimal('120.00'),
+              vendor: { name: 'Teile GmbH', account_number: '70001' },
+              lines: [
+                {
+                  id: 'l-1',
+                  quantity: new Prisma.Decimal('1'),
+                  unit_price: new Prisma.Decimal('100.00'),
+                  tax_rate: new Prisma.Decimal(
+                    profile === 'ACP-RZL-AT-EUR-1' ? '20' : '19',
+                  ),
+                  tax_code: 'DOMESTIC',
+                  line_total: new Prisma.Decimal('120.00'),
+                  purchase_order_item: null,
+                },
+              ],
+            },
+          ]),
+        },
+        legalEntity: {
+          findMany: jest.fn().mockResolvedValue([{ id: 'le-1' }]),
+        },
+        accountingExport: { findMany: jest.fn().mockResolvedValue([]) },
+      } as unknown as PrismaService;
+
+      const candidates = await loadAccountingExportCandidates(
+        prismaMock,
+        'tenant-1',
+        'le-1',
+        new Date('2026-03-01T00:00:00.000Z'),
+        new Date('2026-03-31T00:00:00.000Z'),
+        {
+          ...(profile === 'ACP-RZL-AT-EUR-1'
+            ? buildRzlAllocationRules({ vat20: '20', vat13: '13', vat10: '10' })
+            : buildDatevAllocationRules()),
+          supportsPurchaseInvoices: true,
+          purchaseExpenseAccount: '3400',
+        },
+      );
+
+      expect(candidates).toHaveLength(1);
+      expect(candidates[0].rows).toEqual([]);
+      expect(candidates[0].blockers).toEqual([
+        expect.objectContaining({
+          code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+          documentKind: 'PURCHASE_INVOICE',
+          documentNumber: vendorInvoiceNumber,
+        }),
+      ]);
+    },
+  );
 
   it.each([
     {

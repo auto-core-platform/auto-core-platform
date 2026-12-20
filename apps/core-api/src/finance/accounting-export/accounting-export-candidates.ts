@@ -786,7 +786,9 @@ export async function loadAccountingExportCandidates(
     ...invoiceCandidates,
     ...creditCandidates,
     ...stockAdjustmentCandidates,
-    ...purchaseCandidates,
+    ...purchaseCandidates.map((candidate) =>
+      withRowTextBlocker(candidate, rules),
+    ),
   ].sort((left, right) => {
     if (left.date !== right.date) {
       return left.date < right.date ? -1 : 1;
