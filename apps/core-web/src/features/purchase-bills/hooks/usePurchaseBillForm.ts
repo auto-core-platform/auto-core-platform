@@ -734,6 +734,75 @@ function usePurchaseTaxDefaults(vendor: Parameters<typeof taxDefaultsForVendor>[
   return { taxPolicy, taxDefaults: taxDefaultsForVendor(vendor, taxPolicy) }
 }
 
+type SubmitParams = {
+  isEdit: boolean
+  initialId: string | undefined
+  fields: Pick<QueuedBillFieldsAll, 'vendorId' | 'vendorInvoiceNumber' | 'invoiceDate' | 'dueDate' | 'documentTotal'>
+  lines: BillLine[]
+  vendorTerms: Parameters<typeof buildPurchaseInvoiceMutationPayload>[6]
+  documentFile: File | null
+  acknowledgeTotalDifference: boolean
+  mutations: {
+    createMutation: ReturnType<typeof useCreatePurchaseInvoice>
+    updateMutation: ReturnType<typeof useUpdatePurchaseInvoice>
+    postMutation: ReturnType<typeof usePostPurchaseInvoice>
+    deleteLineMutation: ReturnType<typeof useDeletePurchaseInvoiceLine>
+  }
+  flush: Parameters<typeof executePostPurchaseBill>[0]['flush']
+  onSuccess: Parameters<typeof executePostPurchaseBill>[0]['onSuccess']
+  onInvalid: Parameters<typeof executePostPurchaseBill>[0]['onInvalid']
+}
+
+type QueuedBillFieldsAll = Required<QueuedBillFields>
+
+/** Create-draft and post actions with their busy flags; the main action only locks while posting or creating (AUT-2641). */
+function usePurchaseBillSubmit(params: SubmitParams) {
+  const [isPosting, setIsPosting] = useState(false)
+  const [isCreating, setIsCreating] = useState(false)
+  const { createMutation, updateMutation, postMutation, deleteLineMutation } = params.mutations
+
+  const handleCreateDraft = () =>
+    executeCreatePurchaseBillDraft({
+      ...params.fields,
+      onInvalid: params.onInvalid,
+      lines: params.lines,
+      vendorTerms: params.vendorTerms,
+      createMutation,
+      documentFile: params.documentFile,
+      onSuccess: params.onSuccess,
+      setIsCreating,
+    })
+
+  const handlePost = () => {
+    if (!params.isEdit || !params.initialId || isPosting) return
+    return executePostPurchaseBill({
+      ...params.fields,
+      initialId: params.initialId,
+      acknowledgeTotalDifference: params.acknowledgeTotalDifference,
+      lines: params.lines,
+      vendorTerms: params.vendorTerms,
+      updateMutation,
+      postMutation,
+      flush: params.flush,
+      onSuccess: params.onSuccess,
+      setIsPosting,
+      onInvalid: params.onInvalid,
+    })
+  }
+
+  const isPending = [
+    createMutation.isPending,
+    updateMutation.isPending,
+    postMutation.isPending,
+    deleteLineMutation.isPending,
+    isPosting,
+    isCreating,
+  ].some(Boolean)
+  const isPostLocked = [isPosting, postMutation.isPending, isCreating].some(Boolean)
+
+  return { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost }
+}
+
 export function usePurchaseBillForm({ initialData, initialVendorId, initialReceiptId, onSuccess, onCancel }: PurchaseBillFormProps) {
   const isEdit = Boolean(initialData)
 
@@ -746,8 +815,6 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const [serverInvoice, setServerInvoice] = useState<PurchaseInvoice | undefined>(initialData)
   const [receiptFilter, setReceiptFilter] = useState('')
   const [documentFile, setDocumentFile] = useState<File | null>(null)
-  const [isPosting, setIsPosting] = useState(false)
-  const [isCreating, setIsCreating] = useState(false)
 
   const quickEntry = usePurchaseBillQuickEntry()
   const vendorData = usePurchaseBillVendorData(
@@ -829,53 +896,19 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
 
   const required = useRequiredFieldErrors(vendorId, vendorInvoiceNumber, linesManager.lines.length)
 
-  const handleCreateDraft = () =>
-    executeCreatePurchaseBillDraft({
-      onInvalid: required.handleInvalid,
-      vendorId,
-      vendorInvoiceNumber,
-      invoiceDate,
-      dueDate,
-      documentTotal,
-      lines: linesManager.lines,
-      vendorTerms: vendorData.selectedVendor,
-      createMutation,
-      documentFile,
-      onSuccess,
-      setIsCreating,
-    })
-
-  const handlePost = () => {
-    if (!isEdit || !initialData || isPosting) return
-    return executePostPurchaseBill({
-      initialId: initialData.id,
-      vendorId,
-      vendorInvoiceNumber,
-      invoiceDate,
-      dueDate,
-      documentTotal,
-      acknowledgeTotalDifference: Boolean(totalDifference),
-      lines: linesManager.lines,
-      vendorTerms: vendorData.selectedVendor,
-      updateMutation,
-      postMutation,
-      flush,
-      onSuccess,
-      setIsPosting,
-      onInvalid: required.handleInvalid,
-    })
-  }
-
-  const isPending = [
-    createMutation.isPending,
-    updateMutation.isPending,
-    postMutation.isPending,
-    deleteLineMutation.isPending,
-    isPosting,
-    isCreating,
-  ].some(Boolean)
-  /** The main action stays clickable while autosave runs (AUT-2641): only posting itself locks it. */
-  const isPostLocked = [isPosting, postMutation.isPending, isCreating].some(Boolean)
+  const { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost } = usePurchaseBillSubmit({
+    isEdit,
+    initialId: initialData?.id,
+    fields: { vendorId, vendorInvoiceNumber, invoiceDate, dueDate, documentTotal },
+    lines: linesManager.lines,
+    vendorTerms: vendorData.selectedVendor,
+    documentFile,
+    acknowledgeTotalDifference: Boolean(totalDifference),
+    mutations: { createMutation, updateMutation, postMutation, deleteLineMutation },
+    flush,
+    onSuccess,
+    onInvalid: required.handleInvalid,
+  })
 
   return {
     isEdit,
