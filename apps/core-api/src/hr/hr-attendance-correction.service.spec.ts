@@ -757,6 +757,69 @@ describe('HrAttendanceCorrectionService', () => {
       );
     });
 
+    describe('correcting a past day', () => {
+      const row = (
+        id: string,
+        type: (typeof T)[keyof typeof T],
+        at: string,
+      ) => ({
+        id,
+        type,
+        occurred_at: new Date(at),
+        createdAt: new Date(at),
+      });
+      const yesterdayIn = row('y-in', T.CLOCK_IN, '2026-12-07T06:00:00Z');
+      const yesterdayOut = row('y-out', T.CLOCK_OUT, '2026-12-07T14:00:00Z');
+      const todayIn = row('t-in', T.CLOCK_IN, '2026-12-08T05:00:00Z');
+
+      it.each([
+        {
+          name: 'clocked in today: running entry stays untouched',
+          rows: [yesterdayIn, yesterdayOut, todayIn],
+          startedAt: '2026-12-08T05:10:00Z',
+          endedAt: null,
+        },
+        {
+          name: 'clocked out: old open entry ends at the corrected Gehen',
+          rows: [yesterdayIn, yesterdayOut],
+          startedAt: '2026-12-07T07:00:00Z',
+          endedAt: '2026-12-07T15:00:00Z',
+        },
+        {
+          name: 'clocked out: entry started after the corrected Gehen ends at its own start',
+          rows: [yesterdayIn, yesterdayOut],
+          startedAt: '2026-12-07T16:00:00Z',
+          endedAt: '2026-12-07T16:00:00Z',
+        },
+      ])('$name', async ({ rows, startedAt, endedAt }) => {
+        prisma.attendanceEvent.findMany.mockResolvedValue(rows);
+        prisma.attendanceEvent.findFirst.mockReset();
+        stubOriginal({
+          id: 'y-out',
+          type: T.CLOCK_OUT,
+          occurred_at: yesterdayOut.occurred_at,
+          createdAt: yesterdayOut.createdAt,
+        });
+        prisma.laborEntry.findMany.mockResolvedValue([openEntry(startedAt)]);
+
+        await service.correct('y-out', {
+          occurredAt: '2026-12-07T15:00:00Z',
+          reason: 'Später gegangen',
+        });
+
+        if (endedAt === null) {
+          expect(prisma.laborEntry.updateMany).not.toHaveBeenCalled();
+          expect(prisma.workshopTask.updateMany).not.toHaveBeenCalled();
+        } else {
+          expect(prisma.laborEntry.updateMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+              data: expect.objectContaining({ ended_at: new Date(endedAt) }),
+            }),
+          );
+        }
+      });
+    });
+
     describe('second Kommen after a Pause', () => {
       const row = (
         id: string,
