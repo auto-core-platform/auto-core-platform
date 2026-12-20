@@ -2685,6 +2685,28 @@
         ]
       }
     },
+    "/api/purchase-invoices/tax-policy": {
+      "get": {
+        "operationId": "PurchaseInvoiceController_taxPolicy",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseTaxPolicyResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "VAT rates of the active site legal entity country for incoming bills (AUT-2883)",
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
     "/api/purchase-invoices/duplicate-check": {
       "get": {
         "operationId": "PurchaseInvoiceController_duplicateCheck",
@@ -36805,6 +36827,34 @@
           "open_amount",
           "lines",
           "createdAt"
+        ]
+      },
+      "PurchaseTaxPolicyResponseDto": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ]
+          },
+          "allowedRates": {
+            "description": "VAT rates a domestic bill line may carry, standard rate first.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "defaultRate": {
+            "type": "number",
+            "description": "Standard rate preselected for new lines."
+          }
+        },
+        "required": [
+          "country",
+          "allowedRates",
+          "defaultRate"
         ]
       },
       "PurchaseInvoiceSummaryBucketDto": {

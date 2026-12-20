@@ -819,6 +819,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-invoices/tax-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** VAT rates of the active site legal entity country for incoming bills (AUT-2883) */
+        get: operations["PurchaseInvoiceController_taxPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-invoices/duplicate-check": {
         parameters: {
             query?: never;
@@ -11453,6 +11470,14 @@ export interface components {
             document?: components["schemas"]["PurchaseInvoiceDocumentResponseDto"] | null;
             /** Format: date-time */
             createdAt: string;
+        };
+        PurchaseTaxPolicyResponseDto: {
+            /** @enum {string} */
+            country: "AT" | "DE";
+            /** @description VAT rates a domestic bill line may carry, standard rate first. */
+            allowedRates: number[];
+            /** @description Standard rate preselected for new lines. */
+            defaultRate: number;
         };
         PurchaseInvoiceSummaryBucketDto: {
             count: number;
@@ -25844,6 +25869,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseInvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseInvoiceController_taxPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseTaxPolicyResponseDto"];
                 };
             };
         };

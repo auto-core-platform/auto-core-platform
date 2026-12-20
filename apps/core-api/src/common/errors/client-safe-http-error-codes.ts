@@ -1518,6 +1518,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   STOCK_TRANSFER_QTY_TOO_LARGE: ['max'],
   // 1-based position of the invalid line and the comma-joined rates allowed for the legal entity.
   INVOICE_ITEM_TAX_RATE_NOT_ALLOWED: ['line', 'rates'],
+  // Comma-joined VAT rates allowed for the legal entity country of the active site.
+  PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED: ['rates'],
   // 1-based position (string) of the invalid sales order line.
   SALES_ORDER_ITEM_DESCRIPTION_REQUIRED: ['line'],
   SALES_ORDER_ITEM_QUANTITY_INVALID: ['line'],

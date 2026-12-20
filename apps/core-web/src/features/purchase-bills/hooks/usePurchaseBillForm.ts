@@ -12,6 +12,7 @@ import {
   useUpdatePurchaseInvoice,
 } from '@/api/usePurchaseInvoices'
 import { useVendor } from '@/api/vendors'
+import { usePurchaseTaxPolicy } from './usePurchaseTaxPolicy'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { getSaveErrorMessage } from '@/lib/save-error-message'
 import { i18n } from '@/lib/i18n'
@@ -692,6 +693,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const [isCreating, setIsCreating] = useState(false)
 
   const quickEntry = usePurchaseBillQuickEntry()
+  const taxPolicy = usePurchaseTaxPolicy()
   const vendorData = usePurchaseBillVendorData(
     vendorId,
     initialData?.id,
@@ -754,7 +756,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     isEdit,
     unbilledItems: vendorData.unbilledItems,
     stagedItem: quickEntry.stagedItem,
-    taxDefaults: taxDefaultsForVendor(vendorData.selectedVendor),
+    taxDefaults: taxDefaultsForVendor(vendorData.selectedVendor, taxPolicy),
     newQty: quickEntry.newQty,
     onClearQuickEntry: quickEntry.clearQuickEntry,
     onQueueSave: queueSave,
@@ -847,6 +849,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   return {
     isEdit,
     initialData,
+    taxPolicy,
     onCancel,
     requiredErrors: required.requiredErrors,
     vendorId,
