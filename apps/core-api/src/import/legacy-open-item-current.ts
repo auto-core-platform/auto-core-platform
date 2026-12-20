@@ -41,15 +41,14 @@ export async function findCurrentOpenItemJobIds(
       },
       select: { id: true },
     }),
-    prisma.legacyDocument.findMany({
+    prisma.legacyDocument.groupBy({
+      by: ['migration_run_id'],
       where: {
         tenant_id: tenantId,
         doc_type: LegacyDocumentType.OPEN_ITEM,
         migration_run_id: { in: runIds },
         superseded_by_run_id: null,
       },
-      distinct: ['migration_run_id'],
-      select: { migration_run_id: true },
     }),
   ]);
   const published = new Set(publishedRuns.map((run) => run.id));

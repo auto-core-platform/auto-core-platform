@@ -62,29 +62,27 @@ describe('import wizard logic', () => {
     ).toBe(true)
   })
 
-  it('WHEN an open-item file has an error row THEN apply stays blocked even above the error threshold', () => {
-    const totals = { rows: 3, create: 2, update: 0, skip: 0, error: 1 }
-    const base = { dryRunStale: false, errorThreshold: 5, isApplying: false }
+  const openItemTotals = { rows: 3, create: 2, update: 0, skip: 0, error: 1 }
+  const openItemBase = { dryRunStale: false, errorThreshold: 5, isApplying: false }
 
-    expect(
-      canApplyImport({ ...base, dryRunJob: mockJob({ entity_type: 'LEGACY_OPEN_ITEM', totals }) }),
-    ).toBe(false)
+  it.each([
+    ['an open-item dry run with an error row', 'LEGACY_OPEN_ITEM', 'DRY_RUN_DONE', openItemTotals, false],
+    ['a customer dry run with an error row below the threshold', 'CUSTOMER', 'DRY_RUN_DONE', openItemTotals, true],
+    [
+      'an open-item dry run without error rows',
+      'LEGACY_OPEN_ITEM',
+      'DRY_RUN_DONE',
+      { ...openItemTotals, error: 0 },
+      true,
+    ],
+    ['a failed open-item job whose error rows may be technical (retryable)', 'LEGACY_OPEN_ITEM', 'FAILED', openItemTotals, true],
+  ] as const)('WHEN %s THEN apply enabled is %s', (_name, entityType, status, totals, expected) => {
     expect(
       canApplyImport({
-        ...base,
-        dryRunJob: mockJob({ entity_type: 'LEGACY_OPEN_ITEM', status: 'FAILED', totals }),
+        ...openItemBase,
+        dryRunJob: mockJob({ entity_type: entityType, status, totals }),
       }),
-    ).toBe(false)
-    expect(canApplyImport({ ...base, dryRunJob: mockJob({ entity_type: 'CUSTOMER', totals }) })).toBe(true)
-    expect(
-      canApplyImport({
-        ...base,
-        dryRunJob: mockJob({
-          entity_type: 'LEGACY_OPEN_ITEM',
-          totals: { rows: 3, create: 3, update: 0, skip: 0, error: 0 },
-        }),
-      }),
-    ).toBe(true)
+    ).toBe(expected)
   })
 
   it('blocks apply when errors exceed threshold or dry-run is stale', () => {

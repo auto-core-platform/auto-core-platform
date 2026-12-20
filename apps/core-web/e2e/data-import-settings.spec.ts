@@ -972,7 +972,7 @@ test('AUT-2966: open-item file with one faulty row shows reason and next step an
     body: await page.screenshot(),
     contentType: 'image/png',
   })
-  await blocked.scrollIntoViewIfNeeded()
+  await blocked.evaluate((el) => el.scrollIntoView({ block: 'start' }))
   await testInfo.attach('open-item-dry-run-blocked-alert-de-375', {
     body: await page.screenshot(),
     contentType: 'image/png',

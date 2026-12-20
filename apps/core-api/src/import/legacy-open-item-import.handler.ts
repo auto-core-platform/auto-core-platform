@@ -27,6 +27,7 @@ import {
   planLegacyOpenItemDryRun,
 } from './legacy-open-item-import.dry-run.js';
 import type { NormalizedOpenItemRow } from './legacy-open-item-import.logic.js';
+import { planTechnicalRetry } from './import-technical-retry.js';
 import { RowByRowImportHandler } from './row-by-row-import.handler.js';
 
 /** Legacy open items (canonical open_items.csv): a read-only snapshot per run, never invoices or payments. */
@@ -83,21 +84,24 @@ export class LegacyOpenItemImportHandler extends RowByRowImportHandler {
   }
 
   /**
-   * An incomplete snapshot is never published, so a job with stored error rows is refused before it is
-   * locked: the check covers the whole file, not just one apply batch.
+   * An incomplete snapshot is never published, so a job with stored business error rows is refused
+   * before it is locked: the check covers the whole file, not just one apply batch. Technical row
+   * failures (deadlock, lost connection, lease) are retried by a re-apply and do not count.
    */
   private async assertNoErrorRows(
     tenantId: string,
     jobId: string,
   ): Promise<void> {
-    const failed = await this.prisma.importJobRow.count({
+    const errorRows = await this.prisma.importJobRow.findMany({
       where: {
         tenant_id: tenantId,
         import_job_id: jobId,
         action: ImportRowAction.ERROR,
       },
+      select: { row_no: true, entity_id: true, errors_json: true },
     });
-    if (failed > 0) {
+    const technical = planTechnicalRetry(errorRows).count;
+    if (errorRows.length - technical > 0) {
       throw new BadRequestException({
         code: IMPORT_ERROR_CODES.OPEN_ITEM_SNAPSHOT_HAS_ERRORS,
         message:
