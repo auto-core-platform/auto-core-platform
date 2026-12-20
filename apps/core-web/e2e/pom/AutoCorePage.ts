@@ -78,6 +78,17 @@ export class AutoCorePage {
             })
           : route.fallback(),
     );
+    await this.page.context().route(
+      AutoCorePage.apiRouteMatcher("/api/workshop/settings"),
+      (route) =>
+        route.request().method() === "GET"
+          ? route.fulfill({
+              status: 200,
+              contentType: "application/json",
+              body: JSON.stringify({ timezone: "Europe/Vienna" }),
+            })
+          : route.fallback(),
+    );
     await this.page.route(
       AutoCorePage.apiRouteMatcher("/api/auth/session"),
       async (route) => {
