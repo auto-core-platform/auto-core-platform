@@ -95,7 +95,7 @@ export function LeftOutNotice({
   const reason = codes.size === 1 ? [...codes][0] : undefined
   return (
     <div
-      className="space-y-2 rounded-md border border-warning/30 bg-warning/10 p-3 text-warning"
+      className="space-y-2 rounded-md border border-warning bg-muted/40 p-3 text-foreground"
       role="status"
       data-testid="accounting-export-left-out-notice"
     >
