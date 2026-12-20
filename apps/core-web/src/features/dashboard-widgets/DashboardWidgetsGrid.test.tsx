@@ -323,6 +323,17 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
     expect(screen.queryByTestId('widget-partial-hint')).not.toBeInTheDocument()
   })
 
+  it('WHEN a customers widget carries filter_restricted THEN the API counts it and the widget shows that count (AUT-2844)', async () => {
+    mocks.widgets = [widget('restricted', '/customers?filter_restricted=true', { sourceKey: 'customers' })]
+    respondWithPage([{ id: 'c1', type: 'PRIVATE', last_name: 'A' }], 1)
+
+    renderGrid()
+
+    await waitFor(() => expect(screen.getByText('1')).toBeInTheDocument())
+    expect(requestedUrls()[0]).toContain('restricted=true')
+    expect(screen.queryByTestId('widget-unsupported-filter')).not.toBeInTheDocument()
+  })
+
   it('does not claim "no data" when the first page has no match but more entries exist', async () => {
     mocks.widgets = [widget('none', '/vehicles?filter_make=zzz')]
     respondWithPage(manyVehicles(50), 75)

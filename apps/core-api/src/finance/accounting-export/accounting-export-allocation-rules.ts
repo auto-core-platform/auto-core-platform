@@ -29,6 +29,8 @@ export type AccountingExportRuleIssue = {
  */
 export type AccountingExportMarginSchemeRules = {
   enabled: boolean;
+  /** True when the entity can switch the scheme on (DATEV); RZL and BMD never book it. */
+  switchable: boolean;
   vatAccount: string | null;
 };
 
@@ -75,6 +77,7 @@ export function buildDatevAllocationRules(
     allowManualBu: true,
     marginScheme: {
       enabled: marginScheme?.enabled === true,
+      switchable: true,
       vatAccount: marginScheme?.vatAccount ?? null,
     },
     taxRateIssue: () => null,
@@ -129,7 +132,7 @@ function buildAtStandardVatRules(
     allowManualBu: profile.manualBuPerAllocation,
     textRule: profile.textRule,
     // No approved RZL or BMD posting for margin-scheme documents: the switch never lifts them.
-    marginScheme: { enabled: false, vatAccount: null },
+    marginScheme: { enabled: false, switchable: false, vatAccount: null },
     allocationIssue(allocation) {
       if (
         profile.manualBuPerAllocation &&

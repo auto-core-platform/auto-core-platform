@@ -1058,6 +1058,19 @@ type MockAccountingExportPreview = {
     gross: string;
   }>;
   blockers: Array<{ code: string; message: string }>;
+  leftOut: {
+    documentCount: number;
+    grossTotal: string;
+    documents: Array<{
+      id: string;
+      kind: string;
+      number: string | null;
+      date: string;
+      grossTotal: string | null;
+      code: string;
+      message: string;
+    }>;
+  };
   overlaps: Array<{
     id: string;
     dateFrom: string;
@@ -1089,6 +1102,7 @@ export const createMockAccountingExportPreview = (
     },
   ],
   blockers: [],
+  leftOut: { documentCount: 0, grossTotal: '0.00', documents: [] },
   overlaps: [],
   canGenerate: true,
   ...overrides,
@@ -1105,6 +1119,8 @@ export const createMockAccountingExportRun = (
     documentCount: number;
     rowCount: number;
     byteLength: number;
+    leftOutCount: number;
+    leftOutGross: string;
     createdAt: string;
     createdByUserId: string | null;
   }> = {},
@@ -1118,6 +1134,8 @@ export const createMockAccountingExportRun = (
   documentCount: 2,
   rowCount: 3,
   byteLength: 128,
+  leftOutCount: 0,
+  leftOutGross: '0.00',
   createdAt: '2026-09-21T12:00:00.000Z',
   createdByUserId: 'user-admin-1',
   ...overrides,

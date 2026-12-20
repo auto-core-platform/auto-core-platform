@@ -365,6 +365,7 @@ type TestCustomer = Omit<typeof mockCustomer, 'type' | 'company_name' | 'email' 
   sales_orders: unknown[]
   workshop_orders: unknown[]
   invoices: unknown[]
+  invoices_meta?: unknown
   vehicles: unknown[]
   vehicle_parties: unknown[]
 }
@@ -736,11 +737,71 @@ describe('CustomerDetail characterization', () => {
       expect(mockNavigate).toHaveBeenNthCalledWith(3, '/sales/invoices/inv-1')
     })
 
+    describe('history paging (AUT-2814)', () => {
+      const makeInvoices = (from: number, count: number) =>
+        Array.from({ length: count }, (_, i) => ({
+          id: `inv-${from + i}`,
+          invoice_number: `RE-2026-${String(from + i).padStart(4, '0')}`,
+          status: 'PAID',
+          date: '2026-04-01T10:00:00.000Z',
+          total_gross: '10',
+        }))
+      const pagedCustomer = () =>
+        baseCustomer({
+          invoices: makeInvoices(1, 20),
+          invoices_meta: { page: 1, pageSize: 20, totalCount: 34, pageCount: 2, hasMore: true },
+        })
+
+      it('names the total and loads the next page of invoices', async () => {
+        vi.mocked(fetchWithAuth).mockResolvedValue({
+          ok: true,
+          json: async () => ({
+            invoices: makeInvoices(21, 14),
+            invoices_meta: { page: 2, pageSize: 20, totalCount: 34, pageCount: 2, hasMore: false },
+          }),
+        } as Response)
+        renderDetail(pagedCustomer())
+        openTab(detail.tabs.invoices)
+
+        expect(screen.getByTestId('customer-invoices-count')).toHaveTextContent(
+          fill(detail.tables.invoicesCount, { shown: '20', total: '34' }),
+        )
+        fireEvent.click(screen.getByRole('button', { name: detail.tables.invoicesLoadMore }))
+
+        await waitFor(() =>
+          expect(screen.getByTestId('customer-invoices-count')).toHaveTextContent(
+            fill(detail.tables.invoicesCount, { shown: '34', total: '34' }),
+          ),
+        )
+        expect(fetchWithAuth).toHaveBeenCalledWith('/api/customers/12345678-aaaa-bbbb?historyPage=2')
+        expect(screen.queryByRole('button', { name: detail.tables.invoicesLoadMore })).not.toBeInTheDocument()
+      })
+
+      it('shows an error and keeps the button when loading more fails', async () => {
+        vi.mocked(fetchWithAuth).mockResolvedValue({ ok: false, json: async () => ({}) } as Response)
+        renderDetail(pagedCustomer())
+        openTab(detail.tabs.invoices)
+
+        fireEvent.click(screen.getByRole('button', { name: detail.tables.invoicesLoadMore }))
+
+        expect(await screen.findByText(detail.tables.invoicesLoadFailed)).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: detail.tables.invoicesLoadMore })).toBeEnabled()
+      })
+
+      it('shows no load-more button when all invoices are loaded', () => {
+        renderDetail(invoiceCustomer())
+        openTab(detail.tabs.invoices)
+
+        expect(screen.queryByRole('button', { name: detail.tables.invoicesLoadMore })).not.toBeInTheDocument()
+      })
+    })
+
     it('shows the empty state without invoices', () => {
       renderDetail(baseCustomer())
       openTab(detail.tabs.invoices)
 
       expect(screen.getByText(detail.tables.noRecentInvoices)).toBeInTheDocument()
+      expect(screen.queryByTestId('customer-invoices-count')).not.toBeInTheDocument()
     })
 
     it('treats a missing invoice list as empty', () => {

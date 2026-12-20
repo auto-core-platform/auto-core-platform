@@ -88,4 +88,21 @@ describe('buildCustomerVehicleRows (AUT-1756)', () => {
     } as unknown as CustomerDetailResponse)
     expect(rows.map((row) => row.vin)).toEqual(['WAUZZZF40JUA00003', null])
   })
+
+  it('shows an open order that fell off the history page (AUT-2814)', () => {
+    const rows = getActiveOrders({
+      id: 'customer-1',
+      workshop_orders: [
+        { id: 'wo-8', order_number: 'WO-8', status: 'INVOICED', createdAt: '2026-11-30T09:00:00.000Z', tasks: [] },
+      ],
+      open_workshop_orders: [
+        { id: 'wo-7', order_number: 'WO-7', status: 'INTAKE', createdAt: '2026-01-05T09:00:00.000Z', tasks: [] },
+      ],
+      open_sales_orders: [
+        { id: 'so-1', order_number: 'SO-1', status: 'CONFIRMED', total_amount: '5', createdAt: '2026-02-01T09:00:00.000Z' },
+      ],
+    } as unknown as CustomerDetailResponse)
+
+    expect(rows.map((row) => row.id)).toEqual(['so-1', 'wo-7'])
+  })
 })
