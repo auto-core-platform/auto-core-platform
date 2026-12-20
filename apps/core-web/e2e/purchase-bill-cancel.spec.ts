@@ -165,7 +165,7 @@ test.describe('AUT-1539: Gebuchte Eingangsrechnung stornieren und als Entwurf ko
     await testInfo.attach('purchase-bill-cancel-server-error-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('AUT-2878: WHEN der Monat gesperrt ist THEN nennt der Dialog Sperrdatum und Ausweg im offenen Monat', async ({ page }, testInfo) => {
+  test('AUT-2878: WHEN der Monat gesperrt ist THEN nennt der Dialog das Sperrdatum und dass nicht storniert werden kann', async ({ page }, testInfo) => {
     await mockBill(page, { rejectCancelWith: 'FISCAL_PERIOD_LOCKED' })
     await openBill(page)
 
@@ -175,7 +175,7 @@ test.describe('AUT-1539: Gebuchte Eingangsrechnung stornieren und als Entwurf ko
     await dialog.getByRole('button', { name: CANCEL.confirm }).click()
 
     await expect(dialog.getByRole('alert')).toContainText('Sperrdatum 30.11.2026')
-    await expect(dialog.getByRole('alert')).toContainText('Datum im offenen Monat')
+    await expect(dialog.getByRole('alert')).toContainText('Die Rechnung kann nicht storniert werden')
     await testInfo.attach('purchase-bill-cancel-period-locked-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 

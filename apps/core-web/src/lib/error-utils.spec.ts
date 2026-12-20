@@ -191,7 +191,7 @@ describe('getErrorMessage', () => {
       thrown = error
     }
 
-    expect(getErrorMessage(thrown, 'fallback')).toBe('Fiskalperiode ist gesperrt (Sperrdatum 30.11.2026). Datum im offenen Monat wählen.')
+    expect(getErrorMessage(thrown, 'fallback')).toBe('Fiskalperiode ist gesperrt (Sperrdatum 30.11.2026).')
   })
 
   it('does not leak raw backend message from Response and maps known code', async () => {
@@ -331,5 +331,15 @@ describe('getPermissionAwareErrorMessage', () => {
 
   it('keeps the caller text for an error without a status', () => {
     expect(getPermissionAwareErrorMessage(new Error('Network down'), 'own wording')).toBe('own wording')
+  })
+
+  it('getLockAwareErrorMessage appends the caller hint only for FISCAL_PERIOD_LOCKED (AUT-2878)', async () => {
+    const { getLockAwareErrorMessage } = await import('./error-utils')
+    const locked = { response: { status: 422, data: { code: 'FISCAL_PERIOD_LOCKED', lockDay: '2026-11-30' } } }
+    expect(getLockAwareErrorMessage(locked, 'fallback', 'Hinweis.')).toBe(
+      'Fiskalperiode ist gesperrt (Sperrdatum 30.11.2026). Hinweis.',
+    )
+    const other = { response: { status: 409, data: { code: 'PURCHASE_INVOICE_NOT_CANCELLABLE' } } }
+    expect(getLockAwareErrorMessage(other, 'fallback', 'Hinweis.')).not.toContain('Hinweis.')
   })
 })

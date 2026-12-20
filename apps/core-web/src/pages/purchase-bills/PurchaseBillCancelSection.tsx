@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createPurchaseInvoiceCancelActions } from '@/features/actions/purchase-invoice-cancel-actions'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getErrorMessage, getLockAwareErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
 
 type CancelUser = PurchaseInvoice['cancelled_by_user']
@@ -41,7 +41,7 @@ function CancelBillDialog({ invoiceId, open, onClose }: { invoiceId: string; ope
             toast.success(t('purchaseBills.cancel.done'))
             onClose()
         } catch (err) {
-            setError(getErrorMessage(err, t('purchaseBills.cancel.failed')))
+            setError(getLockAwareErrorMessage(err, t('purchaseBills.cancel.failed'), t('purchaseBills.cancel.periodLockedHint')))
         }
     }
 

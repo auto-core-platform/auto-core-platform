@@ -51,9 +51,12 @@ for (const viewport of VIEWPORTS) {
       await page.getByRole('alertdialog').getByRole('button', { name: DE_FINANCE.actions.postBill }).click();
 
       const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Sperrdatum 30.11.2026' });
-      await expect(toast).toContainText('Datum im offenen Monat');
+      await expect(toast).toContainText('Rechnungsdatum im offenen Monat wählen');
+      // Let the toast finish sliding in so the capture shows it fully opaque and inside the viewport.
+      await expect(toast).toBeInViewport({ ratio: 1 });
+      await page.waitForTimeout(800);
       await testInfo.attach(`purchase-bill-post-period-locked-de-${viewport.width}`, {
-        body: await page.screenshot(),
+        body: await page.screenshot({ animations: 'disabled' }),
         contentType: 'image/png',
       });
       // The rejected post is the expected 422; nothing else may fail.
