@@ -338,7 +338,11 @@ describe('HR Work Schedule API (e2e)', () => {
       const response = await request(app.getHttpServer())
         .post(workScheduleUrl())
         .set('Authorization', `Bearer ${ownerToken}`)
-        .send({ siteId, effectiveFrom: '2026-01-01', days: scheduleDays })
+        .send({
+          siteId,
+          effectiveFrom: current.body.current.effectiveFrom,
+          days: scheduleDays,
+        })
         .expect(409);
 
       expect(response.body.code).toBe('HR_WORK_SCHEDULE_VERSION_CONFLICT');
