@@ -22,6 +22,9 @@ const scheduleDays = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
   breakMinutes: 0,
 }));
 
+/** Today (UTC) for previews, which never persist a version. */
+const previewDate = () => new Date().toISOString().slice(0, 10);
+
 describe('HR Work Schedule API (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -268,7 +271,7 @@ describe('HR Work Schedule API (e2e)', () => {
       await request(app.getHttpServer())
         .post(`/api/hr/employees/${employeeId}/work-schedule/leave-preview`)
         .set('Authorization', `Bearer ${token}`)
-        .send({ siteId, effectiveFrom: '2026-10-01', days: scheduleDays })
+        .send({ siteId, effectiveFrom: previewDate(), days: scheduleDays })
         .expect(403);
     }
   });
@@ -278,7 +281,7 @@ describe('HR Work Schedule API (e2e)', () => {
       const response = await request(app.getHttpServer())
         .post(`/api/hr/employees/${employeeId}/work-schedule/leave-preview`)
         .set('Authorization', `Bearer ${token}`)
-        .send({ siteId, effectiveFrom: '2026-10-01', days: scheduleDays })
+        .send({ siteId, effectiveFrom: previewDate(), days: scheduleDays })
         .expect(200);
 
       expect(response.body).toEqual(
