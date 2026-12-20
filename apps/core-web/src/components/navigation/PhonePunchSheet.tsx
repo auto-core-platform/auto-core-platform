@@ -5,7 +5,7 @@ import { useHrMeClock, usePunchClock } from '@/api/hr'
 import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
 import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getPunchErrorMessage } from '@/components/hr/punch-error'
 
 type PhonePunchSheetProps = {
   open: boolean
@@ -35,7 +35,7 @@ export function PhonePunchSheet({ open, onOpenChange }: PhonePunchSheetProps) {
               pending={isPending}
               touchFriendly
               onPunch={(type) =>
-                punch({ type }, { onSuccess: (response) => confirmPunch(response), onError: (error) => toast.error(getErrorMessage(error, tWorkshop('mechanic.queue.punchError'))) })
+                punch({ type }, { onSuccess: (response) => confirmPunch(response), onError: (error) => toast.error(getPunchErrorMessage(error, tWorkshop('mechanic.queue.punchError'))) })
               }
             />
           ) : (

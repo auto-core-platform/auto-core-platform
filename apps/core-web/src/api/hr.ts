@@ -9,6 +9,7 @@ import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
 import { mechanicQueueKeys } from './mechanic'
 import { workshopKeys } from './workshop'
+import { isNetworkError } from './network-error'
 
 const HR_API = '/api/hr'
 
@@ -292,7 +293,10 @@ export function useLeavePreview(params: LeavePreviewParams, enabled: boolean) {
 export function usePunchClock() {
   const queryClient = useQueryClient()
 
+  // AUT-2999: offline must fail at once; a paused punch would be booked later with the reconnect time.
   return useMutation<PunchResponse, HrApiError, PunchClockPayload>({
+    networkMode: "always",
+    retry: false,
     mutationFn: async (payload) => {
       const response = await fetchWithAuth(`${HR_API}/me/clock`, {
         method: 'POST',
@@ -308,15 +312,18 @@ export function usePunchClock() {
         queryClient.invalidateQueries({ queryKey: mechanicQueueKeys.all }),
       ])
     },
-    // AUT-1380: a stale punch (409) must reload the real state.
-    onError: () => invalidateHrQueries(queryClient),
+    // AUT-1380: a stale punch (409) must reload the real state. Offline changed nothing: keep the bar as it is (AUT-2999).
+    onError: (error) => (isNetworkError(error) ? undefined : invalidateHrQueries(queryClient)),
   })
 }
 
 export function usePunchEmployeeClock() {
   const queryClient = useQueryClient()
 
+  // AUT-2999: offline must fail at once; a paused punch would be booked later with the reconnect time.
   return useMutation<PunchResponse, HrApiError, CreateHrAttendancePayload>({
+    networkMode: "always",
+    retry: false,
     mutationFn: async (payload) => {
       const response = await fetchWithAuth(`${HR_API}/attendance`, {
         method: 'POST',
@@ -326,7 +333,7 @@ export function usePunchEmployeeClock() {
       return parseHrResponse<PunchResponse>(response)
     },
     onSuccess: () => invalidateHrQueries(queryClient),
-    onError: () => invalidateHrQueries(queryClient),
+    onError: (error) => (isNetworkError(error) ? undefined : invalidateHrQueries(queryClient)),
   })
 }
 

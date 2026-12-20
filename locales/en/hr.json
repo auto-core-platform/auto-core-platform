@@ -336,6 +336,7 @@
     "resumeFromDoctor": "Back from doctor"
   },
   "punchConfirm": {
+    "offline": "No network. Not clocked, please tap again.",
     "CLOCK_IN": "Clocked in at {{time}}",
     "PAUSE": "Pause from {{time}}",
     "DOCTOR": "Doctor from {{time}}",

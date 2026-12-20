@@ -1,7 +1,8 @@
 {
   "generic": {
     "unexpected": "Ein unerwarteter Fehler ist aufgetreten.",
-    "requestTimeout": "Der Server antwortet nicht. Bitte erneut versuchen."
+    "requestTimeout": "Der Server antwortet nicht. Bitte erneut versuchen.",
+    "offline": "Kein Netz. Nicht gespeichert, bitte erneut versuchen."
   },
   "lockedOn": {
     "FISCAL_PERIOD_LOCKED": "Fiskalperiode ist gesperrt (Sperrdatum {{lockDay}}).",
