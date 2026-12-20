@@ -11,7 +11,10 @@ import {
   createImportTestClient,
   setupImportE2eSuite,
 } from './helpers/import-e2e-suite.js';
-import { createTestAuthToken } from './tenant-test-utils.js';
+import {
+  createTenantAwarePrisma,
+  createTestAuthToken,
+} from './tenant-test-utils.js';
 
 const SOURCE = 'synthetic-import';
 const HEADERS = [
@@ -580,6 +583,150 @@ describe('Legacy open item import (e2e)', () => {
     const list = (await get('').expect(200)).body;
     expect(list.items).toHaveLength(3);
     expect(list.totals.remaining_amount).toBe('88.00');
+  });
+
+  it('rejects a balance_as_of in the future with its own code and keeps the current snapshot', async () => {
+    await importSnapshot(SNAPSHOT());
+    const job = await open.dryRun(
+      csv([item({ external_id: 'OI300', balance_as_of: day(3) })]),
+    );
+    expect(job.totals).toMatchObject({ create: 0, error: 1 });
+    expect((await open.rowsOf(job.id))[0].errors).toEqual([
+      expect.objectContaining({ code: 'IMPORT_SNAPSHOT_DATE_IN_FUTURE' }),
+    ]);
+
+    const list = (await get('').expect(200)).body;
+    expect(list.items).toHaveLength(3);
+  });
+
+  it('warns on an older file and replaces the newer snapshot only after confirmation', async () => {
+    await importSnapshot(SNAPSHOT());
+    const job = await open.dryRun(
+      csv([
+        item({
+          external_id: 'OI400',
+          doc_no: 'OLD-FILE',
+          balance_as_of: day(-10),
+          remaining_amount: '10.00',
+        }),
+      ]),
+    );
+    expect((await open.rowsOf(job.id))[0].warnings).toEqual([
+      expect.objectContaining({ code: 'IMPORT_SNAPSHOT_OLDER_THAN_CURRENT' }),
+    ]);
+
+    const apply = (body?: Record<string, unknown>) =>
+      request(suite.app.getHttpServer())
+        .post(`/api/imports/${job.id}/apply`)
+        .set('Authorization', `Bearer ${suite.token}`)
+        .send(body);
+    const refused = await apply().expect(400);
+    expect(refused.body.code).toBe(
+      'IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION',
+    );
+    expect((await get('').expect(200)).body.items).toHaveLength(3);
+
+    await apply({ accept_older_snapshot: true }).expect(202);
+    const list = (await get('').expect(200)).body;
+    expect(list.items.map((entry: { doc_no: string }) => entry.doc_no)).toEqual(
+      ['OLD-FILE'],
+    );
+  });
+
+  it('asks for the confirmation when a newer file was applied after the older file was dry-run', async () => {
+    const olderJob = await open.dryRun(
+      csv([item({ external_id: 'OI500', balance_as_of: day(-10) })]),
+    );
+    await importSnapshot(SNAPSHOT());
+    const refused = await request(suite.app.getHttpServer())
+      .post(`/api/imports/${olderJob.id}/apply`)
+      .set('Authorization', `Bearer ${suite.token}`)
+      .expect(400);
+    expect(refused.body.code).toBe(
+      'IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION',
+    );
+    expect((await get('').expect(200)).body.items).toHaveLength(3);
+  });
+
+  it('compares only with the snapshots of its own tenant', async () => {
+    const otherPrisma = createTenantAwarePrisma(
+      suite.basePrisma,
+      suite.otherTenant.tenantId,
+    );
+    const otherEntity = await otherPrisma.legalEntity.create({
+      data: {
+        tenant_id: suite.otherTenant.tenantId,
+        name: 'Other Seller',
+        country_iso: 'AT',
+      },
+    });
+    const otherRun = await otherPrisma.migrationRun.create({
+      data: {
+        tenant_id: suite.otherTenant.tenantId,
+        source_system: SOURCE,
+        legal_entity_id: otherEntity.id,
+        name: 'Open items other tenant',
+        cutover_date: new Date(`${day(-1)}T00:00:00.000Z`),
+        status: 'APPLIED',
+        manifest_json: {
+          kind: 'open_items_snapshot',
+          open_items_as_of: day(-1),
+        },
+        manifest_sha256: 'x'.repeat(64),
+      },
+    });
+    const retainUntil = new Date(`${day(-60)}T00:00:00.000Z`);
+    retainUntil.setUTCFullYear(retainUntil.getUTCFullYear() + 7);
+    const otherJob = await otherPrisma.importJob.create({
+      data: {
+        tenant_id: suite.otherTenant.tenantId,
+        entity_type: 'LEGACY_OPEN_ITEM',
+        source_system: SOURCE,
+        file_name: 'other.csv',
+        file_sha256: 'z'.repeat(64),
+        mapping_json: {},
+        options_json: {},
+        totals_json: {},
+      },
+    });
+    const customer = await otherPrisma.customer.create({
+      data: {
+        tenant_id: suite.otherTenant.tenantId,
+        type: 'COMPANY',
+        company_name: 'Other GmbH',
+        first_name: 'Other',
+        last_name: 'Customer',
+      },
+    });
+    await otherPrisma.legacyDocument.create({
+      data: {
+        tenant_id: suite.otherTenant.tenantId,
+        legal_entity_id: otherEntity.id,
+        source_system: SOURCE,
+        external_id: 'OTHER-1',
+        doc_type: 'OPEN_ITEM',
+        origin: 'PRIOR_SYSTEM',
+        doc_no: 'OTHER-1',
+        doc_date: new Date(`${day(-60)}T00:00:00.000Z`),
+        customer_id: customer.id,
+        currency: 'EUR',
+        net_total: '10.00',
+        vat_total: '0.00',
+        gross_total: '10.00',
+        remaining_amount: '10.00',
+        payload_json: {},
+        payload_sha256: 'y'.repeat(64),
+        retain_until: retainUntil,
+        migration_run_id: otherRun.id,
+        import_job_id: otherJob.id,
+      },
+    });
+
+    const job = await open.dryRun(
+      csv([item({ external_id: 'OI600', balance_as_of: day(-10) })]),
+    );
+    expect((await open.rowsOf(job.id))[0].warnings).toEqual([]);
+    await open.applyJob(job.id);
   });
 
   it('blocks rows of a second legal entity and keeps the current snapshot on a re-import', async () => {

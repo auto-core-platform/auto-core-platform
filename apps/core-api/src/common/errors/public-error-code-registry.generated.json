@@ -1810,6 +1810,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_OWNER_CONTACT_CONFLICT": {
       "public": true,
       "params": []
@@ -1847,6 +1851,14 @@
       "params": []
     },
     "IMPORT_SKU_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_SNAPSHOT_DATE_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_SNAPSHOT_OLDER_THAN_CURRENT": {
       "public": true,
       "params": []
     },
@@ -2404,6 +2416,10 @@
       "public": false,
       "params": []
     },
+    "LEGAL_ENTITY_BANK_ACCOUNT_IBAN_INVALID": {
+      "public": true,
+      "params": []
+    },
     "LEGAL_ENTITY_BIC_INVALID": {
       "public": true,
       "params": []
@@ -2417,6 +2433,10 @@
       "params": []
     },
     "LEGAL_ENTITY_IBAN_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "LEGAL_ENTITY_IBAN_IN_USE": {
       "public": true,
       "params": []
     },

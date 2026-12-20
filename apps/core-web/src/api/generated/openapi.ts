@@ -1200,6 +1200,41 @@ export interface paths {
         patch: operations["LegalEntityController_updateLegalEntity"];
         trace?: never;
     };
+    "/api/legal-entities/{id}/bank-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the additional receiving accounts of a legal entity (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["LegalEntityController_listBankAccounts"];
+        put?: never;
+        /** Add an additional receiving account (OWNER/ADMIN) */
+        post: operations["LegalEntityController_addBankAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/legal-entities/{id}/bank-accounts/{accountId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove an additional receiving account (OWNER/ADMIN) */
+        delete: operations["LegalEntityController_removeBankAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sites": {
         parameters: {
             query?: never;
@@ -11953,6 +11988,18 @@ export interface components {
             /** @description Gates accounting CSV export only; does not affect invoice issuance readiness */
             isEnabled?: boolean;
         };
+        LegalEntityBankAccountDto: {
+            /** Format: uuid */
+            id: string;
+            iban: string;
+            label: string | null;
+        };
+        CreateLegalEntityBankAccountDto: {
+            /** @description IBAN, spaces allowed */
+            iban: string;
+            /** @description e.g. bank name */
+            label?: string;
+        };
         CreateLegalEntityDto: {
             name: string;
             /** @enum {string} */
@@ -22142,6 +22189,11 @@ export interface components {
              *     ]
              */
             accepted_row_numbers?: number[];
+            /**
+             * @description Confirm that an open items file older than the current snapshot replaces it
+             * @example true
+             */
+            accept_older_snapshot?: boolean;
         };
         TyreStorageSettingsResponseDto: {
             recommendationOverrides: {
@@ -26750,6 +26802,72 @@ export interface operations {
             };
         };
     };
+    LegalEntityController_listBankAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalEntityBankAccountDto"][];
+                };
+            };
+        };
+    };
+    LegalEntityController_addBankAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLegalEntityBankAccountDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalEntityBankAccountDto"];
+                };
+            };
+        };
+    };
+    LegalEntityController_removeBankAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     SiteController_listSites: {
         parameters: {
             query?: {
@@ -30003,6 +30121,8 @@ export interface operations {
                 legal_entity_id?: string;
                 /** @description Name, reference, bank reference or exact amount; terms are ANDed. */
                 q?: string;
+                /** @description AUT-2922: only transactions of this receiving account. */
+                receiving_iban?: string;
             };
             header?: never;
             path?: never;
@@ -30036,6 +30156,8 @@ export interface operations {
                 limit?: number;
                 /** @description Name, reference, bank reference or exact amount; terms are ANDed. */
                 q?: string;
+                /** @description AUT-2922: only transactions of this receiving account. */
+                receiving_iban?: string;
                 sortDirection?: "asc" | "desc";
                 status?: components["schemas"]["BankTransactionStatus"];
             };

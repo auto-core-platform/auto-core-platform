@@ -1123,6 +1123,20 @@
       "serverConfirmedReason": "Renewal issues the new key and shortens the old key's expiry in one server transaction; the one-time token is only known after the server answers."
     },
     {
+      "operationId": "settings.legalEntityBankAccount.add",
+      "owningHook": "useAddLegalEntityBankAccount",
+      "sourceFile": "api/legal-entity-bank-accounts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks that the IBAN belongs to no other legal entity of the tenant; the conflict is only known after it answers."
+    },
+    {
+      "operationId": "settings.legalEntityBankAccount.remove",
+      "owningHook": "useRemoveLegalEntityBankAccount",
+      "sourceFile": "api/legal-entity-bank-accounts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Removing a receiving account changes which statements the import accepts; the list is reloaded from the server after it answers."
+    },
+    {
       "operationId": "settings.brand.merge",
       "owningHook": "useMergeBrand",
       "sourceFile": "api/brands.ts",
