@@ -46,6 +46,8 @@ type Handlers = {
   batches: ReturnType<typeof batch>[]
   followUp: unknown[]
   createStatus?: number
+  /** Status of the export history; 403 simulates a role without access. */
+  historyStatus?: number
   /** Batch the next export returns; defaults to one new allocation. */
   nextBatch?: ReturnType<typeof batch>
   /** Serve the history in pages of two, like the API with `limit=2`. */
@@ -61,7 +63,7 @@ async function openSheet(page: Page) {
 }
 
 async function open(page: Page, handlers: Handlers) {
-  const errors = watchBankErrors(page, (_url, status) => status === 409)
+  const errors = watchBankErrors(page, (_url, status) => status === 409 || status === 403)
   await page.addInitScript(() => window.localStorage.setItem('e2e-bank-reconciliation-enabled', 'true'))
   await mockBankReconciliationApis(page, { transaction: PARTIAL, suggestions: [] })
   await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions/summary'), (route) =>
@@ -111,6 +113,9 @@ async function open(page: Page, handlers: Handlers) {
       const created = handlers.nextBatch ?? batch(handlers.batches.length + 1, 1, 0)
       handlers.batches.unshift(created)
       return route.fulfill(json(created))
+    }
+    if (handlers.historyStatus === 403) {
+      return route.fulfill(json({ statusCode: 403, code: 'FORBIDDEN_PERMISSION' }, 403))
     }
     const cursor = new URL(route.request().url()).searchParams.get('cursor')
     if (!handlers.paged) return route.fulfill(json({ data: handlers.batches, meta: { nextCursor: null } }))
@@ -262,6 +267,17 @@ test.describe('Bank reconciliation accounting export (AUT-1331)', () => {
     await page.getByRole('button', { name: A.export }).click()
     await expect(page.getByText(deErrors.codes.BANK_EXPORT_NOTHING_NEW)).toBeVisible()
     await testInfo.attach('accounting-export-nothing-new-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN the history is forbidden THEN it says no permission, not "could not load" (de, 375)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await open(page, { batches: [], followUp: [], historyStatus: 403 })
+    await expect(page.getByText(deErrors.codes.FORBIDDEN_PERMISSION).first()).toBeVisible()
+    await expect(page.getByText(A.loadFailed)).toHaveCount(0)
+    await testInfo.attach('accounting-export-forbidden-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })

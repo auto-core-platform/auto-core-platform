@@ -7,7 +7,7 @@ import {
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { lockFinanceSettings } from '../finance/fiscal-lock.helpers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { assertTenantAdmin } from '../site/site.authorization.js';
+import { assertBankReconciliationRole } from './bank-access.js';
 import type { BankFollowUpHandledDto } from './bank-export.dto.js';
 import { bankFollowUpNotOpen } from './bank-matching.errors.js';
 import { loadBankAccess } from './bank-matching.query.js';
@@ -28,7 +28,7 @@ export class BankFollowUpService {
 
   /** Marks the follow-up as handled in accounting; changes no allocation, status or version. */
   async markHandled(id: string, note: string): Promise<BankFollowUpHandledDto> {
-    assertTenantAdmin(this.tenantContext);
+    assertBankReconciliationRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     return this.prisma.$transaction(async (tx) => {
       await lockFinanceSettings(tx, tenantId);
