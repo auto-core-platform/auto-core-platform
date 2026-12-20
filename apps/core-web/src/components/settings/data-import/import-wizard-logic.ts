@@ -55,21 +55,19 @@ export function isJobRowsPurged(job: ImportJob | null | undefined): boolean {
 
 /** Open-item snapshots are all-or-nothing: error rows block the apply, whatever the error threshold says. */
 export function isOpenItemSnapshotBlocked(
-  entityType: string | undefined,
-  job: { totals?: { error?: number } } | null,
+  job: { entity_type?: string; totals?: { error?: number } } | null,
 ): boolean {
-  return entityType === 'LEGACY_OPEN_ITEM' && (job?.totals?.error ?? 0) > 0
+  return job?.entity_type === 'LEGACY_OPEN_ITEM' && (job.totals?.error ?? 0) > 0
 }
 
 /** An open-item job with error rows (applied before the block, or refused by it) never published its snapshot. */
 export function isOpenItemSnapshotNotApplied(
   job: { entity_type: string; status: string; totals?: { error?: number } },
 ): boolean {
-  return (job.status === 'APPLIED' || job.status === 'FAILED') && isOpenItemSnapshotBlocked(job.entity_type, job)
+  return (job.status === 'APPLIED' || job.status === 'FAILED') && isOpenItemSnapshotBlocked(job)
 }
 
 export function canApplyImport(params: {
-  entityType?: string
   dryRunJob: ImportJob | null
   dryRunStale: boolean
   errorThreshold: number
@@ -77,7 +75,7 @@ export function canApplyImport(params: {
 }): boolean {
   if (!params.dryRunJob || params.isApplying) return false
   if (isDryRunExpired(params.dryRunJob) || isJobRowsPurged(params.dryRunJob)) return false
-  if (isOpenItemSnapshotBlocked(params.entityType, params.dryRunJob)) return false
+  if (isOpenItemSnapshotBlocked(params.dryRunJob)) return false
   if (params.dryRunJob.stalled && params.dryRunJob.status === 'APPLYING') {
     return true
   }

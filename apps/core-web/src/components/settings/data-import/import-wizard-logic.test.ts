@@ -63,16 +63,26 @@ describe('import wizard logic', () => {
   })
 
   it('WHEN an open-item file has an error row THEN apply stays blocked even above the error threshold', () => {
-    const job = mockJob({ totals: { rows: 3, create: 2, update: 0, skip: 0, error: 1 } })
-    const base = { dryRunJob: job, dryRunStale: false, errorThreshold: 5, isApplying: false }
+    const totals = { rows: 3, create: 2, update: 0, skip: 0, error: 1 }
+    const base = { dryRunStale: false, errorThreshold: 5, isApplying: false }
 
-    expect(canApplyImport({ ...base, entityType: 'LEGACY_OPEN_ITEM' })).toBe(false)
-    expect(canApplyImport({ ...base, entityType: 'CUSTOMER' })).toBe(true)
+    expect(
+      canApplyImport({ ...base, dryRunJob: mockJob({ entity_type: 'LEGACY_OPEN_ITEM', totals }) }),
+    ).toBe(false)
     expect(
       canApplyImport({
         ...base,
-        entityType: 'LEGACY_OPEN_ITEM',
-        dryRunJob: mockJob({ totals: { rows: 3, create: 3, update: 0, skip: 0, error: 0 } }),
+        dryRunJob: mockJob({ entity_type: 'LEGACY_OPEN_ITEM', status: 'FAILED', totals }),
+      }),
+    ).toBe(false)
+    expect(canApplyImport({ ...base, dryRunJob: mockJob({ entity_type: 'CUSTOMER', totals }) })).toBe(true)
+    expect(
+      canApplyImport({
+        ...base,
+        dryRunJob: mockJob({
+          entity_type: 'LEGACY_OPEN_ITEM',
+          totals: { rows: 3, create: 3, update: 0, skip: 0, error: 0 },
+        }),
       }),
     ).toBe(true)
   })

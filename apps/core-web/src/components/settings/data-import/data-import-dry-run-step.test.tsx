@@ -35,7 +35,7 @@ function job(error: number): ImportJob {
 function renderStep(error: number, applyEnabled: boolean) {
   const props = {
     job: job(error),
-    entityType: 'LEGACY_OPEN_ITEM',
+    entityType: 'CUSTOMER',
     options: DEFAULT_IMPORT_OPTIONS,
     onOptionsChange: vi.fn(),
     dryRunStale: false,

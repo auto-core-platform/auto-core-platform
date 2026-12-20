@@ -869,16 +869,21 @@ test.describe('AUT-1045: custom fields import mapping', () => {
 test('AUT-2966: open-item file with one faulty row shows reason and next step and a disabled apply button with its reason (375px)', async ({
   page,
 }, testInfo) => {
-  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.setViewportSize({ width: 375, height: 812 })
   await installSettingsShellMocks(page)
-  const openItemJob = createMockImportJob({
-    id: 'import-job-open-items-1',
-    file_name: 'open_items.csv',
-    mapping: { external_id: 'external_id', customer_external_id: 'customer_external_id' },
-    totals: { rows: 3, create: 2, update: 0, skip: 0, error: 1 },
-  })
+  const openItemJob = {
+    ...createMockImportJob({
+      id: 'import-job-open-items-1',
+      file_name: 'open_items.csv',
+      mapping: { external_id: 'external_id', customer_external_id: 'customer_external_id' },
+      totals: { rows: 3, create: 2, update: 0, skip: 0, error: 1 },
+    }),
+    entity_type: 'LEGACY_OPEN_ITEM' as const,
+    stalled: false,
+    progress: null,
+  }
   await installImportMocks(page, {
-    job: { ...openItemJob, entity_type: 'LEGACY_OPEN_ITEM' },
+    job: openItemJob,
     rows: [
       { row_no: 1, external_id: 'OI-1', action: 'CREATE', entity_id: null, errors: [], warnings: [] },
       { row_no: 2, external_id: 'OI-2', action: 'CREATE', entity_id: null, errors: [], warnings: [] },
@@ -892,42 +897,12 @@ test('AUT-2966: open-item file with one faulty row shows reason and next step an
       },
     ],
   })
-  await page.route(AutoCorePage.apiRouteMatcher('/api/imports/entity-types'), async (route) => {
-    await route.fulfill({
-      json: {
-        data: [
-          { entity_type: 'CUSTOMER', wizard: true, required_fields: ['external_id'] },
-          {
-            entity_type: 'LEGACY_OPEN_ITEM',
-            wizard: true,
-            required_fields: ['external_id', 'customer_external_id'],
-          },
-        ],
-      },
-    })
-  })
-  await page.route(AutoCorePage.apiRouteMatcher('/api/imports/templates/LEGACY_OPEN_ITEM'), async (route) => {
-    await route.fulfill({
-      json: {
-        entity_type: 'LEGACY_OPEN_ITEM',
-        fields: [{ key: 'external_id', label_de: 'Posten-Nr', required: true }],
-        csv: 'external_id;customer_external_id\n',
-      },
-    })
+  // Open items are API-only (no wizard entity type): the dry-run opens from the history via ?job=.
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/imports/${openItemJob.id}`), async (route) => {
+    await route.fulfill({ json: openItemJob })
   })
 
-  await page.goto('/settings/data-import')
-  await page.locator('#import-entity').click()
-  await page.getByRole('option', { name: 'Offene Posten Vorsystem' }).click()
-  await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.continue }).click()
-  await page.locator('input[type="file"]').setInputFiles({
-    name: 'open_items.csv',
-    mimeType: 'text/csv',
-    buffer: Buffer.from('external_id;customer_external_id\nOI-1;C1\nOI-2;C1\nOI-3;C999\n', 'utf8'),
-  })
-  await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
-  await page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun }).click()
-  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto(`/settings/data-import?job=${openItemJob.id}`)
 
   const blocked = page.getByTestId('open-item-snapshot-blocked')
   await expect(blocked).toContainText(DE_SETTINGS.dataImport.dryRun.snapshotBlocked.nextStep)

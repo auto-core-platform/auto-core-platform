@@ -65,7 +65,7 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
   const isExpired = isDryRunExpired(job)
   const isPurged = isJobRowsPurged(job)
   const isExpiredOrPurged = isExpired || isPurged
-  const snapshotBlocked = isOpenItemSnapshotBlocked(props.entityType, job)
+  const snapshotBlocked = isOpenItemSnapshotBlocked(job)
   const applyReason = snapshotBlocked ? t('dataImport.dryRun.snapshotBlocked.reason') : null
   const catalogOptionChanged =
     props.options.create_new_catalog_items !==
