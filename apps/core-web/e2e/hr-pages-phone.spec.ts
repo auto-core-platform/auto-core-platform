@@ -48,6 +48,7 @@ async function mockHr(page: Page, options: { scheduleDelayMs?: number; meDelayMs
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) => route.fulfill(json(clock)))
   await page.route(new RegExp(`/api/hr/attendance/${EMPLOYEE_ID}/clock`), (route) => route.fulfill(json(clock)))
+  await page.route(/\/api\/hr\/attendance\/day-totals/, (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/attendance'), (route) => route.fulfill(json([])))
   await page.route(/\/api\/hr\/attendance\/summary/, (route) => route.fulfill(json(emptySummary)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), async (route) => {
