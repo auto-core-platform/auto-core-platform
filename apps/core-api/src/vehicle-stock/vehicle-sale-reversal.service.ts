@@ -135,6 +135,8 @@ export class VehicleSaleReversalService {
       data: {
         inventory_role: VehicleInventoryRole.USED,
         stock_status: VehicleStockStatus.IN_STOCK,
+        // Deliberate: the take-back is a new stock receipt, so Standzeit restarts and the sale's own
+        // ledger rows (posted before this date) stay out of the next sale's cost window.
         stock_received_at: new Date(),
         stock_cost_basis: sale.cost_basis_snapshot,
       },
@@ -263,7 +265,6 @@ export class VehicleSaleReversalService {
       status: sale.status,
       eligible: blockedCode === null,
       blockedCode,
-      costBasis: sale.cost_basis_snapshot?.toFixed(2) ?? null,
     };
   }
 }

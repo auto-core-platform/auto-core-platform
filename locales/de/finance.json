@@ -249,7 +249,7 @@
         "confirm": "Zurücknehmen",
         "openVehicle": "Fahrzeug öffnen",
         "doneTitle": "Verkauf {{sale}} rückabgewickelt, Fahrzeug im Bestand.",
-        "readOnly": "Das erledigt die Buchhaltung oder der Verkauf.",
+        "readOnly": "Das erledigt der Verkauf.",
         "toast": {
           "done": "Fahrzeug ist wieder im Bestand.",
           "failed": "Rücknahme fehlgeschlagen."

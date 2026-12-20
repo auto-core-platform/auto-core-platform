@@ -86,12 +86,11 @@ function setup(sale: ReturnType<typeof buildSale> | null) {
 describe('VehicleSaleReversalService (AUT-2946)', () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it('reports an eligible fully credited sale with its cost basis', async () => {
+  it('reports an eligible fully credited sale', async () => {
     const { service } = setup(buildSale());
     await expect(service.getStatus('sale-1')).resolves.toMatchObject({
       eligible: true,
       blockedCode: null,
-      costBasis: '15000.00',
     });
   });
 

@@ -17701,8 +17701,6 @@ export interface components {
             eligible: boolean;
             /** @enum {string|null} */
             blockedCode: "VEHICLE_SALE_REVERSAL_NOT_INVOICED" | "VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED" | "VEHICLE_SALE_REVERSAL_TRADE_IN" | "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK" | "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD" | null;
-            /** @description Cost basis the vehicle returns to stock with. */
-            costBasis: string | null;
         };
         UpsertVehicleSaleTradeInDto: {
             /** @description Trade-in allowance credited to the buyer for their own vehicle (EUR). Greater than zero and not above the sale price. */

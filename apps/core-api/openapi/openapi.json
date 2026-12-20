@@ -57684,11 +57684,6 @@
               "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD"
             ],
             "nullable": true
-          },
-          "costBasis": {
-            "type": "string",
-            "nullable": true,
-            "description": "Cost basis the vehicle returns to stock with."
           }
         },
         "required": [
@@ -57697,8 +57692,7 @@
           "vehicleId",
           "status",
           "eligible",
-          "blockedCode",
-          "costBasis"
+          "blockedCode"
         ]
       },
       "UpsertVehicleSaleTradeInDto": {

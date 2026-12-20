@@ -22,13 +22,12 @@ const reversal = (over: Record<string, unknown> = {}) => ({
   status: 'INVOICED',
   eligible: true,
   blockedCode: null,
-  costBasis: '15000.00',
   ...over,
 })
 
 const mutateAsync = vi.fn()
 
-function renderHint(role: 'OWNER' | 'SALES' | 'TECH', data: unknown, note = creditNote) {
+function renderHint(role: 'OWNER' | 'SALES' | 'ACCOUNTING', data: unknown, note = creditNote) {
   asMock(vehicleStockApi.useVehicleSaleReversal).mockReturnValue({ data })
   asMock(vehicleStockApi.useReverseVehicleSale).mockReturnValue({ mutateAsync, isPending: false })
   return render(
@@ -58,7 +57,7 @@ describe('CreditNoteVehicleReturnHint (AUT-2946)', () => {
   })
 
   it('WHEN the role may not reverse sales THEN a hint names who does it and no button shows', () => {
-    renderHint('TECH', reversal())
+    renderHint('ACCOUNTING', reversal())
     expect(screen.getByTestId('credit-note-vehicle-return-readonly')).toHaveTextContent(hint.readOnly)
     expect(screen.queryByRole('button', { name: hint.action })).not.toBeInTheDocument()
   })

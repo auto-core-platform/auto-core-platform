@@ -23,10 +23,4 @@ export class VehicleSaleReversalStatusDto {
     type: String,
   })
   blockedCode!: (typeof VEHICLE_SALE_REVERSAL_BLOCKED_CODES)[number] | null;
-  @ApiProperty({
-    nullable: true,
-    type: String,
-    description: 'Cost basis the vehicle returns to stock with.',
-  })
-  costBasis!: string | null;
 }

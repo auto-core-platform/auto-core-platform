@@ -249,7 +249,7 @@
         "confirm": "Take back",
         "openVehicle": "Open vehicle",
         "doneTitle": "Sale {{sale}} reversed, vehicle back in stock.",
-        "readOnly": "Accounting or sales handles this.",
+        "readOnly": "Sales handles this.",
         "toast": {
           "done": "Vehicle is back in stock.",
           "failed": "Taking the vehicle back failed."

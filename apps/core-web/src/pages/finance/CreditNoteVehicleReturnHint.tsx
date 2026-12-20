@@ -61,7 +61,9 @@ export function CreditNoteVehicleReturnHint({ creditNote, vehicleSaleId, access 
     }),
     [reverse, t, vehicleSaleId],
   )
-  const definitions = React.useMemo(() => [action], [action])
+  // Offer the palette action only on credit notes that belong to a vehicle sale.
+  const hasReversal = reversal !== undefined
+  const definitions = React.useMemo(() => (hasReversal ? [action] : []), [action, hasReversal])
   usePublishCurrentRecordActions('credit_note', creditNote, definitions, runContext, access, creditNote.creditNumber ?? creditNote.id)
 
   if (!reversal || creditNote.status !== 'FINALIZED') return null

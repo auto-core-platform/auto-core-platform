@@ -39,12 +39,29 @@ const reversalStatus = (over: Record<string, unknown> = {}) => ({
   status: 'INVOICED',
   eligible: true,
   blockedCode: null,
-  costBasis: '15000.00',
   ...over,
 })
 
-async function open(page: Page, lang: 'de' | 'en', width: number, state: { current: Record<string, unknown> }) {
+async function open(page: Page, lang: 'de' | 'en', width: number, state: { current: Record<string, unknown> }, role?: 'ACCOUNTING') {
   await page.setViewportSize({ width, height: 900 })
+  if (role) {
+    await page.addInitScript((r) => window.localStorage.setItem('e2e-active-role', r), role)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
+      route.fulfill({
+        json: {
+          userId: 'user-acct',
+          email: 'acct@example.com',
+          tenantId: 'tenant-1',
+          activeRole: role,
+          activeSiteId: 'site-1',
+          defaultLocale: lang,
+          preferredLocale: null,
+          customFieldsEnabled: false,
+          memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role }],
+        },
+      }),
+    )
+  }
   await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [UI_LANGUAGE_STORAGE_KEY, lang])
   await mockScopeContextHandshake(page)
   for (const path of ['/api/me/sites', '/api/saved-views']) {
@@ -59,6 +76,10 @@ async function open(page: Page, lang: 'de' | 'en', width: number, state: { curre
     originalInvoiceId: INVOICE_ID,
     status: 'FINALIZED',
     creditNumber: 'CN-2026-0025',
+    reason: lang === 'de' ? 'Rücktritt' : 'Withdrawal',
+    totalNet: '16583.33',
+    totalTax: '3316.67',
+    totalGross: '19900.00',
     originalInvoiceNumber: 'RE-2026-0074',
     customerName: 'Jane Doe',
     pdfGeneratedAt: '2026-09-22T10:00:00.000Z',
@@ -107,14 +128,28 @@ test('WHEN the sale had a trade-in THEN the page explains why no automatic retur
   await open(page, 'de', 375, { current: reversalStatus({ eligible: false, blockedCode: 'VEHICLE_SALE_REVERSAL_TRADE_IN' }) })
   await expect(page.getByTestId('credit-note-vehicle-return-blocked')).toHaveText(deFinance.creditNotes.detail.vehicleReturn.blocked.VEHICLE_SALE_REVERSAL_TRADE_IN)
   await expect(page.getByRole('button', { name: deFinance.creditNotes.detail.vehicleReturn.action })).toHaveCount(0)
-  await testInfo.attach('vehicle-return-blocked-trade-in-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  const box = page.getByTestId('credit-note-vehicle-return-hint')
+  await box.scrollIntoViewIfNeeded()
+  await testInfo.attach('vehicle-return-blocked-trade-in-de-375', { body: await box.screenshot(), contentType: 'image/png' })
 })
 
 test('WHEN the vehicle was sold again THEN the action is blocked (EN)', async ({ page }, testInfo) => {
   await open(page, 'en', 375, { current: reversalStatus({ eligible: false, blockedCode: 'VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD' }) })
   await expect(page.getByTestId('credit-note-vehicle-return-blocked')).toHaveText(enFinance.creditNotes.detail.vehicleReturn.blocked.VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD)
   await expect(page.getByRole('button', { name: enFinance.creditNotes.detail.vehicleReturn.action })).toHaveCount(0)
-  await testInfo.attach('vehicle-return-blocked-resold-en-375', { body: await page.screenshot(), contentType: 'image/png' })
+  const box = page.getByTestId('credit-note-vehicle-return-hint')
+  await box.scrollIntoViewIfNeeded()
+  await testInfo.attach('vehicle-return-blocked-resold-en-375', { body: await box.screenshot(), contentType: 'image/png' })
+})
+
+test('WHEN ACCOUNTING opens a fully credited sale THEN the hint names sales and no button shows', async ({ page }, testInfo) => {
+  await open(page, 'de', 375, { current: reversalStatus() }, 'ACCOUNTING')
+  const h = deFinance.creditNotes.detail.vehicleReturn
+  await expect(page.getByTestId('credit-note-vehicle-return-readonly')).toHaveText(h.readOnly)
+  await expect(page.getByRole('button', { name: h.action })).toHaveCount(0)
+  const box = page.getByTestId('credit-note-vehicle-return-hint')
+  await box.scrollIntoViewIfNeeded()
+  await testInfo.attach('vehicle-return-readonly-de-375', { body: await box.screenshot(), contentType: 'image/png' })
 })
 
 test('WHEN the reversal request fails THEN a translated error toast shows and the offer stays', async ({ page }, testInfo) => {
