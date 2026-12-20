@@ -1,12 +1,14 @@
 import { InvoiceStatus, InvoiceTaxMode } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
+  allocationRulesForProfile,
   buildBmdAllocationRules,
   buildRzlAllocationRules,
   DATEV_ALLOCATION_RULES,
 } from './accounting-export-allocation-rules.js';
 import { loadAccountingExportCandidates } from './accounting-export-candidates.js';
 import { buildRzlFibuImportBookingFields } from './rzl-fibu-import.serializer.js';
+import { RZL_BOOKING_COLUMNS } from './rzl-format.constants.js';
 
 // AUT-2942: a negative line (Altteilpfand, Nachlass) is booked on the opposite side.
 const DATE = new Date('2026-12-10T12:00:00Z');
@@ -39,6 +41,7 @@ function prismaWith(
     gross: string;
     account: string;
   }[],
+  extra: Record<string, string> = {},
 ) {
   const snapshot = {
     schema_version: 2,
@@ -104,6 +107,7 @@ function prismaWith(
     total_net: '250.00',
     total_tax: '50.00',
     total_gross: '300.00',
+    ...extra,
     notes: null,
     tax_mode: 'STANDARD',
     snapshot_created_at: '2026-12-10T10:00:00.000Z',
@@ -205,6 +209,60 @@ describe('negative document lines in the accounting export (AUT-2942)', () => {
     expect(candidate.rows.map((r) => [r.polarity, r.gross])).toEqual([
       ['H', '360.00'],
       ['S', '60.00'],
+    ]);
+  });
+
+  it('books a negative RZL credit-note line as a debit with the original invoice as OP reference', async () => {
+    const [candidate] = await loadAccountingExportCandidates(
+      prismaWith('AT', 'CREDIT_NOTE', LINES),
+      'tenant-1',
+      'le-1',
+      DATE,
+      DATE,
+      rzlRules,
+    );
+
+    expect(candidate.blockers).toEqual([]);
+    expect(candidate.rows.map((r) => [r.polarity, r.gross])).toEqual([
+      ['H', '360.00'],
+      ['S', '60.00'],
+    ]);
+    const fields = candidate.rows.map((row) =>
+      buildRzlFibuImportBookingFields(row, { vat20: '20' }),
+    );
+    expect(fields.flat().join(';')).not.toMatch(/;-\d/);
+    expect(
+      fields.map((f) => f[RZL_BOOKING_COLUMNS.indexOf('OP_BELEGNUMMER')]),
+    ).toEqual(['"RE-1"', '"RE-1"']);
+    const signed = candidate.rows.reduce(
+      (sum, r) => sum + (r.polarity === 'H' ? 1 : -1) * Number(r.gross),
+      0,
+    );
+    expect(signed).toBe(300);
+  });
+
+  it('builds the rounding posting from the positive base row when a line is negative', async () => {
+    const [candidate] = await loadAccountingExportCandidates(
+      prismaWith('DE', 'INVOICE', LINES, {
+        rounding_amount: '0.01',
+        total_gross: '300.01',
+      }),
+      'tenant-1',
+      'le-1',
+      DATE,
+      DATE,
+      allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {
+        roundingAccount: '4900',
+      }),
+    );
+
+    expect(candidate.blockers).toEqual([]);
+    expect(
+      candidate.rows.map((r) => [r.polarity, r.revenueAccount, r.gross]),
+    ).toEqual([
+      ['S', '4000', '360.00'],
+      ['H', '4100', '60.00'],
+      ['S', '4900', '0.01'],
     ]);
   });
 
