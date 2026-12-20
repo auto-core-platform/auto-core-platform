@@ -94,6 +94,7 @@
       "AGENT_PROPOSAL_PENDING": "Agenten-Vorschlag wartet auf Freigabe"
     },
     "approveSuccess": "Vorschlag genehmigt",
+    "approveSuccessNamed": "Genehmigt: {{title}}",
     "rejectSuccess": "Vorschlag abgelehnt",
     "approveError": "Fehler beim Genehmigen des Vorschlags",
     "rejectError": "Fehler beim Ablehnen des Vorschlags",
