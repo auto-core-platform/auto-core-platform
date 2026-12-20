@@ -1,3 +1,4 @@
+import { viennaToday } from '@/lib/remaining-days'
 import { normalizeWidgetRows } from '@/features/dashboard-widgets/widget-row-normalizers'
 import { withPurchaseOrderApiStatus } from '@/api/purchase-order-status-filter'
 import { buildDataTableUrl, resolveListSearch } from '@/api/data-table-query'
@@ -23,7 +24,7 @@ import { MAX_LIST_PAGE_SIZE, MAX_VEHICLE_LIST_PAGE_SIZE } from '@/lib/list-page-
 type WidgetSourceDefinition = {
   key: string
   pathPrefix: string
-  buildApiUrl: (queryParams: DataTableQueryParams, searchParams: URLSearchParams) => string
+  buildApiUrl: (queryParams: DataTableQueryParams, searchParams: URLSearchParams, today: string) => string
   /** False when the API request carries no search term, so the widget's search is applied on the client only. */
   searchSentToApi?: false
   /** `filter_*` fields the API applies exactly: they are not applied again on the client, so the server total stays exact. */
@@ -81,8 +82,8 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
     // `status` is the quick filter / order status of the list; the API applies it, the client never matches it on a row.
     serverFilterFields: [...Object.keys(WORKSHOP_ORDER_EXACT_FILTER_MAP), 'status'],
     clientFilterFields: ['order_number', 'id', 'customer.first_name', 'customer.last_name', 'vehicle.make', 'vehicle.model', 'vehicle.plate'],
-    buildApiUrl: (queryParams) =>
-      buildDataTableUrl('/api/workshop/orders', resolveWorkshopOrderDays(withWidgetQuickFilter(queryParams)), {
+    buildApiUrl: (queryParams, _searchParams, today) =>
+      buildDataTableUrl('/api/workshop/orders', resolveWorkshopOrderDays(withWidgetQuickFilter(queryParams), today), {
         exactFilterMap: WORKSHOP_ORDER_EXACT_FILTER_MAP,
         searchFallbackFilterFields: [
           'order_number',
@@ -293,7 +294,8 @@ export type WidgetRequest = {
 }
 
 /** The API request behind a widget href, or null when no widget source serves the href. */
-export function resolveWidgetRequest(href: string): WidgetRequest | null {
+/** `today` is the site day (`YYYY-MM-DD`) that "today" / "tomorrow" in the href resolve against. */
+export function resolveWidgetRequest(href: string, today: string = viennaToday()): WidgetRequest | null {
   const url = new URL(href, 'http://localhost')
   const source = resolveWidgetSourceByPath(url.pathname)
   if (!source) return null
@@ -320,7 +322,7 @@ export function resolveWidgetRequest(href: string): WidgetRequest | null {
 
   const hasClientOnlySearch = Boolean(queryParams.search?.trim()) && source.searchSentToApi === false
   return {
-    apiUrl: source.buildApiUrl(queryForDashboard, url.searchParams),
+    apiUrl: source.buildApiUrl(queryForDashboard, url.searchParams, today),
     scoped: source.cappedCountPath !== undefined,
     // A search the API request carries is applied by the server only (same words/synonyms/typos as the list).
     queryParams: { ...queryParams, filters: clientFilters, search: hasClientOnlySearch ? queryParams.search : undefined },

@@ -79,24 +79,22 @@ describe('invoice default widget requests', () => {
 describe('workshop default widget requests', () => {
   const workshopTemplates = DASHBOARD_WIDGET_TEMPLATES.filter((template) => template.sourceKey === 'workshop-orders')
 
-  it('WHEN the today widget loads THEN the API gets statuses and the local day range, nothing is filtered twice on the client', () => {
+  it('WHEN the today widget loads THEN the API gets statuses and the Vienna day range, nothing is filtered twice on the client', () => {
     const today = workshopTemplates.find((template) => template.templateKey === 'workshopToday')
-    const request = resolveWidgetRequest(today?.href ?? '')
+    const request = resolveWidgetRequest(today?.href ?? '', '2026-12-20')
     const url = new URL(request?.apiUrl ?? '', 'http://localhost')
     expect(url.searchParams.get('statuses')).toBe('SCHEDULED,INTAKE,IN_PROGRESS')
-    const from = new Date(url.searchParams.get('scheduledFrom') ?? '')
-    const before = new Date(url.searchParams.get('scheduledBefore') ?? '')
-    expect(from.getHours()).toBe(0)
-    expect(before.getTime() - from.getTime()).toBeGreaterThanOrEqual(23 * 3600_000)
+    expect(url.searchParams.get('scheduledFrom')).toBe('2026-12-19T23:00:00.000Z')
+    expect(url.searchParams.get('scheduledBefore')).toBe('2026-12-20T23:00:00.000Z')
     expect(request?.queryParams.filters).toEqual([])
     expect(request?.hasClientOnlyFilters).toBe(false)
   })
 
   it('WHEN the overdue widget loads THEN only an upper bound before today is sent', () => {
     const overdue = workshopTemplates.find((template) => template.templateKey === 'workshopOverdue')
-    const url = new URL(resolveWidgetRequest(overdue?.href ?? '')?.apiUrl ?? '', 'http://localhost')
+    const url = new URL(resolveWidgetRequest(overdue?.href ?? '', '2026-12-20')?.apiUrl ?? '', 'http://localhost')
     expect(url.searchParams.get('scheduledFrom')).toBeNull()
-    expect(url.searchParams.get('scheduledBefore')).toBe(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()).toISOString())
+    expect(url.searchParams.get('scheduledBefore')).toBe('2026-12-19T23:00:00.000Z')
   })
 
   it('WHEN the ready widget loads THEN it asks for completed orders', () => {

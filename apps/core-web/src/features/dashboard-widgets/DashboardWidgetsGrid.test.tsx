@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -636,6 +636,72 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
     const url = new URL(requestedUrls()[0], 'http://localhost')
     expect(url.searchParams.get('statuses')).toBe('SCHEDULED,INTAKE,IN_PROGRESS')
     expect(url.searchParams.get('scheduledFrom')).toMatch(/T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+  })
+})
+
+describe('DashboardWidgetsGrid day change (AUT-2846)', () => {
+  const OPEN = 'SCHEDULED,INTAKE,IN_PROGRESS'
+  const TODAY_HREF = `/workshop/orders?filter_statuses=${OPEN}&filter_scheduled_from=today&filter_scheduled_before=tomorrow`
+  const OVERDUE_HREF = `/workshop/orders?filter_statuses=${OPEN}&filter_scheduled_before=today`
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function scheduledParams() {
+    return requestedUrls().map((url) => {
+      const params = new URL(url, 'http://localhost').searchParams
+      return `${params.get('scheduledFrom') ?? ''}|${params.get('scheduledBefore') ?? ''}`
+    })
+  }
+
+  it('WHEN the app stays open past Vienna midnight THEN "Heute geplant" and "Überfällig" ask again with the new day', async () => {
+    // 19.12. 22:30 Vienna (21:30 UTC), still the 19th.
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date('2026-12-19T21:30:00Z') })
+    mocks.widgets = [
+      widget('today', TODAY_HREF, { sourceKey: 'workshop-orders' }),
+      widget('overdue', OVERDUE_HREF, { sourceKey: 'workshop-orders' }),
+    ]
+    renderGrid()
+    await waitFor(() => expect(requestedUrls().length).toBe(2))
+    expect(scheduledParams()).toEqual(expect.arrayContaining(['2026-12-18T23:00:00.000Z|2026-12-19T23:00:00.000Z', '|2026-12-18T23:00:00.000Z']))
+
+    // 20.12. 07:45 Vienna (06:45 UTC): the interval tick finds the new site day.
+    await act(async () => {
+      vi.setSystemTime(new Date('2026-12-20T06:45:00Z'))
+      vi.advanceTimersByTime(60_000)
+    })
+    await waitFor(() => expect(requestedUrls().length).toBe(4))
+    expect(scheduledParams().slice(2)).toEqual(expect.arrayContaining(['2026-12-19T23:00:00.000Z|2026-12-20T23:00:00.000Z', '|2026-12-19T23:00:00.000Z']))
+  })
+
+  it.each([
+    ['the tab gets focus', 'focus'],
+    ['the page becomes visible', 'visibilitychange'],
+  ])('WHEN %s after midnight THEN the widgets ask with the new day without waiting for a timer', async (_label, eventName) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-19T21:30:00Z') })
+    mocks.widgets = [widget('overdue', OVERDUE_HREF, { sourceKey: 'workshop-orders' })]
+    renderGrid()
+    await waitFor(() => expect(requestedUrls().length).toBe(1))
+
+    vi.setSystemTime(new Date('2026-12-20T06:45:00Z'))
+    await act(async () => {
+      const target = eventName === 'focus' ? window : document
+      target.dispatchEvent(new Event(eventName))
+    })
+    await waitFor(() => expect(requestedUrls().length).toBe(2))
+    expect(scheduledParams()[1]).toBe('|2026-12-19T23:00:00.000Z')
+  })
+
+  it('WHEN the day stays the same THEN no further request goes out', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-19T21:30:00Z') })
+    mocks.widgets = [widget('overdue', OVERDUE_HREF, { sourceKey: 'workshop-orders' })]
+    renderGrid()
+    await waitFor(() => expect(requestedUrls().length).toBe(1))
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    expect(requestedUrls().length).toBe(1)
   })
 })
 
