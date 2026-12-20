@@ -239,6 +239,12 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
   )
 }
 
+/** The settlement read is site-bound: an invoice of another site (or not yet loaded) is not read, it would 404 (AUT-2848). */
+function useSiteBoundSettlement(invoice: Invoice | undefined) {
+  const site = useInvoiceSite(invoice)
+  return useInvoiceSettlement(invoice && !site.isOtherSite ? invoice.id : undefined).data
+}
+
 export default function InvoiceDetailPage() {
   const { t } = useTranslation('sales')
   useEffect(() => {
@@ -247,8 +253,7 @@ export default function InvoiceDetailPage() {
   const { id = '' } = useParams<{ id: string }>()
   const invoiceQuery = useInvoice(id)
   const invoice = invoiceQuery.data
-  const site = useInvoiceSite(invoice)
-  const { data: settlement } = useInvoiceSettlement(invoice && !site.isOtherSite ? id : undefined)
+  const settlement = useSiteBoundSettlement(invoice)
   useInvoicePageTitle(invoice)
   const creditNotes = useInvoiceCreditNotes(id, invoice)
   const pdf = useInvoicePdfDownload(invoice)

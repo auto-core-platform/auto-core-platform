@@ -57,13 +57,32 @@ function UnknownStatusFilterNotice({ values }: { values: string[] }) {
   )
 }
 
+function useIsMultiSite() {
+  return (useMySites().data?.length ?? 0) > 1
+}
+
+function columnKey(column: ColumnDef<InvoiceListEntry>): string {
+  return (column as { accessorKey?: string }).accessorKey ?? column.id ?? ''
+}
+
+/** Status hides when a single status filter implies it; the site column shows only for tenants with several sites. */
+function visibleInvoiceColumns(
+  columns: ColumnDef<InvoiceListEntry>[],
+  { hideStatusColumn, multiSite }: { hideStatusColumn: boolean; multiSite: boolean },
+) {
+  const hidden = new Set<string>()
+  if (hideStatusColumn) hidden.add('status')
+  if (!multiSite) hidden.add('site')
+  return columns.filter((column) => !hidden.has(columnKey(column)))
+}
+
 export default function InvoiceListPage() {
   const { t } = useTranslation('sales')
   useEffect(() => {
     void ensureNamespaceLoaded('sales')
   }, [])
   const navigate = useNavigate()
-  const multiSite = (useMySites().data?.length ?? 0) > 1
+  const multiSite = useIsMultiSite()
   const access = useActionAccess()
   const queryClient = useQueryClient()
   const { queryParams, ...tableState } = useDataTableQuery({
@@ -188,10 +207,7 @@ export default function InvoiceListPage() {
     },
   ]
 
-  const hiddenAccessors = new Set([...(hideStatusColumn ? ['status'] : []), ...(multiSite ? [] : ['site'])])
-  const columns = allColumns.filter(
-    (column) => !hiddenAccessors.has((column as { accessorKey?: string; id?: string }).accessorKey ?? (column as { id?: string }).id ?? ''),
-  )
+  const columns = visibleInvoiceColumns(allColumns, { hideStatusColumn, multiSite })
 
   return (
     <>
