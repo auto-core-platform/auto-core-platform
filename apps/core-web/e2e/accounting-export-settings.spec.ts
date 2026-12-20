@@ -522,6 +522,47 @@ test.describe('Accounting export settings', () => {
     });
   }
 
+  for (const language of ['de', 'en'] as const) {
+    test(`AUT-2887: WHEN the RZL profile opens (${language}) THEN the draft format is marked and the columns are reachable; DATEV shows no mark`, async ({ page }, testInfo) => {
+      const consoleErrors: string[] = [];
+      page.on('console', (message) => {
+        if (message.type() === 'error') consoleErrors.push(message.text());
+      });
+      const draft = (language === 'de' ? DE_SETTINGS : enSettings).legalEntities.profile.rzl.draft;
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.addInitScript(
+        ({ key, value }) => window.localStorage.setItem(key, value),
+        { key: UI_LANGUAGE_STORAGE_KEY, value: language },
+      );
+      await ensureDefaultScopeContextHandshake(page);
+      await installAccountingExportMocks(page, { profileCode: 'ACP-RZL-AT-EUR-1' });
+      for (const path of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+        );
+      }
+      await page.goto('/settings/finance?subtab=accounting-export');
+
+      await expect(page.getByText(draft.text)).toBeVisible();
+      await expectNoPageScroll(page);
+      const hint = page.getByRole('button', { name: draft.columnsAria });
+      expect((await hint.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await hint.click();
+      await expect(page.getByText(draft.columns.openItemMode)).toBeVisible();
+      await testInfo.attach(`aut-2887-rzl-draft-format-columns-${language}-375`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(consoleErrors).toEqual([]);
+    });
+  }
+
+  test('AUT-2887: WHEN the profile is DATEV THEN no draft-format mark shows', async ({ page }) => {
+    await installAccountingExportMocks(page);
+    await openAccountingExportTab(page);
+    await expect(page.getByTestId('rzl-draft-format-notice')).toHaveCount(0);
+  });
+
   for (const width of [375, 1280] as const) {
     test(`AUT-2599: WHEN the RZL export settings open at ${width}px THEN no help paragraphs and no technical details show`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });

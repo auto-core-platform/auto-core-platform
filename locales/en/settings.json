@@ -2110,7 +2110,28 @@
         "steuercode13": "Steuercode 13%",
         "steuercode10": "Steuercode 10%",
         "enabledTitle": "RZL export enabled",
-        "notReleased": "Not released in this environment."
+        "notReleased": "Not released in this environment.",
+        "draft": {
+          "title": "Draft format",
+          "text": "Draft format. Please agree it with your tax advisor before the first import.",
+          "columnsAria": "File columns",
+          "columnsTitle": "File columns (ACP draft, not the official RZL format)",
+          "columns": {
+            "recordType": "SATZART: always “B” (booking)",
+            "bookingType": "BUCHUNGSART: AR invoice, AG credit note",
+            "documentDate": "BELEGDATUM: DD.MM.YYYY",
+            "documentNumber": "BELEGNUMMER: document number",
+            "debitCredit": "SOLL_HABEN: S invoice, H credit note",
+            "amount": "BETRAG: gross, decimal comma, unsigned",
+            "account": "KONTO: collective debtor account",
+            "counterAccount": "GEGENKONTO: revenue account of the line",
+            "taxCode": "STEUERCODE: from the profile (20 / 13 / 10%)",
+            "bookingText": "BUCHUNGSTEXT: 60 characters at most",
+            "openItemNumber": "OP_BELEGNUMMER: invoice, original for a credit note",
+            "openItemMode": "OP_MODUS: E opened, M reduced",
+            "costCenter": "KOSTENSTELLE: always empty"
+          }
+        }
       },
       "mappings": {
         "title": "Source category mappings",
