@@ -15,6 +15,36 @@ import {
 
 const ALL_ACCOUNTS = '__all__'
 
+function BankAccountFilter({
+  accounts,
+  account,
+  onChange,
+}: {
+  accounts: readonly string[]
+  account: string
+  onChange: (iban: string) => void
+}) {
+  const { t } = useTranslation('finance')
+  return (
+    <div className="grid gap-1.5 sm:max-w-xs">
+      <Label htmlFor="bank-account-filter">{t('bankReconciliation.filter.account')}</Label>
+      <Select value={account || ALL_ACCOUNTS} onValueChange={(value) => onChange(value === ALL_ACCOUNTS ? '' : value)}>
+        <SelectTrigger id="bank-account-filter" className="min-h-11 w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL_ACCOUNTS}>{t('bankReconciliation.filter.allAccounts')}</SelectItem>
+          {accounts.map((iban) => (
+            <SelectItem key={iban} value={iban}>
+              {shortIban(iban)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
 export function BankTransactionFilterBar({
   search,
   onSearchChange,
@@ -104,25 +134,7 @@ export function BankTransactionFilterBar({
         </div>
       </div>
       {accounts.length > 1 && onAccountChange ? (
-        <div className="grid gap-1.5 sm:max-w-xs">
-          <Label htmlFor="bank-account-filter">{t('bankReconciliation.filter.account')}</Label>
-          <Select
-            value={account || ALL_ACCOUNTS}
-            onValueChange={(value) => onAccountChange(value === ALL_ACCOUNTS ? '' : value)}
-          >
-            <SelectTrigger id="bank-account-filter" className="min-h-11 w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL_ACCOUNTS}>{t('bankReconciliation.filter.allAccounts')}</SelectItem>
-              {accounts.map((iban) => (
-                <SelectItem key={iban} value={iban}>
-                  {shortIban(iban)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <BankAccountFilter accounts={accounts} account={account} onChange={onAccountChange} />
       ) : null}
       {hasFilters ? (
         <Button type="button" variant="ghost" size="sm" className="max-sm:min-h-11" onClick={onClear}>

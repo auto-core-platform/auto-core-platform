@@ -50,6 +50,19 @@ export async function assertIbanFreeForEntity(
   if (mainOwner || accountOwner) throw ibanInUseConflict();
 }
 
+/** Promoting an additional account to the main account must not list it twice. */
+export async function dropPromotedBankAccount(
+  tx: Pick<PrismaService, 'legalEntityBankAccount'>,
+  tenantId: string,
+  legalEntityId: string,
+  iban: string | null,
+): Promise<void> {
+  if (!iban) return;
+  await tx.legalEntityBankAccount.deleteMany({
+    where: { tenant_id: tenantId, legal_entity_id: legalEntityId, iban },
+  });
+}
+
 function toDto(row: {
   id: string;
   iban: string;
