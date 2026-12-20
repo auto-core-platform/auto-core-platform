@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { useLegalEntities } from '@/api/site-admin'
+import { getLegalEntityChoice, setLegalEntityChoice } from '../legal-entity-choice'
 import { PurchaseBillLegalEntityField } from './PurchaseBillLegalEntityField'
 
 registerGermanUiForTests()
@@ -16,29 +17,31 @@ function entities(...names: string[]) {
 }
 
 describe('PurchaseBillLegalEntityField (AUT-2882)', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setLegalEntityChoice('')
+  })
 
   it('is hidden with a single legal entity', () => {
     entities('Autohaus GmbH')
-    const { container } = render(<PurchaseBillLegalEntityField value="" onChange={vi.fn()} />)
+    const { container } = render(<PurchaseBillLegalEntityField />)
     expect(container).toBeEmptyDOMElement()
   })
 
   it('is hidden while no legal entity is loaded', () => {
     useEntities.mockReturnValue({ data: undefined } as ReturnType<typeof useLegalEntities>)
-    const { container } = render(<PurchaseBillLegalEntityField value="" onChange={vi.fn()} />)
+    const { container } = render(<PurchaseBillLegalEntityField />)
     expect(container).toBeEmptyDOMElement()
   })
 
   it('defaults to the active site and passes an explicit choice on', async () => {
     entities('Autohaus GmbH', 'Service GmbH')
-    const onChange = vi.fn()
-    render(<PurchaseBillLegalEntityField value="" onChange={onChange} />)
+    render(<PurchaseBillLegalEntityField />)
 
     const select = screen.getByRole('combobox', { name: 'Rechtsträger' })
     expect(select).toHaveTextContent('Aktiver Standort')
     fireEvent.keyDown(select, { key: 'ArrowDown' })
     fireEvent.click(await screen.findByRole('option', { name: 'Service GmbH' }))
-    expect(onChange).toHaveBeenCalledWith('le-2')
+    expect(getLegalEntityChoice()).toBe('le-2')
   })
 })

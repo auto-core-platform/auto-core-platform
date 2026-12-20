@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+import { setLegalEntityChoice } from './legal-entity-choice'
 import { PurchaseBillDocumentPanel } from './components/PurchaseBillDocumentPanel'
 import { PurchaseBillStagedDocument } from './components/PurchaseBillStagedDocument'
 import { PurchaseBillHeaderFields } from './components/PurchaseBillHeaderFields'
@@ -10,6 +12,7 @@ import type { PurchaseBillFormProps } from './hooks/usePurchaseBillForm'
 
 export function PurchaseBillForm(props: PurchaseBillFormProps) {
   const form = usePurchaseBillForm(props)
+  useEffect(() => () => setLegalEntityChoice(''), [])
 
   return (
     <div className="space-y-6">
@@ -17,7 +20,7 @@ export function PurchaseBillForm(props: PurchaseBillFormProps) {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
         <div className="bg-card rounded-lg border p-6 space-y-6">
           <PurchaseBillHeaderFields form={form} />
-          {!form.isEdit && <PurchaseBillLegalEntityField value={form.legalEntityId} onChange={form.setLegalEntityId} />}
+          {!form.isEdit && <PurchaseBillLegalEntityField />}
           <PurchaseBillReceiptPicker form={form} />
           <PurchaseBillLineItemEditor form={form} />
         </div>

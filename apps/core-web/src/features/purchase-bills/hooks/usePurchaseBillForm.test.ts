@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
+import { setLegalEntityChoice } from '../legal-entity-choice'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   addOrMergeStagedItem,
@@ -192,13 +193,15 @@ describe('executeCreatePurchaseBillDraft document upload (AUT-2431)', () => {
     expect(params.onSuccess).toHaveBeenCalledWith({ id: 'bill-1' })
   })
 
-  it('AUT-2882: sends an explicit legal entity and omits it when none was chosen', async () => {
+  it('AUT-2882: sends the chosen legal entity and omits it when none was chosen', async () => {
+    setLegalEntityChoice('le-2')
     const chosen = base()
-    await executeCreatePurchaseBillDraft({ ...chosen, legalEntityId: 'le-2' })
+    await executeCreatePurchaseBillDraft(chosen)
     expect(chosen.createMutation.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ legalEntityId: 'le-2' }))
 
+    setLegalEntityChoice('')
     const defaulted = base()
-    await executeCreatePurchaseBillDraft({ ...defaulted, legalEntityId: '' })
+    await executeCreatePurchaseBillDraft(defaulted)
     expect(defaulted.createMutation.mutateAsync.mock.calls[0][0]).not.toHaveProperty('legalEntityId')
   })
 

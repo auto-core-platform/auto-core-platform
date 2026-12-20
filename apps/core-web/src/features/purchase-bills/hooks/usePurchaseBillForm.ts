@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { getLegalEntityChoice } from '../legal-entity-choice'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
 import { generateId } from '@/lib/id'
@@ -247,9 +248,9 @@ export function buildPurchaseInvoiceMutationPayload(
   lines: BillLine[],
   documentTotal: string,
   vendorTerms?: VendorPaymentTerms | null,
-  legalEntityId?: string,
 ) {
   const skonto = computeSkonto(invoiceDate, vendorTerms, 0)
+  const legalEntityId = getLegalEntityChoice()
   return {
     ...(legalEntityId ? { legalEntityId } : {}),
     skontoDeadline: skonto?.deadline ?? null,
@@ -358,8 +359,6 @@ export async function executeCreatePurchaseBillDraft(params: {
   documentTotal: string
   lines: BillLine[]
   vendorTerms?: VendorPaymentTerms | null
-  /** Explicit legal entity; empty = the server takes the active site's. */
-  legalEntityId?: string
   createMutation: { mutateAsync: (payload: CreatePurchaseInvoiceDto) => Promise<PurchaseInvoice> }
   /** Original document staged on the new-bill form; uploaded right after the draft exists. */
   documentFile?: File | null
@@ -380,7 +379,6 @@ export async function executeCreatePurchaseBillDraft(params: {
         params.lines,
         params.documentTotal,
         params.vendorTerms,
-        params.legalEntityId,
       ),
     )
     toast.success(i18n.t('purchaseBills.form.toast.billCreated', { ns: 'finance' }))
@@ -686,7 +684,6 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const [invoiceDate, setInvoiceDate] = useState(() =>
     formatDateField(initialData?.invoice_date, () => format(new Date(), 'yyyy-MM-dd')),
   )
-  const [legalEntityId, setLegalEntityId] = useState('')
   const [documentTotal, setDocumentTotal] = useState(() =>
     formatDocumentTotalInput(initialData?.document_total),
   )
@@ -812,7 +809,6 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
       documentTotal,
       lines: linesManager.lines,
       vendorTerms: vendorData.selectedVendor,
-      legalEntityId,
       createMutation,
       documentFile,
       onSuccess,
@@ -865,8 +861,6 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     setDueDate,
     documentTotal,
     setDocumentTotal,
-    legalEntityId,
-    setLegalEntityId,
     documentFile,
     setDocumentFile,
     totalDifference,
