@@ -27,7 +27,7 @@ function useRefreshCredit(invoiceId: string) {
 /** Open invoices of the same customer that can take the credit of this invoice. */
 export function useCreditOffsetCandidates(invoiceId: string, enabled: boolean) {
   return useQuery({
-    queryKey: [...invoiceSettlementKeys.detail(invoiceId), 'credit-offset-candidates'],
+    queryKey: invoiceSettlementKeys.creditOffsetCandidates(invoiceId),
     enabled,
     queryFn: async (): Promise<CreditOffsetCandidate[]> => {
       const response = await fetchWithAuth(`/api/invoices/${invoiceId}/credit-offset-candidates`, {

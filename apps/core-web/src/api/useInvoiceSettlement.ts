@@ -105,6 +105,8 @@ export type SettlementResponse = {
 
 export const invoiceSettlementKeys = {
   detail: (invoiceId: string) => [...invoiceKeys.detail(invoiceId), 'settlement'] as const,
+  creditOffsetCandidates: (invoiceId: string) =>
+    [...invoiceKeys.detail(invoiceId), 'settlement', 'credit-offset-candidates'] as const,
 }
 
 async function fetchSettlement(invoiceId: string): Promise<SettlementResponse> {
