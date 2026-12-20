@@ -8,9 +8,10 @@ import { createE2eApp } from './helpers/e2e-suite.js';
 import {
   cleanupTestTenantGraph,
   createTenantAwarePrisma,
-  createTestAuthToken,
+  createMemberBearer,
   createTestTenant,
   resolveTestMainSiteId,
+  runWithTenantContext,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
@@ -84,9 +85,12 @@ describe('Customer erasure leaves no personal data in open processes (AUT-2818, 
     otherTenantId = other.tenantId;
     prisma = createTenantAwarePrisma(basePrisma, tenantId);
     otherPrisma = createTenantAwarePrisma(basePrisma, otherTenantId);
-    token = createTestAuthToken(app.get(AuthService), tenant, {
-      role: 'OWNER',
-    });
+    token = await createMemberBearer(
+      basePrisma,
+      app.get(AuthService),
+      tenant,
+      'OWNER',
+    );
     siteId = await resolveTestMainSiteId(basePrisma, tenantId);
     const otherSiteId = await resolveTestMainSiteId(basePrisma, otherTenantId);
 
@@ -301,17 +305,19 @@ describe('Customer erasure leaves no personal data in open processes (AUT-2818, 
 
   it('refuses a new signature request for the erased customer with SIGNATURE_CUSTOMER_ERASED', async () => {
     await expect(
-      app.get(SignatureRequestService).create({
-        tenantId,
-        siteId,
-        legalEntityId,
-        connectionId,
-        kind: 'CUSTOMER_PRIVACY_DECLARATION',
-        customerId,
-        privacyTemplateVersionId: privacyVersionId,
-        channel: 'TABLET',
-        documentSha256: 'b'.repeat(64),
-      }),
+      runWithTenantContext(tenantId, () =>
+        app.get(SignatureRequestService).create({
+          tenantId,
+          siteId,
+          legalEntityId,
+          connectionId,
+          kind: 'CUSTOMER_PRIVACY_DECLARATION',
+          customerId,
+          privacyTemplateVersionId: privacyVersionId,
+          channel: 'TABLET',
+          documentSha256: 'b'.repeat(64),
+        }),
+      ),
     ).rejects.toMatchObject({
       response: { code: 'SIGNATURE_CUSTOMER_ERASED' },
     });
