@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deHr from '../../../locales/de/hr.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
@@ -67,11 +67,11 @@ async function expectToastSettled(toast: Locator) {
   await expect(toast).toHaveCSS('opacity', '1')
 }
 
-type OfflinePunchOptions = { page: Page; path: string; navLabel: string; pauseLabel: string; message: string; attachment: string }
+type OfflinePunchOptions = { page: Page; path: string; navLabel: string; pauseLabel: string; message: string }
 
 /** Offline Pause tap: message within 2 s, buttons stay usable, the reconnect books nothing, no console errors. */
-async function expectOfflinePunchRejected(options: OfflinePunchOptions, testInfo: TestInfo) {
-  const { page, path, navLabel, pauseLabel, message, attachment } = options
+async function expectOfflinePunchRejected(options: OfflinePunchOptions, capture: (screenshot: Buffer) => Promise<void>) {
+  const { page, path, navLabel, pauseLabel, message } = options
   const { punches, network } = await mockPunchApis(page)
   const problems = collectProblems(page)
   await new AutoCorePage(page, 'Mechanic').navigate(path)
@@ -85,7 +85,7 @@ async function expectOfflinePunchRejected(options: OfflinePunchOptions, testInfo
   const toast = page.locator('[data-sonner-toast]').filter({ hasText: message })
   await expectToastSettled(toast)
   await expect(pause).toBeEnabled()
-  await testInfo.attach(attachment, { body: await page.screenshot(), contentType: 'image/png' })
+  await capture(await page.screenshot())
 
   network.offline = false
   await expect(pause).toBeEnabled()
@@ -100,8 +100,8 @@ for (const viewport of [
   test(`WHEN offline and Pause is tapped THEN a clear message shows within 2 s and nothing is booked (AUT-2999, ${viewport.name}px)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height })
     await expectOfflinePunchRejected(
-      { page, path: '/mechanic/queue', navLabel: deNav.phoneNav.punch, pauseLabel: deHr.punchBar.pause, message: deHr.punchConfirm.offline, attachment: `mechanic-punch-offline-message-de-${viewport.name}` },
-      testInfo,
+      { page, path: '/mechanic/queue', navLabel: deNav.phoneNav.punch, pauseLabel: deHr.punchBar.pause, message: deHr.punchConfirm.offline },
+      (body) => testInfo.attach(`mechanic-punch-offline-message-de-${viewport.name}`, { body, contentType: 'image/png' }),
     )
   })
 }
@@ -110,15 +110,15 @@ test('WHEN the UI language is English THEN the offline punch message is English'
   await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
   await page.setViewportSize({ width: 375, height: 812 })
   await expectOfflinePunchRejected(
-    { page, path: '/mechanic/queue', navLabel: enNav.phoneNav.punch, pauseLabel: enHr.punchBar.pause, message: enHr.punchConfirm.offline, attachment: 'mechanic-punch-offline-message-en-375' },
-    testInfo,
+    { page, path: '/mechanic/queue', navLabel: enNav.phoneNav.punch, pauseLabel: enHr.punchBar.pause, message: enHr.punchConfirm.offline },
+    (body) => testInfo.attach('mechanic-punch-offline-message-en-375', { body, contentType: 'image/png' }),
   )
 })
 
 test('WHEN offline on the clock page and Pause is tapped THEN the same message shows and nothing is booked later', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await expectOfflinePunchRejected(
-    { page, path: '/hr/clock', navLabel: '', pauseLabel: deHr.punchBar.pause, message: deHr.punchConfirm.offline, attachment: 'hr-clock-punch-offline-message-de-1280' },
-    testInfo,
+    { page, path: '/hr/clock', navLabel: '', pauseLabel: deHr.punchBar.pause, message: deHr.punchConfirm.offline },
+    (body) => testInfo.attach('hr-clock-punch-offline-message-de-1280', { body, contentType: 'image/png' }),
   )
 })
