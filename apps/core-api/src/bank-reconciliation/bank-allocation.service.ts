@@ -438,7 +438,12 @@ export class BankAllocationService {
       dto.originalTransactionId,
     );
     const originalPayments = await settledTransferPayments(tx, original);
-    if (!isReturnTarget(transfer, original) || !originalPayments.length) {
+    // A manual transfer linked later keeps the invoice paid when unlinked: not a return target (AUT-2913).
+    if (
+      !isReturnTarget(transfer, original) ||
+      !originalPayments.length ||
+      originalPayments.some(isLinkedRecordedTransfer)
+    ) {
       throw bankMatchConflict();
     }
     const reopened = originalPayments.map((payment) => ({

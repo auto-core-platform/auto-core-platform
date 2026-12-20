@@ -39,6 +39,8 @@ export class BankReturnSuggestionsService {
       tenant_id: tenantId,
       method: PaymentMethod.BANK_TRANSFER,
       status: PaymentStatus.SETTLED,
+      // Linked manual transfers cannot be taken back by a return (AUT-2913).
+      transfer_date: null,
       site_id: { in: access.siteIds },
     };
     const credits = await this.prisma.bankTransaction.findMany({
