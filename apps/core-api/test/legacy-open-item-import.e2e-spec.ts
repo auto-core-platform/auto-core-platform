@@ -10,7 +10,10 @@ import {
   createImportTestClient,
   setupImportE2eSuite,
 } from './helpers/import-e2e-suite.js';
-import { createTestAuthToken } from './tenant-test-utils.js';
+import {
+  createTenantAwarePrisma,
+  createTestAuthToken,
+} from './tenant-test-utils.js';
 
 const SOURCE = 'synthetic-import';
 const HEADERS = [
@@ -515,7 +518,10 @@ describe('Legacy open item import (e2e)', () => {
   });
 
   it('compares only with the snapshots of its own tenant', async () => {
-    const otherPrisma = suite.prisma;
+    const otherPrisma = createTenantAwarePrisma(
+      suite.basePrisma,
+      suite.otherTenant.tenantId,
+    );
     const otherEntity = await otherPrisma.legalEntity.create({
       data: {
         tenant_id: suite.otherTenant.tenantId,
@@ -538,6 +544,8 @@ describe('Legacy open item import (e2e)', () => {
         manifest_sha256: 'x'.repeat(64),
       },
     });
+    const retainUntil = new Date(`${day(-60)}T00:00:00.000Z`);
+    retainUntil.setUTCFullYear(retainUntil.getUTCFullYear() + 7);
     const otherJob = await otherPrisma.importJob.create({
       data: {
         tenant_id: suite.otherTenant.tenantId,
@@ -577,7 +585,7 @@ describe('Legacy open item import (e2e)', () => {
         remaining_amount: '10.00',
         payload_json: {},
         payload_sha256: 'y'.repeat(64),
-        retain_until: new Date('2040-12-31T00:00:00.000Z'),
+        retain_until: retainUntil,
         migration_run_id: otherRun.id,
         import_job_id: otherJob.id,
       },
