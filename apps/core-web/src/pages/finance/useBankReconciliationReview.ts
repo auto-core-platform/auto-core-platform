@@ -855,6 +855,29 @@ function useDetailSheetState(
   return { detailOpen, detailHidden: compact && !detailOpen, selectTx, closeDetail }
 }
 
+function useUndoDialogActions(
+  undo: ReturnType<typeof useBankReconciliationUndo>,
+  selectedTx: BankTransactionItem | null,
+  canManage: boolean,
+) {
+  const requestUndoConfirmation = useCallback(() => {
+    if (canManage) {
+      undo.openUndoConfirmation(selectedTx)
+    }
+  }, [selectedTx, canManage, undo])
+
+  const confirmUndoDialog = useCallback(
+    (allocationId?: string) => {
+      const target = undo.undoDialogTarget
+      if (target) {
+        void undo.executeUndo({ ...target, allocationId: allocationId ?? target.allocationId })
+      }
+    },
+    [undo],
+  )
+  return { requestUndoConfirmation, confirmUndoDialog }
+}
+
 export function useBankReconciliationReview(onTriggerUpload: () => void, compact: boolean, onOpenAccounting: () => void) {
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null)
   const resetSelection = useCallback(() => setSelectedTxId(null), [])
@@ -915,20 +938,10 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     Boolean(undo.undoEntry),
   )
 
-  const requestUndoConfirmation = useCallback(() => {
-    if (canManageReconciliation) {
-      undo.openUndoConfirmation(data.selectedTx)
-    }
-  }, [data.selectedTx, canManageReconciliation, undo])
-
-  const confirmUndoDialog = useCallback(
-    (allocationId?: string) => {
-      const target = undo.undoDialogTarget
-      if (target) {
-        void undo.executeUndo({ ...target, allocationId: allocationId ?? target.allocationId })
-      }
-    },
-    [undo],
+  const { requestUndoConfirmation, confirmUndoDialog } = useUndoDialogActions(
+    undo,
+    data.selectedTx,
+    canManageReconciliation,
   )
 
   const returnDebit = useBankReturnDebit(data.selectedTx, canManageReconciliation)
