@@ -1,4 +1,11 @@
+import { PURCHASE_INVOICE_STATUS_FILTERS } from '@/api/purchase-invoice-filters'
 import type { DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
+
+/** Purchase order list status chips a segment can open exactly: the open chip also holds partially received orders. */
+const PURCHASE_ORDER_SEGMENT_STATUSES: readonly string[] = ['DRAFT', 'COMPLETED', 'CANCELLED']
+
+const isPurchaseOrderSegmentStatus = (value: string) => PURCHASE_ORDER_SEGMENT_STATUSES.includes(value)
+const isPurchaseBillSegmentStatus = (value: string) => (PURCHASE_INVOICE_STATUS_FILTERS as readonly string[]).includes(value)
 
 function rowId(row: unknown): string | null {
   const id = (row as { id?: unknown } | null)?.id
@@ -33,8 +40,8 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
     listPreviewFields: ['vendor_invoice_number', 'vendor.name', 'status'],
     fields: [
       { key: 'vendor_invoice_number', labelKey: 'dashboard.fields.billNumber', type: 'categorical' },
-      { key: 'vendor.name', labelKey: 'dashboard.fields.vendor', type: 'categorical' },
-      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'status' },
+      { key: 'vendor.name', labelKey: 'dashboard.fields.vendor', type: 'categorical', listFilter: false },
+      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'status', listFilter: isPurchaseBillSegmentStatus },
       { key: 'total_amount', labelKey: 'dashboard.fields.totalAmount', type: 'currency' },
     ],
   },
@@ -58,8 +65,8 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
     listPreviewFields: ['order_number', 'vendor.name', 'status'],
     fields: [
       { key: 'order_number', labelKey: 'dashboard.fields.orderNumberShort', type: 'categorical' },
-      { key: 'vendor.name', labelKey: 'dashboard.fields.vendor', type: 'categorical' },
-      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'status' },
+      { key: 'vendor.name', labelKey: 'dashboard.fields.vendor', type: 'categorical', listFilter: false },
+      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'status', listFilter: isPurchaseOrderSegmentStatus },
       { key: 'items.length', labelKey: 'dashboard.fields.items', type: 'number' },
     ],
   },
@@ -81,10 +88,10 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
     labelKey: 'dashboard.sources.inventory',
     listPreviewFields: ['sku', 'name', 'status'],
     fields: [
-      { key: 'sku', labelKey: 'dashboard.fields.partNumber', type: 'categorical' },
+      { key: 'sku', labelKey: 'dashboard.fields.partNumber', type: 'categorical', listFilter: false },
       { key: 'name', labelKey: 'dashboard.fields.description', type: 'categorical' },
       { key: 'brand', labelKey: 'dashboard.fields.brand', type: 'categorical' },
-      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'status' },
+      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'status', listFilter: false },
       { key: 'price', labelKey: 'dashboard.fields.price', type: 'currency' },
     ],
   },
@@ -95,9 +102,9 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
     listPreviewFields: ['last_name', 'email', 'address_city'],
     fields: [
       { key: 'type', labelKey: 'dashboard.fields.type', type: 'categorical', enumFormat: 'customerType' },
-      { key: 'last_name', labelKey: 'dashboard.fields.lastName', type: 'categorical' },
-      { key: 'email', labelKey: 'dashboard.fields.email', type: 'categorical' },
-      { key: 'address_city', labelKey: 'dashboard.fields.city', type: 'categorical' },
+      { key: 'last_name', labelKey: 'dashboard.fields.lastName', type: 'categorical', listFilter: false },
+      { key: 'email', labelKey: 'dashboard.fields.email', type: 'categorical', listFilter: false },
+      { key: 'address_city', labelKey: 'dashboard.fields.city', type: 'categorical', listFilter: false },
     ],
   },
   {

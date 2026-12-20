@@ -65,6 +65,12 @@ export interface DashboardWidgetFieldDefinition {
   labelKey: DashboardFieldLabelKey
   type: DashboardWidgetFieldType
   enumFormat?: DashboardWidgetEnumFormat
+  /**
+   * What the list behind the source does with `filter_<key>=<value>` from a donut segment. Omitted: it filters by any
+   * value. `false`: it cannot filter by this field, so the field is not offered as a grouping. A function: it only
+   * filters by the values it accepts; other segments are not clickable.
+   */
+  listFilter?: false | ((value: string) => boolean)
 }
 
 export interface DashboardWidgetTableSource {

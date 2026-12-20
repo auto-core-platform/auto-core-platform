@@ -5,6 +5,7 @@ import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recha
 import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
 import { formatFieldValue, getValueByPath, stringifyValue, toNumber } from '@/features/dashboard-widgets/utils'
 import { resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
+import { canDrillDown, segmentHref } from '@/features/dashboard-widgets/widget-drilldown'
 import { isTruncated, widgetCount, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
 import { formatCurrency, formatNumber, normalizeForSearch } from '@/lib/format'
 
@@ -23,12 +24,6 @@ type WidgetBodyProps = {
   widget: DashboardWidget
   source: DashboardWidgetTableSource
   data: WidgetData
-}
-
-function appendGroupFilterToHref(href: string, field: string, value: string): string {
-  const url = new URL(href, 'http://localhost')
-  url.searchParams.set(`filter_${field}`, value)
-  return `${url.pathname}${url.search}`
 }
 
 /** Only status fields are left out when shared: other values (customer type, due month) carry information in every row. */
@@ -162,7 +157,9 @@ function WidgetDonutBody({ widget, source, data }: WidgetBodyProps) {
             onClick={(entry) => {
               if (!widget.groupByField) return
               const raw = (entry.payload as { raw?: string } | undefined)?.raw ?? ''
-              navigate(appendGroupFilterToHref(widget.href, widget.groupByField, raw))
+              // A segment the list cannot filter by stays inert: it must not open the unfiltered list.
+              if (!canDrillDown(source, widget.groupByField, raw)) return
+              navigate(segmentHref(widget.href, widget.groupByField, raw))
             }}
           >
             {donutData.map((entry, index) => (
