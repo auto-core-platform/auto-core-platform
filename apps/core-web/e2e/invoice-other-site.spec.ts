@@ -97,7 +97,7 @@ test('WHEN the accountant has no access to the invoice site THEN the notice says
   })
 })
 
-test('WHEN the switch is chosen THEN the active site is set to Graz', async ({ page }) => {
+test('WHEN the switch is chosen THEN the active site is set to Graz', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await openGrazInvoice(page)
   const switchRequest = page.waitForRequest(
@@ -108,4 +108,8 @@ test('WHEN the switch is chosen THEN the active site is set to Graz', async ({ p
   )
   await page.getByRole('button', { name: 'Zu Graz wechseln' }).click()
   expect((await switchRequest).postDataJSON()).toEqual({ siteId: 'site-graz' })
+  await testInfo.attach('invoice-other-site-switch-requested-de-1280', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
 })
