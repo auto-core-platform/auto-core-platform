@@ -62,6 +62,70 @@ describe('useSalesOrderDraft', () => {
   })
 })
 
+describe('useSalesOrderDraft slow first save (AUT-3351)', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  const setup = (createDelayMs: number) => {
+    const create = vi.fn(
+      () => new Promise((resolve) => setTimeout(() => resolve({ id: 'so-1', items: [{ id: 'line-1' }] }), createDelayMs)),
+    )
+    const update = vi.fn().mockResolvedValue({ id: 'so-1', items: [{ id: 'line-1' }] })
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: create })
+    asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: update })
+    const hook = renderHook(() => {
+      const form = useForm<SalesOrderForm>({ defaultValues: { customer_id: 'cust-1', notes: '', items: [row] } })
+      void form.formState.isDirty
+      const draft = useSalesOrderDraft(form, toSalesOrderPayload)
+      return { form, draft }
+    })
+    return { create, update, ...hook }
+  }
+
+  it('creates the order once when the first save takes longer than the debounce, without further input', async () => {
+    const { create, update, result } = setup(1600)
+    act(() => {
+      result.current.form.setValue('notes', 'a', { shouldDirty: true })
+    })
+    await new Promise((resolve) => setTimeout(resolve, 4500))
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(update).not.toHaveBeenCalled()
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ idempotencyKey: expect.any(String) }))
+    expect(create.mock.calls[0]).not.toContainEqual(expect.objectContaining({ signal: expect.anything() }))
+  }, 10000)
+
+  it('sends an edit made during the create as one update of the same order', async () => {
+    const { create, update, result } = setup(1600)
+    act(() => {
+      result.current.form.setValue('notes', 'a', { shouldDirty: true })
+    })
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1), { timeout: 3000 })
+    act(() => {
+      result.current.form.setValue('items.0.quantity', 7, { shouldDirty: true })
+    })
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1), { timeout: 5000 })
+    await new Promise((resolve) => setTimeout(resolve, 2000))
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'so-1',
+        data: expect.objectContaining({ items: [expect.objectContaining({ quantity: 7 })] }),
+      }),
+    )
+  }, 12000)
+
+  it('creates exactly one order on a double click on done', async () => {
+    const { create, result } = setup(300)
+    act(() => {
+      result.current.form.setValue('notes', 'a', { shouldDirty: true })
+    })
+    await act(async () => {
+      await Promise.all([result.current.draft.finish(), result.current.draft.finish()])
+    })
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('useSalesOrderDraft without lines', () => {
   beforeEach(() => vi.clearAllMocks())
 

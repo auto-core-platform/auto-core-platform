@@ -9753,7 +9753,17 @@
     "/api/sales-orders": {
       "post": {
         "operationId": "SalesOrderController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "description": "Optional. The same key (per tenant) with the same body returns the first order and creates no second one.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {

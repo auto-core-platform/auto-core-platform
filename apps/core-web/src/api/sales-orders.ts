@@ -85,11 +85,14 @@ export function useCreateSalesOrder() {
     const queryClient = useQueryClient()
     
     return useMutation({
-        mutationFn: async (order: SalesOrderMutationPayload & { signal?: AbortSignal }) => {
-            const { signal, ...payload } = order
+        mutationFn: async (order: SalesOrderMutationPayload & { signal?: AbortSignal; idempotencyKey?: string }) => {
+            const { signal, idempotencyKey, ...payload } = order
             const response = await fetchWithAuth('/api/sales-orders', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+                },
                 body: JSON.stringify(payload),
                 signal,
             })
