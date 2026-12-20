@@ -2416,6 +2416,10 @@
       "public": false,
       "params": []
     },
+    "LEGAL_ENTITY_BANK_ACCOUNT_IBAN_INVALID": {
+      "public": true,
+      "params": []
+    },
     "LEGAL_ENTITY_BIC_INVALID": {
       "public": true,
       "params": []
@@ -2429,6 +2433,10 @@
       "params": []
     },
     "LEGAL_ENTITY_IBAN_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "LEGAL_ENTITY_IBAN_IN_USE": {
       "public": true,
       "params": []
     },

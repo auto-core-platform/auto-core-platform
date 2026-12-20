@@ -8,6 +8,7 @@ export type SellerFieldErrorCode =
   | 'LEGAL_ENTITY_EMAIL_INVALID'
   | 'LEGAL_ENTITY_VAT_ID_INVALID'
   | 'LEGAL_ENTITY_TAX_NUMBER_INVALID'
+  | 'LEGAL_ENTITY_IBAN_IN_USE'
 
 export type SellerFieldErrors = Partial<Record<SellerValidatedField, SellerFieldErrorCode>>
 
@@ -97,7 +98,11 @@ export function sellerFieldErrorsFromIssues(
   for (const issue of issues) {
     if ((SELLER_VALIDATED_FIELDS as string[]).includes(issue.field)) {
       const field = issue.field as SellerValidatedField
-      errors[field] = ERROR_CODE_BY_FIELD[field]
+      // AUT-2922: the IBAN belongs to another legal entity of the tenant.
+      errors[field] =
+        field === 'iban' && issue.code === 'LEGAL_ENTITY_IBAN_IN_USE'
+          ? 'LEGAL_ENTITY_IBAN_IN_USE'
+          : ERROR_CODE_BY_FIELD[field]
     }
   }
   return errors

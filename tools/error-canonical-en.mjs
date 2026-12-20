@@ -885,6 +885,8 @@ export const CANONICAL_EN_MESSAGES = {
   LEGAL_ENTITY_NAME_TAKEN: 'A legal entity with this name already exists.',
   LEGAL_ENTITY_HAS_ACTIVE_SITES:
     'This legal entity still has active sites. Move or deactivate them first.',
+  LEGAL_ENTITY_IBAN_IN_USE: 'This IBAN already belongs to a legal entity of this tenant.',
+  LEGAL_ENTITY_BANK_ACCOUNT_IBAN_INVALID: 'The IBAN is not valid. Please check it.',
   VEHICLE_NOTICE_DISMISS_WITH_ORDER: 'A dismissed notice cannot be linked to a workshop order.',
   VEHICLE_NOTICE_NOT_EDITABLE: 'Only open remarks and warnings can be edited.',
   SCHEDULED_ORDER_DECISION_REQUIRED: 'This vehicle has {{orderNumber}} scheduled on another day. Take the appointment or create a new order.',

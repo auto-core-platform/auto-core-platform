@@ -3814,6 +3814,111 @@
         ]
       }
     },
+    "/api/legal-entities/{id}/bank-accounts": {
+      "get": {
+        "operationId": "LegalEntityController_listBankAccounts",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LegalEntityBankAccountDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "List the additional receiving accounts of a legal entity (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "legal-entities"
+        ]
+      },
+      "post": {
+        "operationId": "LegalEntityController_addBankAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLegalEntityBankAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegalEntityBankAccountDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add an additional receiving account (OWNER/ADMIN)",
+        "tags": [
+          "legal-entities"
+        ]
+      }
+    },
+    "/api/legal-entities/{id}/bank-accounts/{accountId}": {
+      "delete": {
+        "operationId": "LegalEntityController_removeBankAccount",
+        "parameters": [
+          {
+            "name": "accountId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Remove an additional receiving account (OWNER/ADMIN)",
+        "tags": [
+          "legal-entities"
+        ]
+      }
+    },
     "/api/sites": {
       "get": {
         "operationId": "SiteController_listSites",
@@ -9617,6 +9722,16 @@
               "maxLength": 200,
               "type": "string"
             }
+          },
+          {
+            "name": "receiving_iban",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2922: only transactions of this receiving account.",
+            "schema": {
+              "maxLength": 42,
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -9724,6 +9839,16 @@
             "description": "Name, reference, bank reference or exact amount; terms are ANDed.",
             "schema": {
               "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "receiving_iban",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2922: only transactions of this receiving account.",
+            "schema": {
+              "maxLength": 42,
               "type": "string"
             }
           },
@@ -38238,6 +38363,45 @@
         },
         "required": [
           "expectedVersion"
+        ]
+      },
+      "LegalEntityBankAccountDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "iban": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "iban",
+          "label"
+        ]
+      },
+      "CreateLegalEntityBankAccountDto": {
+        "type": "object",
+        "properties": {
+          "iban": {
+            "type": "string",
+            "maxLength": 42,
+            "description": "IBAN, spaces allowed"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "e.g. bank name"
+          }
+        },
+        "required": [
+          "iban"
         ]
       },
       "CreateLegalEntityDto": {

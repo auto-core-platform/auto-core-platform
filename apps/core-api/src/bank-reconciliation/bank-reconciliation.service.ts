@@ -74,6 +74,7 @@ function listFilterHashInput(
     includePartial,
     direction: query.direction ?? null,
     legal_entity_id: query.legal_entity_id ?? null,
+    receiving_iban: query.receiving_iban ?? null,
     q: query.q?.trim() || null,
     dateFrom: query.dateFrom ?? null,
     dateTo: query.dateTo ?? null,
@@ -660,6 +661,7 @@ export class BankReconciliationService {
       ...(query.legal_entity_id
         ? { legal_entity_id: query.legal_entity_id }
         : {}),
+      ...(query.receiving_iban ? { receiving_iban: query.receiving_iban } : {}),
     };
   }
 
@@ -706,17 +708,29 @@ export class BankReconciliationService {
   private async buildIbanEntityMap(
     tenantId: string,
   ): Promise<Map<string, string[]>> {
-    const entities = await this.prisma.legalEntity.findMany({
-      where: { tenant_id: tenantId, is_active: true, iban: { not: null } },
-      select: { id: true, iban: true },
-    });
+    const [entities, accounts] = await Promise.all([
+      this.prisma.legalEntity.findMany({
+        where: { tenant_id: tenantId, is_active: true, iban: { not: null } },
+        select: { id: true, iban: true },
+      }),
+      // AUT-2922: additional receiving accounts of active legal entities.
+      this.prisma.legalEntityBankAccount.findMany({
+        where: { tenant_id: tenantId, legal_entity: { is_active: true } },
+        select: { legal_entity_id: true, iban: true },
+      }),
+    ]);
     const byIban = new Map<string, string[]>();
-    for (const entity of entities) {
-      if (!entity.iban) continue;
-      const normalized = normalizeIban(entity.iban);
+    const add = (iban: string, entityId: string) => {
+      const normalized = normalizeIban(iban);
       const list = byIban.get(normalized) ?? [];
-      list.push(entity.id);
+      if (!list.includes(entityId)) list.push(entityId);
       byIban.set(normalized, list);
+    };
+    for (const entity of entities) {
+      if (entity.iban) add(entity.iban, entity.id);
+    }
+    for (const account of accounts) {
+      add(account.iban, account.legal_entity_id);
     }
     return byIban;
   }

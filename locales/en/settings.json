@@ -2228,6 +2228,23 @@
       "confirmText": "The legal entity becomes inactive. You can reactivate it anytime.",
       "openSites": "Go to sites",
       "close": "Close"
+    },
+    "bankAccounts": {
+      "title": "Additional receiving accounts",
+      "hintLabel": "Show hint about additional accounts",
+      "empty": "No additional accounts.",
+      "label": "Label",
+      "add": "Add account",
+      "reasonIban": "Enter an IBAN first.",
+      "added": "Account added.",
+      "addFailed": "Could not add the account.",
+      "removed": "Account removed.",
+      "removeFailed": "Could not remove the account.",
+      "loadFailed": "Could not load the accounts.",
+      "removeAria": "Remove account {{iban}}",
+      "accountsInfo": "Statements of these accounts can be imported in bank reconciliation. Invoices still show the IBAN above. An IBAN belongs to exactly one legal entity.",
+      "ibanLabel": "New account",
+      "ibanPlaceholder": "AT00 0000 0000 0000 0000"
     }
   },
   "accountingExport": {
