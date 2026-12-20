@@ -18,7 +18,10 @@ import {
   lockSitesAndAssertActive,
 } from '../site/document-retarget.helpers.js';
 import { SiteContextService } from '../site/site-context.service.js';
-import { resolveSiteTimeZone } from '../sales/helpers/invoice-number.helpers.js';
+import {
+  calendarDateInTimeZone,
+  resolveSiteTimeZone,
+} from '../sales/helpers/invoice-number.helpers.js';
 import {
   buildInvoiceSnapshotV2,
   type InvoiceSnapshotV2,
@@ -117,13 +120,17 @@ function redateInvoiceToIssueDay<
     Invoice,
     'date' | 'supply_date_from' | 'supply_date_to' | 'due_date_manual'
   >,
->(invoice: T, issueDate: Date): T {
+>(invoice: T, issueDate: Date, timeZone: string): T {
+  // Same default as computeInvoiceDates: the draft's calendar day in the site time zone, as noon UTC.
+  const draftDay = new Date(
+    `${calendarDateInTimeZone(invoice.date, timeZone)}T12:00:00.000Z`,
+  );
+  const supplyFrom = invoice.supply_date_from ?? draftDay;
   return {
     ...invoice,
     date: issueDate,
-    supply_date_from: invoice.supply_date_from ?? invoice.date,
-    supply_date_to:
-      invoice.supply_date_to ?? invoice.supply_date_from ?? invoice.date,
+    supply_date_from: supplyFrom,
+    supply_date_to: invoice.supply_date_to ?? supplyFrom,
     due_date_manual: false,
   };
 }
@@ -215,10 +222,15 @@ export class InvoiceSnapshotCommitService {
         input.redateIfLocked ? { fallbackDate: new Date() } : undefined,
       ));
     assertCommitmentContextMatches(tenantId, invoice, commitmentContext);
-    if (commitmentContext.issueDate) {
-      invoice = redateInvoiceToIssueDay(invoice, commitmentContext.issueDate);
-    }
     const { ownership } = commitmentContext;
+    const timeZone = await resolveSiteTimeZone(tx, tenantId, ownership.siteId);
+    if (commitmentContext.issueDate) {
+      invoice = redateInvoiceToIssueDay(
+        invoice,
+        commitmentContext.issueDate,
+        timeZone,
+      );
+    }
 
     if (input.lockInvoiceRow !== false) {
       await this.lockInvoiceRow(tx, tenantId, invoice.id);
@@ -250,7 +262,6 @@ export class InvoiceSnapshotCommitService {
       profile,
     );
 
-    const timeZone = await resolveSiteTimeZone(tx, tenantId, ownership.siteId);
     const paymentDays = resolveInvoicePaymentTermsDays(
       invoice.customer,
       seller,
