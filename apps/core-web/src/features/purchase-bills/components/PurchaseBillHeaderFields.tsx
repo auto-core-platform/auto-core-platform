@@ -22,7 +22,6 @@ import type { PurchaseBillFormErrorKey } from '../hooks/usePurchaseBillForm'
 import { useVendorChangeConfirm } from '../hooks/useVendorChangeConfirm'
 import { isDueBeforeInvoiceDate } from '../bill-utils'
 import { SkontoText } from './SkontoText'
-import { PurchaseBillLegalEntityField } from './PurchaseBillLegalEntityField'
 
 function FieldError({ id, messageKey }: { id: string; messageKey?: PurchaseBillFormErrorKey }) {
   const { t } = useTranslation('finance')
@@ -83,7 +82,6 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
   return (
     <>
       <PurchaseBillVendorField form={form} onChange={vendorChange.handleVendorChange} />
-      {!form.isEdit && <PurchaseBillLegalEntityField value={form.legalEntityId} onChange={form.setLegalEntityId} />}
       <AlertDialog open={Boolean(vendorChange.pendingVendorId)} onOpenChange={(open) => !open && vendorChange.cancelVendorChange()}>
         <AlertDialogContent>
           <AlertDialogHeader>

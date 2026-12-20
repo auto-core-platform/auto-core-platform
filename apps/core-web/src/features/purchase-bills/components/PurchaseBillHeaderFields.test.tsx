@@ -9,9 +9,6 @@ import type { PurchaseBillFormModel } from '../form-model'
 registerGermanUiForTests()
 
 vi.mock('@/api/usePurchaseBillDuplicate')
-vi.mock('./PurchaseBillLegalEntityField', () => ({
-  PurchaseBillLegalEntityField: () => null,
-}))
 vi.mock('@/components/purchase-invoices/VendorCombobox', () => ({
   VendorCombobox: () => <div />,
 }))

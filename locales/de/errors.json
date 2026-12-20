@@ -693,6 +693,7 @@
     "MIGRATION_UNSUPPORTED_FORMAT_VERSION": "Diese Manifest-Formatversion wird nicht unterstützt.",
     "MISSING_CREDITOR_ACCOUNT": "Beim Lieferanten fehlt das Kreditorenkonto.",
     "MISSING_LABOR_REFERENCE": "Arbeitsposition erfordert einen konfigurierten Arbeitsvorgang.",
+    "MISSING_LEGAL_ENTITY": "Der Beleg ist keinem Rechtsträger zugeordnet.",
     "MISSING_OWNERSHIP_EVIDENCE": "Eigentumsnachweis fehlt.",
     "MISSING_PART_REFERENCE": "Teileposition erfordert einen Katalogartikel.",
     "MOBILE_DE_REFERENCE_V1": "mobile.de-Referenz v1.",

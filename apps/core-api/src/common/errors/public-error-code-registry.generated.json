@@ -280,7 +280,9 @@
     },
     "BANK_PERIOD_LOCKED": {
       "public": true,
-      "params": ["lockDay"]
+      "params": [
+        "lockDay"
+      ]
     },
     "BANK_RECONCILIATION_CONFLICT": {
       "public": true,
@@ -836,15 +838,15 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_HAS_SIGNATURE_PROOF": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_HAS_VEHICLES": {
       "public": true,
       "params": []
     },
     "CUSTOMER_HAS_VEHICLE_PARTIES": {
-      "public": true,
-      "params": []
-    },
-    "CUSTOMER_HAS_SIGNATURE_PROOF": {
       "public": true,
       "params": []
     },
@@ -1368,7 +1370,9 @@
     },
     "FISCAL_PERIOD_LOCKED": {
       "public": true,
-      "params": ["lockDay"]
+      "params": [
+        "lockDay"
+      ]
     },
     "FISCAL_RECEIPT_ENV_MISMATCH": {
       "public": true,
@@ -2890,6 +2894,10 @@
       "public": false,
       "params": []
     },
+    "MISSING_LEGAL_ENTITY": {
+      "public": false,
+      "params": []
+    },
     "MISSING_OWNERSHIP_EVIDENCE": {
       "public": false,
       "params": []
@@ -4020,7 +4028,12 @@
     },
     "STOCK_ADJUST_BELOW_RESERVED": {
       "public": true,
-      "params": ["locationName", "reserved", "orderNumbers", "orderIds"]
+      "params": [
+        "locationName",
+        "reserved",
+        "orderNumbers",
+        "orderIds"
+      ]
     },
     "STOCK_ADJUST_BOTH_GIVEN": {
       "public": true,
