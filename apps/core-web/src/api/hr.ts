@@ -70,6 +70,8 @@ export const hrKeys = {
   leavePreview: (employeeId: string | undefined, startOn: string, endOn: string, dayPart: string = 'FULL') =>
     [...hrKeys.all, 'leave-preview', normalizeOptionalEmployeeId(employeeId) ?? 'me', startOn, endOn, dayPart] as const,
   workSchedule: (employeeId: string) => [...hrKeys.all, 'work-schedule', employeeId] as const,
+  workScheduleLeavePreview: (employeeId: string, payload: unknown) =>
+    [...hrKeys.all, 'work-schedule', employeeId, 'leave-preview', payload] as const,
 }
 
 export class HrApiError extends Error {
@@ -496,7 +498,7 @@ export function useWorkScheduleLeavePreview(
   payload: CreateEmployeeWorkSchedulePayload | null,
 ) {
   return useQuery<WorkScheduleLeavePreview, HrApiError>({
-    queryKey: [...hrKeys.workSchedule(employeeId), 'leave-preview', payload] as const,
+    queryKey: hrKeys.workScheduleLeavePreview(employeeId, payload),
     queryFn: async () => {
       const response = await fetchWithAuth(
         `${HR_API}/employees/${employeeId}/work-schedule/leave-preview`,
