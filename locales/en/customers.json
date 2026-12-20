@@ -471,6 +471,7 @@
       "AUTOSIGN_NOT_CONFIGURED": "autosign is not set up for this company.",
       "SIGNATURE_REFRESH_THROTTLED": "Please wait 30 seconds.",
       "SIGNATURE_REQUEST_SIGNED": "The request is already signed.",
+      "SIGNATURE_CUSTOMER_ERASED": "The customer is erased. No new signature possible.",
       "SIGNATURE_REQUEST_BUSY": "The request is being processed.",
       "SIGNATURE_LINK_NOT_AVAILABLE": "The link is no longer available.",
       "SIGNED_DOCUMENT_NOT_AVAILABLE": "No signed PDF available.",

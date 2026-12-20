@@ -938,6 +938,7 @@
     "SETTLEMENT_NOTHING_OUTSTANDING": "Bei dieser Rechnung ist nichts offen.",
     "SETTLEMENT_NOT_IN_SLICE": "Abrechnung liegt nicht im Slice.",
     "SIGNATURE_CLIENT_REQUIRED": "Bitte das Tablet wählen, auf dem der Kunde unterschreibt.",
+    "SIGNATURE_CUSTOMER_ERASED": "Der Kunde ist gelöscht. Keine neue Unterschrift möglich.",
     "SIGNATURE_LINK_EMAIL_INCOMPLETE": "Für den Unterschriftslink fehlt die E-Mail-Adresse des Kunden.",
     "SIGNATURE_LINK_NOT_AVAILABLE": "Der Link dieser Unterschriftsanfrage kann nicht mehr angezeigt werden.",
     "SIGNATURE_RECIPIENT_INVALID": "Die E-Mail-Adresse für den Unterschriftslink ist ungültig.",
