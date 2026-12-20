@@ -527,6 +527,27 @@ describe('PurchaseInvoiceService', () => {
       ).rejects.toThrow('Invoice not found or no longer in DRAFT status');
     });
 
+    it('refuses to edit a draft whose legal entity is in another country than the active site', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+      mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValueOnce({
+        id: 'inv-1',
+        lines: [],
+        legal_entity: { country_iso: 'DE' },
+      });
+
+      await expect(
+        service.update('inv-1', {
+          vendorId: 'vendor-1',
+          vendorInvoiceNumber: 'INV-100',
+          invoiceDate: '2026-09-01',
+          dueDate: '2026-09-30',
+          items: [],
+        }),
+      ).rejects.toThrow('Switch to a site of the legal entity');
+      expect(mockPrisma.purchaseInvoiceLine.deleteMany).not.toHaveBeenCalled();
+    });
+
     it('should rollback previous PO quantities, validate new, update lines and reapply', async () => {
       mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });

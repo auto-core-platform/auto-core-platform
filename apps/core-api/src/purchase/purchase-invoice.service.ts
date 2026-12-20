@@ -422,10 +422,25 @@ export class PurchaseInvoiceService {
 
       const existingInvoice = await tx.purchaseInvoice.findFirst({
         where: { id, tenant_id: tenantId },
-        include: { lines: true },
+        include: {
+          lines: true,
+          legal_entity: { select: { country_iso: true } },
+        },
       });
 
       if (!existingInvoice) throw new NotFoundException('Invoice not found');
+      // The lines are priced with the rates of the active site's country; they
+      // must not be saved under a legal entity of another country.
+      if (
+        !requestedLegalEntityId &&
+        existingInvoice.legal_entity &&
+        existingInvoice.legal_entity.country_iso !==
+          (await this.activeSiteCountry(tenantId))
+      ) {
+        throw new BadRequestException(
+          'Switch to a site of the legal entity of this bill to edit it.',
+        );
+      }
 
       await this.assertVendorInvoiceNumberUnique(
         tx,
