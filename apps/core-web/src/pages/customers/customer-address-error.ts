@@ -25,7 +25,8 @@ export function describeAddressFieldError(
   if (field === 'address_country' && context.country === null) {
     return hasIssue(error, 'address_country', 'invalid_zip_for_country') ? t('detail.addressBlock.countryMismatchInline', { zip: context.zip }) : null
   }
-  const code = (context.country ?? '').trim().toUpperCase()
+  // No stored country counts as Austria, as on the API.
+  const code = ((context.country ?? '').trim() || 'AT').toUpperCase()
   if (!ZIP_FORMAT_COUNTRIES.has(code)) return null
   const format = t(formatKey(code))
   const country = formatCountryName(code, context.language)
