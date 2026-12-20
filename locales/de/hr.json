@@ -224,7 +224,8 @@
         "submit": "Korrigieren",
         "success": "Stempelung korrigiert",
         "successFor": "{{name}}: {{entry}} am {{date}} korrigiert",
-        "reasonMissing": "Grund fehlt"
+        "reasonMissing": "Grund fehlt",
+        "autoCloseLabor": "Auftragszeit, die automatisch mit beendet wurde, endet dann auch um {{time}}."
       },
       "cancel": {
         "title": "Stempelung stornieren",

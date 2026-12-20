@@ -43,6 +43,11 @@ describe('resolveAuditEntityLabels (AUT-2656)', () => {
           entity_label: null,
         },
         { entity_type: 'LaborEntry', entity_id: 'e1', entity_label: null },
+        {
+          entity_type: 'LaborEntryCorrection',
+          entity_id: 'e1',
+          entity_label: null,
+        },
       ],
     );
 
@@ -53,6 +58,9 @@ describe('resolveAuditEntityLabels (AUT-2656)', () => {
       'Bremsscheibe vorne',
     );
     expect(labels.get(key('LaborEntry', 'e1'))).toBe(
+      'Bremsen prüfen · WO-2026-0101',
+    );
+    expect(labels.get(key('LaborEntryCorrection', 'e1'))).toBe(
       'Bremsen prüfen · WO-2026-0101',
     );
     expect(prisma.workshopTask.findMany).toHaveBeenCalledTimes(1);

@@ -2275,7 +2275,29 @@
     "noParts": "No parts",
     "hoursValue": "{{hours}} h",
     "partsOpen_one": "{{count}} open",
-    "partsOpen_other": "{{count}} open"
+    "partsOpen_other": "{{count}} open",
+    "labor": {
+      "title": "Clocked time",
+      "empty": "No time clocked.",
+      "review": "Check",
+      "reviewHint": "Outside attendance",
+      "running": "running",
+      "correct": "Correct",
+      "dialogTitle": "Correct task time",
+      "end": "End",
+      "endDate": "End date",
+      "reason": "Reason",
+      "submit": "Save",
+      "cancel": "Cancel",
+      "success": "Task time corrected",
+      "failed": "Could not save task time",
+      "loadFailed": "Could not load clocked time",
+      "reasonMissing": "Reason missing",
+      "timeMissing": "End missing",
+      "future": "End is in the future",
+      "logged": "Old and new value are logged with the reason.",
+      "hours": "{{hours}} h"
+    }
   },
   "taskLineEditor": {
     "searchPlaceholder": "Search labor or part number...",

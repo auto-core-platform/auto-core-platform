@@ -25,6 +25,7 @@ import { WorkshopIntakeService } from './workshop-intake.service.js';
 import { WorkshopInvoiceService } from './workshop-invoice.service.js';
 import { WorkshopOrderListService } from './workshop-order-list.service.js';
 import { WorkshopPdfService } from './workshop-pdf.service.js';
+import { WorkshopLaborEntryService } from './workshop-labor-entry.service.js';
 import { WorkshopNoticeTaskService } from './workshop-notice-task.service.js';
 import { WorkshopPickPartsService } from './workshop-pick-parts.service.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
@@ -194,6 +195,7 @@ describe('WorkshopOrderTasksController', () => {
         { provide: WorkshopPickPartsService, useValue: {} },
         { provide: WorkshopTaskService, useValue: {} },
         { provide: WorkshopNoticeTaskService, useValue: {} },
+        { provide: WorkshopLaborEntryService, useValue: {} },
         { provide: WorkshopPartRequestsService, useValue: {} },
         { provide: WorkshopPartLineActionsService, useValue: {} },
       ],

@@ -26,3 +26,4 @@ export * from './workshop-inspection-response.dto.js';
 export * from './add-workshop-task-package.dto.js';
 export * from './workshop-part-request.dto.js';
 export * from './pick-list-query.dto.js';
+export * from './workshop-labor-entry.dto.js';

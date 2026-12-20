@@ -1180,6 +1180,7 @@
       "InvoiceItem": "Invoice item",
       "LaborCategory": "Labor category",
       "LaborEntry": "Labor entry",
+      "LaborEntryCorrection": "Labor entry correction",
       "LaborOperation": "Labor operation",
       "LaborPackageItem": "Labor package item",
       "LaborPackageVersion": "Labor package",

@@ -1051,6 +1051,11 @@ const DEFINITIONS = [
   ],
   ['workshop.task.update', 'Aufgabe ändern', 'Edit task'],
   [
+    'workshop.labor_entry.correct',
+    'Auftragszeit korrigieren',
+    'Correct clocked task time',
+  ],
+  [
     'workshop.waiting_tasks.resume',
     'Wartende Aufgaben fortsetzen',
     'Resume waiting tasks',

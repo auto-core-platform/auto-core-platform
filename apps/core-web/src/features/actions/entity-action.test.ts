@@ -1,3 +1,4 @@
+import { createTaskLaborCorrectAction } from './task-labor-correct-actions'
 import { createVehicleSaleReverseAction } from './vehicle-sale-reversal-actions'
 import { createMechanicFindingAdoptAction } from './mechanic-finding-actions'
 import { createToteSlipPrintAction } from '@/features/workshop/tote-slip'
@@ -364,6 +365,7 @@ describe('entity action registry helpers', () => {
       ...createTyrePrepareActions(passthroughT as TFunction<'inventory'>),
       ...createTyreReceiptActions(passthroughT as TFunction<'inventory'>),
       createTaskCostBearerAction([], false, { action: 'Cost bearer', bearers: { CUSTOMER: 'c', WARRANTY: 'w', GOODWILL: 'g', INTERNAL: 'i' } }),
+      createTaskLaborCorrectAction([], { action: 'Correct task time', entry: () => '' }),
       createWorkshopPartRequestAssignAction({ label: 'Assign', entries: [] }),
       createWorkshopPartRequestCancelAction({ label: 'Cancel', entries: [] }),
       createWorkshopPartLineIssueAction({ label: 'Issue', entries: [] }),

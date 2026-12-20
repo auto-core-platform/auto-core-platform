@@ -246,6 +246,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopOrderTasksController.listTaskLaborEntries': op(
+    'workshop.labor_entry.correct',
+    ADMINS,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderTasksController.correctTaskLaborEntry': op(
+    'workshop.labor_entry.correct',
+    ADMINS,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopOrderTasksController.getTaskChecklist': op(
     'workshop.task.checklist.read',
     BACK_OFFICE_DEMO,

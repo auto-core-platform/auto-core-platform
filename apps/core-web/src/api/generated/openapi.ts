@@ -3907,6 +3907,40 @@ export interface paths {
         patch: operations["WorkshopController_updateTask"];
         trace?: never;
     };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/labor-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Clocked time entries of a task, flagged when outside attendance */
+        get: operations["WorkshopController_listTaskLaborEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/labor-entries/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Correct a clocked time entry with a reason (logged) */
+        patch: operations["WorkshopController_correctTaskLaborEntry"];
+        trace?: never;
+    };
     "/api/workshop/orders/{orderId}/tasks/{taskId}/checklist": {
         parameters: {
             query?: never;
@@ -16422,6 +16456,35 @@ export interface components {
             notifyCustomer?: boolean;
             /** @description AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS is refused with 409 WORKSHOP_TASK_LABOR_RUNNING. */
             endOpenLabor?: boolean;
+        };
+        /** @enum {string} */
+        LaborPauseReason: "WAITING_PARTS" | "WAITING_CUSTOMER" | "AUTO_SHIFT_CLOSE" | "SWITCHED_TO_HIGHER_PRIORITY" | "OTHER" | "ATTENDANCE_PUNCH";
+        WorkshopLaborEntryDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            employeeId: string;
+            employeeName: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt: string | null;
+            pauseReason: components["schemas"]["LaborPauseReason"] | null;
+            /** @description Clocked time lies (partly) outside the attendance of the employee: check it. */
+            needsReview: boolean;
+        };
+        CorrectWorkshopLaborEntryDto: {
+            /**
+             * Format: date-time
+             * @description New start; unchanged when omitted.
+             */
+            startedAt?: string;
+            /**
+             * Format: date-time
+             * @description New end.
+             */
+            endedAt: string;
+            reason: string;
         };
         WorkshopInspectionItemResponseDto: {
             /** Format: uuid */
@@ -31997,6 +32060,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_listTaskLaborEntries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopLaborEntryDto"][];
+                };
+            };
+        };
+    };
+    WorkshopController_correctTaskLaborEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: string;
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectWorkshopLaborEntryDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopLaborEntryDto"];
                 };
             };
         };

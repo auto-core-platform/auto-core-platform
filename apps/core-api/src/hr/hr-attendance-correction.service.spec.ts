@@ -16,7 +16,7 @@ const original = {
   tenant_id: 'tenant-1',
   employee_id: 'emp-1',
   type: T.CLOCK_OUT as (typeof T)[keyof typeof T],
-  source: AttendanceEventSource.AUTO_SHIFT_CLOSE,
+  source: AttendanceEventSource.AUTO_SHIFT_CLOSE as AttendanceEventSource,
   occurred_at: new Date('2026-08-21T21:59:00Z'),
   note: null,
   createdAt: new Date('2026-08-21T21:59:00Z'),
@@ -358,6 +358,74 @@ describe('HrAttendanceCorrectionService', () => {
       }),
     });
     expect(result.state).toBe('CLOCKED_OUT');
+  });
+
+  it('shortens the automatically ended task time to the corrected leave time with an audit entry (AUT-3001)', async () => {
+    stubOriginal();
+    const startedAt = new Date('2026-08-21T06:00:00Z');
+    prisma.laborEntry.findMany.mockImplementation(
+      ({ where }: { where: { pause_reason?: string } }) =>
+        Promise.resolve(
+          where.pause_reason === 'AUTO_SHIFT_CLOSE'
+            ? [
+                {
+                  id: 'labor-1',
+                  started_at: startedAt,
+                  ended_at: new Date('2026-08-21T21:59:02Z'),
+                },
+              ]
+            : [],
+        ),
+    );
+
+    await service.correct('evt-auto', {
+      occurredAt: '2026-08-21T14:00:00Z',
+      reason: 'Gegangen um 16:00',
+    });
+
+    expect(prisma.laborEntry.findMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        tenant_id: 'tenant-1',
+        employee_id: 'emp-1',
+        pause_reason: 'AUTO_SHIFT_CLOSE',
+        started_at: { lt: new Date('2026-08-21T14:00:00Z') },
+      }),
+      select: expect.any(Object),
+    });
+    expect(prisma.laborEntry.updateMany).toHaveBeenCalledWith({
+      where: { id: 'labor-1', tenant_id: 'tenant-1' },
+      data: { ended_at: new Date('2026-08-21T14:00:00Z') },
+    });
+    expect(audit.recordTenantMutation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entityType: 'LaborEntryCorrection',
+        entityId: 'labor-1',
+        before: expect.objectContaining({
+          ended_at: '2026-08-21T21:59:02.000Z',
+        }),
+        after: expect.objectContaining({
+          ended_at: '2026-08-21T14:00:00.000Z',
+          correction_reason: 'Gegangen um 16:00',
+        }),
+      }),
+      prisma,
+    );
+  });
+
+  it('leaves task time alone when the leave was not set by the automatic close (AUT-3001)', async () => {
+    stubOriginal({ source: AttendanceEventSource.SELF });
+
+    await service.correct('evt-auto', {
+      occurredAt: '2026-08-21T14:00:00Z',
+      reason: 'Gegangen um 16:00',
+    });
+
+    expect(prisma.laborEntry.findMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ pause_reason: 'AUTO_SHIFT_CLOSE' }),
+      }),
+    );
+    expect(prisma.laborEntry.updateMany).not.toHaveBeenCalled();
   });
 
   it('rejects a correction that breaks the sequence with ATTENDANCE_SEQUENCE_INVALID', async () => {
