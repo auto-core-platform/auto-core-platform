@@ -12,6 +12,7 @@ export type BankTransactionItem = components['schemas']['BankTransactionItemDto'
 export type ListBankTransactionsResponse = components['schemas']['ListBankTransactionsResponseDto']
 export type BankSuggestion = components['schemas']['BankSuggestionDto']
 export type BankReferencedInvoice = components['schemas']['BankReferencedInvoiceDto']
+export type BankRecordedTransfer = components['schemas']['BankRecordedTransferDto']
 export type BankSuggestionsResponse = components['schemas']['BankSuggestionsDto']
 export type BankCandidate = components['schemas']['BankCandidatesDto']['data'][number]
 export type BankTransactionActionResult = components['schemas']['BankTransactionActionDto']
@@ -374,6 +375,8 @@ export function useConfirmBankTransaction() {
       amount?: string
       /** Several invoices in one atomic request; takes precedence over invoiceId. */
       allocations?: { invoiceId: string; amount: string }[]
+      /** Deliberate second booking although the invoice holds a recorded transfer of the same amount (AUT-2913). */
+      acknowledgeRecordedTransfer?: boolean
     }) => {
       const response = await fetchWithAuth(
         `/api/bank-reconciliation/transactions/${input.transactionId}/confirm`,
@@ -383,6 +386,7 @@ export function useConfirmBankTransaction() {
           body: JSON.stringify({
             expectedVersion: input.expectedVersion,
             ...confirmSelection(input),
+            ...(input.acknowledgeRecordedTransfer ? { acknowledgeRecordedTransfer: true } : {}),
             source: 'MANUAL',
           }),
         },
@@ -406,6 +410,32 @@ export function useConfirmBankTransaction() {
       await refreshBankTransactions(queryClient, scopeDigest, 'MATCHED')
     },
     onError: (error, variables) => reloadAfterConflict(queryClient, scopeDigest, variables.transactionId, error),
+  })
+}
+
+/** Connects a transfer recorded by hand to the statement line; nothing is booked again (AUT-2913). */
+export function useLinkBankPayment() {
+  const queryClient = useQueryClient()
+  const scopeDigest = useScopeContextDigest()
+
+  return useMutation({
+    mutationKey: ['bank-reconciliation', 'link-payment'],
+    mutationFn: async (input: { transactionId: string; expectedVersion: number; paymentId: string }) => {
+      const response = await fetchWithAuth(
+        `/api/bank-reconciliation/transactions/${input.transactionId}/link-payment`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ expectedVersion: input.expectedVersion, paymentId: input.paymentId }),
+        },
+      )
+      if (!response.ok) await throwHttpError(response, i18n.t('finance:bankReconciliation.recorded.linkFailed'))
+      return (await response.json()) as BankTransactionActionResult
+    },
+    onSuccess: async (_data, variables) => {
+      dropTransactionAndSuggestions(queryClient, scopeDigest, variables.transactionId)
+      await refreshBankTransactions(queryClient, scopeDigest, 'MATCHED')
+    },
   })
 }
 

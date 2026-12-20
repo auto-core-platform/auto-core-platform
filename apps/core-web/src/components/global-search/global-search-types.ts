@@ -103,38 +103,34 @@ export function isSearchableQuery(q: string): boolean {
 
 type SearchRole = 'OWNER' | 'ADMIN' | 'SALES' | 'DEMO' | 'ACCOUNTING' | 'TECH'
 
-const ALL_OFFICE: readonly SearchRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO']
-const OWNER_ADMIN: readonly SearchRole[] = ['OWNER', 'ADMIN']
-const WITHOUT_DEMO: readonly SearchRole[] = ['OWNER', 'ADMIN', 'SALES']
-
-/** Mirrors `allowedRoles` of the API search providers (core-api/src/search): who may search which type. */
+/** Mirrors `allowedRoles` of the API search providers (core-api/src/search); a core-api spec compares both. */
 const SEARCH_TYPE_ROLES: Record<SearchResultType, readonly SearchRole[]> = {
-  customer: ALL_OFFICE,
-  vehicle: ALL_OFFICE,
-  stock_vehicle: ALL_OFFICE,
-  tyre_set: WITHOUT_DEMO,
-  workshop_order: ALL_OFFICE,
+  customer: ['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'],
+  vehicle: ['OWNER', 'ADMIN', 'SALES', 'DEMO'],
+  stock_vehicle: ['OWNER', 'ADMIN', 'SALES', 'DEMO'],
+  tyre_set: ['OWNER', 'ADMIN', 'SALES'],
+  workshop_order: ['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'],
   mechanic_task: ['TECH'],
-  appointment: ALL_OFFICE,
-  booking_request: WITHOUT_DEMO,
-  estimate: ALL_OFFICE,
-  sales_order: ALL_OFFICE,
-  vehicle_sale: ALL_OFFICE,
-  invoice: ALL_OFFICE,
-  credit_note: ALL_OFFICE,
+  appointment: ['OWNER', 'ADMIN', 'SALES', 'DEMO'],
+  booking_request: ['OWNER', 'ADMIN', 'SALES'],
+  estimate: ['OWNER', 'ADMIN', 'SALES'],
+  sales_order: ['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'],
+  vehicle_sale: ['OWNER', 'ADMIN', 'SALES', 'DEMO'],
+  invoice: ['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'],
+  credit_note: ['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING'],
   legacy_open_item: ['OWNER', 'ADMIN', 'ACCOUNTING'],
-  part: ALL_OFFICE,
-  labor_operation: ALL_OFFICE,
-  vendor: ALL_OFFICE,
-  purchase_order: ALL_OFFICE,
-  purchase_invoice: ALL_OFFICE,
-  stock_transfer: ALL_OFFICE,
+  part: ['OWNER', 'ADMIN', 'SALES', 'DEMO'],
+  labor_operation: ['OWNER', 'ADMIN', 'SALES', 'DEMO'],
+  vendor: ['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'],
+  purchase_order: ['OWNER', 'ADMIN', 'SALES', 'DEMO'],
+  purchase_invoice: ['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'],
+  stock_transfer: ['OWNER', 'ADMIN', 'SALES', 'DEMO'],
   inventory_count: ['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING'],
-  vehicle_notice: ALL_OFFICE,
-  employee: OWNER_ADMIN,
-  user: OWNER_ADMIN,
-  legal_entity: OWNER_ADMIN,
-  site: OWNER_ADMIN,
+  vehicle_notice: ['OWNER', 'ADMIN', 'SALES', 'DEMO'],
+  employee: ['OWNER', 'ADMIN'],
+  user: ['OWNER', 'ADMIN'],
+  legal_entity: ['OWNER', 'ADMIN'],
+  site: ['OWNER', 'ADMIN'],
 }
 
 /** Search types the server returns for a role; nothing for an unknown role. */

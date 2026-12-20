@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { Check, EyeOff, FileSpreadsheet, Undo2, Upload } from 'lucide-react'
+import { Check, EyeOff, Link2, FileSpreadsheet, Undo2, Upload } from 'lucide-react'
 
 import { can } from '@/access/access'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
@@ -12,6 +12,7 @@ export type BankReconciliationActionContext = {
   uploadStatement?: () => void | Promise<void>
   openAccounting?: () => void | Promise<void>
   confirmTransaction?: () => void | Promise<void>
+  linkRecordedTransfer?: () => void | Promise<void>
   ignoreTransaction?: () => void | Promise<void>
   undoTransaction?: () => void | Promise<void>
 }
@@ -53,6 +54,17 @@ export function createBankReconciliationActions<
       isEnabled: () => true,
       run: (_record, context) => {
         void context.confirmTransaction?.()
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.bankTransactionLink,
+      kind: 'run',
+      label: t('bankReconciliation.recorded.link'),
+      icon: Link2,
+      isAllowed: (access) => can(access, 'bank_reconciliation.manage'),
+      isEnabled: () => true,
+      run: (_record, context) => {
+        void context.linkRecordedTransfer?.()
       },
     },
     {

@@ -1,3 +1,7 @@
+import {
+  listReadRoles,
+  SEARCH_READ_OPERATIONS,
+} from '../provider-read-roles.js';
 import { LocationType, type Prisma } from '@prisma/client';
 import {
   catalogCodeWhere,
@@ -151,7 +155,7 @@ function toResult(
 /** The catalog is tenant-wide (ADR-0022), so parts carry no site and are not site-ordered. */
 export class PartSearchProvider implements SearchProvider {
   readonly type = 'part';
-  readonly allowedRoles = ['OWNER', 'ADMIN', 'SALES', 'DEMO'] as const;
+  readonly allowedRoles = listReadRoles(SEARCH_READ_OPERATIONS.part);
 
   constructor(private readonly prisma: PrismaService) {}
 
