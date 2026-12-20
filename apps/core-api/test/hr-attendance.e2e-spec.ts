@@ -112,7 +112,7 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         userId: ownerUser.id,
         role: 'OWNER',
       });
-      ownerUserId = ownerUser.id;
+      ownerUserId = ownerFirebaseUid;
       ownerAuthToken = authService.createTestToken({
         sub: ownerFirebaseUid,
         email: ownerUser.email,
