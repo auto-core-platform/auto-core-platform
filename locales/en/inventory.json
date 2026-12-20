@@ -967,6 +967,7 @@
       "binLabel": "Bin label",
       "dimension": "Dimension",
       "dimensionPlaceholder": "245/45 R18",
+      "plannedSwapOn": "Planned swap",
       "success": "Tyre set saved",
       "failed": "Failed to save tyre set"
     },

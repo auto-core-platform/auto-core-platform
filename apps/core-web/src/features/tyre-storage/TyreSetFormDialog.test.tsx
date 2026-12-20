@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import deInventory from '../../../../../locales/de/inventory.json'
@@ -7,32 +7,65 @@ import { TyreSetFormDialog } from './TyreSetFormDialog'
 
 registerGermanUiForTests()
 
+const mutateAsync = vi.fn().mockResolvedValue({})
+
 vi.mock('@/api/tyre-storage', () => ({
-  useUpdateTyreSet: () => ({ mutateAsync: vi.fn() }),
+  useUpdateTyreSet: () => ({ mutateAsync }),
+  useTyreStorageSettings: () => ({
+    data: { summerSwapMonth: 3, summerSwapDay: 1, winterSwapMonth: 10, winterSwapDay: 1 },
+  }),
 }))
 
+const existingSet = {
+  id: 'set-1',
+  number: 'TS-000042',
+  customerId: 'cust-1',
+  siteId: 'site-1',
+  label: 'Winter',
+  season: 'WINTER' as const,
+  tyreCount: 4,
+  rimType: 'NONE' as const,
+  status: 'IN_STORAGE' as const,
+  dotCodes: [],
+  plannedSwapOn: '2027-10-01',
+}
+
 describe('TyreSetFormDialog', () => {
-  it('edits label, season, bin and dimension without a storage location', () => {
-    render(
-      <TyreSetFormDialog
-        open
-        onOpenChange={() => {}}
-        existing={{
-          id: 'set-1',
-          number: 'TS-000042',
-          customerId: 'cust-1',
-          siteId: 'site-1',
-          label: 'Winter',
-          season: 'WINTER',
-          tyreCount: 4,
-          rimType: 'NONE',
-          status: 'IN_STORAGE',
-          dotCodes: [],
-        }}
-      />,
-    )
+  it('edits label, season, planned swap date, bin and dimension without a storage location', async () => {
+    mutateAsync.mockClear()
+    const onOpenChange = vi.fn()
+    render(<TyreSetFormDialog open onOpenChange={onOpenChange} existing={existingSet} />)
 
     expect(screen.queryByText('Lagerort')).not.toBeInTheDocument()
     expect(screen.getByText(deInventory.tyreStorage.form.editTitle)).toBeInTheDocument()
+
+    const swapInput = screen.getByLabelText(deInventory.tyreStorage.form.plannedSwapOn) as HTMLInputElement
+    expect(swapInput.value).toBe('01.10.2027')
+
+    fireEvent.change(swapInput, { target: { value: '15.03.2027' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledWith({
+        id: 'set-1',
+        body: { label: 'Winter', season: 'WINTER', plannedSwapOn: '2027-03-15' },
+      })
+    })
+  })
+
+  it('omits plannedSwapOn when unchanged so existing dates are preserved', async () => {
+    mutateAsync.mockClear()
+    render(<TyreSetFormDialog open onOpenChange={() => {}} existing={existingSet} />)
+
+    const labelInput = screen.getByLabelText(deInventory.tyreStorage.form.label)
+    fireEvent.change(labelInput, { target: { value: 'Winter Neu' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledWith({
+        id: 'set-1',
+        body: { label: 'Winter Neu', season: 'WINTER' },
+      })
+    })
   })
 })
