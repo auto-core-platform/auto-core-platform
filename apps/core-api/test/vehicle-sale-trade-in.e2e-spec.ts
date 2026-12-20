@@ -350,12 +350,13 @@ describe('Vehicle sale trade-in (e2e)', () => {
         mode: 'FULL',
       })
       .expect(201);
-    expect(Number(credit.body.totalGross)).toBeGreaterThan(0);
-    expect(
-      credit.body.remainingLines.some(
-        (line: { remainingNet: string }) => Number(line.remainingNet) < 0,
-      ),
-    ).toBe(true);
+    // Amount due of the sale: price 20000 minus allowance 15000.
+    expect(credit.body.totalGross).toBe('5000.00');
+    const tradeInLine = credit.body.items.find(
+      (item: { snapshot: { net: string } }) => Number(item.snapshot.net) < 0,
+    );
+    expect(tradeInLine).toBeDefined();
+    expect(Number(tradeInLine.snapshot.gross)).toBe(-15000);
   });
 
   it('hides another tenant\'s sale from the trade-in endpoints', async () => {

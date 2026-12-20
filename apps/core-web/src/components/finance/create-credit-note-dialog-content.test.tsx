@@ -6,7 +6,7 @@ import deFinance from '../../../../../locales/de/finance.json'
 import { CreateCreditNoteDialog } from './create-credit-note-dialog-content'
 
 const mocks = vi.hoisted(() => ({
-  creditContext: undefined as { remainingLines: unknown[] } | undefined,
+  creditContext: undefined as { remainingLines: unknown[]; coverageStatus?: string } | undefined,
   toastError: vi.fn(),
   mutateAsync: vi.fn(),
 }))
@@ -262,5 +262,11 @@ describe('CreateCreditNoteDialog invoice with a negative line (AUT-2943)', () =>
     fireEvent.click(await screen.findByRole('option', { name: deFinance.creditNotes.createDialog.modeAmount }))
     expect(await screen.findByRole('textbox', { name: /Lichtmaschine AT/ })).toBeVisible()
     expect(screen.queryByRole('textbox', { name: /Altteilpfand/ })).toBeNull()
+  })
+  it('WHEN nothing is left to credit (+50 and -50 remain) THEN Create is disabled with a visible reason', () => {
+    mocks.creditContext = { ...context, coverageStatus: 'FULLY_CREDITED' }
+    renderDialog(negativeInvoice)
+    expect(screen.getByRole('button', { name: deFinance.actions.createDraft })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deFinance.creditNotes.createDialog.fullyCredited)
   })
 })

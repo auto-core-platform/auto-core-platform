@@ -289,6 +289,7 @@
       "creditedQuantities": "Credited quantities",
       "loadingRemaining": "Loading remaining lines…",
       "noPartialLines": "No remaining invoice lines are available for partial credit.",
+      "fullyCredited": "Nothing left to credit. The invoice is settled.",
       "negativeLine": "Negative line: only together with a positive line",
       "toast": {
         "reasonRequired": "Please enter a reason for the credit note.",

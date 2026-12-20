@@ -1162,6 +1162,7 @@ export class CreditNotesService {
       originalSnapshot: input.originalSnapshot,
       taxBreakdown: summary.taxBreakdown,
       priorCreditTaxBuckets: input.priorCreditTaxBuckets,
+      totals: { net: summary.totalNet, gross: summary.totalGross },
     });
 
     return {
@@ -1384,11 +1385,18 @@ export class CreditNotesService {
       return 'NONE';
     }
 
-    const hasRemaining = remainingLines.some(
-      (line) =>
-        Number.parseFloat(line.remainingQuantity) > 0 &&
-        Number.parseFloat(line.remainingNet) !== 0,
+    // Signed: a remainder of +50 and -50 (negative line) refunds nothing, so the invoice counts as fully credited.
+    const remainingNetTotal = remainingLines.reduce(
+      (sum, line) => sum.add(line.remainingNet),
+      new Prisma.Decimal(0),
     );
+    const hasRemaining =
+      remainingNetTotal.gt(0) &&
+      remainingLines.some(
+        (line) =>
+          Number.parseFloat(line.remainingQuantity) > 0 &&
+          Number.parseFloat(line.remainingNet) > 0,
+      );
     return hasRemaining ? 'PARTIALLY_CREDITED' : 'FULLY_CREDITED';
   }
 

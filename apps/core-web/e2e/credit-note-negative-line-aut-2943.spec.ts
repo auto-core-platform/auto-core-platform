@@ -150,7 +150,10 @@ test('WHEN the server refuses a positive-only credit with CREDIT_LIMIT_EXCEEDED 
   await dialog.getByRole('textbox', { name: /Lichtmaschine AT/ }).fill('1')
   await dialog.getByRole('button', { name: deFinance.actions.createDraft }).click()
 
-  await expect(page.getByText(deErrorCode('CREDIT_LIMIT_EXCEEDED'))).toBeVisible()
+  const toast = page.locator('[data-sonner-toast]').filter({ hasText: deErrorCode('CREDIT_LIMIT_EXCEEDED') })
+  await expect(toast).toBeVisible()
+  await expect(toast).toBeInViewport({ ratio: 1 })
+  await expect(toast).toContainText('Minusposition')
   await testInfo.attach('credit-note-negative-line-limit-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
 

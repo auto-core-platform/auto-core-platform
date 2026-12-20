@@ -1470,6 +1470,70 @@ describe('Legal invoicing credit notes (e2e)', () => {
       }).expect(409);
     });
 
+    it('a price reduction of 250.00 net leaves a zero-sum remainder that reads as FULLY_CREDITED', async () => {
+      const invoice = await finalizeInvoiceWithDepositLine();
+      const reduction = await createDraftCredit(invoice.id, {
+        date: '2026-09-22',
+        reason: 'Preisnachlass',
+        mode: 'PARTIAL',
+        lines: [{ originalItemId: invoice.items[0].id, netAmount: '250.00' }],
+      }).expect(201);
+      await finalizeCredit(reduction.body.id, 'aut-2943-zero').expect(201);
+
+      const context = await request(app.getHttpServer())
+        .get(`/api/invoices/${invoice.id}/credit-notes`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(context.body.coverageStatus).toBe('FULLY_CREDITED');
+
+      const full = await createDraftCredit(invoice.id, {
+        date: '2026-09-22',
+        reason: 'Rest',
+        mode: 'FULL',
+      }).expect(422);
+      expect(full.body.code).toBe('NEGATIVE_LINE_CREDIT_UNSUPPORTED');
+    });
+
+    it('refuses a positive-only credit when the negative line has another VAT rate', async () => {
+      const invoice = await finalizeInvoiceWithDepositLine();
+      const stored = await tenantPrisma.invoice.findFirstOrThrow({
+        where: { id: invoice.id },
+      });
+      const snapshot = stored.snapshot as Prisma.InputJsonObject;
+      const items = snapshot.items as Prisma.InputJsonObject[];
+      const bucket = (snapshot.tax_breakdown as Prisma.InputJsonObject[])[0];
+      await tenantPrisma.invoice.update({
+        where: { id: invoice.id },
+        data: {
+          total_tax: '55.00',
+          total_gross: '305.00',
+          snapshot: {
+            ...snapshot,
+            items: [
+              items[0],
+              { ...items[1], tax_rate: '10.00', tax: '-5.00', gross: '-55.00' },
+            ],
+            tax_breakdown: [
+              { ...bucket, rate: '10.00', net: '-50.00', tax: '-5.00', gross: '-55.00' },
+              { ...bucket, rate: '20.00', net: '300.00', tax: '60.00', gross: '360.00' },
+            ],
+            total_tax: '55.00',
+            total_gross: '305.00',
+          },
+        },
+      });
+      const before = await tenantPrisma.creditNote.count();
+
+      const response = await createDraftCredit(invoice.id, {
+        date: '2026-09-22',
+        reason: 'Nur Teil',
+        mode: 'PARTIAL',
+        lines: [{ originalItemId: invoice.items[0].id, quantity: '1.000' }],
+      }).expect(409);
+      expect(response.body.code).toBe('CREDIT_LIMIT_EXCEEDED');
+      expect(await tenantPrisma.creditNote.count()).toBe(before);
+    });
+
     it('finalize of a draft re-checks the cap against credits finalized meanwhile', async () => {
       const invoice = await finalizeInvoiceWithDepositLine();
       const draft = await createDraftCredit(invoice.id, {

@@ -12,6 +12,7 @@ import { CreateCreditNoteAmountLinesTable } from '@/components/finance/create-cr
 import { CreateCreditNotePartialLinesTable } from '@/components/finance/create-credit-note-partial-lines-table'
 import { useAmountCreditLines } from '@/components/finance/use-amount-credit-lines'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import {
   Dialog,
   DialogContent,
@@ -391,6 +392,10 @@ export function CreateCreditNoteDialog({
   const latestDate = latestNotFutureDateInput(invoiceDate)
   const dateInvalid = isAfterDateInput(date, latestDate) || dateBeforeInvoice
 
+  // Nothing left to refund (e.g. only +50 and -50 remain): no draft can be created, so say so up front.
+  const fullyCredited = creditContext?.coverageStatus === 'FULLY_CREDITED'
+  const fullyCreditedReason = fullyCredited ? t('creditNotes.createDialog.fullyCredited') : null
+
   const handleCreate = async () => {
     if (dateInvalid) return
     if (!guard.check()) return
@@ -480,13 +485,18 @@ export function CreateCreditNoteDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t('actions.cancel')}
           </Button>
-          <Button onClick={() => void handleCreate()} disabled={createMutation.isPending || dateInvalid}>
+          <Button
+            onClick={() => void handleCreate()}
+            disabled={createMutation.isPending || dateInvalid || fullyCredited}
+            aria-describedby={disabledReasonDescribedBy('credit-fully-credited', fullyCreditedReason)}
+          >
             {createMutation.isPending ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : null}
             {t('actions.createDraft')}
           </Button>
         </DialogFooter>
+        <DisabledReason id="credit-fully-credited" reason={fullyCreditedReason} className="text-right" />
       </DialogContent>
     </Dialog>
   )

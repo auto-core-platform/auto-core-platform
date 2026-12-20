@@ -232,4 +232,36 @@ describe('credit notes on invoices with a negative line (AUT-2943)', () => {
       }),
     ).not.toThrow();
   });
+
+  it('refuses a positive-only credit when the negative line has another VAT rate (305.00 gross invoice)', () => {
+    const mixed = {
+      ...invoice,
+      items: [
+        item('part', '300.00', '60.00', '20.00'),
+        item('discount', '-50.00', '-5.00', '10.00'),
+      ],
+      tax_breakdown: [
+        { rate: '10.00', net: '-50.00', tax: '-5.00', gross: '-55.00' },
+        { rate: '20.00', net: '300.00', tax: '60.00', gross: '360.00' },
+      ],
+      total_net: '250.00',
+      total_tax: '55.00',
+      total_gross: '305.00',
+    } as unknown as InvoiceSnapshotV2;
+    const summary = computeCreditNoteTaxSummary({
+      originalSnapshot: mixed,
+      lineSnapshots: [creditLine(mixed, 'part', '1.000')],
+      isFullCredit: false,
+      priorCreditTaxBuckets: [],
+    });
+    expect(summary.totalGross.toFixed(2)).toBe('360.00');
+    expect(() =>
+      assertCreditWithinInvoiceTotals({
+        originalSnapshot: mixed,
+        taxBreakdown: summary.taxBreakdown,
+        priorCreditTaxBuckets: [],
+        totals: { net: summary.totalNet, gross: summary.totalGross },
+      }),
+    ).toThrow(/Include the negative line/);
+  });
 });
