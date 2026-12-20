@@ -148,7 +148,7 @@ describe('Legacy open item import (e2e)', () => {
     return open.applyJob(job.id);
   }
 
-  /** Dry-runs a good row plus a blocked one, checks the block reason, then applies the job. */
+  /** Dry-runs a good row plus a blocked one, checks the block reason, then checks that apply is refused. */
   async function applyWithBlockedSecondRow(
     good: Record<string, string>,
     blocked: Record<string, string>,
@@ -159,7 +159,18 @@ describe('Legacy open item import (e2e)', () => {
     expect((await open.rowsOf(job.id))[1].errors).toEqual([
       expect.objectContaining({ code }),
     ]);
-    await open.applyJob(job.id);
+    const refused = await request(suite.app.getHttpServer())
+      .post(`/api/imports/${job.id}/apply`)
+      .set('Authorization', `Bearer ${suite.token}`)
+      .expect(400);
+    expect(refused.body).toMatchObject({
+      code: 'IMPORT_OPEN_ITEM_SNAPSHOT_HAS_ERRORS',
+    });
+    const stored = await suite.prisma.importJob.findFirst({
+      where: { id: job.id, tenant_id: suite.tenant.tenantId },
+      select: { status: true, migration_run_id: true },
+    });
+    expect(stored).toEqual({ status: 'DRY_RUN_DONE', migration_run_id: null });
   }
 
   async function countFinancialRows() {

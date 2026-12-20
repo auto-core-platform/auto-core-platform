@@ -113,7 +113,7 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
           <AlertTitle as="h5">
             {t('dataImport.dryRun.snapshotBlocked.title', { count: job.totals.error })}
           </AlertTitle>
-          <AlertDescription>{t('dataImport.dryRun.snapshotBlocked.description')}</AlertDescription>
+          <AlertDescription>{t('dataImport.dryRun.snapshotBlocked.nextStep')}</AlertDescription>
         </Alert>
       ) : null}
 

@@ -69,7 +69,7 @@ describe('DataImportDryRunStep open-item snapshot', () => {
     renderStep(1, false)
 
     expect(screen.getByText(di.snapshotBlocked.title_one.replace('{{count}}', '1'))).toBeInTheDocument()
-    expect(screen.getByText(di.snapshotBlocked.description)).toBeInTheDocument()
+    expect(screen.getByText(di.snapshotBlocked.nextStep)).toBeInTheDocument()
     const apply = screen.getByRole('button', { name: di.applyImport })
     expect(apply).toBeDisabled()
     const reason = screen.getByTestId('disabled-reason')
