@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { SalesOrder } from './types'
 import { fetchWithAuth } from './client'
+import { throwHttpError } from '@/lib/error-utils'
 import { invoiceKeys } from './sales'
 import { throwIfSalesResponseNotOk } from './sales-api-errors'
 import type { Invoice } from './types'
@@ -96,7 +97,7 @@ export function useCreateSalesOrder() {
                 body: JSON.stringify(payload),
                 signal,
             })
-            if (!response.ok) throw new Error('Failed to create sales order')
+            if (!response.ok) await throwHttpError(response, 'Failed to create sales order')
             return response.json() as Promise<SalesOrder>
         },
         onSuccess: () => {

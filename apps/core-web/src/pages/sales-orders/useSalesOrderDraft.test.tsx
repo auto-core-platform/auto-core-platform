@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { useForm } from 'react-hook-form'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as salesOrdersApi from '@/api/sales-orders'
+import { createHttpError } from '@/lib/error-utils'
 import type { SalesOrderForm } from './sales-order-form'
 import { toSalesOrderPayload } from './SalesOrderCreate'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
@@ -105,6 +106,29 @@ describe('useSalesOrderDraft create retry (AUT-3351)', () => {
       id: 'so-1',
       data: expect.objectContaining({ items: [expect.objectContaining({ id: 'line-1', quantity: 5 })] }),
     })
+  })
+
+  it('sends the edited form on the next save after the server rejected the create', async () => {
+    const create = vi
+      .fn()
+      .mockRejectedValueOnce(createHttpError('Bad Request', 400))
+      .mockResolvedValue({ id: 'so-1', items: [{ id: 'line-1' }] })
+    const { result } = setup(create, vi.fn())
+
+    await act(async () => {
+      await result.current.draft.flush()
+    })
+    act(() => {
+      result.current.form.setValue('items.0.quantity', 2, { shouldDirty: true })
+    })
+    await act(async () => {
+      await result.current.draft.flush()
+    })
+
+    expect(create).toHaveBeenCalledTimes(2)
+    const [first, second] = create.mock.calls.map(([arg]) => arg)
+    expect(second.idempotencyKey).not.toBe(first.idempotencyKey)
+    expect(second.items[0].quantity).toBe(2)
   })
 
   it('never passes an abort signal to the create, so a new order cannot be cut off halfway', async () => {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { UseFormReturn } from 'react-hook-form'
 import { useCreateSalesOrder, useUpdateSalesOrder } from '@/api/sales-orders'
+import { getHttpErrorStatus } from '@/lib/error-utils'
 import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
 import { hasInvalidLines, type SalesOrderForm, type SalesOrderPayload } from './sales-order-form'
 import { recordSavedLines } from './sales-order-item-ids'
@@ -51,6 +52,12 @@ type Mutations = {
   update: { mutateAsync: (args: { id: string; data: SalesOrderPayload }) => Promise<SavedOrder> }
 }
 
+/** No response (network, timeout), a server error or a running first request: the order may exist already. */
+function isOutcomeUnknown(error: unknown) {
+  const status = getHttpErrorStatus(error)
+  return status === null || status >= 500 || status === 409
+}
+
 /**
  * Updates the stored order, or creates it on the first save (and remembers its id). The create is never aborted and
  * carries an idempotency key. A create whose response was lost is retried with the same key AND the same payload
@@ -66,7 +73,13 @@ async function persistDraft(
     return { saved: await mutations.update.mutateAsync({ id: orderIdRef.current, data: payload }), sent: payload }
   }
   const pending = (pendingRef.current ??= { key: crypto.randomUUID(), payload })
-  const saved = await mutations.create.mutateAsync({ ...pending.payload, idempotencyKey: pending.key })
+  const saved = await mutations.create
+    .mutateAsync({ ...pending.payload, idempotencyKey: pending.key })
+    .catch((error: unknown) => {
+      // Only an unknown outcome keeps the payload; a clear rejection frees the key, so the next save sends the live form.
+      if (!isOutcomeUnknown(error)) pendingRef.current = null
+      throw error
+    })
   orderIdRef.current = saved.id
   pendingRef.current = null
   return { saved, sent: pending.payload }

@@ -83,8 +83,9 @@ test.describe('New sales order on a slow connection (AUT-3351)', () => {
       expect(server.created).toHaveLength(1)
       expect(server.patches).toHaveLength(1)
       expect(server.patches[0].items[0]).toMatchObject({ id: 'line-1', quantity: 3 })
-      await quantity.scrollIntoViewIfNeeded()
       await expect(quantity).toHaveValue('3')
+      // Tall viewport: the fixed bottom navigation no longer covers the line, so the image shows quantity 3 and the saved status.
+      await page.setViewportSize({ width: PHONE.width, height: 1400 })
       await expect(page.getByText(deCommon.documentSave.saved)).toBeVisible()
       await testInfo.attach(`sales-order-slow-${delayMs}ms-edit-during-create-de-375`, { body: await page.screenshot(), contentType: 'image/png' })
     })
