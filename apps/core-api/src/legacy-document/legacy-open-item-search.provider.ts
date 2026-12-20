@@ -1,4 +1,8 @@
 import {
+  listReadRoles,
+  SEARCH_READ_OPERATIONS,
+} from '../search/provider-read-roles.js';
+import {
   LegacyDocumentType,
   MigrationRunStatus,
   type Prisma,
@@ -72,7 +76,9 @@ function toResult({ row, score }: ScoredRow<LegacyOpenItemRow>): SearchResult {
 export class LegacyOpenItemSearchProvider implements SearchProvider {
   readonly type = 'legacy_open_item';
   // Roles holding legacy_open_item.read (LegacyOpenItemController.list).
-  readonly allowedRoles = ['OWNER', 'ADMIN', 'ACCOUNTING'] as const;
+  readonly allowedRoles = listReadRoles(
+    SEARCH_READ_OPERATIONS.legacy_open_item,
+  );
 
   constructor(private readonly prisma: PrismaService) {}
 

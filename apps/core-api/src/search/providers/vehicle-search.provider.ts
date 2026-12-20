@@ -1,3 +1,7 @@
+import {
+  listReadRoles,
+  SEARCH_READ_OPERATIONS,
+} from '../provider-read-roles.js';
 import { CustomFieldEntity, type Prisma } from '@prisma/client';
 import { MAX_CUSTOM_FIELDS_PER_ENTITY } from '../../custom-fields/custom-fields.constants.js';
 import { buildCustomFieldSearchClauses } from '../../custom-fields/custom-field-search.js';
@@ -70,7 +74,7 @@ function toResult({
 /** CRM vehicle identity is tenant-wide (ADR-0022); dealer stock lots are a separate type. */
 export class VehicleSearchProvider implements SearchProvider {
   readonly type = 'vehicle';
-  readonly allowedRoles = ['OWNER', 'ADMIN', 'SALES', 'DEMO'] as const;
+  readonly allowedRoles = listReadRoles(SEARCH_READ_OPERATIONS.vehicle);
 
   constructor(private readonly prisma: PrismaService) {}
 

@@ -122,6 +122,7 @@ const BANK_PAYMENT_SELECT = {
   invoice_id: true,
   amount: true,
   bank_confirm_version: true,
+  transfer_date: true,
   createdAt: true,
   recorded_by_user: { select: BANK_USER_NAME_SELECT },
   invoice: {
@@ -158,6 +159,7 @@ function toAllocationDto(payment: BankPaymentRow) {
     amount: payment.amount.toFixed(2),
     confirmed_by_name: userDisplayName(payment.recorded_by_user),
     confirmed_at: payment.createdAt.toISOString(),
+    recorded_transfer: payment.transfer_date !== null,
   };
 }
 

@@ -13,6 +13,7 @@ export type AccountingExportBlockerCode =
   | 'MISSING_CREDITOR_ACCOUNT'
   | 'MISSING_LEGAL_ENTITY'
   | 'PURCHASE_NUMBER_UNWRITABLE'
+  | 'EXPORT_AMOUNT_UNWRITABLE'
   | 'PURCHASE_PROFILE_UNSUPPORTED'
   | 'PURCHASE_TAX_RATE_UNSUPPORTED';
 
@@ -68,6 +69,8 @@ export type AccountingExportBookingRow = {
   revenueAccount: string;
   buKey: string | null;
   roundingSteuercode?: string;
+  /** A negative document line booked with positive amounts on the opposite side (AUT-2942). */
+  lineReversed?: boolean;
   bookingText: string;
   originalInvoiceNumber?: string;
 };

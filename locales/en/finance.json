@@ -153,6 +153,7 @@
       "INACTIVE_SITE_BLOCKED": "Inactive site",
       "MISSING_CREDITOR_ACCOUNT": "Creditor account missing",
       "MISSING_LEGAL_ENTITY": "Legal entity missing",
+      "EXPORT_AMOUNT_UNWRITABLE": "Amount not exportable",
       "PURCHASE_NUMBER_UNWRITABLE": "Invoice number not exportable",
       "PURCHASE_PROFILE_UNSUPPORTED": "Profile has no purchase bills",
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Tax rate without input tax code"
@@ -178,6 +179,7 @@
       "INACTIVE_SITE_BLOCKED": "Assign the document to an active site.",
       "MISSING_CREDITOR_ACCOUNT": "Enter the creditor account on the vendor (digits only).",
       "MISSING_LEGAL_ENTITY": "Assign the bill to a legal entity.",
+      "EXPORT_AMOUNT_UNWRITABLE": "Negative line: book manually in this profile.",
       "PURCHASE_NUMBER_UNWRITABLE": "Cancel the posted bill and enter it again with a valid number (no “;”, quotes or leading “-”, “+”, “=”, “@”).",
       "PURCHASE_PROFILE_UNSUPPORTED": "Set a purchase expense account in the export profile. BMD has no purchase bills: post manually.",
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Set the tax code for this rate in the export profile. Otherwise post manually."
@@ -1200,7 +1202,8 @@
       "confirm": "Undo",
       "splitMessage": "Undo all allocations of {{remitter}} (together {{amount}}) or pick one.",
       "confirmAll": "Undo all",
-      "allocationUndoLabel": "Undo {{invoiceNumber}}"
+      "allocationUndoLabel": "Undo {{invoiceNumber}}",
+      "linkedMessage": "The link for {{remitter}} ({{amount}}) is removed. The recorded transfer and the invoice stay unchanged."
     },
     "cmdk": {
       "heading": "Bank reconciliation"
@@ -1334,7 +1337,20 @@
       "batchReversals_other": "{{count}} reversals",
       "loadMore": "Load more"
     },
-    "uploadFormatHintLabel": "File format info"
+    "uploadFormatHintLabel": "File format info",
+    "recorded": {
+      "heading": "Transfer already recorded",
+      "noDoubleBooking": "Linking books nothing twice. The invoice and its open items stay the same.",
+      "line": "Already recorded on {{date}}: {{number}}, {{amount}}",
+      "link": "Link recorded transfer",
+      "linking": "Linking …",
+      "linked": "Linked to the recorded transfer of {{invoiceNumber}}.",
+      "linkFailed": "Linking failed.",
+      "duplicateTitle": "Transfer already recorded",
+      "duplicateMessage": "A transfer of the same amount is already recorded on this invoice. Book it a second time anyway?",
+      "duplicateCancel": "Cancel",
+      "duplicateConfirm": "Book anyway"
+    }
   },
   "legacyOpenItems": {
     "title": "Legacy open items",

@@ -1,3 +1,7 @@
+import {
+  listReadRoles,
+  SEARCH_READ_OPERATIONS,
+} from '../provider-read-roles.js';
 import type { InventoryCountStatus, Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
@@ -69,7 +73,7 @@ function toResult({ row, score }: ScoredRow<InventoryCountRow>): SearchResult {
 export class InventoryCountSearchProvider implements SearchProvider {
   readonly type = 'inventory_count';
   /** Same roles as `stock.count.read` (InventoryCountController.list). */
-  readonly allowedRoles = ['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING'] as const;
+  readonly allowedRoles = listReadRoles(SEARCH_READ_OPERATIONS.inventory_count);
 
   constructor(private readonly prisma: PrismaService) {}
 
