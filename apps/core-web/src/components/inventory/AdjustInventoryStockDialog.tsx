@@ -21,6 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatNumber } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { AdjustReservedInfo, blockingOrdersOf, type BlockingOrder } from './adjust-reserved'
 import { AdjustModeToggle, AdjustQuantityField, useAdjustMode } from './adjust-count-mode'
 import { formatStockAdjustmentReason, formatStockAdjustmentValueSource } from '@/lib/i18n/enum-labels'
 
@@ -281,6 +282,7 @@ const QUANTITY_FIELD_ERROR_CODES: ReadonlySet<string> = new Set([
   'STOCK_ADJUST_EXPECTED_QUANTITY_REQUIRED',
   'STOCK_QUANTITY_NOT_WHOLE',
   'STOCK_ADJUST_COUNT_CONFLICT',
+  'STOCK_ADJUST_BELOW_RESERVED',
 ])
 
 /** Splits a failed correction into a message for the quantity field or a generic toast. */
@@ -305,10 +307,11 @@ type AdjustInventoryStockDialogProps = {
 function useAdjustBinData(itemId: string, open: boolean, locationId: string) {
   const { data: locations } = useLocations({ enabled: open })
   const { data: stockRows, refetch: refetchStock } = useInventoryStockByLocation(open ? itemId : '')
-  const onHand = stockRows?.find((row) => row.location_id === locationId)?.quantity_on_hand ?? 0
+  const row = stockRows?.find((entry) => entry.location_id === locationId)
   return {
     locations: locations ?? [],
-    currentOnHand: locationId && stockRows ? onHand : null,
+    currentOnHand: locationId && stockRows ? (row?.quantity_on_hand ?? 0) : null,
+    reserved: row?.quantity_reserved ?? 0,
     refetchStock,
   }
 }
@@ -321,7 +324,7 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
 
   const adjustMutation = useAdjustInventoryStock(itemId)
   const [locationId, setLocationId] = React.useState('')
-  const { locations, currentOnHand, refetchStock } = useAdjustBinData(itemId, open, locationId)
+  const { locations, currentOnHand, reserved, refetchStock } = useAdjustBinData(itemId, open, locationId)
   const [quantityText, setQuantityText] = React.useState('')
   const [reason, setReason] = React.useState<StockAdjustmentReason | ''>('')
   const [note, setNote] = React.useState('')
@@ -329,6 +332,7 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
   const [manualUnitCost, setManualUnitCost] = React.useState('')
   const [overrideReason, setOverrideReason] = React.useState('')
   const [quantityError, setQuantityError] = React.useState<string | null>(null)
+  const [blockingOrders, setBlockingOrders] = React.useState<BlockingOrder[]>([])
   const { data: item } = useInventoryItem(open ? itemId : '')
 
   const { data: valuation, refetch: refetchValuation } = useAdjustmentValuation(itemId, locationId, open)
@@ -352,6 +356,7 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
       setManualUnitCost('')
       setOverrideReason('')
       setQuantityError(null)
+      setBlockingOrders([])
       resetMode()
     }
   }, [open, resetMode])
@@ -402,6 +407,7 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
     } catch (error: unknown) {
       const failure = resolveAdjustmentFailure(error, t('dialogs.adjustStock.failed'))
       setQuantityError(failure.field)
+      setBlockingOrders(blockingOrdersOf(error))
       if (getErrorCode(error) === 'STOCK_ADJUST_COUNT_CONFLICT') {
         void refetchValuation()
         void refetchStock()
@@ -432,6 +438,7 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
                   {t('dialogs.adjustStock.currentStock', { onHand: formatNumber(currentOnHand) })}
                 </p>
               ) : null}
+              <AdjustReservedInfo reserved={reserved} orders={blockingOrders} />
             </div>
 
             <AdjustModeToggle mode={mode} onChange={changeMode} />

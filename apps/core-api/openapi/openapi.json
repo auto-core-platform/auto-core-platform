@@ -34848,6 +34848,10 @@
           "quantity_available": {
             "type": "number"
           },
+          "availability_clamped": {
+            "type": "boolean",
+            "description": "Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123)"
+          },
           "unit": {
             "type": "string",
             "description": "Unit of measure (pcs, l, m, kg, set)"
@@ -35211,6 +35215,10 @@
           },
           "quantity_available": {
             "type": "number"
+          },
+          "availability_clamped": {
+            "type": "boolean",
+            "description": "Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123)"
           },
           "unit": {
             "type": "string",

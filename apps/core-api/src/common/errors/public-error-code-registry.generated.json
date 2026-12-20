@@ -263,9 +263,7 @@
     },
     "BANK_PERIOD_LOCKED": {
       "public": true,
-      "params": [
-        "lockDay"
-      ]
+      "params": ["lockDay"]
     },
     "BANK_RECONCILIATION_CONFLICT": {
       "public": true,
@@ -1293,9 +1291,7 @@
     },
     "FISCAL_PERIOD_LOCKED": {
       "public": true,
-      "params": [
-        "lockDay"
-      ]
+      "params": ["lockDay"]
     },
     "FISCAL_RECEIPT_ENV_MISMATCH": {
       "public": true,
@@ -3819,6 +3815,10 @@
     "STATION_MISMATCH": {
       "public": false,
       "params": []
+    },
+    "STOCK_ADJUST_BELOW_RESERVED": {
+      "public": true,
+      "params": ["locationName", "reserved", "orderNumbers", "orderIds"]
     },
     "STOCK_ADJUST_BOTH_GIVEN": {
       "public": true,
