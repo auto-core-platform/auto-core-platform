@@ -256,6 +256,57 @@ describe('PurchaseInvoice (e2e)', () => {
     expect(Number(poItem?.quantity_invoiced)).toBe(5);
   });
 
+  it('AUT-2883: allows 19, 7 and 0 % at a German legal entity and names them in the error', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const base = { vendorId, invoiceDate: today, dueDate: today };
+    const post = (vendorInvoiceNumber: string, taxRate: number) =>
+      request(app.getHttpServer())
+        .post('/purchase-invoices')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          ...base,
+          vendorInvoiceNumber,
+          items: [{ description: 'X', quantity: 1, unitPrice: 100, taxRate }],
+        });
+    const setCountry = (country: 'AT' | 'DE') =>
+      prisma.legalEntity.updateMany({
+        where: { tenant_id: tenantId },
+        data: { country_iso: country },
+      });
+
+    await setCountry('DE');
+    try {
+      const policy = await request(app.getHttpServer())
+        .get('/purchase-invoices/tax-policy')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(policy.body).toEqual({
+        country: 'DE',
+        allowedRates: [19, 7, 0],
+        defaultRate: 19,
+      });
+
+      const ok19 = await post('INV-DE-19', 19).expect(201);
+      expect(Number(ok19.body.total_amount)).toBe(119);
+      await post('INV-DE-7', 7).expect(201);
+      await post('INV-DE-0', 0).expect(201);
+      const bad = await post('INV-DE-20', 20).expect(400);
+      expect(bad.body.code).toBe('PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED');
+      expect(bad.body.rates).toBe('19, 7, 0');
+    } finally {
+      await setCountry('AT');
+    }
+
+    const policyAt = await request(app.getHttpServer())
+      .get('/purchase-invoices/tax-policy')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(policyAt.body.allowedRates).toEqual([20, 13, 10, 0]);
+    await post('INV-AT-20', 20).expect(201);
+    const badAt = await post('INV-AT-19', 19).expect(400);
+    expect(badAt.body.rates).toBe('20, 13, 10, 0');
+  });
+
   it('rejects a VAT rate outside 0/10/13/20 with 400 and stores the tax code (AUT-1536)', async () => {
     const base = {
       vendorId: vendorId,
@@ -844,12 +895,20 @@ describe('PurchaseInvoice (e2e)', () => {
     });
 
     it('3 x 0.29 at 20 % gives lines 0.35 and total 1.05; deleting a line keeps total = sum of lines', async () => {
-      const res = await create('ROUND', [line(1, 0.29), line(1, 0.29), line(1, 0.29)]).expect(201);
+      const res = await create('ROUND', [
+        line(1, 0.29),
+        line(1, 0.29),
+        line(1, 0.29),
+      ]).expect(201);
       expect(Number(res.body.total_amount)).toBe(1.05);
-      expect(res.body.lines.map((l: any) => Number(l.line_total))).toEqual([0.35, 0.35, 0.35]);
+      expect(res.body.lines.map((l: any) => Number(l.line_total))).toEqual([
+        0.35, 0.35, 0.35,
+      ]);
 
       await request(app.getHttpServer())
-        .delete(`/purchase-invoices/${res.body.id}/lines/${res.body.lines[0].id}`)
+        .delete(
+          `/purchase-invoices/${res.body.id}/lines/${res.body.lines[0].id}`,
+        )
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
       const after = await request(app.getHttpServer())
@@ -860,7 +919,11 @@ describe('PurchaseInvoice (e2e)', () => {
     });
 
     it('33.33 at 10 %, 13 %, 0 % gives total 107.65', async () => {
-      const res = await create('MIXED', [line(1, 33.33, 10), line(1, 33.33, 13), line(1, 33.33, 0)]).expect(201);
+      const res = await create('MIXED', [
+        line(1, 33.33, 10),
+        line(1, 33.33, 13),
+        line(1, 33.33, 0),
+      ]).expect(201);
       expect(Number(res.body.total_amount)).toBe(107.65);
     });
 
@@ -868,22 +931,32 @@ describe('PurchaseInvoice (e2e)', () => {
       await create('DEC-P', [line(3, 1.005)]).expect(400);
       await create('DEC-Q', [line(1.0005, 10)]).expect(400);
       const count = await prisma.purchaseInvoice.count({
-        where: { vendor_invoice_number: { in: ['AUT2571-DEC-P', 'AUT2571-DEC-Q'] } },
+        where: {
+          vendor_invoice_number: { in: ['AUT2571-DEC-P', 'AUT2571-DEC-Q'] },
+        },
       });
       expect(count).toBe(0);
     });
 
     it('rejects sum -36 and sum 0 on create, and quantity 0', async () => {
-      const negative = await create('NEG', [line(2, 10), line(-5, 10)]).expect(400);
+      const negative = await create('NEG', [line(2, 10), line(-5, 10)]).expect(
+        400,
+      );
       expect(negative.body.code).toBe('PURCHASE_INVOICE_TOTAL_NOT_POSITIVE');
-      const zeroSum = await create('ZERO', [line(1, 10, 0), line(-1, 10, 0)]).expect(400);
+      const zeroSum = await create('ZERO', [
+        line(1, 10, 0),
+        line(-1, 10, 0),
+      ]).expect(400);
       expect(zeroSum.body.code).toBe('PURCHASE_INVOICE_TOTAL_NOT_POSITIVE');
       const zeroQty = await create('QTY0', [line(0, 10)]).expect(400);
       expect(zeroQty.body.code).toBe('PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE');
     });
 
     it('allows a negative line while the sum stays positive and posts it', async () => {
-      const res = await create('DISCOUNT', [line(2, 10, 0), line(-5, 1, 0)]).expect(201);
+      const res = await create('DISCOUNT', [
+        line(2, 10, 0),
+        line(-5, 1, 0),
+      ]).expect(201);
       expect(Number(res.body.total_amount)).toBe(15);
       await request(app.getHttpServer())
         .patch(`/purchase-invoices/${res.body.id}/post`)
@@ -892,7 +965,10 @@ describe('PurchaseInvoice (e2e)', () => {
     });
 
     it('rejects posting a draft whose sum fell to <= 0 after a line was deleted', async () => {
-      const res = await create('POST-NEG', [line(2, 10, 0), line(-1, 15, 0)]).expect(201);
+      const res = await create('POST-NEG', [
+        line(2, 10, 0),
+        line(-1, 15, 0),
+      ]).expect(201);
       const positive = res.body.lines.find((l: any) => Number(l.quantity) > 0);
       await request(app.getHttpServer())
         .delete(`/purchase-invoices/${res.body.id}/lines/${positive.id}`)
