@@ -154,6 +154,9 @@ export class AccountingExportPreviewResponseDto {
   @ApiProperty()
   profileVersion!: number;
 
+  @ApiProperty({ example: 'ACP-RZL-AT-EUR-1' })
+  profileCode!: string;
+
   @ApiProperty()
   previewHash!: string;
 

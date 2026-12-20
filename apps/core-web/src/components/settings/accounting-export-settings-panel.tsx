@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next'
 import { SafeTrans } from '@/lib/i18n'
 import { useSearchParams } from 'react-router-dom'
 import { AutoPreview } from './auto-preview'
+import { RzlDraftFormatNotice } from './rzl-draft-format-notice'
 import { LeftOutNotice, LeftOutRunDetail, generatedToastDescription } from './accounting-export-left-out'
 import { ExportBackToReadinessLink } from './export-back-to-readiness-link'
 import { readAccountingExportScope } from '@/pages/finance/accounting-export-links'
@@ -127,6 +128,21 @@ function getBlockerSettingsLabel(tab: string, t: TFunction<'settings'>): string 
   }
 }
 
+const RZL_PROFILE_CODE = 'ACP-RZL-AT-EUR-1'
+
+/** Draft-format mark next to the export action; the preview names the profile for roles that cannot read it. */
+function ExportRzlDraftMark({
+  preview,
+  profile,
+}: {
+  preview: AccountingExportPreviewResponseDto | null
+  profile: { profile_code?: string | null } | undefined
+}) {
+  const profileCode = preview?.profileCode ?? profile?.profile_code
+  if (profileCode !== RZL_PROFILE_CODE) return null
+  return <RzlDraftFormatNotice testId="rzl-draft-format-notice-export" />
+}
+
 function exportSystemLabel(
   profile: { profile_code?: string | null } | undefined,
   t: TFunction<'settings'>,
@@ -139,7 +155,7 @@ function exportTargetLabel(
   t: TFunction<'settings'>,
 ): string {
   switch (profileCode) {
-    case 'ACP-RZL-AT-EUR-1':
+    case RZL_PROFILE_CODE:
       return t('accountingExport.overlap.systems.rzl')
     case 'ACP-BMD-AT-EUR-1':
       return t('accountingExport.overlap.systems.bmd')
@@ -640,6 +656,7 @@ export function AccountingExportSettingsPanel({
               )}
             </p>
           ) : null}
+          <ExportRzlDraftMark preview={preview} profile={accountingProfile} />
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <AutoPreview allowed={canManageExports} periodReady={periodReady} start={handlePreview} />

@@ -51,6 +51,7 @@ import {
   PurchaseInvoiceDocumentResponseDto,
   PurchaseInvoiceResponseDto,
   PurchaseInvoiceSummaryResponseDto,
+  PurchaseTaxPolicyResponseDto,
 } from './dto/purchase-invoice-response.dto.js';
 import {
   CancelPurchaseInvoiceDto,
@@ -76,6 +77,17 @@ export class PurchaseInvoiceController {
   @ApiCreatedResponse({ type: PurchaseInvoiceResponseDto })
   create(@Body() createDto: CreatePurchaseInvoiceDto) {
     return this.service.create(createDto);
+  }
+
+  @Get('tax-policy')
+  @ApiOperation({
+    operationId: 'PurchaseInvoiceController_taxPolicy',
+    summary:
+      'VAT rates of the active site legal entity country for incoming bills (AUT-2883)',
+  })
+  @ApiOkResponse({ type: PurchaseTaxPolicyResponseDto })
+  taxPolicy() {
+    return this.service.getTaxPolicy();
   }
 
   @Get('duplicate-check')

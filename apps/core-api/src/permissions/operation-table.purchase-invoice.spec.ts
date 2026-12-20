@@ -11,6 +11,7 @@ describe('purchase invoice role matrix (AUT-1521)', () => {
     'cappedCount',
     'summary',
     'duplicateCheck',
+    'taxPolicy',
     'findOne',
     'downloadDocument',
     'post',

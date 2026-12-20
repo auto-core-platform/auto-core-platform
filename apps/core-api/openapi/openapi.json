@@ -2685,6 +2685,28 @@
         ]
       }
     },
+    "/api/purchase-invoices/tax-policy": {
+      "get": {
+        "operationId": "PurchaseInvoiceController_taxPolicy",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseTaxPolicyResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "VAT rates of the active site legal entity country for incoming bills (AUT-2883)",
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
     "/api/purchase-invoices/duplicate-check": {
       "get": {
         "operationId": "PurchaseInvoiceController_duplicateCheck",
@@ -8761,6 +8783,7 @@
                 "INACTIVE_SITE_BLOCKED",
                 "MISSING_CREDITOR_ACCOUNT",
                 "PURCHASE_NUMBER_UNWRITABLE",
+                "EXPORT_AMOUNT_UNWRITABLE",
                 "PURCHASE_PROFILE_UNSUPPORTED",
                 "PURCHASE_TAX_RATE_UNSUPPORTED"
               ]
@@ -9112,6 +9135,46 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ConfirmBankTransactionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankTransactionActionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/bank-reconciliation/transactions/{id}/link-payment": {
+      "post": {
+        "operationId": "BankReconciliationController_linkPayment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkBankPaymentDto"
               }
             }
           }
@@ -10000,7 +10063,17 @@
     "/api/sales-orders": {
       "post": {
         "operationId": "SalesOrderController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "description": "Optional. The same key (per tenant) with the same body returns the first order and creates no second one.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -36808,6 +36881,34 @@
           "createdAt"
         ]
       },
+      "PurchaseTaxPolicyResponseDto": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ]
+          },
+          "allowedRates": {
+            "description": "VAT rates a domestic bill line may carry, standard rate first.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "defaultRate": {
+            "type": "number",
+            "description": "Standard rate preselected for new lines."
+          }
+        },
+        "required": [
+          "country",
+          "allowedRates",
+          "defaultRate"
+        ]
+      },
       "PurchaseInvoiceSummaryBucketDto": {
         "type": "object",
         "properties": {
@@ -37972,6 +38073,12 @@
               "$ref": "#/components/schemas/SourceCategoryDefinitionDto"
             }
           },
+          "optional_source_categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceCategoryDefinitionDto"
+            }
+          },
           "mapping_readiness": {
             "$ref": "#/components/schemas/AccountingProfileReadinessDto"
           }
@@ -37987,6 +38094,7 @@
           "export_missing_fields",
           "mapping_rules",
           "required_source_categories",
+          "optional_source_categories",
           "mapping_readiness"
         ]
       },
@@ -45229,6 +45337,10 @@
           "profileVersion": {
             "type": "number"
           },
+          "profileCode": {
+            "type": "string",
+            "example": "ACP-RZL-AT-EUR-1"
+          },
           "previewHash": {
             "type": "string"
           },
@@ -45273,6 +45385,7 @@
           "dateFrom",
           "dateTo",
           "profileVersion",
+          "profileCode",
           "previewHash",
           "documentCount",
           "leftOut",
@@ -45607,6 +45720,7 @@
               "INACTIVE_SITE_BLOCKED",
               "MISSING_CREDITOR_ACCOUNT",
               "PURCHASE_NUMBER_UNWRITABLE",
+              "EXPORT_AMOUNT_UNWRITABLE",
               "PURCHASE_PROFILE_UNSUPPORTED",
               "PURCHASE_TAX_RATE_UNSUPPORTED"
             ]
@@ -45702,6 +45816,7 @@
               "INACTIVE_SITE_BLOCKED",
               "MISSING_CREDITOR_ACCOUNT",
               "PURCHASE_NUMBER_UNWRITABLE",
+              "EXPORT_AMOUNT_UNWRITABLE",
               "PURCHASE_PROFILE_UNSUPPORTED",
               "PURCHASE_TAX_RATE_UNSUPPORTED"
             ]
@@ -46183,6 +46298,37 @@
           "reasons"
         ]
       },
+      "BankRecordedTransferDto": {
+        "type": "object",
+        "properties": {
+          "paymentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceNumber": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "transferDate": {
+            "type": "string",
+            "example": "2026-11-03",
+            "nullable": true
+          }
+        },
+        "required": [
+          "paymentId",
+          "invoiceId",
+          "invoiceNumber",
+          "amount",
+          "transferDate"
+        ]
+      },
       "BankReferencedInvoiceDto": {
         "type": "object",
         "properties": {
@@ -46227,6 +46373,13 @@
               "$ref": "#/components/schemas/BankSuggestionDto"
             }
           },
+          "recordedTransfers": {
+            "description": "AUT-2913: transfers recorded by hand on a named invoice with the same amount; linking books nothing again.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankRecordedTransferDto"
+            }
+          },
           "referencedInvoices": {
             "type": "array",
             "items": {
@@ -46236,6 +46389,7 @@
         },
         "required": [
           "data",
+          "recordedTransfers",
           "referencedInvoices"
         ]
       },
@@ -46335,6 +46489,10 @@
               "RULES"
             ],
             "default": "MANUAL"
+          },
+          "acknowledgeRecordedTransfer": {
+            "type": "boolean",
+            "description": "AUT-2913: set to book the amount although a transfer of the same amount was recorded on the invoice without a statement."
           }
         },
         "required": [
@@ -46396,6 +46554,33 @@
           "version",
           "unallocatedAmount",
           "allocations"
+        ]
+      },
+      "LinkBankPaymentDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483646,
+            "description": "Version of the transaction the client saw."
+          },
+          "transactionVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483646,
+            "deprecated": true,
+            "description": "Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match."
+          },
+          "paymentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Manually recorded transfer to connect to this statement line."
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "paymentId"
         ]
       },
       "UndoBankTransactionDto": {
@@ -46739,6 +46924,10 @@
           },
           "confirmed_at": {
             "type": "string"
+          },
+          "recorded_transfer": {
+            "type": "boolean",
+            "description": "AUT-2913: a transfer recorded by hand and linked to this line; undo only removes the link."
           }
         },
         "required": [
@@ -46748,7 +46937,8 @@
           "customer_name",
           "amount",
           "confirmed_by_name",
-          "confirmed_at"
+          "confirmed_at",
+          "recorded_transfer"
         ]
       },
       "BankTransactionItemDto": {
@@ -46803,6 +46993,11 @@
           "reference_text": {
             "type": "string",
             "nullable": true
+          },
+          "collective_count": {
+            "type": "number",
+            "nullable": true,
+            "description": "Payments of a collective booking kept as one row (AUT-2911); null otherwise."
           },
           "bank_ref": {
             "type": "string"
@@ -46873,6 +47068,7 @@
           "remitter_name",
           "remitter_iban_last4",
           "reference_text",
+          "collective_count",
           "bank_ref",
           "status",
           "version",
