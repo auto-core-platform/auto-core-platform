@@ -333,6 +333,16 @@ describe('PurchaseInvoiceService', () => {
       expect(storedEntity()).toBe('le-1');
     });
 
+    it('counts only active legal entities for the only-entity fallback', async () => {
+      mockPrisma.legalEntity.findMany.mockResolvedValue([{ id: 'le-1' }]);
+      await service.create(dto);
+      expect(mockPrisma.legalEntity.findMany.mock.calls[0][0].where).toEqual({
+        tenant_id: 'tenant-1',
+        is_active: true,
+      });
+      expect(storedEntity()).toBe('le-1');
+    });
+
     it('stays unassigned with several entities and no active site', async () => {
       mockPrisma.legalEntity.findMany.mockResolvedValue([
         { id: 'le-1' },

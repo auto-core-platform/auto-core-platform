@@ -61,6 +61,21 @@ describe('legal entity of a purchase bill (AUT-2882)', () => {
     expect(getLegalEntityChoice()).toBe('')
   })
 
+  it('offers a bill without entity the select with one active and one inactive entity', () => {
+    setup(['Autohaus GmbH'])
+    vi.mocked(useLegalEntities).mockReturnValue({
+      data: [
+        { id: 'le-1', name: 'Autohaus GmbH', is_active: true },
+        { id: 'le-2', name: 'Alt GmbH', is_active: false },
+      ],
+    } as unknown as ReturnType<typeof useLegalEntities>)
+    const { rerender } = render(<PurchaseBillLegalEntityAssign invoiceId="bill-1" legalEntityId={null} />)
+    expect(screen.getByRole('combobox', { name: 'Rechtsträger' })).toBeInTheDocument()
+
+    rerender(<PurchaseBillLegalEntityAssign invoiceId="bill-1" legalEntityId="le-1" />)
+    expect(screen.queryByRole('combobox', { name: 'Rechtsträger' })).toBeNull()
+  })
+
   it('assigns the entity of a saved bill at once', async () => {
     setup(['Autohaus GmbH', 'Service GmbH'])
     render(<PurchaseBillLegalEntityAssign invoiceId="bill-1" legalEntityId={null} />)

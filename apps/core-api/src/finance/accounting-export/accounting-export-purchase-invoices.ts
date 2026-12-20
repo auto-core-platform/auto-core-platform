@@ -129,7 +129,7 @@ export async function loadOwnedPurchaseInvoices(
       orderBy: [{ invoice_date: 'asc' }, { id: 'asc' }],
     }),
     prisma.legalEntity.findMany({
-      where: { tenant_id: tenantId },
+      where: { tenant_id: tenantId, is_active: true },
       select: { id: true },
     }),
   ]);

@@ -15,15 +15,18 @@ function LegalEntitySelect({
   value,
   onChange,
   disabled,
+  minEntities = 2,
 }: {
   value: string
   onChange: (legalEntityId: string) => void
   disabled?: boolean
+  /** A bill without entity needs the select with a single active entity too: the server may have left it open. */
+  minEntities?: number
 }) {
   const { t } = useTranslation('finance')
   const { data: legalEntities = [] } = useLegalEntities()
   const active = legalEntities.filter((entity) => entity.is_active !== false)
-  if (active.length < 2) return null
+  if (active.length < minEntities) return null
   return (
     <div className="space-y-2 max-w-md">
       <Label htmlFor="purchase-bill-legal-entity">{t('purchaseBills.form.legalEntity')}</Label>
@@ -62,6 +65,7 @@ export function PurchaseBillLegalEntityAssign({ invoiceId, legalEntityId }: { in
   return (
     <LegalEntitySelect
       value={legalEntityId ?? ''}
+      minEntities={legalEntityId ? 2 : 1}
       disabled={assign.isPending}
       onChange={(next) =>
         assign.mutate(

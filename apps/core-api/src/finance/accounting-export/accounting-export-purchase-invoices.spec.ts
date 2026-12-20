@@ -659,6 +659,22 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       ]);
     });
 
+    it('AUT-2882: an unassigned bill belongs to the only active legal entity, inactive ones do not count', async () => {
+      const { prisma } = prismaWith([bill()], ['le-1']);
+      const candidates = await loadAccountingExportCandidates(
+        prisma,
+        't',
+        'le-1',
+        from,
+        to,
+        RULES,
+      );
+      expect(candidates[0].blockers).toEqual([]);
+      expect(
+        (prisma.legalEntity.findMany as jest.Mock).mock.calls[0][0].where,
+      ).toEqual({ tenant_id: 't', is_active: true });
+    });
+
     it('AUT-2882: raises no tenant-wide ownership blocker for a bill without legal entity', async () => {
       const { prisma } = prismaWith([bill()], ['le-1', 'le-2']);
       expect(

@@ -159,7 +159,7 @@ export class PurchaseInvoiceService {
       return activeSite.legal_entity_id;
     }
     const entities = await this.prisma.legalEntity.findMany({
-      where: { tenant_id: tenantId },
+      where: { tenant_id: tenantId, is_active: true },
       select: { id: true },
       take: 2,
     });
