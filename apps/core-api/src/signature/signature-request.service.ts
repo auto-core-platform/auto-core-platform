@@ -11,6 +11,7 @@ import type {
 } from '@prisma/client';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
+import { findErasedCustomerIds } from '../audit/audit-erased-customers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SignatureDispatchTaskService } from './signature-dispatch-task.service.js';
 import {
@@ -51,6 +52,8 @@ export type OpenRequestScope = {
   workshopEstimateVersionId?: string;
   /** Every version of this estimate except `exceptVersionId`. */
   estimateId?: string;
+  /** Every open request of this customer (GDPR erasure). */
+  customerId?: string;
   exceptVersionId?: string;
   exceptRequestId?: string;
 };
@@ -64,7 +67,8 @@ export type SignatureCancelReason =
   | 'ESTIMATE_SUPERSEDED'
   | 'ESTIMATE_DECIDED'
   | 'ESTIMATE_EXPIRED'
-  | 'TEMPLATE_SUPERSEDED';
+  | 'TEMPLATE_SUPERSEDED'
+  | 'CUSTOMER_ERASED';
 
 /** The optional columns of a new request, `null` where the input leaves them out. */
 function optionalLinks(input: CreateSignatureRequestInput) {
@@ -99,6 +103,7 @@ export class SignatureRequestService {
     input: CreateSignatureRequestInput,
     now = new Date(),
   ): Promise<SignatureRequest> {
+    await this.assertCustomerNotErased(tx, input.tenantId, input.customerId);
     const id = randomUUID().toLowerCase();
     const request = await tx.signatureRequest.create({
       data: {
@@ -127,6 +132,23 @@ export class SignatureRequestService {
       details: { kind: input.kind, channel: input.channel },
     });
     return request;
+  }
+
+  /**
+   * A customer erased under GDPR Art. 17 gets no new request (AUT-2818).
+   */
+  private async assertCustomerNotErased(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    customerId: string,
+  ): Promise<void> {
+    const erased = await findErasedCustomerIds(tx, tenantId, [customerId]);
+    if (erased.has(customerId)) {
+      throw new ConflictException({
+        code: 'SIGNATURE_CUSTOMER_ERASED',
+        message: 'No signature request for an erased customer.',
+      });
+    }
   }
 
   /** Wakes the dispatch worker. A failed enqueue is not an error: the sync cron re-enqueues a stale PREPARING request. */
@@ -364,6 +386,7 @@ function openRequestWhere(
   return {
     tenant_id: scope.tenantId,
     status: { in: [...OPEN_STATUSES] },
+    ...(scope.customerId ? { customer_id: scope.customerId } : {}),
     ...(scope.exceptRequestId ? { id: { not: scope.exceptRequestId } } : {}),
     ...(scope.workshopEstimateVersionId
       ? { workshop_estimate_version_id: scope.workshopEstimateVersionId }

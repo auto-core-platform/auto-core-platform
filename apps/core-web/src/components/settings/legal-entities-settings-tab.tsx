@@ -1,9 +1,11 @@
 import * as React from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
+import { RzlDraftFormatNotice } from '@/components/settings/rzl-draft-format-notice'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
+import { LegalEntityBankAccounts } from './legal-entity-bank-accounts'
 import { LegalEntityDeactivateDialog } from './legal-entity-deactivate-dialog'
 
 import {
@@ -61,6 +63,8 @@ import {
   applySuggestedRevenueAccounts,
   countApplicableSuggestions,
   findCategoriesWithoutAccount,
+  isSameCategory,
+  mergeOptionalCategories,
 } from './accounting-mapping-suggestions'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { ShopSuppliesCard } from './ShopSuppliesCard'
@@ -922,6 +926,7 @@ export function LegalEntityAccountingProfileForm({
                 {t('legalEntities.profile.rzl.useSuggested')}
               </Button>
             </div>
+            <RzlDraftFormatNotice />
             <div className="grid gap-4 md:grid-cols-4">
               <div className="grid gap-2">
                 <Label htmlFor="profile-rzl-firm-number">{t('legalEntities.profile.rzl.firmNumber')}</Label>
@@ -1049,7 +1054,11 @@ export function LegalEntityAccountingProfileForm({
           </Button>
         </div>
         <AccountingMappingRulesList
-          categories={profile.required_source_categories}
+          categories={mergeOptionalCategories(
+            profile.required_source_categories,
+            profile.optional_source_categories,
+          )}
+          optionalCategories={profile.optional_source_categories}
           mappingRules={form.mappingRules}
           onUpdateMappingField={updateMappingField}
         />
@@ -1064,10 +1073,13 @@ function RevenueAccountField({
   id,
   category,
   rule,
+  optional = false,
   onUpdateMappingField,
 }: {
   id?: string
   category: SourceCategoryDefinition
+  /** Optional extra-rate rows may stay empty: no missing styling or text. */
+  optional?: boolean
   rule: AccountingMappingRule | undefined
   onUpdateMappingField: (
     category: SourceCategoryDefinition,
@@ -1076,7 +1088,7 @@ function RevenueAccountField({
 }) {
   const { t } = useTranslation('settings')
   const value = rule?.revenueAccount ?? ''
-  const isMissing = value.trim().length === 0
+  const isMissing = !optional && value.trim().length === 0
   const suggestion = category.suggestedRevenueAccount?.trim() ?? ''
 
   return (
@@ -1107,10 +1119,12 @@ function RevenueAccountField({
 function AccountingMappingRuleCard({
   category,
   rule,
+  optional,
   onUpdateMappingField,
 }: {
   category: SourceCategoryDefinition
   rule: AccountingMappingRule | undefined
+  optional: boolean
   onUpdateMappingField: (
     category: SourceCategoryDefinition,
     updates: Partial<AccountingMappingRule>,
@@ -1137,6 +1151,7 @@ function AccountingMappingRuleCard({
             id={`mapping-rev-${rowKey}`}
             category={category}
             rule={rule}
+            optional={optional}
             onUpdateMappingField={onUpdateMappingField}
           />
         </div>
@@ -1178,10 +1193,12 @@ function AccountingMappingRuleCard({
 
 function AccountingMappingRulesList({
   categories,
+  optionalCategories,
   mappingRules,
   onUpdateMappingField,
 }: {
   categories: SourceCategoryDefinition[]
+  optionalCategories: SourceCategoryDefinition[]
   mappingRules: AccountingMappingRule[]
   onUpdateMappingField: (
     category: SourceCategoryDefinition,
@@ -1190,6 +1207,8 @@ function AccountingMappingRulesList({
 }) {
   const { t } = useTranslation('settings')
   const isMobile = useIsMobile()
+  const isOptional = (category: SourceCategoryDefinition) =>
+    optionalCategories.some((candidate) => isSameCategory(candidate, category))
 
   if (isMobile) {
     return (
@@ -1199,6 +1218,7 @@ function AccountingMappingRulesList({
             key={`${category.key}:${category.taxMode}:${category.taxRate}`}
             category={category}
             rule={findMappingRule(mappingRules, category)}
+            optional={isOptional(category)}
             onUpdateMappingField={onUpdateMappingField}
           />
         ))}
@@ -1232,6 +1252,7 @@ function AccountingMappingRulesList({
                 <RevenueAccountField
                   category={category}
                   rule={rule}
+                  optional={isOptional(category)}
                   onUpdateMappingField={onUpdateMappingField}
                 />
               </TableCell>
@@ -1488,6 +1509,7 @@ function LegalEntitySellerForm({
             onChange={(event) => updateField('bankName', event.target.value)}
           />
         </div>
+        <LegalEntityBankAccounts legalEntityId={entity.id} />
 
         <div className="grid gap-2">
           <Label htmlFor="seller-email">{t('legalEntities.seller.fields.email')}</Label>

@@ -19,6 +19,7 @@ function entry(over: Partial<ParsedCamt053Entry>): ParsedCamt053Entry {
     remitterName: null,
     remitterIban: null,
     referenceText: null,
+    isReturnDebit: false,
     ...over,
   };
 }

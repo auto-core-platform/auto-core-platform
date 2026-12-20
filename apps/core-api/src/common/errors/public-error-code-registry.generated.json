@@ -256,6 +256,10 @@
       "public": true,
       "params": []
     },
+    "BANK_DUPLICATE_MANUAL_PAYMENT": {
+      "public": true,
+      "params": []
+    },
     "BANK_EXPORT_NOTHING_NEW": {
       "public": true,
       "params": []
@@ -324,6 +328,10 @@
       "params": []
     },
     "BANK_UNDO_NOT_LATEST": {
+      "public": true,
+      "params": []
+    },
+    "BANK_UNLINK_EXPORTED": {
       "public": true,
       "params": []
     },
@@ -743,6 +751,10 @@
       "public": true,
       "params": []
     },
+    "CREDIT_AMOUNT_EXCEEDS_CREDIT": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_AMOUNT_INVALID": {
       "public": true,
       "params": []
@@ -763,6 +775,10 @@
       "public": true,
       "params": []
     },
+    "CREDIT_MOVEMENT_NOT_REVERSIBLE": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_NOTE_REASON_REQUIRED": {
       "public": true,
       "params": []
@@ -772,6 +788,14 @@
       "params": []
     },
     "CREDIT_NOTE_STALE": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_OFFSET_TARGET_INVALID": {
       "public": true,
       "params": []
     },
@@ -1274,6 +1298,10 @@
       "public": false,
       "params": []
     },
+    "EXPORT_AMOUNT_UNWRITABLE": {
+      "public": false,
+      "params": []
+    },
     "EXPORT_BLOCKED": {
       "public": true,
       "params": []
@@ -1441,6 +1469,18 @@
     "HR_FIELD_TOO_LONG": {
       "public": true,
       "params": []
+    },
+    "HR_WORK_SCHEDULE_VERSION_CONFLICT": {
+      "public": true,
+      "params": [
+        "conflictingEffectiveFrom"
+      ]
+    },
+    "HR_WORK_SCHEDULE_VERSION_STARTED": {
+      "public": true,
+      "params": [
+        "conflictingEffectiveFrom"
+      ]
     },
     "HTTP_400": {
       "public": true,
@@ -1798,6 +1838,14 @@
       "public": true,
       "params": []
     },
+    "IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_OPEN_ITEM_SNAPSHOT_HAS_ERRORS": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_OWNER_CONTACT_CONFLICT": {
       "public": true,
       "params": []
@@ -1835,6 +1883,14 @@
       "params": []
     },
     "IMPORT_SKU_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_SNAPSHOT_DATE_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_SNAPSHOT_OLDER_THAN_CURRENT": {
       "public": true,
       "params": []
     },
@@ -2392,6 +2448,10 @@
       "public": false,
       "params": []
     },
+    "LEGAL_ENTITY_BANK_ACCOUNT_IBAN_INVALID": {
+      "public": true,
+      "params": []
+    },
     "LEGAL_ENTITY_BIC_INVALID": {
       "public": true,
       "params": []
@@ -2405,6 +2465,10 @@
       "params": []
     },
     "LEGAL_ENTITY_IBAN_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "LEGAL_ENTITY_IBAN_IN_USE": {
       "public": true,
       "params": []
     },
@@ -3369,7 +3433,9 @@
     },
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": {
       "public": true,
-      "params": []
+      "params": [
+        "rates"
+      ]
     },
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE": {
       "public": true,
@@ -3401,6 +3467,10 @@
     },
     "PURCHASE_INVOICE_UNIT_PRICE_TOO_MANY_DECIMALS": {
       "public": true,
+      "params": []
+    },
+    "PURCHASE_NUMBER_UNWRITABLE": {
+      "public": false,
       "params": []
     },
     "PURCHASE_ORDER_CANCELLED_READ_ONLY": {
@@ -3936,6 +4006,10 @@
       "public": true,
       "params": []
     },
+    "SIGNATURE_CUSTOMER_ERASED": {
+      "public": true,
+      "params": []
+    },
     "SIGNATURE_LINK_EMAIL_INCOMPLETE": {
       "public": true,
       "params": []
@@ -4249,6 +4323,12 @@
     "TASK_LINE_NOT_FOUND": {
       "public": true,
       "params": []
+    },
+    "TENANT_CONTEXT_MISMATCH": {
+      "public": true,
+      "params": [
+        "activeTenantId"
+      ]
     },
     "TENANT_INACTIVE": {
       "public": true,
@@ -4823,6 +4903,26 @@
       "params": [
         "customerName"
       ]
+    },
+    "VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_REVERSAL_NOT_INVOICED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_REVERSAL_TRADE_IN": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": {
+      "public": true,
+      "params": []
     },
     "VEHICLE_STALE_PROPOSAL": {
       "public": false,

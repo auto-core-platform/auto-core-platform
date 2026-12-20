@@ -1180,6 +1180,7 @@
       "InvoiceItem": "Invoice item",
       "LaborCategory": "Labor category",
       "LaborEntry": "Labor entry",
+      "LaborEntryCorrection": "Labor entry correction",
       "LaborOperation": "Labor operation",
       "LaborPackageItem": "Labor package item",
       "LaborPackageVersion": "Labor package",
@@ -2110,7 +2111,27 @@
         "steuercode13": "Steuercode 13%",
         "steuercode10": "Steuercode 10%",
         "enabledTitle": "RZL export enabled",
-        "notReleased": "Not released in this environment."
+        "notReleased": "Not released in this environment.",
+        "draft": {
+          "text": "Draft format. Please agree it with your tax advisor before the first import.",
+          "columnsAria": "File columns",
+          "columnsTitle": "File columns (ACP draft, not the official RZL format)",
+          "columns": {
+            "recordType": "SATZART: always “B” (booking)",
+            "bookingType": "BUCHUNGSART: AR invoice, AG credit note",
+            "documentDate": "BELEGDATUM: DD.MM.YYYY",
+            "documentNumber": "BELEGNUMMER: document number",
+            "debitCredit": "SOLL_HABEN: S invoice, H credit note",
+            "amount": "BETRAG: gross, decimal comma, unsigned",
+            "account": "KONTO: collective debtor account",
+            "counterAccount": "GEGENKONTO: revenue account of the line",
+            "taxCode": "STEUERCODE: from the profile (20 / 13 / 10%)",
+            "bookingText": "BUCHUNGSTEXT: 60 characters at most",
+            "openItemNumber": "OP_BELEGNUMMER: invoice, original for a credit note",
+            "openItemMode": "OP_MODUS: E opened, M reduced",
+            "costCenter": "KOSTENSTELLE: always empty"
+          }
+        }
       },
       "mappings": {
         "title": "Source category mappings",
@@ -2208,6 +2229,23 @@
       "confirmText": "The legal entity becomes inactive. You can reactivate it anytime.",
       "openSites": "Go to sites",
       "close": "Close"
+    },
+    "bankAccounts": {
+      "title": "Additional receiving accounts",
+      "hintLabel": "Show hint about additional accounts",
+      "empty": "No additional accounts.",
+      "label": "Label",
+      "add": "Add account",
+      "reasonIban": "Enter an IBAN first.",
+      "added": "Account added.",
+      "addFailed": "Could not add the account.",
+      "removed": "Account removed.",
+      "removeFailed": "Could not remove the account.",
+      "loadFailed": "Could not load the accounts.",
+      "removeAria": "Remove account {{iban}}",
+      "accountsInfo": "Statements of these accounts can be imported in bank reconciliation. Invoices still show the IBAN above. An IBAN belongs to exactly one legal entity.",
+      "ibanLabel": "New account",
+      "ibanPlaceholder": "AT00 0000 0000 0000 0000"
     }
   },
   "accountingExport": {
@@ -2334,6 +2372,7 @@
     "leftOut": {
       "summary_one": "{{count}} document is missing from the file ({{amount}}), please book it manually.",
       "summary_other": "{{count}} documents are missing from the file ({{amount}}), please book them manually.",
+      "showInReadiness": "Show in readiness",
       "download": "Download list",
       "noNumber": "No number",
       "historySummary_one": "{{count}} document not in the file ({{amount}})",
@@ -2499,6 +2538,12 @@
         "badge": "Price jump > {{percent}}%",
         "acceptRow": "Accept price jump"
       },
+      "snapshotBlocked": {
+        "title_one": "{{count}} row faulty",
+        "title_other": "{{count}} rows faulty",
+        "nextStep": "The new snapshot is only applied once all rows are valid. Download the error list, fix the file and import the whole file again.",
+        "reason": "Faulty rows: fix the file and import it again"
+      },
       "maxErrors": "Max errors to allow apply",
       "rowFilter": "Row filter",
       "filter": {
@@ -2555,6 +2600,9 @@
       "priceJumps": "Price jumps accepted: {{value}}",
       "priceJumpsAll": "All",
       "priceJumpsRows": "{{rows}} rows",
+      "olderSnapshotHint": "The file is older than the current state. Applying replaces it.",
+      "olderSnapshotAccept": "I confirm replacing the newer state",
+      "olderSnapshotReason": "Confirm the replacement first",
       "confirm": "Confirm"
     },
     "toast": {
@@ -2583,6 +2631,8 @@
       "description": "All imports for this tenant, newest first.",
       "empty": "No imports yet.",
       "loadFailed": "Could not load import history.",
+      "notApplied": "Not applied",
+      "currentSnapshot": "Current snapshot",
       "anonymousUser": "Unknown",
       "rowAria": "Import {{file}}",
       "totals": "New {{create}} · Updated {{update}} · Skipped {{skip}} · Errors {{error}}",

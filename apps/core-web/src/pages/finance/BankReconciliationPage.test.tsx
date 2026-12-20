@@ -881,6 +881,29 @@ describe('BankReconciliationPage persistent undo (AUT-1098)', () => {
     expect(screen.queryByRole('button', { name: deFinance.bankReconciliation.actions.undo })).not.toBeInTheDocument()
   })
 
+  it('offers undo on a debit that a person ignored (AUT-2914), unlike one skipped on import', async () => {
+    const ignoredByPerson = {
+      ...TX_IGNORED_DEBIT,
+      ignored_reason: 'Keine Rechnung in ACP',
+      ignored_by: 'buchhaltung@example.com',
+      ignored_at: '2026-11-12T09:30:00.000Z',
+    }
+    mockFetchWithAuth.mockImplementation(async (url: string) => {
+      if (url.includes('status=IGNORED')) {
+        const debits = url.includes('direction=DEBIT')
+        return jsonResponse({ data: debits ? [ignoredByPerson] : [], meta: { nextCursor: null, hasNextPage: false } })
+      }
+      return jsonResponse({ data: [], meta: { nextCursor: null, hasNextPage: false } })
+    })
+
+    renderPage()
+    openTab('Ignoriert')
+    fireEvent.click(await screen.findByRole('button', { name: deFinance.bankReconciliation.ignored.debits }))
+    fireEvent.click(await screen.findByRole('option', { name: /Debit Lieferant/i }))
+    expect(await screen.findByTestId('bank-ignored-detail')).toHaveTextContent('Keine Rechnung in ACP')
+    expect(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.undo })).toBeEnabled()
+  })
+
   it('Scenario 3: hides undo button and Cmd+K undo action for roles without bank-reconciliation access', async () => {
     mockActiveRole = null
     mockFetchWithAuth.mockImplementation(async (url: string) => {
@@ -1493,6 +1516,10 @@ describe('BankReconciliationPage ignore reason (AUT-1320)', () => {
       }
       if (url === '/api/bank-reconciliation/transactions/tx-2/suggestions') return jsonResponse({ data: [] })
       if (url === '/api/bank-reconciliation/transactions/tx-2/ignore' && init?.method === 'POST') {
+        if (ignoreStatus === 0) throw new TypeError('Failed to fetch')
+        if (ignoreStatus === 409) {
+          return jsonResponse({ statusCode: 409, code: 'BANK_RECONCILIATION_CONFLICT', message: 'nope' }, 409)
+        }
         if (ignoreStatus !== 200) return jsonResponse({ message: 'nope' }, ignoreStatus)
         return jsonResponse({ id: 'tx-2', status: 'IGNORED', version: 2, unallocatedAmount: '400.00', allocations: [] })
       }
@@ -1546,7 +1573,7 @@ describe('BankReconciliationPage ignore reason (AUT-1320)', () => {
 
   it('shows the ignoreFailed toast when the ignore request fails', async () => {
     const errorSpy = vi.spyOn(toast, 'error')
-    mockIgnoreApi(500)
+    mockIgnoreApi(0)
     renderPage()
     expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
 

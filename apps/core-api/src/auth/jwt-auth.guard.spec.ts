@@ -28,7 +28,14 @@ const ADMIN_USER = {
 function buildGuard(
   user: object,
   handlerMetadata: Record<string, boolean> = {},
-): { guard: JwtAuthGuard; context: ExecutionContext } {
+  request: { method?: string; url?: string } = {},
+): {
+  guard: JwtAuthGuard;
+  context: ExecutionContext;
+  authenticateBearerToken: jest.Mock<
+    (header: string, options: object) => Promise<object>
+  >;
+} {
   const reflector = new Reflector();
   jest
     .spyOn(reflector, 'getAllAndOverride')
@@ -40,11 +47,10 @@ function buildGuard(
       return undefined;
     });
 
-  const authService = {
-    authenticateBearerToken: jest
-      .fn<() => Promise<object>>()
-      .mockResolvedValue(user),
-  };
+  const authenticateBearerToken = jest
+    .fn<(header: string, options: object) => Promise<object>>()
+    .mockResolvedValue(user);
+  const authService = { authenticateBearerToken };
 
   const tenantContext = {
     setAuthenticatedUser: jest.fn<() => void>(),
@@ -57,6 +63,8 @@ function buildGuard(
   );
 
   const mockRequest = {
+    method: request.method ?? 'GET',
+    url: request.url ?? '/api/customers',
     headers: { authorization: 'Bearer test-token' },
     user: undefined as unknown,
   };
@@ -67,7 +75,7 @@ function buildGuard(
     switchToHttp: () => ({ getRequest: () => mockRequest }),
   } as unknown as ExecutionContext;
 
-  return { guard, context };
+  return { guard, context, authenticateBearerToken };
 }
 
 describe('JwtAuthGuard — mechanic-mode restrictions (ADR-0014 §8.2)', () => {
@@ -129,4 +137,40 @@ describe('JwtAuthGuard — mechanic-mode restrictions (ADR-0014 §8.2)', () => {
     );
     await expect(guard.canActivate(context)).resolves.toBe(true);
   });
+});
+
+describe('JwtAuthGuard — tenant pinning (AUT-3220)', () => {
+  function run(method: string, url = '/api/customers') {
+    return buildGuard(ADMIN_USER, {}, { method, url });
+  }
+
+  it.each(['POST', 'PATCH', 'PUT', 'DELETE'])(
+    'authenticates %s without switching to another tenant',
+    async (method) => {
+      const { guard, context, authenticateBearerToken } = run(method);
+      await guard.canActivate(context);
+      expect(authenticateBearerToken).toHaveBeenCalledWith('Bearer test-token', {
+        pinActiveTenant: true,
+      });
+    },
+  );
+
+  it('keeps the recovering fallback for GET', async () => {
+    const { guard, context, authenticateBearerToken } = run('GET');
+    await guard.canActivate(context);
+    expect(authenticateBearerToken).toHaveBeenCalledWith('Bearer test-token', {
+      pinActiveTenant: false,
+    });
+  });
+
+  it.each(['/api/auth/logout', '/api/auth/switch-tenant', '/api/auth/scope-context'])(
+    'does not pin POST %s, so a locked tenant cannot block recovery',
+    async (url) => {
+      const { guard, context, authenticateBearerToken } = run('POST', url);
+      await guard.canActivate(context);
+      expect(authenticateBearerToken).toHaveBeenCalledWith('Bearer test-token', {
+        pinActiveTenant: false,
+      });
+    },
+  );
 });

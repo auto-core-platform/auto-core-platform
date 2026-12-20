@@ -107,6 +107,7 @@ describe('parseCamt053', () => {
       remitterName: 'Muster GmbH',
       remitterIban: 'AT483200000012345864',
       referenceText: 'Rechnung RE-2026-0042',
+      isReturnDebit: false,
     });
 
     expect(stmt.entries[1]).toMatchObject({
@@ -279,5 +280,143 @@ describe('parseCamt053', () => {
       const result = parseCamt053(entryXml({ name: 'A&#x20AC;&#9;B' }));
       expect(result.statements[0].entries[0].remitterName).toBe('A€\tB');
     });
+  });
+
+  describe('AUT-2911 collective booking', () => {
+    const tx = (name: string, amt: string | null, ref: string) => `
+          <TxDtls>
+            ${amt ? `<AmtDtls><TxAmt><Amt Ccy="EUR">${amt}</Amt></TxAmt></AmtDtls>` : ''}
+            <RltdPties><Dbtr><Nm>${name}</Nm></Dbtr></RltdPties>
+            <RmtInf><Ustrd>${ref}</Ustrd></RmtInf>
+          </TxDtls>`;
+    const collective = (
+      a: string | null,
+      b: string | null,
+    ) => `<?xml version="1.0"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt><Stmt>
+  <Acct><Id><IBAN>AT611904300234573201</IBAN></Id></Acct>
+  <Ntry><Amt Ccy="EUR">5000.00</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts>BOOK</Sts>
+    <BookgDt><Dt>2026-11-10</Dt></BookgDt><AcctSvcrRef>SAMMEL-1</AcctSvcrRef>
+    <NtryDtls>${tx('Johanna Huber', a, 'RE-2026-0034')}${tx('Markus Gruber', b, 'RE-2026-0036')}
+    </NtryDtls></Ntry>
+</Stmt></BkToCstmrStmt></Document>`;
+
+    it('splits two payments with amounts into two entries that sum to the booking', () => {
+      const entries = parseCamt053(collective('2780.16', '2219.84'))
+        .statements[0].entries;
+      expect(entries.map((e) => e.amount)).toEqual(['2780.16', '2219.84']);
+      expect(entries.map((e) => e.remitterName)).toEqual([
+        'Johanna Huber',
+        'Markus Gruber',
+      ]);
+      expect(entries.map((e) => e.referenceText)).toEqual([
+        'RE-2026-0034',
+        'RE-2026-0036',
+      ]);
+      expect(new Set(entries.map((e) => e.bankRef)).size).toBe(2);
+      expect(entries[0].collectiveParent).toEqual({
+        bankRef: 'SAMMEL-1',
+        amount: '5000.00',
+      });
+    });
+
+    it.each([
+      ['an amount is missing', '2780.16', null],
+      ['the amounts do not add up', '2780.16', '2000.00'],
+    ])(
+      'keeps one entry with the count and all names and purposes when %s',
+      (_case, a, b) => {
+        const entries = parseCamt053(collective(a, b)).statements[0].entries;
+        expect(entries).toHaveLength(1);
+        expect(entries[0].amount).toBe('5000.00');
+        expect(entries[0].collectiveCount).toBe(2);
+        expect(entries[0].remitterIban).toBeNull();
+        expect(entries[0].remitterName).toBe('Johanna Huber / Markus Gruber');
+        expect(entries[0].referenceText).toBe('RE-2026-0034 / RE-2026-0036');
+      },
+    );
+
+    it('keys split payments by their own reference when each has one', () => {
+      const xml = collective('2780.16', '2219.84')
+        .replace(
+          '<RltdPties><Dbtr><Nm>Johanna',
+          '<Refs><TxId>A</TxId></Refs><RltdPties><Dbtr><Nm>Johanna',
+        )
+        .replace(
+          '<RltdPties><Dbtr><Nm>Markus',
+          '<Refs><TxId>B</TxId></Refs><RltdPties><Dbtr><Nm>Markus',
+        );
+      const refs = parseCamt053(xml).statements[0].entries.map(
+        (e) => e.bankRef,
+      );
+      expect(refs).toEqual(['SAMMEL-1/A', 'SAMMEL-1/B']);
+    });
+  });
+});
+
+describe('parseCamt053 payee account of a debit (AUT-2914)', () => {
+  const debit = (parties: string) => `<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt><Stmt>
+  <Id>S1</Id><Acct><Id><IBAN>AT611904300234573201</IBAN></Id></Acct>
+  <Ntry><Amt Ccy="EUR">763.20</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts>
+    <BookgDt><Dt>2026-11-10</Dt></BookgDt><AcctSvcrRef>D-1</AcctSvcrRef>
+    <NtryDtls><TxDtls><RltdPties>${parties}</RltdPties></TxDtls></NtryDtls></Ntry>
+</Stmt></BkToCstmrStmt></Document>`;
+
+  it('reads the creditor account, not our own debtor account', () => {
+    const entry = parseCamt053(
+      debit(`<Dbtr><Nm>Wir GmbH</Nm></Dbtr>
+        <DbtrAcct><Id><IBAN>AT611904300234573201</IBAN></Id></DbtrAcct>
+        <Cdtr><Nm>Teile Lieferant GmbH</Nm></Cdtr>
+        <CdtrAcct><Id><IBAN>de89 3704 0044 0532 0130 00</IBAN></Id></CdtrAcct>`),
+    ).statements[0].entries[0];
+    expect(entry.remitterIban).toBe('DE89370400440532013000');
+    expect(entry.remitterName).toBe('Teile Lieferant GmbH');
+  });
+
+  it('has no payee account when only our own debtor account is given', () => {
+    const entry = parseCamt053(
+      debit(`<DbtrAcct><Id><IBAN>AT611904300234573201</IBAN></Id></DbtrAcct>`),
+    ).statements[0].entries[0];
+    expect(entry.remitterIban).toBeNull();
+  });
+});
+
+describe('parseCamt053 return debits (AUT-2912)', () => {
+  const entry = (indicator: string, extra: string, details = '') => `
+    <Ntry>
+      <Amt Ccy="EUR">2734.08</Amt>
+      <CdtDbtInd>${indicator}</CdtDbtInd>
+      ${extra}
+      <Sts>BOOK</Sts>
+      <BookgDt><Dt>2026-11-11</Dt></BookgDt>
+      <AcctSvcrRef>REF-${indicator}-${extra.length}</AcctSvcrRef>
+      <NtryDtls><TxDtls>${details}</TxDtls></NtryDtls>
+    </Ntry>`;
+  const file = (entries: string) => `<?xml version="1.0"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt><Stmt>
+  <Id>S</Id><Acct><Id><IBAN>AT611904300234573201</IBAN></Id></Acct>${entries}
+</Stmt></BkToCstmrStmt></Document>`;
+  const flags = (xml: string) =>
+    parseCamt053(file(xml)).statements[0].entries.map((e) => e.isReturnDebit);
+
+  it('flags a debit with RvslInd true as a return debit', () => {
+    expect(flags(entry('DBIT', '<RvslInd>true</RvslInd>'))).toEqual([true]);
+  });
+
+  it('flags a debit with return info (RtrInf) as a return debit', () => {
+    expect(
+      flags(entry('DBIT', '', '<RtrInf><Rsn><Cd>AM04</Cd></Rsn></RtrInf>')),
+    ).toEqual([true]);
+  });
+
+  it('keeps ordinary debits, RvslInd false and credits unflagged', () => {
+    expect(
+      flags(
+        entry('DBIT', '') +
+          entry('DBIT', '<RvslInd>false</RvslInd>') +
+          entry('CRDT', '<RvslInd>true</RvslInd>'),
+      ),
+    ).toEqual([false, false, false]);
   });
 });

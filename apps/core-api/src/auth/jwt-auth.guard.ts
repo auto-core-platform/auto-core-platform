@@ -13,6 +13,7 @@ import { IS_PUBLIC_KEY } from '../common/decorators/public.decorator.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { assertLegacySessionAccess } from '../permissions/legacy-session-access.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
+import { isSessionRoute, READ_METHODS } from './tenant-context-write.guard.js';
 import { AuthService } from './auth.service.js';
 import {
   isApiKeyPrincipal,
@@ -53,13 +54,18 @@ export class JwtAuthGuard implements CanActivate {
       return true;
     }
 
+    // Session routes (tenant switch, handshake, logout) are how a user recovers from a locked tenant: never pinned.
+    const pinActiveTenant =
+      !READ_METHODS.has(request.method.toUpperCase()) &&
+      !isSessionRoute(request);
     request.user = allowPlatformAdmin
       ? await this.authService.authenticateBearerToken(
           request.headers.authorization,
-          { allowPlatformAdmin: true },
+          { allowPlatformAdmin: true, pinActiveTenant },
         )
       : await this.authService.authenticateBearerToken(
           request.headers.authorization,
+          { pinActiveTenant },
         );
 
     if (request.user.tenantId) {

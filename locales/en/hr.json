@@ -224,7 +224,8 @@
         "submit": "Correct",
         "success": "Entry corrected",
         "successFor": "{{name}}: {{entry}} on {{date}} corrected",
-        "reasonMissing": "Reason missing"
+        "reasonMissing": "Reason missing",
+        "autoCloseLabor": "Task time that ended automatically will end at {{time}} too."
       },
       "cancel": {
         "title": "Cancel time entry",
@@ -336,6 +337,7 @@
     "resumeFromDoctor": "Back from doctor"
   },
   "punchConfirm": {
+    "offline": "No network. Not recorded, please tap again.",
     "CLOCK_IN": "Clocked in at {{time}}",
     "PAUSE": "Pause from {{time}}",
     "DOCTOR": "Doctor from {{time}}",
@@ -564,6 +566,19 @@
     "saving": "Saving…",
     "newVersion": "New version",
     "hideNewVersion": "Cancel",
+    "upcomingVersions": "Planned versions",
+    "editVersion": "Edit",
+    "editVersionAria": "Edit version from {{date}}",
+    "deleteVersion": "Delete",
+    "deleteVersionAria": "Delete version from {{date}}",
+    "deleteTitle": "Delete version?",
+    "deleteDescription": "The version from {{date}} will be removed.",
+    "cancel": "Cancel",
+    "saveVersion": "Save changes",
+    "farFutureTitle": "Date far in the future",
+    "farFutureDescription": "This version only applies from {{date}}, over 12 months away. Is the year right?",
+    "farFutureBack": "Change date",
+    "farFutureConfirm": "Date is right",
     "previousVersions": "Previous versions",
     "fromDate": "From {{date}}",
     "loading": "Loading work schedule…",
@@ -594,6 +609,9 @@
       "updateFailed": "Failed to update work schedule",
       "effectiveDateRequired": "Effective date is required for a new schedule version",
       "siteRequired": "A site is required for a work schedule",
+      "deleted": "Version deleted",
+      "deleteFailed": "Version could not be deleted",
+      "versionUpdated": "Version updated",
       "versionCreated": "Work schedule version created",
       "createFailed": "Failed to create work schedule version"
     },

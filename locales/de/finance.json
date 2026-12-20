@@ -152,6 +152,8 @@
       "CANCELLED_DOCUMENT": "Storniert",
       "INACTIVE_SITE_BLOCKED": "Inaktiver Standort",
       "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto fehlt",
+      "EXPORT_AMOUNT_UNWRITABLE": "Betrag nicht exportierbar",
+      "PURCHASE_NUMBER_UNWRITABLE": "Rechnungsnummer nicht exportierbar",
       "PURCHASE_PROFILE_UNSUPPORTED": "Profil ohne Eingangsrechnungen",
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Steuersatz ohne Vorsteuerschlüssel"
     },
@@ -175,6 +177,8 @@
       "CANCELLED_DOCUMENT": "Stornierte Rechnung: fehlt in der Datei. Nur bei Bedarf manuell buchen.",
       "INACTIVE_SITE_BLOCKED": "Beleg einem aktiven Standort zuordnen.",
       "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto beim Lieferanten hinterlegen (nur Ziffern).",
+      "EXPORT_AMOUNT_UNWRITABLE": "Negative Position: in diesem Profil manuell buchen.",
+      "PURCHASE_NUMBER_UNWRITABLE": "Gebuchte Rechnung stornieren und mit gültiger Nummer neu erfassen (kein „;“, „\"“ oder führendes „-“, „+“, „=“, „@“).",
       "PURCHASE_PROFILE_UNSUPPORTED": "Im Exportprofil ein Aufwandskonto für Eingangsrechnungen hinterlegen. BMD unterstützt keine Eingangsrechnungen: manuell buchen.",
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Im Exportprofil Steuercode für den Satz hinterlegen. Sonst manuell buchen."
     },
@@ -237,6 +241,25 @@
         "action": "Ins Lager buchen",
         "readOnlyTitle": "Vom Teiledienst ins Lager zu buchen"
       },
+      "vehicleReturn": {
+        "title": "Fahrzeug zurück in den Bestand nehmen? ({{sale}})",
+        "action": "Zurück in den Bestand",
+        "confirmTitle": "Fahrzeug zurück in den Bestand nehmen?",
+        "confirmDescription": "Der Verkauf gilt als rückabgewickelt, die Gewährleistung endet. Das Fahrzeug steht mit dem ursprünglichen Einstandswert wieder im Bestand.",
+        "confirm": "Zurücknehmen",
+        "openVehicle": "Fahrzeug öffnen",
+        "doneTitle": "Verkauf {{sale}} rückabgewickelt, Fahrzeug im Bestand.",
+        "readOnly": "Das erledigt der Verkauf.",
+        "toast": {
+          "done": "Fahrzeug ist wieder im Bestand.",
+          "failed": "Rücknahme fehlgeschlagen."
+        },
+        "blocked": {
+          "VEHICLE_SALE_REVERSAL_TRADE_IN": "Mit Inzahlungnahme nicht automatisch möglich. Inzahlungnahme zuerst klären.",
+          "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Kein Bestand mit Differenzbesteuerung oder Einstandswert fehlt.",
+          "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": "Fahrzeug gehört nicht mehr der Käuferin oder dem Käufer."
+        }
+      },
       "pdfNotGeneratedHint": "PDF noch nicht verfügbar – Admin kann es erzeugen.",
       "pdfFailedHint": "PDF-Erzeugung fehlgeschlagen – erneut versuchen.",
       "pdfFailedReadOnlyHint": "PDF-Erzeugung fehlgeschlagen – Admin kann neu erzeugen.",
@@ -278,6 +301,7 @@
       "infoText": "Kaufmännische Korrektur. Kein Lager-Rücklauf und keine Erstattung.",
       "creditDate": "Gutschriftsdatum",
       "beforeInvoiceDateHint": "Datum liegt vor dem Rechnungsdatum {{date}}",
+      "lockedDateHint": "Bis {{date}} gesperrt. Bitte ein späteres Datum wählen.",
       "futureDateHint": "Datum liegt in der Zukunft",
       "reasonPlaceholder": "Begründen Sie die Korrektur",
       "correctionType": "Korrekturart",
@@ -287,8 +311,11 @@
       "creditedQuantities": "Gutgeschriebene Mengen",
       "loadingRemaining": "Verbleibende Positionen werden geladen…",
       "noPartialLines": "Für eine Teilgutschrift sind keine Rechnungspositionen mehr verfügbar.",
+      "fullyCredited": "Nichts mehr gutzuschreiben. Rechnung ist ausgeglichen.",
+      "negativeLine": "Minusposition: nur zusammen mit einer positiven Position",
       "toast": {
         "reasonRequired": "Bitte geben Sie einen Grund für die Gutschrift ein.",
+        "negativeOnly": "Eine Minusposition lässt sich nur zusammen mit einer positiven Position gutschreiben.",
         "partialRequired": "Geben Sie mindestens eine gutgeschriebene Menge für eine Teilgutschrift ein.",
         "fixQuantities": "Korrigieren Sie ungültige gutgeschriebene Mengen, bevor Sie den Entwurf anlegen.",
         "created": "Gutschrift-Entwurf angelegt",
@@ -409,6 +436,39 @@
         "amount": "Betrag bis zum offenen Rest eingeben",
         "reference": "Referenz eintragen",
         "reason": "Grund eintragen"
+      }
+    },
+    "credit": {
+      "payoutAction": "Auszahlung erfassen",
+      "offsetAction": "Mit Rechnung verrechnen",
+      "payoutTitle": "Auszahlung erfassen",
+      "offsetTitle": "Mit Rechnung verrechnen",
+      "available": "Guthaben: {{amount}}",
+      "date": "Datum",
+      "amount": "Betrag (EUR)",
+      "reference": "Referenz",
+      "referenceHint": "Kurz halten, keine personenbezogenen Daten eintragen (max. 140 Zeichen).",
+      "hintLabel": "Hinweis zur Referenz",
+      "target": "Offene Rechnung",
+      "targetOutstanding": "{{number}} · offen {{amount}}",
+      "noTargets": "Keine offene Rechnung dieses Kunden.",
+      "loadFailed": "Die offenen Rechnungen konnten nicht geladen werden.",
+      "payoutSubmit": "Auszahlen",
+      "offsetSubmit": "Verrechnen",
+      "payoutRecorded": "Auszahlung erfasst.",
+      "offsetRecorded": "Guthaben verrechnet.",
+      "payoutFailed": "Die Auszahlung konnte nicht erfasst werden.",
+      "offsetFailed": "Das Guthaben konnte nicht verrechnet werden.",
+      "reverseTitle": "Guthaben-Buchung stornieren",
+      "reversed": "Buchung storniert.",
+      "reverseFailed": "Die Buchung konnte nicht storniert werden.",
+      "sourcePayout": "Auszahlung Guthaben",
+      "sourceOffset": "Verrechnung Guthaben",
+      "disabled": {
+        "date": "Datum wählen (nicht in der Zukunft)",
+        "amount": "Betrag bis zum Guthaben eingeben",
+        "reference": "Referenz eintragen",
+        "target": "Offene Rechnung wählen"
       }
     }
   },
@@ -1094,6 +1154,8 @@
     "uploadCredits_other": "{{count}} Zahlungseingänge zum Abgleich",
     "uploadDebitsSkipped_one": "{{count}} Zahlungsausgang übersprungen",
     "uploadDebitsSkipped_other": "{{count}} Zahlungsausgänge übersprungen",
+    "uploadReturnDebits_one": "{{count}} Rücklastschrift zu prüfen",
+    "uploadReturnDebits_other": "{{count}} Rücklastschriften zu prüfen",
     "uploadDuplicatesSkipped_one": "{{count}} Duplikat übersprungen",
     "uploadDuplicatesSkipped_other": "{{count}} Duplikate übersprungen",
     "uploadZeroSkipped_one": "{{count}} 0-€-Buchung übersprungen",
@@ -1120,7 +1182,7 @@
       "reason": "Grund",
       "by": "Von",
       "at": "Am",
-      "debitNote": "Zahlungsausgang – wird nicht abgeglichen",
+      "debitNote": "Zahlungsausgang ohne passende Eingangsrechnung",
       "noReason": "Kein Grund erfasst"
     },
     "filters": {
@@ -1133,6 +1195,7 @@
     "unknownPayee": "Unbekannter Empfänger",
     "ibanMask": "IBAN •••• {{last4}}",
     "referenceLabel": "Verwendungszweck",
+    "collectiveBooking": "Sammelbuchung, {{n}} Zahlungen",
     "bankRefLabel": "Bankreferenz",
     "bookingDateLabel": "Buchungstag",
     "suggestionsHeading": "Vorschläge",
@@ -1182,7 +1245,10 @@
       "AMOUNT_EXACT": "Betrag {{value}}",
       "INVOICE_NO_IN_REFERENCE": "Rechnung {{value}}",
       "IBAN_SEEN_BEFORE": "IBAN •••• {{value}}",
-      "NAME_SIMILAR": "Name {{value}}"
+      "NAME_SIMILAR": "Name {{value}}",
+      "IBAN_MATCHES_VENDOR": "IBAN {{value}}",
+      "SKONTO_AMOUNT": "Skonto {{value}}",
+      "PAYMENT_ALREADY_RECORDED": "Erfasst {{value}}"
     },
     "actions": {
       "confirm": "Bestätigen",
@@ -1201,7 +1267,8 @@
       "confirm": "Rückgängig machen",
       "splitMessage": "Alle Zuordnungen von {{remitter}} (zusammen {{amount}}) zurücknehmen oder eine einzeln wählen.",
       "confirmAll": "Alle rückgängig machen",
-      "allocationUndoLabel": "{{invoiceNumber}} rückgängig machen"
+      "allocationUndoLabel": "{{invoiceNumber}} rückgängig machen",
+      "linkedMessage": "Die Verbindung für {{remitter}} ({{amount}}) wird gelöst. Die erfasste Überweisung und die Rechnung bleiben unverändert."
     },
     "cmdk": {
       "heading": "Bankabgleich"
@@ -1262,7 +1329,9 @@
         "quarter": "Quartal",
         "all": "Alle"
       },
-      "toBeforeFrom": "Bis liegt vor Von."
+      "toBeforeFrom": "Bis liegt vor Von.",
+      "account": "Konto",
+      "allAccounts": "Alle Konten"
     },
     "ignoreDialog": {
       "title": "Grund für Ignorieren",
@@ -1335,7 +1404,42 @@
       "batchReversals_other": "{{count}} Rücknahmen",
       "loadMore": "Mehr laden"
     },
-    "uploadFormatHintLabel": "Hinweis zum Dateiformat"
+    "uploadFormatHintLabel": "Hinweis zum Dateiformat",
+    "recorded": {
+      "heading": "Bereits erfasste Überweisung",
+      "noDoubleBooking": "Verbinden bucht nichts doppelt. Rechnung und offene Posten bleiben gleich.",
+      "line": "Bereits erfasst am {{date}}: {{number}}, {{amount}}",
+      "link": "Mit erfasster Überweisung verbinden",
+      "linking": "Verbinde …",
+      "linked": "Mit erfasster Überweisung zu {{invoiceNumber}} verbunden.",
+      "linkFailed": "Verbinden fehlgeschlagen.",
+      "duplicateTitle": "Überweisung schon erfasst",
+      "duplicateMessage": "Auf dieser Rechnung ist schon eine gleich hohe Überweisung erfasst. Trotzdem ein zweites Mal buchen?",
+      "duplicateCancel": "Abbrechen",
+      "duplicateConfirm": "Trotzdem buchen"
+    },
+    "returnDebit": {
+      "badge": "Rücklastschrift",
+      "heading": "Ursprüngliche Zahlung",
+      "infoText": "Bestätigen nimmt die Zahlung zurück, öffnet die Rechnung wieder und erledigt beide Umsätze.",
+      "noMatch": "Keine passende Zahlung gefunden.",
+      "loadFailed": "Vorschläge konnten nicht geladen werden.",
+      "invoices": "Rechnung: {{numbers}}",
+      "noInvoice": "Ohne Rechnung",
+      "confirm": "Rücklastschrift bestätigen",
+      "confirming": "Wird bestätigt…",
+      "pickPayment": "Zahlung auswählen.",
+      "confirmed": "Rechnung wieder offen, beide Umsätze erledigt.",
+      "confirmFailed": "Rücklastschrift konnte nicht bestätigt werden.",
+      "linked": "Bestätigt: Zahlung zurückgenommen, Rechnung wieder offen.",
+      "reason": {
+        "INVOICE_REFERENCE": "Rechnungsnr. im Text",
+        "SAME_IBAN": "Gleiche IBAN",
+        "SAME_AMOUNT": "Gleicher Betrag"
+      },
+      "takenBack": "Rücklastschrift: Zahlung zurückgenommen",
+      "noPayment": "Keine Zahlung – ignorieren möglich."
+    }
   },
   "legacyOpenItems": {
     "title": "Offene Posten Vorsystem",
@@ -1475,7 +1579,7 @@
   "customerCredit": {
     "label": "Guthaben Kunde",
     "noteLabel": "Hinweis zum Guthaben",
-    "note": "Betrag, der über Rechnung minus Gutschriften hinaus bezahlt wurde. Rückzahlung oder Verrechnung außerhalb von ACP erfassen."
+    "note": "Betrag, der über Rechnung minus Gutschriften hinaus bezahlt wurde. Auszahlung oder Verrechnung bei den Zahlungen der Rechnung erfassen."
   },
   "shortages": {
     "title": "Teilebedarf",

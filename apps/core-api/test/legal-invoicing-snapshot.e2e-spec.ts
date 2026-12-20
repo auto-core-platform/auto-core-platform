@@ -24,6 +24,7 @@ import {
 } from './invoice-snapshot-v2-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
+import { calendarDateInTimeZone } from '../src/sales/helpers/invoice-number.helpers.js';
 
 function vin(tag: string) {
   return `WVW${tag
@@ -914,6 +915,48 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
         where: { id: draft.id },
       });
       expect(invoiceAfter.status).toBe('DRAFT');
+    } finally {
+      await seedTenantLockDate(tenantPrisma, tenant.tenantId, null);
+    }
+  });
+
+  it('AUT-3314: a sales draft dated inside the fiscal lock is issued with today, the supply date stays on the draft day', async () => {
+    const draft = await createSalesOrderInvoice();
+    const dayMs = 24 * 60 * 60 * 1000;
+    // Shortly before midnight UTC: already the next calendar day in the site time zone (off-by-one guard).
+    const draftInstant = new Date(
+      `${new Date(Date.now() - 10 * dayMs).toISOString().slice(0, 10)}T23:30:00.000Z`,
+    );
+    const draftDay = calendarDateInTimeZone(draftInstant);
+    await tenantPrisma.invoice.updateMany({
+      where: { id: draft.id },
+      data: { date: draftInstant },
+    });
+    const lockDay = new Date(Date.now() - 5 * dayMs).toISOString().slice(0, 10);
+    await seedTenantLockDate(
+      tenantPrisma,
+      tenant.tenantId,
+      new Date(`${lockDay}T00:00:00.000Z`),
+    );
+
+    try {
+      const response = await request(app.getHttpServer())
+        .put(`/api/sales/invoices/${draft.id}/finalize`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+
+      const today = calendarDateInTimeZone(new Date());
+      const invoice = await tenantPrisma.invoice.findFirstOrThrow({
+        where: { id: response.body.id },
+      });
+      expect(invoice.status).toBe('FINALIZED');
+      expect(calendarDateInTimeZone(invoice.date)).toBe(today);
+      expect(invoice.supply_date_from?.toISOString().slice(0, 10)).toBe(
+        draftDay,
+      );
+      expect(invoice.supply_date_to?.toISOString().slice(0, 10)).toBe(draftDay);
+      expect(invoice.due_date.toISOString().slice(0, 10) >= today).toBe(true);
+      expect(invoice.snapshot).toMatchObject({ date: today });
     } finally {
       await seedTenantLockDate(tenantPrisma, tenant.tenantId, null);
     }

@@ -43,6 +43,7 @@
       "searchPlaceholder": "Nr., Kunde, Kennz., Auftr., Betrag",
       "balanceSummary": "Bezahlt: {{paid}} · Offen: {{outstanding}}",
       "columns": {
+        "site": "Standort",
         "invoiceNumber": "Rechnung Nr.",
         "date": "Datum",
         "dueDate": "Fällig am",
@@ -88,6 +89,12 @@
       "creditPartially": "Teilweise gutgeschrieben",
       "workshopOrder": "Werkstattauftrag",
       "issueInOrder": "Im Werkstattauftrag ausstellen",
+      "switchSite": "Zu {{site}} wechseln",
+      "otherSite": {
+        "switchable": "Gehört zu {{site}}. Zahlung dort erfassen.",
+        "noAccess": "Gehört zu {{site}}. Kein Zugriff auf den Standort.",
+        "unknown": "einem anderen Standort"
+      },
       "creditNoteGuidance": "Gutschriften stellen Inhaber, Admin oder Buchhaltung aus.",
       "creditNote": "Gutschrift",
       "generatingPdf": "Wird erstellt…",

@@ -171,6 +171,9 @@ export function DataImportSettingsTab() {
             acceptedRowNumbers={model.wizard.acceptedRowNumbers}
             isApplying={model.apply.isPending || model.apply.applyInFlight}
             onConfirm={() => void model.apply.handleApply()}
+            olderSnapshotRequired={model.apply.olderSnapshotRequired}
+            olderSnapshotAccepted={model.apply.olderSnapshotAccepted}
+            onOlderSnapshotAcceptedChange={model.apply.setOlderSnapshotAccepted}
           />
         </TabsContent>
       </Tabs>

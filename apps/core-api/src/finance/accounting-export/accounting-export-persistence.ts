@@ -18,6 +18,7 @@ import { assertCompleteAccountingExportScope } from './accounting-export-scope.j
 import { exportProfileCanGenerate } from './accounting-export-serializer.registry.js';
 import type { AccountingExportProfileSnapshot } from './accounting-export.types.js';
 import type { GenerateAccountingExportDto } from './dto/accounting-export.dto.js';
+import { loadExportLockDate } from '../legal-entity-finance-settings.helpers.js';
 
 export type PersistAccountingExportInput = {
   dto: GenerateAccountingExportDto;
@@ -69,11 +70,10 @@ export async function persistAccountingExport(
       context.sites,
     );
 
-    const settings = await tx.financeSettings.findFirst({
-      where: { tenant_id: tenantId },
-      select: { lock_date: true },
-    });
-    assertClosedExportPeriod(context.dateTo, settings?.lock_date ?? null);
+    assertClosedExportPeriod(
+      context.dateTo,
+      await loadExportLockDate(tx, tenantId, dto.legalEntityId),
+    );
 
     const profile = await tx.legalEntityAccountingProfile.findFirst({
       where: {

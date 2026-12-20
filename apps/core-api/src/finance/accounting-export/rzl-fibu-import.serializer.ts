@@ -160,14 +160,18 @@ export function buildRzlFibuImportBookingFields(
     return buildRzlStockAdjustmentFields(row);
   }
   const isCredit = row.documentKind === 'CREDIT_NOTE';
-  // Sales invoices debit (S), credit notes credit (H); incoming bills credit (H) or debit (S) for counter-entries.
-  if (row.documentKind !== 'PURCHASE_INVOICE') {
-    const expectedPolarity = row.documentKind === 'INVOICE' ? 'S' : 'H';
-    if (row.polarity !== expectedPolarity) {
-      throw new Error(
-        `RZL row polarity ${row.polarity} does not match ${row.documentKind}`,
-      );
-    }
+  // Credit notes and incoming bills credit their account; sales invoices debit it.
+  const expectedPolarity = row.documentKind === 'INVOICE' ? 'S' : 'H';
+  // Incoming bills with a negative sum per VAT rate (returns / counter-entries) are debit rows;
+  // so are negative lines of sales documents (AUT-2942).
+  if (
+    row.documentKind !== 'PURCHASE_INVOICE' &&
+    !row.lineReversed &&
+    row.polarity !== expectedPolarity
+  ) {
+    throw new Error(
+      `RZL row polarity ${row.polarity} does not match ${row.documentKind}`,
+    );
   }
   if (row.buKey !== null) {
     throw new Error('RZL rows must not carry DATEV BU keys');

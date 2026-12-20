@@ -125,6 +125,16 @@ describe('PurchaseOrderList create behind a pending row (ADR-0036 R1)', () => {
     await waitFor(() => expect(screen.queryByText('PO-9')).not.toBeInTheDocument())
   })
 
+  it('AUT-3282: a coded refusal names its reason instead of the generic text', async () => {
+    post = http(409, { code: 'PURCHASE_ORDER_VENDOR_INACTIVE', message: 'x' })
+    pendingCreate.queuePurchaseOrderCreate({ vendorId: 'vendor-1', vendorName: 'Nordteile' })
+    renderList()
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(errorsDe.codes.PURCHASE_ORDER_VENDOR_INACTIVE)
+    expect(alert).not.toHaveTextContent(deFinance.purchaseOrders.create.createFailed)
+  })
+
   // AUT-2701: "Bearbeiten" after any refusal returns to the vendor step with the vendor picked and the refusal shown.
   it('AUT-2701: Bearbeiten after a 500 opens the vendor step with the refusal and creates nothing again', async () => {
     post = http(500, {})

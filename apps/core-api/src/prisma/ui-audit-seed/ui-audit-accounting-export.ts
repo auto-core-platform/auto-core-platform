@@ -20,6 +20,7 @@ import {
 } from './ui-audit-context.js';
 import { viennaDate } from './ui-audit-dates.js';
 import type { UiAuditMasterData } from './ui-audit-master-data.js';
+import { ensureLegalEntityFinanceSettings } from '../../finance/legal-entity-finance-settings.helpers.js';
 
 /**
  * AUT-1312: `prisma db seed` gives the Austrian legal entity the DATEV (DE) profile, disabled and
@@ -317,9 +318,22 @@ async function backdateLastMonthAdjustment(
 
 /** Closes last month: preview and create work for it, this month stays open. */
 async function seedPeriodLock(ctx: UiAuditSeedContext): Promise<boolean> {
+  const lockDate = new Date(`${previousMonthEnd()}T00:00:00.000Z`);
   const result = await ctx.prisma.financeSettings.updateMany({
     where: { tenant_id: ctx.tenantId, lock_date: null },
-    data: { lock_date: new Date(`${previousMonthEnd()}T00:00:00.000Z`) },
+    data: { lock_date: lockDate },
+  });
+  // The export reads the lock of each legal entity (AUT-2881), so the entities carry it too.
+  const entities = await ctx.prisma.legalEntity.findMany({
+    where: { tenant_id: ctx.tenantId },
+    select: { id: true },
+  });
+  for (const { id } of entities) {
+    await ensureLegalEntityFinanceSettings(ctx.prisma, ctx.tenantId, id);
+  }
+  await ctx.prisma.legalEntityFinanceSettings.updateMany({
+    where: { tenant_id: ctx.tenantId, lock_date: null },
+    data: { lock_date: lockDate },
   });
   return result.count > 0;
 }

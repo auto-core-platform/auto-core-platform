@@ -23,6 +23,7 @@ import {
 } from '../common/utils/status-transition.js';
 import {
   computeInvoiceBalance,
+  computeInvoiceCredit,
   invoiceBalanceSelect,
   type InvoiceBalanceInput,
 } from '../finance/receivables/invoice-balance.js';
@@ -106,7 +107,14 @@ export class SettlementService {
     const [payment, bankPayments] = await Promise.all([
       this.prisma.payment.findFirst({
         // AUT-2542: a reversed payment never counts as the invoice's payment.
-        where: { ...paymentScope, status: { not: PaymentStatus.REVERSED } },
+        // AUT-2945: credit payouts and offsets are history rows, never the invoice's payment.
+        where: {
+          ...paymentScope,
+          status: { not: PaymentStatus.REVERSED },
+          method: {
+            notIn: [PaymentMethod.CREDIT_REFUND, PaymentMethod.CREDIT_OFFSET],
+          },
+        },
         orderBy: { createdAt: 'desc' },
         include: {
           fiscal_receipts: {
@@ -124,6 +132,11 @@ export class SettlementService {
           ...paymentScope,
           OR: [
             { method: PaymentMethod.BANK_TRANSFER },
+            {
+              method: {
+                in: [PaymentMethod.CREDIT_REFUND, PaymentMethod.CREDIT_OFFSET],
+              },
+            },
             { status: PaymentStatus.REVERSED },
           ],
         },
@@ -150,6 +163,10 @@ export class SettlementService {
         siteTimezone: site?.timezone,
       }),
       outstanding: computeInvoiceBalance(invoice).outstanding.toFixed(2),
+      // AUT-2945: credit of this invoice, the cap for a payout or offset.
+      invoiceCredit: computeInvoiceCredit(
+        computeInvoiceBalance(invoice),
+      ).toFixed(2),
     };
     if (!bankPayments.length) return settlement;
     return {
@@ -165,9 +182,13 @@ export class SettlementService {
           ...allocation
         }) => {
           // A bank transfer without a statement row was recorded by hand (AUT-2640).
+          const creditMovement =
+            allocation.method === PaymentMethod.CREDIT_REFUND ||
+            allocation.method === PaymentMethod.CREDIT_OFFSET;
           const manual =
-            allocation.method === PaymentMethod.BANK_TRANSFER &&
-            bank_transaction_id === null;
+            creditMovement ||
+            (allocation.method === PaymentMethod.BANK_TRANSFER &&
+              bank_transaction_id === null);
           return {
             ...allocation,
             amount: allocation.amount.toFixed(2),

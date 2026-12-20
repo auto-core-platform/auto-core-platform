@@ -96,8 +96,14 @@ vi.mock("@/components/settings/split-invoicing-settings", () => ({
 
 registerGermanUiForTests();
 
-function FinanceTabHarness({ canEdit }: { canEdit: boolean }) {
-  const form = useFinanceSettingsForm();
+function FinanceTabHarness({
+  canEdit,
+  initialLegalEntityId,
+}: {
+  canEdit: boolean;
+  initialLegalEntityId?: string;
+}) {
+  const form = useFinanceSettingsForm(initialLegalEntityId);
   return (
     <>
       <FinanceSettingsTab
@@ -201,6 +207,15 @@ describe("FinanceSettingsTab (AUT-1007 / AUT-1067)", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("opens the settings of the legal entity named by the link (AUT-2881)", () => {
+    render(
+      <FinanceTabHarness canEdit={true} initialLegalEntityId="le-linked" />,
+    );
+
+    expect(mockUseFinanceSettings).toHaveBeenCalledWith("le-linked");
+    expect(mockUseUpdateFinanceSettings).toHaveBeenCalledWith("le-linked");
+  });
+
   it("omits lock_date from PATCH payload when only invoice_prefix is edited", async () => {
     render(<FinanceTabHarness canEdit={true} />);
 
@@ -215,7 +230,6 @@ describe("FinanceSettingsTab (AUT-1007 / AUT-1067)", () => {
     await waitFor(() => {
       expect(mockMutateAsync).toHaveBeenCalledWith({
         invoice_prefix: "RE-2027-",
-        next_invoice_number: 1001,
       });
     });
   });
@@ -265,8 +279,6 @@ describe("FinanceSettingsTab (AUT-1007 / AUT-1067)", () => {
     await waitFor(() => {
       expect(mockMutateAsync).toHaveBeenCalledWith({
         lock_date: "2026-10-31",
-        invoice_prefix: "RE-2026-",
-        next_invoice_number: 1001,
       });
     });
   });
@@ -439,7 +451,6 @@ describe("FinanceSettingsTab (AUT-1007 / AUT-1067)", () => {
     await waitFor(() => {
       expect(mockMutateAsync).toHaveBeenCalledWith({
         invoice_prefix: "RE-X-",
-        next_invoice_number: 1001,
       });
     });
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();

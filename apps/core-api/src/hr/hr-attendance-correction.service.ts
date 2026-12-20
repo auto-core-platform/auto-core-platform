@@ -7,6 +7,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
+import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { runSerializableWithRetry } from './hr-serializable-retry.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -35,6 +36,13 @@ import {
   sequenceInvalid,
   type SequenceEvent,
 } from './hr-attendance-sequence.js';
+import { shortenAutoClosedLaborEntries } from './hr-attendance-correction.labor.js';
+import {
+  closeOpenLaborEntries,
+  emitPausedTasks,
+  toPausedTaskDtos,
+  type PausedTaskWithSite,
+} from './hr-attendance-labor.js';
 import { mapAttendanceEvent } from './hr-attendance.service.js';
 import { HrIdentityService } from './hr-identity.service.js';
 
@@ -64,6 +72,7 @@ export class HrAttendanceCorrectionService {
     private readonly identity: HrIdentityService,
     private readonly tenantContext: TenantContextService,
     private readonly audit: AuditService,
+    private readonly realtime: DashboardRealtimeService,
   ) {}
 
   async cancel(
@@ -112,9 +121,11 @@ export class HrAttendanceCorrectionService {
   ): Promise<PunchResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
 
+    let pausedTasks: PausedTaskWithSite[] = [];
     const done = await runSerializableWithRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
+          pausedTasks = [];
           const original = await this.loadOriginal(
             tx,
             tenantId,
@@ -146,22 +157,19 @@ export class HrAttendanceCorrectionService {
             next,
           );
 
-          let replacementId: string | null = null;
-          for (const event of removed) {
-            await tx.attendanceEvent.create({
-              data: this.row(event, reason, true),
-            });
-          }
-          if (next) {
-            const replacementRow = await tx.attendanceEvent.create({
-              data: {
-                ...this.row(original, reason, false),
-                type: next.type,
-                occurred_at: next.occurredAt,
-              },
-            });
-            replacementId = replacementRow.id;
-          }
+          // AUT-3000: not clocked in any more after the change, so no order time may keep running.
+          pausedTasks = await this.stopLaborIfNotClockedIn(
+            tx,
+            tenantId,
+            original,
+            remaining,
+          );
+
+          const replacementId = await this.writeRows(
+            tx,
+            { original, removed, next },
+            reason,
+          );
           for (const event of removed) {
             await this.recordAudit(
               tx,
@@ -187,6 +195,8 @@ export class HrAttendanceCorrectionService {
       ),
     );
 
+    emitPausedTasks(this.realtime, tenantId, pausedTasks);
+
     const [last, event] = await Promise.all([
       this.prisma.attendanceEvent.findFirst({
         where: {
@@ -204,7 +214,69 @@ export class HrAttendanceCorrectionService {
     return {
       state: deriveAttendanceState(last?.type),
       event: mapAttendanceEvent(event, done.longShift),
+      ...(pausedTasks.length > 0
+        ? { pausedTasks: toPausedTaskDtos(pausedTasks) }
+        : {}),
     };
+  }
+
+  /** Marker rows for everything removed, plus the replacement row (and the task-time shortening) of a correction. */
+  private async writeRows(
+    tx: Prisma.TransactionClient,
+    change: {
+      original: AttendanceEvent;
+      removed: AttendanceEvent[];
+      next: SequenceEvent | null;
+    },
+    reason: string,
+  ): Promise<string | null> {
+    const { original, removed, next } = change;
+    for (const event of removed) {
+      await tx.attendanceEvent.create({
+        data: this.row(event, reason, true),
+      });
+    }
+    if (!next) {
+      return null;
+    }
+    const replacementRow = await tx.attendanceEvent.create({
+      data: {
+        ...this.row(original, reason, false),
+        type: next.type,
+        occurred_at: next.occurredAt,
+      },
+    });
+    await shortenAutoClosedLaborEntries(tx, this.audit, original, next, reason);
+    return replacementRow.id;
+  }
+
+  /**
+   * AUT-3000: the new latest state ends open labor time at that event's time (a cancelled only Kommen: at the
+   * cancelled time). Entries starting later end at their own start, never before it.
+   */
+  private async stopLaborIfNotClockedIn(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    original: AttendanceEvent,
+    remaining: SequenceEvent[],
+  ): Promise<PausedTaskWithSite[]> {
+    const latest = [...remaining]
+      .sort(
+        (a, b) =>
+          a.occurredAt.getTime() - b.occurredAt.getTime() ||
+          (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0),
+      )
+      .at(-1);
+    if (deriveAttendanceState(latest?.type) === 'CLOCKED_IN') {
+      return [];
+    }
+    return closeOpenLaborEntries(
+      tx,
+      tenantId,
+      original.employee_id,
+      latest?.occurredAt ?? original.occurred_at,
+      true,
+    );
   }
 
   private async loadOriginal(

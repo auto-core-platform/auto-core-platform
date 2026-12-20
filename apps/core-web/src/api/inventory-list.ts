@@ -6,12 +6,14 @@ import { scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
 function inventoryOffsetEpisodeKey(listParams: {
   search?: string
   location?: string
+  brand?: string
   sortField?: string
   sortDirection?: string
 }) {
   return JSON.stringify({
     search: listParams.search ?? '',
     location: listParams.location ?? '',
+    brand: listParams.brand ?? '',
     sortField: listParams.sortField ?? '',
     sortDirection: listParams.sortDirection ?? '',
   })
@@ -21,7 +23,7 @@ function inventoryOffsetEpisodeKey(listParams: {
  * Rows and `<DataTable>` props of the parts list: cursor-supported sorts scroll without pages (cap 2,000 rows),
  * any other sort stays on offset paging. Only the query of the active mode runs.
  */
-export function useInventoryListState(queryParams: DataTableQueryParams, filters: { search?: string; location?: string }) {
+export function useInventoryListState(queryParams: DataTableQueryParams, filters: { search?: string; location?: string; brand?: string }) {
   const listParams = { ...filters, sortField: queryParams.sortField, sortDirection: queryParams.sortDirection }
   const sortEligible = isInventoryCursorSort(queryParams.sortField)
   const cursorList = useInventoryCursorList(listParams, sortEligible)

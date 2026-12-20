@@ -37,6 +37,7 @@ type CustomerConsentPanelProps = {
 function useConsentDialogAction(
   ready: boolean,
   disabled: boolean,
+  canRevoke: boolean,
   grantBlocked: boolean,
   setGrantOpen: (open: boolean) => void,
   setRevokeOpen: (open: boolean) => void,
@@ -47,7 +48,7 @@ function useConsentDialogAction(
     if (disabled || !canManageCustomerConsent(access)) return
     const action = new URLSearchParams(location.search).get(ACTION_DIALOG_SEARCH_PARAM)
     if (action === ENTITY_ACTION_IDS.customerGrantConsent && !grantBlocked) setGrantOpen(true)
-    if (action === ENTITY_ACTION_IDS.customerRevokeConsent) setRevokeOpen(true)
+    if (action === ENTITY_ACTION_IDS.customerRevokeConsent && canRevoke) setRevokeOpen(true)
   })
 }
 
@@ -81,16 +82,19 @@ function ConsentRecordButtons({
   customerId,
   email,
   disabled,
+  canRevoke,
 }: {
   customerId: string
   email: string | null | undefined
   disabled: boolean
+  canRevoke: boolean
 }) {
   const grantBlockedReason = useGrantBlockedReason(customerId, email)
   const { t } = useTranslation('customers')
   const actions = createCustomerPageActions(t)
   const access = useAccess()
   const actionNavigation = useRecordActionNavigation()
+  const revokeReason = canRevoke ? null : t('consent.revokeNoneGranted')
   return (
     <div className='flex flex-col items-end gap-1'>
       <div className='flex flex-wrap gap-2 justify-end'>
@@ -108,10 +112,12 @@ function ConsentRecordButtons({
           record={{ id: customerId }}
           runContext={actionNavigation}
           access={access}
-          disabled={disabled}
+          disabled={disabled || !canRevoke}
+          aria-describedby={disabledReasonDescribedBy('consent-revoke-reason', revokeReason)}
         />
       </div>
       <DisabledReason id={GRANT_REASON_ID} reason={grantBlockedReason} />
+      <DisabledReason id='consent-revoke-reason' reason={revokeReason} />
       {grantBlockedReason ? (
         <Button type='button' variant='link' className='min-h-11' data-action-exempt='ui-state' onClick={focusEmailField}>
           {t('consent.goToEmail')}
@@ -189,6 +195,9 @@ export function CustomerConsentPanel({
     setGrantOpen,
     revokeOpen,
     setRevokeOpen,
+    revokeTargets,
+    selectedTargets,
+    toggleRevokeTarget,
     purpose,
     setPurpose,
     textSnapshot,
@@ -200,7 +209,7 @@ export function CustomerConsentPanel({
 
   const ready = namespaceReady && sitesResolved && !prefsLoading
   const grantBlockedReason = useGrantBlockedReason(customerId, contactEmail)
-  useConsentDialogAction(ready, isPending || !preferences, grantBlockedReason !== null, setGrantOpen, setRevokeOpen)
+  useConsentDialogAction(ready, isPending || !preferences, revokeTargets.length > 0, grantBlockedReason !== null, setGrantOpen, setRevokeOpen)
 
   if (!ready) {
     return (
@@ -229,6 +238,7 @@ export function CustomerConsentPanel({
                 customerId={customerId}
                 email={contactEmail}
                 disabled={isPending || !preferences}
+                canRevoke={revokeTargets.length > 0}
               />
             }
             sources={
@@ -265,8 +275,10 @@ export function CustomerConsentPanel({
       <ConsentRevokeDialog
         open={revokeOpen}
         onOpenChange={setRevokeOpen}
-        purpose={purpose}
-        onPurposeChange={setPurpose}
+        targets={revokeTargets}
+        selectedCount={selectedTargets.length}
+        isSelected={(key) => selectedTargets.some((target) => target.key === key)}
+        onToggle={toggleRevokeTarget}
         pending={isPending}
         onConfirm={() => void submitRevoke()}
       />

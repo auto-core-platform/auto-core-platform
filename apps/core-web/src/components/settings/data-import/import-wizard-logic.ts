@@ -53,6 +53,31 @@ export function isJobRowsPurged(job: ImportJob | null | undefined): boolean {
   return options?.['rows_purged'] === true
 }
 
+/**
+ * Open-item snapshots are all-or-nothing: error rows of a dry run block the apply, whatever the error
+ * threshold says. Only a dry run counts: later error rows can be technical failures that a re-apply retries.
+ */
+export function isOpenItemSnapshotBlocked(
+  job: { entity_type?: string; status?: string; totals?: { error?: number } } | null,
+): boolean {
+  return (
+    job?.entity_type === 'LEGACY_OPEN_ITEM' &&
+    job.status === 'DRY_RUN_DONE' &&
+    (job.totals?.error ?? 0) > 0
+  )
+}
+
+/** An applied open-item job with error rows never published its snapshot. */
+export function isOpenItemSnapshotNotApplied(
+  job: { entity_type: string; status: string; totals?: { error?: number } },
+): boolean {
+  return (
+    job.entity_type === 'LEGACY_OPEN_ITEM' &&
+    job.status === 'APPLIED' &&
+    (job.totals?.error ?? 0) > 0
+  )
+}
+
 export function canApplyImport(params: {
   dryRunJob: ImportJob | null
   dryRunStale: boolean
@@ -61,6 +86,7 @@ export function canApplyImport(params: {
 }): boolean {
   if (!params.dryRunJob || params.isApplying) return false
   if (isDryRunExpired(params.dryRunJob) || isJobRowsPurged(params.dryRunJob)) return false
+  if (isOpenItemSnapshotBlocked(params.dryRunJob)) return false
   if (params.dryRunJob.stalled && params.dryRunJob.status === 'APPLYING') {
     return true
   }

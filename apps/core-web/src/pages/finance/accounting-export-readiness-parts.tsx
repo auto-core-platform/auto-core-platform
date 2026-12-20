@@ -33,6 +33,8 @@ export const FILTERABLE_REASON_CODES = (
     'CANCELLED_DOCUMENT',
     'INACTIVE_SITE_BLOCKED',
     'MISSING_CREDITOR_ACCOUNT',
+    'PURCHASE_NUMBER_UNWRITABLE',
+    'EXPORT_AMOUNT_UNWRITABLE',
     'PURCHASE_PROFILE_UNSUPPORTED',
     'PURCHASE_TAX_RATE_UNSUPPORTED',
   ] as AccountingExportBlockerCode[]
@@ -255,7 +257,7 @@ export function ReadinessSummary({ response }: { response: AccountingExportReadi
                 </p>
               )}
               <Link
-                to={`${APP_ROUTE_PATHS.settings}/finance`}
+                to={`${APP_ROUTE_PATHS.settings}/finance?legalEntityId=${encodeURIComponent(response.legalEntityId)}`}
                 className="inline-flex min-h-11 items-center text-foreground underline underline-offset-4 sm:min-h-0 sm:pointer-coarse:min-h-11"
               >
                 {t('accountingExportReadiness.lockSettingsLink')}

@@ -94,6 +94,7 @@ VALUES
   ('labor_price_group_rates'),
   ('leave_requests'),
   ('legal_entity_accounting_profiles'),
+  ('legal_entity_bank_accounts'),
   ('legal_entity_finance_settings'),
   ('margin_rules'),
   ('migration_runs'),
@@ -129,7 +130,6 @@ VALUES
   ('labor_package_versions'),
   ('parts_requisition_lines'),
   ('privacy_declaration_template_versions'),
-  ('purchase_invoice_payments'),
   ('purchase_orders'),
   ('scanner_request_logs'),
   ('scanner_writes'),
@@ -153,6 +153,7 @@ VALUES
   ('inventory_counts'),
   ('inventory_stocks'),
   ('labor_package_items'),
+  ('purchase_invoice_payments'),
   ('purchase_order_items'),
   ('purchase_receipts'),
   ('scanner_storage_mappings'),
@@ -570,6 +571,8 @@ VALUES
   ('legal_entities', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('legal_entity_accounting_profiles', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('legal_entity_accounting_profiles', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('legal_entity_bank_accounts', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('legal_entity_bank_accounts', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('legal_entity_finance_settings', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('legal_entity_finance_settings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('loaner_bookings', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -627,6 +630,7 @@ VALUES
   ('purchase_invoice_lines', 'purchase_invoices', 'purchase_invoice_id', 'id', 'CASCADE', 'CASCADE'),
   ('purchase_invoice_lines', 'purchase_order_items', 'purchase_order_item_id', 'id', 'SET NULL', 'CASCADE'),
   ('purchase_invoice_lines', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('purchase_invoice_payments', 'bank_transactions', 'tenant_id,bank_transaction_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('purchase_invoice_payments', 'purchase_invoices', 'tenant_id,purchase_invoice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('purchase_invoice_payments', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_invoice_payments', 'users', 'cancelled_by_user_id', 'id', 'SET NULL', 'CASCADE'),
@@ -1335,6 +1339,8 @@ DELETE FROM public."purchase_receipts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_order_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."purchase_invoice_payments"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."labor_package_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inventory_stocks"
@@ -1380,8 +1386,6 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."scanner_request_logs"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_orders"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."purchase_invoice_payments"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."privacy_declaration_template_versions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1452,6 +1456,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."margin_rules"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."legal_entity_finance_settings"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."legal_entity_bank_accounts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."legal_entity_accounting_profiles"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

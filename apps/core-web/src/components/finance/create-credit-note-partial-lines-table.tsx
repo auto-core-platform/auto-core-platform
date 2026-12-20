@@ -76,7 +76,14 @@ export function CreateCreditNotePartialLinesTable({
               const lineError = partialLineErrors.get(line.originalItemId)
               return (
                 <TableRow key={line.originalItemId}>
-                  <TableCell>{line.description}</TableCell>
+                  <TableCell>
+                    {line.description}
+                    {Number(line.remainingNet) < 0 ? (
+                      <span className="block text-xs text-muted-foreground" data-testid="credit-negative-line">
+                        {t('creditNotes.createDialog.negativeLine')}
+                      </span>
+                    ) : null}
+                  </TableCell>
                   <TableCell className="text-right text-muted-foreground">
                     {formatQuantity(line.remainingQuantity)}
                   </TableCell>

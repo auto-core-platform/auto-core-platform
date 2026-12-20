@@ -39,6 +39,7 @@ import { retryScopeHandshake } from '@/auth/scope-context-client'
 import { useScopeContextDigest, useScopeContextQuarantined, useScopeContextReady, useScopeExplicitRefreshRequired, useScopeHandshakeBlocking } from '@/auth/use-scope-context-digest'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { hasUtcDayChanged } from '@/lib/date-utils'
+import { useSiteDay } from '@/hooks/use-site-day'
 
 const PICKERL_DUE_SOURCE_KEY = 'pickerl-due'
 
@@ -50,13 +51,16 @@ const NO_ROWS: WidgetRowsResult = { rows: [], total: 0 }
 
 /** Widgets on the same source and API URL share one request; their own filters are applied to the shared rows. */
 function useWidgetRows(widget: DashboardWidget) {
-  const request = useMemo(() => resolveWidgetRequest(widget.href), [widget.href])
+  // "today" / "overdue" links resolve against the site day: a new day builds a new request (and query key) by itself.
+  const siteDay = useSiteDay()
+  const request = useMemo(() => resolveWidgetRequest(widget.href, siteDay), [widget.href, siteDay])
   const select = useCallback(
     (result: WidgetRowsResult): WidgetData => ({
       rows: filterWidgetRows(result.rows, request),
       fetchedCount: result.rows.length,
       total: result.total,
       hasClientFilters: request?.hasClientOnlyFilters ?? false,
+      unsupportedFilters: request?.unsupportedFilters ?? [],
     }),
     [request],
   )
@@ -125,6 +129,13 @@ function WidgetCardBody({
   if (isLoading) return <p className="text-sm text-muted-foreground">{t('dashboard.loadingWidget')}</p>
   if (error) {
     return <DashboardCardError showPlaceholder={false} message={t('dashboard.loadWidgetFailed')} onRetry={() => void refetch()} />
+  }
+  if (data && data.unsupportedFilters.length > 0) {
+    return (
+      <p className="text-sm text-muted-foreground" data-testid="widget-unsupported-filter">
+        {t('dashboard.unsupportedFilter', { filters: data.unsupportedFilters.join(', ') })}
+      </p>
+    )
   }
   if (!data || (rows.length === 0 && !isZeroMetric(widget, data))) return <WidgetEmptyMessage data={data} />
   return (

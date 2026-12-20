@@ -253,11 +253,47 @@ describe('AccountingExportSettingsPanel', () => {
     expect(within(list).getByText('RE-2026-0075')).toBeInTheDocument()
     expect(within(list).getByText('RE-2026-0080')).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent(/2 Belege fehlen in der Datei \(€ 16\.675,20\)/)
+    // AUT-2877: link to the readiness page of the same entity and period.
+    const readinessLink = screen.getByRole('link', { name: deSettings.accountingExport.leftOut.showInReadiness })
+    expect(readinessLink.getAttribute('href')).toContain('dateFrom=2026-01-01')
+    expect(readinessLink.getAttribute('href')).toContain('dateTo=2026-01-31')
     expect(screen.getByRole('link', { name: deSettings.accountingExport.leftOut.download })).toHaveAttribute(
       'download',
       'left-out-documents_2026-01-01_2026-01-31.csv',
     )
     expect(screen.getByRole('button', { name: deSettings.accountingExport.actions.generate })).toBeEnabled()
+  })
+
+  it.each([
+    ['mixed reasons: no reason filter', ['CANCELLED_DOCUMENT', 'UNSUPPORTED_EXPORT_TAX_MODE'], null],
+    [
+      'one shared reason: filtered by it',
+      ['PURCHASE_TAX_RATE_UNSUPPORTED', 'PURCHASE_TAX_RATE_UNSUPPORTED'],
+      'PURCHASE_TAX_RATE_UNSUPPORTED',
+    ],
+  ])('AUT-2877: readiness link with %s', async (_name, codes, expectedReason) => {
+    previewMutateAsync.mockResolvedValue({
+      ...previewResult,
+      leftOut: {
+        documentCount: 2,
+        grossTotal: '16675.20',
+        documents: leftOutDocuments.map((document, index) => ({ ...document, code: codes[index] })),
+      },
+    })
+    render(
+      <MemoryRouter>
+        <AccountingExportSettingsPanel canManageExports />
+      </MemoryRouter>,
+    )
+
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateFrom), { target: { value: '01.01.2026' } })
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateTo), { target: { value: '31.01.2026' } })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.accountingExport.actions.preview }))
+
+    const link = await screen.findByRole('link', { name: deSettings.accountingExport.leftOut.showInReadiness })
+    const params = new URL(link.getAttribute('href') ?? '', 'http://localhost').searchParams
+    expect(params.get('reason')).toBe(expectedReason)
+    expect(params.get('dateFrom')).toBe('2026-01-01')
   })
 
   it('AUT-2876: shows no left-out block when nothing is left out', async () => {
@@ -363,6 +399,29 @@ describe('AccountingExportSettingsPanel', () => {
     )
     expect(warning).toBeInTheDocument()
     expect(warning.textContent).not.toContain('DATEV')
+  })
+
+  it('AUT-2887: export-only role without profile access sees the RZL draft mark once the preview names the profile', async () => {
+    previewMutateAsync.mockResolvedValue({ ...previewResult, profileCode: 'ACP-RZL-AT-EUR-1' })
+
+    render(
+      <MemoryRouter>
+        <AccountingExportSettingsPanel canManageExports={true} hideProfile />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByTestId('rzl-draft-format-notice-export')).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateFrom), {
+      target: { value: '01.01.2026' },
+    })
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateTo), {
+      target: { value: '31.01.2026' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.accountingExport.actions.preview }))
+
+    expect(await screen.findByTestId('rzl-draft-format-notice-export')).toHaveTextContent(
+      deSettings.legalEntities.profile.rzl.draft.text,
+    )
   })
 
   it('AUT-1298: prefills entity and period from the URL, starts the preview and links back', async () => {

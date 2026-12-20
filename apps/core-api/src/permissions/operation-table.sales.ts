@@ -205,6 +205,30 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  'SettlementController.recordCreditPayout': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'SettlementController.recordCreditOffset': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'SettlementController.creditOffsetCandidates': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'SettlementController.reverseCreditMovement': op(
+    'invoice.transfer.reverse',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
   'SettlementController.reconcileSettlement': op(
     'invoice.settlement.reconcile',
     ADMINS,
@@ -521,7 +545,24 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS_ACCOUNTING,
     'tenant',
   ),
+  'BankReconciliationController.listReturnSuggestions': op(
+    'bank_reconciliation.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'BankReconciliationController.confirmReturn': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['business_state'],
+  ),
   'BankReconciliationController.confirm': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['business_state'],
+  ),
+  'BankReconciliationController.linkPayment': op(
     'bank_reconciliation.manage',
     ADMINS_ACCOUNTING,
     'tenant',

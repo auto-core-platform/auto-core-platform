@@ -1,6 +1,8 @@
 import { keepPreviousData, useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { SalesOrder } from './types'
 import { fetchWithAuth } from './client'
+import { throwHttpError } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
 import { invoiceKeys } from './sales'
 import { throwIfSalesResponseNotOk } from './sales-api-errors'
 import type { Invoice } from './types'
@@ -85,15 +87,18 @@ export function useCreateSalesOrder() {
     const queryClient = useQueryClient()
     
     return useMutation({
-        mutationFn: async (order: SalesOrderMutationPayload & { signal?: AbortSignal }) => {
-            const { signal, ...payload } = order
+        mutationFn: async (order: SalesOrderMutationPayload & { signal?: AbortSignal; idempotencyKey?: string }) => {
+            const { signal, idempotencyKey, ...payload } = order
             const response = await fetchWithAuth('/api/sales-orders', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+                },
                 body: JSON.stringify(payload),
                 signal,
             })
-            if (!response.ok) throw new Error('Failed to create sales order')
+            if (!response.ok) await throwHttpError(response, i18n.t('common:documentSave.error'))
             return response.json() as Promise<SalesOrder>
         },
         onSuccess: () => {

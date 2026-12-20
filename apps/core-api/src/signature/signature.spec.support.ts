@@ -282,6 +282,8 @@ export function createFakeSignatureDb(
   initial: {
     requests?: SignatureRequest[];
     connections?: AutosignConnection[];
+    /** Customers with a GDPR erasure audit row (AUT-2818). */
+    erasedCustomerIds?: string[];
   } = {},
 ) {
   let state: FakeState = {
@@ -296,6 +298,12 @@ export function createFakeSignatureDb(
     signatureRequest: keyedTable(() => state.requests),
     signatureRequestEvent: eventTable(() => state.events),
     autosignConnection: keyedTable(() => state.connections),
+    auditLog: {
+      findMany: () =>
+        Promise.resolve(
+          (initial.erasedCustomerIds ?? []).map((entity_id) => ({ entity_id })),
+        ),
+    },
     effect: {
       create: (args: { data: Row }) => {
         state.effects.push({ ...args.data });

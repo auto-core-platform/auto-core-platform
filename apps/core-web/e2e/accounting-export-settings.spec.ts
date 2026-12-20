@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { PICK_NOW, dotted, monthEnd } from './utils/period-quick-select';
 import { DE_SETTINGS } from './helpers/de-settings';
 import { AutoCorePage } from './pom/AutoCorePage';
+import { trackErrors } from './utils/track-errors';
 import { expectNoPageScroll } from './utils/phone-layout';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants';
@@ -35,6 +36,13 @@ async function installAccountingExportMocks(
     unmappedCategoryKeys?: string[];
     profileFiscalMonth?: number | null;
     tenantFiscalMonth?: number;
+    optionalSourceCategories?: Array<{
+      key: string;
+      label: string;
+      taxMode: 'STANDARD' | 'MARGIN_SCHEME';
+      taxRate: string;
+      suggestedRevenueAccount: string | null;
+    }>;
     requiredSourceCategories?: Array<{
       key: string;
       label: string;
@@ -54,6 +62,9 @@ async function installAccountingExportMocks(
     ...(options.requiredSourceCategories
       ? { required_source_categories: options.requiredSourceCategories }
       : {}),
+    ...(options.optionalSourceCategories
+      ? { optional_source_categories: options.optionalSourceCategories }
+      : {}),
     mapping_readiness: {
       is_ready: !options.unmappedCategoryKeys?.length,
       missing_fields: options.unmappedCategoryKeys?.length ? ['mapping_rules'] : [],
@@ -63,6 +74,7 @@ async function installAccountingExportMocks(
 
   let preview = createMockAccountingExportPreview({
     legalEntityId: mockEntity.id,
+    profileCode: options.profileCode ?? 'ACP-DATEV-DE-EUR-1',
     ...options.preview,
   });
 
@@ -309,8 +321,18 @@ test.describe('Accounting export settings', () => {
       expect((await download.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       const generate = page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.generate });
       await expect(generate).toBeEnabled();
+      // AUT-2877: the notice links to the readiness page of the same period.
+      const readinessLink = page.getByTestId('accounting-export-left-out-notice').getByRole('link', {
+        name: DE_SETTINGS.accountingExport.leftOut.showInReadiness,
+      });
+      await expect(readinessLink).toHaveAttribute('href', /accounting-export-readiness\?.*dateFrom=/);
+      expect((await readinessLink.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       await expectNoPageScroll(page);
       await list.scrollIntoViewIfNeeded();
+      await testInfo.attach(`aut-2877-left-out-notice-readiness-link-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
       await testInfo.attach(`aut-2876-left-out-preview-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -522,6 +544,73 @@ test.describe('Accounting export settings', () => {
     });
   }
 
+  for (const language of ['de', 'en'] as const) {
+    test(`AUT-2887: WHEN the RZL profile opens (${language}) THEN the draft format is marked in the profile and at the export action and the columns are reachable`, async ({ page }, testInfo) => {
+      const consoleErrors: string[] = [];
+      const failedResponses: string[] = [];
+      page.on('console', (message) => {
+        if (message.type() === 'error') consoleErrors.push(message.text());
+      });
+      page.on('response', (response) => {
+        if (response.url().includes('/api/') && response.status() >= 400) {
+          failedResponses.push(`${response.status()} ${response.url()}`);
+        }
+      });
+      const draft = (language === 'de' ? DE_SETTINGS : enSettings).legalEntities.profile.rzl.draft;
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.addInitScript(
+        ({ key, value }) => window.localStorage.setItem(key, value),
+        { key: UI_LANGUAGE_STORAGE_KEY, value: language },
+      );
+      await ensureDefaultScopeContextHandshake(page);
+      await installAccountingExportMocks(page, { profileCode: 'ACP-RZL-AT-EUR-1' });
+      for (const path of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+        );
+      }
+      await page.goto('/settings/finance?subtab=accounting-export');
+
+      const exportNotice = page.getByTestId('rzl-draft-format-notice-export');
+      await expect(exportNotice.getByText(draft.text)).toBeVisible();
+      await exportNotice.scrollIntoViewIfNeeded();
+      await expectNoPageScroll(page);
+      await testInfo.attach(`aut-2887-rzl-draft-format-export-card-${language}-375`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      const profileNotice = page.getByTestId('rzl-draft-format-notice');
+      await expect(profileNotice.getByText(draft.text)).toBeVisible();
+      const hint = profileNotice.getByRole('button', { name: draft.columnsAria });
+      await hint.scrollIntoViewIfNeeded();
+      expect((await hint.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await hint.click();
+      await expect(page.getByText(draft.columns.openItemMode)).toBeVisible();
+      await testInfo.attach(`aut-2887-rzl-draft-format-columns-${language}-375`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(failedResponses).toEqual([]);
+      expect(consoleErrors).toEqual([]);
+    });
+  }
+
+  test('AUT-2887: WHEN the profile is DATEV THEN no draft-format mark shows', async ({ page }, testInfo) => {
+    await installAccountingExportMocks(page);
+    await openAccountingExportTab(page);
+    await expect(page.locator('#profile-system')).toHaveText(
+      DE_SETTINGS.legalEntities.profile.system.options.datev,
+    );
+    await expect(page.getByTestId('rzl-draft-format-notice')).toHaveCount(0);
+    await expect(page.getByTestId('rzl-draft-format-notice-export')).toHaveCount(0);
+    await page.locator('#profile-system').scrollIntoViewIfNeeded();
+    await testInfo.attach('aut-2887-datev-no-draft-mark-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   for (const width of [375, 1280] as const) {
     test(`AUT-2599: WHEN the RZL export settings open at ${width}px THEN no help paragraphs and no technical details show`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });
@@ -580,6 +669,61 @@ test.describe('Accounting export settings', () => {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
+    });
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2886: WHEN the profile is opened at ${width} THEN labor and free lines offer optional rows for 13, 10 and 0 % beside the required 20 %`, async ({ page }, testInfo) => {
+      const problems = trackErrors(page);
+      await page.setViewportSize({ width, height: 900 });
+      const category = (key: string, label: string, taxRate: string) => ({
+        key,
+        label,
+        taxMode: 'STANDARD' as const,
+        taxRate,
+        suggestedRevenueAccount: null,
+      });
+      const optionalRates = (key: string, label: string) =>
+        ['13.00', '10.00', '0.00'].map((rate) => category(key, label, rate));
+      await installAccountingExportMocks(page, {
+        profileCode: 'ACP-RZL-AT-EUR-1',
+        requiredSourceCategories: [
+          category('labor', 'Arbeit', '20.00'),
+          category('manual_line', 'Manuelle Positionen', '20.00'),
+        ],
+        optionalSourceCategories: [
+          ...optionalRates('labor', 'Arbeit'),
+          ...optionalRates('manual_line', 'Manuelle Positionen'),
+        ],
+        unmappedCategoryKeys: ['labor', 'manual_line'],
+      });
+      for (const path of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+        );
+      }
+      await ensureDefaultScopeContextHandshake(page);
+      await page.goto('/settings/finance?subtab=accounting-export');
+
+      await page.locator('#profile-mappings').scrollIntoViewIfNeeded();
+      const accountFields = page.getByLabel(DE_SETTINGS.legalEntities.profile.mappings.revenueAccount);
+      await expect(accountFields).toHaveCount(8);
+      // Only the two required 20 % rows are marked as missing, the six optional rates are not.
+      await expect(page.locator('#profile-mappings').locator('xpath=ancestor::div[contains(@class,"space-y-3")][1]').getByText(DE_SETTINGS.legalEntities.profile.mappings.rowMissing, { exact: true })).toHaveCount(2);
+      await expect(accountFields.nth(0)).toHaveAttribute('aria-invalid', 'true');
+      await expect(accountFields.nth(1)).toHaveAttribute('aria-invalid', 'false');
+      await accountFields.nth(2).scrollIntoViewIfNeeded();
+      await testInfo.attach(`aut-2886-optional-tax-rates-labor-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await accountFields.nth(4).scrollIntoViewIfNeeded();
+      await expect(accountFields.nth(4)).toBeVisible();
+      await testInfo.attach(`aut-2886-optional-tax-rates-manual-line-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(problems).toEqual([]);
     });
   }
 

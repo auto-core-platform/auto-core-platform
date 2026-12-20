@@ -156,6 +156,21 @@ export const ADMIN_OPERATIONS: OperationTable = {
     ADMINS_ACCOUNTING,
     'tenant',
   ),
+  'LegalEntityController.listBankAccounts': op(
+    'legal_entity.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'LegalEntityController.addBankAccount': op(
+    'legal_entity.update',
+    ADMINS,
+    'tenant',
+  ),
+  'LegalEntityController.removeBankAccount': op(
+    'legal_entity.update',
+    ADMINS,
+    'tenant',
+  ),
   'LegalEntityController.createLegalEntity': op(
     'legal_entity.create',
     ADMINS,

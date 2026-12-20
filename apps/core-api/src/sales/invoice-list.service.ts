@@ -74,6 +74,7 @@ export class InvoiceListService {
                   customer: true,
                   items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
                   vehicle: true,
+                  site: { select: { name: true } },
                   sales_order: { select: { order_number: true } },
                   workshop_order: { select: { order_number: true } },
                   credit_notes,

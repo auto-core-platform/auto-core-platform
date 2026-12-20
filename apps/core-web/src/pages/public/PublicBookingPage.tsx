@@ -8,6 +8,7 @@ import { fetchBookingProfile, PublicBookingError } from '@/api/public-online-boo
 import type { PublicBookingProfile } from '@/api/public-online-booking'
 import { BookingPhoneLink } from '@/features/public-booking/BookingPhoneLink'
 import { BookingFlow } from '@/features/public-booking/BookingFlow'
+import { formatBookingAddress } from '@/features/public-booking/booking-address'
 import { ensureMeta } from './ensure-meta'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 
@@ -49,6 +50,33 @@ function useBookingProfile(slug: string, enabled: boolean, attempt: number): Pag
   return state
 }
 
+/** Workshop identity first (initial, name, address, phone), then the page title. */
+function BookingHeader({ profile }: { profile: PublicBookingProfile }) {
+  const { t } = useTranslation('workshop')
+  const address = formatBookingAddress(profile)
+  const initial = profile.workshopName.trim().charAt(0).toUpperCase() || '?'
+  return (
+    <header className='space-y-4 border-b border-border/60 pb-5'>
+      <div className='flex items-center gap-3'>
+        <span
+          aria-hidden='true'
+          className='flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-lg font-semibold text-primary-foreground'
+        >
+          {initial}
+        </span>
+        <div className='min-w-0'>
+          <p className='break-words font-semibold leading-tight text-foreground'>{profile.workshopName}</p>
+          {address && <p className='break-words text-sm text-muted-foreground'>{address}</p>}
+        </div>
+      </div>
+      <div className='flex flex-wrap items-baseline justify-between gap-x-4'>
+        <h1 className='min-w-0 break-words text-2xl font-semibold tracking-tight'>{t('publicBooking.title')}</h1>
+        <BookingPhoneLink phone={profile.phone} className='text-sm' />
+      </div>
+    </header>
+  )
+}
+
 /**
  * Public booking page for one site. It renders outside AuthProvider and the app shell: no session, no app chrome,
  * no Cmd+K. An unknown slug and a disabled flag are the same 404 page, never a login wall or an empty calendar.
@@ -68,8 +96,8 @@ export function PublicBookingPage({ slug }: { slug: string }) {
   if (!localeReady) return <PageLoader />
 
   return (
-    <main className='min-h-dvh bg-background px-4 pt-6 text-foreground'>
-      <div className='mx-auto w-full max-w-2xl min-w-0 pb-6'>
+    <main className='min-h-dvh bg-background px-4 pt-4 text-foreground sm:bg-muted/40 sm:py-10'>
+      <div className='mx-auto w-full max-w-xl min-w-0 pb-6 sm:rounded-2xl sm:border sm:border-border/80 sm:bg-card sm:px-8 sm:py-8 sm:shadow-sm'>
         {state.kind === 'loading' && (
           <p className='flex items-center gap-2 text-sm text-muted-foreground' role='status'>
             <Loader2 className='h-4 w-4 animate-spin' />
@@ -97,12 +125,8 @@ export function PublicBookingPage({ slug }: { slug: string }) {
           </Alert>
         )}
         {state.kind === 'ready' && (
-          <div className='space-y-5'>
-            <header className='space-y-0.5'>
-              <p className='text-sm text-muted-foreground break-words'>{state.profile.workshopName}</p>
-              <h1 className='text-xl font-semibold break-words'>{t('publicBooking.title')}</h1>
-              <BookingPhoneLink phone={state.profile.phone} />
-            </header>
+          <div className='space-y-6'>
+            <BookingHeader profile={state.profile} />
             <BookingFlow slug={slug} profile={state.profile} />
           </div>
         )}

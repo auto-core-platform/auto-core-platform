@@ -591,6 +591,57 @@ describe('HrAttendanceService', () => {
         }),
       });
       expect(result.event.id).toBe('evt-mgr-1');
+      expect(audit.recordTenantMutation).toHaveBeenCalledTimes(1);
+      expect(audit.recordTenantMutation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entityType: 'AttendanceEvent',
+          entityId: 'evt-mgr-1',
+          source: 'ATTENDANCE_MANAGER_PUNCH',
+          after: {
+            type: AttendanceEventType.CLOCK_OUT,
+            occurred_at: '2026-08-22T17:00:00.000Z',
+            employee_id: 'emp-2',
+            reason: 'Manager close',
+          },
+        }),
+        expect.anything(),
+      );
+    });
+
+    it('writes one audit entry for a punch without occurredAt and none when it fails', async () => {
+      prisma.employee.findFirst.mockResolvedValue({
+        id: 'emp-2',
+        name: 'Grace',
+        is_active: true,
+      });
+      windowOf([AttendanceEventType.CLOCK_IN, '2026-08-22T08:00:00Z']);
+      prisma.attendanceEvent.create.mockResolvedValue({
+        ...insertedRow,
+        type: AttendanceEventType.PAUSE,
+        note: null,
+      });
+      prisma.attendanceEvent.findMany.mockResolvedValue([]);
+
+      await service.punchEmployee({
+        employeeId: 'emp-2',
+        type: AttendanceEventType.PAUSE,
+      });
+      expect(audit.recordTenantMutation).toHaveBeenCalledTimes(1);
+      expect(audit.recordTenantMutation.mock.calls[0][0]).toMatchObject({
+        source: 'ATTENDANCE_MANAGER_PUNCH',
+        after: { type: AttendanceEventType.PAUSE, reason: null },
+      });
+
+      audit.recordTenantMutation.mockClear();
+      prisma.attendanceEvent.create.mockRejectedValue(new Error('db down'));
+      windowOf([AttendanceEventType.CLOCK_IN, '2026-08-22T08:00:00Z']);
+      await expect(
+        service.punchEmployee({
+          employeeId: 'emp-2',
+          type: AttendanceEventType.PAUSE,
+        }),
+      ).rejects.toThrow('db down');
+      expect(audit.recordTenantMutation).not.toHaveBeenCalled();
     });
 
     it('accepts the missing CLOCK_OUT of yesterday although the employee clocked in today', async () => {
@@ -1770,7 +1821,7 @@ describe('HrAttendanceService', () => {
       expect(serialized).not.toContain('Grace');
     });
 
-    it('ADMIN entry on a day without vacation writes no leave audit', async () => {
+    it('ADMIN entry on a day without vacation writes the manager-punch audit, not the leave one', async () => {
       prisma.employee.findFirst.mockResolvedValue({
         id: 'emp-2',
         is_active: true,
@@ -1784,7 +1835,10 @@ describe('HrAttendanceService', () => {
         type: AttendanceEventType.CLOCK_IN,
       });
 
-      expect(audit.recordTenantMutation).not.toHaveBeenCalled();
+      expect(audit.recordTenantMutation).toHaveBeenCalledTimes(1);
+      expect(audit.recordTenantMutation.mock.calls[0][0].source).toBe(
+        'ATTENDANCE_MANAGER_PUNCH',
+      );
     });
 
     it('the day summary flags vacation plus worked time as a conflict', async () => {

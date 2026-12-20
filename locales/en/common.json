@@ -176,6 +176,7 @@
     "noWidgetDataPartial": "No matches in the first {{count}} of {{total}} entries.",
     "noPreviewData": "No preview data",
     "summedValue": "Summed value",
+    "unsupportedFilter": "Filter not supported here: {{filters}}",
     "partialResult": "First {{count}} of {{total}}",
     "emptyWidgets": "No widgets configured yet.",
     "emptyWidgetsHint": "Open a list view, apply filters, then click Add to dashboard.",
@@ -555,6 +556,7 @@
       "createFailed": "Failed to create bill",
       "postFailed": "Purchase bill could not be posted",
       "updateFailed": "Failed to save bill",
+      "taxPolicyFailed": "Failed to load VAT rates",
       "checkNumberFailed": "Failed to check bill number",
       "deleteFailed": "Failed to delete bill"
     },

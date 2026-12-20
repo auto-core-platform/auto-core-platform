@@ -67,6 +67,9 @@ export class BankStatementImportResponseDto {
   @ApiProperty()
   importedDebitCount!: number;
 
+  @ApiProperty({ description: 'Returned direct debits (AUT-2912), open work.' })
+  importedReturnDebitCount!: number;
+
   @ApiProperty()
   duplicateCount!: number;
 
@@ -109,6 +112,12 @@ export class BankTransactionAllocationDto {
 
   @ApiProperty()
   confirmed_at!: string;
+
+  @ApiProperty({
+    description:
+      'AUT-2913: a transfer recorded by hand and linked to this line; undo only removes the link.',
+  })
+  recorded_transfer!: boolean;
 }
 
 export class BankTransactionItemDto {
@@ -151,6 +160,14 @@ export class BankTransactionItemDto {
   @ApiProperty({ type: String, nullable: true })
   reference_text!: string | null;
 
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Payments of a collective booking kept as one row (AUT-2911); null otherwise.',
+  })
+  collective_count!: number | null;
+
   @ApiProperty()
   bank_ref!: string;
 
@@ -179,6 +196,17 @@ export class BankTransactionItemDto {
   @ApiProperty({ type: String, nullable: true })
   latest_allocation_invoice_number!: string | null;
 
+  @ApiProperty({ description: 'Returned direct debit (RvslInd), AUT-2912.' })
+  is_return_debit!: boolean;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'The credit this return debit was confirmed against.',
+  })
+  returns_transaction_id!: string | null;
+
   @ApiProperty({ type: [BankTransactionAllocationDto] })
   allocations!: BankTransactionAllocationDto[];
 
@@ -205,6 +233,15 @@ export class BankTransactionItemDto {
     description: 'When the credit was ignored (ISO timestamp).',
   })
   ignored_at!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'The return debit that took this payment back (AUT-2912); then the credit is settled, not restorable.',
+  })
+  ignored_return_debit_id!: string | null;
 }
 
 /** Filters shared by the transaction list and its summary. */
@@ -234,6 +271,18 @@ export class BankTransactionFilterQueryDto {
   @IsOptional()
   @IsUUID()
   legal_entity_id?: string;
+
+  @ApiPropertyOptional({
+    description: 'AUT-2922: only transactions of this receiving account.',
+    maxLength: 42,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(42)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.replace(/\s+/g, '').toUpperCase() : value,
+  )
+  receiving_iban?: string;
 }
 
 export class BankTransactionSummaryDto {

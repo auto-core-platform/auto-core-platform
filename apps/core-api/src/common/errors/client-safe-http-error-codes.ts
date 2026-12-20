@@ -132,6 +132,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'TENANT_MEMBER_IDP_UNAVAILABLE',
   'CONTEXT_REQUIRED',
   'CONTEXT_MISMATCH',
+  // AUT-3220: a write from a page that shows another tenant than the active one.
+  'TENANT_CONTEXT_MISMATCH',
   'CAPABILITY_UNAVAILABLE',
   // Workshop command operational codes
   'AUDIO_EMPTY',
@@ -341,6 +343,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // KVA per autosign (AUT-2733).
   'ESTIMATE_SEND_CHANNEL_CONFLICT',
   'SIGNATURE_CLIENT_REQUIRED',
+  'SIGNATURE_CUSTOMER_ERASED',
   'SIGNATURE_LINK_EMAIL_INCOMPLETE',
   'SIGNATURE_LINK_NOT_AVAILABLE',
   'SIGNATURE_RECIPIENT_INVALID',
@@ -565,6 +568,12 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER',
   // New and demo vehicles cannot be sold yet (margin scheme only): the sale page explains it.
   'VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK',
+  // AUT-2946: why a vehicle cannot be taken back into stock after a full credit note; the credit note page shows it.
+  'VEHICLE_SALE_REVERSAL_NOT_INVOICED',
+  'VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED',
+  'VEHICLE_SALE_REVERSAL_TRADE_IN',
+  'VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK',
+  'VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD',
   // Selling a reserved vehicle to someone else: the sale page names the reserving customer.
   'VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
@@ -636,6 +645,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ATTENDANCE_SHIFT_TOO_LONG',
   'CUSTOMER_BILL_TO_SELF',
   'CUSTOMER_EMAIL_TAKEN',
+  // AUT-3042: work schedule version date conflicts.
+  'HR_WORK_SCHEDULE_VERSION_CONFLICT',
+  'HR_WORK_SCHEDULE_VERSION_STARTED',
   'VEHICLE_VIN_DUPLICATE',
   'VENDOR_ACCOUNT_NUMBER_TAKEN',
   'CUSTOMER_BILL_TO_CHAIN',
@@ -723,6 +735,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'TRANSFER_DATE_IN_FUTURE',
   'TRANSFER_PAYMENT_NOT_REVERSIBLE',
   'TRANSFER_PAYMENT_PENDING',
+  'CREDIT_AMOUNT_EXCEEDS_CREDIT',
+  'CREDIT_NOT_AVAILABLE',
+  'CREDIT_OFFSET_TARGET_INVALID',
+  'CREDIT_MOVEMENT_NOT_REVERSIBLE',
   'BANK_EXPORT_NOTHING_NEW',
   'BANK_FOLLOW_UP_NOT_OPEN',
   'BANK_PERIOD_LOCKED',
@@ -737,6 +753,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'BANK_STATEMENT_UNSUPPORTED_FORMAT',
   'BANK_UNDO_INVOICE_CHANGED',
   'BANK_UNDO_NOT_LATEST',
+  'BANK_DUPLICATE_MANUAL_PAYMENT',
+  'BANK_UNLINK_EXPORTED',
   'API_KEY_EXPIRY_INVALID',
   'API_KEY_EXPIRY_TOO_LONG',
   'DATE_INVALID',
@@ -765,6 +783,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ACP_RKSV_UNAVAILABLE',
   'LEGAL_ENTITY_NAME_TAKEN',
   'LEGAL_ENTITY_HAS_ACTIVE_SITES',
+  'LEGAL_ENTITY_IBAN_IN_USE',
+  'LEGAL_ENTITY_BANK_ACCOUNT_IBAN_INVALID',
   'VEHICLE_YEAR_OUT_OF_RANGE',
   'FISCAL_PATH_DISABLED',
   'RECEIPT_WAREHOUSE_REQUIRED',
@@ -973,6 +993,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_PART_NAME_REQUIRED',
   'IMPORT_MATCHED_BY_PLATE',
   'IMPORT_MODEL_REQUIRED',
+  'IMPORT_OPEN_ITEM_SNAPSHOT_HAS_ERRORS',
   'IMPORT_POSSIBLE_DUPLICATE',
   'IMPORT_PRICE_JUMP_REQUIRES_ACCEPTANCE',
   'IMPORT_ROW_LIMIT_EXCEEDED',
@@ -1211,10 +1232,13 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_LABOR_DESCRIPTION_REQUIRED',
   'IMPORT_LABOR_FITMENT_MAKE_MODEL_REQUIRED',
   'IMPORT_LEGACY_PDF_PENDING',
+  'IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION',
   'IMPORT_OWNER_CONTACT_CONFLICT',
   'IMPORT_PACKAGE_VERSION_OVERLAP',
   'IMPORT_SOURCE_ALREADY_EXISTS',
   'IMPORT_SOURCE_NOT_FOUND',
+  'IMPORT_SNAPSHOT_DATE_IN_FUTURE',
+  'IMPORT_SNAPSHOT_OLDER_THAN_CURRENT',
   'IMPORT_UNKNOWN_CUSTOMER',
   'IMPORT_UNKNOWN_LABOR_OPERATION',
   'IMPORT_UNKNOWN_LEGAL_ENTITY',
@@ -1470,6 +1494,9 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Names the customer of the same tenant that already uses the email (AUT-1238).
   CUSTOMER_EMAIL_TAKEN: ['existingCustomerId', 'existingCustomerName'],
+  // Names the date of the work schedule version that blocks the change (AUT-3042).
+  HR_WORK_SCHEDULE_VERSION_CONFLICT: ['conflictingEffectiveFrom'],
+  HR_WORK_SCHEDULE_VERSION_STARTED: ['conflictingEffectiveFrom'],
   // Names the vehicle of the same tenant that already has the VIN (AUT-1747).
   VEHICLE_VIN_DUPLICATE: ['existingVehicleId', 'existingVehicleLabel'],
   // Names the vendor of the same tenant that already uses the account number (AUT-1833).
@@ -1520,6 +1547,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   STOCK_TRANSFER_QTY_TOO_LARGE: ['max'],
   // 1-based position of the invalid line and the comma-joined rates allowed for the legal entity.
   INVOICE_ITEM_TAX_RATE_NOT_ALLOWED: ['line', 'rates'],
+  // Comma-joined VAT rates allowed for the legal entity country of the active site.
+  PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED: ['rates'],
   // 1-based position (string) of the invalid sales order line.
   SALES_ORDER_ITEM_DESCRIPTION_REQUIRED: ['line'],
   SALES_ORDER_ITEM_QUANTITY_INVALID: ['line'],
@@ -1556,6 +1585,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   LEAVE_BEFORE_HIRE_DATE: ['hiredOn'],
   LEAVE_NO_WORK_SCHEDULE: ['date'],
   // Names the booked period (dd.MM.yyyy HH:mm), the follow-up customer's display name only, and the lowest valid return odometer.
+  // AUT-3220: the tenant the user works in now; the web notice names it.
+  TENANT_CONTEXT_MISMATCH: ['activeTenantId'],
   LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo', 'bookedBy'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],
   LOANER_ODOMETER_OUT_BELOW_LAST: ['minOdometer'],

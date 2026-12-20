@@ -8,6 +8,8 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import { formatLocalDate } from '../workshop/workshop-planner.time.js';
+import { WorkshopSettingsService } from '../workshop/workshop-settings.service.js';
 import type {
   CreateEmployeeWorkScheduleDto,
   EmployeeWorkScheduleDayDto,
@@ -24,6 +26,10 @@ import {
   toScheduleVersionResponse,
 } from './hr-work-schedule.mapper.js';
 import type { ScheduleWithDays } from './hr-work-schedule.types.js';
+import {
+  assertScheduleDateFree,
+  assertScheduleVersionNotStarted,
+} from './hr-work-schedule.conflicts.js';
 import { assertValidScheduleDays } from './hr-work-schedule.validation.js';
 
 @Injectable()
@@ -33,7 +39,13 @@ export class HrWorkScheduleWriter {
     private readonly identityService: HrIdentityService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
+    private readonly settingsService: WorkshopSettingsService,
   ) {}
+
+  private async today(tenantId: string): Promise<Date> {
+    const settings = await this.settingsService.getOrCreateSettings(tenantId);
+    return toScheduleDateOnly(formatLocalDate(new Date(), settings.timezone));
+  }
 
   async createForEmployee(
     employeeId: string,
@@ -45,10 +57,17 @@ export class HrWorkScheduleWriter {
     const tenantId = await this.tenantContext.getTenantId();
     await assertScheduleEmployeeExists(this.prisma, employeeId, tenantId);
     await assertAuthorizedScheduleSite(this.siteContext, dto.siteId);
+    const today = await this.today(tenantId);
 
     try {
       const schedule = await this.prisma.$transaction((transaction) =>
-        this.insertScheduleVersion(transaction, tenantId, employeeId, dto),
+        this.insertScheduleVersion(
+          transaction,
+          tenantId,
+          employeeId,
+          dto,
+          today,
+        ),
       );
       return toScheduleVersionResponse(schedule);
     } catch (error) {
@@ -74,6 +93,7 @@ export class HrWorkScheduleWriter {
     if (targetSiteId) {
       await assertAuthorizedScheduleSite(this.siteContext, targetSiteId);
     }
+    const move = await this.planMove(tenantId, existing, dto.effectiveFrom);
 
     try {
       const updated = await this.prisma.$transaction((transaction) =>
@@ -83,6 +103,8 @@ export class HrWorkScheduleWriter {
           scheduleId,
           dto,
           targetSiteId,
+          move,
+          employeeId,
         ),
       );
       if (!updated) {
@@ -99,19 +121,16 @@ export class HrWorkScheduleWriter {
     tenantId: string,
     employeeId: string,
     dto: CreateEmployeeWorkScheduleDto,
+    today: Date,
   ): Promise<ScheduleWithDays> {
     await lockSitesAndAssertActive(transaction, tenantId, [dto.siteId]);
-    const latest = await transaction.employeeWorkSchedule.findFirst({
-      where: { tenant_id: tenantId, employee_id: employeeId },
-      orderBy: { effective_from: 'desc' },
-      select: { effective_from: true },
-    });
     const effectiveFrom = toScheduleDateOnly(dto.effectiveFrom);
-    if (latest && effectiveFrom <= latest.effective_from) {
-      throw new ConflictException(
-        'effectiveFrom must be later than the latest work schedule version.',
-      );
-    }
+    await assertScheduleDateFree(transaction, {
+      tenantId,
+      employeeId,
+      effectiveFrom,
+      today,
+    });
 
     return transaction.employeeWorkSchedule.create({
       data: {
@@ -131,11 +150,28 @@ export class HrWorkScheduleWriter {
     scheduleId: string,
     dto: UpdateEmployeeWorkScheduleDto,
     targetSiteId: string | null,
+    move: { effectiveFrom: Date; today: Date } | null,
+    employeeId: string,
   ): Promise<ScheduleWithDays | null> {
     if (targetSiteId) {
       await lockSitesAndAssertActive(transaction, tenantId, [targetSiteId]);
     }
-    await updateScheduleHeader(transaction, tenantId, scheduleId, dto.siteId);
+    if (move) {
+      await assertScheduleDateFree(transaction, {
+        tenantId,
+        employeeId,
+        effectiveFrom: move.effectiveFrom,
+        today: move.today,
+        excludeScheduleId: scheduleId,
+      });
+    }
+    await updateScheduleHeader(
+      transaction,
+      tenantId,
+      scheduleId,
+      dto.siteId,
+      move?.effectiveFrom,
+    );
     await transaction.employeeWorkScheduleDay.deleteMany({
       where: { tenant_id: tenantId, schedule_id: scheduleId },
     });
@@ -151,6 +187,42 @@ export class HrWorkScheduleWriter {
       where: { id: scheduleId, tenant_id: tenantId },
       include: { days: { orderBy: { weekday: 'asc' } } },
     });
+  }
+
+  async deleteForEmployee(
+    employeeId: string,
+    scheduleId: string,
+  ): Promise<void> {
+    this.identityService.assertOwnerAdmin();
+    const tenantId = await this.tenantContext.getTenantId();
+    const existing = await this.findScheduleOrThrow(
+      employeeId,
+      scheduleId,
+      tenantId,
+    );
+    assertScheduleVersionNotStarted(
+      existing.effective_from,
+      await this.today(tenantId),
+    );
+    await this.prisma.employeeWorkSchedule.deleteMany({
+      where: { id: scheduleId, tenant_id: tenantId, employee_id: employeeId },
+    });
+  }
+
+  /** Only a version that has not started may change its date; returns null when the date stays. */
+  private async planMove(
+    tenantId: string,
+    existing: ScheduleWithDays,
+    requested: string | undefined,
+  ): Promise<{ effectiveFrom: Date; today: Date } | null> {
+    if (!requested) return null;
+    const effectiveFrom = toScheduleDateOnly(requested);
+    if (effectiveFrom.getTime() === existing.effective_from.getTime()) {
+      return null;
+    }
+    const today = await this.today(tenantId);
+    assertScheduleVersionNotStarted(existing.effective_from, today);
+    return { effectiveFrom, today };
   }
 
   private async findScheduleOrThrow(
@@ -184,6 +256,7 @@ async function updateScheduleHeader(
   tenantId: string,
   scheduleId: string,
   siteId: string | undefined,
+  effectiveFrom: Date | undefined,
 ): Promise<void> {
   try {
     await transaction.employeeWorkSchedule.update({
@@ -191,6 +264,7 @@ async function updateScheduleHeader(
       data: {
         updatedAt: new Date(),
         ...(siteId ? { site_id: siteId } : {}),
+        ...(effectiveFrom ? { effective_from: effectiveFrom } : {}),
       },
     });
   } catch (error) {

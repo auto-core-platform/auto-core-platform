@@ -243,6 +243,11 @@ export function canManageWorkshopTasks(access: Access | null | undefined): boole
   return can(access, 'workshop.task.update')
 }
 
+/** Admin and workshop management correct clocked task time (AUT-3001); the server decides per request. */
+export function canCorrectWorkshopLaborEntries(access: Access | null | undefined): boolean {
+  return can(access, 'workshop.labor_entry.correct')
+}
+
 export function canPickWorkshopParts(access: Access | null | undefined): boolean {
   return can(access, 'workshop.parts.pick')
 }

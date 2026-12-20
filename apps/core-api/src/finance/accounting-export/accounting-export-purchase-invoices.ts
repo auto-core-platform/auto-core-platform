@@ -218,7 +218,7 @@ function purchaseBookingText(
     .concat(marker);
 }
 
-/** One credit row per VAT rate and tax code: creditor (Konto) against the expense account. */
+/** One credit row per VAT rate and tax code: creditor (Konto) against the expense account; negative sums are debit rows. */
 export function buildPurchaseInvoiceRows(
   invoice: ExportPurchaseInvoice,
   documentDate: string,
@@ -254,21 +254,22 @@ export function buildPurchaseInvoiceRows(
   return [...buckets.values()]
     .sort((left, right) => Number(left.rate) - Number(right.rate))
     .map((bucket) => {
-      const isCounterEntry = bucket.gross.isNegative();
-      const tax = bucket.gross.minus(bucket.net);
+      // A negative sum (return line or counter-entry) is written on the opposite side with a positive amount.
+      const reversed = bucket.gross.isNegative();
+      const money = (value: Prisma.Decimal): string =>
+        (reversed ? value.abs() : value).toFixed(2);
       return {
         documentId: invoice.id,
         documentKind: 'PURCHASE_INVOICE' as const,
         documentNumber: invoice.vendor_invoice_number,
         documentDate,
         lineId: bucket.lineId,
-        // Normal incoming bills credit the creditor (H); counter-entries debit it (S).
-        polarity: isCounterEntry ? ('S' as const) : ('H' as const),
-        net: bucket.net.abs().toFixed(2),
-        tax: tax.abs().toFixed(2),
+        polarity: reversed ? ('S' as const) : ('H' as const),
+        net: money(bucket.net),
+        tax: money(bucket.gross.minus(bucket.net)),
         taxRate: bucket.rate,
         taxCode: bucket.taxCode,
-        gross: bucket.gross.abs().toFixed(2),
+        gross: money(bucket.gross),
         debtorAccount: (invoice.vendor.account_number ?? '').trim(),
         revenueAccount: expenseAccount,
         // Only DATEV carries Vorsteuer keys; AT profiles resolve a Steuercode from the rate.

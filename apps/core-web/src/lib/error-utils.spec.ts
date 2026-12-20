@@ -194,6 +194,26 @@ describe('getErrorMessage', () => {
     expect(getErrorMessage(thrown, 'fallback')).toBe('Fiskalperiode ist gesperrt (Sperrdatum 30.11.2026).')
   })
 
+  it.each([
+    ['HR_WORK_SCHEDULE_VERSION_CONFLICT', 'Eine Arbeitszeitversion ab 01.01.2062 steht im Weg. Wählen Sie ein späteres Datum oder löschen Sie diese Version.'],
+    ['HR_WORK_SCHEDULE_VERSION_STARTED', 'Diese Arbeitszeitversion gilt seit 01.01.2062 und kann nicht gelöscht oder verschoben werden.'],
+  ])('shows the blocking version date of %s in the local date format', async (code, expected) => {
+    const { throwHttpError } = await import('./error-utils')
+    const response = new Response(
+      JSON.stringify({ code, message: 'raw', conflictingEffectiveFrom: '2062-01-01' }),
+      { status: 409 },
+    )
+
+    let thrown: unknown
+    try {
+      await throwHttpError(response, 'fallback')
+    } catch (error) {
+      thrown = error
+    }
+
+    expect(getErrorMessage(thrown, 'fallback')).toBe(expected)
+  })
+
   it('does not leak raw backend message from Response and maps known code', async () => {
     const responseWithKnownCode = new Response(
       JSON.stringify({

@@ -145,15 +145,15 @@ describe('purchase item lists need a line (AUT-2574 A10)', () => {
     ).toMatchObject({ code: 'PURCHASE_RECEIPT_ITEMS_REQUIRED' });
   });
 
-  it.each([
-    ['create order', CreatePurchaseOrderDto, { vendorId: UUID, items: [] }],
-    ['add items', AddPurchaseOrderItemsDto, { items: [] }],
-  ])(
-    '%s with items: [] is PURCHASE_ORDER_ITEMS_REQUIRED',
-    async (_n, dto, body) => {
-      expect(await rejection(dto, body)).toMatchObject({
-        code: 'PURCHASE_ORDER_ITEMS_REQUIRED',
-      });
-    },
-  );
+  it('add items with items: [] is PURCHASE_ORDER_ITEMS_REQUIRED', async () => {
+    expect(
+      await rejection(AddPurchaseOrderItemsDto, { items: [] }),
+    ).toMatchObject({ code: 'PURCHASE_ORDER_ITEMS_REQUIRED' });
+  });
+
+  it('create order accepts items: [] (empty draft, AUT-3282)', async () => {
+    await expect(
+      check(CreatePurchaseOrderDto, { vendorId: UUID, items: [] }),
+    ).resolves.toMatchObject({ vendorId: UUID, items: [] });
+  });
 });

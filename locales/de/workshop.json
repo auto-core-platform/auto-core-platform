@@ -2275,7 +2275,29 @@
     "noParts": "Keine Teile",
     "hoursValue": "{{hours}} Std.",
     "partsOpen_one": "{{count}} offen",
-    "partsOpen_other": "{{count}} offen"
+    "partsOpen_other": "{{count}} offen",
+    "labor": {
+      "title": "Gestempelte Zeit",
+      "empty": "Keine Zeit gestempelt.",
+      "review": "Prüfen",
+      "reviewHint": "Außerhalb der Anwesenheit",
+      "running": "läuft",
+      "correct": "Korrigieren",
+      "dialogTitle": "Auftragszeit korrigieren",
+      "end": "Ende",
+      "endDate": "Datum Ende",
+      "reason": "Grund",
+      "submit": "Speichern",
+      "cancel": "Abbrechen",
+      "success": "Auftragszeit korrigiert",
+      "failed": "Auftragszeit konnte nicht gespeichert werden",
+      "loadFailed": "Gestempelte Zeit konnte nicht geladen werden",
+      "reasonMissing": "Grund fehlt",
+      "timeMissing": "Ende fehlt",
+      "future": "Ende liegt in der Zukunft",
+      "logged": "Alter und neuer Wert werden mit Grund protokolliert.",
+      "hours": "{{hours}} h"
+    }
   },
   "taskLineEditor": {
     "searchPlaceholder": "Arbeit oder Teilenummer suchen…",
@@ -3122,9 +3144,14 @@
     "loadFailed": "Laden fehlgeschlagen. Bitte später erneut versuchen.",
     "retry": "Erneut versuchen",
     "step": {
-      "type": "1. Terminart",
-      "slot": "2. Termin",
-      "contact": "3. Ihre Daten"
+      "type": "Terminart",
+      "slot": "Termin",
+      "contact": "Kontakt",
+      "confirm": "Bestätigen"
+    },
+    "progress": {
+      "aria": "Fortschritt der Buchung",
+      "done": "erledigt"
     },
     "typeGroup": "Terminart",
     "duration": "{{minutes}} Min.",
@@ -3132,10 +3159,22 @@
     "slotsLoading": "Termine werden geladen …",
     "slotsFailed": "Termine konnten nicht geladen werden.",
     "noSlots": "Keine freien Termine in diesem Zeitraum.",
-    "earlier": "Früher",
-    "later": "Später",
-    "slotsAria": "Freie Zeiten am {{day}}",
+    "morning": "Vormittag",
+    "afternoon": "Nachmittag",
+    "calendar": {
+      "monthSpan": "{{first}} – {{last}}",
+      "legend": "Freie Termine",
+      "dayFree_one": "{{day}}, {{count}} freie Zeit",
+      "dayFree_other": "{{day}}, {{count}} freie Zeiten",
+      "dayClosed": "{{day}}, keine freien Zeiten"
+    },
+    "timesFor": "Freie Zeiten am {{day}}",
     "chosen": "Gewählt: {{slot}}",
+    "summary": {
+      "empty": "Bitte Terminart und Termin wählen.",
+      "type": "{{type}} · {{duration}}",
+      "noSlot": "Noch kein Termin gewählt"
+    },
     "fields": {
       "name": "Name",
       "email": "E-Mail",
@@ -3192,7 +3231,8 @@
       "title": "Termin reserviert",
       "slot": "{{slot}} · {{type}}",
       "pending": "Die Werkstatt bestätigt per E-Mail.",
-      "holdUntil": "Reserviert bis {{date}}."
+      "holdUntil": "Reserviert bis {{date}}.",
+      "thanks": "Danke für Ihre Buchung bei {{name}}."
     }
   },
   "taskPackage": {
@@ -3568,6 +3608,7 @@
       "SIGNATURE_REMINDER_LIMIT": "Höchstens 3 Erinnerungen.",
       "SIGNATURE_REMINDER_NOT_POSSIBLE": "Erinnerung ist nicht möglich.",
       "SIGNATURE_REQUEST_SIGNED": "Die Anfrage ist schon unterschrieben.",
+      "SIGNATURE_CUSTOMER_ERASED": "Der Kunde ist gelöscht. Keine neue Unterschrift möglich.",
       "SIGNATURE_REQUEST_BUSY": "Die Anfrage wird gerade bearbeitet.",
       "SIGNATURE_LINK_NOT_AVAILABLE": "Der Link ist nicht mehr verfügbar.",
       "SIGNED_DOCUMENT_NOT_AVAILABLE": "Kein unterschriebenes PDF vorhanden.",

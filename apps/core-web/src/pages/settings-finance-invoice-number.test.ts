@@ -47,21 +47,28 @@ describe('invoiceFieldState', () => {
 })
 
 describe('financeSavePayload', () => {
-  const form = { invoice_prefix: 'RE-', next_invoice_number: 5, lock_date: '' }
+  const initial = { invoice_prefix: 'RE-{YYYY}-', next_invoice_number: 1, lock_date: '2026-10-31' }
+  const form = { ...initial }
 
-  it('sends the series without a lock date when it was not changed', () => {
-    expect(financeSavePayload(form, '2026-10-31')).toEqual({ invoice_prefix: 'RE-', next_invoice_number: 5 })
-    expect(financeSavePayload({ ...form, lock_date: '2026-10-31' }, '2026-10-31')).toEqual({
-      invoice_prefix: 'RE-',
-      next_invoice_number: 5,
+  it('sends nothing for an untouched form', () => {
+    expect(financeSavePayload(form, initial)).toEqual({})
+  })
+
+  it('sends only the lock date when only the lock date changed', () => {
+    expect(financeSavePayload({ ...form, lock_date: '2026-12-31' }, initial)).toEqual({ lock_date: '2026-12-31' })
+    expect(financeSavePayload({ ...form, lock_date: '' }, initial)).toEqual({})
+  })
+
+  it('sends the number series with its prefix when the number changed', () => {
+    expect(financeSavePayload({ ...form, next_invoice_number: 50 }, initial)).toEqual({
+      invoice_prefix: 'RE-{YYYY}-',
+      next_invoice_number: 50,
     })
   })
 
-  it('adds the lock date when it changed', () => {
-    expect(financeSavePayload({ ...form, lock_date: '2026-11-30' }, '2026-10-31')).toEqual({
-      invoice_prefix: 'RE-',
-      next_invoice_number: 5,
-      lock_date: '2026-11-30',
+  it('sends only the prefix when only the prefix changed', () => {
+    expect(financeSavePayload({ ...form, invoice_prefix: 'VK-{YYYY}-' }, initial)).toEqual({
+      invoice_prefix: 'VK-{YYYY}-',
     })
   })
 })

@@ -45,6 +45,7 @@ export const MANUALLY_AUDITED_ENTITY_TYPES: readonly string[] = [
   'AccountingExport',
   'AgentPolicyRule',
   'AttendanceEvent',
+  'LaborEntryCorrection',
   'BankExportBatch',
   'BankTransaction',
   'CustomFieldDefinition',

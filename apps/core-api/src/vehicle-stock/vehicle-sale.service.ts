@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import {
   Prisma,
+  VehicleSaleStatus,
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
   type VehiclePurchase,
@@ -17,7 +18,7 @@ import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
-import { costBasis, marginVatGross } from './vehicle-cost.js';
+import { costBasisOfCurrentCycle, marginVatGross } from './vehicle-cost.js';
 import { netAmountDue } from './vehicle-trade-in.js';
 import { resolveGarantieFacts } from './kaufvertrag/kaufvertrag-garantie.js';
 import { omitKaufvertragArchiveInternals } from './kaufvertrag/kaufvertrag-sale-response.js';
@@ -171,8 +172,15 @@ export class VehicleSaleService {
       authorizedSiteIds,
     );
     const entries = await this.ledger.listForVehicle(sale.vehicle_id);
-    const basis = costBasis(entries);
-    const vat = marginVatGross(sale.sale_price, basis, DEFAULT_VAT_RATE);
+    // A sale past DRAFT froze its figures; a draft reads the current stock cycle (AUT-2946).
+    const basis =
+      sale.status !== VehicleSaleStatus.DRAFT && sale.cost_basis_snapshot
+        ? sale.cost_basis_snapshot
+        : costBasisOfCurrentCycle(entries, sale.vehicle.stock_received_at);
+    const vat =
+      sale.status !== VehicleSaleStatus.DRAFT && sale.margin_vat_snapshot
+        ? sale.margin_vat_snapshot
+        : marginVatGross(sale.sale_price, basis, DEFAULT_VAT_RATE);
     return {
       ...omitKaufvertragArchiveInternals(sale),
       ...toGewaehrleistungReadFields(sale, viennaIsoDay(new Date())),
@@ -273,7 +281,7 @@ export class VehicleSaleService {
         update: {},
         create: {
           tenant_id: tenantId,
-          workshop_order_prefix: `WO-${year}-`,
+          workshop_order_prefix: 'WO-{YYYY}-',
           vehicle_sale_prefix: 'VS-{YYYY}-',
         },
       });

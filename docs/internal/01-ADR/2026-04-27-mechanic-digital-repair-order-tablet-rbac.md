@@ -200,7 +200,7 @@ Forgotten punch-outs must not be allowed to generate infinite labor anomalies.
 
 Implementation requirements:
 
-- A NestJS scheduled task runs nightly at `23:59` and force-closes any `LaborEntry` records where `ended_at IS NULL`.
+- A NestJS scheduled task runs hourly (AUT-3007) and force-closes `LaborEntry` records where `ended_at IS NULL` and `started_at` is more than 14 hours ago.
 - The job sets:
   - `ended_at = now()`
   - `pause_reason = AUTO_SHIFT_CLOSE`
@@ -596,7 +596,7 @@ Required policy decisions:
 5. Implement mechanic RBAC guards and restricted DTO projections.
 6. Implement the single-query mechanic queue projection and in-memory mapper with no secondary looping lookups.
 7. Implement queue/detail/start/pause/complete/diagnostics/parts/media endpoints.
-8. Implement the nightly `23:59` labor-entry close-out scheduler using `chunkedPromiseAll`.
+8. Implement the hourly (14-hour rule, AUT-3007) labor-entry close-out scheduler using `chunkedPromiseAll`.
 9. Integrate `WAITING_CUSTOMER` transitions with the standard notification/event bus for Service Advisor email/SMS outreach.
 10. Implement presigned POST media upload policy generation with content-length and MIME-type enforcement.
 11. Implement the server-side speech-note adapter, voice-note upload endpoint, audio envelope validation, provider error mapping, and no-content logging policy.

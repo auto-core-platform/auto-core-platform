@@ -110,6 +110,9 @@ function buildService(createImpl: Fn = async () => existingRow) {
   };
   const tx = {
     financeSettings: { findFirst: async () => ({ lock_date: null }) },
+    legalEntityFinanceSettings: {
+      findFirst: async () => ({ lock_date: null }),
+    },
     legalEntityAccountingProfile: { findFirst: async () => profile },
     legalEntity: { findFirst: async () => ({ name: 'Müller & Söhne GmbH' }) },
     accountingExport: {
@@ -123,6 +126,9 @@ function buildService(createImpl: Fn = async () => existingRow) {
     legalEntity: { findFirst: async () => ({ id: 'le-1' }) },
     financeSettings: {
       findFirst: async () => ({ lock_date: null, fiscal_year_start_month: 1 }),
+    },
+    legalEntityFinanceSettings: {
+      findFirst: async () => ({ lock_date: null }),
     },
     legalEntityAccountingProfile: { findFirst: async () => profile },
     siteMembership: { findMany: async () => [{ site_id: 'site-1' }] },
@@ -388,6 +394,14 @@ describe('AUT-2226: unwritable booking text blocks preview and generate', () => 
 
     expect(result.blockers).toEqual([blocker]);
     expect(result.canGenerate).toBe(false);
+  });
+
+  it('AUT-2887: preview names the profile code so export-only roles can mark draft formats', async () => {
+    const { service } = buildService();
+
+    const result = await service.preview(dto);
+
+    expect(result.profileCode).toBe('ACP-DATEV-DE-SKR03-1');
   });
 
   it('generate answers 422 EXPORT_BLOCKED and never serializes', async () => {

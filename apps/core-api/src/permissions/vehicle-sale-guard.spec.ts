@@ -19,6 +19,7 @@ const WRITES: ReadonlyArray<[Controller, string]> = [
   [VehicleSaleController, 'removeTradeIn'],
   [VehicleSaleController, 'correctGewaehrleistungSnapshot'],
   [VehicleSaleController, 'generateKaufvertragPdf'],
+  [VehicleSaleController, 'reverse'],
   [VehicleListingController, 'create'],
   [VehicleListingController, 'patch'],
   [VehicleListingController, 'patchChannel'],
@@ -30,6 +31,7 @@ const WRITES: ReadonlyArray<[Controller, string]> = [
 const READS: ReadonlyArray<[Controller, string]> = [
   [VehicleSaleController, 'findOne'],
   [VehicleSaleController, 'getKaufvertragPdf'],
+  [VehicleSaleController, 'getReversalStatus'],
 ];
 
 function guardFor(role: string): PermissionGuard {
@@ -96,5 +98,12 @@ describe('vehicle sale, listing and media permission guard (AUT-2354)', () => {
   it.each(READS)('keeps ACCOUNTING read on %p.%s', async (c, h) => {
     const { ctx } = routeOf([c, h], 'GET');
     await expect(guardFor('ACCOUNTING').canActivate(ctx)).resolves.toBe(true);
+  });
+
+  it.each(READS)('refuses TECH on %p.%s with 403', async (c, h) => {
+    const { ctx } = routeOf([c, h], 'GET');
+    await expect(guardFor('TECH').canActivate(ctx)).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 });

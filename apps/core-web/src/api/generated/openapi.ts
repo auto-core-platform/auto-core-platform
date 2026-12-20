@@ -819,6 +819,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-invoices/tax-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** VAT rates of the active site legal entity country for incoming bills (AUT-2883) */
+        get: operations["PurchaseInvoiceController_taxPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-invoices/duplicate-check": {
         parameters: {
             query?: never;
@@ -1198,6 +1215,41 @@ export interface paths {
         head?: never;
         /** Update a legal entity (OWNER/ADMIN) */
         patch: operations["LegalEntityController_updateLegalEntity"];
+        trace?: never;
+    };
+    "/api/legal-entities/{id}/bank-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the additional receiving accounts of a legal entity (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["LegalEntityController_listBankAccounts"];
+        put?: never;
+        /** Add an additional receiving account (OWNER/ADMIN) */
+        post: operations["LegalEntityController_addBankAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/legal-entities/{id}/bank-accounts/{accountId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove an additional receiving account (OWNER/ADMIN) */
+        delete: operations["LegalEntityController_removeBankAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/sites": {
@@ -2376,6 +2428,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/signature-requests/{id}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SignatureRequestController_refresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signature-requests/{id}/remind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SignatureRequestController_remind"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signature-requests/{id}/replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SignatureRequestController_replace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signature-requests/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SignatureRequestController_withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signature-requests/{id}/signed-document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SignatureRequestController_signedDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signature-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SignatureRequestController_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signature-requests/{id}/signing-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SignatureRequestController_signingLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/settings": {
         parameters: {
             query?: never;
@@ -2728,6 +2892,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bank-reconciliation/transactions/{id}/return-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BankReconciliationController_listReturnSuggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/transactions/{id}/confirm-return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BankReconciliationController_confirmReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bank-reconciliation/transactions/{id}/candidates": {
         parameters: {
             query?: never;
@@ -2754,6 +2950,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["BankReconciliationController_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/transactions/{id}/link-payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BankReconciliationController_linkPayment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3710,6 +3922,40 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["WorkshopController_updateTask"];
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/labor-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Clocked time entries of a task, flagged when outside attendance */
+        get: operations["WorkshopController_listTaskLaborEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/labor-entries/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Correct a clocked time entry with a reason (logged) */
+        patch: operations["WorkshopController_correctTaskLaborEntry"];
         trace?: never;
     };
     "/api/workshop/orders/{orderId}/tasks/{taskId}/checklist": {
@@ -4750,6 +4996,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-sales/{id}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleSaleController_getReversalStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleSaleController_reverse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-sales/{id}/trade-in": {
         parameters: {
             query?: never;
@@ -5157,118 +5435,6 @@ export interface paths {
         get: operations["FollowUpController_history"];
         put?: never;
         post: operations["FollowUpController_record"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/signature-requests/{id}/refresh": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["SignatureRequestController_refresh"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/signature-requests/{id}/remind": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["SignatureRequestController_remind"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/signature-requests/{id}/replace": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["SignatureRequestController_replace"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/signature-requests/{id}/withdraw": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["SignatureRequestController_withdraw"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/signature-requests/{id}/signed-document": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["SignatureRequestController_signedDocument"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/signature-requests/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["SignatureRequestController_detail"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/signature-requests/{id}/signing-link": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["SignatureRequestController_signingLink"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7296,10 +7462,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete a work schedule version that has not started yet */
+        delete: operations["HrController_deleteWorkSchedule"];
         options?: never;
         head?: never;
-        /** Correct times on an existing employee work schedule version */
+        /** Correct times, site or (before it starts) date of a work schedule version */
         patch: operations["HrController_updateWorkSchedule"];
         trace?: never;
     };
@@ -9158,6 +9325,74 @@ export interface paths {
         put?: never;
         /** Reverse a manual transfer with a reason (OWNER/ADMIN/ACCOUNTING) */
         post: operations["SettlementController_reverseTransferPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/credit-payouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record the payout of customer credit of an invoice (OWNER/ADMIN/ACCOUNTING) */
+        post: operations["SettlementController_recordCreditPayout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/credit-offset-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open invoices of the same customer that can take the credit (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["SettlementController_creditOffsetCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/credit-offsets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Offset customer credit against an open invoice of the same customer (OWNER/ADMIN/ACCOUNTING) */
+        post: operations["SettlementController_recordCreditOffset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/credit-movements/{paymentId}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reverse a credit payout or offset with a reason (OWNER/ADMIN/ACCOUNTING) */
+        post: operations["SettlementController_reverseCreditMovement"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11094,7 +11329,7 @@ export interface components {
              * @example 123e4567-e89b-12d3-a456-426614174000
              */
             vendorId: string;
-            /** @description Items to include in the purchase order */
+            /** @description Items to include in the purchase order. May be empty: an empty DRAFT is filled in the detail; sending and receiving stay blocked until a line exists. */
             items: components["schemas"]["PurchaseOrderItemDto"][];
         };
         VendorContactResponseDto: {
@@ -11483,6 +11718,14 @@ export interface components {
             reversals?: components["schemas"]["PurchaseInvoiceRefDto"][];
             /** Format: date-time */
             createdAt: string;
+        };
+        PurchaseTaxPolicyResponseDto: {
+            /** @enum {string} */
+            country: "AT" | "DE";
+            /** @description VAT rates a domestic bill line may carry, standard rate first. */
+            allowedRates: number[];
+            /** @description Standard rate preselected for new lines. */
+            defaultRate: number;
         };
         PurchaseInvoiceSummaryBucketDto: {
             count: number;
@@ -11885,6 +12128,7 @@ export interface components {
             export_missing_fields: string[];
             mapping_rules: components["schemas"]["AccountingMappingRuleDto"][];
             required_source_categories: components["schemas"]["SourceCategoryDefinitionDto"][];
+            optional_source_categories: components["schemas"]["SourceCategoryDefinitionDto"][];
             mapping_readiness: components["schemas"]["AccountingProfileReadinessDto"];
         };
         UpdateAccountingProfileDto: {
@@ -11903,6 +12147,18 @@ export interface components {
             serializerParams?: components["schemas"]["AccountingProfileSerializerParamsDto"];
             /** @description Gates accounting CSV export only; does not affect invoice issuance readiness */
             isEnabled?: boolean;
+        };
+        LegalEntityBankAccountDto: {
+            /** Format: uuid */
+            id: string;
+            iban: string;
+            label: string | null;
+        };
+        CreateLegalEntityBankAccountDto: {
+            /** @description IBAN, spaces allowed */
+            iban: string;
+            /** @description e.g. bank name */
+            label?: string;
         };
         CreateLegalEntityDto: {
             name: string;
@@ -12638,6 +12894,10 @@ export interface components {
         };
         /** @enum {string} */
         InvoiceStatus: "DRAFT" | "FINALIZED" | "ISSUED" | "PAID" | "CANCELLED";
+        InvoiceSiteRefDto: {
+            /** @example Graz */
+            name: string;
+        };
         InvoiceOrderRefDto: {
             /** @example SO-2026-1001 */
             order_number: string;
@@ -12713,6 +12973,10 @@ export interface components {
              *     ]
              */
             allowed_tax_rates?: number[];
+            /** @description Site the invoice belongs to (AUT-2848). Payments are recorded at this site. */
+            site_id?: string | null;
+            /** @description Name of the invoice site, set on list and detail. */
+            site?: components["schemas"]["InvoiceSiteRefDto"] | null;
             sales_order_id?: string | null;
             workshop_order_id?: string | null;
             vehicle_sale_id?: string | null;
@@ -12827,6 +13091,10 @@ export interface components {
              *     ]
              */
             allowed_tax_rates?: number[];
+            /** @description Site the invoice belongs to (AUT-2848). Payments are recorded at this site. */
+            site_id?: string | null;
+            /** @description Name of the invoice site, set on list and detail. */
+            site?: components["schemas"]["InvoiceSiteRefDto"] | null;
             sales_order_id?: string | null;
             workshop_order_id?: string | null;
             vehicle_sale_id?: string | null;
@@ -12932,6 +13200,10 @@ export interface components {
              *     ]
              */
             allowed_tax_rates?: number[];
+            /** @description Site the invoice belongs to (AUT-2848). Payments are recorded at this site. */
+            site_id?: string | null;
+            /** @description Name of the invoice site, set on list and detail. */
+            site?: components["schemas"]["InvoiceSiteRefDto"] | null;
             sales_order_id?: string | null;
             workshop_order_id?: string | null;
             vehicle_sale_id?: string | null;
@@ -13484,6 +13756,139 @@ export interface components {
             entity: components["schemas"]["CustomFieldEntity"];
             orderedIds: string[];
         };
+        SignatureRefreshResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "PREPARING" | "SENT" | "PARTIALLY_SIGNED" | "SIGNED" | "EXPIRED" | "CANCELLED" | "FAILED";
+            /** Format: date-time */
+            lastObservedAt: string | null;
+            /** @description False when the request was already final, so autosign was not asked. */
+            refreshed: boolean;
+        };
+        SignatureRequestResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "WORKSHOP_ESTIMATE" | "CUSTOMER_PRIVACY_DECLARATION";
+            /** @enum {string} */
+            channel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
+            /** @enum {string} */
+            status: "PREPARING" | "SENT" | "PARTIALLY_SIGNED" | "SIGNED" | "EXPIRED" | "CANCELLED" | "FAILED";
+            cancelReason: string | null;
+            recipientEmail: string | null;
+            signeeName: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            sentAt: string | null;
+            /** Format: date-time */
+            signedAt: string | null;
+            /** Format: date-time */
+            expiredAt: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            /**
+             * Format: date-time
+             * @description Set when the customer signed but ACP did not apply it (late, or decided through another channel).
+             */
+            lateSignatureAt: string | null;
+            /**
+             * Format: date-time
+             * @description Set when the signed document no longer matches the one ACP sent.
+             */
+            integrityAlertAt: string | null;
+            /** Format: date-time */
+            lastObservedAt: string | null;
+            lastErrorType: string | null;
+            lastErrorCode: string | null;
+            remindCount: number;
+            /** Format: date-time */
+            lastRemindedAt: string | null;
+            /** @description The signed PDF is stored and can be opened. */
+            hasSignedDocument: boolean;
+        };
+        ReplaceSignatureRequestDto: {
+            /** @enum {string} */
+            channel?: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
+            /**
+             * Format: uuid
+             * @description Tablet or tablet group.
+             */
+            clientId?: string;
+            /** @description Customer email for `LINK_EMAIL`. */
+            recipientEmail?: string;
+        };
+        SignedDocumentLinkResponseDto: {
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+            filename: string;
+        };
+        SignatureEvidenceResponseDto: {
+            /** Format: date-time */
+            signedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Device time as the tablet reported it. Display only.
+             */
+            signingClientTime: string | null;
+            signeeName: string | null;
+            signeeEmail: string | null;
+            signingLocation: string | null;
+            signingClientName: string | null;
+            signingClientTimeZone: string | null;
+            /** @description SHA-256 of the document ACP sent. */
+            documentSha256: string;
+            signedPdfSha256: string | null;
+            evidenceSha256: string | null;
+        };
+        SignatureRequestDetailResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "WORKSHOP_ESTIMATE" | "CUSTOMER_PRIVACY_DECLARATION";
+            /** @enum {string} */
+            channel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
+            /** @enum {string} */
+            status: "PREPARING" | "SENT" | "PARTIALLY_SIGNED" | "SIGNED" | "EXPIRED" | "CANCELLED" | "FAILED";
+            cancelReason: string | null;
+            recipientEmail: string | null;
+            signeeName: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            sentAt: string | null;
+            /** Format: date-time */
+            signedAt: string | null;
+            /** Format: date-time */
+            expiredAt: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            /**
+             * Format: date-time
+             * @description Set when the customer signed but ACP did not apply it (late, or decided through another channel).
+             */
+            lateSignatureAt: string | null;
+            /**
+             * Format: date-time
+             * @description Set when the signed document no longer matches the one ACP sent.
+             */
+            integrityAlertAt: string | null;
+            /** Format: date-time */
+            lastObservedAt: string | null;
+            lastErrorType: string | null;
+            lastErrorCode: string | null;
+            remindCount: number;
+            /** Format: date-time */
+            lastRemindedAt: string | null;
+            /** @description The signed PDF is stored and can be opened. */
+            hasSignedDocument: boolean;
+            evidence: components["schemas"]["SignatureEvidenceResponseDto"];
+        };
+        SignatureSigningLinkResponseDto: {
+            url: string;
+        };
         FinanceLegalEntityOptionDto: {
             id: string;
             name: string;
@@ -13866,6 +14271,8 @@ export interface components {
             dateFrom: string;
             dateTo: string;
             profileVersion: number;
+            /** @example ACP-RZL-AT-EUR-1 */
+            profileCode: string;
             previewHash: string;
             documentCount: number;
             /** @description Documents the profile cannot book; not in the file. */
@@ -13968,7 +14375,7 @@ export interface components {
         };
         AccountingExportReadinessReasonDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
             /** @description Distinct documents in the period blocked by this reason. */
             documentCount: number;
         };
@@ -13997,7 +14404,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentBlockerDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
             message: string;
         };
         AccountingExportReadinessDocumentDto: {
@@ -14107,7 +14514,7 @@ export interface components {
         };
         BankMatchReasonDto: {
             /** @enum {string} */
-            code: "AMOUNT_EXACT" | "INVOICE_NO_IN_REFERENCE" | "IBAN_SEEN_BEFORE" | "NAME_SIMILAR";
+            code: "AMOUNT_EXACT" | "INVOICE_NO_IN_REFERENCE" | "IBAN_SEEN_BEFORE" | "NAME_SIMILAR" | "IBAN_MATCHES_VENDOR" | "SKONTO_AMOUNT" | "PAYMENT_ALREADY_RECORDED";
             value: string;
         };
         BankSuggestionDto: {
@@ -14121,6 +14528,16 @@ export interface components {
             score: number;
             reasons: components["schemas"]["BankMatchReasonDto"][];
         };
+        BankRecordedTransferDto: {
+            /** Format: uuid */
+            paymentId: string;
+            /** Format: uuid */
+            invoiceId: string;
+            invoiceNumber: string;
+            amount: string;
+            /** @example 2026-11-03 */
+            transferDate: string | null;
+        };
         BankReferencedInvoiceDto: {
             /** Format: uuid */
             invoiceId: string;
@@ -14131,7 +14548,53 @@ export interface components {
         };
         BankSuggestionsDto: {
             data: components["schemas"]["BankSuggestionDto"][];
+            /** @description AUT-2913: transfers recorded by hand on a named invoice with the same amount; linking books nothing again. */
+            recordedTransfers: components["schemas"]["BankRecordedTransferDto"][];
             referencedInvoices: components["schemas"]["BankReferencedInvoiceDto"][];
+        };
+        BankReturnSuggestionDto: {
+            /** Format: uuid */
+            transactionId: string;
+            /** @description Booking date of the original payment. */
+            bookingDate: string;
+            amount: string;
+            remitterName: string | null;
+            invoiceNumbers: string[];
+            score: number;
+            reasons: ("INVOICE_REFERENCE" | "SAME_IBAN" | "SAME_AMOUNT")[];
+        };
+        BankReturnSuggestionsDto: {
+            data: components["schemas"]["BankReturnSuggestionDto"][];
+        };
+        ConfirmBankReturnDto: {
+            /** @description Version of the transaction the client saw. */
+            expectedVersion: number;
+            /**
+             * @deprecated
+             * @description Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match.
+             */
+            transactionVersion?: number;
+            /**
+             * Format: uuid
+             * @description The matched credit the returned direct debit takes back.
+             */
+            originalTransactionId: string;
+        };
+        BankAllocationDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            invoiceId: string;
+            amount: string;
+        };
+        BankTransactionActionDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "UNMATCHED" | "MATCHED" | "IGNORED";
+            version: number;
+            unallocatedAmount: string;
+            allocations: components["schemas"]["BankAllocationDto"][];
         };
         BankCandidateDto: {
             /** Format: uuid */
@@ -14169,22 +14632,22 @@ export interface components {
              * @enum {string}
              */
             source: "MANUAL" | "RULES";
+            /** @description AUT-2913: set to book the amount although a transfer of the same amount was recorded on the invoice without a statement. */
+            acknowledgeRecordedTransfer?: boolean;
         };
-        BankAllocationDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            invoiceId: string;
-            amount: string;
-        };
-        BankTransactionActionDto: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            status: "UNMATCHED" | "MATCHED" | "IGNORED";
-            version: number;
-            unallocatedAmount: string;
-            allocations: components["schemas"]["BankAllocationDto"][];
+        LinkBankPaymentDto: {
+            /** @description Version of the transaction the client saw. */
+            expectedVersion: number;
+            /**
+             * @deprecated
+             * @description Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match.
+             */
+            transactionVersion?: number;
+            /**
+             * Format: uuid
+             * @description Manually recorded transfer to connect to this statement line.
+             */
+            paymentId: string;
         };
         UndoBankTransactionDto: {
             /** @description Version of the transaction the client saw. */
@@ -14266,6 +14729,8 @@ export interface components {
             importedCount: number;
             importedCreditCount: number;
             importedDebitCount: number;
+            /** @description Returned direct debits (AUT-2912), open work. */
+            importedReturnDebitCount: number;
             duplicateCount: number;
             /** @description Entries of 0.00 EUR, skipped on import. */
             skippedZeroCount: number;
@@ -14302,6 +14767,8 @@ export interface components {
             amount: string;
             confirmed_by_name: string | null;
             confirmed_at: string;
+            /** @description AUT-2913: a transfer recorded by hand and linked to this line; undo only removes the link. */
+            recorded_transfer: boolean;
         };
         BankTransactionItemDto: {
             /** Format: uuid */
@@ -14324,6 +14791,8 @@ export interface components {
             remitter_name: string | null;
             remitter_iban_last4: string | null;
             reference_text: string | null;
+            /** @description Payments of a collective booking kept as one row (AUT-2911); null otherwise. */
+            collective_count: number | null;
             bank_ref: string;
             status: components["schemas"]["BankTransactionStatus"];
             version: number;
@@ -14334,6 +14803,13 @@ export interface components {
             /** @description Amount of the allocation an undo would reverse. */
             latest_allocation_amount: string | null;
             latest_allocation_invoice_number: string | null;
+            /** @description Returned direct debit (RvslInd), AUT-2912. */
+            is_return_debit: boolean;
+            /**
+             * Format: uuid
+             * @description The credit this return debit was confirmed against.
+             */
+            returns_transaction_id: string | null;
             allocations: components["schemas"]["BankTransactionAllocationDto"][];
             createdAt: string;
             /** @description Reason given when a credit was manually ignored. */
@@ -14342,6 +14818,11 @@ export interface components {
             ignored_by: string | null;
             /** @description When the credit was ignored (ISO timestamp). */
             ignored_at: string | null;
+            /**
+             * Format: uuid
+             * @description The return debit that took this payment back (AUT-2912); then the credit is settled, not restorable.
+             */
+            ignored_return_debit_id: string | null;
         };
         ListBankTransactionsResponseDto: {
             data: components["schemas"]["BankTransactionItemDto"][];
@@ -16018,6 +16499,35 @@ export interface components {
             /** @description AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS is refused with 409 WORKSHOP_TASK_LABOR_RUNNING. */
             endOpenLabor?: boolean;
         };
+        /** @enum {string} */
+        LaborPauseReason: "WAITING_PARTS" | "WAITING_CUSTOMER" | "AUTO_SHIFT_CLOSE" | "SWITCHED_TO_HIGHER_PRIORITY" | "OTHER" | "ATTENDANCE_PUNCH";
+        WorkshopLaborEntryDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            employeeId: string;
+            employeeName: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt: string | null;
+            pauseReason: components["schemas"]["LaborPauseReason"] | null;
+            /** @description Clocked time lies (partly) outside the attendance of the employee: check it. */
+            needsReview: boolean;
+        };
+        CorrectWorkshopLaborEntryDto: {
+            /**
+             * Format: date-time
+             * @description New start; unchanged when omitted.
+             */
+            startedAt?: string;
+            /**
+             * Format: date-time
+             * @description New end.
+             */
+            endedAt: string;
+            reason: string;
+        };
         WorkshopInspectionItemResponseDto: {
             /** Format: uuid */
             id: string;
@@ -16640,48 +17150,6 @@ export interface components {
             /** @default false */
             notifyCustomerByEmail: boolean;
             signature?: components["schemas"]["EstimateSignatureInputDto"];
-        };
-        SignatureRequestResponseDto: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            kind: "WORKSHOP_ESTIMATE" | "CUSTOMER_PRIVACY_DECLARATION";
-            /** @enum {string} */
-            channel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
-            /** @enum {string} */
-            status: "PREPARING" | "SENT" | "PARTIALLY_SIGNED" | "SIGNED" | "EXPIRED" | "CANCELLED" | "FAILED";
-            cancelReason: string | null;
-            recipientEmail: string | null;
-            signeeName: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            sentAt: string | null;
-            /** Format: date-time */
-            signedAt: string | null;
-            /** Format: date-time */
-            expiredAt: string | null;
-            /** Format: date-time */
-            cancelledAt: string | null;
-            /**
-             * Format: date-time
-             * @description Set when the customer signed but ACP did not apply it (late, or decided through another channel).
-             */
-            lateSignatureAt: string | null;
-            /**
-             * Format: date-time
-             * @description Set when the signed document no longer matches the one ACP sent.
-             */
-            integrityAlertAt: string | null;
-            /** Format: date-time */
-            lastObservedAt: string | null;
-            lastErrorType: string | null;
-            lastErrorCode: string | null;
-            remindCount: number;
-            /** Format: date-time */
-            lastRemindedAt: string | null;
-            /** @description The signed PDF is stored and can be opened. */
-            hasSignedDocument: boolean;
         };
         AutosignClientDto: {
             /** Format: uuid */
@@ -17397,6 +17865,17 @@ export interface components {
             garantie_months?: number | null;
             garantie_terms?: string | null;
         };
+        /** @enum {string} */
+        VehicleSaleStatus: "DRAFT" | "INVOICED" | "CANCELLED" | "REVERSED";
+        VehicleSaleReversalStatusDto: {
+            saleId: string;
+            saleNumber: string;
+            vehicleId: string;
+            status: components["schemas"]["VehicleSaleStatus"];
+            eligible: boolean;
+            /** @enum {string|null} */
+            blockedCode: "VEHICLE_SALE_REVERSAL_NOT_INVOICED" | "VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED" | "VEHICLE_SALE_REVERSAL_TRADE_IN" | "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK" | "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD" | null;
+        };
         UpsertVehicleSaleTradeInDto: {
             /** @description Trade-in allowance credited to the buyer for their own vehicle (EUR). Greater than zero and not above the sale price. */
             allowance: number;
@@ -17746,97 +18225,6 @@ export interface components {
              * @description Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead.
              */
             follow_up_on?: string | null;
-        };
-        SignatureRefreshResponseDto: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            status: "PREPARING" | "SENT" | "PARTIALLY_SIGNED" | "SIGNED" | "EXPIRED" | "CANCELLED" | "FAILED";
-            /** Format: date-time */
-            lastObservedAt: string | null;
-            /** @description False when the request was already final, so autosign was not asked. */
-            refreshed: boolean;
-        };
-        ReplaceSignatureRequestDto: {
-            /** @enum {string} */
-            channel?: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
-            /**
-             * Format: uuid
-             * @description Tablet or tablet group.
-             */
-            clientId?: string;
-            /** @description Customer email for `LINK_EMAIL`. */
-            recipientEmail?: string;
-        };
-        SignedDocumentLinkResponseDto: {
-            url: string;
-            /** Format: date-time */
-            expiresAt: string;
-            filename: string;
-        };
-        SignatureEvidenceResponseDto: {
-            /** Format: date-time */
-            signedAt: string | null;
-            /**
-             * Format: date-time
-             * @description Device time as the tablet reported it. Display only.
-             */
-            signingClientTime: string | null;
-            signeeName: string | null;
-            signeeEmail: string | null;
-            signingLocation: string | null;
-            signingClientName: string | null;
-            signingClientTimeZone: string | null;
-            /** @description SHA-256 of the document ACP sent. */
-            documentSha256: string;
-            signedPdfSha256: string | null;
-            evidenceSha256: string | null;
-        };
-        SignatureRequestDetailResponseDto: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            kind: "WORKSHOP_ESTIMATE" | "CUSTOMER_PRIVACY_DECLARATION";
-            /** @enum {string} */
-            channel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
-            /** @enum {string} */
-            status: "PREPARING" | "SENT" | "PARTIALLY_SIGNED" | "SIGNED" | "EXPIRED" | "CANCELLED" | "FAILED";
-            cancelReason: string | null;
-            recipientEmail: string | null;
-            signeeName: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            sentAt: string | null;
-            /** Format: date-time */
-            signedAt: string | null;
-            /** Format: date-time */
-            expiredAt: string | null;
-            /** Format: date-time */
-            cancelledAt: string | null;
-            /**
-             * Format: date-time
-             * @description Set when the customer signed but ACP did not apply it (late, or decided through another channel).
-             */
-            lateSignatureAt: string | null;
-            /**
-             * Format: date-time
-             * @description Set when the signed document no longer matches the one ACP sent.
-             */
-            integrityAlertAt: string | null;
-            /** Format: date-time */
-            lastObservedAt: string | null;
-            lastErrorType: string | null;
-            lastErrorCode: string | null;
-            remindCount: number;
-            /** Format: date-time */
-            lastRemindedAt: string | null;
-            /** @description The signed PDF is stored and can be opened. */
-            hasSignedDocument: boolean;
-            evidence: components["schemas"]["SignatureEvidenceResponseDto"];
-        };
-        SignatureSigningLinkResponseDto: {
-            url: string;
         };
         WarrantyClaimLineResponseDto: {
             id: string;
@@ -20467,7 +20855,7 @@ export interface components {
             siteId?: string;
             /**
              * Format: date
-             * @description Accepted for compatibility but ignored; effectiveFrom is immutable.
+             * @description New start date. Only a version that has not started yet may change it.
              */
             effectiveFrom?: string | null;
         };
@@ -21909,6 +22297,8 @@ export interface components {
             applied_at: string | null;
             cancellable: boolean;
             undoable: boolean;
+            /** @description Open-item imports only: the published snapshot is still the current one of its legal entity. */
+            is_current_snapshot: boolean;
             apply_failure_code?: string;
         };
         ImportJobListMetaDto: {
@@ -21984,6 +22374,11 @@ export interface components {
              *     ]
              */
             accepted_row_numbers?: number[];
+            /**
+             * @description Confirm that an open items file older than the current snapshot replaces it
+             * @example true
+             */
+            accept_older_snapshot?: boolean;
         };
         TyreStorageSettingsResponseDto: {
             recommendationOverrides: {
@@ -22786,6 +23181,8 @@ export interface components {
             siteTimezone?: string;
             /** @description Amount still collectable: gross minus finalized credit notes minus settled payments (never negative). Set on GET only. */
             outstanding?: string;
+            /** @description Customer credit of this invoice (paid beyond gross minus credit notes), the cap for a payout or offset. Set on GET only. */
+            invoiceCredit?: string;
             /** @description The most recent individual payment. Its amount is the value of that payment. */
             payment?: components["schemas"]["SettlementPaymentSummaryDto"] | null;
             /** @description Payment history: all bank allocations plus reversed cash/card payments. Sum SETTLED entries for the active bank payment total. */
@@ -22819,6 +23216,41 @@ export interface components {
         ReverseTransferPaymentDto: {
             /** @description Trimmed, not empty. */
             reason: string;
+        };
+        RecordCreditPayoutDto: {
+            /** Format: uuid */
+            idempotencyKey: string;
+            /**
+             * Format: date
+             * @example 2026-12-14
+             */
+            bookingDate: string;
+            /**
+             * @description EUR, up to the open amount.
+             * @example 60.00
+             */
+            amount: string;
+            /** @description Short reference. No personal data. */
+            reference: string;
+        };
+        RecordCreditOffsetDto: {
+            /** Format: uuid */
+            idempotencyKey: string;
+            /**
+             * Format: date
+             * @example 2026-12-14
+             */
+            bookingDate: string;
+            /**
+             * Format: uuid
+             * @description Open invoice that receives the credit.
+             */
+            targetInvoiceId: string;
+            /**
+             * @description EUR, up to credit and open amount.
+             * @example 60.00
+             */
+            amount: string;
         };
         ReconcileSettlementDto: {
             /** Format: uuid */
@@ -25890,6 +26322,25 @@ export interface operations {
             };
         };
     };
+    PurchaseInvoiceController_taxPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseTaxPolicyResponseDto"];
+                };
+            };
+        };
+    };
     PurchaseInvoiceController_duplicateCheck: {
         parameters: {
             query: {
@@ -26595,6 +27046,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LegalEntityResponseDto"];
                 };
+            };
+        };
+    };
+    LegalEntityController_listBankAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalEntityBankAccountDto"][];
+                };
+            };
+        };
+    };
+    LegalEntityController_addBankAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLegalEntityBankAccountDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalEntityBankAccountDto"];
+                };
+            };
+        };
+    };
+    LegalEntityController_removeBankAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -28679,6 +29196,201 @@ export interface operations {
             };
         };
     };
+    SignatureRequestController_refresh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureRefreshResponseDto"];
+                };
+            };
+            /** @description The connection is paused or retired. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refreshed less than 30 s ago. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description autosign is unreachable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SignatureRequestController_remind: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureRequestResponseDto"];
+                };
+            };
+            /** @description No reminder is possible (not a sent link, too soon, limit). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SignatureRequestController_replace: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceSignatureRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureRequestResponseDto"];
+                };
+            };
+            /** @description The request was already signed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SignatureRequestController_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureRequestResponseDto"];
+                };
+            };
+        };
+    };
+    SignatureRequestController_signedDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedDocumentLinkResponseDto"];
+                };
+            };
+        };
+    };
+    SignatureRequestController_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureRequestDetailResponseDto"];
+                };
+            };
+        };
+    };
+    SignatureRequestController_signingLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureSigningLinkResponseDto"];
+                };
+            };
+            /** @description The request is not open any more. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     FinanceController_getSettings: {
         parameters: {
             query?: {
@@ -29197,7 +29909,7 @@ export interface operations {
                 legalEntityId: string;
                 limit?: number;
                 page?: number;
-                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
+                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "number" | "kind" | "date" | "site" | "status" | "party" | "gross";
@@ -29338,6 +30050,52 @@ export interface operations {
             };
         };
     };
+    BankReconciliationController_listReturnSuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankReturnSuggestionsDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_confirmReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmBankReturnDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankTransactionActionDto"];
+                };
+            };
+        };
+    };
     BankReconciliationController_searchCandidates: {
         parameters: {
             query?: {
@@ -29373,6 +30131,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ConfirmBankTransactionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankTransactionActionDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_linkPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkBankPaymentDto"];
             };
         };
         responses: {
@@ -29585,6 +30368,8 @@ export interface operations {
                 legal_entity_id?: string;
                 /** @description Name, reference, bank reference or exact amount; terms are ANDed. */
                 q?: string;
+                /** @description AUT-2922: only transactions of this receiving account. */
+                receiving_iban?: string;
             };
             header?: never;
             path?: never;
@@ -29618,6 +30403,8 @@ export interface operations {
                 limit?: number;
                 /** @description Name, reference, bank reference or exact amount; terms are ANDed. */
                 q?: string;
+                /** @description AUT-2922: only transactions of this receiving account. */
+                receiving_iban?: string;
                 sortDirection?: "asc" | "desc";
                 status?: components["schemas"]["BankTransactionStatus"];
             };
@@ -29924,7 +30711,10 @@ export interface operations {
     SalesOrderController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional. The same key (per tenant) with the same body returns the first order and creates no second one. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -31337,6 +32127,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_listTaskLaborEntries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopLaborEntryDto"][];
+                };
+            };
+        };
+    };
+    WorkshopController_correctTaskLaborEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: string;
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectWorkshopLaborEntryDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopLaborEntryDto"];
                 };
             };
         };
@@ -33343,6 +34182,48 @@ export interface operations {
             };
         };
     };
+    VehicleSaleController_getReversalStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleSaleReversalStatusDto"];
+                };
+            };
+        };
+    };
+    VehicleSaleController_reverse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleSaleReversalStatusDto"];
+                };
+            };
+        };
+    };
     VehicleSaleController_upsertTradeIn: {
         parameters: {
             query?: never;
@@ -34076,201 +34957,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FollowUpEntryResponseDto"];
                 };
-            };
-        };
-    };
-    SignatureRequestController_refresh: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignatureRefreshResponseDto"];
-                };
-            };
-            /** @description The connection is paused or retired. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Refreshed less than 30 s ago. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description autosign is unreachable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    SignatureRequestController_remind: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignatureRequestResponseDto"];
-                };
-            };
-            /** @description No reminder is possible (not a sent link, too soon, limit). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    SignatureRequestController_replace: {
-        parameters: {
-            query?: never;
-            header: {
-                "idempotency-key": string;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReplaceSignatureRequestDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignatureRequestResponseDto"];
-                };
-            };
-            /** @description The request was already signed. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    SignatureRequestController_withdraw: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignatureRequestResponseDto"];
-                };
-            };
-        };
-    };
-    SignatureRequestController_signedDocument: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignedDocumentLinkResponseDto"];
-                };
-            };
-        };
-    };
-    SignatureRequestController_detail: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignatureRequestDetailResponseDto"];
-                };
-            };
-        };
-    };
-    SignatureRequestController_signingLink: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignatureSigningLinkResponseDto"];
-                };
-            };
-            /** @description The request is not open any more. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
@@ -38269,6 +38955,26 @@ export interface operations {
             };
         };
     };
+    HrController_deleteWorkSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     HrController_updateWorkSchedule: {
         parameters: {
             query?: never;
@@ -41750,6 +42456,101 @@ export interface operations {
         };
     };
     SettlementController_reverseTransferPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseTransferPaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
+    SettlementController_recordCreditPayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordCreditPayoutDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
+    SettlementController_creditOffsetCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SettlementController_recordCreditOffset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordCreditOffsetDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
+    SettlementController_reverseCreditMovement: {
         parameters: {
             query?: never;
             header?: never;

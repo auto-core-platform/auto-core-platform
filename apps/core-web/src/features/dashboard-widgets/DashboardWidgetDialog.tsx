@@ -18,6 +18,7 @@ import {
   presentationFromForm,
   suggestedWidgetName,
 } from '@/features/dashboard-widgets/widget-filter-name'
+import { groupableFields } from '@/features/dashboard-widgets/widget-drilldown'
 import { builtInWidgetTitle, resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
 import type {
   DashboardWidget,
@@ -59,10 +60,7 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
   const [nameInvalid, setNameInvalid] = React.useState(false)
   const nameInputRef = React.useRef<HTMLInputElement>(null)
 
-  const categoricalFields = React.useMemo(
-    () => source.fields.filter((field) => field.type === 'categorical'),
-    [source.fields],
-  )
+  const categoricalFields = React.useMemo(() => groupableFields(source), [source])
   const numericFields = React.useMemo(
     () => source.fields.filter((field) => field.type === 'number' || field.type === 'currency'),
     [source.fields],
@@ -101,7 +99,7 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
     setNameInvalid(false)
     if (widget) {
       setDisplayType(widget.displayType)
-      setGroupByField(widget.groupByField ?? categoricalFields[0]?.key ?? '')
+      setGroupByField(categoricalFields.find((field) => field.key === widget.groupByField)?.key ?? categoricalFields[0]?.key ?? '')
       setMetricCalculation(widget.metricCalculation ?? 'count')
       setMetricField(widget.metricField ?? numericFields[0]?.key ?? '')
       // Prefill what the card shows: built-in and legacy names are translated, so they stay recognisable as defaults.

@@ -176,6 +176,7 @@
     "noWidgetDataPartial": "Keine Treffer in den ersten {{count}} von {{total}} Einträgen.",
     "noPreviewData": "Keine Vorschaudaten",
     "summedValue": "Summenwert",
+    "unsupportedFilter": "Filter wird hier nicht unterstützt: {{filters}}",
     "partialResult": "Erste {{count}} von {{total}}",
     "emptyWidgets": "Noch keine Widgets vorhanden.",
     "emptyWidgetsHint": "Öffnen Sie eine Liste, setzen Sie Filter und klicken Sie auf „Zum Dashboard hinzufügen“.",
@@ -555,6 +556,7 @@
       "createFailed": "Eingangsrechnung konnte nicht angelegt werden",
       "postFailed": "Eingangsrechnung konnte nicht gebucht werden",
       "updateFailed": "Eingangsrechnung konnte nicht gespeichert werden",
+      "taxPolicyFailed": "Steuersätze konnten nicht geladen werden",
       "checkNumberFailed": "Rechnungsnummer konnte nicht geprüft werden",
       "deleteFailed": "Eingangsrechnung konnte nicht gelöscht werden"
     },

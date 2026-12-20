@@ -14,10 +14,11 @@ const taxCodeLabel = (t: TFunction<'finance'>): Record<PurchaseTaxCode, string> 
 
 interface Props {
   line: BillLine
+  allowedRates: readonly number[]
   onChange: (updates: Partial<BillLine>) => void
 }
 
-export function PurchaseBillTaxCells({ line, onChange }: Props) {
+export function PurchaseBillTaxCells({ line, allowedRates, onChange }: Props) {
   const { t } = useTranslation('finance')
   const labels = taxCodeLabel(t)
   return (
@@ -29,7 +30,7 @@ export function PurchaseBillTaxCells({ line, onChange }: Props) {
           value={line.taxRate}
           onChange={(event) => onChange({ taxRate: Number(event.target.value) })}
         >
-          {taxRateOptions(line.taxRate, line.taxCode).map((rate) => (
+          {taxRateOptions(line.taxRate, line.taxCode, allowedRates).map((rate) => (
             <option key={rate} value={rate}>
               {rate} %
             </option>

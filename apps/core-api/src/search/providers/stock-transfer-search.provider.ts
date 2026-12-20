@@ -1,3 +1,7 @@
+import {
+  listReadRoles,
+  SEARCH_READ_OPERATIONS,
+} from '../provider-read-roles.js';
 import type { Prisma, StockTransferStatus } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
@@ -84,7 +88,7 @@ function toResult(
 /** Hits are limited to transfers whose source or destination site the caller is a member of. */
 export class StockTransferSearchProvider implements SearchProvider {
   readonly type = 'stock_transfer';
-  readonly allowedRoles = ['OWNER', 'ADMIN', 'SALES', 'DEMO'] as const;
+  readonly allowedRoles = listReadRoles(SEARCH_READ_OPERATIONS.stock_transfer);
 
   constructor(private readonly prisma: PrismaService) {}
 
